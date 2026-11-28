@@ -468,8 +468,9 @@ def _last_row(node) -> int:
     return int(end.row - 1 if end.column == 0 and end.row > start_row else end.row)
 
 
-# Attached to the declaration below as sibling nodes, not children (BACK-2836).
-_ATTACHED_SIBLING_KINDS = frozenset({'attribute_item', 'decorator'})
+# Attached to the declaration below as sibling nodes, not children (BACK-2836): Rust attributes,
+# TS method decorators and, in the pre-1.25 Zig grammar (the 1.8.1 language-pack floor), `pub`.
+_ATTACHED_SIBLING_KINDS = frozenset({'attribute_item', 'decorator', 'pub'})
 
 # Namespace declarations named by a `name` field that may be a qualified name (BACK-1636).
 _NAMESPACE_KINDS = frozenset({
