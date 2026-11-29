@@ -469,8 +469,25 @@ def _last_row(node) -> int:
 
 
 # Attached to the declaration below as sibling nodes, not children (BACK-2836): Rust attributes,
-# TS method decorators and, in the pre-1.25 Zig grammar (the 1.8.1 language-pack floor), `pub`.
-_ATTACHED_SIBLING_KINDS = frozenset({'attribute_item', 'decorator', 'pub'})
+# TS method decorators, Dart annotations and, in the pre-1.25 Zig grammar (the 1.8.1
+# language-pack floor), `pub`.
+_ATTACHED_SIBLING_KINDS = frozenset({'attribute_item', 'decorator', 'annotation', 'pub'})
+
+
+def _node_before(node):
+    """The node just before `node` in source order at its own level or, when `node` opens a
+    wrapper that starts where it starts (Python's `block`, Ruby's `body_statement`, Dart's
+    `method_signature`), the node before that wrapper. A comment above the first member of a
+    Python or Ruby class is a sibling of the body, not of the member (BACK-2836)."""
+    while node is not None:
+        previous = _prev_sibling(node)
+        if previous is not None:
+            return previous
+        parent = _zero_arg(node, 'parent')
+        if parent is None or _zero_arg(parent, 'start_byte') != _zero_arg(node, 'start_byte'):
+            return None
+        node = parent
+    return None
 
 # Namespace declarations named by a `name` field that may be a qualified name (BACK-1636).
 _NAMESPACE_KINDS = frozenset({
@@ -1691,14 +1708,16 @@ class TreeSitterAnalyzer(FileAnalyzer):
         One rule for every language (COMMAND_MODEL rule 9, BACK-2836): previous
         siblings that are comments (any `*comment*` kind: Go `//`, Rust `///`,
         Javadoc, Python `#` blocks) or attributes/decorators that are siblings
-        rather than children (Rust `attribute_item`, TS method `decorator`) join,
-        walking up while each one ends on the line just above what follows it.
+        rather than children (Rust `attribute_item`, TS method `decorator`, Dart
+        `annotation`) join, walking up while each one ends on the line just above
+        what follows it; the first member of a body continues above the body
+        (`_node_before`).
         A blank line stops the run, so a file header is not swept in, and a
         comment that trails the previous statement on its own line is not ours.
         """
         first = node
         top = _zero_arg(node, 'start_position').row
-        sibling = _prev_sibling(node)
+        sibling = _node_before(node)
         while sibling is not None:
             kind = _zero_arg(sibling, 'kind')
             if 'comment' not in kind and kind not in _ATTACHED_SIBLING_KINDS:
@@ -1706,7 +1725,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
             row = _zero_arg(sibling, 'start_position').row
             if _last_row(sibling) < top - 1:
                 break
-            before = _prev_sibling(sibling)
+            before = _node_before(sibling)
             if before is not None and _last_row(before) == row:
                 break
             first, top, sibling = sibling, row, before

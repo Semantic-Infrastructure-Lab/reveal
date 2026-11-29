@@ -86,9 +86,9 @@ def test_instance_and_singleton_duplicate_names_keep_ambiguity(tmp_path):
     assert _extract_by_name(analyzer, 'run') == {
         'name': 'run', 'line_start': 2, 'decl_line': 2, 'line_end': 4, 'source': '  def run\n    1\n  end',
         'candidates': [
-            {'name': 'Box.run', 'line_start': 2, 'line_end': 4,
+            {'name': 'Box.run', 'line_start': 2, 'decl_line': 2, 'line_end': 4,
              'address': ':2-4', 'selected': True},
-            {'name': 'Box.run', 'line_start': 5, 'line_end': 7,
+            {'name': 'Box.run', 'line_start': 5, 'decl_line': 5, 'line_end': 7,
              'address': ':5-7', 'selected': False},
         ],
     }

@@ -667,8 +667,9 @@ class TestBack650OverloadDisambiguation(unittest.TestCase):
             self.assertIsNotNone(result)
             # Regression: pre-fix, this returned the abstract signature at
             # line 2 (a 1-line node with no sibling body), not the real
-            # implementation at line 7-9.
-            self.assertEqual((result['line_start'], result['line_end']), (7, 9))
+            # implementation declared at line 7. Its `@override` (line 6) is part
+            # of the read (COMMAND_MODEL rule 9, BACK-2836).
+            self.assertEqual((result['line_start'], result['decl_line'], result['line_end']), (6, 7, 9))
             self.assertEqual(
                 [(c['name'], c['selected']) for c in result['candidates']],
                 [('Parser.parse', False), ('RealParser.parse', True)],

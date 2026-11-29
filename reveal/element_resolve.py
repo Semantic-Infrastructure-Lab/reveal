@@ -58,14 +58,6 @@ class Resolution:
         return len(self.candidates) > 1
 
 
-def _start_line(node) -> int:
-    return int(_zero_arg(node, 'start_position').row) + 1
-
-
-def _end_node(analyzer, node):
-    return getattr(analyzer, '_function_end_node', lambda n: n)(node)
-
-
 def _span(node) -> Tuple[int, int]:
     """Node identity. Not `is`: walking `children` builds fresh wrapper objects
     for the same node on every call; only _find_nodes_by_type's are cached."""
@@ -457,16 +449,21 @@ def describe_candidates(analyzer, resolution: Resolution, element: str) -> List[
     is what Java overloads need, since they share a qualified name, and it
     means the same thing to element extraction and to nav flags. A bare
     `:START` would not: nav flags read it as "line START to end of file".
+
+    Each span is the candidate's element span (`element_span`), the one the read prints:
+    from its doc comment or decorator to its end, with `decl_line` the declaration's own
+    line (COMMAND_MODEL rule 9: the note and the read agree on the unit, BACK-2836).
     """
     described = []
     for node in resolution.candidates:
         name = qualified_name(analyzer, node, fallback=element.rsplit('.', 1)[-1])
-        start = _start_line(node)
-        end = _zero_arg(_end_node(analyzer, node), 'end_position').row + 1
+        span = analyzer.element_span(node)
+        start, end = span['line_start'], span['line_end']
         address = name if _resolves_uniquely_to(analyzer, name, node, resolution.tiers) else f':{start}-{end}'
         described.append({
             'name': name,
             'line_start': start,
+            'decl_line': span['decl_line'],
             'line_end': end,
             'address': address,
             'selected': _span(node) == _span(resolution.node),
