@@ -557,7 +557,7 @@ reveal calls src/ --callers validate_item --format=json
     "direction": "callers",
     "match": "bare_name_or_import_alias",
     "expansion": "by_name_with_import_target_evidence",
-    "once_per": "file_caller",
+    "once_per": "file_caller_definition",
     "depth": 1,
     "measured": {"depth_1": true, "depth_2": true, "beyond_depth_2": false},
     "unmeasured_languages": [],

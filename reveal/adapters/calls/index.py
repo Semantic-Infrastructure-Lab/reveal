@@ -283,6 +283,14 @@ def _reverse_evidence(record: Dict[str, Any], frontiers: Tuple[_ReverseTarget, .
     return _resolved_reverse_evidence(resolved, frontiers)
 
 
+def _caller_key(record: Dict[str, Any]) -> Tuple[str, str, int]:
+    """A caller's identity: its file, name and definition line. The name alone merged Go's `func F` with
+    the method `T.F` and every overload of one name, so the second one's call landed under the first's
+    definition line and expression (BACK-2840). Two spellings of one name reaching one definition still
+    share it (BACK-2714)."""
+    return (record['file'], record['caller'], record['caller_def_line'])
+
+
 def _merge_call_lines(kept: Dict[str, Any], record: Dict[str, Any]) -> None:
     """One caller reached through two spellings of one name (``target()`` and an alias ``t()``) is one
     record carrying the lines of both (BACK-2714). *kept* is a query-time copy, never an index record."""
@@ -293,7 +301,7 @@ def _merge_call_lines(kept: Dict[str, Any], record: Dict[str, Any]) -> None:
 def _bfs_level(
     index: Dict[str, List[Dict[str, Any]]],
     current_targets: Set[_ReverseTarget],
-    visited_callers: Set[Tuple[str, str]],
+    visited_callers: Set[Tuple[str, str, int]],
     resolver: Any = None,
 ) -> Tuple[List[Dict[str, Any]], Set[_ReverseTarget]]:
     """One reverse level: names find candidates; definition evidence qualifies later hops."""
@@ -304,9 +312,9 @@ def _bfs_level(
         target = frontiers[0]
         bare = _bare_callee_name(target.name)
         records = index.get(target.name, []) + (index.get(bare, []) if bare != target.name else [])
-        kept: Dict[Tuple[str, str], Dict[str, Any]] = {}  # this name's records, by (file, caller)
+        kept: Dict[Tuple[str, str, int], Dict[str, Any]] = {}  # this name's records, by caller definition
         for record in records:
-            key = (record['file'], record['caller'])
+            key = _caller_key(record)
             if key in kept:
                 _merge_call_lines(kept[key], record)
             if key in visited_callers:
@@ -1307,7 +1315,7 @@ def find_callers(
     view = bound_view(index, notes, bindings=bindings)
 
     # BFS up to *depth* levels
-    visited_callers: Set[Tuple[str, str]] = set()
+    visited_callers: Set[Tuple[str, str, int]] = set()
     current_targets = {_ReverseTarget(target)}
     levels: List[Dict[str, Any]] = []
 
@@ -1947,10 +1955,10 @@ def _rank_entry(callee_name: str, caller_records: List[Dict[str, Any]], include_
             return None
     if not include_test_framework and bare_callee in TEST_FRAMEWORK_CALLEE_NAMES:
         return None
-    # Deduplicate caller records by (file, caller) to count unique callers; one caller's lines merge (BACK-2714)
-    kept: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    # Deduplicate caller records by definition to count unique callers; one caller's lines merge (BACK-2714)
+    kept: Dict[Tuple[str, str, int], Dict[str, Any]] = {}
     for rec in caller_records:
-        key = (rec['file'], rec['caller'])
+        key = _caller_key(rec)
         if key in kept:
             _merge_call_lines(kept[key], rec)
         else:

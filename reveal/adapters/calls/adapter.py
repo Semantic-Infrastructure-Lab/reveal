@@ -1011,7 +1011,7 @@ def _callers_rule(name: str, depth: int, declined: List[str]) -> Dict[str, Any]:
         'match': 'bare_name_or_import_alias',
         'imports': 'bound_elsewhere_excluded',
         'expansion': 'by_name_with_import_target_evidence',
-        'once_per': 'file_caller',
+        'once_per': 'file_caller_definition',
         'depth': depth,
         'measured': {'depth_1': True, 'depth_2': True, 'beyond_depth_2': False},
         'unmeasured_languages': declined,
