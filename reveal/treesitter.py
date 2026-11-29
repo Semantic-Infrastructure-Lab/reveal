@@ -460,12 +460,18 @@ def is_definition(node) -> bool:
 
 # A `;` closing a definition's last line, then only blanks to the line's end (BACK-1630).
 _TRAILING_SEMICOLON = re.compile(rb'[ \t]*(;)[ \t]*(?:\r?\n|$)')
-def _last_row(node) -> int:
-    """The last row `node` occupies. A line comment whose node swallows its newline
-    ends at column 0 of the next row (tree-sitter-rust); that row is not its own."""
+def _last_row(node, content: bytes) -> int:
+    """The last row `node` occupies. A comment node that swallows its newline ends on the
+    next row: at column 0 (tree-sitter-rust's line comments), or after that row's
+    indentation (the pre-1.25 Zig grammar's `doc_comment` inside a container). When only
+    whitespace precedes the end on its row, that row is not the node's own."""
     start_row = _zero_arg(node, 'start_position').row
     end = _zero_arg(node, 'end_position')
-    return int(end.row - 1 if end.column == 0 and end.row > start_row else end.row)
+    if end.row > start_row:
+        end_byte = _zero_arg(node, 'end_byte')
+        if not content[end_byte - end.column:end_byte].strip():
+            return int(end.row - 1)
+    return int(end.row)
 
 
 # Attached to the declaration below as sibling nodes, not children (BACK-2836): Rust attributes,
@@ -1715,6 +1721,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
         A blank line stops the run, so a file header is not swept in, and a
         comment that trails the previous statement on its own line is not ours.
         """
+        content = self._source_bytes()
         first = node
         top = _zero_arg(node, 'start_position').row
         sibling = _node_before(node)
@@ -1723,10 +1730,10 @@ class TreeSitterAnalyzer(FileAnalyzer):
             if 'comment' not in kind and kind not in _ATTACHED_SIBLING_KINDS:
                 break
             row = _zero_arg(sibling, 'start_position').row
-            if _last_row(sibling) < top - 1:
+            if _last_row(sibling, content) < top - 1:
                 break
             before = _node_before(sibling)
-            if before is not None and _last_row(before) == row:
+            if before is not None and _last_row(before, content) == row:
                 break
             first, top, sibling = sibling, row, before
         return first
