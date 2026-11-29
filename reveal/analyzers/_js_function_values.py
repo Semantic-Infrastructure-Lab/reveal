@@ -520,6 +520,9 @@ class JSFunctionValueMixin(_Base):
         # Language-specific fallback, no-op unless a subclass defines one.
         return super()._find_named_function_value(name)
 
+    def _function_value_nodes(self) -> List[Tuple[str, Any]]:
+        return list(self._iter_function_values())
+
     def _find_named_function_values(self, name: str) -> List[Any]:
         """Every function value named `name` (BACK-1400)."""
         return list(self._iter_named_function_values(name)) or super()._find_named_function_values(name)

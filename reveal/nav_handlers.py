@@ -574,14 +574,11 @@ def _element_units(analyzer) -> Dict[Tuple[str, int, int], Tuple[int, int]]:
     """Each element node of the file, keyed by (kind, start byte, end byte), with its element span's
     first line and the node's own first line. A node object is no key: the binding builds a new
     one per access (BACK-1880)."""
-    from .display.element import _element_nodes  # noqa: I006
+    from .display.element import _element_nodes, _node_key  # noqa: I006
     if not hasattr(analyzer, 'element_span'):
         return {}
-    units = {}
-    for node in _element_nodes(analyzer):
-        key = (_zero_arg(node, 'kind'), _zero_arg(node, 'start_byte'), _zero_arg(node, 'end_byte'))
-        units[key] = (analyzer.element_span(node)['line_start'], _zero_arg(node, 'start_position').row + 1)
-    return units
+    return {_node_key(node): (analyzer.element_span(node)['line_start'], _zero_arg(node, 'start_position').row + 1)
+            for node in _element_nodes(analyzer)}
 
 
 def _nav_scope(analyzer, element: str, as_json: bool) -> Optional[Dict[str, Any]]:
@@ -594,7 +591,8 @@ def _nav_scope(analyzer, element: str, as_json: bool) -> Optional[Dict[str, Any]
     units = _element_units(analyzer)
 
     def unit_start(node) -> Optional[int]:
-        unit = units.get((_zero_arg(node, 'kind'), _zero_arg(node, 'start_byte'), _zero_arg(node, 'end_byte')))
+        from .display.element import _node_key  # noqa: I006
+        unit = units.get(_node_key(node))
         return unit[0] if unit else None
 
     # A line on an attached comment sits before its definition's node: walk from the node's line.

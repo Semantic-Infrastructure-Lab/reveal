@@ -52,9 +52,10 @@ def test_lua_qualified_declarations_and_bound_values(lua, address, line, owner):
         assert qualified_name(lua, resolution.node, address.rsplit('.', 1)[-1]) == address
         result = _extract_by_syntax(lua, address, _parse_element_syntax(address))
         assert (result['name'], result['line_start'], result['line_end']) == (address, line, line)
-        expected_source = ('function(value) return value end'
-                           if address.endswith(('.save', '.load')) else lua.lines[line - 1])
-        assert result['source'] == expected_source
+        # A bound literal reads from its binding (BACK-2841): the assignment line, or its table field.
+        fields = {'Table.load': 'load = function(value) return value end',
+                  'Table.Inner.save': 'save = function(value) return value end'}
+        assert result['source'] == fields.get(address, lua.lines[line - 1])
 
 
 def test_lua_duplicate_bare_names_keep_all_distinct_qualified_candidates(lua):

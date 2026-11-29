@@ -92,6 +92,32 @@ class LuaAnalyzer(TreeSitterAnalyzer):
         return list(zip([c for c in _children(targets) if _zero_arg(c, 'is_named')],
                         [c for c in _children(values) if _zero_arg(c, 'is_named')]))
 
+    def _extraction_node(self, node):
+        """A function literal bound to one name reads from its binding: `local f = function`,
+        `M.k = function` and a table field `k = function` print the line they cite, not
+        `function(...)` cut at the literal (COMMAND_MODEL rule 9, BACK-2841; JS/TS got the same
+        rule in BACK-2837). An assignment that binds several names keeps the literal."""
+        node = super()._extraction_node(node)
+        if _zero_arg(node, 'kind') != 'function_definition':
+            return node
+        parent = _zero_arg(node, 'parent')
+        if parent is not None and _zero_arg(parent, 'kind') == 'field':
+            return parent
+        if parent is None or _zero_arg(parent, 'kind') != 'expression_list':
+            return node
+        statement = _zero_arg(parent, 'parent')
+        if statement is None or _zero_arg(statement, 'kind') != 'assignment_statement':
+            return node
+        if len(self._lua_assignment_pairs(statement)) != 1:
+            return node
+        declaration = _zero_arg(statement, 'parent')
+        if declaration is not None and _zero_arg(declaration, 'kind') == 'variable_declaration':
+            return declaration
+        return statement
+
+    def _function_value_nodes(self) -> List[Tuple[str, Any]]:
+        return self._lua_named_function_values()
+
     def _lua_named_function_values(self) -> List[Tuple[str, Any]]:
         """(name, function_definition node) for every function literal bound to a name.
 

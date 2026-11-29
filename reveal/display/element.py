@@ -5,9 +5,10 @@ import difflib
 import shlex
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Optional, cast
+from typing import TYPE_CHECKING, Dict, Optional, Tuple, cast
 
 from reveal.base import FileAnalyzer
+from reveal.core.treesitter_compat import _zero_arg
 from reveal.element_resolve import (
     TYPE_TIER, Resolution, ambiguity_note, describe_candidates, resolve_bare_name, resolve_path,
     resolve_scope_qualified,
@@ -674,8 +675,16 @@ def _extract_hierarchical_element(analyzer, element: str):
     return _element_from_resolution(analyzer, resolution, element)
 
 
+def _node_key(node) -> Tuple[str, int, int]:
+    """A node's identity across accesses (the binding builds a new object per access, BACK-1880)."""
+    return (_zero_arg(node, 'kind'), _zero_arg(node, 'start_byte'), _zero_arg(node, 'end_byte'))
+
+
 def _element_nodes(analyzer):
-    """Indexed extraction candidates, excluding references and unnamed wrappers."""
+    """Indexed extraction candidates, excluding references and unnamed wrappers, then the
+    functions bound to a name (`const f = () => ...`, Lua `local f = function`), which no named
+    kind lists, so a line or ordinal finds them as it finds a declaration (BACK-2841)."""
+    seen = set()
     for node_type in ALL_ELEMENT_NODE_TYPES:
         for node in analyzer._find_definitions(node_type):
             # These newly supported kinds can also wrap non-functions (Zig
@@ -683,7 +692,26 @@ def _element_nodes(analyzer):
             if node_type in ('Decl', 'function_signature', 'constructor_definition',
                              'method', 'singleton_method') and not analyzer._get_node_name(node):
                 continue
+            seen.add(_node_key(node))
             yield node
+    for _name, node in getattr(analyzer, '_function_value_nodes', list)():
+        if _node_key(node) not in seen:
+            seen.add(_node_key(node))
+            yield node
+
+
+def _bound_names(analyzer) -> Dict[Tuple[str, int, int], str]:
+    """The name each function value is bound to, by node key."""
+    return {_node_key(value): bound for bound, value in getattr(analyzer, '_function_value_nodes', list)()}
+
+
+def _element_name(analyzer, node, bound_names: Optional[Dict[Tuple[str, int, int], str]] = None) -> Optional[str]:
+    """An element node's name: its own, or for a function value the name it is bound to.
+    Pass `bound_names` (`_bound_names`) when naming many nodes of one file."""
+    name = analyzer._get_node_name(node)
+    if name:
+        return str(name)
+    return (bound_names if bound_names is not None else _bound_names(analyzer)).get(_node_key(node))
 
 
 def _extract_element_at_line(analyzer, target_line: int):
@@ -725,7 +753,7 @@ def _extract_element_at_line(analyzer, target_line: int):
     if best_match is None or best_span is None:
         return None
 
-    name = analyzer._get_node_name(best_match) or f"element@{target_line}"
+    name = _element_name(analyzer, best_match) or f"element@{target_line}"
     return {'name': name, **best_span}
 
 
@@ -955,14 +983,23 @@ def _build_element_from_item(analyzer, item: StructureItem, category: str, ordin
     }
 
 
+def _names_match(element_name: Optional[str], outline_name: str) -> bool:
+    """The outline lists `M.run`'s value as `run`; the binding name may carry its owner."""
+    if not element_name:
+        return False
+    return element_name == outline_name or element_name.endswith('.' + outline_name)
+
+
 def _span_for_item(analyzer, item, line_start):
     """The element span (`element_span`) of the structure item the outline lists at
     `line_start`, or None. The outline names the declaration line, so it is matched
     on `decl_line`: the span itself may start earlier, at the comment above."""
     name = item.get('name')
+    bound_names = _bound_names(analyzer)
     for node in _element_nodes(analyzer):
         span = analyzer.element_span(node)
-        if span['decl_line'] == line_start and (not name or analyzer._get_node_name(node) == name):
+        if span['decl_line'] == line_start and (
+                not name or _names_match(_element_name(analyzer, node, bound_names), name)):
             return span
     return None
 

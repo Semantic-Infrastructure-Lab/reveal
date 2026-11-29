@@ -1015,6 +1015,12 @@ class TreeSitterAnalyzer(FileAnalyzer):
         analyzers try `const f = () => {}` and class fields first (BACK-1280)."""
         return self._find_named_language_specific_function(name)
 
+    def _function_value_nodes(self) -> List[Tuple[str, Any]]:
+        """(name, node) for every function bound to a name rather than declared (`const f = () =>
+        ...`, Lua `local f = function`), which no named node kind lists. Element routes by line,
+        ordinal and --scope index them beside declarations (BACK-2841). Default: none."""
+        return []
+
     def _find_named_function_values(self, name: str) -> List[Any]:
         """Every function-as-value node named `name`, in tree order. Default:
         the single match above. JS-family analyzers override it so a

@@ -388,16 +388,17 @@ def test_zig_declaration_line_matches_named_function(runner):
 # Each file in core_tier/doc_reads holds a file-header comment, a blank line, then
 # `documented` under a two-line doc comment (plus an attribute/decorator/export
 # where the language has one): at the top level in doc.*, as the FIRST member of a
-# class or container body in member.* (C, Go and Lua have no such body). The read
+# class or container body in member.* (C, Go and Lua have no such body), and as a
+# function value bound to a name in value.* (doc.ts is one too). The read
 # starts at the doc comment, stops at the blank line, and reports the declaration
 # line the outline names separately as decl_line.
 
 DOC_READS_DIR = CORE_DIR / "doc_reads"
 DOC_READ_FILES = sorted(p.name for p in DOC_READS_DIR.glob("doc.*"))
 MEMBER_READ_FILES = sorted(p.name for p in DOC_READS_DIR.glob("member.*"))
-# Files whose by-line and ordinal routes still skip the element span: a JS/TS function value is not
-# an indexed element node (BACK-2841). Drop the entry when that task lands.
-ROUTE_GAPS = {"doc.ts": "BACK-2841"}
+# A function bound to a name (`const f = () => ...`, Lua `local f = function`): its read starts at the
+# binding, and the by-line, ordinal and --scope routes find it as they find a declaration (BACK-2841).
+VALUE_READ_FILES = sorted(p.name for p in DOC_READS_DIR.glob("value.*"))
 
 
 def _line_of(lines: list, needle: str) -> int:
@@ -429,7 +430,7 @@ def test_doc_read_fixture_covers_every_core_tier_language():
     assert {name.split(".", 1)[1] for name in MEMBER_READ_FILES} == set(EXTENSIONS.values()) - no_class_body
 
 
-@pytest.mark.parametrize("name", DOC_READ_FILES + MEMBER_READ_FILES)
+@pytest.mark.parametrize("name", DOC_READ_FILES + MEMBER_READ_FILES + VALUE_READ_FILES)
 def test_element_read_includes_leading_comment_block(runner, name):
     lines = (DOC_READS_DIR / name).read_text(encoding="utf-8").split("\n")
     first = _line_of(lines, "DOC1")
@@ -444,12 +445,12 @@ def test_element_read_includes_leading_comment_block(runner, name):
     assert f"{name}:{data['line_start']}-{data['line_end']} | documented" in text
     # Every route to the element returns the same unit: by line (on the comment or the
     # declaration) and, for a top-level function, by ordinal.
-    routes = [f":{first}", f":{decl}"] + (["@1"] if name.startswith("doc.") else [])
-    for route in () if name in ROUTE_GAPS else routes:
+    routes = [f":{first}", f":{decl}"] + (["@1"] if not name.startswith("member.") else [])
+    for route in routes:
         routed = runner.json(DOC_READS_DIR, [name, route])
         assert {k: routed[k] for k in ("line_start", "decl_line", "line_end", "content")} == {
             k: data[k] for k in ("line_start", "decl_line", "line_end", "content")}, route
     # `:N --scope` names the same unit, from a line on its doc comment or on its declaration.
-    for line in () if name in ROUTE_GAPS else (first, decl):
+    for line in (first, decl):
         innermost = runner.json(DOC_READS_DIR, [name, f":{line}", "--scope"])["findings"][-1]
         assert (innermost["line_start"], innermost["line_end"]) == (data["line_start"], data["line_end"]), line
