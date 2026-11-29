@@ -449,3 +449,7 @@ def test_element_read_includes_leading_comment_block(runner, name):
         routed = runner.json(DOC_READS_DIR, [name, route])
         assert {k: routed[k] for k in ("line_start", "decl_line", "line_end", "content")} == {
             k: data[k] for k in ("line_start", "decl_line", "line_end", "content")}, route
+    # `:N --scope` names the same unit, from a line on its doc comment or on its declaration.
+    for line in () if name in ROUTE_GAPS else (first, decl):
+        innermost = runner.json(DOC_READS_DIR, [name, f":{line}", "--scope"])["findings"][-1]
+        assert (innermost["line_start"], innermost["line_end"]) == (data["line_start"], data["line_end"]), line

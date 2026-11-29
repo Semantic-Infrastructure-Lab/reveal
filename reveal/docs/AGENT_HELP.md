@@ -732,7 +732,7 @@ reveal app.py :5 --scope
 #
 #     ▶ L5 is here
 ```
-Useful when a stack trace or grep result gives you a line number and you need to know what scope it's inside. `--format=json` adds a `condition` field per ancestor (the extracted `IF`/`ELIF`/`WHILE` condition text, `null` for `DEF`/`FOR`/`TRY`/`WITH`/etc.) — the same "what gates this line" question, machine-parseable.
+Useful when a stack trace or grep result gives you a line number and you need to know what scope it's inside. `--format=json` adds a `condition` field per ancestor (the extracted `IF`/`ELIF`/`WHILE` condition text, `null` for `DEF`/`FOR`/`TRY`/`WITH`/etc.) — the same "what gates this line" question, machine-parseable. A function or class entry spans the same unit `reveal FILE NAME` prints, from its doc comment or decorator, so a line on that comment is inside it.
 
 **`--varflow VAR` → read/write trace for a variable**
 ```bash

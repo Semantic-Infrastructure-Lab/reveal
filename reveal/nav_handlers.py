@@ -13,9 +13,10 @@ cli/adapters circular import at module-load time (see file_handler.py header).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, cast
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple, cast
 
 from .core import tree_root
+from .core.treesitter_compat import _zero_arg
 from reveal.utils.lines import split_lines
 from reveal.utils.path_utils import to_posix
 
@@ -569,11 +570,37 @@ def _single_line_ref(element: Optional[str], flag: str) -> int:
     return start
 
 
+def _element_units(analyzer) -> Dict[Tuple[str, int, int], Tuple[int, int]]:
+    """Each element node of the file, keyed by (kind, start byte, end byte), with its element span's
+    first line and the node's own first line. A node object is no key: the binding builds a new
+    one per access (BACK-1880)."""
+    from .display.element import _element_nodes  # noqa: I006
+    if not hasattr(analyzer, 'element_span'):
+        return {}
+    units = {}
+    for node in _element_nodes(analyzer):
+        key = (_zero_arg(node, 'kind'), _zero_arg(node, 'start_byte'), _zero_arg(node, 'end_byte'))
+        units[key] = (analyzer.element_span(node)['line_start'], _zero_arg(node, 'start_position').row + 1)
+    return units
+
+
 def _nav_scope(analyzer, element: str, as_json: bool) -> Optional[Dict[str, Any]]:
-    """Handle --scope: show lexical scope chain for a line reference."""
+    """Handle --scope: show lexical scope chain for a line reference.
+
+    A definition's entry spans its element unit, doc comment and decorators included, and a line
+    on that comment or decorator is inside the definition (COMMAND_MODEL rule 9, BACK-2836)."""
     from .adapters.ast.nav import scope_chain, render_scope_chain  # noqa: I006
     line_no = _single_line_ref(element, '--scope')
-    chain = scope_chain(tree_root(analyzer.tree), line_no, analyzer._get_node_text)
+    units = _element_units(analyzer)
+
+    def unit_start(node) -> Optional[int]:
+        unit = units.get((_zero_arg(node, 'kind'), _zero_arg(node, 'start_byte'), _zero_arg(node, 'end_byte')))
+        return unit[0] if unit else None
+
+    # A line on an attached comment sits before its definition's node: walk from the node's line.
+    attached = [own for first, own in units.values() if first <= line_no < own]
+    walk_line = min(attached) if attached else line_no
+    chain = scope_chain(tree_root(analyzer.tree), walk_line, analyzer._get_node_text, unit_start)
     if as_json:
         return _nav_json('scope', analyzer.path, element, line_no, line_no, chain)
     else:

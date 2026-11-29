@@ -264,11 +264,22 @@ def scope_chain(
     root_node: Any,
     line_no: int,
     get_text: Callable,
+    unit_start: Optional[Callable[[Any], Optional[int]]] = None,
 ) -> List[Dict[str, Any]]:
-    """Return the ancestor scope chain for a specific line (outermost first)."""
+    """Return the ancestor scope chain for a specific line (outermost first).
+
+    `unit_start(node)` is the first line of `node`'s element span when the node is an
+    element (its doc comment or decorator, COMMAND_MODEL rule 9), else None; a definition's
+    entry starts there, so `--scope` and the element read agree on the unit (BACK-2836).
+    """
     chain: List[Dict[str, Any]] = []
-    _find_ancestors(root_node, line_no, get_text, chain, depth=0)
+    _find_ancestors(root_node, line_no, get_text, chain, depth=0, unit_start=unit_start)
     return chain
+
+
+def _entry_start(node: Any, default: int, unit_start: Optional[Callable[[Any], Optional[int]]]) -> int:
+    start = unit_start(node) if unit_start is not None else None
+    return default if start is None else start
 
 
 def _dart_signature_for_body(body_node: Any) -> Any:
@@ -305,6 +316,7 @@ def _find_ancestors(
     get_text: Callable,
     chain: List[Dict[str, Any]],
     depth: int,
+    unit_start: Optional[Callable[[Any], Optional[int]]] = None,
 ) -> None:
     """Recursively find scope nodes that contain line_no."""
     start = _zero_arg(node, 'start_position').row + 1
@@ -331,7 +343,7 @@ def _find_ancestors(
                 'type': 'function_signature',
                 'keyword': KEYWORD_LABEL.get('function_signature', 'DEF'),
                 'label': _node_label(sig, get_text),
-                'line_start': _zero_arg(sig, 'start_position').row + 1,
+                'line_start': _entry_start(sig, _zero_arg(sig, 'start_position').row + 1, unit_start),
                 'line_end': end,
                 'depth': depth,
                 'condition': None,
@@ -352,7 +364,7 @@ def _find_ancestors(
             'type': _zero_arg(node, 'kind'),
             'keyword': scope_label(node, node_kind),
             'label': _node_label(node, get_text),
-            'line_start': catch_start,
+            'line_start': _entry_start(node, catch_start, unit_start),
             'line_end': end,
             'depth': depth,
             'condition': condition,
@@ -360,7 +372,7 @@ def _find_ancestors(
         depth += 1
 
     for child in _children(node):
-        _find_ancestors(child, line_no, get_text, chain, depth)
+        _find_ancestors(child, line_no, get_text, chain, depth, unit_start)
 
 
 # ---------------------------------------------------------------------------
