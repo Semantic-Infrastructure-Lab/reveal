@@ -51,14 +51,14 @@ def test_review_json_names_the_file_hotspots_lost(tmp_path, stats_loses_one_file
     report = json.loads(out)
     lost, = [w for w in report['meta']['warnings'] if w.get('type') == 'analysis_failed']
     assert lost['count'] == 1 and lost['files'] == [LOST]
-    assert lost['message'].startswith('hotspots: 1 file(s) failed analysis')
+    assert lost['message'].startswith('hotspots: 1 file(s) could not be analyzed completely')
     assert LOST not in {h.get('file') for h in report['sections']['hotspots']}
 
 
 def test_review_text_names_the_file_hotspots_lost(tmp_path, stats_loses_one_file):
     _, out = _review(_tree(tmp_path), 'text')
     assert 'Caveats:' in out
-    assert f'hotspots: 1 file(s) failed analysis and are not counted: {LOST}' in out
+    assert f'hotspots: 1 file(s) could not be analyzed completely (BrokenProcessPool) -- they are not counted: {LOST}' in out
 
 
 def test_review_negative_control_no_failure_no_caveat(tmp_path):

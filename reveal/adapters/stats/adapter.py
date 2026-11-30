@@ -30,8 +30,8 @@ from ...utils.query_binding import (bound_constructor_params, boolean_value, giv
                                    unread_by_data_warning)
 from ...utils.gitignore import respect_gitignore_param
 from ...utils.time_window import bound_start, time_window_param
-from ...utils.path_utils import (TestLayout, failure_of, failure_records, provenance_for_display_path,
-                                 to_relative_display)
+from ...utils.path_utils import (TestLayout, analysis_skipped_warning, failure_of, failure_records,
+                                 provenance_for_display_path, to_relative_display)
 from ...utils.results import (PARSE_RECOVERED, AnalysisCompleteness, lost_evidence, ResultBuilder, note_truncation,
                               note_warning, result_execution_facts)
 from ...utils.validation import require_path_exists
@@ -735,21 +735,26 @@ class MetricsAdapter(ResourceAdapter):
         note_warning(result, cast(Optional[Dict[str, Any]], check_rules_failed_warning(
             [s['file'] for s in self._analysis_failures if s.get('check_rules_failed')],
             "their check-issue counts are lower bounds and quality scores may be optimistic")))
-        failures = sorted((f['path'], f['analysis_failed']) for f in self._analysis_failures if is_failure(f))
-        failed = [path for path, _ in failures]
-        if not failed:
-            return
-        shown = [to_relative_display(f, self.path) for f in failed[:5]]
-        more = f" and {len(failed) - len(shown)} more" if len(failed) > len(shown) else ''
-        meta = result.setdefault('meta', {})
-        meta.setdefault('warnings', []).append({
-            'type': 'analysis_failed',
-            'count': len(failed),
-            'files': shown,
-            'failures': failure_records(failures, self.path),
-            'message': (f"{len(failed)} file(s) failed analysis and are not counted: "
-                        f"{', '.join(shown)}{more}"),
-        })
+        note_warning(result, self._analysis_failed_warning())
+
+    def _analysis_failed_warning(self) -> Optional[Dict[str, Any]]:
+        """The one ``analysis_failed`` warning for files that failed analysis, a directory's or a single target's: it
+        names each file as the answer spells it and the class of its cause, and ``failures`` holds each reason with the
+        path respelled, never ``str(OSError)``'s absolute path (BACK-2249, BACK-2777). ``analysis_failure_text`` reads
+        it, so MCP and the Python API give a failed file in reveal's own words (D23, BACK-2831)."""
+        failures = [(f['path'], f['analysis_failed']) for f in self._analysis_failures if is_failure(f)]
+        return cast(Optional[Dict[str, Any]],
+                    analysis_skipped_warning(failures, self.path, consequence='they are not counted'))
+
+    def _failed_file(self, file_stats: Dict[str, Any], result: Dict[str, Any], label: str = '') -> Dict[str, Any]:
+        """*result* for a target file that failed analysis: its ``error`` names the reason with the path as the answer
+        spells it, and it carries the ``analysis_failed`` warning a directory scan gives the same file."""
+        self._record_analysis_results([file_stats])
+        warning = self._analysis_failed_warning()
+        reason = warning['failures'][0].get('reason', '') if warning else file_stats['analysis_failed']
+        result['error'] = f"{label}analysis failed: {reason}"
+        note_warning(result, warning)
+        return result
 
     def _disclose_exclusions(self, result: dict) -> None:
         """Keep the unsupported population in numeric summaries and composed warnings."""
@@ -909,9 +914,8 @@ class MetricsAdapter(ResourceAdapter):
             )
         )
         if is_failure(file_stats):
-            return dict(ResultBuilder.create_error(
-                result_type='stats_file', source=self.path,
-                error=f"analysis failed: {file_stats['analysis_failed']}"))  # type: ignore[index]
+            return self._failed_file(cast(Dict[str, Any], file_stats),
+                                     dict(ResultBuilder.create_error(result_type='stats_file', source=self.path, error='')))
         kept = self._filter_analyzed([file_stats] if file_stats else [])
         result = aggregate_stats(kept, self.path)
         self._record_analysis_results([file_stats])
@@ -1022,7 +1026,7 @@ class MetricsAdapter(ResourceAdapter):
             )
         )
         if is_failure(file_stats):
-            return {'error': f"{element_name}: analysis failed: {file_stats['analysis_failed']}"}  # type: ignore[index]
+            return self._failed_file(cast(Dict[str, Any], file_stats), {}, f'{element_name}: ')
         self._record_analysis_results([file_stats])
         if file_stats:
             self._disclose_failures(file_stats)

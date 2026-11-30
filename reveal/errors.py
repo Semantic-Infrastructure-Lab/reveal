@@ -84,6 +84,12 @@ class ConfigLoadError(RuntimeError):
     cannot be complete, exit 3 (COMMAND_MODEL "Configuration failures", BACK-2677)."""
 
 
+class InputParseError(ValueError):
+    """A file the caller named could not be parsed. The message is reveal's own sentence: it names the file as the caller
+    spelled it and where parsing stopped, never an exception class. Public on every transport (D23, BACK-2831); a bare
+    ValueError stays masked on MCP (BACK-1992). A ValueError, so callers that caught the old one still do."""
+
+
 class AnalysisFailedError(RuntimeError):
     """A required analysis or output failed (the CLI's exit 3, D6) and nothing raised a cause of its own, for a caller
     that receives answers instead of an exit code (the Python API's noun form, BACK-2717). ``result`` is the answer

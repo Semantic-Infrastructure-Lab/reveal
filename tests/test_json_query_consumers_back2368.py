@@ -73,9 +73,9 @@ mcp_server.main()
         path.write_text('{PRIVATE_QUERY_PARSE', encoding='utf-8')
         failure = await request('?limit=-1')
         assert failure.is_error
-        assert 'Internal error executing tool reveal_query' in _text(failure)
-        assert not any(s in _text(failure) for s in (
-            'PRIVATE_QUERY_PARSE', 'query.json', 'not valid JSON', 'non-negative'))
+        # The source failure precedes the control's, and a named file's parse failure is public (D23, BACK-2831).
+        assert 'query.json is not valid JSON' in _text(failure), _text(failure)
+        assert not any(s in _text(failure) for s in ('PRIVATE_QUERY_PARSE', 'non-negative', 'Internal error'))
         path.write_text('{"items":[{"n":9}]}', encoding='utf-8')
         repaired = await request('/items?limit=1')
         assert not repaired.is_error and '9' in _text(repaired)

@@ -38,7 +38,8 @@ def test_directory_scan_discloses_the_failed_file(tmp_path, broken_on_bad_py, ca
     warning, = [w for w in result['meta']['warnings'] if w['type'] == 'analysis_failed']
     assert warning['count'] == 1 and warning['files'] == ['bad.py']
     StatsRenderer.render_structure(result, 'text')
-    assert '⚠ 1 file(s) failed analysis and are not counted: bad.py' in capsys.readouterr().out
+    assert '⚠ 1 file(s) could not be analyzed completely (RuntimeError) -- they are not counted: bad.py' \
+        in capsys.readouterr().out
 
 
 def test_clean_scan_has_no_failure_warning(tmp_path):
@@ -59,7 +60,9 @@ def test_single_file_failure_is_a_failed_result(tmp_path, broken_on_bad_py):
 def test_element_failure_is_a_failed_result(tmp_path, broken_on_bad_py):
     (tmp_path / 'bad.py').write_text('def g():\n    return 2\n', encoding='utf-8')
     result = StatsAdapter(str(tmp_path)).get_element('bad.py')
-    assert result == {'error': 'bad.py: analysis failed: RuntimeError: analyzer bug'}
+    assert result['error'] == 'bad.py: analysis failed: RuntimeError: analyzer bug'
+    warning, = result['meta']['warnings']  # the directory scan's disclosure for the same file (BACK-2831)
+    assert warning['type'] == 'analysis_failed' and warning['files'] == ['bad.py']
 
 
 def test_malformed_quality_config_is_named(tmp_path, caplog):

@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 from typing import Any, List, Optional, Tuple, cast
 
-from ...errors import RequestValidationError
+from ...errors import InputParseError, RequestValidationError
 
 
 def parse_path(path: str) -> Tuple[Path, List[str | int], Optional[Tuple[Optional[int], Optional[int]]]]:
@@ -109,7 +109,7 @@ def load_json(file_path: Path) -> Any:
 
     Raises:
         FileNotFoundError: If file doesn't exist
-        ValueError: If file is not valid JSON
+        InputParseError: If file is not valid JSON (reveal's own sentence, public on MCP: D23)
     """
     if not file_path.exists():
         raise FileNotFoundError(f"JSON file not found: {file_path}")
@@ -137,12 +137,12 @@ def load_json(file_path: Path) -> Any:
 
         if file_ext in file_type_hints:
             file_type, description = file_type_hints[file_ext]
-            raise ValueError(
+            raise InputParseError(
                 f"{file_path.name} is {description}, not JSON.\n"
                 f"Suggestion: Use 'reveal {file_path}' instead of 'reveal json://{file_path}'"
             ) from e
         else:
-            raise ValueError(
+            raise InputParseError(
                 f"{file_path.name} is not valid JSON.\n"
                 f"Parse error at line {e.lineno}, column {e.colno}: {e.msg}\n"
                 f"Suggestion: Check file format or use 'reveal {file_path}' for structure analysis"

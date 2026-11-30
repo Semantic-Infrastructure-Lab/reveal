@@ -145,9 +145,9 @@ mcp_server.main()
         path.write_text('{PRIVATE_JSON_PARSE', encoding='utf-8')
         malformed = await request()
         assert malformed.is_error, _text(malformed)
-        masked = _text(malformed)
-        assert 'Internal error executing tool reveal_query' in masked
-        assert not any(detail in masked for detail in ('PRIVATE_JSON_PARSE', 'not valid JSON', 'Parse error', 'root.json'))
+        authored = _text(malformed)  # a named file's parse failure is public in reveal's words (D23, BACK-2831)
+        assert 'Internal error' not in authored and 'root.json is not valid JSON' in authored, authored
+        assert 'PRIVATE_JSON_PARSE' not in authored and 'ValueError' not in authored
         path.write_text('{"answer":43}', encoding='utf-8')
         repaired = await request()
         assert not repaired.is_error and '43' in _text(repaired)

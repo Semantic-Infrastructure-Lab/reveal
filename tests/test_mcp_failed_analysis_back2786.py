@@ -8,9 +8,9 @@ raises for the same answer (``results.analysis_failure_text``), and in JSON mode
 (COMMAND_MODEL "Transports").
 
 Called through the registered tool functions (what a client reaches, ``_raise_if_tool_failure`` included). Controls:
-the path read keeps its own public text (``reveal_structure``, the parser's reason, BACK-2762); a failure with no
-authored ``analysis_failed`` message stays masked (``json://`` of a malformed file, ``metrics`` of one file, whose
-``error`` embeds the parser's text: ruling 3a leaves those masks unchanged); a clean request answers.
+the path read keeps its own public text (``reveal_structure``, the parser's reason, BACK-2762); a clean request
+answers. Ruling 3a kept ``json://`` of a malformed file and ``metrics`` of one file masked; D23 made them public
+(BACK-2831, which holds the masked-crash control).
 """
 import json
 import os
@@ -114,8 +114,11 @@ def test_the_path_read_keeps_its_own_public_text(fx, tool, arguments):
 
 
 @pytest.mark.parametrize('args', [['json://broken.json'], ['metrics', 'bad.xml']], ids=['json-malformed', 'metrics-file'])
-def test_a_failure_with_no_authored_analysis_message_stays_masked(fx, args):
-    assert _tool_error('reveal_run', args=args).endswith('Internal error executing tool reveal_run')
+def test_a_parse_failure_of_a_named_file_is_public_since_d23(fx, args):
+    # Ruling 3a masked these; D23 (BACK-2831) makes a named file's parse failure public in reveal's words. The control
+    # that an unauthored failure stays masked is test_mcp_parse_failure_public_back2831.py's bare-ValueError case.
+    text = _tool_error('reveal_run', args=args)
+    assert text.startswith(PREFIX) and 'Internal error' not in text, text
 
 
 def test_a_clean_request_answers(fx):

@@ -52,7 +52,8 @@ from .cli.defaults import _default_args
 from .cli.global_flags import apply_global_flags
 from .utils.path_utils import failure_of
 from .utils.results import NavSourceFailure
-from .errors import ConfigLoadError, ConfigValidationError, NavRequestValidationError, TestLayoutValidationError
+from .errors import (ConfigLoadError, ConfigValidationError, InputParseError, NavRequestValidationError,
+                     TestLayoutValidationError)
 
 # All reveal-mcp tools are read-only (no writes, no side effects) and
 # idempotent (same args -> same result, modulo underlying files changing).
@@ -251,7 +252,8 @@ def _raised_failure(captured: _Captured) -> str | None:
         return None
     from .cli.invocation import RetiredSpellingError
     return _tool_failure(str(exc), public=isinstance(exc, (OSError, NavRequestValidationError, TestLayoutValidationError,
-                                                          ConfigValidationError, ConfigLoadError, RetiredSpellingError)),
+                                                          ConfigValidationError, ConfigLoadError, InputParseError,
+                                                          RetiredSpellingError)),
                          exception=exc)
 
 
@@ -317,7 +319,8 @@ def _declared_failure(answer) -> str | None:
             # The owner's own line for a file it could not read ("Error: cannot read F: Permission denied"), as the
             # CLI prints it; str(OSError) is a Python spelling with the path in it (BACK-2249).
             return _tool_failure(answer.public_diagnostic, exception=exc)
-        return _tool_failure(str(exc), public=isinstance(exc, (OSError, ConfigLoadError)), exception=exc)
+        # A parse failure of a file the caller named is reveal's own sentence, public (D23, BACK-2831).
+        return _tool_failure(str(exc), public=isinstance(exc, (OSError, ConfigLoadError, InputParseError)), exception=exc)
     if answer.public_diagnostic is not None:
         return _tool_failure(answer.public_diagnostic)
     authored = analysis_failure_text(answer.result) if execution_exit_code(facts) == 3 else None
