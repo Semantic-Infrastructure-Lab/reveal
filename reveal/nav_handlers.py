@@ -586,7 +586,7 @@ def _nav_scope(analyzer, element: str, as_json: bool) -> Optional[Dict[str, Any]
 
     A definition's entry spans its element unit, doc comment and decorators included, and a line
     on that comment or decorator is inside the definition (COMMAND_MODEL rule 9, BACK-2836)."""
-    from .adapters.ast.nav import scope_chain, render_scope_chain  # noqa: I006
+    from .adapters.ast.nav import scope_chain  # noqa: I006
     line_no = _single_line_ref(element, '--scope')
     units = _element_units(analyzer)
 
@@ -599,12 +599,28 @@ def _nav_scope(analyzer, element: str, as_json: bool) -> Optional[Dict[str, Any]
     attached = [own for first, own in units.values() if first <= line_no < own]
     walk_line = min(attached) if attached else line_no
     chain = scope_chain(tree_root(analyzer.tree), walk_line, analyzer._get_node_text, unit_start)
+    return _scope_answer(analyzer, element, line_no, chain, as_json)
+
+
+def _nav_markdown_scope(analyzer, element: str, as_json: bool) -> Optional[Dict[str, Any]]:
+    """Handle --scope on markdown: the sections enclosing a line, outermost first, each with its
+    heading path, and the command that reads the innermost one (BACK-2839). Line -> enclosing unit
+    -> read that unit is the same move as for code; a section's heading is its scope."""
+    line_no = _single_line_ref(element, '--scope')
+    chain = analyzer.section_scope(line_no)
+    read = f"reveal {to_posix(analyzer.path)} {chain[-1]['address']}" if chain else ''
+    return _scope_answer(analyzer, element, line_no, chain, as_json, read)
+
+
+def _scope_answer(analyzer, element: str, line_no: int, chain: List[Dict[str, Any]], as_json: bool,
+                  read_command: str = '') -> Optional[Dict[str, Any]]:
+    """A --scope chain as the JSON answer, or printed as text with the line it was asked about."""
+    from .adapters.ast.nav import render_scope_chain  # noqa: I006
     if as_json:
         return _nav_json('scope', analyzer.path, element, line_no, line_no, chain)
-    else:
-        content_lines = split_lines(analyzer.content)
-        line_text = content_lines[line_no - 1].strip() if 0 < line_no <= len(content_lines) else ''
-        print(render_scope_chain(line_no, chain, line_text))
+    content_lines = split_lines(analyzer.content)
+    line_text = content_lines[line_no - 1].strip() if 0 < line_no <= len(content_lines) else ''
+    print(render_scope_chain(line_no, chain, line_text, read_command))
     return None
 
 

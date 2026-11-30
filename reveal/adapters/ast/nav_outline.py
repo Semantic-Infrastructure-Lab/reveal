@@ -397,8 +397,10 @@ def render_outline(
     return '\n'.join(lines)
 
 
-def render_scope_chain(line_no: int, chain: List[Dict[str, Any]], line_text: str = '') -> str:
-    """Render a scope_chain result as text."""
+def render_scope_chain(line_no: int, chain: List[Dict[str, Any]], line_text: str = '',
+                       read_command: str = '') -> str:
+    """Render a scope_chain result as text. *read_command* names the command that reads
+    the innermost unit when its label alone does not (a repeated markdown heading, BACK-2839)."""
     if not chain:
         suffix = f': {line_text}' if line_text else ' is at module/function top level (no enclosing scope blocks)'
         return f'▶ L{line_no}{suffix}'
@@ -432,6 +434,8 @@ def render_scope_chain(line_no: int, chain: List[Dict[str, Any]], line_text: str
         lines.append(f'{indent}▶ L{line_no}: {line_text}')
     else:
         lines.append(f'{indent}▶ L{line_no} is here')
+    if read_command:
+        lines.extend(['', f'Read the section: {read_command}'])
     return '\n'.join(lines)
 
 

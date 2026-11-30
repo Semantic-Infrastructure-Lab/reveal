@@ -1237,35 +1237,41 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
         win over the line / ordinal reading of the same text."""
         return bool(self._find_heading_match(name)[0])
 
-    def _heading_paths(self) -> Dict[int, Tuple[str, ...]]:
-        """Each heading's line mapped to its raw titles from the outermost
-        enclosing heading down to itself: where the section sits in the outline
-        (BACK-2838). Built from the one heading index."""
-        cached: Optional[Dict[int, Tuple[str, ...]]] = getattr(self, '_heading_paths_cache', None)
+    def _heading_ancestry(self) -> Dict[int, Tuple[Tuple[int, int, str], ...]]:
+        """Each heading's line mapped to the ``(line, level, title)`` of every
+        heading enclosing it, outermost first, ending with itself: where the
+        section sits in the outline (BACK-2838). The one nesting rule; built
+        from the one heading index."""
+        cached: Optional[Dict[int, Tuple[Tuple[int, int, str], ...]]] = getattr(
+            self, '_heading_ancestry_cache', None)
         if cached is not None:
             return cached
-        paths: Dict[int, Tuple[str, ...]] = {}
-        enclosing: List[Tuple[int, str]] = []
-        for line, level, title in self._heading_index():
-            while enclosing and enclosing[-1][0] >= level:
+        ancestry: Dict[int, Tuple[Tuple[int, int, str], ...]] = {}
+        enclosing: List[Tuple[int, int, str]] = []
+        for heading in self._heading_index():
+            while enclosing and enclosing[-1][1] >= heading[1]:
                 enclosing.pop()
-            enclosing.append((level, title))
-            paths[line] = tuple(t for _, t in enclosing)
-        self._heading_paths_cache: Dict[int, Tuple[str, ...]] = paths
-        return paths
+            enclosing.append(heading)
+            ancestry[heading[0]] = tuple(enclosing)
+        self._heading_ancestry_cache: Dict[int, Tuple[Tuple[int, int, str], ...]] = ancestry
+        return ancestry
+
+    def _path_titles(self, line: int) -> Tuple[str, ...]:
+        """The raw titles along the ancestry of the heading on *line*."""
+        return tuple(title for _, _, title in self._heading_ancestry().get(line, ()))
 
     def heading_path(self, line: int) -> str:
         """The display path of the heading on *line*: ``Guide::Upgrade::Notes``."""
         return HEADING_PATH_SEPARATOR.join(
-            self._strip_inline_formatting(t) for t in self._heading_paths().get(line, ()))
+            self._strip_inline_formatting(t) for t in self._path_titles(line))
 
     def _heading_path_keys(self) -> Dict[int, Tuple[str, ...]]:
-        """`_heading_paths` in compared form (`_heading_key` per title), computed
-        once: a path selector and the duplicate note read it per heading."""
+        """Each heading's path in compared form (`_heading_key` per title), computed
+        once: a path selector and the section addresses read it per heading."""
         cached: Optional[Dict[int, Tuple[str, ...]]] = getattr(self, '_heading_path_keys_cache', None)
         if cached is None:
-            cached = {line: tuple(self._heading_key(t) for t in titles)
-                      for line, titles in self._heading_paths().items()}
+            cached = {line: tuple(self._heading_key(t) for _, _, t in chain)
+                      for line, chain in self._heading_ancestry().items()}
             self._heading_path_keys_cache: Dict[int, Tuple[str, ...]] = cached
         return cached
 
@@ -1326,27 +1332,35 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
                 'line_end': end_line, 'source': '\n'.join(self.lines[start_line - 1:end_line])}
 
     def _path_address(self, line: int) -> Optional[str]:
-        """The shortest path selector (``Upgrade::Notes``) that reads the heading
-        on *line* and no other, or None when no suffix of its path is unique: two
-        copies under the same parents, or a title the selector cannot spell (one
-        containing ``::`` or ``|``)."""
-        shown = [self._strip_inline_formatting(t) for t in self._heading_paths().get(line, ())]
+        """The shortest selector that reads the heading on *line* and no other:
+        its bare title when no other heading has it, else the shortest unique
+        path (``Upgrade::Notes``). None when neither exists: two copies under the
+        same parents, or a title the selector cannot spell (one containing ``|``,
+        or ``::`` above the last part)."""
+        shown = [self._strip_inline_formatting(t) for t in self._path_titles(line)]
+        keys = self._heading_path_keys()[line]
+        title_keys = [k[-1] for k in self._heading_path_keys().values()]
+        # An exact full heading is matched first, so a unique title reads its section.
+        if '|' not in shown[-1] and title_keys.count(keys[-1]) == 1 \
+                and self._heading_key(shown[-1]) == keys[-1]:
+            return shown[-1]
         if any(HEADING_PATH_SEPARATOR in t or '|' in t for t in shown):
             return None
-        path_keys = self._heading_path_keys()
-        keys = path_keys[line]
-        title_keys = {k[-1] for k in path_keys.values()}
-        for depth in range(2, len(keys) + 1):
-            selector = HEADING_PATH_SEPARATOR.join(shown[-depth:])
-            # The matcher tries the whole selector as one heading first, then its
-            # parts: the selector reads this heading alone only when no heading
-            # equals it and exactly one path ends with its parts.
-            if self._heading_key(selector) in title_keys or tuple(
-                    self._heading_key(p) for p in shown[-depth:]) != keys[-depth:]:
-                continue
-            if sum(1 for k in path_keys.values() if k[-depth:] == keys[-depth:]) == 1:
-                return selector
-        return None
+        return next((selector for depth in range(2, len(keys) + 1)
+                     if (selector := self._unique_suffix(shown, keys, depth, title_keys))), None)
+
+    def _unique_suffix(self, shown: List[str], keys: Tuple[str, ...], depth: int,
+                       title_keys: List[str]) -> Optional[str]:
+        """The last *depth* titles joined as a selector when it reads that heading
+        alone, else None. The matcher tries the whole selector as one heading
+        first, then its parts: so no heading may equal it, its parts must compare
+        as the path does, and exactly one path may end with them."""
+        selector = HEADING_PATH_SEPARATOR.join(shown[-depth:])
+        if self._heading_key(selector) in title_keys or tuple(
+                self._heading_key(p) for p in shown[-depth:]) != keys[-depth:]:
+            return None
+        matching = sum(1 for k in self._heading_path_keys().values() if k[-depth:] == keys[-depth:])
+        return selector if matching == 1 else None
 
     def _is_label_only(self, start_line: int, end_line: int) -> bool:
         """True when the section has no body: nothing but blank lines (or a
@@ -1360,16 +1374,38 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
         each copy with an address that reads it alone, so the ones not returned
         stay reachable (BACK-1400): its shortest unique heading path, as code
         names a method ``A.run`` (BACK-2838), else its `:N-M` range."""
-        candidates = []
-        for sl, hl in exact_matches:
-            el = self._section_end(sl, hl)
-            path_address = self._path_address(sl)
-            candidates.append({
-                'name': path_address or name, 'heading_path': self.heading_path(sl),
-                'line_start': sl, 'line_end': el,
-                'address': shlex.quote(path_address) if path_address else f':{sl}-{el}',
-                'selected': sl == selected})
-        return candidates
+        return [{'name': self._path_address(sl) or name, 'heading_path': self.heading_path(sl),
+                 'line_start': sl, 'line_end': self._section_end(sl, hl),
+                 'address': self.section_address(sl, hl), 'selected': sl == selected}
+                for sl, hl in exact_matches]
+
+    def section_address(self, line: int, level: int) -> str:
+        """The command-line argument that reads the section headed on *line*
+        alone: its shortest unique selector, shell-quoted, else ``:N-M``."""
+        selector = self._path_address(line)
+        return shlex.quote(selector) if selector else f':{line}-{self._section_end(line, level)}'
+
+    def section_scope(self, line_no: int) -> List[Dict[str, Any]]:
+        """The sections enclosing *line_no*, outermost first, as ``:N --scope``
+        reports a code scope chain: a heading's section is its scope (BACK-2839).
+        Each entry carries its heading path and the address that reads it; empty
+        above the first heading and past the end."""
+        if not 0 < line_no <= len(self.lines):
+            return []
+        containing = None
+        for heading_line, _, _ in self._heading_index():
+            if heading_line > line_no:
+                break
+            containing = heading_line
+        if containing is None:
+            return []
+        return [
+            {'type': 'section', 'keyword': f'H{level}', 'label': self._strip_inline_formatting(title),
+             'line_start': line, 'line_end': self._section_end(line, level), 'depth': depth,
+             'condition': None, 'heading_path': self.heading_path(line),
+             'address': self.section_address(line, level)}
+            for depth, (line, level, title) in enumerate(self._heading_ancestry()[containing])
+        ]
 
     def _sections_result(self, name: str, sections: List[Dict[str, Any]]) -> Dict[str, Any]:
         """Result for one or more sections, each with its own span.

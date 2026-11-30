@@ -34,7 +34,7 @@ element read is the whole unit: the comment block directly above a declaration (
 a Rust attribute, a Python `#` block) is part of it, `line_start` names its first line, and the
 new `decl_line` names the declaration the outline points at (BACK-2836). A markdown section read
 likewise names its place: the header and JSON `heading_path` give `Guide::Upgrade::Notes`, and
-that path selects it (BACK-2838). Apart from those, the changes below leave their text output
+that path selects it (BACK-2838); `:N --scope` names the sections enclosing a line (BACK-2839). Apart from those, the changes below leave their text output
 alone; their `--format json` gains the same envelope every other answer carries, by addition
 (BACK-2601).
 

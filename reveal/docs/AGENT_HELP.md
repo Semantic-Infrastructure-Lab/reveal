@@ -732,7 +732,7 @@ reveal app.py :5 --scope
 #
 #     ▶ L5 is here
 ```
-Useful when a stack trace or grep result gives you a line number and you need to know what scope it's inside. `--format=json` adds a `condition` field per ancestor (the extracted `IF`/`ELIF`/`WHILE` condition text, `null` for `DEF`/`FOR`/`TRY`/`WITH`/etc.) — the same "what gates this line" question, machine-parseable. A function or class entry spans the same unit `reveal FILE NAME` prints, from its doc comment or decorator, so a line on that comment is inside it.
+Useful when a stack trace or grep result gives you a line number and you need to know what scope it's inside. `--format=json` adds a `condition` field per ancestor (the extracted `IF`/`ELIF`/`WHILE` condition text, `null` for `DEF`/`FOR`/`TRY`/`WITH`/etc.) — the same "what gates this line" question, machine-parseable. A function or class entry spans the same unit `reveal FILE NAME` prints, from its doc comment or decorator, so a line on that comment is inside it. On markdown the scopes are the enclosing sections (`H2  L9→L18  Upgrade`), JSON adds each one's `heading_path` and `address`, and text ends with the command that reads the innermost one (`Read the section: reveal doc.md Upgrade::Notes`).
 
 **`--varflow VAR` → read/write trace for a variable**
 ```bash

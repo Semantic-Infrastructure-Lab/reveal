@@ -97,6 +97,7 @@ from .nav_handlers import (  # noqa: F401
     _nav_keys,
     _nav_boundary,
     _nav_scope,
+    _nav_markdown_scope,
     _nav_around,
     ELEMENT_HANDLERS,
 )
@@ -296,9 +297,14 @@ def _dispatch_nav(analyzer, element: str, output_format: str, args, request=None
         raise NavRequestValidationError(
             f'element views need a code file tree-sitter can parse; {to_posix(analyzer.path)} is not one. '
             f'Use `reveal {to_posix(analyzer.path)}` to inspect its structure.')
-    _note_untested_tier(analyzer)
-
+    from .display.element import _is_markdown  # noqa: I006
     as_json = output_format == 'json'
+    # A markdown section chain is document structure the analyzer owns and the core-tier
+    # fixtures pin, not code navigation: no untested-tier warning (BACK-2839).
+    if request.operation == 'scope' and _is_markdown(analyzer):
+        _answer_nav(_nav_markdown_scope(analyzer, element, as_json), answer_consumer)
+        return
+    _note_untested_tier(analyzer)
 
     # --scope and --around operate on a line reference, not a func node.
     if request.operation == 'scope':

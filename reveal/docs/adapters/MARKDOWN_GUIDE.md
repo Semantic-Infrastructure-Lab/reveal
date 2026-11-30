@@ -902,6 +902,22 @@ Every section read names where the section sits: the text header is its heading
 path (`doc.md:11-13 | Guide::Upgrade::Notes`) and `--format json` carries it as
 `heading_path`, whichever route found the section (name, path, `:N`).
 
+**A line number to its section**: `:N --scope` lists the sections enclosing line N,
+outermost first, and ends with the command that reads the innermost one, as it
+names the enclosing function for code. JSON gives each section's `heading_path`
+and `address`:
+
+```bash
+reveal doc.md :17 --scope
+# H1      L1→L35          Guide
+#   H2      L9→L18          Upgrade
+#     H3      L11→L18         Notes
+#
+#       ▶ L17: upgrade notes
+#
+# Read the section: reveal doc.md Upgrade::Notes
+```
+
 A name that matches nothing exits 2 with a "Did you mean" from the file's
 headings and the first few heading names.
 
