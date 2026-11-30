@@ -404,9 +404,20 @@ class JSFunctionValueMixin(_Base):
         return binding
 
     def _extract_language_specific_functions(self) -> List[StructureItem]:
-        """Every function value, then any subclass's own."""
-        return [*(self._build_function_dict(value, name, []) for name, value in self._iter_function_values()),
+        """Every function value, then any subclass's own.
+
+        The outline row starts where the read's `decl_line` does: at the node
+        `_extraction_node` widens the value to (its binding, `export`), not at the
+        arrow, so `const f =\\n  () => 9` is listed at the `const` line (BACK-2842).
+        Metrics and calls still read the function literal itself."""
+        return [*(self._build_function_dict(value, name, [], decorated_node=self._outline_bounds(value))
+                  for name, value in self._iter_function_values()),
                 *super()._extract_language_specific_functions()]
+
+    def _outline_bounds(self, value):
+        """The node an outline row's line range starts at, or None when it is the value."""
+        bounds = self._extraction_node(value)
+        return None if _zero_arg(bounds, 'start_byte') == _zero_arg(value, 'start_byte') else bounds
 
     def _iter_function_values(self) -> Iterator[Tuple[str, Any]]:
         """(name, function node) for every JS-family function value, in shape
