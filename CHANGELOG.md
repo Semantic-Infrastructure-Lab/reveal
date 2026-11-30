@@ -157,6 +157,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 - `reveal --agent-help` and its full guide, `help://quick`, the recipes guide, the MCP instructions and tool descriptions, `--help`, the help pages and printed hints (next steps, overview's `next_steps`, breadcrumbs, cut hints) teach analysis nouns as subcommands and options as flags (`reveal calls src/ --callers NAME`; `reveal_run([...])` on MCP), not `calls://...?callers=`; `help://schemas/NAME` of an unknown name lists no retired scheme, and `help://python` names its removal (it said `Element 'python' not found`) (BACK-2713, BACK-2769, BACK-2804, BACK-2771).
 
+- `reveal-mcp` serves `help://agent`, the `--agent-help` screen, as a resource (BACK-1055).
+
 ### Fixed
 
 - `calls --callers` reports two callers that share a name in one file as two records: Go's `func NewCounterVec` and the method `Factory.NewCounterVec`, or Java/C# overloads and a Python function and a method of the same name, were merged into one record, so the second one's call sat under the first's definition line and call expression. A caller is now identified by file, name and definition line (`caller_def_line`); the walk rule's `once_per` reads `file_caller_definition` (BACK-2840).
@@ -191,6 +193,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 - Git targets that match nothing exit 2 naming what was searched: an element on a directory (it exited 3 with a pygit2 error), an unknown element or a line range (`--element L1-L5`) on history or diff, and a path no commit ever touched (`reveal git nosuch.py --view history` answered 0 commits). A deleted file keeps its history, and a filter matching no commit is still an empty answer, at exit 0 (BACK-2690, BACK-2616).
 
 - The docs, help and MCP server instructions no longer quote a token-savings figure (3.9-15x, and 10x to 100x on some adapter pages): it was measured on one old build of reveal's own code and did not reproduce. `help://benchmarks` now explains right-sized context and how to measure it on your own code (BACK-1618).
+
+- MCP gives a parse failure of a file you named in reveal's own words (`json://` of malformed JSON, `metrics FILE`) instead of "Internal error executing tool", and `metrics` of an unreadable file names the path as you typed it, not the absolute path, on the CLI, the API and MCP (BACK-2831, BACK-2777).
 
 ## [0.135.0] - 2026-11-18
 
