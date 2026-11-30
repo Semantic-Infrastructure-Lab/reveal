@@ -1124,6 +1124,20 @@ def _read_help_uri(uri: str) -> str:
 
 
 @mcp.resource(
+    'help://agent',
+    name='reveal_help_agent',
+    title='Reveal: Agent Orientation',
+    description=(
+        "The one-screen orientation for an AI agent: the ladder of commands, the shared options and the exit "
+        "codes, the same text as `reveal --agent-help`. Read it first."
+    ),
+    mime_type='text/plain',
+)
+def resource_help_agent() -> str:
+    return _read_help_uri('help://agent')
+
+
+@mcp.resource(
     'help://quick',
     name='reveal_help_quick',
     title='Reveal: Quick Reference',

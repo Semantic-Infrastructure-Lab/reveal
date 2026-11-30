@@ -314,11 +314,12 @@ displays the discovery warning while retaining its profiling exit behavior.
 
 Unlike Tools (model-decided actions), Resources are read-only, non-side-effecting
 reference data — an MCP host can load and cache them (`ttlMs`) instead of spending
-a tool call every time an agent needs to check valid syntax. All four mirror
+a tool call every time an agent needs to check valid syntax. All five mirror
 `reveal_query('help://...')` output, exposed via the protocol-native primitive too.
 
 | Resource URI | Content |
 |---|---|
+| `help://agent` | The one-screen agent orientation, the same text as `reveal --agent-help`: read it first |
 | `help://quick` | Router map of every adapter/task with a starter query |
 | `help://adapters` | Full adapter catalog — one-line syntax + example per scheme |
 | `help://rules` | Quality-check rule catalog (B/S/I/C/M categories) |

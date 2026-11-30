@@ -1033,8 +1033,8 @@ class TestMcpResourceRegistration(unittest.TestCase):
         """BACK-1055 H5: MCP serves the one generated orientation screen --agent-help and help://agent print, so an
         MCP client orients from the same text as a CLI agent and the two cannot drift."""
         import asyncio
+        from conftest import _run_reveal_direct
         from reveal.mcp_server import mcp
-        from reveal.cli.help_screen import render_agent_help
 
         async def listed_and_read():
             uris = {str(r.uri) for r in await mcp.list_resources()}
@@ -1042,7 +1042,10 @@ class TestMcpResourceRegistration(unittest.TestCase):
 
         uris, contents = asyncio.run(listed_and_read())
         self.assertIn('help://agent', uris)
-        self.assertEqual(contents[0].content.strip(), render_agent_help().strip())
+        cli = _run_reveal_direct('--agent-help')
+        self.assertEqual(cli.returncode, 0)
+        self.assertIn('Reveal ', cli.stdout)
+        self.assertEqual(contents[0].content.strip(), cli.stdout.strip())
 
     def test_read_template_resource_returns_content(self):
         import asyncio
