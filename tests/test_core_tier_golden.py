@@ -51,7 +51,7 @@ EXTENSIONS = {
 }
 
 DOC = "guide.md"
-DOC_SECTIONS = ["Setup", "Fixed", "2026", "Known gaps", "Order Service Guide"]
+DOC_SECTIONS = ["Setup", "Fixed", "Release 1.0::Fixed", "2026", "Known gaps", "Order Service Guide"]
 
 
 def _sample(lang: str) -> str:
@@ -454,3 +454,70 @@ def test_element_read_includes_leading_comment_block(runner, name):
     for line in (first, decl):
         innermost = runner.json(DOC_READS_DIR, [name, f":{line}", "--scope"])["findings"][-1]
         assert (innermost["line_start"], innermost["line_end"]) == (data["line_start"], data["line_end"]), line
+
+
+# A markdown section's place is part of the unit (BACK-2838): the read names its heading path,
+# `Parent::Child` selects it, and a repeated heading is addressed by that path, as `A.run` is in code.
+PATHS_DOC = "paths.md"
+
+
+def _paths_line(needle: str, nth: int = 1) -> int:
+    lines = (DOC_READS_DIR / PATHS_DOC).read_text(encoding="utf-8").split("\n")
+    return [i for i, line in enumerate(lines, 1) if line == needle][nth - 1]
+
+
+@pytest.mark.parametrize("selector, heading, nth, path", [
+    ("Upgrade::Notes", "### Notes", 2, "Guide::Upgrade::Notes"),
+    ("guide::upgrade::notes", "### Notes", 2, "Guide::Upgrade::Notes"),
+    ("Notes::Notes", "#### Notes", 1, "Guide::Upgrade::Notes::Notes"),
+    ("Guide::API::v2", "### v2", 1, "Guide::API::v2"),
+    # An exact full heading wins before the selector is split on '::'.
+    ("API::v2", "## API::v2", 1, "Guide::API::v2"),
+])
+def test_section_read_names_and_takes_its_heading_path(runner, selector, heading, nth, path):
+    data = runner.json(DOC_READS_DIR, [PATHS_DOC, selector])
+    assert data["line_start"] == _paths_line(heading, nth)
+    assert data["heading_path"] == path
+    assert "candidates" not in data, "a path that names one section is not ambiguous"
+    text = _text(runner, DOC_READS_DIR, [PATHS_DOC, selector])
+    assert f"{PATHS_DOC}:{data['line_start']}-{data['line_end']} | {path}\n" in text
+    # Every route to the section names the same place: by a line inside it.
+    routed = runner.json(DOC_READS_DIR, [PATHS_DOC, f":{data['line_start'] + 2}"])
+    assert (routed["line_start"], routed["line_end"], routed["heading_path"]) == (
+        data["line_start"], data["line_end"], path)
+
+
+def test_section_path_keeps_its_subsections(runner):
+    data = runner.json(DOC_READS_DIR, [PATHS_DOC, "Upgrade::Notes"])
+    assert "upgrade notes" in data["content"] and "deep notes" in data["content"]
+    assert "install notes" not in data["content"]
+
+
+def test_repeated_heading_is_addressed_by_its_shortest_unique_path(runner):
+    data = runner.json(DOC_READS_DIR, [PATHS_DOC, "Notes"])
+    assert [c["address"] for c in data["candidates"]] == [
+        "Install::Notes", "Upgrade::Notes", "Notes::Notes"]
+    assert [c["heading_path"] for c in data["candidates"]] == [
+        "Guide::Install::Notes", "Guide::Upgrade::Notes", "Guide::Upgrade::Notes::Notes"]
+    note = runner.run(DOC_READS_DIR, [PATHS_DOC, "Notes"]).stderr
+    assert f"reveal {PATHS_DOC} Install::Notes" in note
+    assert f"reveal {PATHS_DOC} Notes::Notes" in note
+    # Each address the note offers reads exactly that copy.
+    for candidate in data["candidates"]:
+        picked = runner.json(DOC_READS_DIR, [PATHS_DOC, candidate["address"]])
+        assert picked["line_start"] == candidate["line_start"], candidate["address"]
+        assert "candidates" not in picked
+
+
+def test_repeated_heading_with_one_path_falls_back_to_a_line_range(runner):
+    data = runner.json(DOC_READS_DIR, [PATHS_DOC, "FAQ"])
+    first, second = _paths_line("## FAQ", 1), _paths_line("## FAQ", 2)
+    assert [c["address"] for c in data["candidates"]] == [
+        f":{first}-{second - 1}", f":{second}-{_paths_line('second copy')}"]
+    assert [c["heading_path"] for c in data["candidates"]] == ["Guide::FAQ", "Guide::FAQ"]
+
+
+def test_heading_path_that_matches_nothing_is_not_found(runner):
+    result = runner.run(DOC_READS_DIR, [PATHS_DOC, "Install::Missing"])
+    assert result.returncode == 2
+    assert "Install::Missing" in result.stderr
