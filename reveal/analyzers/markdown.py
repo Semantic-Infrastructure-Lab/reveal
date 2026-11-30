@@ -2,6 +2,7 @@
 
 import html
 import re
+import shlex
 import yaml
 import logging
 from dataclasses import dataclass, field
@@ -33,6 +34,10 @@ _QUERY_MARKER_RE = re.compile(r'^#{1,6}[ \t]+')
 _INLINE_LINK_RE = re.compile(r'!?\[([^\]]*)\]\([^)]*\)')
 # Trailing `{#custom-id}` attribute.
 _HEADING_ID_RE = re.compile(r'[ \t]*\{#[^}]*\}[ \t]*$')
+# Joins a section's place in the outline, for display and as a selector
+# (`Upgrade::Notes`). Chosen from 162,611 real headings: 0.11% contain it, and
+# unlike ' > ' it has no shell meaning (BACK-2838).
+HEADING_PATH_SEPARATOR = '::'
 
 
 @dataclass
@@ -1227,22 +1232,68 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
         return [t for t in terms if t.strip()]
 
     def has_heading_named(self, name: str) -> bool:
-        """True when some heading equals *name* exactly. Lets a heading such as
-        ``## 2026`` or ``## Phase:1`` win over the line / ordinal reading of the
-        same text."""
+        """True when some heading equals *name* exactly, or *name* is a heading
+        path that names one. Lets a heading such as ``## 2026`` or ``## Phase:1``
+        win over the line / ordinal reading of the same text."""
         return bool(self._find_heading_match(name)[0])
 
+    def _heading_paths(self) -> Dict[int, Tuple[str, ...]]:
+        """Each heading's line mapped to its raw titles from the outermost
+        enclosing heading down to itself: where the section sits in the outline
+        (BACK-2838). Built from the one heading index."""
+        cached: Optional[Dict[int, Tuple[str, ...]]] = getattr(self, '_heading_paths_cache', None)
+        if cached is not None:
+            return cached
+        paths: Dict[int, Tuple[str, ...]] = {}
+        enclosing: List[Tuple[int, str]] = []
+        for line, level, title in self._heading_index():
+            while enclosing and enclosing[-1][0] >= level:
+                enclosing.pop()
+            enclosing.append((level, title))
+            paths[line] = tuple(t for _, t in enclosing)
+        self._heading_paths_cache: Dict[int, Tuple[str, ...]] = paths
+        return paths
+
+    def heading_path(self, line: int) -> str:
+        """The display path of the heading on *line*: ``Guide::Upgrade::Notes``."""
+        return HEADING_PATH_SEPARATOR.join(
+            self._strip_inline_formatting(t) for t in self._heading_paths().get(line, ()))
+
+    def _heading_path_keys(self) -> Dict[int, Tuple[str, ...]]:
+        """`_heading_paths` in compared form (`_heading_key` per title), computed
+        once: a path selector and the duplicate note read it per heading."""
+        cached: Optional[Dict[int, Tuple[str, ...]]] = getattr(self, '_heading_path_keys_cache', None)
+        if cached is None:
+            cached = {line: tuple(self._heading_key(t) for t in titles)
+                      for line, titles in self._heading_paths().items()}
+            self._heading_path_keys_cache: Dict[int, Tuple[str, ...]] = cached
+        return cached
+
+    def _path_matches(self, pattern: str) -> List[Tuple[int, int]]:
+        """``(line, level)`` of every heading whose path ends with the parts of
+        *pattern* split on ``::`` (``Upgrade::Notes``), each part compared as a
+        heading is. Empty unless *pattern* has at least two non-empty parts."""
+        parts = tuple(self._heading_key(p) for p in pattern.split(HEADING_PATH_SEPARATOR))
+        if len(parts) < 2 or not all(parts):
+            return []
+        path_keys = self._heading_path_keys()
+        return [(i, level) for i, level, _ in self._heading_index()
+                if path_keys[i][-len(parts):] == parts]
+
     def _find_heading_match(self, pattern: str):
-        """The one heading matcher: every heading equal to *pattern*, or else every
-        heading containing it.
+        """The one heading matcher: every heading equal to *pattern*; else every
+        heading whose path *pattern* names (``Parent::Child``); else every heading
+        containing it. An exact full heading is tried first, so a heading that
+        itself contains ``::`` stays reachable.
 
         Returns:
             ``(exact_matches, substring_matches)``: ``(line, level)`` of every
-            heading equal to *pattern*, and ``(line, level, title)`` of every
-            heading containing it. Substring matches only count when there is
-            no exact one.
+            heading equal to (or named by) *pattern*, and ``(line, level, title)``
+            of every heading containing it. Substring matches only count when
+            there is no exact one.
         """
-        key = self._heading_key(_QUERY_MARKER_RE.sub('', pattern.strip()))
+        pattern = _QUERY_MARKER_RE.sub('', pattern.strip())
+        key = self._heading_key(pattern)
         exact_matches: List[Tuple[int, int]] = []
         substring_matches: List[Tuple[int, int, str]] = []
         if not key:
@@ -1255,6 +1306,8 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
             elif key in title_key:
                 substring_matches.append((i, level, title))
 
+        if not exact_matches:
+            exact_matches = self._path_matches(pattern)
         return exact_matches, [] if exact_matches else substring_matches
 
     def _heading_title(self, line: int) -> str:
@@ -1266,10 +1319,34 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
 
     def _section(self, start_line: int, heading_level: int) -> Dict[str, Any]:
         """One section: the heading on *start_line* through the line before the
-        next heading at its level or above."""
+        next heading at its level or above, with the heading path that places it."""
         end_line = self._section_end(start_line, heading_level)
-        return {'heading': self._heading_title(start_line), 'line_start': start_line,
+        return {'heading': self._heading_title(start_line),
+                'heading_path': self.heading_path(start_line), 'line_start': start_line,
                 'line_end': end_line, 'source': '\n'.join(self.lines[start_line - 1:end_line])}
+
+    def _path_address(self, line: int) -> Optional[str]:
+        """The shortest path selector (``Upgrade::Notes``) that reads the heading
+        on *line* and no other, or None when no suffix of its path is unique: two
+        copies under the same parents, or a title the selector cannot spell (one
+        containing ``::`` or ``|``)."""
+        shown = [self._strip_inline_formatting(t) for t in self._heading_paths().get(line, ())]
+        if any(HEADING_PATH_SEPARATOR in t or '|' in t for t in shown):
+            return None
+        path_keys = self._heading_path_keys()
+        keys = path_keys[line]
+        title_keys = {k[-1] for k in path_keys.values()}
+        for depth in range(2, len(keys) + 1):
+            selector = HEADING_PATH_SEPARATOR.join(shown[-depth:])
+            # The matcher tries the whole selector as one heading first, then its
+            # parts: the selector reads this heading alone only when no heading
+            # equals it and exactly one path ends with its parts.
+            if self._heading_key(selector) in title_keys or tuple(
+                    self._heading_key(p) for p in shown[-depth:]) != keys[-depth:]:
+                continue
+            if sum(1 for k in path_keys.values() if k[-depth:] == keys[-depth:]) == 1:
+                return selector
+        return None
 
     def _is_label_only(self, start_line: int, end_line: int) -> bool:
         """True when the section has no body: nothing but blank lines (or a
@@ -1280,13 +1357,19 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
     def _duplicate_candidates(self, name: str, exact_matches: List[tuple],
                               selected: int) -> List[Dict[str, Any]]:
         """A repeated exact heading (every release's '### Fixed' in a changelog):
-        each copy with its `:N-M` address, so the ones not returned stay reachable
-        (BACK-1400)."""
-        return [
-            {'name': name, 'line_start': sl, 'line_end': (el := self._section_end(sl, hl)),
-             'address': f':{sl}-{el}', 'selected': sl == selected}
-            for sl, hl in exact_matches
-        ]
+        each copy with an address that reads it alone, so the ones not returned
+        stay reachable (BACK-1400): its shortest unique heading path, as code
+        names a method ``A.run`` (BACK-2838), else its `:N-M` range."""
+        candidates = []
+        for sl, hl in exact_matches:
+            el = self._section_end(sl, hl)
+            path_address = self._path_address(sl)
+            candidates.append({
+                'name': path_address or name, 'heading_path': self.heading_path(sl),
+                'line_start': sl, 'line_end': el,
+                'address': shlex.quote(path_address) if path_address else f':{sl}-{el}',
+                'selected': sl == selected})
+        return candidates
 
     def _sections_result(self, name: str, sections: List[Dict[str, Any]]) -> Dict[str, Any]:
         """Result for one or more sections, each with its own span.
@@ -1315,6 +1398,7 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
             result['sections'] = kept
         else:
             result['heading'] = kept[0]['heading']
+            result['heading_path'] = kept[0]['heading_path']
         return result
 
     def _term_sections(self, term: str) -> Tuple[List[Dict[str, Any]], List[tuple]]:
@@ -1339,8 +1423,13 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
         1. **Exact match** (case-insensitive, inline formatting, link syntax and
            entities ignored) — returns that section. A heading that occurs more
            than once returns its first copy and lists every copy in
-           ``candidates`` (``term_candidates`` per term for an alternation).
-        2. **Substring match** — returns all headings that contain the term.
+           ``candidates`` (``term_candidates`` per term for an alternation),
+           each addressed by its shortest unique heading path.
+        2. **Heading path** — ``Parent::Child`` returns the section whose path
+           ends with those headings (BACK-2838).
+        3. **Substring match** — returns all headings that contain the term.
+
+        Each returned section carries ``heading_path`` (``Guide::Upgrade::Notes``).
 
         A section inside another returned section is not repeated.
 

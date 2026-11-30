@@ -791,18 +791,11 @@ def _extract_markdown_section_at_line(analyzer, target_line: int):
     if not containing_heading:
         return None
 
-    start_line = cast(int, containing_heading['line'])
-    end_line = analyzer._section_end(start_line, cast(int, containing_heading['level']))
-
-    # Extract the section content
-    source = '\n'.join(analyzer.lines[start_line-1:end_line])
-
-    return {
-        'name': containing_heading['name'],
-        'line_start': start_line,
-        'line_end': end_line,
-        'source': source,
-    }
+    # The analyzer's one section record, so a read by line names the same span and
+    # heading path as a read by name (BACK-2838).
+    section = analyzer._section(cast(int, containing_heading['line']),
+                                cast(int, containing_heading['level']))
+    return {'name': containing_heading['name'], **section}
 
 
 def _extract_line_range(analyzer, start_line: int, end_line: int):
@@ -1053,7 +1046,7 @@ def _output_sections(analyzer, path, name: str, sections, output_format: str, co
             continue
         if i:
             print()
-        print(f"{to_posix(path)}:{start}-{end} | {section.get('heading') or name}\n")
+        print(f"{to_posix(path)}:{start}-{end} | {_header_label(section, section.get('heading') or name)}\n")
         print(analyzer.format_with_lines(source, start))
     if output_format != 'grep':
         line_count = sum(s['line_end'] - s['line_start'] + 1 for s in sections)
@@ -1062,6 +1055,12 @@ def _output_sections(analyzer, path, name: str, sections, output_format: str, co
                           element_name=name, line_count=line_count,
                           line_start=sections[0]['line_start'],
                           next_line=_next_element_line(analyzer, sections[-1]['line_end']))
+
+
+def _header_label(record: dict, default: str) -> str:
+    """What an extracted span's header names: a markdown section's place in the
+    outline (``Guide::Upgrade::Notes``, BACK-2838), else *default*."""
+    return record.get('heading_path') or default
 
 
 def _output_result(analyzer, result, element: str, output_format: str, config=None):
@@ -1114,8 +1113,7 @@ def _output_result(analyzer, result, element: str, output_format: str, config=No
         _output_sections(analyzer, path, name, sections, output_format, config)
         return
 
-    # Header
-    print(f"{to_posix(path)}:{line_start}-{line_end} | {name}\n")
+    print(f"{to_posix(path)}:{line_start}-{line_end} | {_header_label(result, name)}\n")
     _print_element_body(analyzer, result, name, output_format, config)
 
 

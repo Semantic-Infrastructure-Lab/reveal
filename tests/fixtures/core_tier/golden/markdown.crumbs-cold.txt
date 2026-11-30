@@ -56,7 +56,7 @@ Tip: Permanently disable navigation hints with: reveal --disable-breadcrumbs
 [exit 0]
 
 $ reveal guide.md Setup
-guide.md:11-28 | Setup
+guide.md:11-28 | Order Service Guide::Setup
 
      11  ## Setup
      12  

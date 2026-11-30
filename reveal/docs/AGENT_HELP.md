@@ -2386,12 +2386,13 @@ reveal doc.md --related-all --related-limit 50
 ```
 
 **Section matching rules** (single term or each OR term):
-1. Exact match (case-insensitive) — returns that section only; a repeated heading returns its first copy and lists a `:N-M` address for each copy on stderr
-2. Substring match — returns all headings containing the term in document order, each with its own line numbers; a section inside another match is not repeated
-3. OR (`|`) — resolves each term independently; deduplicates; returns all in document order
-4. Compared on visible text: formatting, `[link](url)` syntax, entities, `{#id}` and a leading `## ` in the query are ignored; `## 2026` / `## Phase:1` headings are found by name (`:N` is always a line)
-5. No match → exit 1 with "Did you mean" from the file's headings
-6. A section of 150+ lines that has subsections (typically an H1 = the whole doc) returns the text under its own heading, then a `Subsections` outline with line numbers; a heading with no text of its own shows the outline alone. The `⚠ Truncated source` note gives the `:N-M` line range that returns everything; `--head`/`--tail`/`--range` and a `:N-M` request skip the collapse
+1. Exact match (case-insensitive) — returns that section only; a repeated heading returns its first copy and lists on stderr an address for each copy: its shortest unique heading path (`'Release 1.0::Fixed'`), else `:N-M`
+2. Heading path — `Parent::Child` (`reveal doc.md 'Upgrade::Notes'`) picks the section whose path ends with those headings, tried after an exact full heading so a heading containing `::` stays reachable. Every section read names its path: `doc.md:11-13 | Guide::Upgrade::Notes`, JSON `heading_path`
+3. Substring match — returns all headings containing the term in document order, each with its own line numbers; a section inside another match is not repeated
+4. OR (`|`) — resolves each term independently; deduplicates; returns all in document order
+5. Compared on visible text: formatting, `[link](url)` syntax, entities, `{#id}` and a leading `## ` in the query are ignored; `## 2026` / `## Phase:1` headings are found by name (`:N` is always a line)
+6. No match → exit 2 with "Did you mean" from the file's headings
+7. A section of 150+ lines that has subsections (typically an H1 = the whole doc) returns the text under its own heading, then a `Subsections` outline with line numbers; a heading with no text of its own shows the outline alone. The `⚠ Truncated source` note gives the `:N-M` line range that returns everything; `--head`/`--tail`/`--range` and a `:N-M` request skip the collapse
 
 **OR-pattern tips for agents:**
 - Use `|` to fetch multiple unrelated sections in one round-trip

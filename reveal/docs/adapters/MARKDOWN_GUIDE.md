@@ -862,8 +862,15 @@ priority rules, in order:
 
 1. **Exact match** (case-insensitive) — returns that section.  A heading that
    occurs more than once (every release's `### Fixed` in a changelog) returns
-   its first copy, and a note on stderr gives a `:N-M` address for each copy.
-2. **Substring match** — if the query appears inside exactly one heading,
+   its first copy, and a note on stderr gives an address for each copy: its
+   shortest unique heading path (`'Release 1.0::Fixed'`), or `:N-M` when two
+   copies sit under the same parents.
+2. **Heading path** — `Parent::Child` picks the section whose place in the
+   outline ends with those headings (`reveal CHANGELOG.md 'Release 1.0::Fixed'`,
+   `reveal doc.md 'Guide::Upgrade::Notes'`), each part compared as a heading is.
+   It is tried after an exact full heading, so a heading that itself contains
+   `::` stays reachable.
+3. **Substring match** — if the query appears inside exactly one heading,
    that section is returned.  If it appears in multiple headings, all are
    returned, each with its own line numbers; a section nested inside another
    matched section is not repeated.
@@ -891,7 +898,11 @@ doc.md:45-80 | Bug 9: retries
 ...
 ```
 
-A name that matches nothing exits 1 with a "Did you mean" from the file's
+Every section read names where the section sits: the text header is its heading
+path (`doc.md:11-13 | Guide::Upgrade::Notes`) and `--format json` carries it as
+`heading_path`, whichever route found the section (name, path, `:N`).
+
+A name that matches nothing exits 2 with a "Did you mean" from the file's
 headings and the first few heading names.
 
 **Survey a section before reading it**: `--outline` with a section name lists the

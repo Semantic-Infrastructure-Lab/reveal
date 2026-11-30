@@ -32,9 +32,11 @@ a markdown section (`reveal DOC.md "Heading"`), `--grep`, outline a file (`revea
 read a line range (`reveal FILE :N-M`). A bug in one of them outranks all other work. An
 element read is the whole unit: the comment block directly above a declaration (a doc comment,
 a Rust attribute, a Python `#` block) is part of it, `line_start` names its first line, and the
-new `decl_line` names the declaration the outline points at (BACK-2836). Apart from that, the
-changes below leave their text output alone; their `--format json` gains the same envelope
-every other answer carries, by addition (BACK-2601).
+new `decl_line` names the declaration the outline points at (BACK-2836). A markdown section read
+likewise names its place: the header and JSON `heading_path` give `Guide::Upgrade::Notes`, and
+that path selects it (BACK-2838). Apart from those, the changes below leave their text output
+alone; their `--format json` gains the same envelope every other answer carries, by addition
+(BACK-2601).
 
 Their bar is `tests/test_core_tier_golden.py`: text output pinned byte for byte across the
 tier-1 languages and markdown, in three views (breadcrumbs off, a first run with

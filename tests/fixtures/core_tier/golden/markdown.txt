@@ -38,7 +38,7 @@ Order Service Guide (guide.md:6, 52 lines)
 [exit 0]
 
 $ reveal guide.md Setup
-guide.md:11-28 | Setup
+guide.md:11-28 | Order Service Guide::Setup
 
      11  ## Setup
      12  
@@ -61,20 +61,29 @@ guide.md:11-28 | Setup
 [exit 0]
 
 $ reveal guide.md Fixed
-guide.md:39-42 | Fixed
+guide.md:39-42 | Order Service Guide::Release 1.1::Fixed
 
      39  ### Fixed
      40  
      41  - Empty orders no longer raise.
      42  
 [stderr]
-Note: 'Fixed' matches 2 definitions; showing Fixed (line 39). To pick one:
-  reveal guide.md :39-42   # Fixed, line 39
-  reveal guide.md :45-48   # Fixed, line 45
+Note: 'Fixed' matches 2 definitions; showing Release 1.1::Fixed (line 39). To pick one:
+  reveal guide.md 'Release 1.1::Fixed'   # line 39
+  reveal guide.md 'Release 1.0::Fixed'   # line 45
+[exit 0]
+
+$ reveal guide.md 'Release 1.0::Fixed'
+guide.md:45-48 | Order Service Guide::Release 1.0::Fixed
+
+     45  ### Fixed
+     46  
+     47  - First release.
+     48  
 [exit 0]
 
 $ reveal guide.md 2026
-guide.md:55-57 | 2026
+guide.md:55-57 | Order Service Guide::2026
 
      55  ## 2026
      56  
@@ -82,7 +91,7 @@ guide.md:55-57 | 2026
 [exit 0]
 
 $ reveal guide.md 'Known gaps'
-guide.md:53-54 | Known gaps
+guide.md:53-54 | Order Service Guide::Known gaps
 
      53  ## Known gaps
      54  
@@ -150,7 +159,7 @@ guide.md:6-57 | Order Service Guide
 [exit 0]
 
 $ reveal guide.md --section Usage
-guide.md:29-36 | Usage
+guide.md:29-36 | Order Service Guide::Usage
 
      29  ## Usage
      30  
@@ -199,7 +208,7 @@ guide.md:6-10 | Order Service Guide
 [exit 0]
 
 $ reveal guide.md Setup --tail 4
-guide.md:25-28 | Setup
+guide.md:25-28 | Order Service Guide::Setup
 
      25  # not a heading: a shell comment inside a fence
      26  export ORDER_LOG=/var/log/orders.log
@@ -212,7 +221,7 @@ guide.md:25-28 | Setup
 $ reveal guide.md 'Requirements|Batching' --head 6
 # 2 sections matched "Requirements|Batching" — cut below
 
-guide.md:15-19 | Requirements
+guide.md:15-19 | Order Service Guide::Setup::Requirements
 
      15  ### Requirements
      16  
@@ -220,7 +229,7 @@ guide.md:15-19 | Requirements
      18  - A writable log directory
      19  
 
-guide.md:33-33 | Batching
+guide.md:33-33 | Order Service Guide::Usage::Batching
 
      33  ### Batching
 
@@ -228,7 +237,7 @@ guide.md:33-33 | Batching
 [exit 0]
 
 $ reveal guide.md Usage --range 50-60
-guide.md:29-36 | Usage
+guide.md:29-36 | Order Service Guide::Usage
 
 
 ⚠ Truncated source: showing 0 of 8 — counted in lines; drop --range for the whole element

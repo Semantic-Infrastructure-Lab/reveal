@@ -269,7 +269,9 @@ def _assert_extract_parity(text: str, data: dict):
     lines = text.splitlines()
     header = next(line for line in lines if _EXTRACT_HEADER_RE.match(line))
     _, start, end, name = _EXTRACT_HEADER_RE.match(header).groups()
-    assert (int(start), int(end), name) == (data["line_start"], data["line_end"], data["name"])
+    # A markdown section is labelled with its heading path (BACK-2838), code with its name.
+    label = data.get("heading_path", data["name"])
+    assert (int(start), int(end), name) == (data["line_start"], data["line_end"], label)
     body = [m for line in lines[lines.index(header) + 1:] if (m := _EXTRACT_BODY_RE.match(line))]
     assert [int(m.group(1)) for m in body] == list(range(int(start), int(end) + 1))
     text_source = [m.group(2) or "" for m in body]

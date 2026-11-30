@@ -40,7 +40,7 @@ Order Service Guide (guide.md:6, 52 lines)
 [exit 0]
 
 $ reveal guide.md Setup
-guide.md:11-28 | Setup
+guide.md:11-28 | Order Service Guide::Setup
 
      11  ## Setup
      12  
