@@ -190,6 +190,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 - Git targets that match nothing exit 2 naming what was searched: an element on a directory (it exited 3 with a pygit2 error), an unknown element or a line range (`--element L1-L5`) on history or diff, and a path no commit ever touched (`reveal git nosuch.py --view history` answered 0 commits). A deleted file keeps its history, and a filter matching no commit is still an empty answer, at exit 0 (BACK-2690, BACK-2616).
 
+- The docs, help and MCP server instructions no longer quote a token-savings figure (3.9-15x, and 10x to 100x on some adapter pages): it was measured on one old build of reveal's own code and did not reproduce. `help://benchmarks` now explains right-sized context and how to measure it on your own code (BACK-1618).
+
 ## [0.135.0] - 2026-11-18
 
 Read "Behavior changes" first. Every declared noun now takes one vocabulary of options on its subcommand, its URI and `reveal.api.query` (`--limit/--offset`, `--sort`, `--where`, `--match`, `--detail`, `--view`, switches as `on|off`); old spellings still answer with a note until 1.0, and an unknown key, flag or field now exits 2 instead of being ignored. Configuration that cannot be used fails the request instead of answering from the defaults. A file read only through parser recovery is one `parse_recovered` warning on every noun, `check` included, and the answer is incomplete (exit 3). MCP, `--stdin` and the Python API now answer exactly as the CLI does.
