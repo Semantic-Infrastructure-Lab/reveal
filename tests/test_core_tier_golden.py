@@ -523,3 +523,36 @@ def test_heading_path_that_matches_nothing_is_not_found(runner):
     result = runner.run(DOC_READS_DIR, [PATHS_DOC, "Install::Missing"])
     assert result.returncode == 2
     assert "Install::Missing" in result.stderr
+
+
+# `:N --scope` on markdown names the sections enclosing the line, outermost first, each with
+# its heading path; the innermost is the section a read by that line returns, and its address
+# reads it (BACK-2839). The chain comes from the analyzer's heading index, so it is not code
+# navigation and carries no untested-tier warning.
+@pytest.mark.parametrize("needle, paths", [
+    ("deep notes", ["Guide", "Guide::Upgrade", "Guide::Upgrade::Notes", "Guide::Upgrade::Notes::Notes"]),
+    ("#### Notes", ["Guide", "Guide::Upgrade", "Guide::Upgrade::Notes", "Guide::Upgrade::Notes::Notes"]),
+    ("install notes", ["Guide", "Guide::Install", "Guide::Install::Notes"]),
+    ("# Guide", ["Guide"]),
+    ("second copy", ["Guide", "Guide::FAQ"]),
+])
+def test_markdown_scope_names_the_enclosing_sections(runner, needle, paths):
+    line = _paths_line(needle)
+    data = runner.json(DOC_READS_DIR, [PATHS_DOC, f":{line}", "--scope"])
+    findings = data["findings"]
+    assert [f["heading_path"] for f in findings] == paths
+    assert [f["depth"] for f in findings] == list(range(len(paths)))
+    assert not [w for w in data["meta"]["warnings"] if w.get("code") == "navigation_untested"]
+    read = runner.json(DOC_READS_DIR, [PATHS_DOC, f":{line}"])
+    innermost = findings[-1]
+    assert (innermost["line_start"], innermost["line_end"]) == (read["line_start"], read["line_end"])
+    picked = runner.json(DOC_READS_DIR, [PATHS_DOC, *shlex.split(innermost["address"])])
+    assert picked["line_start"] == read["line_start"], innermost["address"]
+    text = runner.run(DOC_READS_DIR, [PATHS_DOC, f":{line}", "--scope"])
+    assert text.returncode == 0 and "untested" not in text.stderr
+    assert f"reveal {PATHS_DOC} {innermost['address']}" in text.stdout
+
+
+def test_markdown_scope_above_every_heading_is_empty(runner):
+    data = runner.json(CORE_DIR, [DOC, ":2", "--scope"])
+    assert data["findings"] == []
