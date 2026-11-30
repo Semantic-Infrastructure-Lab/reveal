@@ -1364,7 +1364,7 @@ reveal app.py --outline
 reveal app.py process_data
 
 # Compare: cat app.py (every line, every time)
-# Measured savings: typically 3.9-15x (reveal help://benchmarks)
+# Measure it on your code: reveal help://benchmarks
 ```
 
 ### Token efficiency
@@ -1591,7 +1591,7 @@ reveal src/hotspot.py --outline
 reveal src/hotspot.py complex_function
 ```
 
-Each layer costs hundreds of tokens instead of whole files; measured savings are typically 3.9-15x (`reveal help://benchmarks`).
+Each layer costs hundreds of tokens instead of whole files (`reveal help://benchmarks` shows how to measure it).
 
 ### Strategy 2: Query-Driven Exploration
 

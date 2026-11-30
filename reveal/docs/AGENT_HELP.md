@@ -158,11 +158,7 @@ reveal help://examples/sessions --format=json        # Claude Code and Codex CLI
 ❌ DON'T: `cat file.py` (every line, whether you need it or not)
 ✅ DO: `reveal file.py` (its structure), then `reveal file.py func` (the part you need)
 
-**Token savings:** typically 3.9–15x on measured tasks ([BENCHMARKS.md](BENCHMARKS.md), the only source for this number)
-
-**Why this matters (measured on reveal's own code):**
-- Reading a 637-line Python file with `cat`: ~5,900 tokens; its structure plus the one function needed: ~1,500 (3.9x)
-- A focused module's structure instead of `cat`: ~275 tokens instead of ~4,100 (15x)
+**Right-sized context:** `cat` costs every line whether you need one function or all of them; reveal returns the shape, then the one whole unit you name ([BENCHMARKS.md](BENCHMARKS.md) shows how to measure it on your code).
 
 **The progressive disclosure pattern:**
 1. **Broad** - `reveal src/` (directory structure)
@@ -4235,8 +4231,7 @@ reveal app.py --format=json | jq -r '.structure.functions[]? | "\(.name) (\(.lin
 
 1. **Structure before content** - Always `reveal` before `Read`
    - See what exists before reading
-   - Extract only what you need
-   - Typically 3.9–15x fewer tokens (BENCHMARKS.md)
+   - Extract only what you need, whole
 
 2. **Progressive disclosure** - Start broad, drill down as needed
    - Directory → File → Function

@@ -180,7 +180,7 @@ workflows:
 anti_patterns:
   - bad: "openssl s_client -connect example.com:443 | openssl x509 -text"
     good: "reveal ssl://example.com"
-    why: "10x fewer tokens, structured output, health status at a glance"
+    why: "Structured output, health status at a glance"
 
   - bad: "curl -vvv https://example.com 2>&1 | grep -i ssl"
     good: "reveal ssl://example.com --check --advanced"

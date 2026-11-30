@@ -16,7 +16,7 @@ help_category: feature_guides
 ## Quick Start
 
 ```bash
-# Select specific fields only (5-10x token reduction)
+# Select specific fields only
 reveal ssl://example.com --fields=host,days_until_expiry,health_status --format=json
 
 # Stop after N results (budget mode)
@@ -169,7 +169,7 @@ Nested under `meta.budget`:
 reveal ssl://example.com --format=json
 ```
 
-**Selected fields** (~10 lines, about 6x smaller):
+**Selected fields** (~10 lines):
 ```bash
 reveal ssl://example.com --fields=host,days_until_expiry,health_status,common_name --format=json
 ```

@@ -112,7 +112,7 @@ workflows:
 anti_patterns:
   - bad: "mysql -e 'SHOW STATUS' | grep -i innodb"
     good: "reveal mysql://localhost/innodb"
-    why: "50x fewer tokens, structured output, DBA-relevant signals only"
+    why: "Structured output, DBA-relevant signals only"
   - bad: "mysql -e 'SHOW PROCESSLIST\\G'"
     good: "reveal mysql://localhost/connections"
     why: "Categorized by state, highlights long-running queries"

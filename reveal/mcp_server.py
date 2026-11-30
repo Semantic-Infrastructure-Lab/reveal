@@ -102,8 +102,8 @@ mcp = MCPServer(
     "reveal",
     instructions=(
         "Reveal is a progressive disclosure tool for exploring codebases, "
-        "infrastructure, and data sources. On measured tasks it takes typically "
-        "3.9-15x fewer tokens than reading files directly — always prefer the narrowest tool below "
+        "infrastructure, and data sources. It right-sizes context: the shape first, then "
+        "the one whole unit a question needs — always prefer the narrowest tool below "
         "over reading a whole file or dumping a whole repo.\n\n"
         "Param convention: `path` = local filesystem path only. `uri` = a "
         "reveal URI (scheme://...) only. `target` = either, tool-dependent "

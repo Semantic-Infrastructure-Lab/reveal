@@ -24,7 +24,7 @@ Line counts and file totals are deliberately not listed here; they drift.
 | [QUICK_START.md](QUICK_START.md) | 5-minute introduction |
 | [WHY_REVEAL.md](WHY_REVEAL.md) | What makes Reveal powerful, with examples |
 | [WHAT_IS_REVEAL_GOOD_FOR.md](guides/WHAT_IS_REVEAL_GOOD_FOR.md) | Jobs-to-be-done guide: where Reveal is strongest |
-| [BENCHMARKS.md](BENCHMARKS.md) | Measured token reduction on real scenarios |
+| [BENCHMARKS.md](BENCHMARKS.md) | How reveal right-sizes context, and how to measure it on your code |
 | [INSTALL_GUIDE.md](guides/INSTALL_GUIDE.md) | Optional extras and network requirements (`reveal help://install`) |
 | [MCP_SETUP.md](guides/MCP_SETUP.md) | MCP server setup for Claude Code, Cursor, Windsurf |
 | [CI_RECIPES.md](guides/CI_RECIPES.md) | GitHub Actions and GitLab CI YAML: PR review, complexity gate, hotspot tracking, SSL checks |

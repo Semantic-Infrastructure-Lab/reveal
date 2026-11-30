@@ -33,7 +33,7 @@ Reveal works in three modes based on what you pass it:
 | **File** | Structure (functions, classes) |
 | **File:Element** | Extracted code (specific function) |
 
-Measured on real tasks, this takes typically 3.9–15x fewer tokens than reading the files
+Reveal right-sizes the context: the shape first, then the one whole unit you need
 ([BENCHMARKS.md](BENCHMARKS.md)).
 
 ---
@@ -369,7 +369,7 @@ reveal help://anti-patterns      # What NOT to do
 
 1. **Structure before content** - See what exists before reading code
 2. **Progressive disclosure** - Directory → File → Element
-3. **Token efficiency** - typically 3.9–15x fewer tokens than cat/grep ([measured](BENCHMARKS.md))
+3. **Right-sized context** - read the part you need, whole, instead of every line ([how to measure](BENCHMARKS.md))
 4. **Line numbers** - All output is `file:line` format (vim compatible)
 5. **Zero config** - Works out of the box on every language `reveal --languages` lists
 

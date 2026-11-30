@@ -387,13 +387,13 @@ reveal_query("help://quick")   # compact intent router, ~1,600 tokens
 
 ## Token Efficiency
 
-| Tool | Typical tokens | vs reading directly |
-|------|---------------|---------------------|
+| Tool | Typical tokens | Instead of |
+|------|---------------|------------|
 | `reveal_structure(dir)` | ~100–3,000 (by size) | — |
-| `reveal_structure(file)` | ~150–750 (~1,300 for 1,000 lines) | 3.9× less than cat, with `reveal_element` (BENCHMARKS.md) |
-| `reveal_element(file, fn)` | ~100–600 | — |
+| `reveal_structure(file)` | ~150–750 (~1,300 for 1,000 lines) | reading the whole file |
+| `reveal_element(file, fn)` | ~100–600 | reading the whole file for one function |
 | `reveal_pack(dir, budget=8000)` | a few hundred to a few thousand (the budget bounds the files picked, not the answer) | One call instead of N calls |
-| `reveal_run(["calls", DIR, "--callers", NAME])` | ~100 | 6.7× less than grep (BENCHMARKS.md, scenario 4) |
+| `reveal_run(["calls", DIR, "--callers", NAME])` | ~100 | grep hits with imports and comments |
 | `reveal_grep(dir, pattern)` | 100–500 | each hit's line, grouped by function, vs raw grep output |
 | `reveal_trace(dir, entry_point)` | 300–1000 | one call vs manual multi-file call chasing |
 

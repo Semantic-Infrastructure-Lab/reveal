@@ -1,167 +1,66 @@
 ---
-title: "Reveal Token Benchmarks"
+title: "Right-Sized Context"
 type: reference
 help_topic: benchmarks
-help_description: "Measured token-reduction numbers vs reading files directly"
+help_description: "How reveal right-sizes what an agent reads, and how to measure it on your own code"
 help_category: getting_started
 beth_topics:
   - reveal
   - benchmarks
-  - token-efficiency
+  - right-sized-context
   - progressive-disclosure
 ---
 
-# Reveal Token Benchmarks
+# Right-Sized Context
 
-> **Measured, not estimated.** Every number below is an actual measurement on reveal's own codebase (v0.64.x, 357 Python files). Token counts use the standard approximation of 1 token ≈ 4 characters — actual LLM tokenization varies ±10%.
+Reveal tries to give an agent the right amount of context for the question: the shape of
+a directory or file first, then exactly the unit the question needs, whole. It does not
+promise a fixed saving, and these docs quote no token ratio.
 
-The core claim: reveal's progressive disclosure reduces token usage **3.9–15x** compared to reading files directly on typical tasks. Below are four real scenarios with exact numbers.
+## What right-sized means
 
----
+| Question | Too little | Too much | Right-sized |
+|----------|-----------|----------|-------------|
+| What is in this directory? | a bare file list | every file's contents | `reveal src/`: the tree, with sizes |
+| What does this file do? | the first screen | `cat` of every line | `reveal src/app.py`: functions, classes and imports with line ranges |
+| How does this function work? | its signature | the whole file | `reveal src/app.py load_config`: the whole function, with its doc comment |
+| What does this doc section say? | its heading | the whole document | `reveal guide.md "Install"`: the whole section, with its heading path |
+| Who calls this? | a grep hit list with comments and imports | reading each file | `reveal calls src/ --callers load_config`: callers only, each with file and line |
 
-## Scenario 1: Understanding a Large File
+Two rules keep the answer whole:
+- **Raw code comes back only for an element or a line range you name.** A directory or
+  file answers with its tree or outline.
+- **An element read returns the whole unit**: the full function or section, never a cut
+  at a line count.
 
-**Goal**: Understand what `file_handler.py` does — what it exports, what the functions are.
+## Why no ratio is quoted
 
-**File**: `reveal/file_handler.py` — 637 lines, 23KB, 22 functions
+The saving depends on the code and the question: how large the file is relative to the
+part you need, and whether the question has a direct structural answer (callers) or
+needs reading and synthesis. One file can show a large ratio and the next a small one,
+so a single headline number misleads. Earlier versions of these docs quoted ranges
+measured on one old build of reveal's own code; they have been withdrawn.
 
-| Approach | Tokens | Lines | What you get |
-|----------|--------|-------|--------------|
-| `cat reveal/file_handler.py` | 5,883 | 637 | Full file — mostly implementation noise |
-| `reveal reveal/file_handler.py` | 690 | 44 | All functions with signatures + imports |
-| `reveal reveal/file_handler.py handle_file` | 809 | ~55 | Exact implementation of one function |
-| **Reveal total (structure + element)** | **1,499** | — | **Complete understanding** |
-| **Reduction vs cat** | **3.9–8.5x** | — | — |
+## Measure it on your own code
 
-**Progressive drill-down in practice:**
-```bash
-reveal reveal/file_handler.py           # 690 tokens: all 22 functions at a glance
-reveal reveal/file_handler.py handle_file  # +809 tokens: drill into the one that matters
-# Total: 1,499 tokens vs 5,883 for cat — 3.9x reduction, plus you chose which function to read
-```
-
-**Why it matters**: With `cat`, you pay 5,883 tokens whether you need one function or all of them. With reveal, you pay 690 to understand the shape, then 800 more for exactly the function you need.
-
----
-
-## Scenario 2: Understanding a Focused Module
-
-**Goal**: Understand what the calls adapter does.
-
-**File**: `reveal/adapters/calls/adapter.py` — 4,128 tokens raw
-
-| Approach | Tokens | Reduction |
-|----------|--------|-----------|
-| `cat reveals/adapters/calls/adapter.py` | 4,128 | baseline |
-| `reveal reveal/adapters/calls/adapter.py` | 275 | **15x** |
-
-15x is the top of the typical measured range. It's characteristic of a focused module with many small functions — the shape where structure carries almost all the meaning and the bodies carry almost none.
-
----
-
-## Scenario 3: PR Review Context
-
-**Goal**: Prepare context for reviewing 3 commits of changes to reveal.
-
-| Approach | Tokens | What you get |
-|----------|--------|--------------|
-| `git diff HEAD~3 \| cat` | ~12,000+ | Full diff, every changed line |
-| `reveal pack reveal/ --since HEAD~3 --budget 8000` | 91 (manifest) | 4 prioritized files, changed files first |
-| + `--content` flag | ~4,000 | Manifest + structure of all 4 files |
-
-`reveal pack --since HEAD~3` identified 24 changed files and prioritized them, selecting 4 that fit within the 8,000-token budget. The manifest itself (which files to read) is 91 tokens. With `--content`, you get the structure of each prioritized file ready to use.
+Tokens are roughly bytes ÷ 4 (actual tokenization varies by model).
 
 ```bash
-reveal pack src/ --since main --budget 8000 --content
-# → Changed files first, then key dependencies, structure included
-# → Agent reads this output; no second round of Read calls needed
+# A file: whole read vs structure, then the one function you need
+wc -c src/app.py
+reveal src/app.py | wc -c
+reveal src/app.py load_config | wc -c
+
+# Callers: text search vs the call graph
+grep -rn 'load_config' src/ | wc -c
+reveal calls src/ --callers load_config | wc -c
 ```
 
----
-
-## Scenario 4: Finding Who Calls a Function
-
-**Goal**: Find all callers of `handle_file` across the codebase.
-
-| Approach | Tokens | Lines | Quality |
-|----------|--------|-------|---------|
-| `grep -r 'handle_file' reveal/ --include=*.py` | 560 | 28 | File:line snippets — noisy (imports, comments, partial matches) |
-| `reveal 'calls://reveal/?callers=handle_file'` | 84 | 8 | Structured caller list: function name, file, line |
-| **Reduction** | **6.7x** | — | Higher signal — callers only, no noise |
-
-**grep output** (560 tokens) includes import statements, partial string matches, and repeated filenames. **calls://** gives you the exact answer:
-
-```
-Callers of: handle_file
-Total:      4
-
-  reveal/main.py:226              _process_at_file_target
-  reveal/cli/routing.py:698       _handle_file_path
-  reveal/cli/commands/check.py:102  run_check
-  reveal/adapters/reveal/operations.py:29  get_element
-```
-
----
-
-## Summary Table
-
-| Scenario | Old approach | Reveal approach | Reduction |
-|----------|-------------|-----------------|-----------|
-| Understand large file (637 lines) | cat: 5,883 tokens | struct + element: 1,499 tokens | **3.9x** |
-| Understand focused module | cat: 4,128 tokens | struct: 275 tokens | **15x** |
-| PR context (24 changed files) | git diff \| cat: 12,000+ | pack --content: ~4,000 | **3–4x** |
-| Find callers of a function | grep: 560 tokens | calls://?callers: 84 tokens | **6.7x** |
-
-**The typical range is 3.9–15x** for file inspection and call graph queries. The gap widens when:
-- The file is large and only part of it matters (structure vs cat)
-- The question has a direct answer (callers) vs requiring synthesis (manual cross-reference)
-
-**On the retired "10–150x" claim.** Earlier docs headlined a 10–150x range. These
-measurements do not support it at either end: the floor is 3.9x, not 10x (the
-most ordinary case — reading one large file — is the *worst* ratio, not a
-mid-range one), and nothing here approaches 150x. That number came from
-comparing unlike operations — a directory-structure listing against `cat` of a
-whole file — which measures the difference between two questions, not the
-saving on one. **3.9–15x measured is the claim this file
-supports, and this file is the only source for it.** If a number appears
-elsewhere in the docs, it is either sourced here or it is wrong.
-
-What actually moves the ratio: how large the file is relative to the part you
-need, and whether the question has a direct structural answer (callers)
-versus requiring you to read and synthesize.
-
----
-
-## The Token-vs-Signal Tradeoff
-
-Tokens are not the only measure. **Signal density** — how much of what the agent reads is relevant to the task — matters equally.
-
-`grep -r 'handle_file'` returns 560 tokens but ~30% is noise (imports, string matches, repeated filename prefixes). `calls://?callers=handle_file` returns 84 tokens, all signal.
-
-Reveal's progressive disclosure makes the efficient path the default: **raw code comes back only for an element or a line range you name**; a directory or file answers with its tree or outline.
-
----
-
-## Reproducing These Numbers
-
-All measurements use reveal's own codebase at v0.64.x:
-
-```bash
-# Scenario 1
-wc -c reveal/file_handler.py                           # raw bytes → tokens ÷ 4
-reveal reveal/file_handler.py | wc -c                  # structure bytes
-reveal reveal/file_handler.py handle_file | wc -c      # element bytes
-
-# Scenario 4
-grep -r 'handle_file' reveal/ --include='*.py' | wc -c
-reveal 'calls://reveal/?callers=handle_file' | wc -c
-
-```
-
----
+Compare like with like: the same question answered both ways. A directory listing
+against `cat` of a whole file measures two different questions, not a saving on one.
 
 ## See Also
 
-- [QUICK_START.md](QUICK_START.md) — 5-minute intro to reveal's progressive-disclosure model.
-- [WHY_REVEAL.md](WHY_REVEAL.md) — Token-economics rationale behind these numbers.
-- [guides/RECIPES.md](guides/RECIPES.md) — Task-driven examples that exercise the patterns measured here.
+- [QUICK_START.md](QUICK_START.md): the progressive-disclosure model in five minutes.
+- [WHY_REVEAL.md](WHY_REVEAL.md): why structure comes before content.
+- [guides/RECIPES.md](guides/RECIPES.md): task-driven examples of the pattern.

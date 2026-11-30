@@ -48,12 +48,31 @@ def test_stated_mcp_tool_counts_match_the_server():
     assert not wrong, f'reveal-mcp registers {expected} tools, but: ' + '; '.join(wrong)
 
 
-def test_retired_savings_range_is_not_restated():
-    """BENCHMARKS.md retired the 10-150x headline (it compared unlike operations);
-    the measured claim is typically 3.9-15x. Only BENCHMARKS.md may name it."""
-    retired = re.compile(r'\b10\s*[-–]\s*150x')
+# BACK-1618: the public face quotes no token-savings figure. Earlier copies (10-150x,
+# then 3.9-15x, plus per-adapter 10x/50x/25-100x) measured one old build of reveal's own
+# code and did not reproduce; BENCHMARKS.md now says how to measure, not what to expect.
+_MULTIPLIER = re.compile(r'\b\d+(?:\.\d+)?(?:\s*[-–]\s*\d+(?:\.\d+)?)?\s*[x×](?![a-z0-9])', re.IGNORECASE)
+_SAVINGS_WORD = re.compile(r'token|fewer|less than|reduction|smaller|saving|cheaper', re.IGNORECASE)
+
+
+def _claims_savings_ratio(line):
+    return bool(_MULTIPLIER.search(line) and _SAVINGS_WORD.search(line))
+
+
+def test_savings_ratio_pattern_matches_the_retired_claims():
+    """Positive control: the scan would have caught every withdrawn copy."""
+    for line in ('typically 3.9-15x fewer tokens', '**Savings**: **25-100x fewer tokens**',
+                 'why: "50x fewer tokens, structured output"', '3.9× less than cat',
+                 '(5-10x token reduction)', 'about 6x smaller'):
+        assert _claims_savings_ratio(line), line
+    for line in ('requires Python 3.10', 'reveal file.py --format json', '~1,500 tokens'):
+        assert not _claims_savings_ratio(line), line
+
+
+def test_no_shipped_doc_claims_a_token_savings_ratio():
+    sources = [*_shipped_docs(), *sorted((ROOT / 'reveal' / 'adapters' / 'help_data').rglob('*.yaml'))]
     hits = [f'{path.relative_to(ROOT).as_posix()}:{n}'
-            for path in _shipped_docs() if path.name != 'BENCHMARKS.md'
+            for path in sources
             for n, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1)
-            if retired.search(line) and not _HISTORY_LINE.match(line)]
-    assert not hits, 'the retired 10-150x range is restated at: ' + ', '.join(hits)
+            if _claims_savings_ratio(line) and not _HISTORY_LINE.match(line)]
+    assert not hits, 'a token-savings ratio is claimed at (BACK-1618: quote none): ' + ', '.join(hits)

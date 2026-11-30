@@ -332,15 +332,10 @@ reveal page.html form             # First form
 reveal page.html "#search"        # Element by ID
 ```
 
-## Token Efficiency
+## Right-Sized Context
 
-HTML analyzer provides massive token savings through progressive disclosure:
-
-- **Structure view**: 50-200 tokens (semantic elements, meta tags)
-- **Full HTML**: 5,000+ tokens (raw HTML content)
-- **Savings**: **25-100x fewer tokens**
-
-Perfect for AI workflows where you need to understand HTML structure before processing.
+The structure view lists semantic elements and meta tags without the raw markup, so an
+agent can see a page's shape before extracting the one element it needs.
 
 ## Examples
 
