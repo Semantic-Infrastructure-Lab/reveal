@@ -369,9 +369,9 @@ IMPL_NODES: frozenset = frozenset({'impl_item'})
 LAMBDA_NODES: frozenset = frozenset({'lambda'})
 # JS/TS/TSX function values: `function () {}` and `function* () {}` (Dart's lambda is
 # also function_expression); PHP/Kotlin use anonymous_function. 'function' in
-# DEF_NODES was the old JavaScript grammar's
-# name for the first. Not part of FUNCTION_TYPES, so element extraction, --scope and
-# --outline do not list them.
+# DEF_NODES was the old JavaScript grammar's name for the first. Part of FUNCTION_TYPES,
+# so --scope and --outline list one as they list an arrow (BACK-2843); BACK-2078 had
+# kept them out only to leave nav output alone in an imports change.
 FUNCTION_EXPRESSION_NODES: frozenset = frozenset({'function_expression', 'generator_function', 'anonymous_function'})
 # BACK-1400: type declarations that own members but are neither a class, a
 # struct nor an impl. Element extraction needs them twice: as the `Parent` in
@@ -525,12 +525,13 @@ MEMBER_ACCESS_NODES: frozenset = frozenset({
 # Composite sets — what each consumer actually queries against
 # ---------------------------------------------------------------------------
 
-FUNCTION_TYPES: frozenset = DEF_NODES | CLASS_NODES | STRUCT_NODES | IMPL_NODES | LAMBDA_NODES
+# The kinds --scope and --outline list as scopes beside SCOPE_NODES (nav_outline).
+FUNCTION_TYPES: frozenset = (DEF_NODES | CLASS_NODES | STRUCT_NODES | IMPL_NODES | LAMBDA_NODES
+                             | FUNCTION_EXPRESSION_NODES)
 
 # BACK-2076: the kinds whose body runs when it is called, not when the file loads.
 # edge_scope() walks to the nearest one. Not FUNCTION_TYPES: a Python class body runs at
-# load time, so the class, struct and impl kinds stay out. FUNCTION_EXPRESSION_NODES are
-# in (BACK-2078) without joining FUNCTION_TYPES. The grammar-coverage test
+# load time, so the class, struct and impl kinds stay out. The grammar-coverage test
 # (tests/test_grammar_coverage.py) lists every function-like kind outside this set.
 LOCAL_SCOPE_NODES: frozenset = DEF_NODES | LAMBDA_NODES | FUNCTION_EXPRESSION_NODES
 
@@ -617,6 +618,7 @@ KEYWORD_LABEL: Dict[str, str] = {
     'function_item': 'DEF', 'function': 'DEF',
     'method_definition': 'DEF', 'method_declaration': 'DEF',
     'arrow_function': 'DEF',
+    'function_expression': 'DEF', 'generator_function': 'DEF', 'anonymous_function': 'DEF',  # BACK-2843
     'method': 'DEF', 'function_signature': 'DEF', 'Decl': 'DEF',
     'constructor_declaration': 'DEF',  # BACK-638: Java/C#
     'operator_declaration': 'DEF',  # BACK-547 C# recall-oracle pre-flight
