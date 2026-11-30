@@ -556,3 +556,21 @@ def test_markdown_scope_names_the_enclosing_sections(runner, needle, paths):
 def test_markdown_scope_above_every_heading_is_empty(runner):
     data = runner.json(CORE_DIR, [DOC, ":2", "--scope"])
     assert data["findings"] == []
+
+
+# A function expression or closure is a scope as an arrow is: `:N --scope` on a line in its body
+# names it, so the line -> enclosing unit move works on callbacks and CommonJS exports (BACK-2843).
+# The kinds are FUNCTION_EXPRESSION_NODES: JS/TS function and generator expressions, Dart
+# function expressions, PHP and Kotlin anonymous functions.
+@pytest.mark.parametrize("name, source, body_line, span", [
+    ("cb.js", "function outer() {\n  return [1].map(function (v) {\n    return v * 2;\n  });\n}\n", 3, (2, 4)),
+    ("cb.ts", "export const g = function (y: number): number {\n  return y;\n};\n", 2, (1, 3)),
+    ("cb.php", "<?php\nfunction outer() {\n    return array_map(function ($v) {\n        return $v * 2;\n    }, [1]);\n}\n", 4, (3, 5)),
+    ("cb.kt", "fun outer(): Int {\n    val f = fun(x: Int): Int {\n        return x * 2\n    }\n    return f(1)\n}\n", 3, (2, 4)),
+    ("cb.dart", "int outer() {\n  final f = (int x) {\n    return x * 2;\n  };\n  return f(1);\n}\n", 3, (2, 4)),
+])
+def test_scope_names_an_enclosing_function_expression(runner, tmp_path, name, source, body_line, span):
+    (tmp_path / name).write_text(source, encoding="utf-8")
+    chain = runner.json(tmp_path, [name, f":{body_line}", "--scope"])["findings"]
+    assert chain, f"{name}: no scope encloses line {body_line}"
+    assert (chain[-1]["line_start"], chain[-1]["line_end"]) == span, chain
