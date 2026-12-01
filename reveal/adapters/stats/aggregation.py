@@ -37,7 +37,8 @@ def aggregate_stats(file_stats: List[Dict[str, Any]], source_path: Path) -> Dict
         source_path: Source path for the aggregation
 
     Returns:
-        Dict with aggregated statistics
+        Dict with aggregated statistics. An average over an empty population is None, not 0: no file
+        means no quality score, no function no complexity average (BACK-2850).
     """
     if not file_stats:
         return ResultBuilder.create(
@@ -51,8 +52,8 @@ def aggregate_stats(file_stats: List[Dict[str, Any]], source_path: Path) -> Dict
                     'total_code_lines': 0,
                     'total_functions': 0,
                     'total_classes': 0,
-                    'avg_complexity': 0,
-                    'avg_quality_score': 0,
+                    'avg_complexity': None,
+                    'avg_quality_score': None,
                 },
                 'files': []
             }
@@ -65,7 +66,7 @@ def aggregate_stats(file_stats: List[Dict[str, Any]], source_path: Path) -> Dict
 
     # Weighted average complexity (by number of functions)
     complexity_sum = sum(s['complexity']['average'] * s['elements']['functions'] for s in file_stats)
-    avg_complexity = complexity_sum / total_functions if total_functions > 0 else 0
+    avg_complexity = round(complexity_sum / total_functions, 2) if total_functions > 0 else None
 
     avg_quality = sum(s['quality']['score'] for s in file_stats) / len(file_stats)
 
@@ -80,7 +81,7 @@ def aggregate_stats(file_stats: List[Dict[str, Any]], source_path: Path) -> Dict
                 'total_code_lines': total_code,
                 'total_functions': total_functions,
                 'total_classes': total_classes,
-                'avg_complexity': round(avg_complexity, 2),
+                'avg_complexity': avg_complexity,
                 'avg_quality_score': round(avg_quality, 1),
             },
             'files': file_stats

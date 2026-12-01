@@ -527,8 +527,8 @@ failure and exclusion diagnostics qualify what the scan could analyze.
     "total_code_lines": 6234,
     "total_functions": 187,
     "total_classes": 34,
-    "avg_complexity": 4.2,
-    "avg_quality_score": 78.5,
+    "avg_complexity": 4.2,  // null when no function was analyzed
+    "avg_quality_score": 78.5,  // null when no file was analyzed (text: n/a)
     "excluded": 0,
     "excluded_by_extension": {},
     "has_findings": false,  // Only with the hotspot ranking (view=hotspots): see Findings gate

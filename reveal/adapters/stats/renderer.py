@@ -7,6 +7,11 @@ from ...utils.warning_render import render_meta_warnings, rule_text_lines
 from .provenance import PROVENANCE_RESULT_TYPE
 
 
+def _average(value: Any, shape: str, missing: str) -> str:
+    """A summary average in *shape*, or ``n/a (missing)`` when there was nothing to average (BACK-2850)."""
+    return f'n/a ({missing})' if value is None else shape.format(value)
+
+
 def _print_issue_count_line(result: dict) -> None:
     """The footer that points at the counting rule behind the quality score (BACK-1884) and, on the hotspots view, the
     findings verdict's rule: one pointer to the JSON fields that state them (BACK-2599, BACK-2685)."""
@@ -133,8 +138,8 @@ class StatsRenderer:
             print(f"Lines:      {s['total_lines']:,} ({s['total_code_lines']:,} code)")
             print(f"Functions:  {s['total_functions']}")
             print(f"Classes:    {s['total_classes']}")
-            print(f"Complexity: {s['avg_complexity']:.2f} (avg)")
-            print(f"Quality:    {s['avg_quality_score']:.1f}/100")
+            print(f"Complexity: {_average(s['avg_complexity'], '{:.2f} (avg)', 'no functions')}")
+            print(f"Quality:    {_average(s['avg_quality_score'], '{:.1f}/100', 'no files')}")
 
             if result.get('population'):
                 p = result['population']

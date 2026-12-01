@@ -740,7 +740,7 @@ class TestEdgeCases:
 
         assert result['summary']['total_files'] == 0
         assert result['summary']['total_lines'] == 0
-        assert result['summary']['avg_complexity'] == 0
+        assert result['summary']['avg_complexity'] is None  # nothing analyzed, no average (BACK-2850)
 
     def test_matches_filters_with_none_values(self, tmp_path):
         """Test that None filter values are handled correctly."""
