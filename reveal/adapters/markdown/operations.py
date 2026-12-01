@@ -13,7 +13,7 @@ from ...utils.parallel import grep_files, worker_lost_warning
 from ...utils.query import unknown_sort_field_warning
 from ...utils.query_eval import unknown_filter_field_warning
 from ...utils.results import note_warning
-from ...utils.path_utils import (failure_of, to_posix, traversal_failed_warning,
+from ...utils.path_utils import (HiddenTally, failure_of, hidden_entries_warning, to_posix, traversal_failed_warning,
                                  named_path_candidates, to_relative_display)
 from ...errors import RequestValidationError
 from ...reveal_types import PathFailure
@@ -30,6 +30,14 @@ class _QuerySources:
     analyzed: int = 0
     failed: set[Path] = field(default_factory=set)
     front_matter: Dict[int, Optional[Dict[str, Any]]] = field(default_factory=dict)  # id(item) -> its front matter
+
+
+
+def note_hidden(answer: Dict[str, Any], hidden: HiddenTally, analyzed: int) -> None:
+    """Disclose a walk that .gitignore emptied (BACK-2834). Only that cause: the caller typed ``--exclude`` or set
+    ``REVEAL_IGNORE`` and knows, and the two spellings must answer alike (conformance rule 14)."""
+    warning = hidden_entries_warning({'gitignore': hidden['gitignore']}, analyzed)
+    note_warning(answer, dict(warning) if warning else None)
 
 
 def _prefilter_unreadable(candidates) -> List[Tuple[str, str]]:
@@ -113,7 +121,9 @@ def get_structure(
         sort field (BACK-869).
     """
     discovery: List[PathFailure] = []
-    all_files = files.find_markdown_files(base_path, on_error=lambda exc: discovery.append(failure_of(exc)))
+    hidden = HiddenTally()
+    all_files = files.find_markdown_files(base_path, on_error=lambda exc: discovery.append(failure_of(exc)),
+                                          on_hidden=hidden)
     collected = _collect_query_sources(all_files, filters, body_contains, extra_fields, explain)
     matched_results = collected.items
 
@@ -160,6 +170,7 @@ def get_structure(
         collected.unreadable, "required document evidence is missing, so matches or ranking may be incomplete", base_path))
     discovery_warning = traversal_failed_warning(discovery, base_path)
     note_warning(response, dict(discovery_warning) if discovery_warning else None)
+    note_hidden(response, hidden, len(all_files))  # BACK-2834
 
     # Add hint when filter matches very few files (likely front matter mismatch)
     results.add_low_match_rate_hint(response, len(all_files), total_matches, filters)
@@ -193,7 +204,9 @@ def aggregate_field_values(
         Dict with aggregate frequency table sorted by count descending
     """
     discovery: List[PathFailure] = []
-    all_files = files.find_markdown_files(base_path, on_error=lambda exc: discovery.append(failure_of(exc)))
+    hidden = HiddenTally()
+    all_files = files.find_markdown_files(base_path, on_error=lambda exc: discovery.append(failure_of(exc)),
+                                          on_hidden=hidden)
     candidates = grep_files(all_files, body_contains) if body_contains else all_files
     lost = list(getattr(candidates, 'lost', []))
     unreadable = _prefilter_unreadable(candidates)
@@ -229,6 +242,7 @@ def aggregate_field_values(
     note_warning(result, worker_lost_warning(lost, "they were not searched, so counts may be low", base_path))
     warning = traversal_failed_warning(discovery, base_path)
     note_warning(result, dict(warning) if warning else None)
+    note_hidden(result, hidden, len(all_files))  # BACK-2834
     # A field no scanned document's front matter has may be a typo, not a genuine "every file lacks it" (ruling Q5): the
     # shared open-field disclosure, as a where field gets; an empty tree scanned nothing to tell.
     if seen_fields and field not in seen_fields:
@@ -345,7 +359,9 @@ def build_link_graph(base_path: Path) -> Dict[str, Any]:
             isolated      — list of filenames with zero edges (in or out)
     """
     discovery: List[PathFailure] = []
-    all_files = files.find_markdown_files(base_path, on_error=lambda exc: discovery.append(failure_of(exc)))
+    hidden = HiddenTally()
+    all_files = files.find_markdown_files(base_path, on_error=lambda exc: discovery.append(failure_of(exc)),
+                                          on_hidden=hidden)
 
     # Lost discovery can leave the same observed file set (e.g. an empty directory).
     # Neither an earlier complete hit nor a stored partial graph describes this scan.
@@ -375,6 +391,7 @@ def build_link_graph(base_path: Path) -> Dict[str, Any]:
         graph['unreadable_files'] = unreadable  # BACK-1854: a stored content failure still says it on a hit
     warning = traversal_failed_warning(discovery, base_path)
     note_warning(graph, dict(warning) if warning else None)
+    note_hidden(graph, hidden, len(all_files))  # BACK-2834
     if fingerprint is not None and _storable(unreadable):
         disk_cache.put(_LINK_GRAPH_CACHE_NAMESPACE, fingerprint, graph)
     return graph
@@ -534,7 +551,9 @@ def lint_frontmatter(base_path: Path, required_fields: Optional[list] = None) ->
                             error string or the list of missing field names
     """
     discovery: List[PathFailure] = []
-    all_files = files.find_markdown_files(base_path, on_error=lambda exc: discovery.append(failure_of(exc)))
+    hidden = HiddenTally()
+    all_files = files.find_markdown_files(base_path, on_error=lambda exc: discovery.append(failure_of(exc)),
+                                          on_hidden=hidden)
     unreadable: List[List[str]] = []
     base_resolved = base_path.resolve()
     issues = []
@@ -570,6 +589,7 @@ def lint_frontmatter(base_path: Path, required_fields: Optional[list] = None) ->
     }
     warning = traversal_failed_warning(discovery, base_path)
     note_warning(result, dict(warning) if warning else None)
+    note_hidden(result, hidden, len(all_files))  # BACK-2834
     return result
 
 

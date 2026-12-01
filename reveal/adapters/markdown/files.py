@@ -8,18 +8,20 @@ from pathlib import Path
 from typing import Callable, Dict, Any, Optional, List, Tuple, cast
 
 from ...registry import get_markdown_extensions
-from ...utils.path_utils import _walk_code_files, to_posix, to_relative_display, failure_of, failure_records
+from ...utils.path_utils import OnHidden, _walk_code_files, to_posix, to_relative_display, failure_of, failure_records
 
 logger = logging.getLogger(__name__)
 
 
 def find_markdown_files(base_path: Path, *,
-                        on_error: Optional[Callable[[OSError], None]] = None) -> List[Path]:
+                        on_error: Optional[Callable[[OSError], None]] = None,
+                        on_hidden: Optional[OnHidden] = None) -> List[Path]:
     """Find all markdown files in base_path recursively.
 
     Args:
         base_path: Directory or file path to search
         on_error: Receive root-stat and directory-enumeration errors when requested
+        on_hidden: Receive each entry the shared walk left out and why (a ``HiddenTally``), BACK-2834
 
     Returns:
         List of Path objects to markdown files
@@ -45,7 +47,8 @@ def find_markdown_files(base_path: Path, *,
     # The shared walk (BACK-1516): what git ignores (BACK-1386), REVEAL_IGNORE and
     # --exclude. Its own os.walk honored only .gitignore. Only .git is pruned beyond
     # those -- the code walkers' skip list (build/, dist/, vendor/...) is not applied to docs.
-    return sorted(fp for fp in _walk_code_files(base_path, prune_noise=False, on_error=on_error)
+    return sorted(fp for fp in _walk_code_files(base_path, prune_noise=False, on_error=on_error,
+                                              on_hidden=on_hidden)
                   if fp.name.lower().endswith(md_exts))
 
 
