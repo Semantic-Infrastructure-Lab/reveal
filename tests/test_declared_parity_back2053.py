@@ -9,11 +9,10 @@ COMMANDS without a row here.
 """
 import copy
 import json
-import re
 
 import pytest
 
-from conftest import _run_reveal_direct, without_request_note_lines, without_request_notes
+from conftest import _run_reveal_direct, without_request_note_lines, without_request_notes, without_spelled_label
 from reveal.cli.invocation import COMMANDS, RETIREMENTS
 from reveal.cli.routing.declared import declared_adapter_class
 
@@ -241,16 +240,6 @@ def _carries_retirement(stdout):
         return False
     warnings = (document.get('meta') or {}).get('warnings') or [] if isinstance(document, dict) else []
     return any(isinstance(w, dict) and w.get('code') == 'retired_spelling' for w in warnings)
-
-
-_SPELLED_LABEL = re.compile(r'^Error \((?:reveal ([\w-]+)|([\w-]+)://)\): ', re.MULTILINE)
-
-
-def without_spelled_label(stderr):
-    """The error line's label echoes the spelling, ``Error (reveal NAME)`` or ``Error (NAME://)``, as the note does, so
-    parity compares the line with its label as ``Error (NAME)`` (BACK-2749, Scott 2026-12-01; COMMAND_MODEL "Legacy
-    operations": only the spelling and its note differ). test_error_label_spelling_back2749 asserts each label."""
-    return _SPELLED_LABEL.sub(lambda m: f'Error ({m.group(1) or m.group(2)}): ', stderr)
 
 
 def parity_stderr(noun, stderr, spelling, *, noted=True, stdout=''):

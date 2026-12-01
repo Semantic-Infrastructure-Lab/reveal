@@ -700,9 +700,21 @@ def subcommand_twin(subcommand_doc, uri_doc):
     return without_covered_notes(subcommand_doc) if said else subcommand_doc
 
 
+_SPELLED_LABEL = _re.compile(r'^Error \((?:reveal ([\w-]+)|([\w-]+)://)\): ', _re.MULTILINE)
+
+
+def without_spelled_label(stderr: str) -> str:
+    """The error line's label echoes the spelling, ``Error (reveal NAME)`` or ``Error (NAME://)``, as the note does, so a
+    twin comparison reads the line with its label as ``Error (NAME)`` (BACK-2749, Scott 2026-12-01; COMMAND_MODEL
+    "Legacy operations": only the spelling and its note differ). test_error_label_spelling_back2749 asserts each label."""
+    return _SPELLED_LABEL.sub(lambda m: f'Error ({m.group(1) or m.group(2)}): ', stderr)
+
+
 def twin_stderr(text: str) -> str:
-    """Stderr without the request note and without the notes of spellings that request note replaces."""
-    return ''.join(line for line in without_request_note_lines(text).splitlines(keepends=True) if not covered_note_text(line))
+    """Stderr without the request note, without the notes of spellings that request note replaces, and with the
+    error line's spelled label read as ``Error (NAME)`` (``without_spelled_label``)."""
+    return ''.join(line for line in without_spelled_label(without_request_note_lines(text)).splitlines(keepends=True)
+                   if not covered_note_text(line))
 
 
 _MCP_REQUEST_NOTE = _re.compile(r'\[note: an? \w+:// request is deprecated(?: and works until 1\.0)?; use [^\n]*\]\n?')

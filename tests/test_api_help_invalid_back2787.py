@@ -54,7 +54,8 @@ def test_the_cli_says_the_sentence_once_as_its_error(argv):
     run = _run_reveal_direct(*argv)
     assert run.returncode == 2
     lines = [line for line in run.stderr.splitlines() if line.strip()]
-    assert lines[0].startswith("Error (help://): Unknown section 'bogus'. Sections of ast:")
+    label = 'reveal help' if argv[0] == 'help' else 'help://'  # the spelling typed (BACK-2749)
+    assert lines[0].startswith(f"Error ({label}): Unknown section 'bogus'. Sections of ast:")
     assert sum("Unknown section 'bogus'" in line for line in lines) == 1 and 'Invalid section' not in run.stderr
     if '--format' in argv:
         document = json.loads(run.stdout)

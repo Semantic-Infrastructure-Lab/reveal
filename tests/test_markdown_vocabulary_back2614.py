@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import _run_reveal_in, without_request_note_lines, without_request_notes
+from conftest import _run_reveal_in, without_request_note_lines, without_request_notes, without_spelled_label
 
 DOCS = {
     'alpha.md': ('---\ntitle: Alpha Guide\ntype: guide\npriority: 5\ntags: [auth, api]\n---\n# Alpha\n\n'
@@ -458,8 +458,8 @@ def test_each_refusal_exits_2_alike_on_the_subcommand_the_uri_and_the_api(root, 
         uri = _run_reveal_in(root, 'markdown://docs', *flags, *fmt)
         assert cli.returncode == uri.returncode == 2, (fmt, cli.returncode, uri.returncode, cli.stderr)
         assert named in cli.stderr, cli.stderr
-        assert _without_usage(without_request_note_lines(cli.stderr)) == _without_usage(
-            without_request_note_lines(uri.stderr))
+        assert _without_usage(without_spelled_label(without_request_note_lines(cli.stderr))) == _without_usage(
+            without_spelled_label(without_request_note_lines(uri.stderr)))
         assert cli.stdout == uri.stdout
     if keywords is not None:
         for target in (('markdown', 'docs'), ('markdown://docs',)):
