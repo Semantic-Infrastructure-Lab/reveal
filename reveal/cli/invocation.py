@@ -1064,7 +1064,9 @@ def render_subcommand_lines() -> str:
                      if f'subcommand:{n}' not in RETIREMENTS)
 
 
-_DESC_SORT = re.compile(r'^-[a-zA-Z_][a-zA-Z0-9_]*$')
+# A descending sort field: one dash, then a name that may hold hyphens (imports' fan-in, BACK-2849). Never two
+# leading dashes, so a real long option after a valueless --sort is left for argparse to report.
+_DESC_SORT = re.compile(r'^-[a-zA-Z_][a-zA-Z0-9_-]*$')
 
 
 def _normalize(tokens: Sequence[str]) -> Tuple[Tuple[str, ...], bool]:

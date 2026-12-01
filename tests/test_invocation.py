@@ -113,6 +113,14 @@ def test_descending_sort_is_joined():
     assert Invocation.parse(['reveal', 'x', '--sort', '--limit']).argv == ('x', '--sort', '--limit')
 
 
+def test_descending_sort_on_a_hyphenated_field_is_joined():
+    """imports' one sort field is fan-in: ``--sort -fan-in`` (its own usage line) exited 2 'expected one
+    argument' while ``--sort=-fan-in`` answered (BACK-2849)."""
+    assert Invocation.parse(['reveal', 'imports', 'src', '--sort', '-fan-in']).argv == (
+        'imports', 'src', '--sort=-fan-in')
+    assert Invocation.parse(['reveal', 'x', '--sort', '--format']).argv == ('x', '--sort', '--format')
+
+
 def test_bare_ignores_perf():
     assert Invocation.parse(['reveal']).bare
     assert Invocation.parse(['reveal', '--perf']).bare
