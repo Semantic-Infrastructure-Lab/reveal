@@ -16,8 +16,10 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from reveal.reveal_types import CONTRACT_VERSION, WarningEntry
 
 from .base import ResourceAdapter, register_adapter, register_renderer
+from ..errors import NotApplicableError
 from ..rendering.adapters.surface import (  # noqa: F401 -- _SURFACE_LABELS and the notes are re-exported
     SurfaceRenderer,
+    _LANGUAGE_NAMES,
     _SURFACE_LABELS,
     _count_error_region,
     _recovered_note,
@@ -45,7 +47,9 @@ from ..utils.query_parser import (
     param_schema,
 )
 from ..utils.query_binding import bound_constructor_params, legacy_switch
-from .ast.surface_matrix import CATEGORIES, RECOVERED_KEY, UNPARSED_KEY, coverage_matrix
+from .ast.surface_matrix import (
+    CATEGORIES, NOT_IMPLEMENTED, RECOVERED_KEY, SCANNER_MODULES, UNPARSED_KEY, cell_status, coverage_matrix,
+)
 from .surface_file_cache import scan_file_cached
 from .ast.nav_surface_common import ROUTE_CLASSES_KEY, resolve_inherited_route_prefixes
 from .ast.nav_surface_rails import resolve_engine_mounts
@@ -412,6 +416,22 @@ def _scan_surface(
     }
 
 
+def _no_detector_reason(matrix: Dict[str, Any], type_filter: str, subject: str) -> Optional[str]:
+    """Why ``--kind CATEGORY`` has no answer when no scanned language has a CATEGORY detector (BACK-2745).
+
+    Nothing was looked for, so a 0 would read as "none found". A scan where any language has the
+    detector answers, its gaps named in ``matrix.not_implemented`` (BACK-1332)."""
+    scanned = sorted(matrix['cells'])
+    if not type_filter or not scanned or matrix['not_implemented'].get(type_filter, []) != scanned:
+        return None
+    def names(langs: List[str]) -> str:
+        return ', '.join(_LANGUAGE_NAMES.get(lang, lang) for lang in langs)
+    detected = [lang for lang in sorted(SCANNER_MODULES) if cell_status(lang, type_filter) != NOT_IMPLEMENTED]
+    where = f"; it is detected in {names(detected)}" if detected else ''
+    return (f"surface has no '{type_filter}' detector for {names(scanned)}, the language(s) scanned under "
+            f"{subject}, so nothing was looked for and a count would mean nothing{where}")
+
+
 def _surface_limit(value: Any, name: str) -> int:
     """Numeric surface controls need a value; bare presence is not integer one."""
     if isinstance(value, bool):
@@ -609,6 +629,12 @@ class SurfaceAdapter(ResourceAdapter):
         if discovery_error:
             report['error'] = discovery_error
             errors.append({'code': 'E_SURFACE_DISCOVERY', 'message': discovery_error})
+        # A walk that lost directories is reported as incomplete instead: the lost part may hold a
+        # language that has the detector (the same order patches uses, BACK-2224).
+        no_detector = None if (source_failures or census_failures) else _no_detector_reason(
+            report['matrix'], type_filter, self.path)
+        if no_detector:
+            raise NotApplicableError(no_detector)
         coverage_warning = report.get('coverage', {}).get('warning', '')
         if coverage_warning:
             warnings.append({'type': 'coverage_gap', 'code': 'W-SURFACE-1', 'message': coverage_warning})

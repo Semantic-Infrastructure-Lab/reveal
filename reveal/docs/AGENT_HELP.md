@@ -1558,6 +1558,7 @@ Not implemented for scanned languages (a 0 here is not a clean result):
   cli: PHP, Ruby
   mcp: C++, C#, Go, Java, Kotlin, PHP, Ruby, Rust, Swift
 ```
+Asking for one such category where no scanned language has its detector (`reveal surface main.go --kind mcp`) declines (`applicable: false`, exit 0) and names the languages that do detect it, instead of answering a count of 0.
 Files that could not be parsed are named, not counted as clean: `N file(s) could not be parsed and contribute no entries: …` (JSON `unparsed_files`, warning `W-SURFACE-2`).
 Files tree-sitter parsed only by guessing across an ERROR region are named too (`recovered_files`, warning `W-SURFACE-3`); each entry inside such a region carries `in_error_region` (text: `[parse-recovered]`) -- treat it as possibly fabricated.
 

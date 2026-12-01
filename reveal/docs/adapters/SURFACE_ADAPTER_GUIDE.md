@@ -183,7 +183,11 @@ nothing" or "no detector exists", so the scan reports a `matrix` for the languag
 it met: `cells` maps language -> category -> `rules` | `scanner` | `not_applicable`
 | `not_implemented`, and `not_implemented` inverts that to category -> languages.
 The text report lists those gaps ("mcp: Go, Rust") so they are not read as clean
-results. The single source of truth is `reveal/adapters/ast/surface_matrix.py`.
+results. `--kind CATEGORY` where no scanned language has a CATEGORY detector
+(`reveal surface main.go --kind mcp`) declines instead of counting: exit 0,
+`applicable: false` and a `reason` naming the scanned languages and the ones that
+do detect it, on every transport. The single source of truth is
+`reveal/adapters/ast/surface_matrix.py`.
 
 ## Reading The Output
 
