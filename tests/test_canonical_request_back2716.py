@@ -24,7 +24,7 @@ PROBES = [
     ('calls', 'proj', 'rank=callers&top=5'),
     ('calls', 'proj', 'callees=serve&depth=2'),
     ('imports', 'proj', 'unused'),
-    ('metrics', 'proj', 'hotspots=true'),
+    ('metrics', 'proj', 'limit=2'),  # ?hotspots=true has no canonical form (BACK-2751): --view hotspots lists fewer files
     ('patches', 'proj', 'limit=3'),
     ('markdown', 'proj', 'limit=2'),
     # Step 4: a walk control with no binding of its own (--all) and a store_false flag (--no-suppress).

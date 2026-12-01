@@ -10,7 +10,7 @@ import json
 import pytest
 
 from conftest import _run_reveal_direct as run
-from conftest import twin_stderr, without_covered_notes, without_request_notes
+from conftest import subcommand_twin, twin_stderr, without_covered_notes, without_request_notes
 from reveal.cli.invocation import COMMANDS
 from reveal.cli.routing.declared import declared_adapter_class
 
@@ -32,7 +32,7 @@ def project(tmp_path, monkeypatch):
 
 def equal_answers(noun_spelling, left, right):
     """Only the command spelling may differ; a changed count or a dropped diagnostic must not pass."""
-    a, b = without_covered_notes(left), without_request_notes(right)  # the URI request's own note (BACK-2716)
+    a, b = subcommand_twin(left, right), without_request_notes(right)  # the URI request's own note (BACK-2716)
     if 'execution' in a:
         assert a['execution']['command'].startswith('reveal metrics ')
         assert b['execution']['command'].startswith('reveal metrics://')

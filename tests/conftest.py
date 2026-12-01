@@ -691,6 +691,15 @@ def without_covered_notes(document):
     return result
 
 
+def subcommand_twin(subcommand_doc, uri_doc):
+    """The subcommand's JSON answer as it compares with ``without_request_notes(uri_doc)``: without the per-spelling
+    notes the URI's request note replaces, unless the URI said none (a retiring word with no canonical form, BACK-2751),
+    in which case the URI says each spelling's own row and both answers keep them."""
+    meta = uri_doc.get('meta') if isinstance(uri_doc, dict) else None
+    said = isinstance(meta, dict) and any(is_request_note(w) for w in meta.get('warnings') or [])
+    return without_covered_notes(subcommand_doc) if said else subcommand_doc
+
+
 def twin_stderr(text: str) -> str:
     """Stderr without the request note and without the notes of spellings that request note replaces."""
     return ''.join(line for line in without_request_note_lines(text).splitlines(keepends=True) if not covered_note_text(line))

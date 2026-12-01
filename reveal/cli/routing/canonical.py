@@ -10,7 +10,7 @@ form is what the noun parser parses.
 import json
 import shlex
 import argparse
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple, cast
 
 from ...utils.query_binding import switch_value
 
@@ -152,8 +152,55 @@ def canonical_where_terms(spec: Any, terms: List[Any]) -> List[Any]:
     return canonical
 
 
+# A standalone legacy word (``Retirement.standalone``: calls ``root``, overview ``top``) answers differently from its
+# replacement's canonical control, so the request that spells it is not the request to recommend: a note never names a
+# spelling that itself retires (COMMAND_MODEL "Retirement notes", BACK-2751). Where the row's replacement IS a flag of the
+# same noun that answers the same, the request is recommended in that flag: ``(noun, word)`` -> ``value -> (keyword,
+# value)``, or ``None`` to leave the word out (a default). Every other standalone word (another noun, another tool, an
+# answer no flag spells: metrics ``hotspots`` lists every file where ``--view hotspots`` lists those with findings) has
+# no canonical form: ``UnrenderableRequest``, so the request says no note and each retired
+# spelling says its own row.
+def _no_form(word: str) -> UnrenderableRequest:
+    return UnrenderableRequest(f'{word} is a retiring spelling with no canonical form')
+
+
+def _overview_top(value: Any) -> Optional[Tuple[str, Any]]:
+    if not value:  # top=0 shows no graph rows; no limit value spells that
+        raise _no_form('top=0')
+    return 'limit', value
+
+
+_LEGACY_REQUEST: Dict[Tuple[str, str], Any] = {
+    ('overview', 'top'): _overview_top,
+    # No equivalent flag: None. tests/test_request_note_names_no_retiring_flag_back2751.py requires this table to list
+    # exactly the standalone rows a flag spells, so a new standalone word is decided here.
+    ('calls', 'root'): None,          # --callees answers the same walk in another result type (conformance rule 24)
+    ('calls', 'modules'): None,       # another noun
+    ('calls', 'external'): None,      # another noun
+    ('calls', 'uncalled'): None,      # the language's own dead-code tool
+    ('hotspots', 'functions_only'): None,
+    ('hotspots', 'files_only'): None,
+    ('metrics', 'hotspots'): None,
+    ('metrics', 'top'): None,
+    ('surface', 'top'): None,         # text entries only; limit also caps the JSON
+}
+
+
+def _legacy_translation(noun: Optional[str], spec: Any, keyword: str, value: Any) -> Optional[Tuple[str, Any]]:
+    """(keyword, value) a control is recommended as, None to leave it out. A standalone legacy word (listed in
+    ``_LEGACY_REQUEST``) is its replacement flag's equivalent or has no canonical form (``UnrenderableRequest``); any other
+    control is recommended as typed, under *keyword*. *noun* None (a caller without one) recommends every control as typed."""
+    key = (noun or '', spec.name)
+    if key not in _LEGACY_REQUEST:
+        return keyword, value
+    translate = _LEGACY_REQUEST[key]
+    if translate is None:
+        raise _no_form(spec.name)
+    return cast(Optional[Tuple[str, Any]], translate(value))
+
+
 def canonical_controls(parser: Any, adapter: Any, params: Mapping[str, Any],
-                       walk_policy: Optional[bool] = None) -> Dict[str, Any]:
+                       walk_policy: Optional[bool] = None, noun: Optional[str] = None) -> Dict[str, Any]:
     """keyword -> value for every request control *params* gave, in declaration order.
 
     *params* is a bound ``QueryParams`` (after ``prepare_declared_params`` and ``join_uri_and_flags``: legacy words are
@@ -175,17 +222,20 @@ def canonical_controls(parser: Any, adapter: Any, params: Mapping[str, Any],
                 value = canonical_where_terms(spec, list(value))
             if spec.convert is switch_value and isinstance(value, bool):
                 value = 'on' if value else 'off'  # a switch is spelled on|off (COMMAND_MODEL "Switches", BACK-2622)
-            controls[keyword] = value
+            translated = _legacy_translation(noun, spec, keyword, value)
+            if translated is not None:
+                controls[translated[0]] = translated[1]
     return controls
 
 
-def presentation_words(parser: Any, adapter: Any, params: Mapping[str, Any]) -> List[str]:
+def presentation_words(parser: Any, adapter: Any, params: Mapping[str, Any], noun: Optional[str] = None) -> List[str]:
     """The words of the presentation flags *params* gave (a URI's ``?format=dot`` is ``--format=dot``)."""
     options = typed_options(parser, adapter)
     words: List[str] = []
     for spec, flag in _given_flags(parser, adapter, params):
         if flag[2:].replace('-', '_') not in options:
             action, value = parser._option_string_actions[flag], _flag_value(spec, _unread(params, spec.name))
+            _legacy_translation(noun, spec, flag[2:].replace('-', '_'), value)  # a retiring presentation word has no form to recommend
             if action.choices is not None and value not in action.choices:  # calls ?format=dot: --format has no dot
                 raise UnrenderableRequest(f'{flag} does not offer {value!r}')
             words.extend(_flag_words(spec.name, flag, action, value))
@@ -264,10 +314,10 @@ def render_request(form: str, noun: str, target: Optional[str], params: Mapping[
     presentation flags: the invocation typed its own ``--format``/``--output``, which the URI's lost to."""
     if form not in FORMS:
         raise ValueError(f'form is one of {FORMS}, not {form!r}')
-    controls = canonical_controls(parser, adapter, params, walk_policy)
+    controls = canonical_controls(parser, adapter, params, walk_policy, noun)
     if form == 'python':
         return python_call(noun, target, controls)
-    shown = presentation_words(parser, adapter, params) if presentation else []
+    shown = presentation_words(parser, adapter, params, noun) if presentation else []
     argv = cli_argv(noun, target, [*typed_words(parser, adapter, controls), *shown])
     if form == 'mcp':
         return f'reveal_run({json.dumps(argv)})'
@@ -284,12 +334,12 @@ def render_uri_request(form: str, scheme: str, resource: str, params: Mapping[st
     if getattr(adapter, 'ANALYSIS_ONLY', False):
         return render_request(form, scheme, resource or None, params, parser=parser, adapter=adapter,
                               walk_policy=walk_policy, presentation=presentation)
-    controls = canonical_controls(parser, adapter, params, walk_policy)
+    controls = canonical_controls(parser, adapter, params, walk_policy, scheme)
     uri = f'{scheme}://{resource}'
     if form == 'python':
         call = python_call(scheme, None, controls)
         return call.replace(f'api.query({json.dumps(scheme)}', f'api.query({json.dumps(uri)}', 1)
-    words = [*typed_words(parser, adapter, controls), *(presentation_words(parser, adapter, params) if presentation else [])]
+    words = [*typed_words(parser, adapter, controls), *(presentation_words(parser, adapter, params, scheme) if presentation else [])]
     argv = [*_target_words(uri, _cli_words(words))]
     if form == 'mcp':
         return f'reveal_run({json.dumps(argv)})'

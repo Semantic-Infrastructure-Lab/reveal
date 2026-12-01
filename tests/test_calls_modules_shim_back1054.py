@@ -216,7 +216,8 @@ def test_both_spellings_answer_the_same_and_print_the_note(fx2):
         assert run.stderr.count('deprecated') == 0, run.stderr  # the JSON carries the note (BACK-2659)
         assert 'reveal imports <path> --importers' in _retired(doc)[0]['message']
         assert [w['field'] for w in _retired(doc)] == ['param:calls.modules']
-    assert len(_request_notes(uri_doc)) == 1 and not _request_notes(cli_doc)  # only the URI says its request note
+    # ?modules has no canonical form (its replacement is another noun), so the URI says no request note either (BACK-2751)
+    assert not _request_notes(uri_doc) and not _request_notes(cli_doc)
     strip = lambda doc: {k: v for k, v in doc.items() if k != 'meta'}  # noqa: E731
     assert strip(uri_doc) == {**strip(cli_doc), 'source': uri_doc['source']}
     assert len(uri_doc['edges']) == 3

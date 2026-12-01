@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from conftest import _run_reveal_direct as run
-from conftest import twin_stderr, without_covered_notes, without_request_notes
+from conftest import subcommand_twin, twin_stderr, without_covered_notes, without_request_notes
 
 APP = '''\
 import os
@@ -106,7 +106,7 @@ def test_subcommand_and_uri_give_equal_json(project, mode, provenance):
     if provenance:
         assert left['execution'].pop('command').startswith('reveal calls proj')
         assert right['execution'].pop('command').startswith('reveal calls://proj')
-    assert without_covered_notes(left) == without_request_notes(right)  # the URI request's own note (BACK-2716)
+    assert subcommand_twin(left, right) == without_request_notes(right)  # the URI request's own note (BACK-2716)
     assert twin_stderr(a.stderr) == twin_stderr(b.stderr)
 
 

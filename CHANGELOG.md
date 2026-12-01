@@ -86,6 +86,7 @@ Read "Behavior changes" first. Every analysis noun is a subcommand whose options
 - Git: `FILE@REF --view diff` exits 3 when `git diff` fails (it printed "no changes"); two different refs exit 2; targets that match nothing (an element on a directory, an unknown element, a path no commit touched) exit 2 naming what was searched (BACK-2616, BACK-2690).
 - The docs, help and MCP instructions quote no token-savings figure (3.9-15x and 10x to 100x on some adapter pages did not reproduce); `help://benchmarks` explains right-sized context and how to measure it on your own code (BACK-1618).
 - MCP gives a parse failure of a file you named in reveal's own words (`json://` of malformed JSON, `metrics FILE`) instead of "Internal error executing tool", and `metrics` of an unreadable file names the path as typed, not absolute, on every transport (BACK-2831, BACK-2777).
+- A URI request's note no longer recommends a flag that itself retires: `overview://.?top=3` was told `reveal overview . --top 3` and now `--limit 3`, and a request using a retiring word with no equivalent flag (`calls ?root=`, `?uncalled`, `?modules`, `?external`, `metrics ?hotspots`, `?top`, `surface ?top`, `hotspots ?files_only`/`?functions_only`) says only that word's own note (BACK-2751).
 - `markdown` over a directory that `.gitignore` leaves with no documents says so ("No files left to analyze: N entries hidden by .gitignore") on queries, `--aggregate`, the link graph and `lint`; it printed "Matched: 0 of 0 files" as if the documents did not exist (BACK-2834).
 
 ## [0.135.0] - 2026-11-18

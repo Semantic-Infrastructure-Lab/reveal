@@ -705,7 +705,9 @@ class TestProposedChanges:
 
     def test_no_merges_names_merges_and_conflicts_reject(self, git_project):
         answer = query(uri(git_project, 'hotspots=true&no_merges=true'))
-        assert [m for m in request_notes(answer) if "merges='off'" in m], request_notes(answer)  # BACK-2716, a switch is on|off
+        # ?hotspots=true has no canonical form, so the request says no note (BACK-2751) and no_merges says its own row
+        assert not request_notes(answer), request_notes(answer)
+        assert any('--merges off' in w.get('message', '') for w in answer['meta']['warnings']), answer['meta']['warnings']
         result, answer = cli_json(uri(git_project, 'hotspots=true&merges=on&no_merges=true'))
         assert_usage(result, answer, 'merges')
 
