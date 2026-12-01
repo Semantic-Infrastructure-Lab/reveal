@@ -372,11 +372,11 @@ def _ungated_note(languages: Iterable[str], edges: int) -> str:
 
 
 def _unclassified_note(count: int, languages: Iterable[str]) -> str:
-    """The sentence naming the edges whose import scope is unknown, and what each &lazy view does with them."""
+    """The sentence naming the edges whose import scope is unknown, and what each --lazy view does with them."""
     if not count:
         return ''
     return (f' Import scope is unknown for {count} edge(s) in {", ".join(languages)}: '
-            'retained by &lazy=include and &lazy=exclude, and omitted by &lazy=only.')
+            'retained by --lazy include and --lazy exclude, and omitted by --lazy only.')
 
 
 def test_scope_note(scope: Optional[Dict[str, Any]]) -> str:
@@ -495,7 +495,7 @@ def edge_rule(graph: ImportGraph, lazy: str, *, lazy_default: bool, subject: str
     ``lazy`` is the LAZY_MODES value the answer used and ``lazy_default`` whether the
     request left it to the view's default. ``subject`` names what is counted, ``scope``
     which files an edge may join ('scanned_path' or 'scan_root'). ``hint`` replaces the
-    default pointer at the other ``&lazy`` values. Edges lacking qualified import scope
+    default pointer at the other ``--lazy`` values. Edges lacking qualified import scope
     are named and counted separately: include/exclude retain them and only omits them. ``resolved_at``
     (imports://) adds where the answer was resolved and its stage and gating counts over
     ``counted``, the view the answer counts (the graph itself when not given), and over the *scanned* files, whose
@@ -506,11 +506,11 @@ def edge_rule(graph: ImportGraph, lazy: str, *, lazy_default: bool, subject: str
                         for src, _target in unclassified})
     where = _where_phrase(scope)
     tests = _tests_phrase(tests_counted)
-    source = 'default' if lazy_default else f'&lazy={lazy}'
+    source = 'default' if lazy_default else f'--lazy {lazy}'
     if hint is None:
         hint = _RULE_HINT.get()
     if hint is None:
-        hint = 'other views: ' + ', '.join(f'&lazy={mode}' for mode in LAZY_MODES if mode != lazy)
+        hint = 'other views: ' + ', '.join(f'--lazy {mode}' for mode in LAZY_MODES if mode != lazy)
     type_checking, _markers = scanned_rule_traits(graph.files)
     clauses = [f'{subject} {where}{tests}']
     if type_checking:
@@ -562,9 +562,9 @@ def fold_edge_rules(rules: Dict[str, Optional[Dict[str, Any]]], headline: str) -
 
 
 def composed_rule_hint(noun: str) -> str:
-    """The ``hint`` of a rule printed by a command that takes no ``&lazy`` itself (the default
+    """The ``hint`` of a rule printed by a command that takes no ``--lazy`` itself (the default
     hint would point at a parameter that command rejects)."""
-    return f'{noun} takes no &lazy; imports:// answers the same counts with &lazy=include|exclude|only'
+    return f'{noun} takes no --lazy; reveal imports answers the same counts with --lazy include|exclude|only'
 
 
 _RULE_HINT: ContextVar[Optional[str]] = ContextVar('edge_rule_hint', default=None)
@@ -572,7 +572,7 @@ _RULE_HINT: ContextVar[Optional[str]] = ContextVar('edge_rule_hint', default=Non
 
 @contextmanager
 def composed_rules(noun: str) -> Iterator[None]:
-    """Rules built inside this block point at ``imports://``'s views, not at an ``&lazy`` that
+    """Rules built inside this block point at ``reveal imports``' views, not at a ``--lazy`` that
     ``noun`` rejects: for a command that composes imports answers (BACK-2087). The scope ends with
     the block, so no later request reads it."""
     token = _RULE_HINT.set(composed_rule_hint(noun))

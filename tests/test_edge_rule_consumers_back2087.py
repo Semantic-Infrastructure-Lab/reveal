@@ -95,15 +95,15 @@ RESOLUTION_KEYS = {'root', 'root_source', 'scope_param', 'tests_param', 'via', '
 
 def _same_rule(rule, imports_rule, noun):
     """The rule is imports://'s for the same view, built by the same function. Only the pointer
-    at the other views differs: this command takes no &lazy, so it must not point at one."""
+    at the other views differs: this command takes no --lazy, so it must not point at one."""
     assert not RESOLUTION_KEYS & set(rule)
     assert {k: v for k, v in rule.items() if k != 'text'} == {
         k: v for k, v in imports_rule.items() if k != 'text' and k not in RESOLUTION_KEYS}
     assert rule['text'].partition(' (default); ')[0] == imports_rule['text'].partition(' (default); ')[0]
-    assert f'{noun} takes no &lazy' in rule['text'] and 'other views: &lazy=' not in rule['text']
+    assert f'{noun} takes no --lazy' in rule['text'] and 'other views: --lazy' not in rule['text']
 
 
-def _assert_rules(owner, root, noun='architecture://'):
+def _assert_rules(owner, root, noun='overview'):
     """Headline = fan-in view; entry points and cycles carry their own; all equal imports://'s."""
     _same_rule(owner['edge_rule'], _imports_rule(root, 'rank=fan-in'), noun)
     _assert_rule(owner['edge_rule'], HEADLINE)
@@ -152,7 +152,7 @@ def test_architecture_states_its_rule_in_json(project):
     # core: eager + lazy (function level) + the test file; late exists only through the lazy edge.
     assert core == {'core.py': 3, 'late.py': 1, 'ring_a.py': 1, 'ring_b.py': 1}
     assert facts['cycles']['total'] == 0  # the ring is a cycle only with function-level imports
-    _assert_rules(data['map']['rules'], project, 'overview://')
+    _assert_rules(data['map']['rules'], project, 'overview')
 
 
 def test_architecture_states_its_rule_in_text(project):
@@ -183,7 +183,7 @@ def test_overview_states_its_rule_in_json(project):
     fan_in = {to_posix(e['file']).rsplit('/', 1)[-1]: e['fan_in'] for e in arch['fan_in']['rows'] if e['fan_in']}
     assert fan_in == {'core.py': 3, 'late.py': 1, 'ring_a.py': 1, 'ring_b.py': 1}
     assert arch['cycles']['total'] == 0
-    _assert_rules(arch['rules'], project, 'overview://')
+    _assert_rules(arch['rules'], project, 'overview')
 
 
 def test_overview_states_its_rule_in_text(project):
@@ -208,7 +208,7 @@ def test_pack_architecture_states_its_rule(project):
     assert {k: v for k, v in data['edge_rule'].items() if k not in ('text', 'subject')} == {
         k: imports_rule[k] for k in data['edge_rule'] if k not in ('text', 'subject')}
     _assert_rule(data['edge_rule'], HEADLINE)
-    assert 'fan-in' in data['edge_rule']['text'] and 'pack takes no &lazy' in data['edge_rule']['text']
+    assert 'fan-in' in data['edge_rule']['text'] and 'pack takes no --lazy' in data['edge_rule']['text']
     # The text names the field in its one Rules pointer since BACK-2599; the JSON states the rule in full.
     text = _run('pack', to_posix(project), '--architecture')
     assert 'Rules: --format json (edge_rule.text)' in text.splitlines()
@@ -249,7 +249,7 @@ def test_deps_text_states_the_cycle_rule(project):
     text = _run(f'deps://{to_posix(project)}')
     assert 'no circular deps' in text
     assert 'Rule: ' in text and 'function-level (lazy) imports excluded (default)' in text
-    assert 'deps:// takes no &lazy' in text
+    assert 'deps:// takes no --lazy' in text
 
 
 # ------------------------------------------------------------------ architecture --against
@@ -271,7 +271,7 @@ def test_architecture_against_states_its_rule(tmp_path):
     assert [(d['base'], d['head']) for d in late] == [(0, 1)]  # the delta is the lazy edge
     # The comparison is 'overview --against' now; the retired architecture:// spelling notes and
     # reaches it, and the rule names the live noun (BACK-2554).
-    _assert_rules(data, root, noun='overview://')
+    _assert_rules(data, root, noun='overview')
 
 
 def test_architecture_against_states_its_rule_in_text(tmp_path):
@@ -298,7 +298,7 @@ def test_overview_against_text_names_live_noun_and_new_files(tmp_path):
     (root / 'added.py').write_text('import core\nimport late\n\nY = core.X\n', encoding='utf-8')
     text = _run('overview', to_posix(root), '--against', 'HEAD')
     # The rule (in JSON since BACK-2599; the text points at it) names the live noun.
-    assert 'overview:// takes no &lazy' in _json('overview', to_posix(root), '--against', 'HEAD')['edge_rule']['text']
+    assert 'overview takes no --lazy' in _json('overview', to_posix(root), '--against', 'HEAD')['edge_rule']['text']
     assert 'architecture://' not in text
     assert 'None' not in text
     added = [line for line in text.splitlines() if 'added.py' in line and ' -> ' in line]

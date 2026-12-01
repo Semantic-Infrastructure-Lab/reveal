@@ -296,7 +296,7 @@ _VERBOSE_VIEW_TYPES = ('unused_imports', 'circular_dependencies', 'layer_violati
 
 
 _UNUSED = _flag('unused', 'Find unused imports in the codebase')
-_CIRCULAR = _flag('circular', 'Detect circular dependencies (load-time edges unless &lazy says otherwise)')
+_CIRCULAR = _flag('circular', 'Detect circular dependencies (load-time edges unless --lazy says otherwise)')
 _VIOLATIONS = _flag('violations', 'Check layer violations (requires .reveal.yaml layers)')
 _ENTRYPOINTS = _flag('entrypoints', 'Files with fan-in 0, which nothing imports (entry points, scripts or dead '
                      'code), sorted by fan-out descending')
@@ -733,9 +733,9 @@ _SCHEMA_NOTES = [
     'Unused import detection works with Python, JavaScript, Go, etc.',
     'False positives: imports that trigger side effects (e.g. decorator-based registration) will be flagged as unused — these are intentional and safe to ignore',
     'Fan-in ranking covers static imports only — decorator-based registration and importlib dynamic imports are not captured',
-    'Function-level (lazy) imports are edges: ?circular and metadata.has_cycles leave them out by default, every other view counts them; &lazy=include|exclude|only overrides. Each answer states its rule in edge_rule (and a Rule: line in text). Python, PHP, JavaScript, TypeScript, TSX and Rust record import scope; Ruby has bounded literal-loader scope (see lazy parameter). Unclassified edges remain disclosed; Ruby has a bounded opt-in native relative-loader pilot, outside default recall coverage',
-    '?importers=FILE is the single-module reverse lookup and ?external the whole-tree package table (they replace depends:// and deps://, which still answer as retired spellings); use the raw graph for a query neither covers',
-    'Scope (BACK-1054): every answer resolves at the project root (&root=, .reveal.yaml root: true, package marker, VCS root, else the requested directory) through the same cascade the retired depends:// used, and shows rows under the requested path; &scope=path makes the requested path the scan root. edge_rule names the root, its source, &scope, &tests, the edges each cascade stage found (via) and the languages no recall oracle gates',
+    'Function-level (lazy) imports are edges: --circular and metadata.has_cycles leave them out by default, every other view counts them; --lazy include|exclude|only overrides. Each answer states its rule in edge_rule (and a Rule: line in text). Python, PHP, JavaScript, TypeScript, TSX and Rust record import scope; Ruby has bounded literal-loader scope (see lazy parameter). Unclassified edges remain disclosed; Ruby has a bounded opt-in native relative-loader pilot, outside default recall coverage',
+    '--importers FILE is the single-module reverse lookup and --external the whole-tree package table (they replace depends:// and deps://, which still answer as retired spellings); use the raw graph for a query neither covers',
+    'Scope (BACK-1054): every answer resolves at the project root (--root, .reveal.yaml root: true, package marker, VCS root, else the requested directory) through the same cascade the retired depends:// used, and shows rows under the requested path; --scope path makes the requested path the scan root. edge_rule names the root, its source, --scope, --tests, the edges each cascade stage found (via) and the languages no recall oracle gates',
     'Swift module and Ruby Zeitwerk convention edges (via module, convention) are counted as importers but never close a cycle',
 ]
 
@@ -1963,7 +1963,7 @@ class ImportsAdapter(ResourceAdapter):
                 'type': 'scan_capped', 'field': _SCAN_LIMIT.name, 'limit': self._scan_budget.limit,
                 'message': (f"the walk kept {self._scan_budget.limit:,} source files (scan-limit) and stopped: "
                             "files past the cap are neither importers nor rows, so counts can under-report; "
-                            "raise &scan-limit=N (--scan-limit N) or narrow &root=")}))
+                            "raise --scan-limit N or narrow --root")}))
         return warnings
 
     def _format_importers(self, importers: Any) -> Dict[str, Any]:

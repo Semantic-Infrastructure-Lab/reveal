@@ -425,7 +425,7 @@ _SCHEMA: Dict[str, Any] = {
         {
             'type': 'calls_module_graph',
             'description': 'Module-level dependency graph (?modules=true, retired): one edge per import under the '
-                           'path, from imports ?importers&scope=path, with its edge_rule; no call_count',
+                           'path, from reveal imports PATH --importers --scope path, with its edge_rule; no call_count',
         },
     ],
     'example_queries': [

@@ -36,8 +36,8 @@ def test_partial_ruby_coverage_rule_matches_unknown_edge_behavior(tmp_path, mode
     assert rule['unclassified_edges'] == 1
     assert rule['unclassified_languages'] == ['ruby']
     assert 'Import scope is unknown for 1 edge(s) in ruby' in rule['text']
-    assert 'retained by &lazy=include and &lazy=exclude' in rule['text']
-    assert 'omitted by &lazy=only' in rule['text']
+    assert 'retained by --lazy include and --lazy exclude' in rule['text']
+    assert 'omitted by --lazy only' in rule['text']
     assert 'under every &lazy value' not in rule['text']
     text = _run_reveal_direct(uri)
     assert text.returncode == 0

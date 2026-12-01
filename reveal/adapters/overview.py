@@ -154,7 +154,7 @@ def _run_imports_analysis(adapter: 'OverviewAdapter', path: Path, top: int, *, s
         adapter.fold_meta({'warnings': warnings})
         view = ImportView(built.analysis, target, resolution.ScanRoot(target, 'path'),
                           scope.cap, test_layout=layout)
-        with import_analysis.composed_rules('overview://'):
+        with import_analysis.composed_rules('overview'):
             fan_in, entries = view.fan_in(), view.entrypoints()
             components, circular = view.components(), view.circular()
         metadata = view.get_metadata()

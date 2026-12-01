@@ -206,7 +206,7 @@ def test_text_prints_the_rule(project):
     assert 'TYPE_CHECKING imports excluded' in fan_in
     circular = _json(_uri(project, 'circular'))['edge_rule']['text']
     assert 'Rule:' in circular and 'function-level (lazy) imports excluded' in circular
-    assert '&lazy=include' in circular
+    assert '--lazy include' in circular
     assert circular in _run(_uri(project, 'circular&detail=full'))
     assert 'only function-level (lazy) imports' in _json(_uri(project, 'rank=fan-in&lazy=only'))['edge_rule']['text']
     assert 'Rules: --format json (edge_rule.text)' in _run(f'imports://{to_posix(project)}')

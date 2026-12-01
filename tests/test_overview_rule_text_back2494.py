@@ -71,7 +71,7 @@ def test_shared_clauses_appear_once(tmp_path):
     lines = _rule_lines(text)
     assert len(lines) == 1 and lines[0].startswith('Rules: --format json (')
     assert lines[0].endswith('map.rules, map.entry_point_filter, diagnostic_budget)')  # parents since BACK-2599
-    assert text.count('takes no &lazy') == 0 and text.count('Test paths:') == 0  # stated once, in each JSON rule
+    assert text.count('takes no --lazy') == 0 and text.count('Test paths:') == 0  # stated once, in each JSON rule
     assert text.count('Import scope is unknown') <= 1
 
 
@@ -86,7 +86,7 @@ def test_json_keeps_the_full_rule_per_section(tmp_path):
     result = json.loads(_overview(_project(tmp_path, RUST), '--format', 'json'))
     rules = result['map']['rules']
     for section in (rules['edge_rule'], *rules['edge_rule_sections'].values()):
-        assert 'takes no &lazy' in section['text'] and 'Test paths:' in section['text']
+        assert 'takes no --lazy' in section['text'] and 'Test paths:' in section['text']
         assert 'TYPE_CHECKING' not in section['text']
 
 
@@ -100,4 +100,4 @@ def test_python_scan_still_states_python_clauses(tmp_path, files):
     assert 'not __init__.py' in text
     assert text.count('TYPE_CHECKING') == 0
     assert text.count('not __init__.py') == 1
-    assert text.count('takes no &lazy') == 0
+    assert text.count('takes no --lazy') == 0
