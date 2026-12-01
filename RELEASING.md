@@ -400,7 +400,7 @@ Bumping mid-session causes the doc validation test (`test_agent_help_is_current_
 **Pre-flight:**
 - [ ] **Self-check passes**: `reveal reveal:// --check` (no errors)
 - [ ] **Dependency audit run**: `pip-audit` on `.[all]` in a throwaway venv; no unaddressed finding in a package reveal declares (see "Dependency vulnerability audit")
-- [ ] **I002 budget holds**: `reveal check reveal/ --select I002 --format json` → total ≤ 23 (ceiling; raise deliberately if needed)
+- [ ] **I002 budget holds**: `REVEAL_I002_CYCLE_LIMIT=0 reveal check reveal/ --select I002 --format json` → `summary.total_issues` ≤ 23 (ceiling; raise deliberately if needed) with `summary.scan_budgets[0].skipped` false. Without the variable the scan (over 2,000 files) skips cycle detection and answers 0 with `analyzed_files: 0` and exit 3, which is no measurement
 - [ ] **Version check**: `git tag | grep vX.Y.Z` returns nothing (or use `--resume` if it exists)
 - [ ] All features merged to master
 - [ ] Tests passing: `pytest`
