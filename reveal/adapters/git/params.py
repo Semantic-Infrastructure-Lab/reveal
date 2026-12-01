@@ -26,7 +26,10 @@ def predicates(value):
                     if not separator or not text.strip():
                         raise ParamValueError('content predicate requires nonempty literal text')
                 else:
-                    parse_query_filters(part, percent_decode_values=True, record=False)
+                    for parsed in parse_query_filters(part, percent_decode_values=True, record=False):
+                        if parsed.field == 'content':  # any other operator, or none: content is a text match only
+                            raise ParamValueError(f"content is a changed-line text match: it takes only = or ~= "
+                                                  f"(content~=TEXT), not '{parsed.op}'")
     except UnicodeDecodeError:
         raise
     except ValueError as exc:

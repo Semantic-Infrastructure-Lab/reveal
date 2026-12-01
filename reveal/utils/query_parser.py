@@ -1002,6 +1002,16 @@ def _equality_spelled_once(part: str) -> str:
     return part
 
 
+def _refuse_bang_field(field: str, op: str) -> None:
+    """A field ending in ``!`` is an operator typed backwards or doubled (``message!~=x`` for ``message!~x``): read as a
+    field named ``message!`` it compares a missing value on every record and answers a complete-looking zero
+    (BACK-2746). The not-contains operator is ``!~`` and not-equal is ``!=``."""
+    if field.endswith('!') and len(field) > 1:
+        name = field[:-1].strip()
+        raise ParamValueError(f"'{field}{op}' is not an operator: write {name}!~VALUE for 'does not contain' "
+                              f"or {name}!=VALUE for 'is not equal to'")
+
+
 def _try_parse_two_char_operators(
     part: str, coerce_numeric: bool, percent_decode_values: bool = False,
 ) -> Optional[QueryFilter]:
@@ -1016,6 +1026,7 @@ def _try_parse_two_char_operators(
             # Strip a spurious trailing = left by =>=, =<= patterns (e.g. field=>=10 -> field>=10)
             if field.endswith('='):
                 field = field[:-1].strip()
+            _refuse_bang_field(field, op)
             value_str = _filter_value(value_str, percent_decode_values)
 
             value: Union[bool, int, float, str]
@@ -1051,6 +1062,7 @@ def _try_parse_single_char_operators(
             continue
         field, value = part.split(op, 1)
         field = field.strip()
+        _refuse_bang_field(field, op)
         value = _filter_value(value, percent_decode_values)
         # Detect reversed-operator typos: field=>val or field=<val
         # The trailing = on the field means the user wrote => or =< instead of >= or <=
