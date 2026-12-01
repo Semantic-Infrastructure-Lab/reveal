@@ -6,11 +6,13 @@ the gitignored sessions tree read it as "no such documents" for months). The sha
 `HiddenTally` and `hidden_entries_warning` carry the disclosure the tree, grep and graph nouns
 already give; markdown now uses them, on every markdown answer that walks the tree.
 """
+import json
 import subprocess
 from pathlib import Path
 
 import pytest
 
+from conftest import _run_reveal_direct
 from reveal import api
 from reveal.adapters.markdown import operations
 
@@ -47,13 +49,23 @@ def test_aggregate_link_graph_and_lint_disclose_it_too(ignored_docs):
         assert [w['causes'] for w in _hidden(answer)] == [['gitignore']]
 
 
-def test_an_exclude_the_caller_typed_is_not_disclosed(tmp_path, monkeypatch):
-    """Control: --exclude/REVEAL_IGNORE are the caller's own and must answer alike (conformance rule 14)."""
+def test_reveal_ignore_and_exclude_are_disclosed_by_their_cause(tmp_path, monkeypatch):
+    """Scott 2026-12-01 (BACK-2851, option A): markdown follows the shared default and names every actionable
+    cause, as every other walking noun does. REVEAL_IGNORE and config ``ignore:`` are set once, out of sight of
+    the command, so an emptied walk must say which one hid the files (this test held the opposite until then)."""
     monkeypatch.setenv('REVEAL_DISK_CACHE', '0')
     (tmp_path / 'a.md').write_text('# A\n', encoding='utf-8')
     monkeypatch.setenv('REVEAL_IGNORE', 'a.md')
     answer = operations.lint_frontmatter(tmp_path)
-    assert answer['total_files'] == 0 and not _hidden(answer)
+    assert answer['total_files'] == 0
+    assert [w['causes'] for w in _hidden(answer)] == [['reveal_ignore']]
+    monkeypatch.delenv('REVEAL_IGNORE')
+    run = _run_reveal_direct('markdown', tmp_path.as_posix(), '--exclude', 'a.md', '--format', 'json')
+    assert run.returncode == 0, run.stderr
+    excluded = json.loads(run.stdout)
+    assert excluded['total_files'] == 0
+    assert [w['causes'] for w in _hidden(excluded)] == [['exclude']]
+    assert 'hidden by --exclude' in _hidden(excluded)[0]['message']
 
 
 def test_a_tree_that_kept_files_stays_quiet(tmp_path, monkeypatch):
