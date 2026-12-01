@@ -308,6 +308,7 @@ def _query_warnings(structures: List[Dict[str, Any]], filtered: List[Dict[str, A
         analysis_skipped_warning(getattr(structures, 'skipped', []), None,
                                  "analysis is incomplete; some matching observations may be missing"),  # BACK-1856
         traversal_failed_warning(getattr(structures, 'traversal_failures', [])),
+        structures.hidden_warning() if isinstance(structures, StructureList) else None,  # BACK-2848
         parse_recovered_warning(structures),  # BACK-1847
     ]
     return cast(List[WarningEntry], [w for w in warnings if w])
@@ -518,8 +519,7 @@ class AstAdapter(ResourceAdapter):
             return collect_structures(self.path)
         outline = collect_structures(self.path, outline=True, needle=needle)
         structures = StructureList()
-        structures.skipped.extend(outline.skipped)
-        structures.traversal_failures.extend(outline.traversal_failures)
+        structures.adopt_walk(outline)
         for struct in outline:
             hit_in_text = struct.pop('name_in_text', False)
             if apply_filters([struct], query) or hit_in_text:

@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
-from ..reveal_types import PathFailure
+from ..reveal_types import PathFailure, WarningEntry
 
 
 @dataclass(frozen=True)
@@ -63,6 +63,7 @@ class BoundaryProfiles(List[BoundaryProfile]):
     traversal_failures: List[PathFailure]
     skipped: List[Tuple[str, str]]
     recovered_files: List[str]
+    scope_hidden: Optional[WarningEntry] = None  # the source walk .gitignore/--exclude emptied (BACK-2848)
 
 
 def collect_boundary_profiles(path: str) -> BoundaryProfiles:
@@ -77,6 +78,7 @@ def collect_boundary_profiles(path: str) -> BoundaryProfiles:
     profiles.skipped = list(structures.skipped)
     profiles.traversal_failures = list(structures.traversal_failures)
     profiles.recovered_files = [to_posix(s['file']) for s in structures if s.get('parse_recovered')]
+    profiles.scope_hidden = structures.hidden_warning()
     imports_by_file = _imports_by_file(structures)
 
     for file_struct in structures:

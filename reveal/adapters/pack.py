@@ -22,7 +22,10 @@ from ..conventions import conventions_for_path
 from ..rendering.adapters.pack import RELEVANCE_NOT_REQUESTED, PackRenderer
 from ..utils.path_utils import (
     DISPLAY,
+    HiddenTally,
+    OnHidden,
     _walk_code_files,
+    hidden_entries_warning,
     as_spelled,
     classify_path_provenance,
     to_posix,
@@ -393,6 +396,13 @@ def _parse_budget(budget_str: str) -> Tuple[Optional[int], Optional[int]]:
         return 2000, None
 
 
+def _record_hidden_warning(hidden: HiddenTally, candidates: int, meta: Dict[str, Any]) -> None:
+    """"Selected 0 of 0 files" under a walk .gitignore/--exclude emptied is theirs, not the tree's (BACK-2848)."""
+    warning = hidden_entries_warning(hidden, candidates)
+    if warning:
+        meta.setdefault('warnings', []).append(warning)
+
+
 def _record_candidate_discovery_warning(
     path: Path, failures: Sequence[OSError], meta: Dict[str, Any],
 ) -> None:
@@ -556,12 +566,14 @@ def _collect_candidates(
     *,
     on_error: Optional[Callable[[OSError], None]] = None,
     on_file_error: Optional[Callable[[_FileMeasurementFailure], None]] = None,
+    on_hidden: Optional[OnHidden] = None,
 ) -> List[Dict[str, Any]]:
     """Collect and score candidate files for the pack."""
     candidates: List[Dict[str, Any]] = []
 
     measurements = list(_candidate_measurements(
-        _walk_files(path, exclude_patterns=exclude_patterns, on_error=on_error), on_file_error))
+        _walk_files(path, exclude_patterns=exclude_patterns, on_error=on_error, on_hidden=on_hidden),
+        on_file_error))
     files = [file for file, _ in measurements]
 
     # BACK-1206: a monorepo can have one _ENTRY_POINT_CONFIG_FILES-name
@@ -805,6 +817,7 @@ def _apply_budget(
 def _walk_files(
     path: Path, exclude_patterns: Optional[List[str]] = None,
     *, on_error: Optional[Callable[[OSError], None]] = None,
+    on_hidden: Optional[OnHidden] = None,
 ) -> Generator[Path, None, None]:
     """Yield code/config files under *path* (respects common ignores).
 
@@ -831,7 +844,7 @@ def _walk_files(
 
     # The display walk (BACK-1581): pack:// packs what `reveal DIR` shows -- noise and
     # dot dirs never entered, gitignore, REVEAL_IGNORE and --exclude/?exclude= applied.
-    for item in _walk_code_files(path, exclude_patterns, purpose=DISPLAY, on_error=on_error):
+    for item in _walk_code_files(path, exclude_patterns, purpose=DISPLAY, on_error=on_error, on_hidden=on_hidden):
         # Include root config files
         if item.parent == path and item.name in _ROOT_FILES:
             yield item
@@ -1117,13 +1130,15 @@ class PackAdapter(ResourceAdapter):
 
         discovery_failures: List[OSError] = []
         file_failures: List[_FileMeasurementFailure] = []
+        hidden = HiddenTally()
         candidates = _collect_candidates(
             path, focus, changed_files, fan_in_scores=fan_in_scores,
             graph_relevance_scores=graph_relevance_scores,
             exclude_patterns=exclude_patterns, on_error=discovery_failures.append,
-            on_file_error=file_failures.append,
+            on_file_error=file_failures.append, on_hidden=hidden,
         )
         selected, meta = _apply_budget(candidates, budget_tokens, budget_lines, path)
+        _record_hidden_warning(hidden, len(candidates), meta)
         _record_candidate_discovery_warning(path, discovery_failures, meta)
         _record_file_measurement_warning(tuple(file_failures), meta)
         _record_graph_loss_warnings(graph_losses, path, discovery_failures, file_failures, meta)

@@ -10,7 +10,7 @@ from pathlib import Path
 from functools import partial
 from typing import Any, Callable, Dict, Iterator, List, Optional, Set, Tuple
 
-from reveal.reveal_types import CONTRACT_VERSION, ErrorEntry
+from reveal.reveal_types import CONTRACT_VERSION, ErrorEntry, WarningEntry
 
 from .base import ResourceAdapter, register_adapter, register_renderer
 from .surface import _supported_coverage_languages, _unparsed_note
@@ -19,10 +19,12 @@ from .ast.surface_matrix import RECOVERED_KEY, UNPARSED_KEY
 from ..conventions import decorator_attributes, decorator_name
 from ..registry import JS_TS_LANGUAGES, _is_cpp_header_content, extensions_for_languages
 from ..utils.path_utils import (
+    HiddenTally,
     _language_for_path,
     _walk_code_files,
     assess_language_coverage,
     detect_non_python_language,
+    hidden_entries_warning,
     to_posix,
     traversal_failed_warning,
     failure_of,
@@ -131,6 +133,22 @@ def _record_traversal_error(failures: List[PathFailure], error: OSError) -> None
     failures.append(failure_of(error))
 
 
+def _discovery_warnings(scope_hidden: Optional[WarningEntry], traversal_failures: List[PathFailure],
+                        coverage_failures: List[PathFailure], path: Path) -> List[Any]:
+    """What the walks left out: a walk .gitignore/--exclude emptied (BACK-2848), then the scan's and the
+    coverage census's directory failures."""
+    warnings: List[Any] = [scope_hidden] if scope_hidden else []
+    traversal_warning = traversal_failed_warning(traversal_failures, path)
+    if traversal_warning:
+        warnings.append(traversal_warning)
+    census_warning = traversal_failed_warning(coverage_failures, path)
+    if census_warning:
+        census_warning['message'] = ('Required language-coverage census is incomplete; '
+                                     'counts reflect only observed files: ' + census_warning['message'])
+        warnings.append(census_warning)
+    return warnings
+
+
 def _record_scan_error(skipped: List[Tuple[str, str]], file: str, exc: Exception) -> None:
     skipped.append((to_posix(file), f'{type(exc).__name__}: {exc}'))
 
@@ -191,15 +209,21 @@ def _scan_contracts(
     # BACK-DD-1: reuse surface.py's single source of truth rather than a
     # second hardcoded literal that can silently drift from it.
     coverage_failures: List[PathFailure] = []
+    hidden = HiddenTally()
     coverage = assess_language_coverage(
         path,
         _supported_coverage_languages(),
         on_error=partial(_record_traversal_error, coverage_failures),
+        on_hidden=hidden,
     )
     coverage_dict = coverage.to_scope_dict('contracts')
+    # The census walks what the scan walked: no code file left and something hidden means the
+    # zero is .gitignore's or --exclude's answer, not the code's (BACK-2848, as surface's BACK-2065).
+    scope_hidden = hidden_entries_warning(hidden, coverage.total_code_files)
 
     if not active:
         return {
+            '_scope_hidden': scope_hidden,
             'path': str(path),
             'total_contracts': 0,
             'abcs': [],
@@ -1067,16 +1091,8 @@ class ContractsAdapter(ResourceAdapter):
         traversal_failures = report.pop('_traversal_failures', [])
         coverage_failures = report.pop('_coverage_failures', [])
         report['impls_cap'] = impls_cap  # the text view's per-contract cap; the lists themselves are whole
-
-        warnings: List[Any] = []
-        traversal_warning = traversal_failed_warning(traversal_failures, Path(self.path))
-        if traversal_warning:
-            warnings.append(traversal_warning)
-        census_warning = traversal_failed_warning(coverage_failures, Path(self.path))
-        if census_warning:
-            census_warning['message'] = ('Required language-coverage census is incomplete; '
-                                         'counts reflect only observed files: ' + census_warning['message'])
-            warnings.append(census_warning)
+        warnings = _discovery_warnings(report.pop('_scope_hidden', None), traversal_failures, coverage_failures,
+                                       Path(self.path))
         coverage_warning = report.get('coverage', {}).get('warning', '')
         if coverage_warning:
             warnings.append({'type': 'coverage_gap', 'code': 'W-CONTRACTS-1', 'message': coverage_warning})

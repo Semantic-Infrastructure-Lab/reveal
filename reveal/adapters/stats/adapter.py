@@ -30,8 +30,8 @@ from ...utils.query_binding import (bound_constructor_params, boolean_value, giv
                                    unread_by_data_warning)
 from ...utils.gitignore import respect_gitignore_param
 from ...utils.time_window import bound_start, time_window_param
-from ...utils.path_utils import (TestLayout, analysis_skipped_warning, failure_of, failure_records,
-                                 provenance_for_display_path, to_relative_display)
+from ...utils.path_utils import (HiddenTally, TestLayout, analysis_skipped_warning, failure_of, failure_records,
+                                 hidden_entries_warning, provenance_for_display_path, to_relative_display)
 from ...utils.results import (PARSE_RECOVERED, AnalysisCompleteness, lost_evidence, ResultBuilder, note_truncation,
                               note_warning, result_execution_facts)
 from ...utils.validation import require_path_exists
@@ -521,6 +521,8 @@ class MetricsAdapter(ResourceAdapter):
         self._quality_config = get_quality_config(self.path)
 
         self._analysis_failures: list = []
+        self._hidden = HiddenTally()  # what the walk left out by actionable cause (BACK-2848)
+        self._walked = 0
         self._population_findings = False
         self._analyzed_count = 0
         self._excluded_by_extension: Dict[str, int] = {}
@@ -555,12 +557,14 @@ class MetricsAdapter(ResourceAdapter):
 
         self._analysis_failures = []
         self._excluded_by_extension = {}
+        self._hidden = HiddenTally()
         files = list(find_analyzable_files(
             self.path, code_only=code_only,
             respect_gitignore=respect_gitignore, exclude_patterns=exclude_patterns,
             excluded_by_extension=self._excluded_by_extension,
-            on_error=self._record_traversal_failure,
+            on_error=self._record_traversal_failure, on_hidden=self._hidden,
         ))
+        self._walked = len(files)
         if not files:
             return []
 
@@ -761,6 +765,10 @@ class MetricsAdapter(ResourceAdapter):
         excluded = dict(sorted(self._excluded_by_extension.items()))
         count = sum(excluded.values())
         result['summary'].update(excluded=count, excluded_by_extension=excluded)
+        # A walk that .gitignore/--exclude emptied: the zero totals are theirs, not the code's (BACK-2848).
+        scope_hidden = hidden_entries_warning(self._hidden, self._walked)
+        if scope_hidden:
+            note_warning(result, dict(scope_hidden))
         if count:
             note_warning(result, {
                 'type': 'unsupported_extensions', 'count': count,

@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Callable, Dict, Any, Optional, List, Iterator, cast
 
 from ...registry import DECLARATION_ONLY_EXTENSIONS, get_analyzer
-from ...utils.path_utils import _walk_code_files
+from ...utils.path_utils import OnHidden, _walk_code_files
 from ...utils.results import PARSE_RECOVERED, outcome_of
 
 
@@ -34,6 +34,7 @@ def find_analyzable_files(
     excluded_by_extension: Optional[Dict[str, int]] = None,
     *,
     on_error: Optional[Callable[[OSError], None]] = None,
+    on_hidden: Optional[OnHidden] = None,
 ) -> Iterator[Path]:
     """Yield files that can be analyzed.
 
@@ -57,6 +58,8 @@ def find_analyzable_files(
 
         on_error: Optional directory enumeration error callback, forwarded to the
             shared walker. Policy exclusions do not call it.
+        on_hidden: Optional ``HiddenTally`` the shared walker reports each left-out entry to
+            (BACK-2848: a walk ``.gitignore`` emptied is not a clean zero).
 
     Yields:
         Analyzable file paths one at a time (generator — avoids materializing
@@ -67,7 +70,7 @@ def find_analyzable_files(
     # well-known directories so os.walk never descends into them. This walker had its own
     # copy of each rule.
     for file_path in _walk_code_files(directory, exclude_patterns, respect_gitignore,
-                                      on_error=on_error):
+                                      on_error=on_error, on_hidden=on_hidden):
         # Check if reveal can analyze this file type (a .pyi stub can, but a
         # scan skips declaration-only files -- DECLARATION_ONLY_EXTENSIONS)
         if (file_path.suffix.lower() in DECLARATION_ONLY_EXTENSIONS

@@ -19,10 +19,13 @@ from ..utils.results import note_truncation, note_warning
 from ..utils.severity import check_exit_code, check_fail_on, check_gate_count, severity_counts
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional, List, Dict, Set, Tuple, TYPE_CHECKING
+from typing import Any, Optional, List, Dict, Set, Tuple, TYPE_CHECKING
 
 from ..utils.path_utils import (
+    HiddenTally,
     ScopeCensus,
+    hidden_entries_phrase,
+    hidden_entries_warning,
     TestLayout,
     _language_for_path,
     as_spelled,
@@ -258,6 +261,9 @@ class FileCollectionResult:
     traversal_failures: Tuple[PathFailure, ...] = ()
     # --changed RANGE (BACK-2068): the range and how many files git listed, stated in the report.
     changed: Optional[Dict[str, object]] = None
+    # What the walk left out by actionable cause (.gitignore, --exclude, REVEAL_IGNORE): a walk they
+    # emptied answers the shared scope_hidden warning, not "No supported files found" (BACK-2848).
+    hidden: HiddenTally = field(default_factory=HiddenTally)
 
     def to_scope_census(self) -> ScopeCensus:
         """Build the BACK-884 scope census for this collection: per-language
@@ -324,9 +330,11 @@ def collect_files_to_check(
     skipped_no_analyzer = 0
     no_analyzer_by_language: Dict[str, Dict[str, object]] = {}
     traversal_errors: List[OSError] = []
+    hidden = HiddenTally()
 
-    def count_hidden(_path: Path, is_dir: bool, _cause: str) -> None:
+    def count_hidden(path: Path, is_dir: bool, cause: str) -> None:
         skipped[is_dir] += 1
+        hidden(path, is_dir, cause)
 
     # The shared walker (BACK-1577): noise dirs, what git ignores, REVEAL_IGNORE and
     # --exclude are the seam's, so check sees the files ast:// and stats:// see.
@@ -361,6 +369,7 @@ def collect_files_to_check(
         traversal_failures=tuple(
             failure_of(error)
             for error in traversal_errors),
+        hidden=hidden,
     )
 
 
@@ -538,11 +547,15 @@ def _no_files_message(directory, changed: Optional[Dict[str, object]] = None) ->
     return f"No supported files found in {to_posix(directory)}"
 
 
-def _handle_no_files_found(directory: Path, args: 'Namespace', changed: Optional[Dict[str, object]] = None) -> None:
+def _handle_no_files_found(directory: Path, args: 'Namespace', changed: Optional[Dict[str, object]] = None,
+                           hidden: Optional[HiddenTally] = None) -> None:
     """Answer a directory with nothing to check: an empty result, through the
-    subcommand seam like every other check result (BACK-1545)."""
+    subcommand seam like every other check result (BACK-1545). When the walk hid
+    everything (*hidden*), the answer says so instead of "No supported files found"
+    (BACK-2848): the shared ``scope_hidden`` warning in JSON, its message in text."""
     from .routing.subcommand import emit_subcommand_result
-    result = {
+    scope_hidden = None if changed else hidden_entries_warning(hidden or {}, 0)
+    result: Dict[str, Any] = {
         "files": [],
         "summary": {
             "files_checked": 0,
@@ -555,8 +568,12 @@ def _handle_no_files_found(directory: Path, args: 'Namespace', changed: Optional
     }
     if changed:
         result['scope'] = {'changed': changed}
+    if scope_hidden:
+        result['meta'] = {'warnings': [scope_hidden]}
     result = attach_provenance(result)
-    render = lambda _result: print(_no_files_message(directory, changed))
+    message = (f"No files left to analyze in {to_posix(directory)}: {hidden_entries_phrase(scope_hidden['hidden'])}"
+               if scope_hidden else _no_files_message(directory, changed))
+    render = lambda _result: print(message)
     sinks = file_sinks(args)
     views = {fmt: (result, render) for fmt in {args.format, *(fmt for fmt, _ in sinks)}}
     failed = _write_file_sinks(views, sinks, args, as_spelled(directory, directory))
@@ -1199,7 +1216,7 @@ def handle_recursive_check(directory: Path, args: 'Namespace') -> None:
 
     output_format = getattr(args, 'format', 'text')
     if not files_to_check and not collection.traversal_failures:
-        _handle_no_files_found(Path(shown), args, collection.changed)
+        _handle_no_files_found(Path(shown), args, collection.changed, collection.hidden)
         return
     if output_format == 'typed':
         # Not implemented for this path (or, as of BACK-1035's follow-up audit,

@@ -1697,7 +1697,9 @@ def _excluded_answer(run, noun):
     """The answer with the two places that name an exclusion's source left out: next-step commands echo the
     request's own ``--exclude`` values (the environment applies to the next command by itself), and
     ``scope.hidden.by_cause`` says which source hid a path (``exclude`` versus ``reveal_ignore``); its total stays.
-    The noun's EVIDENCE_FIELDS are left out too (ignore hides evidence, --exclude does not)."""
+    A ``scope_hidden`` warning (a walk the hiding emptied, BACK-2848) names its source the same way, in ``causes``,
+    ``hidden`` and ``message``; its type and ``count`` stay, so a warning given for one spelling and not the other
+    still differs. The noun's EVIDENCE_FIELDS are left out too (ignore hides evidence, --exclude does not)."""
     rc, doc = _answer(run, noun)
     if isinstance(doc, dict):
         doc = _without_fields(doc, EVIDENCE_FIELDS.get(noun, ((), ''))[0])
@@ -1705,6 +1707,11 @@ def _excluded_answer(run, noun):
         hidden = (doc.get('scope') or {}).get('hidden') if isinstance(doc.get('scope'), dict) else None
         if isinstance(hidden, dict) and isinstance(hidden.get('by_cause'), dict):
             hidden['by_cause'] = sum(v for v in hidden['by_cause'].values() if isinstance(v, int))
+        warnings = (doc.get('meta') or {}).get('warnings') if isinstance(doc.get('meta'), dict) else None
+        for warning in warnings if isinstance(warnings, list) else []:
+            if isinstance(warning, dict) and warning.get('type') == 'scope_hidden':
+                for source_field in ('causes', 'hidden', 'message', 'suggestion'):
+                    warning.pop(source_field, None)
     return rc, doc
 
 

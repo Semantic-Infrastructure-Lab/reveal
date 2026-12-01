@@ -9,7 +9,7 @@ from ..base import get_adapter_class
 from ...diff.structure_diff import element_categories, element_label
 from ...errors import NotApplicableError, PathNotFoundError
 from ...registry import get_analyzer
-from ...utils.path_utils import _walk_code_files
+from ...utils.path_utils import HiddenTally, OnHidden, _walk_code_files
 from reveal.utils.lines import split_lines
 
 
@@ -148,8 +148,9 @@ def resolve_directory(dir_path: str) -> Dict[str, Any]:
     # Every element category any file has, not only functions/classes/imports (BACK-1732).
     aggregated: Dict[str, list] = {'functions': [], 'classes': [], 'imports': []}
     file_count = 0
+    hidden = HiddenTally()
 
-    for file_path in find_analyzable_files(directory):
+    for file_path in find_analyzable_files(directory, on_hidden=hidden):
         rel_path = file_path.relative_to(directory)
         analyzer_class = get_analyzer(str(file_path), allow_fallback=False)
         if analyzer_class:
@@ -172,6 +173,9 @@ def resolve_directory(dir_path: str) -> Dict[str, Any]:
         'type': 'directory',
         'path': str(directory),
         'file_count': file_count,
+        # What .gitignore/--exclude/REVEAL_IGNORE left out, by cause: a side they emptied compares as
+        # empty, and the comparison says why (BACK-2848). A dict, so never an element category.
+        'hidden_entries': dict(hidden),
     }
 
 
@@ -229,11 +233,12 @@ def instantiate_adapter(adapter_class: type, scheme: str, resource: str):
     return adapter_class(resource)
 
 
-def find_analyzable_files(directory: Path) -> Iterator[Path]:
+def find_analyzable_files(directory: Path, *, on_hidden: Optional[OnHidden] = None) -> Iterator[Path]:
     """Yield files in directory that can be analyzed.
 
     Args:
         directory: Directory path to scan
+        on_hidden: Optional ``HiddenTally`` the walk reports each left-out entry to
 
     Yields:
         File paths that have analyzers (generator — avoids materializing
@@ -241,7 +246,7 @@ def find_analyzable_files(directory: Path) -> Iterator[Path]:
     """
     # The shared walk (BACK-1223): its own os.walk applied .gitignore (BACK-1386) and the
     # skip-dir list (BACK-552) but not REVEAL_IGNORE or --exclude.
-    for file_path in _walk_code_files(directory):
+    for file_path in _walk_code_files(directory, on_hidden=on_hidden):
         if get_analyzer(str(file_path), allow_fallback=False):
             yield file_path
 

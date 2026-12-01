@@ -4,7 +4,7 @@ import os
 from reveal.errors import ElementNotFoundError
 from typing import Dict, Any, Optional, Tuple
 from reveal.reveal_types import CONTRACT_VERSION
-from reveal.utils.path_utils import failure_records
+from reveal.utils.path_utils import failure_records, hidden_entries_warning
 
 from .parsing import parse_diff_uris, split_trailing_element
 from .resolution import (resolve_uri, extract_metadata, find_element, element_names,
@@ -226,7 +226,8 @@ class DiffAdapter(ResourceAdapter):
             source_type='runtime',
             contract_version=CONTRACT_VERSION,
             warnings=(self._uncompared_warnings(diff_result)
-                      + self._skipped_warnings(left_struct, right_struct)) or None,
+                      + self._skipped_warnings(left_struct, right_struct)
+                      + self._hidden_warnings(left_struct, right_struct)) or None,
             data={
                 'left': extract_metadata(left_struct, self.left_uri),
                 'right': extract_metadata(right_struct, self.right_uri),
@@ -259,6 +260,18 @@ class DiffAdapter(ResourceAdapter):
                                 "or inside a body below the change thresholds. Compare the text "
                                 "to see it"),
                 })
+        return warnings
+
+    def _hidden_warnings(self, left_struct: Dict[str, Any], right_struct: Dict[str, Any]) -> list:
+        """A directory side whose walk .gitignore/--exclude emptied compares as empty: its elements
+        read as all removed or all added, so the comparison names the cause (BACK-2848)."""
+        warnings = []
+        for side, uri, struct in (('left', self.left_uri, left_struct),
+                                  ('right', self.right_uri, right_struct)):
+            warning = hidden_entries_warning(struct.get('hidden_entries') or {}, struct.get('file_count', 1))
+            if warning:
+                warnings.append({**warning, 'field': side,
+                                 'message': f"{side} side {uri}: {warning['message']}; it compares as empty"})
         return warnings
 
     def _skipped_warnings(self, left_struct: Dict[str, Any], right_struct: Dict[str, Any]) -> list:

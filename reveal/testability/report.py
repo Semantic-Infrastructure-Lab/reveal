@@ -115,6 +115,8 @@ def build_testability_report(
     traversal = traversal_failed_warning([*profiles.traversal_failures, *patches.traversal_failures])
     if traversal:
         warnings.append(traversal)
+    if profiles.scope_hidden:  # no boundary hotspot because the source walk kept nothing (BACK-2848)
+        warnings.append(dict(profiles.scope_hidden))
     failed = analysis_skipped_warning(
         profiles.skipped, None, "analysis is incomplete; some boundary hotspots may be missing from the report")  # BACK-1860
     if failed:

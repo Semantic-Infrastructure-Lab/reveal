@@ -10,7 +10,9 @@ from typing import Dict, List, Any, Optional, Sequence, Set, Tuple, cast
 from ...complexity import fallback_complexity
 from ...reveal_types import StructureItem, WarningEntry, PathFailure
 from ...utils.path_utils import (
+    HiddenTally,
     _walk_code_files,
+    hidden_entries_warning,
     to_posix,
     traversal_failed_warning as traversal_failed_warning,
     failure_of,
@@ -35,12 +37,28 @@ def _warn_failed(file_path: str, failure: str) -> None:
 class StructureList(List[Dict[str, Any]]):
     """The structures ``collect_structures`` found, plus ``skipped``: ``(file, cause)``
     for every file whose analysis failed. A plain list read as "these are all the
-    files", which a file missing for a failure also satisfies (BACK-1856)."""
+    files", which a file missing for a failure also satisfies (BACK-1856).
+
+    ``hidden`` counts what the walk left out by actionable cause and ``walked`` the code files
+    it kept, so a walk that ``.gitignore``/``--exclude`` emptied is not a clean zero (BACK-2848)."""
 
     def __init__(self, *args: Any) -> None:
         super().__init__(*args)
         self.skipped: List[Tuple[str, str]] = []
         self.traversal_failures: List[PathFailure] = []
+        self.hidden = HiddenTally()
+        self.walked = 0
+
+    def adopt_walk(self, other: 'StructureList') -> None:
+        """Take *other*'s walk facts (failures, hidden entries, kept files), not its structures."""
+        self.skipped.extend(other.skipped)
+        self.traversal_failures.extend(other.traversal_failures)
+        self.hidden.update(other.hidden)
+        self.walked += other.walked
+
+    def hidden_warning(self) -> Optional[WarningEntry]:
+        """The shared ``scope_hidden`` warning when the walk kept no code file but hid some."""
+        return hidden_entries_warning(self.hidden, self.walked)
 
 
 def parse_recovered_warning(structures: Sequence[Dict[str, Any]]) -> Optional[WarningEntry]:
@@ -189,6 +207,7 @@ def collect_structures(path: str, outline: bool = False, needle: Optional[str] =
     path_obj = Path(path)
 
     if path_obj.is_file():
+        structures.walked = 1
         try_add_file_structure(str(path_obj), structures, outline, needle, warn=warn)
     elif path_obj.is_dir():
         # The shared walk (BACK-1223): well-known non-project dirs, what git ignores
@@ -197,8 +216,9 @@ def collect_structures(path: str, outline: bool = False, needle: Optional[str] =
         def on_error(error: OSError) -> None:
             structures.traversal_failures.append(failure_of(error))
 
-        for fp in _walk_code_files(path_obj, on_error=on_error):
+        for fp in _walk_code_files(path_obj, on_error=on_error, on_hidden=structures.hidden):
             if is_code_file(fp):
+                structures.walked += 1
                 try_add_file_structure(str(fp), structures, outline, needle, warn=warn)
 
     return structures
