@@ -564,7 +564,7 @@ def fold_edge_rules(rules: Dict[str, Optional[Dict[str, Any]]], headline: str) -
 def composed_rule_hint(noun: str) -> str:
     """The ``hint`` of a rule printed by a command that takes no ``--lazy`` itself (the default
     hint would point at a parameter that command rejects)."""
-    return f'{noun} takes no --lazy; reveal imports answers the same counts with --lazy include|exclude|only'
+    return f'{noun} takes no --lazy; the same counts by view: reveal imports PATH --lazy include|exclude|only'
 
 
 _RULE_HINT: ContextVar[Optional[str]] = ContextVar('edge_rule_hint', default=None)

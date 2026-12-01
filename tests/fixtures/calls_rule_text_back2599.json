@@ -115,7 +115,7 @@
     "uri": "calls://proj?modules",
     "exit": 0,
     "fields": {
-      "edge_rule.text": "Rule: importers are files whose static imports resolve here, among files under the scanned path, tests included; TYPE_CHECKING imports excluded; function-level (lazy) imports included (default); calls ?modules takes no --lazy; reveal imports answers the same counts with --lazy include|exclude|only. Test paths: paths relative to the selected project; anchor ..."
+      "edge_rule.text": "Rule: importers are files whose static imports resolve here, among files under the scanned path, tests included; TYPE_CHECKING imports excluded; function-level (lazy) imports included (default); calls ?modules takes no --lazy; the same counts by view: reveal imports PATH --lazy include|exclude|only. Test paths: paths relative to the selected project; anchor ..."
     },
     "standing": []
   }

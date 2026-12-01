@@ -90,7 +90,7 @@ def test_overview_points_at_the_imports_subcommand_and_its_flag(python_project):
     rules = _answer('overview', to_posix(python_project))['map']['rules']
     texts = [rules['edge_rule']['text'], *(section['text'] for section in rules['edge_rule_sections'].values())]
     for text in texts:
-        assert 'overview takes no --lazy; reveal imports answers the same counts with --lazy include|exclude|only' \
+        assert 'overview takes no --lazy; the same counts by view: reveal imports PATH --lazy include|exclude|only' \
             in text
         assert 'imports://' not in text
         _assert_flag_form(text)
@@ -98,7 +98,7 @@ def test_overview_points_at_the_imports_subcommand_and_its_flag(python_project):
 
 def test_depends_rule_points_at_the_imports_subcommand(python_project):
     rule = _answer(f'depends://{to_posix(python_project / "core.py")}')['edge_rule']
-    assert 'reveal imports DIR --sort -fan-in --lazy exclude counts load-time edges only' in rule['text']
+    assert 'load-time edges only: reveal imports DIR --sort -fan-in --lazy exclude' in rule['text']
     _assert_flag_form(rule['text'])
 
 

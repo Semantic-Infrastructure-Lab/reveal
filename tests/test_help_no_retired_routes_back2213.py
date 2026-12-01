@@ -47,7 +47,7 @@ def test_the_scan_sees_see_also_lines(monkeypatch):
 def test_the_imports_schema_note_does_not_present_retired_views_as_live():
     notes = ' '.join(get_adapter_class('imports').get_schema()['notes'])
     assert 'Two summary views sit on top' not in notes
-    assert '?importers' in notes and '?external' in notes
+    assert '--importers' in notes and '--external' in notes
 
 
 def test_next_pointers_never_name_a_retired_adapter():
