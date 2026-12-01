@@ -783,7 +783,7 @@ Shows WAL mode, but not WAL file details:
 
 ### Common errors and solutions:
 
-Each error prints `Error (sqlite://): ...` once. A wrong target (a missing file, a file that is not
+Each error prints `Error (reveal sqlite): ...` once (`Error (sqlite://)` for the URI form). A wrong target (a missing file, a file that is not
 a database, a table that does not exist) exits 2; a database that could not be read (locked,
 unreadable, corrupt) exits 3, `--view health` included. `--view health` gates on its findings by default: 0 clean,
 1 when the integrity check fails or a foreign-key violation is found; `--fail-on none` reports them with exit 0.
@@ -791,7 +791,7 @@ unreadable, corrupt) exits 3, `--view health` included. `--view health` gates on
 **1. Database file not found**
 
 ```
-Error (sqlite://): Database file not found: ./missing.db
+Error (reveal sqlite): Database file not found: ./missing.db
 ```
 
 **Cause**: File doesn't exist at specified path.
@@ -803,7 +803,7 @@ Error (sqlite://): Database file not found: ./missing.db
 **2. Not a valid SQLite database**
 
 ```
-Error (sqlite://): ./app.db is not a SQLite database (or it is encrypted)
+Error (reveal sqlite): ./app.db is not a SQLite database (or it is encrypted)
 ```
 
 **Cause**: File exists but isn't a SQLite database.
@@ -815,7 +815,7 @@ Error (sqlite://): ./app.db is not a SQLite database (or it is encrypted)
 **3. Database is locked**
 
 ```
-Error (sqlite://): Database error during query: database is locked
+Error (reveal sqlite): Database error during query: database is locked
 ```
 
 **Cause**: Another process has write lock on database.
@@ -827,7 +827,7 @@ Error (sqlite://): Database error during query: database is locked
 **4. Table not found**
 
 ```
-Error (sqlite://): Table not found: nonexistent
+Error (reveal sqlite): Table not found: nonexistent
 ```
 
 **Cause**: Specified table doesn't exist.
@@ -839,7 +839,7 @@ Error (sqlite://): Table not found: nonexistent
 **5. Permission denied**
 
 ```
-Error (sqlite://): Database file is not readable: ./app.db
+Error (reveal sqlite): Database file is not readable: ./app.db
 ```
 
 **Cause**: Insufficient file permissions.

@@ -6,9 +6,10 @@ import argparse
 import errno
 import os
 import sys
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
 from pathlib import Path
-from typing import Any, Callable, Dict, NoReturn, Optional, Sequence, TypeGuard
+from typing import Any, Callable, Dict, Iterator, NoReturn, Optional, Sequence, TypeGuard
 
 from ..argparsing import RevealArgumentParser
 from .ledger import FlagLedger, complete, delegate, ledger_of, mark, peek
@@ -686,6 +687,27 @@ def _flag_param(spec: ParamSpec, flag: str) -> str:
     return next((alias for alias in spec.aliases if alias in (spelled, spelled.replace('-', '_'))), spec.name)
 
 
+_REQUEST_LABEL: ContextVar[Optional[str]] = ContextVar('declared_request_label', default=None)
+
+
+def request_label(scheme: str) -> str:
+    """What a declared noun's error line names: the spelling the caller typed, ``reveal NAME`` for the subcommand and
+    ``NAME://`` for the URI (a URI followed by flags included), as the deprecation note echoes it (BACK-2749, Scott
+    2026-12-01). Outside a labelled request (a library caller) it is the scheme."""
+    label = _REQUEST_LABEL.get()
+    return label if label is not None else f'{scheme}://'
+
+
+@contextmanager
+def _labelled(label: str) -> Iterator[None]:
+    """Name the request's spelling for ``request_label`` until the request ends; no later request reads it."""
+    token = _REQUEST_LABEL.set(label)
+    try:
+        yield
+    finally:
+        _REQUEST_LABEL.reset(token)
+
+
 def run_declared_uri_command(name: str, uri: str, element: Optional[str], args) -> None:
     """A declared noun's URI request read by its own parser (``declared_uri_request``): the URI's spellings are noted
     as on every URI route, then the typed flags join the URI's query (``run_declared_command``)."""
@@ -732,6 +754,11 @@ def run_declared_command(name: str, args, *, answer_consumer=None, uri_query: Op
     """Bind original argparse values; no URI string is constructed. *uri_query*: the query of the URI these flags
     followed, the request's second source (joined under "Conflicting values", BACK-2673). *resource*: the resource in
     place of the positionals' (a URI request whose noted legacy element joins its path, ``legacy_element_resource``)."""
+    with _labelled(f'reveal {name}' if uri_query is None else f'{name}://'):
+        _run_declared_command(name, args, answer_consumer=answer_consumer, uri_query=uri_query, resource=resource)
+
+
+def _run_declared_command(name: str, args, *, answer_consumer, uri_query: Optional[str], resource: Optional[str]) -> None:
     from ...utils.query_binding import convert_flag_only, typed_resource
     adapter = declared_adapter_class(name)
     if resource is None:
@@ -810,6 +837,11 @@ def _global_option(dest: str) -> str:
 
 
 def run_declared_uri(uri: str, element: str | None, args, consumed=(), *, answer_consumer=None) -> None:
+    with _labelled(f"{uri.partition('://')[0]}://"):
+        _run_declared_uri(uri, element, args, consumed, answer_consumer=answer_consumer)
+
+
+def _run_declared_uri(uri: str, element: str | None, args, consumed, *, answer_consumer) -> None:
     name, _, resource = uri.partition('://')
     path, _, query = resource.partition('?')
     if element:
@@ -1027,7 +1059,7 @@ def _run_declared(name: str, args, path: str, source: Any, transport: str, consu
     adapter = declared_adapter_class(name)
     consume = answer_consumer or (lambda answer: answer.emit())
     from .formats import declared_output_formats, require_supported_format
-    require_supported_format(args, declared_output_formats(adapter), f'{name}://')
+    require_supported_format(args, declared_output_formats(adapter), request_label(name))
     validate_execution_policy(args, name)
     spelled_query = _spelled_query(uri_query, transport, source)
     ledger = None
@@ -1290,7 +1322,7 @@ def emit_declared_result(result, args, scheme, render, facts, *, execution_answe
     note_incomplete(result, facts)
     result = attach_provenance(result)
     if announce_error:
-        announce_outcome(result, f'{scheme}://')
+        announce_outcome(result, request_label(scheme))
     failure = write_requested_artifact(lambda: write_also_json(result, args, render, json_document=json_document, **render_kwargs), result)
     if failure is not None:
         facts = merge_execution_facts(facts, failure_execution_facts(FailureCause.OUTPUT))

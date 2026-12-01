@@ -9,6 +9,7 @@ COMMANDS without a row here.
 """
 import copy
 import json
+import re
 
 import pytest
 
@@ -242,8 +243,18 @@ def _carries_retirement(stdout):
     return any(isinstance(w, dict) and w.get('code') == 'retired_spelling' for w in warnings)
 
 
+_SPELLED_LABEL = re.compile(r'^Error \((?:reveal ([\w-]+)|([\w-]+)://)\): ', re.MULTILINE)
+
+
+def without_spelled_label(stderr):
+    """The error line's label echoes the spelling, ``Error (reveal NAME)`` or ``Error (NAME://)``, as the note does, so
+    parity compares the line with its label as ``Error (NAME)`` (BACK-2749, Scott 2026-12-01; COMMAND_MODEL "Legacy
+    operations": only the spelling and its note differ). test_error_label_spelling_back2749 asserts each label."""
+    return _SPELLED_LABEL.sub(lambda m: f'Error ({m.group(1) or m.group(2)}): ', stderr)
+
+
 def parity_stderr(noun, stderr, spelling, *, noted=True, stdout=''):
-    stderr = without_request_note_lines(stderr)
+    stderr = without_spelled_label(without_request_note_lines(stderr))
     if noun != 'architecture':
         return stderr
     line = f"note: {architecture_retirement(spelling)['message']}\n"
@@ -384,8 +395,8 @@ VALUE_CASES = [
 
 
 def rejection(stderr):
-    """The request's error lines, which a typed command and its URI answer alike."""
-    return [line for line in stderr.splitlines() if line.startswith('Error')]
+    """The request's error lines, which a typed command and its URI answer alike (label as ``Error (NAME)``)."""
+    return [line for line in without_spelled_label(stderr).splitlines() if line.startswith('Error')]
 
 
 def ignored_flags(stderr):
@@ -454,7 +465,8 @@ def test_all_beside_a_different_limit_is_one_invalid_request_on_both_forms(proje
         a, b = run(noun, 'cli', '--all', '--limit', '1'), run(noun, 'uri', '--all', '--limit', '1')
     assert a.returncode == b.returncode == 2, (a.stderr, b.stderr)
     assert rejection(a.stderr) == rejection(b.stderr) == [
-        f'Error ({noun}://): --limit conflicts with --all: both set limit with different values; give one']
+        f'Error ({noun}): --limit conflicts with --all: both set limit with different values; give one']
+    assert a.stderr.count(f'Error (reveal {noun}): ') == 1 and b.stderr.count(f'Error ({noun}://): ') == 1
 
 
 @pytest.mark.parametrize('noun', NOUNS)

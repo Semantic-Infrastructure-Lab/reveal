@@ -1416,7 +1416,7 @@ cat "$CACHE_FILE"
 
 #### Error: "[Errno 2] No such file or directory: 'nope.py'"
 
-Printed as `Error (diff://): [Errno 2] No such file or directory: 'nope.py'` (exit 1).
+Printed as `Error (reveal diff): [Errno 2] No such file or directory: 'nope.py'` (exit 1).
 
 **Meaning**: One or both resources don't exist
 
@@ -1436,7 +1436,7 @@ git rev-parse HEAD~1
 
 #### Error: "Git error: 'nosuchref'"
 
-Printed as `Error (diff://): Git error: '<ref>'` (exit 1).
+Printed as `Error (reveal diff): Git error: '<ref>'` (exit 1).
 
 **Meaning**: Git reference doesn't exist (branch, commit, tag)
 
@@ -1456,7 +1456,7 @@ git log --oneline -10
 
 #### Error: "Element 'X' not found"
 
-Printed as `Error (diff://): Element 'X' not found` followed by
+Printed as `Error (reveal diff): Element 'X' not found` followed by
 `Available elements: UserModel.save, handle_request, ...` (exit 1).
 
 **Meaning**: The element exists on neither side (one side only is an added/removed verdict, not an error)

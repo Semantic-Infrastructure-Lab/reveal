@@ -1013,13 +1013,13 @@ purity. The existing `--format json` suppression of file mirrors is unchanged.
 
 ### Common errors and solutions:
 
-Ordinary navigation/query rejections below print `Error (json://): ...` and exit
+Ordinary navigation/query rejections below print `Error (reveal json): ...` (`Error (json://)` for the URI form) and exit
 `2`; invalid JSON exits `3`.
 
 **1. Path not found**
 
 ```
-Error (json://): Key not found: nonexistent
+Error (reveal json): Key not found: nonexistent
 ```
 
 **Cause**: Specified key doesn't exist in JSON.
@@ -1031,7 +1031,7 @@ Error (json://): Key not found: nonexistent
 **2. Invalid array index**
 
 ```
-Error (json://): Array index out of range: 999
+Error (reveal json): Array index out of range: 999
 ```
 
 **Cause**: Array index beyond array length.
@@ -1043,7 +1043,7 @@ Error (json://): Array index out of range: 999
 **3. Type mismatch**
 
 ```
-Error (json://): Cannot navigate into int
+Error (reveal json): Cannot navigate into int
 ```
 
 **Cause**: Tried to navigate into primitive value.
@@ -1054,7 +1054,7 @@ Error (json://): Cannot navigate into int
 **4. Invalid JSON syntax**
 
 ```
-Error (json://): bad.json is not valid JSON.
+Error (reveal json): bad.json is not valid JSON.
 Parse error at line 2, column 9: Expecting property name enclosed in double quotes
 Suggestion: Check file format or use 'reveal bad.json' for structure analysis
 ```

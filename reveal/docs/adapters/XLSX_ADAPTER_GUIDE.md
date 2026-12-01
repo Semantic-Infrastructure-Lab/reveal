@@ -731,7 +731,7 @@ reveal xlsx file.xlsx --sheet Sales --format csv | tail -11
 
 ## Error Messages
 
-Each prints `Error (xlsx://): ...` once. A wrong target (a missing file, a file that is not an Excel
+Each prints `Error (reveal xlsx): ...` once (`Error (xlsx://)` for the URI form). A wrong target (a missing file, a file that is not an Excel
 workbook, a sheet or range that names nothing) exits 2; a workbook that could not be read exits 3.
 An answer missing a part it is built from also exits 3, beside its warning: an overview with a corrupt
 sheet (`sheet_parse_failed`), a search that could not read a sheet (`sheets_unsearched`), and a
@@ -740,30 +740,30 @@ Pivot banner is optional: its unreadable part is a warning and the overview exit
 
 **File not found:**
 ```
-Error (xlsx://): Path not found: /path/to/file.xlsx
+Error (reveal xlsx): Path not found: /path/to/file.xlsx
 ```
 
 **Sheet not found:**
 ```
-Error (xlsx://): Sheet not found: Salesss. --sheet takes a name or a 0-based index: 0=Sheet1, 1=Sales, 2=Summary
+Error (reveal xlsx): Sheet not found: Salesss. --sheet takes a name or a 0-based index: 0=Sheet1, 1=Sales, 2=Summary
 ```
 
 **Invalid range:**
 ```
-Error (xlsx://): Invalid range: A1-C3 -- use A1:C10, B:D (columns), 5:7 (rows) or B2 (one cell)
+Error (reveal xlsx): Invalid range: A1-C3 -- use A1:C10, B:D (columns), 5:7 (rows) or B2 (one cell)
 ```
 
 Any column letters work (`A1:XFD10`); only the shape of the range is checked.
 
 **Corrupted file** (not a zip archive, or a zip with no workbook inside):
 ```
-Error (xlsx://): bad.xlsx is not a valid .xlsx workbook (not a zip archive)
-Error (xlsx://): other.xlsx is not an Excel workbook: the zip has no xl/workbook.xml
+Error (reveal xlsx): bad.xlsx is not a valid .xlsx workbook (not a zip archive)
+Error (reveal xlsx): other.xlsx is not an Excel workbook: the zip has no xl/workbook.xml
 ```
 
 **Unreadable file** (exit 3):
 ```
-Error (xlsx://): locked.xlsx could not be read (PermissionError: Permission denied)
+Error (reveal xlsx): locked.xlsx could not be read (PermissionError: Permission denied)
 ```
 
 ---

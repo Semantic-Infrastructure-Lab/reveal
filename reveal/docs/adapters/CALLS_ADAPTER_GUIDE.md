@@ -488,7 +488,7 @@ Total:      4 call(s) across 1 definition(s)
 
 The pointer prints first, before `Callees of:`; callees `--detail full` also prints the full rule and standing caveats. With `?builtins=true` the `(N builtin(s) hidden ...)` line under `Total:` disappears and the full raw list (including `len`, `str`, `isinstance`, etc.) is shown. That line only appears when at least one builtin was filtered.
 
-When the function is not found (exit 2; stderr has `Error (calls://): Function 'unknown_fn' not found in src/`):
+When the function is not found (exit 2; stderr has `Error (reveal calls): Function 'unknown_fn' not found in src/`):
 
 ```
 Rules: --format json (walk_rule.text, meta.warnings); --detail full for full text

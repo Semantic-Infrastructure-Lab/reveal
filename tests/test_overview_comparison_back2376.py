@@ -232,7 +232,8 @@ def test_overview_invalid_comparison_is_canonical_usage(project, transport, kind
         assert all(error['code'] == 'invalid_request' for error in answer['meta']['errors'])
     else:
         assert response.returncode == 2, (response.stdout, response.stderr)
-        assert response.stderr.count('Error (overview://):') == 1
+        label = 'reveal overview' if transport == 'cli' else 'overview://'  # the spelling typed (BACK-2749)
+        assert response.stderr.count(f'Error ({label}):') == 1
         assert 'Requested output failed' not in response.stderr
 
 
