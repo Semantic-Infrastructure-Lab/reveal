@@ -1458,7 +1458,7 @@
                   "source": "scan_root_fallback"
                 },
                 "tests": "included",
-                "text": "Rule: fan-in and fan-out count static imports between files under the scanned path, tests included; TYPE_CHECKING imports excluded; function-level (lazy) imports included (default); overview:// takes no &lazy; imports:// answers the same counts with &lazy=include|exclude|only. Test paths: scan-root name and relative paths; project boundary unknown; anchor ..",
+                "text": "Rule: fan-in and fan-out count static imports between files under the scanned path, tests included; TYPE_CHECKING imports excluded; function-level (lazy) imports included (default); overview takes no --lazy; the same counts by view: reveal imports PATH --lazy include|exclude|only. Test paths: scan-root name and relative paths; project boundary unknown; anchor ..",
                 "type_checking": "excluded",
                 "unclassified_edges": 0,
                 "unclassified_languages": []
@@ -1478,7 +1478,7 @@
                     "source": "scan_root_fallback"
                   },
                   "tests": "included",
-                  "text": "Rule: cycles use static imports between files under the scanned path, tests included; TYPE_CHECKING imports excluded; function-level (lazy) imports excluded (default); overview:// takes no &lazy; imports:// answers the same counts with &lazy=include|exclude|only. Test paths: scan-root name and relative paths; project boundary unknown; anchor ..",
+                  "text": "Rule: cycles use static imports between files under the scanned path, tests included; TYPE_CHECKING imports excluded; function-level (lazy) imports excluded (default); overview takes no --lazy; the same counts by view: reveal imports PATH --lazy include|exclude|only. Test paths: scan-root name and relative paths; project boundary unknown; anchor ..",
                   "type_checking": "excluded",
                   "unclassified_edges": 0,
                   "unclassified_languages": []
@@ -1497,7 +1497,7 @@
                     "source": "scan_root_fallback"
                   },
                   "tests": "importers_not_counted",
-                  "text": "Rule: fan-in counts static imports between files under the scanned path, importers under a test path not counted; TYPE_CHECKING imports excluded; function-level (lazy) imports included (default); overview:// takes no &lazy; imports:// answers the same counts with &lazy=include|exclude|only. Test paths: scan-root name and relative paths; project boundary unknown; anchor ..",
+                  "text": "Rule: fan-in counts static imports between files under the scanned path, importers under a test path not counted; TYPE_CHECKING imports excluded; function-level (lazy) imports included (default); overview takes no --lazy; the same counts by view: reveal imports PATH --lazy include|exclude|only. Test paths: scan-root name and relative paths; project boundary unknown; anchor ..",
                   "type_checking": "excluded",
                   "unclassified_edges": 0,
                   "unclassified_languages": []
