@@ -1064,7 +1064,7 @@ AST, Calls, Check, Contracts, Depends, Imports, Metrics (and Hotspots), Overview
 pressure view (and Testability) and Surface, each from its own walk's `HiddenTally` through
 `path_utils.hidden_entries_warning` (BACK-2848; `tests/test_gitignore_emptied_walk_back2848.py`
 holds every noun in the flag ledger's `WALKERS` table to it). Diff adds one per directory side,
-with `field` naming the side. Markdown discloses only `.gitignore` (BACK-2834). `count` with `unit: entries` counts what the walk hid the way
+with `field` naming the side. Markdown names every cause too (BACK-2834, BACK-2851). `count` with `unit: entries` counts what the walk hid the way
 the directory view's footer does (a pruned directory once, not its contents), `hidden` maps
 each cause to its count, `causes` lists them, and `suggestion` is `--respect-gitignore off` when
 gitignore is one. The `message` uses the footer's wording (`N entries hidden by .gitignore

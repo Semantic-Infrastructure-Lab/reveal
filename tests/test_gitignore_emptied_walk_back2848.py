@@ -7,8 +7,8 @@ the code did not exist. imports, markdown, overview, surface and calls already c
 ledger's ``WALKERS`` table to it, so a walking noun added later cannot answer a silent zero either: the answer
 names the hidden entries, declines as not applicable, or does not exit 0.
 
-Only ``.gitignore`` is held here. Whether ``--exclude`` and ``REVEAL_IGNORE`` (which the caller set) must be
-disclosed the same way is a cross-noun rule the nouns disagree on today (BACK-2848 note).
+Only ``.gitignore`` is held here; ``--exclude`` and ``REVEAL_IGNORE`` are held by
+test_ignore_emptied_walk_back2851.py (Scott 2026-12-01: every cause, on every noun).
 """
 import json
 import subprocess

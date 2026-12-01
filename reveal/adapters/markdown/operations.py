@@ -34,9 +34,9 @@ class _QuerySources:
 
 
 def note_hidden(answer: Dict[str, Any], hidden: HiddenTally, analyzed: int) -> None:
-    """Disclose a walk that .gitignore emptied (BACK-2834). Only that cause: the caller typed ``--exclude`` or set
-    ``REVEAL_IGNORE`` and knows, and the two spellings must answer alike (conformance rule 14)."""
-    warning = hidden_entries_warning({'gitignore': hidden['gitignore']}, analyzed)
+    """Disclose a walk that .gitignore, ``--exclude`` or ``REVEAL_IGNORE``/config ``ignore:`` emptied (BACK-2834),
+    naming the cause, as every walking noun does through the shared default (BACK-2851)."""
+    warning = hidden_entries_warning(hidden, analyzed)
     note_warning(answer, dict(warning) if warning else None)
 
 
