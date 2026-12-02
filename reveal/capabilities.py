@@ -1128,6 +1128,11 @@ _UNTESTED: Dict[str, LanguageCapability] = {
             "extragalactic-journey-0706). Still `[untested]` tier: the "
             "element-view surface (--varflow, --view effects, --view flow, …) has no "
             "ground-truth fixtures yet.",
+            "--view effects classifies only module-qualified standard I/O: `File.*`, "
+            "`System` env reads and writes, HTTPoison/Req/Tesla/Finch/:httpc requests, "
+            "Ecto calls on a module named `Repo`, `Logger`, sleeps and `System.halt`. Other "
+            "repo names (`ReadRepo`), an application's own wrappers and subprocesses "
+            "(`System.cmd`) are unclassified.",
             "`calls`/complexity walk the whole `def` call (signature + body), "
             "so the def's own name and control-flow macros (case/if/cond/with) "
             "appear in a function's `calls` list — inherent to Elixir's "

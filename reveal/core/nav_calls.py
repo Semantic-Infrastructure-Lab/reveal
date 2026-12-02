@@ -221,6 +221,7 @@ def range_calls(
     skip_kinds: frozenset = frozenset(),
     include_jsx: bool = False,
     owned_scope: Optional[Callable[[Any], bool]] = None,
+    calls_nothing: Optional[Callable[[Any, Callable], bool]] = None,
 ) -> List[Dict[str, Any]]:
     """Return call sites within a line range.
 
@@ -231,6 +232,9 @@ def range_calls(
     `implicit_nodes` are call sites that are not call-expression nodes (Ruby's
     paren-less `helper`), supplied by the analyzer's `_implicit_call_nodes`
     hook so this path agrees with structure/calls:// (BACK-1299).
+
+    `calls_nothing(node, get_text)` drops a call-shaped node the language reads as something else
+    (an Elixir definition head or field read).
 
     Each item is a dict:
         line      -- 1-indexed line of the call
@@ -251,8 +255,9 @@ def range_calls(
         if _skips_scope(node, skip_kinds, owned_scope):
             continue
         children = _children(node)
-        results.extend(_generic_call_hits(node, call_node_types, get_text, from_line, to_line,
-                                          include_jsx=include_jsx))
+        if calls_nothing is None or not calls_nothing(node, get_text):
+            results.extend(_generic_call_hits(node, call_node_types, get_text, from_line, to_line,
+                                              include_jsx=include_jsx))
         results.extend(_dart_selector_hits(children, get_text, from_line, to_line))
         results.extend(_zig_suffix_hits(node, children, get_text, from_line, to_line))
         results.extend(_gdscript_attribute_hits(node, children, get_text, from_line, to_line))

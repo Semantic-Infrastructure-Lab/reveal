@@ -306,7 +306,15 @@ def resolve_member(analyzer, parent_name: str, child_name: str) -> Optional[Reso
     members += _out_of_line_definitions(analyzer, parent_name, child_name)
     members += _go_receiver_methods(analyzer, parent_name, child_name)
     members += _function_value_members(analyzer, parent_name, child_name)
+    members += _keyword_members(analyzer, parent_name, child_name)
     return _resolution(analyzer, _in_tree_order(members))
+
+
+def _keyword_members(analyzer, parent_name: str, child_name: str) -> List[Any]:
+    """Members of a language that writes its containers as calls (Elixir ``defmodule`` --
+    BACK-2862). An optional hook, like those of ``_unnamed_kind_matches``."""
+    find = getattr(analyzer, '_find_keyword_members', None)
+    return list(find(parent_name, child_name)) if find is not None else []
 
 
 def _function_value_members(analyzer, parent_name: str, child_name: str) -> List[Any]:
@@ -422,6 +430,11 @@ def is_method(analyzer, node) -> bool:
 def qualified_name(analyzer, node, fallback: str = '?') -> str:
     """Human label for a definition: `A.pop`, `heapData.Pop`, `FileAccess::get`.
     `fallback` names a node whose kind carries no name (a JS function value)."""
+    keyword_name = getattr(analyzer, '_keyword_qualified_name', None)
+    if keyword_name is not None:
+        label = keyword_name(node)
+        if label:
+            return str(label)
     if _zero_arg(node, 'kind') in _FUNCTION_LITERALS:
         name = fallback
     else:

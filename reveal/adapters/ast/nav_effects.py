@@ -7,6 +7,7 @@ from collections import OrderedDict
 from typing import AbstractSet, Any, Callable, Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 from ...core import node_children as _children
+from ...core.callees.elixir import calls_nothing as _elixir_calls_nothing
 from ...core.callees.swift import is_subscript as _is_swift_subscript
 from ...core.treesitter_compat import _zero_arg
 from .nav_calls import range_calls
@@ -109,6 +110,23 @@ _TAXONOMY_COMMON: List[Tuple[str, List[str]]] = [
         'sleep', 'usleep',
     ]),
 ]
+
+# Ecto.Repo's callbacks that reach the database.
+_ECTO_REPO_VERBS: Tuple[str, ...] = (
+    'aggregate', 'all', 'delete', 'delete!', 'delete_all', 'exists?', 'get', 'get!', 'get_by', 'get_by!',
+    'insert', 'insert!', 'insert_all', 'insert_or_update', 'insert_or_update!', 'one', 'one!',
+    'preload', 'query', 'query!', 'reload', 'reload!', 'rollback', 'stream', 'transaction',
+    'update', 'update!', 'update_all',
+)
+
+# Elixir `File` functions that touch the filesystem.
+_ELIXIR_FILE_VERBS: Tuple[str, ...] = (
+    'chmod', 'chmod!', 'chown', 'chown!', 'close', 'copy', 'copy!', 'cp', 'cp!', 'cp_r', 'cp_r!',
+    'dir?', 'exists?', 'ln', 'ln!', 'ln_s', 'ln_s!', 'ls', 'ls!', 'lstat', 'lstat!', 'mkdir', 'mkdir!',
+    'mkdir_p', 'mkdir_p!', 'open', 'open!', 'read', 'read!', 'regular?', 'rename', 'rename!', 'rm',
+    'rm!', 'rm_rf', 'rm_rf!', 'rmdir', 'rmdir!', 'stat', 'stat!', 'stream!', 'touch', 'touch!',
+    'write', 'write!',
+)
 
 _TAXONOMY_BY_LANG: Dict[str, List[Tuple[str, List[str]]]] = {
     'php': [
@@ -1381,6 +1399,26 @@ _TAXONOMY_BY_LANG: Dict[str, List[Tuple[str, List[str]]]] = {
         # http bucket intentionally has NO entries this loop -- see the
         # module-level note below (declined bare 'request').
     ],
+    # BACK-2863: Elixir's standard library and its dominant HTTP clients and Ecto repo. Module
+    # calls are matched whole (`^file.write!`), so a user's `MyApp.File.write!` is not the
+    # stdlib; a repo is any receiver's `Repo` (`MyApp.Repo.insert`). This is Elixir's whole
+    # table (_OWN_TAXONOMY_ONLY). `Application.get_env` is app config, not the process
+    # environment.
+    'elixir': [
+        ('db', ['.repo.' + verb for verb in _ECTO_REPO_VERBS]
+               + ['^ecto.adapters.sql.query', '^ecto.adapters.sql.query!']),
+        ('http', [f'^{client}.{verb}{bang}' for client in ('httpoison', 'req', 'tesla')
+                  for verb in ('get', 'post', 'put', 'patch', 'delete', 'head', 'request')
+                  for bang in ('', '!')]
+                 + ['^finch.request', '^finch.request!', '^finch.stream', '^httpc.request']),
+        ('file', ['^file.' + verb for verb in _ELIXIR_FILE_VERBS]),
+        ('env', ['^system.get_env', '^system.fetch_env', '^system.fetch_env!',
+                 '^system.put_env', '^system.delete_env']),
+        ('hard_stop', ['^system.halt', '^exit']),
+        ('log', ['^logger.' + level for level in (
+            'alert', 'critical', 'debug', 'emergency', 'error', 'info', 'log', 'notice', 'warn', 'warning')]),
+        ('sleep', ['^process.sleep', '^timer.sleep']),
+    ],
 }
 
 # BACK-718/BACK-724 (GDScript): bare 'request' -- the ONLY verb the corpus's
@@ -1463,8 +1501,13 @@ def _compile(taxonomy: List[Tuple[str, List[str]]]) -> List[Tuple[str, List[List
 _COMPILED_ALL: List[Tuple[str, List[List[str]]]] = _compile(
     _merge_by_kind(_TAXONOMY_COMMON, *_TAXONOMY_BY_LANG.values())
 )
+# Languages matched by their own table alone -- none of _TAXONOMY_COMMON's bare verbs and none of
+# the receiver-name heuristics. In Elixir, whose I/O is always module-qualified, those name
+# other things (`halt(conn)` ends a Plug pipeline, `Modal.open` opens a dialog,
+# `HTTPClient.impl()` returns a module) -- BACK-2863.
+_OWN_TAXONOMY_ONLY: frozenset = frozenset({'elixir'})
 _COMPILED_BY_LANG: Dict[str, List[Tuple[str, List[List[str]]]]] = {
-    lang: _compile(_merge_by_kind(_TAXONOMY_COMMON, patterns))
+    lang: _compile(_merge_by_kind([] if lang in _OWN_TAXONOMY_ONLY else _TAXONOMY_COMMON, patterns))
     for lang, patterns in _TAXONOMY_BY_LANG.items()
 }
 # BACK-722 (Lua sideeffects-recall-oracle pre-flight): classify_call()'s
@@ -1710,6 +1753,8 @@ def classify_call(callee: str, language: Optional[str] = None) -> Optional[str]:
         for pattern_segs in pattern_list:
             if _segments_contain(callee_segs, pattern_segs):
                 return kind
+    if lang in _OWN_TAXONOMY_ONLY:
+        return None
     return _classify_by_receiver(callee_segs) or _classify_by_receiver_suffix(callee_segs)
 
 
@@ -1881,6 +1926,10 @@ def _collect_property_effects(
     return results
 
 
+# Languages whose grammar gives non-calls a call node.
+_CALLS_NOTHING: Dict[Optional[str], Callable[[Any, Callable], bool]] = {'elixir': _elixir_calls_nothing}
+
+
 def collect_effects(
     func_node: Any,
     from_line: int,
@@ -1907,7 +1956,7 @@ def collect_effects(
     """
     results = []
     for call in range_calls(func_node, from_line, to_line, get_text,
-                            implicit_nodes=implicit_nodes):
+                            implicit_nodes=implicit_nodes, calls_nothing=_CALLS_NOTHING.get(language)):
         kind = classify_call(call.get('callee') or '', language)
         results.append({**call, 'kind': kind, 'via': 'call'})
     results.extend(

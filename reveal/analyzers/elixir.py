@@ -14,6 +14,7 @@ from reveal.reveal_types import CONTRACT_VERSION
 
 from ..reveal_types import StructureItem
 from ..core import node_children as _children
+from ..core.callees.elixir import DEF_KEYWORDS
 from ..core.treesitter_compat import _zero_arg
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer, _one_line_signature
@@ -21,10 +22,7 @@ from ..utils.results import ResultBuilder
 
 # Macro calls that define a callable. Module-shaped macros are handled
 # separately (they map to a "class", not a function).
-_ELIXIR_DEF_KEYWORDS = frozenset({
-    'def', 'defp', 'defmacro', 'defmacrop',
-    'defguard', 'defguardp', 'defdelegate', 'defn',
-})
+_ELIXIR_DEF_KEYWORDS = DEF_KEYWORDS
 
 # Module-shaped macros whose name is an ``alias`` (e.g. ``Foo.Bar``). ``defimpl``
 # is intentionally excluded — its target is a ``for:``-qualified pair, not a
@@ -112,6 +110,39 @@ class ElixirAnalyzer(TreeSitterAnalyzer):
         keywords = _ELIXIR_DEF_KEYWORDS | _ELIXIR_MODULE_KEYWORDS
         return [node for node in self._find_nodes_by_type('call')
                 if self._elixir_call_keyword(node) in keywords and self._elixir_definition_name(node) == name]
+
+    def _find_keyword_members(self, parent_name: str, child_name: str) -> List[Any]:
+        """The definitions ``Parent.child`` addresses (BACK-2862): a function of the module whose name
+        is or ends with ``Parent``, or a module whose own full name is or ends with the pair."""
+        if not self.tree:
+            return []
+        address = f'{parent_name}.{child_name}'
+        found = []
+        for node in self._find_nodes_by_type('call'):
+            qualified = self._keyword_qualified_name(node)
+            if qualified and (qualified == address or qualified.endswith('.' + address)):
+                found.append(node)
+        return found
+
+    def _keyword_qualified_name(self, node) -> Optional[str]:
+        """``App.Shop.total`` for a definition inside its ``defmodule``s, None for any other node.
+        A definition inside ``quote`` or ``defimpl`` is not the enclosing module's: its bare name."""
+        if _zero_arg(node, 'kind') != 'call' \
+                or self._elixir_call_keyword(node) not in _ELIXIR_DEF_KEYWORDS | _ELIXIR_MODULE_KEYWORDS:
+            return None
+        name = self._elixir_definition_name(node)
+        if not name:
+            return None
+        modules: List[str] = []
+        parent = _zero_arg(node, 'parent')
+        while parent is not None:
+            keyword = self._elixir_call_keyword(parent) if _zero_arg(parent, 'kind') == 'call' else None
+            if keyword in ('quote', 'defimpl'):
+                return name
+            if keyword in _ELIXIR_MODULE_KEYWORDS:
+                modules.insert(0, self._elixir_definition_name(parent) or '?')
+            parent = _zero_arg(parent, 'parent')
+        return '.'.join(modules + [name])
 
     def extract_element(self, element_type: str, name: str) -> Optional[Dict[str, Any]]:
         """Resolve ``reveal file.ex <name>`` to a def/defmodule call.
