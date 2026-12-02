@@ -12,3 +12,4 @@ BACK-2795  CI only: the test job's timeout-minutes is 45 (macOS legs take 22-29 
 BACK-2799  Stderr cleanliness: api.query's URI form no longer prints per-file warnings ('Warning: Failed to analyze F') on stderr; its returned answer is unchanged.
 BACK-2801  Internal so far: --help keeps hiding a retired flag when its row reaches the error stage; nothing changes until the cut.
 BACK-2802  MCP text only: a URI-route retired spelling (today python://) says its error with one label where it said 'error: error:'; the cut's retirement entry covers the rest.
+BACK-2829  ROADMAP wording only: 'Next' item 6 says discovery folding happens before the cut (D20, BACK-2818), not that it is deferred.

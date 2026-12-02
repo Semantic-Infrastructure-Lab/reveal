@@ -112,8 +112,9 @@ No comparative agent-effectiveness claim follows from that diagnostic coverage.
    is generated from the same data (BACK-1900).
 6. **Docs that cannot drift.** Every example in the README, the agent guide, the guides and
    `help://examples` now runs in CI; the ones that need a live host still skip until recorded
-   host fixtures exist (BACK-1615). Generate help from declarations (BACK-1055);
-   folding the existing discovery entry points is deferred pending task evidence. Consumers,
+   host fixtures exist (BACK-1615). Generate help from declarations (BACK-1055), and fold
+   the 17 discovery entry points into `--help`, `--agent-help` and `help://` topics before
+   the cut (BACK-2818). Consumers,
    the MCP tools included, move to the new names before the cut (BACK-2071).
 
 **After 1.0.** 1.0 freezes names, exit codes and the JSON envelope. These follow it:
