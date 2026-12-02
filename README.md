@@ -31,8 +31,7 @@ Static name candidates and classified effects do not prove runtime behavior.
 
 ## One tool per question
 
-These are current spellings. Where a noun has a subcommand, it and its URI form
-use the same execution path. Quote URI arguments containing shell operators.
+These are current spellings. Quote arguments containing shell operators.
 
 | Tool | Question / example |
 |---|---|
@@ -40,7 +39,7 @@ use the same execution path. Quote URI arguments containing shell operators.
 | `ast` | Code elements: `reveal ast src/ --where 'complexity>10' --sort=-complexity --limit 10` |
 | `calls` | Callers/callees: `reveal calls src/ --callees main --depth 2 --detail full` |
 | `imports` | Import relationships: `reveal imports src/ --importers app.py` |
-| `git://` | History: `reveal git . --view history --where 'message~=fix'` |
+| `git` | History: `reveal git . --view history --where 'message~=fix'` |
 | `claude` | Session recovery: `reveal claude session/NAME --view messages --sort=-message_index --limit 3` |
 | `markdown` | Documents: `reveal markdown docs/ --match retry` |
 | `metrics` | File size, complexity and churn: `reveal metrics src/` |
@@ -48,12 +47,12 @@ use the same execution path. Quote URI arguments containing shell operators.
 | `surface` | Recognized external boundaries: `reveal surface src/` |
 | `contracts` | Interfaces and data contracts: `reveal contracts src/` |
 | `patches` | Test patch pressure: `reveal patches tests/` |
-| `diff://` | Structural comparison: `reveal diff://before.py:after.py` |
+| `diff` | Structural comparison: `reveal diff before.py after.py` |
 | `pack` | Context within a budget: `reveal pack src/ --budget 8000` |
-| `json://` | Nested JSON: `reveal json://config.json/service/mode` |
-| `sqlite://` | Database structure: `reveal sqlite:///path/to/app.db` |
-| `xlsx://` | Workbook structure: `reveal xlsx://book.xlsx` |
-| `env://` | Environment inspection with secret redaction: `reveal env://NAME` |
+| `json` | Nested JSON: `reveal json config.json/service/mode` |
+| `sqlite` | Database structure: `reveal sqlite path/to/app.db` |
+| `xlsx` | Workbook structure: `reveal xlsx book.xlsx` |
+| `env` | Environment inspection with secret redaction: `reveal env NAME` |
 
 Other resources: `reveal help://adapters` lists session exploration and hosting
 operations. Hosting adapters remain available and are planned to move to
