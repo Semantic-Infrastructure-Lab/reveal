@@ -398,11 +398,13 @@ def _ungated_scanned(at: ResolvedAt, scanned: Iterable[Path]) -> set:
     return languages - set(at.gated)
 
 
-def _resolution_fields(graph: ImportGraph, at: ResolvedAt,
-                       scanned: Iterable[Path] = ()) -> Tuple[Dict[str, Any], str]:
+def _resolution_fields(graph: ImportGraph, at: ResolvedAt, scanned: Iterable[Path] = (),
+                       rows: Optional[str] = None) -> Tuple[Dict[str, Any], str]:
     """The rule fields and text an answer resolved through the cascade adds: its root, scope and
     tests choice, how many counted edges each cascade stage found, and the ungated languages: those of the counted
-    edges and of every *scanned* file, so a file that resolved no edge is not read as a measured zero (BACK-2703)."""
+    edges and of every *scanned* file, so a file that resolved no edge is not read as a measured zero (BACK-2703).
+    *rows* says what a scan-root answer's rows are when they are not files under the requested path (an importers
+    view lists importers from anywhere under the scan root, BACK-2778)."""
     via: Dict[str, int] = {}
     ungated: Dict[str, int] = {}
     for src, targets in graph.dependencies.items():
@@ -418,7 +420,10 @@ def _resolution_fields(graph: ImportGraph, at: ResolvedAt,
     fields = {'root': at.root, 'root_source': at.root_source, 'scope_param': at.scope, 'tests_param': at.tests,
               'via': via, 'ungated_languages': sorted(ungated), 'ungated_edges': sum(ungated.values()),
               'outside_root_edges': at.outside_root}
-    rows = 'rows are files under the requested path' if at.scope == 'root' else 'the requested path is the scan root'
+    if at.scope != 'root':
+        rows = 'the requested path is the scan root'
+    elif rows is None:
+        rows = 'rows are files under the requested path'
     text = f' Resolved at the scan root {at.root} ({at.root_source.replace("_", " ")}); {rows}'
     if via:
         text += '; edges by stage: ' + ', '.join(f'{tag} {n}' for tag, n in via.items())
@@ -489,7 +494,7 @@ def _tests_phrase(tests_counted: bool) -> str:
 def edge_rule(graph: ImportGraph, lazy: str, *, lazy_default: bool, subject: str,
               scope: str, tests_counted: bool = True, hint: Optional[str] = None,
               resolved_at: Optional[ResolvedAt] = None, counted: Optional[ImportGraph] = None,
-              scanned: Iterable[Path] = ()) -> Dict[str, Any]:
+              scanned: Iterable[Path] = (), rows: Optional[str] = None) -> Dict[str, Any]:
     """The counting rule of an edge-derived answer, for its JSON and its text (BACK-2077).
 
     ``lazy`` is the LAZY_MODES value the answer used and ``lazy_default`` whether the
@@ -499,7 +504,7 @@ def edge_rule(graph: ImportGraph, lazy: str, *, lazy_default: bool, subject: str
     are named and counted separately: include/exclude retain them and only omits them. ``resolved_at``
     (imports://) adds where the answer was resolved and its stage and gating counts over
     ``counted``, the view the answer counts (the graph itself when not given), and over the *scanned* files, whose
-    languages are disclosed as ungated even when none resolved an edge (BACK-2703).
+    languages are disclosed as ungated even when none resolved an edge (BACK-2703). *rows*: ``_resolution_fields``.
     """
     unclassified = graph.unclassified_edges()
     languages = sorted({language_for_extension(src.suffix.lower()) or src.suffix
@@ -532,7 +537,7 @@ def edge_rule(graph: ImportGraph, lazy: str, *, lazy_default: bool, subject: str
     # A command composing imports answers (inside composed_rules) takes no &scope, &tests or &root
     # and keeps the rule it printed before: the resolution fields are imports://'s own.
     if resolved_at is not None and _RULE_HINT.get() is None:
-        fields, more = _resolution_fields(graph if counted is None else counted, resolved_at, scanned)
+        fields, more = _resolution_fields(graph if counted is None else counted, resolved_at, scanned, rows)
         rule.update(fields)
         text += more
     rule['text'] = text

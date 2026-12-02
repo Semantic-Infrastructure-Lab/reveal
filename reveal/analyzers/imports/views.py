@@ -262,15 +262,15 @@ class ImportView:
         return tuple(declared(target)) if declared is not None else ()
 
     def _edge_rule(self, default: str, subject: str, *, tests_counted: bool = True,
-                   cycles: bool = False) -> Dict[str, Any]:
-        """The rule (JSON and text) of an answer counted on ``self._edges(default)``."""
+                   cycles: bool = False, rows: Optional[str] = None) -> Dict[str, Any]:
+        """The rule (JSON and text) of an answer counted on ``self._edges(default)``; *rows*: ``service.edge_rule``."""
         lazy, lazy_default = self._lazy_mode(default)
         rule = service.edge_rule(
             self._graph(), lazy, lazy_default=lazy_default, subject=subject,
             scope='scan_root' if self._scope_is_root() else 'scanned_path',
             tests_counted=tests_counted and not self._tests_excluded(),
             resolved_at=self._resolved_at(cycles), counted=self._edges(default),
-            scanned=self.analysis.scanned_files)
+            scanned=self.analysis.scanned_files, rows=rows)
         assert self.test_layout is not None
         rule['test_scope'] = self.test_scope()
         rule['text'] += service.test_scope_note(rule['test_scope'])

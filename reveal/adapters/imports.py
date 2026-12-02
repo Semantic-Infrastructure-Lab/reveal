@@ -568,6 +568,10 @@ _SCHEMA_OUTPUT_TYPES = [
     }
 ]
 
+# What an importers view's rows are, for its rule text (BACK-2778): importers come from the whole scan root.
+_IMPORTER_ROWS = 'rows are its importers, from anywhere under the scan root'
+_SUMMARY_ROWS = 'rows are modules under the requested path, their importers from anywhere under the scan root'
+
 _SCHEMA_OUTPUT_TYPES += [
     {
         'type': 'module_importers',
@@ -581,6 +585,8 @@ _SCHEMA_OUTPUT_TYPES += [
                 'source_type': {'type': 'string'},
                 'target': {'type': 'string'},
                 'count': {'type': 'integer'},
+                'count_under_path': {'type': 'integer'},
+                'count_outside_path': {'type': 'integer'},
                 'edge_rule': _EDGE_RULE_SCHEMA,
                 'importers': {
                     'type': 'array',
@@ -735,7 +741,7 @@ _SCHEMA_NOTES = [
     'Fan-in ranking covers static imports only — decorator-based registration and importlib dynamic imports are not captured',
     'Function-level (lazy) imports are edges: --circular and metadata.has_cycles leave them out by default, every other view counts them; --lazy include|exclude|only overrides. Each answer states its rule in edge_rule (and a Rule: line in text). Python, PHP, JavaScript, TypeScript, TSX and Rust record import scope; Ruby has bounded literal-loader scope (see lazy parameter). Unclassified edges remain disclosed; Ruby has a bounded opt-in native relative-loader pilot, outside default recall coverage',
     '--importers FILE is the single-module reverse lookup and --external the whole-tree package table (they replace depends:// and deps://, which still answer as retired spellings); use the raw graph for a query neither covers',
-    'Scope (BACK-1054): every answer resolves at the project root (--root, .reveal.yaml root: true, package marker, VCS root, else the requested directory) through the same cascade the retired depends:// used, and shows rows under the requested path; --scope path makes the requested path the scan root. edge_rule names the root, its source, --scope, --tests, the edges each cascade stage found (via) and the languages no recall oracle gates',
+    'Scope (BACK-1054): every answer resolves at the project root (--root, .reveal.yaml root: true, package marker, VCS root, else the requested directory) through the same cascade the retired depends:// used, and shows rows under the requested path (an --importers answer lists importers from anywhere under the root and counts those outside the path, count_outside_path); --scope path makes the requested path the scan root. edge_rule names the root, its source, --scope, --tests, the edges each cascade stage found (via) and the languages no recall oracle gates',
     'Swift module and Ruby Zeitwerk convention edges (via module, convention) are counted as importers but never close a cycle',
 ]
 
@@ -1019,7 +1025,10 @@ class ImportsRenderer:
     @staticmethod
     def _render_file_importers(result: dict, resource: str) -> None:
         rows = result.get('importers', [])
-        print(f"\nImporters of {result.get('target', resource)}: {result.get('count', len(rows))}")
+        outside = result.get('count_outside_path') or 0
+        split = (f" ({result.get('count_under_path', 0)} under {result.get('source', resource)}, {outside} outside it)"
+                 if outside else '')
+        print(f"\nImporters of {result.get('target', resource)}: {result.get('count', len(rows))}{split}")
         print()
         ImportsRenderer._render_edge_rule(result)
         for row in rows:
@@ -1830,8 +1839,9 @@ class ImportsAdapter(ResourceAdapter):
         return self._analysis_view()._resolved_at(cycles)
 
     def _edge_rule(self, default: str, subject: str, *, tests_counted: bool = True,
-                   cycles: bool = False) -> Dict[str, Any]:
-        return self._analysis_view()._edge_rule(default, subject, tests_counted=tests_counted, cycles=cycles)
+                   cycles: bool = False, rows: Optional[str] = None) -> Dict[str, Any]:
+        return self._analysis_view()._edge_rule(default, subject, tests_counted=tests_counted, cycles=cycles,
+                                                rows=rows)
 
     def _format_all(self) -> Dict[str, Any]:
         """Format all imports (default view)."""
@@ -1993,7 +2003,8 @@ class ImportsAdapter(ResourceAdapter):
         entries.sort(key=lambda e: (-cast(int, e['fan_in']), str(e['file'])))
         return self._build_response(
             'importer_summary', entries=entries, total=len(entries),
-            edge_rule=view._edge_rule(LAZY_INCLUDE, 'importers are files whose static imports resolve here, among'))
+            edge_rule=view._edge_rule(LAZY_INCLUDE, 'importers are files whose static imports resolve here, among',
+                                      rows=_SUMMARY_ROWS))
 
     def _named_importers_target(self, name: str) -> Tuple[Optional[Path], str]:
         """The file or directory ``?importers=NAME`` names, or ``(None, why)``: a name that matches
@@ -2019,20 +2030,26 @@ class ImportsAdapter(ResourceAdapter):
         record = self.analysis.resolution
         statements = record.edge_statements if record is not None else {}
         rows = []
+        # Importers count across the scan root (BACK-1054 Q1); the answer says how many sit outside the requested
+        # path, so a reader asking about that path need not spot the '../' rows (BACK-2778).
+        base, under = self._base_dir(), 0
         for src, key, stmt in resolution.file_importers(graph, statements, target):
+            under += resolution.path_is_under(src, base)
             row: Dict[str, Any] = {'file': str(src), 'line': 0, 'module': '', 'names': [], 'type': 'unknown',
                                    'is_relative': False, 'alias': None}
             if stmt is not None:
                 row.update({'line': stmt.line_number, 'module': stmt.module_name, 'names': stmt.imported_names,
                             'type': stmt.import_type, 'is_relative': stmt.is_relative, 'alias': stmt.alias})
             if row['module'] and os.path.isabs(row['module']):
-                row['module'] = to_posix(os.path.relpath(row['module'], self._base_dir()))
+                row['module'] = to_posix(os.path.relpath(row['module'], base))
             row['scope'] = sorted(s for s in graph.edge_scopes.get(key, ()) if s) or None
             row['via'] = sorted(graph.edge_via.get(key, ())) or None
             rows.append(row)
         return self._build_response(
             'module_importers', target=str(target), importers=rows, count=len(rows),
-            edge_rule=self._edge_rule(LAZY_INCLUDE, 'importers are files whose static imports resolve here, among'))
+            count_under_path=under, count_outside_path=len(rows) - under,
+            edge_rule=self._edge_rule(LAZY_INCLUDE, 'importers are files whose static imports resolve here, among',
+                                      rows=_IMPORTER_ROWS))
 
     def _get_local_names(self) -> frozenset:
         """Local package names for the scanned root, computed once (BACK-1190)."""
