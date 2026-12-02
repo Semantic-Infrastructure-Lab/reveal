@@ -70,8 +70,7 @@ def test_changed_file_with_a_splitlines_boundary_in_its_name(tmp_path, sep):
     _git(repo, 'add', '--all')
     _git(repo, 'commit', '-q', '-m', 'odd and plain')
 
-    changed, err = _get_changed_files(repo, 'HEAD~1')
-    assert err is None
+    changed = _get_changed_files(repo, 'HEAD~1')
     assert changed == {str(odd.resolve()), str((repo / 'plain.py').resolve())}
 
 
@@ -97,8 +96,7 @@ def test_pack_since_negative_control(tmp_path):
     _git(repo, 'add', '--all')
     _git(repo, 'commit', '-q', '-m', 'plain')
 
-    changed, err = _get_changed_files(repo, 'HEAD~1')
-    assert err is None
+    changed = _get_changed_files(repo, 'HEAD~1')
     assert changed == {str((repo / name).resolve()) for name in ('plain.py', 'with space.py')}
 
 

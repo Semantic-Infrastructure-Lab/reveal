@@ -148,6 +148,14 @@ def harness(tmp_path_factory):
 
 def _enrich_recipe_tree(root):
     """Positive matches for documented claims, separate from the base contract fixture."""
+    if shutil.which('git'):
+        # Pack's --since examples name `main` and `HEAD~3`, and a ref that is not there fails (BACK-2857).
+        identity = ['-c', 'user.name=t', '-c', 'user.email=t@example.com']
+        subprocess.run(['git', '-C', str(root), *identity, 'commit', '-q', '--allow-empty', '-m', 'fourth'],
+                       check=True, capture_output=True,
+                       env=dict(os.environ, GIT_AUTHOR_DATE='2026-01-04T12:00:00',
+                                GIT_COMMITTER_DATE='2026-01-04T12:00:00'))
+        subprocess.run(['git', '-C', str(root), 'branch', '-f', 'main', 'HEAD~1'], check=True, capture_output=True)
     branches = ''.join(f'    if x == {i}:\n        return {i}\n' for i in range(30))
     padding = ''.join(f'    x += {i}\n' for i in range(110))
     (root / 'proj' / 'claims.py').write_text(
