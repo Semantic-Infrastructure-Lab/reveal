@@ -45,9 +45,7 @@ def legacy(path, budget=8000, since='', content=True):
     """The historical specialized sequence, without graph signals, for byte comparison."""
     p = Path(path)
     tokens, lines = pack._parse_budget(str(budget))
-    changed, error = set(), None
-    if since:
-        changed, error = pack._get_changed_files(p, since)
+    changed = pack._get_changed_files(p, since) if since else set()
     discovery, files = [], []
     candidates = pack._collect_candidates(p, None, changed, on_error=discovery.append,
                                           on_file_error=files.append)
@@ -57,7 +55,7 @@ def legacy(path, budget=8000, since='', content=True):
     if since:
         meta['since'] = since
         meta['changed_files_count'] = len(changed)
-    return _format_pack_result(p, selected, meta, tokens, lines, since_error=error, content=content)
+    return _format_pack_result(p, selected, meta, tokens, lines, content=content)
 
 
 def test_defaults_are_unchanged():
@@ -68,7 +66,7 @@ def test_defaults_are_unchanged():
 
 @pytest.mark.parametrize('kwargs', [
     {}, {'content': False}, {'budget': 1}, {'budget': 0}, {'since': 'HEAD~1'},
-    {'since': 'no-such-ref'}, {'since': 'HEAD~1', 'content': False},
+    {'since': 'HEAD~1', 'content': False},
 ])
 def test_text_layout_matches_the_historical_sequence_on_healthy_input(repo, kwargs):
     assert reveal_pack(str(repo), **kwargs) == legacy(repo, **kwargs)

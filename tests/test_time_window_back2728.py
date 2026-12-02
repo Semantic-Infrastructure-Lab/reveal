@@ -155,6 +155,6 @@ def test_packs_since_is_a_git_ref_and_not_a_time(proj):
     """Negative control: Pack's ``since`` names a ref (its --against package), so the codec never reaches it."""
     run, doc = _json('pack', 'proj', '--since', 'HEAD~1')
     assert run.returncode == 0, run.stderr
-    assert doc['meta'].get('since') == 'HEAD~1' and not doc['meta'].get('since_error'), doc['meta']
-    run, doc = _json('pack', 'proj', '--since', 'bogus')
-    assert run.returncode == 0 and doc['meta'].get('since_error'), doc['meta']
+    assert doc['meta'].get('since') == 'HEAD~1', doc['meta']
+    run, _ = _json('pack', 'proj', '--since', 'bogus')
+    assert run.returncode == 2 and 'Cannot resolve ref: bogus' in run.stdout + run.stderr, run.stderr

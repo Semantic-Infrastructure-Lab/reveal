@@ -19,6 +19,7 @@ from .base import ResourceAdapter, register_adapter, register_renderer
 from ..analyzers.imports import service as import_analysis
 from ..analyzers.imports.types import LAZY_INCLUDE
 from ..conventions import conventions_for_path
+from ..errors import AnalysisFailedError, MissingResourceError, RequestValidationError
 from ..rendering.adapters.pack import RELEVANCE_NOT_REQUESTED, PackRenderer
 from ..utils.path_utils import (
     DISPLAY,
@@ -87,43 +88,44 @@ _DATA_MARKUP_EXTENSIONS = {
 }
 
 
-def _get_changed_files(path: Path, since_ref: str) -> Tuple[Set[str], Optional[str]]:
+def _run_git(args: List[str], cwd: str) -> 'subprocess.CompletedProcess[str]':
+    try:
+        return subprocess.run(['git', *args], capture_output=True, text=True, cwd=cwd, timeout=10,
+                              encoding='utf-8', errors='replace')
+    except FileNotFoundError as error:
+        raise AnalysisFailedError('--since: git not found') from error
+    except subprocess.TimeoutExpired as error:
+        raise AnalysisFailedError(f'--since: git {args[0]} timed out') from error
+
+
+def _get_changed_files(path: Path, since_ref: str) -> Set[str]:
     """Return absolute paths of files changed since *since_ref* via git diff.
 
     Uses ``git diff --name-only <ref>...HEAD`` (triple-dot = since branch point).
-    Returns (set_of_abs_paths, error_message_or_None).
+    A request that cannot be compared never answers "nothing changed" (BACK-2857): outside a
+    repository or for a ref that names no commit it is invalid (exit 2); a git that fails on a
+    commit it does name (no merge base, absent, timed out) is a failed analysis (exit 3).
     """
+    cwd = str(path.parent if path.is_file() else path)
     # Find git root (may be above path)
-    try:
-        root_result = subprocess.run(
-            ['git', 'rev-parse', '--show-toplevel'],
-            capture_output=True, text=True, cwd=str(path.parent if path.is_file() else path), timeout=10, encoding='utf-8', errors='replace',
-        )
-        if root_result.returncode != 0:
-            return set(), "not a git repository"
-        git_root = Path(root_result.stdout.strip())
-    except FileNotFoundError:
-        return set(), "git not found"
-    except subprocess.TimeoutExpired:
-        return set(), "git rev-parse timed out"
+    root_result = _run_git(['rev-parse', '--show-toplevel'], cwd)
+    if root_result.returncode != 0:
+        raise RequestValidationError(f"--since: Not a git repository: {to_posix(path)}")
+    git_root = Path(root_result.stdout.strip())
 
-    try:
-        # --end-of-options: since_ref is caller-controlled (MCP reveal_pack's `since`
-        # param) -- without it, a ref starting with '-' is parsed as a git option
-        # (e.g. '--output=/path' writes an arbitrary file) instead of a revision.
-        # -z: NUL-terminated and unquoted, so a name with a non-ASCII character or a line
-        # separator other than \n (U+2028, NEL, form feed) is read as git wrote it (BACK-1731).
-        diff_result = subprocess.run(
-            ['git', 'diff', '--name-only', '-z', '--end-of-options', f'{since_ref}...HEAD'],
-            capture_output=True, text=True, cwd=str(git_root), timeout=10, encoding='utf-8', errors='replace',
-        )
-        if diff_result.returncode != 0:
-            err = diff_result.stderr.strip().splitlines()[0] if diff_result.stderr.strip() else f"unknown ref '{since_ref}'"  # boundary-ok: splitlines -- git subprocess output
-            return set(), err
-    except FileNotFoundError:
-        return set(), "git not found"
-    except subprocess.TimeoutExpired:
-        return set(), "git diff timed out"
+    # --end-of-options: since_ref is caller-controlled (MCP reveal_pack's `since`
+    # param) -- without it, a ref starting with '-' is parsed as a git option
+    # (e.g. '--output=/path' writes an arbitrary file) instead of a revision.
+    # -z: NUL-terminated and unquoted, so a name with a non-ASCII character or a line
+    # separator other than \n (U+2028, NEL, form feed) is read as git wrote it (BACK-1731).
+    diff_result = _run_git(['diff', '--name-only', '-z', '--end-of-options', f'{since_ref}...HEAD'], str(git_root))
+    if diff_result.returncode != 0:
+        named = _run_git(['rev-parse', '--verify', '--quiet', '--end-of-options', f'{since_ref}^{{commit}}'],
+                         str(git_root))
+        if named.returncode != 0:
+            raise MissingResourceError(f"--since: Cannot resolve ref: {since_ref}")
+        reason = diff_result.stderr.strip().split('\n')[0] or f'exit {diff_result.returncode}'
+        raise AnalysisFailedError(f"--since: git diff {since_ref}...HEAD failed: {reason}")
 
     changed: Set[str] = set()
     for rel in diff_result.stdout.split('\0'):
@@ -132,7 +134,7 @@ def _get_changed_files(path: Path, since_ref: str) -> Tuple[Set[str], Optional[s
         abs_path = git_root / rel
         changed.add(str(abs_path.resolve()))
 
-    return changed, None
+    return changed
 
 
 def _build_pack_import_graph(
@@ -984,7 +986,6 @@ class PackAdapter(ResourceAdapter):
         self.query_params = bound_constructor_params(self.PARAM_SPECS, query, params)
         # Populated by get_structure(); CLI needs this for its stderr warning,
         # but it's not part of the JSON contract (only meta.since is).
-        self.since_error: Optional[str] = None
         # Same pattern, for BACK-1006: fan_in/graph_relevance are opt-in
         # (--architecture / --focus) for performance on large repos, but
         # nothing said so when neither is passed -- files were silently
@@ -1102,7 +1103,7 @@ class PackAdapter(ResourceAdapter):
 
         changed_files: Set[str] = set()
         if since:
-            changed_files, self.since_error = _get_changed_files(path, since)
+            changed_files = _get_changed_files(path, since)
 
         graph_failures: List[str] = []
         graphs: List[Tuple[str, Any]] = []
@@ -1146,9 +1147,6 @@ class PackAdapter(ResourceAdapter):
             meta['since'] = since
             meta['changed_files_count'] = len(_changed_in_scope(path, changed_files))
             _record_changed_over_budget_warning(candidates, selected, meta)
-        if self.since_error:
-            # Optional signal: candidates stay ranked without it, the cause stays visible.
-            meta['since_error'] = self.since_error
         if self.relevance_warning:
             meta['relevance_warning'] = self.relevance_warning
 

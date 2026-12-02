@@ -176,7 +176,6 @@ def smoke_commands(cli: Path, root: Path, env: dict[str, str]) -> None:
                                      '--format', 'json'], root, env).stdout)
     require(packed['since'] == 'main' and packed['meta']['changed_files_count'] == 1,
             'pack: changed-file selection did not use main history')
-    require(not packed['meta'].get('since_error'), 'pack: since analysis silently failed')
     require(any(row['path'].endswith('auth.py') for row in packed['files']),
             'pack: changed auth.py missing from selected files')
     _check_findings(cli, root, env)

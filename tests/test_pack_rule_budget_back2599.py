@@ -21,7 +21,8 @@ def test_standing_notice_is_the_pointer_and_next_step_not_a_warning():
     result = {'meta': {'relevance_warning': RELEVANCE_NOT_REQUESTED}}
     assert pack_rule_lines(result) == [
         'Rules: --format json (meta.relevance_warning)',
-        'Next: --architecture ranks by import fan-in; --focus PATTERN by graph relevance']
+        'Ranked by file name and recency only; --architecture ranks by import fan-in, '
+      '--focus PATTERN by graph relevance']
     assert _stderr(result['meta']) == ''
 
 

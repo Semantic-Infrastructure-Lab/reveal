@@ -930,15 +930,13 @@ class TestCollectCandidatesChanged(unittest.TestCase):
 
 class TestGetChangedFiles(unittest.TestCase):
 
-    def test_not_a_git_repo_returns_error(self):
+    def test_not_a_git_repo_is_an_invalid_request(self):
         with tempfile.TemporaryDirectory() as d:
-            changed, err = _get_changed_files(Path(d), 'main')
-            self.assertEqual(changed, set())
-            self.assertIsNotNone(err)
-            self.assertIn('git', err.lower())
+            with self.assertRaisesRegex(ValueError, 'Not a git repository'):
+                _get_changed_files(Path(d), 'main')
 
     def test_bad_ref_returns_error(self):
-        """An unknown git ref returns an error message, not an exception."""
+        """An unknown git ref fails the request naming it, never an empty changed set (BACK-2857)."""
         import subprocess as sp
         # Only run if the test directory is inside a git repo
         try:
@@ -950,9 +948,8 @@ class TestGetChangedFiles(unittest.TestCase):
         except FileNotFoundError:
             self.skipTest("git not available")
 
-        changed, err = _get_changed_files(Path(__file__).parent, 'nonexistent-ref-xyz-12345')
-        self.assertEqual(changed, set())
-        self.assertIsNotNone(err)
+        with self.assertRaisesRegex(ValueError, 'Cannot resolve ref: nonexistent-ref-xyz-12345'):
+            _get_changed_files(Path(__file__).parent, 'nonexistent-ref-xyz-12345')
 
     def test_returns_set_of_abs_paths(self):
         """When run in a real git repo with HEAD~1, returns a set of strings."""
@@ -966,9 +963,7 @@ class TestGetChangedFiles(unittest.TestCase):
         except FileNotFoundError:
             self.skipTest("git not available")
 
-        changed, err = _get_changed_files(Path(__file__).parent, 'HEAD~1')
-        # No error expected (HEAD~1 always exists if we got past the check above)
-        self.assertIsNone(err)
+        changed = _get_changed_files(Path(__file__).parent, 'HEAD~1')
         # All entries should be strings (absolute paths)
         for p in changed:
             self.assertIsInstance(p, str)
@@ -986,9 +981,8 @@ class TestGetChangedFiles(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             target = Path(d) / 'should-not-be-created.txt'
             malicious_ref = f'--output={target}'
-            changed, err = _get_changed_files(Path(__file__).parent, malicious_ref)
-            self.assertEqual(changed, set())
-            self.assertIsNotNone(err)
+            with self.assertRaisesRegex(ValueError, 'Cannot resolve ref'):
+                _get_changed_files(Path(__file__).parent, malicious_ref)
             self.assertFalse(target.exists(), "git --output= injection wrote a file")
 
     def test_diff_subprocess_called_with_timeout(self):
@@ -1000,13 +994,12 @@ class TestGetChangedFiles(unittest.TestCase):
             for call in mock_run.call_args_list:
                 self.assertEqual(call.kwargs.get('timeout'), 10)
 
-    def test_rev_parse_timeout_returns_error_not_exception(self):
+    def test_rev_parse_timeout_is_a_failed_analysis(self):
         import subprocess as sp
         from unittest.mock import patch
         with patch('reveal.adapters.pack.subprocess.run', side_effect=sp.TimeoutExpired(cmd='git', timeout=10)):
-            changed, err = _get_changed_files(Path(__file__).parent, 'main')
-            self.assertEqual(changed, set())
-            self.assertIn('timed out', err)
+            with self.assertRaisesRegex(RuntimeError, 'timed out'):
+                _get_changed_files(Path(__file__).parent, 'main')
 
 
 # ---------------------------------------------------------------------------
@@ -1091,38 +1084,15 @@ class TestRunPackSince(unittest.TestCase):
                 run_pack(args)
             self.assertIn("Selected", buf.getvalue())
 
-    def test_since_bad_ref_emits_warning_not_crash(self):
-        import io
-        from contextlib import redirect_stdout
-        with tempfile.TemporaryDirectory() as d:
-            (Path(d) / "app.py").write_text("x = 1\n")
-            args = self._make_args(d, since='nonexistent-branch-xyz')
-            buf = io.StringIO()
-            stderr_buf = io.StringIO()
-            import sys
-            old_err = sys.stderr
-            sys.stderr = stderr_buf
-            try:
-                with redirect_stdout(buf):
-                    run_pack(args)
-            finally:
-                sys.stderr = old_err
-            # Should still produce output (graceful degradation)
-            self.assertIn("Selected", buf.getvalue())
-            # Warning should mention --since
-            self.assertIn('--since', stderr_buf.getvalue())
-
     def test_since_meta_in_json_output(self):
         import io, json
         from contextlib import redirect_stdout
-        with tempfile.TemporaryDirectory() as d:
-            (Path(d) / "app.py").write_text("x = 1\n")
-            args = self._make_args(d, fmt='json', since='HEAD~1')
-            buf = io.StringIO()
-            with redirect_stdout(buf):
-                run_pack(args)
-            data = json.loads(buf.getvalue())
-            self.assertIn('since', data)
+        args = self._make_args(str(Path(__file__).parent / 'fixtures'), fmt='json', since='HEAD')
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            run_pack(args)
+        data = json.loads(buf.getvalue())
+        self.assertIn('since', data)
 
     def test_relevance_warning_emitted_when_no_architecture_or_focus(self):
         """BACK-1006: default `pack --budget N` (no --architecture, no --focus)
@@ -1143,10 +1113,10 @@ class TestRunPackSince(unittest.TestCase):
                     run_pack(args)
             finally:
                 sys.stderr = old_err
-            # The standing notice is the Rules pointer plus a next step in the answer, not a stderr warning (BACK-2599).
+            # The standing notice is one line of the answer, not a stderr warning (BACK-2599, BACK-2859).
             self.assertNotIn('fan-in and graph-relevance', stderr_buf.getvalue())
             self.assertIn('Rules: --format json (meta.relevance_warning)', buf.getvalue())
-            self.assertIn('Next: --architecture ranks by import fan-in', buf.getvalue())
+            self.assertIn('Ranked by file name and recency only; --architecture ranks by import fan-in', buf.getvalue())
 
     def test_relevance_warning_absent_with_focus(self):
         import io
@@ -1165,7 +1135,7 @@ class TestRunPackSince(unittest.TestCase):
             finally:
                 sys.stderr = old_err
             self.assertNotIn('fan-in and graph-relevance', stderr_buf.getvalue())
-            self.assertNotIn('meta.relevance_warning', buf.getvalue())
+            self.assertNotIn('Ranked by file name', buf.getvalue())
 
     def test_relevance_warning_in_json_meta(self):
         import io, json

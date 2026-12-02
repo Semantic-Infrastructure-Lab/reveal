@@ -300,9 +300,11 @@ A plain `reveal pack` ranks by name, size and path and parses no file, so it nev
 `meta.relevance_warning` is advisory and keeps exit 0. It is present when no graph signal was computed:
 without `--architecture`/`--focus` (the signals were not requested), or when building the graph raised
 (it then names the cause). Files are then ranked by filename/entry-point heuristics and recency. In text, the
-not-requested notice is the `Rules:` line naming `meta.relevance_warning` and a `Next:` line naming both flags; a
-graph that could not be built is a stderr warning. An
-unusable `--since` ref is advisory in the same way, with its cause in `meta.since_error`.
+not-requested notice is one `Ranked by file name and recency only` line naming both flags; a graph that could not
+be built is a stderr warning.
+
+`--since` is not optional once given: outside a Git repository, or for a ref that names no commit (a base branch
+a shallow clone did not fetch), Pack exits 2; a ref it cannot compare with `HEAD` (no common history) exits 3.
 
 Lost candidate discovery or file measurement is different: Pack exits 3 (incomplete, or
 failed when no candidate survived) on the command and the URI, and the generic MCP tool

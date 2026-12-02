@@ -34,8 +34,7 @@ def repo(tmp_path):
 
 @pytest.mark.parametrize('filename', ['module.py', 'stable.py'])
 def test_file_helper_discovers_parent_git_root_and_keeps_repository_changed_set(repo, filename):
-    changed, error = pack._get_changed_files(repo / filename, 'HEAD~1')
-    assert error is None
+    changed = pack._get_changed_files(repo / filename, 'HEAD~1')
     assert changed == {str((repo / 'module.py').resolve()), str((repo / 'other_changed.py').resolve())}
 
 
@@ -45,7 +44,7 @@ def test_adapter_keeps_exact_one_file_candidate_population_and_existing_content_
     baseline = pack.PackAdapter(str(source), 'budget=8000&content=true').get_structure()
     owner = pack.PackAdapter(str(source), 'budget=8000&content=true&since=HEAD~1')
     result = owner.get_structure()
-    assert owner.since_error is None and result['source_type'] == 'file'
+    assert result['source_type'] == 'file'
     assert result['path'] == baseline['path'] and result['meta']['total_candidates'] == result['meta']['selected'] == 1
     # The count is the PATH's own changes (BACK-2271); the helper keeps the repository set.
     assert result['meta']['changed_files_count'] == (filename == 'module.py') and result['meta']['since'] == 'HEAD~1'
@@ -101,51 +100,18 @@ def test_decorated_tools_accept_existing_file_since_and_keep_other_changed_file_
         assert 'Changed files:  1' in result
 
 
-@pytest.mark.parametrize('consumer', ['helper', 'adapter', 'native-json', 'specialized', 'generic-json'])
-def test_invalid_ref_remains_existing_nonfatal_fallback_without_new_json_error_contract(repo, consumer):
-    source = repo / 'module.py'
-    query = 'budget=8000&content=true&since=missing-ref-for-independent-fixture'
-    if consumer == 'helper':
-        changed, error = pack._get_changed_files(source, 'missing-ref-for-independent-fixture')
-        assert changed == set() and error
-        return
-    if consumer == 'adapter':
-        owner = pack.PackAdapter(str(source), query)
-        result = owner.get_structure()
-        assert owner.since_error
-    elif consumer == 'native-json':
-        response = run('pack', str(source), '--since', 'missing-ref-for-independent-fixture', '--format', 'json')
-        assert response.returncode == 0
-        result = json.loads(response.stdout)  # JSON mode keeps stderr clean; the cause is meta.since_error
-    else:
-        pytest.importorskip('mcp')
-        from reveal.mcp_server import reveal_pack, reveal_query
-        if consumer == 'specialized':
-            answer = reveal_pack(str(source), since='missing-ref-for-independent-fixture')
-            assert type(answer) is str and 'Warning: --since:' in answer
-            return
-        answer = reveal_query('pack://' + source.as_posix() + '?' + query, provenance=True)
-        assert type(answer) is str
-        assert 'Not a directory' not in answer, answer
-        result = json.loads(answer.partition('\n[stderr:')[0])
-    # The cause is additive advisory metadata (BACK-2045); it is not an error and not a new exit.
-    assert not result.get('error') and 'since_error' not in result and result['meta']['since_error']
-    assert result['meta']['changed_files_count'] == 0 and result['meta']['total_candidates'] == 1
-    assert result['files'][0]['changed'] is False
-
-
 def test_directory_and_no_since_file_controls_preserve_existing_scope(repo):
-    changed, error = pack._get_changed_files(repo, 'HEAD~1')
-    assert error is None and len(changed) == 2
+    changed = pack._get_changed_files(repo, 'HEAD~1')
+    assert len(changed) == 2
     directory = pack.PackAdapter(str(repo), 'budget=8000&content=true&since=HEAD~1').get_structure()
     assert directory['meta']['total_candidates'] == 3 and sum(item['changed'] for item in directory['files']) == 2
     file = pack.PackAdapter(str(repo / 'module.py'), 'budget=8000&content=true').get_structure()
     assert file['meta']['total_candidates'] == 1 and not file['files'][0]['changed']
 
 
-def test_non_git_directory_preserves_existing_error_tuple(tmp_path):
-    changed, error = pack._get_changed_files(tmp_path, 'HEAD~1')
-    assert changed == set() and error == 'not a git repository'
+def test_non_git_directory_is_an_invalid_request(tmp_path):
+    with pytest.raises(ValueError, match='Not a git repository'):
+        pack._get_changed_files(tmp_path, 'HEAD~1')
 
 
 def test_option_like_ref_uses_read_only_git_boundary_without_writing_output(repo, tmp_path, monkeypatch):
@@ -156,8 +122,9 @@ def test_option_like_ref_uses_read_only_git_boundary_without_writing_output(repo
         return real_run(command, *args, **kwargs)
     monkeypatch.setattr(pack.subprocess, 'run', observed)
     artifact = tmp_path / 'must-not-exist'
-    changed, error = pack._get_changed_files(repo, '--output=' + str(artifact))
-    assert changed == set() and error and not artifact.exists()
+    with pytest.raises(ValueError, match='Cannot resolve ref'):
+        pack._get_changed_files(repo, '--output=' + str(artifact))
+    assert not artifact.exists()
     assert calls[0][0] == ['git', 'rev-parse', '--show-toplevel']
     assert calls[0][1]['cwd'] == str(repo)
     assert calls[1][0][:6] == ['git', 'diff', '--name-only', '-z', '--end-of-options', '--output=' + str(artifact) + '...HEAD']
@@ -165,13 +132,12 @@ def test_option_like_ref_uses_read_only_git_boundary_without_writing_output(repo
 
 
 def test_existing_relative_directory_and_directory_symlink_git_discovery_are_unchanged(repo, tmp_path, monkeypatch):
-    expected, error = pack._get_changed_files(repo, 'HEAD~1')
-    assert error is None
+    expected = pack._get_changed_files(repo, 'HEAD~1')
     monkeypatch.chdir(repo)
-    assert pack._get_changed_files(Path('.'), 'HEAD~1') == (expected, None)
+    assert pack._get_changed_files(Path('.'), 'HEAD~1') == expected
     link = tmp_path / 'directory-link'
     try:
         link.symlink_to(repo, target_is_directory=True)
     except (NotImplementedError, OSError) as error:
         pytest.skip(f'directory symlinks unavailable: {error}')
-    assert pack._get_changed_files(link, 'HEAD~1') == (expected, None)
+    assert pack._get_changed_files(link, 'HEAD~1') == expected

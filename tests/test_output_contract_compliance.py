@@ -1338,10 +1338,11 @@ def test_rule_budget_pack_default_points_and_names_the_next_step(harness):
     _, text, err = harness.run_raw('pack://proj')
     lines = text.splitlines()
     assert 'Rules: --format json (meta.relevance_warning)' in lines
-    assert 'Next: --architecture ranks by import fan-in; --focus PATTERN by graph relevance' in lines
+    assert ('Ranked by file name and recency only; --architecture ranks by import fan-in, '
+            '--focus PATTERN by graph relevance') in lines  # BACK-2859: the pointer alone said nothing
     assert 'Warning:' not in err, err
     _, focused, focused_err = harness.run_raw('pack://proj?focus=app')
-    assert 'Next: ' not in focused and 'meta.relevance_warning' not in focused and not focused_err  # control
+    assert 'Ranked by file name' not in focused and 'meta.relevance_warning' not in focused and not focused_err  # control
 
 
 # The one check across every noun's default answer (BACK-2599; teaching T1 decision D1: cases at this owner, no new

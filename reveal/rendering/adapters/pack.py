@@ -8,21 +8,24 @@ from ...utils.results import outcome_of
 from ...utils.warning_render import meta_warning_lines, rule_text_lines
 
 # The standing notice of a pack that asked for neither graph signal (BACK-1006), kept in meta.relevance_warning. The text
-# answer points at that field and names the two flags as the next step (BACK-2599); a requested signal whose graph could
-# not be built keeps its own warning, which this sentence is not.
+# answer points at that field (BACK-2599) and says in one line how it ranked, naming the two flags that do better
+# (BACK-2859: a pointer alone told a text reader nothing); a requested signal whose graph could not be built keeps its
+# own warning, which this sentence is not.
 RELEVANCE_NOT_REQUESTED = ("fan-in and graph-relevance signals were not computed (pass "
                            "--architecture and/or --focus to enable) -- files are "
                            "ranked by filename/entry-point heuristics and recency only")
-_GRAPH_SIGNALS_NEXT = 'Next: --architecture ranks by import fan-in; --focus PATTERN by graph relevance'
+_UNRANKED_LINE = ('Ranked by file name and recency only; --architecture ranks by import fan-in, '
+                  '--focus PATTERN by graph relevance')
 
 
 def pack_rule_lines(result: Dict[str, Any], *, relevance_note: bool = True) -> List[str]:
     """The one Rules pointer: the import-edge rule the ranking read (``edge_rule``, BACK-2087) and, unless
-    ``relevance_note`` is off (the MCP layout leaves it out), the standing not-requested notice with its next step."""
+    ``relevance_note`` is off (the MCP layout leaves it out), the standing not-requested notice with the line saying
+    how the files were ranked."""
     standing = relevance_note and (result.get('meta') or {}).get('relevance_warning') == RELEVANCE_NOT_REQUESTED
     fields = ('edge_rule.text',) + (('meta.relevance_warning',) if standing else ())
     lines = rule_text_lines(result, fields=fields, standing_types=frozenset())
-    return [*lines, _GRAPH_SIGNALS_NEXT] if standing else lines
+    return [*lines, _UNRANKED_LINE] if standing else lines
 
 def _format_architecture_brief(selected: List[Dict[str, Any]]) -> List[str]:
     """Format a concise architecture hint derived from fan-in and priority."""
@@ -95,7 +98,6 @@ def _format_pack_header(
     meta: Dict[str, Any],
     budget_tokens: Optional[int],
     budget_lines: Optional[int],
-    since_error: Optional[str],
     rule_lines: Sequence[str] = (),
 ) -> List[str]:
     """Format the pack header (budget + since + selected counts + the edge rule) as lines."""
@@ -105,8 +107,6 @@ def _format_pack_header(
     lines = [f"Pack: {path}  [{budget_desc} budget]{since_desc}"]
     if since_val:
         lines.append(f"Changed files:  {meta.get('changed_files_count', 0)} (boosted to top priority)")
-    if since_error:
-        lines.append(f"Warning: --since: {since_error}")
     file_label = ('observed eligible files' if _candidate_discovery_incomplete(meta)
                   or _stat_measurement_incomplete(meta) else 'files')
     lines.append(
@@ -190,7 +190,6 @@ def _format_pack_result(
     meta: Dict[str, Any],
     budget_tokens: Optional[int],
     budget_lines: Optional[int],
-    since_error: Optional[str] = None,
     content: bool = True,
     architecture: bool = False,
     content_data: Optional[List[Dict[str, Any]]] = None,
@@ -198,7 +197,7 @@ def _format_pack_result(
 ) -> str:
     """Format the MCP snapshot, preserving its existing helper interface."""
     body = pack_text(path, selected, meta, True, budget_tokens, budget_lines,
-                     architecture, since_error, rule_lines).removesuffix('\n')
+                     architecture, rule_lines).removesuffix('\n')
     if content and selected:
         body += "\n" + "\n".join(_format_pack_content(selected, content_data))
     warning_lines = meta_warning_lines({'meta': meta})
@@ -209,10 +208,10 @@ def _format_pack_result(
 
 def pack_text(path: Path, selected: List[Dict[str, Any]], meta: Dict[str, Any],
               verbose: bool, budget_tokens: Optional[int], budget_lines: Optional[int],
-              architecture: bool = False, since_error: Optional[str] = None,
+              architecture: bool = False,
               rule_lines: Sequence[str] = ()) -> str:
     """Format the CLI inventory without emitting or reading content."""
-    lines = _format_pack_header(path, meta, budget_tokens, budget_lines, since_error, rule_lines)
+    lines = _format_pack_header(path, meta, budget_tokens, budget_lines, rule_lines)
     if not selected:
         lines.append(_pack_empty_line(meta))
     else:
@@ -238,8 +237,6 @@ class PackRenderer(BaseRenderer):
     def _advisories(result: Dict[str, Any]) -> None:
         """Optional-signal notices go to stderr, as the command always printed them."""
         meta = result.get('meta') or {}
-        if meta.get('since_error'):
-            print(f"Warning: --since: {meta['since_error']}", file=sys.stderr)
         if meta.get('relevance_warning') and meta['relevance_warning'] != RELEVANCE_NOT_REQUESTED:
             print(f"Warning: {meta['relevance_warning']}", file=sys.stderr)
 

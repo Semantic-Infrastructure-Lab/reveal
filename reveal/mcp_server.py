@@ -848,7 +848,7 @@ def reveal_pack(
         meta = result['meta']
         text = _format_pack_result(
             p, result['files'], meta, meta['budget_tokens'], meta['budget_lines'],
-            since_error=meta.get('since_error'), content=content,
+            content=content,
             architecture=result.get('architecture', False), content_data=result.get('content'),
             rule_lines=pack_rule_lines(result, relevance_note=False))
         if (focus or architecture) and meta.get('relevance_warning'):
