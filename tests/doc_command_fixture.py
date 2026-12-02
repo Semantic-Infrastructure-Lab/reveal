@@ -528,6 +528,9 @@ FILES = {
     'src/api/__init__.py': '',
     'src/api/client.py': 'import json\n\n\ndef ping():\n    return 1\n',
     'src/utils.py': 'import os\nimport sys\n\n\ndef cwd():\n    return os.getcwd()\n',
+    # Top-level calls for the calls guide's `<module>` caller examples (BACK-2814).
+    'src/script.py': 'from .main import load_config, process_request\n\nconfig = load_config("config.json")\n'
+                     'for request in config.get("requests", []):\n    process_request(request)\n',
     # QUERY_PARAMETER_REFERENCE's `--reveal-type result` (BACK-2613: an absent variable exits 2).
     'src/file.py': 'from .validators import validate_item\n\n\ndef fn(x):\n    result = validate_item(x)\n    return result\n',
     'src/models/__init__.py': '',

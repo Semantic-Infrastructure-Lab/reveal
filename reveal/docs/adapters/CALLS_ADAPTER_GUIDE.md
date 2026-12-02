@@ -776,15 +776,15 @@ reveal calls . --callers fn       # use project root for full coverage
 `<module>` caller for calls outside named functions/methods, including script loops
 and Ruby DSL blocks. Caller JSON carries `caller_kind: module`, `caller_def_line: 1` (a module's scope starts at line 1)
 and every matching call in `call_lines`; a name the module only renders has its JSX lines in `reference_lines`
-(`callees=<module>` names line 1 too, and its calls' lines in `call_lines_by_callee`). Counts are unique caller scopes;
+(`--callees '<module>'` names line 1 too, and its calls' lines in `call_lines_by_callee`). Counts are unique caller scopes;
 several sites in one module remain one caller. Deferred function bodies retain
 their own scope. Extensionless Ruby DSL files and other
 languages' top-level code remain outside this relationship scope and are disclosed; JS/TS class-field initializers are not
 module code, the field is their caller.
 
 ```bash
-reveal 'calls://src?callees=<module>'
-reveal 'calls://src?callees=script.py:<module>&depth=2'
+reveal calls src --callees '<module>'
+reveal calls src --callees 'script.py:<module>' --depth 2
 ```
 
 **A caller record names both the caller and its calls.** Each record is built per caller (a function, method,

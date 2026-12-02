@@ -821,6 +821,11 @@ def _missing_in_uri(uri, paths, refs):
     return _missing_path(resource or '.', paths)
 
 
+# A <word> in a documented command is a template slot, except calls' own name for a file's top-level scope, which the
+# command spells literally (`reveal calls src --callees '<module>'`, BACK-2814).
+TEMPLATE_SLOT = re.compile(r'<(?!module>)[A-Za-z_-]+>')
+
+
 def _named_fixture_skip(tokens, fixture_names=None):
     """Why a target-specific documented command cannot run in the named fixture, else None."""
     stages, stage = [[]], tokens
@@ -835,7 +840,7 @@ def _named_fixture_skip(tokens, fixture_names=None):
         return f'pipes into {", ".join(tools)}: needs that tool and its expected output'
     if SHELL_OPERATORS & set(stage) or any(t.startswith(('>', '$')) or '$' in t for t in stage):
         return 'shell redirection, operator or variable'
-    if any(re.search(r'<[A-Za-z_-]+>', t) for t in stage):
+    if any(TEMPLATE_SLOT.search(t) for t in stage):
         return '<placeholder> template'
     if any(scheme in t for t in stage for scheme in NEEDS_HOST) or any(
             t.endswith('.conf') or t.startswith(('/etc/', '@')) for t in stage):
