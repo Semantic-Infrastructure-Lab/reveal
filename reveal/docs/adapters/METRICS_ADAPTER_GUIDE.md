@@ -5,7 +5,7 @@ category: guide
 # Metrics Adapter Guide
 
 **Created**: 2025-02-14
-**Adapter**: `metrics://` (was `stats://`; `classify://` is its `?view=provenance`, see [Provenance view](#provenance-view))
+**Adapter**: `metrics://` (was `stats://`; `classify://` is its `--view provenance`, see [Provenance view](#provenance-view))
 **Purpose**: Codebase metrics, quality analysis, file hotspot detection, and provenance
 
 ---
@@ -268,33 +268,33 @@ Default penalties:
 
 ### Parameters
 
-| Parameter | Flag | Type | Description | Example |
+| URI key (retiring) | Flag | Type | Description | Example |
 |-----------|------|------|-------------|---------|
-| `view` | `--view` | `hotspots`, `provenance` | `hotspots`: the ranked hotspot files are the rows (no `files` list), capped by `limit` (default 10, `0` = all) and paged by `offset`, with the `--fail-on findings` verdict. `provenance`: every file's provenance tag (see [Provenance view](#provenance-view)). Omitted: per-file metrics | `?view=hotspots&limit=25` |
-| `where` | `--where` (repeatable) | `FIELD OP VALUE` | Keep the files whose field matches; repeat to AND. A bare query key with an operator (`?lines>50`) is the same filter. See [Unified Query Syntax](#unified-query-syntax) | `?where=avg_complexity>=5` |
-| `code-only` | `--code-only` | boolean | Leave data/config files out of the walk; `code_only` is its alias | `?code-only=true` |
-| `churn` | `--churn on\|off` | switch | Fold commit-touch counts into the hotspot score (default: on; outside a git repository it counts no churn, and a `churn_unavailable` warning says when the history could not be read) | `?view=hotspots&churn=off` |
-| `merges` | `--merges on\|off` | switch | Count merge commits in the churn tally (default on) | `?view=hotspots&merges=off` |
-| `since` | `--since DATE` | `today`, a period (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`) or a time | Bound the churn walk to commits on/after this date, from its start (`2026` is 1 January; default: full history); any other value exits 2 | `?view=hotspots&since=2026-01-01` |
-| `tests` | `--tests include\|exclude` | `include` (default), `exclude` | In the hotspot ranking: leave test/support files selected by conventional names plus the selected project's `test_layout.additional_paths` out of the ranking. Only the ranking is narrowed; totals still count them. A request that names it adds `test_scope` (`rule`, policy basis/anchor/source, current declaration when present, `tests`, `files_excluded`). The default (and the retired `reveal hotspots`) ranks test files. Ordinary overview does not request this ranking. | `?view=hotspots&tests=exclude` |
-| `detail` | `--detail` | `normal` (default), `summary` | `summary` omits the per-file `files` array: the aggregate summary only (the walk still runs). Use on large repos. There is no fuller level: `detail=full` exits 2 | `?detail=summary` |
-| `sort`, `limit`, `offset` | `--sort=FIELD`, `--limit N`, `--offset N` | | Order and page the rows (`--sort=-lines` for descending); in `view=hotspots`, `limit`/`offset` page the ranking and `sort` exits 2 | `?sort=-lines&limit=10` |
-| `exclude`, `respect_gitignore` | `--exclude`, `--respect-gitignore off` | | The walk's scope | `?exclude=vendor` |
+| `view` | `--view` | `hotspots`, `provenance` | `hotspots`: the ranked hotspot files are the rows (no `files` list), capped by `limit` (default 10, `0` = all) and paged by `offset`, with the `--fail-on findings` verdict. `provenance`: every file's provenance tag (see [Provenance view](#provenance-view)). Omitted: per-file metrics | `reveal metrics src --view hotspots --limit 25` |
+| `where` | `--where` (repeatable) | `FIELD OP VALUE` | Keep the files whose field matches; repeat to AND. On the retiring URI a bare query key with an operator (`?lines>50`) is the same filter. See [Unified Query Syntax](#unified-query-syntax) | `reveal metrics src --where 'avg_complexity>=5'` |
+| `code-only` | `--code-only` | boolean | Leave data/config files out of the walk; `code_only` is its alias | `reveal metrics src --code-only` |
+| `churn` | `--churn on\|off` | switch | Fold commit-touch counts into the hotspot score (default: on; outside a git repository it counts no churn, and a `churn_unavailable` warning says when the history could not be read) | `reveal metrics src --view hotspots --churn off` |
+| `merges` | `--merges on\|off` | switch | Count merge commits in the churn tally (default on) | `reveal metrics src --view hotspots --merges off` |
+| `since` | `--since DATE` | `today`, a period (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`) or a time | Bound the churn walk to commits on/after this date, from its start (`2026` is 1 January; default: full history); any other value exits 2 | `reveal metrics src --view hotspots --since 2026-01-01` |
+| `tests` | `--tests include\|exclude` | `include` (default), `exclude` | In the hotspot ranking: leave test/support files selected by conventional names plus the selected project's `test_layout.additional_paths` out of the ranking. Only the ranking is narrowed; totals still count them. A request that names it adds `test_scope` (`rule`, policy basis/anchor/source, current declaration when present, `tests`, `files_excluded`). The default (and the retired `reveal hotspots`) ranks test files. Ordinary overview does not request this ranking. | `reveal metrics src --view hotspots --tests exclude` |
+| `detail` | `--detail` | `normal` (default), `summary` | `summary` omits the per-file `files` array: the aggregate summary only (the walk still runs). Use on large repos. There is no fuller level: `detail=full` exits 2 | `reveal metrics src --detail summary` |
+| `sort`, `limit`, `offset` | `--sort=FIELD`, `--limit N`, `--offset N` | | Order and page the rows (`--sort=-lines` for descending); in `view=hotspots`, `limit`/`offset` page the ranking and `sort` exits 2 | `reveal metrics src --sort=-lines --limit 10` |
+| `exclude`, `respect_gitignore` | `--exclude`, `--respect-gitignore off` | | The walk's scope | `reveal metrics src --exclude vendor` |
 
 Each control is read by the answers it applies to, and any other answer exits 2 naming the controls it reads:
 `top`, `churn`, `merges`, `since` and `tests` by the hotspot rankings (`view=hotspots`, legacy `hotspots=true`);
 `sort` and `detail` by the per-file rows (the default view, and legacy `hotspots=true` beside its ranking);
 `code-only` by a directory (a file is not walked); `limit` and `offset` by a directory and by
 `view=hotspots`; `view=provenance` reads only the walk's controls. `exclude` is the walk control of every walking
-noun: every answer's walk applies it (provenance's too), and a file target needs no pruning, so `?exclude=` and
-`--exclude` answer alike there with no note. Where the files have no git
+noun: every answer's walk applies it (provenance's too), and a file target needs no pruning, so `--exclude` answers there with no note. Where the files have no git
 history, a ranking leaves `since` and `merges` unread and says so in one `control_unread_by_data` warning, exit 0;
 given with `churn off` (or `--no-churn`) they conflict with the request and exit 2 naming both.
 `match`, `kind`, `depth` and `until` are not metrics controls: they exit 2 naming `where` and the supported
 controls.
 
-`reveal metrics PATH` and `metrics://PATH` are two spellings of one answer: the same JSON, the
-same exit code, and (with `--provenance`) a manifest that differs only in `execution.command`.
+`reveal metrics PATH` and the retiring `metrics://PATH` give one answer: the same JSON, the
+same exit code, and (with `--provenance`) a manifest that differs only in `execution.command`; the URI adds a
+note naming the subcommand until 1.0.
 
 ### Replaced spellings
 
@@ -302,16 +302,16 @@ Each still answers the same, with a one-line replaced-by note, until the cut rel
 
 | Replaced | Use |
 |----------|-----|
-| `?hotspots=true` (`--hotspots`) | `?view=hotspots` (`--view hotspots`). The legacy request keeps its shape: per-file rows plus the ranking, `top` capping the ranking (default 10, `0` = all) and `limit`/`offset` paging the files |
-| `?top=N` (`--top N`) | `?limit=N` (`--limit N`) in `view=hotspots` |
-| `?min_lines=N`, `?max_lines=N`, `?min_functions=N` | `?where=lines>=N`, `?where=lines<=N`, `?where=functions>=N` |
-| `?min_complexity=N`, `?max_complexity=N` | `?where=avg_complexity>=N`, `?where=avg_complexity<=N` (the file average, not `max_complexity`, the most complex function) |
-| `--no-churn` (`?no_churn`) | `--churn off` (`?churn=off`) |
-| `?no_merges` (`--no-merges`) | `?merges=off` (`--merges off`) |
-| `?summary_only=true` (`--summary-only`) | `?detail=summary` (`--detail summary`) |
+| `?hotspots=true` (`--hotspots`) | `--view hotspots`. The legacy request keeps its shape: per-file rows plus the ranking, `top` capping the ranking (default 10, `0` = all) and `limit`/`offset` paging the files |
+| `?top=N` (`--top N`) | `--limit N` in `--view hotspots` |
+| `?min_lines=N`, `?max_lines=N`, `?min_functions=N` | `--where 'lines>=N'`, `--where 'lines<=N'`, `--where 'functions>=N'` |
+| `?min_complexity=N`, `?max_complexity=N` | `--where 'avg_complexity>=N'`, `--where 'avg_complexity<=N'` (the file average, not `max_complexity`, the most complex function) |
+| `--no-churn` (`?no_churn`) | `--churn off` |
+| `?no_merges` (`--no-merges`) | `--merges off` |
+| `?summary_only=true` (`--summary-only`) | `--detail summary` |
 
-Giving a replaced spelling and its replacement with different values exits 2 (`view=hotspots&top=2&limit=3`,
-`merges=on&no_merges=true`, `detail=normal&summary_only=true`, `?hotspots=false --hotspots`); equal values
+Giving a replaced spelling and its replacement with different values exits 2 (`--view hotspots --top 2 --limit 3`,
+`--merges on --no-merges`, `--detail normal --summary-only`, `?hotspots=false --hotspots`); equal values
 are accepted once.
 
 Exit codes: 0 when every file was counted, 1 with `--view hotspots --fail-on findings` when
@@ -337,10 +337,9 @@ See [Unified Query Syntax](#unified-query-syntax) section for full details.
 ## Unified Query Syntax
 
 The metrics adapter supports **unified query operators** for flexible filtering. They are `where`'s
-terms: `reveal metrics ./src --where 'lines>100' --where 'avg_complexity>10'` is
-`reveal 'metrics://./src?where=lines>100&where=avg_complexity>10'`, and a bare query key with an operator
-(`?lines>100`) is the same filter. A bare `key=value` is a filter only beside one with an operator; alone
-it is an unknown parameter, warned and ignored.
+terms: `reveal metrics ./src --where 'lines>100' --where 'avg_complexity>10'` keeps the files that pass both. On
+the retiring URI (`metrics://./src?where=lines>100`, noted until 1.0) a bare query key with an operator
+(`?lines>100`) is the same filter.
 
 ### Operators
 
@@ -374,8 +373,8 @@ on a field that is not in this list or under one of those record sections (`comp
 `complxity=5..15`, bare or in `where=`) is an invalid request: exit 2, naming the supported controls and
 fields. Earlier versions answered with an `unknown_filter_field` warning and exit 0.
 
-A single file is filtered the same way: `metrics://src/app.py?lines>99999` answers 0 files (the
-file does not pass), and `metrics://src/app.py?complxity>5` exits 2. Earlier versions returned the
+A single file is filtered the same way: `reveal metrics src/app.py --where 'lines>99999'` answers 0 files (the
+file does not pass), and `reveal metrics src/app.py --where 'complxity>5'` exits 2. Earlier versions returned the
 file whatever the filters said.
 
 ### Combining Filters
@@ -668,7 +667,7 @@ files): 160 files change score (142 `.rs`, 17 `Cargo.toml`, 1 `.md`), the files 
 fall from 171 to 144 (27 cross up, none cross down), the average rises from 80.9 to 82.6,
 mostly because `I002` reported the module tree as import cycles. TypeScript
 `src/vs/platform`: 18 files change, 5 Markdown files cross 70 upward. The old
-`quality.check_issues` is gone; a filter or `?sort=` on `quality.check_issues` is still
+`quality.check_issues` is gone; a filter or `--sort` on `quality.check_issues` is still
 answered and carries a `deprecated_field` warning.
 
 A file-local rule that cannot run differs from a cap: it stays in `check_rules_failed`. Score
@@ -801,7 +800,7 @@ Top Hotspots (10):
 **Workflow**:
 1. **Identify** hotspots: `reveal metrics ./src --view hotspots`
 2. **Inspect** top file: `reveal metrics://./src/core.py` (detailed stats)
-3. **Analyze** structure: `reveal 'ast://./src/core.py?kind=function'` (see functions)
+3. **Analyze** structure: `reveal ast ./src/core.py --kind function` (see functions)
 4. **Review** code: `reveal ./src/core.py` (read implementation)
 5. **Refactor** prioritizing highest hotspot scores
 
@@ -1750,7 +1749,7 @@ reveal ./src/core/worst-file.py
 #!/bin/bash
 # generate-report.sh
 
-STATS=$(reveal 'metrics://./src?view=hotspots' --format=json)
+STATS=$(reveal metrics ./src --view hotspots --format=json)
 
 cat > report.html <<EOF
 <!DOCTYPE html>
@@ -1830,7 +1829,7 @@ done
 
 ## Provenance view
 
-`?view=provenance` tags every analyzable file under a directory with its provenance
+`--view provenance` tags every analyzable file under a directory with its provenance
 (`first_party`, `test`, `vendor`, `minified`): one row per file, over the **full, unranked**
 population. It is what `classify://` answered (`classify://` is a retired spelling of it). It
 is the full-population counterpart to the `provenance` field of `view=hotspots` entries (and the retired `hotspots`) and `pack`, which only tag the ranked or capped subset each of them selects.
@@ -1843,7 +1842,7 @@ reveal metrics src --view provenance --format json
 No file is analyzed and no rule runs: classification reads paths, plus at most the first few
 lines of a file its path did not classify. It walks the same files as the default view
 (respecting `REVEAL_IGNORE`, `config.yaml`'s `ignore:`, the well-known skip directories, and
-what git ignores; `?respect_gitignore=false` or `--respect-gitignore off` includes gitignored files).
+what git ignores; `--respect-gitignore off` includes gitignored files).
 The other parameters of the default view (`where`, `sort`, `limit`) do not apply here, and
 the CLI says so. A file path lists its whole parent directory, not just that file.
 
@@ -1865,8 +1864,8 @@ directory such as `config/locales/`). It is not general generated-code detection
 
 | Retired | Use instead |
 |---------|-------------|
-| `reveal 'stats://src?view=hotspots'` | `reveal 'metrics://src?view=hotspots'` |
-| `reveal 'classify://src'` | `reveal 'metrics://src?view=provenance'` |
+| `reveal 'stats://src?view=hotspots'` | `reveal metrics src --view hotspots` |
+| `reveal 'classify://src'` | `reveal metrics src --view provenance` |
 
 Both retired spellings still answer exactly as before, with one
 `note: ... is deprecated; use ...` line on stderr and a `retired_spelling` entry in JSON
@@ -1924,9 +1923,9 @@ A file with quality 65 but 5 long functions may rank higher as a hotspot than a 
 
 ### Q4: Can I exclude specific files or directories?
 
-**A**: Yes: `--exclude PATTERN` (repeatable) or `?exclude=a,b` (comma-separated globs; the CLI percent-escapes a literal `,`, `&`, `=` or `%` inside a pattern). Other options:
-1. **Target specific paths**: `reveal metrics://./src/core` (skip other dirs)
-2. **Use code-only**: `reveal 'metrics://./src?code-only=true'` (skip data/config)
+**A**: Yes: `--exclude PATTERN` (repeatable; `--exclude a,b` takes comma-separated globs). Other options:
+1. **Target specific paths**: `reveal metrics ./src/core` (skip other dirs)
+2. **Use code-only**: `reveal metrics ./src --code-only` (skip data/config)
 3. **Filter in post-processing**: `jq '.files[] | select(.file | contains("test") | not)'`
 
 For permanent exclusions, consider using reveal's config system (check reveal docs).

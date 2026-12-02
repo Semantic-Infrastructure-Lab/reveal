@@ -339,7 +339,7 @@ Each inner array is the **members of one SCC** (sorted, no repeated last node).
 - ✅ Detects: Indirect cycles (A → B → C → A)
 - ✅ Collapses: Hub cycles — N files cycling through a shared module = 1 group
 - ❌ Ignores: `TYPE_CHECKING` imports (not runtime cycles)
-- ❌ Leaves out by default: function-level (lazy) imports, which run after every module has loaded and are the usual way to break a cycle; `&lazy=include` counts them (see [Which edges count](#which-edges-count-lazy))
+- ❌ Leaves out by default: function-level (lazy) imports, which run after every module has loaded and are the usual way to break a cycle; `--lazy include` counts them (see [Which edges count](#which-edges-count-lazy))
 - ✅ Reports: All members of each cycle group, sorted
 
 **Why circular dependencies are bad**:
@@ -400,7 +400,7 @@ Files: 10 of 45  (fan-in = number of files that import this file)
 | Fan-in = 0, fan-out > 0 | Entry points — `main.py`, CLI handlers, route files | Safe starting points for exploration |
 | Fan-in = 0, fan-out = 0 | Dead code candidates or standalone scripts | Investigate before deleting |
 
-**`?limit=N` parameter** (`0` = all; it replaces the retired `top=N`):
+**`--limit N`** (`0` = all; it replaces the retired `top=N`):
 
 ```bash
 # Top 10 most-imported files
@@ -440,26 +440,26 @@ reveal imports src --sort=-fan-in --format=json
 **Coverage notes**:
 - ✅ Includes files with zero imports (they appear with fan-in from others)
 - ✅ Includes files never imported (they appear with fan-in=0)
-- ✅ Includes function-level (lazy) imports; `&lazy=exclude` counts load-time imports only
+- ✅ Includes function-level (lazy) imports; `--lazy exclude` counts load-time imports only
 - ❌ Dynamic imports (`importlib.import_module`) not captured
 - ❌ Decorator-based registration (e.g. `@app.route`) not captured
 
-### Which edges count (`&lazy`)
+### Which edges count (lazy)
 
 The graph keeps every static import edge except `TYPE_CHECKING` ones, tagged with where the
 import sits (module level or inside a function). Each edge-derived answer prints the rule it
 counted by, as a `Rule:` line in text and an `edge_rule` object in JSON (`lazy`, `lazy_default`,
 `type_checking`, `tests`, `scope`, `unclassified_edges`, `unclassified_languages`, `text`):
 
-| `&lazy=` | Edges counted | Default for |
+| `--lazy` | Edges counted | Default for |
 |----------|---------------|-------------|
-| `include` | every edge | fan-in, `?entrypoints`, `?components`, `?violations` |
-| `exclude` | load-time edges only (the architecture view) | `?circular`, `meta.has_cycles` (`metadata.cycles_lazy` says which) |
+| `include` | every edge | fan-in, `--entrypoints`, `--components`, `--violations` |
+| `exclude` | load-time edges only (the architecture view) | `--circular`, `meta.has_cycles` (`metadata.cycles_lazy` says which) |
 | `only` | function-level edges only | none |
 
 `exclude` and `only` split the edges: per file, fan-in under `include` is the sum of the other
-two. Importers anywhere under the scan root count, tests included unless `&tests=exclude`
-(`?entrypoints` never counts importers under a test path); `&scope=path` makes the requested path
+two. Importers anywhere under the scan root count, tests included unless `--tests exclude`
+(`--entrypoints` never counts importers under a test path); `--scope path` makes the requested path
 the scan root. Python, PHP,
 JavaScript, TypeScript, TSX, Rust, Lua, Zig, GDScript and Scala record import scope (positionally:
 an import, `import()` or `require()` in a function, method, arrow or function expression is
@@ -467,7 +467,7 @@ function-level; a class field initializer or static block is module level). Uncl
 `exclude`, and are omitted by `only`; the rule names their languages and counts. An unknown
 parameter value is an error.
 `overview://` and `pack` print the same rule for the numbers they take from this
-graph; none of them accepts `&lazy`.
+graph; none of them accepts `--lazy`.
 
 PHP `require`/`include` variants inside named functions, methods, closures and arrows
 are local; a conditional include at module level remains module-level. A pair with
@@ -481,7 +481,7 @@ nested block, an inline `mod` declared inside a `fn`, or a closure inside a `fn`
 an inline `mod` at module level and a `const`/`static` initializer block are module level. A
 closure outside every `fn` (a `static` or `const` initializer) confers no scope, so that edge
 is unclassified. A `use` binds names at compile time and never runs, so local is a lexical
-position, not deferred loading. As in the other languages, the default `?circular` view
+position, not deferred loading. As in the other languages, the default `--circular` view
 leaves out a pair made only by fn-local `use` declarations. A `use` inside a macro body is a token
 tree and is not extracted at all. Rust `use` declarations have `dynamic=False`.
 
@@ -489,7 +489,7 @@ Lua, Zig, GDScript and Scala:
 
 - A Lua `require` in any function body (`local function`, a global or `M:method` function, an
   anonymous function) is local and runs when the function is called, the usual way to break a
-  circular `require`; such a pair leaves the default `?circular` view. `dynamic=True`.
+  circular `require`; such a pair leaves the default `--circular` view. `dynamic=True`.
 - A Zig `@import` in a `fn` body is local; one in a struct's `const` is module level. Zig
   resolves imports at compile time and allows cycles, so local is a position. `dynamic=False`.
 - A Scala `import` in a `def` body is local (it binds names in that block). An import in a
@@ -517,14 +517,14 @@ reveal imports src --sort=-fan-in --lazy exclude   # module-level imports only
 reveal imports src --circular --lazy include      # a lazy back-edge closes a cycle too
 ```
 
-**When to use `sort=-fan-in` vs `importers`:**
+**When to use `--sort=-fan-in` vs `importers`:**
 
 | Query | Question | Granularity |
 |-------|----------|-------------|
-| `imports://src?sort=-fan-in` | Which files are most central? (ranked list) | Codebase-wide |
-| `imports://src?importers=utils.py` | What exactly imports this one file? | Per-file |
+| `reveal imports src --sort=-fan-in` | Which files are most central? (ranked list) | Codebase-wide |
+| `reveal imports src --importers utils.py` | What exactly imports this one file? | Per-file |
 
-Use `sort=-fan-in` for orientation; use `?importers` for targeted impact analysis.
+Use `--sort=-fan-in` for orientation; use `--importers` for targeted impact analysis.
 
 ---
 
@@ -560,8 +560,8 @@ architecture:
 
 A layer has `name`, `paths`, `allow_imports` and `deny_imports`, and `architecture` has only
 `layers`. There is no `rules:` or `can_import` key. `paths`, `allow_imports` and `deny_imports`
-are prefixes relative to the path given to `imports://`: for `imports://src?violations` write
-`models`, not `src/models`; for `imports://.?violations` write `src/models`.
+are prefixes relative to the path given to `imports://`: for `reveal imports src --violations` write
+`models`, not `src/models`; for `reveal imports . --violations` write `src/models`.
 
 A malformed `architecture` block is an error, not a skipped layer, so a config in another shape
 cannot pass with 0 violations. The command exits 3 and names the config file and the bad entry
@@ -628,14 +628,14 @@ imports:// supports multiple programming languages:
 
 Support comes in tiers — be aware of which query modes actually work per language:
 
-- **✅ Full** — listing, cross-file resolution (`?circular`, `sort=-fan-in`), and
-  unused-import detection (`?unused`).
-- **📦 Listing + graph** — imports listed and resolved to files (`?circular`,
-  `sort=-fan-in` work); `?unused` is **not** reported (textual `#include` has no
+- **✅ Full** — listing, cross-file resolution (`--circular`, `--sort=-fan-in`), and
+  unused-import detection (`--unused`).
+- **📦 Listing + graph** — imports listed and resolved to files (`--circular`,
+  `--sort=-fan-in` work); `--unused` is **not** reported (textual `#include` has no
   reliable per-symbol usage semantics).
 - **📝 Listing only** — imports listed (counts, per-file view); cross-file
-  resolution and `?unused` are not claimed (would need classpath/namespace
-  resolution). `?circular`/fan-in will show no edges for these.
+  resolution and `--unused` are not claimed (would need classpath/namespace
+  resolution). `--circular`/fan-in will show no edges for these.
 
 | Language | Extensions | Status | Notes |
 |----------|-----------|--------|-------|
@@ -667,7 +667,7 @@ angle-bracket includes.
 > other tree-sitter-parseable code files may not have an import extractor yet.
 > Rather than silently reporting zero imports for such a file, `imports://`
 > prints a "code file(s) skipped — no import support for: …" note so a low count
-> is never mistaken for a clean result. Likewise `?unused`, `?external`, and `check`
+> is never mistaken for a clean result. Likewise `--unused`, `--external`, and `check`
 > (W-CAP-2, single-file and recursive) say "Unused imports not checked" for the 📦/📝 languages
 > instead of reporting ✅ (metadata field `unused_not_checked_extensions`).
 
@@ -723,11 +723,11 @@ reveal imports src --unused
 
 ## Query Parameters
 
-`tests=exclude` omits edges from test importers, retaining production imports into
+`--tests exclude` omits edges from test importers, retaining production imports into
 test targets. Test paths are relative to the selected project: checkout ancestors
 and the project directory's own name do not classify its files as tests. Narrowing
-the scan with `scope=path` retains a discovered project boundary. An accepted `root`
-pin deliberately selects that boundary; it remains ignored with `scope=path`.
+the scan with `--scope path` retains a discovered project boundary. An accepted `--root`
+pin deliberately selects that boundary; it remains ignored with `--scope path`.
 
 If no project boundary is found, classification uses a disclosed scan-root fallback
 that retains the root name, so directly inspecting a markerless `tests` directory
@@ -746,43 +746,44 @@ for selection, validation and the supported-consumer matrix.
 
 ### Query Flags
 
-Use `?flag` syntax for operations:
+Each option is a flag on `reveal imports PATH` (the `imports://PATH?key` spellings answer with a note naming the
+flag until 1.0):
 
-| Flag / Param | Description | Example |
+| Flag | Description | Example |
 |--------------|-------------|---------|
-| `unused` | Find unused imports | `imports://src?unused` |
-| `circular` | Detect circular dependencies | `imports://src?circular` |
-| `violations` | Check layer violations | `imports://src?violations` |
-| `sort=-fan-in` | Rank all files by fan-in (importer count), most imported first | `imports://src?sort=-fan-in` |
-| `limit=N` | Ranking rows to show (default: all; `0` = all); `total` keeps the full count. Other views refuse it (exit 2) | `imports://src?sort=-fan-in&limit=20` |
-| `entrypoints` | Files with fan-in=0 — entry points, scripts, or dead code; sorted by fan-out | `imports://src?entrypoints` |
-| `components` | Per-directory cohesion + coupling scores; top bridge file | `imports://src?components` |
-| `external` | Package table: unresolved (third-party or unresolved-local) and stdlib packages by use, the languages importing each, import statements per file (`external_packages`; the deps dashboard's table, now JSON) | `imports://src?external` |
-| `importers` | Who imports what: on a file (or `=FILE`, relative to the path) each importer with its import line, scope and cascade stage (`via`); on a directory every module under it with its sorted importers | `imports://src/utils.py?importers` |
-| `scope=root\|path` | `root` (default): resolve at the project root, rows under the path; `path`: the path itself is the scan root | `imports://src?sort=-fan-in&scope=path` |
-| `tests=include\|exclude` | Count importers selected by the scoped conventional/configured test-support policy, or exclude them | `imports://src?importers&tests=exclude` |
-| `root=DIR` | Pin the scan root (must contain the path; not a filesystem/home/system root; a refused value is a warning). Needs `scope=root`, the default: with `scope=path` the request exits 2 naming both | `imports://src/app.py?importers&root=.` |
-| `lazy=include\|exclude\|only` | Function-level (lazy) import edges: include them, exclude them (load-time edges only) or show only them. Default: `?circular` excludes, every other view includes | `imports://src?sort=-fan-in&lazy=exclude` |
-| `format=text\|json\|dot` | Output override for `?importers` on a directory: `dot` (`--format dot` on the subcommand) draws one importer -> module edge per listed importer as Graphviz | `imports://src?importers&format=dot` |
-| `detail=normal\|full` | `full` shows everything instead of a summary: every file in a cycle group, all unused imports, all violations, every package; JSON adds `"verbose": true` (`--detail full` on the subcommand; the global `--verbose` means `full`) | `imports://src?circular&detail=full` |
-| `scan-limit=N` | Source files the walk may keep (default 20000, minimum 1): an input budget, not a row cap. A cut is incomplete analysis (exit 3), `meta.scan_budget.capped` and a `scan_capped` warning (`scan_limit` is the same key) | `imports://.?importers&scan-limit=50000` |
-| `exclude=PATTERN` | The the walk's scope, the same as `--exclude PATTERN`: matching files and directories are not scanned, combined with `REVEAL_IGNORE` and config `ignore`; a file target needs no pruning and answers as without it; an empty pattern exits 2; repeatable, comma-separated (`.gitignore` syntax) | `imports://src?exclude=vendor` |
+| `--unused` | Find unused imports | `reveal imports src --unused` |
+| `--circular` | Detect circular dependencies | `reveal imports src --circular` |
+| `--violations` | Check layer violations | `reveal imports src --violations` |
+| `--sort=-fan-in` | Rank all files by fan-in (importer count), most imported first | `reveal imports src --sort=-fan-in` |
+| `--limit N` | Ranking rows to show (default: all; `0` = all); `total` keeps the full count. Other views refuse it (exit 2) | `reveal imports src --sort=-fan-in --limit 20` |
+| `--entrypoints` | Files with fan-in=0 — entry points, scripts, or dead code; sorted by fan-out | `reveal imports src --entrypoints` |
+| `--components` | Per-directory cohesion + coupling scores; top bridge file | `reveal imports src --components` |
+| `--external` | Package table: unresolved (third-party or unresolved-local) and stdlib packages by use, the languages importing each, import statements per file (`external_packages`; the deps dashboard's table, now JSON) | `reveal imports src --external` |
+| `--importers [FILE]` | Who imports what: on a file (or `--importers FILE`, relative to the path) each importer with its import line, scope and cascade stage (`via`); on a directory every module under it with its sorted importers | `reveal imports src/utils.py --importers` |
+| `--scope root\|path` | `root` (default): resolve at the project root, rows under the path; `path`: the path itself is the scan root | `reveal imports src --sort=-fan-in --scope path` |
+| `--tests include\|exclude` | Count importers selected by the scoped conventional/configured test-support policy, or exclude them | `reveal imports src --tests exclude --importers` |
+| `--root DIR` | Pin the scan root (must contain the path; not a filesystem/home/system root; a refused value is a warning). Needs `--scope root`, the default: with `--scope path` the request exits 2 naming both | `reveal imports src/app.py --root . --importers` |
+| `--lazy include\|exclude\|only` | Function-level (lazy) import edges: include them, exclude them (load-time edges only) or show only them. Default: `--circular` excludes, every other view includes | `reveal imports src --sort=-fan-in --lazy exclude` |
+| `--format text\|json\|dot` | Output for `--importers` on a directory: `dot` draws one importer -> module edge per listed importer as Graphviz | `reveal imports src --importers --format dot` |
+| `--detail normal\|full` | `full` shows everything instead of a summary: every file in a cycle group, all unused imports, all violations, every package; JSON adds `"verbose": true` (the global `--verbose` means `full`) | `reveal imports src --circular --detail full` |
+| `--scan-limit N` | Source files the walk may keep (default 20000, minimum 1): an input budget, not a row cap. A cut is incomplete analysis (exit 3), `meta.scan_budget.capped` and a `scan_capped` warning (the URI key `scan_limit` is the same) | `reveal imports . --scan-limit 50000 --importers` |
+| `--exclude PATTERN` | The walk's scope: matching files and directories are not scanned, combined with `REVEAL_IGNORE` and config `ignore`; a file target needs no pruning and answers as without it; an empty pattern exits 2; repeatable, comma-separated (`.gitignore` syntax) | `reveal imports src --exclude vendor` |
 
-**Note**: the view flags (`unused`, `circular`, `violations`, `entrypoints`, `components`, `external`) need
-no `=value`; `=false` selects nothing. A request takes one view: two (`?circular&unused`, or `?importers`
-with `sort=-fan-in`) exit 2 naming both. `sort`, `limit`, `detail` and `scan-limit` take values.
+**Note**: the view flags (`--unused`, `--circular`, `--violations`, `--entrypoints`, `--components`, `--external`)
+take no value. A request takes one view: two (`--circular --unused`, or `--importers` with `--sort=-fan-in`) exit 2
+naming both. `--sort`, `--limit`, `--detail` and `--scan-limit` take values.
 
 **Replaced spellings** (they still answer, with a one-line note, until the cut): `rank=fan-in` (`--rank
-fan-in`) is replaced by `sort=-fan-in`, `top=N` by `limit=N`, `verbose` by `detail=full` and
-`max_files=N` (`--max-files`) by `scan-limit=N`. Imports takes no `offset`, `where`, `match`, `kind`,
-`depth`, `since` or `until`: they exit 2.
+fan-in`) is replaced by `--sort=-fan-in`, `top=N` by `--limit N`, `verbose` by `--detail full` and
+`max_files=N` (`--max-files`) by `--scan-limit N`. Imports takes no `--offset`, `--where`, `--match`, `--kind`,
+`--depth`, `--since` or `--until`: they exit 2.
 
-**Where an answer is resolved**: at the project root the shared climb finds (`&root=`,
+**Where an answer is resolved**: at the project root the shared climb finds (`--root`,
 `.reveal.yaml` `root: true`, the nearest package marker, the VCS root, else the requested directory),
-through the shared resolution cascade (also behind `?importers`: direct, PHP `define()` constants, namespaces,
+through the shared resolution cascade (also behind `--importers`: direct, PHP `define()` constants, namespaces,
 members, Swift modules, Ruby Zeitwerk naming). Rows are the requested path's files; importers come from
-anywhere under the root, so `imports://pkg?sort=-fan-in` counts `tests/` and `scripts/` importers of
-`pkg/core.py`. `&scope=path` resolves at the path itself (what `overview://`, `pack` and
+anywhere under the root, so `reveal imports pkg --sort=-fan-in` counts `tests/` and `scripts/` importers of
+`pkg/core.py`. `--scope path` resolves at the path itself (what `overview://`, `pack` and
 the overview comparison use). `edge_rule` adds `root` (relative to the path), `root_source`, `scope_param`,
 `tests_param`, `via` (counted edges by stage) and `ungated_languages`/`ungated_edges` (languages no recall
 oracle measures). Swift module and Zeitwerk convention edges count as importers but never close a cycle.
@@ -796,7 +797,7 @@ External wildcards (`java.util.*`) are not counted.
 `metadata.files_failed`, `files_lost` and `extraction_diagnostics`, failed-directory warnings) is relative to
 the requested directory, which for a file target is the file's own directory: `imports://pkg/a.py` names
 itself `a.py`, a sibling `b.py` and a module above it `../top.py`. A file outside the requested path is
-spelled with `../`, including a target outside a pinned `&root=` or a `&scope=path` root
+spelled with `../`, including a target outside a pinned `--root` or a `--scope path` root
 (`../assets/x.css`). These fields never print a host path; a module the source itself writes as an absolute
 path outside the project (`#include "/opt/vendor/x.h"`) is shown as written.
 
@@ -817,7 +818,7 @@ reveal imports src --unused
 | Flag | Description | Example |
 |------|-------------|---------|
 | `--format=<type>` | Output format (text, json) | `reveal imports://src --format=json` |
-| `--detail full` | Full cycle groups and their edges (`?circular`; other views ignore it and say so); the URI spells it `&detail=full`, and the global `--verbose` it replaces still means `full` | `reveal imports src --circular --detail full` |
+| `--detail full` | Full cycle groups and their edges (`--circular`; other views ignore it and say so); the URI spells it `--detail full`, and the global `--verbose` it replaces still means `full` | `reveal imports src --circular --detail full` |
 
 ### Examples
 
@@ -858,13 +859,13 @@ reveal imports src --unused | grep "api/"
 ```
 
 **Input failure and cycle metadata.** The scan covers the whole project root, but the default listing,
-`?external` package table and `?unused` verdicts describe files under the requested path. These views
+`--external` package table and `--unused` verdicts describe files under the requested path. These views
 count parse/read failures and worker losses under that path as required input failures (exit 3).
 Failures elsewhere in the scan are counted in `metadata.files_failed_outside_target_count` and do
 not make these local answers incomplete. They can hide a cycle, so when any file failed and no cycle was seen,
 `has_cycles` is `null` and the default listing's text says `Cycles Found:  Unknown`;
 a cycle that was found stays `true`.
-`?importers`, `?circular`, fan-in, `?entrypoints` and `?components` keep exit 3 on any failed file in the scan.
+`--importers`, `--circular`, fan-in, `--entrypoints` and `--components` keep exit 3 on any failed file in the scan.
 Every view names the files it counts as failed in `meta.warnings`, one entry per cause (`parse_recovered`
 for a file parsed only through error recovery, the type every noun uses, `analysis_failed` for one that could not be read, `worker_lost` for one a
 dead pool worker took), and its text prints each warning once; a failure the view counts apart is not a warning.
@@ -906,7 +907,7 @@ selection and list caps do not change the execution decision.
 `count` is statements, not names. For a partly-used `from x import a, b`, `names`
 lists everything the statement imports and `unused_names` only what is never
 referenced (`["b"]`). The decision is shared with rule I001
-(`reveal/analyzers/imports/unused.py`), so `?unused` and `check --select I001`
+(`reveal/analyzers/imports/unused.py`), so `--unused` and `check --select I001`
 flag the same lines: per-name for `from` imports, honoring `# noqa`,
 `// eslint-disable`, `// nolint` and `#[allow(unused)]`, and skipping star/glob
 imports, `TYPE_CHECKING` imports and names re-exported via `__all__` or an `__init__.py`.
@@ -997,7 +998,7 @@ line number. `edge_rule` states which edges were counted (abridged above).
 ```
 
 **Fields**:
-- `total` — total files in the ranked list (before any `?limit=N` cut)
+- `total` — total files in the ranked list (before any `--limit N` cut)
 - `entries[].fan_in` — number of files that import this file (higher = more central)
 - `entries[].fan_out` — number of files this file imports
 
@@ -1076,19 +1077,19 @@ line number. `edge_rule` states which edges were counted (abridged above).
 - `components[].internal` — import edges where both source and target are in this directory
 - `components[].outgoing` — import edges leaving this directory
 - `components[].incoming` — import edges arriving from outside this directory
-- A Go import names a package, so its edge ends at the package directory (`?sort=-fan-in` lists it as a row such as `pkg/b`); so does a Python import of a namespace package (a directory without `__init__.py`). That directory node belongs to the component of the same directory, so the edge counts as `internal` or `incoming` there and agrees with fan-in
+- A Go import names a package, so its edge ends at the package directory (`--sort=-fan-in` lists it as a row such as `pkg/b`); so does a Python import of a namespace package (a directory without `__init__.py`). That directory node belongs to the component of the same directory, so the edge counts as `internal` or `incoming` there and agrees with fan-in
 - `components[].cohesion` — `internal / (internal + outgoing)`; 1.0 = fully self-contained; 0.0 = all imports cross boundaries. `null` (text: `n/a`) when more than half the directory's files are in Go, Java, Kotlin, C#, Scala or Swift: files of one package or module use each other without an import, so `internal` would read ~0 whatever the structure. The row then carries `cohesion_reason`, the response carries one `cohesion_rule` sentence, and declined components sort after every measured one (never as 0.00). Other languages keep their number
 - `components[].top_bridge` — file in this directory with the most outgoing cross-boundary edges (null if none)
 
-**Scan root**: rows are the directories under the requested path (nested directories at any depth). Edges resolve at the project root (the default `&scope=root`), so scanning a subdirectory still sees absolute-package imports and importers from outside it. With `&scope=path` the subdirectory is the scan root and those edges are missed.
+**Scan root**: rows are the directories under the requested path (nested directories at any depth). Edges resolve at the project root (the default `--scope root`), so scanning a subdirectory still sees absolute-package imports and importers from outside it. With `--scope path` the subdirectory is the scan root and those edges are missed.
 
 ---
 
 ### 8. external_packages
 
-**Use case**: Which third-party and stdlib packages the code imports, and how often (`?external`,
+**Use case**: Which third-party and stdlib packages the code imports, and how often (`--external`,
 `reveal imports PATH --external`). This is the package table the retired `deps://` dashboard printed in
-text only; `deps://` read it at `&scope=path`, so add that for its numbers.
+text only; `deps://` read it at `--scope path`, so add that for its numbers.
 
 ```json
 {
@@ -1106,7 +1107,7 @@ text only; `deps://` read it at `&scope=path`, so add that for its numbers.
 resolved in the tree or a declared project namespace counts in `internal_imports`; stdlib needs a
 language rule or marker (Python's list is never applied to another language); the rest is an unresolved
 package, which may be third-party or an unresolved local. `top_importers` counts import statements per
-file. `&tests=exclude` drops the files under a test path.
+file. `--tests exclude` drops the files under a test path.
 
 **Package names** (`package`) follow the importing file's language: Go counts a module path
 (`github.com/owner/repo`, `golang.org/x/net`, `go.uber.org/zap`; the host rule, go.mod `require` lines
@@ -1154,7 +1155,7 @@ git commit -m "refactor: Remove unused imports"
 reveal imports src --circular
 
 # Example output:
-# 1. 2 files  user.py, auth.py   (add &detail=full for the edge sequence: cycle: user.py → auth.py → user.py)
+# 1. 2 files  user.py, auth.py   (add --detail full for the edge sequence: cycle: user.py → auth.py → user.py)
 
 # 2. Analyze the cycle
 reveal imports src/models/user.py
@@ -1231,7 +1232,7 @@ reveal imports src --violations
 #    without it the command exits 0 and the step never fails)
 cat >> .github/workflows/ci.yml <<EOF
   - name: Check architecture layers
-    run: reveal 'imports://src?violations' --fail-on findings
+    run: reveal imports src --violations --fail-on findings
 EOF
 
 # 6. Commit layer config
@@ -1265,10 +1266,10 @@ cat > import_health_report.md <<EOF
 $(reveal imports://src --format=json | jq '.metadata')
 
 ## Unused Imports
-$(reveal 'imports://src?unused' --format=json | jq '.count')
+$(reveal imports src --unused --format=json | jq '.count')
 
 ## Circular Dependencies
-$(reveal 'imports://src?circular' --format=json | jq '.count')
+$(reveal imports src --circular --format=json | jq '.count')
 
 ## Status
 $(reveal imports://src)
@@ -1309,7 +1310,7 @@ jobs:
 
       - name: Check for unused imports
         run: |
-          UNUSED=$(reveal 'imports://src?unused' --format=json | jq '.count')
+          UNUSED=$(reveal imports src --unused --format=json | jq '.count')
           if [ "$UNUSED" -gt 0 ]; then
             echo "❌ Found $UNUSED unused imports"
             reveal imports src --unused
@@ -1319,7 +1320,7 @@ jobs:
 
       - name: Check for circular dependencies
         run: |
-          CYCLES=$(reveal 'imports://src?circular' --format=json | jq '.count')
+          CYCLES=$(reveal imports src --circular --format=json | jq '.count')
           if [ "$CYCLES" -gt 0 ]; then
             echo "❌ Found $CYCLES circular dependencies"
             reveal imports src --circular
@@ -1330,7 +1331,7 @@ jobs:
       - name: Check layer violations
         run: |
           if [ -f .reveal.yaml ]; then
-            VIOLATIONS=$(reveal 'imports://src?violations' --format=json | jq '.count')
+            VIOLATIONS=$(reveal imports src --violations --format=json | jq '.count')
             if [ "$VIOLATIONS" -gt 0 ]; then
               echo "❌ Found $VIOLATIONS layer violations"
               reveal imports src --violations
@@ -1342,7 +1343,7 @@ jobs:
 
 **Expected result**: CI fails on import quality issues
 
-The same gate without `jq`: `--fail-on findings` exits 1 when the `?circular`, `?unused` or `?violations`
+The same gate without `jq`: `--fail-on findings` exits 1 when the `--circular`, `--unused` or `--violations`
 answer has a row (an incomplete answer exits 3 first; the default `--fail-on none` exits 0):
 
 ```bash
@@ -1419,7 +1420,7 @@ reveal imports src --circular --format=json | \
 set -e
 
 echo "Finding unused imports..."
-UNUSED=$(reveal 'imports://src?unused' --format=json)
+UNUSED=$(reveal imports src --unused --format=json)
 COUNT=$(echo "$UNUSED" | jq '.count')
 
 if [ "$COUNT" -eq 0 ]; then
@@ -1458,14 +1459,14 @@ echo "Run tests to ensure nothing broke!"
 
 echo "Checking for unused imports..."
 
-UNUSED=$(reveal 'imports://src?unused' --format=json | jq '.count')
+UNUSED=$(reveal imports src --unused --format=json | jq '.count')
 
 if [ "$UNUSED" -gt 0 ]; then
   echo "❌ Cannot commit: Found $UNUSED unused imports"
   reveal imports src --unused
   echo ""
   echo "Remove unused imports before committing:"
-  echo "  reveal 'imports://src?unused'"
+  echo "  reveal imports src --unused"
   exit 1
 fi
 
@@ -1492,7 +1493,7 @@ def get_import_health(path='src'):
 def get_unused_imports(path='src'):
     """Get unused imports."""
     result = subprocess.run(
-        ['reveal', f'imports://{path}?unused', '--format=json'],
+        ['reveal', 'imports', path, '--unused', '--format=json'],
         capture_output=True,
         text=True
     )
@@ -1501,7 +1502,7 @@ def get_unused_imports(path='src'):
 def get_circular_dependencies(path='src'):
     """Get circular dependencies."""
     result = subprocess.run(
-        ['reveal', f'imports://{path}?circular', '--format=json'],
+        ['reveal', 'imports', path, '--circular', '--format=json'],
         capture_output=True,
         text=True
     )
@@ -1686,18 +1687,18 @@ cat python_unused.json js_unused.json go_unused.json | \
 ### Best Practices
 
 1. **Regular cleanup**
-   - Run `?unused` weekly in development
+   - Run `--unused` weekly in development
    - Add to PR review checklist
    - Automate in CI/CD
 
 2. **Monitor cycles**
-   - Check `?circular` during refactoring
+   - Check `--circular` during refactoring
    - Track cycle count over time
    - Break cycles before they multiply
 
 3. **Layer enforcement**
    - Define layers in `.reveal.yaml`
-   - Add `?violations` to CI
+   - Add `--violations` to CI
    - Review violations during design
 
 4. **Multi-language projects**
@@ -1798,8 +1799,8 @@ directories and hard ignore/noise policies remain omissions by policy. A failure
 in a required resolution subtree is distinct from an intentional omission.
 
 The I002 check rule builds its project root through the same analysis service and
-reads the default `?circular` view (load-time edges to files under the scan root), so
-the files it flags are the members of `?circular`'s groups at that root, one finding per
+reads the default `--circular` view (load-time edges to files under the scan root), so
+the files it flags are the members of `--circular`'s groups at that root, one finding per
 file per group, in the languages where a load-time cycle breaks the program (Python,
 JavaScript/TypeScript, PHP, Lua, Ruby; W-CAP-3 names the rest). It also
 discloses required source or resolution-target directory
@@ -1812,8 +1813,8 @@ stat fingerprints do not establish content identity or successful source reads;
 private builders outside the host request boundary retain their invocation memo.
 
 1. **Language support**
-   - ✅ Fully supported (incl. `?unused`): Python, JS/TS, Go, Rust
-   - 📦/📝 Every other language in [Supported Languages](#supported-languages): listing/graph only, `?unused` not checked
+   - ✅ Fully supported (incl. `--unused`): Python, JS/TS, Go, Rust
+   - 📦/📝 Every other language in [Supported Languages](#supported-languages): listing/graph only, `--unused` not checked
    - ⚠️ Partial: Dynamic imports (`__import__`, `require()`)
    - ❌ Not supported: Custom import mechanisms
 
@@ -1828,7 +1829,7 @@ private builders outside the host request boundary retain their invocation memo.
 
 3. **Type-only imports**
    - `TYPE_CHECKING` imports are not counted as cycles
-   - `?unused` skips `TYPE_CHECKING` imports, names listed in `__all__` and lines marked `# noqa`
+   - `--unused` skips `TYPE_CHECKING` imports, names listed in `__all__` and lines marked `# noqa`
 
 4. **Layer violations**
    - Requires `.reveal.yaml` configuration
@@ -2005,9 +2006,9 @@ reveal imports services/cmd --unused
 | Ruby | `autoload`, `require variable` |
 | Any | Plugin registries, CLI dispatch tables, framework loaders |
 
-The practical effect: files loaded this way appear with lower fan-in than their true importer count, and show up as false positives in `?entrypoints`. This is a fundamental property of static analysis — every import analysis tool shares this limitation.
+The practical effect: files loaded this way appear with lower fan-in than their true importer count, and show up as false positives in `--entrypoints`. This is a fundamental property of static analysis — every import analysis tool shares this limitation.
 
-Every `?entrypoints` run ends with a reminder: `Note: static imports only — files loaded via dynamic dispatch (importlib, require(), Class.forName, autoload, etc.) are false positives here.` It does not say which files those are.
+Every `--entrypoints` run ends with a reminder: `Note: static imports only — files loaded via dynamic dispatch (importlib, require(), Class.forName, autoload, etc.) are false positives here.` It does not say which files those are.
 
 ### Q: How often should I check import health?
 
@@ -2020,7 +2021,7 @@ Every `?entrypoints` run ends with a reminder: `Note: static imports only — fi
 
 **A**: Yes, use `.reveal.yaml` in each project root (the nearest one above the scanned path
 applies). Each layer needs `allow_imports` (possibly `[]`) or a non-empty `deny_imports`; a layer with
-only `paths` is an error. Paths below are for `imports://src?violations`:
+only `paths` is an error. Paths below are for `reveal imports src --violations`:
 
 ```yaml
 # Project A (microservice)
@@ -2092,7 +2093,7 @@ repos:
     hooks:
       - id: check-imports
         name: Check import quality
-        entry: bash -c 'reveal "imports://src?unused" --format=json | jq -e ".count == 0"'
+        entry: bash -c 'reveal imports src --unused --format=json | jq -e ".count == 0"'
         language: system
         pass_filenames: false
 ```

@@ -270,16 +270,16 @@ Structure help from simple to complex:
 ```python
 'examples': [
     # Basic usage
-    {'uri': 'scheme://simple', 'description': 'Basic usage'},
+    {'uri': 'reveal mynoun PATH', 'description': 'Basic usage'},
 
-    # With parameters
-    {'uri': 'scheme://resource?param=value', 'description': 'With parameters'},
+    # With options (declared flags: options are flags, a URI only names a resource)
+    {'uri': 'reveal mynoun PATH --view summary', 'description': 'With an option'},
 
     # Advanced filtering
-    {'uri': 'scheme://resource?param1=X&param2>50', 'description': 'Complex filtering'},
+    {'uri': "reveal mynoun PATH --where 'name=X' --where 'size>50'", 'description': 'Complex filtering'},
 
     # Output formats
-    {'uri': 'scheme://resource --format=json', 'description': 'JSON output for scripting'}
+    {'uri': 'reveal mynoun PATH --format=json', 'description': 'JSON output for scripting'}
 ]
 ```
 
@@ -300,7 +300,7 @@ Use `see_also` to guide users:
 ```python
 'notes': [
     'This adapter requires X to be installed',
-    'Quote URIs with > or < operators: \'scheme://path?val>50\'',
+    "Quote --where expressions with > or < operators: --where 'val>50'",
     'Scans recursively by default - use --depth to limit',
     'Use --format=json for programmatic filtering'
 ]
@@ -320,7 +320,7 @@ def get_help() -> Dict[str, Any]:
         'description': 'Query code as an AST database - find functions by complexity, size, type',
 
         # Syntax
-        'syntax': 'ast://<path>?<filter1>&<filter2>&...',
+        'syntax': 'reveal ast <path> [--where EXPR]... [--kind KIND] [--sort [-]FIELD] [--limit N]',
 
         # Operators (for query-based adapters)
         'operators': {
@@ -341,18 +341,18 @@ def get_help() -> Dict[str, Any]:
 
         # Examples (progressive: simple → complex)
         'examples': [
-            {'uri': 'ast://./src', 'description': 'All code structure in src directory'},
-            {'uri': 'ast://app.py?lines>50', 'description': 'Functions with more than 50 lines'},
-            {'uri': 'ast://./src?complexity>10', 'description': 'Complex functions'},
-            {'uri': 'ast://.?name=test_*', 'description': 'All test functions'},
-            {'uri': 'ast://src/?name=*helper*', 'description': 'Functions containing "helper"'},
-            {'uri': 'ast://.?lines>30&complexity<5', 'description': 'Long but simple functions'},
-            {'uri': "ast://./src?complexity>5 --format=json", 'description': 'JSON output'}
+            {'uri': 'reveal ast ./src', 'description': 'All code structure in src directory'},
+            {'uri': "reveal ast app.py --where 'lines>50'", 'description': 'Functions with more than 50 lines'},
+            {'uri': "reveal ast ./src --where 'complexity>10'", 'description': 'Complex functions'},
+            {'uri': "reveal ast . --where 'name=test_*'", 'description': 'All test functions'},
+            {'uri': "reveal ast src/ --where 'name=*helper*'", 'description': 'Functions containing "helper"'},
+            {'uri': "reveal ast . --where 'lines>30' --where 'complexity<5'", 'description': 'Long but simple functions'},
+            {'uri': "reveal ast ./src --where 'complexity>5' --format=json", 'description': 'JSON output'}
         ],
 
         # Important notes
         'notes': [
-            'Quote URIs with > or < operators: \'ast://path?lines>50\'',
+            "Quote --where expressions with > or < operators: --where 'lines>50'",
             'Scans all code files in directory recursively',
             'Supports Python, JS, TS, Rust, Go and more -- see reveal --languages',
             'Use --format=json for programmatic filtering with jq'
@@ -514,8 +514,8 @@ reveal help://myscheme-guide
 
 ### Mistake 4: Complex-first examples
 ```python
-❌ Start with: 'ast://.?name=*foo*&complexity>8&lines<50'
-✅ Start with: 'ast://file.py'
+❌ Start with: "reveal ast . --where 'name=*foo*' --where 'complexity>8' --where 'lines<50'"
+✅ Start with: 'reveal ast file.py'
 ```
 
 ### Mistake 5: No comprehensive guide for complex adapters

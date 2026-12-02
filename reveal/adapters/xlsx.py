@@ -821,7 +821,7 @@ class XlsxAdapter(ResourceAdapter):
         return {
             'name': 'xlsx',
             'description': 'Extract and analyze Excel spreadsheet data',
-            'syntax': 'xlsx:///path/to/file.xlsx[?query_params]',
+            'syntax': 'reveal xlsx <file.xlsx> [--sheet NAME] [--cells RANGE] [--match TERM] [--limit N] [--formulas on|off]',
             'examples': _HELP_EXAMPLES,
             'features': _HELP_FEATURES,
             'try_now': _HELP_TRY_NOW,

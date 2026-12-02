@@ -36,7 +36,7 @@ reveal help://agent/full         # the complete reference
 
 **Analyze a file?** `reveal file.py` for structure, `reveal file.py func` for extraction.
 
-**Find complex code?** `reveal 'ast://./src?complexity>10'` - see [RECIPES.md](guides/RECIPES.md).
+**Find complex code?** `reveal ast ./src --where 'complexity>10'` - see [RECIPES.md](guides/RECIPES.md).
 
 **Validate frontmatter?** `reveal file.md --validate-schema hugo` - see [SCHEMA_VALIDATION_HELP.md](guides/SCHEMA_VALIDATION_HELP.md).
 

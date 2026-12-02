@@ -358,7 +358,7 @@ def get_help() -> Dict[str, Any]:
     return {
         'name': 'ast',
         'description': 'Query code as an AST database',
-        'syntax': 'ast://<path>?<filter1>&<filter2>',
+        'syntax': 'reveal ast <path> [--where EXPR]...',
         'filters': {
             'complexity>N': 'Find functions with complexity > N',
             'lines>N': 'Find functions with > N lines',
@@ -366,13 +366,13 @@ def get_help() -> Dict[str, Any]:
         },
         'examples': [
             {
-                'uri': 'ast://./src?complexity>10',
+                'uri': "reveal ast ./src --where 'complexity>10'",
                 'description': 'Find complex functions'
             }
         ],
         'try_now': [
-            "reveal 'ast://.?complexity>5'",
-            "reveal 'ast://src/?name=test_*'"
+            "reveal ast . --where 'complexity>5'",
+            "reveal ast src/ --where 'name=test_*'"
         ]
     }
 ```
@@ -391,7 +391,7 @@ def get_help() -> Dict[str, Any]:
 **Pattern:**
 ```bash
 # Find functions by name pattern
-reveal 'ast://./src?name=*authenticate*'
+reveal ast ./src --where 'name=*authenticate*'
 ```
 
 **Why this works:** AST queries don't require reading files.

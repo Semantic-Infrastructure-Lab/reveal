@@ -154,8 +154,8 @@ cPanel`, `Markdown`, `HTML`, `Schema validation`):
 > silently succeed — treat any remaining silent-ignore as a bug to file, not
 > expected behavior to route around. See
 > [Adapter-Specific Flags vs Query Parameters](#adapter-specific-flags-vs-query-parameters)
-> for the direction that removes the ambiguity entirely (adapter options move
-> into the URI's own query string).
+> for the direction that removes the ambiguity entirely (each noun declares its
+> options as flags; a URI names a resource and takes the same flags).
 
 ### Universal Operations — Examples
 
@@ -186,22 +186,23 @@ note naming `reveal check <path>`, which checks files.
 
 Filters determine **what to show** from the results.
 
-### Query Parameters (URI-based filtering)
+### Filter flags
 
-Query params change **which resource variant** you see:
+`--where`, `--view` and the result controls choose **which rows or view** you see. Each is a flag on the noun's
+subcommand; the old query-string spellings (`ast://src?complexity>10`) answer with a note naming the flag until 1.0:
 
 ```bash
 # Code complexity filtering
-ast://src?complexity>10&lines>50
+reveal ast src --where 'complexity>10' --where 'lines>50'
 
 # JSON structure queries
-json://config.json?view=keys
+reveal json config.json --view keys
 
 # Markdown frontmatter filtering
-markdown://docs/?status=active&tags=python
+reveal markdown docs/ --where 'status=active' --where 'tags=python'
 
-# Stats filtering
-metrics://src?lines=50..200&view=hotspots
+# Metrics filtering
+reveal metrics src --where 'lines=50..200' --view hotspots
 ```
 
 ### Display Flags (Output filtering)
@@ -215,12 +216,10 @@ Display flags filter **the view** of the same resource:
 --head N / --tail N  # Semantic slicing
 ```
 
-> **Note**: `limit` and `offset` are URI query parameters (`ast://src?limit=10&offset=20`), not CLI flags. The CLI equivalent for `limit` is `--max-items N`.
->
-> **`--head`/`--tail` vs `?limit=`/`?offset=` are intentionally different mechanisms:**
-> - `--head N` / `--tail N` are **output-stream slicing** — they operate on semantic units (functions, results) after the adapter runs. `--tail` has no clean URI equivalent.
-> - `?limit=N` / `?offset=M` are **query result control** — they constrain what the adapter returns before output, equivalent to SQL `LIMIT`/`OFFSET`.
-> These are not interchangeable. Use `--head` for quick "show me the first N results" on any target; use `?limit=` when building queries for URI adapters that support filtering.
+> **Note**: `--limit N` and `--offset M` are the result controls of every noun that has rows
+> (`reveal ast src --limit 10 --offset 20`); they constrain what the answer returns, like SQL `LIMIT`/`OFFSET`.
+> `--max-items N` is a presentation cap on what is printed. On a path read, `--head`/`--tail`/`--range` slice the
+> semantic units shown; where a noun has rows they note `--limit`/`--offset`.
 
 ---
 
@@ -258,9 +257,9 @@ These operators work in **all 5 core adapters** (JSON, Markdown, Stats, AST, Git
 
 ### Boolean Logic
 
-| Operator | Meaning | Example |
+| Spelling | Meaning | Example |
 |----------|---------|---------|
-| `&` | AND (all filters must match) | `lines>50&complexity>10` |
+| repeated `--where` | AND (all filters must match) | `--where 'lines>50' --where 'complexity>10'` |
 
 **Note**: OR logic (`|`) and grouping (`()`) are adapter-specific. Check adapter help for details.
 
@@ -268,12 +267,12 @@ These operators work in **all 5 core adapters** (JSON, Markdown, Stats, AST, Git
 
 All adapters support result manipulation:
 
-| Parameter | Meaning | Example |
-|-----------|---------|---------|
-| `sort=field` | Sort ascending | `sort=lines` |
-| `sort=-field` | Sort descending | `sort=-complexity` |
-| `limit=N` | Limit to N results | `limit=10` |
-| `offset=M` | Skip first M results | `offset=20` |
+| Flag | Meaning | Example |
+|------|---------|---------|
+| `--sort FIELD` | Sort ascending | `--sort lines` |
+| `--sort=-FIELD` | Sort descending | `--sort=-complexity` |
+| `--limit N` | Limit to N results | `--limit 10` |
+| `--offset M` | Skip first M results | `--offset 20` |
 
 ### Implementation Details
 
@@ -340,14 +339,14 @@ It applies to `--format json` (help://fields).
 
 ## Adapter Comparison
 
-### Query-Heavy Adapters
-**ast://, json://, markdown://, metrics://** - Rich filtering via query params
+### Query-Heavy Nouns
+**ast, json, markdown, metrics** - Rich filtering via `--where`, `--view` and the result controls
 
 ```bash
-ast://src?lines>50&complexity>10&decorator=property
-json://config.json?view=schema
-markdown://docs/?status=active&!deprecated
-metrics://src?lines=50..200&view=hotspots
+reveal ast src --where 'lines>50' --where 'complexity>10' --where 'decorator=property'
+reveal json config.json --view schema
+reveal markdown docs/ --where 'status=active' --where '!deprecated'
+reveal metrics src --where 'lines=50..200' --view hotspots
 ```
 
 ### Progressive Disclosure Adapters
@@ -446,35 +445,29 @@ git://repo --view history   # A view, as a flag
 
 ### The architectural direction
 
-Adapter-specific CLI flags are a known design tension. Because `argparse` uses a flat namespace, every adapter's options appear in `reveal --help` alongside truly universal flags — with no enforcement that they apply to the right target.
+One spelling (D20): options are flags. Each noun declares its options once (`PARAM_SPECS`, each a `ParamSpec`
+with a `CliBinding`), and the same declaration binds its subcommand (`reveal ast src --where 'lines>50'`), a URI
+naming a resource followed by flags (`reveal git://app.py@main --view history`), `reveal.api.query(...)` keywords
+and MCP's `reveal_run([...])` argv. A URI only names a resource: a code noun's query-string options and the
+analysis-only schemes (`ast://`, `calls://`, `imports://`, ...) answer with one note naming the flag form until
+1.0, and exit 2 naming it after the cut.
 
-**The principle:**
+| Target type | Options |
+|-------------|---------|
+| **Code and docs noun** (`ast`, `calls`, `imports`, `json`, `git`, ...) | Declared flags on the subcommand; the URI form takes the same flags |
+| **File target** (nginx config, `.md`, `.py`) | CLI flags |
+| **Hosting-ops scheme** (`cpanel://`, `ssl://`, `domain://`, `letsencrypt://`, `autossl://`, `mysql://`) | Unchanged: these schemes are outside the vocabulary and move to the separate `reveal-ops` package; their query strings and flags keep working there |
 
-| Target type | Adapter-specific options → |
-|-------------|---------------------------|
-| **URI adapter** (`cpanel://`, `ssl://`, `domain://`) | Query parameters in the URI |
-| **File target** (nginx config, `.md`, `.py`) | CLI flags (stay as-is) |
-
-**Why:** A URI is self-contained — its options should travel with it. This makes pipelines and batch mode cleaner:
+**Why:** one name per option across every transport. A `--stdin` line is a command line
+(`reveal --stdin` reads `imports src --unused` as `reveal imports src --unused`), so options travel with each
+line without a query string.
 
 ```bash
-# Current (adapter-specific option as global flag — pollutes --help)
-reveal cpanel://USERNAME/ssl --dns-verified
-
-# Direction: option in the URI (self-contained, batchable)
-reveal 'cpanel://USERNAME/ssl?dns-verified'
-
-# Pipeline benefit — options travel with each URI
-echo -e "cpanel://user1/ssl?dns-verified\ncpanel://user2/ssl" | reveal --stdin --batch
+reveal ast src --where 'complexity>10' --kind function --sort=-lines --limit 10
+printf 'imports src --unused\ncalls src --callers main\n' | reveal --stdin
 ```
 
-**`ast://` already proves this pattern:**
-```bash
-reveal 'ast://src?complexity>10&kind=function&sort=-lines'
-# --name, --type, --sort are convenience shorthands for the same query params
-```
-
-### Current state vs target
+### Current state for the hosting-ops schemes
 
 | Flag | CLI form | URI query param | Status |
 |------|---------|-----------------|--------|
@@ -484,13 +477,13 @@ reveal 'ast://src?complexity>10&kind=function&sort=-lines'
 | `--summary` | `ssl://nginx://... --summary` | `ssl://nginx://...?summary` | ✅ Both work |
 | `--validate-nginx` | `ssl://host --validate-nginx` | stay as flag | cross-tool op, not a filter |
 | `--diagnose` | `reveal /etc/nginx/foo.conf --diagnose` | stay as flag | file target, correct |
-| `--base-path DIR` | `claude:// --base-path /path` | `claude://?base-path=/path` | 🔲 CLI only |
 
 ### For adapter authors
 
-New URI adapters should accept a `query_string` parameter in `__init__` and parse their specific options from it. The routing layer already splits on `?` for ast/json-style adapters; other adapters receive options via the full URI.
-
-Document adapter-specific query params in `get_schema()` under `query_params` and in `get_help()` under `examples`.
+Declare each option as a `ParamSpec` with a `CliBinding` in the adapter's `PARAM_SPECS` and the resource in
+`RESOURCE_SPEC`; the shared binder builds the subcommand's parser, validates values and reports an option the
+answer did not read (exit 2). Do not add query-string keys or parse `query_string` by hand. Document examples in
+`get_help()` as subcommand command lines (`reveal NOUN PATH --flags`), as the core adapters do.
 
 ---
 
@@ -498,10 +491,9 @@ Document adapter-specific query params in `get_schema()` under `query_params` an
 
 Planned improvements:
 
-1. **Query params for remaining URI adapters** — `ssl://`, `cpanel://`, `letsencrypt://`, and `autossl://` are done. Only `claude://?base-path=` remains.
-2. **Argument groups in --help** - Surface the existing flag taxonomy visually in `--help` output
-3. **Flag applicability warnings** - Warn when an adapter-specific flag is applied to a non-matching target
-4. **Element discovery hints** - Show available elements in overview
+1. **Argument groups in --help** - Surface the existing flag taxonomy visually in `--help` output
+2. **Flag applicability warnings** - Warn when an adapter-specific flag is applied to a non-matching target
+3. **Element discovery hints** - Show available elements in overview
 
 ---
 
