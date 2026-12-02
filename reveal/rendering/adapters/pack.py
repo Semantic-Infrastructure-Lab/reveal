@@ -106,7 +106,10 @@ def _format_pack_header(
     since_desc = f"  [since {since_val}]" if since_val else ""
     lines = [f"Pack: {path}  [{budget_desc} budget]{since_desc}"]
     if since_val:
-        lines.append(f"Changed files:  {meta.get('changed_files_count', 0)} (boosted to top priority)")
+        others = meta.get('changed_files_not_candidates', 0)
+        unpackable = (f"; {others} other changed path{'s' if others > 1 else ''} cannot be packed "
+                      "(deleted, excluded or not a packable file)" if others else '')
+        lines.append(f"Changed files:  {meta.get('changed_files_count', 0)} (boosted to top priority){unpackable}")
     file_label = ('observed eligible files' if _candidate_discovery_incomplete(meta)
                   or _stat_measurement_incomplete(meta) else 'files')
     lines.append(

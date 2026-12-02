@@ -537,6 +537,18 @@ def _changed_in_scope(path: Path, changed_files: Set[str]) -> Set[str]:
             if Path(changed) == root or root in Path(changed).parents}
 
 
+def _record_changed_counts(
+    path: Path, changed_files: Set[str], candidates: Sequence[Dict[str, Any]], meta: Dict[str, Any],
+) -> None:
+    """``changed_files_count`` is the changed files Pack can select; the other changed paths under *path*
+    (deleted, excluded, or no file Pack packs) are counted apart (BACK-2294)."""
+    packable = sum(1 for c in candidates if c['changed'])
+    meta['changed_files_count'] = packable
+    others = len(_changed_in_scope(path, changed_files)) - packable
+    if others > 0:
+        meta['changed_files_not_candidates'] = others
+
+
 _OVER_BUDGET_SHOWN = 10
 
 
@@ -1145,7 +1157,7 @@ class PackAdapter(ResourceAdapter):
         _record_graph_loss_warnings(graph_losses, path, discovery_failures, file_failures, meta)
         if since:
             meta['since'] = since
-            meta['changed_files_count'] = len(_changed_in_scope(path, changed_files))
+            _record_changed_counts(path, changed_files, candidates, meta)
             _record_changed_over_budget_warning(candidates, selected, meta)
         if self.relevance_warning:
             meta['relevance_warning'] = self.relevance_warning
