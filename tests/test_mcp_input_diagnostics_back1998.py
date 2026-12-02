@@ -51,7 +51,7 @@ def test_cli_json_and_text_preserve_unknown_and_unused_inputs(resources):
     # it used to answer with the key disclosed as ignored.
     for fmt in ('json', 'text'):
         code, out, err = _cli(f'trace://{resources}?from=main&bogus=1', '--format', fmt)
-        assert code == 2 and "unsupported control 'bogus'; supported controls: from, depth" in err, (fmt, err)
+        assert code == 2 and "unsupported control 'bogus'; supported controls: --from, --depth" in err, (fmt, err)
     # JSON: a bare field is the where filter, which only the data (an object) leaves unread: the one shared warning, in
     # the JSON and in the text answer (BACK-2656, Q2).
     json_uri = f'json://{resources / "object.json"}?bogus=1'
@@ -69,7 +69,7 @@ def test_cli_json_and_text_preserve_unknown_and_unused_inputs(resources):
         (f'sqlite://{resources / "data.db"}', '--depth', ('--depth', '4')),
     ):
         code, out, err = _cli(uri, '--format', 'json', *options)
-        assert code == 2 and f"unsupported control '{field}'; supported controls: view" in err, (uri, err)
+        assert code == 2 and f"unsupported control '{field}'; supported controls: --view" in err, (uri, err)
     for uri, field, options in (
         (f'depends://{resources}?bogus=1', 'bogus', ()),
         (f'depends://{resources}?limit=1', 'limit', ()),

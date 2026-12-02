@@ -288,7 +288,7 @@ class TestHandleUriSinceUntil:
             assert rejected.value.code == 2
         assert not mock_handler.called
         captured = capsys.readouterr()
-        assert "unsupported control '--since'; supported controls: where, " in captured.err
+        assert "unsupported control '--since'; supported controls: --where, " in captured.err
 
 
 # ─── handle_uri — BACK-1202 / BACK-1514: an unused flag gets one note ────────

@@ -102,7 +102,7 @@ def test_the_element_the_resource_names_answers_its_diff(pair):
 def test_an_unsupported_control_exits_2_naming_the_supported_controls(pair, argv, named):
     code, doc, stderr = _json(*argv)
     assert code == 2, stderr
-    assert named in stderr and 'supported controls: exclude' in stderr, stderr
+    assert named in stderr and 'supported controls: --exclude' in stderr, stderr
     assert doc is not None and doc['meta']['errors'], doc  # the invalid-request document, not empty stdout
 
 

@@ -137,7 +137,7 @@ def test_unsupported_flag_gets_a_note_naming_the_supporting_schemes(undeclared_p
     from reveal.errors import RequestValidationError
     with pytest.raises(RequestValidationError, match=r"'--since'; supported controls: \(none\)"):
         _inject('.', 'reveal', since='2026-01-01')  # declared with no control (BACK-2767)
-    with pytest.raises(RequestValidationError, match=r"'--since'; supported controls: where, "):
+    with pytest.raises(RequestValidationError, match=r"'--since'; supported controls: --where, "):
         _inject('.', 'ast', since='2026-01-01')
 
 

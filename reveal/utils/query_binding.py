@@ -470,18 +470,24 @@ def _prepare_expression_params(declarations, source, params, selectors, expressi
     return tuple(folded), tuple(shared)
 
 
+def control_flag(spec: ParamSpec) -> str:
+    """The flag that spells a declared control on the command line (D1, D20): its own long flag, else the shared
+    main-parser flag its name spells (``respect_gitignore`` is ``--respect-gitignore``, ``all`` ``--all``)."""
+    own = next((flag for flag in (spec.cli.flags if spec.cli is not None else ()) if flag.startswith('--')), None)
+    return own or f"--{spec.name.replace('_', '-')}"
+
+
 def _fields_clause(declarations: tuple[ParamSpec, ...]) -> str:
     expression = next((spec for spec in declarations if spec.role == 'filter-expression'), None)
     fields = (', '.join(expression.fields) or expression.open_fields) if expression is not None else ''
-    return f"; fields (FIELD OP VALUE, bare or in {expression.name}=): {fields}" if expression and fields else ''
+    return f"; fields ({control_flag(expression)} 'FIELD OP VALUE'): {fields}" if expression and fields else ''
 
 
 def _symbol_clause(declarations: tuple[ParamSpec, ...]) -> str:
     symbol = next((spec for spec in declarations if spec.names == 'symbol' and spec.role == 'operation'), None)
     if symbol is None:
         return ''
-    flag = f' (--{symbol.name} NAME)' if symbol.cli else ''
-    return f'. Use {symbol.name}=NAME{flag} for a supported per-symbol lookup; no equivalent filter is implied'
+    return f'. Use {control_flag(symbol)} NAME for a supported per-symbol lookup; no equivalent filter is implied'
 
 
 def _shared_name_clause(declarations: tuple[ParamSpec, ...], unknown: list) -> str:
@@ -490,16 +496,21 @@ def _shared_name_clause(declarations: tuple[ParamSpec, ...], unknown: list) -> s
     shared = [key for key in unknown if key in SHARED_CONTROL_NAMES]
     if expression is None or not expression.open_fields or not shared:  # a closed-field noun has no such field
         return ''
-    return (f"; a shared control name is never a bare field: filter on a field so named with "
-            f"{', '.join(f'{expression.name}={key}' for key in shared)} OP VALUE")
+    flag = control_flag(expression)
+    terms = ', '.join(flag + " '" + key + " OP VALUE'" for key in shared)
+    return f"; a shared control name is never a bare field: filter on a field so named with {terms}"
 
 
 def unsupported_controls_message(declarations: Iterable[ParamSpec], unknown: Iterable[str]) -> str:
     """Rule 3's teaching (COMMAND_MODEL "Unsupported controls", BACK-2654): the keys a request named that the noun
-    does not declare, then every control it does declare, its where fields and its per-symbol lookup."""
+    does not declare, then every control it does declare, its where fields and its per-symbol lookup. Each is named
+    by its flag, and a control a RETIREMENTS row retires is left out: its own note teaches it (D20, BACK-2855)."""
+    from ..cli.invocation import retired_control_names
     declarations = tuple(declarations)
     unknown = list(dict.fromkeys(unknown))
-    controls = ', '.join(spec.name for spec in declarations if not spec.flag_only) or '(none)'
+    retired = retired_control_names(declarations)
+    controls = ', '.join(control_flag(spec) for spec in declarations
+                         if not spec.flag_only and spec.name not in retired) or '(none)'
     return (f"unsupported control{'s' if len(unknown) > 1 else ''} {', '.join(repr(key) for key in unknown)}; "
             f"supported controls: {controls}{_fields_clause(declarations)}{_symbol_clause(declarations)}"
             f"{_shared_name_clause(declarations, unknown)}")

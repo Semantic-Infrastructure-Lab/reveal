@@ -174,6 +174,6 @@ def test_qualified_json_does_not_silence_ignored_query_warning(tmp_path):
         # BACK-2654 rule 3: the unknown key is an invalid request naming it and the supported controls (it was a
         # warning on an answer); provenance still does not silence it.
         assert answer.is_error
-        assert "unsupported control 'bogus'; supported controls: from, depth" in _text(answer)
+        assert "unsupported control 'bogus'; supported controls: --from, --depth" in _text(answer)
 
     _run(tmp_path, scenario)

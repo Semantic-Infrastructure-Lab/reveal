@@ -248,14 +248,14 @@ def test_sqlite_limit_is_named_not_dropped(db, undeclared_plugin):
     is a plugin (tests/undeclared_plugin.py): every core noun is declared since diff:// (BACK-2214)."""
     proc = _cli('sqlite://t.db', '--limit', '2', cwd=db)
     assert proc.returncode == 2 and not proc.stdout
-    assert "unsupported control '--limit'; supported controls: view" in proc.stderr
+    assert "unsupported control '--limit'; supported controls: --view" in proc.stderr
     proc = _run_reveal_direct(f'{undeclared_plugin}://x', '--limit', '2')
     assert proc.returncode == 0 and 'Note: --limit has no effect on undeclared://' in proc.stderr
 
 
 def test_unread_query_key_is_named(db):
     proc = _cli('sqlite://t.db?bogus=1', cwd=db)  # declared (BACK-2626): an unknown key is an invalid request
-    assert proc.returncode == 2 and "unsupported control 'bogus'; supported controls: view" in proc.stderr
+    assert proc.returncode == 2 and "unsupported control 'bogus'; supported controls: --view" in proc.stderr
 
 
 def test_exclude_on_an_adapter_that_never_walks_is_named(db, undeclared_plugin):

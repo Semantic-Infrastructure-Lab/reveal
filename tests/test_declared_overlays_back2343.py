@@ -47,7 +47,7 @@ def test_invalid_original_source_precedes_valid_or_unknown_overrides():
 def test_unknown_typed_key_rejects_in_preparation_as_an_override_does():
     """A typed source key no declaration spells is refused, not dropped (BACK-2772), as an override is."""
     spec = ParamSpec('name', 'string', '', '', str)
-    with pytest.raises(TypeError, match="unsupported control 'nonsense'; supported controls: name"):
+    with pytest.raises(TypeError, match="unsupported control 'nonsense'; supported controls: --name"):
         bind_declared_params([spec], {'nonsense': True}, transport='typed')
     with pytest.raises(TypeError, match='nonsense'):
         bind_declared_params([spec], '', transport='uri', overrides={'nonsense': True})
@@ -99,7 +99,7 @@ def test_omitted_override_retains_uri_normalization_and_unknown_uri_key():
         assert log.used == {'name'}
     # BACK-2654 rule 3: an unknown URI key exits 2 naming the supported controls (it used to be kept unread).
     from reveal.errors import RequestValidationError
-    with pytest.raises(RequestValidationError, match="unsupported control 'unknown'; supported controls: name"):
+    with pytest.raises(RequestValidationError, match="unsupported control 'unknown'; supported controls: --name"):
         bind_declared_params([spec], 'name=value&unknown=true', transport='uri', overrides={})
 
 

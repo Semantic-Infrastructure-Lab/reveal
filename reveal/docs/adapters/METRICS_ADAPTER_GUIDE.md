@@ -369,8 +369,8 @@ the retiring URI (`metrics://./src?where=lines>100`, noted until 1.0) a bare que
 | `quality` | `quality.score` | `quality<70` |
 
 A dotted path into a file's record (`lines.total`, `quality.avg_function_length`) filters too. A filter
-on a field that is not in this list or under one of those record sections (`complxity>5`,
-`complxity=5..15`, bare or in `where=`) is an invalid request: exit 2, naming the supported controls and
+on a field that is not in this list or under one of those record sections (`--where 'complxity>5'`,
+`--where 'complxity=5..15'`) is an invalid request: exit 2, naming the supported controls and
 fields. Earlier versions answered with an `unknown_filter_field` warning and exit 0.
 
 A single file is filtered the same way: `reveal metrics src/app.py --where 'lines>99999'` answers 0 files (the

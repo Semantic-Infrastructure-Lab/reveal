@@ -46,7 +46,7 @@ def test_a_removed_uri_key_is_an_invalid_request_that_says_why(database):
 
 def test_another_undeclared_keyword_keeps_the_shared_message(database):
     """Negative control: a keyword with no removed row is refused as before, naming the supported controls."""
-    with pytest.raises(UnsupportedOverrideError, match="unsupported control 'other'; supported controls: view"):
+    with pytest.raises(UnsupportedOverrideError, match="unsupported control 'other'; supported controls: --view"):
         api.query(f'sqlite://{database}', other=True)
     assert api.query(f'sqlite://{database}')['type'] == 'sqlite_database'
 

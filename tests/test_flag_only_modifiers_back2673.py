@@ -79,7 +79,7 @@ def test_it_is_no_uri_key(key):
         prepare_declared_params(SPECS, f'{key}=1', 'uri')
     message = str(refused.value)
     assert f"unsupported control '{key}'" in message
-    assert 'supported controls: limit' in message and 'head' not in message.partition('supported controls:')[2]
+    assert 'supported controls: --limit' in message and 'head' not in message.partition('supported controls:')[2]
 
 
 def test_a_uri_key_the_noun_declares_still_binds():  # negative control: the canonical control is untouched

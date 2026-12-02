@@ -1064,10 +1064,19 @@ def probe_retirement_notes(noun, sample):
 
 # --- rule 3: a shared control the noun does not declare ---------------------------------------------------
 
+def _taught_controls(noun):
+    """The controls rule 3's message names: each current control by its flag, none a RETIREMENTS row retires (its own
+    note teaches it; D20, BACK-2855)."""
+    from reveal.cli.invocation import retired_control_names
+    from reveal.utils.query_binding import control_flag
+    retired = retired_control_names(tuple(_adapter(noun).PARAM_SPECS))
+    return [control_flag(spec) for spec in _specs(noun) if spec.name not in retired]
+
+
 def _teaches(run, noun, control):
-    """Exit 2 naming the control and every control the noun declares, in reveal's own words: an argparse
-    usage dump lists every flag but is the bare parser error the rule replaces."""
-    supported = [spec.name for spec in _specs(noun)]
+    """Exit 2 naming the control and every current control the noun declares by its flag, in reveal's own words: an
+    argparse usage dump lists every flag but is the bare parser error the rule replaces."""
+    supported = _taught_controls(noun)
     argparse_error = any(line.startswith('usage:') for line in run.err.splitlines())
     return run.rc == 2 and not argparse_error and run.says(control, *supported)
 
@@ -3112,7 +3121,7 @@ def test_a_probe_passes_a_conforming_case(workspace, noun, rule, label):
 
 
 def test_the_matchers_reject_the_answers_the_rules_replace():
-    names = ' '.join(spec.name for spec in _specs('imports'))
+    names = ' '.join(_taught_controls('imports'))
     usage = Run(('imports',), 2, '',
                 f'usage: reveal imports {names}\nreveal imports: error: unrecognized arguments: --match x\n')
     taught = Run(('imports',), 2, '',
@@ -3402,7 +3411,7 @@ def test_a_closed_field_noun_still_rejects_a_bare_shared_name(workspace, uri, ke
 def test_the_cut_time_teaching_names_where_for_an_open_field_noun():
     from reveal.utils.query_binding import unsupported_controls_message
     open_noun = _adapter('markdown').PARAM_SPECS
-    assert 'where=kind OP VALUE' in unsupported_controls_message(open_noun, ['kind'])
+    assert "--where 'kind OP VALUE'" in unsupported_controls_message(open_noun, ['kind'])
     assert 'never a bare field' not in unsupported_controls_message(_adapter('git').PARAM_SPECS, ['match'])
 
 

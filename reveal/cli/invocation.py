@@ -839,6 +839,24 @@ def _shared_name_retirement(key: str) -> Optional[Retirement]:
                       f"--where '{name} OP VALUE', the same field filter")
 
 
+def retired_control_names(declarations: tuple) -> frozenset:
+    """The controls of a noun's *declarations* that a note- or error-stage ``param:NOUN.NAME`` row retires, under any
+    registered noun that declares exactly these controls (a retired twin such as ``architecture`` shares
+    ``overview``'s). The unsupported-control refusal leaves them out of its supported list: each one still answers with
+    its own note, which teaches its replacement (BACK-2855). Empty when no registered noun declares them (element views,
+    a plugin)."""
+    from ..adapters.registry import get_adapter_class, list_supported_schemes
+    declared = {scheme: getattr(get_adapter_class(scheme), 'PARAM_SPECS', None) or ()
+                for scheme in list_supported_schemes()}
+    given = {id(spec) for spec in declarations}
+    # exactly these controls first; else the nouns declaring every one of them (a caller that left flag-only ones out)
+    schemes = ([scheme for scheme, specs in declared.items() if specs == declarations]
+               or [scheme for scheme, specs in declared.items()
+                   if declarations and given <= {id(spec) for spec in specs}])
+    return frozenset(spec.name for spec in declarations for scheme in schemes
+                     if getattr(RETIREMENTS.get(f'param:{scheme}.{spec.name}'), 'stage', None) in ('note', 'error'))
+
+
 def generated_retirements() -> Dict[str, Retirement]:
     """Every row of the generated family, by key, for the teaching-surface checks: RETIREMENTS does not hold them, so
     a scan of its keys alone never sees a doc that teaches ``markdown://docs?kind=guide``."""

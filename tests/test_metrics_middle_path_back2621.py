@@ -855,7 +855,7 @@ class TestProposedChanges:
     def test_unsupported_shared_control_flags_exit_2_naming_them(self, project, control):
         result, _answer = cli_json('metrics', str(project), f'--{control}', '1')
         assert result.returncode == 2 and f"unsupported control '--{control}'" in result.stderr
-        assert 'supported controls: view, where' in result.stderr
+        assert 'supported controls: --view, --where' in result.stderr
 
     # -- Decision 8, B7 and B8 ------------------------------------------------------------------------------
 

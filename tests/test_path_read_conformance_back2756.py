@@ -47,7 +47,7 @@ def test_every_unknown_flag_is_named_once(element_workspace):
 def test_every_element_control_makes_it_an_element_request(element_workspace, selection):
     run = _run(ELEMENT_FILE, ELEMENT, *selection, '--zz-unknown')
     assert run.rc == 2 and 'usage:' not in run.err, run.brief()
-    assert "unsupported control '--zz-unknown'; supported controls: view," in run.err
+    assert "unsupported control '--zz-unknown'; supported controls: --view," in run.err
 
 
 @pytest.mark.parametrize('argv', [
@@ -72,7 +72,7 @@ def test_a_known_flag_the_element_request_does_not_read_keeps_its_refusal(elemen
 def test_a_declared_uri_keeps_its_noun_message(element_workspace):
     """Control: a URI target is taught by its noun, not by the element declarations."""
     run = _run('ast://proj', '--zz-unknown')
-    assert run.rc == 2 and "unsupported control '--zz-unknown'" in run.err and 'supported controls: view' not in run.err
+    assert run.rc == 2 and "unsupported control '--zz-unknown'" in run.err and 'supported controls: --view' not in run.err
 
 
 def test_mcp_reveal_run_gives_the_same_teaching(element_workspace):
