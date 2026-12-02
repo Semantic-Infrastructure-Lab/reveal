@@ -110,9 +110,9 @@ RULES = (
          )),
 
     # ── C# ──────────────────────────────────────────────────────────────────
-    Rule(_C, 'csharp', Call(receiver='Process', name='Start'), 'Process.Start',
+    Rule(_C, 'csharp', Call(receiver='Process', namespace='System.Diagnostics', name='Start'), 'Process.Start',
          example='using System.Diagnostics;\nclass A { void F() { Process.Start("ls"); } }\n'),
-    Rule(_C, 'csharp', New(type=('Process', 'ProcessStartInfo')), 'new {type}()',
+    Rule(_C, 'csharp', New(type=('Process', 'ProcessStartInfo'), namespace='System.Diagnostics'), 'new {type}()',
          example=('using System.Diagnostics;\n'
                   'class A { void F() { var p = new ProcessStartInfo("ls"); } }\n')),
 

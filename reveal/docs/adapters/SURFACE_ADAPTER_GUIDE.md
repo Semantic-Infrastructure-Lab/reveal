@@ -283,9 +283,13 @@ non-HTTP category requests without `--tests exclude` do not adopt the policy.
   `computed_key: true` (`[computed key: variable name unknown]` in text): that name is not a variable's name. Those five languages share one rule table (`reveal/adapters/ast/surface_rules_env.py`);
   Python, TypeScript/JavaScript, Ruby, PHP, Swift and C++ detect it in their own scanners
   (subscript and property forms such as `ENV['X']` and `process.env.X` are not table-expressible yet).
+  PHP reads `getenv` and `$_ENV` keys in either quoting; an interpolated `"X_$y"` is not a literal.
   The scanners read `process.env.X` / `process.env['X']` and Vite's `import.meta.env.X` (an exact
   allowlist of objects: a local named `env` is not the environment), Swift's `getenv("X")` and
   `ProcessInfo.processInfo.environment["X"]`.
+- C# `File`, `Process`, `Environment` and the writer and socket types match with or without their
+  BCL namespace (`System.IO.File.WriteAllText`, `global::System.Environment...`); the same name
+  under another qualifier is another type.
 - Names that the language does not distinguish by case match without it: PHP function and
   class names (`CURL_INIT()`, `new pdo()`) are found in any case; every other language stays exact.
 - C++ reads a call after a bare macro line (`CLEAN_PIPES` then `execvp(..);`, which tree-sitter parses

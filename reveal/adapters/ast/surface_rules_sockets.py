@@ -60,7 +60,8 @@ RULES = (
          entry_type='call'),
 
     # ── C# ──────────────────────────────────────────────────────────────────
-    Rule(_C, 'csharp', New(type=('TcpClient', 'UdpClient', 'ClientWebSocket')), 'new {type}()',
+    Rule(_C, 'csharp', New(type=('TcpClient', 'UdpClient', 'ClientWebSocket'),
+                           namespace=('System.Net.Sockets', 'System.Net.WebSockets')), 'new {type}()',
          example='using System.Net.Sockets;\nclass A { void F() { var c = new TcpClient("a", 1); } }\n',
          counter_examples=('class A { void F() { var c = new TcpClientX("a", 1); } }\n',),
          entry_type='call'),

@@ -74,6 +74,7 @@ _WP_REST_METHOD_CONSTANTS: Dict[str, str] = {
 }
 
 _CLASS_KINDS = ('class_declaration', 'anonymous_class')
+_STRING_KINDS = ('string', 'encapsed_string')   # '...' and "..."
 # A placeholder longer than this is shown as `{…}`, not as its source text.
 _PLACEHOLDER_MAX = 40
 _EVAL_MAX_DEPTH = 8
@@ -137,9 +138,19 @@ def _string_arg_texts(arguments_node: Any, content_bytes: bytes) -> List[str]:
         if _zero_arg(arg, 'kind') != 'argument':
             continue
         for sub in _children(arg):
-            if _zero_arg(sub, 'kind') == 'string':
-                out.append(_string_content(sub, content_bytes))
+            text = _literal_text(sub, content_bytes)
+            if text is not None:
+                out.append(text)
     return out
+
+
+def _literal_text(node: Any, content_bytes: bytes) -> Optional[str]:
+    """The text of a quoted literal, either quoting; None for anything else, a
+    double-quoted string that interpolates included (BACK-2861)."""
+    if _zero_arg(node, 'kind') not in _STRING_KINDS:
+        return None
+    text, resolved = _eval_string(node, content_bytes, None)
+    return text if resolved else None
 
 
 def _string_content(string_node: Any, content_bytes: bytes) -> str:
@@ -606,8 +617,8 @@ def _route_attribute(node: Any, content_bytes: bytes) -> Optional[tuple]:
             # Only the first positional argument or `path:` is the path --
             # `name: 'app_home'` / `requirements: [...]` are not.
             for sub in arg_children:
-                if _zero_arg(sub, 'kind') == 'string':
-                    path = _string_content(sub, content_bytes)
+                if _zero_arg(sub, 'kind') in _STRING_KINDS:
+                    path = _eval_string(sub, content_bytes, None)[0]
     return path, methods
 
 
@@ -617,8 +628,10 @@ def _array_string_texts(node: Any, content_bytes: bytes) -> List[str]:
     out: List[str] = []
 
     def _rec(n: Any) -> None:
-        if _zero_arg(n, 'kind') == 'string':
-            out.append(_string_content(n, content_bytes))
+        if _zero_arg(n, 'kind') in _STRING_KINDS:
+            text = _literal_text(n, content_bytes)
+            if text is not None:
+                out.append(text)
             return
         for c in _children(n):
             _rec(c)
@@ -635,10 +648,10 @@ def _process_subscript(node: Any, file_path: str, content_bytes: bytes,
     var = next((c for c in children if _zero_arg(c, 'kind') == 'variable_name'), None)
     if var is None or _get_text(var, content_bytes) != '$_ENV':
         return
-    key = next((c for c in children if _zero_arg(c, 'kind') == 'string'), None)
+    key = next((text for text in (_literal_text(c, content_bytes) for c in children) if text is not None), None)
     if key is None:
         return
     surfaces['env'].append({
-        'type': 'env_var', 'name': _string_content(key, content_bytes), 'expr': '$_ENV',
+        'type': 'env_var', 'name': key, 'expr': '$_ENV',
         'file': file_path, 'line': _get_line(node),
     })

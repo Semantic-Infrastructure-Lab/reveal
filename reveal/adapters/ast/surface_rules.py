@@ -94,6 +94,22 @@ def _split_dotted(path: str) -> Tuple[str, str]:
     return receiver, name
 
 
+def _unqualified(written: str, namespaces: Names) -> str:
+    """`written` without a namespace the rule allows it (`global::System.IO.File` -> `File`),
+    else `written` unchanged."""
+    bare = written.removeprefix('global::')
+    for namespace in _names(namespaces):
+        if bare.startswith(namespace + '.') and '.' not in bare[len(namespace) + 1:]:
+            return bare[len(namespace) + 1:]
+    return written
+
+
+def _qualifiers(namespaces: Names) -> List[str]:
+    """Every prefix `_unqualified` removes for these namespaces, the empty one included."""
+    qualified = [namespace + '.' for namespace in _names(namespaces)]
+    return [''] + (qualified + ['global::' + q for q in qualified] if qualified else [])
+
+
 def _call_fields(rule_match: Call, call: CallFact, aliases: Dict[str, str],
                  fold: bool = False) -> Optional[Dict[str, str]]:
     if rule_match.qualified is not None and call.qualified != rule_match.qualified:
@@ -105,6 +121,8 @@ def _call_fields(rule_match: Call, call: CallFact, aliases: Dict[str, str],
         receiver, name = _split_dotted(path)
     else:
         path, receiver, name = call.path, call.receiver, call.name
+    short = _unqualified(receiver, rule_match.namespace)
+    path, receiver = path[len(receiver) - len(short):], short
     if rule_match.receiver is not None and receiver != rule_match.receiver:
         return None
     if rule_match.bare is False and not call.receiver and not call.chained:
@@ -150,8 +168,8 @@ def _match_fields(m: Match, fact: Fact, aliases: Dict[str, str],
     if isinstance(m, Call) and isinstance(fact, CallFact):
         return _call_fields(m, fact, aliases, fold)
     if isinstance(m, New) and isinstance(fact, NewFact):
-        return ({'type': fact.type_name}
-                if _name_matches(_names(m.type), fact.type_name, fold) else None)
+        type_name = _unqualified(fact.type_name, m.namespace)
+        return {'type': type_name} if _name_matches(_names(m.type), type_name, fold) else None
     if isinstance(m, Subshell) and isinstance(fact, SubshellFact):
         return {}
     if isinstance(m, Import) and isinstance(fact, ImportFact):
@@ -358,7 +376,8 @@ def _new_filter(lang: str) -> Optional[NewFilter]:
         patterns = _names(m.type)
         if not patterns or any(c in p for p in patterns for c in '*?['):
             return None
-        exact.update(p.lower() if fold else p for p in patterns)
+        spellings = [prefix + p for p in patterns for prefix in _qualifiers(m.namespace)]
+        exact.update(p.lower() if fold else p for p in spellings)
     frozen = frozenset(exact)
     if fold:
         return lambda type_name: type_name.lower() in frozen

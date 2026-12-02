@@ -40,12 +40,16 @@ class Call:
     # With `string_arg`: that first string literal must start with one of these (PHP
     # `fopen('https://..')` is network, `fopen('/tmp/x')` is not).
     key_prefix: Tuple[str, ...] = ()
+    # Namespaces `receiver` may be written with: `System.Environment.X(..)`, and C#'s
+    # `global::` before it, read as `Environment.X(..)`. Any other qualifier is another type.
+    namespace: Names = ()
 
 
 @dataclass(frozen=True)
 class New:
     """A language-level constructor expression (`new Foo(..)`)."""
     type: Names = ()
+    namespace: Names = ()           # as `Call.namespace`, for `type`
 
 
 @dataclass(frozen=True)

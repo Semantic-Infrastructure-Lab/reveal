@@ -54,11 +54,12 @@ RULES = (
          ('fun f() {\n  writeText("x")\n}\n',)),
 
     # ── C# ──────────────────────────────────────────────────────────────────
-    _row('csharp', Call(receiver='File', name=('WriteAllText', 'WriteAllBytes', 'AppendAllText')),
+    _row('csharp', Call(receiver='File', namespace='System.IO',
+                        name=('WriteAllText', 'WriteAllBytes', 'AppendAllText')),
          'File.{name}',
          'class A { void F() { File.WriteAllText("a", "b"); } }\n',
          ('class A { void F() { File.ReadAllText("a"); } }\n',)),
-    _row('csharp', New(type=('StreamWriter', 'FileStream')), 'new {type}()',
+    _row('csharp', New(type=('StreamWriter', 'FileStream'), namespace='System.IO'), 'new {type}()',
          'class A { void F() { var s = new StreamWriter("a"); } }\n'),
 
     # ── Rust ────────────────────────────────────────────────────────────────
