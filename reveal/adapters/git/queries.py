@@ -6,7 +6,7 @@ from typing import Any, Optional, Union, Dict
 
 from ...utils.query import compare_values
 from ...utils.query_eval import presence_matches
-from ...utils.time_window import PERIOD as _PERIOD, T_SEPARATED as _T_SEPARATED, ZONED as _ZONED
+from ...utils.time_window import PERIOD as _PERIOD, T_SEPARATED as _T_SEPARATED, ZONED as _ZONED, resolve_today
 
 
 def _at_bound_precision(commit_date: str, bound: str) -> str:
@@ -61,8 +61,9 @@ def _date_bound(text: str) -> str:
     """A bound as the commit dates are written: a zoned timestamp in local time (BACK-2309), and
     a 'T' between day and time as the space (BACK-2300), since ' ' sorts before 'T' and
     `date>DTHH:MM:SS` lost the commits of day D. Not cached: a zoned bound's answer depends on
-    the process's local zone, and the conversion costs microseconds beside the commit walk."""
-    text = text.strip()
+    the process's local zone, and the conversion costs microseconds beside the commit walk.
+    ``today`` is the local date in a where term as in ``--since`` (BACK-2758)."""
+    text = resolve_today(text.strip())
     zoned = _ZONED.fullmatch(text)
     if zoned:
         return _local_time(zoned)
