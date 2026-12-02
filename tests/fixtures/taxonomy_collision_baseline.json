@@ -1387,6 +1387,29 @@
     "source": "literal",
     "token": "writeasstringsync"
   },
+  "literal:elixir:hard_stop:exit": {
+    "hits": {
+      "c": 389,
+      "cpp": 62,
+      "csharp": 2,
+      "dart": 8,
+      "gdscript": 3,
+      "go": 556,
+      "java": 87,
+      "javascript": 15,
+      "lua": 362,
+      "php": 17,
+      "ruby": 13,
+      "rust": 3,
+      "typescript": 327,
+      "zig": 83
+    },
+    "home": "elixir",
+    "key": "literal:elixir:hard_stop:exit",
+    "kind": "hard_stop",
+    "source": "literal",
+    "token": "exit"
+  },
   "literal:gdscript:file:get_as_text": {
     "hits": {
       "cpp": 50,
