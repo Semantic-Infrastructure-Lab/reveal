@@ -215,4 +215,14 @@ def json_answer(result):
     """*result* as the JSON document carries it: the request's unused-input warnings and what the invocation recorded
     (retirement notes, config warnings). ``print_json_result`` prints it; the Python API's noun form returns it, so
     both carry the same answer (BACK-2717)."""
-    return attach_invocation_warnings(attach_input_warnings(result))
+    return attach_invocation_warnings(attach_input_warnings(_without_steering_keys(result)))
+
+
+# Result keys that only tell a text renderer how to draw: no part of the answer (BACK-2723).
+_STEERING_KEYS = ('_query_format',)
+
+
+def _without_steering_keys(result):
+    if not isinstance(result, dict) or not any(key in result for key in _STEERING_KEYS):
+        return result
+    return {key: value for key, value in result.items() if key not in _STEERING_KEYS}

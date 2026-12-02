@@ -340,6 +340,30 @@ def _apply_output_sinks(parser, args: Namespace, invocation: Invocation) -> None
         exit_on_sink_error(error)
 
 
+# Modes that print one format whatever --format asks, by the values the flag ledger cannot see: --help-all
+# exits inside the parse, and an always-JSON mode's `--format text` equals the default (BACK-2821).
+_UNSEEN_FORMATS: Tuple[Tuple[str, str, Tuple[str, ...]], ...] = (
+    ('--help-all', 'text', ('json', 'typed', 'grep')),
+    ('--discover', 'JSON', ('text',)),
+    ('--capabilities', 'JSON', ('text',)),
+)
+
+
+def _note_fixed_format(invocation: Invocation) -> None:
+    asked = None
+    for index, token in enumerate(invocation.argv):
+        if token == '--':
+            break
+        if token.startswith('--format='):
+            asked = token.partition('=')[2]
+        elif token == '--format':
+            asked = next(iter(invocation.argv[index + 1:index + 2]), None)
+    for mode, prints, dropped in _UNSEEN_FORMATS:
+        if asked in dropped and invocation.typed(mode):
+            print(f'Note: --format has no effect on {mode} -- it prints {prints}.', file=sys.stderr)
+            return
+
+
 def _prepare(invocation: Invocation) -> Tuple[Namespace, Callable[[], None], Optional[str]]:
     """Parse ``invocation`` with its command's parser; return the args, what runs them and the command that reads
     them (a declared noun's URI request is read by that noun's command; None for the path/URI form)."""
@@ -351,6 +375,7 @@ def _prepare(invocation: Invocation) -> Tuple[Namespace, Callable[[], None], Opt
         if declared is not None:
             return (*_prepare_declared_uri(invocation, *declared), declared[0])
         _check_ghost_flags(invocation)
+        _note_fixed_format(invocation)
         parser = create_argument_parser(__version__, full_help=invocation.typed('--help-all'))
         args = _parse_answering_retired(parser, invocation.argv, lambda: parser.parse_args(invocation.argv))
         record_typed_spellings(parser, invocation.argv)
