@@ -321,8 +321,8 @@ class TestPreservation:
         (('--limit', 'abc'), 'whole number'),
         (('--min-complexity', 'abc'), 'number'),
         (('--view', 'other'), 'provenance'),
-        (('--hotspots', '--tests', 'only'), "('include', 'exclude')"),
-        (('--hotspots', '--tests', 'EXCLUDE'), "('include', 'exclude')"),
+        (('--hotspots', '--tests', 'only'), "one of include, exclude,"),
+        (('--hotspots', '--tests', 'EXCLUDE'), "one of include, exclude,"),
     ])
     def test_invalid_values_reject(self, project, args, needle):
         result, answer = cli_json('metrics', str(project), *args)

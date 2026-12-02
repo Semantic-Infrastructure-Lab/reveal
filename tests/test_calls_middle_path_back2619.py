@@ -288,7 +288,7 @@ class TestProposedChanges:
         with pytest.raises(TypeError) as error:
             query(uri(project, 'callers=sink'), **{control: 'unsupported'})
         assert control in str(error.value)
-        assert 'callers=NAME' in str(error.value) and 'no equivalent filter' in str(error.value)
+        assert '--callers NAME' in str(error.value) and 'no equivalent filter' in str(error.value)
 
     def test_canonical_requests_have_no_retirement_notes(self, project):
         result, answer = cli_json('calls', str(project), '--sort=-callers', '--limit', '1')

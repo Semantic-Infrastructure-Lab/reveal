@@ -58,17 +58,17 @@ def _json(uri):
 
 @pytest.mark.parametrize('query,says', [
     ('powerpivot=bogus', 'relationships'),
-    ('connections=bogus', "'show'"),
+    ('connections=bogus', "show"),
     ('sheet=Data&limit=abc', 'limit'),
     ('sheet=Data&limit=-5', 'limit must be >= 0'),
     ('sheet=Data&limit=1.5', 'limit'),
     ('search=revenue&limit=abc', 'limit'),
     ('sheet=Data&formulas=maybe', 'formulas'),
-    ('sheet=Data&format=xml', "'csv'"),
+    ('sheet=Data&format=xml', "one of text, json, csv"),
     ('search', '--match'),  # search is --match's legacy word (BACK-2626): the refusal names the flag
     ('search=', '--match'),
-    ('names=bogus', "'list'"),
-    ('names=true', "'list'"),
+    ('names=bogus', "list"),
+    ('names=true', "list"),
     ('powerquery=Nope', 'no Power Query'),
 ])
 def test_a_value_it_cannot_apply_exits_2_and_says_what_it_accepts(books, query, says):
