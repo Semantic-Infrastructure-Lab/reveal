@@ -386,12 +386,9 @@ def _answer(harness, words):
 
 
 def _as_uri_answers(answer):
-    """The URI answer without what only the URI spelling adds: a ``meta`` that held nothing but the request note, and
-    Calls' ``_query_format`` (the URI route's renderer-steering key leaked into its JSON; filed, and popped the same way
-    in tests/test_canonical_request_back2716.py)."""
+    """The URI answer without what only the URI spelling adds: a ``meta`` that held nothing but the request note."""
     code, document = answer
     if isinstance(document, dict):
-        document.pop('_query_format', None)
         if document.get('meta') == {'warnings': []}:
             del document['meta']
     return code, document

@@ -198,7 +198,7 @@ def test_a_uri_format_is_the_format_flag_of_the_cli_and_mcp_forms_only(project):
     canonical_run = _run_reveal_direct(*shlex.split(line)[1:])
     assert canonical_run.returncode == uri.returncode
     uri_doc = _without_command(_json(uri))
-    assert uri_doc.pop('_query_format') == 'json'  # the URI route's renderer-steering key, leaked into its JSON (filed)
+    assert '_query_format' not in uri_doc  # the URI route's renderer-steering key stays out of the answer (BACK-2723)
     assert _without_command(_json(canonical_run)) == uri_doc
 
 
