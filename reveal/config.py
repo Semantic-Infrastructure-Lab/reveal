@@ -1428,7 +1428,8 @@ def get_cache_path(name: str) -> Path:
     Returns:
         Path to cache file in ~/.cache/reveal/
     """
-    cache_dir = Path(os.getenv('XDG_CACHE_HOME', Path.home() / '.cache')) / 'reveal'
+    # An empty XDG variable is unset (XDG spec): '' would be the current directory (BACK-2766).
+    cache_dir = Path(os.getenv('XDG_CACHE_HOME') or Path.home() / '.cache') / 'reveal'
     cache_dir.mkdir(parents=True, exist_ok=True)
     return cache_dir / name
 
@@ -1442,7 +1443,8 @@ def get_data_path(name: str) -> Path:
     Returns:
         Path to data file in ~/.local/share/reveal/
     """
-    data_dir = Path(os.getenv('XDG_DATA_HOME', Path.home() / '.local' / 'share')) / 'reveal'
+    # An empty XDG variable is unset (XDG spec): '' would be the current directory (BACK-2766).
+    data_dir = Path(os.getenv('XDG_DATA_HOME') or Path.home() / '.local' / 'share') / 'reveal'
     data_dir.mkdir(parents=True, exist_ok=True)
     return data_dir / name
 
