@@ -31,6 +31,19 @@ def toml_table(data: Any, *keys: str) -> Dict[str, Any]:
     return node if isinstance(node, dict) else {}
 
 
+class _SpelledPath:
+    """*file_path* relative to the working directory, as the answer spells it, rendered only when the log line is
+    (rules receive the absolute path; the host path stays out of stderr, BACK-2846). Outside it: as given."""
+    __slots__ = ('path',)
+
+    def __init__(self, path: str):
+        self.path = path
+
+    def __str__(self) -> str:
+        from ..utils.path_utils import to_relative_display
+        return to_relative_display(self.path, '.')
+
+
 @functools.lru_cache(maxsize=4)
 def _cached_ast_outcome(content: str, file_path: str) -> Tuple[Optional[ast.AST], Optional[str]]:
     """``(tree, None)``, or ``(None, why)`` when Python's parser rejects the content, with LRU cache.
@@ -46,14 +59,14 @@ def _cached_ast_outcome(content: str, file_path: str) -> Tuple[Optional[ast.AST]
     try:
         return parse_python(content, file_path), None
     except SyntaxError as e:
-        logger.log(level, "AST parse failed (syntax error) for %s: %s", file_path, e)
+        logger.log(level, "AST parse failed (syntax error) for %s: %s", _SpelledPath(file_path), e)
         return None, f"{e.msg} (line {e.lineno})" if e.lineno else str(e.msg)
     except (ValueError, RecursionError, MemoryError) as e:
         # ast.parse: null bytes / over-long literals (ValueError, UnicodeEncodeError),
         # nesting deeper than the parser's stack (RecursionError), memory exhaustion.
         # Anything else is a bug in parse_python and escapes to RuleRegistry.check_file,
         # which records the rule as failed instead of clean.
-        logger.log(level, "AST parse failed for %s: %s", file_path, e)
+        logger.log(level, "AST parse failed for %s: %s", _SpelledPath(file_path), e)
         return None, f"{type(e).__name__}: {e}"
 
 
