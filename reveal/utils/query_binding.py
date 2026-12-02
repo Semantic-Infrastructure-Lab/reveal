@@ -470,6 +470,22 @@ def _prepare_expression_params(declarations, source, params, selectors, expressi
     return tuple(folded), tuple(shared)
 
 
+def _no_retired_controls(declarations: tuple) -> frozenset:
+    return frozenset()
+
+
+# Which declared controls a RETIREMENTS row retires. The table lives in the cli layer, which this layer cannot import
+# (an upward import closes cycles, BACK-2215), so cli.invocation installs its answer when it loads; without it nothing is
+# left out, and a library caller that never loads the cli meets every declared control (BACK-2855).
+_retired_controls: Callable[[tuple], frozenset] = _no_retired_controls
+
+
+def install_retired_controls(resolver: Callable[[tuple], frozenset]) -> None:
+    """Set the function that names the controls of a noun's declarations a RETIREMENTS row retires (cli.invocation)."""
+    global _retired_controls
+    _retired_controls = resolver
+
+
 def control_flag(spec: ParamSpec) -> str:
     """The flag that spells a declared control on the command line (D1, D20): its own long flag, else the shared
     main-parser flag its name spells (``respect_gitignore`` is ``--respect-gitignore``, ``all`` ``--all``)."""
@@ -505,10 +521,9 @@ def unsupported_controls_message(declarations: Iterable[ParamSpec], unknown: Ite
     """Rule 3's teaching (COMMAND_MODEL "Unsupported controls", BACK-2654): the keys a request named that the noun
     does not declare, then every control it does declare, its where fields and its per-symbol lookup. Each is named
     by its flag, and a control a RETIREMENTS row retires is left out: its own note teaches it (D20, BACK-2855)."""
-    from ..cli.invocation import retired_control_names
     declarations = tuple(declarations)
     unknown = list(dict.fromkeys(unknown))
-    retired = retired_control_names(declarations)
+    retired = _retired_controls(declarations)
     controls = ', '.join(control_flag(spec) for spec in declarations
                          if not spec.flag_only and spec.name not in retired) or '(none)'
     return (f"unsupported control{'s' if len(unknown) > 1 else ''} {', '.join(repr(key) for key in unknown)}; "

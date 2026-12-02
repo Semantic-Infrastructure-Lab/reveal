@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Iterator, NamedTuple, Optional, Sequence, Tuple
 
 from ..utils.invocation_log import current_log, log_scope, noted_for_json
+from ..utils.query_binding import install_retired_controls
 
 
 class CommandSpec(NamedTuple):
@@ -855,6 +856,9 @@ def retired_control_names(declarations: tuple) -> frozenset:
                    if declarations and given <= {id(spec) for spec in specs}])
     return frozenset(spec.name for spec in declarations for scheme in schemes
                      if getattr(RETIREMENTS.get(f'param:{scheme}.{spec.name}'), 'stage', None) in ('note', 'error'))
+
+
+install_retired_controls(retired_control_names)
 
 
 def generated_retirements() -> Dict[str, Retirement]:
