@@ -245,7 +245,7 @@ class DiffAdapter(ResourceAdapter):
         category; a body edit can stay under the function thresholds): a pair of single
         files, or each file two directory sides both analyzed with no reported change of
         its own (BACK-2854)."""
-        warnings = []
+        warnings: list[Dict[str, Any]] = []
         if diff_result['not_compared']:
             warnings.append({
                 'type': 'not_compared', 'field': 'categories',
