@@ -64,6 +64,7 @@ Read "Behavior changes" first. Every analysis noun is a subcommand whose options
 - `calls` records name each line one way: callers say `caller_def_line` (was `line`) with `call_lines`; callees edges `caller_def_line`/`callee_def_line` with `call_lines` (JSX: `reference_lines`). Text rows lead with the first call line; `<module>`'s line is 1 (BACK-2714, BACK-2781).
 - `imports`, `metrics`, `overview --against`, `patches`, `pack`, `surface`, `ast`, git and element-view text print their counting rules and caveats as one `Rules: --format json (...)` line naming the JSON fields that hold them; git ownership drops its unmeasured `_meta.confidence: "high"`. `imports` names a language as ungated when the scan has files of it (BACK-2685, BACK-2599, BACK-2613, BACK-2616, BACK-2623).
 - A missing JSON key says `Key not found: K` (it said `'Key not found: K'`) on every transport (BACK-2790).
+- `reveal diff` with a git side naming a ref or path that is not there exits 2 with `Cannot resolve ref: feature` or `Path not found in main: PATH`, as `reveal git FILE@REF` answers it; it exited 1 in 0.135.0 (3 since) with `Git error: 'feature'` or `Failed to resolve git:// adapter URI: ...` (BACK-2824).
 
 #### Python API
 

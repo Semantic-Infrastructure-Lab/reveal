@@ -1434,9 +1434,10 @@ git rev-parse HEAD~1
 
 ---
 
-#### Error: "Git error: 'nosuchref'"
+#### Error: "Cannot resolve ref: nosuchref"
 
-Printed as `Error (reveal diff): Git error: '<ref>'` (exit 1).
+Printed as `Error (reveal diff): Cannot resolve ref: <ref>` (exit 2), as `reveal git FILE@REF` prints it.
+A path that is not in the tree at that ref prints `Path not found in <ref>: <path>` (exit 2).
 
 **Meaning**: Git reference doesn't exist (branch, commit, tag)
 
@@ -1457,7 +1458,7 @@ git log --oneline -10
 #### Error: "Element 'X' not found"
 
 Printed as `Error (reveal diff): Element 'X' not found` followed by
-`Available elements: UserModel.save, handle_request, ...` (exit 1).
+`Available elements: UserModel.save, handle_request, ...` (exit 2).
 
 **Meaning**: The element exists on neither side (one side only is an added/removed verdict, not an error)
 
@@ -1855,7 +1856,7 @@ A: Yes: `reveal diff git://main/. git://feature/.`
 
 ---
 
-**Q: Why does Git comparison fail with "Git error: '<ref>'"?**
+**Q: Why does Git comparison fail with "Cannot resolve ref: <ref>"?**
 
 A: Git reference doesn't exist. Verify with `git branch -a` or `git tag`.
 

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Dict, Any, Optional, Tuple, cast
 
 from ...diff.structure_diff import element_categories
+from ...errors import MissingResourceError, RequestValidationError
 from ...registry import get_analyzer
 from ...utils.invocation_log import json_answer_running
 from ...utils.lines import normalize_newlines
@@ -37,28 +38,21 @@ def _open_repo():
 
 
 def _resolve_commit(repo, git_ref: str):
-    """Resolve a git ref string (HEAD, main, HEAD~1, ...) to a pygit2.Commit."""
-    import pygit2
-
-    try:
-        obj = repo.revparse_single(git_ref)
-        while hasattr(obj, 'peel') and not isinstance(obj, pygit2.Commit):
-            obj = obj.peel(pygit2.Commit)
-        if not isinstance(obj, pygit2.Commit):
-            raise ValueError(f"Cannot resolve ref to commit: {git_ref}")
-        return obj
-    except (KeyError, pygit2.GitError) as e:
-        raise ValueError(f"Git error: {e}") from e
+    """The commit ``git_ref`` names (HEAD, main, HEAD~1, a tag), through git://'s one ref lookup: a ref that names
+    nothing is MissingResourceError, exit 2, as ``reveal git FILE@REF`` answers it. diff's own resolver answered
+    "Git error: 'feature'", exit 3 (BACK-2824)."""
+    from ..git.commits import resolve_commit
+    return resolve_commit(repo, git_ref)
 
 
 def _tree_entry_is_directory(commit, git_ref: str, path: str) -> bool:
-    """Return True if path is a directory (or the tree root) at commit."""
+    """Return True if path is a directory (or the tree root) at commit; a path not there is an invalid resource."""
     if path in ('', '.'):
         return True
     try:
         entry = commit.tree[path]
     except KeyError:
-        raise ValueError(f"Path not found in {git_ref}: {path}")
+        raise MissingResourceError(f"Path not found in {git_ref}: {path}")
     return entry.type_str == 'tree'
 
 
@@ -67,7 +61,7 @@ def _read_blob_text(repo, commit, path: str) -> str:
     try:
         entry = commit.tree[path]
     except KeyError as e:
-        raise ValueError(f"File not found in git: {path}") from e
+        raise MissingResourceError(f"File not found in git: {path}") from e
     if entry.type_str != 'blob':
         raise ValueError(f"Path is not a file: {path}")
     blob = repo[entry.id]
@@ -215,6 +209,9 @@ def resolve_git_adapter(resource: str) -> Dict[str, Any]:
         # For repository/ref views, return as-is
         return git_result
 
+    except RequestValidationError:
+        # An unknown ref or a path not at the ref is the request's fault, exit 2, as git:// says it (BACK-2824).
+        raise
     except Exception as e:  # boundary-ok: broad-except -- re-raised at once as the documented ValueError with the cause chained; the body runs GitAdapter and an arbitrary analyzer, and callers (diff resolution) report a ValueError as the failed comparison
         raise ValueError(f"Failed to resolve git:// adapter URI: {e}") from e
 
@@ -287,7 +284,7 @@ def _ls_tree_files(git_ref: str, dir_path: str) -> list:
         try:
             entry = commit.tree[dir_path]
         except KeyError:
-            raise ValueError(f"Directory not found in {git_ref}: {dir_path}")
+            raise MissingResourceError(f"Directory not found in {git_ref}: {dir_path}")
         if entry.type_str != 'tree':
             raise ValueError(f"Path is not a directory: {dir_path}")
         tree = repo[entry.id]
