@@ -1,6 +1,7 @@
 """General URI resolution and utilities for diff adapter."""
 
 import inspect
+import posixpath
 from pathlib import Path
 from typing import Dict, Any, Optional, Iterator, cast
 
@@ -319,6 +320,37 @@ def read_source_text(uri: str) -> Optional[str]:
             return Path(resource).read_text(encoding='utf-8', errors='replace')
         except OSError:
             return None
+    return None
+
+
+def element_source_uri(uri: str, structure: Dict[str, Any], element: Dict[str, Any]) -> Optional[str]:
+    """The URI of the one file that holds ``element`` of the side ``uri`` resolved to ``structure``.
+
+    A file side is ``uri`` itself. A directory side (a plain directory, a ``git://REF/dir`` tree) has
+    no text of its own: each element records the file it came from, relative to the directory, and
+    a method its class's file. Reading the directory URI instead answered every directory pair
+    "unchanged; body not compared" although the bodies differed (BACK-2823). None where a directory
+    element names no file.
+    """
+    kind = structure.get('type')
+    if kind not in ('directory', 'git_directory'):
+        return uri
+    rel = _element_file(structure, element)
+    if not rel:
+        return None
+    if kind == 'directory':
+        return str(Path(structure['path']) / rel)
+    path = posixpath.normpath(posixpath.join(structure.get('path') or '', rel))
+    return f"git://{path}@{structure['ref']}"
+
+
+def _element_file(structure: Dict[str, Any], element: Dict[str, Any]) -> Optional[str]:
+    """The directory-relative file an element of a directory side came from; a method's is its class's."""
+    if element.get('file'):
+        return cast(str, element['file'])
+    for cls in structure.get('classes', []):
+        if any(method is element for method in cls.get('methods', [])):
+            return cast(Optional[str], cls.get('file'))
     return None
 
 

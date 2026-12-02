@@ -8,7 +8,7 @@ from reveal.utils.path_utils import failure_records, hidden_entries_warning
 
 from .parsing import parse_diff_uris, split_trailing_element
 from .resolution import (resolve_uri, extract_metadata, find_element, element_names,
-                         read_element_source, read_source_text)
+                         element_source_uri, read_element_source, read_source_text)
 from .help import PARAM_SPECS, RESOURCE_SPEC, get_schema as _get_schema, get_help as _get_help
 from ..base import ResourceAdapter, register_adapter, register_renderer
 from .renderer import DiffRenderer
@@ -321,7 +321,7 @@ class DiffAdapter(ResourceAdapter):
 
         result = compute_element_diff(left_elem, right_elem, element_name)
         if left_elem is not None and right_elem is not None:
-            self._compare_bodies(result, left_elem, right_elem)
+            self._compare_bodies(result, (left_struct, left_elem), (right_struct, right_elem))
         return result
 
     def list_elements(self) -> list:
@@ -330,18 +330,22 @@ class DiffAdapter(ResourceAdapter):
         right = element_names(resolve_uri(self.right_uri))
         return list(dict.fromkeys(left + right))
 
-    def _compare_bodies(self, result: Dict[str, Any], left_elem: Dict[str, Any],
-                        right_elem: Dict[str, Any]) -> None:
+    def _compare_bodies(self, result: Dict[str, Any], left: Tuple[Dict[str, Any], Dict[str, Any]],
+                        right: Tuple[Dict[str, Any], Dict[str, Any]]) -> None:
         """Fold a source-text comparison into a both-sides-present element diff.
 
-        Structural fields (signature, line count, complexity) miss body-only
-        edits such as ``return 1`` -> ``return 10``. When both sources are
-        readable and differ, the element is MODIFIED with a ``body`` change;
-        when either is unreadable an "unchanged" verdict says so instead of
-        claiming the elements are identical.
+        ``left`` and ``right`` are each side's (structure, element). Structural fields
+        (signature, line count, complexity) miss body-only edits such as ``return 1`` ->
+        ``return 10``. When both sources are readable and differ, the element is MODIFIED
+        with a ``body`` change; when either is unreadable an "unchanged" verdict says so
+        instead of claiming the elements are identical. A directory side's body is read
+        from the file the element came from (BACK-2823).
         """
-        old = read_element_source(self.left_uri, left_elem)
-        new = read_element_source(self.right_uri, right_elem)
+        (left_struct, left_elem), (right_struct, right_elem) = left, right
+        left_uri = element_source_uri(self.left_uri, left_struct, left_elem)
+        right_uri = element_source_uri(self.right_uri, right_struct, right_elem)
+        old = read_element_source(left_uri, left_elem) if left_uri else None
+        new = read_element_source(right_uri, right_elem) if right_uri else None
         if old is None or new is None:
             if result['change'] == 'unchanged':
                 result['message'] = (f"Element '{result['name']}': signature and shape "
