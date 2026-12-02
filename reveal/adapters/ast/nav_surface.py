@@ -10,8 +10,6 @@ from .surface_matrix import UNPARSED_KEY
 
 # network/db/sdk imports are rule-driven (surface_rules_imports.py, BACK-1334 c).
 
-_WRITE_MODES: frozenset = frozenset({'w', 'wb', 'a', 'ab', 'x', 'xb'})
-
 # BACK-1338: a `.write` target longer than this is an expression (the data
 # being written), not a path; cap it so one entry cannot be a whole call tree.
 _MAX_TARGET_LEN = 60
@@ -78,7 +76,8 @@ def _scan_tree(
             # ast.Call — _process_call's dispatch never sees it.
             _process_subscript(node, file_path, surfaces)
 
-    handles.resolve()
+    not_files = handles.resolve()
+    surfaces['fs'] = [row for row in surfaces['fs'] if id(row) not in not_files]
     apply_ast_rules(surfaces, tree, file_path, source)
     return surfaces
 
@@ -502,7 +501,29 @@ def _fs_write_target(func_str: str, node: ast.Call, delegating_writes: set,
     """What a filesystem write writes to, or None when `node` is not one."""
     if _is_fs_write(func_str, node):
         return None if id(node) in delegating_writes else _written_path(node) or '?'
-    return _shutil_destination(func_str, node, aliases)
+    made = _directory_made(func_str, node, aliases)
+    return made if made is not None else _shutil_destination(func_str, node, aliases)
+
+
+# BACK-2266: creating a directory is a write, as Go's Mkdir and Ruby's mkdir_p are. A `.mkdir`
+# method counts only in pathlib's shape (no path argument): `sftp.mkdir(path)` makes a remote one.
+_OS_MAKERS: frozenset = frozenset({'os.mkdir', 'os.makedirs'})
+_PATHLIB_MKDIR_KEYWORDS: frozenset = frozenset({'mode', 'parents', 'exist_ok'})
+
+
+def _directory_made(func_str: str, node: ast.Call, aliases: Dict[str, str]) -> Optional[str]:
+    if _resolved_name(func_str, aliases) in _OS_MAKERS:
+        if node.args:
+            return _arg_text(node.args[0])
+        return _extract_kwarg(node, 'name') or _extract_kwarg(node, 'path') or '?'
+    func = node.func
+    if not (isinstance(func, ast.Attribute) and func.attr == 'mkdir'):
+        return None
+    if any(not (isinstance(a, ast.Constant) and isinstance(a.value, int)) for a in node.args):
+        return None
+    if any(kw.arg not in _PATHLIB_MKDIR_KEYWORDS for kw in node.keywords):
+        return None
+    return _receiver_path(func.value)
 
 
 # BACK-1697: pathlib's writers are methods of the path they write, so the target is the
@@ -567,6 +588,26 @@ _PATH_OPENERS: frozenset = frozenset({
 _TEMP_OPENERS: frozenset = frozenset({
     'tempfile.NamedTemporaryFile', 'tempfile.TemporaryFile', 'tempfile.SpooledTemporaryFile',
 })
+# BACK-2290: objects with a `.write` that never reaches the filesystem -- memory buffers and
+# network streams -- by the constructor or annotation the handle is bound from.
+_NON_FILE_HANDLES: frozenset = frozenset({
+    'io.BytesIO', 'io.StringIO', 'socket.socket', 'telnetlib.Telnet',
+    'aiohttp.web.FileResponse', 'aiohttp.web.Response', 'aiohttp.web.StreamResponse',
+    'aiohttp.web.WebSocketResponse',
+})
+
+
+def _is_non_file(expr: Optional[ast.expr], aliases: Dict[str, str]) -> bool:
+    """`expr` constructs (or, as an annotation, names) one of _NON_FILE_HANDLES."""
+    if isinstance(expr, ast.Await):
+        expr = expr.value
+    if isinstance(expr, ast.Call):
+        expr = expr.func
+    if not isinstance(expr, (ast.Name, ast.Attribute)):
+        return False
+    return _resolved_name(_unparse_expr(expr), aliases) in _NON_FILE_HANDLES
+
+
 _SCOPE_NODES: tuple = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
 _TRACED_KINDS: frozenset = frozenset({
     ast.arg, *_SCOPE_NODES, ast.With, ast.AsyncWith, ast.Assign, ast.AnnAssign,
@@ -601,9 +642,14 @@ def _pathlib_write_mode(call: ast.Call) -> bool:
     for kw in call.keywords:
         if mode is None and kw.arg == 'mode':
             mode = kw.value
-    if not (isinstance(mode, ast.Constant) and isinstance(mode.value, str) and mode.value):
+    return isinstance(mode, ast.Constant) and _is_write_mode(mode.value)
+
+
+def _is_write_mode(mode: Any) -> bool:
+    """A literal mode string that writes: 'w', 'wt', 'ab', 'r+'."""
+    if not (isinstance(mode, str) and mode and set(mode) <= _MODE_CHARS):
         return False
-    return set(mode.value) <= _MODE_CHARS and bool(set(mode.value) & set('wax+'))
+    return bool(set(mode) & set('wax+'))
 
 
 def _start(node: ast.AST) -> _Pos:
@@ -633,6 +679,7 @@ class _HandleTrace:
         # id() of the Name an opening call binds -> its target, plus the with-body's span.
         self._with_binders: Dict[int, Tuple[str, _Pos, _Pos]] = {}
         self._assign_binders: Dict[int, str] = {}
+        self._non_files: set = set()     # id() of a binder of a memory or network object
         self._writes: List[Tuple[Dict[str, Any], str, _Pos]] = []
 
     def visit(self, node: ast.AST) -> None:
@@ -649,6 +696,8 @@ class _HandleTrace:
             self._bindings.append((node.id, _start(node), id(node)))
         elif isinstance(node, ast.arg):
             self._bindings.append((node.arg, _start(node), id(node)))
+            if _is_non_file(node.annotation, self._aliases):
+                self._non_files.add(id(node))
         elif isinstance(node, _SCOPE_NODES):
             self._scopes.append((_start(node), _end(node)))
         elif isinstance(node, (ast.With, ast.AsyncWith)):
@@ -664,6 +713,8 @@ class _HandleTrace:
         body = (_start(node.body[0]), _end(node))
         for item in node.items:
             if isinstance(item.optional_vars, ast.Name):
+                if _is_non_file(item.context_expr, self._aliases):
+                    self._non_files.add(id(item.optional_vars))
                 origin = _handle_origin(item.context_expr, self._aliases)
                 if origin is not None:
                     self._with_binders[id(item.optional_vars)] = (origin, *body)
@@ -671,6 +722,8 @@ class _HandleTrace:
     def _note_assign(self, node: Any) -> None:
         targets = node.targets if isinstance(node, ast.Assign) else [node.target]
         if len(targets) == 1 and isinstance(targets[0], ast.Name):
+            if _is_non_file(node.value, self._aliases):
+                self._non_files.add(id(targets[0]))
             origin = _handle_origin(node.value, self._aliases)
             if origin is not None:
                 self._assign_binders[id(targets[0])] = origin
@@ -681,9 +734,12 @@ class _HandleTrace:
                 and isinstance(func.value, ast.Name)):
             self._writes.append((row, func.value.id, _start(node)))
 
-    def resolve(self) -> None:
+    def resolve(self) -> set:
+        """Name each write's file; return id() of the rows whose every binding in scope is a
+        memory or network object, which are no filesystem write."""
+        not_files: set = set()
         if not self._writes:
-            return
+            return not_files
         for node in self._nodes:
             self._index(node)
         names = {name for _, name, _ in self._writes}
@@ -692,9 +748,14 @@ class _HandleTrace:
             if name in names:
                 by_scope.setdefault((self._scope_of(pos), name), []).append((pos, node_id))
         for row, name, pos in self._writes:
-            origin = self._origin(by_scope.get((self._scope_of(pos), name), []), pos)
+            bindings = by_scope.get((self._scope_of(pos), name), [])
+            if bindings and all(node_id in self._non_files for _, node_id in bindings):
+                not_files.add(id(row))
+                continue
+            origin = self._origin(bindings, pos)
             if origin is not None:
                 row['target'] = _truncate(origin)
+        return not_files
 
     def _scope_of(self, pos: _Pos) -> Optional[_Pos]:
         """Start of the innermost function, lambda or class holding `pos`; None for the module."""
@@ -715,7 +776,7 @@ class _HandleTrace:
 
 def _is_fs_write(func_str: str, node: ast.Call) -> bool:
     if func_str == 'open':
-        return _get_open_mode(node) in _WRITE_MODES
+        return _is_write_mode(_get_open_mode(node))
     tail = func_str.split('.')[-1]
     if tail not in ('write_text', 'write_bytes', 'write', 'writelines') or len(func_str) <= len(tail):
         return False

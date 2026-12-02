@@ -31,10 +31,12 @@ RULES = (
          'package main\nimport "io/ioutil"\nfunc f() { ioutil.WriteFile("a", nil, 0644) }\n'),
 
     # ── Java ────────────────────────────────────────────────────────────────
-    _row('java', Call(receiver='Files', name=('write', 'newBufferedWriter')), 'Files.{name}',
+    _row('java', Call(receiver='Files', namespace='java.nio.file', name=('write', 'newBufferedWriter')),
+         'Files.{name}',
          'class A { void f() throws Exception { Files.write(p, b); } }\n',
          ('class A { void f() throws Exception { Files.readAllBytes(p); other.write(b); } }\n',)),
-    _row('java', New(type=('FileWriter', 'FileOutputStream', 'PrintWriter')), 'new {type}()',
+    _row('java', New(type=('FileWriter', 'FileOutputStream', 'PrintWriter'), namespace='java.io'),
+         'new {type}()',
          'class A { void f() throws Exception { new FileWriter("a"); } }\n',
          ('class A { void f() { new StringWriter(); } }\n',)),
 
@@ -42,7 +44,7 @@ RULES = (
     # PrintWriter is left out (unlike Java): `PrintWriter(System.out)` is a common non-file use.
     _row('kotlin', Call(receiver='', name=('FileWriter', 'FileOutputStream')), '{name}()',
          'fun f() {\n  FileWriter("a")\n}\n'),
-    _row('kotlin', Call(receiver='Files',
+    _row('kotlin', Call(receiver='Files', namespace='java.nio.file',
                         name=('write', 'writeString', 'newBufferedWriter', 'newOutputStream')),
          'Files.{name}',
          'fun f() {\n  Files.write(p, b)\n}\n',

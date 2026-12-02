@@ -61,7 +61,7 @@ RULES = (
          )),
 
     # ── Java ────────────────────────────────────────────────────────────────
-    Rule(_C, 'java', New(type='ProcessBuilder'), 'new {type}()',
+    Rule(_C, 'java', New(type='ProcessBuilder', namespace='java.lang'), 'new {type}()',
          example='class A { void f() throws Exception { new ProcessBuilder("ls").start(); } }\n'),
     Rule(_C, 'java', Call(qualified=_KOTLIN_JAVA_RUNTIME), 'Runtime.exec',
          example='class A { void f() throws Exception { Runtime.getRuntime().exec("ls"); } }\n',

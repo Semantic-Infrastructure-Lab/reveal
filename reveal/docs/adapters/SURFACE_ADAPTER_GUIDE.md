@@ -267,14 +267,18 @@ non-HTTP category requests without `--tests exclude` do not adopt the policy.
   (C#), `fs::write`/`File::create` (Rust), `File.write`/`FileUtils.mkdir_p` (Ruby),
   `FileManager.default.createFile` (Swift). Swift's `data.write(to:)` is not detected. Those
   languages share one rule table (`reveal/adapters/ast/surface_rules_fs.py`); Python,
-  TypeScript/JavaScript, PHP and C++ detect it in their own scanners. Python reports
-  `open(path, 'w')`, `Path.write_text`/`write_bytes`, a handle's `.write`/`.writelines` and
+  TypeScript/JavaScript, PHP and C++ detect it in their own scanners. PHP's `fopen` counts with
+  a literal writing mode, whatever expression names the file. Python reports `open` in any writing
+  mode (`'wt'`, `'r+'`), `os.mkdir`/`os.makedirs`, a pathlib-shaped `.mkdir()` (no path argument),
+  `Path.write_text`/`write_bytes`, a handle's `.write`/`.writelines` and
   `shutil.copy`/`copy2`/`copyfile`/`copytree`/`move`; `target` is the path written (the
   destination for shutil). A handle's `.write` reports the path its `with open(PATH) as f`,
   `f = open(PATH)` or `with p.open('w') as f` opened in the same function
   (`tempfile.NamedTemporaryFile(...)` for a temporary file); when the handle cannot be traced (a
   parameter, `self.fh`, a name bound more than once) `target` is the handle expression, never
-  the data written.
+  the data written. A handle bound only to a memory buffer or a network object (`io.BytesIO`,
+  `socket.socket`, `telnetlib.Telnet`, an `aiohttp.web` response, by constructor or annotation)
+  is not a file write; any other `.write` receiver counts.
 - `env` covers reads with a string-literal key, matched by call shape: `os.Getenv`/`os.LookupEnv`
   (Go), `System.getenv` (Java/Kotlin), `Environment.GetEnvironmentVariable` (C#),
   `env::var`/`env::var_os` (Rust). For these five a key held in a variable or built by
@@ -288,8 +292,10 @@ non-HTTP category requests without `--tests exclude` do not adopt the policy.
   allowlist of objects: a local named `env` is not the environment), Swift's `getenv("X")` and
   `ProcessInfo.processInfo.environment["X"]`.
 - C# `File`, `Process`, `Environment` and the writer and socket types match with or without their
-  BCL namespace (`System.IO.File.WriteAllText`, `global::System.Environment...`); the same name
-  under another qualifier is another type.
+  BCL namespace (`System.IO.File.WriteAllText`, `global::System.Environment...`), as do Java's
+  `System.getenv`, `Files`, writer types and `ProcessBuilder` and Kotlin's `System.getenv` and
+  `Files` with their package (`java.lang.System.getenv`); the same name under another qualifier
+  is another type.
 - Names that the language does not distinguish by case match without it: PHP function and
   class names (`CURL_INIT()`, `new pdo()`) are found in any case; every other language stays exact.
 - C++ reads a call after a bare macro line (`CLEAN_PIPES` then `execvp(..);`, which tree-sitter parses

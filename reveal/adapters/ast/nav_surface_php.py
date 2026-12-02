@@ -193,7 +193,19 @@ def _process_scoped_call(node: Any, file_path: str, content_bytes: bytes,
     })
 
 
-def _record_builtin_call(fname: str, strings: List[str], node: Any, file_path: str,
+def _fopen_writes(values: List[Any], content_bytes: bytes) -> bool:
+    """`fopen($path, 'w')`: a writing mode, whatever expression names the file (BACK-2865).
+    A URL is network egress (a rule row) and a `php://` stream is no file."""
+    if len(values) < 2:
+        return False
+    mode = _literal_text(values[1], content_bytes)
+    if mode is None or not any(m in mode for m in 'wacx+'):
+        return False
+    path = _eval_string(values[0], content_bytes, None)[0]    # an unresolved part stays `{$x}`
+    return not path.startswith(('php://', *_URL_SCHEMES))
+
+
+def _record_builtin_call(fname: str, args: Any, content_bytes: bytes, node: Any, file_path: str,
                          surfaces: Dict[str, List[Dict[str, Any]]]) -> bool:
     """Classify a call to a PHP subprocess / file-write builtin (BACK-1090). True when
     recorded. Network and database builtins are rule rows."""
@@ -203,13 +215,8 @@ def _record_builtin_call(fname: str, strings: List[str], node: Any, file_path: s
         category, kind = 'subprocess', 'subprocess'
     elif lowered in _FS_WRITE_FUNCS:
         category, kind = 'fs', 'fs_write'
-    elif lowered == 'fopen':
-        # Only write/append/create modes are a write; a URL is network egress (a rule row).
-        if len(strings) >= 2 and any(m in strings[1] for m in 'wacx') \
-                and not strings[0].startswith(('php://', *_URL_SCHEMES)):
-            category, kind = 'fs', 'fs_write'
-        else:
-            return False
+    elif lowered == 'fopen' and _fopen_writes(_argument_values(args), content_bytes):
+        category, kind = 'fs', 'fs_write'
     else:
         return False
     _add_once(surfaces[category], {'type': kind, 'name': fname, 'file': file_path, 'line': line})
@@ -227,9 +234,9 @@ def _process_function_call(node: Any, file_path: str, content_bytes: bytes,
         return
     fname = _get_text(name_node, content_bytes).lstrip('\\')  # `\curl_init()` == `curl_init()`
     args = _arguments_child(node)
-    strings = _string_arg_texts(args, content_bytes) if args else []
-    if _record_builtin_call(fname, strings, node, file_path, surfaces):
+    if _record_builtin_call(fname, args, content_bytes, node, file_path, surfaces):
         return
+    strings = _string_arg_texts(args, content_bytes) if args else []
 
     if fname.lower() == 'getenv' and strings:
         surfaces['env'].append({
