@@ -638,6 +638,12 @@ def _render_adapter_schema_index(data: Dict[str, Any]) -> None:
     for name in data.get('available_adapters', []):
         print(f"  {name}")
     print()
+    retired = data.get('retired_adapters') or {}
+    if retired:
+        print(f"## {ADAPTER_GROUP_HEADINGS['retired']} (they answer with a note until 1.0)")
+        for name, replacement in retired.items():
+            print(f"  {name:<12} use {replacement}")
+        print()
     print("## Examples")
     print("  reveal help://schemas/ast")
     print("  reveal help://schemas/ssl")
@@ -906,11 +912,19 @@ def _render_adapter_schema_all(data: Dict[str, Any]) -> None:
     print()
     if thin:
         for scheme, entry in adapters.items():
+            if entry.get('retired'):
+                print(f"  {scheme:<12} retired: use {entry.get('replaced_by', '')}")
+                continue
             desc = entry.get('description', '')
             print(f"  {scheme:<12} {entry.get('uri_syntax', ''):<30} {desc}")
         print()
     else:
         for scheme, entry in adapters.items():
+            if entry.get('retired'):
+                print(f"## {scheme}:// (retired)")
+                print(f"  Use {entry.get('replaced_by', '')}")
+                print()
+                continue
             print(f"## {scheme}://")
             if entry.get('description'):
                 print(f"  {entry['description']}")

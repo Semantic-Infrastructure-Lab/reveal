@@ -576,7 +576,9 @@ class TestSchemasAggregateView(unittest.TestCase):
         menu lists must answer help://schemas/<scheme> without an error."""
         adapter = HelpAdapter()
         indexed = set(adapter.get_element('schemas/index')['adapters'])
-        menu = set(adapter.get_element('schemas')['available_adapters'])
+        page = adapter.get_element('schemas')
+        # The menu lists a retired scheme apart, with its replacement (BACK-2811): the two together are the index.
+        menu = set(page['available_adapters']) | set(page['retired_adapters'])
         self.assertIn('help', indexed)
         self.assertEqual(indexed, menu)
         for scheme in sorted(indexed):

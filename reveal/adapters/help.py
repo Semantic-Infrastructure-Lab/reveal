@@ -1016,10 +1016,14 @@ class HelpAdapter(ResourceAdapter):
         # straight into a "no schema available" error from its own menu (N1).
         # A navigational index, not a failure: its own success type with no
         # 'error' key, as BACK-998 did for help://examples (BACK-1059).
+        from ..cli.handlers.introspection import retired_schemes
         available, omitted = self._adapters_with_schema()
+        # A RETIREMENTS row is listed apart with its replacement, as --adapters and --discover list it (BACK-2811).
+        retired = retired_schemes()
         result: Dict[str, Any] = {
             'type': 'adapter_schema_index',
-            'available_adapters': available,
+            'available_adapters': [scheme for scheme in available if scheme not in retired],
+            'retired_adapters': {scheme: retired[scheme].replacement for scheme in available if scheme in retired},
             'usage': 'reveal help://schemas/<adapter>',
             'examples': [
                 'reveal help://schemas/ast',
@@ -2227,11 +2231,13 @@ class HelpAdapter(ResourceAdapter):
         payload = build_discover_payload(show_all=False)
         adapters = payload.get('adapters', {})
         if thin:
+            # A retired scheme keeps discover's retired/replaced_by marker, not only its retiring syntax (BACK-2811).
             adapters = {
                 scheme: {
                     'scheme': entry.get('scheme', scheme),
                     'uri_syntax': entry.get('uri_syntax', ''),
                     'description': entry.get('description', ''),
+                    **{key: entry[key] for key in ('retired', 'replaced_by') if key in entry},
                 }
                 for scheme, entry in adapters.items()
             }
