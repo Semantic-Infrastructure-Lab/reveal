@@ -8,7 +8,8 @@ from reveal.utils.path_utils import failure_records, hidden_entries_warning
 
 from .parsing import parse_diff_uris, split_trailing_element
 from .resolution import (resolve_uri, extract_metadata, find_element, element_names,
-                         element_source_uri, read_element_source, read_source_text)
+                         directory_file_uri, element_source_uri, is_directory_side, read_element_source,
+                         read_source_text)
 from .help import PARAM_SPECS, RESOURCE_SPEC, get_schema as _get_schema, get_help as _get_help
 from ..base import ResourceAdapter, register_adapter, register_renderer
 from .renderer import DiffRenderer
@@ -225,7 +226,7 @@ class DiffAdapter(ResourceAdapter):
             source=f"{self.left_uri} vs {self.right_uri}",
             source_type='runtime',
             contract_version=CONTRACT_VERSION,
-            warnings=(self._uncompared_warnings(diff_result)
+            warnings=(self._uncompared_warnings(diff_result, left_struct, right_struct)
                       + self._skipped_warnings(left_struct, right_struct)
                       + self._hidden_warnings(left_struct, right_struct)) or None,
             data={
@@ -236,12 +237,14 @@ class DiffAdapter(ResourceAdapter):
             }
         )
 
-    def _uncompared_warnings(self, diff_result: Dict[str, Any]) -> list:
+    def _uncompared_warnings(self, diff_result: Dict[str, Any], left_struct: Dict[str, Any],
+                             right_struct: Dict[str, Any]) -> list:
         """What the comparison could not see, so "no changes" is never a silent clean
-        (BACK-1732): categories whose items have no name to match, and a pair of
-        single files that differ although no compared element does (a Python
-        module-level constant is in no category; a body edit can stay under the
-        function thresholds)."""
+        (BACK-1732): categories whose items have no name to match, and files that differ
+        although no compared element does (a Python module-level constant is in no
+        category; a body edit can stay under the function thresholds): a pair of single
+        files, or each file two directory sides both analyzed with no reported change of
+        its own (BACK-2854)."""
         warnings = []
         if diff_result['not_compared']:
             warnings.append({
@@ -249,18 +252,43 @@ class DiffAdapter(ResourceAdapter):
                 'message': (f"Categories not compared: {', '.join(diff_result['not_compared'])} "
                             "(their items have no name to match); they differ between the sides"),
             })
-        if not any(any(counts.values()) for counts in diff_result['summary'].values()):
+        categories = ', '.join(diff_result['summary'])
+        reason = ("the change is outside every element (e.g. a module-level constant) or inside a body "
+                  "below the change thresholds. Compare the text to see it")
+        if is_directory_side(left_struct) and is_directory_side(right_struct):
+            differing = self._files_differing_unreported(diff_result, left_struct, right_struct)
+            if differing:
+                shown = ', '.join(differing[:5]) + (f" and {len(differing) - 5} more" if len(differing) > 5 else '')
+                warnings.append({
+                    'type': 'not_compared', 'field': 'source', 'files': differing,
+                    'message': (f"{len(differing)} file(s) differ between {self.left_uri} and {self.right_uri} "
+                                f"in nothing diff:// compares ({categories}): {shown}; {reason}"),
+                })
+        elif not any(any(counts.values()) for counts in diff_result['summary'].values()):
             left, right = read_source_text(self.left_uri), read_source_text(self.right_uri)
             if left is not None and right is not None and left != right:
                 warnings.append({
                     'type': 'not_compared', 'field': 'source',
                     'message': (f"{self.left_uri} and {self.right_uri} differ, but in nothing "
-                                f"diff:// compares ({', '.join(diff_result['summary'])}): the "
-                                "change is outside every element (e.g. a module-level constant) "
-                                "or inside a body below the change thresholds. Compare the text "
-                                "to see it"),
+                                f"diff:// compares ({categories}): {reason}"),
                 })
         return warnings
+
+    @staticmethod
+    def _files_differing_unreported(diff_result: Dict[str, Any], left_struct: Dict[str, Any],
+                                    right_struct: Dict[str, Any]) -> list:
+        """Files both directory sides analyzed whose text differs and that no reported change names."""
+        reported = {entry.get('file') for entries in diff_result['details'].values()
+                    for entry in entries if isinstance(entry, dict)}
+        differing = []
+        for rel in sorted(set(left_struct.get('files', ())) & set(right_struct.get('files', ()))):
+            if rel in reported:
+                continue
+            left = read_source_text(directory_file_uri(left_struct, rel))
+            right = read_source_text(directory_file_uri(right_struct, rel))
+            if left is not None and right is not None and left != right:
+                differing.append(rel)
+        return differing
 
     def _hidden_warnings(self, left_struct: Dict[str, Any], right_struct: Dict[str, Any]) -> list:
         """A directory side whose walk .gitignore/--exclude emptied compares as empty: its elements

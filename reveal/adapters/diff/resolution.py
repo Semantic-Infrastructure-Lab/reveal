@@ -149,6 +149,7 @@ def resolve_directory(dir_path: str) -> Dict[str, Any]:
     # Every element category any file has, not only functions/classes/imports (BACK-1732).
     aggregated: Dict[str, list] = {'functions': [], 'classes': [], 'imports': []}
     file_count = 0
+    files: list = []
     hidden = HiddenTally()
 
     for file_path in find_analyzable_files(directory, on_hidden=hidden):
@@ -156,6 +157,7 @@ def resolve_directory(dir_path: str) -> Dict[str, Any]:
         analyzer_class = get_analyzer(str(file_path), allow_fallback=False)
         if analyzer_class:
             file_count += 1
+            files.append(rel_path.as_posix())
             analyzer = analyzer_class(str(file_path))
             structure = analyzer.get_structure()
 
@@ -174,6 +176,9 @@ def resolve_directory(dir_path: str) -> Dict[str, Any]:
         'type': 'directory',
         'path': str(directory),
         'file_count': file_count,
+        # The files analyzed, directory-relative: a tuple, since every list-valued key is an element category.
+        # Their text is compared for what no element shows (BACK-2854).
+        'files': tuple(files),
         # What .gitignore/--exclude/REVEAL_IGNORE left out, by cause: a side they emptied compares as
         # empty, and the comparison says why (BACK-2848). A dict, so never an element category.
         'hidden_entries': dict(hidden),
@@ -332,13 +337,21 @@ def element_source_uri(uri: str, structure: Dict[str, Any], element: Dict[str, A
     "unchanged; body not compared" although the bodies differed (BACK-2823). None where a directory
     element names no file.
     """
-    kind = structure.get('type')
-    if kind not in ('directory', 'git_directory'):
+    if not is_directory_side(structure):
         return uri
     rel = _element_file(structure, element)
-    if not rel:
-        return None
-    if kind == 'directory':
+    return directory_file_uri(structure, rel) if rel else None
+
+
+def is_directory_side(structure: Dict[str, Any]) -> bool:
+    """A side resolved from a directory (a plain directory or a ``git://REF/dir`` tree): it has no text of its own."""
+    return structure.get('type') in ('directory', 'git_directory')
+
+
+def directory_file_uri(structure: Dict[str, Any], rel: str) -> str:
+    """The URI ``read_source_text`` reads for file ``rel`` (directory-relative) of a directory side: the path under a
+    plain directory, ``git://PATH@REF`` in a git tree."""
+    if structure.get('type') == 'directory':
         return str(Path(structure['path']) / rel)
     path = posixpath.normpath(posixpath.join(structure.get('path') or '', rel))
     return f"git://{path}@{structure['ref']}"
