@@ -777,6 +777,9 @@ def create_argument_parser(
         invocation = current_invocation()
         full_help = invocation is not None and invocation.typed('--help-all')
     parser = _ScopedErrorArgumentParser(
+        # Named, not taken from sys.argv[0]: under MCP reveal_run, python -m reveal or a wrapper the usage line and the
+        # error's "Full flag reference" said '-', 'reveal-mcp' or '__main__.py' (BACK-2828).
+        prog='reveal',
         description='Reveal: Explore code semantically - The simplest way to understand code',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=build_help_epilog(full=full_help),

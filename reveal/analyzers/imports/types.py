@@ -278,7 +278,7 @@ class ImportGraph:
         answers for the view. LAZY_INCLUDE is the graph itself.
         """
         if lazy not in LAZY_MODES:
-            raise ValueError(f'lazy must be one of {LAZY_MODES!r}, got {lazy!r}')
+            raise ValueError(f"lazy must be one of {', '.join(LAZY_MODES)}, got {lazy!r}")
         if lazy == LAZY_INCLUDE:
             return self
         views: Dict[str, 'ImportGraph'] = self.__dict__.setdefault('_edge_views', {})

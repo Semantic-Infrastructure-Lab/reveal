@@ -9,7 +9,7 @@ import pytest
 from conftest import _run_reveal_direct
 from test_declared_parity_back2053 import project  # noqa: F401  (the fixture)
 
-MESSAGE = "bucket must be one of ('week', 'month'), got 'day'"
+MESSAGE = "bucket must be one of week, month, got 'day'"
 
 
 @pytest.mark.parametrize('argv', [

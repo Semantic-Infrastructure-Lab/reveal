@@ -225,10 +225,10 @@ class TestPreservation:
         assert ranking(refused) == RANKING
 
     @pytest.mark.parametrize('controls,needle', [
-        ('lazy=bogus', "('include', 'exclude', 'only')"), ('lazy', 'valid string'),
-        ('tests=only', "('include', 'exclude')"), ('scope=bogus', "('root', 'path')"), ('scope', 'valid string'),
-        ('root', 'valid string'), ('rank=callers', "('fan-in',)"), ('rank', 'valid string'),
-        ('unused=banana', 'valid boolean'), ('format=yaml', "('text', 'json', 'dot')"),
+        ('lazy=bogus', "one of include, exclude, only,"), ('lazy', 'valid string'),
+        ('tests=only', "one of include, exclude,"), ('scope=bogus', "one of root, path,"), ('scope', 'valid string'),
+        ('root', 'valid string'), ('rank=callers', "one of fan-in,"), ('rank', 'valid string'),
+        ('unused=banana', 'valid boolean'), ('format=yaml', "one of text, json, dot,"),
     ])
     def test_invalid_request_values_reject_with_json(self, project, controls, needle):
         result, answer = cli_json(uri(project, f'rank=fan-in&{controls}' if 'rank' not in controls else controls))

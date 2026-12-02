@@ -252,7 +252,7 @@ def test_an_unknown_metrics_view_is_rejected(project, argv):
     declared noun (BACK-2146), so a bad value is a rejected request: exit 2, in both spellings."""
     result = run(*argv(project), '--format', 'json')
     assert result.returncode == 2, (result.returncode, result.stdout, result.stderr)
-    assert "view must be one of ('provenance', 'hotspots'), got 'everything'" in result.stderr  # BACK-2621
+    assert "view must be one of provenance, hotspots, got 'everything'" in result.stderr  # BACK-2621
     assert json.loads(result.stdout)['error']
 
 

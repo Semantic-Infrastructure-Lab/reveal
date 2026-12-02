@@ -3049,7 +3049,7 @@ class TestTimeline:
     def test_file_timeline_invalid_bucket_raises(self, git_repo_timeline):
         """An invalid bucket is an invalid request, refused when the declarations bind (BACK-2724), not at analysis."""
         from reveal.errors import RequestValidationError
-        with pytest.raises(RequestValidationError, match=r"bucket must be one of \('week', 'month'\), got 'year'"):
+        with pytest.raises(RequestValidationError, match=r"bucket must be one of week, month, got 'year'"):
             GitAdapter(path=str(git_repo_timeline), subpath='src/app.py', query={'type': 'history', 'bucket': 'year'})
 
     @pytest.mark.skipif(not PYGIT2_AVAILABLE, reason="pygit2 not available")

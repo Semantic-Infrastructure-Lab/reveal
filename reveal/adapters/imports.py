@@ -264,8 +264,8 @@ _SORT_FIELDS: Tuple[str, ...] = ('-fan-in',)
 
 def _sort_value(value: Any) -> str:
     if not isinstance(value, str) or value not in _SORT_FIELDS:
-        raise ParamValueError(f'sort must be one of {_SORT_FIELDS!r}, got {value!r}: the ranking orders files by '
-                              f'fan-in, most imported first (sort={_SORT_FIELDS[0]}; legacy rank=fan-in)')
+        raise ParamValueError(f"sort must be one of {', '.join(_SORT_FIELDS)}, got {value!r}: the ranking orders files "
+                              f'by fan-in, most imported first (--sort={_SORT_FIELDS[0]})')
     return value
 
 
@@ -273,11 +273,9 @@ def _rank_value(value: Any) -> Any:
     """``rank=fan-in`` is ``sort=-fan-in`` under its retired name (D5); a wrong value names the supported one."""
     legacy = {field.lstrip('-'): field for field in _SORT_FIELDS}
     if not isinstance(value, str):
-        raise ParamValueError(f'rank must be a valid string, got {value!r}: use sort={_SORT_FIELDS[0]} '
-                              f'(--sort={_SORT_FIELDS[0]})')
+        raise ParamValueError(f'rank must be a valid string, got {value!r}: use --sort={_SORT_FIELDS[0]}')
     if value not in legacy:
-        raise ParamValueError(f'rank must be one of {tuple(legacy)!r}, got {value!r}: use sort={_SORT_FIELDS[0]} '
-                              f'(--sort={_SORT_FIELDS[0]})')
+        raise ParamValueError(f"rank must be one of {', '.join(legacy)}, got {value!r}: use --sort={_SORT_FIELDS[0]}")
     return legacy[value]
 
 

@@ -629,7 +629,7 @@ class ParamSpec:
             self._check_bounds(value)
         if self.choices and value is not None and value not in self.choices \
                 and value not in self.retired_values:  # an absent optional choice; a retired value answers until the cut
-            raise ValueError(f'{self.name} must be one of {self.choices!r}, got {value!r}')
+            raise ValueError(f"{self.name} must be one of {', '.join(map(str, self.choices))}, got {value!r}")
         return value
 
     def _check_bounds(self, value: Any) -> None:
