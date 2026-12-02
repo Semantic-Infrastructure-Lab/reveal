@@ -304,7 +304,9 @@ def _dispatch_nav(analyzer, element: str, output_format: str, args, request=None
     if request.operation == 'scope' and _is_markdown(analyzer):
         _answer_nav(_nav_markdown_scope(analyzer, element, as_json), answer_consumer)
         return
-    _note_untested_tier(analyzer)
+    # Nor is a markdown --around: a plain line window (BACK-2844).
+    if not (request.operation == 'around' and _is_markdown(analyzer)):
+        _note_untested_tier(analyzer)
 
     # --scope and --around operate on a line reference, not a func node.
     if request.operation == 'scope':
