@@ -114,7 +114,7 @@ No comparative agent-effectiveness claim follows from that diagnostic coverage.
    `help://examples` now runs in CI; the ones that need a live host still skip until recorded
    host fixtures exist (BACK-1615). Generate help from declarations (BACK-1055), and fold
    the 17 discovery entry points into `--help`, `--agent-help` and `help://` topics before
-   the cut (BACK-2818). Consumers,
+   the cut (BACK-1055). Consumers,
    the MCP tools included, move to the new names before the cut (BACK-2071).
 
 **After 1.0.** 1.0 freezes names, exit codes and the JSON envelope. These follow it:
