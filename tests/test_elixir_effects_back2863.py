@@ -40,6 +40,10 @@ SOURCE = '''defmodule Shop do
 
   def rename(a), do: a
 
+  def napping(n) when Process.sleep(n) do
+    :ok
+  end
+
   def sleep(n) when n > 0 do
     :ok
   end
@@ -65,6 +69,10 @@ def _effects(module, element):
 
 def test_each_io_call_is_classified_and_nothing_else_is(module):
     assert _effects(module, 'process_order') == EXPECTED
+
+
+def test_a_call_in_a_guard_is_still_a_call(module):
+    assert [kind for _, kind in _effects(module, 'napping')] == ['sleep']
 
 
 def test_a_local_name_that_merely_sounds_like_io_is_not_an_effect(module):

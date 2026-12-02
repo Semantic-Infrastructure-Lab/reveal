@@ -11,10 +11,19 @@ DEF_KEYWORDS = frozenset({
 })
 
 
+def _is_guarded_head(node: Any, operator: Any, get_text: Callable) -> bool:
+    """`node` is the left side of `head when guard`."""
+    parts = _children(operator)
+    return (len(parts) >= 3 and get_text(parts[1]).strip() == 'when'
+            and _zero_arg(parts[0], 'start_byte') == _zero_arg(node, 'start_byte'))
+
+
 def _is_definition_head(node: Any, get_text: Callable) -> bool:
     """``rename(a)`` in ``def rename(a) do``, with or without a ``when`` guard."""
     parent = _zero_arg(node, 'parent')
     if parent is not None and _zero_arg(parent, 'kind') == 'binary_operator':
+        if not _is_guarded_head(node, parent, get_text):    # `is_binary(v)` in the guard is a call
+            return False
         parent = _zero_arg(parent, 'parent')
     if parent is None or _zero_arg(parent, 'kind') != 'arguments':
         return False

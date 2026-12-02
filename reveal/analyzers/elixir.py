@@ -14,7 +14,7 @@ from reveal.reveal_types import CONTRACT_VERSION
 
 from ..reveal_types import StructureItem
 from ..core import node_children as _children
-from ..core.callees.elixir import DEF_KEYWORDS
+from ..core.callees.elixir import DEF_KEYWORDS, calls_nothing
 from ..core.treesitter_compat import _zero_arg
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer, _one_line_signature
@@ -101,6 +101,13 @@ class ElixirAnalyzer(TreeSitterAnalyzer):
             seen.add(key)
             classes.append(self._build_class_dict(node=node, name=name, decorators=[]))
         return classes
+
+    def _get_callee_name(self, call_node) -> Optional[str]:
+        """A definition's head (``run(x)`` in ``def run(x)``) and a field read (``x.name``) are
+        ``call`` nodes that call nothing (BACK-2107)."""
+        if calls_nothing(call_node, self._get_node_text):
+            return None
+        return super()._get_callee_name(call_node)
 
     def _find_keyword_definitions(self, name: str) -> List[Any]:
         """The ``def``/``defmodule`` calls defining ``name``, in tree order: the one lookup the element read and

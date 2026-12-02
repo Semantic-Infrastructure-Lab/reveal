@@ -1134,10 +1134,10 @@ _UNTESTED: Dict[str, LanguageCapability] = {
             "repo names (`ReadRepo`), an application's own wrappers and subprocesses "
             "(`System.cmd`) are unclassified.",
             "`calls`/complexity walk the whole `def` call (signature + body), "
-            "so the def's own name and control-flow macros (case/if/cond/with) "
-            "appear in a function's `calls` list — inherent to Elixir's "
-            "fully call-shaped grammar; correct for complexity (they are real "
-            "branch points), mildly noisy for calls://.",
+            "so control-flow macros (case/if/cond/with) appear in a function's "
+            "`calls` list — inherent to Elixir's fully call-shaped grammar; "
+            "correct for complexity (they are real branch points), mildly noisy "
+            "for calls. A definition's own head and field reads are not listed.",
         ],
     ),
 }
