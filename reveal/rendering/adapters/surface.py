@@ -97,14 +97,19 @@ def _found_by(entry: Dict[str, Any]) -> str:
     return 'call' if entry.get('type') == 'call' else 'import'
 
 
+# Flags a row carries about how far to trust it, in the order its text line prints them.
+_ENTRY_MARKS = (
+    ('in_error_region', '  [parse-recovered]'),
+    ('declaration_shaped', '  [declaration-shaped: may be a variable]'),
+    ('computed_key', '  [computed key: variable name unknown]'),
+)
+
+
 def _entry(surface_type: str, entry: Dict[str, Any]) -> Optional[str]:
     file_path = entry.get('file', '')
     line = entry.get('line', '')
     loc = f"  {file_path}:{line}" if file_path else ''
-    if entry.get('in_error_region'):
-        loc += '  [parse-recovered]'
-    if entry.get('declaration_shaped'):
-        loc += '  [declaration-shaped: may be a variable]'
+    loc += ''.join(mark for flag, mark in _ENTRY_MARKS if entry.get(flag))
 
     name = entry.get('name', '?')
     if surface_type == 'cli':

@@ -145,13 +145,7 @@ def _process_call(
     if _is_env_access(func_str):
         key = _extract_first_arg(node)
         if key and not key.startswith('{'):
-            surfaces['env'].append({
-                'type': 'env_var',
-                'name': key,
-                'expr': func_str,
-                'file': file_path,
-                'line': node.lineno,
-            })
+            surfaces['env'].append(_env_row(key, node.args[0], func_str, file_path, node.lineno))
     elif (target := _fs_write_target(func_str, node, delegating_writes or set(), aliases or {})) is not None:
         row: Dict[str, Any] = {
             'type': 'fs_write',
@@ -481,6 +475,15 @@ def _is_env_access(func_str: str) -> bool:
     )
 
 
+def _env_row(name: str, key: ast.expr, expr: str, file_path: str, line: int) -> Dict[str, Any]:
+    """An env read site. A key that is not a literal is named by its source text and marked ``computed_key``:
+    that text is not the variable's name (BACK-2858)."""
+    row: Dict[str, Any] = {'type': 'env_var', 'name': name, 'expr': expr, 'file': file_path, 'line': line}
+    if not isinstance(key, ast.Constant):
+        row['computed_key'] = True
+    return row
+
+
 def _process_subscript(node: ast.Subscript, file_path: str, surfaces: Dict[str, List[Dict[str, Any]]]) -> None:
     # BACK-777: os.environ['X'] read or write — the subscript form is
     # structurally invisible to _process_call's ast.Call dispatch. A
@@ -491,13 +494,7 @@ def _process_subscript(node: ast.Subscript, file_path: str, surfaces: Dict[str, 
     key = _arg_text(node.slice)
     if key.startswith('{'):
         return
-    surfaces['env'].append({
-        'type': 'env_var',
-        'name': key,
-        'expr': f'{receiver}[...]',
-        'file': file_path,
-        'line': node.lineno,
-    })
+    surfaces['env'].append(_env_row(key, node.slice, f'{receiver}[...]', file_path, node.lineno))
 
 
 def _fs_write_target(func_str: str, node: ast.Call, delegating_writes: set,
