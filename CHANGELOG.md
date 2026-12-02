@@ -81,6 +81,7 @@ Read "Behavior changes" first. Every analysis noun is a subcommand whose options
 ### Fixed
 
 - An empty `XDG_DATA_HOME` or `XDG_CACHE_HOME` (`XDG_DATA_HOME=`) falls back to `~/.local/share` / `~/.cache`, as the XDG spec says; reveal wrote its one-time hint files into the current directory (BACK-2766).
+- `reveal DIR` lists an `.xlsx`/`.docx` with its size and type (`b.xlsx (4.7 KB, Excel Spreadsheet)`; JSON `size`, `language`) instead of a bare name and `"error": "KeyError: 'lines'"` (BACK-2783).
 - `calls --callers` reports two callers sharing a name in one file (Go's `NewCounterVec` and `Factory.NewCounterVec`, overloads) as two records, identified by file, name and `caller_def_line`; it merged them (BACK-2840).
 - Element reads include the comment block directly above the declaration (Go `//`, Rust `///` and `#[attributes]`, `/** */`, C# `///`, Python `#` and others), ending at a blank line; JSON `line_start` is the first comment line and `decl_line` the declaration (BACK-2836).
 - Function values read whole: `reveal f.ts g` on `const g = () => 2` printed `() => 2;` without the name, and class-field arrows, object members, `module.exports.x = function`, wrappers, `export`, `declare` and Lua `local f = function` lost their binding. `:N`, `@N` and `--scope` find them, and `--scope`/`--outline` list function expressions and closures (BACK-2837, BACK-2841, BACK-2842, BACK-2843).

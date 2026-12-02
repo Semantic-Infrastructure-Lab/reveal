@@ -77,11 +77,12 @@ def test_mcp_reveal_structure_answers_the_tree_and_says_what_it_lost(trees, name
 
 
 def test_sibling_an_analyzer_error_is_the_entrys_not_lost_evidence(trees):
-    """Only a file the tree could not read is lost: an office file whose metadata has no line count (the analyzer's
-    error, in the entry) leaves the listing complete, exit 0, as before."""
+    """Only a file the tree could not read is lost: an office file whose metadata has no line count leaves the listing
+    complete, exit 0, as before; its entry shows its size, not a KeyError (BACK-2783)."""
     (trees / 'd' / 'notzip.docx').write_text('notzip', encoding='utf-8')
     run = _run_reveal_direct('d', '--format', 'json')
     assert run.returncode == 0, run.stderr
     document = json.loads(run.stdout)
-    assert 'error' in next(e for e in document['entries'] if e['name'] == 'notzip.docx')
+    entry = next(e for e in document['entries'] if e['name'] == 'notzip.docx')
+    assert 'error' not in entry and entry['size'] == 6
     assert document['meta']['warnings'] == []

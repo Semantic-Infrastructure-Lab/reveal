@@ -606,20 +606,26 @@ def _file_entry_json(path: Path, fast: bool, failures: Optional[List[Tuple[str, 
     """Structured counterpart to _get_file_info."""
     entry: dict = {'name': path.name, 'type': 'file'}
     try:
-        if fast:
-            entry['size'] = os.stat(path).st_size
-            return entry
-        analyzer_class = get_analyzer(str(path))
-        if analyzer_class:
-            analyzer = analyzer_class(str(path))
-            meta = analyzer.get_metadata()
-            entry['lines'] = meta['lines']
-            entry['language'] = analyzer.type_name
-        else:
-            entry['size'] = os.stat(path).st_size
+        entry.update(_file_facts(path, fast))
     except Exception as e:  # boundary-ok: broad-except -- an analyzer is arbitrary per-language code; the tree entry carries the error text instead of lines or size
         entry['error'] = _record_failure(path, e, failures)
     return entry
+
+
+def _file_facts(path: Path, fast: bool) -> dict:
+    """What a tree entry says about a file: ``lines`` and ``language`` from its analyzer when the analyzer counts lines,
+    else ``size`` (and ``language`` when an analyzer reads it: an office file's metadata has no line count, BACK-2783);
+    ``size`` alone in fast mode or with no analyzer."""
+    if fast:
+        return {'size': os.stat(path).st_size}
+    analyzer_class = get_analyzer(str(path))
+    if not analyzer_class:
+        return {'size': os.stat(path).st_size}
+    analyzer = analyzer_class(str(path))
+    meta = analyzer.get_metadata()
+    if 'lines' in meta:
+        return {'lines': meta['lines'], 'language': analyzer.type_name}
+    return {'size': os.stat(path).st_size, 'language': analyzer.type_name}
 
 
 def _walk_directory_json(path: Path, depth: int = 3, fast: bool = False,
@@ -686,28 +692,10 @@ def _get_file_info(path: Path, fast: bool = False, failures: Optional[List[Tuple
         Formatted string like "app.py (247 lines, Python)" or "app.py (12.5 KB)"
     """
     try:
-        if fast:
-            # Fast mode: just show file size, no analyzer
-            stat = os.stat(path)
-            size = format_size(stat.st_size)
-            return f"{path.name} ({size})"
-
-        # Normal mode: Try to get analyzer for this file
-        analyzer_class = get_analyzer(str(path))
-
-        if analyzer_class:
-            # Use analyzer to get info
-            analyzer = analyzer_class(str(path))
-            meta = analyzer.get_metadata()
-            file_type = analyzer.type_name
-
-            return f"{path.name} ({meta['lines']} lines, {file_type})"
-        else:
-            # No analyzer - just show basic info
-            stat = os.stat(path)
-            size = format_size(stat.st_size)
-            return f"{path.name} ({size})"
-
+        facts = _file_facts(path, fast)
+        amount = f"{facts['lines']} lines" if 'lines' in facts else format_size(facts['size'])
+        language = facts.get('language')
+        return f"{path.name} ({amount}, {language})" if language else f"{path.name} ({amount})"
     except Exception as e:  # boundary-ok: broad-except -- an analyzer is arbitrary per-language code; the label falls back to the file name and the loss is recorded for the tree's warning
         _record_failure(path, e, failures)
         return path.name
