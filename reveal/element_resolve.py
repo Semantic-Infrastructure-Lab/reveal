@@ -149,13 +149,14 @@ def resolve_bare_name(analyzer, name: str,
 
 
 def _unnamed_kind_matches(analyzer, name: str) -> List[List[Any]]:
-    """The two last tiers: definitions whose node kind carries no name, so no
+    """The last tiers: definitions whose node kind carries no name, so no
     kind tier can see them. JS-family function values named by their parent
     (`const f = () => {}`, class-field arrows -- BACK-431/527) come first, then
     test-callback labels the outline lists (`describe(foo)`, Zig `test "x"` --
-    BACK-530/661). Hooks are optional, looked up by name on any analyzer."""
+    BACK-530/661), then definitions written as calls (Elixir `def` --
+    BACK-2747). Hooks are optional, looked up by name on any analyzer."""
     tiers = []
-    for hook in ('_find_named_function_values', '_find_named_test_callbacks'):
+    for hook in ('_find_named_function_values', '_find_named_test_callbacks', '_find_keyword_definitions'):
         find_all = getattr(analyzer, hook, None)
         tiers.append(list(find_all(name)) if find_all is not None else [])
     return tiers

@@ -104,6 +104,15 @@ class ElixirAnalyzer(TreeSitterAnalyzer):
             classes.append(self._build_class_dict(node=node, name=name, decorators=[]))
         return classes
 
+    def _find_keyword_definitions(self, name: str) -> List[Any]:
+        """The ``def``/``defmodule`` calls defining ``name``, in tree order: the one lookup the element read and
+        the element views (``element_resolve``, BACK-2747) share, since no node kind tier can see them."""
+        if not self.tree:
+            return []
+        keywords = _ELIXIR_DEF_KEYWORDS | _ELIXIR_MODULE_KEYWORDS
+        return [node for node in self._find_nodes_by_type('call')
+                if self._elixir_call_keyword(node) in keywords and self._elixir_definition_name(node) == name]
+
     def extract_element(self, element_type: str, name: str) -> Optional[Dict[str, Any]]:
         """Resolve ``reveal file.ex <name>`` to a def/defmodule call.
 
@@ -113,26 +122,20 @@ class ElixirAnalyzer(TreeSitterAnalyzer):
         just listed. Returns the first clause matching ``name`` (Elixir
         multi-clause defs share a name, like overloads in other languages).
         """
-        if self.tree:
-            for node in self._find_nodes_by_type('call'):
-                keyword = self._elixir_call_keyword(node)
-                if keyword not in _ELIXIR_DEF_KEYWORDS and keyword not in _ELIXIR_MODULE_KEYWORDS:
-                    continue
-                if self._elixir_definition_name(node) != name:
-                    continue
-                end_node = self._function_end_node(node)
-                source = (
-                    self._get_node_text(node) if end_node is node
-                    else self._get_text_span(
-                        _zero_arg(node, 'start_byte'), _zero_arg(end_node, 'end_byte')
-                    )
+        for node in self._find_keyword_definitions(name):
+            end_node = self._function_end_node(node)
+            source = (
+                self._get_node_text(node) if end_node is node
+                else self._get_text_span(
+                    _zero_arg(node, 'start_byte'), _zero_arg(end_node, 'end_byte')
                 )
-                return {
-                    'name': name,
-                    'line_start': _zero_arg(node, 'start_position').row + 1,
-                    'line_end': _zero_arg(end_node, 'end_position').row + 1,
-                    'source': source,
-                }
+            )
+            return {
+                'name': name,
+                'line_start': _zero_arg(node, 'start_position').row + 1,
+                'line_end': _zero_arg(end_node, 'end_position').row + 1,
+                'source': source,
+            }
         return super().extract_element(element_type, name)
 
     def _get_signature(self, node) -> str:
