@@ -40,7 +40,7 @@ def test_the_cli_notes_the_row_and_no_request_note(data, selector):
         run = _run_reveal_direct(*argv)
         assert run.returncode == 0, run.stderr
         assert f'note: {ROW.text}' in run.stderr.splitlines(), run.stderr
-        assert 'a json:// request' not in run.stderr, run.stderr
+        assert 'a json:// request' not in run.stderr and 'a json:// query string' not in run.stderr, run.stderr
         if '--format' in argv:
             assert json.loads(run.stdout) == LINES  # the bare legacy array, unchanged
         else:
@@ -59,8 +59,8 @@ def test_the_api_notes_the_row_and_never_teaches_a_where_term(data):
 
 
 @pytest.mark.parametrize('uri,replacement', [
-    ('json://d.json?gron', 'reveal json://d.json --view flatten'),
-    ('json://d.json?gron&detail=raw', 'reveal json://d.json --view flatten --detail raw'),
+    ('json://d.json?gron', 'reveal json d.json --view flatten'),  # a plain path: the subcommand (BACK-2734)
+    ('json://d.json?gron&detail=raw', 'reveal json d.json --view flatten --detail raw'),
 ])
 def test_a_translatable_flatten_request_keeps_its_request_note(data, uri, replacement):
     run = _run_reveal_direct(uri)

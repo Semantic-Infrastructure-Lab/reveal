@@ -237,8 +237,10 @@ def test_the_walk_policy_a_uri_splits_off_is_repeated_as_its_flag(project):  # n
 def test_a_control_that_gained_a_flag_renders_it():
     """git ?raw had no flag and so no canonical form (recommending the request without it recommended a different
     answer) until it became a legacy spelling of --detail raw (BACK-2616); calls ?format=dot until --format dot
-    (BACK-2722). The rule for a control no flag spells stays pinned by the next test (Claude's ?tail)."""
-    assert _render_uri('cli', 'git', 'proj/app.py', 'raw=true') == 'reveal git://proj/app.py --detail raw'
+    (BACK-2722). The rule for a control no flag spells stays pinned by the next test (Claude's ?tail). A plain path is
+    spelled with git's subcommand (BACK-2734); an @REF keeps the URI."""
+    assert _render_uri('cli', 'git', 'proj/app.py', 'raw=true') == 'reveal git proj/app.py --detail raw'
+    assert _render_uri('cli', 'git', 'proj/app.py@HEAD', 'raw=true') == 'reveal git://proj/app.py@HEAD --detail raw'
 
 
 def test_a_flag_another_declaration_binds_is_not_the_controls_flag():

@@ -51,7 +51,6 @@ INDEX). ``--write`` needs explicit paths. A DOC the extractor does not read is r
 """
 import argparse
 import json
-import os
 import re
 import shlex
 import sys
@@ -153,19 +152,10 @@ def _typed_presentation(words: Sequence[str]) -> bool:
 
 
 def plain_path(bound: Bound) -> bool:
-    """Whether the URI's resource is a plain path, from the noun's declarations (no per-noun table): its subcommand's
-    positional is a path (``RESOURCE_SPEC.name``; Claude's and Codex's is a ``resource``: sessions, a session id, a named
-    resource), the resource holds none of the address marks the noun declares (``RESOURCE_SPEC.address``: git's
-    ``app.py@main``), and the declared ``resource_path`` hook, the part a path preflight resolves, is the whole resource
-    (a JSON key path ``data.json/users``, Calls' ``path:name``). A noun need not walk the filesystem: git's paths name
-    files in a repository (``filesystem=False``) and are plain paths all the same."""
-    spec = bound.adapter.RESOURCE_SPEC
-    if spec.name != 'path' or any(mark in bound.resource for mark in spec.address):
-        return False
-    resolve = getattr(bound.adapter, 'resource_path', None)
-    if not callable(resolve) or not bound.resource:
-        return True
-    return Path(os.path.expanduser(resolve(bound.resource))) == Path(os.path.expanduser(bound.resource))
+    """Whether the URI's resource is a plain path: ``reveal.cli.routing.canonical.plain_path``, the rule the request
+    note's own renderer uses (BACK-2734), read from the noun's declarations."""
+    from reveal.cli.routing.canonical import plain_path as declared_plain_path
+    return declared_plain_path(bound.adapter, bound.resource)
 
 
 def retiring_words(bound: Bound) -> List[str]:
@@ -226,11 +216,13 @@ def render(uri: str, other_words: Sequence[str]) -> Tuple[str, str, bool]:
             pass
         fell_back = True
     rendered = render_uri_request('cli', bound.scheme, bound.resource, bound.params, **keywords)
+    # The note's renderer gives the subcommand itself for a plain path it reads back (BACK-2734): parse it as one.
+    subcommand = analysis_only or not shlex.split(rendered)[1].startswith(f'{bound.scheme}://')
     try:
-        _parses(bound, rendered, analysis_only, other_words)
+        _parses(bound, rendered, subcommand, other_words)
     except (RequestValidationError, SystemExit, ValueError) as exc:
         raise _Left(f'{DOES_NOT_PARSE}: {exc}') from None
-    return rendered, 'subcommand' if analysis_only else 'resource', fell_back
+    return rendered, 'subcommand' if subcommand else 'resource', fell_back
 
 
 class _Left(Exception):

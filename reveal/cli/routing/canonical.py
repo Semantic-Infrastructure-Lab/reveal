@@ -324,16 +324,53 @@ def render_request(form: str, noun: str, target: Optional[str], params: Mapping[
     return 'reveal ' + shlex.join(argv)
 
 
+def plain_path(adapter: Any, resource: str) -> bool:
+    """Whether a URI's *resource* is a plain path, from the noun's declarations (no per-noun table): its subcommand's
+    positional is a path (``RESOURCE_SPEC.name``; Claude's and Codex's is a ``resource``: sessions, a session id, a named
+    resource), the resource holds none of the address marks the noun declares (``RESOURCE_SPEC.address``: git's
+    ``app.py@main``), and the declared ``resource_path`` hook, the part a path preflight resolves, is the whole resource
+    (a JSON key path ``data.json/users``, Calls' ``path:name``). A noun need not walk the filesystem: git's paths name
+    files in a repository (``filesystem=False``) and are plain paths all the same (BACK-2726 form ruling, BACK-2734)."""
+    import os
+    from pathlib import Path
+    spec = getattr(adapter, 'RESOURCE_SPEC', None)
+    if spec is None or spec.name != 'path' or any(mark in resource for mark in spec.address):
+        return False
+    resolve = getattr(adapter, 'resource_path', None)
+    if not callable(resolve) or not resource:
+        return True
+    return Path(os.path.expanduser(resolve(resource))) == Path(os.path.expanduser(resource))
+
+
+def _subcommand_reads_back(parser: argparse.ArgumentParser, adapter: Any, resource: str, line: str) -> bool:
+    """Whether the noun parser reads the subcommand *line* back with *resource* as its target (the round trip a
+    subcommand recommendation must pass; argparse's own refusal text is not the caller's to see)."""
+    import contextlib
+    import io
+    from ...errors import RequestValidationError
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            args = parser.parse_args(shlex.split(line)[2:])
+    except (RequestValidationError, SystemExit, ValueError):
+        return False
+    return getattr(args, adapter.RESOURCE_SPEC.name, None) == (resource or None)
+
+
 def render_uri_request(form: str, scheme: str, resource: str, params: Mapping[str, Any], *,
                        parser: argparse.ArgumentParser, adapter: Any, walk_policy: Optional[bool] = None,
                        presentation: bool = True) -> str:
     """What a URI request is a retiring spelling of, in one transport's form (BACK-2716 step 3). An analysis-only
-    scheme names a path and selects an analysis: ``reveal NOUN TARGET --flags``. A resource keeps its address and takes
-    the flags: ``reveal git://app.py@main --limit 5``; on MCP that is ``reveal_run(["git://app.py@main", ...])`` and in
+    scheme names a path and selects an analysis: ``reveal NOUN TARGET --flags``. So does a resource scheme whose
+    resource is a plain path (``plain_path``) when the subcommand reads it back: ``json://data.json?schema`` is
+    ``reveal json data.json --view schema`` (D1, BACK-2734). A resource that names an address keeps it and takes the
+    flags: ``reveal git://app.py@main --limit 5``; on MCP that is ``reveal_run(["git://app.py@main", ...])`` and in
     Python ``api.query("git://app.py@main", limit=5)``. *walk_policy*, *presentation*: ``render_request``."""
+    keywords = dict(parser=parser, adapter=adapter, walk_policy=walk_policy, presentation=presentation)
     if getattr(adapter, 'ANALYSIS_ONLY', False):
-        return render_request(form, scheme, resource or None, params, parser=parser, adapter=adapter,
-                              walk_policy=walk_policy, presentation=presentation)
+        return render_request(form, scheme, resource or None, params, **keywords)
+    if plain_path(adapter, resource) and _subcommand_reads_back(
+            parser, adapter, resource, render_request('cli', scheme, resource or None, params, **keywords)):
+        return render_request(form, scheme, resource or None, params, **keywords)
     controls = canonical_controls(parser, adapter, params, walk_policy, scheme)
     uri = f'{scheme}://{resource}'
     if form == 'python':

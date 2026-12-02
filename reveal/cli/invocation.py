@@ -930,11 +930,12 @@ def _article(scheme: str) -> str:
     return 'an' if vowel else 'a'
 
 
-def request_note(scheme: str, replacement_for: Callable[[str], str]) -> Optional[Retirement]:
+def request_note(scheme: str, replacement_for: Callable[[str], str], *, query_only: bool = False) -> Optional[Retirement]:
     """The one note of a retiring URI request: *replacement_for(form)* is the executable canonical request rendered from
     the bound request in the running transport's own form. Keyed ``request:<scheme>`` so it is said once per scheme per
     invocation; at the ``error`` stage it raises like any retired spelling (exit 2, the same text). A request a router
-    built itself (``internal_request``) says nothing."""
+    built itself (``internal_request``) says nothing. *query_only*: the scheme names a resource and stays; only its
+    query string retires, and the note says so (``a git:// query string``, BACK-2734)."""
     if _INTERNAL.get():
         return None
     from .routing.canonical import UnrenderableRequest
@@ -943,7 +944,8 @@ def request_note(scheme: str, replacement_for: Callable[[str], str]) -> Optional
     except UnrenderableRequest:
         _say_covered_notes()  # no canonical form to recommend: each covered spelling says its own row
         return None
-    entry = Retirement(f'{_article(scheme)} {scheme}:// request', replacement, REQUEST_STAGE)
+    entry = Retirement(f'{_article(scheme)} {scheme}:// {"query string" if query_only else "request"}', replacement,
+                       REQUEST_STAGE)
     key = f'request:{scheme}'
     if entry.stage == 'error':
         raise RetiredSpellingError(key, entry)

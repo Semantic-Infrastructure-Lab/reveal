@@ -25,7 +25,7 @@ def tree(tmp_path):
 
 
 def _request_note(stderr):
-    notes = [line for line in stderr.splitlines() if re.search(r'\b(?:a|an) \w+:// request is deprecated', line)]
+    notes = [line for line in stderr.splitlines() if re.search(r'\b(?:a|an) \w+:// (?:request|query string) is deprecated', line)]
     return notes[0] if notes else None
 
 

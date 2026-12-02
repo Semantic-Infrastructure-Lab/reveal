@@ -1022,7 +1022,8 @@ def _note_uri_request(name: str, adapter, path: str, params, transport: str, spe
     parser = create_declared_parser(name)
     try:
         request_note(name, lambda form: render_uri_request(form, name, path, params, parser=parser, adapter=adapter,
-                                                           walk_policy=walk_policy, presentation=not _typed_presentation()))
+                                                           walk_policy=walk_policy, presentation=not _typed_presentation()),
+                     query_only=not getattr(adapter, 'ANALYSIS_ONLY', False))
     except ValueError:
         return  # a request that cannot render is invalid: binding says why, with the answer's own type (not this note)
 

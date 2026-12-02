@@ -283,7 +283,8 @@ def _note_uri_request(scheme: str, uri: str, overrides: Dict[str, Any]) -> None:
     parser = create_declared_parser(scheme)
     try:
         request_note(scheme, lambda form: render_uri_request(form, scheme, resource, params, parser=parser,
-                                                             adapter=adapter, walk_policy=walk_policy))
+                                                             adapter=adapter, walk_policy=walk_policy),
+                     query_only=not getattr(adapter, 'ANALYSIS_ONLY', False))
     except ValueError:
         return  # no canonical form (a control no flag spells, or one binding rejects): the answer says why, not this note
 
