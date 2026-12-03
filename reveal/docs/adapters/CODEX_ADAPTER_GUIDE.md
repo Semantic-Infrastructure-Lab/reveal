@@ -400,7 +400,9 @@ reveal codex://sessions/ --match authentication --since 2026-07-01
 UUID-scoped requests retain `meta.session_lookup`: source metadata/opening
 state, observed exact/prefix query rows, the selected UUID, bounded candidate
 suggestions and phased operation failures. Exact lookup still precedes prefix
-lookup; user-visible, non-archived threads retain the existing selection rules.
+lookup. A non-archived sub-agent thread reads by its id; a prefix matches
+sub-agent threads only when no user thread matches it. The session list shows
+user threads and counts the others (`hidden_subagent_threads`).
 Prefix suggestions stop at six observed rows and do not claim a total census.
 An interrupted one-row prefix result cannot establish uniqueness. Acquired rows
 survive a close failure. Requests refresh this evidence on each lookup.

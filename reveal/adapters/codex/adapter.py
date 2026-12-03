@@ -708,7 +708,7 @@ class CodexAdapter(ResourceAdapter):
                 'Sessions stored in ~/.codex/sessions/ as per-session JSONL files',
                 'SQLite index at ~/.codex/state_5.sqlite — most queries start here',
                 'UUID prefix: a unique 7+ hex-char prefix identifies a session; an ambiguous one is an error listing the matches',
-                'Subagent sessions filtered out — only user-visible threads shown',
+                'The list shows user threads and counts sub-agent threads; read one by id: reveal codex UUID',
                 'Override paths: REVEAL_CODEX_HOME, REVEAL_CODEX_DB env vars',
                 'token_count events give per-request token deltas from the API',
             ],

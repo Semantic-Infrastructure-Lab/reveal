@@ -7,7 +7,9 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from ...utils.results import note_warning
 
 USER_FILTER = "(thread_source IS NULL OR thread_source = 'user') AND archived = 0"
-LOOKUP_RULE = 'Observed rows from exact UUID lookup (limit 1) then prefix lookup (limit 6); user-visible, non-archived threads only; bounded candidate suggestions are not an exhaustive session census'
+SUBAGENT_FILTER = "thread_source = 'subagent' AND archived = 0"
+READABLE_FILTER = f'(({USER_FILTER}) OR ({SUBAGENT_FILTER}))'
+LOOKUP_RULE = 'Observed rows from exact UUID lookup (limit 1) then prefix lookup (limit 6) over user threads, then over sub-agent threads only when no user thread matched; non-archived threads only; bounded candidate suggestions are not an exhaustive session census'
 
 
 def connect_readonly(path: Path, connector: Optional[Callable[..., sqlite3.Connection]] = None) -> sqlite3.Connection:
@@ -56,13 +58,19 @@ class SessionLookup:
         return rows
 
     def _select(self, conn):
-        exact = self._query(conn, 'exact', f'SELECT * FROM threads WHERE id = ? AND {USER_FILTER} LIMIT 1', self.identifier, 1)
+        exact = self._query(conn, 'exact', f'SELECT * FROM threads WHERE id = ? AND {READABLE_FILTER} LIMIT 1', self.identifier, 1)
         if exact:
             self.selected = exact[0]
         elif not self.failures and len(self.identifier) < 36:
-            rows = self._query(conn, 'prefix', f'SELECT * FROM threads WHERE id LIKE ? AND {USER_FILTER} ORDER BY id LIMIT 6', self.identifier + '%', 6)
+            self._select_prefix(conn)
+
+    def _select_prefix(self, conn):
+        for phase, threads in (('prefix', USER_FILTER), ('subagent_prefix', SUBAGENT_FILTER)):
+            rows = self._query(conn, phase, f'SELECT * FROM threads WHERE id LIKE ? AND {threads} ORDER BY id LIMIT 6', self.identifier + '%', 6)
             if len(rows) == 1 and not self.failures:
                 self.selected = rows[0]
+            if rows or self.failures:
+                return
 
     def find(self) -> Tuple[Optional[Dict[str, Any]], List[str]]:
         if not self._source_available():

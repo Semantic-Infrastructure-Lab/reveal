@@ -79,7 +79,8 @@ def list_sessions(db_path: Path) -> Dict[str, Any]:
             'approval_mode': d.get('approval_mode'),
         })
 
-    return acquisition.attach({**base, 'sessions': sessions, 'total': len(sessions)})
+    return acquisition.attach({**base, 'sessions': sessions, 'total': len(sessions),
+                               'hidden_subagent_threads': acquisition.hidden_subagents})
 
 
 def filter_sessions(db_path: Path, where: Sequence[str], since: str = '', until: str = '') -> Dict[str, Any]:

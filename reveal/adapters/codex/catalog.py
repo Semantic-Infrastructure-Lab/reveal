@@ -7,7 +7,7 @@ from typing import Any, Callable, Dict, List
 
 from ...utils.observations import count_observations, validate_observation_counts
 from ...utils.results import AnalysisCompleteness, FailureCause, note_warning, result_execution_facts
-from .lookup import USER_FILTER
+from .lookup import SUBAGENT_FILTER, USER_FILTER
 
 CATALOG_PATHS = frozenset(('', '.', 'sessions', 'sessions/'))
 CATALOG_COLUMNS = ('id, title, first_user_message, model, model_provider, reasoning_effort, '
@@ -19,6 +19,7 @@ class CatalogRead:
     def __init__(self, path: Path, connector: Callable[..., sqlite3.Connection], columns: str = CATALOG_COLUMNS):
         self.path, self.connector, self.columns = path, connector, columns
         self.rows: List[Dict[str, Any]] = []
+        self.hidden_subagents = 0
         self.proof: Dict[str, Any] = {
             'source': to_posix(path), 'source_present': None, 'opened': False,
             'query_complete': False, 'observed_rows': 0, 'failed_operations': 0,
@@ -46,6 +47,7 @@ class CatalogRead:
                 self.rows.append(dict(row))
                 self.proof['observed_rows'] += 1
             self.proof['query_complete'] = True
+            self.hidden_subagents = conn.execute(f'SELECT COUNT(*) FROM threads WHERE {SUBAGENT_FILTER}').fetchone()[0]
         except sqlite3.Error as exc:
             self.failure('query', exc)
 
