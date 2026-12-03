@@ -154,14 +154,17 @@ def answer_typed_request(noun: str, target: Optional[str], controls: Mapping[str
     # The format words come before '--', which ends the options, so a target that starts with '-' stays the target.
     argv = [noun, *words, '--format=json', *([] if target is None else ['--', os.fspath(target)])]
     invocation = Invocation.parse(['reveal', *argv])
-    answers: list = []
+    documents: List[Dict[str, Any]] = []
 
     def consume(answer: Any) -> None:
         # emit's exits, without exiting: a failure stops the dispatch before complete(args), as sys.exit does.
         facts = answer.execution_facts
         if facts is not None and execution_failed(facts):
             raise _failure(answer, facts)
-        answers.append(answer)
+        # The document is read where the CLI prints it, inside the dispatch: the flag ledger's unused-input facts reach
+        # its meta.warnings and the ledger prints no stderr note (BACK-2742, as answer_path_read).
+        note_incomplete(answer.result, facts)
+        documents.append(json_answer(answer.result))
 
     with invocation_scope(invocation, retirements_to_stderr=False, form='python'):
         retirement_note(f'subcommand:{noun}')  # a retired noun notes as its subcommand does (main._prepare)
@@ -169,12 +172,9 @@ def answer_typed_request(noun: str, target: Optional[str], controls: Mapping[str
         record_typed_spellings(parser, invocation.command_argv)
         answer_is_json(True)  # diagnostics belong in the answer, as in the CLI's JSON mode
         dispatch_subcommand(noun, parser, partial(run_declared_command, adapter_name, answer_consumer=consume), args)
-        if not answers:
+        if not documents:
             raise RuntimeError(f'reveal {noun} returned without an answer')
-        answer = answers[-1]
-        note_incomplete(answer.result, answer.execution_facts)
-        document: Dict[str, Any] = json_answer(answer.result)
-        return document
+        return documents[-1]
 
 
 # --- the path read (D21, BACK-2325): api.analyze(PATH, **controls) is ``reveal PATH --flags --format json`` -------------
