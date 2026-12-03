@@ -148,15 +148,7 @@ def test_rule_settings_fallback_is_recorded_not_logged(monkeypatch, caplog):
     assert caplog.records == []
 
 
-def test_layer_config_fallback_is_recorded_not_logged(project, monkeypatch, caplog):
-    from reveal.analyzers.imports.layers import load_layer_config
-    from reveal.config import RevealConfig
-    monkeypatch.setattr(RevealConfig, 'get', classmethod(_broken_config))
-    with caplog.at_level(logging.WARNING), log_scope(to_stderr=False) as log:
-        assert load_layer_config(project).layers == []  # the direct read: a .reveal.yaml without layers
-    (entry,) = log.warnings.values()
-    assert entry['code'] == 'config_load_failed' and 'nearest .reveal.yaml' in entry['message']
-    assert caplog.records == []
+# The layer configuration no longer falls back (BACK-2681): tests/test_layer_config_failures_back2681.py.
 
 
 def test_outside_an_invocation_the_fallback_is_still_logged(project, monkeypatch, caplog):

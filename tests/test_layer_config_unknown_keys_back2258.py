@@ -72,7 +72,7 @@ def _violations(cwd):
 def test_wrong_shape_config_is_not_reported_as_no_violations(tmp_path):
     r = _violations(_project(tmp_path, _PROJECT_CONFIG))
     assert 'No violations' not in r.stdout, r.stdout
-    assert r.returncode == 3, (r.returncode, r.stdout, r.stderr)
+    assert r.returncode == 2, (r.returncode, r.stdout, r.stderr)  # an invalid setting: BACK-2677, BACK-2681
     assert "'rules'" in r.stdout + r.stderr, (r.stdout, r.stderr)
 
 

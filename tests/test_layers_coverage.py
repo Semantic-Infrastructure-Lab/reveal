@@ -205,7 +205,7 @@ class TestLayerConfigFromDict:
 
 
 class TestLoadLayerConfig:
-    """Lines 208–245 — load_layer_config fallback yaml path."""
+    """load_layer_config reads the layers through the shared config load only (BACK-2681)."""
 
     def test_returns_none_when_no_config_file(self, tmp_path):
         """No .reveal.yaml anywhere in tree → None."""
@@ -213,23 +213,18 @@ class TestLoadLayerConfig:
         assert result is None
 
     def test_loads_from_reveal_yaml_in_directory(self, tmp_path):
-        """Lines 226–243 — fallback yaml loading finds .reveal.yaml."""
+        """The directory's .reveal.yaml layers load through the shared config."""
         reveal_yaml = tmp_path / '.reveal.yaml'
         reveal_yaml.write_text(
+            'root: true\n'
             'architecture:\n'
             '  layers:\n'
             '    - name: api\n'
             '      paths:\n'
             '        - api/\n'
             '      deny_imports:\n'
-            '        - db/\n'
+            '        - db/\n',
+            encoding='utf-8',
         )
-
-        from unittest import mock
-        # Force RevealConfig path to raise so fallback yaml is used
-        with mock.patch('reveal.config.RevealConfig.get', side_effect=Exception("no config")):
-            result = load_layer_config(tmp_path)
-
-        if result is not None:
-            assert len(result.layers) >= 1
-            assert result.layers[0].name == 'api'
+        result = load_layer_config(tmp_path)
+        assert [layer.name for layer in result.layers] == ['api']

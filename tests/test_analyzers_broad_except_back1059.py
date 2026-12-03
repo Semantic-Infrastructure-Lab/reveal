@@ -489,33 +489,17 @@ def test_load_layer_config_with_a_bad_layer_fails_naming_the_config_file(tmp_pat
     assert str(config_file) in str(excinfo.value)
 
 
-def test_load_layer_config_fallback_with_a_yaml_syntax_error_fails_naming_the_file(tmp_path, monkeypatch):
-    config_file = _reveal_yaml(tmp_path, 'architecture: [')
-    monkeypatch.setattr('reveal.config.RevealConfig.get', _raise_os_error)
-    with pytest.raises(ValueError) as excinfo:
-        load_layer_config(tmp_path)
-    assert str(config_file) in str(excinfo.value)
-
-
-def test_load_layer_config_fallback_with_a_bad_layer_fails_naming_the_file(tmp_path, monkeypatch):
-    config_file = _reveal_yaml(tmp_path, 'architecture:\n  layers:\n    - 7\n')
-    monkeypatch.setattr('reveal.config.RevealConfig.get', _raise_os_error)
-    with pytest.raises(ValueError, match=r'layers\[0\]') as excinfo:
-        load_layer_config(tmp_path)
-    assert str(config_file) in str(excinfo.value)
-
-
 def _raise_os_error(*_a, **_k):
     raise OSError('config unavailable')
 
 
-def test_load_layer_config_primary_failure_is_warned_and_falls_back(tmp_path, monkeypatch, caplog):
+def test_load_layer_config_lets_a_failed_config_load_through(tmp_path, monkeypatch):
+    """The shared load is the only read (BACK-2681): it used to be warned about and replaced by a direct read
+    of the nearest .reveal.yaml, the fallback COMMAND_MODEL "Configuration failures" rules out."""
     _reveal_yaml(tmp_path, 'architecture:\n  layers:\n    - name: api\n      paths: [api/]\n      deny_imports: [db/]\n')
     monkeypatch.setattr('reveal.config.RevealConfig.get', _raise_os_error)
-    with caplog.at_level(logging.WARNING):
-        config = load_layer_config(tmp_path)
-    assert [layer.name for layer in config.layers] == ['api']
-    assert 'config unavailable' in caplog.text
+    with pytest.raises(OSError, match='config unavailable'):
+        load_layer_config(tmp_path)
 
 
 def test_load_layer_config_valid_file_still_loads(tmp_path):
@@ -523,10 +507,11 @@ def test_load_layer_config_valid_file_still_loads(tmp_path):
     assert [layer.name for layer in load_layer_config(tmp_path).layers] == ['api']
 
 
-def test_imports_violations_with_a_bad_layer_exits_3_and_names_the_config_file(tmp_path):
+def test_imports_violations_with_a_bad_layer_exits_2_and_names_the_config_file(tmp_path):
     config_file = _reveal_yaml(tmp_path, 'root: true\narchitecture:\n  layers:\n    - not-a-dict\n')
     (tmp_path / 'a.py').write_text('import os\n', encoding='utf-8')
     result = _run_reveal_direct(f'imports://{tmp_path}?violations')
-    # D6 (BACK-1054): the analysis failed on the configuration it needed: exit 3 (was 1).
-    assert result.returncode == 3, (result.stdout, result.stderr)
-    assert str(config_file) in result.stderr
+    # An invalid value of a setting the answer reads is an invalid request (COMMAND_MODEL "Configuration
+    # failures", BACK-2677, BACK-2681): exit 2 (it was 3 under D6, 1 before).
+    assert result.returncode == 2, (result.stdout, result.stderr)
+    assert config_file.as_posix() in result.stderr

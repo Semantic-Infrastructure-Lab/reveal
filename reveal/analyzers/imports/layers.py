@@ -21,18 +21,17 @@ Example .reveal.yaml:
 """
 
 import difflib
-import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional, Dict, Any, Tuple
 
-from ...utils.path_utils import to_posix, failure_of
+from ...errors import ConfigValidationError
+from ...utils.path_utils import to_posix
 
-logger = logging.getLogger(__name__)
 
-
-class LayerConfigError(ValueError):
-    """The architecture.layers configuration is unusable; the message names where."""
+class LayerConfigError(ConfigValidationError):
+    """The architecture.layers configuration is unusable; the message names where. An invalid setting of a key the
+    answer reads: exit 2 (COMMAND_MODEL "Configuration failures", BACK-2677, BACK-2681). Still a ValueError."""
 
 
 _ARCHITECTURE_KEYS = ("layers",)
@@ -271,23 +270,6 @@ def _nearest_reveal_yaml(start_path: Path) -> Optional[Path]:
     return None
 
 
-def _load_yaml_layers(config_file: Path) -> Optional[LayerConfig]:
-    """Read layer rules straight from one .reveal.yaml.
-
-    Raises:
-        LayerConfigError: the file cannot be read or parsed, or its layers are malformed;
-            the message names *config_file*.
-    """
-    import yaml
-
-    try:
-        with open(config_file, encoding='utf-8') as f:
-            config_dict = yaml.safe_load(f)
-    except (OSError, yaml.YAMLError, ValueError) as e:  # ValueError: UnicodeDecodeError, impossible scalars
-        raise LayerConfigError(f"{config_file}: cannot read layer configuration: {failure_of(e).cause}") from e
-    return LayerConfig.from_dict(config_dict, source=str(config_file)) if config_dict else None
-
-
 def load_layer_config(start_path: Path) -> Optional[LayerConfig]:
     """Load layer configuration using unified config system.
 
@@ -301,37 +283,24 @@ def load_layer_config(start_path: Path) -> Optional[LayerConfig]:
         LayerConfig if found, None otherwise
 
     Raises:
-        LayerConfigError: layer configuration exists but is unusable; the message names
+        LayerConfigError: layer configuration exists but is unusable (exit 2); the message names
             the config file.
+        ConfigLoadError: a config file could not be read or parsed (exit 3). The shared load is the only
+            read: a direct read of the nearest .reveal.yaml after it failed was the defaults-style fallback
+            COMMAND_MODEL "Configuration failures" rules out (BACK-2681).
     """
-    try:
-        # Use unified config system (supports precedence, walk-up, etc.)
-        from reveal.config import RevealConfig
+    from reveal.config import RevealConfig
 
-        architecture = RevealConfig.get(start_path).get_architecture()
-    except Exception as e:  # boundary-ok: broad-except -- RevealConfig.get/get_layers span config discovery, schema validation and merging; any failure there falls back to reading the nearest .reveal.yaml directly, which raises LayerConfigError naming the file if it is bad
-        from ...config import config_warning, note_config_warning
-        cause = failure_of(e).cause
-        note_config_warning(
-            config_warning('config_load_failed',
-                           f"config for {to_posix(start_path)} could not be loaded ({cause}), so the layers were read "
-                           "from the nearest .reveal.yaml directly", reason=cause),
-            logging.WARNING, "Unified config load failed for %s (%s); reading the nearest .reveal.yaml directly",
-            start_path, cause)
-
-        # Fallback to old direct loading for backwards compatibility
-        # This ensures existing .reveal.yaml files still work during migration
-        config_file = _nearest_reveal_yaml(start_path)
-        return _load_yaml_layers(config_file) if config_file else None
-
+    architecture = RevealConfig.get(start_path).get_architecture()
     if not architecture:
         return None
 
     # The merged config does not remember which file a layer came from, so a malformed layer
     # names the nearest .reveal.yaml as the place to look.
     nearest = _nearest_reveal_yaml(start_path)
+    shown = to_posix(nearest) if nearest else '.reveal.yaml'
     config = LayerConfig.from_dict(
         {'architecture': architecture},
-        source=f"layer configuration for {start_path} (nearest {nearest or '.reveal.yaml'})",
+        source=f"layer configuration for {to_posix(start_path)} (nearest {shown})",
     )
     return config if config.layers else None
