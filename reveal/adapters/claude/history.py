@@ -8,7 +8,7 @@ from ...utils.results import (AnalysisCompleteness, ExecutionFacts, FailureCause
                               note_warning, result_execution_facts)
 from .analysis.records import TranscriptRecords, valid_record_proof
 from ...utils.match_terms import holds_all, match_terms, term_echo
-from ...utils.time_window import resolve_today
+from ...utils.time_window import resolve_today, window_start
 
 
 def read_history(home, params, *, opener) -> Dict[str, Any]:
@@ -59,7 +59,7 @@ def _history_entry(record, since, search, project_filter):
     prompt, project = record.get('display', ''), record.get('project', '')
     timestamp = record.get('timestamp', 0)
     iso = datetime.fromtimestamp(timestamp / 1000).isoformat(timespec='seconds') if timestamp else ''
-    if since and iso[:10] < since:
+    if since and iso < window_start(since, utc=False):
         return None
     if search and not holds_all(prompt, search):
         return None

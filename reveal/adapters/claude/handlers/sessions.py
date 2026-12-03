@@ -12,7 +12,7 @@ from reveal.utils.path_utils import to_posix
 
 from ..analysis import search_sessions_for_term, get_files_touched
 from ....utils.match_terms import holds_all, match_terms, term_echo
-from ....utils.time_window import resolve_today
+from ....utils.time_window import resolve_today, window_end, window_start
 from ....utils.results import ResultBuilder, note_warning
 from .workspace import skipped_entries_warning
 from ..catalog import SessionEntries, collect_session_entries, attach_catalog_evidence
@@ -309,9 +309,11 @@ def search_sessions(conversation_base: Path, query_params: Dict[str, Any]) -> Di
     catalog = collect_session_entries(conversation_base, _collect_sessions_from_dir)
     all_sessions = list(catalog)
     if since:
-        all_sessions = [s for s in all_sessions if s.get('modified', '') >= since]
+        start = window_start(since, utc=False)
+        all_sessions = [s for s in all_sessions if s.get('modified', '') >= start]
     if until:
-        all_sessions = [s for s in all_sessions if s.get('modified', '') <= until + 'T23:59:59.999999']
+        end = window_end(until, utc=False)
+        all_sessions = [s for s in all_sessions if s.get('modified', '') <= end]
 
     whole_word = 'word' in query_params
     try:
@@ -388,7 +390,8 @@ def track_file_sessions(conversation_base: Path, resource: str, query_params: Di
     catalog = collect_session_entries(conversation_base, _collect_sessions_from_dir)
     all_sessions = list(catalog)
     if since:
-        all_sessions = [s for s in all_sessions if s.get('modified', '') >= since]
+        start = window_start(since, utc=False)
+        all_sessions = [s for s in all_sessions if s.get('modified', '') >= start]
 
     results = []
     skipped: List[Tuple[Path, BaseException]] = []

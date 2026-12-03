@@ -4,14 +4,14 @@
 ``YYYY-MM-DD``) or a time (``YYYY-MM-DD[T ]HH:MM[:SS[.f]]``, an optional ``Z`` or ``+HH:MM``/``-HH:MM``), on the
 calendar. Each noun declares its bound with ``time_window_param``, so a malformed one is an invalid request (exit 2
 naming the control and the forms) before analysis, on every transport. The codec returns the text unchanged: each noun
-keeps its own comparison (Claude and Codex compare text with the whole ``until`` day, Git at the bound's precision,
+keeps its own comparison (Claude and Codex compare text through ``window_start``/``window_end``, Git at the bound's precision,
 Metrics from the bound's start, ``bound_start``), and ``resolve_today`` gives ``today`` one meaning, the local date.
 The rule lives on the declaration, never in the binder keyed on the word: Pack's ``since`` is a git ref.
 
 The grammar is the one Git's ``date`` where terms are compared in (BACK-2277, BACK-2300, BACK-2309).
 """
 import re
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import Any, Callable, Optional, Tuple, overload
 
 from .query_parser import CliBinding, ParamSpec, ParamValueError, one_value
@@ -84,6 +84,48 @@ def bound_start(value: str) -> str:
     if PERIOD.fullmatch(value):
         return value + '-01' * ((10 - len(value)) // 3)
     return value[:-1] + 'Z' if value.endswith('z') else value
+
+
+def local_time(zoned: 're.Match[str]', *, utc: bool = False) -> str:
+    """A zoned timestamp as the local wall-clock time (or UTC) the compared dates are written in.
+
+    ``format_commit`` writes ``date`` as the local time of the machine running reveal (with its
+    UTC offset since BACK-2643, which ``commit_clock`` drops before comparing). So `date>2026-02-01T12:00:00Z` compared the digits
+    '12:00:00' with local times (BACK-2309); converted, it names the same instant. One hour a
+    year is ambiguous: in the hour a DST change repeats, two instants print the same local
+    time, in the commit dates and in the converted bound alike.
+    """
+    day, clock, zone = zoned.groups()
+    if '.' in clock:
+        whole, fraction = clock.split('.', 1)
+        # Normalize to exactly six digits (datetime's microsecond precision).
+        clock = f'{whole}.{fraction[:6]:0<6}'
+    zone = '+00:00' if zone.upper() == 'Z' else f'{zone[:3]}:{zone[-2:]}'
+    try:
+        moment = datetime.fromisoformat(f'{day}T{clock}{zone}').astimezone(timezone.utc if utc else None)
+    except ValueError as error:  # not a calendar time: month 13, hour 25
+        raise ValueError(f"date bound {zoned.group(0)!r} is not a time: {error}") from error
+    except (OverflowError, OSError) as error:  # before 1970 on Windows, past year 9999
+        raise ValueError(f"date bound {zoned.group(0)!r} is outside the times this platform "
+                         f"converts to local time") from error
+    fraction = f'.{moment.microsecond:06d}' if moment.microsecond else ''
+    return moment.strftime('%Y-%m-%d %H:%M:%S') + fraction
+
+
+def window_start(bound: str, *, utc: bool) -> str:
+    """*bound* as text that orders against timestamps written ``YYYY-MM-DDTHH:MM:SS`` in local time (or UTC): ``today``
+    resolved, the day and time joined by 'T', a zoned time converted to the instant it names (BACK-2757). A period or
+    an unzoned time keeps its digits."""
+    text = resolve_today(bound)
+    zoned = ZONED.fullmatch(text)
+    if zoned:
+        text = local_time(zoned, utc=utc)
+    return text.replace(' ', 'T', 1)
+
+
+def window_end(bound: str, *, utc: bool) -> str:
+    """The upper limit of *bound* for the same comparison: every timestamp inside the written period or second."""
+    return window_start(bound, utc=utc) + '~'  # '~' sorts after every character a timestamp continues with
 
 
 def time_window_param(name: str, description: str, *, answers: Tuple[str, ...] = (), requires: Tuple[str, ...] = (),

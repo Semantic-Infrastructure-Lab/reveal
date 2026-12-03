@@ -9,7 +9,7 @@ from reveal.reveal_types import CONTRACT_VERSION
 
 from ....utils.match_terms import match_terms, term_echo
 from ....utils.results import ResultBuilder, note_truncation
-from ....utils.time_window import resolve_today
+from ....utils.time_window import resolve_today, window_end, window_start
 from ..analysis.normalize import normalize_record
 
 from ..lookup import USER_FILTER as _USER_FILTER, connect_readonly
@@ -20,9 +20,11 @@ from ..content import scan_rollout, attach_content_evidence
 def _apply_date_range(sessions: List[Dict[str, Any]], since: str, until: str) -> List[Dict[str, Any]]:
     """Filter a list of session dicts (with formatted ISO 'updated_at') by [since, until]."""
     if since:
-        sessions = [s for s in sessions if (s.get('updated_at') or '') >= since]
+        start = window_start(since, utc=True)
+        sessions = [s for s in sessions if (s.get('updated_at') or '') >= start]
     if until:
-        sessions = [s for s in sessions if (s.get('updated_at') or '') <= until + 'T23:59:59Z']
+        end = window_end(until, utc=True)
+        sessions = [s for s in sessions if (s.get('updated_at') or '') <= end]
     return sessions
 
 

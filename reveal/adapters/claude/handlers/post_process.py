@@ -7,7 +7,7 @@ from typing import Dict, Any
 from .sessions import _read_session_title, _read_session_stats
 from ....utils.threadsafe import main_thread_gc
 from ....utils.results import note_truncation
-from ....utils.time_window import resolve_today
+from ....utils.time_window import resolve_today, window_end, window_start
 
 
 def _slice_list(items: list, args: Any) -> list:
@@ -83,8 +83,8 @@ def _post_process_history(result: Dict[str, Any], args: Any, query_params: Dict[
 
     since = result.get('since') or query_params.get('since')
     if since:
-        since = resolve_today(str(since))
-        entries = [e for e in entries if e.get('timestamp', '') >= since]
+        start = window_start(str(since), utc=False)
+        entries = [e for e in entries if e.get('timestamp', '') >= start]
 
     # The count the header reports is of the filtered set; it was taken before
     # --name/--since ran, so a filter changed the list but not its total (BACK-1549).
@@ -113,15 +113,17 @@ def _select_session_dates(result, query_params):
     result.update(recent_sessions=selected, session_count=len(selected))
     scope['date_window'] = {
         'requested': requested, **bounds, 'before': len(rows), 'selected': len(selected),
-        'count_rule': 'Catalog metadata rows after the legacy query name filter, before canonical predicates/pages/display cuts; modified ISO strings compare lexically; until includes the whole day',
+        'count_rule': 'Catalog metadata rows after the legacy query name filter, before canonical predicates/pages/display cuts; modified ISO strings compare lexically in local time, a zoned bound converted to it; until includes the whole period written',
     }
 
 
 def _rows_in_date_window(rows, bounds):
     if bounds['since']:
-        rows = [row for row in rows if row.get('modified', '') >= bounds['since']]
+        start = window_start(bounds['since'], utc=False)
+        rows = [row for row in rows if row.get('modified', '') >= start]
     if bounds['until']:
-        rows = [row for row in rows if row.get('modified', '') <= bounds['until'] + 'T23:59:59.999999']
+        end = window_end(bounds['until'], utc=False)
+        rows = [row for row in rows if row.get('modified', '') <= end]
     return rows
 
 

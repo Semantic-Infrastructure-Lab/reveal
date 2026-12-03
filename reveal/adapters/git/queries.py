@@ -1,12 +1,11 @@
 """Git query filtering and comparison logic."""
 
 import re
-from datetime import datetime
 from typing import Any, Optional, Union, Dict
 
 from ...utils.query import compare_values
 from ...utils.query_eval import presence_matches
-from ...utils.time_window import PERIOD as _PERIOD, T_SEPARATED as _T_SEPARATED, ZONED as _ZONED, resolve_today
+from ...utils.time_window import PERIOD as _PERIOD, T_SEPARATED as _T_SEPARATED, ZONED as _ZONED, local_time, resolve_today
 
 
 def _at_bound_precision(commit_date: str, bound: str) -> str:
@@ -31,32 +30,6 @@ def commit_clock(commit_date: str) -> str:
     return _UTC_OFFSET.sub('', commit_date)
 
 
-def _local_time(zoned: 're.Match[str]') -> str:
-    """A zoned timestamp as the local wall-clock time the commit dates are written in.
-
-    ``format_commit`` writes ``date`` as the local time of the machine running reveal (with its
-    UTC offset since BACK-2643, which ``commit_clock`` drops before comparing). So `date>2026-02-01T12:00:00Z` compared the digits
-    '12:00:00' with local times (BACK-2309); converted, it names the same instant. One hour a
-    year is ambiguous: in the hour a DST change repeats, two instants print the same local
-    time, in the commit dates and in the converted bound alike.
-    """
-    day, clock, zone = zoned.groups()
-    if '.' in clock:
-        whole, fraction = clock.split('.', 1)
-        # Normalize to exactly six digits (datetime's microsecond precision).
-        clock = f'{whole}.{fraction[:6]:0<6}'
-    zone = '+00:00' if zone.upper() == 'Z' else f'{zone[:3]}:{zone[-2:]}'
-    try:
-        moment = datetime.fromisoformat(f'{day}T{clock}{zone}').astimezone()
-    except ValueError as error:  # not a calendar time: month 13, hour 25
-        raise ValueError(f"date bound {zoned.group(0)!r} is not a time: {error}") from error
-    except (OverflowError, OSError) as error:  # before 1970 on Windows, past year 9999
-        raise ValueError(f"date bound {zoned.group(0)!r} is outside the times this platform "
-                         f"converts to local time") from error
-    fraction = f'.{moment.microsecond:06d}' if moment.microsecond else ''
-    return moment.strftime('%Y-%m-%d %H:%M:%S') + fraction
-
-
 def _date_bound(text: str) -> str:
     """A bound as the commit dates are written: a zoned timestamp in local time (BACK-2309), and
     a 'T' between day and time as the space (BACK-2300), since ' ' sorts before 'T' and
@@ -66,7 +39,7 @@ def _date_bound(text: str) -> str:
     text = resolve_today(text.strip())
     zoned = _ZONED.fullmatch(text)
     if zoned:
-        return _local_time(zoned)
+        return local_time(zoned)
     return _T_SEPARATED.sub(r'\1 \2', text, count=1)
 
 
