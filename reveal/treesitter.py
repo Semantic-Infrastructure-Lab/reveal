@@ -11,7 +11,7 @@ from collections import OrderedDict
 from typing import Dict, List, Any, Optional, Set, Tuple
 from .base import FileAnalyzer
 from .reveal_types import StructureItem
-from .core.callees import callee_name_from_node, extract_by_kind, is_misparsed_call, CHAIN_FULL
+from .core.callees import callee_name_from_node, extract_by_kind, is_misparsed_call, one_line_callee, CHAIN_FULL
 from .complexity import (
     calculate_complexity_and_depth,
     is_nesting,
@@ -2325,6 +2325,10 @@ class TreeSitterAnalyzer(FileAnalyzer):
         )
 
     def _get_callee_name(self, call_node) -> Optional[str]:
+        """The call's callee name on one line (BACK-1489)."""
+        return one_line_callee(self._raw_callee_name(call_node))
+
+    def _raw_callee_name(self, call_node) -> Optional[str]:
         """Extract the callee name from a call expression node.
 
         Call shapes owned by a specific grammar (PHP `$o->m()`, Java

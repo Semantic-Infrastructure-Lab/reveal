@@ -15,6 +15,7 @@ taxonomy.
 
 from __future__ import annotations
 
+import re
 from typing import AbstractSet, Any, Callable, Optional, Tuple
 
 from .. import node_children as _children
@@ -54,6 +55,24 @@ _LAST_OPERAND_KINDS = frozenset({'prefix_expression', 'additive_expression', 'mu
 _OPERAND_WRAPPER_KINDS = frozenset({
     'generic_function', 'parenthesized_expression', 'try_expression', 'await_expression',
 }) | _LAST_OPERAND_KINDS | zig.WRAPPER_KINDS
+
+
+# A string literal (kept), or a comment (dropped): `//`, `/* */`, and a `#` line or spaced trailing `#`.
+_LITERAL_OR_COMMENT = re.compile(
+    r'''("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|/\*.*?\*/|//[^\n]*|^[ \t]*#(?!\[)[^\n]*|[ \t]#[ \t][^\n"']*$''',
+    re.MULTILINE)
+_BLOCK_COMMENT_BREAK = re.compile(r'/\*.*?\*/', re.DOTALL)
+
+
+def one_line_callee(name: Optional[str]) -> Optional[str]:
+    """A callee name written over several lines, as one line without its comments (BACK-1489). The receiver text of a
+    chain is kept (BACK-415); a name already on one line is returned unchanged."""
+    if name is None or '\n' not in name:
+        return name
+    text = _LITERAL_OR_COMMENT.sub(lambda m: m.group(1) or '', _BLOCK_COMMENT_BREAK.sub('', name))
+    text = re.sub(r'\s*\n\s*(?=\?\.|\.|::|->)', '', text)  # leading-dot chains
+    text = re.sub(r'(?<=\.)\s*\n\s*', '', text)  # trailing-dot chains
+    return re.sub(r'\s*\n\s*', ' ', text).strip()
 
 
 def _callee_operand(callee_node: Any, kind: str) -> Tuple[Optional[Any], str]:

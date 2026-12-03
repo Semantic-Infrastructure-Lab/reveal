@@ -17,6 +17,7 @@ from .generic import (
     CHAIN_COLLAPSE,
     CHAIN_FULL,
     callee_name_from_node,
+    one_line_callee,
     unwrap_parenthesized_callee,
 )
 
