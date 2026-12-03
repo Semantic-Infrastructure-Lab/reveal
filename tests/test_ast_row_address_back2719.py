@@ -1,0 +1,141 @@
+"""An ast row for a member carries the address ``reveal FILE Owner.name`` reads (BACK-2719).
+
+``reveal ast log.py`` printed a method as ``:  145  format [31 lines]`` and its JSON row as ``name: format`` with the
+class only in ``owner``, so a CLI reader could not name ``ColorFormatter.format`` without opening the file. A member's
+row now carries ``qualified_name`` (``Owner.name``, the outline's label, built from the analyzer's own ``owner``) and
+the text, grep and call-graph rows print it. Each language whose outline nests members is proven here: every
+qualified name a row prints reads back, through the element read, as that row's definition and nothing else.
+"""
+import json
+
+import pytest
+
+from conftest import _run_reveal_direct
+from reveal import api
+
+pytestmark = pytest.mark.component
+
+# language -> (file name, source, the qualified names its member rows must print)
+SAMPLES = {
+    'python': ('n.py', 'class Outer:\n    def method(self):\n        return 1\n\n    class Inner:\n'
+               '        def deep(self):\n            return 2\n',
+               {'Outer.method', 'Outer.Inner', 'Outer.Inner.deep'}),
+    'go': ('n.go', 'package main\n\ntype Heap struct{}\n\nfunc (h *Heap) Pop() int {\n\treturn 1\n}\n', {'Heap.Pop'}),
+    'rust': ('n.rs', 'struct Foo;\n\ntrait Speak {\n    fn speak(&self) -> u32;\n}\n\nimpl Foo {\n'
+             '    fn bar(&self) -> u32 {\n        1\n    }\n}\n\nimpl Speak for Foo {\n'
+             '    fn speak(&self) -> u32 {\n        2\n    }\n}\n',
+             {'Foo.bar', 'Foo.speak'}),
+    'java': ('n.java', 'class Outer {\n    void method() {\n    }\n\n    static class Inner {\n'
+             '        void deep() {\n        }\n    }\n}\n',
+             {'Outer.method', 'Outer.Inner', 'Outer.Inner.deep'}),
+    'kotlin': ('n.kt', 'class Outer {\n    fun method(): Int {\n        return 1\n    }\n\n    class Inner {\n'
+               '        fun deep(): Int {\n            return 2\n        }\n    }\n\n    companion object {\n'
+               '        fun make(): Outer {\n            return Outer()\n        }\n    }\n}\n',
+               {'Outer.method', 'Outer.Inner', 'Outer.Inner.deep', 'Outer.make'}),
+    'swift': ('n.swift', 'class Outer {\n    func method() -> Int {\n        return 1\n    }\n\n    class Inner {\n'
+              '        func deep() -> Int {\n            return 2\n        }\n    }\n}\n\nextension Outer {\n'
+              '    func ext() -> Int {\n        return 3\n    }\n}\n',
+              {'Outer.method', 'Outer.Inner', 'Outer.Inner.deep', 'Outer.ext'}),
+    'csharp': ('n.cs', 'namespace Shop\n{\n    class Outer\n    {\n        void Method()\n        {\n        }\n\n'
+               '        class Inner\n        {\n            void Deep()\n            {\n            }\n        }\n    }\n}\n',
+               {'Shop.Outer', 'Shop.Outer.Method', 'Shop.Outer.Inner', 'Shop.Outer.Inner.Deep'}),
+    'cpp': ('n.cpp', 'namespace ns {\nclass A {\npublic:\n    int f();\n    int g() {\n        return 2;\n    }\n};\n}\n\n'
+            'int ns::A::f() {\n    return 1;\n}\n',
+            {'ns.A', 'ns.A.g'}),
+    'typescript': ('n.ts', 'class Outer {\n    method(): number {\n        return 1;\n    }\n}\n\nnamespace Space {\n'
+                   '    export class Inner {\n        deep(): number {\n            return 2;\n        }\n    }\n}\n',
+                   {'Outer.method', 'Space.Inner', 'Space.Inner.deep'}),
+    'tsx': ('n.tsx', 'class View {\n    render(): number {\n        return 1;\n    }\n}\n', {'View.render'}),
+    'javascript': ('n.js', 'class Outer {\n    method() {\n        return 1;\n    }\n\n    static make() {\n'
+                   '        return new Outer();\n    }\n}\n',
+                   {'Outer.method', 'Outer.make'}),
+    'php': ('n.php', '<?php\nnamespace App;\n\nclass Outer\n{\n    public function method()\n    {\n        return 1;\n'
+            '    }\n}\n',
+            {'Outer.method'}),
+    'ruby': ('n.rb', 'module Shop\n  class Outer\n    def method\n      1\n    end\n\n    def self.make\n      new\n'
+             '    end\n  end\nend\n',
+             {'Shop.Outer', 'Shop.Outer.method', 'Shop.Outer.make'}),
+    'scala': ('n.scala', 'object Shop {\n  class Outer {\n    def method(): Int = {\n      1\n    }\n  }\n}\n',
+              {'Shop.Outer', 'Shop.Outer.method'}),
+    'dart': ('n.dart', 'class Outer {\n  int method() {\n    return 1;\n  }\n}\n', {'Outer.method'}),
+    'gdscript': ('n.gd', 'extends Node\n\nclass Inner:\n\tfunc deep():\n\t\treturn 2\n', {'Inner.deep'}),
+    'lua': ('n.lua', 'local M = {}\n\nfunction M.f()\n  return 1\nend\n\nfunction M:g()\n  return 2\nend\n\nreturn M\n',
+            {'M.f', 'M.g'}),
+}
+
+
+def _write(tmp_path, monkeypatch, name, source):
+    (tmp_path / name).write_text(source, encoding='utf-8')
+    monkeypatch.chdir(tmp_path)
+    return name
+
+
+def _rows(name):
+    return [row for row in api.query('ast', name, limit=0)['results'] if row.get('category') != 'imports']
+
+
+@pytest.mark.parametrize('lang', sorted(SAMPLES))
+def test_every_member_row_names_the_address_that_reads_it(tmp_path, monkeypatch, lang):
+    name, source, expected = SAMPLES[lang]
+    _write(tmp_path, monkeypatch, name, source)
+    members = [row for row in _rows(name) if row.get('owner')]
+    assert {row.get('qualified_name') for row in members} == expected
+    for row in members:
+        assert row['qualified_name'] == f"{row['owner']}.{row['name']}"
+        read = api.element(name, row['qualified_name'])
+        assert row['line'] in (read['line_start'], read['decl_line']), (row, read['line_start'], read['decl_line'])
+        assert not read.get('candidates'), (row['qualified_name'], read['candidates'])
+
+
+def test_the_text_grep_and_call_graph_rows_print_it(tmp_path, monkeypatch):
+    name, source, _ = SAMPLES['python']
+    _write(tmp_path, monkeypatch, name, source)
+    text = _run_reveal_direct('ast', name)
+    assert text.returncode == 0, text.stderr
+    assert ':   6  Outer.Inner.deep [2 lines, complexity: 1]' in text.stdout
+    assert ':   5  Outer.Inner [3 lines]' in text.stdout
+    assert ':   1  Outer [7 lines]' in text.stdout  # a top-level class keeps its name
+    grep = _run_reveal_direct('ast', name, '--format', 'grep')
+    assert 'n.py:6:Outer.Inner.deep' in grep.stdout.splitlines()
+    graph = _run_reveal_direct('ast', name, '--view', 'calls')
+    assert 'Outer.Inner.deep' in graph.stdout.splitlines()
+
+
+def test_control_a_free_function_and_an_unnested_language_are_unchanged(tmp_path, monkeypatch):
+    _write(tmp_path, monkeypatch, 'free.py', 'def free():\n    return 1\n')
+    [row] = _rows('free.py')
+    assert 'qualified_name' not in row and 'owner' not in row
+    assert ':   1  free [2 lines, complexity: 1]' in _run_reveal_direct('ast', 'free.py').stdout
+    _write(tmp_path, monkeypatch, 'n.c', 'struct S { int x; };\n\nint f(void) {\n    return 1;\n}\n')
+    assert all('qualified_name' not in row for row in _rows('n.c'))
+
+
+def test_the_element_view_echoes_the_rows_spelling(tmp_path, monkeypatch):
+    name, source, _ = SAMPLES['python']
+    _write(tmp_path, monkeypatch, name, source)
+    [row] = [row for row in _rows(name) if row['name'] == 'deep']
+    assert api.element(name, row['qualified_name'], view='flow')['meta']['element'] == row['qualified_name']
+
+
+@pytest.mark.xfail(strict=True, reason="BACK-2719: a free function's row prints its bare name, and when a member "
+                                       "shares that name the element read picks the member (Formatter.format at line "
+                                       "2) and names both as candidates; a unique row address needs the candidates' "
+                                       "rule (qualified name if unique, else :START-END)")
+def test_a_free_function_shadowed_by_a_method_reads_back_as_itself(tmp_path, monkeypatch):
+    _write(tmp_path, monkeypatch, 'm.py', 'class Formatter:\n    def format(self, record):\n        return record\n\n\n'
+                                          'def format(record):\n    return record\n')
+    [row] = [row for row in _rows('m.py') if row['name'] == 'format' and not row.get('owner')]
+    read = api.element('m.py', row.get('qualified_name', row['name']))
+    assert read['line_start'] == row['line'] and not read.get('candidates')
+
+
+@pytest.mark.xfail(strict=True, reason='BACK-2719: calls rows name a method bare (calls --uncalled `deep (method)`, '
+                                       'its JSON entry has no owner), not by the address an ast row and the element '
+                                       'read use')
+def test_calls_rows_spell_a_method_as_the_ast_row_does(tmp_path, monkeypatch):
+    name, source, _ = SAMPLES['python']
+    _write(tmp_path, monkeypatch, name, source)
+    run = _run_reveal_direct('calls', '.', '--uncalled', '--format', 'json')
+    assert run.returncode == 0, run.stderr
+    names = {entry.get('qualified_name', entry['name']) for entry in json.loads(run.stdout)['entries']}
+    assert 'Outer.Inner.deep' in names
