@@ -127,6 +127,10 @@ class ASTElement(TypedDict, total=False):
     parameters: Optional[List[str]]  # native syntax bindings; None = unavailable, [] = known empty
     decorators: List[str]
     bases: List[str]
+    # A member only (absent otherwise): the definition it belongs to, and the address that reads it
+    owner: str
+    qualified_name: str  # Owner.name, as the outline labels it (BACK-2719)
+    method: bool
     # Optional flags propagated from the analyzer (absent unless true):
     is_abstract: bool
     is_test_callback: bool

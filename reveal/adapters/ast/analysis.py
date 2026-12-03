@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Any, Optional, Sequence, Set, Tuple, cast
 
 from ...complexity import fallback_complexity
+from ...core.definition_names import element_label
 from ...reveal_types import StructureItem, WarningEntry, PathFailure
 from ...utils.path_utils import (
     HiddenTally,
@@ -315,9 +316,11 @@ def create_element_dict(
     }
     # A method is a function element with an owner (its class/struct/impl): what
     # ?type=method selects (BACK-2213). An owned function in a namespace or a function
-    # body carries method: False and is not one (BACK-2283).
+    # body carries method: False and is not one (BACK-2283). An owned row's
+    # qualified_name is the address `reveal FILE Owner.name` reads, as the outline labels it (BACK-2719).
     if item.get('owner'):
         element['owner'] = cast(Dict[str, Any], item)['owner']
+        element['qualified_name'] = element_label(element)
         if item.get('method') is False:
             element['method'] = False
     # Propagate optional flags from the analyzer (e.g. TypeScript abstract classes).

@@ -82,8 +82,7 @@ def render_ast_structure(data: Dict[str, Any], output_format: str) -> None:
         for result in results:
             file_path = result.get('file', '')
             line = result.get('line', 0)
-            name = result.get('name', '')
-            print(f"{file_path}:{line}:{name}")
+            print(f"{file_path}:{line}:{_row_name(result)}")
         return
 
     # Text format
@@ -154,9 +153,14 @@ def _render_rows(results: List[Dict[str, Any]]) -> None:
         print()
 
 
+def _row_name(elem: Dict[str, Any]) -> str:
+    """The name a row prints: a member's address (``Outer.Inner.deep``, BACK-2719), else its own name."""
+    return str(elem.get('qualified_name') or elem.get('name', ''))
+
+
 def _render_ast_element(elem: ASTElement, *, with_file: bool = False) -> None:
     """Render a single AST element line; *with_file* names its file on the line (rows sorted across files)."""
-    name = elem.get('name', '')
+    name = _row_name(cast(Dict[str, Any], elem))
     line = elem.get('line', 0)
     line_count = elem.get('line_count', 0)
     complexity = elem.get('complexity')
@@ -198,7 +202,7 @@ def _render_call_graph(data: Dict[str, Any]) -> None:
         print(f"Call Graph: {file_path}")
         print()
         for elem in elements:
-            name = elem.get('name', '')
+            name = _row_name(elem)
             calls = elem.get('calls', [])
             called_by = elem.get('called_by', [])
             print(f"{name}")

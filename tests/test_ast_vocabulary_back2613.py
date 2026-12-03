@@ -107,7 +107,7 @@ def test_default_listing_text(tree):
         '  :  10  beta [4 lines, complexity: 1]\n'
         '           calls:     alpha\n'
         '           called by: delta\n'
-        '  :  16  delta [5 lines, complexity: 3]\n'
+        '  :  16  Gamma.delta [5 lines, complexity: 3]\n'  # a member row prints its address (BACK-2719)
         '           calls:     beta\n'
         '  :  15  Gamma [6 lines]\n'
         '\n'

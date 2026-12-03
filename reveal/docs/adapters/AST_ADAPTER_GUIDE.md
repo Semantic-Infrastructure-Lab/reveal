@@ -404,7 +404,9 @@ File: adapters/ast/analysis.py
 
 Results are grouped under a `File:` line; each row is `:LINE  name [N lines, complexity: C]`,
 followed by `calls:` and `called by:` lines when the function has them (a call resolved to
-another file shows as `name (→ file.py::name)`).
+another file shows as `name (→ file.py::name)`). A member's row names it by its address,
+`Owner.name` (`AuthService.authenticate`, `Outer.Inner.deep`), as the outline does: `reveal FILE
+AuthService.authenticate` reads it. `--format grep` prints the same name (`file:line:Owner.name`).
 
 ### 2. JSON Format
 
@@ -438,6 +440,7 @@ reveal ast ./src --where 'complexity>10' --format=json
       "decorators": [],
       "bases": [],
       "owner": "AuthService",
+      "qualified_name": "AuthService.authenticate",
       "complexity": 15,
       "depth": 3,
       "calls": ["decode", "self.lookup"],
@@ -463,7 +466,7 @@ reveal ast ./src --where 'complexity>10' --format=json
 - `total_files`: Number of files scanned
 - `total_results`: Number of matches before limit/offset
 - `displayed_results`: Number of results in output
-- `results`: Array of matched code elements — each has `name` (not `symbol`), `category` (not `type`; the plural of the element kind: `functions`, `classes`, `imports`, `structs`, `interfaces`, `modules`, `namespaces`, `tests`; methods are `functions` with an `owner`; an owned function that is not a method, such as a Rust `mod` member or a function nested in a method, also has `method: false`), and `line_count` (not `lines`). Functions also carry `signature`, `depth`, `calls` and `called_by`; classes carry `bases`. Import rows have no `complexity`.
+- `results`: Array of matched code elements — each has `name` (not `symbol`), `category` (not `type`; the plural of the element kind: `functions`, `classes`, `imports`, `structs`, `interfaces`, `modules`, `namespaces`, `tests`; methods are `functions` with an `owner` and a `qualified_name`, `Owner.name`, the address `reveal FILE Owner.name` reads (both absent on a top-level definition); an owned function that is not a method, such as a Rust `mod` member or a function nested in a method, also has `method: false`), and `line_count` (not `lines`). Functions also carry `signature`, `depth`, `calls` and `called_by`; classes carry `bases`. Import rows have no `complexity`.
 - `meta`: Trust metadata (parse mode, confidence) and `warnings`. When `results` holds fewer
   than `total_results` (`--limit`, `--offset`, the 200-result cap on any query without `--limit`,
   `--max-items`, `--head`), one warning says so: `{"type": "truncated", "field": "results",
