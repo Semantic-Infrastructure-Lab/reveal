@@ -11,7 +11,7 @@ def _render_codex_session_list(result: dict) -> None:
         header += f" | where: {' AND '.join(where)}"
     print(header)
     if result.get('hidden_subagent_threads'):
-        print(f"{result['hidden_subagent_threads']} sub-agent thread(s) not listed; read one by id: reveal codex UUID")
+        print(f"{result['hidden_subagent_threads']} sub-agent thread(s) not listed; each reads by its id")
     print()
     if not sessions:
         print("  (none)")
