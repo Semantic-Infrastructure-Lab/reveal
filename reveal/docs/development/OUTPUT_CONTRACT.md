@@ -522,7 +522,7 @@ A configuration problem that leaves the answer's settings known is a `meta.warni
 
 | `code` | When | Extra fields |
 |---|---|---|
-| `config_load_failed` | a standalone reader's file or settings could not be used: metrics' `.reveal/stats-quality.yaml` (the default quality scoring is used), a rule's settings, import layers, which used their defaults | `path` (when one file is meant), `reason`; `rule` for a rule's settings |
+| `config_load_failed` | a standalone reader's file or settings could not be used: metrics' `.reveal/stats-quality.yaml` (the default quality scoring is used), a rule's settings, which used their defaults | `path` (when one file is meant), `reason`; `rule` for a rule's settings |
 | `config_schema_invalid` | a key the schema does not know (only reported), or a value of a key no reader checks yet (`health`, `display`, `output`, ...: ignored and its default used) | `path`, `key` |
 | `config_key_unknown` | a `rules.<CODE>` setting the rule does not have (it is ignored) | `rule`, `key` |
 
@@ -566,7 +566,7 @@ A `--format json` answer is the whole answer: nothing is printed on stderr besid
 `reveal_run` JSON result is one content block, the CLI's JSON exactly (BACK-2659). Per-file
 failures are in the JSON (`analysis_failed`, `parse_recovered`, a rule's `unavailable` outcome, a
 file's `check_rules_failed`), so the per-file lines a text answer prints (`Warning: Failed to analyze
-<file>: <cause>`, `AST parse failed ... for <file>`, I003's `layer config ... could not be used`,
+<file>: <cause>`, `AST parse failed ... for <file>`,
 `Check rules failed for <file>`, diff's `Skipping <file>@<ref> in directory scan`) are not printed in
 JSON mode, by pool workers either. Where a warning
 caps its file list, nothing is lost either: see the next section.

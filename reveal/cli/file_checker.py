@@ -14,6 +14,7 @@ from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from ..logging_setup import worker_bootstrap
 from ..utils.parallel import pool_worker_count, submit_each
+from ..errors import CONFIG_FAILURES
 from ..utils.json_utils import attach_provenance, file_sinks, write_also_json, write_requested_artifact, write_text_artifact
 from ..utils.results import note_truncation, note_warning
 from ..utils.severity import check_exit_code, check_fail_on, check_gate_count, hidden_gate_warning, severity_counts
@@ -145,6 +146,8 @@ def _run_parallel_streaming(files: List[Path], directory: Path, select, ignore,
         for future in as_completed(futures):
             try:
                 yield future.result()
+            except CONFIG_FAILURES:
+                raise
             except Exception as e:  # boundary-ok: broad-except -- a lost file (worker died, BrokenProcessPool or any worker exception) becomes an errored file in the report (BACK-1681)
                 # A lost file (its worker died, BrokenProcessPool) is an errored file:
                 # it stays in the report, counts in files_errored and exits 3
@@ -434,6 +437,8 @@ def check_and_report_file(
 
         return issue_count
 
+    except CONFIG_FAILURES:
+        raise  # not this file's failure: the request cannot be answered (BACK-2681)
     except Exception as e:  # boundary-ok: broad-except -- one file's analyzer or rule failure must not end a recursive sweep; it is logged at warning with the path
         logging.warning("check: skipped %s — %s: %s", file_path, type(e).__name__, e)
         return 0
@@ -515,6 +520,8 @@ def check_and_collect_file(
 
         return len(detections), detections, status
 
+    except CONFIG_FAILURES:
+        raise  # not this file's failure: the request cannot be answered (BACK-2681)
     except Exception as e:  # boundary-ok: broad-except -- one file's analyzer or rule failure becomes that file's error status (exit 3), reported in the check output
         logging.warning("check: skipped %s — %s: %s", file_path, type(e).__name__, e)
         return 0, [], {"status": "error", "detail": f"{type(e).__name__}: {e}"}
@@ -845,6 +852,8 @@ def _results_in_sorted_order(sorted_files: List[Path], directory: Path, select, 
             for file_path, *rest in _run_parallel_streaming(
                     sorted_files, directory, select, ignore, test_layout=layout):
                 results_by_file[file_path] = fold(tuple(rest))
+        except CONFIG_FAILURES:
+            raise
         except Exception as e:  # boundary-ok: broad-except -- a pool that fails to start falls back to checking the rest serially, logged at warning
             # The pool itself failed (e.g. startup) -- the generator raises when
             # iterated, not when created. Check what it did not deliver serially.

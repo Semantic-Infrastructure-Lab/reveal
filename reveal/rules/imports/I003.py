@@ -26,6 +26,7 @@ layer to those files plus the listed prefixes; omit it for no allow list. `deny_
 """
 
 import logging
+import os
 from pathlib import Path
 from typing import Dict, List, Any, Optional, Tuple
 
@@ -34,7 +35,9 @@ from ...analyzers.imports.python import extract_python_imports
 from ...analyzers.imports.resolver import resolve_python_import
 from ...utils.request_cache import register_request_cache
 from ...utils.invocation_log import json_answer_running
-from ...utils.path_utils import failure_of
+from ...utils.path_utils import failure_of, to_posix
+from ...config import NO_CONFIG_ENV
+from ...errors import ConfigLoadError
 
 logger = logging.getLogger(__name__)
 
@@ -45,13 +48,12 @@ def _beside_answer() -> int:
     return logging.DEBUG if json_answer_running() else logging.WARNING
 
 
-# Module-level cache: directory_path -> (layer_config, project_root, load_error)
+# Module-level cache: directory_path -> (layer_config, project_root)
 # All files in the same directory resolve to the same .reveal.yaml, so we
 # only need to walk + parse once per unique directory (typically 1 parse total
-# when all files share the same project root config). load_error is the reason a
-# .reveal.yaml was found but could not be used (None when it loaded or none exists);
-# it is cached with the config so every file under it reports it, not only the first.
-_config_cache: Dict[Path, Tuple[Optional[Any], Optional[Path], Optional[str]]] = {}
+# when all files share the same project root config). A .reveal.yaml that cannot
+# be used fails the request and is not cached.
+_config_cache: Dict[Path, Tuple[Optional[Any], Optional[Path]]] = {}
 # One YAML parse per directory is cheap: reset at every host request, so an edited
 # .reveal.yaml is not served from the first request's parse (BACK-1572).
 register_request_cache(__name__, _config_cache.clear)
@@ -110,15 +112,12 @@ class I003(BaseRule):
 
         # Load layer configuration and find project root
         try:
-            layer_config, project_root, load_error = self._load_config_and_find_root(path)
+            layer_config, project_root = self._load_config_and_find_root(path)
         except (ImportError, OSError) as e:
             # PyYAML missing, or the directory walk hit an unreadable path
             logger.log(_beside_answer(), "I003: failed to load layer config for %s: %s", file_path, e)
             return self.unavailable(
                 f"layer config lookup failed: {failure_of(e).cause}", file_path)
-
-        if load_error:
-            return self.unavailable(load_error, file_path)
 
         # No layer config found - skip this file
         if not layer_config or not layer_config.layers:
@@ -141,8 +140,7 @@ class I003(BaseRule):
 
         return detections
 
-    def _load_config_and_find_root(
-            self, start_path: Path) -> tuple[Optional[Any], Optional[Path], Optional[str]]:
+    def _load_config_and_find_root(self, start_path: Path) -> tuple[Optional[Any], Optional[Path]]:
         """Load layer config and return it along with project root.
 
         Uses a module-level cache keyed by directory so all files in the same
@@ -152,42 +150,51 @@ class I003(BaseRule):
             start_path: Starting path for search
 
         Returns:
-            Tuple of (layer_config, project_root, load_error) where project_root is where
-            .reveal.yaml was found and load_error says why a found .reveal.yaml was unusable
+            Tuple of (layer_config, project_root) where project_root is where
+            .reveal.yaml was found; (None, None) when none exists or it is empty
+
+        Raises:
+            LayerConfigError: the layers are unusable (an invalid request, exit 2)
+            ConfigLoadError: the file could not be read or parsed (exit 3)
         """
+        if os.getenv(NO_CONFIG_ENV) == '1':
+            return (None, None)  # no config file is read in no-config mode
+
         cache_key = start_path if start_path.is_dir() else start_path.parent
         if cache_key in _config_cache:
             return _config_cache[cache_key]
 
-        import yaml
-
         current = cache_key
-        result: tuple[Optional[Any], Optional[Path], Optional[str]] = (None, None, None)
-
-        def _try_load(config_file: Path):
-            """(config, root) on success, (None, None) for an empty file, or an error string."""
-            try:
-                from ...analyzers.imports import LayerConfig
-                with open(config_file, encoding='utf-8') as f:
-                    config_dict = yaml.safe_load(f)
-                return (LayerConfig.from_dict(config_dict), config_file.parent) if config_dict else None
-            except Exception as e:  # boundary-ok: broad-except -- a user-authored .reveal.yaml of any shape reaches LayerConfig.from_dict, which does unguarded .get()/iteration on it (AttributeError/TypeError on foreign data) next to yaml and file errors; the reason is returned and reported as the rule's unavailable outcome for every file under it
-                return f"layer config {config_file} could not be used: {type(e).__name__}: {e}"
+        result: tuple[Optional[Any], Optional[Path]] = (None, None)
 
         while current != current.parent:
             config_file = current / ".reveal.yaml"
             if config_file.exists():
-                loaded = _try_load(config_file)
-                if isinstance(loaded, str):
-                    logger.log(_beside_answer(), "I003: %s", loaded)      # once per directory, like the cache
-                    result = (None, None, loaded)
-                elif loaded is not None:
-                    result = (loaded[0], loaded[1], None)
+                layer_config = self._read_layers(config_file)
+                if layer_config is not None:
+                    result = (layer_config, config_file.parent)
                 break
             current = current.parent
 
         _config_cache[cache_key] = result
         return result
+
+    @staticmethod
+    def _read_layers(config_file: Path) -> Optional[Any]:
+        """The layers *config_file* declares; None for an empty file."""
+        import yaml
+        from ...analyzers.imports import LayerConfig
+
+        shown = to_posix(config_file)
+        try:
+            with open(config_file, encoding='utf-8') as f:
+                config_dict = yaml.safe_load(f)
+        except (OSError, UnicodeError, yaml.YAMLError) as e:
+            raise ConfigLoadError(f"layer config {shown} could not be loaded ({type(e).__name__}), "
+                                  "so the layers in it are unknown; fix the file") from e
+        if not config_dict:
+            return None
+        return LayerConfig.from_dict(config_dict, source=f"layer configuration {shown}")
 
     def _check_import_violation(self, import_stmt, file_path, path, layer_config, project_root):
         """Check a single import statement for layer violations. Returns Detection or None."""

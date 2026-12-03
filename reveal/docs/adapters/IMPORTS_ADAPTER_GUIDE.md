@@ -564,11 +564,12 @@ are prefixes relative to the path given to `imports://`: for `reveal imports src
 `models`, not `src/models`; for `reveal imports . --violations` write `src/models`.
 
 A malformed `architecture` block is an error, not a skipped layer, so a config in another shape
-cannot pass with 0 violations. The command exits 3 and names the config file and the bad entry
+cannot pass with 0 violations. `reveal imports PATH --violations`, and a `reveal check` that runs I003,
+exit 2 and name the config file and the bad entry
 when `architecture` or `layers` has the wrong type, a layer is not a mapping
 (`architecture.layers[0] must be a mapping, got str`), `architecture` or a layer has a key
 outside the ones above (`has unknown key(s) 'rules'`, with a "did you mean" for a near
-miss), a layer has neither `allow_imports` nor a non-empty `deny_imports`, or `allow_imports` or
+miss), a layer has no `name` or no `paths`, a layer has neither `allow_imports` nor a non-empty `deny_imports`, or `allow_imports` or
 `deny_imports` is not a list of strings (a key written with no value is refused: for `allow_imports`
 "no value" and `[]` mean opposite things).
 

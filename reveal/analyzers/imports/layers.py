@@ -53,6 +53,16 @@ def _check_prefix_list(value: Any, where: str, allow_empty_hint: bool) -> None:
         raise LayerConfigError(f"{where} must be a list of strings")
 
 
+def _check_layer_identity(layer: Dict[str, Any], where: str) -> None:
+    """A layer states its name and the paths it covers: without paths it matches no file and enforces nothing."""
+    name = layer.get("name")
+    if not isinstance(name, str) or not name:
+        raise LayerConfigError(f"{where}.name must be a non-empty string")
+    paths = layer.get("paths")
+    if not isinstance(paths, list) or not paths or not all(isinstance(item, str) and item for item in paths):
+        raise LayerConfigError(f"{where}.paths must be a non-empty list of path patterns")
+
+
 def _reject_unknown_keys(mapping: Dict[str, Any], known: Tuple[str, ...], where: str) -> None:
     """Fail on a key the loader does not read: a rule that silently does not apply reads as a pass."""
     unknown = [key for key in mapping if key not in known]
@@ -221,6 +231,7 @@ class LayerConfig:
                 )
             where = f"{source}: architecture.layers[{index}]"
             _reject_unknown_keys(layer_def, _LAYER_KEYS, where)
+            _check_layer_identity(layer_def, where)
             for key in ("allow_imports", "deny_imports"):
                 if key in layer_def:
                     _check_prefix_list(layer_def[key], f"{where}.{key}", allow_empty_hint=key == "allow_imports")
@@ -230,8 +241,8 @@ class LayerConfig:
                     "nothing (allow_imports: [] forbids every import outside the layer)"
                 )
             layers.append(LayerRule(
-                name=layer_def.get("name", "unnamed"),
-                paths=layer_def.get("paths", []),
+                name=layer_def["name"],
+                paths=layer_def["paths"],
                 allow_imports=layer_def.get("allow_imports"),
                 deny_imports=layer_def.get("deny_imports") or [],
             ))

@@ -108,7 +108,7 @@ def test_i003_layer_config_follows_a_reveal_yaml_edit(tmp_path):
     first = _request(lambda: I003()._load_config_and_find_root(tmp_path))
     assert first[0] is not None
     cfg.unlink()
-    assert _request(lambda: I003()._load_config_and_find_root(tmp_path)) == (None, None, None)
+    assert _request(lambda: I003()._load_config_and_find_root(tmp_path)) == (None, None)
 
 
 def test_u502_canonical_urls_follow_a_pyproject_edit(tmp_path):

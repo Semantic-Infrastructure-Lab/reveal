@@ -224,8 +224,8 @@ allow list: when the key is present a layer may import only its own files and th
 `allow_imports: []` means "nothing outside this layer"; leave the key out for no allow list.
 `deny_imports` always wins. Only imports of other files in the project are judged: standard-library
 and third-party imports are never checked. In any other shape
-`imports://?violations` exits 3 naming the bad key; `reveal check` reports I003 as unavailable with
-the same reason and still exits 0 (watch the `Checks: ... unavailable` line). Full reference: the
+`reveal imports PATH --violations`, and a `reveal check` that runs I003, exit 2 naming the file and
+the bad key; a file that cannot be read or parsed exits 3. Full reference: the
 imports guide, "Configuration (.reveal.yaml)".
 
 ---

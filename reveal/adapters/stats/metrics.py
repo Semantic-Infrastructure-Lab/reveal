@@ -248,6 +248,8 @@ def _count_local_check_issues(
             sev = d.severity.value if d.severity else 'medium'
             if sev in counts:
                 counts[sev] += 1
+    except (ConfigValidationError, ConfigLoadError):
+        raise  # as for the thresholds above: never counts built without a setting the rules read (BACK-2677)
     except Exception as e:  # boundary-ok: broad-except -- check_file() loads the project's .reveal.yaml and runs the file-local registered rules, plugin rules included (arbitrary code); one file's failed rule run must not drop its other statistics, and it is recorded as check_rules_failed in the file's stats
         # Recorded as check_rules_failed in the file's stats, which a JSON answer carries (BACK-2659).
         from ...utils.invocation_log import json_answer_running

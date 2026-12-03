@@ -280,17 +280,16 @@ def _layer_project(tmp_path, config=LAYERS):
     return src
 
 
-@pytest.mark.parametrize('config', ['architecture: [1, 2]\n', 'architecture: {layers: 7}\n',
-                                    'a: [unclosed\n', '- just\n- a list\n'])
-def test_i003_unusable_layer_config_is_unavailable_naming_the_file(tmp_path, config):
+@pytest.mark.parametrize('config,error', [
+    ('architecture: [1, 2]\n', 'ConfigValidationError'), ('architecture: {layers: 7}\n', 'ConfigValidationError'),
+    ('- just\n- a list\n', 'ConfigValidationError'), ('a: [unclosed\n', 'ConfigLoadError')])
+def test_i003_unusable_layer_config_fails_the_request_naming_the_file(tmp_path, config, error):
+    """Not this rule's unavailable outcome, which `check` answered as clean with exit 0 (BACK-2681)."""
+    from reveal import errors
     from reveal.rules.imports.I003 import I003
     src = _layer_project(tmp_path, config)
-    rule = I003()
-    assert rule.check(str(src), None, '') == []
-    unavailable = _unavailable(rule)
-    assert len(unavailable) == 1, rule.outcomes
-    assert '.reveal.yaml' in unavailable[0]['reason']
-    assert unavailable[0]['subject'] == str(src)
+    with pytest.raises(getattr(errors, error), match=r'\.reveal\.yaml'):
+        I003().check(str(src), None, '')
 
 
 def test_i003_valid_config_still_detects_and_has_no_outcome(tmp_path):

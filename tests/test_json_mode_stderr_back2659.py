@@ -101,16 +101,14 @@ def test_a_pool_worker_prints_no_per_file_line_beside_a_json_answer(tmp_path):
 
 
 @pytest.mark.cli
-def test_check_json_states_the_layer_failure_and_stderr_is_empty(tmp_path):
+def test_check_with_an_unusable_layer_setting_fails_naming_it(tmp_path):
     root = tmp_path / 'proj'
     root.mkdir()
     (root / 'a.py').write_text(A_PY, encoding='utf-8')
     (root / '.reveal.yaml').write_text('root: true\narchitecture: 5\n', encoding='utf-8')
     result = _cli(tmp_path, 'check', root.as_posix(), '--format', 'json')
-    assert 'could not be used' in result.stdout
-    assert 'I003' not in result.stderr, result.stderr
-    text = _cli(tmp_path, 'check', root.as_posix())
-    assert 'I003: layer config' in text.stderr  # the text answer keeps its line
+    assert result.returncode == 2, (result.stdout, result.stderr)  # BACK-2681: no longer I003's unavailable outcome
+    assert "'architecture' must be a mapping" in result.stdout + result.stderr
 
 
 def _raise_check(*_args, **_kwargs):

@@ -84,6 +84,11 @@ class ConfigLoadError(RuntimeError):
     cannot be complete, exit 3 (COMMAND_MODEL "Configuration failures", BACK-2677)."""
 
 
+# A setting the answer reads could not be used. A handler that contains one rule's or one file's failure re-raises
+# these: the whole request fails, never a clean or partial answer built without the setting (BACK-2681).
+CONFIG_FAILURES = (ConfigValidationError, ConfigLoadError)
+
+
 class InputParseError(ValueError):
     """A file the caller named could not be parsed. The message is reveal's own sentence: it names the file as the caller
     spelled it and where parsing stopped, never an exception class. Public on every transport (D23, BACK-2831); a bare

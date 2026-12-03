@@ -127,3 +127,12 @@ def test_an_unparseable_config_is_still_lost_input_exit_3(tmp_path):
     root = _project(tmp_path, 'architecture: [\n')
     run = _run_reveal_direct('check', root.as_posix(), '--select', 'I003')
     assert run.returncode == 3, (run.returncode, _said(run)[-900:])
+
+
+@pytest.mark.parametrize('config', [_VALID, _INVALID['layers_not_a_list'][0]], ids=['valid', 'invalid'])
+def test_no_config_mode_reads_no_layers(tmp_path, monkeypatch, config):
+    """The error text of a config failure offers REVEAL_NO_CONFIG=1; I003 read .reveal.yaml in that mode too."""
+    monkeypatch.setenv('REVEAL_NO_CONFIG', '1')
+    root = _project(tmp_path, config)
+    run = _run_reveal_direct('check', root.as_posix(), '--select', 'I003')
+    assert run.returncode == 0, (run.returncode, _said(run)[-900:])
