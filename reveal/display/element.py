@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Dict, Optional, Tuple, cast
 from reveal.base import FileAnalyzer
 from reveal.core.treesitter_compat import _zero_arg
 from reveal.element_resolve import (
-    TYPE_TIER, Resolution, ambiguity_note, describe_candidates, resolve_bare_name, resolve_path,
+    TYPE_TIER, Resolution, describe_candidates, disclose_ambiguity, resolve_bare_name, resolve_path,
     resolve_scope_qualified,
 )
 from reveal.treesitter import ELEMENT_TYPE_MAP, ALL_ELEMENT_NODE_TYPES
@@ -1098,11 +1098,9 @@ def _output_result(analyzer, result, element: str, output_format: str, config=No
     # BACK-1400: an ambiguous name used to return the first definition
     # silently. stderr keeps stdout the unchanged extracted source.
     if result.get('candidates'):
-        for line in ambiguity_note(path, element, result['candidates']):
-            print(line, file=sys.stderr)
+        disclose_ambiguity(path, element, result['candidates'])
     for term, candidates in result.get('term_candidates', {}).items():
-        for line in ambiguity_note(path, term, candidates):
-            print(line, file=sys.stderr)
+        disclose_ambiguity(path, term, candidates)
 
     # Match count prefix for multi-section results
     if match_count and match_count > 1 and output_format not in ('json', 'grep'):

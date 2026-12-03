@@ -652,7 +652,9 @@ repeats) returns the first definition, with a stderr note listing every
 definition (the first 10 of them) and an address that
 picks it: the qualified name when that is unique, else its exact `:START-END`
 span, which works for nav flags as well. JSON output carries the same list as
-`candidates`, and MCP `reveal_element` appends the note.
+`candidates` (an element view's JSON, `--view boundary` and the others, as one
+`ambiguous_element` entry of `meta.warnings`, with no stderr note), and MCP
+`reveal_element` appends the note.
 ```
 Note: 'pop' matches 2 definitions; showing A.pop (line 2). To pick one:
   reveal a.py A.pop   # line 2

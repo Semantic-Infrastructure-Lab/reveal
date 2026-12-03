@@ -229,15 +229,14 @@ def _resolve_func_node(analyzer, element: str):
         (func_node, func_start, func_end) or exits with an error message.
     """
     from .display.element import _parse_element_syntax  # noqa: I006
-    from .element_resolve import ambiguity_note, describe_candidates  # noqa: I006
+    from .element_resolve import describe_candidates, disclose_ambiguity  # noqa: I006
     from .utils.path_utils import to_posix
     resolution = _resolve_element(analyzer, element) if element else None
     func_node = resolution.node if resolution is not None else None
     # BACK-1400: say which definition the nav flag is analyzing when the name
-    # has several; stderr, so --format json stdout stays parseable.
+    # has several (JSON: meta.warnings, BACK-2826; text: stderr).
     if resolution is not None and resolution.ambiguous:
-        for line in ambiguity_note(analyzer.path, element, describe_candidates(analyzer, resolution, element)):
-            print(line, file=sys.stderr)
+        disclose_ambiguity(analyzer.path, element, describe_candidates(analyzer, resolution, element))
     if func_node is None:
         syntax = _parse_element_syntax(element) if element else None
         if syntax and syntax['type'] == 'line':
