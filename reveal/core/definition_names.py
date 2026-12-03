@@ -12,7 +12,7 @@ and `trace --from get_bytes` all answered "not found" while
 `calls://?target=get_bytes` (which bare-names call sites) found every caller.
 """
 
-from typing import Optional, Tuple
+from typing import Any, Mapping, Optional, Tuple
 
 
 def name_matches(definition_name: Optional[str], wanted: str) -> bool:
@@ -30,3 +30,16 @@ def lookup_keys(definition_name: str) -> Tuple[str, ...]:
     if '::' not in definition_name:
         return (definition_name,)
     return (definition_name, definition_name.rsplit('::', 1)[1])
+
+
+def element_label(element: Mapping[str, Any]) -> str:
+    """The name a definition is addressed by: ``Owner.name`` for a member (``Outer.Inner.deep``, a Go receiver's
+    ``Heap.Pop``, a Rust impl's ``Foo.bar``), else its own name (a C++ out-of-line ``ns::A::f`` already carries its
+    qualification). It is the outline's member label and the address ``reveal FILE Owner.name`` reads (BACK-1652).
+
+    Two classes in one file may each have a method ``m``; keyed by bare name the second
+    silently replaced the first, and ``diff://a.py:b.py/K.m`` found nothing (BACK-2213).
+    """
+    name = str(element.get('name') or '')
+    owner = element.get('owner')
+    return f'{owner}.{name}' if owner and name else name

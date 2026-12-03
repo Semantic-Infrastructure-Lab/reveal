@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from reveal.base import FileAnalyzer
+from reveal.core.definition_names import element_label
 from reveal.utils.formatting import lines_label
 from reveal.utils.lines import split_lines
 from reveal.utils.path_utils import to_posix
@@ -712,10 +713,9 @@ def _format_standard_items(
     The JSON items already carry `owner`; only the text label is new.
     """
     for item in items:
-        name = item.get('name', '')
         _print_item_line(
             line=item.get('line', item.get('line_start', '?')),
-            name=f"{item['owner']}.{name}" if item.get('owner') and name else name,
+            name=element_label(item),
             signature=item.get('signature', ''),
             content=item.get('content', ''),
             target_suffix=f" → {item['target']}" if item.get('target') else '',

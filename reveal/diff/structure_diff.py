@@ -2,20 +2,11 @@
 
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from ..core.definition_names import element_label
+
 # Fields that say where an element is, not what it is: an element pushed down the file by
 # an edit above it has moved, not changed. 'file' is part of an element's identity instead.
 _POSITION_FIELDS = frozenset({'line', 'line_end', 'line_start', 'file'})
-
-
-def element_label(element: Dict[str, Any]) -> str:
-    """An element's name qualified by its owning class: ``K.m`` for a method, ``f`` otherwise.
-
-    Two classes in one file may each have a method ``m``; keyed by bare name the second
-    silently replaced the first, and ``diff://a.py:b.py/K.m`` found nothing (BACK-2213).
-    """
-    name = str(element['name'])
-    owner = element.get('owner')
-    return f'{owner}.{name}' if owner else name
 
 
 def _keyed(items: List[Dict]) -> Dict[Tuple[Any, str], Dict]:
