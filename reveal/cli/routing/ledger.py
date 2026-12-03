@@ -41,7 +41,7 @@ from __future__ import annotations
 import sys
 from argparse import ArgumentParser, Namespace
 from contextlib import contextmanager
-from typing import Any, Dict, Iterator, List, Optional, Set, TextIO
+from typing import Any, Callable, Dict, Iterator, List, Optional, Set, TextIO
 from urllib.parse import unquote_plus
 
 from ...utils.exclusions import exclusions_consulted
@@ -189,8 +189,7 @@ class FlagLedger:
         """Structured unused-input facts, from the same accounting as the text report."""
         # The text recovery sentence names the CLI spelling; JSON facts must
         # answer alike for a typed command and its equivalent URI query.
-        return [{**note, 'message': f"Input {', '.join(note['fields'])} has no effect for this operation."}
-                for note in self._notes(scheme)]
+        return [{**note, 'message': _json_message(note['fields'])} for note in self._notes(scheme)]
 
     def _notes(self, scheme: str = '') -> List[dict]:
         from ..defaults import _option_names, option_names_of
@@ -249,6 +248,22 @@ class FlagLedger:
 
 def _input_warning(kind: str, fields: List[str], message: str) -> dict:
     return {'type': kind, 'code': kind, 'fields': fields, 'message': message}
+
+
+def _json_message(fields: List[str]) -> str:
+    return f"Input {', '.join(fields)} has no effect for this operation."
+
+
+def unread_walk_policy(given: bool, reads_before: int) -> Callable[[dict], List[dict]]:
+    """The unused-input facts of a request that has no flag ledger and gave ``?respect_gitignore=`` (``api.query``'s URI
+    form, BACK-2742), for ``collect_query_keys(unused_warnings=...)``: the ledger's walk-policy rule (BACK-2721) --
+    unused when the answer never read the policy after *reads_before* (``gitignore_policy_reads()``) -- in the words
+    its JSON says an unused query key with, and nothing for a failed answer (``_answer_warnings``)."""
+    def warnings(result: dict) -> List[dict]:
+        if not given or outcome_of(result) == 'failed' or gitignore_policy_reads() != reads_before:
+            return []
+        return [_input_warning('unused_query_param', [_WALK_POLICY], _json_message([_WALK_POLICY]))]
+    return warnings
 
 
 def _query_values(query: str) -> Dict[str, List[str]]:

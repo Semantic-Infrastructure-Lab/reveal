@@ -217,18 +217,23 @@ def _noted_answer(scheme: str, uri: str, overrides: Dict[str, Any], answer, elem
 
 
 @contextmanager
-def _query_key_log() -> Iterator[None]:
+def _query_key_log(respect_gitignore: Optional[bool] = None) -> Iterator[None]:
     """The URI form's query-key log, as the CLI's dispatch (``ledger.dispatching``) and the noun form open one
     (BACK-2792): the reads it records let a declined answer name the given controls it never read
     (``control_unread_by_data``, BACK-2696), and a query parser's warning is kept for the answer, which carries it as
-    the CLI's JSON does (``_noted_answer``). Nothing is printed: the library API returns what it recorded in its result,
-    as with its invocation warnings (``log_scope(to_stderr=False)``, BACK-2799). A request inside a caller's log joins
-    it, as one inside a host request does: that log records the reads and owns its warnings."""
+    the CLI's JSON does (``_noted_answer``). A given ``?respect_gitignore=`` (*respect_gitignore* not None) the answer
+    never read is an ``unused_query_param`` there, as on the CLI's URI route (BACK-2742). Nothing is printed: the library
+    API returns what it recorded in its result, as with its invocation warnings (``log_scope(to_stderr=False)``,
+    BACK-2799). A request inside a caller's log joins it, as one inside a host request does: that log records the reads
+    and owns its warnings."""
+    from .cli.routing.ledger import unread_walk_policy
+    from .utils.gitignore import gitignore_policy_reads
     from .utils.query_parser import collect_query_keys, query_key_recorder
     if query_key_recorder() is not None:
         yield
         return
-    with collect_query_keys(warnings_to_stderr=False):
+    unused = unread_walk_policy(respect_gitignore is not None, gitignore_policy_reads())
+    with collect_query_keys(warnings_to_stderr=False, unused_warnings=unused):
         yield
 
 
@@ -510,7 +515,7 @@ def query(
     # One invocation log for the whole call, so a config problem met while the adapter is
     # built reaches the answer as the CLI's JSON carries it (BACK-2659).
     # One query-key log, as the CLI's dispatch opens: what the answer read and what its parsers warned (BACK-2792).
-    with host_request(), log_scope(to_stderr=False), gitignore_scope(respect_gitignore), _query_key_log():
+    with host_request(), log_scope(to_stderr=False), gitignore_scope(respect_gitignore), _query_key_log(respect_gitignore):
         # The answer is a JSON document, so its diagnostics are in it and a per-file stderr line is not printed, as
         # with --format json and the noun form (BACK-2799).
         answer_is_json(True)
