@@ -5,6 +5,7 @@ import posixpath
 from pathlib import Path
 from typing import Dict, Any, Optional, Iterator, cast
 
+from .analysis import file_structure
 from .git import resolve_git_ref, resolve_git_adapter, read_git_text
 from ..base import get_adapter_class
 from ...diff.structure_diff import element_categories, element_label
@@ -159,13 +160,9 @@ def resolve_directory(dir_path: str) -> Dict[str, Any]:
         if analyzer_class:
             file_count += 1
             files.append(rel_path.as_posix())
-            analyzer = analyzer_class(str(file_path))
-            structure = analyzer.get_structure()
-            if structure.get('_has_errors'):
+            struct, _failure = file_structure(analyzer_class, str(file_path))
+            if struct.get('_has_errors'):
                 recovered.append(rel_path.as_posix())  # syntax tree-sitter could not read (BACK-2680)
-
-            # Extract structure (handle both nested and flat)
-            struct = structure.get('structure', structure)
 
             # Add file context to each element
             for category in element_categories(struct):
