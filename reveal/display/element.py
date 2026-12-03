@@ -5,16 +5,17 @@ import difflib
 import shlex
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Dict, Optional, Tuple, cast
+from typing import TYPE_CHECKING, Dict, Optional, Sequence, Tuple, cast
 
 from reveal.base import FileAnalyzer
 from reveal.core.treesitter_compat import _zero_arg
 from reveal.element_resolve import (
-    TYPE_TIER, Resolution, describe_candidates, disclose_ambiguity, resolve_bare_name, resolve_path,
+    TYPE_TIER, Resolution, ambiguity_note, ambiguity_summary, describe_candidates, resolve_bare_name, resolve_path,
     resolve_scope_qualified,
 )
 from reveal.treesitter import ELEMENT_TYPE_MAP, ALL_ELEMENT_NODE_TYPES
 from reveal.utils import safe_json_dumps, get_file_type_from_analyzer, print_breadcrumbs
+from reveal.utils.invocation_log import json_answer_running, record_warning
 from reveal.utils.json_utils import json_answer
 from reveal.utils.formatting import lines_label
 from reveal.utils.path_utils import to_posix
@@ -1062,6 +1063,20 @@ def _header_label(record: dict, default: str) -> str:
     """What an extracted span's header names: a markdown section's place in the
     outline (``Guide::Upgrade::Notes``, BACK-2838), else *default*."""
     return record.get('heading_path') or default
+
+
+def disclose_ambiguity(path: str, element: str, candidates: Sequence[dict]) -> None:
+    """Tell the reader `element` matched several definitions (BACK-1400). A JSON answer carries it as one
+    ``ambiguous_element`` entry of ``meta.warnings`` with every candidate and its address (BACK-2826: an element
+    view's JSON lacked it and ``api.element`` printed it on the caller's stderr); any other answer prints
+    ``ambiguity_note`` on stderr, so stdout stays the view or source alone."""
+    if json_answer_running():
+        record_warning({'type': 'navigation_warning', 'code': 'ambiguous_element',
+                        'message': f"{ambiguity_summary(element, candidates)}; candidates gives the address of each.",
+                        'candidates': [dict(c) for c in candidates]})
+        return
+    for line in ambiguity_note(path, element, candidates):
+        print(line, file=sys.stderr)
 
 
 def _output_result(analyzer, result, element: str, output_format: str, config=None):

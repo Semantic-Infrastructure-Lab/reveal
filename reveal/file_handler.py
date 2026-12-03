@@ -228,8 +228,8 @@ def _resolve_func_node(analyzer, element: str):
     Returns:
         (func_node, func_start, func_end) or exits with an error message.
     """
-    from .display.element import _parse_element_syntax  # noqa: I006
-    from .element_resolve import describe_candidates, disclose_ambiguity  # noqa: I006
+    from .display.element import _parse_element_syntax, disclose_ambiguity  # noqa: I006
+    from .element_resolve import describe_candidates  # noqa: I006
     from .utils.path_utils import to_posix
     resolution = _resolve_element(analyzer, element) if element else None
     func_node = resolution.node if resolution is not None else None

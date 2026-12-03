@@ -22,7 +22,6 @@ the name was ambiguous and how to address each definition.
 """
 
 import shlex
-import sys
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -34,7 +33,6 @@ from .core.node_taxonomy import (
 )
 from .core.treesitter_compat import _zero_arg
 from .treesitter import CHILD_NODE_TYPES, FUNCTION_NODE_TYPES, is_definition
-from .utils.invocation_log import json_answer_running, record_warning
 
 # Bare-name tier for type declarations. Kept ahead of functions (display's
 # long-standing order) so `reveal A.java Foo` is the class, not its
@@ -487,30 +485,18 @@ def describe_candidates(analyzer, resolution: Resolution, element: str) -> List[
     return described
 
 
-def _ambiguity_summary(element: str, candidates: Sequence[dict]) -> str:
+def ambiguity_summary(element: str, candidates: Sequence[dict]) -> str:
+    """`element` matched several definitions, and which one the answer shows (the note's first line, the warning's
+    message)."""
     chosen = next((c for c in candidates if c.get('selected')), candidates[0])
     return (f"'{element}' matches {len(candidates)} definitions; showing "
             f"{chosen['name']} (line {chosen['line_start']})")
 
 
-def disclose_ambiguity(path: str, element: str, candidates: Sequence[dict]) -> None:
-    """Tell the reader `element` matched several definitions (BACK-1400). A JSON answer carries it as one
-    ``ambiguous_element`` entry of ``meta.warnings`` with every candidate and its address (BACK-2826: an element
-    view's JSON lacked it and ``api.element`` printed it on the caller's stderr); any other answer prints
-    ``ambiguity_note`` on stderr, so stdout stays the view or source alone."""
-    if json_answer_running():
-        record_warning({'type': 'navigation_warning', 'code': 'ambiguous_element',
-                        'message': f"{_ambiguity_summary(element, candidates)}; candidates gives the address of each.",
-                        'candidates': [dict(c) for c in candidates]})
-        return
-    for line in ambiguity_note(path, element, candidates):
-        print(line, file=sys.stderr)
-
-
 def ambiguity_note(path: str, element: str, candidates: Sequence[dict]) -> List[str]:
     """Lines telling the reader `element` matched several definitions, which one
     they got, and an address that picks each one unambiguously."""
-    lines = [f"Note: {_ambiguity_summary(element, candidates)}. To pick one:"]
+    lines = [f"Note: {ambiguity_summary(element, candidates)}. To pick one:"]
     for c in candidates[:_NOTE_MAX_ADDRESSES]:
         address = c.get('address') or f":{c['line_start']}-{c['line_end']}"
         # An address that is the name itself, shell-quoted or not, needs no label beyond the line.
