@@ -5,7 +5,7 @@ import builtins
 import logging
 import sys
 from pathlib import Path
-from typing import Dict, List, Any, Optional, Sequence, Set, Tuple, cast
+from typing import Callable, Dict, List, Any, Optional, Sequence, Set, Tuple, cast
 
 from ...complexity import fallback_complexity
 from ...reveal_types import StructureItem, WarningEntry, PathFailure
@@ -340,6 +340,19 @@ _MODULE_CALL_FAMILIES = frozenset({'python', 'js', 'php', 'ruby'})
 _ANONYMOUS_SCOPE_FAMILIES = frozenset({'js', 'python', 'php'})
 
 
+def _in_function_decorator(node: Any, get_text: Callable) -> bool:
+    """Whether *node* sits in the decorator of a Python function: those calls are the decorated function's
+    (BACK-731), so the module does not report them too (BACK-2782). A class decorator stays the module's."""
+    from ...core import _zero_arg
+    while node is not None:
+        if _zero_arg(node, 'kind') == 'decorator':
+            decorated = _zero_arg(node, 'parent')
+            definition = decorated.child_by_field_name('definition') if decorated is not None else None
+            return definition is not None and _zero_arg(definition, 'kind') == 'function_definition'
+        node = _zero_arg(node, 'parent')
+    return False
+
+
 def module_call_sites(file_path: str, analyzer, elements: Sequence[Dict[str, Any]] = ()) -> List[Dict[str, Any]]:
     """Script/block calls through the shared call collector; definitions keep their scopes.
 
@@ -364,7 +377,8 @@ def module_call_sites(file_path: str, analyzer, elements: Sequence[Dict[str, Any
     # Python's root node is 'module'; only children are excluded by range_calls.
     owned = _listed_scope_test(elements) if family_for_path(file_path) in _ANONYMOUS_SCOPE_FAMILIES else None
     return range_calls(root, 1, _zero_arg(root, 'end_position').row + 1, text,
-                       implicit_nodes=implicit, skip_kinds=DEFERRED_SCOPE_KINDS, include_jsx=True, owned_scope=owned)
+                       implicit_nodes=implicit, skip_kinds=DEFERRED_SCOPE_KINDS, include_jsx=True, owned_scope=owned,
+                       calls_nothing=_in_function_decorator if language == 'python' else None)
 
 
 _CLASS_FIELD_KINDS = frozenset({'public_field_definition', 'field_definition'})
