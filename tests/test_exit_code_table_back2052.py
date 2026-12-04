@@ -46,6 +46,7 @@ def test_retirement_inventory_matches_the_shipped_migrations():
     BACK-2325 adds api.element's element_type keyword (python:element.element_type, a Python-only spelling).
     BACK-1055 adds the discovery flags folded into help://, their --all forms (discovery_retirement_keys) and the
     --format typed value. BACK-2871 adds Pack's since (--against). BACK-2872 adds the MCP tools reveal_run replaces.
+    BACK-2874 adds check's --rules and --explain.
     """
     generated = [f'flag:{noun}.{flag}' for noun, flags in LEGACY_CLI_MODIFIERS.items() for flag in flags]  # BACK-2673
     assert sorted(RETIREMENTS) == sorted(generated + discovery_retirement_keys() + ['flag:--format=typed',
@@ -67,7 +68,7 @@ def test_retirement_inventory_matches_the_shipped_migrations():
                                    'param:metrics.min_complexity', 'param:metrics.min_functions', 'param:metrics.min_lines',
                                    'param:metrics.no_churn', 'param:metrics.no_merges', 'param:metrics.summary_only',
                                    'param:metrics.top', 'param:overview.no_imports', 'param:overview.top', 'param:overview.verbose', 'param:pack.since', 'param:pack.verbose',
-                                   'mcp:reveal_query', 'mcp:reveal_review', 'mcp:reveal_trace',
+                                   'mcp:reveal_query', 'mcp:reveal_review', 'mcp:reveal_trace', 'flag:check.--explain', 'flag:check.--rules',
                                    'param:testability.tests', 'param:testability.verbose', 'scheme:architecture', 'scheme:classify', 'scheme:depends', 'scheme:deps', 'scheme:hotspots', 'scheme:python', 'scheme:stats', 'scheme:testability', 'scheme:trace', 'subcommand:architecture', 'subcommand:deps', 'subcommand:hotspots', 'subcommand:review', 'subcommand:scaffold', 'subcommand:testability',
                                    'subcommand:trace', 'target:diff.element', 'target:health.code', 'target:help.element', 'target:help.search-term', 'target:nav.outline',
                                    'target:reveal.element', 'value:ast.show=calls', 'value:ast.view=calls',

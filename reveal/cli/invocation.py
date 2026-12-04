@@ -260,7 +260,7 @@ FINDINGS_BY_DEFAULT = ('check', 'review', 'health')
 #   param:<scheme>.<param>       calls://...?root=
 #   value:<scheme>.<param>=<v>   ast://...?show=calls
 #   flag:<--flag>                --search
-#   flag:<noun>.<--flag>         reveal ast ... --head (a main-parser flag a declared noun keeps, LEGACY_CLI_MODIFIERS)
+#   flag:<noun>.<--flag>         reveal ast ... --head (a main-parser flag a declared noun keeps, LEGACY_CLI_MODIFIERS; check's discovery flags)
 #   mcp:<tool>                   reveal_trace
 #   python:<function>.<keyword>  reveal.api.element(..., element_type=) (a keyword only the Python API spells)
 # A row's stage says what the spelling does now: ``note`` prints the note and answers as before,
@@ -466,6 +466,9 @@ RETIREMENTS: Dict[str, Retirement] = {
     'mcp:reveal_review': Retirement('reveal_review', "reveal_run(['check', PATH, '--select', RULES]) for a path, "
                                     "reveal_run(['check', '--changed', RANGE]) for a git range, and reveal_run(['diff', "
                                     "'git://A/.', 'git://B/.']) for the structural diff"),
+    # check's own spelling of two discovery flags (BACK-2874): the same help:// pages as --rules and --explain.
+    'flag:check.--rules': Retirement('check --rules', 'reveal help://rules', standalone=True),
+    'flag:check.--explain': Retirement('check --explain', 'reveal help://rules/CODE', standalone=True),
     'subcommand:scaffold': Retirement('reveal scaffold', 'reveal dev new-adapter NAME (or new-analyzer/new-rule)'),
     # D9: one compact map and comparison owner; pack --architecture is a separate live control.
     'subcommand:architecture': Retirement('reveal architecture', 'reveal overview <path> [--against REF]'),

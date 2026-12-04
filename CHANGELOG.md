@@ -45,6 +45,7 @@ Read "Behavior changes" first. Every analysis noun is a subcommand whose options
 - `reveal NOUN --help` lists only current flags; replaced ones still work with their note and are listed by `help://schemas/NOUN`. `--max-items`, `--max-snippet-chars` and `--breadcrumbs` keep answering on every noun (BACK-2755, BACK-2744).
 - `reveal pack PATH --against REF` names the git ref whose changed files rank first, as on the other ref comparisons; `--since REF` (a time window everywhere else), `pack://?since=` and `api.query('pack', ..., since=)` answer as before with a note naming it. pack's `--since` errors now start `--against:`; the JSON keys (`since`, `meta.since`) and the MCP `reveal_pack` argument are unchanged (BACK-2871).
 - The MCP tools `reveal_query`, `reveal_trace` and `reveal_review` answer as before with a note naming their `reveal_run` form (in `meta.warnings` on a JSON answer) until 1.0; the server instructions and guides teach `reveal_run` (BACK-2872).
+- `reveal check --rules` and `reveal check --explain CODE` answer as before with a note naming `reveal help://rules` and `reveal help://rules/CODE`, and `check --help` no longer lists them; the `help://rules` listing now shows each rule's `Files:` and `Verified:` lines. The I001 and I005 file patterns are listed in one order on every run (they differed between identical runs) (BACK-2874, BACK-2870).
 
 #### Requests reveal cannot honour exit 2
 

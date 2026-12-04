@@ -124,8 +124,7 @@ def test_every_supported_extension_is_in_the_languages_topic():
 
 
 def _by_code(rows):
-    # file_patterns is built from a set, so its order varies between processes.
-    return {row['code']: dict(row, file_patterns=sorted(row['file_patterns'])) for row in rows}
+    return {row['code']: row for row in rows}
 
 
 def _rules(*args):

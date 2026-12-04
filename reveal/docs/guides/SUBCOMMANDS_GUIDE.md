@@ -855,8 +855,8 @@ reveal check src/ --select B,S            # bugs and security only
 reveal check src/ --format json           # machine-readable
 reveal check src/ --severity high         # high/critical issues only
 reveal check --changed main..HEAD          # rules on the files a PR changed
-reveal check --rules                      # list active rules
-reveal check --explain C901              # explain the complexity rule
+reveal help://rules                       # list active rules
+reveal help://rules/C901                # explain the complexity rule
 git diff --name-only | reveal --stdin --check  # check only changed files
 ```
 

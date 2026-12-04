@@ -25,7 +25,6 @@ from .introspection import (
     handle_explain_rule,
     handle_discover,
     handle_list_schemas,
-    _normalize_patterns,
 )
 
 from .batch import (
@@ -67,7 +66,6 @@ _handle_decorator_stats = handle_decorator_stats
 __all__ = [
     # Introspection
     '_get_schema',
-    '_normalize_patterns',
     'handle_list_supported',
     'handle_languages',
     'handle_adapters',

@@ -18,6 +18,7 @@ from argparse import Namespace
 from ..argparsing import RevealArgumentParser
 from ..global_flags import add_exclude_argument, add_gitignore_arguments, add_switch_argument, rule_patterns
 from ...rules.base import category_legend
+from ..invocation import retirement_note
 from ..routing.ledger import complete
 
 
@@ -50,8 +51,8 @@ def create_check_parser() -> argparse.ArgumentParser:
             + textwrap.fill(f'Rule categories: {category_legend()}', width=78,
                             subsequent_indent=' ' * 17) + '\n'
             '\n'
-            'See also: reveal check --rules   (list all rules)\n'
-            '          reveal check --explain B001'
+            'See also: reveal help://rules        (list all rules)\n'
+            '          reveal help://rules/B001   (explain one)'
         ),
     )
     add_arguments(parser)
@@ -124,11 +125,11 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         '--rules', action='store_true',
-        help='List all available quality rules',
+        help=argparse.SUPPRESS,  # retired for reveal help://rules (BACK-2874)
     )
     parser.add_argument(
         '--explain', type=str, metavar='CODE',
-        help='Explain a specific rule (e.g., "B001")',
+        help=argparse.SUPPRESS,  # retired for reveal help://rules/CODE (BACK-2874)
     )
     parser.add_argument(
         '--max-items', type=int, metavar='N', dest='max_items',
@@ -226,12 +227,14 @@ def run_check(args: Namespace) -> None:
 
     # Introspection flags exit early
     if getattr(args, 'rules', False):
+        retirement_note('flag:check.--rules')
         from reveal.cli.handlers import handle_rules_list
         from reveal.version import __version__
         handle_rules_list(__version__, getattr(args, 'all', False), args.format)
         return
 
     if getattr(args, 'explain', None):
+        retirement_note('flag:check.--explain')
         from reveal.cli.handlers import handle_explain_rule
         handle_explain_rule(args.explain)
         return

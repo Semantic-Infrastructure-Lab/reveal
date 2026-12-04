@@ -24,7 +24,7 @@ Scope = Tuple[int, int, str]
 
 def _initialize_file_patterns():
     """Get all supported file extensions from registered extractors."""
-    return list(get_all_extensions())
+    return sorted(get_all_extensions())
 
 
 class I005(BaseRule):

@@ -845,6 +845,20 @@ def _render_output_type_schema(data: Dict[str, Any]) -> None:
 _SEVERITY_ICONS = {'low': 'ℹ️', 'medium': '⚠️', 'high': '❌', 'critical': '🚨'}
 
 
+def rule_scope_lines(rule: Dict[str, Any]) -> List[str]:
+    """The lines under a rule's row in a listing: the files it reads (unless every file) and the languages its
+    correctness is verified on (BACK-466). One owner for help://rules and --rules."""
+    patterns = rule.get('file_patterns', ['*'])
+    patterns = [patterns] if isinstance(patterns, str) else patterns
+    lines = []
+    if patterns and patterns != ['*']:
+        lines.append(f"             Files: {', '.join(patterns)}")
+    verified = rule.get('verified_languages') or []
+    if verified:
+        lines.append(f"             Verified: {', '.join(verified)}")
+    return lines
+
+
 def _render_help_rules(data: Dict[str, Any]) -> None:
     """Render help://rules — the pattern-detection rule catalog (BACK-846)."""
     categories = data.get('categories', {})
@@ -857,6 +871,8 @@ def _render_help_rules(data: Dict[str, Any]) -> None:
             icon = _SEVERITY_ICONS.get(rule.get('severity', ''), '')
             opt_in = " [opt-in]" if not rule.get('enabled') else ""
             print(f"  {status} {rule.get('code', ''):8s} {icon} {rule.get('message', '')}{opt_in}")
+            for line in rule_scope_lines(rule):
+                print(line)
         print()
     enabled = data.get('enabled_count', 0)
     total = data.get('rule_count', 0)

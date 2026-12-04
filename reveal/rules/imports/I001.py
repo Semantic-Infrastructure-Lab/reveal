@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 # Initialize file patterns from all registered extractors at module load time
 def _initialize_file_patterns():
     """Get all supported file extensions from registered extractors."""
-    return list(get_all_extensions())
+    return sorted(get_all_extensions())
 
 
 class I001(BaseRule):

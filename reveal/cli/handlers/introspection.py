@@ -14,11 +14,6 @@ if TYPE_CHECKING:
     from ..invocation import Retirement
 
 
-def _normalize_patterns(patterns) -> list:
-    """Normalize file patterns to a list."""
-    return [patterns] if isinstance(patterns, str) else patterns
-
-
 def handle_list_supported(list_supported_types_func):
     """Handle --list-supported flag.
 
@@ -323,6 +318,7 @@ def handle_rules_list(version: str, show_all: bool = False, fmt: str = 'text'):
             external user's codebase. Excluded by default.
         fmt: ``json`` prints the rule list as data (it printed the text view, BACK-1606).
     """
+    from ...rendering.adapters.help import rule_scope_lines
     from ...rules import RuleRegistry
     rules = RuleRegistry.list_rules(include_internal=show_all)
 
@@ -357,15 +353,8 @@ def handle_rules_list(version: str, show_all: bool = False, fmt: str = 'text'):
             severity_icon = {"low": "ℹ️", "medium": "⚠️", "high": "❌", "critical": "🚨"}.get(rule['severity'], "")
             opt_in_tag = " [opt-in]" if not rule['enabled'] else ""
             print(f"  {status} {rule['code']:8s} {severity_icon} {rule['message']}{opt_in_tag}")
-            # Show file patterns if not universal
-            patterns = rule.get('file_patterns', ['*'])
-            if patterns and patterns != ['*']:
-                print(f"             Files: {', '.join(_normalize_patterns(patterns))}")
-            # Show correctness-verified languages/formats (BACK-466 part 1) so a
-            # user sees where a rule is trustworthy vs best-effort at a glance.
-            verified = rule.get('verified_languages') or []
-            if verified:
-                print(f"             Verified: {', '.join(verified)}")
+            for line in rule_scope_lines(rule):
+                print(line)
         print()
 
     # Spelled out (total vs enabled) rather than the old "Total: N rules (M

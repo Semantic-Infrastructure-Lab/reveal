@@ -20,7 +20,9 @@ def test_each_declared_flag_has_its_row_and_each_row_its_flag(noun):
 
 def test_the_rows_are_generated_from_the_table():
     rows = {key for key in RETIREMENTS if key.startswith('flag:') and not key.startswith('flag:--')}
-    assert rows == {f'flag:{noun}.{flag}' for noun, flags in LEGACY_CLI_MODIFIERS.items() for flag in flags}
+    # check is a verb with no declarations: its two discovery flags are hand-written rows of the same key kind (BACK-2874).
+    assert rows == {f'flag:{noun}.{flag}' for noun, flags in LEGACY_CLI_MODIFIERS.items() for flag in flags} | {
+        'flag:check.--rules', 'flag:check.--explain'}
     for noun, flags in LEGACY_CLI_MODIFIERS.items():
         for flag, replacement in flags.items():
             row = RETIREMENTS[f'flag:{noun}.{flag}']
