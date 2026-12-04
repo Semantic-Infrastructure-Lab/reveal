@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from conftest import _run_reveal_direct as run
-from conftest import is_request_note, without_request_notes
+from conftest import is_request_note, is_tool_note, without_request_notes
 from failed_answers import answered
 from reveal import api
 from reveal.adapters.markdown import operations
@@ -45,8 +45,9 @@ def _uri(root, mode):
 
 
 def _warnings(answer):
-    """The answer's own warnings: the URI request's one note (BACK-2716) is not a discovery fact."""
-    return [w for w in answer.get('meta', {}).get('warnings', []) if not is_request_note(w)]
+    """The answer's own warnings: the URI request's one note (BACK-2716) and the replaced MCP tool's (BACK-2872) are
+    not discovery facts."""
+    return [w for w in answer.get('meta', {}).get('warnings', []) if not (is_request_note(w) or is_tool_note(w))]
 
 
 def _loss(answer, directory):

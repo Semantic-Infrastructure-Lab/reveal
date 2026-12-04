@@ -14,7 +14,7 @@ import pytest
 
 pytest.importorskip('mcp')
 
-from conftest import _run_reveal_direct  # noqa: E402
+from conftest import _run_reveal_direct, without_mcp_tool_note  # noqa: E402
 from test_declared_parity_back2053 import NOUNS, argv_for, project  # noqa: E402,F401  (project is a fixture)
 from reveal import mcp_server  # noqa: E402
 from reveal.cli.routing.declared import declared_adapter_class  # noqa: E402
@@ -68,7 +68,7 @@ def test_json_answer_is_the_clis_json_exactly_on_every_declared_noun(project, no
 @pytest.mark.parametrize('noun', NOUNS)
 def test_a_uri_through_reveal_run_answers_as_reveal_query_does(project, noun):  # noqa: F811
     uri = argv_for(noun, 'uri')[0]
-    assert reveal_run([uri]) == reveal_query(uri)
+    assert reveal_run([uri]).rstrip('\n') == without_mcp_tool_note(reveal_query(uri)).rstrip('\n')
 
 
 def test_text_mode_is_the_clis_stdout(app):

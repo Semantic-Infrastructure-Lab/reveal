@@ -15,7 +15,7 @@ its limits are documented once, in [CALLS_ADAPTER_GUIDE.md](CALLS_ADAPTER_GUIDE.
 | `reveal trace src/ --from main --depth 2` | `reveal calls src/ --callees main --depth 2 --detail full` |
 | `from=src/app.py:run` / `--from src/app.py:run` | `callees=src/app.py:run` / `--callees src/app.py:run` |
 | `trace://src?from=script.py:<module>` | `calls://src?callees=script.py:<module>` |
-| MCP `reveal_trace(dir, entry_point)` | `reveal_query('calls://<dir>?callees=FUNC&depth=2&detail=full')`; the tool keeps its name for now |
+| MCP `reveal_trace(dir, entry_point)` | `reveal_run(["calls", "<dir>", "--callees", "FUNC", "--depth", "2", "--detail", "full"])` |
 
 Trace's default depth was 2; `callees` defaults to 1.
 

@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from conftest import (_run_reveal_direct, invalid_request_document, is_request_note, without_mcp_request_note,
-                      without_request_note_lines)
+                      without_request_note_lines, is_tool_note)
 from reveal import api
 from reveal.adapters.base import get_adapter_class
 from reveal.cli import invocation
@@ -517,7 +517,8 @@ def test_every_production_row_is_well_formed():
 
 def test_every_production_row_is_exercised_and_prints_once(source):
     # Tooling prints help rather than a data envelope; exercised separately below.
-    assert set(RETIREMENTS) == set(PRODUCTION_CASES) | set(PYTHON_CASES) | {'subcommand:scaffold'}
+    mcp_tools = {'mcp:reveal_query', 'mcp:reveal_review', 'mcp:reveal_trace'}  # test_mcp_tool_retirements_back2872
+    assert set(RETIREMENTS) == set(PRODUCTION_CASES) | set(PYTHON_CASES) | mcp_tools | {'subcommand:scaffold'}
     for key, argv in PRODUCTION_CASES.items():
         if RETIREMENTS[key].stage == 'error':
             continue  # no answer to note on: the error-stage test below runs it
@@ -602,7 +603,7 @@ def test_mcp_returns_the_note_in_the_result_and_not_on_stderr(monkeypatch, sourc
     assert out.startswith(without_mcp_request_note(base).rstrip('\n'))
     # Provenance forces JSON: the fact is a parseable meta.warnings entry.
     doc = json.loads(reveal_query(uri, provenance=True))
-    assert [w['old'] for w in _warnings(doc)] == ['ast://?name=']
+    assert [w['old'] for w in _warnings(doc) if not is_tool_note(w)] == ['ast://?name=']
 
 
 def test_mcp_does_not_note_a_spelling_that_is_not_retired(monkeypatch, source):
@@ -611,12 +612,13 @@ def test_mcp_does_not_note_a_spelling_that_is_not_retired(monkeypatch, source):
     _retire(monkeypatch, 'param:ast.type', 'ast://?type=')
     out = reveal_query(f'ast://{source}?name=auth*')
     assert 'deprecated' not in without_mcp_request_note(out)
-    assert not _warnings(json.loads(reveal_query(f'ast://{source}?name=auth*', provenance=True)))
+    assert all(is_tool_note(w) for w in _warnings(json.loads(reveal_query(f'ast://{source}?name=auth*', provenance=True))))
 
 
 def test_mcp_tool_names_are_a_kind_of_spelling(monkeypatch, source):
     pytest.importorskip('mcp')
     from reveal.mcp_server import reveal_trace
+    monkeypatch.delitem(RETIREMENTS, 'mcp:reveal_trace')  # the unretired control
     base = reveal_trace(str(source.parent), 'auth_gate')
     text = _retire(monkeypatch, 'mcp:reveal_trace', 'reveal_trace', stage='phase7')
     assert reveal_trace(str(source.parent), 'auth_gate') == base

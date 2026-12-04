@@ -563,7 +563,7 @@ file where a rule raised. `summary.files_degraded`, `summary.files_errored` and 
 ### Nothing beside a JSON answer
 
 A `--format json` answer is the whole answer: nothing is printed on stderr beside it, and an MCP
-`reveal_query` JSON result is one content block, the CLI's JSON exactly (BACK-2659). Per-file
+`reveal_run` JSON result is one content block, the CLI's JSON exactly (BACK-2659). Per-file
 failures are in the JSON (`analysis_failed`, `parse_recovered`, a rule's `unavailable` outcome, a
 file's `check_rules_failed`), so the per-file lines a text answer prints (`Warning: Failed to analyze
 <file>: <cause>`, `AST parse failed ... for <file>`, I003's `layer config ... could not be used`,

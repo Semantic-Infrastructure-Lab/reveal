@@ -656,14 +656,21 @@ def is_request_note(entry) -> bool:
             and bool(_REQUEST_NOTE_TEXT.search(str(entry.get('message')))))
 
 
+def is_tool_note(entry) -> bool:
+    """Whether a ``meta.warnings`` entry is the note of a replaced MCP tool (BACK-2872): only that transport says it."""
+    return (isinstance(entry, dict) and entry.get('code') == 'retired_spelling'
+            and str(entry.get('field')).startswith('mcp:'))
+
+
 def without_request_notes(document):
-    """A copy of a JSON answer without the URI request's own note (nothing else is touched)."""
+    """A copy of a JSON answer without the notes only its spelling or transport carries: the URI request's own note and a
+    replaced MCP tool's (nothing else is touched)."""
     import copy
     result = copy.deepcopy(document)
     for key in ('meta', 'metadata'):  # imports' metadata is an alias of meta (BACK-2601): both carry the note
         meta = result.get(key) if isinstance(result, dict) else None
         if isinstance(meta, dict) and isinstance(meta.get('warnings'), list):
-            meta['warnings'] = [w for w in meta['warnings'] if not is_request_note(w)]
+            meta['warnings'] = [w for w in meta['warnings'] if not (is_request_note(w) or is_tool_note(w))]
     return result
 
 
@@ -720,6 +727,16 @@ def twin_stderr(text: str) -> str:
 _MCP_REQUEST_NOTE = _re.compile(r'\[note: an? \w+:// (?:request|query string) is deprecated(?: and works until 1\.0)?; use [^\n]*\]\n?')
 
 
+_MCP_TOOL_NOTE = _re.compile(r'\n?\[note: reveal_(?:query|trace|review) is deprecated(?: and works until 1\.0)?; use [^\n]*\]')
+
+
+def without_mcp_tool_note(text: str) -> str:
+    """An MCP tool result without a replaced tool's ``[note: ...]`` line (BACK-2872). The note follows the answer, so
+    compare the result with its trailing newlines stripped."""
+    return _MCP_TOOL_NOTE.sub('', text)
+
+
 def without_mcp_request_note(text: str) -> str:
-    """An MCP tool result without the request note's ``[note: ...]`` block (BACK-2716)."""
-    return _MCP_REQUEST_NOTE.sub('', text)
+    """An MCP tool result without the request note's ``[note: ...]`` block (BACK-2716) and a replaced tool's own
+    (BACK-2872)."""
+    return _MCP_REQUEST_NOTE.sub('', without_mcp_tool_note(text))

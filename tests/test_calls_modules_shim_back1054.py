@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import _run_reveal_direct, is_request_note
+from conftest import _run_reveal_direct, is_request_note, is_tool_note
 from reveal.adapters.calls import CallsAdapter
 from reveal.adapters.calls import index as calls_index
 from reveal.adapters.calls.renderer import render_calls_structure
@@ -300,7 +300,7 @@ def test_mcp_reveal_query_carries_the_note(fx2):
     out = reveal_query(f'calls://{fx2.as_posix()}?modules')
     assert out.count('calls ?modules (--modules) is deprecated') == 1
     doc = json.loads(reveal_query(f'calls://{fx2.as_posix()}?modules', provenance=True))
-    assert [w['field'] for w in _retired(doc)] == ['param:calls.modules'] and len(doc['edges']) == 3
+    assert [w['field'] for w in _retired(doc) if not is_tool_note(w)] == ['param:calls.modules'] and len(doc['edges']) == 3
 
 
 # --- Windows output paths (BACK-2188) --------------------------------------------------------

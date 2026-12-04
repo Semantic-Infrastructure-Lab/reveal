@@ -20,7 +20,7 @@ import subprocess
 
 import pytest
 
-from conftest import _run_reveal_direct as run
+from conftest import _run_reveal_direct as run, is_tool_note
 from conftest import is_request_note
 from reveal.api import query
 from reveal.utils.path_utils import to_posix
@@ -182,6 +182,9 @@ def mcp_answer(address):
         return None, str(result)
     answer = json.loads(result)
     answer.pop('execution', None)  # provenance is requested only because this tool has no format argument
+    meta = answer.get('meta', {})
+    if 'warnings' in meta:  # the replaced tool's own note, which only this transport says (BACK-2872)
+        meta['warnings'] = [w for w in meta['warnings'] if not is_tool_note(w)]
     return answer, None
 
 

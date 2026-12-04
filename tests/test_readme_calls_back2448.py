@@ -39,7 +39,7 @@ def test_previous_navigation_cohort_remains_eligible():
 
 def test_unrelated_readme_examples_run_too():
     """The README runs whole now (BACK-1365); the Calls identities above keep their answer checks."""
-    command = 'reveal pack src/ --since main --budget 8000'
+    command = 'reveal pack src/ --against main --budget 8000'
     identities = {(source, shlex.join(tokens))
                   for source, _, tokens, _ in recipes._documented_commands()}
     assert (SOURCE, command) in identities

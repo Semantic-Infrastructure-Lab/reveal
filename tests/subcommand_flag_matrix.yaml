@@ -629,11 +629,10 @@ subcommands:
       via:
       - declared-global
     since:
-      reason: 'pre-existing: threaded into the PackAdapter query string and read by
-        the adapter'
-      review: honored
-      via:
-      - declared-read
+      reason: 'BACK-2871: the retired spelling of --against, a generated legacy flag of that declaration; test_pack_against_back2871
+        compares both'
+      review: not-applicable
+      via: []
     until:
       reason: --until is not declared on `reveal pack`'s own parser -- argparse rejects
         it loudly (unrecognized arguments), not a silent gap

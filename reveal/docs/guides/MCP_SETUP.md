@@ -135,7 +135,9 @@ mode; findings (exit 1) and an incomplete answer that says so in itself are resu
 is read-only: `--stdin`, `--copy`, file sinks (`--output FORMAT=PATH`) and the `dev` and
 `offline` commands are refused.
 
-### `reveal_query(uri, provenance=False)`
+### `reveal_query(uri, provenance=False)` (deprecated)
+
+Deprecated, works until 1.0: `reveal_query` is replaced by `reveal_run([URI])`, which answers the same; the examples below use it.
 
 Read one resource URI: a help topic, a git object, a session, a database table or a host.
 Analysis nouns (call graphs, imports, metrics, AST queries, the overview) and every option go
@@ -143,32 +145,27 @@ through `reveal_run`, the same command line as the CLI. A query string on a noun
 answers until 1.0, with a note naming its `reveal_run` form.
 
 ```
-reveal_query("ssl://api.example.com")
-reveal_query("domain://example.com")
-reveal_query("diff://git://main/.:git://HEAD/.")
-reveal_query("help://quick")
+reveal_run(["ssl://api.example.com"])
+reveal_run(["domain://example.com"])
+reveal_run(["diff://git://main/.:git://HEAD/."])
+reveal_run(["help://quick"])
 reveal_run(["ast", "src/", "--where", "complexity>10", "--sort=-complexity"])
 reveal_run(["calls", "src/", "--callers", "validate_token", "--depth", "3"])
 reveal_run(["imports", "src/", "--unused"])
 reveal_run(["xlsx", "model.xlsx", "--powerpivot", "tables"])
-reveal_query("git://src/auth.py@HEAD~1", provenance=True)
+reveal_run(["git://src/auth.py@HEAD~1", "--format", "json", "--provenance"])
 ```
 
-`reveal_query` takes the URI alone: no CLI flag passes through it. Options are flags on
-`reveal_run` (`--limit N`, `--sort [-]FIELD`, `--offset M`, `--format json`); each noun lists
-its own with `reveal_run(["NOUN", "--help"])`, and `reveal_query('help://schemas/<adapter>')`
+Options are flags on `reveal_run` (`--limit N`, `--sort [-]FIELD`, `--offset M`, `--format json`);
+each noun lists its own with `reveal_run(["NOUN", "--help"])`, and `reveal_run(['help://schemas/<adapter>'])`
 gives them as machine data. A declared noun refuses a flag it does not take, or one its
 selected answer does not read (`reveal_run(["git", "FILE", "--view", "blame", "--limit", "5"])`),
 naming its controls (exit 2). For severity/select filtering use the typed tool
 (`reveal_check` has `severity`/`select`/`ignore`).
 
-`--provenance`: the one exception to the CLI-flag-passthrough
-rule above, exposed as a real `provenance` bool parameter rather than a URI
-query param. Set `provenance=True` to attach a `--provenance` execution
-manifest (git state, command, timestamp) to the result, e.g. for a DD finding
-contract that needs to cite evidence provenance. This forces JSON output —
-provenance only attaches to dict results — so the response shape differs from
-a plain-text query; only set it when the caller actually needs the manifest.
+The deprecated `reveal_query` takes the URI alone; its `provenance=True` is `"--format", "json",
+"--provenance"` on `reveal_run`. A provenance manifest (git state, command, timestamp) attaches to
+dict results only, so ask for it only when the caller needs it (e.g. a finding that must cite evidence).
 Unknown or unused query inputs are retained in `meta.warnings` in the JSON answer,
 with the input names in `fields`. Text queries retain their warning notes.
 See the [ignored-input contract](../development/OUTPUT_CONTRACT.md#ignored-inputs).
@@ -242,13 +239,15 @@ reveal_grep("src/", "API_TIMEOUT")
 reveal_grep("src/auth.py", "validate_.*token", ignore_case=True)
 ```
 
-### `reveal_trace(path, entry_point, depth)`
+### `reveal_trace(path, entry_point, depth)` (deprecated)
+
+Deprecated, works until 1.0: `reveal_trace` is replaced by `reveal_run(["calls", PATH, "--callees", FUNC, "--depth", N, "--detail", "full"])`.
 
 Depth-indented call-graph narrative from one entry point — each frame shows
 location, parameters, classified side effects, and what it calls next. It is
 the same callee walk as `reveal_run(["calls", "src/", "--callees", "process_order", "--depth", "2", "--detail", "full"])`,
 which replaces it: the CLI's `reveal trace` and `trace://` are retired and print a
-replaced-by note; this tool keeps its name for now and prints none.
+replaced-by note, as this tool does.
 Both trace spellings retain a normal MCP response when canonical evidence proves the
 entry point is absent; CLI/URI shell invocations use exit 2 for that request.
 Incomplete evidence cannot prove absence. Required analysis/output failure remains
@@ -258,14 +257,14 @@ diagnostics are included in `meta.warnings`, keeping the response parseable as o
 JSON value. Other captured stderr keeps its existing behavior.
 
 ```
-reveal_trace("src/", "process_order", depth=2)
+reveal_run(["calls", "src/", "--callees", "process_order", "--depth", "2", "--detail", "full"])
 ```
 
 ### `reveal_health(target, select)`
 
 Unified PASS/WARN/FAIL health check for a path (code quality) or a URI
 resource (`ssl://`, `mysql://`, `domain://`) — a quicker go/no-go read than
-`reveal_check`/`reveal_query` when you just need a verdict per target.
+`reveal_check` when you just need a verdict per target.
 
 ```
 reveal_health("src/")
@@ -273,15 +272,17 @@ reveal_health("ssl://api.example.com")
 reveal_health("mysql://prod")
 ```
 
-### `reveal_review(target, select)`
+### `reveal_review(target, select)` (deprecated)
+
+Deprecated, works until 1.0: `reveal_review` is replaced by `reveal_run(["check", "--changed", RANGE])` (a git range), `reveal_run(["check", PATH])` and `reveal_run(["diff", "git://A/.", "git://B/."])`.
 
 PR-merge quality assessment: violations, hotspots, and complexity spikes in
 one report. A git range (`"main..feature"`) scopes analysis to only the
 changed files; a directory reviews the whole tree.
 
 ```
-reveal_review("main..feature")
-reveal_review("src/", select="B,S")
+reveal_run(["check", "--changed", "main..feature"])
+reveal_run(["check", "src/", "--select", "B,S"])
 ```
 
 ## Request freshness and incomplete scans
@@ -315,7 +316,7 @@ displays the discovery warning while retaining its profiling exit behavior.
 Unlike Tools (model-decided actions), Resources are read-only, non-side-effecting
 reference data — an MCP host can load and cache them (`ttlMs`) instead of spending
 a tool call every time an agent needs to check valid syntax. All five mirror
-`reveal_query('help://...')` output, exposed via the protocol-native primitive too.
+`reveal_run(['help://...'])` output, exposed via the protocol-native primitive too.
 
 | Resource URI | Content |
 |---|---|
@@ -352,8 +353,7 @@ reveal_run(["calls", "src/", "--callers", "validate_token", "--depth", "3"])
 
 ## Cross-Resource Workflows
 
-Reveal adapters cover more than source code. A resource URI takes the same flags on `reveal_run`;
-`reveal_query` reads one URI alone:
+Reveal adapters cover more than source code. A resource URI takes the same flags on `reveal_run`:
 
 ```
 # Search prior Claude sessions for a topic
@@ -371,19 +371,19 @@ reveal_run(["git", ".", "--view", "history", "--where", "message~=fix"])
 reveal_run(["markdown", "docs/", "--where", "type=procedure", "--match", "retry"])
 
 # SQLite database introspection
-reveal_query("sqlite:///path/to/app.db")
+reveal_run(["sqlite:///path/to/app.db"])
 
 # Discover all available adapters (including project-local plugins)
-reveal_query("help://adapters")
+reveal_run(["help://adapters"])
 
 # Get machine-readable schema for any adapter
-reveal_query("help://schemas/claude")
-reveal_query("help://schemas/git")
+reveal_run(["help://schemas/claude"])
+reveal_run(["help://schemas/git"])
 ```
 
 When you're uncertain what adapter to use, start with:
 ```
-reveal_query("help://quick")   # compact intent router, ~1,600 tokens
+reveal_run(["help://quick"])   # compact intent router, ~1,600 tokens
 ```
 
 ## Token Efficiency
@@ -396,7 +396,7 @@ reveal_query("help://quick")   # compact intent router, ~1,600 tokens
 | `reveal_pack(dir, budget=8000)` | a few hundred to a few thousand (the budget bounds the files picked, not the answer) | One call instead of N calls |
 | `reveal_run(["calls", DIR, "--callers", NAME])` | ~100 | grep hits with imports and comments |
 | `reveal_grep(dir, pattern)` | 100–500 | each hit's line, grouped by function, vs raw grep output |
-| `reveal_trace(dir, entry_point)` | 300–1000 | one call vs manual multi-file call chasing |
+| `reveal_run(["calls", dir, "--callees", entry_point, "--detail", "full"])` | 300–1000 | one call vs manual multi-file call chasing |
 
 ## Debugging
 

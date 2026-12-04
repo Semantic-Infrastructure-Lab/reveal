@@ -171,6 +171,8 @@ def _patterns(key):
         if rest in SHARED_FLAG_WORDS:
             return [_main_form(rest)]
         return [re.compile(rf'(?<![\w-]){re.escape(rest)}(?![\w-])')]
+    if kind == 'mcp':  # an MCP tool taught as a call; a list that only names it (the tool catalog) teaches nothing
+        return [re.compile(rf'(?<![\w]){re.escape(rest)}\(')]
     if kind == 'python':  # a keyword of a reveal.api function: element(..., element_type=...)
         function, _, keyword = rest.partition('.')
         return [re.compile(rf'(?<![\w]){re.escape(function)}\([^)\n]*\b{re.escape(keyword)}\s*=')]
@@ -215,6 +217,8 @@ def _sample(key):
         return f'reveal {noun}://src/ {flag} 3'
     if kind == 'flag':
         return f'reveal src/app.py {rest}'
+    if kind == 'mcp':
+        return f"{rest}('help://quick')"
     if kind == 'python':
         function, _, keyword = rest.partition('.')
         return f"api.{function}('app.py', 'NAME', {keyword}='x')"

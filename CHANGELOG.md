@@ -44,6 +44,7 @@ Read "Behavior changes" first. Every analysis noun is a subcommand whose options
 - An unsupported control's refusal names the noun's current controls by flag and leaves out retired ones (each still answers with its own note): `reveal calls src --bogus` lists `--callers, --callees, --depth, ...` and says `Use --callers NAME` (it listed `callers, ..., uncalled, modules, external` and said `Use callers=NAME`); fields read `--where 'FIELD OP VALUE'`. The text is the same from `api.query` and MCP; a script matching it needs the new wording (BACK-2855).
 - `reveal NOUN --help` lists only current flags; replaced ones still work with their note and are listed by `help://schemas/NOUN`. `--max-items`, `--max-snippet-chars` and `--breadcrumbs` keep answering on every noun (BACK-2755, BACK-2744).
 - `reveal pack PATH --against REF` names the git ref whose changed files rank first, as on the other ref comparisons; `--since REF` (a time window everywhere else), `pack://?since=` and `api.query('pack', ..., since=)` answer as before with a note naming it. pack's `--since` errors now start `--against:`; the JSON keys (`since`, `meta.since`) and the MCP `reveal_pack` argument are unchanged (BACK-2871).
+- The MCP tools `reveal_query`, `reveal_trace` and `reveal_review` answer as before with a note naming their `reveal_run` form (in `meta.warnings` on a JSON answer) until 1.0; the server instructions and guides teach `reveal_run` (BACK-2872).
 
 #### Requests reveal cannot honour exit 2
 

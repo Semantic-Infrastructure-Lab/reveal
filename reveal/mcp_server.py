@@ -112,7 +112,7 @@ mcp = MCPServer(
         "over reading a whole file or dumping a whole repo.\n\n"
         "Param convention: `path` = local filesystem path only. `uri` = a "
         "reveal URI (scheme://...) only. `target` = either, tool-dependent "
-        "(reveal_health: path or URI; reveal_review: path or git range).\n\n"
+        "(reveal_health: path or URI).\n\n"
         "Core workflow:\n"
         "0. reveal_run(['overview', '<dir>']) — orient in an unfamiliar "
         "codebase first: a compact map of scope, components and import "
@@ -134,9 +134,8 @@ mcp = MCPServer(
         "search grouped by enclosing function (use instead of shell grep).\n"
         "6. reveal_run(['calls', '<dir>', '--callees', 'FN', '--depth', '2', '--detail', 'full']) — \"what "
         "happens when X runs?\" level-by-level callee walk with params and side "
-        "effects (reveal_trace(dir, entry_point) renders the same walk as a "
-        "depth-indented narrative).\n"
-        "7. reveal_query('help://quick') — lost, or need an adapter outside "
+        "effects.\n"
+        "7. reveal_run(['help://quick']) — lost, or need an adapter outside "
         "this workflow (git, imports, sqlite, env, infra adapters like ssl/"
         "domain/mysql/cpanel, ...)? Start here for an orientation map of "
         "everything else reveal://* can do — it's the full escape hatch, not "
@@ -150,8 +149,8 @@ mcp = MCPServer(
         "ssl:///mysql:///domain:// targets, not just code\n"
         "  reveal_check(path)     — itemized rule violations for a file/dir, "
         "supports select/ignore to target specific rule codes\n"
-        "  reveal_review(target)  — pre-merge assessment; pass a git range "
-        "(e.g. 'main..feature') to scope to changed files only\n\n"
+        "  reveal_run(['check', '--changed', 'main..feature'])  — pre-merge: "
+        "the rules on the changed files only\n\n"
         "reveal_pack(path) — picks the most important files that fit a token "
         "budget (default 8000, counted on the files' raw size) and returns "
         "their names plus the structure of the key ones, not raw file "
@@ -612,7 +611,7 @@ def reveal_nav(path: str, element: str, flag: str = '', flag_value: str = '', *,
     around (a :LINE element). ``flag`` is the CLI's flag without its dashes
     and answers as that flag does, a retiring one with its replacement note.
 
-    Full catalog + examples: reveal_query('help://nav')
+    Full catalog + examples: reveal_run(['help://nav'])
 
     Args:
         path:        File containing the element (absolute or relative to cwd)
@@ -636,9 +635,21 @@ def reveal_nav(path: str, element: str, flag: str = '', flag_value: str = '', *,
     return _run_command(['--format', 'text', *words, '--', os.fspath(path), element])
 
 
+def _replaced_tool(tool: str) -> Optional[str]:
+    """Note that reveal_run replaces *tool* (``mcp:<tool>`` in RETIREMENTS), or the refusal once that row is an error."""
+    from .cli.invocation import RetiredSpellingError, retirement_note
+    try:
+        retirement_note(f'mcp:{tool}')
+    except RetiredSpellingError as exc:
+        return _tool_failure(f'error: {exc.entry.text}')
+    return None
+
+
 @mcp_tool(annotations=_OPEN_WORLD_READONLY, title='Reveal: URI Query')
 def reveal_query(uri: str, provenance: bool = False) -> str:
     """Read one reveal resource URI (``scheme://resource``): a help topic, a git object, a session, a table.
+
+    Deprecated, works until 1.0: use reveal_run(['<uri>']), which answers the same.
 
     A resource URI names what a path cannot: help://TOPIC, git://FILE@REF,
     claude://session/NAME, sqlite://DB/TABLE, json://FILE/KEY, ssl://HOST,
@@ -648,13 +659,13 @@ def reveal_query(uri: str, provenance: bool = False) -> str:
     reveal_run(['git', '<file>', '--view', 'history', '--limit', '5']).
 
     Lost, or need an adapter you don't know the name of? Start with
-    reveal_query('help://quick') — a map of every adapter and common task.
+    reveal_run(['help://quick']) — a map of every adapter and common task.
 
     This tool takes the URI alone: no CLI flags (--format, --limit, --severity)
     pass through it, since there's no argv for them to come from here;
     reveal_run takes the same command line as the CLI. A query string on a
     noun's URI still answers until 1.0, with a note naming its reveal_run
-    form. Each adapter's controls are listed by reveal_query('help://schemas/<adapter>').
+    form. Each adapter's controls are listed by reveal_run(['help://schemas/<adapter>']).
     For severity/select filtering, use a dedicated typed tool instead
     (reveal_check has severity/select/ignore).
 
@@ -684,6 +695,9 @@ def reveal_query(uri: str, provenance: bool = False) -> str:
     with _capture_lock, invocation_scope(invocation, retirements_to_stderr=False, form='mcp'):
         apply_global_flags(args)
         try:
+            refused = _replaced_tool('reveal_query')
+            if refused is not None:
+                return refused
             return _run_declared_tool(handle_uri, uri, None, args, quiet_usage=provenance)
         finally:
             set_provenance_enabled(False)
@@ -877,7 +891,7 @@ def reveal_check(path: str, severity: str = '', select: str = '', ignore: str = 
     Rule series: B bugs, C complexity, D duplicates, E style (line length),
     F front matter, I imports, L links, M maintainability, N nginx,
     R refactoring, S security, T types, U URLs, V reveal self-validation
-    (full list: reveal_query('help://rules')).
+    (full list: reveal_run(['help://rules'])).
 
     Returns issues grouped by file, one line each (line, rule code, message,
     severity), then the total; or "No issues found." Notes come first for
@@ -887,7 +901,7 @@ def reveal_check(path: str, severity: str = '', select: str = '', ignore: str = 
         path: File or directory to check (recurses into directories)
         severity: Display threshold: 'low', 'medium' (default), 'high', or 'critical'; low findings are counted
         select: Comma-separated rule codes/series to run, e.g. 'M' or 'B006,S701'
-            (same as CLI --select; see reveal_query('help://rules') for the list)
+            (same as CLI --select; see reveal_run(['help://rules']) for the list)
         ignore: Comma-separated rule codes/series to exclude, e.g. 'N'
     """
     from pathlib import Path
@@ -1004,9 +1018,9 @@ def reveal_health(target: str, select: str = '') -> str:
     Checks code quality thresholds for a local path, or SSL/database/DNS
     health for a URI resource (ssl://, mysql://, domain://). Returns a
     PASS/WARN/FAIL/INCOMPLETE verdict per target plus a one-line summary — narrower
-    and faster than reveal_check/reveal_query/reveal_review for a quick
-    go/no-go read. For an itemized list of issues instead of a verdict, use
-    reveal_check (a file/dir) or reveal_review (pre-merge, git-range aware).
+    and faster than reveal_check for a quick go/no-go read. For an itemized list
+    of issues instead of a verdict, use reveal_check (a file/dir) or
+    reveal_run(['check', '--changed', '<range>']) (pre-merge, a git range).
 
     Args:
         target: Path or URI to check (e.g. './src', 'ssl://example.com', 'mysql://host')
@@ -1022,8 +1036,8 @@ def reveal_health(target: str, select: str = '') -> str:
 def reveal_review(target: str, select: str = 'B,S,I,C,M') -> str:
     """Assess code quality before a PR merge — violations, hotspots, complexity spikes.
 
-    The CLI's `reveal review` is retired into `reveal check --changed RANGE` plus the `diff://git://A/.:git://B/.`
-    adapter and prints a replaced-by note; this tool keeps its name and answer until Phase 7.
+    Deprecated, works until 1.0: use reveal_run(['check', '--changed', '<range>']) for a git range,
+    reveal_run(['check', '<path>']) for a path, and reveal_run(['diff', 'git://<base>/.', 'git://<head>/.']) for the diff.
 
     For a git range (e.g. 'main..feature'), scopes analysis to only the
     changed files. For a directory, reviews the whole tree.
@@ -1034,6 +1048,9 @@ def reveal_review(target: str, select: str = 'B,S,I,C,M') -> str:
     """
     from .cli.commands.review import run_review
 
+    refused = _replaced_tool('reveal_review')
+    if refused is not None:
+        return refused
     args = _default_args(target=target, select=select)
     # BACK-REVEAL-3: run_review's progress lines + a duplicated "Review: <target>"
     # header go to stderr; captured to a buffer instead of a live TTY they're
@@ -1072,10 +1089,8 @@ def reveal_grep(path: str, pattern: str, ignore_case: bool = False) -> str:
 def reveal_trace(path: str, entry_point: str, depth: int = 2) -> str:
     """Walk the call graph from a named entry point as a depth-indented execution narrative.
 
-    The narrative view of the calls callee walk: the same walk as
-    reveal_run(['calls', '<path>', '--callees', 'FUNC', '--depth', 'N', '--detail', 'full']), which replaces it (the CLI's
-    `reveal trace` and `trace://` already print a replaced-by note; this tool keeps its name for
-    now). Each frame shows the function's location, parameters, classified side effects
+    Deprecated, works until 1.0: use reveal_run(['calls', '<path>', '--callees', 'FUNC', '--depth', 'N',
+    '--detail', 'full']), the same walk. Each frame shows the function's location, parameters, classified side effects
     (db/http/log/file/...), and what it calls next — useful for "walk me through what happens
     when X runs."
 
@@ -1087,7 +1102,7 @@ def reveal_trace(path: str, entry_point: str, depth: int = 2) -> str:
     """
     from pathlib import Path
     from .cli.routing.declared import run_declared_command
-    from .cli.invocation import Invocation, RetiredSpellingError, invocation_scope, retirement_note
+    from .cli.invocation import Invocation, invocation_scope
     from .utils.json_utils import set_provenance_enabled
 
     p = Path(path)
@@ -1098,10 +1113,9 @@ def reveal_trace(path: str, entry_point: str, depth: int = 2) -> str:
     invocation = Invocation.parse(['reveal', 'trace', str(p), '--from', entry_point, '--depth', str(depth)])
     with _capture_lock, invocation_scope(invocation, retirements_to_stderr=False, form='mcp'):
         apply_global_flags(args)
-        try:
-            retirement_note('mcp:reveal_trace')
-        except RetiredSpellingError as exc:
-            return _tool_failure(f'error: {exc.entry.text}')
+        refused = _replaced_tool('reveal_trace')
+        if refused is not None:
+            return refused
         try:
             return _run_declared_tool(run_declared_command, 'trace', args)
         finally:

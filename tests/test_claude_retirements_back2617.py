@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from conftest import _run_reveal_in, is_request_note
+from conftest import _run_reveal_in, is_request_note, is_tool_note
 from reveal import query
 from reveal.cli.invocation import RETIREMENTS, request_note_covers
 from test_claude_source_evidence_back2617 import transcript
@@ -83,11 +83,12 @@ def test_sdk_notice_is_json_only_and_fresh_canonical_request_has_none(transcript
         answer = json.loads(_text(legacy))
         # `last` is a word of the standalone `tail`, which no flag spells: the request has no canonical form, so it says
         # no request note and `last` keeps its own (BACK-2716 step 4).
-        assert [w['field'] for w in answer['meta']['warnings'] if w.get('code') == 'retired_spelling'] == [
+        assert [w['field'] for w in answer['meta']['warnings']
+                if w.get('code') == 'retired_spelling' and not is_tool_note(w)] == [
             'param:claude.last']
         canonical = await session.call_tool('reveal_query', {
             'uri': 'claude://session/my-session?view=messages&sort=-message_index&limit=1', 'provenance': True})
         assert not canonical.is_error, _text(canonical)
-        assert not any(w.get('code') == 'retired_spelling' and not is_request_note(w)
+        assert not any(w.get('code') == 'retired_spelling' and not (is_request_note(w) or is_tool_note(w))
                        for w in json.loads(_text(canonical))['meta']['warnings'])  # only the URI's request note (BACK-2716)
     _run(transcript.parent, scenario)

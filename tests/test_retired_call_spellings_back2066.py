@@ -21,7 +21,7 @@ import json
 
 import pytest
 
-from conftest import _run_reveal_direct as run
+from conftest import _run_reveal_direct as run, is_tool_note, without_mcp_tool_note
 from conftest import invalid_request_document, is_request_note, without_mcp_request_note, without_request_note_lines
 from reveal.cli.invocation import RETIREMENTS, Retirement, request_note_covers, request_noted
 
@@ -228,21 +228,21 @@ def test_mcp_reveal_query_returns_the_note_with_the_answer(monkeypatch, project,
     text = RETIREMENTS[key].text if key in RETIREMENTS else f'<no {key} row>'
     scheme, own = _request_scheme(uri), _says_own_note(key, [uri])
     assert out.count(f'[note: {text}]') == int(own), out
-    assert (without_mcp_request_note(out) != out) is bool(scheme), out
+    assert (without_mcp_request_note(out) != without_mcp_tool_note(out)) is bool(scheme), out
     doc = json.loads(reveal_query(uri, provenance=True))
-    assert [w['field'] for w in _retired(doc)] == [key] * own + [f'request:{scheme}'] * bool(scheme)
+    assert [w['field'] for w in _retired(doc) if not is_tool_note(w)] == [key] * own + [f'request:{scheme}'] * bool(scheme)
     with monkeypatch.context() as m:
         _unretired(m, key)
         base = reveal_query(uri)
     assert out.startswith(without_mcp_request_note(base).rstrip('\n'))
 
 
-def test_mcp_reveal_trace_keeps_its_name_and_prints_no_note_until_phase_7(project):
+def test_mcp_reveal_trace_answers_with_the_note_naming_reveal_run(project):
     pytest.importorskip('mcp')
     from reveal.mcp_server import reveal_trace
     out = reveal_trace(project, 'main')
-    assert 'deprecated' not in out and '[note:' not in out
     assert out.startswith('Trace: main')
+    assert out.count('[note: ') == 1 and f"[note: {RETIREMENTS['mcp:reveal_trace'].text}]" in out
 
 
 def test_mcp_reveal_trace_and_the_server_instructions_point_at_calls():

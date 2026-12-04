@@ -458,6 +458,14 @@ RETIREMENTS: Dict[str, Retirement] = {
     'flag:--format=typed': Retirement('--format typed', '--typed --format json, the same answer'),
     **{f'flag:{noun}.{flag}': Retirement(f'{noun} {flag}', replacement, standalone=True)
        for noun, flags in LEGACY_CLI_MODIFIERS.items() for flag, replacement in flags.items()},
+    # MCP tools reveal_run replaces (D20, plan W7; BACK-2872).
+    'mcp:reveal_query': Retirement('reveal_query', "reveal_run([URI]), the same URI as its one word "
+                                   "(reveal_run(['help://quick'])); provenance=True is '--format', 'json', '--provenance'"),
+    'mcp:reveal_trace': Retirement('reveal_trace', "reveal_run(['calls', PATH, '--callees', 'FUNC', '--depth', 'N', "
+                                   "'--detail', 'full'])"),
+    'mcp:reveal_review': Retirement('reveal_review', "reveal_run(['check', PATH, '--select', RULES]) for a path, "
+                                    "reveal_run(['check', '--changed', RANGE]) for a git range, and reveal_run(['diff', "
+                                    "'git://A/.', 'git://B/.']) for the structural diff"),
     'subcommand:scaffold': Retirement('reveal scaffold', 'reveal dev new-adapter NAME (or new-analyzer/new-rule)'),
     # D9: one compact map and comparison owner; pack --architecture is a separate live control.
     'subcommand:architecture': Retirement('reveal architecture', 'reveal overview <path> [--against REF]'),

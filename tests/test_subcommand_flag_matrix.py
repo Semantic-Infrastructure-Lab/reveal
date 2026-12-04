@@ -94,7 +94,6 @@ PROBES = {
     ('trace', 'respect_gitignore'): (['{tree}', '--from', 'a'], False),
     ('calls', 'respect_gitignore'): (['{tree}', '--uncalled'], False),
     ('overview', 'respect_gitignore'): (['{tree}'], False),
-    ('pack', 'since'): (['{tree}'], '2099-01-01'),
     ('overview', 'all'): (['{pkg}'], True),
 }
 

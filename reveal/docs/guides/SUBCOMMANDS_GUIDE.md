@@ -488,8 +488,8 @@ With `--detail full` each reached definition lists its classified side effects:
 `reveal trace` and `trace://` are retired: trace merged into `reveal calls`, whose callee walk they
 already answered from. Until the cut release they still print trace's frames (text and JSON, the
 same exits: 0 complete, 2 invalid input or a proven absent root, 3 incomplete), with one note on
-stderr and a `retired_spelling` entry in JSON `meta.warnings`. The MCP tool `reveal_trace` keeps its
-name for now.
+stderr and a `retired_spelling` entry in JSON `meta.warnings`. The MCP tool `reveal_trace` is deprecated
+the same way, replaced by `reveal_run`.
 
 | Retired | Use instead |
 |---------|-------------|

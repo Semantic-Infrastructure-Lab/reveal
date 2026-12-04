@@ -770,6 +770,8 @@ _RETIRED_COMPOSITIONS = {
                                      'legacy top, which answer differently from view=hotspots (rule 16, BACK-2654 note '
                                      '#9): all three are deleted together at the cut'
        for key in ('hotspots', 'top')},
+    # pack's --since is its own retired word for --against (BACK-2871): the spelling bound is the one the user typed.
+    ('pack', 'pack', 'since'): '--since is typed by the caller; pack answers it with its note until the cut',
 }
 
 

@@ -5,7 +5,7 @@ from urllib.parse import quote
 
 import pytest
 
-from conftest import is_request_note
+from conftest import is_request_note, is_tool_note
 
 pytest.importorskip('mcp')
 
@@ -29,7 +29,7 @@ def uri(root, noun='architecture', query=''):
 def retirement_notes(body):
     """The answer's own retirement notes: the canonical URI's request note (BACK-2716) is not the alias's."""
     return [warning for warning in body.get('meta', {}).get('warnings', [])
-            if warning.get('code') == 'retired_spelling' and not is_request_note(warning)]
+            if warning.get('code') == 'retired_spelling' and not (is_request_note(warning) or is_tool_note(warning))]
 
 
 def test_registered_alias_returns_bounded_map_and_one_central_note(tmp_path):
