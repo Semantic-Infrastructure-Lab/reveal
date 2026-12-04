@@ -91,7 +91,7 @@ No comparative agent-effectiveness claim follows from that diagnostic coverage.
 
 1. **Reliable requests and shared controls.** One spelling: options are flags on the noun's
    subcommand (`reveal NOUN TARGET --option`), generated from one declaration, and a shared
-   idea gets one option name with one meaning on every noun (BACK-2598). A URI only names a
+   idea gets one option name with one meaning on every noun. A URI only names a
    resource (`git://app.py@main`, `diff://app.py:old.py/handle_request`) and takes the same
    flags, with the same answer and exit code. Old names, query-string options included, keep
    working with a note until the cut. Counting rules already print as one pointer line in
