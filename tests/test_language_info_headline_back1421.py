@@ -5,7 +5,7 @@ directly above its own "Conformance level: smoke-tested" (Dart, Scala) or "untes
 
 import pytest
 
-from reveal.cli.introspection import _SUPPORT_HEADLINES, get_language_info_detailed
+from reveal.introspection import _SUPPORT_HEADLINES, get_language_info_detailed
 
 
 def test_every_conformance_level_has_its_own_headline():

@@ -52,13 +52,9 @@ reveal README.md --validate-schema session --select F003,F004
 
 ## Built-in Schemas
 
-| Schema | Purpose | Required Fields | Community Reach |
-|--------|---------|----------------|----------------|
-| **session** | Session/workflow READMEs | `session_id`, `topics` | Workflow sessions |
-| **hugo** | Hugo static sites | `title` | 500K+ users |
-| **jekyll** | Jekyll (GitHub Pages) | `layout` | **1M+ users** |
-| **mkdocs** | MkDocs documentation | _(none)_ | Large Python ecosystem |
-| **obsidian** | Obsidian vaults | _(none)_ | 500K+ users |
+`reveal help://schema` fills this table from the schema files.
+
+<!-- builtin-schemas -->
 
 ### Session Schema
 **Target:** Session README files

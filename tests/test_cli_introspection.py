@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import pytest
 
-from reveal.cli.introspection import (
+from reveal.introspection import (
     explain_file,
     show_ast,
     get_language_info_detailed,

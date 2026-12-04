@@ -156,7 +156,7 @@ def handle_explain_file(path: str, verbose: bool = False):
     if path is None:
         print("Usage: reveal <file> --explain-file", file=sys.stderr)
         sys.exit(1)
-    from ..introspection import explain_file
+    from ...introspection import explain_file
     print(explain_file(path, verbose=verbose))
     sys.exit(0)
 
@@ -168,7 +168,7 @@ def handle_capabilities(path: str):
     Pre-analysis introspection: what can be extracted, what rules apply.
     """
     import json
-    from ..introspection import get_capabilities
+    from ...introspection import get_capabilities
     if path is None:
         print("Usage: reveal <file> --capabilities", file=sys.stderr)
         sys.exit(1)
@@ -185,7 +185,7 @@ def handle_show_ast(path: str, max_depth: int = 10):
     if path is None:
         print("Usage: reveal <file> --show-ast", file=sys.stderr)
         sys.exit(1)
-    from ..introspection import show_ast
+    from ...introspection import show_ast
     print(show_ast(path, max_depth=max_depth))
     sys.exit(0)
 
@@ -195,7 +195,7 @@ def handle_language_info(language: str):
 
     Shows detailed information about a language's capabilities.
     """
-    from ..introspection import get_language_info_detailed, resolve_language
+    from ...introspection import get_language_info_detailed, resolve_language
     _, _, error = resolve_language(language)
     if error:
         # Unknown or ambiguous: exit 1 like a missing path, not 0 (BACK-1426)
@@ -382,22 +382,9 @@ def handle_rules_list(version: str, show_all: bool = False, fmt: str = 'text'):
 
 def handle_profiles_list():
     """Handle --profiles flag to list available rule profiles."""
+    from ...rendering.adapters.help import render_profiles
     from ...rules.profiles import list_profiles
-    profiles = list_profiles()
-
-    print("Available rule profiles\n")
-    for p in profiles:
-        builtin_tag = "" if p['builtin'] else " [project]"
-        print(f"  {p['name']}{builtin_tag}")
-        print(f"    {p['description']}")
-        if p['select']:
-            print(f"    select: {', '.join(p['select'])}")
-        if p['ignore']:
-            print(f"    ignore: {', '.join(p['ignore'])}")
-        print()
-
-    print("Usage: reveal check <path> --profile maintenance")
-    print("       reveal check <path> --profile security --ignore N")
+    render_profiles(list_profiles())
     sys.exit(0)
 
 
@@ -407,54 +394,16 @@ def handle_explain_rule(rule_code: str):
     Args:
         rule_code: Rule code to explain (e.g., "B001")
     """
-    from ...rules import RuleRegistry
-    rule = RuleRegistry.get_rule(rule_code)
+    from ...rendering.adapters.help import render_rule
+    from ...rules.describe import describe_rule
+    rule = describe_rule(rule_code)
 
-    if not rule:
+    if rule is None:
         print(f"Error: Rule '{rule_code}' not found", file=sys.stderr)
         print("\nUse 'reveal --rules' to list all available rules", file=sys.stderr)
         sys.exit(1)
 
-    print(f"Rule: {rule.code}")
-    print(f"Message: {rule.message}")
-    category = rule.category
-    category_value = category if isinstance(category, str) else (category.value if category else 'unknown')
-    print(f"Category: {category_value}")
-    print(f"Severity: {rule.severity.value}")
-    print(f"File Patterns: {', '.join(rule.file_patterns)}")
-    if rule.uri_patterns:
-        print(f"URI Patterns: {', '.join(rule.uri_patterns)}")
-    from ...rules.coverage import derive_verified_languages
-    # get_rule returns the rule *class* (not an instance), so pass it straight
-    # through — derive_* reads class attributes off whatever it's given.
-    verified = derive_verified_languages(rule)
-    if verified:
-        print(f"Verified on: {', '.join(verified)} (BACK-432 correctness matrix)")
-    print(f"Version: {rule.version}")
-    print(f"Enabled: {'Yes' if rule.enabled else 'No'}")
-
-    # Show thresholds and config guidance
-    thresholds = getattr(rule, 'thresholds', {})
-    if thresholds:
-        print("\nThresholds:")
-        for key, default in thresholds.items():
-            print(f"  {key}: {default} (default)")
-        print("\nConfigure in .reveal.yaml:")
-        print("  rules:")
-        print(f"    {rule.code}:")
-        for key, default in thresholds.items():
-            print(f"      {key}: {default}  # change to suit your project")
-
-    print("\nDescription:")
-    print(f"  {rule.__doc__ or 'No description available.'}")
-
-    # Show compliant example if provided
-    compliant_example = getattr(rule, 'compliant_example', '')
-    if compliant_example:
-        print("\nCompliant Example:")
-        for line in compliant_example.strip().splitlines():  # boundary-ok: splitlines -- help example text
-            print(f"  {line}")
-
+    render_rule(rule)
     sys.exit(0)
 
 

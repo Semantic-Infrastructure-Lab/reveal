@@ -433,7 +433,7 @@ class TestHandleExplainFile(unittest.TestCase):
 
     @patch('sys.exit')
     @patch('sys.stdout', new_callable=StringIO)
-    @patch('reveal.cli.introspection.explain_file')
+    @patch('reveal.introspection.explain_file')
     def test_handle_explain_file_basic(self, mock_explain, mock_stdout, mock_exit):
         """Test --explain-file with basic usage."""
         mock_explain.return_value = "File explanation"
@@ -446,7 +446,7 @@ class TestHandleExplainFile(unittest.TestCase):
 
     @patch('sys.exit')
     @patch('sys.stdout', new_callable=StringIO)
-    @patch('reveal.cli.introspection.explain_file')
+    @patch('reveal.introspection.explain_file')
     def test_handle_explain_file_verbose(self, mock_explain, mock_stdout, mock_exit):
         """Test --explain-file with verbose flag."""
         mock_explain.return_value = "Detailed explanation"
@@ -472,7 +472,7 @@ class TestHandleCapabilities(unittest.TestCase):
 
     @patch('sys.exit')
     @patch('sys.stdout', new_callable=StringIO)
-    @patch('reveal.cli.introspection.get_capabilities')
+    @patch('reveal.introspection.get_capabilities')
     def test_handle_capabilities_json_output(self, mock_caps, mock_stdout, mock_exit):
         """Test --capabilities outputs JSON."""
         mock_caps.return_value = {'analyzer': 'python', 'capabilities': ['functions']}
@@ -502,7 +502,7 @@ class TestHandleShowAst(unittest.TestCase):
 
     @patch('sys.exit')
     @patch('sys.stdout', new_callable=StringIO)
-    @patch('reveal.cli.introspection.show_ast')
+    @patch('reveal.introspection.show_ast')
     def test_handle_show_ast_default_depth(self, mock_show_ast, mock_stdout, mock_exit):
         """Test --show-ast with default depth."""
         mock_show_ast.return_value = "AST tree"
@@ -515,7 +515,7 @@ class TestHandleShowAst(unittest.TestCase):
 
     @patch('sys.exit')
     @patch('sys.stdout', new_callable=StringIO)
-    @patch('reveal.cli.introspection.show_ast')
+    @patch('reveal.introspection.show_ast')
     def test_handle_show_ast_custom_depth(self, mock_show_ast, mock_stdout, mock_exit):
         """Test --show-ast with custom depth."""
         mock_show_ast.return_value = "AST tree (depth 5)"
@@ -541,7 +541,7 @@ class TestHandleLanguageInfo(unittest.TestCase):
 
     @patch('sys.exit')
     @patch('sys.stdout', new_callable=StringIO)
-    @patch('reveal.cli.introspection.get_language_info_detailed')
+    @patch('reveal.introspection.get_language_info_detailed')
     def test_handle_language_info(self, mock_info, mock_stdout, mock_exit):
         """Test --language-info shows language details."""
         mock_info.return_value = "Python language info"

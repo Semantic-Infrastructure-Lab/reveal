@@ -1,7 +1,7 @@
 """Renderer for help:// documentation adapter."""
 
 import sys
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from reveal.registry import FALLBACK_SUPPORT_NOTE
 from reveal.utils import print_json_result
@@ -201,7 +201,12 @@ def _render_navigation_section() -> None:
     print()
     print("**What can reveal check / parse:**")
     print("  reveal help://rules          # Pattern-detection rule catalog")
+    print("  reveal help://rules/C901     # One rule explained")
+    print("  reveal help://profiles       # Rule profiles check takes")
     print("  reveal help://languages      # Supported languages and analyzer depth")
+    print("  reveal help://languages/python        # One language (or .ext) in detail")
+    print("  reveal help://capabilities/src/app.py # How one file will be read")
+    print("  reveal help://flags          # Every command-line flag")
     print()
     print("**Learn specific feature:**")
     print("  reveal help://ast           # ast:// quick start (first section)")
@@ -1074,6 +1079,78 @@ def _render_help_relationships(data: Dict[str, Any]) -> None:
     print()
 
 
+def render_rule(rule: Dict[str, Any]) -> None:
+    """One rule's explanation (``rules.describe.describe_rule``): ``--explain CODE`` and ``help://rules/CODE``."""
+    print(f"Rule: {rule['code']}")
+    print(f"Message: {rule['message']}")
+    print(f"Category: {rule['category']}")
+    print(f"Severity: {rule['severity']}")
+    print(f"File Patterns: {', '.join(rule['file_patterns'])}")
+    if rule['uri_patterns']:
+        print(f"URI Patterns: {', '.join(rule['uri_patterns'])}")
+    if rule['verified_languages']:
+        print(f"Verified on: {', '.join(rule['verified_languages'])} (BACK-432 correctness matrix)")
+    print(f"Version: {rule['version']}")
+    print(f"Enabled: {'Yes' if rule['enabled'] else 'No'}")
+    _render_rule_thresholds(rule)
+
+    print("\nDescription:")
+    print(f"  {rule['description']}")
+
+    if rule['compliant_example']:
+        print("\nCompliant Example:")
+        for line in rule['compliant_example'].strip().splitlines():  # boundary-ok: splitlines -- help example text
+            print(f"  {line}")
+
+
+def _render_rule_thresholds(rule: Dict[str, Any]) -> None:
+    thresholds = rule['thresholds']
+    if not thresholds:
+        return
+    print("\nThresholds:")
+    for key, default in thresholds.items():
+        print(f"  {key}: {default} (default)")
+    print("\nConfigure in .reveal.yaml:")
+    print("  rules:")
+    print(f"    {rule['code']}:")
+    for key, default in thresholds.items():
+        print(f"      {key}: {default}  # change to suit your project")
+
+
+def render_profiles(profiles: List[Dict[str, Any]]) -> None:
+    """The rule profiles: ``--profiles`` and ``help://profiles``."""
+    print("Available rule profiles\n")
+    for p in profiles:
+        builtin_tag = "" if p['builtin'] else " [project]"
+        print(f"  {p['name']}{builtin_tag}")
+        print(f"    {p['description']}")
+        if p['select']:
+            print(f"    select: {', '.join(p['select'])}")
+        if p['ignore']:
+            print(f"    ignore: {', '.join(p['ignore'])}")
+        print()
+
+    print("Usage: reveal check <path> --profile maintenance")
+    print("       reveal check <path> --profile security --ignore N")
+
+
+def _render_discovery_page(data: Dict[str, Any]) -> None:
+    """The help:// pages that print what a discovery flag prints (BACK-1055): the producer's own record or text."""
+    if 'error' in data:
+        _render_error_detail(data)
+        return
+    kind = data['type']
+    if kind == 'help_rule':
+        render_rule(data['rule'])
+    elif kind == 'help_profiles':
+        render_profiles(data['profiles'])
+    elif kind == 'help_capabilities':
+        print(data['explanation'])
+        print("\nCapabilities as data: --format json")
+    else:  # help_language, help_flags: the producer's text
+        print(data['content'])
+
+
 def render_help(data: Dict[str, Any], output_format: str, list_mode: bool = False) -> None:
     """Render help content.
 
@@ -1114,6 +1191,8 @@ def _render_help_element(data: Dict[str, Any]) -> None:
         'help_quick': _render_help_quick,
         'help_relationships': _render_help_relationships,
         'help_search': _render_help_search,
+        **dict.fromkeys(('help_rule', 'help_profiles', 'help_language', 'help_capabilities', 'help_flags'),
+                        _render_discovery_page),
     }
 
     renderer = renderers.get(help_type)

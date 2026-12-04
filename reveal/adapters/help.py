@@ -6,6 +6,7 @@ from dataclasses import dataclass, asdict, replace
 from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
+from . import help_discovery
 from .base import ResourceAdapter, Stability, register_adapter, register_renderer, _ADAPTER_REGISTRY, list_public_schemes
 from .registry import OPS_SCHEMES, _SCAFFOLD_SCHEMES, is_internal_scheme
 from ..errors import ElementNotFoundError
@@ -365,7 +366,7 @@ HELP_PARAM_SPECS = (_SEARCH_MATCH, _SEARCH_LIMIT)
 SEARCH_PATH_RETIREMENT = 'target:help.search-term'
 # The errors of a topic page whose address names nothing that exists: an invalid request (D6), not a failed answer.
 _NAMES_NOTHING = frozenset({'Invalid section', 'Section not found', 'Unknown adapter', 'Unknown task',
-                            'Unknown output type', 'CLI-only subcommand', 'No schema available', 'No help available'})
+                            'Unknown output type', 'CLI-only subcommand', 'No schema available', 'No help available'}) | help_discovery.NAMES_NOTHING
 # The answer types of a help topic page, which the index's type stands for (``result_type_at``): help is a declared
 # subcommand (ruling S5-A, BACK-2773), so every page is qualified as one of these before it is shown.
 _TOPIC_TYPES = (
@@ -384,6 +385,7 @@ _TOPIC_TYPES = (
     ('help_rules', 'help://rules: the quality-rule catalog'),
     ('help_languages', 'help://languages: supported languages and file types'),
     ('help_relationships', 'help://relationships: which adapters work together'),
+    *help_discovery.TOPIC_TYPES,
 )
 _FENCE_RE = re.compile(r'^\s*(```|~~~)')
 _HEADING_RE = re.compile(r'^(#{1,6})\s+(.*)')
@@ -997,6 +999,7 @@ class HelpAdapter(ResourceAdapter):
             'relationships': self._get_adapter_relationships,
             # Bounded section from AGENT_HELP rather than the full doc.
             'anti-patterns': self._get_anti_patterns_section,
+            **help_discovery.FIXED_ROUTES,
         }
 
     def _prefix_topic_routes(self) -> Tuple[Tuple[str, Callable[[str], Optional[Dict[str, Any]]]], ...]:
@@ -1007,6 +1010,7 @@ class HelpAdapter(ResourceAdapter):
             ('search/', self._search_in_path),
             ('schemas/', self._get_schema_route),
             ('examples/', self._get_example_recipes),
+            *help_discovery.PREFIX_ROUTES,
         )
 
     def _get_schema_index(self) -> Dict[str, Any]:
@@ -1949,6 +1953,9 @@ class HelpAdapter(ResourceAdapter):
             # Guides carry YAML front matter (title, help_* fields) consumed by
             # the topic registry; strip it so it never leaks into rendered help.
             content = _strip_frontmatter(content)
+            catalog: List[Dict[str, Any]] = []
+            if topic == 'schema':
+                content, catalog = help_discovery.with_schema_catalog(content)
             lines = split_lines(content)
 
             if section:
@@ -1970,7 +1977,7 @@ class HelpAdapter(ResourceAdapter):
                     and len(lines) > self._PROGRESSIVE_DISCLOSURE_THRESHOLD):
                 content = self._truncate_to_first_section(topic, lines)
 
-            result = {
+            result: Dict[str, Any] = {
                 'type': 'static_guide',
                 'topic': topic,
                 'file': filename,
@@ -1984,6 +1991,7 @@ class HelpAdapter(ResourceAdapter):
             # BACK-936: same idea for the adapter's own see_also pointers.
             self._add_related_see_also(result, topic)
             if topic == 'schema':
+                result['schemas'] = catalog
                 # BACK-847: 'schema' (singular, this guide) and 'schemas'
                 # (plural, adapter query schemas) are unrelated pages that
                 # happen to be one letter apart — cross-signpost so an agent

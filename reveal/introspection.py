@@ -1,6 +1,6 @@
-"""Introspection commands for reveal - explain, show-ast, language-info.
+"""What reveal can say about a file or a language before analysing it: explain, capabilities, show-ast, language-info.
 
-This module provides commands for understanding how reveal analyzes files:
+The CLI flags and the help:// topics share these producers:
 - explain_file(): Show which analyzer was used and why
 - show_ast(): Display tree-sitter AST for a file
 - get_language_info_detailed(): Show detailed language capabilities
@@ -9,18 +9,18 @@ This module provides commands for understanding how reveal analyzes files:
 from pathlib import Path
 from typing import Optional, Dict, Any, List, Tuple
 
-from ..registry import (
+from .registry import (
     FALLBACK_SUPPORT_NOTE, display_name_for_extension, fallback_languages, get_analyzer,
     get_all_analyzers, get_markdown_extensions, language_for_extension,
 )
-from ..core import node_children as _children
-from ..core import tree_root
-from ..core.treesitter_compat import _zero_arg
-from ..capabilities import (
+from .core import node_children as _children
+from .core import tree_root
+from .core.treesitter_compat import _zero_arg
+from .capabilities import (
     CONFORMANCE_SMOKE_TESTED, CONFORMANCE_STRUCTURE_ONLY, CONFORMANCE_TIER1_VERIFIED,
     CONFORMANCE_UNTESTED, get_capability,
 )
-from ..utils.path_utils import failure_of
+from .utils.path_utils import failure_of
 
 _CAPABILITY_METHODS = [
     ('get_functions', 'Functions'),
@@ -48,12 +48,12 @@ def _language_support_line(analyzer_cls) -> str:
     analysis" regardless of whether that fetch had happened or would even
     succeed (offline/air-gapped hosts). Distinguish the two here.
     """
-    from ..treesitter import TreeSitterAnalyzer
+    from .treesitter import TreeSitterAnalyzer
     language = getattr(analyzer_cls, 'language', None)
     if not (language and issubclass(analyzer_cls, TreeSitterAnalyzer)):
         return "   ✅ Full language-specific analysis"
 
-    from ..core.treesitter_parse import is_downloaded
+    from .core.treesitter_parse import is_downloaded
     if is_downloaded(language):
         base = "   ✅ Full language-specific analysis (grammar cached locally)"
     else:
@@ -73,7 +73,7 @@ def _conformance_caveat(analyzer_cls) -> str:
     same data in here rather than letting a --explain-file caller believe
     they're getting tier1 analysis when they're not.
     """
-    from ..capabilities import get_capability, CONFORMANCE_TIER1_VERIFIED
+    from .capabilities import get_capability, CONFORMANCE_TIER1_VERIFIED
     profile = get_capability(analyzer_cls)
     if profile is None:
         return ""
@@ -185,7 +185,7 @@ def show_ast(path: str, max_depth: Optional[int] = None) -> str:
         return f"❌ No analyzer available for: {path}"
 
     # Check if it's a tree-sitter based analyzer
-    from ..treesitter import TreeSitterAnalyzer
+    from .treesitter import TreeSitterAnalyzer
     if not issubclass(analyzer_cls, TreeSitterAnalyzer):
         return f"⚠️  {analyzer_cls.__name__} does not use tree-sitter\n\nAST display is only available for tree-sitter based analyzers."
 

@@ -14,7 +14,7 @@ import sys
 import pytest
 
 from reveal.capabilities import CONFORMANCE_UNTESTED
-from reveal.cli.introspection import get_language_info_detailed, resolve_language
+from reveal.introspection import get_language_info_detailed, resolve_language
 from reveal.registry import FALLBACK_SUPPORT_NOTE, fallback_languages
 
 FALLBACK_NAMES = ['haskell', 'elm', 'erlang', 'ocaml', 'r', 'verilog', 'objc', 'objective-c']

@@ -171,7 +171,7 @@ def test_import_extractors_claim_exactly_their_languages_extensions():
 
 
 def test_capabilities_report_types_for_every_extension_of_a_language():
-    from reveal.cli.introspection import _EXTRACTABLE_BY_LANGUAGE, _get_extractable_types
+    from reveal.introspection import _EXTRACTABLE_BY_LANGUAGE, _get_extractable_types
     for lang, types in _EXTRACTABLE_BY_LANGUAGE.items():
         for ext in extensions_for_languages(lang):
             if ext == '.tfvars':

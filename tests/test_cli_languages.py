@@ -264,7 +264,7 @@ class TestFallbackClaimIsHonest(unittest.TestCase):
 
     def test_explain_file_uses_shared_note(self):
         import tempfile, os
-        from reveal.cli.introspection import explain_file
+        from reveal.introspection import explain_file
         from reveal.registry import FALLBACK_SUPPORT_NOTE
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "m.hs")
