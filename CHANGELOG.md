@@ -86,6 +86,7 @@ Read "Behavior changes" first. Every analysis noun is a subcommand whose options
 
 ### Fixed
 
+- `reveal-mcp` says a package is not installed only when `mcp` or `pydantic` is absent, and names which; any other import failure (a shadowed or broken dependency) shows its own error instead of telling you to reinstall (BACK-2868).
 - `reveal surface` marks a Python env read whose key is not a literal: `os.getenv(key)` reads `key  m.py:6  [computed key: variable name unknown]` (JSON `computed_key: true`); it listed `key` as it lists a variable of that name (BACK-2858).
 - A `reveal pack` that computed no graph signal says so in its text (`Ranked by file name and recency only; --architecture ranks by import fan-in, --focus PATTERN by graph relevance`) instead of pointing at a JSON field (BACK-2859).
 - Element views find Elixir functions by name: `reveal x.ex process_order --view flow` exited 2 "could not find function or method" on a function `reveal x.ex process_order` read. Elixir views remain untested and say so (BACK-2747).

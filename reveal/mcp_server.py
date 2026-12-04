@@ -35,14 +35,18 @@ try:
     from mcp.server.mcpserver.exceptions import ToolError
     from mcp.types import ToolAnnotations
     from pydantic import Field, StrictBool, StrictInt, StrictStr, TypeAdapter, ValidationError
-except ImportError:
+except ModuleNotFoundError as missing:
+    # Only the extra being absent gets the install hint. Any other import failure (a broken or shadowed
+    # dependency, an incompatible mcp release) keeps its own error: reinstalling would not fix it (BACK-2868).
+    if missing.name not in ('mcp', 'pydantic'):
+        raise
     # BACK-1247: `mcp` lives in its own dedicated extra (reveal-cli[mcp]),
     # not reveal-cli's base dependencies -- a plain `pip install reveal-cli`
     # ships this reveal-mcp entry point without what it needs to import,
     # and the resulting raw ModuleNotFoundError traceback gives no hint
     # toward the fix. Confirmed live: reproduces at 0.124.0/0.125.0.
     print(
-        "reveal-mcp requires the 'mcp' package, which is not installed.\n"
+        f"reveal-mcp requires the '{missing.name}' package, which is not installed.\n"
         'Fix: pip install "reveal-cli[mcp]"',
         file=sys.stderr,
     )
