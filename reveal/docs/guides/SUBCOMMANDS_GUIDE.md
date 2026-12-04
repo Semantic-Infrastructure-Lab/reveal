@@ -191,7 +191,7 @@ smaller than the budget.
 ### Usage
 
 ```
-reveal pack PATH [--budget N] [--focus TOPIC] [--since REF] [--content] [--detail full]
+reveal pack PATH [--budget N] [--focus TOPIC] [--against REF] [--content] [--detail full]
 ```
 
 `PATH` accepts a directory or a single file. For a file with `--since`, Git
@@ -328,13 +328,13 @@ reveal pack . --budget 500-lines          # Line-based budget
 reveal pack . --focus auth                # Emphasize auth module
 reveal pack ./src --budget 8000 --detail full # Show per-file token counts
 reveal pack . --content                   # Structure content, not just file list
-reveal pack src/ --since main --content --budget 8000  # Full agent context: changed + structure
-reveal pack src/ --since main --budget 8000    # PR context: changed files first (manifest only)
-reveal pack src/ --since HEAD~3 --budget 4000  # Since 3 commits ago
+reveal pack src/ --against main --content --budget 8000  # Full agent context: changed + structure
+reveal pack src/ --against main --budget 8000    # PR context: changed files first (manifest only)
+reveal pack src/ --against HEAD~3 --budget 4000  # Since 3 commits ago
 reveal pack . --architecture              # Boost core abstractions; show architecture hint
 reveal pack . --format json               # For agent consumption
 
-reveal pack . --since main --content      # Changed files first, with their tiered content
+reveal pack . --against main --content      # Changed files first, with their tiered content
 ```
 
 ### Agent-Ready Output with --content

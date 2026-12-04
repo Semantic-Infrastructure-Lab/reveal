@@ -554,6 +554,7 @@ RETIREMENTS: Dict[str, Retirement] = {
     'value:git.detail=summary': Retirement('git --detail summary', '--detail normal, the same answer'),
     'param:pack.verbose': Retirement('pack ?verbose (--verbose)',
                                      '--detail full; JSON keeps "verbose": true'),
+    'param:pack.since': Retirement('pack ?since=REF (--since REF)', '--against REF'),
     'param:overview.verbose': Retirement('overview ?verbose (--verbose)', '--all, the same uncapped map'),
     # Overview's map sections are its rows, capped by limit (Scott 2026-11-20, BACK-2622 B): top=0 showed no graph rows,
     # which no limit value spells, so top stays a setting of its own until the cut; imports is a switch.

@@ -72,7 +72,7 @@ and graph export from the CLI.
 ### Agent-ready PR context
 
 ```bash
-reveal pack src/ --since main --budget 8000 --content
+reveal pack src/ --against main --budget 8000 --content
 reveal check --changed main..HEAD
 ```
 

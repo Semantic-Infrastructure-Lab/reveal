@@ -201,7 +201,7 @@ Reveal has both a **path-based interface** (`reveal <path>` + flags) and a set o
 | `reveal check <path>` | Run quality rules on a file or directory | `reveal check --help` |
 | `reveal review <path>` | Retired: use reveal check --changed RANGE and reveal diff (structure: reveal diff git://A/. git://B/.); still answers and prints a replaced-by note | `reveal review --help` |
 | `reveal health [URI...]` | Ops health: SSL + databases + DNS + nginx | `reveal health --help` |
-| `reveal pack <path>` | Token-budgeted context snapshot for LLM consumption (use `--budget`, `--focus`, `--since`) | `reveal pack --help` |
+| `reveal pack <path>` | Token-budgeted context snapshot for LLM consumption (use `--budget`, `--focus`, `--against`) | `reveal pack --help` |
 | `reveal help [TOPIC] [--match TEXT] [--limit N]` | Reveal's own help: a guide, an adapter or a topic (help://TOPIC), or a full-text search with --match | `reveal help --help` |
 | `reveal dev <command>` | Scaffold adapters/analyzers/rules; inspect effective `.reveal.yaml` config | `reveal dev --help` |
 | `reveal scaffold <kind>` | Retired: use `reveal dev new-*` (compatibility reference) | `reveal scaffold --help` |
@@ -1500,7 +1500,7 @@ then gather targeted import, metrics, AST, check and history evidence.
 reveal pack ./src --architecture            # Boost core abstractions; prepend architecture brief
 reveal pack ./src --architecture --budget 6000
 reveal pack ./src --architecture --content  # Architecture hint + structure content per file
-reveal pack ./src --since main --architecture --budget 8000  # PR context + arch hint
+reveal pack ./src --against main --architecture --budget 8000  # PR context + arch hint
 ```
 
 **`--architecture` does two things:**

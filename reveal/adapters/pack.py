@@ -36,7 +36,7 @@ from ..utils.path_utils import (
     failure_records,
 )
 from ..utils.query_binding import bound_constructor_params, boolean_value, verbose_legacy
-from ..utils.query_parser import (CliBinding, ParamSpec, ResourceSpec, exclude_param, legacy_slices, param_schema,
+from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ResourceSpec, exclude_param, legacy_slices, param_schema,
                                   split_exclude_param)
 from ..utils.results import LOST_EVIDENCE, PARSE_RECOVERED, AnalysisCompleteness, ResultBuilder, result_execution_facts
 from reveal.utils.lines import split_lines
@@ -93,9 +93,9 @@ def _run_git(args: List[str], cwd: str) -> 'subprocess.CompletedProcess[str]':
         return subprocess.run(['git', *args], capture_output=True, text=True, cwd=cwd, timeout=10,
                               encoding='utf-8', errors='replace')
     except FileNotFoundError as error:
-        raise AnalysisFailedError('--since: git not found') from error
+        raise AnalysisFailedError('--against: git not found') from error
     except subprocess.TimeoutExpired as error:
-        raise AnalysisFailedError(f'--since: git {args[0]} timed out') from error
+        raise AnalysisFailedError(f'--against: git {args[0]} timed out') from error
 
 
 def _get_changed_files(path: Path, since_ref: str) -> Set[str]:
@@ -110,7 +110,7 @@ def _get_changed_files(path: Path, since_ref: str) -> Set[str]:
     # Find git root (may be above path)
     root_result = _run_git(['rev-parse', '--show-toplevel'], cwd)
     if root_result.returncode != 0:
-        raise RequestValidationError(f"--since: Not a git repository: {to_posix(path)}")
+        raise RequestValidationError(f"--against: Not a git repository: {to_posix(path)}")
     git_root = Path(root_result.stdout.strip())
 
     # --end-of-options: since_ref is caller-controlled (MCP reveal_pack's `since`
@@ -123,9 +123,9 @@ def _get_changed_files(path: Path, since_ref: str) -> Set[str]:
         named = _run_git(['rev-parse', '--verify', '--quiet', '--end-of-options', f'{since_ref}^{{commit}}'],
                          str(git_root))
         if named.returncode != 0:
-            raise MissingResourceError(f"--since: Cannot resolve ref: {since_ref}")
+            raise MissingResourceError(f"--against: Cannot resolve ref: {since_ref}")
         reason = diff_result.stderr.strip().split('\n')[0] or f'exit {diff_result.returncode}'
-        raise AnalysisFailedError(f"--since: git diff {since_ref}...HEAD failed: {reason}")
+        raise AnalysisFailedError(f"--against: git diff {since_ref}...HEAD failed: {reason}")
 
     changed: Set[str] = set()
     for rel in diff_result.stdout.split('\0'):
@@ -673,7 +673,7 @@ def _compute_priority(
     rel_stem = path.stem.lower()
     score = 0.0
 
-    # Changed files (--since): highest priority — above entry points
+    # Changed files (--against): highest priority — above entry points
     if is_changed:
         score += 20.0
 
@@ -900,9 +900,11 @@ _BUDGET = ParamSpec('budget', 'string', 'Token or line budget (e.g. 2000, 500-li
 _FOCUS = ParamSpec('focus', 'string', 'Emphasize files matching this name pattern', None,
                    _optional_text, ('--focus auth',), role='analysis', uri_codec='percent',
                    cli=CliBinding(('--focus',), metavar='TOPIC'))
-_SINCE = ParamSpec('since', 'string', 'Git ref to diff against; changed files rank first, one the budget drops is named in a warning',
-                   None, _optional_text, ('--since main',), role='analysis', uri_codec='percent',
-                   cli=CliBinding(('--since',), metavar='REF'))
+# A git ref, so --against as on the other ref comparisons; --since, a time window everywhere else, notes it (BACK-2871).
+_AGAINST = ParamSpec('against', 'string', 'Git ref to diff against; changed files rank first, one the budget drops is named in a warning',
+                     None, _optional_text, ('--against main',), role='analysis', uri_codec='percent',
+                     legacy=(LegacySpelling('since', flag='--since'),),
+                     cli=CliBinding(('--against',), metavar='REF'))
 _CONTENT = ParamSpec('content', 'boolean', 'Include tiered file content (full/structure/name_only)',
                      False, _legacy_flag, ('--content',), role='presentation',
                      cli=CliBinding(('--content',), action='store_true'))
@@ -924,15 +926,15 @@ _HELP_EPILOG = (
     "  reveal pack ./src --budget 4000        # 4000-token budget\n"
     "  reveal pack ./src --budget 500-lines   # 500-line budget\n"
     "  reveal pack ./src --focus auth         # Emphasize auth module\n"
-    "  reveal pack ./src --since main         # PR review: changed files first\n"
-    "  reveal pack ./src --since HEAD~3       # Changes since 3 commits ago\n"
+    "  reveal pack ./src --against main         # PR review: changed files first\n"
+    "  reveal pack ./src --against HEAD~3       # Changes since 3 commits ago\n"
     "  reveal pack ./src --content            # Emit structure content (agent-ready)\n"
-    "  reveal pack ./src --content --since main --budget 8000  # Full agent context\n"
+    "  reveal pack ./src --content --against main --budget 8000  # Full agent context\n"
     "  reveal pack ./src --format json        # Structured output for tooling\n"
     "  reveal pack ./src --architecture       # Boost core abstractions; show architecture brief\n"
     "\n"
     "Prioritization order:\n"
-    "  1. Changed files (with --since; git diff vs ref)\n"
+    "  1. Changed files (with --against; git diff vs ref)\n"
     "  2. Entry points and root config (main.py, index.js, package.json, etc.)\n"
     "  3. Files matching --focus, and files tied to them by imports\n"
     "  4. Key directories (api/, core/, models/, auth/, ...) and, with\n"
@@ -989,7 +991,7 @@ class PackAdapter(ResourceAdapter):
     DEFAULT_FAIL_ON = 'none'
     RESOURCE_SPEC = ResourceSpec(cli_default=None, required=True, uri_codec='existing-path-first')
     # --head/--tail/--range slice the pack's files today: flag-only legacy modifiers until the cut (BACK-2673)
-    PARAM_SPECS = (_BUDGET, _FOCUS, _SINCE, _CONTENT, _ARCHITECTURE, _DETAIL, exclude_param(),
+    PARAM_SPECS = (_BUDGET, _FOCUS, _AGAINST, _CONTENT, _ARCHITECTURE, _DETAIL, exclude_param(),
                    *legacy_slices(head=(), tail=(), range=()))
 
     def __init__(self, resource: str, query: Optional[str] = None, *,
@@ -1030,15 +1032,15 @@ class PackAdapter(ResourceAdapter):
         return {
             'name': 'pack',
             'description': 'Curate a token-budgeted context snapshot for LLM consumption.',
-            'syntax': 'reveal pack <path> [--budget 2000] [--focus PATTERN] [--since REF] [--content] [--architecture]',
+            'syntax': 'reveal pack <path> [--budget 2000] [--focus PATTERN] [--against REF] [--content] [--architecture]',
             'examples': [
                 {'uri': 'reveal pack src', 'description': 'Default 2000-token budget'},
                 {'uri': 'reveal pack src --budget 4000', 'description': '4000-token budget'},
-                {'uri': 'reveal pack src --since main', 'description': 'PR review: changed files first'},
+                {'uri': 'reveal pack src --against main', 'description': 'PR review: changed files first'},
                 {'uri': 'reveal pack src --content', 'description': 'Emit structure content (agent-ready)'},
             ],
             'features': [
-                'Priority ranking: changed files (--since) > entry points > focus/graph relevance > fan-in > recency',
+                'Priority ranking: changed files (--against) > entry points > focus/graph relevance > fan-in > recency',
                 'Token or line budget enforcement',
                 'Tiered content emission: changed=full content, key files=structure, low-priority=names only',
                 "Each candidate is tagged files[].provenance: 'test'/'vendor'/'minified'/null "
@@ -1063,7 +1065,7 @@ class PackAdapter(ResourceAdapter):
         return {
             'adapter': 'pack',
             'description': 'Token-budgeted context snapshot: ranked file selection for LLM consumption',
-            'uri_syntax': 'reveal pack <path> [--budget N] [--focus PATTERN] [--since REF]',
+            'uri_syntax': 'reveal pack <path> [--budget N] [--focus PATTERN] [--against REF]',
             'resource': PackAdapter.RESOURCE_SPEC.schema(),
             'execution_policy': {'default_fail_on': 'none', 'fail_on': ['none']},
             'query_params': {
@@ -1100,7 +1102,7 @@ class PackAdapter(ResourceAdapter):
         # BACK-1180: a bare budget=0 stays '0'; declared binding keeps the raw spelling.
         budget_str = _BUDGET.read(self.query_params)
         focus = _FOCUS.read(self.query_params)
-        since = _SINCE.read(self.query_params)
+        since = _AGAINST.read(self.query_params)
         emit_content = _CONTENT.read(self.query_params)
         architecture = _ARCHITECTURE.read(self.query_params)
         # BACK-1196: ?exclude= is the inverse of ?focus= — drop a whole area

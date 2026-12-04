@@ -1841,7 +1841,7 @@ class HelpAdapter(ResourceAdapter):
                 {
                     'adapters': ['pack', 'ast'],
                     'description': 'PR review: changed context + complex functions',
-                    'example': "reveal pack src/ --since main --content  &&  reveal ast src/ --where 'complexity>10'",
+                    'example': "reveal pack src/ --against main --content  &&  reveal ast src/ --where 'complexity>10'",
                 },
                 {
                     'adapters': ['nginx', 'ssl'],

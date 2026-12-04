@@ -279,7 +279,7 @@ health:
 # Pack PR context for AI review (a changed file larger than the remaining budget is
 # dropped and named in a warning; raise --budget until no warning names one)
 pack:
-	reveal pack src/ --since main --budget 30000 --content
+	reveal pack src/ --against main --budget 30000 --content
 ```
 
 ---

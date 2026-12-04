@@ -355,6 +355,7 @@ PRODUCTION_CASES = {
     'value:git.detail=summary': lambda f: ['git', f, '--view', 'blame', '--detail', 'summary'],
     'param:pack.verbose': lambda f: [f'pack://{Path(f).parent}?verbose'],
     'param:overview.verbose': lambda f: [f'overview://{Path(f).parent}?verbose'],
+    'param:pack.since': lambda f: ['pack', str(Path(f).parent), '--since', 'HEAD'],
     'param:overview.top': lambda f: ['overview', str(Path(f).parent), '--top', '1'],
     'param:overview.no_imports': lambda f: ['overview', str(Path(f).parent), '--no-imports'],
     'param:patches.group': lambda f: ['patches', str(Path(f).parent), '--group', 'file'],

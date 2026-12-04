@@ -108,10 +108,10 @@ reveal pack src/ --budget 8000
 reveal pack src/ --focus "authentication" --budget 6000
 
 # PR review context: changed files first, fill with key dependencies
-reveal pack src/ --since main --budget 8000
+reveal pack src/ --against main --budget 8000
 
 # Since a specific commit
-reveal pack src/ --since HEAD~3 --budget 4000
+reveal pack src/ --against HEAD~3 --budget 4000
 
 # JSON for programmatic consumption
 reveal pack src/ --budget 8000 --format json
@@ -314,7 +314,7 @@ reveal git src/auth.py --view blame --element validate_token
 
 5. **Quality rules via `reveal check`** — 14 categories: bugs (B), complexity (C), duplicates (D), errors (E), frontmatter (F), imports (I), links (L), maintainability (M), infrastructure/nginx (N), refactoring (R), security (S), types (T), URLs (U), and Reveal's own adapter contract validation (V). One CLI, no config file required. `reveal help://rules` lists them live; `--where internal=true` lists reveal's own dogfooding self-checks.
 
-6. **`reveal pack --since <branch> --budget N`** — PR-aware codebase snapshots. Changed files boosted to priority tier 0; remaining budget fills with entry points and complexity leaders. Built for agents, not retrofitted.
+6. **`reveal pack --against <branch> --budget N`** — PR-aware codebase snapshots. Changed files boosted to priority tier 0; remaining budget fills with entry points and complexity leaders. Built for agents, not retrofitted.
 
 7. **`reveal markdown docs/ --view links`** — bidirectional doc link analysis with orphan detection. Rare in any tool category.
 

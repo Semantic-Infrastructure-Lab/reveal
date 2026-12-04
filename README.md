@@ -80,7 +80,7 @@ If a managed Windows machine blocks the generated executable, use
 ```bash
 reveal src/app.py main --format json
 git ls-files '*.py' | reveal --stdin
-reveal pack src/ --since main --budget 8000
+reveal pack src/ --against main --budget 8000
 ```
 
 Exit codes on qualified operations: **0** completed, **1** a findings gate

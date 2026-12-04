@@ -306,9 +306,7 @@ EXEMPT = {
         ('20', 'declares no control an answer could leave unread'))},
     **{(noun, '25'): 'declares no since/until: no time window to check' for noun in (
         'architecture', 'ast', 'calls', 'contracts', 'deps', 'env', 'help', 'hotspots', 'imports', 'json', 'markdown',
-        'overview', 'patches', 'reveal', 'sqlite', 'surface', 'testability', 'trace', 'xlsx')},
-    ('pack', '25'): "its since is a git ref, not a time (NOT_A_TIME_WINDOW): it becomes --against REF in Pack's own "
-                    'package',
+        'overview', 'pack', 'patches', 'reveal', 'sqlite', 'surface', 'testability', 'trace', 'xlsx')},
     **{(noun, '27'): 'declares no match or where, and no text-valued standalone word whose replacement is one: no term '
                      'to be empty (hotspots ?functions_only is a switch)'
        for noun in ('architecture', 'calls', 'contracts', 'deps', 'env', 'hotspots', 'imports', 'overview', 'pack',
@@ -378,16 +376,11 @@ RULED_EXEMPT_NOUNS = {'stats': 'rule 9: the retired stats:// scheme is deleted a
 # legacy flags are flag-only modifiers of the declarations (--head, --check, Claude --type, Claude --tail since
 # BACK-2709), and an equal repeated term is one term (BACK-2715), so rule 23 conforms on every declared noun.
 # Rule 24 (BACK-2716 step 4) at fbf7715a plus the step-4 renderer fixes:
-NOT_YET: dict = {
-    # Rule 29 (D21, BACK-2774), the manager's ruling S2 on the vocab V1 inventory (2026-11-23); calls detail (S1) conforms
-    # since V5 (the string control normal|full):
-    ('pack', '29'): "since is a git ref, not the time window (it binds 'bogus'): it becomes --against REF in Pack's "
-                    'package (S2)',
-}
+NOT_YET: dict = {}
 
 NOT_YET_BASELINE = {'1a': 0, '1b': 0, '1c': 0, '1d': 0, '2': 0, '3': 0, '3b': 0, '4': 0, '5': 0, '6': 0,
                     '8a': 0, '8b': 0, '10': 0, '12': 0, '16': 0, '17': 0, '18': 0, '20': 0, '14': 0, '21j': 0, '22': 0,
-                    '23': 0, '24': 0, '28': 0, '25': 0, '27': 0, '26': 0, '29': 1, '30': 0,
+                    '23': 0, '24': 0, '28': 0, '25': 0, '27': 0, '26': 0, '29': 0, '30': 0,
                     '31': 0}
 
 
@@ -1588,7 +1581,7 @@ APPLICABILITY_VALUES = {
     ('codex', 'search'): 'auth', ('codex', 'match'): 'auth', ('codex', 'key'): 'model',
     ('git', 'sort'): 'date', ('git', 'ref'): 'HEAD', ('git', 'element'): 'serve', ('git', 'bucket'): 'day',
     ('markdown', 'sort'): 'title', ('markdown', 'match'): 'Body', ('metrics', 'sort'): 'lines',
-    ('patches', 'target'): 'serve', ('pack', 'since'): 'HEAD', ('pack', 'budget'): '2000',
+    ('patches', 'target'): 'serve', ('pack', 'against'): 'HEAD', ('pack', 'budget'): '2000',
     **{(noun, key): value for noun in NOUNS for key, value in (('since', '2020-01-01'), ('until', '2030-01-01'))},
 }
 # Not applicability's subject: the filter expression (rules 8 and 3 own its fields) and the walk policy every transport
@@ -2256,7 +2249,7 @@ def probe_help_one_spelling(noun):
 # --- rule 25: one time window (Scott 2026-11-22, BACK-2728) ------------------------------------------------------------
 
 # A declared control named since or until that bounds no time, with its written reason: the probe leaves it out.
-NOT_A_TIME_WINDOW = {('pack', 'since'): "a git ref, not a time: it becomes --against REF in Pack's own package"}
+NOT_A_TIME_WINDOW: dict = {}
 # Malformed bounds (not a form; not on the calendar) and one value of each form of the grammar.
 TIME_WINDOW_MALFORMED = ('bogus', '2026-13-45', '2026-02-30')
 TIME_WINDOW_FORMS = ('2026', '2026-02', '2026-02-01', 'today', '2026-02-01T12:00:00Z')

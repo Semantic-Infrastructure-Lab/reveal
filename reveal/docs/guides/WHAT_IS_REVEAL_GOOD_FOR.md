@@ -77,8 +77,8 @@ The strongest command here is `pack`:
 
 ```bash
 reveal pack src/ --budget 8000
-reveal pack src/ --since main --budget 8000
-reveal pack src/ --since main --budget 8000 --content
+reveal pack src/ --against main --budget 8000
+reveal pack src/ --against main --budget 8000 --content
 reveal pack src/ --focus auth --budget 6000
 ```
 
@@ -602,7 +602,7 @@ Start with the workflow that matches your job:
 | Investigate code quality | `reveal metrics . --view hotspots` and `reveal check .` |
 | Review a PR | `reveal check --changed main..HEAD` |
 | Estimate refactor blast radius | `reveal 'calls://src/?callers=func'` and `reveal 'imports://path/to/module.py?importers'` |
-| Prepare AI context | `reveal pack src/ --since main --budget 8000 --content` |
+| Prepare AI context | `reveal pack src/ --against main --budget 8000 --content` |
 | Discover Reveal capabilities | `reveal help://` or `reveal help://schemas` |
 | Investigate docs | `reveal markdown docs/ --view links` |
 | Check infra health | `reveal health ssl://site domain://site` |

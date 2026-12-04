@@ -70,7 +70,7 @@ def test_since_prints_one_note_naming_against_and_keeps_the_text(repo, extra):
 
 def test_a_uri_since_is_told_the_against_flag(repo):
     notes = _notes(_document(f'pack://{repo}?since=HEAD~1'))
-    assert len(notes) == 1 and '--against HEAD~1' in notes[0] and '--since' not in notes[0], notes
+    assert len(notes) == 1 and "--against 'HEAD~1'" in notes[0] and '--since' not in notes[0], notes
 
 
 def test_the_typed_keyword_is_against(repo):

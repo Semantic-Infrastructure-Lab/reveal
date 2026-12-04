@@ -841,11 +841,11 @@ def reveal_pack(
         return _tool_failure(f"{path}: not found")
 
     argv = ['reveal', 'pack', str(p), '--budget', str(budget)]
-    for flag, value in (('--focus', focus), ('--since', since)):
+    for flag, value in (('--focus', focus), ('--against', since)):
         if value:
             argv += [flag, value]
     argv += [flag for flag, on in (('--content', content), ('--architecture', architecture)) if on]
-    args = _default_args(path=str(p), budget=str(budget), focus=focus or None, since=since or None,
+    args = _default_args(path=str(p), budget=str(budget), focus=focus or None, against=since or None,
                          content=content, architecture=architecture, format='text')
 
     def render(result):
