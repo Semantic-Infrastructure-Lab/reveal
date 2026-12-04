@@ -71,7 +71,7 @@ class V030(BaseRule):
                     file_path=self._README_REL_PATH,
                     line=i,
                     message=f"Languages count mismatch: claims {claimed}, actual {actual}",
-                    suggestion=f"Update {self._README_REL_PATH} line {i} to '{actual} languages and file formats' (see `reveal --languages`)",
+                    suggestion=f"Update {self._README_REL_PATH} line {i} to '{actual} languages and file formats' (see `reveal help://languages`)",
                     context=f"Claimed: {claimed}, Actual: {actual} languages"
                 ))
 
@@ -86,7 +86,7 @@ class V030(BaseRule):
         return detections
 
     def _count_supported_languages(self) -> Optional[int]:
-        """Count supported languages the same way `reveal --languages` does."""
+        """Count supported languages the same way `reveal help://languages` does."""
         try:
             from reveal.cli.languages import list_supported_languages
             listing = list_supported_languages()

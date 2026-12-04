@@ -95,7 +95,8 @@ class TestCLIFlags(unittest.TestCase):
         self.assertIn("Reveal: Explore code semantically", result.stdout)
         self.assertIn("Examples:", result.stdout)
         self.assertIn("--version", result.stdout)
-        self.assertIn("--list-supported", result.stdout)
+        self.assertIn("help://languages", result.stdout)
+        self.assertNotIn("--list-supported", result.stdout)
 
     def test_help_shows_gdscript_examples(self):
         """Help should include GDScript examples."""
@@ -157,7 +158,7 @@ class TestErrorMessages(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("No analyzer found", result.stderr)
             self.assertIn(".xyz", result.stderr)
-            self.assertIn("--list-supported", result.stderr)
+            self.assertIn("reveal help://languages", result.stderr)
         finally:
             os.unlink(temp_file)
 

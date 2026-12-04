@@ -193,7 +193,7 @@ class AnalyzerNotFoundError(RevealError):
             suggestions.append(f"Enable tree-sitter fallback: reveal {path} (without --fallback off)")
 
         suggestions.extend([
-            "View all supported file types: reveal --list-supported",
+            "View all supported file types: reveal help://languages",
         ])
 
         if similar_extensions:

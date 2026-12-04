@@ -20,7 +20,7 @@ That's it! The `reveal` command is now available globally.
 
 ```bash
 reveal --version          # Check version
-reveal --list-supported   # See supported file types
+reveal help://languages   # See supported file types
 reveal README.md          # Try on any file
 ```
 
@@ -59,7 +59,7 @@ pipx install reveal-cli
 
 Just `pip install reveal-cli` gives you everything:
 
-**Languages (51 — run `reveal --languages` for the live breakdown):**
+**Languages (51 — run `reveal help://languages` for the live breakdown):**
 - Explicit analyzers: Python, JavaScript, TypeScript, Rust, Go, C, C++, C#, Java, Ruby, PHP, Kotlin, Swift, Dart, Zig, Scala, Lua, GDScript, Bash, SQL, and more
 - Markdown, JSON, JSONL, YAML, TOML, HCL/Terraform, GraphQL, Protobuf
 - Nginx configs, Dockerfiles
@@ -67,7 +67,7 @@ Just `pip install reveal-cli` gives you everything:
 - LibreOffice: Writer (.odt), Calc (.ods), Impress (.odp)
 - All other tree-sitter grammars work immediately as a structure-only fallback - no extra installation needed, though the underlying `tree-sitter-language-pack` dependency downloads its grammar bundle from GitHub the first time it's used on a machine — see [Network Requirements](#network-requirements) below.
 
-**URI Adapters (run `reveal --adapters` for the live, current list):**
+**URI Adapters (run `reveal help://adapters` for the live, current list):**
 - `help://` - Self-documenting help system
 - `env://` - Environment variable inspection
 - `ast://` - Code queries and semantic analysis

@@ -29,7 +29,7 @@ Reveal has a **three-tier help system** designed for different users and use cas
 **Usage:**
 ```bash
 reveal --help          # global flags in full; specialized groups collapsed (~3,300 tokens)
-reveal --help-all      # every flag, including file- and adapter-specific groups (~8,300 tokens)
+reveal help://flags      # every flag, including file- and adapter-specific groups (~8,300 tokens)
 ```
 
 **Audience:** Human users typing commands manually
@@ -42,7 +42,7 @@ reveal --help-all      # every flag, including file- and adapter-specific groups
 - Core examples and the subcommand list
 
 Collapsed flags still **parse** normally — they are hidden from the help text
-and the usage block, not disabled. `--help-all` renders everything.
+and the usage block, not disabled. `reveal help://flags` renders everything.
 
 **When to use:** Need to know what flags exist or basic command syntax
 
@@ -317,7 +317,7 @@ Every expensive tier has a cheaper default with a drill-down beneath it:
 
 | Broad | Drill-down |
 |-------|-----------|
-| `--help` (~3,300) | `--help-all` (~8,300) |
+| `--help` (~3,300) | `help://flags` (~8,300) |
 | `help://schemas/<adapter>` | `help://schemas/<adapter>/<output_type>`, `/full` |
 | `--agent-help` (~1,700) | `help://agent/full` (~49,000) |
 | `help://<guide>` | `help://<guide>/full`, `--section NAME` |

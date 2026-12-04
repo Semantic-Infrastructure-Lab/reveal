@@ -626,7 +626,7 @@ F005 <the rule's message>
 **Debug:**
 ```bash
 # Check which F-rules exist
-reveal --rules | grep F00
+reveal help://rules | grep F00
 ```
 
 ---
@@ -642,7 +642,7 @@ reveal --rules | grep F00
 
 ## See Also
 
-- **F-series rules:** `reveal --explain F001` through `reveal --explain F005`
+- **F-series rules:** `reveal help://rules/F001` through `reveal help://rules/F005`
 - **Configuration:** `reveal help://configuration` for `.reveal.yaml` setup
 - **Anti-patterns:** `reveal help://anti-patterns` for common mistakes
 
@@ -661,13 +661,12 @@ reveal --rules | grep F00
 | Flag | Description |
 |------|-------------|
 | `--validate-schema SCHEMA` | Validate front matter against named or custom schema (e.g., `session`, `hugo`, `/path/schema.yaml`) |
-| `--list-schemas` | List all available built-in schemas (takes no path: `reveal README.md --list-schemas` is refused, exit 2) |
 
 ```bash
 reveal README.md --validate-schema session         # Validate against session schema
 reveal README.md --validate-schema hugo         # Validate against hugo schema
 find . -name README.md | reveal --stdin --validate-schema session   # Batch: one call, exits 1 if any file is invalid
-reveal --list-schemas                           # Show available built-in schemas (no path)
+reveal help://schema                           # Show available built-in schemas (no path)
 ```
 
 ## See Also

@@ -70,7 +70,7 @@ reveal calls src/ --callers main --format dot   # Graphviz: | dot -Tsvg > callgr
 
 ### 2. Deep-Dive Code Navigation (Nav Flags)
 
-A family of flags for inspecting one function or line range without reading the whole file. Works on Python, PHP, and the other tree-sitter languages (`reveal --languages`) — including flat procedural files.
+A family of flags for inspecting one function or line range without reading the whole file. Works on Python, PHP, and the other tree-sitter languages (`reveal help://languages`) — including flat procedural files.
 
 ```bash
 # Boundary contract for an unfamiliar code range — single highest-value flag
@@ -256,7 +256,7 @@ reveal claude://sessions/ --match validate_token
 
 ## The Day-to-Day Core
 
-The most-used pattern. Works across every language `reveal --languages` lists, with zero configuration.
+The most-used pattern. Works across every language `reveal help://languages` lists, with zero configuration.
 
 ```bash
 # What's in this directory?
@@ -312,7 +312,7 @@ reveal git src/auth.py --view blame --element validate_token
 
 4. **`reveal overview` + `reveal imports`** — codebase orientation map and dependency health. `reveal imports --circular` and `--unused` find circular import chains and unused imports across a full project, `--external` lists the packages it uses; `reveal overview` maps recognized code files, languages, components and static import relationships; it does not collect quality scores or Git activity.
 
-5. **Quality rules via `reveal check`** — 14 categories: bugs (B), complexity (C), duplicates (D), errors (E), frontmatter (F), imports (I), links (L), maintainability (M), infrastructure/nginx (N), refactoring (R), security (S), types (T), URLs (U), and Reveal's own adapter contract validation (V). One CLI, no config file required. `reveal --rules` lists them live; `--all` adds reveal's own dogfooding self-checks.
+5. **Quality rules via `reveal check`** — 14 categories: bugs (B), complexity (C), duplicates (D), errors (E), frontmatter (F), imports (I), links (L), maintainability (M), infrastructure/nginx (N), refactoring (R), security (S), types (T), URLs (U), and Reveal's own adapter contract validation (V). One CLI, no config file required. `reveal help://rules` lists them live; `--where internal=true` lists reveal's own dogfooding self-checks.
 
 6. **`reveal pack --since <branch> --budget N`** — PR-aware codebase snapshots. Changed files boosted to priority tier 0; remaining budget fills with entry points and complexity leaders. Built for agents, not retrofitted.
 
@@ -332,7 +332,7 @@ reveal git src/auth.py --view blame --element validate_token
 
 | Adapter | What it queries |
 |---|---|
-| `ast://` | Functions, classes, complexity, decorators — every language `reveal --languages` lists |
+| `ast://` | Functions, classes, complexity, decorators — every language `reveal help://languages` lists |
 | `calls://` | Cross-file call graph with coupling metrics |
 | `metrics://` | Codebase quality scores, hotspots, duplication (was `stats://`) |
 | `imports://` | Dependency graph, circular imports, unused imports; `?importers` finds everything that depends on a module |

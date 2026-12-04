@@ -218,7 +218,7 @@ class RuleRegistry:
         `.severity.value` / `.category.value`.
 
         An unrecognized severity degrades to MEDIUM with a warning rather than
-        raising: one mistyped user rule must not take down `reveal --rules`
+        raising: one mistyped user rule must not take down `reveal help://rules`
         for every other rule (BACK-856).
 
         Args:
@@ -863,7 +863,7 @@ def parse_rule_patterns(value: str) -> List[str]:
     unknown = RuleRegistry.unknown_patterns(patterns)
     if unknown:
         raise ValueError(f"unknown rule code or prefix: {', '.join(unknown)} "
-                         "(reveal --rules lists them)")
+                         "(reveal help://rules lists them)")
     return patterns
 
 

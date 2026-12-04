@@ -110,14 +110,18 @@ def test_check_rules_format_json_is_json(tmp_path):
     assert _json_of('check', '--rules', '--format', 'json', cwd=tmp_path)['rules']
 
 
+def _without_note(document):
+    return {key: value for key, value in document.items() if key != 'meta'}  # each flag notes its own retirement
+
+
 def test_languages_format_json_is_the_help_catalog(tmp_path):
     from reveal.cli.languages import build_languages_payload
-    assert _json_of('--languages', '--format', 'json', cwd=tmp_path) == build_languages_payload()
+    assert _without_note(_json_of('--languages', '--format', 'json', cwd=tmp_path)) == build_languages_payload()
 
 
 def test_adapters_format_json_matches_discover(tmp_path):
-    assert (_json_of('--adapters', '--format', 'json', cwd=tmp_path)
-            == _json_of('--discover', cwd=tmp_path))
+    assert (_without_note(_json_of('--adapters', '--format', 'json', cwd=tmp_path))
+            == _without_note(_json_of('--discover', cwd=tmp_path)))
 
 
 def test_discover_format_json_gets_no_note(tmp_path):
@@ -132,8 +136,8 @@ def test_a_special_mode_names_a_flag_it_does_not_read(tmp_path):
 
 def test_the_rules_hint_names_a_command_that_takes_all(tmp_path):
     out = _cli('check', '--rules', cwd=tmp_path).stdout
-    assert "'reveal --rules --all' includes them" in out
-    assert _cli('--rules', '--all', cwd=tmp_path).returncode == 0
+    assert "'reveal help://rules --where internal=true' lists them" in out
+    assert _cli('help://rules', '--where', 'internal=true', cwd=tmp_path).returncode == 0
 
 
 # --- (6) a subcommand's usage line lists the formats it renders ----------------------------

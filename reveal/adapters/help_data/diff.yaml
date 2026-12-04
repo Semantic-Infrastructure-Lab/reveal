@@ -28,7 +28,7 @@ features:
   - 'Two-level output: summary (counts) + details (changes)'
   - 'Element-specific diff support'
   - 'Shows complexity and line count changes'
-  - 'Language-agnostic (every language reveal --languages lists)'
+  - 'Language-agnostic (every language reveal help://languages lists)'
 
 workflows:
   - name: 'Pre-Commit Validation'

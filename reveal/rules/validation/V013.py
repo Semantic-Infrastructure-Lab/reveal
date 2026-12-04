@@ -10,7 +10,7 @@ Example violation:
 
 Counting:
     - The adapters reveal advertises: list_public_schemes(), the same set
-      `reveal --adapters`, --discover and help:// list (no internal reveal://,
+      `reveal help://adapters`, --discover and help:// list (no internal reveal://,
       no test/demo scaffold schemes; BACK-1610). Strict equality: both
       overclaims and stale underclaims are drift and are flagged.
 
@@ -73,14 +73,14 @@ class V013(BaseRule):
                         file_path=rel_path,
                         line=line_num,
                         message=f"Adapter count mismatch: claims {claimed}, actual {actual_count}",
-                        suggestion=f"Update {rel_path} line {line_num} to '{actual_count} adapters' (see `reveal --adapters`)",
-                        context=f"Claimed: {claimed}, Actual: {actual_count} URI adapters listed by reveal --adapters"
+                        suggestion=f"Update {rel_path} line {line_num} to '{actual_count} adapters' (see `reveal help://adapters`)",
+                        context=f"Claimed: {claimed}, Actual: {actual_count} URI adapters listed by reveal help://adapters"
                     ))
 
         return detections
 
     def _count_production_adapters(self) -> int:
-        """Count the live URI adapters (what `reveal --adapters` lists before its "Retired adapters")."""
+        """Count the live URI adapters (what `reveal help://adapters` lists before its "Retired adapters")."""
         from reveal.adapters.base import list_public_schemes
         from reveal.cli.handlers.introspection import retired_schemes
         retired = retired_schemes()

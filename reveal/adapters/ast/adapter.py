@@ -167,7 +167,7 @@ def _degraded_conformance_warning(elements: List[Dict[str, Any]]) -> Optional[Di
         'message': (
             f"Results include language(s) below tier1-verified conformance: "
             f"{languages}. Structure extraction may be incomplete for these "
-            f"files — see reveal --language-info <ext> for details."
+            f"files — see reveal help://languages/<ext> for details."
         ),
     }
 

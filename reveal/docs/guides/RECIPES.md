@@ -1339,7 +1339,7 @@ reveal app.py --format=json | jq '.structure.functions | length'
 reveal app.py --format=json | jq '.structure.imports[].content'
 
 # Typed JSON (containment tree: classes -> methods, with per-node category and depth)
-reveal app.py --format=typed
+reveal app.py --typed --format=json
 
 # Grep-compatible output
 reveal app.py --format=grep
@@ -1417,7 +1417,7 @@ reveal main.go           # Go
 reveal lib.rs            # Rust
 ```
 
-### Tree-sitter support (see `reveal --languages`)
+### Tree-sitter support (see `reveal help://languages`)
 
 ```bash
 # C, C++, Java, Ruby, PHP, Scala, Lua... (Haskell, OCaml and the other
@@ -1427,7 +1427,7 @@ reveal app.rb            # Works!
 reveal script.lua        # Works!
 
 # Check what's supported
-reveal --list-supported
+reveal help://languages
 ```
 
 ### Nginx configuration
@@ -1453,7 +1453,7 @@ reveal check /etc/nginx/nginx.conf
 # N004: ACME challenge path inconsistency (cert renewal failures)
 # N005: Timeout/buffer values outside safe ranges
 # N006: send_timeout too short for client_max_body_size (HIGH — silent uploads)
-# N007-N012: OCSP stapling, HSTS, server_tokens, X-XSS-Protection, http2, rate limiting (reveal --rules lists all)
+# N007-N012: OCSP stapling, HSTS, server_tokens, X-XSS-Protection, http2, rate limiting (reveal help://rules lists all)
 
 # Large generated configs collapse repeated rules by default
 reveal check ea-nginx.conf          # N003 x2,685 shown as one summary line
@@ -1722,8 +1722,8 @@ reveal file.py --format=json             # Structured output
 ```bash
 reveal check file.py                     # All rules
 reveal check file.py --select B,S       # Specific categories
-reveal --rules                           # List all rules
-reveal --explain B001                    # Explain specific rule
+reveal help://rules                           # List all rules
+reveal help://rules/B001                    # Explain specific rule
 ```
 
 ### Comparison commands
@@ -1772,7 +1772,7 @@ reveal env                               # Environment variables
 | **U** | URL hygiene |
 | **V** | Adapter authoring (get_help, output contract) |
 
-Run `reveal --rules` for the live list.
+Run `reveal help://rules` for the live list.
 
 ### Performance tips
 

@@ -1370,7 +1370,7 @@ cat "$CACHE_FILE"
 ### Current Limitations
 
 1. **Language support**
-   - **Supported**: every language reveal has an analyzer for (`reveal --languages`) is compared structurally
+   - **Supported**: every language reveal has an analyzer for (`reveal help://languages`) is compared structurally
    - **Not applicable**: resources with no functions, classes or imports are declined (see below)
 
 2. **Git integration dependency**
@@ -1822,7 +1822,7 @@ A: No. diff:// only compares structured text files (code, config). Binary files 
 
 **Q: Does diff:// work with all programming languages?**
 
-A: Every language reveal has an analyzer for (`reveal --languages`) is compared structurally. A resource with no functions, classes or imports is declined as not applicable; there is no text-level fallback.
+A: Every language reveal has an analyzer for (`reveal help://languages`) is compared structurally. A resource with no functions, classes or imports is declined as not applicable; there is no text-level fallback.
 
 ---
 

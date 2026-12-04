@@ -49,7 +49,7 @@ table, `COMMANDS` in `reveal/cli/invocation.py`:
 ```bash
 reveal overview .                  # a subcommand: COMMANDS['overview']
 reveal --format json overview .    # the same; global options may precede the name
-reveal --languages                 # a flag-based mode of the path form, not a command
+reveal help://languages                 # a flag-based mode of the path form, not a command
 ```
 
 `main.py` never inspects the command line itself. `main()` parses `sys.argv` once into an

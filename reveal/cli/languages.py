@@ -156,7 +156,7 @@ def list_supported_languages() -> str:
     lines.append(
         "\n[tag] = capability conformance level (BACK-444): "
         "tier1-verified > smoke-tested > structure-only > untested. "
-        "See: reveal --language-info <name>"
+        "See: reveal help://languages/<name>"
     )
     ambiguous_in_output = {ext: note for ext, note in AMBIGUOUS_EXTENSIONS.items() if ext in explicit_extensions}
     if ambiguous_in_output:
@@ -170,7 +170,7 @@ def list_supported_languages() -> str:
     lines.append("\n💡 Usage:")
     lines.append("  reveal file.ext                  # Analyze file")
     lines.append("  reveal file.ext --explain-file   # See how file is analyzed")
-    lines.append("  reveal --language-info python    # Language details")
+    lines.append("  reveal help://languages/python    # Language details")
 
     return '\n'.join(lines)
 

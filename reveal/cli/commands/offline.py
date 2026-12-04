@@ -29,7 +29,7 @@ def create_offline_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         '--languages',
         metavar='LANG,LANG,...',
-        help="Comma-separated language names to download (default: all — see 'reveal --languages')",
+        help="Comma-separated language names to download (default: all — see 'reveal help://languages')",
     )
     parser.add_argument(
         '--disable-update-check',

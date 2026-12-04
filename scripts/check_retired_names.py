@@ -114,6 +114,24 @@ def _health_names_a_code_path(line):
     return False
 
 
+# Discovery flags other commands spell too (``reveal check --rules``, ``reveal offline --languages``, prose about a
+# ``--schema``): only the main command's form of these is retired.
+SHARED_FLAG_WORDS = ('--discover', '--languages', '--rules', '--explain', '--profiles', '--schema', '--capabilities')
+
+
+def _main_form(*flags):
+    """Whether a line runs ``reveal`` itself, not a subcommand, with every one of *flags*."""
+    def teaches(line):
+        from reveal.cli.invocation import COMMANDS
+        for match in re.finditer(r'(?<![\w/.-])reveal[ \t]+([^`|\n#]*)', line):
+            words = [word.strip("'\"(),.:;") for word in match[1].split()]
+            first = next((word for word in words if not word.startswith('-')), None)
+            if first not in COMMANDS and all(any(w == f or w.startswith(f + '=') for w in words) for f in flags):
+                return True
+        return False
+    return teaches
+
+
 def _patterns(key):
     """Regexes (or predicates) that find the retired spelling *key* in a line of teaching text."""
     kind, _, rest = key.partition(':')
@@ -148,6 +166,10 @@ def _patterns(key):
             return [FILE_ROUTE_CHECK]
         if key == 'flag:--verbose':
             return [_declared_verbose()]
+        if key == 'flag:--format=typed':
+            return [re.compile(r'--format(?:=|[ \t]+)typed(?![\w-])')]
+        if rest in SHARED_FLAG_WORDS:
+            return [_main_form(rest)]
         return [re.compile(rf'(?<![\w-]){re.escape(rest)}(?![\w-])')]
     if kind == 'python':  # a keyword of a reveal.api function: element(..., element_type=...)
         function, _, keyword = rest.partition('.')
@@ -156,6 +178,8 @@ def _patterns(key):
         return [_health_names_a_code_path]
     if kind == 'target' and key == 'target:nav.outline':
         return [_outline_names_a_code_element]
+    if kind == 'target' and rest.endswith('.all'):  # a discovery flag with --all (DISCOVERY_FLAGS)
+        return [_main_form('--' + rest[:-len('.all')], '--all')]
     if kind == 'target' and key == 'target:help.search-term':  # the term in the path (BACK-2773 ruling S7)
         return [re.compile(r"help://search/[^\s'\"`)]")]
     if kind == 'target' and rest.endswith('.element'):  # SCHEME:// ELEMENT, the positional after a resource URI
@@ -194,6 +218,8 @@ def _sample(key):
     if kind == 'python':
         function, _, keyword = rest.partition('.')
         return f"api.{function}('app.py', 'NAME', {keyword}='x')"
+    if kind == 'target' and rest.endswith('.all'):
+        return f"reveal --{rest[:-len('.all')]} --all"
     if key == 'target:health.code':
         return 'reveal health ./src'
     if key == 'target:nav.outline':

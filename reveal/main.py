@@ -23,8 +23,8 @@ from . import __version__
 from .utils import copy_to_clipboard, check_for_updates
 from .cli.global_flags import apply_global_flags
 from .cli.routing.formats import OutputSinkError, apply_output_sinks, drop_file_sinks, exit_on_sink_error
-from .cli.invocation import (COMMANDS, Invocation, RetiredSpellingError, invocation_scope, note_path_read_flags,
-                             record_typed_spellings, retirement_note)
+from .cli.invocation import (COMMANDS, Invocation, RetiredSpellingError, invocation_scope, note_discovery_flags,
+                             note_path_read_flags, record_typed_spellings, retirement_note)
 from .config import disable_breadcrumbs_permanently
 
 
@@ -381,6 +381,7 @@ def _prepare(invocation: Invocation) -> Tuple[Namespace, Callable[[], None], Opt
         record_typed_spellings(parser, invocation.argv)
         try:
             note_path_read_flags(invocation)
+            note_discovery_flags(args)
         except RetiredSpellingError as exc:  # --search: the path read's or the URI's own refusal (BACK-2627)
             from .cli.routing.declared import JsonUsageParser, answer_retired_spelling
             main_parser = cast(JsonUsageParser, parser)  # the main parser is one (cli/parser.py)
@@ -677,7 +678,7 @@ def _print_fallback_languages(fallbacks: List[Tuple[str, str]]) -> None:
     for name, ext in sorted(fallbacks):
         print(f"  {name:20s} {ext}")
     # Count grammars, not labels: .mm and .sv/.svh carry finer labels above but
-    # route to the objc/verilog grammars, as `reveal --languages` counts them.
+    # route to the objc/verilog grammars, as `reveal help://languages` counts them.
     grammars = fallback_languages()
     languages = len({grammars[ext] for _, ext in fallbacks})
     print(f"\nTotal: {languages} fallback languages ({len(fallbacks)} extensions)")
@@ -703,7 +704,7 @@ def list_supported_types() -> None:
         print(f"  {info['name']:20s} {ext}{marker}")
     languages = len({info['name'] for info in analyzers.values()})
     print(f"\nTotal: {len(analyzers)} extensions across {languages} explicit analyzers "
-          f"(support tiers per language: reveal --languages)")
+          f"(support tiers per language: reveal help://languages)")
 
     # BACK-583: flag extensions whose actual analyzer is content-dependent —
     # the line above only shows the registry's last-registered winner.

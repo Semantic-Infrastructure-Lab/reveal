@@ -34,8 +34,8 @@ This document defines what users and AI agents can safely depend on in reveal. I
   - `help://` - Self-documenting help system
   - `env://` - Environment variable inspection
   - `ast://` - Code queries and structure analysis
-- **Quality rules (core):** B001-B005 (bugs), S701 (security), C901 (complexity), E501 (line length) — run `reveal --rules` for the full current set
-- **Languages (full support):** Python, JavaScript, TypeScript, Rust, Go, Java, C, C++ — see [Language Support Stability](#language-support-stability) below; conformance is now tracked per-language via `reveal --language-info <lang>` (BACK-444), not a hand-maintained tier list
+- **Quality rules (core):** B001-B005 (bugs), S701 (security), C901 (complexity), E501 (line length) — run `reveal help://rules` for the full current set
+- **Languages (full support):** Python, JavaScript, TypeScript, Rust, Go, Java, C, C++ — see [Language Support Stability](#language-support-stability) below; conformance is now tracked per-language via `reveal help://languages/<lang>` (BACK-444), not a hand-maintained tier list
 
 **Backward compatibility:** Guaranteed within major versions (v0.x → v0.y is safe for stable features).
 
@@ -61,8 +61,8 @@ This document defines what users and AI agents can safely depend on in reveal. I
 - **Infra/ops adapters** (production-quality, domain-scoped — cPanel/hosting stack): `nginx://`, `ssl://`, `letsencrypt://`, `autossl://`, `cpanel://`, `domain://`
 - **Session-analysis adapters:** `claude://` (Claude Code sessions), `codex://` (OpenAI Codex CLI sessions)
 - **Test-hygiene adapters:** `patches://` (mock/patch pressure scanning)
-- **Quality rules (extended):** the majority of the current rule set (D, I, L, M, N, R, T, U, F, V series) — run `reveal --rules` for the live list; only the core set above is Stable
-- **Languages (full support):** C#, Scala, PHP, Ruby, Lua, Kotlin, Swift, Dart, HCL/Terraform, GraphQL, Protobuf, Zig, GDScript, Bash, SQL — see `reveal --languages` for the current full roster (explicit analyzers + tree-sitter fallback)
+- **Quality rules (extended):** the majority of the current rule set (D, I, L, M, N, R, T, U, F, V series) — run `reveal help://rules` for the live list; only the core set above is Stable
+- **Languages (full support):** C#, Scala, PHP, Ruby, Lua, Kotlin, Swift, Dart, HCL/Terraform, GraphQL, Protobuf, Zig, GDScript, Bash, SQL — see `reveal help://languages` for the current full roster (explicit analyzers + tree-sitter fallback)
 - **Features:**
   - Schema validation (`--validate-schema`)
   - Configuration system (`.reveal.yaml`)
@@ -79,10 +79,10 @@ This document defines what users and AI agents can safely depend on in reveal. I
 
 **What's Experimental:**
 - Features not yet documented in README.md
-- Internal V-series rules (self-validation only, hidden by default — pass `--all` to `reveal --rules` to see them; dozens of checks, well past the original V016-V022 range)
+- Internal V-series rules (self-validation only, hidden by default — `reveal help://rules --where internal=true` lists them; dozens of checks, well past the original V016-V022 range)
 - Undocumented query parameters on adapters
 - Features marked "experimental" in help text
-- Languages with only tree-sitter extraction (basic structure only, no dedicated analyzer — run `reveal --languages` for the live "Tree-sitter Fallback" list)
+- Languages with only tree-sitter extraction (basic structure only, no dedicated analyzer — run `reveal help://languages` for the live "Tree-sitter Fallback" list)
 
 **Expectations:** Use at your own risk. Test thoroughly before depending on experimental features.
 
@@ -185,7 +185,7 @@ v0.37.0: Feature X removed (documented in CHANGELOG)
 | `markdown://` | 🟡 Beta | Frontmatter queries stable, may add new filters |
 | `xlsx://` | 🟡 Beta | Spreadsheet/PowerPivot/PowerQuery support, format-dependent edge cases |
 
-Run `reveal --adapters` for the authoritative, current list — this table is
+Run `reveal help://adapters` for the authoritative, current list — this table is
 illustrative, not exhaustive.
 
 ### Infra & Project Adapters (Extensibility Examples)
@@ -227,7 +227,7 @@ These adapters are **teaching implementations** that solve real problems for spe
 
 ### Beta Rules (May Evolve)
 
-All other rules (B006+, C902/C905, D, I, L, M, N, R, T, U, F, V series) are Beta. Thresholds may be adjusted, detection may improve, new rules may be added. Run `reveal --rules` for the current full set (some rules are opt-in) with per-rule language verification status (BACK-432); pass `--all` to also see the internal V-series self-check rules, which are Experimental (below), not Beta.
+All other rules (B006+, C902/C905, D, I, L, M, N, R, T, U, F, V series) are Beta. Thresholds may be adjusted, detection may improve, new rules may be added. Run `reveal help://rules` for the current full set (some rules are opt-in) with per-rule language verification status (BACK-432); `--where internal=true` lists the internal V-series self-check rules, which are Experimental (below), not Beta.
 
 ### Configuration Stability
 
@@ -240,7 +240,7 @@ All other rules (B006+, C902/C905, D, I, L, M, N, R, T, U, F, V series) are Beta
 
 The three broad bands below (Tier 1/2/3) still describe the *policy* — how much
 you can rely on each group — but the authoritative per-language conformance
-data now comes from `reveal --language-info <lang>` (BACK-444), which reports
+data now comes from `reveal help://languages/<lang>` (BACK-444), which reports
 one of four verified levels: `tier1-verified` > `smoke-tested` >
 `structure-only` > `untested`. Treat any language list below as illustrative;
 the live command is the source of truth and can only grow more precise over
@@ -262,7 +262,7 @@ grammar limitations, not reveal bugs):
 ### Tier 3 (Experimental)
 
 Tree-sitter extraction only, basic structure, no custom analyzers — run
-`reveal --languages` for the live "Tree-sitter Fallback" list (count varies as
+`reveal help://languages` for the live "Tree-sitter Fallback" list (count varies as
 languages get promoted to Tier 2 with a dedicated analyzer).
 
 ---
@@ -307,12 +307,12 @@ See [CONTRACT_VERSIONS.md](reveal/docs/development/CONTRACT_VERSIONS.md)
 - `--frontmatter`, `--metadata`, `--semantic`, `--scripts`, `--styles` (HTML/Markdown)
 - `--agent-help` (AI agent guide)
 - `--validate-schema` (schema validation)
-- `--rules`, `--explain`, `--select` (quality rules)
+- `help://rules`, `--select` (quality rules)
 - `--provenance` (attach execution metadata to JSON output — added v0.111.0)
-- `--capabilities`, `--show-ast`, `--language-info`, `--discover` (agent-facing introspection)
-- `--format typed` (typed JSON with types/relationships — newer than plain `json`, may still evolve)
+- `help://capabilities/PATH`, `--show-ast`, `help://languages/LANG`, `help://schemas/all` (agent-facing introspection)
+- `--typed --format json` (typed JSON with types/relationships — newer than plain `json`, may still evolve)
 
-Run `reveal --help-all` for the complete current flag surface — this list
+Run `reveal help://flags` for the complete current flag surface — this list
 covers the ones worth calling out, not every flag.
 
 **Experimental flags:**
@@ -372,13 +372,13 @@ covers the ones worth calling out, not every flag.
 
 # Check what's currently registered/live (adapter help pages do not carry
 # a "Stability:" field today — use the live registry commands instead)
-reveal --adapters              # registered adapters
-reveal --rules                 # registered quality rules, with per-language verification tags
-reveal --languages             # language support, explicit analyzers vs tree-sitter fallback
-reveal --language-info <lang>  # per-language conformance tier (tier1-verified/smoke-tested/structure-only/untested)
+reveal help://adapters              # registered adapters
+reveal help://rules                 # registered quality rules, with per-language verification tags
+reveal help://languages             # language support, explicit analyzers vs tree-sitter fallback
+reveal help://languages/<lang>  # per-language conformance tier (tier1-verified/smoke-tested/structure-only/untested)
 
 # Check CLI flag surface
-reveal --help-all
+reveal help://flags
 
 # Output contract details
 reveal help://output            # OUTPUT_CONTRACT.md

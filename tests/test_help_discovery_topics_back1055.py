@@ -56,7 +56,9 @@ def test_the_profiles_topic_carries_the_profiles_as_data():
 
 def test_the_capabilities_topic_answers_both_inspection_flags():
     topic = f'help://capabilities/{_SOURCE}'
-    assert _json(topic)['capabilities'] == json.loads(_text(_SOURCE, '--capabilities'))
+    flag = json.loads(_text(_SOURCE, '--capabilities'))
+    flag.pop('meta', None)  # the flag's retirement note
+    assert _json(topic)['capabilities'] == flag
     assert _text(topic).startswith(_text(_SOURCE, '--explain-file'))
 
 

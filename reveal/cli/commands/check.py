@@ -82,7 +82,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         '--profile', type=str, metavar='NAME',
         help='Apply a named rule preset (e.g., maintenance, security, ci-strict). '
-             'Use reveal --profiles to list available profiles.',
+             'Use reveal help://profiles to list available profiles.',
     )
     # --only-failures and --advanced are accepted, so an existing script keeps working,
     # but not advertised: check prints only violations (there are no passing checks to

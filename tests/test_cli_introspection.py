@@ -299,7 +299,7 @@ class TestGetLanguageInfoDetailed(unittest.TestCase):
         result = get_language_info_detailed("nonexistent_lang_12345")
 
         self.assertIn("❌ Language not found:", result)
-        self.assertIn("reveal --languages", result)
+        self.assertIn("reveal help://languages", result)
 
     def test_language_slug_resolves(self):
         """BACK-1421: `--language-info csharp` said 'Language not found'."""

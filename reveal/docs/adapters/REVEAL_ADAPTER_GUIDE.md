@@ -35,11 +35,11 @@ reveal reveal://config              # Show active config with sources
 reveal reveal://config --format json # JSON output for scripting
 
 # See all validation rules
-reveal --rules --all | grep V0
+reveal help://rules --where internal=true | grep V0
 ```
 
 `reveal://` and the V-series rules that only inspect reveal itself are hidden from
-`reveal --adapters` / `reveal --rules` unless you pass `--all` (V016 and V023, which also check
+`reveal help://adapters` / `reveal help://rules` unless you pass `--where internal=true` (V016 and V023, which also check
 ordinary `.py` files, are always listed).
 
 ---
@@ -62,7 +62,7 @@ Adapters aren't limited to file types. They can inspect ANY resource:
 
 ### 2. **Validation Rules**
 
-The V-series rules (`reveal --rules --all` lists them) check reveal's internal state:
+The V-series rules (`reveal help://rules --where internal=true` lists them) check reveal's internal state:
 
 ```python
 # reveal/rules/validation/V001.py
@@ -519,7 +519,7 @@ Running `reveal reveal:// --check` in CI ensures reveal stays well-maintained.
 | **Scope** | Unit/integration | Cross-cutting concerns |
 | **When Run** | CI, local testing | Anytime via CLI |
 | **Output** | Pass/fail | Detections with suggestions |
-| **Discoverability** | Need to know filename | `reveal --rules --all`, `reveal help://` |
+| **Discoverability** | Need to know filename | `reveal help://rules --where internal=true`, `reveal help://` |
 | **Example** | `test_markdown_works()` | V001: Every analyzer has help |
 
 **Both are valuable** - tests verify correctness, validation rules verify structure.
@@ -550,7 +550,7 @@ Running `reveal reveal:// --check` in CI ensures reveal stays well-maintained.
 ```bash
 reveal help://reveal        # This adapter's help
 reveal help://adapters      # All adapters
-reveal --rules --all        # All rules, including the V-series self-checks
+reveal help://rules --where internal=true        # The internal rules, the V-series self-checks among them
 reveal help://adapter-authoring  # How to create adapters
 ```
 

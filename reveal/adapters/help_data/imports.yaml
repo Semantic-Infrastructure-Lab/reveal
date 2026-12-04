@@ -169,7 +169,7 @@ see_also:
   - 'reveal help://calls - Function-level call graph'
   - 'reveal help://metrics - Codebase metrics and hotspots'
   - 'reveal help://configuration - Layer violation config (.reveal.yaml)'
-  - 'reveal file.py --check --select I - Import quality rules (every I rule: reveal --rules)'
+  - 'reveal file.py --check --select I - Import quality rules (every I rule: reveal help://rules)'
 
 output_formats:
   - text

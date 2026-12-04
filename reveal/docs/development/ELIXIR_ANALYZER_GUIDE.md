@@ -82,7 +82,7 @@ def get_structure(self):
 
 Function/module structure extraction and element extraction work (BACK-480
 resolved). Nav-flag support (`--varflow` etc.) is not yet fixture-verified —
-Elixir stays `[untested]` tier in `reveal --languages` until it is.
+Elixir stays `[untested]` tier in `reveal help://languages` until it is.
 
 ## See Also
 

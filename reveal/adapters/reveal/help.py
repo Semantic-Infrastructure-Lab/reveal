@@ -245,7 +245,7 @@ def get_help() -> Dict[str, Any]:
         ],
         'output_formats': ['text', 'json'],
         'see_also': [
-            'reveal --rules - List all pattern detection rules',
+            'reveal help://rules - List all pattern detection rules',
             'reveal help://ast - Query code as database',
             'reveal help:// - List all help topics'
         ]

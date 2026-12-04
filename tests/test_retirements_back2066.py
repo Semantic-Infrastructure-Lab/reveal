@@ -281,6 +281,24 @@ _MODIFIER_ARGV = {'--head': ['--head', '1'], '--tail': ['--tail', '1'], '--range
 _FLAG_REQUESTS = {('claude', flag): (lambda f: ['claude://session/my-session/workflow'])
                   for flag in ('--type', '--name', '--search')}
 PRODUCTION_CASES = {
+    # BACK-1055 H7 (D22): the discovery flags folded into help://, their --all forms, and --format typed.
+    'flag:--adapters': lambda f: ['--adapters'],
+    'flag:--discover': lambda f: ['--discover'],
+    'flag:--languages': lambda f: ['--languages'],
+    'flag:--list-supported': lambda f: ['--list-supported'],
+    'flag:--language-info': lambda f: ['--language-info', 'python'],
+    'flag:--rules': lambda f: ['--rules'],
+    'flag:--explain': lambda f: ['--explain', 'B001'],
+    'flag:--profiles': lambda f: ['--profiles'],
+    'flag:--schema': lambda f: ['--schema'],
+    'flag:--list-schemas': lambda f: ['--list-schemas'],
+    'flag:--explain-file': lambda f: [f, '--explain-file'],
+    'flag:--capabilities': lambda f: [f, '--capabilities'],
+    'flag:--help-all': lambda f: ['--help-all'],
+    'target:rules.all': lambda f: ['--rules', '--all'],
+    'target:adapters.all': lambda f: ['--adapters', '--all'],
+    'target:discover.all': lambda f: ['--discover', '--all'],
+    'flag:--format=typed': lambda f: [f, '--format', 'typed'],
     # D9: architecture delegates to the canonical compact overview.
     'subcommand:architecture': lambda f: ['architecture', str(Path(f).parent)],
     'scheme:architecture': lambda f: [f'architecture://{Path(f).parent}'],
@@ -502,9 +520,12 @@ def test_every_production_row_is_exercised_and_prints_once(source):
     for key, argv in PRODUCTION_CASES.items():
         if RETIREMENTS[key].stage == 'error':
             continue  # no answer to note on: the error-stage test below runs it
-        result = _run_reveal_direct(*argv(str(source)), '--format', 'json')
+        words = argv(str(source))
+        result = _run_reveal_direct(*words, *([] if '--format' in words else ['--format', 'json']))
         text = RETIREMENTS[key].text
-        if result.stdout.lstrip().startswith('['):  # a bare legacy array (JSON ?data-only) has no meta: said on stderr
+        # A bare legacy array (JSON ?data-only) has no meta, and a discovery flag with no JSON view prints text whatever
+        # --format asks: said on stderr.
+        if not result.stdout.lstrip().startswith('{'):
             assert _notes(result.stderr, text) == 1, (key, result.stderr)
             continue
         assert _notes(result.stderr, text) == 0, (key, result.stderr)  # the JSON carries it (BACK-2659)
@@ -619,13 +640,20 @@ def test_a_production_row_at_the_error_stage_exits_2_with_its_text(monkeypatch, 
     and runs as it ships."""
     monkeypatch.setitem(RETIREMENTS, key, replace(RETIREMENTS[key], stage='error'))
     argv = PRODUCTION_CASES[key](str(source))
-    result = _run_reveal_direct(*argv, '--format', 'json')
+    result = _run_reveal_direct(*argv, *([] if '--format' in argv else ['--format', 'json']))
     assert result.returncode == 2
     assert f'error: {RETIREMENTS[key].text}' in result.stderr
-    if _undeclared_commands_own_spelling(key, argv):  # no route document: the command answers none of its refusals
+    if _undeclared_commands_own_spelling(key, argv) or key in _NO_REFUSAL_DOCUMENT:  # no route document: the command answers none of its refusals
         assert result.stdout == ''
         return
     assert (invalid_request_document(result) or {}).get('error') == RETIREMENTS[key].text, result.stdout[:300]
+
+
+# Requests with no refusal document: a discovery flag that reads no path (no route builds one), and --format typed,
+# which cannot be typed beside --format json.
+_NO_REFUSAL_DOCUMENT = {'flag:--format=typed',
+                        *(key for key in invocation.discovery_retirement_keys()
+                          if key not in ('flag:--explain-file', 'flag:--capabilities'))}
 
 
 def _undeclared_commands_own_spelling(key, argv):

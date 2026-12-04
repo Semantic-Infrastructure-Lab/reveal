@@ -454,7 +454,7 @@ reveal help://tricks
 reveal help://schemas
 reveal help://schemas/ast --format json
 reveal help://examples/quality --format json
-reveal --discover
+reveal help://schemas/all
 ```
 
 Why it is good for this:

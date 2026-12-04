@@ -76,7 +76,7 @@ class V029(BaseRule):
                                  f"actual {actual_count}"),
                         suggestion=(f"Update {rel_path} line {line_num} to "
                                     f"'{actual_count} quality rules' "
-                                    f"(see `reveal --rules --all`)"),
+                                    f"(see `reveal help://rules --where internal=true`)"),
                         context=f"Claimed: {claimed}, Actual: {actual_count} enabled rules"
                     ))
 

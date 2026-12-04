@@ -1102,7 +1102,7 @@ _UNTESTED: Dict[str, LanguageCapability] = {
             "so it wins that slot — any caller that reads the registry "
             "directly instead of going through get_analyzer() (this "
             "module's get_capability_for_extension('.conf'), "
-            "get_analyzer_mapping(), 'reveal --languages') sees IniAnalyzer "
+            "get_analyzer_mapping(), 'reveal help://languages') sees IniAnalyzer "
             "only. That's a structural limit of one-class-per-extension "
             "metadata, not a routing bug — content-dependent dispatch has "
             "no single 'the' analyzer to report for '.conf'.",

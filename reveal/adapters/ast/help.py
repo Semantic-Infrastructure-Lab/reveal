@@ -576,7 +576,7 @@ def get_help() -> Dict[str, Any]:
             'Result control enables efficient pagination for AI agents and large codebases',
             'Complexity is proper McCabe cyclomatic complexity for tree-sitter languages; falls back to a keyword-count estimate (shared with metrics:// and C901)',
             'Scans all code files in directory recursively',
-            'Supports Python, JS, TS, Rust, Go and more via tree-sitter (reveal --languages)',
+            'Supports Python, JS, TS, Rust, Go and more via tree-sitter (reveal help://languages)',
             'Use --format=json for programmatic filtering with jq',
             "Call graph: the calls= and callee_of= fields and the calls view are retired (each prints a note); use reveal calls <path> --callers X / --callees X, or --grep for a text pattern",
             'JSON output includes calls[] and called_by[] fields on each function/method; where a call lands across files is reveal calls <path> --callees FILE:NAME --depth 2',
@@ -622,7 +622,7 @@ def get_schema() -> Dict[str, Any]:
             'Result control: --sort FIELD, --sort=-FIELD (descending), --limit N, --offset M',
             'Sort note: text keeps the sorted order -- rows sit under a File heading while each file\'s rows are consecutive, '
             'and print one per line with their file when the sort interleaves files',
-            'Supports the tree-sitter languages listed by reveal --languages (Python, JS, TS, Rust, Go, Java, C, C++, ...)',
+            'Supports the tree-sitter languages listed by reveal help://languages (Python, JS, TS, Rust, Go, Java, C, C++, ...)',
             'Complexity is proper McCabe cyclomatic complexity for tree-sitter languages; falls back to a keyword-count estimate (shared with metrics:// and C901) for unsupported languages',
             'Call graph fields on functions/methods in JSON: calls[] (outgoing), called_by[] (within-file incoming); cross-file targets: reveal calls <path> --callees FILE:NAME --depth 2 (resolved_calls[] is retired, BACK-2566)',
             'The calls= and callee_of= fields and the calls view are retired spellings (a replaced-by note until the cut): '

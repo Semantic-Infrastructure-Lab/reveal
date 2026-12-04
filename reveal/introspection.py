@@ -107,7 +107,7 @@ def explain_file(path: str, verbose: bool = False) -> str:
     analyzer_cls = get_analyzer(path, allow_fallback=True)
 
     if not analyzer_cls:
-        return f"❌ No analyzer available for: {path}\n\nTry: reveal --languages to see supported types"
+        return f"❌ No analyzer available for: {path}\n\nTry: reveal help://languages to see supported types"
 
     # Build explanation
     lines = []
@@ -158,7 +158,7 @@ def explain_file(path: str, verbose: bool = False) -> str:
     if is_fallback:
         lines.append("")
         lines.append("💡 Tip: Check if a language-specific analyzer exists:")
-        lines.append("   reveal --languages | grep -i <language>")
+        lines.append("   reveal help://languages | grep -i <language>")
 
     return "\n".join(lines)
 
@@ -321,7 +321,7 @@ def _find_language_by_name(language: str) -> Tuple[Optional[str], Optional[Dict]
                           if wanted in info['name'].lower()]
 
     if not matches:
-        return None, None, f"❌ Language not found: {language}\n\nTry: reveal --languages to see all supported languages"
+        return None, None, f"❌ Language not found: {language}\n\nTry: reveal help://languages to see all supported languages"
 
     # When multiple extensions match, try to resolve to a single result.
     if len(matches) > 1:
@@ -345,7 +345,7 @@ def _find_language_by_name(language: str) -> Tuple[Optional[str], Optional[Dict]
             icon = info['icon'] or '📄'
             lines.append(f"  {icon} {info['name']} ({ext})")
         lines.append("")
-        lines.append("Please specify extension: reveal --language-info <extension>")
+        lines.append("Please specify extension: reveal help://languages/<extension>")
         return None, None, "\n".join(lines)
 
     ext, info = matches[0]
@@ -363,7 +363,7 @@ def _validate_extension(ext: str) -> Tuple[Optional[Dict], Optional[str]]:
     """
     all_analyzers = _all_language_entries()
     if ext not in all_analyzers:
-        return None, f"❌ Extension not supported: {ext}\n\nTry: reveal --languages"
+        return None, f"❌ Extension not supported: {ext}\n\nTry: reveal help://languages"
     return all_analyzers[ext], None
 
 

@@ -9,7 +9,7 @@ help_category: feature_guides
 
 **One-line summary:** Pinpoint inspection inside a function or line range — control flow, data flow, side effects, and refactor pre-flight, all without reading the file top-to-bottom.
 
-Nav flags work on Python, PHP, and the other tree-sitter languages (`reveal --languages`). Most flags accept `:LINE-RANGE` and work on flat procedural files (no function wrapper required).
+Nav flags work on Python, PHP, and the other tree-sitter languages (`reveal help://languages`). Most flags accept `:LINE-RANGE` and work on flat procedural files (no function wrapper required).
 
 For the full reference with output samples, see [`AGENT_HELP.md`](../AGENT_HELP.md) — search for "Navigate inside a function".
 
@@ -59,7 +59,7 @@ writes). `--transitive` applies only to ordinary effects; its `--depth` accepts 
 default 2. Loop structure depth is `--nesting-depth`, positive, default 3, with no
 additional cap. Effects require one code file; URI targets, `@file` lists and `--stdin`
 batches are unsupported. Early discovery/special modes (including `--show-ast`,
-`--capabilities`, `--explain-file`, `--decorator-stats` and `--languages`) cannot preempt
+`--decorator-stats` and the retired discovery flags) cannot preempt
 effects. Frontmatter `--validate-schema` and specialized nginx views (`--extract`,
 `--check-acl`, `--validate-nginx-acme`, `--global-audit`, `--check-conflicts`,
 `--cpanel-certs`, `--diagnose`) are also exclusive with element views.

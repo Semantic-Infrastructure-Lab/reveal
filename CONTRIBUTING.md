@@ -583,7 +583,7 @@ names its `BACK-N`. Internal work (CI, test harnesses, ratchets) goes in
 > **Current roadmap**: See [ROADMAP.md](ROADMAP.md) for detailed status and priorities.
 
 **Good first contributions:**
-- More pattern detection rules (see `reveal/rules/` — run `reveal --rules` for the current count and categories)
+- More pattern detection rules (see `reveal/rules/` — run `reveal help://rules` for the current count and categories)
 - Language analyzer improvements (see `reveal/analyzers/`)
 - Documentation fixes and examples
 - Tests for edge cases in existing adapters

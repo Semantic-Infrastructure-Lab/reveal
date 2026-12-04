@@ -20,12 +20,11 @@ help_category: ai_guides
 
 ```bash
 # CLI discovery flags — what reveal can do
-reveal --adapters                # List every URI adapter (git://, claude://, json://, ...)
-reveal --languages               # List every supported language
-reveal --discover                # Dump full adapter registry as JSON (schemas + params)
-reveal --capabilities <file>     # What can be extracted from this file (JSON)
-reveal --explain-file <file>     # Which analyzer + fallback status for this file
-reveal --language-info <lang>    # Per-language capabilities, known gaps, Python-only features it lacks
+reveal help://adapters                # List every URI adapter (git://, claude://, json://, ...)
+reveal help://languages               # List every supported language
+reveal help://schemas/all                # Dump full adapter registry as JSON (schemas + params)
+reveal 'help://capabilities/<file>'     # Which analyzer + fallback status; what can be extracted (--format json)
+reveal 'help://languages/<lang>'  # Per-language capabilities, known gaps, Python-only features it lacks
 
 # help:// adapter — read topic-by-topic (progressive disclosure)
 reveal help://                   # List all help topics
@@ -39,10 +38,10 @@ reveal --agent-help              # First sections of this file (size estimated b
 
 # Raw flag/subcommand listing (different surface — argparse-generated)
 reveal --help                    # Global flags in full, specialized groups collapsed
-reveal --help-all                # Every flag, every subcommand, with one-liners
+reveal help://flags                # Every flag, every subcommand, with one-liners
 ```
 
-**For machine-readable query construction:** use `reveal 'help://schemas/<adapter>' --format=json` for one adapter. `reveal --discover` provides the full registry when you need it. Generate query parameters from these schemas.
+**For machine-readable query construction:** use `reveal 'help://schemas/<adapter>' --format=json` for one adapter. `reveal help://schemas/all` provides the full registry when you need it. Generate query parameters from these schemas.
 
 `help://schemas/<adapter>` returns the discovery tier: every query param and
 operator, plus each output type's **name and description**. The full JSON-Schema
@@ -315,7 +314,7 @@ reveal ast ./src --where 'complexity>10' --where 'lines>50'
 - `show=dict-heatmap` - Rank untyped dicts (params, loop vars, locals) by keys read; suggests TypedDict names
 - `show=dict-schemas` - Cluster those into shapes shared across files; flags existing TypedDicts readers bypass or that have drifted
 
-`reveal_type=`, `show=dict-heatmap` and `show=dict-schemas` are **Python only**. On a mixed tree they analyze the `.py` files and add a `W-CAP-1` warning naming what was skipped (`analyzes Python only; 12 file(s) in other languages were not analyzed: …`, also in JSON `meta.warnings`). `reveal --language-info <lang>` lists the Python-only features a language lacks.
+`reveal_type=`, `show=dict-heatmap` and `show=dict-schemas` are **Python only**. On a mixed tree they analyze the `.py` files and add a `W-CAP-1` warning naming what was skipped (`analyzes Python only; 12 file(s) in other languages were not analyzed: …`, also in JSON `meta.warnings`). `reveal 'help://languages/<lang>'` lists the Python-only features a language lacks.
 
 **Filter combinations:**
 ```bash
@@ -472,7 +471,7 @@ reveal check src/ --format json        # JSON for CI/CD gating
 reveal check src/ --profile maintenance   # complexity, duplication, structure
 reveal check src/ --profile security      # S001 secrets + link validity
 reveal check src/ --profile ci-strict     # all rules, strict thresholds
-reveal --profiles                          # list all profiles with rule sets
+reveal help://profiles                          # list all profiles with rule sets
 
 # Specific file types
 reveal check nginx.conf                # Nginx validation (N001-N012)
@@ -495,8 +494,8 @@ reveal check Dockerfile                # Docker best practices (S701)
 - **U** (urls) - URL consistency and security (U501, U502)
 - **V** (validation) - Internal validation rules (V001-V042)
 
-**List all rules (including opt-in):** `reveal --rules`
-**Explain specific rule:** `reveal --explain B001`
+**List all rules (including opt-in):** `reveal help://rules`
+**Explain specific rule:** `reveal help://rules/B001`
 
 **Rules that can't run are disclosed, not silently passed.** When a selected rule doesn't apply to a file's language, `check` (single-file and recursive) prints a disclosure before the verdict, and JSON carries it in `scan_disclosures` (`[]` when every selected rule applied):
 ```
@@ -2792,7 +2791,7 @@ reveal file.py --format=json
 reveal file.py --format=grep
 
 # Typed JSON (with containment relationships)
-reveal file.py --format=typed
+reveal file.py --typed --format=json
 
 # Copy to clipboard (also prints normally) — works on subcommands too
 reveal file.py --copy
@@ -2884,7 +2883,7 @@ reveal app.py --format=json | jq '.meta.extractable.elements.function'
 reveal app.py --format=json | jq -r '.meta.extractable.examples[0]'
 ```
 
-**Typed JSON output** (--format=typed) — a containment tree: classes carry their methods in `children`, and `stats` counts elements by category (element fields trimmed here):
+**Typed JSON output** (--typed --format=json) — a containment tree: classes carry their methods in `children`, and `stats` counts elements by category (element fields trimmed here):
 ```json
 {
   "type": "python",
@@ -3088,7 +3087,7 @@ exit 0
 
 **reveal auto-detects and provides structure for:**
 
-### Programming Languages (every language `reveal --languages` lists — run it for the live breakdown)
+### Programming Languages (every language `reveal help://languages` lists — run it for the live breakdown)
 Python, JavaScript, TypeScript, Rust, Go, Java, C, C++, C#, Scala, Swift, Kotlin, Dart, Elixir, Zig, GDScript, Bash, PowerShell, SQL, PHP, Ruby, Lua, and more — plus 7 tree-sitter fallback languages (elm, erlang, haskell, objc, ocaml, r, verilog) that get a raw file view and a best-effort outline (may be empty or misnamed)
 
 **Structure provided (explicit analyzers):** Functions, classes, methods, imports, decorators, complexity
@@ -3130,7 +3129,7 @@ reveal xlsx file.xlsx --match error --limit 20
 reveal xlsx file.xlsx --match pattern --format=json
 ```
 
-**Check supported types:** `reveal --list-supported`
+**Check supported types:** `reveal help://languages`
 
 **File type detection:**
 ```bash
@@ -3139,7 +3138,7 @@ reveal file.unknown --meta
 
 # Which analyzer reveal picks (or none), and its fallback status
 # (--language only filters markdown code blocks; it does not force an analyzer)
-reveal file.txt --explain-file
+reveal 'help://capabilities/<file>'
 ```
 
 ---
@@ -3329,7 +3328,7 @@ The message now includes line count — use it to decide whether `Read` is worth
    reveal file.unknown --meta
 
    # Which analyzer reveal picks (or none), and its fallback status
-   reveal file.txt --explain-file
+   reveal 'help://capabilities/<file>'
    ```
 
 3. **TreeSitter parser missing**
@@ -3691,7 +3690,7 @@ CMD ["python", "app.py"]
 **C901: High cyclomatic complexity**
 - Complexity > 10 suggests function is too complex
 - Consider breaking into smaller functions
-- Default threshold 10 (override in `.reveal.yaml`: `rules: {C901: {threshold: 15}}`); `reveal --explain C901` describes the rule but does not print the threshold
+- Default threshold 10 (override in `.reveal.yaml`: `rules: {C901: {threshold: 15}}`); `reveal help://rules/C901` describes the rule but does not print the threshold
 - One shared score: C901, `reveal ast --where complexity` and `reveal metrics` (its `--view hotspots` ranking included) report the same number for every language — `if`/loops/`catch`, `&&`/`||`/`??`/`?:`, and match/switch arms count (a catch-all `default`/`else`/`_` arm does not); Rust `?` and Zig `try` count as early exits
 
 **C902: Function too long**
@@ -3727,7 +3726,7 @@ def process():
 **E501: Line too long**
 - Line exceeds maximum length (default: 100 characters; URLs are ignored by default)
 - Applies to all file types (`*`)
-- Configure in `.reveal.yaml`: `rules: {E501: {max_length: 120, ignore_urls: true}}` — `reveal --explain E501` describes the rule but does not print the threshold
+- Configure in `.reveal.yaml`: `rules: {E501: {max_length: 120, ignore_urls: true}}` — `reveal help://rules/E501` describes the rule but does not print the threshold
 
 ---
 
@@ -4125,7 +4124,7 @@ server {
 ### Validation (V)
 
 **V001-V042 (mostly internal; there is no V010):** Validation rules for reveal's own codebase and plugin adapters
-- Most are internal self-checks used by `reveal reveal://` — ensure adapter completeness, doc/count accuracy, output-contract compliance. Hidden by default; pass `--all` to `reveal --rules`/`--explain` to see them.
+- Most are internal self-checks used by `reveal reveal://` — ensure adapter completeness, doc/count accuracy, output-contract compliance. Hidden by default; `reveal help://rules --where internal=true` lists them.
 - Two are public and apply to your own plugin adapters: **V016** (adapter missing `get_help()` documentation) and **V023** (adapter output doesn't comply with the Output Contract).
 - [V026](rules/V026.md) (path-handling convention/portability) has a dedicated deep-dive doc, as do [V036](rules/V036.md) (fork-dependent pool tests) and [V037](rules/V037.md) (POSIX-only calls in tests without a Windows guard) and [V038](rules/V038.md) (raw subprocess bytes asserted on newlines without normalising `\r\n`), and [V039](rules/V039.md) (POSIX path literals and slash-splits in tests), which scan reveal's own `tests/`; [V040](rules/V040.md) (tree-sitter Node accessors the language-pack 1.8.1 floor lacks) scans `reveal/` and `tests/`, and [V041](rules/V041.md) (text I/O without `encoding=`, ratcheted against `scripts/text_encoding_baseline.json`) scans `reveal/`, `tests/` and `scripts/`; [V042](rules/V042.md) (a test reading `env://HOME`/`USER`/`SHELL`/`TERM`/`LOGNAME`, which Windows lacks) scans `tests/`.
 
@@ -4135,7 +4134,7 @@ server {
 
 **R913: Too many arguments**
 - Function has too many parameters — consider a config object or dataclass
-- Use `reveal --explain R913` for the threshold
+- Use `reveal help://rules/R913` for the threshold
 
 ---
 
@@ -4331,8 +4330,8 @@ reveal app.py --format=json | jq -r '.structure.functions[]? | "\(.name) (\(.lin
 | Extract code blocks | `reveal doc.md --code` |
 | Include inline snippets | `reveal doc.md --code --inline` |
 | First/last N functions | `reveal file.py --head 5` / `--tail 5` |
-| List all rules | `reveal --rules` |
-| Explain rule | `reveal --explain B001` |
+| List all rules | `reveal help://rules` |
+| Explain rule | `reveal help://rules/B001` |
 | Check file type | `reveal file.py --meta` |
 | Suppress breadcrumbs | `reveal file.py -q` |
 | Budget: first N items | `reveal uri:// --max-items 50` |

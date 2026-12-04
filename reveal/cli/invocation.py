@@ -274,7 +274,7 @@ RETIREMENT_KEY = re.compile(
     r'|scheme:[a-z][a-z0-9+.-]*'
     r'|param:[a-z][a-z0-9+.-]*\.[^.=\s]+'
     r'|value:[a-z][a-z0-9+.-]*\.[^.=\s]+=.*'
-    r'|flag:--[a-z][a-z0-9-]*'
+    r'|flag:--[a-z][a-z0-9-]*(?:=[a-z]+)?'  # a flag, or one value of it
     r'|flag:[a-z][a-z0-9-]*\.--[a-z][a-z0-9-]*'
     r'|target:[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*'  # a kind of target a subcommand stops taking
     r'|mcp:[a-z][a-z0-9_]*'
@@ -404,9 +404,58 @@ LEGACY_CLI_MODIFIERS: Dict[str, Dict[str, str]] = {
 }
 
 
+# The discovery flags D22 folds into help:// (17 entry points become 3, plan 3.4; BACK-1055 H7): the main parser's
+# dest -> (flag, replacement). Each keeps its own answer and exit until the cut (ruling S5), so every row is standalone.
+DISCOVERY_FLAGS: Dict[str, Tuple[str, str]] = {
+    'adapters': ('--adapters', 'reveal help://adapters (per-adapter detail: reveal help://schemas/all)'),
+    'discover': ('--discover', 'reveal help://schemas/all'),
+    'languages': ('--languages', 'reveal help://languages'),
+    'list_supported': ('--list-supported', 'reveal help://languages'),
+    'language_info': ('--language-info', 'reveal help://languages/LANG'),
+    'rules': ('--rules', 'reveal help://rules'),
+    'explain': ('--explain', 'reveal help://rules/CODE'),
+    'profiles': ('--profiles', 'reveal help://profiles'),
+    'schema': ('--schema', 'reveal help://output'),
+    'list_schemas': ('--list-schemas', 'reveal help://schema'),
+    'explain_file': ('--explain-file', 'reveal help://capabilities/PATH'),
+    'capabilities': ('--capabilities', 'reveal help://capabilities/PATH'),
+    'help_all': ('--help-all', 'reveal help://flags'),
+}
+# --all beside a discovery flag added the internal rows (ruling S6): its own row, said instead of the flag's, naming
+# where those rows are now. The old combined list is two requests.
+_ALL_REPLACEMENTS: Dict[str, str] = {
+    'rules': 'reveal help://rules --where internal=true (the internal rules --all added) and reveal help://rules',
+    'adapters': 'reveal help://adapters --where internal=true (the internal adapter --all added) and reveal '
+                'help://adapters',
+    'discover': 'reveal help://schemas/reveal (the internal adapter --all added) and reveal help://schemas/all',
+}
+
+
+def discovery_retirement_keys() -> list:
+    """The table keys of the folded discovery flags and their --all forms."""
+    return [f'flag:{flag}' for flag, _ in DISCOVERY_FLAGS.values()] + [f'target:{dest}.all' for dest in _ALL_REPLACEMENTS]
+
+
+def note_discovery_flags(args: Namespace) -> None:
+    """Note the discovery flag the main parser read (``--help-all`` says its own, while argparse reads it) and the
+    ``--format typed`` value."""
+    if getattr(args, 'format', None) == 'typed':
+        retirement_note('flag:--format=typed')
+    for dest, (flag, _) in DISCOVERY_FLAGS.items():
+        if getattr(args, dest, None):
+            with_all = dest in _ALL_REPLACEMENTS and getattr(args, 'all', False)
+            retirement_note(f'target:{dest}.all' if with_all else f'flag:{flag}')
+            return  # the one special mode that answers
+
+
 # The two older BACK-1906 notes, then Phase 2b's call-graph spellings (BACK-2066). A param:
 # row covers the URI parameter and the same parameter typed as a declared subcommand's flag.
 RETIREMENTS: Dict[str, Retirement] = {
+    **{f'flag:{flag}': Retirement(flag, replacement, standalone=True) for flag, replacement in DISCOVERY_FLAGS.values()},
+    **{f'target:{dest}.all': Retirement(f'--{dest} --all', replacement, standalone=True)
+       for dest, replacement in _ALL_REPLACEMENTS.items()},
+    # --format typed is --typed beside --format json (ruling S4): the same document.
+    'flag:--format=typed': Retirement('--format typed', '--typed --format json, the same answer'),
     **{f'flag:{noun}.{flag}': Retirement(f'{noun} {flag}', replacement, standalone=True)
        for noun, flags in LEGACY_CLI_MODIFIERS.items() for flag, replacement in flags.items()},
     'subcommand:scaffold': Retirement('reveal scaffold', 'reveal dev new-adapter NAME (or new-analyzer/new-rule)'),

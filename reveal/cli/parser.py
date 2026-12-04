@@ -152,9 +152,9 @@ Subcommands (reveal <subcommand> --help for details):
 {render_subcommand_lines()}
 
 Discovery (find what reveal can do):
-  reveal --adapters           List all URI adapters (env://, ast://, git://, claude://, ...)
-  reveal --languages          List all supported languages
-  reveal --discover           Dump full adapter registry as JSON (schemas, params)
+  reveal help://adapters      List all URI adapters (env://, ast://, git://, claude://, ...)
+  reveal help://languages     List all supported languages
+  reveal help://schemas/all   Dump full adapter registry (schemas, params; --format json)
   reveal help://              List help topics
   reveal help://<topic>       Read a topic (e.g. help://ast, help://schemas/ast)
   reveal --agent-help         Agent orientation (task summary; reveal help://agent/full for all)
@@ -191,7 +191,7 @@ def _build_more_help_pointer() -> str:
     """Point at the tiers that hold what the collapsed help leaves out."""
     return '''
 More:
-  reveal --help-all              # every flag, including adapter-specific groups
+  reveal help://flags            # every flag, including adapter-specific groups
   reveal help://quick            # which adapter/flag fits what you want to do
   reveal help://examples         # task-based query recipes
   reveal --agent-help            # orientation written for AI agents
@@ -305,7 +305,7 @@ def _add_positional_arguments(parser: argparse.ArgumentParser, version: str) -> 
     parser.add_argument('--version', action='version',
                         version=f'reveal {version} ({_PACKAGE_DIR})')
     parser.add_argument('--help-all', action=_HelpAllAction, nargs=0,
-                        help='Show every flag, including file- and adapter-specific groups')
+                        help=argparse.SUPPRESS)  # retired: help:// (DISCOVERY_FLAGS)
 
 
 class _HelpAllAction(argparse.Action):
@@ -317,6 +317,8 @@ class _HelpAllAction(argparse.Action):
 
     # type: ignore[no-untyped-def]
     def __call__(self, parser, namespace, values, option_string=None):
+        from .invocation import retirement_note
+        retirement_note('flag:--help-all')
         parser.print_help()
         parser.exit()
 
@@ -362,7 +364,7 @@ def _collapse_specialized_groups(parser: argparse.ArgumentParser) -> None:
         digest = ', '.join(shown)
         if rest:
             digest += f', +{len(rest)} more'
-        group.description = f'  {digest}\n  (reveal --help-all to expand)'
+        group.description = f'  {digest}\n  (reveal help://flags to expand)'
         for action in group._group_actions:
             action.help = argparse.SUPPRESS
 
@@ -370,23 +372,23 @@ def _collapse_specialized_groups(parser: argparse.ArgumentParser) -> None:
 def _add_discovery_options(group) -> None:
     """Add discovery flags (what reveal can analyze and how)."""
     group.add_argument('--list-supported', '-l', action='store_true',
-                       help='List all supported file types')
+                       help=argparse.SUPPRESS)  # retired: help:// (DISCOVERY_FLAGS)
     group.add_argument('--languages', action='store_true',
-                       help='List all supported languages with explicit vs fallback analyzers')
+                       help=argparse.SUPPRESS)  # retired: help:// (DISCOVERY_FLAGS)
     group.add_argument('--adapters', action='store_true',
-                       help='List all URI adapters (env://, ast://, git://, etc.)')
+                       help=argparse.SUPPRESS)  # retired: help:// (DISCOVERY_FLAGS)
     group.add_argument('--explain-file', action='store_true',
-                       help='Explain how reveal will analyze a file (shows analyzer, fallback status, capabilities)')
+                       help=argparse.SUPPRESS)  # retired: help:// (DISCOVERY_FLAGS)
     group.add_argument('--capabilities', action='store_true',
-                       help='Show file capabilities as JSON (for agents: what can be extracted, what rules apply)')
+                       help=argparse.SUPPRESS)  # retired: help:// (DISCOVERY_FLAGS)
     group.add_argument('--show-ast', action='store_true',
                        help='Show tree-sitter AST for a file (for tree-sitter based analyzers)')
     group.add_argument('--language-info', type=str, metavar='LANG',
-                       help='Show detailed information about a language (e.g., --language-info python or --language-info .py)')
+                       help=argparse.SUPPRESS)  # retired: help:// (DISCOVERY_FLAGS)
     group.add_argument('--agent-help', action='store_true',
                        help='Agent orientation (task summary; reveal help://agent/full for the complete task-pattern reference). Complements --help (raw flag listing).')
     group.add_argument('--discover', action='store_true',
-                       help='Dump full adapter registry as JSON (schemas, output types, query params — for programmatic discovery)')
+                       help=argparse.SUPPRESS)  # retired: help:// (DISCOVERY_FLAGS)
 
 
 def _add_input_output_options(parser: argparse.ArgumentParser) -> None:
@@ -451,13 +453,13 @@ def _add_pattern_detection_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('--recursive', '-r', action='store_true',
                         help='Process directory recursively (with --check)')
     parser.add_argument('--rules', action='store_true',
-                        help='List all available pattern detection rules')
+                        help=argparse.SUPPRESS)  # retired: help:// (DISCOVERY_FLAGS)
     parser.add_argument('--profiles', action='store_true',
-                        help='List all available rule profiles (built-in and project-defined)')
+                        help=argparse.SUPPRESS)  # retired: help:// (DISCOVERY_FLAGS)
     parser.add_argument('--schema', action='store_true',
-                        help='Show the Output Contract specification (the fields every JSON result carries)')
+                        help=argparse.SUPPRESS)  # retired: help:// (DISCOVERY_FLAGS)
     parser.add_argument('--explain', type=str, metavar='CODE',
-                        help='Explain a specific rule (e.g., "B001")')
+                        help=argparse.SUPPRESS)  # retired: help:// (DISCOVERY_FLAGS)
     parser.add_argument('--severity', type=str, metavar='LEVEL',
                         help='Minimum severity level to report: low, medium, high, critical. Default: medium and above')
 
@@ -502,9 +504,7 @@ def _add_navigation_options(parser: argparse.ArgumentParser) -> None:
                         help='Filter by element type (function, class, method, etc.)')
     parser.add_argument('--all', action='store_true',
                         help='Show all results (no limit, e.g., reveal claude:// --all; on a file, lifts the '
-                             '500-per-category outline cap); '
-                             'with --rules/--adapters/--discover, also include reveal-internal '
-                             'self-check entries hidden by default')
+                             '500-per-category outline cap)')
     # Navigation, not Quality checks: that group collapses in --help, which hid the one
     # cap flag shared by URI adapters and --check.
     parser.add_argument('--limit', type=int, metavar='N', default=None, action=ScalarOnceAction,
@@ -606,7 +606,7 @@ def _add_schema_validation_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('--validate-schema', type=str, metavar='SCHEMA',
                         help='Validate front matter against schema (built-in: session, hugo, obsidian; or path to custom schema)')
     parser.add_argument('--list-schemas', action='store_true',
-                        help='List all built-in schemas available for validation')
+                        help=argparse.SUPPRESS)  # retired: help:// (DISCOVERY_FLAGS)
 
 
 def _add_universal_operation_flags(parser: argparse.ArgumentParser) -> None:

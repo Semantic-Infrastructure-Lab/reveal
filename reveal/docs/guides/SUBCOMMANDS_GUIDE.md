@@ -753,7 +753,7 @@ reveal imports . --circular --fail-on findings  # Gate on complete circular find
 
 ## reveal check — Quality Rule Engine
 
-Run reveal's built-in quality rules against a file or directory (`reveal --rules` lists them; `reveal --rules --all` adds reveal's internal self-check rules). Covers bugs, complexity, imports, maintainability, security, types, and more. Exit codes: 0 = complete and clean, 1 = findings, 2 = usage error, 3 = incomplete analysis (including capped or skipped rule-wide scans, and a file that did not parse inside a project-wide rule's index, even when the file you checked is clean). A rule that does not apply to a file's language is a printed note and does not change the exit code. `--exit-zero` overrides scan exits while retaining diagnostics.
+Run reveal's built-in quality rules against a file or directory (`reveal help://rules` lists them; `reveal help://rules --where internal=true` lists reveal's internal self-check rules). Covers bugs, complexity, imports, maintainability, security, types, and more. Exit codes: 0 = complete and clean, 1 = findings, 2 = usage error, 3 = incomplete analysis (including capped or skipped rule-wide scans, and a file that did not parse inside a project-wide rule's index, even when the file you checked is clean). A rule that does not apply to a file's language is a printed note and does not change the exit code. `--exit-zero` overrides scan exits while retaining diagnostics.
 
 T006 also discloses actual directory loss while discovering project-wide TypedDict
 and dict-alias evidence. Surviving suggestions remain available, including matches
@@ -816,7 +816,7 @@ reveal check [path] [flags]
 | `--select RULES` | Run only specific rules or categories: `B,S` or `B001,I002` |
 | `--changed RANGE` | Check only the files a git range changed (`main..HEAD`; a single ref such as `HEAD` means uncommitted changes). PATH, default `.`, bounds the search. `scope.changed` / a `Scope:` line states the range and file count; an unusable range exits 2 |
 | `--ignore RULES` | Skip rules or categories |
-| `--profile NAME` | Apply a named rule preset (e.g., `maintenance`, `security`, `ci-strict`); list with `reveal --profiles` |
+| `--profile NAME` | Apply a named rule preset (e.g., `maintenance`, `security`, `ci-strict`); list with `reveal help://profiles` |
 | `--config FILE` | Config file (`.reveal.yaml` or `pyproject.toml`) |
 | `--only-failures` | Hide passing checks; show violations only |
 | `--recursive, -r` | Recurse into directories (default: on) |

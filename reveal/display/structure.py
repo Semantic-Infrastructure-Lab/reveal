@@ -798,6 +798,8 @@ def _handle_standard_output(analyzer: FileAnalyzer, structure: Dict[str, List[Di
 
     # Handle typed JSON output (uses Type-First Architecture)
     if output_format == 'typed':
+        from ..utils.invocation_log import answer_is_json
+        answer_is_json(True)  # the typed view is a JSON document: the note is in its meta.warnings
         _render_typed_structure_output(analyzer, structure, "json")
         return
 

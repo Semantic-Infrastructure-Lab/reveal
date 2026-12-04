@@ -11,7 +11,7 @@ import sys
 import pytest
 
 from reveal.cli.invocation import (COMMANDS, EXIT_CODES, EXIT_CODE_WORDING, LEGACY_CLI_MODIFIERS, RETIREMENTS,
-                                   exit_codes_text)
+                                   discovery_retirement_keys, exit_codes_text)
 from reveal.cli.routing.declared import declared_adapter_class
 
 _DECLARED = sorted(n for n, spec in COMMANDS.items() if spec.declared_adapter)
@@ -44,9 +44,12 @@ def test_retirement_inventory_matches_the_shipped_migrations():
     BACK-2774 adds the pressure report's and Testability's tests (--test-paths PATHS; --tests is the shared policy).
     BACK-2773 adds help's search and top (--match TEXT, --limit N) and the search term in the path (help://search/TERM).
     BACK-2325 adds api.element's element_type keyword (python:element.element_type, a Python-only spelling).
+    BACK-1055 adds the discovery flags folded into help://, their --all forms (discovery_retirement_keys) and the
+    --format typed value.
     """
     generated = [f'flag:{noun}.{flag}' for noun, flags in LEGACY_CLI_MODIFIERS.items() for flag in flags]  # BACK-2673
-    assert sorted(RETIREMENTS) == sorted(generated + ['flag:--also-json', 'flag:--boundary', 'flag:--calls', 'flag:--catchmap', 'flag:--check', 'flag:--deps',
+    assert sorted(RETIREMENTS) == sorted(generated + discovery_retirement_keys() + ['flag:--format=typed',
+                                     'flag:--also-json', 'flag:--boundary', 'flag:--calls', 'flag:--catchmap', 'flag:--check', 'flag:--deps',
                                    'flag:--effects', 'flag:--exits', 'flag:--fanout', 'flag:--flow', 'flag:--flowto', 'flag:--ifmap', 'flag:--loopmap', 'flag:--mutations',
                                    'flag:--no-breadcrumbs', 'flag:--no-fallback', 'flag:--no-gitignore', 'flag:--no-group', 'flag:--no-snippets',
                                    'flag:--returns', 'flag:--search', 'flag:--sideeffects', 'flag:--statewrites',

@@ -371,7 +371,7 @@ reveal help://anti-patterns      # What NOT to do
 2. **Progressive disclosure** - Directory → File → Element
 3. **Right-sized context** - read the part you need, whole, instead of every line ([how to measure](BENCHMARKS.md))
 4. **Line numbers** - All output is `file:line` format (vim compatible)
-5. **Zero config** - Works out of the box on every language `reveal --languages` lists
+5. **Zero config** - Works out of the box on every language `reveal help://languages` lists
 
 ---
 

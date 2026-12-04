@@ -132,7 +132,7 @@ DECLARATION_ONLY_EXTENSIONS: FrozenSet[str] = frozenset({'.pyi'})
 # itself is a single dict slot per extension — whichever analyzer's @register
 # decorator runs last at import time silently wins that slot. Introspection
 # callers that read the registry directly (get_all_analyzers(),
-# get_analyzer_mapping(), `reveal --languages`) would otherwise report that
+# get_analyzer_mapping(), `reveal help://languages`) would otherwise report that
 # one winner as *the* answer with no signal it's content-dependent. Extend
 # this when a new extension is double-registered — the KeyError-shaped ratchet
 # in tests/test_registry_integrity.py catches a double-registration that

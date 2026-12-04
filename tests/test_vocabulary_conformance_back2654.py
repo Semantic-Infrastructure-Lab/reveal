@@ -177,7 +177,7 @@ CONTROL_TARGETS = {('claude', 'tail'): 'session/my-session', ('git', 'detail'): 
                    ('codex', 'key'): 'config', ('codex', 'detail'): '019e5cc5-0000-7000-8000-000000000001/exchanges',
                    ('codex', 'view'): '019e5cc5-0000-7000-8000-000000000001',
                    # help's search reads match and limit; another topic refuses both (BACK-2767, BACK-2773)
-                   ('help', 'match'): 'search', ('help', 'limit'): 'search'}
+                   ('help', 'match'): 'search', ('help', 'limit'): 'search', ('help', 'where'): 'rules'}
 # The answer a probe of a control's spelling selects when the default one does not read the control (rule 20,
 # BACK-2656: there it is refused, which is applicability's subject, not the spelling's): (subcommand argv, URI query).
 CONTROL_BASES = {('calls', 'kind'): (['--uncalled'], '?uncalled'), ('calls', 'external'): (['--modules'], '?modules'),
@@ -265,10 +265,8 @@ EXEMPT = {
     # the other such scheme until it became a declared subcommand (BACK-2773, ruling S5-A): its match and limit are read
     # by the search only, and every rule but the ones below conforms on it.
     **{('help', rule): reason for rule, reason in (
-        ('8a', 'no where expression: a bare key is never read as a field'),
-        ('8b', 'declares no where control: there are no field filters'),
         ('17', 'one control at most selects the answer (match, given on the index, selects the search): no two '
-               'selections to give'))},
+               'selections to give'),)},
     **{('reveal', rule): reason for rule, reason in (
         ('1a', 'binds no global flag as a URI key (no CLI_QUERY_FLAGS, no walk policy): no key and flag to give together'),
         ('1b', _NO_ALIAS),
@@ -1404,6 +1402,7 @@ def probe_bare_shared_keys(noun):
 # One filterable field per where noun, with a value the fixture holds, until rule 8's per-noun field declaration
 # exists (Step 4 replaces this table with it). Targets other than the noun's default are given here.
 FIELD_SAMPLES = {
+    'help': ('rules', [('internal', '=', 'true'), ('internal', '!=', 'true')]),
     'ast': ('proj', [('name', '=', 'serve'), ('lines', '>', '3')]),
     'claude': ('sessions', [('session', '~=', 'session')]),
     'codex': ('sessions', [('session', '~=', 'auth')]),

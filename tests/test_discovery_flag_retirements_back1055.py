@@ -63,8 +63,7 @@ def test_the_flag_still_answers_and_notes_its_replacement(argv, replacement):
 
 
 @pytest.mark.parametrize('argv', [
-    ['--rules'], ['--rules', '--all'], ['--adapters'], ['--discover'], ['--languages'], ['--language-info', 'python'],
-    [_SOURCE, '--capabilities'],
+    ['--rules'], ['--rules', '--all'], ['--adapters'], ['--discover'], ['--languages'], [_SOURCE, '--capabilities'],
 ])
 def test_a_json_answer_stays_one_document(argv):
     done = _ok(*argv, '--format', 'json')
@@ -86,7 +85,11 @@ def test_the_bare_command_says_no_note():
 
 
 def test_typed_format_answers_as_typed_json():
-    assert _json(_SOURCE, '--typed') == json.loads(_ok(_SOURCE, '--format', 'typed').stdout)
+    done = _ok(_SOURCE, '--format', 'typed')
+    old = json.loads(done.stdout)
+    assert [w['field'] for w in old['meta']['warnings']] == ['flag:--format=typed'] and not _notes(done)
+    old['meta']['warnings'] = []
+    assert _json(_SOURCE, '--typed') == old
 
 
 def test_adapters_data_is_in_the_adapter_topics():
@@ -120,17 +123,22 @@ def test_every_supported_extension_is_in_the_languages_topic():
     assert listed and listed <= known
 
 
+def _by_code(rows):
+    # file_patterns is built from a set, so its order varies between processes.
+    return {row['code']: dict(row, file_patterns=sorted(row['file_patterns'])) for row in rows}
+
+
 def _rules(*args):
-    return {row['code']: row for rows in _json('help://rules', *args)['categories'].values() for row in rows}
+    return _by_code(row for rows in _json('help://rules', *args)['categories'].values() for row in rows)
 
 
 def test_rules_data_is_in_the_rules_topic():
-    assert _rules() == {row['code']: row for row in _json('--rules')['rules']}
+    assert _rules() == _by_code(_json('--rules')['rules'])
 
 
 def test_the_internal_rules_that_all_added_are_found_by_where():
     public = {row['code'] for row in _json('--rules')['rules']}
-    both = {row['code']: row for row in _json('--rules', '--all')['rules']}
+    both = _by_code(_json('--rules', '--all')['rules'])
     internal = _rules('--where', 'internal=true')
     assert internal and set(internal) == set(both) - public
     assert internal == {code: both[code] for code in internal}
@@ -141,7 +149,7 @@ def test_the_internal_rules_that_all_added_are_found_by_where():
 @pytest.mark.parametrize('argv, said', [
     (['help://rules', '--where', 'severity=high'], 'internal'),
     (['help://rules', '--where', 'internal=maybe'], 'internal'),
-    (['help://profiles', '--where', 'internal=true'], '--where'),
+    (['help://profiles', '--where', 'internal=true'], "'where' is not read by this answer"),
 ])
 def test_where_refuses_what_it_does_not_filter(argv, said):
     done = _reveal(*argv)

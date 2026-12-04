@@ -54,7 +54,7 @@ verbosity):
    define `class X001(BaseRule)`. A file that matches the naming pattern but
    has no matching class logs `WARNING: File ... does not contain a valid
    rule class named X001` — check `reveal check <path> -v` if a rule you wrote
-   doesn't show up in `reveal --rules`.
+   doesn't show up in `reveal help://rules`.
 
 ## Minimal example
 
@@ -92,7 +92,7 @@ Works immediately, no registration step:
 reveal check sample.py --select=X
 # sample.py:1:1 ⚠️  X999 todo-marker-found: found TODO marker
 
-reveal --rules   # confirms X999 is discovered and lists its file-pattern coverage
+reveal help://rules   # confirms X999 is discovered and lists its file-pattern coverage
 ```
 
 ## `severity` / `category` typing
@@ -106,7 +106,7 @@ loosely-typed rule:
 - `severity = "high"` → coerced case-insensitively to `Severity.HIGH`.
   Valid values: `low`, `medium`, `high`, `critical`. An unrecognized string
   logs a warning and degrades to `Severity.MEDIUM` rather than crashing
-  `reveal --rules` for every other rule.
+  `reveal help://rules` for every other rule.
 - `category = "custom"` → coerced case-insensitively to `RulePrefix` **only
   if it matches a known single-letter prefix** (`B`, `C`, `D`, `E`, `F`,
   `I`, `M`, `N`, `S`, `V`, …). A prefix outside that set — `"custom"`
@@ -135,7 +135,7 @@ the rule reads only its file. `reveal check` is the place for cross-file rules' 
 ## Debugging a rule that isn't showing up
 
 ```bash
-reveal --rules                 # is it discovered at all?
+reveal help://rules                 # is it discovered at all?
 reveal check -v <file>       # -v surfaces the WARNING/ERROR logged by discovery
 ```
 

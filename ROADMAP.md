@@ -278,7 +278,7 @@ These violate reveal's mission ("reveal reveals, doesn't modify") or fail the [S
 ## Languages and adapters
 
 These lists change with every release, so this page does not copy them:
-- `reveal --languages`: every language, with explicit analyzers vs tree-sitter fallback.
+- `reveal help://languages`: every language, with explicit analyzers vs tree-sitter fallback.
 - `reveal --adapters` (and `help://adapters`): every URI scheme, with retired ones marked.
 - [VALIDATION.md](VALIDATION.md): which signal is measured in which language.
 

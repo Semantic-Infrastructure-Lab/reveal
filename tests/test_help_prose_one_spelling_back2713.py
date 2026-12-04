@@ -109,5 +109,5 @@ def test_the_readers_see_the_live_help():
     """Control: each reader returns the help it names, so an absent fragment is a rewrite, not an empty read."""
     assert 'usage: reveal calls' in _noun_help('calls')
     assert 'reveal calls <path>' in _calls_syntax()
-    assert '--help-all' in _main_help() and '--hotspots' in _main_help()
+    assert 'help://adapters' in _main_help() and '--hotspots' in _main_help()
     assert 'Exit codes:' in _noun_help('metrics')

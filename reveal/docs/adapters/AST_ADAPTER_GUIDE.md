@@ -115,7 +115,7 @@ The `ast://` adapter provides **semantic code search** - it parses source code i
 - 🔍 **Query by properties**: Find functions by complexity, size, type, decorators
 - 🎯 **Pattern matching**: Wildcards (`*`, `?`) and regex (`~=`) for name searches
 - 📊 **Complexity analysis**: McCabe cyclomatic complexity calculation
-- 🔗 **Multi-language**: Supports every language `reveal --languages` lists
+- 🔗 **Multi-language**: Supports every language `reveal help://languages` lists
 - 📈 **Result control**: Sort, limit, offset for efficient queries
 - 🤖 **AI-friendly**: JSON schema for agent integration
 
@@ -983,14 +983,14 @@ AST can't understand code meaning:
 
 ### Current Implementation Limitations
 
-**Complexity calculation**: Tree-sitter-based McCabe cyclomatic complexity for supported languages; keyword-count estimate (`fallback_complexity`, the same one metrics:// and C901 use) for others. Check `reveal --languages` to see what your target language supports.
+**Complexity calculation**: Tree-sitter-based McCabe cyclomatic complexity for supported languages; keyword-count estimate (`fallback_complexity`, the same one metrics:// and C901 use) for others. Check `reveal help://languages` to see what your target language supports.
 
 **Complexity of iterator-method loops**: a loop written as a block-taking method call (Ruby `items.each do ... end`, JS/TS/Kotlin `forEach`, Rust `.iter().for_each(...)`, Scala `foreach`) is a call, not a loop node, so it adds nothing to complexity: such a function scores 1 where the equivalent `for` loop in Python, Go or Java scores 2. This is deliberate: treating every block-taking call as a decision point would also count `map`, `tap`, `File.open { }` and similar non-loops. Complexity is therefore a lower bound for code written mostly in iterator style. Swift `guard` and `for`/`while` forms are counted like any other branch.
 
-**Language support**: Structure extraction covers every language `reveal --languages` lists, but complexity/decorator extraction may be Python-specific. Check language support:
+**Language support**: Structure extraction covers every language `reveal help://languages` lists, but complexity/decorator extraction may be Python-specific. Check language support:
 
 ```bash
-reveal --languages
+reveal help://languages
 ```
 
 **Decorator matching**: Python decorators, Java/Kotlin annotations, C# attributes, PHP `#[...]` and Rust `#[...]` attributes all match by bare name (see Decorator Filtering above).
@@ -1348,7 +1348,7 @@ sqlite3 code.db "SELECT file, symbol, complexity
 - [RECIPES.md](../guides/RECIPES.md) - Recipes and code review workflows
 
 **Language support:**
-- Run `reveal --languages` for complete list of supported languages
+- Run `reveal help://languages` for complete list of supported languages
 
 ---
 
@@ -1388,11 +1388,11 @@ A: AST queries parse all source files. Narrow your path (`reveal ast ./src` inst
 
 **Q: Can I query across multiple languages?**
 
-A: Yes! reveal supports every language `reveal --languages` lists. However, some features may be language-specific.
+A: Yes! reveal supports every language `reveal help://languages` lists. However, some features may be language-specific.
 
 **Q: How accurate is complexity measurement?**
 
-A: Tree-sitter-based McCabe complexity for supported languages; keyword-count estimate fallback for others (the same one metrics:// and C901 use). Run `reveal --languages` to see language-specific capabilities.
+A: Tree-sitter-based McCabe complexity for supported languages; keyword-count estimate fallback for others (the same one metrics:// and C901 use). Run `reveal help://languages` to see language-specific capabilities.
 
 **Q: Can I find all callers of a function?**
 

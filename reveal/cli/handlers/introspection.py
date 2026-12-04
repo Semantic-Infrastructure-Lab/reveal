@@ -31,7 +31,11 @@ def handle_list_supported(list_supported_types_func):
 
 def _print_json(payload: Any) -> None:
     import json
-    print(json.dumps(payload, indent=2))
+    from ...utils.invocation_log import answer_is_json
+    from ...utils.json_utils import attach_invocation_warnings
+    answer_is_json(True)  # --discover and --capabilities print JSON whatever --format says
+    # A discovery flag's JSON carries its retirement note, as every JSON answer does (BACK-2659, BACK-1055 H7).
+    print(json.dumps(attach_invocation_warnings(payload), indent=2))
 
 
 def handle_languages(fmt: str = 'text'):
@@ -167,13 +171,11 @@ def handle_capabilities(path: str):
     Shows file capabilities as JSON for agent consumption.
     Pre-analysis introspection: what can be extracted, what rules apply.
     """
-    import json
     from ...introspection import get_capabilities
     if path is None:
         print("Usage: reveal <file> --capabilities", file=sys.stderr)
         sys.exit(1)
-    result = get_capabilities(path)
-    print(json.dumps(result, indent=2))
+    _print_json(get_capabilities(path))
     sys.exit(0)
 
 
@@ -375,7 +377,7 @@ def handle_rules_list(version: str, show_all: bool = False, fmt: str = 'text'):
     print("Verified = correctness-checked on these languages/formats (BACK-432 matrix); "
           "rules still run beyond them as best-effort.")
     if not show_all:
-        print("(reveal's internal self-check rules are hidden — 'reveal --rules --all' includes them)")
+        print("(reveal's internal self-check rules are hidden — 'reveal help://rules --where internal=true' lists them)")
     print("\nUsage: reveal check <file> --select B,S --ignore E501")
     sys.exit(0)
 
@@ -400,7 +402,7 @@ def handle_explain_rule(rule_code: str):
 
     if rule is None:
         print(f"Error: Rule '{rule_code}' not found", file=sys.stderr)
-        print("\nUse 'reveal --rules' to list all available rules", file=sys.stderr)
+        print("\nUse 'reveal help://rules' to list all available rules", file=sys.stderr)
         sys.exit(1)
 
     render_rule(rule)

@@ -11,7 +11,9 @@ from .base import ResourceAdapter, Stability, register_adapter, register_rendere
 from .registry import OPS_SCHEMES, _SCAFFOLD_SCHEMES, is_internal_scheme
 from ..errors import ElementNotFoundError
 from ..utils.match_terms import TermValue, empty_term_error, match_terms
-from ..utils.query_parser import CliBinding, LegacySpelling, ParamSpec, ResourceSpec, param_schema, whole_number
+from ..utils.query_eval import apply_filters
+from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ResourceSpec, expression_list, param_schema,
+                                  ParamValueError, parse_query_filters, where_param, whole_number)
 from ..utils.results import (AnalysisCompleteness, FailureCause, ResultBuilder, note_truncation, note_warning,
                              result_execution_facts)
 from reveal.reveal_types import CONTRACT_VERSION
@@ -359,9 +361,28 @@ _SEARCH_LIMIT = ParamSpec('limit', 'integer', 'Search hits to list; 0 = every hi
                           ('--match callers --limit 50', '--match callers --limit 0'), minimum=0, zero_policy='all',
                           cli=CliBinding(('--limit',), metavar='N'), legacy=(LegacySpelling('top', flag='--top'),),
                           answers=_SEARCH_ANSWER)
-# help's whole vocabulary: a key outside it, or an api.query keyword, is refused as unsupported; both are read by the
-# search only, so another topic refuses them (COMMAND_MODEL "Applicability"; BACK-2764, BACK-2767).
-HELP_PARAM_SPECS = (_SEARCH_MATCH, _SEARCH_LIMIT)
+_INTERNAL_TERM = re.compile(r'internal!?=(true|false)')
+# The two catalogs that leave reveal's internal rows out, by the topic that selects them.
+_CATALOG_ANSWERS = {'rules': 'help_rules', 'adapters': 'adapter_summary'}
+
+
+def _internal_terms(value: Any) -> List[str]:
+    terms = expression_list(value)
+    if not all(_INTERNAL_TERM.fullmatch(term) for term in terms):
+        raise ParamValueError(f"help filters on internal only: --where internal=true or internal=false, got {terms!r}")
+    return terms
+
+
+# The rules and adapters catalogs list the public rows; a where on internal searches every row, so internal=true is the
+# rows --rules --all and --adapters --all added (D22, BACK-1055 H7).
+_CATALOG_WHERE = replace(where_param('Which rows of help://rules or help://adapters, public and internal alike: '
+                                     'internal=true or internal=false (without it, the public ones)',
+                                     ("reveal help://rules --where internal=true",), convert=_internal_terms, fields=('internal',)),
+                         answers=tuple(_CATALOG_ANSWERS.values()))
+# help's whole vocabulary: a key outside it, or an api.query keyword, is refused as unsupported; match and limit are read
+# by the search only and where by the two catalogs, so another topic refuses them (COMMAND_MODEL "Applicability";
+# BACK-2764, BACK-2767).
+HELP_PARAM_SPECS = (_SEARCH_MATCH, _SEARCH_LIMIT, _CATALOG_WHERE)
 # The RETIREMENTS row of the search's older address, the term in the path (help://search/<term>; ruling S7).
 SEARCH_PATH_RETIREMENT = 'target:help.search-term'
 # The errors of a topic page whose address names nothing that exists: an invalid request (D6), not a failed answer.
@@ -497,12 +518,12 @@ class HelpAdapter(ResourceAdapter):
     @classmethod
     def result_type_at(cls, params, resource):
         """The answer the topic selects, as far as its controls' applicability reads it: the search's hits (help://search,
-        its older help://search/TERM, or no topic with a --match: ``reveal help --match TEXT``), or a page (the index's
-        type stands for every other topic, which reads neither match nor limit)."""
+        its older help://search/TERM, or no topic with a --match: ``reveal help --match TEXT``), the rules or adapters
+        catalog, which read where, or a page (the index's type stands for every other topic, which reads no control)."""
         topic = str(resource or '').partition('?')[0]
         if topic == 'search' or topic.startswith('search/') or (not topic and (params or {}).get('match')):
             return 'help_search'
-        return cls.RESULT_TYPE
+        return _CATALOG_ANSWERS.get(topic.rstrip('/'), cls.RESULT_TYPE)
 
     @staticmethod
     def execution_facts(result):
@@ -686,7 +707,7 @@ class HelpAdapter(ResourceAdapter):
             'see_also': [
                 'reveal --agent-help - Agent orientation; help://agent/full for the whole reference (~50K tokens)',
                 'reveal --help - Raw flag and subcommand listing',
-                'reveal --list-supported - Supported file types'
+                'reveal help://languages - Supported file types'
             ]
         }
 
@@ -1885,15 +1906,15 @@ class HelpAdapter(ResourceAdapter):
     def _get_all_adapter_help(self) -> Dict[str, Any]:
         """Get help for all adapters."""
         from ..cli.handlers.introspection import adapter_group, retired_schemes
-        public_schemes = list_public_schemes()
+        schemes = [s for s in list_public_schemes(include_internal=True) if self._listed(is_internal_scheme(s))]
         retired = retired_schemes()
         all_help: Dict[str, Any] = {
             'type': 'adapter_summary',
-            'count': len([scheme for scheme in public_schemes if scheme not in retired]),
+            'count': len([scheme for scheme in schemes if scheme not in retired]),
             'adapters': {}
         }
 
-        for scheme in public_schemes:
+        for scheme in schemes:
             help_data = self._get_adapter_help(scheme)
             if help_data and 'error' not in help_data:
                 example = ''
@@ -1905,6 +1926,7 @@ class HelpAdapter(ResourceAdapter):
                     'syntax': help_data.get('syntax', ''),
                     'example': example,
                     'group': adapter_group(scheme),
+                    'internal': is_internal_scheme(scheme),
                 }
                 if scheme in retired:
                     all_help['adapters'][scheme]['replaced_by'] = retired[scheme].replacement
@@ -2175,16 +2197,24 @@ class HelpAdapter(ResourceAdapter):
                 failures.append((scheme, e))
         return sorted(schemes), _adapter_help_failed('available_adapters', 'get_schema()', failures)
 
+    def _listed(self, internal: bool) -> bool:
+        """Whether a catalog lists a row: the public ones, or those the where terms select from every row."""
+        terms = self.query_params.get('where')
+        if not terms:
+            return not internal
+        return apply_filters({'internal': internal}, parse_query_filters('&'.join(terms)))
+
     def _get_rules_catalog(self) -> Dict[str, Any]:
         """help://rules — the pattern-detection rule catalog (BACK-846).
 
         Renders from RuleRegistry.list_rules(), the same source --rules uses,
         grouped by category. Internal self-check rules are excluded to match
-        the flag's default (they can never fire on a user's codebase).
+        the flag's default (they can never fire on a user's codebase);
+        ``--where internal=true`` lists them.
         """
         from ..rules import RuleRegistry
 
-        rules = RuleRegistry.list_rules(include_internal=False)
+        rules = [rule for rule in RuleRegistry.list_rules(include_internal=True) if self._listed(rule['internal'])]
         by_category: Dict[str, List[Dict[str, Any]]] = {}
         for rule in rules:
             by_category.setdefault(rule['category'], []).append(rule)

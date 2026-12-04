@@ -1,16 +1,16 @@
 """V012: Language count accuracy in documentation.
 
-Validates that documented language counts match what `reveal --languages`
+Validates that documented language counts match what `reveal help://languages`
 actually reports. Prevents documentation drift when languages are added.
 
 Example violation:
     - A doc claims: "305+ languages"
-    - `reveal --languages` reports: "Total: 51 languages supported"
+    - `reveal help://languages` reports: "Total: 51 languages supported"
     - Result: an overclaim the tool itself contradicts (reveal file.f90 errors)
 
 How it counts:
     - Source of truth is the "Total: N languages supported" line printed by
-      list_supported_languages() — the exact figure `reveal --languages` shows
+      list_supported_languages() — the exact figure `reveal help://languages` shows
       (explicit analyzers + curated tree-sitter fallbacks). This is NOT the raw
       tree-sitter-language-pack grammar count (~306); reveal only maps ~84.
 
@@ -33,7 +33,7 @@ from .utils import find_reveal_root, iter_current_claim_docs, scan_doc_for_count
 
 
 class V012(BaseRule):
-    """Validate documented language counts match `reveal --languages`."""
+    """Validate documented language counts match `reveal help://languages`."""
 
     code = "V012"
     scope = RuleScope.CROSS_FILE
@@ -75,14 +75,14 @@ class V012(BaseRule):
                         file_path=rel_path,
                         line=line_num,
                         message=f"Language overclaim: claims {claimed}, actual {actual_count}",
-                        suggestion=f"Update {rel_path} line {line_num} to '{actual_count} languages' (see `reveal --languages`)",
+                        suggestion=f"Update {rel_path} line {line_num} to '{actual_count} languages' (see `reveal help://languages`)",
                         context=f"Claimed: {claimed}, Actual: {actual_count} supported languages"
                     ))
 
         return detections
 
     def _count_supported_languages(self) -> Optional[int]:
-        """Count supported languages the same way `reveal --languages` does.
+        """Count supported languages the same way `reveal help://languages` does.
 
         Reads the "Total: N languages supported" line from
         list_supported_languages() — explicit analyzers + curated fallbacks.

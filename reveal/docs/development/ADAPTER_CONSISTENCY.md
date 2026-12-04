@@ -67,7 +67,7 @@ Operations are **what you do** with the resource.
 ### Flag Taxonomy
 
 Not all flags in `reveal --help` are universal. **Ground truth for scope is the
-argument-group titles `reveal --help`/`--help-all` already print** — they come
+argument-group titles `reveal help://flags` already prints** — they come
 straight from `cli/parser.py::create_argument_parser()`'s `add_argument_group()`
 calls, so they can't drift from the CLI the way a hand-copied list can. This
 table mirrors those groups; verified live against reveal-cli 0.129.0.
@@ -125,7 +125,7 @@ adapters ignore `--advanced`, `--only-failures` and `--max-items`):
 ```
 
 **Adapter-specific flags** — only meaningful for a specific adapter or file
-type, shown in their own `--help-all` groups (`SSL adapter`, `Nginx /
+type, shown in their own `help://flags` groups (`SSL adapter`, `Nginx /
 cPanel`, `Markdown`, `HTML`, `Schema validation`):
 ```bash
 --dns-verified       # cpanel:// only — exclude NXDOMAIN from SSL counts
@@ -501,7 +501,7 @@ Planned improvements:
 
 ```bash
 # List all adapters
-reveal --adapters
+reveal help://adapters
 
 # Adapter-specific help
 reveal help://ssl
