@@ -882,11 +882,11 @@ def check_navigation_args(args) -> None:
 
     # A negative count slices from the wrong end (--head -1 = all but the last,
     # --limit -1 on hotspots:// = top=-1 = drops each list's last item).
-    caps = ('limit', 'max_items', 'max_snippet_chars', 'dir_limit', 'max_entries', 'related_depth', 'related_limit')
+    caps = ['limit', 'max_items', 'max_snippet_chars', 'dir_limit', 'max_entries', 'related_depth', 'related_limit']
     # An element view and a URI's noun state their own --depth range.
     path = getattr(args, 'path', None) or ''
     if getattr(args, 'element', None) is None and '://' not in path:
-        caps = (*caps, 'depth')
+        caps.append('depth')
     for option, value in (('--head', args.head), ('--tail', args.tail),
                           *((f"--{name.replace('_', '-')}", getattr(args, name, None)) for name in caps)):
         if value is not None and value < 0:

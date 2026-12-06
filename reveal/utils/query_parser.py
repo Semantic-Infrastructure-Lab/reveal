@@ -296,7 +296,7 @@ class ParamValueError(ValueError):
     """
 
 
-def required_value(name: str, example: str, convert: Callable[[Any], Any] = str) -> Callable[[Any], str]:
+def required_value(name: str, example: str, convert: Callable[[Any], str] = str) -> Callable[[Any], str]:
     """*convert*, refusing a blank value: ``--against "$REF"`` with REF unset answered as if the control were not
     given (BACK-2882)."""
     def required(value: Any) -> str:
