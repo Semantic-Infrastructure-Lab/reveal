@@ -622,14 +622,13 @@ def _main_impl(invocation: Invocation, parser: Any, args: Namespace) -> None:
     _validate_effects_cli_target(args)
 
     # Path is required for normal operation. A truly bare invocation (no args
-    # at all) advertises capabilities instead of dumping argparse usage --
-    # SIL agent-bootstrap-manual.md §3.1 requires a qualifying tool to
-    # "advertise its own capabilities on bare invocation" (BACK-976). Any
+    # at all) advertises what reveal does instead of dumping argparse usage
+    # (BACK-976), as the one agent screen --agent-help prints (BACK-2879). Any
     # other no-path case (a flag combo with nothing to act on) keeps the
     # original argparse-usage fallback.
     if not args.path:
         if invocation.bare:
-            handle_discover(False)
+            handle_agent_help()
         parser.print_help()
         sys.exit(1)
 
