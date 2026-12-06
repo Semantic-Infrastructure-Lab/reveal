@@ -92,11 +92,11 @@ def test_claude_without_a_projects_dir_exits_nonzero(proj, fmt, monkeypatch):
     monkeypatch.setattr(get_adapter_class('claude'), 'CONVERSATION_BASE',
                         proj / 'no-claude' / 'projects')
     r = _run_reveal_direct('claude://sessions', '--format', fmt)
-    assert r.returncode == 3  # BACK-2617: required catalog discovery failed.
+    assert r.returncode == 2  # BACK-2884: a store that is not there is a bad request naming it (an unreadable one is 3)
     if fmt == 'json':
         payload = _json(r)
-        assert payload['meta']['session_catalog']['discovery_failures'] == 1
-        assert payload['meta']['errors'] == []
+        assert payload['meta']['errors'][0]['code'] == 'invalid_request'
+        assert 'No Claude Code session data' in payload['error']
 
 
 @pytest.mark.parametrize('fmt', FORMATS)

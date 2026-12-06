@@ -35,22 +35,29 @@ class SessionEntries(list):
 def collect_session_entries(base: Path, collect: Callable[[Path], SessionEntries]) -> SessionEntries:
     entries = SessionEntries()
     try:
-        for directory in base.iterdir():
-            try:
-                is_directory = stat.S_ISDIR(directory.stat().st_mode)
-            except OSError as exc:
-                entries.discovery_failures.append((directory, exc))
-                continue
-            if is_directory:
-                entries.merge(collect(directory))
+        children = list(base.iterdir())
     except FileNotFoundError:
-        # Absence is the request's fault (no Claude Code data here, or a wrong --base-path), not a
-        # failed scan: a store that exists but cannot be read keeps its exit 3 below (BACK-2884).
+        # Absence of the store is the request's fault (no Claude Code data here, or a wrong --base-path), not a
+        # failed scan: a store that exists but cannot be read keeps its exit 3 below (BACK-2884). Only the listing
+        # of the store decides it: a project directory that vanishes mid-scan is still lost evidence.
         raise RequestValidationError(
             f'No Claude Code session data: {to_posix(base)} does not exist. '
             'Use --base-path to point at a .claude/projects directory.') from None
     except OSError as exc:
         entries.discovery_failures.append((base, exc))
+        return entries
+    for directory in children:
+        try:
+            is_directory = stat.S_ISDIR(directory.stat().st_mode)
+        except OSError as exc:
+            entries.discovery_failures.append((directory, exc))
+            continue
+        if is_directory:
+            try:
+                entries.merge(collect(directory))
+            except OSError as exc:  # a project directory that vanished or failed mid-scan: lost evidence
+                entries.discovery_failures.append((base, exc))
+                break
     return entries
 
 

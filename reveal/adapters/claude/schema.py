@@ -93,7 +93,7 @@ _SCHEMA_CLI_FLAGS = {
     '--base-path': {
         'description': 'Override the sessions base directory. Required when sessions live outside ~/.claude/projects/ (e.g. ~/src/tia/sessions/ for TIA).',
         'applies_to': ['claude://sessions/', 'claude://session/<name>'],
-        'examples': ["reveal claude://sessions/ --match term --base-path ~/src/tia/sessions"],
+        'examples': ["reveal claude://sessions/ --match term"],
     },
 }
 
