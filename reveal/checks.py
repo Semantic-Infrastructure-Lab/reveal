@@ -413,6 +413,15 @@ def _print_run_notes(path: str, rule_errors: Optional[List[dict]], disclosures: 
     render_check_coverage(coverage, selected=coverage_selected, said=disclosures or ())
 
 
+def _clean_verdict(incomplete: bool, findings_hidden: bool, noted: bool) -> str:
+    """The verdict of a cleanly parsed file with no finding to show."""
+    if incomplete:
+        return "⚠️  No findings in the checked population; scan incomplete"
+    if findings_hidden:
+        return "⚠️  No findings shown"
+    return "✅ No issues found (see the notes above)" if noted else "✅ No issues found"
+
+
 def _format_detections_text(
     path: str,
     detections: List[Any],
@@ -465,14 +474,7 @@ def _format_detections_text(
             print(f"{path}: ⚠️  {parse_error_description(parse_error_at, parse_error_reason)}"
                   " — results may be incomplete or incorrect")
         else:
-            if rule_errors or scan_incomplete:
-                verdict = "⚠️  No findings in the checked population; scan incomplete"
-            elif findings_hidden:
-                verdict = "⚠️  No findings shown"
-            elif disclosures:
-                verdict = "✅ No issues found (see the notes above)"
-            else:
-                verdict = "✅ No issues found"
+            verdict = _clean_verdict(bool(rule_errors or scan_incomplete), findings_hidden, bool(disclosures))
             print(f"{path}: {verdict}")
         return
 

@@ -1119,6 +1119,15 @@ def _print_changed_scope(changed: Optional[Dict[str, object]]) -> None:
         print(f"Scope: the {changed['files']} file(s) changed in {changed['range']}, not the whole tree")
 
 
+def _no_findings_verdict(incomplete: bool, findings_hidden: bool, noted: bool) -> str:
+    """The summary verdict of a run with no finding to show."""
+    if incomplete:
+        return "⚠️  No findings in the checked population; scan incomplete"
+    if findings_hidden:
+        return "⚠️  No findings shown"
+    return "✅ No issues found (some rules skip these languages; see notes above)" if noted else "✅ No issues found"
+
+
 def _print_text_summary(
     files_checked: int, files_with_issues: int, total_issues: int, directory: Path, config,
     files_errored: int = 0, files_degraded: int = 0, scan_disclosures: Optional[List[str]] = None,
@@ -1158,15 +1167,9 @@ def _print_text_summary(
         print(f"⚠️  {reason}")
     if total_issues > 0:
         print(f"Found {total_issues} issue{'s' if total_issues != 1 else ''} in {files_with_issues} file{'s' if files_with_issues != 1 else ''}")
-    elif files_errored or files_degraded or scan_incomplete:
-        print("⚠️  No findings in the checked population; scan incomplete")
-    elif hidden:
-        print("⚠️  No findings shown")
-    elif scan_disclosures:
-        print("✅ No issues found (some rules skip these languages; see notes above)")
     else:
-        print("✅ No issues found")
-
+        print(_no_findings_verdict(bool(files_errored or files_degraded or scan_incomplete),
+                                   hidden is not None, bool(scan_disclosures)))
     if hidden:
         print(f"⚠️  {hidden['message']}")
 

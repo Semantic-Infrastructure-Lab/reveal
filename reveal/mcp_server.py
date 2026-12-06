@@ -906,7 +906,6 @@ def reveal_check(path: str, severity: str = '', select: str = '', ignore: str = 
     """
     from pathlib import Path
     from .cli.file_checker import _check_json, _tally, _json_file_entries
-    from .utils.severity import check_fail_on, hidden_gate_warning
 
     p = Path(path)
     if not p.exists():
@@ -936,12 +935,9 @@ def reveal_check(path: str, severity: str = '', select: str = '', ignore: str = 
     notes, incomplete = _check_notes(
         files, select_list, ignore_list, file_results, collection=collection, directory=directory)
 
-    # MCP check has no --fail-on; the CLI's default gate names the findings a higher display threshold hides.
-    hidden = hidden_gate_warning(tally.severity_totals, severity_filter, check_fail_on(None))
-    zero_verdict = f"No findings shown: {hidden['message']}." if hidden else _check_zero_verdict(notes, incomplete)
+    zero_verdict = _check_zero_verdict(notes, incomplete)
     notes += _check_low_notes(tally.severity_totals)
-    if hidden and total_issues:
-        notes.append(hidden['message'])
+    notes, zero_verdict = _check_hidden(tally.severity_totals, severity_filter, notes, zero_verdict, incomplete)
     if total_issues == 0:
         return "\n".join(notes + [zero_verdict])
 
@@ -967,6 +963,16 @@ def _check_low_notes(counts: dict) -> list[str]:
     """One count line, separate from coverage/discovery notes used for the verdict."""
     low = counts.get('low', 0)
     return [f'Low findings: {low}'] if low else []
+
+
+def _check_hidden(counts: dict, severity: str, notes: list, zero_verdict: str, incomplete) -> tuple:
+    """``(notes, zero_verdict)`` naming the findings *severity* hid (BACK-2880). MCP check has no --fail-on, so the
+    CLI's default gate decides which ones matter; an incomplete scan keeps its own verdict."""
+    from .utils.severity import check_fail_on, hidden_gate_warning
+    hidden = hidden_gate_warning(counts, severity, check_fail_on(None))
+    if hidden is None:
+        return notes, zero_verdict
+    return [*notes, hidden['message']], zero_verdict if incomplete else "No findings shown."
 
 
 def _check_inputs(path) -> tuple | None:

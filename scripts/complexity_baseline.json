@@ -98,7 +98,6 @@
   "reveal/analyzers/imports/unused.py::unused_entries": 16,
   "reveal/analyzers/markdown.py::MarkdownAnalyzer._extract_related": 16,
   "reveal/analyzers/nginx.py::NginxAnalyzer.extract_ssl_domains": 21,
-  "reveal/checks.py::_format_detections_text": 17,
   "reveal/cli/commands/review.py::_run_check": 16,
   "reveal/cli/handlers/batch.py::_run_stdin_mode": 16,
   "reveal/cli/handlers/introspection.py::build_discover_payload": 19,
