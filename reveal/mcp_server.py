@@ -911,12 +911,8 @@ def reveal_check(path: str, severity: str = '', select: str = '', ignore: str = 
     if not p.exists():
         return _tool_failure(f"{path}: no such file or directory")
 
-    severity_filter = severity or 'medium'
-    # BACK-1605: an unknown code is an error, as on the CLI, not a clean result.
-    from .rules import parse_rule_patterns
     try:
-        select_list = parse_rule_patterns(select) or None
-        ignore_list = parse_rule_patterns(ignore) or None
+        severity_filter, select_list, ignore_list = _check_filters(severity, select, ignore)
     except ValueError as e:
         return _tool_failure(f"{e}")
 
@@ -963,6 +959,19 @@ def _check_low_notes(counts: dict) -> list[str]:
     """One count line, separate from coverage/discovery notes used for the verdict."""
     low = counts.get('low', 0)
     return [f'Low findings: {low}'] if low else []
+
+
+def _check_filters(severity: str, select: str, ignore: str) -> tuple:
+    """``(severity, select, ignore)`` as the check runs them; a ValueError names an unknown level (BACK-2873) or
+    rule code (BACK-1605: an error, as on the CLI, not a clean result)."""
+    from argparse import ArgumentTypeError
+    from .cli.global_flags import severity_level
+    from .rules import parse_rule_patterns
+    try:
+        level = severity_level(severity or 'medium')
+    except ArgumentTypeError as error:
+        raise ValueError(str(error)) from None
+    return level, parse_rule_patterns(select) or None, parse_rule_patterns(ignore) or None
 
 
 def _check_hidden(counts: dict, severity: str, notes: list, zero_verdict: str, incomplete) -> tuple:

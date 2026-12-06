@@ -13,7 +13,8 @@ from typing import Optional
 # an unexpected site-packages path instead of silently resolving.
 _PACKAGE_DIR = Path(__file__).resolve().parent.parent
 from .argparsing import RevealArgumentParser
-from .global_flags import add_exclude_argument, add_gitignore_arguments, add_switch_argument, rule_patterns
+from .global_flags import (add_exclude_argument, add_gitignore_arguments, add_switch_argument, nonnegative_count,
+                           rule_patterns, severity_level)
 from ..utils.query_binding import ScalarOnceAction, is_legacy_flag_action
 from ..utils.query_parser import line_range
 from .routing.declared import (JsonUsageParser, invalid_path_read, invalid_uri_request, path_read_flag_message,
@@ -417,9 +418,9 @@ def _add_display_options(parser: argparse.ArgumentParser) -> None:
                              'heading outline collapse level when set; on an element view with '
                              '--transitive, the call hops to follow (1..5, default 2); an element '
                              "view's structural depth is --nesting-depth")
-    parser.add_argument('--max-entries', type=int, default=200,
+    parser.add_argument('--max-entries', type=nonnegative_count, default=200,
                         help='Maximum entries to show in directory tree (default: 200, 0=unlimited)')
-    parser.add_argument('--dir-limit', type=int, default=50,
+    parser.add_argument('--dir-limit', type=nonnegative_count, default=50,
                         help='Maximum entries per directory before snipping (default: 50, 0=unlimited). '
                              'When a directory exceeds this limit, shows first entries then "[snipped N more]" '
                              'and continues with sibling directories.')
@@ -460,7 +461,7 @@ def _add_pattern_detection_options(parser: argparse.ArgumentParser) -> None:
                         help=argparse.SUPPRESS)  # retired: help:// (DISCOVERY_FLAGS)
     parser.add_argument('--explain', type=str, metavar='CODE',
                         help=argparse.SUPPRESS)  # retired: help:// (DISCOVERY_FLAGS)
-    parser.add_argument('--severity', type=str, metavar='LEVEL',
+    parser.add_argument('--severity', type=severity_level, metavar='LEVEL',
                         help='Minimum severity level to report: low, medium, high, critical. Default: medium and above')
 
 
@@ -574,13 +575,13 @@ def _add_markdown_options(parser: argparse.ArgumentParser) -> None:
                         help='Extract YAML front matter from markdown files')
     parser.add_argument('--related', action='store_true',
                         help='Show related documents from front matter (related, related_docs, see_also, references)')
-    parser.add_argument('--related-depth', type=int, default=1,
+    parser.add_argument('--related-depth', type=nonnegative_count, default=1,
                         help='Depth for --related traversal (default: 1, 0=unlimited)')
     parser.add_argument('--related-all', action='store_true',
                         help='Follow all related links (sets --related --related-depth 0)')
     parser.add_argument('--related-flat', action='store_true',
                         help='Output related docs as flat path list (grep-friendly)')
-    parser.add_argument('--related-limit', type=int, default=100,
+    parser.add_argument('--related-limit', type=nonnegative_count, default=100,
                         help='Max files to traverse for --related (default: 100)')
     parser.add_argument('--section', type=str, metavar='NAME',
                         help='Extract section by heading name (e.g., --section "Installation")')
@@ -638,9 +639,9 @@ def _add_universal_filter_flags(parser: argparse.ArgumentParser) -> None:
                              'nested: field.subfield). See help://fields')
 
     # Budget constraints
-    parser.add_argument('--max-items', type=int, metavar='N',
+    parser.add_argument('--max-items', type=nonnegative_count, metavar='N',
                         help='Stop after N results (budget mode); on a file, caps each outline category and says so')
-    parser.add_argument('--max-snippet-chars', type=int, metavar='N',
+    parser.add_argument('--max-snippet-chars', type=nonnegative_count, metavar='N',
                         help='Truncate long string values to N characters')
 
 
@@ -881,8 +882,13 @@ def check_navigation_args(args) -> None:
 
     # A negative count slices from the wrong end (--head -1 = all but the last,
     # --limit -1 on hotspots:// = top=-1 = drops each list's last item).
+    caps = ('limit', 'max_items', 'max_snippet_chars', 'dir_limit', 'max_entries', 'related_depth', 'related_limit')
+    # An element view and a URI's noun state their own --depth range.
+    path = getattr(args, 'path', None) or ''
+    if getattr(args, 'element', None) is None and '://' not in path:
+        caps = (*caps, 'depth')
     for option, value in (('--head', args.head), ('--tail', args.tail),
-                          ('--limit', getattr(args, 'limit', None))):
+                          *((f"--{name.replace('_', '-')}", getattr(args, name, None)) for name in caps)):
         if value is not None and value < 0:
             raise RequestValidationError(f"{option} must be 0 or more, got {value}")
 

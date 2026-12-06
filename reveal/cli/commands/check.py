@@ -16,7 +16,8 @@ import textwrap
 from pathlib import Path
 from argparse import Namespace
 from ..argparsing import RevealArgumentParser
-from ..global_flags import add_exclude_argument, add_gitignore_arguments, add_switch_argument, rule_patterns
+from ..global_flags import (add_exclude_argument, add_gitignore_arguments, add_switch_argument, nonnegative_count,
+                            rule_patterns, severity_level)
 from ...rules.base import category_legend
 from ..invocation import retirement_note
 from ..routing.ledger import complete
@@ -108,11 +109,11 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     add_gitignore_arguments(parser)
     add_switch_argument(parser, 'group')
     parser.add_argument(
-        '--severity', type=str, metavar='LEVEL',
+        '--severity', type=severity_level, metavar='LEVEL',
         help='Minimum severity level to report: low, medium, high, critical. Default: medium and above',
     )
     parser.add_argument(
-        '--limit', type=int, metavar='N', default=50,
+        '--limit', type=nonnegative_count, metavar='N', default=50,
         help='Cap text output to the first N files with issues, then print a "+N more files" '
              'summary footer instead of continuing (BACK-539; a large monorepo can otherwise '
              'print 100K+ lines). Set to 0 to disable the cap. Ignored for --format json.',
@@ -132,7 +133,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         help=argparse.SUPPRESS,  # retired for reveal help://rules/CODE (BACK-2874)
     )
     parser.add_argument(
-        '--max-items', type=int, metavar='N', dest='max_items',
+        '--max-items', type=nonnegative_count, metavar='N', dest='max_items',
         help='Stop after N violations total (budget mode) -- documented elsewhere as a '
              '"universal adapter option" but previously rejected by check specifically '
              '(BACK-1181). Same semantics as URI adapters\' --max-items: totals and the exit '
@@ -141,7 +142,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
              '"⚠ Truncated" line in text; a single file: total_available).',
     )
     parser.add_argument(
-        '--max-snippet-chars', type=int, metavar='N', dest='max_snippet_chars',
+        '--max-snippet-chars', type=nonnegative_count, metavar='N', dest='max_snippet_chars',
         help='Truncate the embedded source-code excerpt (the 📝 line / JSON "context" '
              'field) to N characters (BACK-1181). rule/file/line/severity/suggestion are '
              'never truncated. See also --snippets off to omit the excerpt entirely.',

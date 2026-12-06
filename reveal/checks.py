@@ -17,7 +17,7 @@ from .utils import get_file_type_from_analyzer, print_breadcrumbs
 from reveal.utils.json_utils import (ARTIFACT_WRITE_ERRORS, attach_provenance, file_sinks,
                                      write_requested_artifact, write_text_artifact)
 from reveal.utils.lines import split_lines
-from .utils.severity import (SEVERITY_ORDER, check_fail_on, check_gate_count,
+from .utils.severity import (check_fail_on, check_gate_count,
                             severity_counts, filter_detections_by_severity, check_exit_code, hidden_gate_warning)
 
 # When a single rule fires this many times in one file, collapse to a summary line.
@@ -636,9 +636,6 @@ def run_pattern_detection(
     counts = severity_counts(detections)
     severity_arg = severity_arg or 'medium'
     # Presentation filtering never changes the severity gate population.
-    if severity_arg.lower() not in SEVERITY_ORDER:
-        print(f"Warning: unknown --severity '{severity_arg}'. Valid levels: {', '.join(SEVERITY_ORDER)}",
-              file=sys.stderr)
     detections = filter_detections_by_severity(detections, severity_arg)
 
     # BACK-1181: --max-items caps what's RENDERED, not the true count -- the

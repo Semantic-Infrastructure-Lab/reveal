@@ -117,7 +117,6 @@
   "reveal/grep_handler.py::_group_by_element": 16,
   "reveal/introspection.py::_build_full_support_info": 16,
   "reveal/introspection.py::_find_language_by_name": 18,
-  "reveal/mcp_server.py::reveal_check": 16,
   "reveal/rendering/adapters/contracts.py::_render_report": 17,
   "reveal/rendering/adapters/markdown_query.py::_render_result_row": 20,
   "reveal/rendering/adapters/pack.py::_format_pack_file_groups": 16,

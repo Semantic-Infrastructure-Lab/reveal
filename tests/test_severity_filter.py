@@ -131,24 +131,6 @@ class TestSeverityFilter:
         assert 'L001' in output
         assert 'C001' in output
 
-    def test_severity_invalid_emits_warning(self, capsys):
-        """Invalid --severity value emits a stderr warning and shows all detections."""
-        from reveal.checks import run_pattern_detection
-
-        detections = [_make_detection(Severity.HIGH, 'H001')]
-        mock_analyzer = Mock()
-        mock_analyzer.get_structure.return_value = {}
-        mock_analyzer.content = 'x = 1'
-        args = _make_args(severity='super-high')
-
-        with patch('reveal.rules.RuleRegistry.check_file', return_value=detections):
-            with patch('reveal.checks._is_generated_file', return_value=False):
-                with patch('reveal.checks.print_breadcrumbs'):
-                    run_pattern_detection(mock_analyzer, 'example.py', 'text', args)
-
-        err = capsys.readouterr().err
-        assert 'super-high' in err
-        assert 'low' in err.lower() or 'valid' in err.lower()
 
     def test_severity_case_insensitive(self):
         """--severity accepts uppercase and mixed case."""

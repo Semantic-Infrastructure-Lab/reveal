@@ -18,6 +18,7 @@ from ..utils.gitignore import set_gitignore_enabled
 from ..utils.invocation_log import answer_is_json
 from ..utils.json_utils import set_provenance_enabled
 from ..utils.query_binding import ScalarOnceAction, switch_value
+from ..utils.severity import SEVERITY_ORDER
 from .invocation import SWITCHES, retirement_note
 
 
@@ -89,6 +90,25 @@ def add_exclude_argument(parser: Any, help: str = _EXCLUDE_HELP) -> None:
     never walks gets a flag-ledger note, not silence.
     """
     parser.add_argument('--exclude', action='append', metavar='PATTERN', help=help)
+
+
+def nonnegative_count(text: str) -> int:
+    """argparse type of a display cap: a negative one sliced from the wrong end (``--max-items -1`` dropped the last
+    row) or was silently read as another value (BACK-2883)."""
+    try:
+        value = int(text)
+    except ValueError:
+        raise ArgumentTypeError(f'invalid int value: {text!r}') from None
+    if value < 0:
+        raise ArgumentTypeError(f'must be 0 or more, got {value}')
+    return value
+
+
+def severity_level(text: str) -> str:
+    """argparse type of ``--severity``: an unknown level warned and answered at another filter (BACK-2873)."""
+    if text.lower() not in SEVERITY_ORDER:
+        raise ArgumentTypeError(f'invalid level {text!r}; valid levels: {", ".join(SEVERITY_ORDER)}')
+    return text.lower()
 
 
 def rule_patterns(value: str) -> str:
