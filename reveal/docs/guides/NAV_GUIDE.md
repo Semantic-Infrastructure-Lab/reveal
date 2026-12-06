@@ -22,8 +22,8 @@ For the full reference with output samples, see [`AGENT_HELP.md`](../AGENT_HELP.
 `flow` (repeat it to combine), `--in-loops` or `--state` on `effects`, `--transitive` (with
 `--depth N` call hops) on `boundary` and `effects`, and `--nesting-depth N` for the structural
 depth of `flow` and `effects --in-loops`. `--inputs`, `--outputs`, `--callsites`, `--varflow`,
-`--keys` and `--narrow` keep their own flags, as do MCP `reveal_nav`'s flag names (`boundary`,
-`effects`, `flow`, `exits`, `inputs`, `outputs`, `callsites`, ...).
+`--keys` and `--narrow` keep their own flags. MCP `reveal_nav` takes the views as `view=` and
+those operations as `flag=` (`inputs`, `outputs`, `callsites`, ...).
 
 | Flag | Question it answers |
 |------|---------------------|
@@ -220,11 +220,11 @@ rules do not establish compiler validity, call binding or complete language reca
 Primary nav operations are exposed via the MCP server's `reveal_nav` tool:
 
 ```python
-reveal_nav(path="app.py", element="process_order", flag="boundary")
-reveal_nav(path="legacy.php", element=":120-340", flag="effects")
+reveal_nav(path="app.py", element="process_order", view="boundary")
+reveal_nav(path="legacy.php", element=":120-340", view="effects")
 ```
 
-For `flag="effects"`, keyword-only `mode` selects `ordinary` (default), `loops`,
+For `view="effects"`, keyword-only `mode` selects `ordinary` (default), `loops`,
 or `state`. `transitive=True` follows ordinary effects into project-local callees;
 optional `depth` accepts integers 1–5 there (default 2), or positive structural
 nesting depth for loops (default 3). Other flags reject nondefault controls.
@@ -240,9 +240,9 @@ inspect diagnostics rather than treating a successful tool marker as proof of
 complete analysis.
 
 ```python
-reveal_nav("app.py", "process_order", "effects", transitive=True, depth=2)
-reveal_nav("app.py", "process_batch", "effects", mode="loops", depth=8)
-reveal_nav("app.py", "process_order", "effects", mode="state")
+reveal_nav("app.py", "process_order", view="effects", transitive=True, depth=2)
+reveal_nav("app.py", "process_batch", view="effects", mode="loops", nesting_depth=8)
+reveal_nav("app.py", "process_order", view="effects", mode="state")
 ```
 
 See [`MCP_SETUP.md`](MCP_SETUP.md) for setup and the full tool list.

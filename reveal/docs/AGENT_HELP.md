@@ -3648,6 +3648,11 @@ except Exception as e:
     logger.warning("process_data failed: %s", e)
 ```
 
+**B007: Adapter exception handler logs the failure but never records it in the answer**
+For code that writes reveal adapters: a handler that only logs lets the answer read as
+complete. Record the failure with `record_composed_error()` as well. `reveal help://rules/B007`
+gives the full rule.
+
 ---
 
 ### Security Issues (S)

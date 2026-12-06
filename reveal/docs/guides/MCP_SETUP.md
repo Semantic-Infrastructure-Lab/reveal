@@ -206,20 +206,20 @@ dedupes remediation guidance per rule rather than per occurrence). Always pass
 `severity` and/or `select` on large directories to keep results bounded
 (`severity="high"` reduced the same call to ~7K characters in that measurement).
 
-### `reveal_nav(path, element, flag, flag_value='')`
+### `reveal_nav(path, element, view=...)`
 
-Navigate inside a function using analysis flags — the final level of progressive
-disclosure. Routes all `--flag` options to agents without subprocess overhead.
+Navigate inside a function — the final level of progressive disclosure. The
+answer is `reveal PATH ELEMENT --view VIEW`'s.
 
 ```
-reveal_nav("src/auth.py", "validate_token", "boundary")     → inputs + environment + effects
-reveal_nav("src/auth.py", "validate_token", "effects")  → classified outbound calls (db/http/cache/log/file)
-reveal_nav("src/auth.py", "validate_token", "returns")      → exit paths with gate conditions
-reveal_nav("src/auth.py", "validate_token", "ifmap")        → conditional branch map
+reveal_nav("src/auth.py", "validate_token", view="boundary")  → inputs + environment + effects
+reveal_nav("src/auth.py", "validate_token", view="effects")   → classified outbound calls (db/http/cache/log/file)
+reveal_nav("src/auth.py", "validate_token", view="exits")     → exit paths with gate conditions
+reveal_nav("src/auth.py", "validate_token", view="flow", kind=["if"])  → conditional branch map
 reveal_nav("src/auth.py", "validate_token", "varflow", "token")  → data flow of one variable
 ```
 
-`flag_value` is required for `varflow`, `keys` and `narrow` (a variable name); it is optional
+The operations outside the views go in `flag`, with `flag_value`, which is required for `varflow`, `keys` and `narrow` (a variable name); it is optional
 for `calls` (a range) and `around` (context lines). `varflow` without it returns a tool error.
 
 Failure to open the requested navigation source or resolve a selected function or
