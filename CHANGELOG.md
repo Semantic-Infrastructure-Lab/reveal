@@ -62,6 +62,9 @@ Read "Behavior changes" first. Every analysis noun is a subcommand whose options
 - `reveal pack PATH --since REF` exits 2 for a ref that names no commit (`Cannot resolve ref: main`, as in a shallow clone without the base branch) and outside a Git repository, and 3 when Git cannot compare it (no merge base); it exited 0 with `Changed files: 0` and an ordinary pack. JSON no longer carries `meta.since_error` (BACK-2857).
 - `reveal.api.query('env://', show_secrets=True)` returned secrets unredacted: `show_secrets` is removed with no deprecation and raises `UnsupportedOverrideError`, `env://?show_secrets=1` exits 2, and `raw_value` is always `null` (BACK-2752).
 
+- Values that were accepted and misread now exit 2: an unknown or empty `check --severity` (it warned or used `medium`), a `pack --budget` that is not `N`, `N-lines` or `N-tokens` (`abc` packed the 2000-token default, `-5` nothing), and empty `pack --against`/`--focus`, `ast --reveal-type=` and `markdown --backlinks=`, which answered as if not given (BACK-2873, BACK-2882).
+- A negative `--max-items`, `--max-snippet-chars`, `--max-entries`, `--dir-limit`, `--related-depth`, `--related-limit`, `check --limit` or directory `--depth` exits 2; `--max-items -1` dropped the last row of each list (BACK-2883).
+
 #### Failures, exit codes and output
 
 - `reveal FILE ELEMENT` on a file that failed to parse exits 3 naming the error (it said "not found", exit 2), and on a file that is not its type (a `.docx` that is not a zip) exits 2; MCP path tools answer a parse failure as a tool error naming the cause, and an unreadable file as `cannot read F: Permission denied` (BACK-2775, BACK-2762, BACK-2325).
