@@ -16,7 +16,7 @@ from ..logging_setup import worker_bootstrap
 from ..utils.parallel import pool_worker_count, submit_each
 from ..utils.json_utils import attach_provenance, file_sinks, write_also_json, write_requested_artifact, write_text_artifact
 from ..utils.results import note_truncation, note_warning
-from ..utils.severity import check_exit_code, check_fail_on, check_gate_count, severity_counts
+from ..utils.severity import check_exit_code, check_fail_on, check_gate_count, hidden_gate_warning, severity_counts
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional, List, Dict, Set, Tuple, TYPE_CHECKING
@@ -1123,6 +1123,7 @@ def _print_text_summary(
     files_checked: int, files_with_issues: int, total_issues: int, directory: Path, config,
     files_errored: int = 0, files_degraded: int = 0, scan_disclosures: Optional[List[str]] = None,
     scan_incomplete: bool = False, changed: Optional[Dict[str, object]] = None,
+    hidden: Optional[Dict[str, Any]] = None,
 ) -> None:
     """Print text summary with breadcrumbs.
 
@@ -1159,10 +1160,15 @@ def _print_text_summary(
         print(f"Found {total_issues} issue{'s' if total_issues != 1 else ''} in {files_with_issues} file{'s' if files_with_issues != 1 else ''}")
     elif files_errored or files_degraded or scan_incomplete:
         print("⚠️  No findings in the checked population; scan incomplete")
+    elif hidden:
+        print("⚠️  No findings shown")
     elif scan_disclosures:
         print("✅ No issues found (some rules skip these languages; see notes above)")
     else:
         print("✅ No issues found")
+
+    if hidden:
+        print(f"⚠️  {hidden['message']}")
 
     # Print workflow breadcrumbs
     from ..utils.breadcrumbs import print_breadcrumbs
@@ -1278,6 +1284,11 @@ def _scan_disclosures(files: List[Path], select, ignore, *,
     return scan + capability_disclosures(files, select, ignore), bool(scan)
 
 
+def _hidden_gate(tally: _CheckTally, args: 'Namespace') -> Optional[Dict[str, Any]]:
+    """The run's ``findings_hidden`` warning (BACK-2880), None when --severity hid nothing the gate counts."""
+    return hidden_gate_warning(tally.severity_totals, getattr(args, 'severity', None) or 'medium', check_fail_on(args))
+
+
 def _report_for(files: List[Path], collection: 'FileCollectionResult', args: 'Namespace',
                 select, ignore, disclosures: List[str], scan_incomplete: bool,
                 coverage: Optional[dict] = None, rule_load_failures: Optional[List[dict]] = None):
@@ -1295,6 +1306,7 @@ def _report_for(files: List[Path], collection: 'FileCollectionResult', args: 'Na
             coverage=coverage,
             rule_load_failures=rule_load_failures,
         )
+        note_warning(result, _hidden_gate(tally, args))
         if collection.changed and 'scope' in result:
             result['scope']['changed'] = collection.changed
         result['summary']['scan_budgets'] = [
@@ -1355,6 +1367,7 @@ def _check_views(formats, checked: List[_CheckedFile], files: List[Path], direct
                     files_errored=tally.files_errored, files_degraded=tally.files_degraded,
                     scan_disclosures=disclosures,
                     scan_incomplete=scan_incomplete, changed=collection.changed,
+                    hidden=_hidden_gate(tally, args),
                 )
             views[fmt] = (report(text.tally, text.budget), render_text)
         elif fmt == 'grep':
@@ -1362,6 +1375,9 @@ def _check_views(formats, checked: List[_CheckedFile], files: List[Path], direct
 
             def render_grep(_result: dict, entries=entries) -> None:
                 _print_grep_output(entries)
+                hidden = _hidden_gate(tally, args)
+                if hidden:
+                    print(f"⚠️  {hidden['message']}", file=sys.stderr)
                 for reason in disclosures:
                     # BACK-1051: grep output stays machine-parseable (file:line:col:rule:message only);
                     # disclose to stderr rather than pollute stdout with a non-conforming line.

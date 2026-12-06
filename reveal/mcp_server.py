@@ -906,6 +906,7 @@ def reveal_check(path: str, severity: str = '', select: str = '', ignore: str = 
     """
     from pathlib import Path
     from .cli.file_checker import _check_json, _tally, _json_file_entries
+    from .utils.severity import check_fail_on, hidden_gate_warning
 
     p = Path(path)
     if not p.exists():
@@ -935,8 +936,12 @@ def reveal_check(path: str, severity: str = '', select: str = '', ignore: str = 
     notes, incomplete = _check_notes(
         files, select_list, ignore_list, file_results, collection=collection, directory=directory)
 
-    zero_verdict = _check_zero_verdict(notes, incomplete)
+    # MCP check has no --fail-on; the CLI's default gate names the findings a higher display threshold hides.
+    hidden = hidden_gate_warning(tally.severity_totals, severity_filter, check_fail_on(None))
+    zero_verdict = f"No findings shown: {hidden['message']}." if hidden else _check_zero_verdict(notes, incomplete)
     notes += _check_low_notes(tally.severity_totals)
+    if hidden and total_issues:
+        notes.append(hidden['message'])
     if total_issues == 0:
         return "\n".join(notes + [zero_verdict])
 

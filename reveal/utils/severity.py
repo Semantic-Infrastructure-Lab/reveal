@@ -72,6 +72,21 @@ def check_gate_count(counts: Dict[str, int], displayed: int, policy: str) -> int
     return sum(counts.get(level, 0) for level in SEVERITY_ORDER[minimum:])
 
 
+def hidden_gate_warning(counts: Dict[str, int], severity: Optional[str], policy: str) -> Optional[Dict[str, Any]]:
+    """The ``findings_hidden`` warning for findings at or above the ``--fail-on`` severity that the ``--severity``
+    display filter hid (BACK-2880): they gate the exit code, so no answer may read as clean without naming them.
+    None when the filter hid none, and for the ``none`` and ``findings`` policies."""
+    level = str(severity or '').lower()
+    if policy not in SEVERITY_ORDER or level not in SEVERITY_ORDER:
+        return None
+    count = sum(counts.get(name, 0) for name in SEVERITY_ORDER[SEVERITY_ORDER.index(policy):SEVERITY_ORDER.index(level)])
+    if not count:
+        return None
+    subject = '1 finding at or above --fail-on {} is' if count == 1 else f'{count} findings at or above --fail-on {{}} are'
+    message = f'{subject.format(policy)} hidden by --severity {level}; --severity {policy} lists {"it" if count == 1 else "them"}'
+    return {'type': 'findings_hidden', 'count': count, 'message': message}
+
+
 def filter_detections_by_severity(detections: list, severity: Optional[str]) -> list:
     """Display Detection objects using the same rank as dictionary findings."""
     level = severity.lower() if severity else ''

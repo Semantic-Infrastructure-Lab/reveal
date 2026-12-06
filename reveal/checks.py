@@ -18,7 +18,7 @@ from reveal.utils.json_utils import (ARTIFACT_WRITE_ERRORS, attach_provenance, f
                                      write_requested_artifact, write_text_artifact)
 from reveal.utils.lines import split_lines
 from .utils.severity import (SEVERITY_ORDER, check_fail_on, check_gate_count,
-                            severity_counts, filter_detections_by_severity, check_exit_code)
+                            severity_counts, filter_detections_by_severity, check_exit_code, hidden_gate_warning)
 
 # When a single rule fires this many times in one file, collapse to a summary line.
 # Users can disable with --group off.
@@ -192,6 +192,7 @@ def _detections_result(
     severity_totals: Optional[Dict[str, int]] = None,
     verdict: Optional[dict] = None,
     rule_load_failures: Optional[List[Dict[str, Any]]] = None,
+    hidden: Optional[Dict[str, Any]] = None,
 ) -> dict:
     """The single-file check result as plain data; the subcommand seam
     (emit_subcommand_result / subcommand_json) adds the Output Contract envelope
@@ -259,6 +260,7 @@ def _detections_result(
     for entry in _file_loss_warnings(path, source_degraded, parse_error_reason, bool(rule_errors),
                                      rule_load_failures):
         note_warning(result, entry)
+    note_warning(result, hidden)
     if verdict is not None:
         result['summary'] = verdict
     if severity_totals is not None:
@@ -356,6 +358,9 @@ def _emit_detections(path: str, output_format: str, detections: List[Any],
     def render(_result: dict) -> None:
         if output_format == 'grep':
             _format_detections_grep(detections)
+            if result_fields.get('hidden'):
+                # boundary-ok: print -- grep stdout stays file:line:rows; the loss of the gate's reason goes to stderr.
+                print(f"⚠️  {result_fields['hidden']['message']}", file=sys.stderr)
         else:
             _format_detections_text(
                 path, rendered, no_group=no_group,
@@ -369,7 +374,11 @@ def _emit_detections(path: str, output_format: str, detections: List[Any],
                 scan_incomplete=scan_incomplete,
                 coverage=result_fields.get('coverage'),
                 coverage_selected=coverage_selected,
+                findings_hidden=bool(result_fields.get('hidden')),
             )
+            if result_fields.get('hidden'):
+                # boundary-ok: print -- one line in the existing single-file text renderer.
+                print(f"⚠️  {result_fields['hidden']['message']}")
             low = result_fields.get('severity_totals', {}).get('low', 0)
             if low:
                 # boundary-ok: print -- one count in the existing single-file text renderer.
@@ -418,6 +427,7 @@ def _format_detections_text(
     parse_error_reason: Optional[str] = None,
     coverage: Optional[dict] = None,
     coverage_selected: bool = False,
+    findings_hidden: bool = False,
 ) -> None:
     """Format detections as human-readable text.
 
@@ -457,6 +467,8 @@ def _format_detections_text(
         else:
             if rule_errors or scan_incomplete:
                 verdict = "⚠️  No findings in the checked population; scan incomplete"
+            elif findings_hidden:
+                verdict = "⚠️  No findings shown"
             elif disclosures:
                 verdict = "✅ No issues found (see the notes above)"
             else:
@@ -654,6 +666,7 @@ def run_pattern_detection(
         parse_error_at=_analyzer_error_position(analyzer) if source_degraded else None,
         parse_error_reason=structure.get('error'), max_snippet_chars=max_snippet_chars,
         total_available=total_available, disclosures=disclosures,
+        hidden=hidden_gate_warning(counts, severity_arg, policy),
         scan_incomplete=bool(scan_disclosures or unloaded), coverage=outcomes.report(len(rule_errors)),
         rule_load_failures=unloaded,
         coverage_selected=bool(select), severity_totals=counts, verdict=verdict,
