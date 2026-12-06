@@ -150,6 +150,7 @@ def resolve_directory(dir_path: str) -> Dict[str, Any]:
     aggregated: Dict[str, list] = {'functions': [], 'classes': [], 'imports': []}
     file_count = 0
     files: list = []
+    recovered: list = []
     hidden = HiddenTally()
 
     for file_path in find_analyzable_files(directory, on_hidden=hidden):
@@ -160,6 +161,8 @@ def resolve_directory(dir_path: str) -> Dict[str, Any]:
             files.append(rel_path.as_posix())
             analyzer = analyzer_class(str(file_path))
             structure = analyzer.get_structure()
+            if structure.get('_has_errors'):
+                recovered.append(rel_path.as_posix())  # syntax tree-sitter could not read (BACK-2680)
 
             # Extract structure (handle both nested and flat)
             struct = structure.get('structure', structure)
@@ -179,6 +182,9 @@ def resolve_directory(dir_path: str) -> Dict[str, Any]:
         # The files analyzed, directory-relative: a tuple, since every list-valued key is an element category.
         # Their text is compared for what no element shows (BACK-2854).
         'files': tuple(files),
+        # The files whose syntax tree-sitter recovered from, directory-relative: their elements are what
+        # survived, so the comparison discloses them and is incomplete (BACK-2680). A tuple, not a category.
+        'recovered_files': tuple(recovered),
         # What .gitignore/--exclude/REVEAL_IGNORE left out, by cause: a side they emptied compares as
         # empty, and the comparison says why (BACK-2848). A dict, so never an element category.
         'hidden_entries': dict(hidden),

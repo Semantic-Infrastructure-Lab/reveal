@@ -108,6 +108,7 @@ _SCHEMA_NOTES = [
     'reveal diff LEFT RIGHT (diff://LEFT:RIGHT): each side a path or a reveal URI that resolves to a comparable structure',
     'One element across both sides: reveal diff LEFT RIGHT/ELEMENT (diff://LEFT:RIGHT/ELEMENT); a name neither side has exits 2 listing the names both sides have',
     'A side that does not exist exits 2; diff takes one control, --exclude (a directory pair walks both sides)',
+    'A file whose syntax tree-sitter could only read through error recovery is named in a warning per side and exits 3: the elements that survived are still compared',
     'Automatically detects resource types and adapts comparison strategy',
     'Element-specific diffs extract and compare individual functions/classes',
     'Compares every element category the analyzer emits: functions, classes and imports, plus interfaces, structs, enums, types and the rest by element name (summary and diff gain one key per category either side has)',

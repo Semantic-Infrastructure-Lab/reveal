@@ -75,6 +75,7 @@ Read "Behavior changes" first. Every analysis noun is a subcommand whose options
 - A value outside a control's choices names them as a list (`view must be one of boundary, effects, flow, exits, got 'nope'`; it printed a Python tuple), and imports' sort/rank refusals name `--sort=-fan-in`. A parser error says `usage: reveal ...` and `reveal --help` on every transport: through MCP `reveal_run` it said `usage: - [options]`, under `python -m reveal` `__main__.py` (BACK-2828).
 - A missing JSON key says `Key not found: K` (it said `'Key not found: K'`) on every transport (BACK-2790).
 - `reveal diff` with a git side naming a ref or path that is not there exits 2 with `Cannot resolve ref: feature` or `Path not found in main: PATH`, as `reveal git FILE@REF` answers it; it exited 1 in 0.135.0 (3 since) with `Git error: 'feature'` or `Failed to resolve git:// adapter URI: ...` (BACK-2824).
+- `reveal diff` exits 3 and names the file in a `parse_recovered` warning (per side) when a compared file has syntax tree-sitter could not read; it exited 0 and said nothing, though `ast` over the same tree exited 3, so a broken file read as "no change". The elements that survived are still compared (BACK-2680).
 
 - Bare `reveal` (and MCP `reveal_run([])`) prints the `--agent-help` screen; it printed the whole `--discover` JSON, about 67 KB. A script that read that JSON uses `reveal help://adapters --format json` (BACK-2879).
 

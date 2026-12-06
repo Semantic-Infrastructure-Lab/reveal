@@ -335,6 +335,7 @@ def resolve_git_directory(git_ref: str, dir_path: str) -> Dict[str, Any]:
     aggregated: Dict[str, list] = {'functions': [], 'classes': [], 'imports': []}
     file_count = 0
     files: list = []
+    recovered: list = []
     skipped: Dict[str, str] = {}
 
     for file_path in file_paths:
@@ -357,6 +358,8 @@ def resolve_git_directory(git_ref: str, dir_path: str) -> Dict[str, Any]:
         if dir_path and dir_path != '.':
             rel_path = file_path[len(dir_path.rstrip('/')) + 1:]
         files.append(rel_path)
+        if struct and struct.get('_has_errors'):
+            recovered.append(rel_path)  # syntax tree-sitter could not read (BACK-2680)
         if not struct:
             continue
 
@@ -373,6 +376,7 @@ def resolve_git_directory(git_ref: str, dir_path: str) -> Dict[str, Any]:
         'file_count': file_count,
         # The files read, tree-relative; a tuple, not a category (resolution.resolve_directory, BACK-2854).
         'files': tuple(files),
+        'recovered_files': tuple(recovered),  # as resolution.resolve_directory
         # A dict, not a list: every list-valued key is an element category to compare.
         # A file skipped on one side reads as added/removed on the other (BACK-1854).
         **({'skipped_files': skipped} if skipped else {}),

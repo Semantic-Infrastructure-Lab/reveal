@@ -14,8 +14,9 @@ from .help import PARAM_SPECS, RESOURCE_SPEC, get_schema as _get_schema, get_hel
 from ..base import ResourceAdapter, register_adapter, register_renderer
 from .renderer import DiffRenderer
 from ...utils.query_binding import bound_constructor_params
-from ...utils.results import (AnalysisCompleteness, FailureCause, ResultBuilder,
+from ...utils.results import (AnalysisCompleteness, FailureCause, ResultBuilder, PARSE_RECOVERED,
                               result_execution_facts)
+from ..ast.analysis import recovered_files_warning
 
 
 @register_adapter('diff')
@@ -109,8 +110,14 @@ class DiffAdapter(ResourceAdapter):
         errors = result.get('meta', {}).get('errors', []) if isinstance(result, dict) else []
         cause = (FailureCause.INVALID_REQUEST if any(e.get('code') == 'invalid_request' for e in errors)
                  else FailureCause.ANALYSIS)
-        return result_execution_facts(result, completeness=AnalysisCompleteness.COMPLETE,
-                                      failure_cause=cause)
+        # A file tree-sitter read only through recovery is lost evidence (D6, BACK-2680). A git directory side's
+        # ``analysis_failed`` stays disclosure-only: it reads a binary blob (.xlsx) as text and skips it, so
+        # counting it would exit 3 on any repository holding a workbook, where ``ast`` over the tree exits 0.
+        warnings = result.get('meta', {}).get('warnings') if isinstance(result, dict) else None
+        lost = any(isinstance(w, dict) and w.get('type') == PARSE_RECOVERED for w in warnings or ())
+        return result_execution_facts(
+            result, completeness=AnalysisCompleteness.INCOMPLETE if lost else AnalysisCompleteness.COMPLETE,
+            failure_cause=cause)
 
     def __init__(self, resource: str = '', query: Optional[str] = None, *,
                  params: Optional[Dict[str, Any]] = None):
@@ -228,6 +235,7 @@ class DiffAdapter(ResourceAdapter):
             contract_version=CONTRACT_VERSION,
             warnings=(self._uncompared_warnings(diff_result, left_struct, right_struct)
                       + self._skipped_warnings(left_struct, right_struct)
+                      + self._recovered_warnings(left_struct, right_struct)
                       + self._hidden_warnings(left_struct, right_struct)) or None,
             data={
                 'left': extract_metadata(left_struct, self.left_uri),
@@ -321,6 +329,23 @@ class DiffAdapter(ResourceAdapter):
                             f"their elements are missing from the {side} side, so the diff may show "
                             f"them as added or removed: {shown}"),
             })
+        return warnings
+
+    def _recovered_warnings(self, left_struct: Dict[str, Any], right_struct: Dict[str, Any]) -> list:
+        """Files whose syntax tree-sitter recovered from: their elements are what survived, so a file broken on one
+        side only reads as added or removed, and one broken on both sides compares as "no change" (BACK-2680,
+        COMMAND_MODEL 'Degraded input'). A file side is the one file; a directory side names its files."""
+        warnings = []
+        for side, uri, struct in (('left', self.left_uri, left_struct),
+                                  ('right', self.right_uri, right_struct)):
+            if is_directory_side(struct):
+                paths = struct.get('recovered_files') or ()
+            else:
+                paths = (uri,) if struct.get('_has_errors') else ()
+            warning = recovered_files_warning(paths)
+            if warning:
+                warnings.append({**warning, 'field': side,
+                                 'message': f"{side} side {uri}: {warning['message']}"})
         return warnings
 
     def get_element(self, element_name: str, **kwargs) -> Optional[Dict[str, Any]]:
