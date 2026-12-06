@@ -1487,9 +1487,13 @@ def _entry_messages(entries: Any) -> str:
 
 
 def _public_answer_diagnostic(adapter, result: dict, facts) -> Optional[str]:
-    """A qualified owner may provide an authored diagnostic for usage failure."""
-    from ...utils.results import FailureCause
-    if facts is None or FailureCause.INVALID_REQUEST not in facts.failures:
+    """A qualified owner may provide an authored diagnostic for a usage failure, or for an answer that fails
+    (``execution_failed``, BACK-2878). Only a usage failure's sentence also becomes the answer's ``error``."""
+    from ...utils.results import FailureCause, execution_failed
+    if facts is None or not isinstance(result, dict):
+        return None
+    invalid = FailureCause.INVALID_REQUEST in facts.failures
+    if not (invalid or execution_failed(facts)):
         return None
     if not callable(getattr(type(adapter), 'public_diagnostic', None)):
         return None
@@ -1498,7 +1502,8 @@ def _public_answer_diagnostic(adapter, result: dict, facts) -> Optional[str]:
         return None
     if not isinstance(diagnostic, str):
         raise TypeError('Public answer diagnostic must be a string or None')
-    result['error'] = diagnostic
+    if invalid:
+        result['error'] = diagnostic
     return diagnostic
 
 

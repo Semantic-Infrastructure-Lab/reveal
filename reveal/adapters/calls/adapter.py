@@ -38,7 +38,7 @@ from ...utils.query_parser import (WALK_DEPTH, CliBinding, LegacySpelling, Param
                                    param_schema, peek_query_items, legacy_slices)
 from ...utils.path_utils import to_posix, named_path_candidates, to_relative_display
 from ...errors import RequestValidationError
-from ...utils.results import LOST_EVIDENCE, ResultBuilder, note_truncation
+from ...utils.results import LOST_EVIDENCE, ResultBuilder, analysis_failure_text, note_truncation
 
 
 def _name_value(name: str):
@@ -529,6 +529,20 @@ def _calls_absence_message(result: Dict[str, Any]) -> str:
     return f"Function '{result.get('target', result.get('root'))}' not found in {result['path']}"
 
 
+def _unestablished_text(result: Any) -> Optional[str]:
+    """reveal's sentence for an answer that found nothing while evidence is missing, so it establishes nothing
+    (BACK-2878): it quotes the lost-evidence warnings, which reveal writes. None for any other answer, and where an
+    ``analysis_failed`` warning already gives the shared text (``analysis_failure_text``)."""
+    if (_calls_proof_error(result) or not _calls_missing_evidence(result) or _calls_observations(result)
+            or analysis_failure_text(result)):
+        return None
+    lost = [w['message'] for w in (result.get('meta') or {}).get('warnings', [])
+            if w.get('type') in LOST_EVIDENCE and w.get('message')]
+    if not lost:
+        return None
+    return 'nothing was found, but the analysis is incomplete, so that is not established: ' + '; '.join(lost)
+
+
 def _calls_proof_error(result: Any) -> Optional[str]:
     if not isinstance(result, dict):
         return 'Calls required answer must be an object'
@@ -722,7 +736,7 @@ class CallsAdapter(ResourceAdapter):
     def public_diagnostic(result: Dict[str, Any]) -> Optional[str]:
         if _calls_usage_rejection(result) or _calls_absent(result):
             return str(result['error'])
-        return None
+        return _unestablished_text(result)
 
     @staticmethod
     def execution_facts(result: Any):

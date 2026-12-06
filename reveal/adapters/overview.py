@@ -464,6 +464,9 @@ def _distinct_owner_warnings(meta: Optional[RevealMeta]) -> Optional[RevealMeta]
     return meta
 
 
+_GIT_REQUIRED = 'overview --against requires pygit2\nInstall with: pip install "reveal-cli[git]"'
+
+
 @register_adapter('overview')
 @register_renderer(OverviewRenderer)
 class OverviewAdapter(ResourceAdapter):
@@ -540,6 +543,18 @@ class OverviewAdapter(ResourceAdapter):
         return None
 
     @staticmethod
+    def public_diagnostic(result):
+        """A comparison that fails says why in reveal's words on every host (BACK-2878): a ref or repository that is
+        not there, a missing git extra, or the snapshot evidence it lacks."""
+        if result.get('type') != 'overview_diff':
+            return None
+        error = result.get('error')
+        errors = (result.get('meta') or {}).get('errors') or []
+        authored = (error == _GIT_REQUIRED or isinstance(result.get('analysis'), dict)
+                    or bool(errors) and all(e.get('code') == 'invalid_request' for e in errors))
+        return error if error and authored else None
+
+    @staticmethod
     def execution_facts(result):
         if result.get('type') == 'overview_diff':
             from ..diff.architecture_diff import comparison_execution_facts
@@ -564,6 +579,10 @@ class OverviewAdapter(ResourceAdapter):
         try:
             repo = _open_repo(path)
             _resolve_commit(repo, against)
+        except ImportError:
+            return ResultBuilder.create(
+                'overview_diff', as_spelled(path, path), contract_version=CONTRACT_VERSION,
+                errors=[{'code': 'E_ARCHITECTURE_ANALYSIS', 'message': _GIT_REQUIRED}], error=_GIT_REQUIRED)
         except ValueError as exc:
             return ResultBuilder.create(
                 'overview_diff', as_spelled(path, path), contract_version=CONTRACT_VERSION,
