@@ -110,13 +110,14 @@ def test_healthy_empty_directory_is_complete_exit_0(tmp_path, spelling):
     assert run(*args, '--format', 'json').returncode == 0
 
 
-def test_malformed_and_negative_budgets_keep_their_historical_meaning(tmp_path):
+def test_malformed_and_negative_budgets_are_refused(tmp_path):
+    # BACK-2882: 'abc' answered with the default budget and -5 selected nothing, both exit 0
     root = tmp_path / 'p'
     project(root)
-    bad = json.loads(run('pack', str(root), '--budget', 'abc', '--format', 'json').stdout)
-    assert bad['meta']['budget_tokens'] == 2000
-    negative = json.loads(run('pack', str(root), '--budget=-5', '--format', 'json').stdout)
-    assert negative['meta']['budget_tokens'] == -5 and negative['meta']['selected'] == 0
+    for value in ('abc', '-5'):
+        refused = run('pack', str(root), f'--budget={value}', '--format', 'json')
+        assert refused.returncode == 2, refused.stdout
+        assert 'budget must be a whole number' in refused.stdout + refused.stderr
 
 
 def test_command_and_uri_json_are_equal(tmp_path):

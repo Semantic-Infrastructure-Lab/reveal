@@ -54,16 +54,11 @@ class TestParseBudget(unittest.TestCase):
     def test_line_budget_small(self):
         self.assertEqual(_parse_budget("10-lines"), (None, 10))
 
-    def test_invalid_budget_falls_back_to_default(self):
-        # Non-numeric string → default 2000 tokens
-        self.assertEqual(_parse_budget("abc"), (2000, None))
-
-    def test_invalid_line_budget_falls_back(self):
-        # "abc-lines" is invalid; the -lines suffix is stripped but int() fails
-        # → falls through to the token parse, which also fails → default
-        tokens, lines = _parse_budget("abc-lines")
-        self.assertEqual(tokens, 2000)
-        self.assertIsNone(lines)
+    def test_invalid_budget_is_refused(self):
+        # BACK-2882: it answered with the default 2000-token budget
+        for text in ("abc", "abc-lines", "-5", ""):
+            with self.assertRaisesRegex(ValueError, "budget must be a whole number"):
+                _parse_budget(text)
 
     def test_zero_budget(self):
         self.assertEqual(_parse_budget("0"), (0, None))

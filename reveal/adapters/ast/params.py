@@ -6,7 +6,7 @@ from typing import Tuple
 from ...errors import RequestValidationError
 from ...utils.query_binding import boolean_value, string_value
 from ...utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, QueryParams, legacy_slices, where_param,
-                                   whole_number)
+                                   whole_number, required_value)
 from ...utils.query_control import declared_result_control as result_control
 from .queries import ALL_OP, format_query, parse_query, validate_filter_values, _condition
 
@@ -48,7 +48,7 @@ BUILTINS = ParamSpec('builtins', 'boolean', 'Include builtin calls in each eleme
                      boolean_value, cli=CliBinding(('--builtins',), action='store_true'), answers=_LISTING)
 # Names a variable: one with no occurrence in the analyzed Python files is a target that matches nothing (plan rule 9).
 REVEAL_TYPE = ParamSpec('reveal-type', 'string', 'Type evidence for a variable (Python only)',
-                        None, string_value, aliases=('reveal_type',), uri_codec='raw', role='operation', names='symbol',
+                        None, required_value('reveal-type', '--reveal-type NAME', string_value), aliases=('reveal_type',), uri_codec='raw', role='operation', names='symbol',
                         cli=CliBinding(('--reveal-type',), dest='reveal_type'))
 SORT = ParamSpec('sort', 'string', 'Sort field; prefix - for descending', None, string_value,
                  cli=CliBinding(('--sort',)), answers=_LISTING)

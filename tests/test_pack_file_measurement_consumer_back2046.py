@@ -115,7 +115,7 @@ def test_token_pack_unknown_lines_remain_explicit_through_public_views(project, 
         assert 'None lines' not in response.stdout and ('unavailable' in response.stdout.lower() or 'unknown' in response.stdout.lower())
 
 
-@pytest.mark.parametrize('budget', ['1-lines', '0-lines', '-1-lines'])
+@pytest.mark.parametrize('budget', ['1-lines', '0-lines'])
 def test_line_budget_excludes_unknown_cost_and_preserves_known_selected_total(project, observed, budget):
     root, bad, healthy = project
     observed['read_denied'] = {bad}
@@ -202,7 +202,7 @@ def test_specialized_default_keeps_healthy_content_and_unknown_lines_visible(pro
     assert 'None lines' not in text and 'unreadable:' not in text
 
 
-@pytest.mark.parametrize('budget,expected', [('0', 1), ('0-lines', 2), ('-1', 0)])
+@pytest.mark.parametrize('budget,expected', [('0', 1), ('0-lines', 2)])
 def test_real_zero_cost_and_no_final_newline_stay_clean(tmp_path, observed, budget, expected):
     root = tmp_path / 'zero'
     write(root / 'empty.py', '')

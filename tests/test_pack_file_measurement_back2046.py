@@ -107,12 +107,12 @@ def test_actual_candidate_stat_loss_preserves_siblings_or_marks_unavailable(meas
         assert 'observed' in text.lower()
 
 
-@pytest.mark.parametrize('mode', ['tokens', 'line1', 'line0', 'line_negative', 'all_line', 'token_skip'])
+@pytest.mark.parametrize('mode', ['tokens', 'line1', 'line0', 'all_line', 'token_skip'])
 def test_actual_unknown_line_cost_never_fits_as_zero_or_becomes_exact_subtotal(measured, mode):
     root, core, healthy, state = measured
     state['read'] = {core, healthy} if mode == 'all_line' else {core}
     budget = dict(tokens='1000', line1='1-lines', line0='0-lines',
-                  line_negative='-1-lines', all_line='1-lines', token_skip='2')[mode]
+                  all_line='1-lines', token_skip='2')[mode]
     result = native(root, f'budget={budget}&content=true')
     assert state['events'] and all(op == 'line_count' for op, _ in state['events'])
     raw = next(row for row in state['raw'] if row['relative'] == 'core.py')

@@ -7,6 +7,7 @@ execution path.
 
 import io
 import logging
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -36,8 +37,8 @@ from ..utils.path_utils import (
     failure_records,
 )
 from ..utils.query_binding import bound_constructor_params, boolean_value, verbose_legacy
-from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ResourceSpec, exclude_param, legacy_slices, param_schema,
-                                  split_exclude_param)
+from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec, exclude_param,
+                                  legacy_slices, param_schema, required_value, split_exclude_param)
 from ..utils.results import LOST_EVIDENCE, PARSE_RECOVERED, AnalysisCompleteness, ResultBuilder, result_execution_facts
 from reveal.utils.lines import split_lines
 
@@ -386,16 +387,12 @@ def _collect_file_contents(selected: List[Dict[str, Any]],
 
 
 def _parse_budget(budget_str: str) -> Tuple[Optional[int], Optional[int]]:
-    """Parse budget string into (tokens, lines)."""
-    if budget_str.endswith('-lines'):
-        try:
-            return None, int(budget_str[:-6])
-        except ValueError:
-            pass
-    try:
-        return int(budget_str), None
-    except ValueError:
-        return 2000, None
+    """Parse budget string into (tokens, lines); anything else is a ``ParamValueError``, never the default budget."""
+    match = re.fullmatch(r'\s*(\d+)(-lines|-tokens)?\s*', budget_str)
+    if match is None:
+        raise ParamValueError(f'budget must be a whole number of tokens or lines (2000, 500-lines), got {budget_str!r}')
+    count = int(match.group(1))
+    return (None, count) if match.group(2) == '-lines' else (count, None)
 
 
 def _record_hidden_warning(hidden: HiddenTally, candidates: int, meta: Dict[str, Any]) -> None:
@@ -881,12 +878,10 @@ def _count_lines(path: Path, *, on_error: Optional[Callable[[OSError], None]] = 
 
 
 def _budget_text(value: Any) -> str:
-    """Keep the raw budget spelling; a bare 0/1 may arrive as a bool (BACK-1180)."""
-    return str(int(value)) if isinstance(value, bool) else str(value)
-
-
-def _optional_text(value: Any) -> Optional[str]:
-    return str(value) or None
+    """Keep the raw budget spelling, validated; a bare 0/1 may arrive as a bool (BACK-1180)."""
+    text = str(int(value)) if isinstance(value, bool) else str(value)
+    _parse_budget(text)
+    return text
 
 
 def _legacy_flag(value: Any) -> bool:
@@ -898,11 +893,11 @@ _BUDGET = ParamSpec('budget', 'string', 'Token or line budget (e.g. 2000, 500-li
                     _budget_text, ('--budget 4000', '--budget 500-lines'), role='analysis',
                     cli=CliBinding(('--budget',), metavar='N[=tokens|-lines]'))
 _FOCUS = ParamSpec('focus', 'string', 'Emphasize files matching this name pattern', None,
-                   _optional_text, ('--focus auth',), role='analysis', uri_codec='percent',
+                   required_value('focus', '--focus auth'), ('--focus auth',), role='analysis', uri_codec='percent',
                    cli=CliBinding(('--focus',), metavar='TOPIC'))
 # A git ref, so --against as on the other ref comparisons; --since, a time window everywhere else, notes it (BACK-2871).
 _AGAINST = ParamSpec('against', 'string', 'Git ref to diff against; changed files rank first, one the budget drops is named in a warning',
-                     None, _optional_text, ('--against main',), role='analysis', uri_codec='percent',
+                     None, required_value('against', '--against main'), ('--against main',), role='analysis', uri_codec='percent',
                      legacy=(LegacySpelling('since', flag='--since'),),
                      cli=CliBinding(('--against',), metavar='REF'))
 _CONTENT = ParamSpec('content', 'boolean', 'Include tiered file content (full/structure/name_only)',

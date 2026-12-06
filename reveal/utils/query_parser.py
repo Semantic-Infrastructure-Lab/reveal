@@ -296,6 +296,17 @@ class ParamValueError(ValueError):
     """
 
 
+def required_value(name: str, example: str, convert: Callable[[Any], Any] = str) -> Callable[[Any], str]:
+    """*convert*, refusing a blank value: ``--against "$REF"`` with REF unset answered as if the control were not
+    given (BACK-2882)."""
+    def required(value: Any) -> str:
+        text = convert(value)
+        if not str(text).strip():
+            raise ParamValueError(f'{name} needs a value: {example}')
+        return text
+    return required
+
+
 def nonempty_scalar(value: Any) -> str:
     """A name-valued parameter: a string with a non-blank character and no NUL, never coerced
     (``123`` and ``true`` stay strings)."""

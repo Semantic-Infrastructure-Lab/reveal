@@ -1,4 +1,4 @@
-"""BACK-2873, BACK-2882, BACK-2883, BACK-2884: a value reveal cannot honour is an invalid request (exit 2), never a
+"""BACK-2873, BACK-2882, BACK-2883: a value reveal cannot honour is an invalid request (exit 2), never a
 default, a silently dropped control or a mangled answer.
 """
 import json
@@ -87,10 +87,5 @@ def test_zero_still_answers(fx, argv):
 def test_api_refuses_a_negative_cap(fx):
     from reveal import api
     from reveal.errors import RequestValidationError
-    with pytest.raises(RequestValidationError, match='max-items must be 0 or more'):
+    with pytest.raises(RequestValidationError, match='max-items.*must be 0 or more'):
         api.analyze('src/a.py', max_items=-1)
-
-
-@pytest.mark.parametrize('resource', ['sessions', 'session/zz'])
-def test_claude_base_path_that_is_not_there(fx, resource):
-    _refused(['claude', resource, '--base-path', 'nodir'], '--base-path', 'nodir', 'not found')

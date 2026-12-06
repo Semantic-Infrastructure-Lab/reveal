@@ -3,7 +3,7 @@ import shlex
 from typing import Any, Tuple
 
 from ...utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, QueryParams, peek_query_items,
-                                   legacy_slices)
+                                   legacy_slices, required_value)
 from ...utils.query_binding import boolean_value
 from ...utils.query import parse_query_filters
 from ...utils.query_control import declared_result_control as result_control
@@ -55,7 +55,7 @@ FIELD = ParamSpec('field', 'string', 'Frontmatter field counted by the aggregate
                   cli=CliBinding(('--field',)), answers=(_AGGREGATE,))
 # A backlinks target selects its own answer (COMMAND_MODEL "One answer per request"): beside a view it is two answers.
 BACKLINKS = ParamSpec('backlinks', 'string', 'Reverse link target, relative to the scanned directory',
-                      None, str, role='operation', cli=CliBinding(('--backlinks',)), uri_codec='percent')
+                      None, required_value('backlinks', '--backlinks guide.md'), role='operation', cli=CliBinding(('--backlinks',)), uri_codec='percent')
 LINT_FIELDS = ParamSpec('lint-fields', 'array', 'Required frontmatter fields for the lint view', None, fields,
                         aliases=('lint_fields',), cli=CliBinding(('--lint-fields',)), answers=(_LINT,))
 FIELDS = ParamSpec('columns', 'array', 'Additional frontmatter fields displayed as listing columns', None, fields,
