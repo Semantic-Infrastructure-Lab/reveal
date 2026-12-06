@@ -73,6 +73,8 @@ Read "Behavior changes" first. Every analysis noun is a subcommand whose options
 - A missing JSON key says `Key not found: K` (it said `'Key not found: K'`) on every transport (BACK-2790).
 - `reveal diff` with a git side naming a ref or path that is not there exits 2 with `Cannot resolve ref: feature` or `Path not found in main: PATH`, as `reveal git FILE@REF` answers it; it exited 1 in 0.135.0 (3 since) with `Git error: 'feature'` or `Failed to resolve git:// adapter URI: ...` (BACK-2824).
 
+- Bare `reveal` (and MCP `reveal_run([])`) prints the `--agent-help` screen; it printed the whole `--discover` JSON, about 67 KB. A script that read that JSON uses `reveal help://adapters --format json` (BACK-2879).
+
 #### Python API
 
 - `api.analyze(PATH, **flags)` returns what `reveal PATH --format json` prints (directories too; it raised `ValueError`), and `api.element(PATH, NAME, **flags)` what `reveal PATH NAME` prints; both raise as `api.query(NOUN, ...)` does (a miss `ElementNotFoundError`; it returned `None`). `api.query(URI)` runs the noun's request checks, matches the CLI on `verbose=True`, echoes `source` as spelled, answers `env://NAME`, `help://TOPIC` and `diff://L:R/ELEMENT` (diff notes in `meta.warnings`) (BACK-2325, BACK-2768, BACK-2627, BACK-2622, BACK-2720, BACK-2716, BACK-2626, BACK-2764).
@@ -91,6 +93,9 @@ Read "Behavior changes" first. Every analysis noun is a subcommand whose options
 
 ### Fixed
 
+- MCP no longer answers "Internal error executing tool" when `calls` found nothing and a file did not fully parse, or when `overview --against` names a missing ref or cannot compare: the error says why, in JSON mode as the CLI's document. `api.query` raises with the same sentence for `calls` (BACK-2878).
+- `reveal check` names findings that meet `--fail-on` but are hidden by `--severity`: `--severity critical` over a high finding printed "No issues found" and exited 1. Text says `No findings shown` with the count, JSON adds a `findings_hidden` warning; exit codes are unchanged (BACK-2880).
+- `reveal overview --against` without the git extra says to run `pip install "reveal-cli[git]"` instead of `No module named 'pygit2'` (BACK-2881).
 - `reveal-mcp` says a package is not installed only when `mcp` or `pydantic` is absent, and names which; any other import failure (a shadowed or broken dependency) shows its own error instead of telling you to reinstall (BACK-2868).
 - `reveal surface` marks a Python env read whose key is not a literal: `os.getenv(key)` reads `key  m.py:6  [computed key: variable name unknown]` (JSON `computed_key: true`); it listed `key` as it lists a variable of that name (BACK-2858).
 - A `reveal pack` that computed no graph signal says so in its text (`Ranked by file name and recency only; --architecture ranks by import fan-in, --focus PATTERN by graph relevance`) instead of pointing at a JSON field (BACK-2859).
