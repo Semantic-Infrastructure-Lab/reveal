@@ -4,6 +4,7 @@ import stat
 from pathlib import Path
 from typing import Any, Callable, Dict, Mapping
 
+from ...errors import RequestValidationError
 from ...utils.results import note_warning
 from .discovery import Failures
 
@@ -42,6 +43,12 @@ def collect_session_entries(base: Path, collect: Callable[[Path], SessionEntries
                 continue
             if is_directory:
                 entries.merge(collect(directory))
+    except FileNotFoundError:
+        # Absence is the request's fault (no Claude Code data here, or a wrong --base-path), not a
+        # failed scan: a store that exists but cannot be read keeps its exit 3 below (BACK-2884).
+        raise RequestValidationError(
+            f'No Claude Code session data: {to_posix(base)} does not exist. '
+            'Use --base-path to point at a .claude/projects directory.') from None
     except OSError as exc:
         entries.discovery_failures.append((base, exc))
     return entries
