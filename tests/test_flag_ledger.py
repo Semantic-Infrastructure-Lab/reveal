@@ -539,8 +539,18 @@ def _satisfied(harness, scheme, dest):
     """--all on a declared noun's answer with no cap is satisfied (the answer is every row): it answers quietly
     (Scott 2026-11-18, BACK-2656), judged by the one rule the CLI applies, never listed by hand."""
     from reveal.adapters.base import get_adapter_class
+    from reveal.cli.invocation import RETIREMENTS
     from reveal.cli.routing.flag_specs import FLAG_SPECS, declared_flag_fragment, lifts_no_cap
-    spec = next(flag for flag in FLAG_SPECS if flag.dest == dest)
+    retired = RETIREMENTS.get(f'flag:{scheme}.{PROBES[dest][0]}')
+    if retired is not None:
+        # A retired, inert flag (BACK-2673): its note is raised from the typed command line, which this harness's
+        # direct router call has none of, so the real command line says it (BACK-2780).
+        from conftest import _run_reveal_in
+        run = _run_reveal_in(harness.root, harness_module.FIXTURE_URIS[scheme], PROBES[dest][0])
+        return retired.text in run.stderr
+    spec = next((flag for flag in FLAG_SPECS if flag.dest == dest), None)
+    if spec is None:
+        return False
     if not spec.answer_cap:
         return False
     uri = PROBE_URIS.get((scheme, dest)) or {'calls': 'calls://proj?rank=callers', 'patches': 'patches://proj'}.get(
