@@ -266,4 +266,5 @@ def test_new_effects_reject_pathless_discovery_and_stdin(project):
 
 def test_new_effects_are_not_a_subcommand_analysis(project):
     result = _run_reveal_direct('check', str(project), '--effects', '--format', 'json')
-    assert result.returncode == 2 and result.stdout == '' and '--effects' in result.stderr
+    assert result.returncode == 2 and '--effects' in result.stderr
+    assert '--effects' in json.loads(result.stdout)['error']  # the invalid-request document (BACK-2808)

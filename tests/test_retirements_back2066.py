@@ -663,11 +663,12 @@ _NO_REFUSAL_DOCUMENT = {'flag:--format=typed',
 
 
 def _undeclared_commands_own_spelling(key, argv):
-    """A spelling read by a command that is not declared (``check``'s flags, ``health``'s target): such a command
-    answers no refusal with the invalid-request document (its usage errors print text only), so its retirements have
-    none to answer with either (BACK-2627 R3); its own row (``subcommand:check``) refuses before it runs and has one."""
+    """A spelling read by a command that is not declared and prints its usage errors as text only: its retirements have
+    no document to answer with either (BACK-2627 R3); its own row refuses before it runs and has one. ``check`` and
+    ``health`` answer theirs with the document (BACK-2808)."""
     command = invocation.COMMANDS.get(argv[0])
-    return command is not None and not command.declared_adapter and key != f'subcommand:{argv[0]}'
+    return (command is not None and not command.declared_adapter and argv[0] not in ('check', 'health')
+            and key != f'subcommand:{argv[0]}')
 
 
 def test_declared_alias_flag_notes_the_spelling_used(monkeypatch, source):

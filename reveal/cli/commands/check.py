@@ -15,7 +15,7 @@ import argparse
 import textwrap
 from pathlib import Path
 from argparse import Namespace
-from ..argparsing import RevealArgumentParser
+from ..routing.declared import CommandUsageParser
 from ..global_flags import (add_exclude_argument, add_gitignore_arguments, add_switch_argument, nonnegative_count,
                             rule_patterns, severity_level)
 from ...rules.base import category_legend
@@ -32,7 +32,7 @@ def create_check_parser() -> argparse.ArgumentParser:
     from reveal.cli.parser import _build_global_options_parser
     from reveal.cli.invocation import exit_codes_text
     global_opts = _build_global_options_parser()
-    parser = RevealArgumentParser(
+    parser = CommandUsageParser(
         prog='reveal check',
         parents=[global_opts],
         description=(
@@ -216,6 +216,24 @@ def _require_single_file_sinks(args) -> None:
         exit_on_sink_error(error)
 
 
+def _answer_retired_flags(args: Namespace) -> bool:
+    """Say each retired flag's note; True when the flag was the whole request (``--rules``, ``--explain``)."""
+    if getattr(args, 'config', None):  # never read (BACK-2885)
+        retirement_note('flag:check.--config')
+    if getattr(args, 'rules', False):
+        retirement_note('flag:check.--rules')
+        from reveal.cli.handlers import handle_rules_list
+        from reveal.version import __version__
+        handle_rules_list(__version__, getattr(args, 'all', False), args.format)
+        return True
+    if getattr(args, 'explain', None):
+        retirement_note('flag:check.--explain')
+        from reveal.cli.handlers import handle_explain_rule
+        handle_explain_rule(args.explain)
+        return True
+    return False
+
+
 def run_check(args: Namespace) -> None:
     """Run check mode — canonical implementation.
 
@@ -226,21 +244,7 @@ def run_check(args: Namespace) -> None:
     from reveal.utils import check_for_updates
     check_for_updates()
 
-    if getattr(args, 'config', None):
-        retirement_note('flag:check.--config')
-
-    # Introspection flags exit early
-    if getattr(args, 'rules', False):
-        retirement_note('flag:check.--rules')
-        from reveal.cli.handlers import handle_rules_list
-        from reveal.version import __version__
-        handle_rules_list(__version__, getattr(args, 'all', False), args.format)
-        return
-
-    if getattr(args, 'explain', None):
-        retirement_note('flag:check.--explain')
-        from reveal.cli.handlers import handle_explain_rule
-        handle_explain_rule(args.explain)
+    if _answer_retired_flags(args):  # introspection flags exit early
         return
 
     # Resolve --profile into select/ignore before running checks

@@ -405,8 +405,10 @@ def _prepare(invocation: Invocation) -> Tuple[Namespace, Callable[[], None], Opt
     _apply_output_sinks(sub_parser, sub_args, invocation)
     _require_subcommand_format(name, sub_args, formats)
     # BACK-1539: the flag ledger and the REVEAL_IGNORE/--exclude walk scope, once for all.
+    from .cli.routing.declared import run_answering_command_refusals
     from .cli.routing.subcommand import dispatch_subcommand
-    return sub_args, lambda: dispatch_subcommand(name, sub_parser, runner, sub_args), name
+    return sub_args, lambda: run_answering_command_refusals(
+        sub_parser, sub_args, lambda: dispatch_subcommand(name, sub_parser, runner, sub_args)), name
 
 
 def _parse_answering_retired(parser: Any, argv: Sequence[str], parse: Callable[[], Any]) -> Any:

@@ -181,6 +181,27 @@ class JsonUsageParser(RevealArgumentParser):
         return ' ' not in word
 
 
+class CommandUsageParser(JsonUsageParser):
+    """The parser of a command that is no declared noun (``check``, ``health``): in JSON mode its usage errors are the
+    invalid-request document of the command's own result type (BACK-2808); in text mode argparse's error stands. The
+    command is the last word of ``prog`` (``reveal check``)."""
+
+    def error(self, message: str):
+        self.stop_tolerant_reread(message)
+        self.raise_if_asked(message)
+        self.answer_in_json(message)
+        super().error(message)
+
+    def invalid_request(self, message: str, args, error: Optional[BaseException] = None):
+        target = getattr(args, 'path', None) or getattr(args, 'targets', None) or '.'
+        if not isinstance(target, str):
+            target = ' '.join(target)
+        command = self.prog.split()[-1]
+        cause = _resource_failure_cause(error) if isinstance(error, ConfigLoadError) else None
+        return _invalid_answer(None, command, to_posix(target), message, args, cause, result_type=command,
+                               default_fail_on='none', error=error, label=self.prog)
+
+
 class _DeclaredParser(JsonUsageParser):
     """A noun's parser: an unknown flag gets rule 3's teaching (the supported controls and fields, exit 2), the
     same message the URI gives, not argparse's bare usage error (COMMAND_MODEL "Unsupported controls"); in JSON
@@ -345,6 +366,25 @@ def _path_read_answer(target: str, args) -> str:
     if element:
         return 'code_element'
     return 'directory_tree' if os.path.isdir(target) else 'file_structure'
+
+
+def run_answering_command_refusals(parser, args, run: Callable[[], None]) -> None:
+    """*run* a command; what it refuses while running is answered in JSON with its parser's document (BACK-2808): a
+    spelling at the error stage (``check --rules``, ``health`` on a code path), and a configuration it cannot use (exit
+    2) or load (exit 3). Text mode, and other parsers' commands, keep the error as raised."""
+    from ...errors import ConfigValidationError
+    try:
+        run()
+    except RetiredSpellingError as exc:
+        if not isinstance(parser, CommandUsageParser):
+            raise
+        answer_retired_spelling(exc, args, lambda text: parser.invalid_request(text, args))
+    except (ConfigValidationError, ConfigLoadError) as exc:
+        if not isinstance(parser, CommandUsageParser) or getattr(args, 'format', None) != 'json':
+            raise
+        print(f'error: {exc}', file=sys.stderr)  # boundary-ok: print -- the line run_contained prints for it
+        parser.invalid_request(str(exc), args, error=exc).emit(announce_error=False)
+        sys.exit(3 if isinstance(exc, ConfigLoadError) else 2)  # emit exits first; the same code if it did not
 
 
 def answer_retired_spelling(error: RetiredSpellingError, args, refusal: Callable[[str], Any],
