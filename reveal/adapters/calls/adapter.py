@@ -264,7 +264,7 @@ _HELP: Dict[str, Any] = {
         'two exit 2 and name both, and so does the path:name shorthand with an explicit mode. '
         'A malformed value (depth=abc, top=-1, rank=other, detail=yes: detail is normal or full), callers=FILE:NAME '
         'or detail outside callees exits 2 naming the parameter; names are never coerced (callers=123 is the name 123).',
-        '?modules is retired (BACK-1054): it answers from reveal imports <path> --importers --scope path, one edge per '
+        '?modules is retired: it answers from reveal imports <path> --importers --scope path, one edge per '
         'import that resolves under the path (an import used without a call counts too; no call_count), and '
         '&external counts importers from the whole project root (scope=root). A file tree-sitter read only '
         'through error recovery is named in a parse_recovered warning and exits 3, as on every noun.',
@@ -483,7 +483,7 @@ _SCHEMA: Dict[str, Any] = {
         'A call-source language with no recall snapshot in scope: no meta.confidence, W-CALLS-10 names it (languages). '
         'No source file counted in scope: no meta.confidence, W-CALLS-12. '
         '?uncalled (retired, D8): no meta.confidence in any language; over JS/TS/TSX, Java or PHP W-CALLS-11 names the language and the measured precision.',
-        '?modules is retired (BACK-1054): it answers from reveal imports <path> --importers --scope path, one edge per '
+        '?modules is retired: it answers from reveal imports <path> --importers --scope path, one edge per '
         'import that resolves under the path (an import used without a call counts too; no call_count), and '
         '&external counts importers from the whole project root (scope=root). A file tree-sitter read only '
         'through error recovery is named in a parse_recovered warning and exits 3, as on every noun.',

@@ -60,7 +60,7 @@ reveal --agent-help           # The first screen (~1,700 tokens); reveal help://
 **Audience:** AI agents (Claude Code, Copilot, Cursor, etc.)
 
 **Content:** one screen of at most 150 lines, generated at runtime from the command registry
-(`reveal/cli/help_screen.py`, BACK-1055): the command model, the path reads, one line per live
+(`reveal/cli/help_screen.py`): the command model, the path reads, one line per live
 subcommand (its `COMMANDS` entry's `role`, `rung`, `starter` and summary, grouped by ladder rung and role),
 "How options work" and the exit codes. A new subcommand reaches it by declaring those fields; the
 starters run in the executable-docs fixture. `help://agent/full` is the hand-written reference

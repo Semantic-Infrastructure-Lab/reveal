@@ -649,7 +649,7 @@ class TraceAdapter(ResourceAdapter):
                 {'uri': 'trace://src?from=main', 'description': 'Trace from main()', 'output_type': 'trace', 'task': 'debugging'},
             ],
             'notes': [
-                'Frames are per definition (file:line), in pre-order under the call that first reaches them; each definition is expanded once, at the shallowest depth it is reached, by the same walk as calls://?callees=&depth= (BACK-2096). A callee name with several definitions resolves through the same file, then the caller\'s imports; otherwise it is marked ambiguous and not expanded (BACK-1399).',
+                'Frames are per definition (file:line), in pre-order under the call that first reaches them; each definition is expanded once, at the shallowest depth it is reached, by the same walk as calls://?callees=&depth=. A callee name with several definitions resolves through the same file, then the caller\'s imports; otherwise it is marked ambiguous and not expanded.',
             ],
         }
 

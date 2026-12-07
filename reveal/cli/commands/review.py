@@ -9,7 +9,7 @@ from argparse import Namespace
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional
 from ..argparsing import RevealArgumentParser
-from ..global_flags import add_gitignore_arguments, rule_patterns
+from ..global_flags import add_gitignore_arguments, rule_selection
 from ..routing.ledger import complete
 from ..routing.subcommand import emit_subcommand_result
 from ...utils.git_range import changed_files as _changed_files, git_range_error as _git_range_error
@@ -51,7 +51,7 @@ def create_review_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         '--select',
-        type=rule_patterns,
+        type=rule_selection,
         metavar='RULES',
         default='B,S,I,C,M',
         help='Rule categories (default: B,S,I,C,M)'

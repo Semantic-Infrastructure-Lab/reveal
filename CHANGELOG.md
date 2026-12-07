@@ -85,6 +85,7 @@ The last step before 1.0. Old spellings keep working with a note naming the repl
 - `reveal pack PATH --since REF` exits 2 for a ref that names no commit (`Cannot resolve ref: main`, as in a shallow clone without the base branch) and outside a Git repository, and 3 when Git cannot compare it (no merge base); it exited 0 with `Changed files: 0` and an ordinary pack. JSON no longer carries `meta.since_error` (BACK-2857).
 
 - Values that were accepted and misread now exit 2: an unknown or empty `check --severity` (it warned or used `medium`), a `pack --budget` that is not `N`, `N-lines` or `N-tokens` (`abc` packed the 2000-token default, `-5` nothing), and empty `pack --against`/`--focus`, `ast --reveal-type=` and `markdown --backlinks=`, which answered as if not given (BACK-2873, BACK-2882).
+- An empty rule selection (`check --select ,` or `--select=`, also on `health`, `FILE --check` and MCP `reveal_check`) exits 2; it ran every rule, so a script passing an unset variable now fails instead. An empty `--ignore` still ignores nothing (BACK-2886).
 - A negative `--max-items`, `--max-snippet-chars`, `--max-entries`, `--dir-limit`, `--related-depth`, `--related-limit`, `check --limit` or directory `--depth` exits 2; `--max-items -1` dropped the last row of each list (BACK-2883).
 
 #### Failures, exit codes and output
@@ -120,6 +121,7 @@ The last step before 1.0. Old spellings keep working with a note naming the repl
 
 ### Fixed
 
+- `check --help` and the `help://schemas` pages no longer cite internal ticket numbers or a maintainer's own directory, and bare `reveal` (`--agent-help`) starts with the help text, not an HTML comment (BACK-1894).
 - MCP no longer answers "Internal error executing tool" when `calls` found nothing and a file did not fully parse, or when `overview --against` names a missing ref or cannot compare: the error says why, in JSON mode as the CLI's document. `api.query` raises with the same sentence for `calls` (BACK-2878).
 - `reveal check` names findings that meet `--fail-on` but are hidden by `--severity`: `--severity critical` over a high finding printed "No issues found" and exited 1. Text says `No findings shown` with the count, JSON adds a `findings_hidden` warning; exit codes are unchanged (BACK-2880).
 - `reveal overview --against` without the git extra says to run `pip install "reveal-cli[git]"` instead of `No module named 'pygit2'` (BACK-2881).

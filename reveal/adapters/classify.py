@@ -117,7 +117,7 @@ class ClassifyAdapter(ResourceAdapter):
                 {'uri': 'classify://src', 'description': 'Provenance for every file under src/', 'output_type': 'classify_report', 'task': 'dd'},
             ],
             'notes': [
-                'Mostly path-only classification (directory/filename conventions), plus two bounded content checks for in-tree vendoring (BACK-1238) — see get_help().',
+                'Mostly path-only classification (directory/filename conventions), plus two bounded content checks for in-tree vendoring — see get_help().',
             ],
         }
 

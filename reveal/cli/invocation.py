@@ -347,7 +347,7 @@ SWITCHES: Dict[str, Switch] = {switch.name: switch for switch in (
     Switch('group', 'Collapse a rule repeated many times in one file into one line: on (default), or off to show '
            'every check result'),
     Switch('snippets', 'The source-code excerpt in each violation (the 📝 line / JSON "context" field): on (default), '
-           'or off to keep only rule/file/line/severity/suggestion, so the output embeds no source (BACK-1182)'),
+           'or off to keep only rule/file/line/severity/suggestion, so the output embeds no source'),
     Switch('respect-gitignore', 'Skip files git ignores: on (default; tracked files are never skipped) or off to '
            'include them', legacy='--no-gitignore', default=True, bare_on=True),
 )}

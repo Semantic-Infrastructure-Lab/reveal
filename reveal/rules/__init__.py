@@ -867,6 +867,16 @@ def parse_rule_patterns(value: str) -> List[str]:
     return patterns
 
 
+def parse_rule_selection(value: str) -> List[str]:
+    """``parse_rule_patterns`` for a --select value, which must name a rule: an empty
+    selection ran every rule (BACK-2886). An empty --ignore ignores nothing and stays valid.
+    """
+    patterns = parse_rule_patterns(value)
+    if not patterns:
+        raise ValueError(f"{value!r} names no rule code or prefix (reveal help://rules lists them)")
+    return patterns
+
+
 def _record_coverage(coverage, code, status, reason, subject=""):
     """Optional execution ledger; a completed rule may have narrower internal scope."""
     if coverage is not None:

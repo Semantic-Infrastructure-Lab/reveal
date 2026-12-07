@@ -17,7 +17,7 @@ from pathlib import Path
 from argparse import Namespace
 from ..routing.declared import CommandUsageParser
 from ..global_flags import (add_exclude_argument, add_gitignore_arguments, add_switch_argument, nonnegative_count,
-                            rule_patterns, severity_level)
+                            rule_patterns, rule_selection, severity_level)
 from ...rules.base import category_legend
 from ..invocation import retirement_note
 from ..routing.ledger import complete
@@ -67,7 +67,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     """Add check-specific arguments to the subcommand parser."""
     parser.add_argument('path', nargs='?', help='File or directory to check')
     parser.add_argument(
-        '--select', type=rule_patterns, metavar='RULES',
+        '--select', type=rule_selection, metavar='RULES',
         help='Select specific rules or categories (e.g., "B,S,T" or "B001,S701"). '
              f'Categories: {category_legend()}',
     )
@@ -104,7 +104,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         parser,
         help='Exclude files/directories matching pattern from analysis entirely '
              '(e.g., --exclude "*.min.js" --exclude "wp-includes/js/dist/*"). '
-             'Repeatable. Excluded files are never parsed or checked (BACK-1042).',
+             'Repeatable. Excluded files are never parsed or checked.',
     )
     add_gitignore_arguments(parser)
     add_switch_argument(parser, 'group')
@@ -115,14 +115,12 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         '--limit', type=nonnegative_count, metavar='N', default=50,
         help='Cap text output to the first N files with issues, then print a "+N more files" '
-             'summary footer instead of continuing (BACK-539; a large monorepo can otherwise '
-             'print 100K+ lines). Set to 0 to disable the cap. Ignored for --format json.',
+             'summary footer. Set to 0 to disable the cap. Ignored for --format json.',
     )
     parser.add_argument(
         '--profile-rules', action='store_true', dest='profile_rules',
         help='Print a per-rule wall-time cost breakdown instead of the normal issue report '
-             '(BACK-540): which rule(s) dominate check\'s cost on this tree. Runs serially, '
-             'one real pass — use this instead of a manual --ignore RULE A/B or cProfile.',
+             'showing which rules dominate check\'s cost on this tree. Runs serially, in one pass.',
     )
     parser.add_argument(
         '--rules', action='store_true',
@@ -134,9 +132,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         '--max-items', type=nonnegative_count, metavar='N', dest='max_items',
-        help='Stop after N violations total (budget mode) -- documented elsewhere as a '
-             '"universal adapter option" but previously rejected by check specifically '
-             '(BACK-1181). Same semantics as URI adapters\' --max-items: totals and the exit '
+        help='Stop after N violations total (budget mode). Totals and the exit '
              'code still count every violation, and the cut is disclosed (a directory: a '
              '"truncated" meta.warnings entry plus summary.items_truncated in JSON, a '
              '"⚠ Truncated" line in text; a single file: total_available).',
@@ -144,7 +140,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         '--max-snippet-chars', type=nonnegative_count, metavar='N', dest='max_snippet_chars',
         help='Truncate the embedded source-code excerpt (the 📝 line / JSON "context" '
-             'field) to N characters (BACK-1181). rule/file/line/severity/suggestion are '
+             'field) to N characters. rule/file/line/severity/suggestion are '
              'never truncated. See also --snippets off to omit the excerpt entirely.',
     )
     add_switch_argument(parser, 'snippets')
@@ -154,7 +150,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
              'degraded/unparseable files -- moves "were there issues" into the JSON/text '
              'output only (meta/summary), matching how every other reveal adapter behaves. '
              'A genuine usage error (exit 2, e.g. bad arguments) still exits nonzero. '
-             'Makes check safe to drop into a set -e / CI pipeline (BACK-1186). Legacy: it also '
+             'Makes check safe to drop into a set -e / CI pipeline. Legacy: it also '
              'hides incomplete analysis, so prefer --fail-on none, which reports findings '
              'without failing but still exits 3 when the scan is incomplete. Cannot be '
              'combined with --fail-on.',

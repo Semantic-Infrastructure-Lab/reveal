@@ -604,7 +604,7 @@ class CodexAdapter(ResourceAdapter):
                 "Session UUIDs may be given by prefix; codex://sessions/ supports both a metadata filter (--where 'session~=TEXT') and a content search (--match TEXT), scoped further by --since/--until.",
                 'reveal codex [RESOURCE] takes the same flags as the codex:// URI. The legacy words ?filter, ?search, ?full, ?last, ?tokens and ?goal still work until 1.0, each with a note naming its replacement.',
                 'codex://config masks secrets before display.',
-                'BACK-947: ?search= and ?content= were renamed to ?filter= and ?search= respectively to align with claude://\'s established meaning (search = content, filter = name/metadata match). The old names are not aliased: a query using them exits 2 as an unsupported control.',
+                '?search= and ?content= were renamed to ?filter= and ?search= respectively to align with claude://\'s established meaning (search = content, filter = name/metadata match). The old names are not aliased: a query using them exits 2 as an unsupported control.',
             ],
         }
 

@@ -10,7 +10,7 @@ from ..routing.declared import CommandUsageParser
 from ...utils.query_control import ScanBudget, BudgetAccounting
 from ...utils.results import (AnalysisCompleteness, ExecutionFacts, execution_exit_code, outcome_of,
                               requested_fail_on)
-from ..global_flags import add_gitignore_arguments, rule_patterns
+from ..global_flags import add_gitignore_arguments, rule_selection
 from ..routing.ledger import complete
 from ..routing.subcommand import emit_subcommand_result
 from ...config import CONFIG_WARNING
@@ -51,7 +51,7 @@ def create_health_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         '--select',
-        type=rule_patterns,
+        type=rule_selection,
         metavar='RULES',
         help='Rule categories to check (e.g., B,S,I,C)'
     )

@@ -14,7 +14,7 @@ from typing import Optional
 _PACKAGE_DIR = Path(__file__).resolve().parent.parent
 from .argparsing import RevealArgumentParser
 from .global_flags import (add_exclude_argument, add_gitignore_arguments, add_switch_argument, nonnegative_count,
-                           rule_patterns, severity_level)
+                           rule_patterns, rule_selection, severity_level)
 from ..utils.query_binding import ScalarOnceAction, is_legacy_flag_action
 from ..utils.query_parser import line_range
 from .routing.declared import (JsonUsageParser, invalid_path_read, invalid_uri_request, path_read_flag_message,
@@ -446,7 +446,7 @@ def _add_pattern_detection_options(parser: argparse.ArgumentParser) -> None:
                         help='URI health checks; for code quality use reveal check <path> (direct file --check is deprecated; --stdin batches remain supported)')
     parser.add_argument('--config', type=str, metavar='FILE',
                         help='Configuration file to use (.reveal.yaml or pyproject.toml)')
-    parser.add_argument('--select', type=rule_patterns, metavar='RULES',
+    parser.add_argument('--select', type=rule_selection, metavar='RULES',
                         help=f'Select specific rules or categories (e.g., "B,S,T" or "B001,S701"). Categories: {category_legend()}')
     parser.add_argument('--ignore', type=rule_patterns, metavar='RULES',
                         help='Ignore specific rules or categories (e.g., "E501" or "C")')

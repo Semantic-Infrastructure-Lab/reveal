@@ -114,7 +114,7 @@ class TestCLIFlags(unittest.TestCase):
         result = self.run_reveal()
 
         self.assertEqual(result.returncode, 0)
-        self.assertIn("reveal help://", result.stdout)
+        self.assertIn("reveal help quick", result.stdout)
         self.assertNotIn("usage:", result.stdout.splitlines()[0])
 
     def test_no_path_with_flags_shows_help(self):

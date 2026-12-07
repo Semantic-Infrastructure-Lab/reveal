@@ -624,7 +624,7 @@ def get_schema() -> Dict[str, Any]:
             'and print one per line with their file when the sort interleaves files',
             'Supports the tree-sitter languages listed by reveal help://languages (Python, JS, TS, Rust, Go, Java, C, C++, ...)',
             'Complexity is proper McCabe cyclomatic complexity for tree-sitter languages; falls back to a keyword-count estimate (shared with metrics:// and C901) for unsupported languages',
-            'Call graph fields on functions/methods in JSON: calls[] (outgoing), called_by[] (within-file incoming); cross-file targets: reveal calls <path> --callees FILE:NAME --depth 2 (resolved_calls[] is retired, BACK-2566)',
+            'Call graph fields on functions/methods in JSON: calls[] (outgoing), called_by[] (within-file incoming); cross-file targets: reveal calls <path> --callees FILE:NAME --depth 2 (resolved_calls[] is retired)',
             'The calls= and callee_of= fields and the calls view are retired spellings (a replaced-by note until the cut): '
             "use reveal calls <path> --callers NAME or --callees NAME, or --grep 'PATTERN' for a text pattern",
             '--view dict-heatmap / --view dict-schemas and --reveal-type are Python-only and return their own '

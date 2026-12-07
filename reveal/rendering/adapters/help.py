@@ -276,8 +276,9 @@ def _render_help_static_guide(data: Dict[str, Any]) -> None:
     file = data.get('file', 'unknown')
 
     access_hint = " or --agent-help" if topic == 'agent' else ""
-    print(f"<!-- Source: {file} | Type: Static Guide | Access: reveal help://{topic}{access_hint} -->")
-    print()
+    if file != 'generated':  # the generated first screen has no source file to name
+        print(f"<!-- Source: {file} | Type: Static Guide | Access: reveal help://{topic}{access_hint} -->")
+        print()
 
     print(data['content'])
     # BACK-847: cross-signpost note, e.g. help://schema vs help://schemas.

@@ -966,12 +966,12 @@ def _check_filters(severity: str, select: str, ignore: str) -> tuple:
     rule code (BACK-1605: an error, as on the CLI, not a clean result)."""
     from argparse import ArgumentTypeError
     from .cli.global_flags import severity_level
-    from .rules import parse_rule_patterns
+    from .rules import parse_rule_patterns, parse_rule_selection
     try:
         level = severity_level(severity or 'medium')
     except ArgumentTypeError as error:
         raise ValueError(str(error)) from None
-    return level, parse_rule_patterns(select) or None, parse_rule_patterns(ignore) or None
+    return level, parse_rule_selection(select) if select else None, parse_rule_patterns(ignore) or None
 
 
 def _check_hidden(counts: dict, severity: str, notes: list, zero_verdict: str, incomplete) -> tuple:

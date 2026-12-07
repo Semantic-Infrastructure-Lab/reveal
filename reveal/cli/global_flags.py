@@ -125,6 +125,15 @@ def rule_patterns(value: str) -> str:
         raise ArgumentTypeError(str(e)) from None
 
 
+def rule_selection(value: str) -> str:
+    """argparse ``type`` for every --select: as :func:`rule_patterns`, and it must name a rule."""
+    from ..rules import parse_rule_selection
+    try:
+        return ','.join(parse_rule_selection(value))
+    except ValueError as e:
+        raise ArgumentTypeError(str(e)) from None
+
+
 def apply_global_flags(args: Namespace) -> None:
     """Apply flags whose effect is process-global state, from a parsed ``args``."""
     set_provenance_enabled(bool(getattr(args, 'provenance', False)))
