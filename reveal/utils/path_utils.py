@@ -1333,7 +1333,9 @@ class ScopeCensus:
         languages = []
         for lang, count in sorted(self.per_language.items(), key=lambda kv: (-kv[1], kv[0])):
             entry: Dict[str, Any] = {
-                'language': _display_name_for_language(lang),
+                # Rows carry a tier each, so .tsx is not a second 'TypeScript' row (BACK-2892); elsewhere
+                # the two share a name and count as one language (BACK-1585).
+                'language': 'TSX' if lang == 'tsx' else _display_name_for_language(lang),
                 'files': count,
             }
             if capability_tiers is not None:
