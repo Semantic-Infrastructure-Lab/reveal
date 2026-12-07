@@ -453,9 +453,8 @@ reveal ast src/ --where 'name=*parse*' --where 'lines>50' --sort=-complexity
 # Get exact source lines by range — useful after diff:// or grep finds a location
 reveal src/auth.py :45-70
 
-# Combined with Class.method syntax
-reveal src/auth.py :45-70  # raw lines
-reveal src/auth.py MyClass.validate :45-70  # not valid — use range on file directly
+# For a whole method, name it instead of giving a range
+reveal src/auth.py MyClass.validate
 ```
 
 ### Decorator intelligence

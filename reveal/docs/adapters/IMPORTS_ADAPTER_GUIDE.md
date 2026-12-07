@@ -790,7 +790,7 @@ oracle measures). Swift module and Zeitwerk convention edges count as importers 
 A package wildcard (`import a.b.*`, Scala `import a.b._`) names a package, not a file, and is never an edge;
 when the scan holds one whose package some scanned file declares, `edge_rule.package_wildcards` and the
 `Rule:` line say how many statements and files, under which packages, and whether the requested file's
-own package is one of them: importers and fan-in are then lower bounds for those files (BACK-2506).
+own package is one of them: importers and fan-in are then lower bounds for those files.
 External wildcards (`java.util.*`) are not counted.
 
 **How paths are spelled**: every path in an answer (rows, `resolved`, cycle members, components,

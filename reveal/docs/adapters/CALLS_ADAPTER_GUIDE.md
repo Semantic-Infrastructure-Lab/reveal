@@ -216,7 +216,7 @@ values exit 2. `target` is `callers` spelled the old way: the same name twice is
 
 `kind=function` retains the module-function selection for `uncalled`.
 `kind=method` retains the current unfiltered function-and-method population;
-it does not promise method-only results. No population changed (BACK-2645).
+it does not promise method-only results. No population changed.
 `detail=normal|full`; the older valueless `--detail` (`?detail`) and `true`/`false` are deprecated and work until 1.0 with a note naming `--detail full` (`--detail normal`).
 `--max-items` remains a separate output budget: zero means an empty page,
 whereas `limit=0` is uncapped. `where`, `match`, `offset`, `since` and `until`
@@ -357,7 +357,7 @@ reveal calls src/ --callees handle_request --detail full --format=json   # each 
 
 ### `rank`
 
-Rank the functions, methods and classes defined under the path by how many unique callers they have (in-degree coupling metric). Zero new infrastructure — uses the same cached index as `?callers`, and each count is what `?callers=NAME` reports for that name. Called names the scan does not define (library methods such as `dict.get` or `list.append`, stdlib classes, builtins) are counted in `undefined_callees` and not ranked; `builtins=true` ranks every name the index records instead, under each spelling it is keyed by. Matching is by name, so a defined method named like a library method (`get`) also collects that library method's calls, except where an import says otherwise: a call whose qualifier or bare name is bound only by imports that reach no file defining the name (`json.loads`, `ts.createProgram`, `join` from `os.path`) is no caller of the project's `loads`, `createProgram` or `join`. It stays under its own text, or a bare one under its import's spelling (`os.path.join`), which `builtins=true` lists; callee resolution reads the same rule (BACK-2567).
+Rank the functions, methods and classes defined under the path by how many unique callers they have (in-degree coupling metric). Zero new infrastructure — uses the same cached index as `?callers`, and each count is what `?callers=NAME` reports for that name. Called names the scan does not define (library methods such as `dict.get` or `list.append`, stdlib classes, builtins) are counted in `undefined_callees` and not ranked; `builtins=true` ranks every name the index records instead, under each spelling it is keyed by. Matching is by name, so a defined method named like a library method (`get`) also collects that library method's calls, except where an import says otherwise: a call whose qualifier or bare name is bound only by imports that reach no file defining the name (`json.loads`, `ts.createProgram`, `join` from `os.path`) is no caller of the project's `loads`, `createProgram` or `join`. It stays under its own text, or a bare one under its import's spelling (`os.path.join`), which `builtins=true` lists; callee resolution reads the same rule.
 
 ```bash
 # Top 10 most-called functions
@@ -704,7 +704,7 @@ For within-file analysis, `ast://` provides lighter-weight call graph features w
 | `called_by` incoming | ✅ within-file reverse | ✅ `?callers=<name>` (full project) |
 | Filters | `calls=`, `callee_of=` retired (a note names `calls://`) | `callers=<name>`, `callees=<name>` |
 | Display mode | `show=calls` retired (a note names `calls://`) | text / json / dot |
-| Cross-file resolution | no (`resolved_calls` retired, BACK-2566) | `?callees=FILE:NAME&depth=2` names each target |
+| Cross-file resolution | no (`resolved_calls` retired) | `?callees=FILE:NAME&depth=2` names each target |
 | Cache | No (per-request) | In-process only (MCP / `reveal.api`); each CLI run rebuilds |
 
 **Use `ast://` when:**
@@ -960,5 +960,5 @@ and `name_only`. Class/member targets retain the name-candidate policy.
 
 The private recall oracles score name expansion, not definition-qualified reverse paths.
 Their scores cannot justify filtering these candidates. Filtering needs a separate
-qualified contract and independent target-identity populations (BACK-1312, BACK-2611). Per-hop
+qualified contract and independent target-identity populations. Per-hop
 identity evidence is not a completeness or receiver-inference claim.

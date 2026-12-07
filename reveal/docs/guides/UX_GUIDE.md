@@ -145,7 +145,7 @@ reveal ast file.py --where 'name~=authenticate' --where 'complexity>10' --kind f
 reveal file.py --name CONFIG                      # ← finds nothing (CONFIG is a variable, not a named element)
 reveal ast file.py --reveal-type CONFIG           # ← variables/constants
 reveal file.py --grep CONFIG                      # ← every line containing the text "CONFIG"
-reveal doc.md --grep 'BACK-308'                   # ← text in table cells, body, anywhere
+reveal doc.md --grep 'TICKET-308'                   # ← text in table cells, body, anywhere
 ```
 
 **`--name` vs `--grep` at a glance:**

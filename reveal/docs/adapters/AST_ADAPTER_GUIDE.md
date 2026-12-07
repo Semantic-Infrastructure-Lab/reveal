@@ -495,7 +495,7 @@ The AST adapter extracts call graph data from every function and method during a
 
 - **`calls`** — list of function names called by this function (outgoing calls)
 - **`called_by`** — list of function names that call this function, within the same file
-- `resolved_calls` is retired (BACK-2566): where a call lands across files is `calls://<path>?callees=FILE:NAME&depth=2`, whose `levels[].callees[]` give each call's `callee_file` and `callee_def_line` by the import resolution `imports://` uses
+- `resolved_calls` is retired: where a call lands across files is `calls://<path>?callees=FILE:NAME&depth=2`, whose `levels[].callees[]` give each call's `callee_file` and `callee_def_line` by the import resolution `imports://` uses
 
 Call graph fields appear automatically in JSON output and in the default text renderer (as `calls:` and `called by:` lines below each function).
 
@@ -1001,7 +1001,7 @@ reveal help://languages
 
 ### Common errors and solutions:
 
-**Note**: For direct filter queries, `show=dict-heatmap`, `show=dict-schemas` and nonempty `reveal_type` modes, a nonexistent path or rejected regex/control is a usage error (exit 2; JSON includes an `error` field). Required source/parse loss and requested-output failures exit 3, even when surviving results are useful. Healthy empty results, advisory warnings and display cuts exit 0. Element/check operations, stdin and mixed batches keep their legacy policy (BACK-2338, BACK-2341, BACK-2342).
+**Note**: For direct filter queries, `show=dict-heatmap`, `show=dict-schemas` and nonempty `reveal_type` modes, a nonexistent path or rejected regex/control is a usage error (exit 2; JSON includes an `error` field). Required source/parse loss and requested-output failures exit 3, even when surviving results are useful. Healthy empty results, advisory warnings and display cuts exit 0. Element/check operations, stdin and mixed batches keep their legacy policy.
 
 Dict and type-evidence JSON includes `analysis` counts for discovered required source candidates, successfully analyzed files, failed files and directory-discovery failure events. Candidate counts do not estimate files hidden by failed directory discovery. Type evidence additionally counts recovered trees and advisory unsupported single-file targets. A successfully analyzed file counts even if it supplies only schema context or no observations for the selected variable. Required loss removes full confidence; recovered type evidence remains available with an incompleteness warning. MCP marks fully failed analysis as an error and retains incomplete answers when source analysis survives, including answers with zero observations. The collectors retain their native Python return shapes.
 

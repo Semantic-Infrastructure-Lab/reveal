@@ -761,7 +761,7 @@ The fields a `where` expression (or a bare `FIELD OP VALUE` key) filters commits
 | `until` | date | `=` only | Ergonomic alias for `date<=` (`until=2026-01` includes January); `today`, a period or a time, anything else exits 2 |
 
 **Dates and zones.** A commit's `date` is its commit time written in the local time of the machine
-running reveal, followed by that zone's UTC offset (`2026-10-27 15:46:04 -0700`, BACK-2643). A bound
+running reveal, followed by that zone's UTC offset (`2026-10-27 15:46:04 -0700`). A bound
 compares the clock part; a bound with no zone is read in that same local time. A bound with a zone is converted to local time first, so it names the same instant
 on every machine: in Pacific daylight time `date>2026-10-27T22:00:00Z` and
 `date>2026-10-27T15:00:00-07:00` both mean after 15:00 local. Write `+` as itself

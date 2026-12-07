@@ -541,7 +541,7 @@ records, with negative indexing retained. A malformed index rejects before
 SQLite acquisition; source loss cannot establish clean out-of-range absence.
 The native API raises a failed answer as the CLI exits: a failed analysis as `AnalysisFailedError`
 carrying the document and its source evidence, an invalid request as `RequestValidationError`
-with the CLI's message (BACK-2788). MCP uses the
+with the CLI's message. MCP uses the
 same execution facts: usable partial data is returned with its disclosures;
 failed required analysis is an error using the existing private-failure wording.
 

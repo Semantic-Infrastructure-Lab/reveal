@@ -174,7 +174,7 @@ option, or a setting given twice with different values exits 2 naming what the v
 A value an option cannot apply exits 2 and names what it accepts: an unknown mode, a `--limit` that is
 not a whole number or is negative, a `--formulas` that is not on or off, an empty `--match`, `--sheet` or
 `--cells`, and a `--powerquery NAME` that matches no query (the message lists the queries).
-Each was read as its default before (BACK-2525).
+Each was read as its default before.
 
 **Parameter combinations:**
 ```bash

@@ -62,7 +62,7 @@ not a diff of two runs.
 composite command (`architecture`/`hotspots`/`deps` sequentially
 call several sub-adapters) — `--perf` gives the total for the whole call,
 not a per-sub-adapter split, the way `check --profile-rules` does for
-`check`'s rules. Tracked as `BACK-1025`.
+`check`'s rules.
 
 ## Combining them
 
@@ -78,5 +78,4 @@ This isn't about *orchestrating* multiple reveal commands into one report —
 that's deliberately out of reveal's scope (see `reveal help://quick` and the
 rejected `reveal dd`/single-composite-report proposals). Cross-command result
 correlation (e.g. joining a `reveal metrics PATH --view hotspots` finding to its `check` detections)
-is the caller's job today — there's no shared identity between commands yet
-(tracked as `BACK-882`/`BACK-883`).
+is the caller's job today — there's no shared identity between commands yet.

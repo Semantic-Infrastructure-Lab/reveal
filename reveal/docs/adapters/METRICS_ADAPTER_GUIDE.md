@@ -660,7 +660,7 @@ runs. A rule that crashes is unchanged: `check_rules_failed` marks the file's co
 lower bound and `metrics`/`hotspots` exit 3. Directory enumeration loss
 (`analysis_incomplete`, `unit: directories`) is unchanged too.
 
-**Historical score measurement (BACK-1884).** Where no cross-file rule detected,
+**Historical score measurement.** Where no cross-file rule detected,
 the celery package's Stats scores were unchanged apart from the renamed field and
 new `meta.issue_count`; Go `pkg/kubelet` was unchanged. Scores only rise. Rust `crates` (659
 files): 160 files change score (142 `.rs`, 17 `Cargo.toml`, 1 `.md`), the files under 70
@@ -767,7 +767,7 @@ thresholds are fixed. `summary.findings_rule` states that rule as one sentence; 
 filter never hides a finding from the gate. `--fail-on findings` exits 1 on it; the default
 `--fail-on none` reports it with exit 0. The default and `view=provenance` answers have no findings
 verdict, so `--fail-on findings` there is refused with exit 2 naming `--view hotspots` (it exited 0,
-so a CI run that forgot the ranking passed; BACK-2528).
+so a CI run that forgot the ranking passed).
 
 ```bash
 reveal metrics ./src --view hotspots --fail-on findings          # CI gate: exit 1 on a finding

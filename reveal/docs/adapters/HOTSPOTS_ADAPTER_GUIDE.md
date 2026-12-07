@@ -5,7 +5,7 @@ category: guide
 
 # hotspots:// Adapter Guide
 
-> **Retired (BACK-2149).** `reveal hotspots` and `hotspots://` answer as before until the cut release,
+> **Retired.** `reveal hotspots` and `hotspots://` answer as before until the cut release,
 > with one note on stderr and a `retired_spelling` entry in JSON `meta.warnings`. Use two commands
 > instead: `reveal metrics <path> --view hotspots` for the file ranking and its `--fail-on findings` gate,
 > and `reveal ast <path> --where 'complexity>=10' --sort=-complexity --limit 10 --format json` for the function
@@ -49,8 +49,8 @@ with usage code 2 rather than expanding the rankings; signed `min_complexity`
 thresholds remain valid. The two only-flags are independent strict booleans.
 
 `limit=0` (`--limit 0`) lifts both ranking caps in either transport; the legacy `--verbose` is the
-same, with a note, and conflicts with a different explicit `limit`. URI `--all` lifts caps
-when no explicit `limit` is present; explicit `limit` wins; the subcommand's `--all` is the same.
+same, with a note, and conflicts with a different explicit `limit`. `--all` lifts the caps on both
+the URI and the subcommand; beside a different explicit `limit` it is a conflict (exit 2).
 These controls retain their existing acceptance boundaries.
 
 ## Reading The Output
@@ -60,7 +60,7 @@ These controls retain their existing acceptance boundaries.
 `commit_count`). `function_hotspots` is a ranked list from
 `ast://`'s complexity filter, each annotated with `has_test_hint`.
 
-**`has_test_hint` is retired** (BACK-2149): it was an unmeasured test-name heuristic
+**`has_test_hint` is retired**: it was an unmeasured test-name heuristic
 (a test whose name resembles the function, not coverage), and no field replaces it
 in `metrics` or `ast`. Use the language's coverage tool (coverage.py,
 `go test -cover`, `cargo llvm-cov`, Istanbul/c8, JaCoCo). It answers unchanged until

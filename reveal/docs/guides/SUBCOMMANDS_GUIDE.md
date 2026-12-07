@@ -428,7 +428,7 @@ reveal calls [PATH] --sort=-callers [--limit N] [--builtins] [--test-framework]
 | `--test-framework` | `test-framework` | Count test-framework entrypoints (rank callers, and the retired `--uncalled`) |
 
 `?format=dot` (Graphviz) has no subcommand spelling; `--format` takes `text` or `json`.
-`--all`/`--limit` lift or set `top` on the URI only; the subcommand takes `--top N`.
+`--limit N` sets the result cap and `--all` lifts it, on the subcommand and the URI.
 
 Exactly one mode per request: two modes (for example `--callers a --callees b`, or `--callers a
 --target a`) exit 2 and name both, where the URI used to answer one of them silently; so does the
@@ -610,7 +610,7 @@ reveal surface . --format json       # Machine-readable output
 
 ## reveal hotspots — Retired (use `reveal metrics --view hotspots` and the `ast://` complexity sort)
 
-`reveal hotspots` and `hotspots://` are retired into two commands (BACK-2149): the file ranking and
+`reveal hotspots` and `hotspots://` are retired into two commands: the file ranking and
 its findings gate are `reveal metrics --view hotspots`, the function ranking is `reveal ast`'s complexity sort.
 Until the cut release they still answer as before (`hotspots_scan`, the same exits: 0 complete, 1 a
 `--fail-on findings` match, 2 invalid input, 3 incomplete), with one note on stderr and a
@@ -732,7 +732,7 @@ reveal deps [PATH] [--top N] [--no-unused] [--no-circular]   # retired: reveal i
 Use `--fail-on findings` to retain the previous text-mode findings gate. Both
 spellings and formats now use this policy and `deps_scan` identity. Summary and
 text caps preserve full analysis/gate counts. `--top 0` (legacy `--verbose`) expands
-text in both forms; `--all` remains available only on the URI form.
+text in both forms, and so does `--all`.
 
 ### Examples
 
