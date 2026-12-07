@@ -68,7 +68,7 @@ def test_retirement_inventory_matches_the_shipped_migrations():
                                    'param:metrics.min_complexity', 'param:metrics.min_functions', 'param:metrics.min_lines',
                                    'param:metrics.no_churn', 'param:metrics.no_merges', 'param:metrics.summary_only',
                                    'param:metrics.top', 'param:overview.no_imports', 'param:overview.top', 'param:overview.verbose', 'param:pack.since', 'param:pack.verbose',
-                                   'mcp:reveal_query', 'mcp:reveal_review', 'mcp:reveal_trace', 'flag:check.--explain', 'flag:check.--rules',
+                                   'mcp:reveal_query', 'mcp:reveal_review', 'mcp:reveal_trace', 'flag:check.--config', 'flag:check.--explain', 'flag:check.--rules',
                                    'param:testability.tests', 'param:testability.verbose', 'scheme:architecture', 'scheme:classify', 'scheme:depends', 'scheme:deps', 'scheme:hotspots', 'scheme:python', 'scheme:stats', 'scheme:testability', 'scheme:trace', 'subcommand:architecture', 'subcommand:deps', 'subcommand:hotspots', 'subcommand:review', 'subcommand:scaffold', 'subcommand:testability',
                                    'subcommand:trace', 'target:diff.element', 'target:health.code', 'target:help.element', 'target:help.search-term', 'target:nav.outline',
                                    'target:reveal.element', 'value:ast.show=calls', 'value:ast.view=calls',

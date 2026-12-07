@@ -469,6 +469,8 @@ RETIREMENTS: Dict[str, Retirement] = {
     # check's own spelling of two discovery flags (BACK-2874): the same help:// pages as --rules and --explain.
     'flag:check.--rules': Retirement('check --rules', 'reveal help://rules', standalone=True),
     'flag:check.--explain': Retirement('check --explain', 'reveal help://rules/CODE', standalone=True),
+    # Advertised and never read (BACK-2885): REVEAL_CONFIG is the one way to name a config file.
+    'flag:check.--config': Retirement('check --config', 'REVEAL_CONFIG=FILE reveal check', standalone=True),
     'subcommand:scaffold': Retirement('reveal scaffold', 'reveal dev new-adapter NAME (or new-analyzer/new-rule)'),
     # D9: one compact map and comparison owner; pack --architecture is a separate live control.
     'subcommand:architecture': Retirement('reveal architecture', 'reveal overview <path> [--against REF]'),

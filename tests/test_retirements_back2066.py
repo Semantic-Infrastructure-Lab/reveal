@@ -357,6 +357,7 @@ PRODUCTION_CASES = {
     'param:overview.verbose': lambda f: [f'overview://{Path(f).parent}?verbose'],
     'flag:check.--rules': lambda f: ['check', '--rules'],
     'flag:check.--explain': lambda f: ['check', '--explain', 'B001'],
+    'flag:check.--config': lambda f: ['check', f, '--config', 'x.yaml'],
     'param:pack.since': lambda f: ['pack', str(Path(f).parent), '--since', 'HEAD'],
     'param:overview.top': lambda f: ['overview', str(Path(f).parent), '--top', '1'],
     'param:overview.no_imports': lambda f: ['overview', str(Path(f).parent), '--no-imports'],

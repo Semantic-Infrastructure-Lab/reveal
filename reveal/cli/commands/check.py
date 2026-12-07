@@ -98,7 +98,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('--advanced', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument(
         '--config', type=str, metavar='FILE',
-        help='Config file (.reveal.yaml or pyproject.toml)',
+        help=argparse.SUPPRESS,  # never read; retired for REVEAL_CONFIG=FILE (BACK-2885)
     )
     add_exclude_argument(
         parser,
@@ -225,6 +225,9 @@ def run_check(args: Namespace) -> None:
     """
     from reveal.utils import check_for_updates
     check_for_updates()
+
+    if getattr(args, 'config', None):
+        retirement_note('flag:check.--config')
 
     # Introspection flags exit early
     if getattr(args, 'rules', False):
