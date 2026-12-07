@@ -199,7 +199,7 @@ reveal/docs/
 
 ### Source Attribution
 
-All help topics show where content comes from:
+Help topics show where content comes from. The one exception is the generated first screen (bare `reveal`, `--agent-help`, `help://agent`), which has no source file to name.
 
 **For static guides:**
 ```markdown
