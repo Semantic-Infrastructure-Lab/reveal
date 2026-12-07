@@ -164,6 +164,7 @@ def get_structure(
         result_control.sort_field, matched_results,
         lambda item, name: results.sort_value(item, name, collected.front_matter.get(id(item))),
         sortable=results.sortable_fields(matched_results, collected.seen_fields)))
+    note_warning(response, results.unknown_column_warning(extra_fields, matched_results, collected.seen_fields))
     note_warning(response, worker_lost_warning(
         collected.lost, "they were not searched, so matches may be missing", base_path))  # BACK-1754
     note_warning(response, files.unreadable_warning(

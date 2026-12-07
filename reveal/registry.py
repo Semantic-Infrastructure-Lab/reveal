@@ -694,7 +694,7 @@ def fallback_languages() -> Dict[str, str]:
 # a name distinct from their capitalized slug — Title-casing the slug is the
 # fallback for everything else (see display_name_for_extension()).
 LANGUAGE_DISPLAY_NAMES: Dict[str, str] = {
-    'javascript': 'JavaScript', 'typescript': 'TypeScript', 'tsx': 'TypeScript',
+    'javascript': 'JavaScript', 'typescript': 'TypeScript', 'tsx': 'TSX',
     'csharp': 'C#', 'cpp': 'C++', 'objc': 'Objective-C',
     'php': 'PHP', 'gdscript': 'GDScript', 'sql': 'SQL',
     'yaml': 'YAML', 'json': 'JSON', 'toml': 'TOML', 'graphql': 'GraphQL',

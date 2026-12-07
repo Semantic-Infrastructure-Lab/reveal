@@ -86,21 +86,21 @@ reveal pack src/ --against main --budget 8000
 Exit codes on qualified operations: **0** completed, **1** a findings gate
 matched, **2** invalid invocation/resource, **3** required analysis or output
 failed or was incomplete. Incompleteness takes priority over findings.
-See [output diagnostics](reveal/docs/OUTPUT_DIAGNOSTICS_GUIDE.md) and each
+See [output diagnostics](https://github.com/Semantic-Infrastructure-Lab/reveal/blob/master/reveal/docs/OUTPUT_DIAGNOSTICS_GUIDE.md) and each
 tool's help for its supported controls and remaining legacy exceptions.
 
 The optional `reveal-mcp` server exposes inspection tools to MCP clients;
-[setup and transport details](reveal/docs/guides/MCP_SETUP.md) describe its scope.
+[setup and transport details](https://github.com/Semantic-Infrastructure-Lab/reveal/blob/master/reveal/docs/guides/MCP_SETUP.md) describe its scope.
 Reveal reads, checks and packages context; it does not edit source or run an LLM.
 
 ## Evidence and documentation
 
-- [Validation](VALIDATION.md): measured populations, independent oracles and limits.
-- [Roadmap](ROADMAP.md): command consolidation and planned behavior changes.
-- [Quick start](reveal/docs/QUICK_START.md) and [recipes](reveal/docs/guides/RECIPES.md).
-- [Agent reference](reveal/docs/AGENT_HELP.md) and [all documentation](reveal/docs/INDEX.md).
-- [Contributing](CONTRIBUTING.md).
+- [Validation](https://github.com/Semantic-Infrastructure-Lab/reveal/blob/master/VALIDATION.md): measured populations, independent oracles and limits.
+- [Roadmap](https://github.com/Semantic-Infrastructure-Lab/reveal/blob/master/ROADMAP.md): command consolidation and planned behavior changes.
+- [Quick start](https://github.com/Semantic-Infrastructure-Lab/reveal/blob/master/reveal/docs/QUICK_START.md) and [recipes](https://github.com/Semantic-Infrastructure-Lab/reveal/blob/master/reveal/docs/guides/RECIPES.md).
+- [Agent reference](https://github.com/Semantic-Infrastructure-Lab/reveal/blob/master/reveal/docs/AGENT_HELP.md) and [all documentation](https://github.com/Semantic-Infrastructure-Lab/reveal/blob/master/reveal/docs/INDEX.md).
+- [Contributing](https://github.com/Semantic-Infrastructure-Lab/reveal/blob/master/CONTRIBUTING.md).
 
 ## License
 
-MIT; see [LICENSE](LICENSE).
+MIT; see [LICENSE](https://github.com/Semantic-Infrastructure-Lab/reveal/blob/master/LICENSE).

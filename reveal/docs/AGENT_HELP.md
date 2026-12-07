@@ -3299,7 +3299,7 @@ naming `metrics --view hotspots` (files) and the `reveal ast` complexity sort (f
 **Symptoms:**
 ```
 File: script.sh (134 lines)
-No structure available for this file type (134 lines)
+No structure available (134 lines)
 ```
 
 The message now includes line count — use it to decide whether `Read` is worth the tokens.

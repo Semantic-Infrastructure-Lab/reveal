@@ -105,6 +105,24 @@ def sort_value(item: Dict[str, Any], sort_field: str, frontmatter: Optional[Dict
     return value
 
 
+def unknown_column_warning(columns: Optional[List[str]], items: List[Dict[str, Any]],
+                           front_matter_keys: set) -> Optional[Dict[str, Any]]:
+    """The warning for ``--columns`` names that neither a row nor any scanned front matter has, or None."""
+    if not columns or not items:
+        return None
+    unknown = [name for name in columns
+               if name not in front_matter_keys and not any(name in item for item in items)]
+    if not unknown:
+        return None
+    named = ', '.join(f"'{name}'" for name in unknown)
+    return {
+        'type': 'unknown_column',
+        'fields': unknown,
+        'message': (f"column {named} is in no file's front matter, so no row shows it. "
+                    f"Available: {', '.join(sorted(sortable_fields(items, front_matter_keys)))}"),
+    }
+
+
 def sortable_fields(items: List[Dict[str, Any]], front_matter_keys: set) -> set:
     """The fields an unknown ``--sort`` suggests: the rows' scalar fields and every front-matter key scanned."""
     return {key for item in items[:200] for key, value in item.items()

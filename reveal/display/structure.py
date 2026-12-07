@@ -737,7 +737,7 @@ def _print_structureless_body(analyzer: FileAnalyzer, path: Path,
         print()
         print(analyzer.format_with_lines(analyzer.content, 1))
     else:
-        print(f"No structure available for this file type ({lines_label(line_count)})")
+        print(f"No structure available ({lines_label(line_count)})")
         print(f"  Hint: reveal \"{to_posix(path)}\" --grep 'pattern'  |  reveal \"{to_posix(path)}\" --show-ast")
 
 

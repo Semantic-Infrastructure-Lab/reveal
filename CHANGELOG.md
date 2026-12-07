@@ -121,6 +121,8 @@ The last step before 1.0. Old spellings keep working with a note naming the repl
 
 ### Fixed
 
+- First-run rough edges: `reveal dev new-rule` wrote a rule file that did not parse (BACK-2889); every doc link on the PyPI page was dead (BACK-2890); `markdown --columns` with a name no document has was ignored, and now warns `unknown_column` (BACK-2891); `overview` listed `.ts` and `.tsx` both as `TypeScript`, and `.tsx` is now `TSX`, also in JSON `scope.languages` (BACK-2892); a code file with no definitions was called an unsupported file type (BACK-2893).
+
 - `check --help` and the `help://schemas` pages no longer cite internal ticket numbers or a maintainer's own directory, and bare `reveal` (`--agent-help`) starts with the help text, not an HTML comment (BACK-1894).
 - MCP no longer answers "Internal error executing tool" when `calls` found nothing and a file did not fully parse, or when `overview --against` names a missing ref or cannot compare: the error says why, in JSON mode as the CLI's document. `api.query` raises with the same sentence for `calls` (BACK-2878).
 - `reveal check` names findings that meet `--fail-on` but are hidden by `--severity`: `--severity critical` over a high finding printed "No issues found" and exited 1. Text says `No findings shown` with the count, JSON adds a `findings_hidden` warning; exit codes are unchanged (BACK-2880).
