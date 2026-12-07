@@ -5,6 +5,7 @@ exits 3 (D6, COMMAND_MODEL 'Degraded input'). ``reveal diff`` over the same file
 nothing, so a comparison whose elements were what the parser happened to keep read as a clean "no change".
 """
 import json
+import os
 import subprocess
 
 import pytest
@@ -81,7 +82,6 @@ def test_git_directory_side_with_a_recovered_file_is_incomplete(tmp_path):
     subprocess.run(['git', 'add', '-A'], cwd=repo, check=True)
     subprocess.run([*env, 'commit', '-qm', 'one'], cwd=repo, check=True)
     (repo / 'src' / 'a.py').write_text(GOOD + 'def g():\n    return 2\n', encoding='utf-8')
-    import os
     saved = os.getcwd()
     os.chdir(repo)
     try:
@@ -93,27 +93,46 @@ def test_git_directory_side_with_a_recovered_file_is_incomplete(tmp_path):
     assert warnings and warnings[0]['files'] == ['b.py']
 
 
-def test_git_directory_side_skipping_a_binary_workbook_stays_exit_0(tmp_path):
-    """Negative control: a git directory side reads a blob as text and skips a workbook (``analysis_failed``,
-    disclosed); that alone must not exit 3, or every repository holding a .xlsx would fail ``reveal diff``."""
-    pytest.importorskip('pygit2')
-    import os
+def _two_commits(tmp_path, files):
     repo = tmp_path / 'repo'
     repo.mkdir()
     (repo / 'a.py').write_text(GOOD, encoding='utf-8')
-    (repo / 'book.xlsx').write_bytes(b'PK\x03\x04\x00\xff\xfe\x80binary')
+    for name, data in files.items():
+        (repo / name).write_bytes(data)
     env = ['git', '-c', 'user.name=t', '-c', 'user.email=t@t']
     subprocess.run(['git', 'init', '-q', '-b', 'main'], cwd=repo, check=True)
     subprocess.run(['git', 'add', '-A'], cwd=repo, check=True)
     subprocess.run([*env, 'commit', '-qm', 'one'], cwd=repo, check=True)
     (repo / 'a.py').write_text(GOOD + 'def g():\n    return 2\n', encoding='utf-8')
     subprocess.run([*env, 'commit', '-qam', 'two'], cwd=repo, check=True)
+    return repo
+
+
+def _diff_head(repo):
     saved = os.getcwd()
     os.chdir(repo)
     try:
-        run = _run_reveal_direct('diff', 'git://HEAD~1/.', 'git://HEAD/.', '--format', 'json')
+        return _run_reveal_direct('diff', 'git://HEAD~1/.', 'git://HEAD/.', '--format', 'json')
     finally:
         os.chdir(saved)
+
+
+def test_git_directory_side_reads_a_workbook_byte_for_byte(tmp_path):
+    """A binary blob decoded as text reached its analyzer corrupted and was skipped on every git side."""
+    pytest.importorskip('pygit2')
+    openpyxl = pytest.importorskip('openpyxl')
+    book = openpyxl.Workbook()
+    book.active.append(['a', 'b'])
+    book.save(tmp_path / 'book.xlsx')
+    run = _diff_head(_two_commits(tmp_path, {'book.xlsx': (tmp_path / 'book.xlsx').read_bytes()}))
     assert run.returncode == 0, run.stderr
-    types = {w['type'] for w in _json(run)['meta']['warnings']}
-    assert 'analysis_failed' in types and 'parse_recovered' not in types
+    assert not [w for w in _json(run)['meta']['warnings'] if w['type'] == 'analysis_failed']
+
+
+def test_git_directory_side_that_cannot_analyze_a_file_is_incomplete(tmp_path):
+    """A file no side could analyze is lost evidence: a corrupt workbook is named and exits 3."""
+    pytest.importorskip('pygit2')
+    pytest.importorskip('openpyxl')
+    run = _diff_head(_two_commits(tmp_path, {'book.xlsx': b'PK\x03\x04\x00\xff\xfe\x80not a workbook'}))
+    assert run.returncode == 3, run.stderr
+    assert any(w['type'] == 'analysis_failed' and w['files'] == ['book.xlsx'] for w in _json(run)['meta']['warnings'])

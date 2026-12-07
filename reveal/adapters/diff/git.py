@@ -58,15 +58,27 @@ def _tree_entry_is_directory(commit, git_ref: str, path: str) -> bool:
 
 def _read_blob_text(repo, commit, path: str) -> str:
     """Read a file's content at a commit as decoded text."""
+    # The analyzer's line numbers count a lone \r as a break; slices of this text must too (BACK-1736).
+    return normalize_newlines(_read_blob(repo, commit, path).decode('utf-8', errors='replace'))
+
+
+def _read_blob(repo, commit, path: str) -> bytes:
+    """A file's bytes at a commit."""
     try:
         entry = commit.tree[path]
     except KeyError as e:
         raise MissingResourceError(f"File not found in git: {path}") from e
     if entry.type_str != 'blob':
         raise ValueError(f"Path is not a file: {path}")
-    blob = repo[entry.id]
-    # The analyzer's line numbers count a lone \r as a break; slices of this text must too (BACK-1736).
-    return normalize_newlines(blob.data.decode('utf-8', errors='replace'))
+    return bytes(repo[entry.id].data)
+
+
+def _analyzable_bytes(data: bytes) -> bytes:
+    """What an analyzer reads from a blob: a binary one (a NUL in its first 8000 bytes, git's own test) byte for byte,
+    so a workbook or document is analyzed and not decoded into damage (BACK-2680); text with newlines normalized."""
+    if b'\0' in data[:8000]:
+        return data
+    return normalize_newlines(data.decode('utf-8', errors='replace')).encode('utf-8')
 
 
 def _ref_and_path(resource: str) -> Optional[Tuple[str, str]]:
@@ -254,9 +266,9 @@ def _fetch_and_analyze_git_file(git_ref: str, file_path: str) -> Tuple[Dict[str,
     """
     repo = _open_repo()
     commit = _resolve_commit(repo, git_ref)
-    content = _read_blob_text(repo, commit, file_path)
+    content = _analyzable_bytes(_read_blob(repo, commit, file_path))
 
-    with tempfile.NamedTemporaryFile(mode='w', newline='', suffix=Path(file_path).suffix, delete=False, encoding='utf-8') as f:
+    with tempfile.NamedTemporaryFile(mode='wb', suffix=Path(file_path).suffix, delete=False) as f:
         f.write(content)
         temp_path = f.name
 

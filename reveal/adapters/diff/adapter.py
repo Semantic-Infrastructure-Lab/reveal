@@ -14,7 +14,7 @@ from .help import PARAM_SPECS, RESOURCE_SPEC, get_schema as _get_schema, get_hel
 from ..base import ResourceAdapter, register_adapter, register_renderer
 from .renderer import DiffRenderer
 from ...utils.query_binding import bound_constructor_params
-from ...utils.results import (AnalysisCompleteness, FailureCause, ResultBuilder, PARSE_RECOVERED,
+from ...utils.results import (AnalysisCompleteness, FailureCause, ResultBuilder, lost_evidence,
                               result_execution_facts)
 from ..ast.analysis import recovered_files_warning
 
@@ -110,11 +110,8 @@ class DiffAdapter(ResourceAdapter):
         errors = result.get('meta', {}).get('errors', []) if isinstance(result, dict) else []
         cause = (FailureCause.INVALID_REQUEST if any(e.get('code') == 'invalid_request' for e in errors)
                  else FailureCause.ANALYSIS)
-        # A file tree-sitter read only through recovery is lost evidence (D6, BACK-2680). A git directory side's
-        # ``analysis_failed`` stays disclosure-only: it reads a binary blob (.xlsx) as text and skips it, so
-        # counting it would exit 3 on any repository holding a workbook, where ``ast`` over the tree exits 0.
-        warnings = result.get('meta', {}).get('warnings') if isinstance(result, dict) else None
-        lost = any(isinstance(w, dict) and w.get('type') == PARSE_RECOVERED for w in warnings or ())
+        # A file a side could not analyze, or read only through parser recovery, is lost evidence (D6, BACK-2680)
+        lost = isinstance(result, dict) and lost_evidence(result.get('meta', {}).get('warnings'))
         return result_execution_facts(
             result, completeness=AnalysisCompleteness.INCOMPLETE if lost else AnalysisCompleteness.COMPLETE,
             failure_cause=cause)
