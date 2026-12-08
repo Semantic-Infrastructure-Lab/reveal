@@ -128,6 +128,7 @@ def _process_stdin_uri(target: str, args: 'Namespace', is_batch_mode: bool,
     # Non-batch URIs go through the normal path, which prints the answer or the error.
     # A failure no longer reads as a skip that exits 0 (BACK-1556): the run ends with
     # the worst code, and under --check a verdict (1 warnings, 2 failures) is a verdict.
+    from ..invocation import RetiredSpellingError
     try:
         handle_uri(target, None, args, consumed=_STDIN_FLAGS)
     except SystemExit as e:
@@ -135,6 +136,11 @@ def _process_stdin_uri(target: str, args: 'Namespace', is_batch_mode: bool,
         if code and not getattr(args, 'check', False):
             print(f"Warning: {target} failed (exit {code}); continuing", file=sys.stderr)
         return code
+    except RetiredSpellingError as e:
+        # An error-stage spelling refuses this line as it refuses the request alone (exit 2, its replacement named),
+        # and the run goes on: it used to end the whole --stdin run unanswered (BACK-2810).
+        print(f'error: {e.entry.text}', file=sys.stderr)  # boundary-ok: print -- the invalid-invocation error line
+        return 2
     return 0
 
 
@@ -453,6 +459,7 @@ def _collect_batch_result(uri: str, args: 'Namespace') -> dict:
     Returns:
         {uri, scheme, status, data, exit_code} plus ``error`` when the answer failed
     """
+    from ..invocation import RetiredSpellingError
     from ..routing.uri import UriUsageError, resolve_uri
 
     scheme = uri.split('://', 1)[0]
@@ -460,6 +467,8 @@ def _collect_batch_result(uri: str, args: 'Namespace') -> dict:
         answer = resolve_uri(uri, args, consumed=_BATCH_FLAGS)
     except UriUsageError as e:
         return {'uri': uri, 'scheme': scheme, 'status': 'error', 'exit_code': e.exit_code, 'error': e.message}
+    except RetiredSpellingError as e:  # an error-stage spelling is this line's refusal, as alone (BACK-2810)
+        return {'uri': uri, 'scheme': scheme, 'status': 'error', 'exit_code': 2, 'error': e.entry.text}
     from ...utils.results import note_incomplete
     note_incomplete(answer.result, answer.execution_facts)  # what the emit boundary adds to the same answer alone
     entry = {'uri': uri, 'scheme': scheme, 'status': _batch_status(answer), 'data': answer.result,
