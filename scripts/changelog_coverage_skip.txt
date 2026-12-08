@@ -2,17 +2,3 @@
 # internal work a user never sees (CI, ratchets, test harnesses, maintainer scripts), or ids
 # covered by a grouped entry. One per line: id, then why (name the grouped entry).
 # Clear this list in the first commit after each release: it only names work since the last tag.
-BACK-2683  Maintainer release scripts: every Tests run on HEAD's sha counts, not the newest (a queued master run hid the ci/** branch's green one).
-BACK-2684  Maintainer release scripts: local test runs unset PYTHONPATH and use ci-local's 3.12 venv with the dev extras.
-BACK-2597  Internal: codex reads its selectors through declarations; no answer changed.
-BACK-2674  Named only by 7e20522d (a BACK-2720 fix): it repaired an unreleased regression (25f2ab82) of the answer-lifetime fix, which shipped in 0.135.0 with its entry there ("Over MCP, a URI answer is freed when its request ends"); nothing changed for users since the release.
-BACK-2149  Internal so far: docs and help lines that named a retiring spelling as the hotspots replacement, metrics' churn help, and review's metrics composition (view=hotspots, limit=0; the same answer). Deleting the noun at the cut (S7) needs its own entry: drop this line then.
-BACK-2771  Internal so far: a removed subcommand row keeps its word a command and exits 2 with its text (router, --stdin, MCP), but no row is marked removed until the cut; the cut's entry names it (S7): drop this line then.
-BACK-2795  CI only: the test job's timeout-minutes is 45 (macOS legs take 22-29 min on 3 xdist workers).
-BACK-2799  Stderr cleanliness: api.query's URI form no longer prints per-file warnings ('Warning: Failed to analyze F') on stderr; its returned answer is unchanged.
-BACK-2801  Internal so far: --help keeps hiding a retired flag when its row reaches the error stage; nothing changes until the cut.
-BACK-2802  MCP text only: a URI-route retired spelling (today python://) says its error with one label where it said 'error: error:'; the cut's retirement entry covers the rest.
-BACK-2829  ROADMAP wording only: 'Next' item 6 says discovery folding happens before the cut (D20, BACK-2818), not that it is deferred.
-BACK-1525  Named only by e1ef8c0a, a BACK-2884 follow-up that moved its test pin; the behaviour is in the BACK-2884 entry.
-BACK-2844  Repaired a warning added since the last release; nothing changed for users since the release.
-BACK-2751  Repaired the wording of retirement notes added since the last release; no released version printed them.
