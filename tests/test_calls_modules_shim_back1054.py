@@ -128,7 +128,7 @@ def test_the_answer_keeps_the_old_shape_without_call_count(fx2):
     """Q8 keeps the old fields; Q4 drops call_count (an import edge has no call count); the rule says
     what was counted."""
     result = CallsAdapter(str(fx2), 'modules').get_structure()
-    assert result['type'] == 'calls_module_graph' and result['query'] == 'module_graph'
+    assert result['type'] == 'calls_module_graph' and 'query' not in result
     assert result['path'] == fx2.as_posix()
     assert result['nodes'] == sorted({f for e in result['edges'] for f in (e['from'], e['to'])})
     assert all(set(edge) == {'from', 'to'} for edge in result['edges'])
@@ -328,7 +328,7 @@ def test_dot_names_nodes_relative_to_the_path_with_slashes(monkeypatch, capsys):
     'pkg\\a.py' (simulated with ntpath). The edge carries the old call_count, which the renderer now
     ignores, so the record renders on the old code too."""
     monkeypatch.setattr(os.path, 'relpath', ntpath.relpath)
-    data = {'query': 'module_graph', 'path': 'C:/proj', 'nodes': ['C:/proj/pkg/a.py', 'C:/proj/pkg/b.py'],
+    data = {'type': 'calls_module_graph', 'path': 'C:/proj', 'nodes': ['C:/proj/pkg/a.py', 'C:/proj/pkg/b.py'],
             'edges': [{'from': 'C:/proj/pkg/a.py', 'to': 'C:/proj/pkg/b.py', 'call_count': 1}],
             'total_nodes': 2, 'total_edges': 1}
     render_calls_structure(data, 'dot')

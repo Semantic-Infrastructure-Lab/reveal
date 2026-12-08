@@ -724,7 +724,7 @@ def process(item):
     def test_callees_found_for_known_function(self):
         result = find_callees(self.tmpdir, 'process')
         self.assertEqual(result['target'], 'process')
-        self.assertEqual(result['query'], 'callees')
+        self.assertNotIn('query', result)  # the view is named by type (BACK-2791)
         self.assertEqual(len(result['matches']), 1)
         calls = result['matches'][0]['calls']
         self.assertIn('helper', calls)
@@ -871,7 +871,7 @@ def validate():
         result = adapter.get_structure()
         self.assertEqual(result.get('type'), 'calls_callees')
         self.assertEqual(result.get('target'), 'worker')
-        self.assertEqual(result.get('query'), 'callees')
+        self.assertNotIn('query', result)
 
     def test_callees_result_has_matches(self):
         adapter = CallsAdapter(self.tmpdir, 'callees=worker')
@@ -914,7 +914,7 @@ class TestCallsRendererCallees(unittest.TestCase):
 
     def test_callees_text_shows_target(self):
         data = {
-            'query': 'callees',
+            'type': 'calls_callees',
             'target': 'process',
             'path': 'src/',
             'total_calls': 2,
@@ -929,7 +929,7 @@ class TestCallsRendererCallees(unittest.TestCase):
 
     def test_callees_no_match_shows_message(self):
         data = {
-            'query': 'callees',
+            'type': 'calls_callees',
             'target': 'unknown',
             'path': 'src/',
             'total_calls': 0,
@@ -940,7 +940,7 @@ class TestCallsRendererCallees(unittest.TestCase):
 
     def test_callees_empty_calls_list(self):
         data = {
-            'query': 'callees',
+            'type': 'calls_callees',
             'target': 'leaf_fn',
             'path': '.',
             'total_calls': 0,
@@ -951,7 +951,7 @@ class TestCallsRendererCallees(unittest.TestCase):
 
     def test_callees_json_format(self):
         data = {
-            'query': 'callees',
+            'type': 'calls_callees',
             'target': 'fn',
             'path': '.',
             'total_calls': 1,
@@ -1129,7 +1129,7 @@ class TestCallsRendererBuiltinsFooter(unittest.TestCase):
 
     def test_footer_shown_when_builtins_hidden(self):
         data = {
-            'query': 'callees',
+            'type': 'calls_callees',
             'target': 'process',
             'path': 'src/',
             'total_calls': 1,
@@ -1143,7 +1143,7 @@ class TestCallsRendererBuiltinsFooter(unittest.TestCase):
 
     def test_footer_absent_when_none_hidden(self):
         data = {
-            'query': 'callees',
+            'type': 'calls_callees',
             'target': 'process',
             'path': 'src/',
             'total_calls': 1,
@@ -1157,7 +1157,7 @@ class TestCallsRendererBuiltinsFooter(unittest.TestCase):
     def test_footer_absent_when_key_missing(self):
         """Renderer is backwards-compatible — no _builtins_hidden key → no footer."""
         data = {
-            'query': 'callees',
+            'type': 'calls_callees',
             'target': 'fn',
             'path': '.',
             'total_calls': 1,
@@ -1203,8 +1203,7 @@ class TestRankByCallers(unittest.TestCase):
 
     def test_returns_ranking_structure(self):
         result = rank_by_callers(self.tmpdir)
-        self.assertIn('query', result)
-        self.assertEqual(result['query'], 'rank_callers')
+        self.assertNotIn('query', result)  # the view is named by type (BACK-2791)
         self.assertIn('entries', result)
         self.assertIn('total_unique_callees', result)
 
@@ -1337,7 +1336,7 @@ class TestRankRendering(unittest.TestCase):
                  'callers': [{'file': 'd.py', 'caller': 'load', 'caller_def_line': 7, 'call_lines': [8]}]},
             ]
         return {
-            'query': 'rank_callers',
+            'type': 'calls_ranking',
             'path': 'src/',
             'top': 10,
             'total_unique_callees': len(entries),
@@ -1376,7 +1375,7 @@ class TestRankRendering(unittest.TestCase):
         out = self._capture(self._ranking_data(), 'json')
         import json
         parsed = json.loads(out)
-        self.assertEqual(parsed['query'], 'rank_callers')
+        self.assertEqual(parsed['type'], 'calls_ranking')
 
     def test_rank_param_routes_to_ranking(self):
         """?rank=callers in CallsAdapter routes to rank_by_callers."""
@@ -1393,7 +1392,8 @@ class TestRankRendering(unittest.TestCase):
                 f.write(code)
             adapter = CallsAdapter(tmpdir, 'rank=callers&top=5')
             result = adapter.get_structure()
-            self.assertEqual(result.get('query'), 'rank_callers')
+            self.assertEqual(result.get('type'), 'calls_ranking')
+            self.assertNotIn('query', result)
             self.assertIn('entries', result)
         finally:
             import shutil
@@ -2121,7 +2121,8 @@ class TestCallsAdapterUncalled(unittest.TestCase):
     def test_uncalled_param_returns_uncalled_query(self):
         adapter = CallsAdapter(self.tmpdir, 'uncalled')
         result = adapter.get_structure()
-        self.assertEqual(result.get('query'), 'uncalled')
+        self.assertEqual(result.get('type'), 'calls_uncalled')
+        self.assertNotIn('query', result)
 
     def test_uncalled_entries_present(self):
         # 'orphan' and '_private_orphan' are never called — flagged.
@@ -2165,7 +2166,7 @@ class TestUncalledRenderer(unittest.TestCase):
 
     def _make_data(self, entries=None):
         return {
-            'query': 'uncalled',
+            'type': 'calls_uncalled',
             'path': 'src/',
             'total_defined': 10,
             'total_uncalled': len(entries or []),
@@ -2207,7 +2208,7 @@ class TestUncalledRenderer(unittest.TestCase):
         out = self._capture(data, 'json')
         import json
         parsed = json.loads(out)
-        self.assertIn('query', parsed)
+        self.assertEqual(parsed['type'], 'calls_uncalled')
 
 
 # ---------------------------------------------------------------------------
@@ -2517,7 +2518,7 @@ class TestCalleesRecursiveRenderer(unittest.TestCase):
 
     def _data(self, **kwargs):
         base = {
-            'query': 'callees_recursive',
+            'type': 'calls_callees_recursive',
             'root': 'entry',
             'depth': 2,
             'path': '/proj',
@@ -2576,7 +2577,7 @@ class TestCalleesRecursiveRenderer(unittest.TestCase):
         import json as _json
         out = self._capture(self._data(), fmt='json')
         parsed = _json.loads(out)
-        self.assertEqual(parsed['query'], 'callees_recursive')
+        self.assertEqual(parsed['type'], 'calls_callees_recursive')
 
 
 class TestModuleDependencyGraph(unittest.TestCase):
@@ -2637,8 +2638,7 @@ class TestModuleDependencyGraph(unittest.TestCase):
 
     def test_result_structure(self):
         result = self._graph()
-        self.assertIn('query', result)
-        self.assertEqual(result['query'], 'module_graph')
+        self.assertNotIn('query', result)  # the view is named by type (BACK-2791)
         self.assertIn('nodes', result)
         self.assertIn('edges', result)
         self.assertIn('total_nodes', result)
@@ -2687,7 +2687,7 @@ class TestModuleGraphRenderer(unittest.TestCase):
 
     def _data(self, **kwargs):
         base = {
-            'query': 'module_graph',
+            'type': 'calls_module_graph',
             'path': '/proj',
             'total_nodes': 2,
             'total_edges': 1,
@@ -2725,7 +2725,7 @@ class TestModuleGraphRenderer(unittest.TestCase):
         import json as _json
         out = self._capture(self._data(), fmt='json')
         parsed = _json.loads(out)
-        self.assertEqual(parsed['query'], 'module_graph')
+        self.assertEqual(parsed['type'], 'calls_module_graph')
 
 
 # ---------------------------------------------------------------------------
@@ -2855,7 +2855,7 @@ class TestCallGraphMeta(unittest.TestCase):
         be gone -- the disclaimer now comes entirely from meta.warnings, so
         a Ruby result's rendered text must not mention __dunder__ at all."""
         data = {
-            'query': 'uncalled',
+            'type': 'calls_uncalled',
             'path': '/tmp/src',
             'total_defined': 1,
             'total_uncalled': 0,
@@ -2874,7 +2874,7 @@ class TestCallGraphMeta(unittest.TestCase):
         the header, not only after however many entries follow (previously
         ~2,235 lines below the count on a large real-corpus uncalled list)."""
         data = {
-            'query': 'uncalled',
+            'type': 'calls_uncalled',
             'path': '/tmp/src',
             'total_defined': 10,
             'total_uncalled': 1,

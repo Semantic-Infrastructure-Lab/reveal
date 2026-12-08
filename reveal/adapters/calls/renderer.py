@@ -21,7 +21,7 @@ _ALWAYS_SHOWN = LOST_EVIDENCE | {'not_measured', 'function_values_dropped', 'ana
 
 def _print_rule_budget(data: Dict[str, Any], detail: bool) -> None:
     for line in rule_text_lines(data, fields=_RULE_FIELDS, standing_types=_STANDING_RULE_TYPES,
-                                detail=detail, detail_supported=data.get('query') == 'callees',
+                                detail=detail, detail_supported=data.get('type') == 'calls_callees',
                                 preserve_codes=_REQUEST_WARNING_CODES):
         print(line)
 
@@ -40,35 +40,35 @@ def render_calls_structure(data: Dict[str, Any], output_format: str, *, detail: 
     if output_format == 'text':
         _print_rule_budget(data, detail)
 
-    if data.get('query') == 'callees' and 'levels' in data:
+    if data.get('type') == 'calls_callees' and 'levels' in data:
         _render_callee_walk(data, output_format)
         return
     for line in meta_warning_lines({'meta': {'warnings': _leading_warnings(data, compact_rules=output_format == 'text')}}):
         print(line, file=sys.stderr if output_format == 'dot' else sys.stdout)
 
-    if data.get('query') == 'callees_recursive':
+    if data.get('type') == 'calls_callees_recursive':
         if output_format == 'dot':
             _render_callees_recursive_dot(data)
         else:
             _render_callees_recursive_text(data)
         return
 
-    if data.get('query') == 'module_graph':
+    if data.get('type') == 'calls_module_graph':
         if output_format == 'dot':
             _render_module_graph_dot(data)
         else:
             _render_module_graph_text(data)
         return
 
-    if data.get('query') == 'callees':
+    if data.get('type') == 'calls_callees':
         _render_callees_text(data)
         return
 
-    if data.get('query') == 'rank_callers':
+    if data.get('type') == 'calls_ranking':
         _render_ranking_text(data)
         return
 
-    if data.get('query') == 'uncalled':
+    if data.get('type') == 'calls_uncalled':
         _render_uncalled_text(data)
         return
 
@@ -103,7 +103,7 @@ def _leading_warnings(data: Dict[str, Any], *, compact_rules: bool = False) -> L
     warnings: List[Dict[str, Any]] = data.get('meta', {}).get('warnings', [])
     if compact_rules:
         warnings = _text_warnings(data)
-    if data.get('query') in ('callees', 'module_graph'):
+    if data.get('type') in ('calls_callees', 'calls_module_graph'):
         return warnings
     return [w for w in warnings if w.get('type') in _ALWAYS_SHOWN]
 

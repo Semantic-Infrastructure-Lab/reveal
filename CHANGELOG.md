@@ -16,6 +16,10 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ## [Unreleased]
 
+### Behavior changes
+
+- **`calls` JSON no longer puts the view name in `query`.** `reveal calls --callees`, `--rank callers` and the retiring `?uncalled`/`?modules` answers set `query` to a string (`"callees"`, `"rank_callers"`, ...), although the output contract reserves `query` for a dict of applied filters. The field is gone; read the view from `type` (`calls_callees`, `calls_ranking`, `calls_uncalled`, `calls_module_graph`), which every answer already carried. Text and dot output are unchanged (BACK-2791).
+
 ## [0.136.0] - 2026-12-07
 
 The last step before 1.0. Old spellings keep working with a note naming the replacement; 1.0 turns those notes into errors. If you run reveal from scripts or CI, read "Check your scripts first" below.

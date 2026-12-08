@@ -856,7 +856,6 @@ def find_callees(
 
     result: Dict[str, Any] = {
         'target': target,
-        'query': 'callees',
         'matches': matches,
         'total_calls': sum(len(m['calls']) for m in matches),
         '_builtins_hidden': builtins_hidden,
@@ -1274,7 +1273,6 @@ def callee_levels(walk: CalleeWalk) -> Dict[str, Any]:
     resolved = sum(1 for edge in edges if edge['resolved'])
     return _disclose_skipped({
         'root': walk.root,
-        'query': 'callees_recursive',
         'depth': walk.depth,
         'levels': walk.levels,
         'total_resolved': resolved,
@@ -1920,7 +1918,6 @@ def find_uncalled(
         entries = entries[:top]
 
     return _disclose_skipped({
-        'query': 'uncalled',
         'path': path,
         'total_defined': total_defined,
         'total_uncalled': total_uncalled,
@@ -2028,7 +2025,6 @@ def rank_by_callers(
     shown = min(top, len(entries)) if top > 0 else len(entries)
 
     return _disclose_skipped({
-        'query': 'rank_callers',
         'path': path,
         'top': shown,
         'total_unique_callees': len(entries),
@@ -2090,7 +2086,6 @@ def module_graph_from_importers(answer: Dict[str, Any], directory: str, *,
     edges = sorted({(_spelled_under(base, frm), _spelled_under(base, to)) for frm, to in kept})
     nodes = sorted({path for edge in edges for path in edge})
     return {
-        'query': 'module_graph',
         'path': base,
         'nodes': nodes,
         'edges': [{'from': frm, 'to': to} for frm, to in edges],
