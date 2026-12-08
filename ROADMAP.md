@@ -184,6 +184,15 @@ The release process adds an entry here for each version; the three most recent a
 Everything is in [CHANGELOG.md](CHANGELOG.md), and unreleased work on master is under its
 `[Unreleased]` heading.
 
+### v0.136.0 — One spelling: subcommands and flags; whole elements; MCP `reveal_run`; fewer silent answers
+
+- ✅ Every analysis command is a subcommand whose options are flags, now including `codex`, `xlsx`, `sqlite`, `env`, `diff` and `help`; an old spelling still answers, with one note naming its replacement, until 1.0 (BACK-2716, 2598, 2626).
+- ✅ Reading a function or class brings its doc comment, `const f = () => ...` reads with its name, and a markdown section says where it sits in the document (BACK-2836, 2837, 2838).
+- ✅ MCP gains `reveal_run`, which runs a command line as the CLI does, and `reveal.api.query` takes the same command and options (BACK-2710, 2717).
+- ✅ Options an answer does not read, invalid values and targets that match nothing exit 2 instead of being ignored (BACK-2656, 2873, 2690).
+- ✅ Secret environment values are always redacted; the Python option that returned them unredacted is removed (BACK-2752).
+- ⚠️ Scripts that read `calls` JSON line keys, relied on ignored options, or parsed bare `reveal` output need "Check your scripts first" in CHANGELOG.md.
+
 ### v0.135.0 — One option vocabulary per noun, unusable config fails the request, recovered parses are incomplete everywhere
 
 - ✅ Every declared noun takes the same options on its subcommand, URI and Python API (`--limit/--offset`, `--sort`, `--where`, `--match`, `--detail`, `--view`, `on|off` switches); an unknown key, flag or field exits 2 naming what the noun takes (BACK-2621, 2654, 2655).
@@ -201,15 +210,6 @@ Everything is in [CHANGELOG.md](CHANGELOG.md), and unreleased work on master is 
 - ✅ `calls ?callees=` no longer credits an external call (`json.loads`) to a same-named project function, and `?callers=` names every definition of an ambiguous name (BACK-2553, 2479).
 - ✅ A fresh install reads Zig correctly on `tree-sitter-language-pack` 1.25.0, and an outline that comes back empty says so instead of printing a bare header (BACK-2540, 2541).
 - ⚠️ reveal needs Python 3.11 or newer, `python://` is removed, and scripts that tested for exit 1 on a missing path or relied on the old nesting depth need the changes under "Behavior changes" in CHANGELOG.md.
-
-### v0.133.0 — Exit codes on json, ast, markdown and imports, compact overview, trustworthy caller ranking
-
-- ✅ `json://`, `ast://` and `markdown://` queries exit 2 for an invalid request and 3 when a required read or parse failed, where they used to report success with matches missing (BACK-2361, 2367, 2414, 2415).
-- ✅ `imports DIR` ignores parse failures outside DIR; `has_cycles` is `null` ("Unknown") when a scan file failed and no cycle was seen (BACK-2438, 2439).
-- ✅ `overview` is a compact project map, and `overview PATH --against REF` compares a ref with the working tree without false changes on Go, Rust and TypeScript projects (BACK-2374, 2376, 2432, 2436).
-- ✅ `calls ?rank=callers` ranks only functions defined under the path; test layout follows `test_layout.additional_paths` (BACK-2433, 2417, 2398).
-- ✅ Element navigation has new names: `--flow`, `--inputs`, `--outputs`, `--callsites`; old spellings run with a note (BACK-2364, 2363).
-- ⚠️ Scripts that relied on the old exit codes, on `has_cycles` being a boolean, or on `architecture` output need the changes under "Behavior changes" in CHANGELOG.md.
 
 ## Validation
 

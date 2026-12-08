@@ -16,6 +16,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ## [Unreleased]
 
+## [0.136.0] - 2026-12-07
+
 The last step before 1.0. Old spellings keep working with a note naming the replacement; 1.0 turns those notes into errors. If you run reveal from scripts or CI, read "Check your scripts first" below.
 
 - **One spelling:** every analysis command is a subcommand whose options are flags (`reveal calls src --callers main`), now including `codex`, `xlsx`, `sqlite`, `env`, `diff` and `help`.
