@@ -21,6 +21,7 @@ can shift counts, so this is a pre-release gate, not a CI gate.
 from __future__ import annotations
 
 import collections
+import hashlib
 import json
 import os
 import re
@@ -33,13 +34,21 @@ BASELINE = REPO / ".github" / "mypy_baseline.json"
 _ERROR = re.compile(r"^(?P<file>[^:\n]+):\d+(?::\d+)?: error: .*\[(?P<code>[a-z0-9-]+)\]\s*$")
 
 
+def mypy_cache_dir(executable: str, version: tuple[int, int]) -> Path:
+    """One cache per interpreter (BACK-2900). The cache lives under the CI cache root, not in the
+    checkout: a read-only check must not write .mypy_cache/ into a tree other sessions share
+    (BACK-1616). A shared cache let a run under one venv (tia311) seed site-packages entries the
+    next venv (mypy170) read, which miscounted bs4/dammit.py by one and failed the gate once."""
+    root = Path(os.environ.get("REVEAL_CI_VENV_ROOT", Path.home() / ".cache" / "reveal-ci")) / "mypy"
+    venv = hashlib.sha256(executable.encode("utf-8")).hexdigest()[:10]
+    return root / f"py{version[0]}.{version[1]}-{venv}"
+
+
 def run_mypy() -> collections.Counter:
     # FORCE_COLOR/MYPY_FORCE_COLOR make mypy colour even captured output, which no line
     # matches: the count read 0 and the ratchet passed ("616 fewer errors"). Plain output only.
     env = {k: v for k, v in os.environ.items() if k not in ("FORCE_COLOR", "MYPY_FORCE_COLOR")}
-    # The cache lives under the CI cache root, not in the checkout: a read-only check must not
-    # write .mypy_cache/ into a tree other sessions share (BACK-1616).
-    cache_dir = Path(os.environ.get("REVEAL_CI_VENV_ROOT", Path.home() / ".cache" / "reveal-ci")) / "mypy"
+    cache_dir = mypy_cache_dir(str(Path(sys.executable).absolute()), sys.version_info[:2])
     proc = subprocess.run([sys.executable, "-m", "mypy", "reveal", "--no-error-summary",
                            "--no-pretty", "--show-error-codes", "--no-color-output",
                            "--cache-dir", str(cache_dir)],
