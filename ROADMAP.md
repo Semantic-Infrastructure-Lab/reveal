@@ -74,8 +74,8 @@ Two problems shape the current work.
   rate cannot be bounded is narrowed or retired, not tuned: `calls ?uncalled` (dead-code
   candidates) is retiring for that reason, after labelled samples found 0 or 1 real dead
   function in 20 candidates on most libraries measured ([VALIDATION.md](VALIDATION.md)). Use
-  `?callers=NAME` to ask whether one function is used, and your language's own dead-code tool
-  for the rest.
+  `reveal calls PATH --callers NAME` to ask whether one function is used, and your language's
+  own dead-code tool for the rest.
 - **Every language, not just Python.** A change to an engine is measured per language
   before it ships, and no language may get worse. Each capability-language pair is in one
   of three tiers: *gated* (independent oracle, checked on change), *measured* (published
@@ -83,9 +83,9 @@ Two problems shape the current work.
 - **The help moves with the code** and is run in CI.
 
 Command mapping, the path/element JSON envelope, and the severity defaults for
-`check` are implemented. First-call questions remain regression coverage; a standing
-source-keyed realistic-task suite will measure CLI and MCP workflows (BACK-2644).
-No comparative agent-effectiveness claim follows from that diagnostic coverage.
+`check` are implemented. First-call questions remain regression coverage. One bounded
+comparison against an agent working without reveal runs before the 1.0 freeze
+(BACK-2833); until it does, no comparative agent-effectiveness claim is made.
 
 **Next, in priority order**
 
@@ -112,10 +112,10 @@ No comparative agent-effectiveness claim follows from that diagnostic coverage.
    is generated from the same data (BACK-1900).
 6. **Docs that cannot drift.** Every example in the README, the agent guide, the guides and
    `help://examples` now runs in CI; the ones that need a live host still skip until recorded
-   host fixtures exist (BACK-1615). Generate help from declarations (BACK-1055), and fold
-   the 17 discovery entry points into `--help`, `--agent-help` and `help://` topics before
-   the cut (BACK-1055). Consumers,
-   the MCP tools included, move to the new names before the cut (BACK-2071).
+   host fixtures exist (BACK-1615). `--agent-help` and `help://quick` are generated from
+   the command declarations, and the 17 discovery entry points answer as `help://` topics;
+   the last discovery spellings get their replacement rows before the cut (BACK-1055).
+   Consumers, the MCP tools included, move to the new names before the cut (BACK-2071).
 
 **After 1.0.** 1.0 freezes names, exit codes and the JSON envelope. These follow it:
 
