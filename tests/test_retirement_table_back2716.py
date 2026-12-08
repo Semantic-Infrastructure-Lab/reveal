@@ -49,9 +49,11 @@ def test_each_analysis_only_scheme_has_its_own_row_and_a_resource_has_none():
 
 def test_each_replacement_flag_is_one_the_nouns_parser_reads():
     for row in _rows():
-        if row['kind'] != 'request' or row['replacement'].startswith('no flag') or '.' not in row['key']:
+        if row['kind'] != 'request' or row['replacement'].startswith(('no flag', 'removed')) or '.' not in row['key']:
             continue
-        noun = row['key'].partition(':')[2].partition('.')[0]
+        noun, _, name = row['key'].partition(':')[2].partition('.')
+        if f'param:{noun}.{name}' in RETIREMENTS:  # the key's own row's destination (BACK-2903), checked there
+            continue
         flag = next(word for word in row['replacement'].split() if word.startswith('--'))
         assert flag in create_declared_parser(noun)._option_string_actions, row
 
@@ -66,8 +68,8 @@ def test_a_walk_control_with_no_binding_of_its_own_is_its_shared_flag():
     assert _request_row('overview', 'all')['replacement'] == 'reveal overview PATH --all'
 
 
-def test_a_key_no_flag_spells_says_so_and_names_its_own_row_when_it_has_one():
-    assert _request_row('claude', 'search')['replacement'].endswith('(param:claude.search)')
+def test_a_key_with_its_own_row_gives_that_rows_destination():
+    assert _request_row('claude', 'search')['replacement'] == RETIREMENTS['param:claude.search'].replacement
     # git ?no_merges and ?raw were the last keys with no flag; they are legacy spellings of --merges and --detail now
     # (BACK-2616), so no request row is left without a flag or its own row.
     assert not [row for row in _rows() if row['replacement'] == NO_FLAG_YET]

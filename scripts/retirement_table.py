@@ -26,7 +26,8 @@ if str(ROOT) not in sys.path:
 from reveal.cli.invocation import (COMMANDS, REQUEST_STAGE, RETIREMENTS, generated_retirements,  # noqa: E402
                                    request_noted)
 
-NO_FLAG_OWN_ROW = 'no flag: the request keeps this spelling\'s own note ({key})'
+# A declared option the noun no longer runs says so in its help text, which the table quotes.
+REMOVED_PREFIX = 'Removed:'
 NO_FLAG_YET = 'no flag yet: the request says no note until its noun declares one'
 
 
@@ -55,9 +56,16 @@ def _request_rows(noun: str) -> List[Dict[str, str]]:
         if action is not None and action.nargs == 0:  # a switch: given true, or (a store_false flag) given false
             value = 'false' if action.const is False else 'true'
         old = f'{noun}://{target}?{spec.name}={value}'
-        if flag is None:
-            own = f'param:{noun}.{spec.name}'
-            replacement = NO_FLAG_OWN_ROW.format(key=own) if own in RETIREMENTS else NO_FLAG_YET
+        own = f'param:{noun}.{spec.name}'
+        if own in RETIREMENTS:
+            # The key's own spelling retires (its flag too): the reader ends where that row points, never at a flag
+            # that errors at the cut (BACK-2903).
+            replacement = RETIREMENTS[own].replacement
+        elif spec.description.startswith(REMOVED_PREFIX):
+            # A removed option already refuses every spelling (overview no_git, tests); its help says what to use.
+            replacement = 'removed: ' + spec.description[len(REMOVED_PREFIX):].strip()
+        elif flag is None:
+            replacement = NO_FLAG_YET
         else:
             replacement = f'{command} {flag}' + ('' if action is not None and action.nargs == 0 else ' V')
         rows.append(_row('request', f'request:{noun}.{spec.name}', old, replacement, REQUEST_STAGE))
