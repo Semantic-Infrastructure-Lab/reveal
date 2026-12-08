@@ -29,6 +29,7 @@ Run:
     python scripts/check_retired_names.py        # exits 1 and names each line that teaches one
     python scripts/check_retired_names.py --write-baseline   # record lower per-doc counts
 """
+import functools
 import json
 import re
 import shlex
@@ -132,8 +133,16 @@ def _main_form(*flags):
     return teaches
 
 
+@functools.lru_cache(maxsize=None)
 def _patterns(key):
-    """Regexes (or predicates) that find the retired spelling *key* in a line of teaching text."""
+    """Regexes (or predicates) that find the retired spelling *key* in a line of teaching text.
+
+    Cached: the answer depends on *key* alone, and scan() asks for every key on every line of every shipped
+    doc. Uncached, building these regexes was about 95 of the ratchet's 128 s (11.6M calls, profiled)."""
+    return tuple(_build_patterns(key))
+
+
+def _build_patterns(key):
     kind, _, rest = key.partition(':')
     if kind == 'subcommand':
         # `reveal review`, and the bare backticked name a prose list uses (`review` 0 pass, 1 findings)
