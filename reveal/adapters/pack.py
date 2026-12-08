@@ -306,7 +306,7 @@ def _get_file_structure(file_path: str, recovered: Optional[List[str]] = None) -
     recovery (the structure's ``_has_errors``, which ast:// reports as ``parse_recovered``)
     is appended to *recovered* when given (BACK-2665).
     """
-    from types import SimpleNamespace  # noqa: I006 — avoid circular import at module level
+    from reveal.cli.defaults import _default_args  # noqa: I006
     from reveal.registry import get_analyzer  # noqa: I006
     from reveal.display.structure import show_structure  # noqa: I006
 
@@ -326,7 +326,7 @@ def _get_file_structure(file_path: str, recovered: Optional[List[str]] = None) -
         # leak a small file's full content into a confidentiality-sensitive
         # DD pack.
         # all=True: pack budgets its own output; the interactive per-file item cap must not apply.
-        structure = show_structure(analyzer, 'text', args=SimpleNamespace(no_raw_fallback=True, all=True))
+        structure = show_structure(analyzer, 'text', args=_default_args(no_raw_fallback=True, all=True, format='text'))
     finally:
         sys.stdout = old_stdout
     if recovered is not None and isinstance(structure, dict) and structure.get('_has_errors'):

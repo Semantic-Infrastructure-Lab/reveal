@@ -171,8 +171,9 @@ _MODES = ('callers', 'callees', 'root', 'rank', 'uncalled', 'modules')
 # first of them in this order, the precedence get_structure applied before modes were exclusive.
 _MODE_TYPES = {'modules': 'calls_module_graph', 'rank': 'calls_ranking', 'uncalled': 'calls_uncalled',
                'root': 'calls_callees_recursive', 'callees': 'calls_callees', 'callers': 'calls_query'}
-_MISSING_MODE = ('Missing required parameter: callers=<name> (or target=<name>), callees=<name>, root=<name>, '
-                 'rank=callers, uncalled or modules')
+# Only the current flags: a retired mode (target, root, uncalled, modules) still answers with its own note, but a
+# request naming no mode is taught the spelling that survives 1.0 (BACK-2896).
+_MISSING_MODE = 'calls needs a question: --callers NAME, --callees NAME (--depth N to walk) or --sort=-callers'
 _PRESENCE_FLAGS = ('uncalled', 'modules')
 
 
@@ -928,7 +929,7 @@ class CallsAdapter(ResourceAdapter):
             source=self.path,
             contract_version=CONTRACT_VERSION,
             data={'path': self.path, 'error': message,
-                  'example': f"calls://{self.path}?callers=my_function"},
+                  'example': f"reveal calls {self.path} --callers my_function"},
             errors=[{'code': 'invalid_request', 'message': message}],
             **_call_graph_meta(self.path),
         )

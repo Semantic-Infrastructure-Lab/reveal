@@ -830,7 +830,7 @@ class TestDiffAdapterInit(unittest.TestCase):
 
         with self.assertRaises(ValueError) as ctx:
             DiffAdapter(path1)
-        self.assertIn("requires 'left:right' format", str(ctx.exception))
+        self.assertIn("diff requires two sides", str(ctx.exception))
 
     def test_init_with_directories(self):
         """Should accept directory paths."""

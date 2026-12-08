@@ -180,7 +180,7 @@ def test_a_false_presence_mode_is_not_a_second_mode(project):
 def test_missing_mode_is_usage(project):
     for result in uri_first([], ''):
         assert result.returncode == 2, result.stderr
-        assert 'target' in result.stderr
+        assert '--callers NAME' in result.stderr and 'target' not in result.stderr  # BACK-2896
 
 
 @pytest.mark.parametrize('query', ['callees', 'target', 'root', 'target=helper&callees'])

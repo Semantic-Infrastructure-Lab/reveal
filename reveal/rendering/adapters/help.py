@@ -271,15 +271,8 @@ def _render_help_static_guide(data: Dict[str, Any]) -> None:
         _render_error_detail(data)
         return
 
-    # Add source attribution header
-    topic = data.get('topic', 'unknown')
-    file = data.get('file', 'unknown')
-
-    access_hint = " or --agent-help" if topic == 'agent' else ""
-    if file != 'generated':  # the generated first screen has no source file to name
-        print(f"<!-- Source: {file} | Type: Static Guide | Access: reveal help://{topic}{access_hint} -->")
-        print()
-
+    # The guide's own text comes first: the source file it was read from is JSON's `file`, not an HTML comment above
+    # the first heading (BACK-2899; --agent-help dropped the same comment in BACK-1894)
     print(data['content'])
     # BACK-847: cross-signpost note, e.g. help://schema vs help://schemas.
     if data.get('note'):

@@ -1107,14 +1107,26 @@ def retirement_warnings() -> list:
 _QUERY_OPERATOR = re.compile(r'!=|~=|>=|<=|=|>|<')
 
 
+# Retired schemes that answer from another noun unchanged ("the same answer"): their query keys are that noun's keys, so
+# each one notes that noun's row. The scheme's own note alone named `reveal metrics <path>` and dropped the options
+# (stats://P?min_lines=3, BACK-2898).
+_PARAMS_OF = {'stats': 'metrics', 'classify': 'metrics'}
+
+
+def param_scheme(scheme: str) -> str:
+    """The scheme whose ``param:``/``value:`` rows a request to *scheme* spells."""
+    scheme = scheme.lower()
+    return _PARAMS_OF.get(scheme, scheme)
+
+
 def uri_retirement_keys(uri: str) -> list:
     """The table keys a URI spells: its scheme, each query parameter, each parameter value."""
     from urllib.parse import unquote_plus
     scheme, sep, rest = uri.partition('://')
     if not sep:
         return []
-    scheme = scheme.lower()
-    keys = [f'scheme:{scheme}']
+    keys = [f'scheme:{scheme.lower()}']
+    scheme = param_scheme(scheme)
     for pair in rest.partition('?')[2].partition('#')[0].split('&'):
         if not pair:
             continue

@@ -198,12 +198,12 @@ def _noted_answer(scheme: str, uri: str, overrides: Dict[str, Any], answer, elem
     recorded too (a parser's ``unknown_query_param``), as the CLI's JSON and the noun form do (``json_answer``).
     *element_note*: the row of a legacy element joined onto the URI (``_declared_element_uri``), said after the URI's
     own keys and before the request note, the CLI's order (BACK-2813)."""
-    from .cli.invocation import (Invocation, invocation_scope, note_uri_spelling, request_noted, retirement_note,
-                                 uri_retirement_keys)
+    from .cli.invocation import (Invocation, invocation_scope, note_uri_spelling, param_scheme, request_noted,
+                                 retirement_note, uri_retirement_keys)
     from .utils.json_utils import json_answer
     by_request = request_noted(scheme)
     says_request = _says_request_note(scheme, uri)
-    keys = uri_retirement_keys(uri) + [f'param:{scheme}.{key}' for key in overrides]
+    keys = uri_retirement_keys(uri) + [f'param:{param_scheme(scheme)}.{key}' for key in overrides]
     with invocation_scope(Invocation.parse(['reveal', uri]), retirements_to_stderr=False, form='python'):
         for key in keys:
             (note_uri_spelling if by_request and says_request else retirement_note)(key)
@@ -295,10 +295,10 @@ def _refuse_removed_controls(scheme: str, uri: str, overrides: Dict[str, Any]) -
     typed keyword ``UnsupportedOverrideError``, as any key or keyword the noun does not declare does, before the request
     binds or names an element, so the generic list of supported controls never stands in for the reason. The CLI
     already refuses such a URI key with the row's text (``_note_retired_spellings``); no CLI flag spells a typed one."""
-    from .cli.invocation import RETIREMENTS, uri_retirement_keys
+    from .cli.invocation import RETIREMENTS, param_scheme, uri_retirement_keys
     from .errors import RequestValidationError, UnsupportedOverrideError
     keys = [(key, RequestValidationError) for key in uri_retirement_keys(uri) if key.startswith('param:')]
-    keys += [(f'param:{scheme.lower()}.{word}', UnsupportedOverrideError) for word in overrides]
+    keys += [(f'param:{param_scheme(scheme)}.{word}', UnsupportedOverrideError) for word in overrides]
     for key, error in keys:
         entry = RETIREMENTS.get(key)
         if entry is not None and entry.removed:

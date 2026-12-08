@@ -891,8 +891,8 @@ def validate():
         adapter = CallsAdapter(self.tmpdir, '')
         result = adapter.get_structure()
         self.assertIn('error', result)
-        self.assertIn('target', result['error'])
-        self.assertIn('callees', result['error'])
+        self.assertIn('--callers NAME', result['error'])  # current flags, not the retired target= (BACK-2896)
+        self.assertIn('--callees NAME', result['error'])
 
     def test_callees_format_json_stored_in_result(self):
         adapter = CallsAdapter(self.tmpdir, 'callees=worker&format=json')

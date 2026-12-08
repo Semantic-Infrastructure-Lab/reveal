@@ -212,10 +212,8 @@ class TestRenderHelpStaticGuide(unittest.TestCase):
             'content': '# Agent Guide\n\nSome content here.'
         }
         output = capture_stdout(_render_help_static_guide, data)
-        self.assertIn('Source: agent.md', output)
-        self.assertIn('Type: Static Guide', output)
-        self.assertIn('reveal help://agent', output)
-        self.assertIn('# Agent Guide', output)
+        self.assertTrue(output.startswith('# Agent Guide'))  # no source comment above it (BACK-2899)
+        self.assertNotIn('Static Guide', output)
         self.assertIn('Some content here.', output)
 
     def test_error_handling(self):
@@ -641,8 +639,7 @@ class TestRenderHelp(unittest.TestCase):
             'content': 'Guide content'
         }
         output = capture_stdout(render_help, data, 'text', False)
-        self.assertIn('Source: agent.md', output)
-        self.assertIn('Guide content', output)
+        self.assertTrue(output.startswith('Guide content'))  # no source comment first (BACK-2899)
 
     def test_adapter_summary_type(self):
         """Should dispatch to adapter summary renderer."""

@@ -1,7 +1,7 @@
 """Core diff adapter for comparing two reveal resources."""
 
 import os
-from reveal.errors import ElementNotFoundError
+from reveal.errors import ElementNotFoundError, RequestValidationError
 from typing import Dict, Any, Optional, Tuple
 from reveal.reveal_types import CONTRACT_VERSION
 from reveal.utils.path_utils import failure_records, hidden_entries_warning
@@ -136,14 +136,18 @@ class DiffAdapter(ResourceAdapter):
         # Two words (reveal diff LEFT RIGHT) are the sides as typed; one string is the pair as the URI spells it, which
         # parse_diff_uris splits (Windows drive letters and URI schemes included)
         parts: Tuple[str, ...] = getattr(resource, 'parts', ())
+        # One side, or an empty one ('a.py:' resolved '' as the current directory), is a usage error: D6 exit 2
+        # (it exited 3 as a failed analysis, or compared against '.') (BACK-2897)
+        one_side = RequestValidationError(
+            f"diff requires two sides: reveal diff LEFT RIGHT (one URI: diff://LEFT:RIGHT); got {str(resource)!r}. "
+            "Example: reveal diff app.py backup/app.py")
         try:
             self.left_uri, self.right_uri = (parts[0], parts[1]) if len(parts) == 2 else parse_diff_uris(resource)
             self.right_uri, self.embedded_element = split_trailing_element(self.right_uri, self.left_uri)
         except ValueError:
-            raise ValueError(
-                "diff requires 'left:right' format (reveal diff LEFT RIGHT). "
-                "Got: {!r}. Example: reveal diff app.py backup/app.py".format(resource)
-            )
+            raise one_side from None
+        if not self.left_uri or not self.right_uri:
+            raise one_side
         self.left_structure = None
         self.right_structure = None
 

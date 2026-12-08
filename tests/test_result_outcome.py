@@ -65,7 +65,7 @@ def test_calls_without_a_query_exits_nonzero(proj, fmt):
     """BACK-1526: calls://DIR with no target/callees/root/rank is a usage error (D6: 2, BACK-2066)."""
     r = _run_reveal_direct('calls://.', '--format', fmt)
     assert r.returncode == 2
-    assert 'Missing required parameter' in r.stdout + r.stderr
+    assert 'calls needs a question' in r.stdout + r.stderr  # current flags, not retired keys (BACK-2896)
 
 
 @pytest.mark.parametrize('fmt', FORMATS)

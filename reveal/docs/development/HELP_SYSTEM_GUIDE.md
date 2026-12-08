@@ -199,12 +199,8 @@ reveal/docs/
 
 ### Source Attribution
 
-Help topics show where content comes from. The one exception is the generated first screen (bare `reveal`, `--agent-help`, `help://agent`), which has no source file to name.
-
-**For static guides:**
-```markdown
-<!-- Source: guides/RECIPES.md | Type: Static Guide | Access: reveal help://tricks -->
-```
+A static guide's text starts with its own first heading; the file it was read from is the JSON answer's `file`
+(`reveal help tricks --format json`), not a comment above the text.
 
 **For adapters:**
 ```markdown
