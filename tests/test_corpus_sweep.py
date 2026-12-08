@@ -76,6 +76,22 @@ def test_mypy_ratchet_parses_error_lines():
     assert mod._ERROR.match('reveal/x.py:12: note: see docs') is None
 
 
+def test_mypy_ratchet_cache_is_per_interpreter(tmp_path, monkeypatch):
+    """Two interpreters never share a mypy cache (BACK-2900): a tia311 run, then a mypy170 run,
+    read each other's site-packages entries and miscounted bs4/dammit.py by one, failing the gate once."""
+    spec = importlib.util.spec_from_file_location(
+        "check_mypy_baseline", SCRIPT.with_name("check_mypy_baseline.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    monkeypatch.setenv("REVEAL_CI_VENV_ROOT", str(tmp_path))
+    first = mod.mypy_cache_dir("/venvs/a/bin/python", (3, 11))
+    second = mod.mypy_cache_dir("/venvs/b/bin/python", (3, 12))
+    same_version_other_venv = mod.mypy_cache_dir("/venvs/c/bin/python", (3, 11))
+    assert len({first, second, same_version_other_venv}) == 3
+    assert first == mod.mypy_cache_dir("/venvs/a/bin/python", (3, 11))
+    assert all(p.parent == tmp_path / "mypy" for p in (first, second))
+
+
 def test_surface_rows_skip_the_recovered_marker():
     """`_recovered` lists file paths (BACK-1480), not site dicts: it must not crash the surface sweep."""
     found = {
