@@ -17,17 +17,48 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A master push is a fast-forward to a commit that already passed every job on its ci/** branch
+  # (BACK-2590 option A). Re-running the whole matrix on the same commit took another ~25 min per
+  # publish and could only repeat the answer (BACK-2906). This job looks for that green run and, when
+  # it finds one, the matrix below is skipped and the run concludes success; release.sh accepts any
+  # green Tests run for the sha. Any other master push (no green ci/** run for the sha) runs in full.
+  promoted:
+    name: Already green on ci/**
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      green: ${{ steps.lookup.outputs.green }}
+    steps:
+      - name: Look for a green ci/** Tests run of this commit
+        id: lookup
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?head_sha=$GITHUB_SHA&status=success&event=push&per_page=50" \
+                  --jq '[.workflow_runs[] | select(.head_branch | startswith("ci/"))] | first // empty | "\(.id) \(.head_branch)"')
+          if [ -n "$run" ]; then
+            echo "green=true" >> "$GITHUB_OUTPUT"
+            echo "Commit $GITHUB_SHA passed every job in run ${run% *} on ${run#* }: the matrix is skipped."
+          else
+            echo "No green ci/** run of $GITHUB_SHA: the matrix runs in full."
+          fi
+
   test:
     name: Python ${{ matrix.python-version }} on ${{ matrix.os }}${{ matrix.shard && format(' (shard {0})', matrix.shard) || '' }}
+    needs: promoted
+    if: needs.promoted.outputs.green != 'true'
     runs-on: ${{ matrix.os }}
     # A hung leg (BACK-1475: a compat-matrix run sat silent for ~50 min) otherwise runs to GitHub's 6 h
-    # default. The slowest leg is macOS: -n auto gets 3 xdist workers on most macos-latest runners, and
-    # its test step took 1,300-1,720 s at 45k tests (2026-11-24, BACK-2795), so 45 min leaves headroom.
+    # default. macOS gets 3 xdist workers on most macos-latest runners; unsharded its test step took
+    # 1,200-1,550 s at 45k tests and once 2,412 s (2026-12-08), so it runs as two shards like Windows.
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
         python-version: ['3.11', '3.12', '3.14']
         shard: ['']
         include:
@@ -48,6 +79,14 @@ jobs:
           - {os: windows-latest, python-version: '3.12', shard: '2/2'}
           - {os: windows-latest, python-version: '3.14', shard: '1/2'}
           - {os: windows-latest, python-version: '3.14', shard: '2/2'}
+          # macOS set the run's wall time once Windows was split (20-27 min against 10-16 on Linux, and a
+          # 41-min outlier on 2026-12-08, BACK-2906): the same two halves.
+          - {os: macos-latest, python-version: '3.11', shard: '1/2'}
+          - {os: macos-latest, python-version: '3.11', shard: '2/2'}
+          - {os: macos-latest, python-version: '3.12', shard: '1/2'}
+          - {os: macos-latest, python-version: '3.12', shard: '2/2'}
+          - {os: macos-latest, python-version: '3.14', shard: '1/2'}
+          - {os: macos-latest, python-version: '3.14', shard: '2/2'}
 
     steps:
       - name: Checkout code
@@ -207,6 +246,8 @@ jobs:
     # Python 3.14 -- 12,138 passed / 0 failed each, locally reproduced ahead
     # of this flip.
     name: Compat matrix (Python ${{ matrix.python-version }}, tree-sitter-language-pack ${{ matrix.lp-version }})
+    needs: promoted
+    if: needs.promoted.outputs.green != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     continue-on-error: false
