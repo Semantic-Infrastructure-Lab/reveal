@@ -68,6 +68,7 @@ notes:
   - 'Directory diffs aggregate all analyzable files (skips .git, node_modules, etc.)'
   - 'reveal diff LEFT RIGHT names each side in its own word; diff://LEFT:RIGHT is the same pair as one resource (use an explicit scheme:// on a side whose path holds a colon)'
   - 'A side that does not exist exits 2; one element neither side has exits 2 listing the names both sides have'
+  - 'A directory side with a file it could not analyze (unreadable, or its analyzer failed) names it in an analysis_failed warning, compares the other files and exits 3, as ast and metrics do on the same tree'
 
 try_now:
   - "# Create test files"

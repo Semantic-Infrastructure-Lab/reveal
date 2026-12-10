@@ -11,7 +11,7 @@ from ..base import get_adapter_class
 from ...diff.structure_diff import element_categories, element_label
 from ...errors import NotApplicableError, PathNotFoundError
 from ...registry import get_analyzer
-from ...utils.path_utils import HiddenTally, OnHidden, _walk_code_files
+from ...utils.path_utils import HiddenTally, OnHidden, _walk_code_files, failure_of
 from reveal.utils.lines import split_lines
 
 
@@ -152,15 +152,22 @@ def resolve_directory(dir_path: str) -> Dict[str, Any]:
     file_count = 0
     files: list = []
     recovered: list = []
+    skipped: Dict[str, str] = {}
     hidden = HiddenTally()
 
     for file_path in find_analyzable_files(directory, on_hidden=hidden):
         rel_path = file_path.relative_to(directory)
         analyzer_class = get_analyzer(str(file_path), allow_fallback=False)
         if analyzer_class:
+            try:
+                struct, failure = file_structure(analyzer_class, str(file_path))
+            except Exception as e:  # boundary-ok: broad-except -- one file the analyzer (arbitrary per-language parser code) or its read cannot handle must not end a whole-tree comparison; recorded in skipped_files, which the answer's analysis_failed warning discloses
+                failure = failure_of(e).cause
+            if failure is not None:
+                skipped[rel_path.as_posix()] = failure
+                continue
             file_count += 1
             files.append(rel_path.as_posix())
-            struct, _failure = file_structure(analyzer_class, str(file_path))
             if struct.get('_has_errors'):
                 recovered.append(rel_path.as_posix())  # syntax tree-sitter could not read (BACK-2680)
 
@@ -185,6 +192,8 @@ def resolve_directory(dir_path: str) -> Dict[str, Any]:
         # What .gitignore/--exclude/REVEAL_IGNORE left out, by cause: a side they emptied compares as
         # empty, and the comparison says why (BACK-2848). A dict, so never an element category.
         'hidden_entries': dict(hidden),
+        # A file whose analysis raised or returned a failure, as resolve_git_directory records it (BACK-2680).
+        **({'skipped_files': skipped} if skipped else {}),
     }
 
 

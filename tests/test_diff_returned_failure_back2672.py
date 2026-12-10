@@ -5,9 +5,8 @@ notebook analyzer on invalid JSON returns ``{'error': ...}``) produced an empty 
 that side, with no warning and exit 0, while ast, calls and metrics name the same file and exit 3. The scan now
 reads the shared outcome (``outcome_of``) as ast does.
 
-The exit code is not asserted: git-directory diffs are not a qualified D6 invocation yet
-(``DiffAdapter.uri_execution_facts`` leaves composed and directory views legacy), so a raised and a returned
-failure both disclose with the same legacy exit.
+The exit code is asserted in tests/test_diff_partial_analysis_exit_back2680.py: a directory pair with a failed file
+exits 3 (BACK-2680).
 """
 import json
 import subprocess

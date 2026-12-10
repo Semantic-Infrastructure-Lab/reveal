@@ -318,6 +318,10 @@ reveal diff src/ backup/src/
 - Directories on reveal's skip list (`.git`, `node_modules`, `__pycache__`, ...) and anything `.gitignore` hides; other dot-directories are compared
 - Binary and other non-analyzable files (images, videos, etc.)
 
+**A file that could not be analyzed** (unreadable, or its analyzer failed, such as a notebook that is not valid
+JSON) is named in an `analysis_failed` warning on its side. The other files are still compared, and the answer exits
+3, as `ast` and `metrics` do on the same tree: the missing file's elements may show as added or removed.
+
 **Example output** (the `a.py` → `b.py` change above, made in both `x.py` and `sub/m.py`):
 ```
 📊 Summary:
