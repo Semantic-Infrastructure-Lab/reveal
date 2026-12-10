@@ -36,10 +36,24 @@ def test_search_does_not_claim_to_scan_after_decisive_match(transcript):
 @pytest.mark.parametrize('uri', ['claude://sessions?search=unfindable',
                                 'claude://files//unfindable.py'])
 def test_failed_content_cannot_look_like_healthy_absence(transcript, uri):
-    transcript.write_text('broken\n', encoding='utf-8')
+    """A failed record that could hold the term (its bytes do) leaves absence unproven."""
+    transcript.write_text('broken unfindable.py\n', encoding='utf-8')
     result = _run_reveal_in(transcript.parent, uri, '--format', 'json')
     assert result.returncode == 3
     assert json.loads(result.stdout)['meta']['session_content']['degraded_sessions'] == 1
+
+
+@pytest.mark.parametrize('uri', ['claude://sessions?search=unfindable',
+                                'claude://files//unfindable.py'])
+def test_damage_in_a_file_whose_bytes_lack_the_term_is_not_required(transcript, uri):
+    """BACK-2918: no record of a file whose bytes lack the term can match, so the byte scan decides it
+    (source-absent) without reading the damaged record, as a decisive match does (matched-prefix)."""
+    transcript.write_text('broken\n', encoding='utf-8')
+    result = _run_reveal_in(transcript.parent, uri, '--format', 'json')
+    assert result.returncode == 0
+    proof = json.loads(result.stdout)['meta']['session_content']
+    source = next(s for s in proof['sources'] if s['source'] == transcript.as_posix())
+    assert source['decision'] == 'source-absent' and proof['degraded_sessions'] == 0
 
 
 def test_replaced_decode_in_search_prefix_is_disclosed(transcript):
@@ -129,8 +143,8 @@ def test_sdk_content_partial_failed_and_repaired(transcript, monkeypatch, uri):
         partial = await session.call_tool('reveal_query', request)
         assert not partial.is_error, _text(partial)
         assert json.loads(_text(partial))['meta']['session_content']['degraded_sessions'] == 1
-        for path in originals:
-            path.write_text('broken\n', encoding='utf-8')
+        for path in originals:  # the term stays in the bytes, so every session must be read (BACK-2918)
+            path.write_text('broken /home/user/proj/auth.py\n', encoding='utf-8')
         failed = await session.call_tool('reveal_query', request)
         assert failed.is_error
         for path, data in originals.items():

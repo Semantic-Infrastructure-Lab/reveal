@@ -1,5 +1,6 @@
 """Message filtering and extraction for Claude sessions."""
 
+import json
 import re
 from typing import Dict, List, Any, Optional
 
@@ -228,6 +229,17 @@ def _matches_term(text: str, lower_term: str, whole_word: bool) -> bool:
     return lower_term in text.lower()
 
 
+def _tool_result_text(content: Any) -> str:
+    """The searchable text of a tool_result: its text blocks joined by spaces, a string as is, and another
+    JSON value as its JSON text, the spelling the toolUseResult search uses (a Python repr would also
+    defeat the cross-session byte scan's superset rules; BACK-2918)."""
+    if isinstance(content, list):
+        return ' '.join(b.get('text', '') for b in content if isinstance(b, dict) and b.get('type') == 'text')
+    if isinstance(content, str):
+        return content
+    return json.dumps(content, ensure_ascii=False) if content else ''
+
+
 def _search_block(block: Dict, lower_term: str, term: str, i: int, role: str, ts: str,
                   whole_word: bool = False, window_chars: int = 120):
     """Search a single content block for the term. Returns a match dict or None."""
@@ -254,12 +266,7 @@ def _search_block(block: Dict, lower_term: str, term: str, i: int, role: str, ts
             return {'message_index': i, 'role': role, 'block_type': f'tool_use:{name}',
                     'timestamp': ts, 'excerpt': _find_excerpt(target, term, window=80, whole_word=whole_word)}
     elif btype == 'tool_result':
-        content = block.get('content', '')
-        if isinstance(content, list):
-            text = ' '.join(b.get('text', '') for b in content
-                            if isinstance(b, dict) and b.get('type') == 'text')
-        else:
-            text = str(content) if content else ''
+        text = _tool_result_text(block.get('content', ''))
         if text and _matches_term(text, lower_term, whole_word):
             return {'message_index': i, 'role': role, 'block_type': 'tool_result',
                     'timestamp': ts, 'excerpt': _find_excerpt(text, term, window=window_chars, whole_word=whole_word)}

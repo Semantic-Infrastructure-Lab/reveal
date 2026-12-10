@@ -127,17 +127,19 @@ def test_markdown_body_contains_discloses_unscanned_files(tmp_path, monkeypatch)
     assert lost and lost[0]['count'] >= 1, warnings
 
 
-def test_claude_decoded_search_does_not_depend_on_byte_pool(tmp_path, monkeypatch):
+def test_claude_search_names_sessions_a_dead_scan_worker_lost(tmp_path, monkeypatch):
+    """The byte scan runs in a pool again (BACK-2918): a session it lost is reported, never a silent miss."""
     from reveal.adapters.claude.analysis import search as claude_search
     sessions = []
     for i in range(10):
         p = tmp_path / f's{i}.jsonl'
         p.write_text('{"type":"user","message":{"role":"user","content":"needle"}}\n', encoding='utf-8')
         sessions.append({'path': str(p), 'session': f's{i}', 'modified': '2026-10-07'})
+    monkeypatch.setenv('REVEAL_MAX_WORKERS', '2')
     monkeypatch.setattr(parallel, 'ProcessPoolExecutor', _BreaksOnSubmit)
     lost: list = []
     found = claude_search.search_sessions_for_term(sessions, 'needle', lost_out=lost)
-    assert len(found) == 10 and lost == []
+    assert len(found) == 1 and sorted(p.name for p in lost) == [f's{i}.jsonl' for i in range(1, 10)]
 
 
 def _sessions_dir(tmp_path, n=10):
@@ -150,10 +152,11 @@ def _sessions_dir(tmp_path, n=10):
     return tmp_path
 
 
-def test_claude_decoded_file_tracking_does_not_depend_on_byte_pool(tmp_path, monkeypatch):
-    """Every session is decoded even if the unused byte-pool implementation is broken."""
+def test_claude_file_tracking_names_sessions_a_dead_scan_worker_lost(tmp_path, monkeypatch):
+    """Only the session the broken pool scanned is decoded; the nine it lost are a worker_lost warning."""
     from reveal.adapters.claude.handlers import sessions as handlers
     base = _sessions_dir(tmp_path)
+    monkeypatch.setenv('REVEAL_MAX_WORKERS', '2')
     monkeypatch.setattr(parallel, 'ProcessPoolExecutor', _BreaksOnSubmit)
     visited = []
     extract = handlers._extract_session_ops
@@ -162,10 +165,11 @@ def test_claude_decoded_file_tracking_does_not_depend_on_byte_pool(tmp_path, mon
         visited.append(session['path'])
         return extract(session, path, reads)
 
-    monkeypatch.setattr(handlers, '_extract_session_ops', observed)
+    monkeypatch.setattr(handlers, '_extract_session_ops', observed)  # noqa: V036 parent-side decoded read; the pool is the in-process _BreaksOnSubmit
     result = handlers.track_file_sessions(base, 'files/src/needle.py', {})
-    assert len(visited) == result['sessions_scanned'] == 10
-    assert not [w for w in result.get('meta', {}).get('warnings', []) if w['type'] == 'worker_lost']
+    assert len(visited) == 1 and result['sessions_scanned'] == 10
+    lost = [w for w in result.get('meta', {}).get('warnings', []) if w['type'] == 'worker_lost']
+    assert lost and lost[0]['count'] == 9
 
 
 def test_claude_file_tracking_negative_control_healthy_pool_has_no_warning(tmp_path):

@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Tuple
 
 from .messages import _content_to_blocks, _collect_block_matches, _find_excerpt, _matches_term
 from .records import TranscriptRecords
+from ....utils.jsonl_records import read_required, scan_transcripts
 from ....utils.match_terms import match_terms
 
 
@@ -128,8 +129,10 @@ def search_sessions_for_term(
 ) -> List[Dict[str, Any]]:
     """Search across multiple sessions for a term and return one snippet per match.
 
-    Each session's existing JSONL reader matches decoded content and extracts one
-    representative snippet. Raw JSON spelling cannot establish that content is absent.
+    A parallel byte scan first rules out the sessions whose bytes lack a required term
+    (``utils.jsonl_records.scan_transcripts``: it tests only what the decoded matcher cannot find
+    under another spelling, and reads every file it cannot judge). Each remaining session's
+    JSONL reader then matches decoded content and extracts one representative snippet.
 
     Args:
         sessions: List of session dicts (each must have ``path``, ``session``,
@@ -137,11 +140,13 @@ def search_sessions_for_term(
             ``_collect_sessions_from_dir``.
         term: Search term (case-insensitive substring match), or terms ANDed per session: a session qualifies
             when every term matches, and gets one snippet per term.
-        workers: Compatibility argument for the former byte prefilter.
+        workers: Byte-scan worker processes (``REVEAL_MAX_WORKERS`` overrides; 1 scans serially).
         whole_word: If True, only return sessions where the term appears as a
             whole word (word-boundary semantics) in decoded content.
-        lost_out: Compatibility argument for the former byte pool; no workers are used.
+        lost_out: When given, receives sessions a dead byte-scan worker kept from the search.
         errors_out: When given, receives sessions whose required read failed.
+        reads_out: When given, receives one record reader per session, holding its receipt; a session
+            the byte scan ruled out gets the decision ``source-absent`` and consumes no records.
 
     Returns:
         List of match dicts, sorted most-recent-first, each containing:
@@ -153,15 +158,17 @@ def search_sessions_for_term(
     if not sessions or not terms:
         return []
 
-    # Build a path → session-dict index for quick lookup after grep.
     path_to_session: Dict[Path, Dict[str, Any]] = {
         Path(s['path']): s for s in sessions if s.get('path')
     }
     all_paths = list(path_to_session)
+    scan = scan_transcripts(all_paths, terms, whole_word=whole_word, workers=workers)
 
     results = []
     for path in all_paths:
         session = path_to_session[path]
+        if not read_required(path, scan, reads_out, lost_out, replace_decode=True):
+            continue
         snippets = _extract_first_snippets(path, terms, whole_word=whole_word, window_chars=window_chars,
                                            errors_out=errors_out, reads_out=reads_out)
         if any(snippet['message_index'] is None for snippet in snippets):

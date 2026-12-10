@@ -20,6 +20,8 @@ from ..discovery import directory_entries
 from ..content import ContentScans
 from ..analysis.records import TranscriptRecords
 from ....errors import RequestValidationError
+from ....utils.jsonl_records import read_required, scan_transcripts
+from ....utils.parallel import worker_lost_warning
 
 logger = logging.getLogger(__name__)
 
@@ -321,9 +323,10 @@ def search_sessions(conversation_base: Path, query_params: Dict[str, Any]) -> Di
     except (ValueError, TypeError):
         snippet_window = 120
     skipped: List[Tuple[Path, BaseException]] = []
+    lost: List[Path] = []
     scans = ContentScans(len(all_sessions) if term else 0)
-    matches = search_sessions_for_term(all_sessions, term, whole_word=whole_word,
-                                       window_chars=snippet_window, errors_out=skipped, reads_out=scans.reads)
+    matches = search_sessions_for_term(all_sessions, term, whole_word=whole_word, window_chars=snippet_window,
+                                       lost_out=lost, errors_out=skipped, reads_out=scans.reads)
 
     result = ResultBuilder.create(
         result_type='claude_cross_session_search',
@@ -342,6 +345,7 @@ def search_sessions(conversation_base: Path, query_params: Dict[str, Any]) -> Di
     )
     note_warning(result, skipped_entries_warning(
         'sessions', skipped, "they were not searched, so matches may be missing"))
+    note_warning(result, worker_lost_warning(lost, 'they were not searched, so matches may be missing'))
     return scans.attach(attach_catalog_evidence(result, catalog))
 
 
@@ -395,8 +399,13 @@ def track_file_sessions(conversation_base: Path, resource: str, query_params: Di
 
     results = []
     skipped: List[Tuple[Path, BaseException]] = []
+    lost: List[Path] = []
     scans = ContentScans(len(all_sessions))
+    # The match is a substring of one decoded path string (case-sensitive), so the byte scan's rules hold.
+    scan = scan_transcripts([Path(s['path']) for s in all_sessions], [file_path])
     for session in all_sessions:
+        if not read_required(Path(session['path']), scan, scans.reads, lost):
+            continue
         try:
             entry = _extract_session_ops(session, file_path, scans.reads)
             if entry:
@@ -427,6 +436,7 @@ def track_file_sessions(conversation_base: Path, resource: str, query_params: Di
     )
     note_warning(result, skipped_entries_warning(
         'sessions', skipped, "they were not checked, so matches may be missing"))
+    note_warning(result, worker_lost_warning(lost, 'they were not checked, so matches may be missing'))
     return scans.attach(attach_catalog_evidence(result, catalog))
 
 

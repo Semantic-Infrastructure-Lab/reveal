@@ -10,7 +10,7 @@ from concurrent.futures.process import BrokenProcessPool
 from ..logging_setup import worker_init
 from .invocation_log import current_log, record_warning, task_log
 from pathlib import Path
-from typing import Any, Iterable, Sequence
+from typing import Any, Callable, Iterable, Sequence
 from ..reveal_types import PathFailure
 from .path_utils import failure_of, to_posix
 
@@ -96,6 +96,46 @@ def _settle(answer: Future, log, carried: Future) -> None:
     answer.set_result(result)
 
 
+# The non-ASCII characters whose str.lower() contains an ASCII character: U+0130 lowers to 'i' plus
+# U+0307 and U+212A (KELVIN SIGN) to 'k' (checked over every code point by
+# tests/test_claude_search_prefilter_back2918.py). Every other character lowers to non-ASCII text, and
+# UTF-8 never spells non-ASCII with ASCII bytes, so in a file holding neither, bytes.lower() leaves the
+# ASCII runs exactly as decode-lower-encode does and decides an ASCII needle with the same answer.
+_LOWERS_TO_ASCII = ('İ', 'K')
+
+
+def _lowered(data: bytes, ascii_needles: bool) -> bytes:
+    """*data* under Unicode lowercase, as UTF-8; raises UnicodeDecodeError for a file that is not UTF-8."""
+    if data.isascii():
+        return data.lower()
+    text = data.decode('utf-8')
+    if ascii_needles and not any(c in text for c in _LOWERS_TO_ASCII):
+        return data.lower()
+    return text.lower().encode('utf-8')
+
+
+_LINE_BLOCK = 1 << 18
+
+
+def _line_blocks(handle) -> Iterable[bytes]:
+    """*handle*'s bytes in blocks of about 256 KiB that end at a newline (the last at EOF). A needle
+    without a newline lies within one block, and a block boundary is never inside a UTF-8 character
+    or between a CR and its LF."""
+    pending: list[bytes] = []
+    while True:
+        chunk = handle.read(_LINE_BLOCK)
+        if not chunk:
+            if any(pending):
+                yield b''.join(pending)
+            return
+        cut = chunk.rfind(b'\n') + 1
+        if cut:
+            yield b''.join([*pending, chunk[:cut]])
+            pending = [chunk[cut:]]
+        else:
+            pending.append(chunk)
+
+
 def _scan_one(args: tuple) -> Path | PathFailure | None:
     """Return a matching path, a read failure, or a proven nonmatch.
 
@@ -103,22 +143,36 @@ def _scan_one(args: tuple) -> Path | PathFailure | None:
     pickle it across process boundaries.
 
     Args:
-        args: ``(path, needles)`` where *needles* is a tuple of lowercased
-            ``bytes`` objects — one per search term.
+        args: ``(path, needles)``, ``(path, needles, inconclusive)`` or ``(path, needles,
+            inconclusive, stop_when_found)``. *needles* is a tuple of lowercased ``bytes`` objects,
+            one per search term; *inconclusive*, when given, is a module-level predicate over the
+            file's raw bytes: a file it accepts is returned as a match whatever the needles say,
+            because the caller's matcher could find a term the bytes do not spell. With
+            *stop_when_found* (and no needle holding a newline) the file is read in line blocks
+            and reading stops once every needle was seen (``grep_files``).
 
     Returns:
         *path* if every needle was found, ``None`` for a nonmatch, or the
         candidate's ``PathFailure`` when its content could not be read or decoded.
     """
-    path, needles = args
+    path: Path = args[0]
+    needles: tuple[bytes, ...] = args[1]
+    inconclusive: Callable[[bytes], bool] | None = args[2] if len(args) > 2 else None
+    stop_when_found = len(args) > 3 and args[3] and not any(b'\n' in n for n in needles)
     try:
         with open(path, 'rb') as f:
-            data = f.read()
-        # Match the body reader's universal-newline view before rejecting candidates.
-        data = data.replace(b'\r\n', b'\n').replace(b'\r', b'\n')
-        data_lower = (data.lower() if data.isascii()
-                      else data.decode('utf-8').lower().encode('utf-8'))
-        return path if all(n in data_lower for n in needles) else None
+            blocks = _line_blocks(f) if stop_when_found else iter((f.read(),))
+            missing, seen, ascii_needles = set(needles), [], all(n.isascii() for n in needles)
+            for block in blocks:
+                # Match the body reader's universal-newline view before rejecting candidates.
+                if b'\r' in block:
+                    block = block.replace(b'\r\n', b'\n').replace(b'\r', b'\n')
+                seen.append(block)
+                lowered = _lowered(block, ascii_needles)
+                missing = {n for n in missing if n not in lowered}
+                if not missing:
+                    return path
+        return path if inconclusive is not None and inconclusive(b''.join(seen)) else None
     except (OSError, UnicodeDecodeError) as e:
         failure = PathFailure(to_posix(path), failure_of(e).cause)
         # Returned, and disclosed by the caller (markdown's unreadable_files): a warning line would print it again on
@@ -149,10 +203,11 @@ def _record_scan(result: GrepResult, path: Path, outcome: Path | PathFailure | N
         result.append(path)
 
 
-def _grep_sequential(paths: list[Path], needles: tuple[bytes, ...]) -> GrepResult:
+def _grep_sequential(paths: list[Path], needles: tuple[bytes, ...], inconclusive=None,
+                     stop_when_found: bool = False) -> GrepResult:
     result = GrepResult()
     for path in paths:
-        _record_scan(result, path, _scan_one((path, needles)))
+        _record_scan(result, path, _scan_one((path, needles, inconclusive, stop_when_found)))
     return result
 
 
@@ -181,11 +236,14 @@ def grep_files(
     terms: str | Iterable[str],
     *,
     workers: int = 8,
+    inconclusive: Callable[[bytes], bool] | None = None,
+    stop_when_found: bool = False,
 ) -> GrepResult:
     """Return paths where all *terms* appear under Unicode lowercase matching.
 
     Uses parallel worker processes for large corpora. Falls back to sequential
-    scanning for small inputs where process-spawn overhead exceeds the benefit.
+    scanning for small inputs where process-spawn overhead exceeds the benefit,
+    and when *workers* is 1.
 
     This is a **whole-file UTF-8 scan** — it does not distinguish frontmatter from
     body content.  Use it as a fast pre-filter; callers that need body-only
@@ -197,6 +255,14 @@ def grep_files(
         terms: One term (``str``) or multiple terms (iterable of ``str``).
             All terms must be present for a file to match (AND logic).
         workers: Maximum number of parallel worker processes.  Defaults to 8.
+        inconclusive: Optional module-level predicate over a file's raw bytes (after the
+            newline normalisation), asked only when a term is missing. A file it accepts is a
+            match: for a caller whose matcher reads text the bytes do not spell literally
+            (decoded JSON escapes, for one), it names the files the byte scan cannot rule out.
+        stop_when_found: Read each file in line blocks and stop once every term was seen, for a
+            caller that reads its matches again anyway. A file whose undecodable bytes lie after
+            that point is then a match rather than an ``unreadable`` entry; the caller's own read
+            meets them. Ignored when a term holds a newline.
 
     Returns:
         Subset of *paths* where all terms were found, in input order. A file
@@ -223,8 +289,8 @@ def grep_files(
         return GrepResult(paths_list)  # no constraints → everything matches
 
     # Sequential fast path for small inputs.
-    if len(paths_list) < _PARALLEL_THRESHOLD:
-        return _grep_sequential(paths_list, needles)
+    if len(paths_list) < _PARALLEL_THRESHOLD or workers <= 1:
+        return _grep_sequential(paths_list, needles, inconclusive, stop_when_found)
 
     # Parallel scan, one future per file, read in input order. A file lost to a
     # dead worker (which fails every pending future) gets the warning a file
@@ -232,7 +298,7 @@ def grep_files(
     with ProcessPoolExecutor(
         max_workers=min(workers, len(paths_list)), **worker_init(),
     ) as pool:
-        futures = submit_each(pool, _scan_one, [(p, needles) for p in paths_list])
+        futures = submit_each(pool, _scan_one, [(p, needles, inconclusive, stop_when_found) for p in paths_list])
         matches, lost = GrepResult(), []
         for path, future in zip(paths_list, futures):
             try:

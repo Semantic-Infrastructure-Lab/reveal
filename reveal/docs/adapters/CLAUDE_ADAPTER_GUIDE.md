@@ -1853,7 +1853,7 @@ reveal claude://session/my-session/tools --format json | jq '.tools | to_entries
    - **Design**: Intentional (inspection tool, not editor)
 
 6. **Cross-session search available via `claude://sessions/?match=term`**
-   - **Status**: Implemented — scans all session JSONL files, returns one snippet per match
+   - **Status**: Implemented — byte-scans every session JSONL file in parallel, decodes the sessions that scan cannot rule out, returns one snippet per match
    - **Default**: 20 results; use `--all` for full scan; `?since=DATE` narrows corpus
    - **Examples**: `reveal 'claude://sessions/?match=validate_token'`, `reveal 'claude://sessions/?match=auth&since=2026-03-01'`
 
@@ -1900,8 +1900,12 @@ lowercasing expands a character.
 
 Ordinary substring search uses Unicode lowercase matching; `?word` retains
 Unicode regex word-boundary matching. Neither adds accent normalization or full
-case folding. Session content searches decode eligible records rather than
-rejecting them from raw JSON text; use `?since` and `?until` to bound large stores.
+case folding. Session content searches match decoded records. A parallel byte
+scan first skips the sessions whose bytes cannot hold a term: it tests only the
+words JSON cannot spell another way (not quotes, backslashes or number text),
+and decodes any file with an escape it cannot see through. Skipped sessions
+are `source-absent` in `meta.session_content`; `?since` and `?until` still
+narrow large stores.
 
 ```bash
 # Find sessions mentioning a term (20 most recent matches by default)

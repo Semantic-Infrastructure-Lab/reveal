@@ -2,11 +2,16 @@
 from typing import Any, Dict
 from ...utils.results import AnalysisCompleteness, note_warning, result_execution_facts
 from .analysis.records import TranscriptRecords, valid_record_proof
+from ...utils.jsonl_records import SOURCE_ABSENT
+
+# How far a session's records were consumed: to the end, to the first match, none because a byte scan
+# proved a required term absent (BACK-2918), or cut short by a failure.
+_COMPLETE_DECISIONS = ('exhausted', 'matched-prefix', SOURCE_ABSENT)
 
 
 def degraded(source):
     return bool(source['failed_records'] or source['recovered_records'] or source['failures']
-                or source['decision'] not in ('exhausted', 'matched-prefix'))
+                or source['decision'] not in _COMPLETE_DECISIONS)
 
 
 class ContentScans:
@@ -20,7 +25,7 @@ class ContentScans:
             'candidate_sessions': self.candidates, 'scanned_sessions': len(sources),
             'degraded_sessions': sum(degraded(s) for s in sources),
             'usable_sessions': sum(bool(s['analyzed_records']) or not degraded(s) for s in sources),
-            'count_rule': 'Required sessions after declared date scope (none for an empty search term); nonblank records consumed until first content match or EOF; file tracking consumes all records',
+            'count_rule': 'Required sessions after declared date scope (none for an empty search term); nonblank records consumed until first content match or EOF, file tracking consuming all records; none when a byte scan of the file proved a required term absent (decision source-absent)',
             'sources': sources,
         }
         result.setdefault('meta', {})['session_content'] = proof
@@ -82,7 +87,8 @@ def _valid_source(source):
             and 0 <= source['recovered_records'] <= source['candidate_records']
             and isinstance(source.get('failures'), list)
             and isinstance(source.get('source'), str)
-            and source.get('decision') in ('exhausted', 'matched-prefix', 'interrupted'))
+            and source.get('decision') in (*_COMPLETE_DECISIONS, 'interrupted')
+            and (source['decision'] != SOURCE_ABSENT or source['candidate_records'] == 0))
 
 
 def _match_count_error(result):
