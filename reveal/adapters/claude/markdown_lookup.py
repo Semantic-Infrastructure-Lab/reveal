@@ -6,6 +6,7 @@ from datetime import datetime
 from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any, Dict
+from ...utils.path_utils import failure_of
 
 from .workspace_scan import WorkspaceScan, _proof_error
 
@@ -93,7 +94,7 @@ class MarkdownLookup(WorkspaceScan):
             result['modified'] = datetime.fromtimestamp(path.stat().st_mtime).isoformat(timespec='seconds')
         except (OSError, ValueError, OverflowError) as exc:
             self.entry_errors.append((path, exc))
-            result['error'] = str(exc)
+            result['error'] = failure_of(exc).cause
 
     def attach(self, result: Dict[str, Any]) -> Dict[str, Any]:
         result = super().attach(result)

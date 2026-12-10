@@ -1,5 +1,6 @@
 """System resource handlers for codex:// adapter — info, history, config."""
 from reveal.utils.path_utils import to_posix
+from ....utils.path_utils import failure_of
 
 import sqlite3
 from pathlib import Path
@@ -70,14 +71,14 @@ def get_config(codex_home: Path, key: Optional[str] = None) -> Dict[str, Any]:
                 read.parsed = True
     except (OSError, ValueError) as exc:
         if not read.parsed:
-            message = f'Config not found: {config_path}' if isinstance(exc, FileNotFoundError) and not read.selected else str(exc)
+            message = f'Config not found: {config_path}' if isinstance(exc, FileNotFoundError) and not read.selected else failure_of(exc).cause
             return read.attach({**base, 'config': {}, 'error': message})
     try:
         with read.operation('mask'):
             masked = redact_secrets(parsed)
         read.usable = True
     except (OSError, ValueError) as exc:
-        return read.attach({**base, 'config': {}, 'error': str(exc)})
+        return read.attach({**base, 'config': {}, 'error': failure_of(exc).cause})
 
     key = (key or '').strip()
     if key:

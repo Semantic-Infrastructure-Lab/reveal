@@ -40,6 +40,13 @@ _HEADING_ID_RE = re.compile(r'[ \t]*\{#[^}]*\}[ \t]*$')
 HEADING_PATH_SEPARATOR = '::'
 
 
+def _lost_related(entries: List[Any]) -> bool:
+    """Whether a related entry, at any depth, names a document that exists but could not be read (BACK-2908)."""
+    return any(isinstance(entry, dict) and ((entry.get('exists') and entry.get('error'))
+                                            or _lost_related(entry.get('related') or []))
+               for entry in entries)
+
+
 @dataclass
 class RelatedTracker:
     """Tracks state during related document extraction."""
@@ -171,6 +178,16 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
             return cast('StructureOptions', options)
         result: StructureOptions = StructureOptions.from_kwargs(**kwargs)
         return result
+
+    def structure_execution_facts(self, structure: Any) -> Any:
+        """A related document that exists but could not be read makes the answer incomplete (exit 3, D6): the
+        answer was built from partial input. A missing one (``exists: false``) is a fact of the answer (BACK-2908)."""
+        from ..utils.results import AnalysisCompleteness, ExecutionFacts, merge_execution_facts
+        facts = super().structure_execution_facts(structure)
+        related = structure.get('related') if isinstance(structure, dict) else None
+        if _lost_related(related or []):
+            return merge_execution_facts(facts, ExecutionFacts(AnalysisCompleteness.INCOMPLETE))
+        return facts
 
     def get_structure(self, options: Optional[StructureOptions] = None, **kwargs) -> Dict[str, List[Dict[str, Any]]]:
         """Extract markdown structure.
@@ -1040,9 +1057,13 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
             return result
         except (OSError, ValueError) as e:
             # MarkdownAnalyzer(path) stats and reads the file (OSError) and rejects one over
-            # MAX_INPUT_SIZE (ValueError). The failure is returned in the entry's 'error'.
+            # MAX_INPUT_SIZE (ValueError). The failure is returned in the entry's 'error', as failure_of's cause:
+            # str(OSError) embeds the absolute host path (BACK-2908). The entry makes the answer incomplete
+            # (structure_execution_facts).
+            from ..utils.path_utils import failure_of
             logging.debug(f"Failed to analyze related file {resolved}: {e}")
-            return {'path': rel_path, 'resolved_path': str(resolved), 'exists': True, 'error': str(e), 'headings': [], 'related': []}
+            return {'path': rel_path, 'resolved_path': str(resolved), 'exists': True, 'error': failure_of(e).cause,
+                    'headings': [], 'related': []}
 
     def _collect_paths_from_field(self, value: Any, related_paths: List[str]) -> None:
         """Add paths extracted from one frontmatter field value into related_paths."""

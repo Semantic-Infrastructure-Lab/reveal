@@ -88,7 +88,7 @@ def probe_http_redirect(
             error = str(exc.reason)
             break
         except (socket.timeout, OSError) as exc:
-            error = str(exc)
+            error = str(exc)  # boundary-ok: oserror-cause -- socket error, no filename
             break
     else:
         error = f"Too many redirects (>{_MAX_REDIRECTS})"

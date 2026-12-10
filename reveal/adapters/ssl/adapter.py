@@ -10,6 +10,7 @@ from .certificate import (
     SSL_CHECK_ERRORS, SSLFetcher, CertificateInfo, check_ssl_health,
     load_certificate_from_file, status_exit_code,
 )
+from ...utils.path_utils import failure_of
 from .probe import probe_http_redirect
 from .renderer import SSLRenderer
 from reveal.analyzers.nginx import NginxAnalyzer
@@ -924,7 +925,7 @@ class SSLAdapter(ResourceAdapter):
                 'cert_path': cert_path,
                 'domains': domains,
                 'status': 'failure',
-                'error': str(e),
+                'error': failure_of(e).cause,
             }
 
     def _check_all_domains(self, domains: List[str], warn_days: int,

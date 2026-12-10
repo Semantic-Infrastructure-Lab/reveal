@@ -27,6 +27,7 @@ from dataclasses import dataclass, replace
 import functools
 import hashlib
 from contextvars import ContextVar
+from .utils.path_utils import failure_of
 
 from .utils.path_utils import TestLayout, resolve_project_root, reveal_yaml_is_root, failure_of, to_posix
 from .errors import ConfigLoadError, ConfigValidationError, TestLayoutValidationError, TestLayoutConfigError
@@ -1039,7 +1040,7 @@ class RevealConfig:
                 cls._validate_config_schema(config, path)
                 return cast(Dict[str, Any], config), None
             except (OSError, ValueError, yaml.YAMLError) as e:  # unreadable, not UTF-8, or not YAML
-                first_line = str(e).split('\n', 1)[0]
+                first_line = failure_of(e).cause.split('\n', 1)[0]
                 why = f"{type(e).__name__}: {first_line}".rstrip(': ')
                 _config_note(config_load_failed_warning(path, why), logging.ERROR, "Failed to load config %s: %s", path, e)
         if failures is not None:

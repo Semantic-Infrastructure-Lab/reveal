@@ -489,7 +489,7 @@ def _check_upstream_reachability(upstream_def: Dict[str, Any]) -> List[Dict[str,
             error = None
         except (OSError, ValueError, OverflowError) as e:  # refused/timeout/DNS failure; ValueError for an unencodable host; OverflowError for a port outside 0-65535
             reachable = False
-            error = str(e)
+            error = str(e)  # boundary-ok: oserror-cause -- socket connect error, no filename
 
         results.append({
             'address': addr,

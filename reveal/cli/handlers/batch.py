@@ -9,6 +9,7 @@ import shlex
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Optional, Dict, List, Any, Literal, Tuple, Iterable, cast
+from ...utils.path_utils import failure_of
 
 from ..invocation import Invocation, current_invocation, is_command_word
 from ...utils.request_cache import host_request
@@ -769,7 +770,7 @@ def _schema_batch_entry(target: str, schema: dict, args: 'Namespace') -> dict:
         else:
             entry['status'] = 'invalid' if detections else 'valid'
     except (OSError, ValueError) as exc:
-        entry['error'] = str(exc)
+        entry['error'] = failure_of(exc).cause
     return entry
 
 

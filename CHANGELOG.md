@@ -20,9 +20,13 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 - **`calls` JSON no longer puts the view name in `query`.** `reveal calls --callees`, `--rank callers` and the retiring `?uncalled`/`?modules` answers set `query` to a string (`"callees"`, `"rank_callers"`, ...), although the output contract reserves `query` for a dict of applied filters. The field is gone; read the view from `type` (`calls_callees`, `calls_ranking`, `calls_uncalled`, `calls_module_graph`), which every answer already carried. Text and dot output are unchanged (BACK-2791).
 
+- **`reveal DOC.md --related` exits 3 when a related document cannot be read.** A document listed under `related:` that exists but could not be read (permissions, too large) was listed with its error and the answer exited 0, although it was built without that document. It now exits 3, as a directory listing or `--grep` that lost a file does. A related document that does not exist is still listed as missing, exit 0 (BACK-2908).
+
 ### Fixed
 
 - **A removed spelling on one `--stdin` line no longer ends the run.** With `--batch` or `--check`, a line such as `python://` stopped the whole run: `--batch` printed nothing and the lines after it were never answered. That line now answers as it does alone (exit 2, naming what to use instead) and the remaining lines are answered (BACK-2810).
+
+- **Error text no longer carries the absolute host path of an unreadable file.** `--related`, the Claude and Codex readers, `ssl://` and `letsencrypt://` certificate files, AutoSSL logs, the cPanel nginx audit, `--stdin --check`, a config file that fails to load, help guides and a declared noun's unreadable target printed `[Errno 13] Permission denied: '/abs/path'`. They now give the cause alone (`PermissionError: Permission denied`), and a declared noun names the file as you spelled the target. The check that keeps this from coming back now also catches `str()`, `repr()`, `.format()` and `%` spellings, not only f-strings (BACK-2908).
 
 ## [0.136.0] - 2026-12-07
 

@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict, Optional
 from reveal.reveal_types import CONTRACT_VERSION
+from ....utils.path_utils import failure_of
 
 from ....utils.results import ResultBuilder
 from ....utils.path_inventory import path_info as _path_info
@@ -36,7 +37,7 @@ def get_settings(claude_home: Path, query_params: Dict[str, Any]) -> Dict[str, A
                 data = json.load(fh)
         source.parsed = source.usable = True
     except (OSError, ValueError) as e:  # unreadable, not UTF-8 or not JSON (JSONDecodeError is a ValueError)
-        error = f'Not found: {settings_path}' if isinstance(e, FileNotFoundError) and not source.selected else str(e)
+        error = f'Not found: {settings_path}' if isinstance(e, FileNotFoundError) and not source.selected else failure_of(e).cause
         return source.attach({**base, 'error': error, 'settings': {}})
 
     key = query_params.get('key', '')
@@ -108,7 +109,7 @@ def get_config(claude_json: Path, query_params: Dict[str, Any]) -> Dict[str, Any
             data = json.loads(text)
         source.parsed = True
     except (OSError, ValueError) as e:  # unreadable or not JSON
-        error = f'Config not found: {claude_json}' if isinstance(e, FileNotFoundError) and not source.selected else str(e)
+        error = f'Config not found: {claude_json}' if isinstance(e, FileNotFoundError) and not source.selected else failure_of(e).cause
         return source.attach({**base, 'error': error, 'projects': [], 'flags': {}})
     if not isinstance(data, dict):  # valid JSON of another shape: .get below would raise (BACK-1857)
         error = f'{claude_json} is not a JSON object (top-level {type(data).__name__})'

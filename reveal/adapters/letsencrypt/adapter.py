@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from reveal.reveal_types import CONTRACT_VERSION
 from reveal.utils.lines import split_lines
+from ...utils.path_utils import failure_of
 
 from ..base import AdapterFlag, ResourceAdapter, register_adapter, register_renderer
 from ..help_data import load_help_data
@@ -53,7 +54,7 @@ def _load_cert_info(cert_path: Path) -> Optional[Dict[str, Any]]:
         return {
             'name': cert_path.parent.name,
             'cert_path': str(cert_path),
-            'error': str(exc),
+            'error': failure_of(exc).cause,
         }
 
 

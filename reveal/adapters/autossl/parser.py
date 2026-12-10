@@ -35,6 +35,7 @@ import os
 import re
 from typing import Any, Dict, List
 from reveal.reveal_types import CONTRACT_VERSION
+from ...utils.path_utils import failure_of
 
 from ...utils.results import ResultBuilder
 
@@ -327,7 +328,7 @@ def parse_run(timestamp: str, log_dir: str = AUTOSSL_LOG_DIR) -> Dict[str, Any]:
     try:
         users, run_start, run_end = _parse_log_lines(json_path)
     except OSError as exc:
-        return _run_error(timestamp, run_dir, str(exc))
+        return _run_error(timestamp, run_dir, failure_of(exc).cause)
 
     if run_start is None:
         # No record at all: an aborted or still-running run leaves a 0-byte log. That is no

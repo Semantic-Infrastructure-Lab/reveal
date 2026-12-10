@@ -38,13 +38,13 @@ class WorkspaceScan:
         except (FileNotFoundError, NotADirectoryError) as exc:
             if required:
                 self.request_rejected = True
-                self.root_error = str(exc)
+                self.root_error = failure_of(exc).cause
             return False
         except OSError as exc:
             self.discovery_errors.append((path, exc))
             if self.legacy_discovery_error:
                 self.legacy_errors.append((path, exc))
-            self.root_error = str(exc)
+            self.root_error = failure_of(exc).cause
             return False
 
     def entries(self, path, *, legacy_error=False):
