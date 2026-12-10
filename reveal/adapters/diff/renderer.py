@@ -33,4 +33,4 @@ class DiffRenderer:
         """
         render_diff(result, format, is_element=True)
         if format != 'json':
-            render_meta_warnings(result)  # a file a directory side could not analyze (BACK-2871)
+            render_meta_warnings(result)  # a file a directory side could not analyze (BACK-2910)

@@ -1,5 +1,5 @@
 """An element diff across two directories discloses a file a side could not analyze and exits 3, as the whole
-comparison does (BACK-2871, BACK-2680): the element answered may not be the only definition of that name."""
+comparison does (BACK-2910, BACK-2680): the element answered may not be the only definition of that name."""
 import json
 
 import pytest

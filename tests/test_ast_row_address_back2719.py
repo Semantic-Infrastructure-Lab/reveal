@@ -117,7 +117,7 @@ def test_the_element_view_echoes_the_rows_spelling(tmp_path, monkeypatch):
     assert api.element(name, row['qualified_name'], view='flow')['meta']['element'] == row['qualified_name']
 
 
-@pytest.mark.xfail(strict=True, reason="BACK-2719: a free function's row prints its bare name, and when a member "
+@pytest.mark.xfail(strict=True, reason="BACK-2719, BACK-2913: a free function's row prints its bare name, and when a member "
                                        "shares that name the element read picks the member (Formatter.format at line "
                                        "2) and names both as candidates; a unique row address needs the candidates' "
                                        "rule (qualified name if unique, else :START-END)")
@@ -129,7 +129,7 @@ def test_a_free_function_shadowed_by_a_method_reads_back_as_itself(tmp_path, mon
     assert read['line_start'] == row['line'] and not read.get('candidates')
 
 
-@pytest.mark.xfail(strict=True, reason='BACK-2719: calls rows name a method bare (calls --uncalled `deep (method)`, '
+@pytest.mark.xfail(strict=True, reason='BACK-2719, BACK-2912: calls rows name a method bare (calls --uncalled `deep (method)`, '
                                        'its JSON entry has no owner), not by the address an ast row and the element '
                                        'read use')
 def test_calls_rows_spell_a_method_as_the_ast_row_does(tmp_path, monkeypatch):

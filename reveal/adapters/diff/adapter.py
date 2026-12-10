@@ -376,7 +376,7 @@ class DiffAdapter(ResourceAdapter):
         result = compute_element_diff(left_elem, right_elem, element_name)
         if left_elem is not None and right_elem is not None:
             self._compare_bodies(result, (left_struct, left_elem), (right_struct, right_elem))
-        # A file a side could not analyze may define the element too: disclosed, and the answer incomplete (BACK-2871).
+        # A file a side could not analyze may define the element too: disclosed, and the answer incomplete (BACK-2910).
         skipped = self._skipped_warnings(left_struct, right_struct)
         if skipped:
             meta = result.setdefault('meta', {})

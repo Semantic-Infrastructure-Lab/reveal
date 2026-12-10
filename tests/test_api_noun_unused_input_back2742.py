@@ -51,7 +51,7 @@ def test_control_the_cli_text_still_reads_top(project):
     assert ('FIRST_DIR' in capped.stdout) != ('SECOND_DIR' in capped.stdout)  # the text view shows one of the two
 
 
-@pytest.mark.xfail(strict=True, reason='BACK-2742: the CLI JSON route reads ?top for its text renderer even in JSON mode '
+@pytest.mark.xfail(strict=True, reason='BACK-2742, BACK-2908: the CLI JSON route reads ?top for its text renderer even in JSON mode '
                                        '(cli/routing/uri.py _render_structure_top_kwargs), so the CLI ledger counts '
                                        '--top as used although the JSON is uncapped; the API judges it unused')
 def test_the_cli_json_carries_the_same_fact(project):
