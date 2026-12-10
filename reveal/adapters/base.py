@@ -211,7 +211,7 @@ class ResourceAdapter(ABC):
     # The router appends the fragment when the flag is in effect, unless the URI already
     # sets that key (BACK-1376), so `--flag` and the `?param` spelling mean the same.
     # `{value}` in a fragment is replaced with the flag's value. Examples:
-    #   {'all': 'top=1000000'}     # lifts this adapter's default result cap (BACK-1229)
+    #   {'all': 'limit=1000000'}   # lifts this adapter's default result cap (BACK-1229)
     #   {'verbose': 'verbose'}     # turns on its own verbose output (BACK-1361)
     #   {'since': 'since={value}'}  # forwards a typed value
     # Flags the router knows: see cli/routing/flag_specs.py. Empty = the adapter reads none

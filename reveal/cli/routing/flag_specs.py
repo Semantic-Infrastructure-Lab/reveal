@@ -110,8 +110,8 @@ FLAG_SPECS: tuple[FlagSpec, ...] = (
     # those that cannot receive a query key at all set HONORS_RESULT_CONTROL = False and get the
     # "no effect" note instead (BACK-1385).
     # --limit's argparse default is None ('typed or not'); `check` applies its own cap of 50.
-    # An adapter that declares its own native cap in CLI_QUERY_FLAGS (hotspots/calls/depends/
-    # testability `top={value}`) gets that instead of the universal key (BACK-1496).
+    # An adapter that maps `limit` to its own cap in CLI_QUERY_FLAGS gets that fragment instead
+    # of the universal key (BACK-1496).
     FlagSpec('sort', '--sort', _sort, universal='sort={value}'),
     FlagSpec('limit', '--limit', _set('limit'), universal='limit={value}', unbounded=1_000_000),
 )
