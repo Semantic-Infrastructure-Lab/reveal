@@ -486,7 +486,7 @@ def test_load_layer_config_with_a_bad_layer_fails_naming_the_config_file(tmp_pat
     config_file = _reveal_yaml(tmp_path, 'root: true\narchitecture:\n  layers:\n    - not-a-dict\n')
     with pytest.raises(ValueError) as excinfo:
         load_layer_config(tmp_path)
-    assert str(config_file) in str(excinfo.value)
+    assert config_file.as_posix() in str(excinfo.value)  # paths are spelled with forward slashes on every platform
 
 
 def _raise_os_error(*_a, **_k):
