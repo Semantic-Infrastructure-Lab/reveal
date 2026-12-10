@@ -2,3 +2,5 @@
 # internal work a user never sees (CI, ratchets, test harnesses, maintainer scripts), or ids
 # covered by a grouped entry. One per line: id, then why (name the grouped entry).
 # Clear this list in the first commit after each release: it only names work since the last tag.
+BACK-2903 maintainer script scripts/retirement_table.py (the cut's generated migration table); no shipped behaviour until the cut entry it generates
+BACK-2906 CI and ratchet speed (retired-names ratchet, CI shards, promoted job); no user-visible change
