@@ -121,7 +121,7 @@ def extract_files(candidates: List[Path], structure_reader: Optional[StructureRe
         return
 
     from concurrent.futures import ProcessPoolExecutor
-    from ...logging_setup import worker_bootstrap
+    from ...logging_setup import worker_init
 
     n = len(candidates)
     # A few chunks per worker balances load without excessive IPC round-trips.
@@ -130,7 +130,7 @@ def extract_files(candidates: List[Path], structure_reader: Optional[StructureRe
     delivered = 0
     try:
         with ProcessPoolExecutor(
-            max_workers=workers, initializer=worker_bootstrap,
+            max_workers=workers, **worker_init(),
         ) as executor:
             futures = submit_each(executor, extract_chunk, [(chunk, structure_reader, inputs) for chunk in chunks])
             for chunk, future in zip(chunks, futures):

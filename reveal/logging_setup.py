@@ -11,7 +11,9 @@ warning raised inside a worker reaches stderr as a bare unprefixed message.
 """
 
 import logging
+import os
 import sys
+from typing import Any, Dict
 
 
 def configure_stderr_logging() -> None:
@@ -36,8 +38,16 @@ def configure_stderr_logging() -> None:
     reveal_logger.setLevel(logging.WARNING)
 
 
-def worker_bootstrap(inner=None, inner_args=()) -> None:
-    """ProcessPoolExecutor initializer: configure logging, then run *inner*.
+def worker_init(inner=None, inner_args=()) -> Dict[str, Any]:
+    """The initializer keywords every reveal pool takes: ``ProcessPoolExecutor(..., **worker_init(...))``.
+
+    They carry the parent's environment as it is now, which ``worker_bootstrap`` applies (BACK-2681).
+    """
+    return {'initializer': worker_bootstrap, 'initargs': (inner, inner_args, dict(os.environ))}
+
+
+def worker_bootstrap(inner=None, inner_args=(), environ=None) -> None:
+    """ProcessPoolExecutor initializer: adopt the parent's environment, configure logging, then run *inner*.
 
     BACK-1231: every pool in reveal needs the logging setup, and several
     already pass an initializer to seed their own caches. Composing here keeps
@@ -45,7 +55,17 @@ def worker_bootstrap(inner=None, inner_args=()) -> None:
     two. *inner* must be module-level so it stays picklable under spawn and
     forkserver, which is where this matters -- under fork the whole thing is
     inherited anyway.
+
+    BACK-2681: under forkserver (the Linux default from Python 3.14) a worker inherits the environment of
+    the fork server, which keeps the environment of the moment it started. A long-lived host that changed
+    ``REVEAL_*`` (or HOME, which locates the config) after its first pool then had workers read the old
+    settings, so a pooled ``check`` judged with values the serial path refuses. *environ* is the parent's
+    environment when the pool was made (``worker_init``); applying it first makes every setting a worker
+    reads the request's.
     """
+    if environ is not None and environ != os.environ:
+        os.environ.clear()
+        os.environ.update(environ)
     configure_stderr_logging()
     from .utils.invocation_log import open_worker_log
     open_worker_log()

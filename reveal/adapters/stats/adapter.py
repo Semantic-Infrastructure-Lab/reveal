@@ -549,7 +549,7 @@ class MetricsAdapter(ResourceAdapter):
     def _collect_filtered_stats(self, code_only) -> list:
         """Collect file stats that match the specified filters."""
         from concurrent.futures import ProcessPoolExecutor
-        from ...logging_setup import worker_bootstrap
+        from ...logging_setup import worker_init
 
         # BACK-1042: ?exclude=pat1,pat2 / ?respect_gitignore=false, composed
         # in by overview's --exclude/--no-gitignore flags (also usable
@@ -588,7 +588,7 @@ class MetricsAdapter(ResourceAdapter):
             # belong to rules it leaves out (BACK-1884; they were built here by BACK-531).
             with ProcessPoolExecutor(
                 max_workers=workers,
-                initializer=worker_bootstrap,
+                **worker_init(),
             ) as executor:
                 all_stats = _pool_results(executor, args)
         else:

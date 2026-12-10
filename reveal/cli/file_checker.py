@@ -12,7 +12,7 @@ import logging
 import time
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
-from ..logging_setup import worker_bootstrap
+from ..logging_setup import worker_init
 from ..utils.parallel import pool_worker_count, submit_each
 from ..errors import CONFIG_FAILURES
 from ..utils.json_utils import attach_provenance, file_sinks, write_also_json, write_requested_artifact, write_text_artifact
@@ -139,8 +139,7 @@ def _run_parallel_streaming(files: List[Path], directory: Path, select, ignore,
     caches = preload_scan_caches(files, directory, select, ignore)
     with ProcessPoolExecutor(
         max_workers=workers,
-        initializer=worker_bootstrap,
-        initargs=(init_scan_caches, (caches,)),
+        **worker_init(init_scan_caches, (caches,)),
     ) as pool:
         futures = dict(zip(submit_each(pool, _parallel_worker, args_list), files))
         for future in as_completed(futures):

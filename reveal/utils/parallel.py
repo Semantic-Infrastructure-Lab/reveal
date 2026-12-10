@@ -7,7 +7,7 @@ import logging
 import os
 from concurrent.futures import Future, ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
-from ..logging_setup import worker_bootstrap
+from ..logging_setup import worker_init
 from .invocation_log import current_log, record_warning, task_log
 from pathlib import Path
 from typing import Any, Iterable, Sequence
@@ -230,7 +230,7 @@ def grep_files(
     # dead worker (which fails every pending future) gets the warning a file
     # _scan_one cannot read gets, and is not a match (BACK-1726).
     with ProcessPoolExecutor(
-        max_workers=min(workers, len(paths_list)), initializer=worker_bootstrap,
+        max_workers=min(workers, len(paths_list)), **worker_init(),
     ) as pool:
         futures = submit_each(pool, _scan_one, [(p, needles) for p in paths_list])
         matches, lost = GrepResult(), []
