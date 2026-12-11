@@ -1054,17 +1054,6 @@
                   "unavailable": 0
                 },
                 "reason": "target does not match",
-                "rule": "V040",
-                "status": "skipped"
-              },
-              {
-                "files": {
-                  "failed": 0,
-                  "run": 0,
-                  "skipped": 3,
-                  "unavailable": 0
-                },
-                "reason": "target does not match",
                 "rule": "V041",
                 "status": "skipped"
               },
@@ -1082,7 +1071,7 @@
             ],
             "run": 33,
             "scope": "Rule execution and reported prerequisite coverage, per rule across the files checked. A clean list means only completed checks found nothing.",
-            "skipped": 64,
+            "skipped": 63,
             "unavailable": 0
           },
           "files": [],
@@ -1214,7 +1203,7 @@
       "parser_versions": {
         "python.ast": "3.12.16",
         "tree-sitter": "0.25.2",
-        "tree-sitter-language-pack": "1.25.0"
+        "tree-sitter-language-pack": "1.29.0"
       },
       "runtime": {
         "implementation": "CPython",
@@ -1345,7 +1334,7 @@
       "parser_versions": {
         "python.ast": "3.12.16",
         "tree-sitter": "0.25.2",
-        "tree-sitter-language-pack": "1.25.0"
+        "tree-sitter-language-pack": "1.29.0"
       },
       "runtime": {
         "implementation": "CPython",
@@ -1601,7 +1590,7 @@
       "parser_versions": {
         "python.ast": "3.12.16",
         "tree-sitter": "0.25.2",
-        "tree-sitter-language-pack": "1.25.0"
+        "tree-sitter-language-pack": "1.29.0"
       },
       "runtime": {
         "implementation": "CPython",
@@ -1732,7 +1721,7 @@
       "parser_versions": {
         "python.ast": "3.12.16",
         "tree-sitter": "0.25.2",
-        "tree-sitter-language-pack": "1.25.0"
+        "tree-sitter-language-pack": "1.29.0"
       },
       "runtime": {
         "implementation": "CPython",
