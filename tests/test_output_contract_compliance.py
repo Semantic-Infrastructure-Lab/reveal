@@ -1523,3 +1523,64 @@ def test_rule_budget_keeps_request_specific_uncertainty(harness, code):
         render_calls_structure(payload, 'text')
     assert out.getvalue().count(warning['message']) == 1, 'request-specific uncertainty must stay visible once'
     assert json.dumps(payload, sort_keys=True) == before, 'text rendering must not mutate JSON facts'
+
+
+# -- reserved envelope field types (BACK-2887) -----------------------------------------
+# OUTPUT_CONTRACT reserves five optional top-level fields with fixed JSON types so callers
+# never branch on `isinstance(x, dict)` vs `str`. 1.0 freezes the envelope (D16).
+
+_RESERVED_FIELD_CHECKS = {
+    'metadata': ('dict', lambda v: v is None or isinstance(v, dict)),
+    'query': ('dict', lambda v: v is None or isinstance(v, dict)),
+    'next_steps': ('list[str]', lambda v: v is None or (isinstance(v, list) and all(isinstance(x, str) for x in v))),
+    'status': ('dict', lambda v: v is None or isinstance(v, dict)),
+    'issues': ('list[dict]', lambda v: v is None or (isinstance(v, list) and all(isinstance(x, dict) for x in v))),
+}
+
+
+def _assert_reserved_field_types(payload, label):
+    assert isinstance(payload, dict), f'{label}: expected JSON object'
+    for field, (expected, check) in _RESERVED_FIELD_CHECKS.items():
+        if field in payload:
+            value = payload[field]
+            assert check(value), (
+                f'{label}: reserved envelope field {field!r} must be {expected} (or None), '
+                f'got {type(value).__name__}: {value!r}'
+            )
+
+
+@pytest.mark.parametrize('scheme', sorted(FIXTURE_URIS))
+def test_reserved_envelope_field_types_on_uri(harness, scheme):
+    _, payload, _ = harness.run_fixture(scheme)
+    _assert_reserved_field_types(payload, f'uri:{scheme}')
+
+
+@pytest.mark.parametrize('name', sorted(SUBCOMMAND_ARGV))
+def test_reserved_envelope_field_types_on_subcommand(harness, name):
+    _, _, _, results = harness.run_subcommand(name)
+    for idx, result in enumerate(results):
+        if isinstance(result, dict):
+            _assert_reserved_field_types(result, f'subcommand:{name}[{idx}]')
+
+
+def test_reserved_envelope_field_types_on_search_answers(harness):
+    """Search/filter answers that set `query` directly (not reached by default fixture URIs)."""
+    for label, uri in (
+        ('help_search', 'help://search?match=calls'),
+        ('ast_where', 'ast://proj?where=kind==function'),
+        ('markdown_where', 'markdown://proj?where=title~=Doc'),
+    ):
+        _, payload, _ = harness.run(uri)
+        _assert_reserved_field_types(payload, label)
+
+
+@pytest.mark.parametrize('field, bad', [
+    ('query', 'complexity>10'),
+    ('next_steps', [{'question': 'q', 'command': 'c'}]),
+    ('metadata', ['not-a-dict']),
+    ('status', 'ok'),
+    ('issues', ['not-a-dict']),
+])
+def test_the_reserved_field_type_invariant_bites(field, bad):
+    with pytest.raises(AssertionError, match=f'reserved envelope field {field!r}'):
+        _assert_reserved_field_types({'type': 'sample', field: bad}, 'probe')

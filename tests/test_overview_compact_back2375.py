@@ -162,7 +162,7 @@ def test_exclusions_have_entry_units_and_reachable_deeper_queries(project):
     assert body['scope']['hidden']['unit'] == 'entries'
     assert body['scope']['hidden']['by_cause']['exclude'] > 0
     for step in body['next_steps'][:4]:
-        tokens = shlex.split(step['command'])
+        tokens = shlex.split(step)
         response = run(*tokens[1:], '--format', 'json')
         assert response.returncode == 0, (step, response.stderr)
         assert 'pkg0/a.py' not in response.stdout
@@ -181,8 +181,8 @@ def test_navigation_keeps_explicit_scope_without_repeating_config_defaults(tmp_p
     result, body = answer(tmp_path, '--exclude', 'explicit.py', '--respect-gitignore=off')
     assert result.returncode == 0 and body['scope']['total_code_files'] == 2
     for step in body['next_steps'][:4]:
-        assert 'configured.py' not in step['command']
-        tokens = shlex.split(step['command'])
+        assert 'configured.py' not in step
+        tokens = shlex.split(step)
         assert '--respect-gitignore' in tokens and 'off' in tokens and 'explicit.py' in tokens
         deeper = run(*tokens[1:], '--format', 'json')
         assert deeper.returncode == 0, deeper.stderr
@@ -192,7 +192,7 @@ def test_navigation_keeps_explicit_scope_without_repeating_config_defaults(tmp_p
         for meta in (shown.get('meta') or {}, shown.get('metadata') or {}):
             meta['warnings'] = [w for w in meta.get('warnings') or [] if w.get('code') != 'retired_spelling']
         assert 'configured.py' not in json.dumps(shown) and 'explicit.py' not in json.dumps(shown)
-    fan_in = json.loads(run(*shlex.split(body['next_steps'][0]['command'])[1:], '--format', 'json').stdout)
+    fan_in = json.loads(run(*shlex.split(body['next_steps'][0])[1:], '--format', 'json').stdout)
     assert any(row['file'] == 'ignored/b.py' and row['fan_in'] == 1 for row in fan_in['entries'])
 
 
@@ -205,10 +205,11 @@ def test_shell_safe_relative_navigation_is_executable(tmp_path, monkeypatch):
     assert response.returncode == 0, response.stderr
     body = json.loads(response.stdout)
     for step in body['next_steps']:
-        tokens = shlex.split(step['command'])
+        tokens = shlex.split(step)
         deeper = run(*tokens[1:], '--format', 'json')
         assert deeper.returncode in (0, 1), (step, deeper.stderr)
         json.loads(deeper.stdout)
+    assert [d['command'] for d in body['drill_down']] == body['next_steps']
 
 
 def test_all_excluded_is_disclosed_scope_empty(project):

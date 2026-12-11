@@ -81,7 +81,9 @@ def _render_claude_plans(result: dict) -> None:
     """Render list of ~/.claude/plans/."""
     error = result.get('error')
     if result.get('ambiguous'):
-        print(f"Ambiguous plan name '{result.get('query')}' — matches:")
+        q = result.get('query')
+        label = q.get('name', q) if isinstance(q, dict) else q
+        print(f"Ambiguous plan name '{label}' — matches:")
         for name in result.get('matches', []):
             print(f'  {name}')
         return
@@ -232,7 +234,9 @@ def _render_claude_memory(result: dict) -> None:
 def _render_claude_agents(result: dict) -> None:
     """Render list of agent definitions."""
     if result.get('ambiguous'):
-        print(f"Ambiguous agent name '{result.get('query')}' — matches:")
+        q = result.get('query')
+        label = q.get('name', q) if isinstance(q, dict) else q
+        print(f"Ambiguous agent name '{label}' — matches:")
         for name in result.get('matches', []):
             print(f'  {name}')
         return

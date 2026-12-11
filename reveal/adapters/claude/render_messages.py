@@ -1,4 +1,5 @@
 """Message-level renderers for the Claude adapter."""
+import json
 from typing import Optional
 
 from ...utils.match_terms import term_label
@@ -504,7 +505,9 @@ def _render_claude_message_range(result: dict) -> None:
 def _render_claude_filtered_results(result: dict) -> None:
     """Render filtered results (composite queries)."""
     session = result.get('session', 'unknown')
-    query = result.get('query', '')
+    raw_query = result.get('query', '')
+    query = (json.dumps(raw_query, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+             if isinstance(raw_query, dict) else raw_query)
     filters = result.get('filters_applied', [])
     count = result.get('result_count', 0)
 

@@ -156,7 +156,7 @@ def search_sessions(db_path: Path, query: Union[str, Sequence[str]], max_matches
         source=to_posix(db_path),
         source_type='database',
         contract_version=CONTRACT_VERSION,
-        data={'query': query if isinstance(query, str) else term_echo(match_terms(query)),
+        data={'query': {'search': query} if isinstance(query, str) else {'match': term_echo(match_terms(query))},
               'since': since or None, 'until': until or None},
     )
 

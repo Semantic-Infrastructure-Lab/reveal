@@ -173,7 +173,7 @@ def test_search_answers_as_match_but_its_query_stays_a_string(codex):
     old, legacy = _json('codex://sessions/?search=auth')
     new, match = _json('codex', 'sessions', '--match', 'auth')
     assert old.returncode == new.returncode == 0
-    assert (legacy['query'], match['query']) == ('auth', ['auth'])  # not identical: search stays standalone
+    assert (legacy['query'], match['query']) == ({'search': 'auth'}, {'match': ['auth']})  # not identical: search stays standalone
     for key in ('sessions', 'total', 'type'):
         assert legacy[key] == match[key]
     assert match['total'] == 1 and match['sessions'][0]['match_count'] >= 1
@@ -188,7 +188,7 @@ def test_repeated_match_terms_and_per_session(codex):
     _run, both = _json('codex', 'sessions', '--match', 'auth', '--match', 'simplify')
     _run, neither = _json('codex', 'sessions', '--match', 'auth', '--match', 'nomatch')
     assert (both['total'], neither['total']) == (1, 0)
-    assert both['query'] == ['auth', 'simplify']
+    assert both['query'] == {'match': ['auth', 'simplify']}
 
 
 def test_search_beside_match_is_refused(codex):
@@ -276,4 +276,4 @@ def test_the_catalog_and_matches_answer_as_before(codex):
     assert bare['type'] == 'codex_session_list' and bare['total'] == 1 and _notes(bare) == []
     _run, capped = _json('codex://sessions/?search=refactor&matches=1')
     assert capped['total'] == 1 and all(row['match_count'] <= 1 for row in capped['sessions'])
-    assert capped['query'] == 'refactor'  # the legacy search keeps its string query
+    assert capped['query'] == {'search': 'refactor'}  # the legacy search keeps its search key

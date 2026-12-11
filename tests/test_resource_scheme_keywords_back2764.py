@@ -141,7 +141,7 @@ def test_help_search_binds_its_declared_keys(pair):
     run = _run_reveal_direct('help://search?search=navigation&top=2', '--format', 'json')
     assert run.returncode == 0, run.stderr
     doc = json.loads(run.stdout)
-    assert doc['type'] == 'help_search' and doc['query'] == 'navigation'
+    assert doc['type'] == 'help_search' and doc['query'] == {'match': 'navigation'}
     typed = api.query('help://search', search='navigation', top=2)
-    assert typed['type'] == 'help_search' and typed['query'] == 'navigation', typed.get('error') or typed.get('message')
+    assert typed['type'] == 'help_search' and typed['query'] == {'match': 'navigation'}, typed.get('error') or typed.get('message')
     assert typed.get('results') == doc.get('results')

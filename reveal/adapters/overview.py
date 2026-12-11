@@ -653,11 +653,13 @@ class OverviewAdapter(ResourceAdapter):
             note = 'Static import relationships and entrypoint candidates describe the observed graph, not runtime execution or a risk assessment.'
             if no_imports:
                 note += ' Import analysis was not requested (--imports off).'
+            steps = _next_steps(as_spelled(path, path), _navigation_exclusions(path, self.exclude_patterns),
+                                self.respect_gitignore)
             result = ResultBuilder.create('overview', source=as_spelled(path, path),
                 contract_version=CONTRACT_VERSION, scope=scope, meta=cast(Optional[Dict[str, Any]], meta),
                 data={'path': as_spelled(path, path), 'map': facts, 'map_status': status,
                       'reading_note': note,
-                      'next_steps': _next_steps(as_spelled(path, path), _navigation_exclusions(path, self.exclude_patterns),
-                                                self.respect_gitignore)})
+                      'drill_down': steps,
+                      'next_steps': [step['command'] for step in steps]})
             _bound_details(cast(Dict[str, Any], result), top)
             return result

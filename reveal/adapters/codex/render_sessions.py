@@ -30,7 +30,8 @@ def _render_codex_session_list(result: dict) -> None:
 def _render_codex_content_search(result: dict) -> None:
     sessions = result.get('sessions', [])
     total = result.get('total', len(sessions))
-    query = term_label(result.get('query'))  # the legacy search's string, or --match's terms joined by AND
+    raw_q = result.get('query')
+    query = term_label(raw_q.get('search', raw_q.get('match')) if isinstance(raw_q, dict) else raw_q)
     print(f"Codex Content Search: {total} session(s) matching {query!r}")
     print()
     if not sessions:

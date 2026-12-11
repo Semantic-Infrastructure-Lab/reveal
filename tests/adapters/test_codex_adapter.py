@@ -454,7 +454,7 @@ class TestContentSearch:
         jsonl_path = _write_fixture_jsonl(tmp_path)
         adapter = _make_adapter('sessions', tmp_path, jsonl_path, query='search=refactor')
         result = adapter.get_structure()
-        assert result['query'] == 'refactor'
+        assert result['query'] == {'search': 'refactor'}
 
     def test_content_search_contract_fields(self, tmp_path):
         jsonl_path = _write_fixture_jsonl(tmp_path)

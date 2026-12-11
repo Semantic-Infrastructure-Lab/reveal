@@ -33,7 +33,7 @@ from ...errors import RequestValidationError
 from ...utils.path_utils import failure_of
 from ...utils.query_parser import ResourceSpec, param_cli_flags, param_schema
 from ...utils.query_binding import bound_constructor_params, prepare_declared_params
-from .params import PARAM_SPECS, VIEW, VIEWS, BUILTINS, REVEAL_TYPE, ast_query, echo_query, result_control
+from .params import PARAM_SPECS, VIEW, VIEWS, BUILTINS, REVEAL_TYPE, ast_query, canonical_query_dict, result_control
 
 # Filter aliases that name a differently-named element field (see filtering.py).
 _SORT_FIELD_ALIASES = {'lines': 'line_count'}
@@ -571,7 +571,7 @@ class AstAdapter(ResourceAdapter):
             contract_version=CONTRACT_VERSION,
             data={
                 'path': self.path,
-                'query': echo_query(self.query),
+                'query': canonical_query_dict(self.query),
                 'show_mode': self.show_mode,
                 'total_files': len(structures),
                 'total_results': len(filtered),

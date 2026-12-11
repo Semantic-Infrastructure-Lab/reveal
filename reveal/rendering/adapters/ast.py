@@ -72,7 +72,12 @@ def render_ast_structure(data: Dict[str, Any], output_format: str) -> None:
         return
 
     # Text/grep format
-    query = data.get('query', 'none')
+    raw_query = data.get('query')
+    if isinstance(raw_query, dict):
+        from ...adapters.ast.params import echo_query
+        query = echo_query(raw_query)
+    else:
+        query = raw_query or 'none'
     total_files = data.get('total_files', 0)
     total_results = data.get('total_results', 0)
     results = data.get('results', [])

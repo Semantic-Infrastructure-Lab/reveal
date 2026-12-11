@@ -1376,6 +1376,36 @@
             "minimum": 5,
             "rule": "Diagnostic details use max(top, 5), capped at 50; graph expansion has a separate budget."
           },
+          "drill_down": [
+            {
+              "command": "reveal imports <corpus> --sort=-fan-in --scope path",
+              "question": "Full observed fan-in ranking (subject to scan coverage)"
+            },
+            {
+              "command": "reveal imports <corpus> --components --scope path",
+              "question": "All observed component relationships"
+            },
+            {
+              "command": "reveal imports <corpus> --entrypoints --scope path",
+              "question": "All observed entrypoint candidates; apply the stated active predicate"
+            },
+            {
+              "command": "reveal imports <corpus> --circular --scope path",
+              "question": "Full observed cycle groups and witness paths (subject to scan coverage)"
+            },
+            {
+              "command": "reveal metrics <corpus>",
+              "question": "Detailed file measurements"
+            },
+            {
+              "command": "reveal ast <corpus> --kind function --sort=-complexity",
+              "question": "Function complexity ranking"
+            },
+            {
+              "command": "reveal check <corpus>",
+              "question": "Concrete rule findings"
+            }
+          ],
           "map": {
             "components": {
               "omitted": 0,
@@ -1511,34 +1541,13 @@
             "warnings": []
           },
           "next_steps": [
-            {
-              "command": "reveal imports <corpus> --sort=-fan-in --scope path",
-              "question": "Full observed fan-in ranking (subject to scan coverage)"
-            },
-            {
-              "command": "reveal imports <corpus> --components --scope path",
-              "question": "All observed component relationships"
-            },
-            {
-              "command": "reveal imports <corpus> --entrypoints --scope path",
-              "question": "All observed entrypoint candidates; apply the stated active predicate"
-            },
-            {
-              "command": "reveal imports <corpus> --circular --scope path",
-              "question": "Full observed cycle groups and witness paths (subject to scan coverage)"
-            },
-            {
-              "command": "reveal metrics <corpus>",
-              "question": "Detailed file measurements"
-            },
-            {
-              "command": "reveal ast <corpus> --kind function --sort=-complexity",
-              "question": "Function complexity ranking"
-            },
-            {
-              "command": "reveal check <corpus>",
-              "question": "Concrete rule findings"
-            }
+            "reveal imports <corpus> --sort=-fan-in --scope path",
+            "reveal imports <corpus> --components --scope path",
+            "reveal imports <corpus> --entrypoints --scope path",
+            "reveal imports <corpus> --circular --scope path",
+            "reveal metrics <corpus>",
+            "reveal ast <corpus> --kind function --sort=-complexity",
+            "reveal check <corpus>"
           ],
           "path": "<corpus>",
           "reading_note": "Static import relationships and entrypoint candidates describe the observed graph, not runtime execution or a risk assessment.",

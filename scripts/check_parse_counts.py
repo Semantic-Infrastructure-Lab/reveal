@@ -261,7 +261,10 @@ def _normalize_result(value: Any, corpus: Path | None) -> Any:
     if isinstance(value, dict):
         return {key: (_normalize_command(child, corpus)
                       if key == 'command' and isinstance(child, str) and corpus is not None
-                      else _normalize_result(child, corpus)) for key, child in value.items()}
+                      else ([_normalize_command(item, corpus) if isinstance(item, str) else _normalize_result(item, corpus)
+                             for item in child]
+                            if key == 'next_steps' and isinstance(child, list) and corpus is not None
+                            else _normalize_result(child, corpus))) for key, child in value.items()}
     if isinstance(value, list):
         return [_normalize_result(child, corpus) for child in value]
     if isinstance(value, str) and corpus is not None:

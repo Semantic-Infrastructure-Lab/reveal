@@ -95,3 +95,9 @@ def ast_query(params: QueryParams):
 def echo_query(query: dict) -> str:
     """The filter as the answer echoes it, on canonical fields (``kind==function``, ``nesting_depth>4``)."""
     return format_query(query, names=dict(WHERE.field_words))
+
+
+def canonical_query_dict(query: dict) -> dict:
+    """The applied filter dict keyed by canonical field names (OUTPUT_CONTRACT reserves ``query`` as a dict)."""
+    names = dict(WHERE.field_words)
+    return {names.get(key, key): value for key, value in query.items()}

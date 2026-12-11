@@ -42,7 +42,7 @@ def canonical():
     """The search as the one spelling names it."""
     run, doc = _json('help://search', '--match', TERM)
     assert run.returncode == 0, run.stderr
-    assert doc['type'] == 'help_search' and doc['query'] == TERM and doc['hits']
+    assert doc['type'] == 'help_search' and doc['query'] == {'match': TERM} and doc['hits']
     return doc
 
 
@@ -65,7 +65,7 @@ def test_the_legacy_search_flag_reaches_the_search(canonical):
 def test_match_answers_the_search_on_every_cli_form(canonical, argv):
     run, doc = _json(*argv)
     assert run.returncode == 0, run.stderr
-    assert doc['type'] == 'help_search' and doc['query'] == TERM and _hits(doc) == _hits(canonical)
+    assert doc['type'] == 'help_search' and doc['query'] == {'match': TERM} and _hits(doc) == _hits(canonical)
     assert not any(w.get('type') == 'retired_spelling' for w in doc.get('meta', {}).get('warnings', []))
 
 

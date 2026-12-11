@@ -534,7 +534,7 @@ class TestHelpAdapter(unittest.TestCase):
         result = _search('find callers')
         self.assertIsNotNone(result)
         self.assertEqual(result['type'], 'help_search')
-        self.assertEqual(result['query'], 'find callers')
+        self.assertEqual(result['query'], {'match': 'find callers'})
         schemes = {h.get('scheme') for h in result['hits'] if h['type'] == 'adapter'}
         self.assertIn('calls', schemes)
 
@@ -543,7 +543,7 @@ class TestHelpAdapter(unittest.TestCase):
         adapter = HelpAdapter()
         result = adapter.get_element('search/find callers')
         self.assertEqual(result['type'], 'help_search')
-        self.assertEqual(result['query'], 'find callers')
+        self.assertEqual(result['query'], {'match': 'find callers'})
 
     def test_search_empty_term_is_an_invalid_request(self):
         """Bare help://search (no term) is an invalid request, as an empty term is (BACK-2736, BACK-2773): it

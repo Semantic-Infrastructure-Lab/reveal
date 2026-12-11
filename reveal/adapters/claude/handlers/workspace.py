@@ -100,7 +100,7 @@ def _read_markdown_resource(directory, name, base, noun) -> Dict[str, Any]:
     lookup = MarkdownLookup()
     resolved = lookup.resolve(directory, name)
     if isinstance(resolved, list):
-        return lookup.attach({**base, 'ambiguous': True, 'matches': resolved, 'query': name})
+        return lookup.attach({**base, 'ambiguous': True, 'matches': resolved, 'query': {'name': name}})
     result = {**base, 'type': 'claude_' + noun, 'name': name}
     if resolved is None:
         result['error'] = (str(lookup.discovery_errors[0][1]) if lookup.discovery_errors

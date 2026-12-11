@@ -83,7 +83,7 @@ def test_default_listing_json_on_every_form(tree):
     code, sub, _ = doc(tree, 'ast', 'pkg')
     uri_code, uri, _ = doc(tree, 'ast://pkg')
     assert code == uri_code == 0
-    assert sub['type'] == 'ast_query' and sub['query'] == 'none' and sub['show_mode'] is None
+    assert sub['type'] == 'ast_query' and sub['query'] == {} and sub['show_mode'] is None
     assert (sub['total_files'], sub['total_results'], sub['displayed_results']) == (2, 7, 7)
     assert names(sub) == ALL_NAMES
     assert notes(sub) == []
@@ -415,7 +415,7 @@ def test_q5_where_type_notes_and_where_kind_does_not(tree):
 
 
 def test_q5_echo_and_request_note_say_kind(tree):
-    assert doc(tree, 'ast', 'pkg', '--kind', 'function')[1]['query'] == 'kind==function'
+    assert doc(tree, 'ast', 'pkg', '--kind', 'function')[1]['query'] == {'kind': {'op': '==', 'value': 'function'}}
     _, answer, _ = doc(tree, 'ast://pkg?type!=function')
     assert any("kind!=function" in r for r in _request_replacements(answer)), notes(answer)
 

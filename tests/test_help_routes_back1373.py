@@ -33,7 +33,7 @@ def test_fixed_route_wins_over_same_named_guide(adapter):
 
 
 def test_prefix_routes_receive_the_remainder(adapter):
-    assert adapter.get_element('search/limit')['query'] == 'limit'
+    assert adapter.get_element('search/limit')['query'] == {'match': 'limit'}
     # the topic is the page alone: a query on it is the URI's, bound before the answer (BACK-2773)
     assert adapter.get_element('search?search=git+history') is None
     assert adapter.get_element('examples/security')['type'] != 'query_recipes_index'

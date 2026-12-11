@@ -196,7 +196,7 @@ _SCHEMA_OUTPUT_TYPES = [
         'total_agent_duration_ms': {'type': 'integer'}, 'agents': {'type': 'array'},
     }),
     _make_output_type('claude_filtered_results', 'Tool results matching a composite query (?tools=, ?errors, ?contains= combined)', {
-        'query': {'type': 'string', 'description': 'Canonical JSON receipt of applied bound filters, not an executable URI'}, 'filters_applied': {'type': 'array'},
+        'query': {'type': 'object', 'description': 'Canonical JSON receipt of applied bound filters, not an executable URI'}, 'filters_applied': {'type': 'array'},
         'result_count': {'type': 'integer'}, 'results': {'type': 'array'},
     }),
     _make_output_type('claude_token_breakdown', 'Token usage per API message with running input total and session totals (?tokens)', {

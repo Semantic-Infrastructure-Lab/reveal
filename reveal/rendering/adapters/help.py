@@ -544,7 +544,8 @@ def _render_help_search(data: Dict[str, Any]) -> None:
         _render_error_detail(data)
         return
 
-    query = data.get('query', '')
+    raw_query = data.get('query', '')
+    query = raw_query.get('match', '') if isinstance(raw_query, dict) else raw_query
     hits = data.get('hits', [])
     print(f"# Help Search: {query!r}")
     print()

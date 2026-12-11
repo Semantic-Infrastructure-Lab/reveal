@@ -1705,6 +1705,7 @@ def _excluded_answer(run, noun):
     if isinstance(doc, dict):
         doc = _without_fields(doc, EVIDENCE_FIELDS.get(noun, ((), ''))[0])
         doc.pop('next_steps', None)
+        doc.pop('drill_down', None)
         hidden = (doc.get('scope') or {}).get('hidden') if isinstance(doc.get('scope'), dict) else None
         if isinstance(hidden, dict) and isinstance(hidden.get('by_cause'), dict):
             hidden['by_cause'] = sum(v for v in hidden['by_cause'].values() if isinstance(v, int))
@@ -3027,8 +3028,8 @@ def test_claude_one_match_term_answers_as_before_even_repeated(claude_home, uri)
 MATCH_ECHO = [
     ('claude://session/my-session', lambda d: d['term'], 'validate'),
     ('claude://session/my-session/messages', lambda d: d['search'], 'validate'),
-    ('claude://session/my-session?tools=Read,Bash,Edit', lambda d: json.loads(d['query'])['contains'], 'file'),
-    ('claude://session/my-session?errors', lambda d: json.loads(d['query'])['contains'], 'error'),
+    ('claude://session/my-session?tools=Read,Bash,Edit', lambda d: d['query']['contains'], 'file'),
+    ('claude://session/my-session?errors', lambda d: d['query']['contains'], 'error'),
     ('claude://history', lambda d: d['search'], 'fix'),
     ('claude://search', lambda d: d['term'], 'validate'),
     ('claude://sessions', lambda d: d['term'], 'validate'),

@@ -201,13 +201,21 @@ def build_response_dict(
     Returns:
         Complete response dict
     """
+    query_dict: Dict[str, Any] = {}
+    for term in filters:
+        entry = {'op': term.op, 'value': term.value}
+        if term.field in query_dict:
+            prev = query_dict[term.field]
+            query_dict[term.field] = [*prev, entry] if isinstance(prev, list) else [prev, entry]
+        else:
+            query_dict[term.field] = entry
     return ResultBuilder.create(
         result_type='markdown_query',
         source=base_path,
         contract_version=CONTRACT_VERSION,
         data={
             'base_path': str(base_path),
-            'query': query,
+            'query': query_dict,
             'filters': [
                 {'field': term.field, 'operator': term.op, 'value': term.value}
                 for term in filters

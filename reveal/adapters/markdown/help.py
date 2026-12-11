@@ -128,7 +128,7 @@ _SCHEMA_OUTPUT_TYPES = [
                 'source': {'type': 'string'},
                 'source_type': {'type': 'string'},
                 'base_path': {'type': 'string'},
-                'query': {'type': 'string'},
+                'query': {'type': 'object'},
                 'total_files': {'type': 'integer'},
                 'matched_files': {'type': 'integer'},
                 'analysis': _SOURCE_ANALYSIS_SCHEMA,

@@ -261,7 +261,7 @@ _SCHEMA_OUTPUT_TYPES = [
                 'source': {'type': 'string'},
                 'source_type': {'type': 'string', 'enum': ['file', 'directory']},
                 'path': {'type': 'string'},
-                'query': {'type': 'string'},
+                'query': {'type': 'object'},
                 'total_files': {'type': 'integer'},
                 'total_results': {'type': 'integer'},
                 'results': {
@@ -287,7 +287,7 @@ _SCHEMA_OUTPUT_TYPES = [
             'source': './src',
             'source_type': 'directory',
             'path': './src',
-            'query': 'complexity>10',
+            'query': {'complexity': {'op': '>', 'value': 10}},
             'total_files': 15,
             'total_results': 3,
             'results': [

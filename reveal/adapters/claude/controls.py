@@ -124,7 +124,7 @@ def composite_query_receipt(params):
     values = {name: params[name] for name in ('tools', 'errors', 'contains') if name in params}
     if 'contains' in values:  # the terms as every claude echo shows them (rule 19)
         values['contains'] = term_echo(match_terms(values['contains']))
-    return json.dumps(values, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+    return values
 
 
 def composite_requirement_error(adapter, result):

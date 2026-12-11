@@ -455,7 +455,7 @@ def _search_result(term: str, ranked: List[Dict[str, Any]], top: int) -> Dict[st
     hits = ranked[:top] if top else ranked
     result = {
         'type': 'help_search',
-        'query': term,
+        'query': {'match': term},
         'count': len(hits),
         'hits': hits,
         'next': (

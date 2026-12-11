@@ -91,8 +91,13 @@ def overview_text(report: Dict[str, Any], top: int = 5) -> str:
         lines.extend(_render_map(report['map']))
     lines.extend(meta_warning_lines(report, heading='Caveats'))
     lines.append('\nNext questions')
-    for step in report['next_steps']:
-        lines += ['  ' + step['question'], '    ' + step['command']]
+    drill_down = report.get('drill_down')
+    if drill_down is not None:
+        for step in drill_down:
+            lines += ['  ' + step['question'], '    ' + step['command']]
+    else:
+        for step in report.get('next_steps', []):
+            lines += (['  ' + step['question'], '    ' + step['command']] if isinstance(step, dict) else ['  ' + step])
     return '\n'.join(lines) + '\n'
 
 
