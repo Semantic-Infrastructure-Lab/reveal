@@ -45,19 +45,17 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: pytest tests/
 
-  language-pack-middle:
-    # pyproject.toml allows tree-sitter-language-pack from the 1.8.1 floor to its validated ceiling. Per push,
-    # test.yml runs the floor and the latest; these middle releases ran there too until
-    # 2026-10-06, but never failed without a main-matrix leg failing as well, so they now
-    # run weekly. 1.12.5: first release after the vendored parser; 1.14.3: a later one.
-    name: Language-pack ${{ matrix.lp-version }} (Python ${{ matrix.python-version }})
+  language-pack-floor:
+    # pyproject.toml allows tree-sitter-language-pack from the 1.25.0 floor to its validated ceiling (BACK-2917).
+    # Verify the floor weekly so it cannot silently rot once the ceiling moves ahead of it.
+    name: Language-pack ${{ matrix.lp-version }} floor (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        python-version: ['3.12', '3.14']
-        lp-version: ['1.12.5', '1.14.3']
+        python-version: ['3.12']
+        lp-version: ['1.25.0']
 
     steps:
       - name: Checkout code

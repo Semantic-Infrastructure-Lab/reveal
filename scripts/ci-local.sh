@@ -63,8 +63,8 @@
 # catches, and those are the pushes that turn most of the matrix red; 3 broke only the 1.8.1 floor and
 # 4 only 3.10/3.14. The floor and --matrix --changed steps (~6.5 min a push) were dropped from the gate
 # on 2026-10-06: they would have spared at most those 7 red runs at ~12 h of gate time. Run them by
-# hand when they fit the change: --lp 1.8.1 for tree-sitter Node work (V040 lints the known floor
-# hazards in seconds), --matrix --changed for a new test of version-sensitive behaviour.
+# hand when they fit the change: --lp 1.25.0 for language-pack floor checks,
+# --matrix --changed for a new test of version-sensitive behaviour.
 # Push, keep working, and let scripts/ci-watch.sh report the GitHub run.
 # A default run that passes the full 3.12 suite on a clean tree records that tree in
 # $LOG_DIR/green-suite.txt; --push then skips the suite (and only the suite: lints, ratchets,
@@ -87,11 +87,10 @@
 #   - shell=True / POSIX quoting in subprocess: pass an argument list
 #   - str(path) compared or split on '/': use Path parts or as_posix() (V039)
 #   - open()/read_text() without encoding=: cp1252 default (V041)
-# Bare node.start_byte etc. (floor leg above) is also linted in seconds: V040 (reveal:// --check).
 set -euo pipefail
 
 MATRIX_VERSIONS=(3.11 3.12 3.14)  # keep in step with .github/workflows/test.yml
-FLOOR_LP=1.8.1                    # the compat matrix's `include` leg (3.12 @ pyproject's floor); same file
+FLOOR_LP=1.25.0                   # pyproject's language-pack floor (BACK-2917)
 
 PY_VERSION="3.12"
 PY_EXPLICIT=0

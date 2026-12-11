@@ -136,7 +136,6 @@
   "reveal/rules/validation/V027.py::_iter_param_column_entries": 16,
   "reveal/rules/validation/V036.py::_pools_workers": 16,
   "reveal/rules/validation/V037.py::_posix_uses": 17,
-  "reveal/rules/validation/V040.py::find_offenders": 21,
   "reveal/rules/validation/V041.py::is_bare_text_io": 16,
   "reveal/testability/patches.py::group_patches": 20,
   "reveal/treesitter.py::TreeSitterAnalyzer._complexity_depth_and_calls": 16,
