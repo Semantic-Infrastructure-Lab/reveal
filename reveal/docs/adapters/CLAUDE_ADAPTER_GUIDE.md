@@ -2096,7 +2096,9 @@ Cross-session content search (including `search/TERM`) and file tracking
 (`files/PATH`) also qualify their required reads. `meta.session_content` counts
 sessions after date scoping and records consumed for each decision. Search stops
 at its first content match; its receipt says `matched-prefix`, without claiming
-to have checked later records. File tracking consumes the full source. Malformed
+to have checked later records. File tracking consumes the full source. A session
+whose bytes the parallel byte scan proved to lack a required term is not read:
+its receipt says `source-absent` with no records, so damage in it changes no exit. Malformed
 or non-object records, repaired decoding and required read/analysis failures
 give exit 3, retaining usable results from other sessions. Missing file-tracking
 paths give exit 2. An empty search term (`claude://search` or `--view search` with no

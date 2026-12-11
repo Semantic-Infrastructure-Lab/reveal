@@ -776,7 +776,8 @@ Partial acquisition exits 3 even when filtering leaves no rows; a genuinely empt
 catalog and receipted display cuts exit 0. Cross-session content search and file
 tracking also qualify content acquisition through `meta.session_content`, after
 date scope and before display cuts. Search measures the consumed prefix through
-its first match; tracking measures full transcripts. Failed records, repaired
+its first match; tracking measures full transcripts; a session a byte scan proved
+to lack a required term is `source-absent` and consumes none. Failed records, repaired
 decoding and required read/analysis failures give 3. Missing tracking paths give
 2; an empty search term (`claude://search` with none, `?search=`) exits 2 before any read. The
 legacy `sessions_scanned` field is a candidate count; receipts supply actual scan
