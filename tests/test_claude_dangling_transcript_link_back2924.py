@@ -1,6 +1,6 @@
 """BACK-2924: a JSONL-named symlink whose target is gone is not a transcript, so it is not a failed one.
 
-A TIA session directory holds ``conversation.jsonl``, a link into ``~/.claude/projects``; while a session starts,
+A session directory may hold ``conversation.jsonl``, a link into ``~/.claude/projects``; while a session starts,
 or after its transcript is removed, the link dangles. Each dangling link counted as a failed catalog entry, so
 every ``claude://sessions`` answer over such a base exited 3 whatever was asked. The catalog now counts them in
 ``dangling_links`` (named in ``count_rule``), outside the candidates; a regular file that cannot be read stays a

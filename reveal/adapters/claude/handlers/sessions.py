@@ -195,7 +195,7 @@ def _collect_sessions_from_dir(project_dir: Path) -> SessionEntries:
                 raise ValueError('JSONL-named entry is not a regular transcript file')
             modified = datetime.fromtimestamp(stat.st_mtime).isoformat()
         except _SCAN_ERRORS as exc:
-            # A link whose transcript is gone (a TIA session's conversation.jsonl before or after its transcript)
+            # A link whose transcript is gone (a session directory's conversation.jsonl link, before or after its transcript)
             # holds no transcript to lose, so it is counted apart, not as a failed candidate (BACK-2924).
             if isinstance(exc, FileNotFoundError) and jsonl_file.is_symlink():
                 sessions.dangling_links += 1
