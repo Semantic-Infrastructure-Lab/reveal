@@ -29,9 +29,6 @@ def snippet(value):
     return whole_number(float(value) if isinstance(value, str) else value)
 
 
-SNIPPET_BOUNDS = {'minimum': 60, 'maximum': 500}
-
-
 def name_predicates(value):
     """Claude's where terms: ``session~=TEXT`` on catalogs, ``tool==NAME`` on workflows. A term with no text is an empty
     term (COMMAND_MODEL "Empty match term", BACK-2736): ``?filter=`` is ``session~=``, so both exit 2 alike."""
@@ -119,7 +116,9 @@ def _spec(name, schema):
     legacy = (LegacySpelling('last', codec=_last_count),) if name == 'tail' else ()
     return ParamSpec(name, kind, description, None, convert,
                      examples=tuple(schema.get('examples', ())), cli=cli, role=role, legacy=legacy,
-                     answers=ANSWERS.get(name, ()), **(SNIPPET_BOUNDS if name == 'snippet' else {}))
+                     answers=ANSWERS.get(name, ()),
+                     minimum=60 if name == 'snippet' else None,
+                     maximum=500 if name == 'snippet' else None)
 
 
 PARAM_SPECS = tuple(_spec(name, schema) for name, schema in _SCHEMA_QUERY_PARAMS.items()) + (
