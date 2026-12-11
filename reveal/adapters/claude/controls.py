@@ -3,22 +3,33 @@ from typing import Any, Dict
 import json
 from ...errors import RequestValidationError
 from ...utils.match_terms import empty_term_error
+from ...utils.query_binding import PathSelection, reject_selection_conflict
+from ...utils.query_parser import ParamSpec
 from .resources import _parse_session_identifier, operation_type, NON_SESSION_NAMESPACES
+
+_VIEW_SPEC = ParamSpec('view', 'string', '', None, str, role='operation')
+
+
+def path_selection(resource: str) -> PathSelection:
+    """What a Claude resource path selects on its own, for the shared applicability seam (BACK-2740)."""
+    noun = resource.partition('/')[0]
+    if resource.rstrip('/') in ('', '.') or noun in NON_SESSION_NAMESPACES:
+        # Catalog/history/plans/agents/memory/search allow ?search; view/summary/tail require a session resource.
+        return PathSelection(allowed_operations=('search',), label=f'claude://{resource}')
+    name, previous = _parse_session_identifier(resource)
+    if not name or '/' in name:
+        return PathSelection(allowed_operations=('search',), label=f'claude://{resource}')
+    return PathSelection(view=previous or None, allowed_operations=('view', 'summary', 'tail', 'search'),
+                         label=f'claude://{resource}')
 
 
 def apply_view(params, resource):
     view = params.pop('view', None)
     if view is None:
         return resource
-    noun = resource.partition('/')[0]
-    if resource in ('', '.') or noun in NON_SESSION_NAMESPACES:
-        raise RequestValidationError('view is supported only on session resources')
-    name, previous = _parse_session_identifier(resource)
-    if not name or '/' in name:
-        raise RequestValidationError('view requires a session identifier')
+    reject_selection_conflict((_VIEW_SPEC,), {'view': view}, path_selection(resource))
+    name, _ = _parse_session_identifier(resource)
     target = '' if view in ('overview', 'search') else view
-    if previous and previous != target:
-        raise RequestValidationError(f'view={view} conflicts with resource view {previous}')
     _validate_view_selectors(params, view)
     base = 'session/' + name if resource.startswith('session/') else name
     if view == 'search' and 'match' not in params and 'search' not in params:  # a search with no term (BACK-2736)

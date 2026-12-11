@@ -4,6 +4,7 @@ import argparse
 import os
 import re
 import stat
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, Mapping, Optional, Tuple, TypeGuard, Union
 from urllib.parse import quote, unquote
@@ -950,6 +951,46 @@ def answer_reads(declarations: Iterable[ParamSpec], spec: ParamSpec, params: Map
     """Whether the answer *params* select reads control *spec* (its declared answers; empty: every answer).
     *result_type* is asked only when the control declares its answers."""
     return not spec.answers or _reads(spec, answer_facets(tuple(declarations), params, result_type()))
+
+
+@dataclass(frozen=True)
+class PathSelection:
+    """What a resource path selects on its own, for path-vs-selector conflict checking (BACK-2740).
+
+    - ``view``: the view fixed by the path (e.g. ``'tools'`` on ``codex://UUID/tools``), or None when the path
+      leaves the view open. When set, ``--view X`` conflicts unless ``X == view``.
+    - ``allowed_operations``: ``role='operation'`` control names compatible with this resource (e.g. ``('view',)``
+      on a Codex session, ``('search',)`` on Codex's catalog, ``()`` on a named resource). None allows any
+      operation whose view does not conflict with ``view``.
+    - ``label``: human-readable resource label for error messages (e.g. ``'codex://UUID/tools'``).
+    """
+    view: Optional[str] = None
+    allowed_operations: Optional[Tuple[str, ...]] = None
+    label: str = ''
+
+
+def reject_selection_conflict(declarations: Iterable[ParamSpec], params: Mapping[str, Any],
+                              selection: Optional[PathSelection]) -> None:
+    """Path-vs-view selection conflict (COMMAND_MODEL "One answer per request", BACK-2740): a path that selects
+    one answer beside an operation selector (``role='operation'``, e.g. ``--view`` or legacy ``search``) that
+    selects a different answer is an invalid request (exit 2) naming both. Equal view given in path and ``--view``
+    is one selection."""
+    if selection is None:
+        return
+    supplied = dict(peek_query_items(params))
+    where = f' ({selection.label})' if selection.label else ''
+    for spec in declarations:
+        if spec.role != 'operation' or spec.name not in supplied or not _selects(spec, supplied[spec.name]):
+            continue
+        value = supplied[spec.name]
+        selector = spec.name if spec.type in ('boolean', 'flag') or spec.name != 'view' else f'{spec.name}={value}'
+        if selection.allowed_operations is not None and spec.name not in selection.allowed_operations:
+            raise RequestValidationError(
+                f'{selector} and the resource{where} select different answers: one answer per request; give one')
+        if spec.name == 'view' and selection.view is not None and str(value) != selection.view:
+            raise RequestValidationError(
+                f"{selector} and the resource's view {selection.view}{where} select different answers: "
+                'one answer per request; give one')
 
 
 def reject_unread_controls(declarations: Iterable[ParamSpec], params: Mapping[str, Any],

@@ -8,7 +8,7 @@ from typing import Any, Callable, Dict, Tuple
 from ...errors import MissingResourceError, RequestValidationError
 from ...utils.jsonl_records import valid_record_proof
 from ...utils.observations import count_observations, validate_observation_counts
-from ...utils.query_binding import runtime_controls
+from ...utils.query_binding import PathSelection, reject_selection_conflict, runtime_controls
 from ...utils.query_parser import peek_query_items
 from ...utils.results import (AnalysisCompleteness, FailureCause, failure_execution_facts,
                               result_execution_facts)
@@ -113,26 +113,24 @@ def _given(params):
     return dict(peek_query_items(runtime_controls(PARAM_SPECS, params)))  # the bound controls, none counted as read
 
 
-def selection_error(resource, params):
-    """Why the path and an answer selector pick different answers, or None (ruling Q3; COMMAND_MODEL "Applicability": a
-    path that selects an answer is an answer, and "One answer per request"). ``--view`` (legacy ``?last``, ``?tokens``,
-    ``?goal``) selects a session view, so beside the catalog, a named resource or a different path view it is a second
-    answer; the same view given both ways is one selection. The legacy ``search`` selects the content search, so beside
-    any resource but the catalog it is a second answer. The router validates this at construction (an invalid request,
-    exit 2); prediction never raises. A refusal names the control, whatever spelling carried it (as applicability's
-    does): ``view=last`` for ``?last`` too."""
-    given = _given(params)
-    view = given.get('view')
+def path_selection(resource: str) -> PathSelection:
+    """What a Codex resource path selects on its own, for the shared applicability seam (BACK-2740)."""
     named = named_type(resource)
     catalog = named is None and (resource in CATALOG_PATHS or resource.startswith('sessions/'))
-    sub = '' if named is not None or catalog else resource.partition('/')[2]
-    if view is not None and (named is not None or catalog or (sub and sub != view)):
-        selected = f"the resource's view {sub}" if sub else 'the resource'
-        return (f'view={view} and {selected} (codex://{resource}) select different answers: one answer per request; '
-                'give one')
-    if 'search' in given and not catalog:
-        return (f'search selects the content search and the resource (codex://{resource}) selects another answer: '
-                'one answer per request; search reads the session catalog (codex://sessions)')
+    if named is not None:
+        return PathSelection(allowed_operations=(), label=f'codex://{resource}')
+    if catalog:
+        return PathSelection(allowed_operations=('search',), label=f'codex://{resource}')
+    sub = resource.partition('/')[2] or None
+    return PathSelection(view=sub, allowed_operations=('view',), label=f'codex://{resource}')
+
+
+def selection_error(resource, params):
+    """Why the path and an answer selector pick different answers, or None (delegates to shared seam, BACK-2740)."""
+    try:
+        reject_selection_conflict(PARAM_SPECS, runtime_controls(PARAM_SPECS, params), path_selection(resource))
+    except RequestValidationError as exc:
+        return str(exc)
     return None
 
 

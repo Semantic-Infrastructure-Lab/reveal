@@ -329,8 +329,12 @@ def _declares_applicability(adapter_class: type) -> bool:
 def _reject_unread_controls(adapter_class: type, params: Any, path: str) -> None:
     if not _declares_applicability(adapter_class):
         return
-    from ..utils.query_binding import reject_unread_controls
-    reject_unread_controls(getattr(adapter_class, 'PARAM_SPECS'), params,
+    from ..utils.query_binding import reject_selection_conflict, reject_unread_controls
+    declarations = getattr(adapter_class, 'PARAM_SPECS')
+    path_selection = getattr(adapter_class, 'path_selection', None)
+    if callable(path_selection):
+        reject_selection_conflict(declarations, params, path_selection(scope_path_of(adapter_class, path)))
+    reject_unread_controls(declarations, params,
                            lambda: predicted_result_type(adapter_class, params, scope_path_of(adapter_class, path)))
 
 

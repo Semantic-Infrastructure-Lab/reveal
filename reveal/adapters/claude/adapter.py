@@ -373,6 +373,11 @@ class ClaudeAdapter(ResourceAdapter):
         return predicted_result_type(resource, params=params)
 
     @staticmethod
+    def path_selection(resource):
+        from .controls import path_selection
+        return path_selection(resource)
+
+    @staticmethod
     def uri_result_type(resource):
         from .qualification import uri_result_type
         return uri_result_type(resource)

@@ -20,8 +20,8 @@ from ...utils.match_terms import match_terms
 from .params import PARAM_SPECS, DETAIL, KEY, MATCH, SEARCH, SINCE, UNTIL, VIEW, WHERE, _MATCHES, bind_query
 from .lookup import SessionLookup, attach_lookup_evidence
 from .catalog import CATALOG_PATHS
-from .qualification import (RESULT_VARIANTS, SESSION_ID_RE, VIEW_TYPES, selected_type, selection_error,
-                            session_view, index_request_error, validate_resource, named_type)
+from .qualification import (RESULT_VARIANTS, SESSION_ID_RE, VIEW_TYPES, path_selection, selected_type,
+                            selection_error, session_view, index_request_error, validate_resource, named_type)
 from .rollout import ROLLOUT_RULE, unavailable_rollout
 from .handlers.sessions import (
     list_sessions as _h_list_sessions,
@@ -117,6 +117,11 @@ class CodexAdapter(ResourceAdapter):
     def result_type_at(cls, params, resource):
         """The answer the resource and the selecting flags pick (the shared predictor's per-path step, BACK-2656)."""
         return selected_type(resource, params)
+
+    @staticmethod
+    def path_selection(resource):
+        """What the resource path selects on its own, for the shared path-vs-view seam (BACK-2740)."""
+        return path_selection(resource)
 
     @staticmethod
     def execution_facts(result):
