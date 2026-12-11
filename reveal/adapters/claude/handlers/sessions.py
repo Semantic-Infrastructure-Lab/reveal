@@ -325,10 +325,8 @@ def search_sessions(conversation_base: Path, query_params: Dict[str, Any]) -> Di
         all_sessions = [s for s in all_sessions if s.get('modified', '') <= end]
 
     whole_word = 'word' in query_params
-    try:
-        snippet_window = max(60, min(500, int(query_params.get('snippet', 120))))
-    except (ValueError, TypeError):
-        snippet_window = 120
+    # The declaration (params.snippet, 60..500) refused a bad value before this read; no second clamp here.
+    snippet_window = int(query_params.get('snippet') or 120)
     skipped: List[Tuple[Path, BaseException]] = []
     lost: List[Path] = []
     scans = ContentScans(len(all_sessions) if term else 0)

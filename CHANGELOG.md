@@ -26,6 +26,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 - **A `.jsonl` symlink whose transcript is gone no longer makes a `claude` session list or search exit 3.** Every `claude://sessions` answer over a base holding one (a session directory that links its transcript as `conversation.jsonl`) counted it as a failed entry and exited 3 whatever was asked. It holds no transcript, so it is counted in `meta.session_catalog.dangling_links` and is not a candidate; a transcript file that cannot be read still exits 3 (BACK-2924).
 
+- **`claude://sessions --match TERM --snippet N` refuses a value outside 60..500.** `--snippet abc` used 120 and `--snippet 5` used 60, both exiting 0; they now exit 2 naming the range (`snippet must be 60..500, got 5`), on the URI form too (BACK-2594).
+
 - **`reveal DOC.md --related` exits 3 when a related document cannot be read.** A document listed under `related:` that exists but could not be read (permissions, too large) was listed with its error and the answer exited 0, although it was built without that document. It now exits 3, as a directory listing or `--grep` that lost a file does. A related document that does not exist is still listed as missing, exit 0 (BACK-2920).
 
 ### Fixed

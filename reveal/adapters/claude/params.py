@@ -4,7 +4,7 @@ from typing import Any, Callable, cast
 
 from ...utils.query_binding import (bound_constructor_params, legacy_presence_value as presence, runtime_controls,
                                     string_value as text)
-from ...utils.query_parser import CliBinding, LegacySpelling, ParamSpec, ParamValueError, where_param, nonnegative_display_limit, nonempty_scalar, legacy_check, legacy_slices
+from ...utils.query_parser import CliBinding, LegacySpelling, ParamSpec, ParamValueError, where_param, nonnegative_display_limit, nonempty_scalar, legacy_check, legacy_slices, whole_number
 from ...utils.time_window import time_window_param
 from ...utils.match_terms import TermValue, empty_term_message
 from .schema import _SCHEMA_QUERY_PARAMS
@@ -24,11 +24,12 @@ def patches(value):
 
 
 def snippet(value):
-    """Retain the search owner's established fallback and 60–500 clamp."""
-    try:
-        return max(60, min(500, int(value)))
-    except (ValueError, TypeError):
-        return 120
+    """A whole number of context characters ('300' and '300.0' too); the declared 60..500 bounds refuse the rest.
+    It fell back to 120 for any non-number and clamped out-of-range values without a word (BACK-2594 mechanism 4)."""
+    return whole_number(float(value) if isinstance(value, str) else value)
+
+
+SNIPPET_BOUNDS = {'minimum': 60, 'maximum': 500}
 
 
 def name_predicates(value):
@@ -118,7 +119,7 @@ def _spec(name, schema):
     legacy = (LegacySpelling('last', codec=_last_count),) if name == 'tail' else ()
     return ParamSpec(name, kind, description, None, convert,
                      examples=tuple(schema.get('examples', ())), cli=cli, role=role, legacy=legacy,
-                     answers=ANSWERS.get(name, ()))
+                     answers=ANSWERS.get(name, ()), **(SNIPPET_BOUNDS if name == 'snippet' else {}))
 
 
 PARAM_SPECS = tuple(_spec(name, schema) for name, schema in _SCHEMA_QUERY_PARAMS.items()) + (

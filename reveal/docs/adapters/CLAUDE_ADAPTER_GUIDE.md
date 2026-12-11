@@ -147,8 +147,8 @@ calls = query("claude://session/my-session?tools=Read", tools="Bash")
 Typed overrides apply after the original controls validate. Strings stay literal;
 `None` restores omission, and typed `False` disables a presence flag. Legacy URI
 flags retain presence semantics (`?summary=false` still selects the summary).
-Legacy `tail=0` selects no turns, and snippet sizing retains its 60–500 clamp and
-120-character fallback for invalid values. The named command and URI share one declared owner; the qualified execution-policy scope is described
+Legacy `tail=0` selects no turns. `--snippet` takes a whole number from 60 to 500
+(default 120); anything else exits 2 naming the range. The named command and URI share one declared owner; the qualified execution-policy scope is described
 under [Malformed transcript lines](#malformed-transcript-lines).
 
 

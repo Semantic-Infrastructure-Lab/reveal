@@ -61,10 +61,11 @@ def test_false_raw_override_restores_narrative_messages(claude):
     assert result['messages'] and all('text' in row for row in result['messages'])
 
 
-def test_legacy_presence_and_snippet_fallback_are_preserved(claude):
+def test_legacy_presence_is_preserved_and_invalid_snippet_refused(claude):
+    from reveal.errors import RequestValidationError
     assert query('claude://session/my-session?summary=false')['type'] == 'claude_analytics'
-    result = query('claude://sessions?search=auth&snippet=not-a-number')
-    assert result['type'] == 'claude_cross_session_search' and result['match_count'] > 0
+    with pytest.raises(RequestValidationError, match='snippet must be a whole number'):  # BACK-2594 mechanism 4
+        query('claude://sessions?search=auth&snippet=not-a-number')
 
 
 def test_original_invalid_tail_is_not_hidden_by_override(claude):

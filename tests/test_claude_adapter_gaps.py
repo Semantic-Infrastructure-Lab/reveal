@@ -523,13 +523,13 @@ class TestSearchSessions:
         # until='today' must not be passed through as literal string
         assert result.get('until') != 'today'
 
-    def test_snippet_invalid_value_uses_default(self, tmp_path):
+    def test_snippet_invalid_value_is_refused(self, tmp_path):
+        # BACK-2594 mechanism 4: the declaration refuses it (it fell back to 120 without a word).
+        from reveal.errors import RequestValidationError
         _write_session(tmp_path, 'sess-1', [_user_msg('hello world')])
-        with patch.object(ClaudeAdapter, 'CONVERSATION_BASE', tmp_path):
-            adapter = ClaudeAdapter('', query='search=hello&snippet=notanint')
-            result = adapter._search_sessions()
-        # Should not raise — returns normal result with default snippet window
-        assert result['type'] == 'claude_cross_session_search'
+        with patch.object(ClaudeAdapter, 'CONVERSATION_BASE', tmp_path), \
+                pytest.raises(RequestValidationError, match='snippet must be a whole number'):
+            ClaudeAdapter('', query='search=hello&snippet=notanint')._search_sessions()
 
 
 # ─── _track_file_sessions ────────────────────────────────────────────────────
