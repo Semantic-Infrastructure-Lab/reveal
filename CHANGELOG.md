@@ -24,6 +24,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 - **`reveal claude://sessions/ --match TERM` and `claude://files/PATH` no longer exit 3 for a damaged transcript whose bytes lack the term.** No record of it can match, so it is not read, as damage after a session's first match was already not counted (BACK-2918).
 
+- **A `.jsonl` symlink whose transcript is gone no longer makes a `claude` session list or search exit 3.** Every `claude://sessions` answer over a base holding one (a TIA session directory's `conversation.jsonl` link) counted it as a failed entry and exited 3 whatever was asked. It holds no transcript, so it is counted in `meta.session_catalog.dangling_links` and is not a candidate; a transcript file that cannot be read still exits 3 (BACK-2924).
+
 - **`reveal DOC.md --related` exits 3 when a related document cannot be read.** A document listed under `related:` that exists but could not be read (permissions, too large) was listed with its error and the answer exited 0, although it was built without that document. It now exits 3, as a directory listing or `--grep` that lost a file does. A related document that does not exist is still listed as missing, exit 0 (BACK-2920).
 
 ### Fixed

@@ -2089,7 +2089,10 @@ receipts still cover entries before date filtering.
 Store listings (`claude://` and `claude://sessions`) also qualify their required
 directory and metadata acquisition. `meta.session_catalog` counts non-agent
 JSONL-named candidates, acquired entries and failed metadata operations before
-name/date filters, plus directory discovery failures. Known entries survive
+name/date filters, plus directory discovery failures. A JSONL-named symlink
+whose target is missing (a TIA session directory's `conversation.jsonl` before
+or after its transcript) holds no transcript: it is counted in `dangling_links`,
+not as a candidate, and changes no exit. Known entries survive
 partial acquisition; filtering all of them away still exits 3 when acquisition
 was incomplete. A genuinely empty catalog and disclosed display cuts exit 0.
 Cross-session content search (including `search/TERM`) and file tracking

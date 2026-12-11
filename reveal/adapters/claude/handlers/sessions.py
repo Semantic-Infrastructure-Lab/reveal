@@ -189,15 +189,21 @@ def _collect_sessions_from_dir(project_dir: Path) -> SessionEntries:
             session_name = file_stem
         else:
             session_name = dir_name
-        sessions.candidate_entries += 1
         try:
             stat = jsonl_file.stat()
             if not stat_module.S_ISREG(stat.st_mode):
                 raise ValueError('JSONL-named entry is not a regular transcript file')
             modified = datetime.fromtimestamp(stat.st_mtime).isoformat()
         except _SCAN_ERRORS as exc:
+            # A link whose transcript is gone (a TIA session's conversation.jsonl before or after its transcript)
+            # holds no transcript to lose, so it is counted apart, not as a failed candidate (BACK-2924).
+            if isinstance(exc, FileNotFoundError) and jsonl_file.is_symlink():
+                sessions.dangling_links += 1
+                continue
+            sessions.candidate_entries += 1
             sessions.metadata_failures.append((jsonl_file, exc))
             continue
+        sessions.candidate_entries += 1
         sessions.append({
             'session': session_name,
             'path': to_posix(jsonl_file),

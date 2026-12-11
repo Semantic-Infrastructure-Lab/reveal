@@ -7,19 +7,21 @@ from typing import Any, Callable, Dict, Mapping
 from ...errors import RequestValidationError
 from ...utils.results import note_warning
 from .discovery import Failures
-from ...utils.causes import failure_message
+from ...utils.causes import failure_cause, failure_message
 
 
 class SessionEntries(list):
     def __init__(self):
         super().__init__()
         self.candidate_entries = 0
+        self.dangling_links = 0
         self.metadata_failures: Failures = []
         self.discovery_failures: Failures = []
 
     def merge(self, other: 'SessionEntries') -> None:
         self.extend(other)
         self.candidate_entries += other.candidate_entries
+        self.dangling_links += other.dangling_links
         self.metadata_failures.extend(other.metadata_failures)
         self.discovery_failures.extend(other.discovery_failures)
 
@@ -27,7 +29,8 @@ class SessionEntries(list):
         return {
             'candidate_entries': self.candidate_entries, 'analyzed_entries': len(self),
             'failed_entries': len(self.metadata_failures), 'discovery_failures': len(self.discovery_failures),
-            'count_rule': 'Non-agent JSONL-named entries before name/date/content filtering; analyzed metadata plus failed entries equals candidates; discovery failures count directory/stat events',
+            'dangling_links': self.dangling_links,
+            'count_rule': 'Non-agent JSONL-named entries before name/date/content filtering; analyzed metadata plus failed entries equals candidates; dangling_links counts JSONL-named symlinks whose target is missing, which hold no transcript and are not candidates; discovery failures count directory/stat events',
             'failures': [{'source': to_posix(path), 'cause': type(exc).__name__, 'message': failure_message(exc)}
                          for path, exc in (*self.metadata_failures, *self.discovery_failures)],
         }
@@ -73,7 +76,7 @@ def attach_catalog_evidence(result: Mapping[str, Any], entries: SessionEntries) 
                         'known entries are retained. Decisions: JSON meta.session_catalog.'),
         })
         if not entries:
-            result['error'] = str((entries.metadata_failures or entries.discovery_failures)[0][1])
+            result['error'] = failure_cause((entries.metadata_failures or entries.discovery_failures)[0][1])
     return result
 
 
@@ -89,7 +92,7 @@ def catalog_execution_facts(result):
 def _valid_catalog_proof(proof):
     if not isinstance(proof, dict):
         return False
-    keys = ('candidate_entries', 'analyzed_entries', 'failed_entries', 'discovery_failures')
+    keys = ('candidate_entries', 'analyzed_entries', 'failed_entries', 'discovery_failures', 'dangling_links')
     if not all(type(proof.get(key)) is int and proof[key] >= 0 for key in keys):
         return False
     if proof['candidate_entries'] != proof['analyzed_entries'] + proof['failed_entries']:

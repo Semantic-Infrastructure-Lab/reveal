@@ -107,15 +107,17 @@ def test_sdk_listing_reports_failed_metadata_and_fresh_followup(transcript, monk
     from test_mcp_expected_errors_back1992 import _run, _text
     monkeypatch.setenv('REVEAL_CLAUDE_HOME', str(transcript.parent.parent.parent))
     monkeypatch.setenv('REVEAL_CLAUDE_DIR', str(transcript.parent.parent))
+    # A JSONL-named directory is a candidate that is not a transcript file: a failed entry. (A dangling link
+    # was used here; since BACK-2924 it is counted apart as dangling_links, not failed.)
     broken = transcript.parent / 'unreadable.jsonl'
-    broken.symlink_to(transcript.parent / 'absent.jsonl')
+    broken.mkdir()
     async def scenario(session):
         request = {'uri': 'claude://sessions', 'provenance': True}
         partial = await session.call_tool('reveal_query', request)
         assert not partial.is_error, _text(partial)
         proof = json.loads(_text(partial))['meta']['session_catalog']
         assert proof['analyzed_entries'] == 3 and proof['failed_entries'] == 1
-        broken.unlink()
+        broken.rmdir()
         healthy = await session.call_tool('reveal_query', request)
         assert not healthy.is_error, _text(healthy)
         assert json.loads(_text(healthy))['meta']['session_catalog']['failed_entries'] == 0
