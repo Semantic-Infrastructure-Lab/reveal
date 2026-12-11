@@ -59,7 +59,9 @@ class TestSingleFileCheck:
         p = tmp_path / "clean.py"
         p.write_text("def foo():\n    pass\n", encoding="utf-8")
         doc = json.loads(_check(p, "json", capsys))
-        assert doc["scan_disclosures"] == []
+        # BACK-2853: single-file check discloses project-wide I002 scope skip;
+        # no language-capability (W-CAP) disclosures should appear for Python.
+        assert not any("W-CAP" in d for d in doc["scan_disclosures"])
 
     def test_rules_outside_the_selection_are_not_disclosed(self, java_file, capsys):
         out = _check(java_file, "text", capsys, select="C901")

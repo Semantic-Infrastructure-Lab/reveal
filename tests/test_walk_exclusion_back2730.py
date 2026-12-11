@@ -60,6 +60,7 @@ def _plain(doc):
             if not meta['warnings'] and set(meta) == {'warnings'}:  # it gained a meta only to carry the note
                 del doc[key]
     doc.pop('next_steps', None)
+    doc.pop('drill_down', None)
     return doc
 
 

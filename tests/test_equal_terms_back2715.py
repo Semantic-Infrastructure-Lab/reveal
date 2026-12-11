@@ -45,5 +45,8 @@ def test_an_equal_repeated_term_answers_as_the_term_once(workspace, label, once,
 
 def test_different_terms_still_combine(workspace):  # noqa: F811  (negative control)
     both = _answer('ast', 'proj', '--where', 'lines>1', '--where', 'lines<1000')
-    assert 'lines>1' in json.dumps(both) and 'lines<1000' in json.dumps(both)
+    assert both['query']['lines'] == {
+        'op': 'all',
+        'value': [{'op': '>', 'value': 1}, {'op': '<', 'value': 1000}],
+    }
     assert both != _answer('ast://proj?where=lines>1')

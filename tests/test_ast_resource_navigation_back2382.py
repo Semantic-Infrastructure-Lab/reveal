@@ -18,7 +18,7 @@ def test_overview_ast_hint_quotes_the_path_and_preserves_scope(tmp_path, name):
     overview = run('overview', str(root), '--top', '0', '--exclude', 'omit.py', '--format', 'json')
     assert overview.returncode == 0, (overview.stdout, overview.stderr)
     answer = json.loads(overview.stdout)
-    steps = [shlex.split(step['command']) for step in answer['next_steps']
+    steps = [shlex.split(step['command']) for step in answer['drill_down']
              if step['question'] == 'Function complexity ranking']
     assert len(steps) == 1
     command, = steps
