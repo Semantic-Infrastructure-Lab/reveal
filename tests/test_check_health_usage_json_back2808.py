@@ -56,3 +56,22 @@ def test_a_config_failure_is_a_document_with_the_exit_it_has_in_text(project, co
     document = json.loads(run.stdout)
     assert document['type'] == 'check' and '.reveal.yaml' in document['error']
     assert document['meta']['errors'][0]['code'].startswith(cause)
+
+
+@pytest.mark.parametrize('spelling', [['--format', 'json'], ['--output', 'json']], ids=['format', 'output'])
+def test_an_undeclared_scheme_is_an_invalid_request_document(spelling):
+    """BACK-2808: an undeclared URI scheme under --format json emits an invalid_request document, exit 2."""
+    run = _run_reveal_direct('bogus://x', *spelling)
+    assert run.returncode == 2, run.stderr
+    document = json.loads(run.stdout)
+    assert document['type'] == 'invalid_request'
+    assert document['meta']['errors'][0]['code'] == 'invalid_request'
+    assert 'Unsupported URI scheme: bogus://' in document['error']
+    assert 'Unsupported URI scheme: bogus://' in run.stderr
+
+
+def test_an_undeclared_scheme_in_text_mode_keeps_stderr_only():
+    """Negative control: without a JSON request nothing goes to stdout."""
+    run = _run_reveal_direct('bogus://x')
+    assert run.returncode == 2 and run.stdout == ''
+    assert 'Unsupported URI scheme: bogus://' in run.stderr

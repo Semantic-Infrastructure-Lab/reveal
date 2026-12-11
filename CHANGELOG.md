@@ -43,6 +43,7 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 - **Error text no longer carries the absolute host path of an unreadable file.** `--related`, the Claude and Codex readers, `ssl://` and `letsencrypt://` certificate files, AutoSSL logs, the cPanel nginx audit, `--stdin --check`, a config file that fails to load, help guides and a declared noun's unreadable target printed `[Errno 13] Permission denied: '/abs/path'`. They now give the cause alone (`PermissionError: Permission denied`), and a declared noun names the file as you spelled the target. The check that keeps this from coming back now also catches `str()`, `repr()`, `.format()` and `%` spellings, not only f-strings (BACK-2920).
 - **The JSON failure lists of `claude` and `codex` answers give the cause without the host path.** `meta.session_catalog` of `claude://sessions`, Claude session lookup, Claude installation and Codex configuration reads, and Codex session lists, lookups, goals and `codex://info` listed `[Errno 13] Permission denied: '/abs/path'` as a failure's `message`; it is now `Permission denied`, and the path stays in the `source` field (BACK-2925).
+- **An unknown URI scheme under `--format json` prints an `invalid_request` JSON document** (`reveal bogus://x --format json`), exit 2; it previously printed nothing on stdout (BACK-2808).
 
 ## [0.136.0] - 2026-12-07
 

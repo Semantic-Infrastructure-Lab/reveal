@@ -420,6 +420,12 @@ def handle_uri(uri: str, element: Optional[str], args: 'Namespace',
         print(f"Error: {e.message}", file=sys.stderr)
         if e.hint:
             print(e.hint, file=sys.stderr)
+        if answer_consumer is None and getattr(args, 'format', None) == 'json':
+            from .declared import _invalid_answer
+            text = f"{e.message}\n{e.hint}" if e.hint else e.message
+            answer = cast(Answer, _invalid_answer(None, scheme.lower(), uri, text, args,
+                                                  result_type='invalid_request', default_fail_on='none'))
+            answer.emit(announce_error=False)
         sys.exit(e.exit_code)
 
 
