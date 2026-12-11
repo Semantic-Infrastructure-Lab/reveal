@@ -1147,7 +1147,8 @@ def _run_declared(name: str, args, path: str, source: Any, transport: str, consu
                                         result_type=expected_type, error=_resource_error(exc, path)))
                 return
             except OSError as exc:
-                consume(_invalid_answer(adapter, name, path, str(exc), args, _resource_failure_cause(exc),
+                consume(_invalid_answer(adapter, name, path, _os_failure_message(exc, path), args,
+                                        _resource_failure_cause(exc),
                                         result_type=expected_type, error=exc))
                 return
             scope_path = scope_path_of(adapter, path)
@@ -1155,7 +1156,8 @@ def _run_declared(name: str, args, path: str, source: Any, transport: str, consu
             try:
                 root, excludes = _walk_scope(adapter, scope_path, args, source)
             except (OSError, ValueError, ConfigLoadError) as exc:  # the walk's settings included (BACK-2677)
-                consume(_invalid_answer(adapter, name, path, str(exc), args, _resource_failure_cause(exc),
+                consume(_invalid_answer(adapter, name, path, _os_failure_message(exc, path), args,
+                                        _resource_failure_cause(exc),
                                         result_type=expected_type, error=exc))
                 return
             with exclusion_scope(root, excludes), gitignore_scope(respect):
@@ -1179,6 +1181,16 @@ def _resource_failure_cause(error: OSError | ValueError | ConfigLoadError):
         return FailureCause.INVALID_REQUEST
     return (FailureCause.INVALID_REQUEST if isinstance(error, OSError) and getattr(error, 'winerror', None) == 123
             else FailureCause.ANALYSIS)
+
+
+def _os_failure_message(error: BaseException, path: str) -> str:
+    """An OSError's text with the file it names spelled as the user spelled the target (``as_spelled``), never
+    ``str(OSError)``, which embeds the absolute host path (BACK-2920). Any other exception keeps its own text."""
+    if not isinstance(error, OSError):
+        return str(error)
+    from ...utils.path_utils import as_spelled, failure_of
+    failure = failure_of(error)
+    return f'{as_spelled(failure.path, path)}: {failure.cause}' if failure.path else failure.cause
 
 
 def _resource_error_message(error, path: str) -> str:
@@ -1285,7 +1297,8 @@ def _declared_answer(adapter_class, name: str, path: str, source: Any, transport
     except ValueError as exc:
         return _invalid_answer(adapter_class, name, scope, str(exc), args, result_type=expected_type, error=exc)
     except OSError as exc:
-        return _invalid_answer(adapter_class, name, scope, str(exc), args, _resource_failure_cause(exc),
+        return _invalid_answer(adapter_class, name, scope, _os_failure_message(exc, scope), args,
+                               _resource_failure_cause(exc),
                                result_type=expected_type, error=exc)
 
     def resolve():

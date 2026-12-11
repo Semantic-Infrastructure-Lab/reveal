@@ -22,6 +22,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 - **`ast` rows name a member by the address that reads it back.** A method or nested type row reads `ColorFormatter.format` (the `reveal FILE Owner.name` address the outline uses) where it printed the bare `format`, also in `--format grep` (`file:145:ColorFormatter.format`); the JSON row gains `qualified_name` and keeps `name`. A script matching the bare name in ast text or grep output needs the new form (BACK-2719).
 - **An unusable `architecture.layers` or rule setting exits 2.** `layers: 5`, a layer that is not a mapping or has no `name` or `paths`, or an unknown key now fails `reveal imports PATH --violations` and any `reveal check` that runs I003 with exit 2 naming the file and key: the first exited 3, and `check` marked I003 unavailable and exited 0. A rule setting that fails the schema (`rules: 5`, `REVEAL_C901_THRESHOLD=abc`) exits 2 from `check` (it exited 3). I003 reads no config under `REVEAL_NO_CONFIG=1` (BACK-2681).
 
+- **`reveal DOC.md --related` exits 3 when a related document cannot be read.** A document listed under `related:` that exists but could not be read (permissions, too large) was listed with its error and the answer exited 0, although it was built without that document. It now exits 3, as a directory listing or `--grep` that lost a file does. A related document that does not exist is still listed as missing, exit 0 (BACK-2920).
+
 ### Fixed
 
 - **A removed spelling on one `--stdin` line no longer ends the run.** With `--batch` or `--check`, a line such as `python://` stopped the whole run: `--batch` printed nothing and the lines after it were never answered. That line now answers as it does alone (exit 2, naming what to use instead) and the remaining lines are answered (BACK-2810).
@@ -31,6 +33,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 - **A chained call written over several lines is named on one line** without its comments in `calls`, `ast` and outlines (`l.map(f).filter`); the name carried the source's newlines and `//` comments (BACK-1489).
 - **`reveal codex UUID` reads a sub-agent thread** (it exited 2 "Session not found"); a prefix matches sub-agent threads only when no user thread does, and the session list counts the ones it leaves out (`hidden_subagent_threads`) (BACK-1952).
 - **`--since`/`--until` with a time zone on `claude` and `codex`** (`2026-05-10T17:00:00+05:00`) name that instant, as on git; the zone was ignored. A space-separated time no longer admits the whole day, and `claude history --since` with a time keeps later prompts of that day (BACK-2757).
+
+- **Error text no longer carries the absolute host path of an unreadable file.** `--related`, the Claude and Codex readers, `ssl://` and `letsencrypt://` certificate files, AutoSSL logs, the cPanel nginx audit, `--stdin --check`, a config file that fails to load, help guides and a declared noun's unreadable target printed `[Errno 13] Permission denied: '/abs/path'`. They now give the cause alone (`PermissionError: Permission denied`), and a declared noun names the file as you spelled the target. The check that keeps this from coming back now also catches `str()`, `repr()`, `.format()` and `%` spellings, not only f-strings (BACK-2920).
 
 ## [0.136.0] - 2026-12-07
 

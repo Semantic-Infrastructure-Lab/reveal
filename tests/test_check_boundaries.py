@@ -128,6 +128,34 @@ def test_display_path_not_flagged(src, rel):
     assert 'display-path' not in _hits(src, rel)
 
 
+_OSERROR = "try:\n    f()\nexcept OSError as exc:\n    {}\n"
+
+
+# BACK-2920: the f-string alone was checked; str(), repr(), .format() and % carry the same str(OSError) text
+# (BACK-2777's leak was a str() call).
+@pytest.mark.parametrize('body', [
+    "msg = f'{exc}'",
+    "msg = str(exc)",
+    "msg = repr(exc)",
+    "msg = 'failed: {}'.format(exc)",
+    "msg = 'failed: %s' % exc",
+    "msg = '%s: %s' % (p, exc)",
+], ids=['fstring', 'str', 'repr', 'format', 'percent', 'percent-tuple'])
+def test_oserror_cause_flagged(body):
+    assert set(_hits(_OSERROR.format(body))) == {'oserror-cause'}
+
+
+@pytest.mark.parametrize('src', [
+    _OSERROR.format("msg = failure_of(exc).cause"),
+    _OSERROR.format("logger.debug('failed: %s', str(exc))"),
+    _OSERROR.format("logging.warning(f'failed: {exc}')"),
+    "try:\n    f()\nexcept ValueError as exc:\n    msg = str(exc)\n",
+    _OSERROR.format("msg = str(exc)  # boundary-ok: oserror-cause -- socket error, no filename"),
+], ids=['failure_of', 'logging-str', 'logging-fstring', 'not-oserror', 'boundary-ok'])
+def test_oserror_cause_not_flagged(src):
+    assert 'oserror-cause' not in _hits(src)
+
+
 @pytest.mark.parametrize('src', [
     "try:\n    f()\nexcept Exception:\n    pass",
     "def g():\n    try:\n        f()\n    except Exception:\n        return None",

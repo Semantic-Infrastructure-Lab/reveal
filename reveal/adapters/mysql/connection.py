@@ -167,7 +167,7 @@ class MySQLConnection:
             port_display = self.port or 3306
             raise MySQLConnectionError(
                 f"Failed to connect to MySQL at {host_display}:{port_display}\n"
-                f"Error: {str(e)}\n"
+                f"Error: {str(e)}\n"  # boundary-ok: oserror-cause -- connection error, no filename
                 f"Hint: Set MYSQL_* env vars or configure ~/.my.cnf"
             ) from e
 

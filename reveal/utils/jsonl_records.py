@@ -3,6 +3,7 @@ from reveal.utils.path_utils import to_posix
 import json
 from pathlib import Path
 from typing import Callable, TextIO
+from .causes import failure_message
 
 
 _SKIP = object()
@@ -64,7 +65,7 @@ class TranscriptRecords:
                             yield record
             self.decision = 'exhausted'
         except (OSError, UnicodeDecodeError) as exc:
-            self.failures.append({'phase': 'read', 'cause': type(exc).__name__, 'message': str(exc)})
+            self.failures.append({'phase': 'read', 'cause': type(exc).__name__, 'message': failure_message(exc)})
             raise
 
     def record_proof(self):

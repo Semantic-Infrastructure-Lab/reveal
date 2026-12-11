@@ -3,6 +3,7 @@ from reveal.utils.path_utils import to_posix
 import stat
 from copy import deepcopy
 from typing import Any, Dict
+from ...utils.path_utils import failure_of
 
 from ...utils.results import note_warning
 from .workspace_scan import WorkspaceScan, _proof_error
@@ -26,7 +27,7 @@ def read_hook_event(hooks_dir, event_name, base, skipped_warning, timestamp) -> 
         return _attach(scan, result)
     except OSError as exc:
         scan.discovery_errors.append((path, exc))
-        result['error'] = str(exc)
+        result['error'] = failure_of(exc).cause
         return _attach(scan, result)
     kind = 'file' if stat.S_ISREG(selected.st_mode) else 'directory'
     result.update(source=to_posix(path), source_type=kind, kind=kind)
@@ -47,7 +48,7 @@ def _read_file(scan, path, result, timestamp):
         result.update(_metadata(path, timestamp))
     except _ENTRY_ERRORS as exc:
         scan.entry_errors.append((path, exc))
-        result['error'] = str(exc)
+        result['error'] = failure_of(exc).cause
 
 
 def _read_directory(scan, path, result, timestamp):

@@ -18,6 +18,7 @@ from ..utils.results import (AnalysisCompleteness, FailureCause, ResultBuilder, 
                              result_execution_facts)
 from reveal.reveal_types import CONTRACT_VERSION
 from reveal.utils.lines import split_lines
+from ..utils.path_utils import failure_of
 
 logger = logging.getLogger(__name__)
 
@@ -2062,7 +2063,7 @@ class HelpAdapter(ResourceAdapter):
                 'type': 'static_guide',
                 'topic': topic,
                 'error': 'Load failed',
-                'message': str(e),
+                'message': failure_of(e).cause,
                 'next': ['reveal help://'],
             }
 

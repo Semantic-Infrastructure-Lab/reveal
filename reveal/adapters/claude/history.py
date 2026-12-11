@@ -2,6 +2,7 @@
 from reveal.utils.path_utils import to_posix
 from datetime import datetime
 from typing import Any, Dict
+from ...utils.causes import failure_message
 
 from ...reveal_types import CONTRACT_VERSION
 from ...utils.results import (AnalysisCompleteness, ExecutionFacts, FailureCause, ResultBuilder,
@@ -50,7 +51,7 @@ def _read_entries(reader, since, search, project):
     except (OSError, ValueError, OverflowError) as exc:
         error = exc
         if not reader.failures:
-            reader.failures.append({'phase': 'analysis', 'cause': type(exc).__name__, 'message': str(exc)})
+            reader.failures.append({'phase': 'analysis', 'cause': type(exc).__name__, 'message': failure_message(exc)})
     entries.reverse()
     return entries, interpreted, error
 

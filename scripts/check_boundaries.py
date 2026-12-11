@@ -436,11 +436,22 @@ class _Scanner(ast.NodeVisitor):
         if bound:
             self.oserror_names.pop()
 
+    def _names_bound_oserror(self, node: ast.AST) -> bool:
+        return isinstance(node, ast.Name) and node.id in self.oserror_names
+
     def visit_FormattedValue(self, node: ast.FormattedValue) -> None:
         if _is_bare_path(node.value):
             self._add('display-path', node)
-        if isinstance(node.value, ast.Name) and node.value.id in self.oserror_names and not self.logging_calls:
+        if self._names_bound_oserror(node.value) and not self.logging_calls:
             self._add('oserror-cause', node)
+        self.generic_visit(node)
+
+    def visit_BinOp(self, node: ast.BinOp) -> None:
+        # '...%s' % error and '...%s' % (path, error): the printf spelling of the same text (BACK-2920).
+        if isinstance(node.op, ast.Mod) and isinstance(node.left, ast.Constant) and not self.logging_calls:
+            operands = node.right.elts if isinstance(node.right, ast.Tuple) else [node.right]
+            if any(self._names_bound_oserror(operand) for operand in operands):
+                self._add('oserror-cause', node)
         self.generic_visit(node)
 
     def visit_Raise(self, node: ast.Raise) -> None:
@@ -470,6 +481,12 @@ class _Scanner(ast.NodeVisitor):
             self._add('splitlines', node)
         if name.rsplit('.', 1)[-1] == 'add_cli_contract_fields':
             self._add('subcommand-output', node)
+        # str(error) / repr(error) / '...'.format(error) carry the same text as f'{error}' (BACK-2920: the f-string
+        # alone was checked, and BACK-2777's leak was a str() call).
+        if not self.logging_calls and (
+                (name in ('str', 'repr') and node.args and self._names_bound_oserror(node.args[0]))
+                or (attr == 'format' and any(self._names_bound_oserror(arg) for arg in node.args))):
+            self._add('oserror-cause', node)
         logging_call = name.split('.', 1)[0] in _LOGGER_NAMES and '.' in name
         self.logging_calls += logging_call
         self.generic_visit(node)

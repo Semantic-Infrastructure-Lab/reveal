@@ -184,7 +184,7 @@ def _follow_redirect_chain(url: str, max_redirects: int = 5) -> Dict[str, Any]:
             return {'status': None, 'chain': chain, 'error': str(e.reason), 'final_url': current}
         except (OSError, ValueError, _http_client.HTTPException) as e:
             # socket/TLS errors, a malformed URL, or a reply http.client cannot parse
-            return {'status': None, 'chain': chain, 'error': str(e), 'final_url': current}
+            return {'status': None, 'chain': chain, 'error': str(e), 'final_url': current}  # boundary-ok: oserror-cause -- socket/TLS/HTTP error, no filename
 
     return {'status': None, 'chain': chain, 'error': 'Too many redirects', 'final_url': current}
 

@@ -2,6 +2,7 @@
 from reveal.utils.path_utils import to_posix
 import sqlite3
 from typing import Any, Dict
+from ...utils.path_utils import failure_of
 
 from ...utils.path_inventory import valid_path_info, path_counts
 from ...utils.results import AnalysisCompleteness, note_warning, result_execution_facts
@@ -27,7 +28,7 @@ def _query_counts(conn, stats, operations):
             operations.append({'phase': field, 'outcome': 'ok', 'value': row[0]})
         except (sqlite3.Error, OSError, ValueError) as exc:
             operations.append(_failure(field, exc))
-            stats['error'] = str(exc)
+            stats['error'] = failure_of(exc).cause
             break
 
 
@@ -43,7 +44,7 @@ def read_db_stats(path, present, *, connector):
         _query_counts(conn, stats, operations)
     except (sqlite3.Error, OSError) as exc:
         operations.append(_failure('open', exc))
-        stats['error'] = str(exc)
+        stats['error'] = failure_of(exc).cause
     finally:
         if conn is not None:
             try:
@@ -51,7 +52,7 @@ def read_db_stats(path, present, *, connector):
                 operations.append({'phase': 'close', 'outcome': 'ok'})
             except (sqlite3.Error, OSError) as exc:
                 operations.append(_failure('close', exc))
-                stats['error'] = str(exc)
+                stats['error'] = failure_of(exc).cause
     return stats, operations
 
 
