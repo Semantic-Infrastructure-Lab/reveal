@@ -4,3 +4,4 @@
 # Clear this list in the first commit after each release: it only names work since the last tag.
 BACK-2903 maintainer script scripts/retirement_table.py (the cut's generated migration table); no shipped behaviour until the cut entry it generates
 BACK-2906 CI and ratchet speed (retired-names ratchet, CI shards, promoted job); no user-visible change
+BACK-2871 the same task as BACK-2910 (filed as BACK-2871 in a second clone, renumbered); covered by the BACK-2910 entry
