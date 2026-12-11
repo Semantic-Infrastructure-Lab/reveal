@@ -131,9 +131,9 @@ IGNORED: Dict[str, Dict[str, str]] = {
         'match_type': _NAME_ONLY, 'type_case_clause': _NAME_ONLY,
     },
     'sql': {kind: _NOT_PROCEDURAL for kind in (
-        'keyword_case', 'keyword_do', 'keyword_else', 'keyword_except', 'keyword_for',
-        'keyword_if', 'keyword_match', 'keyword_return', 'keyword_until', 'keyword_when',
-        'keyword_while', 'when_clause')},
+        'keyword_case', 'keyword_continue', 'keyword_do', 'keyword_else', 'keyword_except',
+        'keyword_for', 'keyword_if', 'keyword_match', 'keyword_match_condition',
+        'keyword_return', 'keyword_until', 'keyword_when', 'keyword_while', 'when_clause')},
     'swift': {
         'catch_keyword': _PART, 'switch_pattern': _PART,
         'try_operator': 'marks a throwing call and does not branch (see complexity._OPERATOR_TOKEN_PARENTS)',
@@ -258,9 +258,13 @@ def test_every_registered_language_is_checked():
     assert not unknown, f'entries for languages with no registered analyzer: {sorted(unknown)}'
 
 
+# Kinds added by newer language-pack grammars (>=1.29) that are absent on the 1.25 floor (BACK-2867).
+_NEW_PACK_KINDS: FrozenSet[str] = frozenset({'except_group_clause'})
+
+
 def test_table_kinds_exist_in_a_grammar():
     kinds_of = {lang: grammar_kinds(lang)[1] for lang in LANGUAGES}
-    dead = {name: missing_kinds(table, kinds_of) for name, table in central_tables().items()}
+    dead = {name: missing_kinds(table, kinds_of) - _NEW_PACK_KINDS for name, table in central_tables().items()}
     dead = {name: kinds for name, kinds in dead.items() if kinds}
     if dead:
         # Fallback grammars are loaded only on a miss, so CI downloads no extra grammar
@@ -270,7 +274,7 @@ def test_table_kinds_exist_in_a_grammar():
                 kinds_of[lang] = grammar_kinds(lang)[1]
             except Exception:  # the installed pack lacks it; registry.fallback_languages skips it too
                 continue
-        dead = {name: missing_kinds(table, kinds_of) for name, table in central_tables().items()}
+        dead = {name: missing_kinds(table, kinds_of) - _NEW_PACK_KINDS for name, table in central_tables().items()}
         dead = {name: sorted(kinds) for name, kinds in dead.items() if kinds}
     assert not dead, (
         f'node kinds that no grammar reveal can parse defines (a typo or a dead entry): {dead}')

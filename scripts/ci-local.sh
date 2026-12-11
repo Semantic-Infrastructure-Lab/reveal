@@ -365,7 +365,7 @@ rm -rf "$XDG_CONFIG_HOME" && mkdir -p "$XDG_CONFIG_HOME"
 # (~/.local/bin/python3 exec'ing $HOME/.venvs/...) or find tools only in the user site-packages.
 ISO_HOME="${REVEAL_CI_VENV_ROOT:-$HOME/.cache/reveal-ci}/isolated-home"
 rm -rf "$ISO_HOME" && mkdir -p "$ISO_HOME/.config" "$ISO_HOME/.local/share" "$ISO_HOME/.cache"
-GRAMMAR_CACHE="$("$PY" -c 'import pathlib, tree_sitter_language_pack as p; print(pathlib.Path(p.cache_dir()).parents[1])')" \
+GRAMMAR_CACHE="$("$PY" -c 'import pathlib, tree_sitter_language_pack as p; d = p.cache_dir() if hasattr(p, "cache_dir") else p.Pack.default().cache_dir(); print(pathlib.Path(d).parents[1])')" \
     || fail "grammar cache location"
 ln -s "$GRAMMAR_CACHE" "$ISO_HOME/.cache/$(basename "$GRAMMAR_CACHE")"
 ISOLATED_HOME=(env HOME="$ISO_HOME" PATH="$VENV/bin:$PATH" XDG_CONFIG_HOME="$ISO_HOME/.config" XDG_DATA_HOME="$ISO_HOME/.local/share"

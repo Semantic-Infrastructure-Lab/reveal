@@ -58,11 +58,29 @@ def _pack(language: str) -> Any:
     return tree_sitter_language_pack
 
 
+def _pack_get_parser(pack: Any, name: str) -> Any:
+    """Acquire a parser from *pack* across 1.x (`pack.get_parser`) and 2.x (`pack.Pack.default().parser`)."""
+    fn = getattr(pack, 'get_parser', None)
+    if fn is not None:
+        return fn(name)
+    return pack.Pack.default().parser(name)
+
+
+def _pack_default(pack: Any) -> Any:
+    """Return the pack object exposing `downloaded_languages`/`download`/`download_all`/`cache_dir`."""
+    return pack if hasattr(pack, 'downloaded_languages') else pack.Pack.default()
+
+
+def cache_dir() -> str:
+    """Return the local tree-sitter grammar cache directory across 1.x and 2.x."""
+    return str(_pack_default(_pack('*')).cache_dir())
+
+
 def downloaded_languages() -> Set[str]:
     """Grammars in the local cache: a directory read, never a network fetch.
     Empty when the language pack isn't installed."""
     try:
-        return set(_pack('*').downloaded_languages())
+        return set(_pack_default(_pack('*')).downloaded_languages())
     except GrammarUnavailable:
         return set()
 
@@ -101,7 +119,7 @@ def get_parser(language: str, *, announce_fetch: bool = True) -> Any:
         if alias is None or name == alias:
             raise GrammarUnavailable(language, e) from e
         try:
-            parser = pack.get_parser(alias)
+            parser = _pack_get_parser(pack, alias)
         except Exception:  # noqa: BLE001 - report the failure under reveal's own name
             raise GrammarUnavailable(language, e) from e
         _pack_name[language] = alias
@@ -127,12 +145,12 @@ def _fetching_parser(pack: Any, name: str, *, retry: bool) -> Any:
         (error_type,) if isinstance(error_type, type) and issubclass(error_type, BaseException) else ())
     for delay in (_FETCH_RETRY_DELAYS if retry and retryable else ()):
         try:
-            return pack.get_parser(name)
+            return _pack_get_parser(pack, name)
         except retryable as e:
             logger.warning("tree-sitter grammar %r download failed (%s); retrying in %.0f s",
                            name, e, delay)
             time.sleep(delay)
-    return pack.get_parser(name)
+    return _pack_get_parser(pack, name)
 
 
 def get_tree(language: str, source: str, *, filename: Optional[PathArg] = None,
@@ -208,9 +226,9 @@ def has_grammar(language: str) -> bool:
 
 def download(languages: Iterable[str]) -> int:
     """Fetch the named grammars into the local cache; returns how many."""
-    return int(_pack('*').download([_PACK_ALIASES.get(name, name) for name in languages]))
+    return int(_pack_default(_pack('*')).download([_PACK_ALIASES.get(name, name) for name in languages]))
 
 
 def download_all() -> int:
     """Fetch every grammar the pack knows into the local cache; returns how many."""
-    return int(_pack('*').download_all())
+    return int(_pack_default(_pack('*')).download_all())

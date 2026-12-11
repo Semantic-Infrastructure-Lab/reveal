@@ -63,7 +63,7 @@ _DECISION_TYPES = frozenset({
     # zig `const x = if (c) a else b` is `if_expression` (pack >=1.25)
     # zig `.a => for (xs) |x| {...}`, `if (c) for (...)`: a for loop used as an expression
     # Exception handling
-    'except_clause', 'catch_clause', 'catch_block',  # kotlin
+    'except_clause', 'except_group_clause', 'catch_clause', 'catch_block',  # kotlin
     'rescue',
     'rescue_modifier',  # ruby `x rescue y` (BACK-1530); does not nest
     # Pattern matching — Python match_statement/case_clause and Rust

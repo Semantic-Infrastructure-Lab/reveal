@@ -362,22 +362,17 @@ class _FakeNode:
     """Minimal tree-sitter node stub for unit testing _infer_shape helpers."""
 
     def __init__(self, kind, text='', children=None, fields=None):
-        self._kind = kind
+        self.type = kind
         self._text = text
-        self._children = children or []
+        self.children = children or []
         self._fields = fields or {}
-
-    def kind(self):
-        return self._kind
+        self.child_count = len(self.children)
 
     def child_by_field_name(self, name):
         return self._fields.get(name)
 
     def child(self, idx):
-        return self._children[idx] if idx < len(self._children) else None
-
-    def child_count(self):
-        return len(self._children)
+        return self.children[idx] if idx < len(self.children) else None
 
 
 def _get_text(node):

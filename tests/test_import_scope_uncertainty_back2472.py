@@ -8,7 +8,7 @@ from reveal.core.node_taxonomy import edge_scope
 
 @dataclass
 class Node:
-    kind: str
+    type: str
     parent: 'Node | None' = None
 
 

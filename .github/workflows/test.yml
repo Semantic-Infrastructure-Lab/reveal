@@ -113,7 +113,7 @@ jobs:
           from importlib.metadata import version
           from pathlib import Path
           import tree_sitter_language_pack as pack
-          cache = Path(pack.cache_dir()).as_posix()
+          cache = Path(pack.cache_dir() if hasattr(pack, 'cache_dir') else pack.Pack.default().cache_dir()).as_posix()
           pack_version = version("tree-sitter-language-pack")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"path={cache}\nversion={pack_version}\n")

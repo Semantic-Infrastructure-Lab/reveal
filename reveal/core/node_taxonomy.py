@@ -142,7 +142,7 @@ RUBY_LOOP_METHODS: frozenset = frozenset({'loop'})
 TRY_NODES: frozenset = frozenset({
     'try_statement', 'try', 'begin', 'try_with_resources_statement', 'try_expression',
 })
-EXCEPT_NODES: frozenset = frozenset({'except_clause'})
+EXCEPT_NODES: frozenset = frozenset({'except_clause', 'except_group_clause'})
 # BACK-477: Kotlin's finally_block; Ruby's 'ensure' block (literal kind name).
 FINALLY_NODES: frozenset = frozenset({'finally_clause', 'finally', 'finally_block', 'ensure'})
 # BACK-477: catch_block is Kotlin AND Swift's shared kind name for the catch
@@ -591,7 +591,7 @@ KEYWORD_LABEL: Dict[str, str] = {
     'loop_expression': 'LOOP',
     'try_statement': 'TRY', 'try': 'TRY',
     'begin': 'TRY', 'try_with_resources_statement': 'TRY', 'try_expression': 'TRY',
-    'except_clause': 'EXCEPT',
+    'except_clause': 'EXCEPT', 'except_group_clause': 'EXCEPT',
     'finally_clause': 'FINALLY', 'finally': 'FINALLY',
     'finally_block': 'FINALLY', 'ensure': 'FINALLY',
     'with_statement': 'WITH', 'with': 'WITH',

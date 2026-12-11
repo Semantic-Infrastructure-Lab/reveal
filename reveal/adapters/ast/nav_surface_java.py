@@ -158,11 +158,14 @@ def _method_name(method_node: Any, content_bytes: bytes) -> Optional[str]:
     return None
 
 
-def _is_static_modifier_present(method_node: Any) -> bool:
+def _is_static_modifier_present(method_node: Any, content_bytes: bytes) -> bool:
     for ch in _children(method_node):
         if ch.type != 'modifiers':
             continue
-        return any(m.type == 'static' for m in _children(ch))
+        return any(
+            m.type == 'static' or (m.type == 'modifier' and _get_text(m, content_bytes) == 'static')
+            for m in _children(ch)
+        )
     return False
 
 
@@ -173,7 +176,7 @@ def _process_method(node: Any, file_path: str, content_bytes: bytes,
     name = _method_name(node, content_bytes)
 
     # CLI entrypoint: public static void main(String[] args)
-    if name == 'main' and _is_static_modifier_present(node):
+    if name == 'main' and _is_static_modifier_present(node, content_bytes):
         surfaces['cli'].append({
             'type': 'main', 'name': 'main', 'file': file_path, 'line': line,
         })

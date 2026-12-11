@@ -141,7 +141,9 @@ class JavaAnalyzer(TreeSitterAnalyzer):
             if child.type != 'modifiers':
                 continue
             for sub in _children(child):
-                if sub.type == 'abstract':
+                if sub.type == 'abstract' or (
+                    sub.type == 'modifier' and self._get_node_text(sub) == 'abstract'
+                ):
                     return True
         return False
 

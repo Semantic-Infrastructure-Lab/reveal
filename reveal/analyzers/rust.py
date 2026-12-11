@@ -116,18 +116,29 @@ class RustAnalyzer(TreeSitterAnalyzer):
                         and self._get_node_text(child) not in self._TOKEN_TREE_NON_CALLS):
                     found.append(child)
 
+    def _decl_start_line(self, node) -> int:
+        """Skip a leading `attributes` child (pack >=1.29) so the outline/decl_line
+        names the declaration keyword line consistently with pack 1.25 (BACK-2867)."""
+        for child in _children(node):
+            if child.type != 'attributes':
+                return int(child.start_point.row) + 1
+        return int(node.start_point.row) + 1
+
     def _extract_decorators(self, node) -> List[str]:
-        """Rust attributes (BACK-1087, D1 Phase-2b): unlike every other
-        Phase-2a/2b language (Java/C#/Kotlin/Swift/PHP all attach annotations
-        as a direct child), tree-sitter emits `#[derive(Debug)]` etc. as a
-        PRECEDING SIBLING of the struct/fn/enum/impl/trait node it annotates,
-        not a child of it -- verified via direct tree-sitter parse of
-        `#[derive(Debug)]\nstruct Reporter { total: i32 }`. Walk backward
-        through preceding siblings collecting consecutive 'attribute_item'
-        nodes, stopping at the first non-attribute sibling (e.g. a comment
-        means the run of attributes ended before this item).
+        """Rust attributes (`#[derive(Debug)]`, `#[test]`, etc.).
+
+        Pack >=1.29 nests `attribute_item` nodes inside a direct `attributes`
+        child of the annotated item; pack 1.25 emits them as preceding siblings.
+        Support both shapes (BACK-2867).
         """
         decorators: List[str] = []
+        for child in _children(node):
+            if child.type == 'attributes':
+                for sub in _children(child):
+                    if sub.type == 'attribute_item':
+                        decorators.append(self._get_node_text(sub))
+        if decorators:
+            return decorators
         sib = _prev_sibling(node)
         while sib is not None and sib.type == 'attribute_item':
             decorators.insert(0, self._get_node_text(sib))

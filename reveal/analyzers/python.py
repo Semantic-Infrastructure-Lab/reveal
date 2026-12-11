@@ -64,7 +64,7 @@ class PythonAnalyzer(TreeSitterAnalyzer):
             return None
         for child in _children(block):
             kind = child.type
-            return child if kind == 'string' else None
+            return child if kind in ('string', 'docstring') else None
         return None
 
     def _extract_class_bases(self, node) -> List[str]:

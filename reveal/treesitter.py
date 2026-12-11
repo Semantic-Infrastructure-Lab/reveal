@@ -1104,6 +1104,11 @@ class TreeSitterAnalyzer(FileAnalyzer):
 
         return functions
 
+    def _decl_start_line(self, node) -> int:
+        """1-based line where the declaration itself begins (overridden when a grammar
+        nests leading attributes inside the declaration node, e.g. Rust >=1.29)."""
+        return int(node.start_point.row) + 1
+
     def _build_function_dict(self, node, name: str, decorators: List[str],
                             decorated_node=None) -> StructureItem:
         """Build function dictionary with metrics.
@@ -1116,7 +1121,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
         """
         # Use decorated_node bounds if available (includes decorators)
         bounds_node = decorated_node if decorated_node else node
-        line_start = bounds_node.start_point.row + 1
+        line_start = self._decl_start_line(bounds_node) if decorated_node is None else bounds_node.start_point.row + 1
         end_node = self._function_end_node(bounds_node)
         line_end = end_node.end_point.row + 1
         if self._outline_only:  # BACK-1560: get_outline() locates, it doesn't measure
@@ -1465,7 +1470,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
         """
         # Use decorated_node bounds if available (includes decorators)
         bounds_node = decorated_node if decorated_node else node
-        line_start = bounds_node.start_point.row + 1
+        line_start = self._decl_start_line(bounds_node) if decorated_node is None else bounds_node.start_point.row + 1
         line_end = bounds_node.end_point.row + 1
 
         result: StructureItem = {
@@ -1501,7 +1506,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
             for node in nodes:
                 name = self._get_node_name(node)
                 if name:
-                    line_start = node.start_point.row + 1
+                    line_start = self._decl_start_line(node)
                     line_end = node.end_point.row + 1
                     struct: StructureItem = {
                         'line': line_start,
@@ -1709,7 +1714,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
             end = trailing.end(1)
         return {
             'line_start': first.start_point.row + 1,
-            'decl_line': node.start_point.row + 1,
+            'decl_line': self._decl_start_line(node),
             'line_end': end_node.end_point.row + 1,
             'source': content[start:end].decode('utf-8'),
         }

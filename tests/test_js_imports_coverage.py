@@ -19,14 +19,15 @@ pytestmark = pytest.mark.component
 
 
 def _mock_ts_node(kind='', children=None, parent_result=None, start_byte=0):
-    """Create a mock tree-sitter 1.x compatible node."""
+    """Create a mock core tree-sitter node (property API)."""
     m = MagicMock()
-    m.kind.return_value = kind
+    m.type = kind
     children = children or []
-    m.child_count.return_value = len(children)
+    m.children = children
+    m.child_count = len(children)
     m.child.side_effect = lambda i: children[i] if 0 <= i < len(children) else None
-    m.parent.return_value = parent_result
-    m.start_byte.return_value = start_byte
+    m.parent = parent_result
+    m.start_byte = start_byte
     return m
 
 

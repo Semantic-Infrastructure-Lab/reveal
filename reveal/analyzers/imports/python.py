@@ -566,7 +566,7 @@ _DEP_NAME_RE = re.compile(r'^\s*([A-Za-z0-9][A-Za-z0-9._-]*)')
 
 # Node kinds a forward-reference string may sit under between itself and the
 # enclosing annotation (`type`): `Optional["X"]`, `typing.List["X"]`, `Callable[["X"], "Y"]`.
-_ANNOTATION_CONTAINERS = frozenset({'type_parameter', 'generic_type', 'subscript', 'list', 'tuple'})
+_ANNOTATION_CONTAINERS = frozenset({'type_parameter', 'type_parameters', 'generic_type', 'subscript', 'list', 'tuple'})
 _SUBSCRIPT_PUNCTUATION = frozenset({'[', ']', ','})
 
 
@@ -575,7 +575,7 @@ def _span(node) -> Tuple[int, int]:
 
 
 def _subscript_arguments(container) -> list:
-    """The type arguments of a ``type_parameter`` or ``subscript`` node, in order."""
+    """The type arguments of a ``type_parameter``, ``type_parameters``, or ``subscript`` node, in order."""
     children = [c for c in _children(container) if c.type not in _SUBSCRIPT_PUNCTUATION]
     return children[1:] if container.type == 'subscript' else children
 
@@ -599,7 +599,9 @@ def _is_forward_reference(string_node, analyzer) -> bool:
     in_annotation = False
     while parent is not None and parent.type in _ANNOTATION_CONTAINERS | {'type'}:
         in_annotation = in_annotation or parent.type == 'type'
-        if parent.type in ('type_parameter', 'subscript'):
+        if parent.type in ('type_parameters', 'subscript') or (
+            parent.type == 'type_parameter' and parent.parent is not None and parent.parent.type == 'generic_type'
+        ):
             name = _subscript_name(parent, analyzer)
             if name == 'Literal':
                 return False

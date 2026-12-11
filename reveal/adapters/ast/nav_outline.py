@@ -47,7 +47,13 @@ def _node_label(node: Any, get_text: Callable, keyword: Optional[str] = None) ->
     # A Zig catch reads from its header up to the handler (`catch |err|`): the legacy
     # header node holds the payload, the 1.25 grammar's payload is the header's sibling.
     text = _between(node, catch[0], catch[1], get_text) if catch is not None else get_text(node)
-    first_line = split_lines(text)[0].strip().rstrip(':').rstrip('{').strip()
+    lines = split_lines(text)
+    row_offset = 0
+    if catch is None:
+        kids = node.children
+        if len(kids) > 1 and kids[0].type == 'attributes':
+            row_offset = kids[1].start_point.row - node.start_point.row
+    first_line = (lines[row_offset] if 0 <= row_offset < len(lines) else lines[0]).strip().rstrip(':').rstrip('{').strip()
     lower = first_line.lower()
     kw_lower = keyword.lower()
     if lower.startswith(kw_lower):
@@ -91,7 +97,11 @@ def _make_item(
     node_kind = node.type
     resolved = keyword or scope_label(node, node_kind)
     catch = zig_catch_parts(node)
-    start_node = catch[0] if catch is not None else node
+    if catch is not None:
+        start_node = catch[0]
+    else:
+        kids = node.children
+        start_node = kids[1] if len(kids) > 1 and kids[0].type == 'attributes' else node
     return {
         'type': node.type,
         'keyword': resolved,

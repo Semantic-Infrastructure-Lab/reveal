@@ -131,7 +131,7 @@ def _parse_type_node(node: Any, get_text: Callable) -> FrozenSet[str]:
     if node.type == 'generic_type':
         name = get_text(node.child(0))
         params = next(
-            (c for c in _children(node) if c.type == 'type_parameter'), None
+            (c for c in _children(node) if c.type in ('type_parameter', 'type_parameters')), None
         )
         if params is None:
             return frozenset({name})
@@ -160,6 +160,8 @@ def _collect_type_params(
     for child in _children(type_params_node):
         if child.type == 'type':
             result = result | _parse_type_node(child, get_text)
+        elif child.type == 'type_parameter':
+            result = result | _collect_type_params(child, get_text)
     return result
 
 

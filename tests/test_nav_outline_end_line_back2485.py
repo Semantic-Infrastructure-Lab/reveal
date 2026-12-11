@@ -12,8 +12,8 @@ from reveal.adapters.ast.nav_outline import _end_line
 
 
 def _node(start_row, end_row):
-    return SimpleNamespace(start_position=SimpleNamespace(row=start_row),
-                           end_position=SimpleNamespace(row=end_row))
+    return SimpleNamespace(start_point=SimpleNamespace(row=start_row),
+                           end_point=SimpleNamespace(row=end_row))
 
 
 @pytest.mark.parametrize('text, start_row, end_row, expected', [
