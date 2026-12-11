@@ -454,8 +454,9 @@ RETIREMENTS: Dict[str, Retirement] = {
     **{f'flag:{flag}': Retirement(flag, replacement, standalone=True) for flag, replacement in DISCOVERY_FLAGS.values()},
     **{f'target:{dest}.all': Retirement(f'--{dest} --all', replacement, standalone=True)
        for dest, replacement in _ALL_REPLACEMENTS.items()},
-    # --format typed is --typed beside --format json (ruling S4): the same document.
+    # --format typed and --output typed=PATH are --typed beside json (ruling S4, BACK-1055): the same document.
     'flag:--format=typed': Retirement('--format typed', '--typed --format json, the same answer'),
+    'flag:--output=typed': Retirement('--output typed=PATH', '--typed --output json=PATH, the same answer'),
     **{f'flag:{noun}.{flag}': Retirement(f'{noun} {flag}', replacement, standalone=True)
        for noun, flags in LEGACY_CLI_MODIFIERS.items() for flag, replacement in flags.items()},
     # MCP tools reveal_run replaces (D20, plan W7; BACK-2872).

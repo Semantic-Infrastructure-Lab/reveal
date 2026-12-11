@@ -299,6 +299,7 @@ PRODUCTION_CASES = {
     'target:adapters.all': lambda f: ['--adapters', '--all'],
     'target:discover.all': lambda f: ['--discover', '--all'],
     'flag:--format=typed': lambda f: [f, '--format', 'typed'],
+    'flag:--output=typed': lambda f: [f, '--output', f'typed={Path(f).parent / "typed_out.json"}'],
     # D9: architecture delegates to the canonical compact overview.
     'subcommand:architecture': lambda f: ['architecture', str(Path(f).parent)],
     'scheme:architecture': lambda f: [f'architecture://{Path(f).parent}'],
@@ -655,11 +656,9 @@ def test_a_production_row_at_the_error_stage_exits_2_with_its_text(monkeypatch, 
     assert (invalid_request_document(result) or {}).get('error') == RETIREMENTS[key].text, result.stdout[:300]
 
 
-# Requests with no refusal document: a discovery flag that reads no path (no route builds one), and --format typed,
-# which cannot be typed beside --format json.
-_NO_REFUSAL_DOCUMENT = {'flag:--format=typed',
-                        *(key for key in invocation.discovery_retirement_keys()
-                          if key not in ('flag:--explain-file', 'flag:--capabilities'))}
+# Requests with no refusal document: --format typed cannot be typed beside --format json.
+# Pathless discovery flags now emit a JSON invalid-request document at error stage (BACK-1055).
+_NO_REFUSAL_DOCUMENT = {'flag:--format=typed'}
 
 
 def _undeclared_commands_own_spelling(key, argv):

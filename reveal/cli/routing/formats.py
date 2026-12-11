@@ -174,6 +174,10 @@ def apply_output_sinks(args: Any, invocation: Any) -> None:
     if invocation.typed('--also-json'):
         retirement_note('flag:--also-json')
     stdout_sinks, file_sinks = _parse_sinks(getattr(args, 'output', None) or ())
+    if any(fmt == 'typed' for fmt, _ in file_sinks):
+        retirement_note('flag:--output=typed')
+    if any(fmt == 'typed' for fmt, _ in stdout_sinks):
+        retirement_note('flag:--format=typed')
     _stdout_sink(args, invocation, stdout_sinks)
     _file_sink(args, invocation, file_sinks)
 

@@ -584,14 +584,14 @@ class TestHandleSchema(unittest.TestCase):
     @patch('sys.exit')
     @patch('sys.stdout', new_callable=StringIO)
     def test_handle_schema_default_version(self, mock_stdout, mock_exit):
-        """--schema prints the contract results carry (BACK-1610: it said v1.0 under 1.1)."""
+        """--schema delegates to help://output (OUTPUT_CONTRACT.md, BACK-1055)."""
         from reveal.reveal_types import CONTRACT_VERSION
         handle_schema()
 
         output = mock_stdout.getvalue()
-        self.assertIn(f'Output Contract v{CONTRACT_VERSION}', output)
-        self.assertIn(f"contract_version: '{CONTRACT_VERSION}'", output)
-        self.assertIn('meta:', output)
+        self.assertIn('Output Contract Specification', output)
+        self.assertIn(CONTRACT_VERSION, output)
+        self.assertIn('meta', output)
         self.assertIn('contract_version', output)
         self.assertIn('source_type', output)
         mock_exit.assert_called_once_with(0)
@@ -604,7 +604,8 @@ class TestHandleSchema(unittest.TestCase):
         handle_schema(version=CONTRACT_VERSION)
 
         output = mock_stdout.getvalue()
-        self.assertIn(f'Output Contract v{CONTRACT_VERSION}', output)
+        self.assertIn('Output Contract Specification', output)
+        self.assertIn(CONTRACT_VERSION, output)
         mock_exit.assert_called_once_with(0)
 
     @patch('sys.stderr', new_callable=StringIO)
@@ -620,38 +621,29 @@ class TestHandleSchema(unittest.TestCase):
 
 
 class TestGetSchemaV1(unittest.TestCase):
-    """Tests for _get_schema internal function."""
+    """Tests for _get_schema internal function (folded into help://output, BACK-1055)."""
 
     def test_get_schema_content(self):
-        """Test _get_schema returns the current schema content."""
+        """Test _get_schema returns help://output's canonical contract specification."""
         schema = _get_schema()
 
-        # Should contain key sections
-        self.assertIn('Output Contract v1.1', schema)
-        self.assertIn('Required Fields:', schema)
+        self.assertIn('Output Contract Specification', schema)
         self.assertIn('contract_version', schema)
-        self.assertIn('type:', schema)
-        self.assertIn('source:', schema)
-        self.assertIn('source_type:', schema)
+        self.assertIn('source_type', schema)
+        self.assertIn('meta', schema)
 
     def test_get_schema_source_types(self):
         """Test _get_schema documents valid source_type values."""
         schema = _get_schema()
 
-        # Should list all valid source types
-        self.assertIn('file', schema)
-        self.assertIn('directory', schema)
-        self.assertIn('database', schema)
-        self.assertIn('runtime', schema)
-        self.assertIn('network', schema)
+        for st in ('file', 'directory', 'database', 'runtime', 'network'):
+            self.assertIn(st, schema)
 
     def test_get_schema_type_rules(self):
         """Test _get_schema documents type field rules."""
         schema = _get_schema()
 
-        # Should explain snake_case requirement
         self.assertIn('snake_case', schema)
-        self.assertIn('Pattern:', schema)
 
 
 class TestBatchHelpers(unittest.TestCase):

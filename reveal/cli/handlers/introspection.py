@@ -235,77 +235,12 @@ def handle_schema(version: Optional[str] = None):
 
 
 def _get_schema() -> str:
-    """The current Output Contract specification (summary of OUTPUT_CONTRACT.md)."""
-    from ...reveal_types import CONTRACT_VERSION
-    v = CONTRACT_VERSION
-    return f"""Output Contract v{v}
-======================
-
-Every adapter/analyzer result includes these 4 required fields:
-
-Required Fields:
-  contract_version: '{v}'          # Contract version (semver)
-  type:             str            # Output type (snake_case)
-  source:           str            # Data source identifier
-  source_type:      str            # Source category
-
-Valid source_type values:
-  - 'file'        # Single file path
-  - 'directory'   # Directory path
-  - 'database'    # Database connection
-  - 'runtime'     # Runtime/environment state
-  - 'network'     # Remote resource
-
-Type Field Rules:
-  - Must use snake_case (lowercase with underscores)
-  - Pattern: ^[a-z][a-z0-9_]*$
-  - Examples: 'ast_query', 'mysql_server', 'environment'
-  - ✗ Invalid: 'ast-query' (hyphens), 'AstQuery' (camelCase)
-
-Trust metadata (added in v1.1, optional):
-  meta:
-    parse_mode:   str        # tree_sitter_full | tree_sitter_partial | fallback | regex | heuristic
-    confidence:   float      # 0.0-1.0
-    warnings:     list       # Non-fatal issues; a cut list is a {{'type': 'truncated', ...}} entry
-    errors:       list       # Fatal issues (with fallback info)
-
-Outcomes (exit code from the router):
-  failed          a non-empty top-level 'error' string        exit 1
-  not applicable  'applicable': false plus a 'reason'         exit 0
-  truncated       a meta.warnings entry of type 'truncated'   exit 0
-  ok              none of these (an empty answer is still ok) exit 0
-  Declared commands (check, review, health, deps, pack, ...) use the 0/1/2/3 policy in
-  their own --help instead: 2 rejects the request, 3 means required analysis was lost.
-
-Recommended Optional Fields:
-  metadata:     dict     # Generic counts, timestamps, metrics
-  query:        dict     # Applied filters or search parameters
-  next_steps:   list     # Progressive disclosure suggestions
-  status:       dict     # Health assessment
-  issues:       list     # Problems/warnings found
-
-Line Number Fields:
-  Use 'line_start' and 'line_end' (not 'line'):
-    line_start: int      # First line (1-indexed)
-    line_end:   int      # Last line (1-indexed, inclusive)
-
-Example Compliant Output:
-  {{
-    'contract_version': '{v}',
-    'type': 'ast_query',
-    'source': 'src/main.py',
-    'source_type': 'file',
-    'meta': {{'parse_mode': 'tree_sitter_full', 'warnings': []}},
-    'results': [...]
-  }}
-
-Validation:
-  Run V023 validation rule to check compliance:
-    reveal check reveal/adapters/myadapter.py --select V023
-
-Documentation:
-  Full specification: reveal help://output  (reveal/docs/development/OUTPUT_CONTRACT.md)
-"""
+    """The current Output Contract specification, folded into help://output (BACK-1055)."""
+    from ...adapters.help import HelpAdapter
+    result = HelpAdapter().get_element('output/full')
+    if result and isinstance(result.get('content'), str):
+        return result['content']
+    raise RuntimeError('help://output guide is missing')
 
 
 def handle_rules_list(version: str, show_all: bool = False, fmt: str = 'text'):

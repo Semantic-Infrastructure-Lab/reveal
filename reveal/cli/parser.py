@@ -722,8 +722,21 @@ class _ScopedErrorArgumentParser(JsonUsageParser):
     """
 
     def invalid_request(self, message: str, args):
-        target = getattr(args, 'path', None)  # a declared noun's URI, else a path read (BACK-2756), else none
-        return invalid_uri_request(target, message, args) or invalid_path_read(target, message, args)
+        target = getattr(args, 'path', None)  # a declared noun's URI, else a path read (BACK-2756), else discovery
+        return (invalid_uri_request(target, message, args)
+                or invalid_path_read(target, message, args)
+                or self._invalid_discovery_request(message, args))
+
+    def _invalid_discovery_request(self, message: str, args):
+        """A pathless discovery flag at error stage (--rules, --adapters, --help-all, ...) answers a JSON
+        invalid-request document rather than bare text (BACK-1055)."""
+        from .invocation import DISCOVERY_FLAGS
+        if not (any(getattr(args, dest, None) for dest in DISCOVERY_FLAGS)
+                or '--help-all' in (self._argv or ())):
+            return None
+        from .routing.declared import _invalid_answer
+        return _invalid_answer(None, 'help', '', message, args, result_type='help',
+                               default_fail_on='none', label='reveal')
 
     def error(self, message: str) -> None:
         self.stop_tolerant_reread(message)
