@@ -156,6 +156,28 @@ def test_oserror_cause_not_flagged(src):
     assert 'oserror-cause' not in _hits(src)
 
 
+# BACK-2925: a failure record names its exception's class, so its message is the exception's text however the
+# name was bound (a (path, exc) tuple list, an unannotated parameter), which except/annotation tracking cannot see.
+@pytest.mark.parametrize('src', [
+    "def f(entries):\n    return [{'source': p, 'cause': type(exc).__name__, 'message': str(exc)} for p, exc in entries]",
+    "def f(phase, exc):\n    return {'phase': phase, 'cause': type(exc).__name__, 'message': str(exc)}",
+    "def f(exc):\n    return {'cause': type(exc).__name__, 'message': repr(exc)}",
+    "def f(exc):\n    return {'cause': type(exc).__name__, 'message': f'read failed: {exc}'}",
+], ids=['comprehension', 'parameter', 'repr', 'fstring'])
+def test_oserror_cause_failure_record_flagged(src):
+    assert len(_hits(src).get('oserror-cause', [])) == 1
+
+
+@pytest.mark.parametrize('src', [
+    "def f(exc):\n    return {'cause': type(exc).__name__, 'message': failure_message(exc)}",
+    "def f(exc, other):\n    return {'cause': type(exc).__name__, 'message': str(other)}",
+    "def f(exc):\n    return {'message': str(exc)}",
+    _OSERROR.format("rec = {'cause': type(exc).__name__, 'message': str(exc)}"),
+], ids=['failure_message', 'different-name', 'no-type-name', 'bound-oserror-counted-once'])
+def test_oserror_cause_failure_record_not_double_or_wrong(src):
+    assert len(_hits(src).get('oserror-cause', [])) == (1 if 'except OSError' in src else 0)
+
+
 @pytest.mark.parametrize('src', [
     "try:\n    f()\nexcept Exception:\n    pass",
     "def g():\n    try:\n        f()\n    except Exception:\n        return None",

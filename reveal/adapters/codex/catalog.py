@@ -8,6 +8,7 @@ from typing import Any, Callable, Dict, List
 from ...utils.observations import count_observations, validate_observation_counts
 from ...utils.results import AnalysisCompleteness, FailureCause, note_warning, result_execution_facts
 from .lookup import SUBAGENT_FILTER, USER_FILTER
+from ...utils.causes import failure_message
 
 CATALOG_PATHS = frozenset(('', '.', 'sessions', 'sessions/'))
 CATALOG_COLUMNS = ('id, title, first_user_message, model, model_provider, reasoning_effort, '
@@ -28,7 +29,7 @@ class CatalogRead:
 
     def failure(self, phase, exc):
         self.proof['failed_operations'] += 1
-        self.proof['failures'].append({'phase': phase, 'cause': type(exc).__name__, 'message': str(exc)})
+        self.proof['failures'].append({'phase': phase, 'cause': type(exc).__name__, 'message': failure_message(exc)})
 
     def _available(self):
         try:

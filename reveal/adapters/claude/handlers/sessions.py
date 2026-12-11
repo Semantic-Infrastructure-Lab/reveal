@@ -22,6 +22,7 @@ from ..analysis.records import TranscriptRecords
 from ....errors import RequestValidationError
 from ....utils.jsonl_records import read_required, scan_transcripts
 from ....utils.parallel import worker_lost_warning
+from ....utils.causes import failure_message
 
 logger = logging.getLogger(__name__)
 
@@ -417,7 +418,7 @@ def track_file_sessions(conversation_base: Path, resource: str, query_params: Di
             logger.warning("skipping unparseable session %s: %s", session.get('path'), e)
             skipped.append((Path(session['path']), e))
             if scans.reads and not scans.reads[-1].failures:
-                scans.reads[-1].failures.append({'phase': 'analysis', 'cause': type(e).__name__, 'message': str(e)})
+                scans.reads[-1].failures.append({'phase': 'analysis', 'cause': type(e).__name__, 'message': failure_message(e)})
 
     results.sort(key=lambda x: x['modified'], reverse=True)
 

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
 from ...errors import RequestValidationError
+from ...utils.causes import failure_message
 
 
 class TranscriptNotFoundError(RequestValidationError, FileNotFoundError):
@@ -115,7 +116,7 @@ class ConversationDiscovery:
 
 
 def _diagnostics(entries: Failures) -> list:
-    return [{'source': to_posix(path), 'cause': type(exc).__name__, 'message': str(exc)} for path, exc in entries]
+    return [{'source': to_posix(path), 'cause': type(exc).__name__, 'message': failure_message(exc)} for path, exc in entries]
 
 
 def _report_once(entries: Optional[Failures], path: Path, exc: BaseException) -> None:

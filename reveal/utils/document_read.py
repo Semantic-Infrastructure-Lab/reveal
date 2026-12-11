@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from typing import Any, Dict
 
 from .results import note_warning
+from .causes import failure_message
 
 
 class DocumentRead:
@@ -29,7 +30,7 @@ class DocumentRead:
 
     def error(self, phase, exc, *, rejected=False):
         self.operations.append({'phase': phase, 'outcome': 'rejected' if rejected else 'failed',
-                                'cause': type(exc).__name__, 'message': str(exc)})
+                                'cause': type(exc).__name__, 'message': failure_message(exc)})
 
     def repair(self, text):
         with self.operation('decode'):

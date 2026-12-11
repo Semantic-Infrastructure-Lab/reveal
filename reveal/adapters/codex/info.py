@@ -7,6 +7,7 @@ from ...utils.path_utils import failure_of
 from ...utils.path_inventory import valid_path_info, path_counts
 from ...utils.results import AnalysisCompleteness, note_warning, result_execution_facts
 from .lookup import USER_FILTER, connect_readonly
+from ...utils.causes import failure_message
 
 PATH_KEYS = ('codex_home', 'db', 'sessions_dir', 'history', 'config', 'memories', 'rules')
 QUERIES = (('total_threads', 'SELECT COUNT(*) FROM threads'),
@@ -15,7 +16,7 @@ INFO_RULE = 'Seven named path slots, including confirmed absence, counted indepe
 
 
 def _failure(phase, exc):
-    return {'phase': phase, 'outcome': 'failed', 'cause': type(exc).__name__, 'message': str(exc)}
+    return {'phase': phase, 'outcome': 'failed', 'cause': type(exc).__name__, 'message': failure_message(exc)}
 
 
 def _query_counts(conn, stats, operations):

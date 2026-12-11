@@ -8,6 +8,7 @@ from reveal.reveal_types import CONTRACT_VERSION
 
 from ....utils.results import ResultBuilder, note_warning
 from ..lookup import connect_readonly
+from ....utils.causes import failure_message
 
 GOAL_RULE = 'Optional goals database; exact thread_id lookup, at most one goal row; missing database or row is a complete absence decision'
 
@@ -23,7 +24,7 @@ class GoalLookup:
         self.goal: Optional[Dict[str, Any]] = None
 
     def _failure(self, phase, exc):
-        self.proof['failures'].append({'phase': phase, 'cause': type(exc).__name__, 'message': str(exc)})
+        self.proof['failures'].append({'phase': phase, 'cause': type(exc).__name__, 'message': failure_message(exc)})
         self.proof['failed_operations'] += 1
 
     def _available(self):

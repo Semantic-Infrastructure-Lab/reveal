@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from ...utils.results import note_warning
+from ...utils.causes import failure_message
 
 USER_FILTER = "(thread_source IS NULL OR thread_source = 'user') AND archived = 0"
 SUBAGENT_FILTER = "thread_source = 'subagent' AND archived = 0"
@@ -30,7 +31,7 @@ class SessionLookup:
         self.decision = 'failed'
 
     def _failure(self, phase, exc):
-        self.failures.append({'phase': phase, 'cause': type(exc).__name__, 'message': str(exc)})
+        self.failures.append({'phase': phase, 'cause': type(exc).__name__, 'message': failure_message(exc)})
 
     def _source_available(self):
         try:

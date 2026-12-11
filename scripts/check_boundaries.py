@@ -68,7 +68,9 @@ Rules (home = where the concern is allowed to live):
     which records an exception as a ``PathFailure`` (path field apart, cause = class and ``strerror``).
     A logging call is not output (the log is a debugging sink), and ``reveal/rules/validation/`` holds
     reveal's own source self-checks, which run on a maintainer's checkout and have no path argument to
-    carry the file apart, so both are out of scope. A site whose error has no filename to leak (a network socket, a DNS lookup) takes
+    carry the file apart, so both are out of scope. A failure record (a dict literal holding ``type(X).__name__``)
+    is checked whatever bound ``X``: its ``str(X)``, ``repr(X)`` or ``f'{X}'`` is flagged, and its message is
+    ``reveal/utils/causes.py::failure_message(X)`` (BACK-2925). A site whose error has no filename to leak (a network socket, a DNS lookup) takes
     ``# boundary-ok: oserror-cause -- <why>``.
 
 ``silent-except`` (BACK-1638 -> BACK-1059)
@@ -187,7 +189,8 @@ RULES: Dict[str, Dict[str, Any]] = {
         'skip': (('prefix', 'reveal/rules/validation/'),),
         'task': 'BACK-2249',
         'fix': 'record the failure with reveal.utils.path_utils.failure_of(error) (a PathFailure: the path '
-               'apart, the cause without it); str(OSError) embeds the absolute filename',
+               "apart, the cause without it), or give a {'cause': type(exc).__name__, ...} record the message "
+               'reveal.utils.causes.failure_message(exc); str(OSError) embeds the absolute filename',
         'home': (('func', 'reveal/utils/path_utils.py', 'failure_of'),),
     },
     'silent-except': {
@@ -258,6 +261,27 @@ _OSERROR_NAMES = frozenset({
     'OSError', 'IOError', 'EnvironmentError', 'PermissionError', 'FileNotFoundError', 'FileExistsError',
     'NotADirectoryError', 'IsADirectoryError', 'InterruptedError', 'BlockingIOError', 'TimeoutError',
 })
+
+
+def _type_name_operand(node: Optional[ast.AST]) -> Optional[str]:
+    """``X`` of ``type(X).__name__`` (``X`` a plain name), else None."""
+    if (isinstance(node, ast.Attribute) and node.attr == '__name__' and isinstance(node.value, ast.Call)
+            and _dotted(node.value.func) == 'type' and len(node.value.args) == 1
+            and isinstance(node.value.args[0], ast.Name)):
+        return node.value.args[0].id
+    return None
+
+
+def _text_operand(node: Optional[ast.AST]) -> Optional[str]:
+    """``X`` of ``str(X)``, ``repr(X)`` or an f-string holding ``{X}`` (``X`` a plain name), else None."""
+    if (isinstance(node, ast.Call) and _dotted(node.func) in ('str', 'repr') and len(node.args) == 1
+            and isinstance(node.args[0], ast.Name)):
+        return node.args[0].id
+    if isinstance(node, ast.JoinedStr):
+        names = [part.value.id for part in node.values
+                 if isinstance(part, ast.FormattedValue) and isinstance(part.value, ast.Name)]
+        return names[0] if names else None
+    return None
 
 
 def _names_oserror(node: Optional[ast.AST]) -> bool:
@@ -452,6 +476,19 @@ class _Scanner(ast.NodeVisitor):
             operands = node.right.elts if isinstance(node.right, ast.Tuple) else [node.right]
             if any(self._names_bound_oserror(operand) for operand in operands):
                 self._add('oserror-cause', node)
+        self.generic_visit(node)
+
+    def visit_Dict(self, node: ast.Dict) -> None:
+        # {'cause': type(exc).__name__, 'message': str(exc)}: a failure record names its exception's class, so the
+        # message is the exception's text whatever bound the name (a tuple list, an unannotated parameter), which
+        # the except/annotation tracking cannot see (BACK-2925: eight records leaked the host path this way).
+        # A name already known to be an OSError is flagged at the str()/f-string itself.
+        if not self.logging_calls:
+            typed = {name for name in map(_type_name_operand, node.values) if name}
+            for value in node.values:
+                name = _text_operand(value)
+                if name in typed and name not in self.oserror_names:
+                    self._add('oserror-cause', value)
         self.generic_visit(node)
 
     def visit_Raise(self, node: ast.Raise) -> None:
