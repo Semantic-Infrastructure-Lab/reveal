@@ -113,8 +113,8 @@ comparison against an agent working without reveal runs before the 1.0 freeze
 6. **Docs that cannot drift.** Every example in the README, the agent guide, the guides and
    `help://examples` now runs in CI; the ones that need a live host still skip until recorded
    host fixtures exist (BACK-1615). `--agent-help` and `help://quick` are generated from
-   the command declarations, and the 17 discovery entry points answer as `help://` topics;
-   the last discovery spellings get their replacement rows before the cut (BACK-1055).
+   the command declarations, and the 17 discovery entry points answer as `help://` topics
+   with replacement rows and JSON refusal documents.
    Consumers, the MCP tools included, move to the new names before the cut (BACK-2071).
 
 **After 1.0.** 1.0 freezes names, exit codes and the JSON envelope. These follow it:
