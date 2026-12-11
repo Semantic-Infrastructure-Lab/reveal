@@ -29,7 +29,6 @@ from reveal.analyzers.imports.python import extract_python_imports
 from reveal.core import node_children, node_taxonomy
 from reveal.core.treesitter_compat import ts_parse, tree_root
 from reveal.utils.path_utils import to_posix
-from zig_grammar import by_grammar
 
 # grammar -> source. Identifiers: mod_* -> 'module', loc_* -> 'local', gap_* -> GAPS.
 SNIPPETS = {
@@ -270,7 +269,7 @@ def test_zig_decl_is_local_only_with_a_function_prototype():
     while node is not None:
         decl_parents.append(node.type)
         node = node.parent
-    wrapper = by_grammar('Decl', 'variable_declaration')
+    wrapper = 'variable_declaration'
     assert wrapper in decl_parents, f'positive control: the module-scope const sits in a {wrapper}'
     assert node_taxonomy.edge_scope(markers['mod_a']) == 'module'
     assert node_taxonomy.edge_scope(markers['loc_a']) == 'local'

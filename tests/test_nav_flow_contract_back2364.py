@@ -21,7 +21,6 @@ from reveal.nav_handlers import (
 )
 from reveal.registry import get_analyzer
 from test_conformance_matrix import EXPECTED, LANGUAGES, _sample_path
-from zig_grammar import LEGACY_ZIG_GRAMMAR, by_grammar
 
 pytestmark = pytest.mark.conformance
 
@@ -139,13 +138,7 @@ ROWS = {
         ('return_statement', 'RETURN', 'RETURN  null', 15, 15, 2, True),
         ('return_statement', 'RETURN', 'RETURN  result', 19, 19, 1, True),
     ],
-    # Legacy Zig grammar (pack <= 1.24), observed omissions: returns at L14/17/21/24 are not
-    # in the skeleton. Pack 1.25's grammar has a return_expression, so they are (BACK-2540).
-    'zig': by_grammar([
-        ('BinaryExpr', 'CATCH', 'CATCH', 13, 15, 1, False),
-        ('BinaryExpr', 'CATCH', 'CATCH', 16, 18, 1, False),
-        ('BinaryExpr', 'CATCH', 'CATCH', 20, 22, 1, False),
-    ], [
+    'zig': [
         ('catch_expression', 'CATCH', 'CATCH', 13, 15, 1, False),
         ('return_expression', 'RETURN', 'RETURN  null', 14, 14, 2, True),
         ('catch_expression', 'CATCH', 'CATCH', 16, 18, 1, False),
@@ -153,7 +146,7 @@ ROWS = {
         ('catch_expression', 'CATCH', 'CATCH', 20, 22, 1, False),
         ('return_expression', 'RETURN', 'RETURN  null', 21, 21, 2, True),
         ('return_expression', 'RETURN', 'RETURN  result', 24, 24, 1, True),
-    ]),
+    ],
     'tsx': [
         ('try_statement', 'TRY', 'TRY', 10, 19, 1, False),
         ('while_statement', 'WHILE', 'WHILE  (count < 3)', 13, 15, 2, False),
@@ -238,9 +231,7 @@ def test_cli_named_skeleton_uses_same_source_expectations(language):
     assert json.loads(result.stdout)['findings'] == _expected(language)
 
 
-# The Zig omission holds on the legacy grammar only (ROWS['zig']).
-KNOWN_OMISSIONS = [('cpp', {20}), ('rust', {14, 19})] + (
-    [('zig', {14, 17, 21, 24})] if LEGACY_ZIG_GRAMMAR else [])
+KNOWN_OMISSIONS = [('cpp', {20}), ('rust', {14, 19})]
 
 
 @pytest.mark.parametrize('language,missing_lines', KNOWN_OMISSIONS)

@@ -361,7 +361,6 @@ ALL_ELEMENT_NODE_TYPES = (
     'struct_item', 'struct_specifier', 'struct_declaration',
     'anonymous_class',        # PHP anonymous class
     'function_signature',    # Dart signature, paired body via element_span
-    'Decl',                  # Zig function; unnamed variable/import wrappers are skipped
     'constructor_definition',  # GDScript _init
     'method', 'singleton_method',  # Ruby instance/class methods
 )

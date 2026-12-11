@@ -27,7 +27,7 @@ from .utils.lines import split_lines
 # also count map/tap/File.open (BACK-1285; documented in AST_ADAPTER_GUIDE.md).
 _DECISION_TYPES = frozenset({
     # Conditionals
-    'if_statement', 'if_expression', 'if', 'IfStatement',
+    'if_statement', 'if_expression', 'if',
     'elif_clause', 'elsif', 'elseif_clause', 'else_if_clause', 'elseif_statement',  # lua
     'case_statement',
     # Bare `case` is NOT a decision kind: JS/Python arms wrap a `case` keyword
@@ -44,7 +44,7 @@ _DECISION_TYPES = frozenset({
     # Loops (each iteration is a branch). for-each variants share this role:
     # C#/PHP foreach_statement, JS/TS for_in_statement, Java
     # enhanced_for_statement, Rust for_expression (BACK-431).
-    'for_statement', 'for_expression', 'for', 'ForStatement',
+    'for_statement', 'for_expression', 'for',
     'foreach_statement', 'for_in_statement', 'enhanced_for_statement',
     'while_statement', 'while_expression', 'while',
     'until',
@@ -60,11 +60,8 @@ _DECISION_TYPES = frozenset({
     # Ternary
     'conditional_expression', 'ternary_expression',
     'conditional',  # ruby `a ? b : c`
-    'IfExpr',  # zig `const x = if (c) a else b` (statements: IfStatement)
+    # zig `const x = if (c) a else b` is `if_expression` (pack >=1.25)
     # zig `.a => for (xs) |x| {...}`, `if (c) for (...)`: a for loop used as an expression
-    # (legacy grammar LoopExpr > ForExpr; its `for` token is excluded by the ForPrefix pair).
-    # Uncounted until BACK-2540 found it against pack 1.25's for_expression, which counts.
-    'ForExpr',
     # Exception handling
     'except_clause', 'catch_clause', 'catch_block',  # kotlin
     'rescue',
@@ -75,7 +72,6 @@ _DECISION_TYPES = frozenset({
     # GDScript arms are `pattern_section`.
     'case_clause', 'match_arm', 'pattern_section',
     # Zig `switch (x) { .a => ..., .b => ... }` (BACK-431 Issue G tier B).
-    'SwitchProng',
     # Kotlin `when (x) { ... }`, Swift `switch x { case ... }`, and PHP
     # `switch ($x) { case ... }` — each arm/entry is its own decision, same
     # role as SwitchProng/match_arm (BACK-431 tier A real-corpus dogfood
@@ -130,14 +126,11 @@ _LOGICAL_PARENTS = frozenset({
 _OPERATOR_TOKEN_PARENTS = {
     '&&': _LOGICAL_PARENTS, '||': _LOGICAL_PARENTS,
     '??': _LOGICAL_PARENTS, '?:': _LOGICAL_PARENTS,
-    # Zig `a orelse b` / `a catch b`: `BitwiseOp` tokens in the legacy grammar (pack <= 1.24);
-    # 1.25's are under `binary_expression` / `catch_expression` (BACK-2540).
-    'orelse': frozenset({'BitwiseOp', 'binary_expression'}), 'catch': frozenset({'BitwiseOp', 'catch_expression'}),
-    # Explicit early-exit-on-failure sites: Zig `try x` is a `try` token under `PrefixOp`;
-    # Rust `x?` is a `?` token under `try_expression`. The node KIND `try_expression` is
-    # not usable -- Kotlin/Swift/Scala use it for a plain try block / `try` keyword, which
-    # do not branch here -- so it is the token under it that counts.
-    'try': frozenset({'PrefixOp'}), '?': frozenset({'try_expression'}),
+    'orelse': frozenset({'binary_expression'}), 'catch': frozenset({'catch_expression'}),
+    # Explicit early-exit-on-failure sites: Rust `x?` is a `?` token under `try_expression`.
+    # The node KIND `try_expression` is not usable -- Kotlin/Swift/Scala use it for a plain
+    # try block / `try` keyword, which do not branch here -- so it is the token under it that counts.
+    '?': frozenset({'try_expression'}),
 }
 
 # Arm kinds that may be the language's `default` arm, which never counts as a
@@ -148,13 +141,13 @@ _OPERATOR_TOKEN_PARENTS = {
 # as the catch-all -- a deliberate +/-1 approximation on Dart switch
 # expressions that match a named constant (BACK-1301).
 _DEFAULT_CAPABLE_ARMS = frozenset({
-    'SwitchProng', 'switch_case', 'case_statement', 'case_clause', 'match_arm', 'pattern_section', 'when_entry', 'switch_entry', 'switch_expression_arm', 'switch_expression_case'})
+    'switch_case', 'case_statement', 'case_clause', 'match_arm', 'pattern_section', 'when_entry', 'switch_entry', 'switch_expression_arm', 'switch_expression_case'})
 _DEFAULT_ARM_MARKERS = frozenset({'else', 'default_keyword', 'discard', 'default', '_', 'wildcard'})
 
 
-# Wrapper nodes whose first child is the arm's real pattern: Zig `SwitchCase`, Python
+# Wrapper nodes whose first child is the arm's real pattern: Python
 # `case_pattern`, Rust `match_pattern`. Look through them for the catch-all marker.
-_ARM_PATTERN_WRAPPERS = frozenset({'SwitchCase', 'case_pattern', 'match_pattern'})
+_ARM_PATTERN_WRAPPERS = frozenset({'case_pattern', 'match_pattern'})
 
 
 def _is_default_arm(arm) -> bool:
@@ -182,9 +175,9 @@ def _is_default_arm(arm) -> bool:
 
 
 _NESTING_TYPES = frozenset({
-    'if_statement', 'if_expression', 'if', 'IfStatement', 'IfExpr',
+    'if_statement', 'if_expression', 'if',
     'unless',  # Ruby block `unless … end` nests; the modifiers (MODIFIER_NODES) do not
-    'for_statement', 'for_expression', 'for', 'ForStatement',
+    'for_statement', 'for_expression', 'for',
     'foreach_statement', 'for_in_statement', 'enhanced_for_statement',
     'c_style_for_statement',
     'while_statement', 'while_expression', 'while', 'until',

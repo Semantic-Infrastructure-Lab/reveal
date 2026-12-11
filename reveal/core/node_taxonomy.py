@@ -44,7 +44,7 @@ IF_MODIFIER_NODES: frozenset = frozenset({'if_modifier', 'unless_modifier'})
 LOOP_MODIFIER_NODES: frozenset = frozenset({'while_modifier', 'until_modifier'})  # BACK-1528
 MODIFIER_NODES: frozenset = IF_MODIFIER_NODES | LOOP_MODIFIER_NODES
 IF_NODES: frozenset = frozenset({
-    'if_statement', 'if_expression', 'if', 'IfStatement', 'IfExpr', 'unless',
+    'if_statement', 'if_expression', 'if', 'unless',
 }) | IF_MODIFIER_NODES
 # Lua's `elseif`/`else` arms are elseif_statement/else_statement: in no
 # family, so --outline put their bodies under the IF (BACK-1530).
@@ -72,7 +72,7 @@ WHILE_NODES: frozenset = frozenset({
 # Zig ForStatement is likewise fieldless, with ForPrefix/BlockExpr children.
 FOR_NODES: frozenset = frozenset({
     'for_statement', 'foreach_statement', 'for_in_statement', 'for',
-    'c_style_for_statement', 'ForStatement',
+    'c_style_for_statement',
 })
 # Rust `for x in y { }` — 'pattern'/'value' fields, not 'left'/'right' (BACK-430).
 FOR_EXPRESSION_NODES: frozenset = frozenset({'for_expression'})
@@ -188,7 +188,7 @@ MATCH_NODES: frozenset = MATCH_EXPRESSION_NODES | frozenset({'match_statement'})
 # tokens) are anonymous — so no keyword-token collision. Found via discourse
 # deep-conformance dogfooding (Ruby `case/when` was invisible to --ifmap).
 CASE_NODES: frozenset = frozenset({
-    'case_clause', 'match_arm', 'switch_case', 'SwitchProng', 'when_entry',
+    'case_clause', 'match_arm', 'switch_case', 'when_entry',
     'switch_entry', 'case_statement', 'when',
     # Go: each `case` arm of expression/type switches and select (`default`
     # arms are `default_case` -- deliberately not a branch) (BACK-1298).
@@ -203,7 +203,7 @@ CASE_NODES: frozenset = frozenset({
 # --outline showed their arms flat under the function with no SWITCH scope
 # (and nothing at all for the switch expressions and case_match).
 SWITCH_NODES: frozenset = frozenset({
-    'switch_statement', 'switch', 'SwitchExpr', 'when_expression', 'case',
+    'switch_statement', 'switch', 'when_expression', 'case',
     'expression_switch_statement', 'type_switch_statement', 'select_statement',
     'switch_expression', 'case_match',
 })
@@ -226,7 +226,7 @@ DEF_NODES: frozenset = frozenset({
     # correctly shows both). Lua's two statement kinds are also in
     # FUNCTION_NODE_TYPES but were already covered here via 'function_declaration'
     # (real Lua node kind; the treesitter.py comment naming them appears stale).
-    'method', 'function_signature', 'Decl',
+    'method', 'function_signature',
     # BACK-638: Java/C# constructors parse to a DISTINCT node kind from
     # method_declaration, not a same-name variant of it. Without this, a
     # constructor's name lookup (--boundary/--effects/--scope/element
@@ -577,7 +577,7 @@ IF_WHILE_NODES: frozenset = IF_NODES | ELIF_NODES | WHILE_NODES
 
 
 KEYWORD_LABEL: Dict[str, str] = {
-    'if_statement': 'IF', 'if': 'IF', 'if_expression': 'IF', 'IfStatement': 'IF', 'IfExpr': 'IF',
+    'if_statement': 'IF', 'if': 'IF', 'if_expression': 'IF',
     'if_modifier': 'IF', 'unless': 'UNLESS', 'unless_modifier': 'UNLESS',
     'elif_clause': 'ELIF', 'elseif_clause': 'ELIF', 'elseif_statement': 'ELIF',
     'elsif': 'ELIF', 'else_if_clause': 'ELIF',
@@ -585,7 +585,7 @@ KEYWORD_LABEL: Dict[str, str] = {
     'for_statement': 'FOR', 'for': 'FOR', 'for_expression': 'FOR',
     'foreach_statement': 'FOR', 'for_in_statement': 'FOR',
     'enhanced_for_statement': 'FOR', 'for_range_loop': 'FOR',
-    'c_style_for_statement': 'FOR', 'ForStatement': 'FOR',
+    'c_style_for_statement': 'FOR',
     'while_statement': 'WHILE', 'while': 'WHILE', 'while_expression': 'WHILE',
     'until': 'WHILE', 'while_modifier': 'WHILE', 'until_modifier': 'WHILE',
     'loop_expression': 'LOOP',
@@ -596,11 +596,11 @@ KEYWORD_LABEL: Dict[str, str] = {
     'finally_block': 'FINALLY', 'ensure': 'FINALLY',
     'with_statement': 'WITH', 'with': 'WITH',
     'match_statement': 'MATCH', 'match_expression': 'MATCH',
-    'case_clause': 'CASE', 'match_arm': 'CASE', 'SwitchProng': 'CASE',
+    'case_clause': 'CASE', 'match_arm': 'CASE',
     'when_entry': 'CASE',
     'do_statement': 'DO', 'do_while_statement': 'DO', 'repeat_while_statement': 'DO',
     'do_while_expression': 'DO', 'repeat_statement': 'DO',
-    'switch_statement': 'SWITCH', 'switch': 'SWITCH', 'SwitchExpr': 'SWITCH',
+    'switch_statement': 'SWITCH', 'switch': 'SWITCH',
     'when_expression': 'SWITCH',
     'expression_switch_statement': 'SWITCH', 'type_switch_statement': 'SWITCH',  # Go
     'select_statement': 'SWITCH',  # Go `select` (its arms are communication_case)
@@ -619,7 +619,7 @@ KEYWORD_LABEL: Dict[str, str] = {
     'method_definition': 'DEF', 'method_declaration': 'DEF',
     'arrow_function': 'DEF',
     'function_expression': 'DEF', 'generator_function': 'DEF', 'anonymous_function': 'DEF',  # BACK-2843
-    'method': 'DEF', 'function_signature': 'DEF', 'Decl': 'DEF',
+    'method': 'DEF', 'function_signature': 'DEF',
     'constructor_declaration': 'DEF',  # BACK-638: Java/C#
     'operator_declaration': 'DEF',  # BACK-547 C# recall-oracle pre-flight
     'singleton_method': 'DEF',  # BACK-647: Ruby `def self.foo`/`def Class.foo`
@@ -710,13 +710,6 @@ def zig_catch_parts(node: Any) -> Optional[tuple[Any, Any]]:
             if child.type == 'catch':
                 rest = [c for c in children[index + 1:] if c.type != 'payload']
                 return (child, rest[0]) if rest else None
-        return None
-    if kind != 'BinaryExpr':
-        return None
-    for index, child in enumerate(children[:-1]):
-        if (child.type == 'BitwiseOp' and
-                any(token.type == 'catch' for token in node_children(child))):
-            return child, children[index + 1]
     return None
 
 
@@ -755,15 +748,8 @@ LOCAL_SCOPE = 'local'
 
 
 def is_local_scope(node: Any, kind: str) -> bool:
-    """Whether a node of ``kind`` is a function-like body (edge_scope() and other walks).
-
-    LOCAL_SCOPE_NODES, except Zig's ``Decl``, which wraps every top-level declaration
-    (`const std = @import("std");` too); only one holding an ``FnProto`` is a function."""
-    if kind not in LOCAL_SCOPE_NODES:
-        return False
-    if kind == 'Decl':
-        return any(c.type == 'FnProto' for c in node_children(node))
-    return True
+    """Whether a node of ``kind`` is a function-like body (edge_scope() and other walks)."""
+    return kind in LOCAL_SCOPE_NODES
 
 
 @overload
