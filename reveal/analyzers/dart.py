@@ -5,14 +5,13 @@ from typing import Callable, Dict, List, Optional
 from ..core import node_children as _children
 from ..core import node_next_sibling as _next_sibling
 from ..core.callees.dart import cascade_sites, selector_sites, site_at
-from ..core.treesitter_compat import _zero_arg
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 
 
 def _dart_cascade_callee(cascade_section, get_text: Callable) -> Optional[str]:
     for sib in _children(cascade_section):
-        if _zero_arg(sib, 'kind') == 'cascade_selector':
+        if sib.type == 'cascade_selector':
             text = get_text(sib).strip()
             return text or None
     return None
@@ -23,19 +22,19 @@ def _dart_selector_index(siblings, target_start) -> Optional[int]:
     # (BACK-573), so locate a selector's position among its own siblings
     # by matching start_byte instead of identity/`in`.
     for i, sib in enumerate(siblings):
-        if _zero_arg(sib, 'kind') == 'selector' and _zero_arg(sib, 'start_byte') == target_start:
+        if sib.type == 'selector' and sib.start_byte == target_start:
             return i
     return None
 
 
 def _dart_is_bang_selector(node) -> bool:
     kids = _children(node)
-    return len(kids) == 1 and _zero_arg(kids[0], 'kind') == '!'
+    return len(kids) == 1 and kids[0].type == '!'
 
 
 def _dart_skip_bang_backward(siblings, start_idx: int) -> int:
     j = start_idx
-    while j >= 0 and _zero_arg(siblings[j], 'kind') == 'selector':
+    while j >= 0 and siblings[j].type == 'selector':
         if not _dart_is_bang_selector(siblings[j]):
             break
         j -= 1
@@ -44,7 +43,7 @@ def _dart_skip_bang_backward(siblings, start_idx: int) -> int:
 
 def _dart_qualifier_identifier(qual_node, get_text: Callable) -> Optional[str]:
     for sub in _children(qual_node):
-        if _zero_arg(sub, 'kind') == 'identifier':
+        if sub.type == 'identifier':
             return get_text(sub).strip()
     return None
 
@@ -70,7 +69,7 @@ def _dart_qualifier_in(node, get_text: Callable, depth: int = 0) -> Optional[str
     # depth.
     if depth > 4:
         return None
-    kind = _zero_arg(node, 'kind')
+    kind = node.type
     if kind in ('unconditional_assignable_selector', 'conditional_assignable_selector'):
         return _dart_qualifier_identifier(node, get_text)
     if kind == 'selector':
@@ -91,7 +90,7 @@ def _dart_qualifier_and_receiver(
     if not method:
         return None
     k = _dart_skip_bang_backward(siblings, j - 1)
-    if k >= 0 and _zero_arg(siblings[k], 'kind') in ('identifier', 'this', 'super'):
+    if k >= 0 and siblings[k].type in ('identifier', 'this', 'super'):
         receiver = get_text(siblings[k]).strip()
         if receiver:
             return f"{receiver}.{method}"
@@ -118,16 +117,16 @@ class DartAnalyzer(TreeSitterAnalyzer):
     def _extract_decorators(self, node) -> List[str]:
         """Dart metadata annotations are direct children of their declaration."""
         return [self._get_node_text(child) for child in _children(node)
-                if _zero_arg(child, 'kind') == 'annotation']
+                if child.type == 'annotation']
 
     def _get_node_name(self, node) -> Optional[str]:
         # A legacy function typedef (`typedef int Legacy(int x);`) puts its
         # return type first, so the first type_identifier is `int`. The alias
         # is the last type_identifier before `=` or the parameter list.
-        if _zero_arg(node, 'kind') == 'type_alias':
+        if node.type == 'type_alias':
             name = None
             for child in _children(node):
-                kind = _zero_arg(child, 'kind')
+                kind = child.type
                 if kind in ('=', 'formal_parameter_list'):
                     break
                 if kind == 'type_identifier':
@@ -150,13 +149,13 @@ class DartAnalyzer(TreeSitterAnalyzer):
     # filter naturally excludes the type parameter.
 
     def _extract_class_bases(self, node) -> List[str]:
-        if _zero_arg(node, 'kind') != 'class_definition':
+        if node.type != 'class_definition':
             return super()._extract_class_bases(node)
         bases = []
         for child in _children(node):
-            if _zero_arg(child, 'kind') in ('superclass', 'interfaces'):
+            if child.type in ('superclass', 'interfaces'):
                 for item in _children(child):
-                    if _zero_arg(item, 'kind') == 'type_identifier':
+                    if item.type == 'type_identifier':
                         text = self._get_node_text(item).strip()
                         if text:
                             bases.append(text)
@@ -180,18 +179,18 @@ class DartAnalyzer(TreeSitterAnalyzer):
         included calls harmless, and the kind check up front makes this a
         no-op for every non-Dart-signature node.
         """
-        if _zero_arg(node, 'kind') not in (
+        if node.type not in (
             'function_signature', 'constructor_signature', 'factory_constructor_signature',
             'getter_signature', 'setter_signature', 'constant_constructor_signature',
         ):
             return calls
         extra: List[str] = []
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'formal_parameter_list':
+            if child.type == 'formal_parameter_list':
                 _, _, param_calls = self._complexity_depth_and_calls(child, call_lines)
                 extra.extend(param_calls)
         sibling = _next_sibling(node)
-        if sibling is not None and _zero_arg(sibling, 'kind') == 'initializers':
+        if sibling is not None and sibling.type == 'initializers':
             _, _, init_calls = self._complexity_depth_and_calls(sibling, call_lines)
             extra.extend(init_calls)
         if not extra:
@@ -220,7 +219,7 @@ class DartAnalyzer(TreeSitterAnalyzer):
         each other. Returns 'Class' for the unnamed/default form or
         'Class.named' when a named/factory segment is present (BACK-760).
         """
-        idents = [c for c in _children(node) if _zero_arg(c, 'kind') == 'identifier']
+        idents = [c for c in _children(node) if c.type == 'identifier']
         if not idents:
             return None
         if len(idents) == 1:
@@ -257,12 +256,12 @@ class DartAnalyzer(TreeSitterAnalyzer):
         same "no receiver available, bare name still resolves" convention
         as BACK-732's Python IIFE quirk. (BACK-760)
         """
-        parent = _zero_arg(call_node, 'parent')
+        parent = call_node.parent
         if parent is None:
             return None
-        parent_kind = _zero_arg(parent, 'kind')
+        parent_kind = parent.type
         get_text = self._get_node_text
-        start = _zero_arg(call_node, 'start_byte')
+        start = call_node.start_byte
 
         if parent_kind == 'cascade_section':
             site = site_at(cascade_sites(parent, get_text), start)
@@ -273,7 +272,7 @@ class DartAnalyzer(TreeSitterAnalyzer):
         if parent_kind != 'selector':
             return None
 
-        container = _zero_arg(parent, 'parent')
+        container = parent.parent
         if container is None:
             return None
         siblings = _children(container)
@@ -286,7 +285,7 @@ class DartAnalyzer(TreeSitterAnalyzer):
         if site is not None and site.dotted:
             return site.member if site.dotted.startswith('.') else site.dotted
 
-        target_start = _zero_arg(parent, 'start_byte')
+        target_start = parent.start_byte
         idx = _dart_selector_index(siblings, target_start)
         if idx is None or idx == 0:
             return None
@@ -296,11 +295,11 @@ class DartAnalyzer(TreeSitterAnalyzer):
             return None
 
         prior = siblings[j]
-        prior_kind = _zero_arg(prior, 'kind')
+        prior_kind = prior.type
 
         if prior_kind == 'selector':
             prior_kids = _children(prior)
-            if len(prior_kids) == 1 and _zero_arg(prior_kids[0], 'kind') in (
+            if len(prior_kids) == 1 and prior_kids[0].type in (
                 'unconditional_assignable_selector', 'conditional_assignable_selector',
             ):
                 return _dart_qualifier_and_receiver(prior_kids[0], siblings, j, get_text)

@@ -21,7 +21,7 @@ a float. M104 labels a collection from its string values only (BACK-2556).
 
 from typing import Any, Iterator, List, Optional, Tuple, Union
 
-from ...core.treesitter_compat import iter_tree, node_children, _zero_arg
+from ...core.treesitter_compat import iter_tree, node_children
 from ..base_mixins import kind_nodes
 
 _QUOTE_CHARS = '"\'`'
@@ -57,8 +57,8 @@ Collection = Tuple[str, int, str, List[LiteralValue]]
 
 
 def _node_text(node: Any, content_bytes: bytes) -> str:
-    start = _zero_arg(node, 'start_byte')
-    end = _zero_arg(node, 'end_byte')
+    start = node.start_byte
+    end = node.end_byte
     return content_bytes[start:end].decode('utf-8', 'replace')
 
 
@@ -78,11 +78,11 @@ def _is_quoted(text: str) -> bool:
 
 
 def _node_line(node: Any) -> int:
-    return _zero_arg(node, 'start_position').row + 1
+    return node.start_point.row + 1
 
 
 def _kind(node: Any) -> str:
-    return _zero_arg(node, 'kind')
+    return node.type
 
 
 def _find_child(node: Any, kind: str) -> Optional[Any]:

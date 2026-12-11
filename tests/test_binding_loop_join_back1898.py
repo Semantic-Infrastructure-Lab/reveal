@@ -3,7 +3,7 @@ import pytest
 
 from reveal.adapters.ast.nav_bindings import BindingScope
 from reveal.adapters.ast.nav_statewrites import collect_statewrites
-from reveal.core.treesitter_compat import iter_tree, _zero_arg
+from reveal.core.treesitter_compat import iter_tree
 from test_binders_back1897 import parsed
 
 
@@ -29,6 +29,6 @@ function target(key) {{
     assert collect_statewrites(scope, 1, end, text, 'javascript') == [
         {'kind': 'global', 'line': 8, 'target': 'state[key]', 'via': 'assignment'}]
     facts = BindingScope(scope, text, 'javascript')
-    targets = [n for n in iter_tree(scope) if _zero_arg(n, 'kind') == 'subscript_expression'
+    targets = [n for n in iter_tree(scope) if n.type == 'subscript_expression'
                and text(n) == 'state[key]']
     assert [facts.shared_write_kind(target) for target in targets] == [None, None, 'global']

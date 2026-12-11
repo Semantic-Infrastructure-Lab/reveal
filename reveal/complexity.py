@@ -8,7 +8,6 @@ from typing import Any, Mapping, Optional
 
 from .core import node_children as _children
 from .core.node_taxonomy import is_do_block, is_prefix_try
-from .core.treesitter_compat import _zero_arg
 from .utils.lines import split_lines
 
 
@@ -165,7 +164,7 @@ def _is_default_arm(arm) -> bool:
     `case _`, Rust `_ =>`, Scala `case _` as well as C `default:` / Kotlin `else`.
     """
     for first in _children(arm):
-        kind = _zero_arg(first, 'kind')
+        kind = first.type
         if kind == 'case':  # keyword token ahead of the pattern (Python, Scala, C)
             continue
         if kind in _ARM_PATTERN_WRAPPERS:
@@ -174,11 +173,11 @@ def _is_default_arm(arm) -> bool:
             return True
         if kind == 'constant_pattern':
             inner = _children(first)
-            return len(inner) == 1 and _zero_arg(inner[0], 'kind') == 'identifier'
+            return len(inner) == 1 and inner[0].type == 'identifier'
         # GDScript `_:` is a lone `identifier`, indistinguishable from a named
         # binding (also irrefutable) without source text: same +/-1 approximation
         # as Dart's constant_pattern above.
-        return bool(kind == 'identifier' and _zero_arg(arm, 'kind') == 'pattern_section')
+        return bool(kind == 'identifier' and arm.type == 'pattern_section')
     return False
 
 
@@ -267,7 +266,7 @@ _SCALA_LOGICAL_OPERATORS = frozenset({'&&', '||'})
 
 
 def _has_child_kind(node, kind) -> bool:
-    return any(_zero_arg(c, 'kind') == kind for c in _children(node))
+    return any(c.type == kind for c in _children(node))
 
 
 # Type wrappers whose operand is a type (Zig `*T`, `?T`, `[]T`, `[N]T`, `E!T`).
@@ -282,18 +281,18 @@ def _selects_a_type(node) -> bool:
     operands and parentheses are climbed. JS, C and TS have no `||` in a type position.
     In a value position (`const T = if (c) A else B;`) an if stays a decision, as the
     legacy grammar's IfExpr is."""
-    parent = _zero_arg(node, 'parent')
+    parent = node.parent
     # range_expression: 1.25 wraps `*if (c) A else B` in one inside a pointer type.
-    while parent is not None and _zero_arg(parent, 'kind') in (
+    while parent is not None and parent.type in (
             'binary_expression', 'parenthesized_expression', 'range_expression'):
-        node, parent = parent, _zero_arg(parent, 'parent')
+        node, parent = parent, parent.parent
     if parent is None:
         return False
-    if _zero_arg(parent, 'kind') in _TYPE_WRAPPER_KINDS:
+    if parent.type in _TYPE_WRAPPER_KINDS:
         return True
     type_field = parent.child_by_field_name('type')
-    return type_field is not None and (_zero_arg(type_field, 'start_byte'), _zero_arg(type_field, 'end_byte')) == (
-        _zero_arg(node, 'start_byte'), _zero_arg(node, 'end_byte'))
+    return type_field is not None and (type_field.start_byte, type_field.end_byte) == (
+        node.start_byte, node.end_byte)
 
 
 # Operand kinds only Zig has (pack 1.25): an error set literal `error{A, B}` and a builtin
@@ -306,14 +305,14 @@ def _merges_error_sets(binary) -> bool:
     `const ErrSet = @TypeOf(err) || error{Unknown};`, recognized by a Zig-only operand
     anywhere in the `||` chain (BACK-2540). Zig's runtime boolean operators are `and`/`or`."""
     top = binary
-    parent = _zero_arg(top, 'parent')
-    while parent is not None and _zero_arg(parent, 'kind') in ('binary_expression', 'parenthesized_expression'):
-        top, parent = parent, _zero_arg(parent, 'parent')
+    parent = top.parent
+    while parent is not None and parent.type in ('binary_expression', 'parenthesized_expression'):
+        top, parent = parent, parent.parent
     stack = [top]
     while stack:
         current = stack.pop()
         for child in _children(current):
-            kind = _zero_arg(child, 'kind')
+            kind = child.type
             if kind in _ZIG_ERROR_SET_OPERANDS:
                 return True
             if kind in ('binary_expression', 'parenthesized_expression'):
@@ -344,7 +343,7 @@ def _type_choice_verdict(parent_kind, node, node_text) -> Optional[bool]:
 
 def _error_set_merge_verdict(parent_kind, node, node_text) -> Optional[bool]:
     """Zig 1.25 `(A || B)!T`, `@TypeOf(e) || error{X}`: `||` merges error sets."""
-    parent = _zero_arg(node, 'parent')
+    parent = node.parent
     if parent_kind == 'binary_expression' and parent is not None and (
             _selects_a_type(parent) or _merges_error_sets(parent)):
         return False
@@ -356,7 +355,7 @@ def _prefix_try_verdict(parent_kind, node, node_text) -> Optional[bool]:
     does; a Kotlin/Scala block `try`'s keyword is not a decision (BACK-2540)."""
     if parent_kind != 'try_expression':
         return None
-    parent = _zero_arg(node, 'parent')
+    parent = node.parent
     return parent is not None and is_prefix_try(parent)
 
 
@@ -408,7 +407,7 @@ def is_nesting(kind: str, node) -> bool:
     (`if_statement > 'if'`, Ruby `if > 'if'`, Zig legacy `IfPrefix > 'if'`); the token shares a
     nesting kind but is anonymous, and counting it read a lone `if` as depth 2 (BACK-2543).
     """
-    return kind in _NESTING_TYPES and bool(_zero_arg(node, 'is_named'))
+    return kind in _NESTING_TYPES and bool(node.is_named)
 
 
 def calculate_complexity_and_depth(node, is_opaque=None, node_text=None) -> tuple:
@@ -438,7 +437,7 @@ def calculate_complexity_and_depth(node, is_opaque=None, node_text=None) -> tupl
         for child in _children(n):
             if is_opaque is not None and is_opaque(child):
                 continue
-            child_type = _zero_arg(child, 'kind')
+            child_type = child.type
             if is_decision(child_type, n_type, child, node_text):
                 decision_count += 1
             child_depth = depth + 1 if is_nesting(child_type, child) else depth

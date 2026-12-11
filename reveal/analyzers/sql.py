@@ -5,7 +5,6 @@ from ..reveal_types import StructureItem
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 from ..core import node_children as _children
-from ..core.treesitter_compat import _zero_arg
 
 
 @register('.sql', name='SQL', icon='🗄️')
@@ -24,22 +23,22 @@ class SQLAnalyzer(TreeSitterAnalyzer):
         its FIRST identifier is the schema, which named every object in a
         pg_dump file `public` (BACK-1413).
         """
-        direct = next((c for c in _children(node) if _zero_arg(c, 'kind') == 'identifier'), None)
+        direct = next((c for c in _children(node) if c.type == 'identifier'), None)
         if direct:
             return self._get_node_text(direct)
         for child in _children(node):
-            if _zero_arg(child, 'kind') != 'object_reference':
+            if child.type != 'object_reference':
                 continue
             parts = [self._get_node_text(gc) for gc in _children(child)
-                     if _zero_arg(gc, 'kind') == 'identifier']
+                     if gc.type == 'identifier']
             if parts:
                 return '.'.join(parts)
         return None
 
     def _node_to_function_dict(self, node, name: str) -> StructureItem:
         """Convert a tree-sitter node to a function dict."""
-        line_start = _zero_arg(node, 'start_position').row + 1
-        line_end = _zero_arg(node, 'end_position').row + 1
+        line_start = node.start_point.row + 1
+        line_end = node.end_point.row + 1
         return {
             'line': line_start,
             'line_end': line_end,
@@ -53,8 +52,8 @@ class SQLAnalyzer(TreeSitterAnalyzer):
 
     def _node_to_class_dict(self, node, name: str) -> StructureItem:
         """Convert a tree-sitter node to a class/table dict."""
-        line_start = _zero_arg(node, 'start_position').row + 1
-        line_end = _zero_arg(node, 'end_position').row + 1
+        line_start = node.start_point.row + 1
+        line_end = node.end_point.row + 1
         return {
             'line': line_start,
             'line_end': line_end,

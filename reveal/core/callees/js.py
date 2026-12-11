@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import AbstractSet, Any, Callable, Optional
 
 from .. import node_children as _children
-from ..treesitter_compat import _zero_arg
 from .generic import CHAIN_FULL
 
 
@@ -25,14 +24,14 @@ def new_expression(
     ctor_node = node.child_by_field_name('constructor')
     if ctor_node is None:
         return None
-    kind = _zero_arg(ctor_node, 'kind')
+    kind = ctor_node.type
     if kind == 'identifier':
         name = get_text(ctor_node).strip()
         return f"new {name}" if name else None
     if kind == 'member_expression':
         prop = None
         for child in _children(ctor_node):
-            if _zero_arg(child, 'kind') == 'property_identifier':
+            if child.type == 'property_identifier':
                 prop = child
         if prop is not None:
             name = get_text(prop).strip()

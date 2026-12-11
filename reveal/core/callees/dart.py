@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import AbstractSet, Any, Callable, List, Optional
 
 from .. import node_children as _children
-from ..treesitter_compat import _zero_arg
 from .generic import CHAIN_FULL
 from .sites import CallSite
 
@@ -27,7 +26,7 @@ def flat_type_call(
     base = named = None
     seen_dot = False
     for child in _children(node):
-        kind = _zero_arg(child, 'kind')
+        kind = child.type
         if kind == 'type_identifier' and base is None:
             base = get_text(child).strip()
         elif kind == '.':
@@ -47,7 +46,7 @@ MEMBER_SELECTORS = ('unconditional_assignable_selector', 'conditional_assignable
 def _extend_receiver(parts: List[str], member_node: Any, get_text: Callable[[Any], str]) -> List[str]:
     """Append a `.member` selector to the callee text so far; an index selector (`a[0]`) ends the chain."""
     inner = _children(member_node)
-    if inner and _zero_arg(inner[0], 'kind') == 'index_selector':
+    if inner and inner[0].type == 'index_selector':
         return []
     member = get_text(inner[-1]).strip() if inner else ''
     if not member:
@@ -71,7 +70,7 @@ def selector_sites(children: List[Any], get_text: Callable[[Any], str]) -> List[
     sites: List[CallSite] = []
     parts: List[str] = []
     for child in children:
-        kind = _zero_arg(child, 'kind')
+        kind = child.type
         if kind in ('identifier', 'this', 'super'):
             parts = [get_text(child)]
             continue
@@ -84,10 +83,10 @@ def selector_sites(children: List[Any], get_text: Callable[[Any], str]) -> List[
         sel = _children(child)
         if not sel:
             continue
-        if len(sel) == 1 and _zero_arg(sel[0], 'kind') == '!':
+        if len(sel) == 1 and sel[0].type == '!':
             continue  # null-assertion `x!.foo()`: carries no name, the receiver survives it
         inner = sel[0]
-        inner_kind = _zero_arg(inner, 'kind')
+        inner_kind = inner.type
         if inner_kind == 'argument_part':
             sites.append(_site(child, inner, parts))
             parts = []
@@ -109,9 +108,9 @@ def cascade_sites(section: Any, get_text: Callable[[Any], str]) -> List[CallSite
     sites: List[CallSite] = []
     parts: List[str] = []
     for child in _children(section):
-        kind = _zero_arg(child, 'kind')
+        kind = child.type
         if kind == 'cascade_selector':
-            name = next((c for c in _children(child) if _zero_arg(c, 'kind') == 'identifier'), None)
+            name = next((c for c in _children(child) if c.type == 'identifier'), None)
             member = get_text(name).strip() if name else ''
             parts = [f'.{member}'] if member else []
         elif kind == 'argument_part':
@@ -119,7 +118,7 @@ def cascade_sites(section: Any, get_text: Callable[[Any], str]) -> List[CallSite
             parts = []
         elif kind in MEMBER_SELECTORS:
             sub = _children(child)
-            if sub and _zero_arg(sub[0], 'kind') == 'index_selector':
+            if sub and sub[0].type == 'index_selector':
                 parts = []
             else:
                 member = get_text(sub[-1]).strip() if sub else ''
@@ -131,4 +130,4 @@ def cascade_sites(section: Any, get_text: Callable[[Any], str]) -> List[CallSite
 
 def site_at(sites: List[CallSite], start_byte: int) -> Optional[CallSite]:
     """The site whose argument list starts at `start_byte` (node identity is unreliable, BACK-573)."""
-    return next((s for s in sites if _zero_arg(s.arg_node, 'start_byte') == start_byte), None)
+    return next((s for s in sites if s.arg_node.start_byte == start_byte), None)

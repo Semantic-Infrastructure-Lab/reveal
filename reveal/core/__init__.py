@@ -20,7 +20,6 @@ from .treesitter_compat import (
     iter_tree,
     tree_root,
     ts_parse,
-    _zero_arg,
 )
 from .treesitter_parse import GrammarUnavailable, get_tree
 
@@ -32,7 +31,6 @@ __all__ = [
     'iter_tree',
     'tree_root',
     'ts_parse',
-    '_zero_arg',
     'GrammarUnavailable',
     'get_tree',
 ]

@@ -18,7 +18,6 @@ from .surface_rules import RuleScan
 
 from reveal.core import node_children as _children
 from reveal.core import tree_root
-from reveal.core.treesitter_compat import _zero_arg
 
 _EMPTY_KEYS = ('cli', 'http', 'env', 'network', 'db', 'sdk', 'fs', 'subprocess')
 
@@ -39,7 +38,7 @@ def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, Lis
     stack: List[Tuple[Any, _Controller]] = [(tree_root(tree), (None, None, []))]
     while stack:
         node, controller = stack.pop()
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         if kind in rule_kinds:
             visit(node, kind)
 
@@ -66,7 +65,7 @@ _Controller = Tuple[Optional[str], Optional[List[str]], List[str]]
 
 def _class_name(class_node: Any, content_bytes: bytes) -> Optional[str]:
     for ch in _children(class_node):
-        if _zero_arg(ch, 'kind') == 'identifier':
+        if ch.type == 'identifier':
             return _get_text(ch, content_bytes)
     return None
 
@@ -76,18 +75,18 @@ def _base_type_names(class_node: Any, content_bytes: bytes) -> List[str]:
     on either."""
     names: List[str] = []
     for ch in _children(class_node):
-        if _zero_arg(ch, 'kind') not in ('superclass', 'super_interfaces', 'extends_interfaces'):
+        if ch.type not in ('superclass', 'super_interfaces', 'extends_interfaces'):
             continue
         for sub in _children(ch):
-            kinds = [sub] if _zero_arg(sub, 'kind') != 'type_list' else _children(sub)
+            kinds = [sub] if sub.type != 'type_list' else _children(sub)
             names.extend(type_simple_name(_get_text(t, content_bytes)) for t in kinds
-                         if _zero_arg(t, 'kind') in ('type_identifier', 'generic_type', 'scoped_type_identifier'))
+                         if t.type in ('type_identifier', 'generic_type', 'scoped_type_identifier'))
     return names
 
 
 def _annotation_name(annotation_node: Any, content_bytes: bytes) -> Optional[str]:
     for ch in _children(annotation_node):
-        if _zero_arg(ch, 'kind') == 'identifier':
+        if ch.type == 'identifier':
             return _get_text(ch, content_bytes)
     return None
 
@@ -99,10 +98,10 @@ def _annotation_elements(annotation_node: Any, content_bytes: bytes) -> Dict[str
     '?' -- a constant's value is not known statically."""
     elements: Dict[str, List[str]] = {}
     for ch in _children(annotation_node):
-        if _zero_arg(ch, 'kind') != 'annotation_argument_list':
+        if ch.type != 'annotation_argument_list':
             continue
         for arg in _children(ch):
-            kind = _zero_arg(arg, 'kind')
+            kind = arg.type
             if kind in ('(', ')', ','):
                 continue
             if kind == 'element_value_pair':
@@ -115,9 +114,9 @@ def _annotation_elements(annotation_node: Any, content_bytes: bytes) -> Dict[str
 
 
 def _element_values(node: Any, content_bytes: bytes) -> List[str]:
-    kind = _zero_arg(node, 'kind')
+    kind = node.type
     if kind == 'element_value_array_initializer':
-        return [value for ch in _children(node) if _zero_arg(ch, 'kind') not in ('{', '}', ',')
+        return [value for ch in _children(node) if ch.type not in ('{', '}', ',')
                 for value in _element_values(ch, content_bytes)]
     if kind == 'string_literal':
         return [_string_literal_text(node, content_bytes)]
@@ -137,33 +136,33 @@ def _class_route_prefixes(class_node: Any, content_bytes: bytes) -> Optional[Lis
 
 def _string_literal_text(node: Any, content_bytes: bytes) -> str:
     for ch in _children(node):
-        if _zero_arg(ch, 'kind') == 'string_fragment':
+        if ch.type == 'string_fragment':
             return _get_text(ch, content_bytes)
     return _get_text(node, content_bytes).strip('"')
 
 
 def _find_method_annotations(method_node: Any) -> List[Any]:
     for ch in _children(method_node):
-        if _zero_arg(ch, 'kind') == 'modifiers':
+        if ch.type == 'modifiers':
             return [
                 m for m in _children(ch)
-                if _zero_arg(m, 'kind') in ('annotation', 'marker_annotation')
+                if m.type in ('annotation', 'marker_annotation')
             ]
     return []
 
 
 def _method_name(method_node: Any, content_bytes: bytes) -> Optional[str]:
     for ch in _children(method_node):
-        if _zero_arg(ch, 'kind') == 'identifier':
+        if ch.type == 'identifier':
             return _get_text(ch, content_bytes)
     return None
 
 
 def _is_static_modifier_present(method_node: Any) -> bool:
     for ch in _children(method_node):
-        if _zero_arg(ch, 'kind') != 'modifiers':
+        if ch.type != 'modifiers':
             continue
-        return any(_zero_arg(m, 'kind') == 'static' for m in _children(ch))
+        return any(m.type == 'static' for m in _children(ch))
     return False
 
 

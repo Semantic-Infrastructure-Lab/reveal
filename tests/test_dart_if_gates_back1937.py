@@ -7,7 +7,7 @@ from tree_sitter_language_pack import get_parser
 from conftest import _run_reveal_direct
 from reveal.adapters.ast.nav_exits import collect_exits, collect_gate_chains
 from reveal.adapters.ast.nav_outline import scope_chain
-from reveal.core.treesitter_compat import _zero_arg, tree_root, ts_parse
+from reveal.core.treesitter_compat import tree_root, ts_parse
 from reveal.rules.base_mixins import kind_nodes
 
 pytestmark = pytest.mark.conformance
@@ -16,11 +16,11 @@ pytestmark = pytest.mark.conformance
 def _parse(language, source):
     tree = ts_parse(get_parser(language), source)
     root = tree_root(tree)
-    assert not _zero_arg(root, 'has_error'), source
+    assert not root.has_error, source
     encoded = source.encode('utf-8')
 
     def text(node):
-        return encoded[_zero_arg(node, 'start_byte'):_zero_arg(node, 'end_byte')].decode('utf-8')
+        return encoded[node.start_byte:node.end_byte].decode('utf-8')
 
     return tree, root, text
 

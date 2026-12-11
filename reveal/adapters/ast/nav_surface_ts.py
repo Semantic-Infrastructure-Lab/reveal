@@ -7,7 +7,6 @@ from .nav_surface_common import scan_file_with_grammar, _get_text, _get_line, _a
 
 from reveal.core import node_children as _children
 from reveal.core import tree_root
-from reveal.core.treesitter_compat import _zero_arg
 
 _NET_PACKAGES: frozenset = frozenset({
     'axios', 'fetch', 'node-fetch', 'got', 'ky', 'undici', 'ws', 'http', 'https', 'net',
@@ -90,7 +89,7 @@ def _scan_tree(
     stack = [tree_root(tree)]
     while stack:
         node = stack.pop()
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
 
         if kind == 'import_statement':
             _process_import(node, file_path, content_bytes, surfaces)
@@ -117,14 +116,14 @@ def _get_import_clause_specifiers(node: Any, content_bytes: bytes) -> List[tuple
     named imports (`{ McpServer }`, `{ McpServer as Server2 }`) and default imports."""
     specifiers: List[tuple] = []
     for ch in _children(node):
-        if _zero_arg(ch, 'kind') != 'import_clause':
+        if ch.type != 'import_clause':
             continue
         for clause_ch in _children(ch):
-            if _zero_arg(clause_ch, 'kind') == 'named_imports':
+            if clause_ch.type == 'named_imports':
                 for spec in _children(clause_ch):
-                    if _zero_arg(spec, 'kind') != 'import_specifier':
+                    if spec.type != 'import_specifier':
                         continue
-                    idents = [c for c in _children(spec) if _zero_arg(c, 'kind') == 'identifier']
+                    idents = [c for c in _children(spec) if c.type == 'identifier']
                     if len(idents) == 1:
                         name = _get_text(idents[0], content_bytes)
                         specifiers.append((name, name))
@@ -132,7 +131,7 @@ def _get_import_clause_specifiers(node: Any, content_bytes: bytes) -> List[tuple
                         imported = _get_text(idents[0], content_bytes)
                         local = _get_text(idents[1], content_bytes)
                         specifiers.append((imported, local))
-            elif _zero_arg(clause_ch, 'kind') == 'identifier':
+            elif clause_ch.type == 'identifier':
                 specifiers.append(('default', _get_text(clause_ch, content_bytes)))
     return specifiers
 
@@ -144,7 +143,7 @@ def _collect_mcp_constructor_aliases(tree: Any, content_bytes: bytes) -> set:
     stack = [tree_root(tree)]
     while stack:
         node = stack.pop()
-        if _zero_arg(node, 'kind') == 'import_statement':
+        if node.type == 'import_statement':
             module = _get_import_source(node, content_bytes)
             if module and _is_mcp_module(module):
                 for imported, local in _get_import_clause_specifiers(node, content_bytes):
@@ -167,27 +166,27 @@ def _collect_mcp_instances(tree: Any, content_bytes: bytes, mcp_ctor_names: set)
     stack = [tree_root(tree)]
     while stack:
         node = stack.pop()
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         if kind == 'variable_declarator':
             children = _children(node)
-            if children and _zero_arg(children[0], 'kind') == 'identifier':
+            if children and children[0].type == 'identifier':
                 value = children[-1]
                 if (
-                    _zero_arg(value, 'kind') == 'new_expression'
+                    value.type == 'new_expression'
                     and any(
-                        _zero_arg(ch, 'kind') == 'identifier' and _get_text(ch, content_bytes) in mcp_ctor_names
+                        ch.type == 'identifier' and _get_text(ch, content_bytes) in mcp_ctor_names
                         for ch in _children(value)
                     )
                 ):
                     instances.add(_get_text(children[0], content_bytes))
         elif kind in ('required_parameter', 'optional_parameter'):
             children = _children(node)
-            if children and _zero_arg(children[0], 'kind') == 'identifier':
+            if children and children[0].type == 'identifier':
                 for ch in children:
-                    if _zero_arg(ch, 'kind') != 'type_annotation':
+                    if ch.type != 'type_annotation':
                         continue
                     if any(
-                        _zero_arg(tch, 'kind') == 'type_identifier'
+                        tch.type == 'type_identifier'
                         and _get_text(tch, content_bytes) in mcp_ctor_names
                         for tch in _children(ch)
                     ):
@@ -201,17 +200,17 @@ def _get_require_call_module(node: Any, content_bytes: bytes) -> Optional[str]:
     """`require('express')` → 'express'; None if `node` isn't a require call
     with a string-literal argument."""
     children = _children(node)
-    if not children or _zero_arg(children[0], 'kind') != 'identifier':
+    if not children or children[0].type != 'identifier':
         return None
     if _get_text(children[0], content_bytes) != 'require':
         return None
     for ch in children[1:]:
-        if _zero_arg(ch, 'kind') != 'arguments':
+        if ch.type != 'arguments':
             continue
         for arg in _children(ch):
-            if _zero_arg(arg, 'kind') == 'string':
+            if arg.type == 'string':
                 for sch in _children(arg):
-                    if _zero_arg(sch, 'kind') == 'string_fragment':
+                    if sch.type == 'string_fragment':
                         return _get_text(sch, content_bytes)
     return None
 
@@ -228,7 +227,7 @@ def _collect_express_import_names(tree: Any, content_bytes: bytes) -> tuple:
     stack = [tree_root(tree)]
     while stack:
         node = stack.pop()
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         if kind == 'import_statement':
             module = _get_import_source(node, content_bytes)
             if module == _EXPRESS_PACKAGE:
@@ -239,14 +238,14 @@ def _collect_express_import_names(tree: Any, content_bytes: bytes) -> tuple:
                         router_names.add(local)
         elif kind == 'variable_declarator':
             children = _children(node)
-            if children and _zero_arg(children[-1], 'kind') == 'call_expression':
+            if children and children[-1].type == 'call_expression':
                 if _get_require_call_module(children[-1], content_bytes) == _EXPRESS_PACKAGE:
                     target = children[0]
-                    if _zero_arg(target, 'kind') == 'identifier':
+                    if target.type == 'identifier':
                         default_name = _get_text(target, content_bytes)
-                    elif _zero_arg(target, 'kind') == 'object_pattern':
+                    elif target.type == 'object_pattern':
                         for pch in _children(target):
-                            if _zero_arg(pch, 'kind') == 'shorthand_property_identifier_pattern':
+                            if pch.type == 'shorthand_property_identifier_pattern':
                                 if _get_text(pch, content_bytes) == 'Router':
                                     router_names.add('Router')
         for ch in _children(node):
@@ -261,13 +260,13 @@ def _is_express_constructor_call(call_node: Any, content_bytes: bytes, default_n
     if not children:
         return False
     callee = children[0]
-    ck = _zero_arg(callee, 'kind')
+    ck = callee.type
     if ck == 'identifier':
         name = _get_text(callee, content_bytes)
         return name == default_name or name in router_names
     if ck == 'member_expression':
         parts = _children(callee)
-        if len(parts) >= 2 and _zero_arg(parts[0], 'kind') == 'identifier':
+        if len(parts) >= 2 and parts[0].type == 'identifier':
             obj_name = _get_text(parts[0], content_bytes)
             prop_name = _get_text(parts[-1], content_bytes)
             return obj_name == default_name and prop_name == 'Router'
@@ -282,7 +281,7 @@ def _type_node_is_express_instance(type_node: Any, content_bytes: bytes) -> bool
     `nested_type_identifier` (BACK-831: `express.Application` is the
     dominant real-world shape once `express` is imported as a namespace
     rather than destructuring `Application` by name)."""
-    kind = _zero_arg(type_node, 'kind')
+    kind = type_node.type
     if kind == 'type_identifier':
         return _get_text(type_node, content_bytes) in _EXPRESS_INSTANCE_TYPES
     if kind == 'nested_type_identifier':
@@ -311,16 +310,16 @@ def _destructured_express_names(param_node: Any, content_bytes: bytes) -> set:
     resolves to an Express instance."""
     names: set = set()
     children = _children(param_node)
-    if not children or _zero_arg(children[0], 'kind') != 'object_pattern':
+    if not children or children[0].type != 'object_pattern':
         return names
     pattern_node = children[0]
     annotation_node = next(
-        (ch for ch in children if _zero_arg(ch, 'kind') == 'type_annotation'), None
+        (ch for ch in children if ch.type == 'type_annotation'), None
     )
     if annotation_node is None:
         return names
     object_type_node = next(
-        (ch for ch in _children(annotation_node) if _zero_arg(ch, 'kind') == 'object_type'), None
+        (ch for ch in _children(annotation_node) if ch.type == 'object_type'), None
     )
     if object_type_node is None:
         return names
@@ -328,27 +327,27 @@ def _destructured_express_names(param_node: Any, content_bytes: bytes) -> set:
     # property name -> its declared type (property_signature's type_annotation)
     declared_types: Dict[str, Any] = {}
     for prop in _children(object_type_node):
-        if _zero_arg(prop, 'kind') != 'property_signature':
+        if prop.type != 'property_signature':
             continue
         prop_children = _children(prop)
-        if not prop_children or _zero_arg(prop_children[0], 'kind') != 'property_identifier':
+        if not prop_children or prop_children[0].type != 'property_identifier':
             continue
         prop_name = _get_text(prop_children[0], content_bytes)
         prop_annotation = next(
-            (pch for pch in prop_children if _zero_arg(pch, 'kind') == 'type_annotation'), None
+            (pch for pch in prop_children if pch.type == 'type_annotation'), None
         )
         if prop_annotation is not None:
             declared_types[prop_name] = prop_annotation
 
     for pch in _children(pattern_node):
-        pk = _zero_arg(pch, 'kind')
+        pk = pch.type
         if pk == 'shorthand_property_identifier_pattern':
             # `{ app }` — bound local name is the same as the property name
             source_name = local_name = _get_text(pch, content_bytes)
         elif pk == 'pair_pattern':
             # `{ app: theApp }` — renamed binding
             pair_children = _children(pch)
-            if len(pair_children) < 2 or _zero_arg(pair_children[0], 'kind') != 'property_identifier':
+            if len(pair_children) < 2 or pair_children[0].type != 'property_identifier':
                 continue
             source_name = _get_text(pair_children[0], content_bytes)
             local_name = _get_text(pair_children[-1], content_bytes)
@@ -372,20 +371,20 @@ def _collect_express_instances(tree: Any, content_bytes: bytes) -> set:
     stack = [tree_root(tree)]
     while stack:
         node = stack.pop()
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         if kind == 'variable_declarator' and (default_name or router_names):
             children = _children(node)
-            if children and _zero_arg(children[0], 'kind') == 'identifier':
+            if children and children[0].type == 'identifier':
                 value = children[-1]
-                if _zero_arg(value, 'kind') == 'call_expression' and _is_express_constructor_call(
+                if value.type == 'call_expression' and _is_express_constructor_call(
                     value, content_bytes, default_name, router_names
                 ):
                     instances.add(_get_text(children[0], content_bytes))
         elif kind in ('required_parameter', 'optional_parameter'):
             children = _children(node)
-            if children and _zero_arg(children[0], 'kind') == 'identifier':
+            if children and children[0].type == 'identifier':
                 for ch in children:
-                    if _zero_arg(ch, 'kind') != 'type_annotation':
+                    if ch.type != 'type_annotation':
                         continue
                     if _annotation_is_express_instance(ch, content_bytes):
                         instances.add(_get_text(children[0], content_bytes))
@@ -419,36 +418,36 @@ def _collect_node_builtin_bindings(tree: Any, content_bytes: bytes) -> Dict[str,
     stack = [tree_root(tree)]
     while stack:
         node = stack.pop()
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         if kind == 'import_statement':
             mkind = _node_builtin_kind(_get_import_source(node, content_bytes))
             if mkind:
                 for imported, local in _get_import_clause_specifiers(node, content_bytes):
                     bindings[local] = (mkind, None if imported in ('default', 'promises') else imported)
                 for clause in _children(node):
-                    if _zero_arg(clause, 'kind') != 'import_clause':
+                    if clause.type != 'import_clause':
                         continue
                     for ch in _children(clause):
-                        if _zero_arg(ch, 'kind') == 'namespace_import':
-                            idents = [c for c in _children(ch) if _zero_arg(c, 'kind') == 'identifier']
+                        if ch.type == 'namespace_import':
+                            idents = [c for c in _children(ch) if c.type == 'identifier']
                             if idents:
                                 bindings[_get_text(idents[-1], content_bytes)] = (mkind, None)
         elif kind == 'variable_declarator':
             children = _children(node)
-            if children and _zero_arg(children[-1], 'kind') == 'call_expression':
+            if children and children[-1].type == 'call_expression':
                 mkind = _node_builtin_kind(_get_require_call_module(children[-1], content_bytes))
                 target = children[0]
-                if mkind and _zero_arg(target, 'kind') == 'identifier':
+                if mkind and target.type == 'identifier':
                     bindings[_get_text(target, content_bytes)] = (mkind, None)
-                elif mkind and _zero_arg(target, 'kind') == 'object_pattern':
+                elif mkind and target.type == 'object_pattern':
                     for pch in _children(target):
-                        pkind = _zero_arg(pch, 'kind')
+                        pkind = pch.type
                         if pkind == 'shorthand_property_identifier_pattern':
                             name = _get_text(pch, content_bytes)
                             bindings[name] = (mkind, name)
                         elif pkind == 'pair_pattern':
                             parts = [c for c in _children(pch)
-                                     if _zero_arg(c, 'kind') in ('property_identifier', 'identifier')]
+                                     if c.type in ('property_identifier', 'identifier')]
                             if len(parts) == 2:
                                 bindings[_get_text(parts[1], content_bytes)] = (
                                     mkind, _get_text(parts[0], content_bytes))
@@ -481,10 +480,10 @@ def _resolve_builtin_call(obj: Optional[str], name: str, bindings: Dict[str, tup
 def _get_import_source(node, content_bytes: bytes) -> Optional[str]:
     """Extract the module path string from an import_statement node."""
     for ch in _children(node):
-        if _zero_arg(ch, 'kind') == 'string':
+        if ch.type == 'string':
             # string node: first string_fragment child
             for sch in _children(ch):
-                if _zero_arg(sch, 'kind') == 'string_fragment':
+                if sch.type == 'string_fragment':
                     return _get_text(sch, content_bytes)
             # fallback: strip quotes
             raw = _get_text(ch, content_bytes)
@@ -537,10 +536,10 @@ def _callee_obj_is_call(node: Any) -> bool:
     if not children:
         return False
     callee = children[0]
-    if _zero_arg(callee, 'kind') != 'member_expression':
+    if callee.type != 'member_expression':
         return False
     parts = _children(callee)
-    return bool(parts) and _zero_arg(parts[0], 'kind') == 'call_expression'
+    return bool(parts) and parts[0].type == 'call_expression'
 
 
 def _get_callee_parts(node: Any, content_bytes: bytes):
@@ -549,13 +548,13 @@ def _get_callee_parts(node: Any, content_bytes: bytes):
     if not children:
         return None, None
     callee = children[0]
-    if _zero_arg(callee, 'kind') == 'member_expression':
+    if callee.type == 'member_expression':
         parts = _children(callee)
         if len(parts) >= 3:
             obj = _get_text(parts[0], content_bytes)
             method = _get_text(parts[-1], content_bytes)
             return obj, method
-    elif _zero_arg(callee, 'kind') == 'identifier':
+    elif callee.type == 'identifier':
         return None, _get_text(callee, content_bytes)
     return None, None
 
@@ -564,13 +563,13 @@ def _get_call_first_arg_string(node: Any, content_bytes: bytes) -> Optional[str]
     """Extract first string argument from a call_expression."""
     children = _children(node)
     for ch in children:
-        if _zero_arg(ch, 'kind') == 'arguments':
-            arg_children = [c for c in _children(ch) if _zero_arg(c, 'kind') not in ('(', ')', ',')]
+        if ch.type == 'arguments':
+            arg_children = [c for c in _children(ch) if c.type not in ('(', ')', ',')]
             if arg_children:
                 first = arg_children[0]
-                if _zero_arg(first, 'kind') == 'string':
+                if first.type == 'string':
                     for sch in _children(first):
-                        if _zero_arg(sch, 'kind') == 'string_fragment':
+                        if sch.type == 'string_fragment':
                             return _get_text(sch, content_bytes)
                     return _get_text(first, content_bytes).strip("'\"`")
     return None
@@ -698,12 +697,12 @@ def _is_callee(node: Any) -> bool:
     """`process.env.hasOwnProperty` in `process.env.hasOwnProperty(k)`: a
     method of the env object, not a variable -- env values are strings, never
     called (BACK-1406)."""
-    parent = _zero_arg(node, 'parent')
-    if parent is None or _zero_arg(parent, 'kind') != 'call_expression':
+    parent = node.parent
+    if parent is None or parent.type != 'call_expression':
         return False
     kids = _children(parent)
-    return bool(kids) and _zero_arg(kids[0], 'start_byte') == _zero_arg(node, 'start_byte') \
-        and _zero_arg(kids[0], 'end_byte') == _zero_arg(node, 'end_byte')
+    return bool(kids) and kids[0].start_byte == node.start_byte \
+        and kids[0].end_byte == node.end_byte
 
 
 def _process_member(
@@ -715,13 +714,13 @@ def _process_member(
     """Detect `<env base>.VAR_NAME` and `<env base>['VAR_NAME']` accesses (see _ENV_BASES)."""
     line = _get_line(node)
 
-    if _zero_arg(node, 'kind') == 'member_expression':
+    if node.type == 'member_expression':
         # process.env.VAR_NAME → member_expression(member_expression(process, env), VAR_NAME)
         children = _children(node)
         if len(children) >= 3:
             obj_node = children[0]
             prop_node = children[-1]
-            if _zero_arg(obj_node, 'kind') == 'member_expression':
+            if obj_node.type == 'member_expression':
                 obj_text = _get_text(obj_node, content_bytes)
                 if obj_text in _ENV_BASES and not _is_callee(node):
                     var_name = _get_text(prop_node, content_bytes)
@@ -730,19 +729,19 @@ def _process_member(
                         'expr': obj_text, 'file': file_path, 'line': line,
                     })
 
-    elif _zero_arg(node, 'kind') == 'subscript_expression':
+    elif node.type == 'subscript_expression':
         # process.env['VAR_NAME'], import.meta.env['VAR_NAME']
         children = _children(node)
         if len(children) >= 2:
             obj_node = children[0]
-            if _zero_arg(obj_node, 'kind') == 'member_expression':
+            if obj_node.type == 'member_expression':
                 obj_text = _get_text(obj_node, content_bytes)
                 if obj_text in _ENV_BASES:
                     # find string child
                     for ch in children[1:]:
-                        if _zero_arg(ch, 'kind') == 'string':
+                        if ch.type == 'string':
                             for sch in _children(ch):
-                                if _zero_arg(sch, 'kind') == 'string_fragment':
+                                if sch.type == 'string_fragment':
                                     var_name = _get_text(sch, content_bytes)
                                     _add_once(surfaces['env'], {
                                         'type': 'env_var', 'name': var_name,

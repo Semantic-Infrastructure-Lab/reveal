@@ -4,7 +4,7 @@ import pytest
 import tree_sitter_language_pack as ts
 
 from reveal.adapters.ast.nav_statewrites import collect_statewrites
-from reveal.core.treesitter_compat import _zero_arg, tree_root, ts_parse
+from reveal.core.treesitter_compat import tree_root, ts_parse
 
 pytestmark = pytest.mark.component
 
@@ -54,11 +54,11 @@ end
 def _parse(language, source):
     tree = ts_parse(ts.get_parser(language), source)
     root = tree_root(tree)
-    assert _zero_arg(root, 'has_error') is False, f'{language}: source must parse without recovery'
+    assert root.has_error is False, f'{language}: source must parse without recovery'
     content = source.encode('utf-8')
 
     def text(node):
-        return content[_zero_arg(node, 'start_byte'):_zero_arg(node, 'end_byte')].decode('utf-8')
+        return content[node.start_byte:node.end_byte].decode('utf-8')
 
     return tree, root, text
 

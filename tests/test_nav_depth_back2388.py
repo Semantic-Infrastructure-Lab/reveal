@@ -5,7 +5,7 @@ import pytest
 
 from conftest import _run_reveal_direct
 from reveal.adapters.ast.nav import element_outline
-from reveal.core.treesitter_compat import _zero_arg, ts_parse, tree_root
+from reveal.core.treesitter_compat import ts_parse, tree_root
 from reveal.core import node_children
 from tree_sitter_language_pack import get_parser
 from test_nav_flow_contract_back2364 import ROWS, _context, _answer
@@ -19,7 +19,7 @@ def _python_outline(source, depth):
     node = next(iter(node_children(tree_root(tree))))
     data = source.encode('utf-8')
     def text(n):
-        return data[_zero_arg(n, 'start_byte'):_zero_arg(n, 'end_byte')].decode('utf-8')
+        return data[n.start_byte:n.end_byte].decode('utf-8')
     return element_outline(node, text, max_depth=depth)
 
 
@@ -123,7 +123,7 @@ def test_collector_inspects_each_visited_subtree_once(monkeypatch):
     visits = Counter()
     original = nav_outline._children
     def counted(node):
-        key = (_zero_arg(node, 'start_byte'), _zero_arg(node, 'end_byte'), _zero_arg(node, 'kind'))
+        key = (node.start_byte, node.end_byte, node.type)
         visits[key] += 1
         return original(node)
     monkeypatch.setattr(nav_outline, '_children', counted)

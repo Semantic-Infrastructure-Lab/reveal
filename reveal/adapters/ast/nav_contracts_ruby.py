@@ -25,7 +25,6 @@ from .nav_surface_common import _get_text, _get_line, scan_file_with_grammar
 
 from reveal.core import node_children as _children
 from reveal.core import tree_root
-from reveal.core.treesitter_compat import _zero_arg
 
 _EMPTY_KEYS = ('modules', 'classes')
 
@@ -45,7 +44,7 @@ def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, Lis
     stack = [tree_root(tree)]
     while stack:
         node = stack.pop()
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         if kind == 'module':
             _process_module(node, file_path, content_bytes, modules)
         elif kind == 'class':
@@ -63,7 +62,7 @@ def _tail(name: str) -> str:
 
 def _const_text(node: Any, content_bytes: bytes) -> Optional[str]:
     """Text of a `constant` or `scope_resolution` node, tail-normalized."""
-    if _zero_arg(node, 'kind') in ('constant', 'scope_resolution'):
+    if node.type in ('constant', 'scope_resolution'):
         return _tail(_get_text(node, content_bytes))
     return None
 
@@ -80,8 +79,8 @@ def _declared_name(node: Any, content_bytes: bytes) -> Optional[str]:
 def _defines_instance_methods(module_node: Any) -> bool:
     """True when the module body directly holds a ``def`` (not ``def self.x``)."""
     for child in _children(module_node):
-        if _zero_arg(child, 'kind') == 'body_statement':
-            return any(_zero_arg(c, 'kind') == 'method' for c in _children(child))
+        if child.type == 'body_statement':
+            return any(c.type == 'method' for c in _children(child))
     return False
 
 
@@ -108,7 +107,7 @@ def _process_module(node: Any, file_path: str, content_bytes: bytes,
 
 def _superclass_name(node: Any, content_bytes: bytes) -> Optional[str]:
     for ch in _children(node):
-        if _zero_arg(ch, 'kind') != 'superclass':
+        if ch.type != 'superclass':
             continue
         for inner in _children(ch):
             name = _const_text(inner, content_bytes)
@@ -133,16 +132,16 @@ def _mixin_names(node: Any, content_bytes: bytes) -> List[str]:
     """
     names: List[str] = []
     for ch in _children(node):
-        if _zero_arg(ch, 'kind') != 'body_statement':
+        if ch.type != 'body_statement':
             continue
         for stmt in _children(ch):
-            if _zero_arg(stmt, 'kind') != 'call':
+            if stmt.type != 'call':
                 continue
             stmt_children = _children(stmt)
-            ident = next((c for c in stmt_children if _zero_arg(c, 'kind') == 'identifier'), None)
+            ident = next((c for c in stmt_children if c.type == 'identifier'), None)
             if ident is None or _get_text(ident, content_bytes) not in ('include', 'extend', 'prepend'):
                 continue
-            args = next((c for c in stmt_children if _zero_arg(c, 'kind') == 'argument_list'), None)
+            args = next((c for c in stmt_children if c.type == 'argument_list'), None)
             if args is None:
                 continue
             for arg in _children(args):

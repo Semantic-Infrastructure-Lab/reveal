@@ -9,7 +9,6 @@ wrong order and a dropped kind.
 import pytest
 
 from reveal.core import get_tree, iter_tree, tree_root
-from reveal.core.treesitter_compat import _zero_arg
 from reveal.rules.base_mixins import TreeSitterParsingMixin, _kind_buckets, kind_nodes
 
 SOURCES = {
@@ -36,12 +35,12 @@ def _root(language):
 
 
 def _expected(root, kinds):
-    return [n for n in iter_tree(root) if _zero_arg(n, 'kind') in kinds]
+    return [n for n in iter_tree(root) if n.type in kinds]
 
 
 def _key(node):
     # Node.id is absent from the 1.8.1 binding; kind + byte span identifies a node
-    return tuple(_zero_arg(node, a) for a in ('kind', 'start_byte', 'end_byte'))
+    return (node.type, node.start_byte, node.end_byte)
 
 
 def _problem(root, kinds, got):
@@ -61,12 +60,12 @@ def test_kind_nodes_equal_the_filtered_walk_it_replaced(language, kinds):
 def test_multi_kind_result_interleaves_in_document_order():
     root = _root('java')
     got = kind_nodes(root, 'variable_declarator', 'catch_clause')
-    assert [_zero_arg(n, 'kind') for n in got].count('catch_clause') == 1
-    assert [_zero_arg(n, 'kind') for n in got].count('variable_declarator') >= 3
-    starts = [_zero_arg(n, 'start_byte') for n in got]
+    assert [n.type for n in got].count('catch_clause') == 1
+    assert [n.type for n in got].count('variable_declarator') >= 3
+    starts = [n.start_byte for n in got]
     assert starts == sorted(starts)
-    assert _zero_arg(got[0], 'kind') == 'variable_declarator' and any(
-        _zero_arg(n, 'kind') == 'catch_clause' for n in got[1:-1]), 'catch sits between declarators'
+    assert got[0].type == 'variable_declarator' and any(
+        n.type == 'catch_clause' for n in got[1:-1]), 'catch sits between declarators'
 
 
 def test_the_agreement_check_notices_a_wrong_order_and_a_dropped_kind():
@@ -74,7 +73,7 @@ def test_the_agreement_check_notices_a_wrong_order_and_a_dropped_kind():
     kinds = ('variable_declarator', 'catch_clause')
     good = kind_nodes(root, *kinds)
     assert _problem(root, kinds, list(reversed(good)))
-    assert _problem(root, kinds, [n for n in good if _zero_arg(n, 'kind') != 'catch_clause'])
+    assert _problem(root, kinds, [n for n in good if n.type != 'catch_clause'])
 
 
 def test_unknown_kind_and_missing_root_are_empty():

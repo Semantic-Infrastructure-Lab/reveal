@@ -10,7 +10,7 @@ import pytest
 
 from reveal.adapters.ast.nav_boundary import collect_boundary
 from reveal.core import treesitter_parse as ts
-from reveal.core.treesitter_compat import _zero_arg, node_children, tree_root, ts_parse
+from reveal.core.treesitter_compat import node_children, tree_root, ts_parse
 
 PYTHON = '''
 _cache = {}
@@ -41,14 +41,14 @@ def _inputs(language, code):
     root = tree_root(ts_parse(ts.get_parser(language), src))
 
     def get_text(node):
-        return data[_zero_arg(node, 'start_byte'):_zero_arg(node, 'end_byte')].decode('utf-8')
+        return data[node.start_byte:node.end_byte].decode('utf-8')
 
     stack = [root]
     while stack:
         node = stack.pop()
-        if _zero_arg(node, 'kind') == FUNCTION_KINDS[language] and \
+        if node.type == FUNCTION_KINDS[language] and \
                 get_text(node.child_by_field_name('name')) == 'target':
-            end = _zero_arg(node, 'end_position').row + 1
+            end = node.end_point.row + 1
             result = collect_boundary(node, 1, end, get_text, language=language)
             return {d['var']: d for d in result['inputs']}
         stack.extend(node_children(node))

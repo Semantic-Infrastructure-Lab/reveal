@@ -29,7 +29,6 @@ from .nav_surface_common import (
 
 from reveal.core import node_children as _children
 from reveal.core import tree_root
-from reveal.core.treesitter_compat import _zero_arg
 
 _EMPTY_KEYS = ('classes',)
 
@@ -49,7 +48,7 @@ def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, Lis
     stack = [tree_root(tree)]
     while stack:
         node = stack.pop()
-        if _zero_arg(node, 'kind') in ('class_specifier', 'struct_specifier'):
+        if node.type in ('class_specifier', 'struct_specifier'):
             _process_class(node, file_path, content_bytes, result)
         for ch in reversed(_children(node)):
             stack.append(ch)
@@ -59,7 +58,7 @@ def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, Lis
 
 def _class_name(node: Any, content_bytes: bytes) -> Optional[str]:
     for ch in _children(node):
-        kind = _zero_arg(ch, 'kind')
+        kind = ch.type
         if kind == 'type_identifier':
             return _get_text(ch, content_bytes)
         # BACK-828: an out-of-line qualified nested-class definition
@@ -85,7 +84,7 @@ def _class_name(node: Any, content_bytes: bytes) -> Optional[str]:
 def _base_names(node: Any, content_bytes: bytes) -> List[str]:
     """Base-class names from a `base_class_clause` (`: public A, private B`),
     unwrapping qualified/template forms to the rightmost type name."""
-    clause = next((c for c in _children(node) if _zero_arg(c, 'kind') == 'base_class_clause'), None)
+    clause = next((c for c in _children(node) if c.type == 'base_class_clause'), None)
     if clause is None:
         return []
     names: List[str] = []
@@ -99,9 +98,9 @@ def _base_names(node: Any, content_bytes: bytes) -> List[str]:
 def _type_tail(node: Any, content_bytes: bytes) -> Optional[str]:
     """Rightmost type name of a base entry: `type_identifier`, or the tail of a
     `qualified_identifier`/`template_type` (`ns::Base`→`Base`, `Base<T>`→`Base`)."""
-    if _zero_arg(node, 'kind') == 'type_identifier':
+    if node.type == 'type_identifier':
         return _get_text(node, content_bytes)
-    if _zero_arg(node, 'kind') in ('qualified_identifier', 'template_type'):
+    if node.type in ('qualified_identifier', 'template_type'):
         found = None
         for ch in _children(node):
             tail = _type_tail(ch, content_bytes)
@@ -114,10 +113,10 @@ def _type_tail(node: Any, content_bytes: bytes) -> Optional[str]:
 def _is_pure_virtual_field(field: Any) -> bool:
     """A `field_declaration` is a pure virtual method if it carries a `virtual`
     specifier and a `= 0` pure-specifier (a `number_literal` 0 sibling)."""
-    has_virtual = any(_zero_arg(c, 'kind') == 'virtual' for c in _children(field))
+    has_virtual = any(c.type == 'virtual' for c in _children(field))
     if not has_virtual:
         return False
-    return any(_zero_arg(c, 'kind') == 'number_literal' for c in _children(field))
+    return any(c.type == 'number_literal' for c in _children(field))
 
 
 def _is_pure_virtual_destructor(item: Any) -> bool:
@@ -126,20 +125,20 @@ def _is_pure_virtual_destructor(item: Any) -> bool:
     `pure_virtual_clause` (`= 0;`) sibling of the `function_declarator`. A
     normal pure-virtual method's `= 0` is a `number_literal` field sibling;
     here it's this differently-shaped clause instead."""
-    if _zero_arg(item, 'kind') != 'function_definition':
+    if item.type != 'function_definition':
         return False
-    has_virtual = any(_zero_arg(c, 'kind') == 'virtual' for c in _children(item))
+    has_virtual = any(c.type == 'virtual' for c in _children(item))
     if not has_virtual:
         return False
-    return any(_zero_arg(c, 'kind') == 'pure_virtual_clause' for c in _children(item))
+    return any(c.type == 'pure_virtual_clause' for c in _children(item))
 
 
 def _class_is_abstract(node: Any) -> bool:
-    body = next((c for c in _children(node) if _zero_arg(c, 'kind') == 'field_declaration_list'), None)
+    body = next((c for c in _children(node) if c.type == 'field_declaration_list'), None)
     if body is None:
         return False
     for item in _children(body):
-        kind = _zero_arg(item, 'kind')
+        kind = item.type
         if kind == 'field_declaration' and _is_pure_virtual_field(item):
             return True
         if kind == 'function_definition' and _is_pure_virtual_destructor(item):
@@ -153,7 +152,7 @@ def _process_class(node: Any, file_path: str, content_bytes: bytes,
     if name is None:
         return
     # A forward declaration / opaque reference has no body — skip (no field list).
-    if not any(_zero_arg(c, 'kind') == 'field_declaration_list' for c in _children(node)):
+    if not any(c.type == 'field_declaration_list' for c in _children(node)):
         return
     result['classes'].append({
         'name': name,

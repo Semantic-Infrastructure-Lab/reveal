@@ -41,7 +41,6 @@ from .surface_rules import RuleScan
 
 from reveal.core import node_children as _children
 from reveal.core import tree_root
-from reveal.core.treesitter_compat import _zero_arg
 
 _HTTP_VERBS: frozenset = frozenset({
     'get', 'post', 'put', 'delete', 'patch', 'head', 'options',
@@ -63,7 +62,7 @@ def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, Lis
 
     # CLI: only a top-level `fn main` is the crate entrypoint.
     for child in _children(root):
-        if _zero_arg(child, 'kind') == 'function_item' and _function_item_name(child, content_bytes) == 'main':
+        if child.type == 'function_item' and _function_item_name(child, content_bytes) == 'main':
             surfaces['cli'].append({
                 'type': 'main', 'name': 'main', 'file': file_path, 'line': _get_line(child),
             })
@@ -71,7 +70,7 @@ def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, Lis
     stack = [root]
     while stack:
         node = stack.pop()
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         if kind in rule_kinds:
             visit(node, kind)
         if kind == 'attribute_item':
@@ -87,37 +86,37 @@ def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, Lis
 
 def _function_item_name(node: Any, content_bytes: bytes) -> Optional[str]:
     for ch in _children(node):
-        if _zero_arg(ch, 'kind') == 'identifier':
+        if ch.type == 'identifier':
             return _get_text(ch, content_bytes)
     return None
 
 
 def _string_content(node: Any, content_bytes: bytes) -> Optional[str]:
     """Text inside a string_literal (its string_content child), quotes stripped."""
-    if _zero_arg(node, 'kind') != 'string_literal':
+    if node.type != 'string_literal':
         return None
     for ch in _children(node):
-        if _zero_arg(ch, 'kind') == 'string_content':
+        if ch.type == 'string_content':
             return _get_text(ch, content_bytes)
     return _get_text(node, content_bytes).strip('"')
 
 
 def _attribute_verb_and_path(attr_item: Any, content_bytes: bytes):
     """(verb, path) for an `#[get("/x")]`-style route attribute, or (None, None)."""
-    attribute = next((c for c in _children(attr_item) if _zero_arg(c, 'kind') == 'attribute'), None)
+    attribute = next((c for c in _children(attr_item) if c.type == 'attribute'), None)
     if attribute is None:
         return None, None
     verb = None
     token_tree = None
     for ch in _children(attribute):
-        if _zero_arg(ch, 'kind') == 'identifier':
+        if ch.type == 'identifier':
             verb = _get_text(ch, content_bytes)
-        elif _zero_arg(ch, 'kind') == 'token_tree':
+        elif ch.type == 'token_tree':
             token_tree = ch
     if verb is None or verb.lower() not in _HTTP_VERBS or token_tree is None:
         return None, None
     for ch in _children(token_tree):
-        if _zero_arg(ch, 'kind') == 'string_literal':
+        if ch.type == 'string_literal':
             path = _string_content(ch, content_bytes)
             if path and path.startswith('/'):
                 return verb.upper(), path
@@ -136,15 +135,15 @@ def _process_attribute(node: Any, file_path: str, content_bytes: bytes,
 
 
 def _call_function_child(node: Any):
-    return next((c for c in _children(node) if _zero_arg(c, 'kind') in ('scoped_identifier', 'field_expression', 'identifier')), None)
+    return next((c for c in _children(node) if c.type in ('scoped_identifier', 'field_expression', 'identifier')), None)
 
 
 def _first_string_arg(call_node: Any, content_bytes: bytes) -> Optional[str]:
-    args = next((c for c in _children(call_node) if _zero_arg(c, 'kind') == 'arguments'), None)
+    args = next((c for c in _children(call_node) if c.type == 'arguments'), None)
     if args is None:
         return None
     for arg in _children(args):
-        if _zero_arg(arg, 'kind') == 'string_literal':
+        if arg.type == 'string_literal':
             return _string_content(arg, content_bytes)
     return None
 
@@ -152,13 +151,13 @@ def _first_string_arg(call_node: Any, content_bytes: bytes) -> Optional[str]:
 def _route_call_verb(call_node: Any, content_bytes: bytes) -> str:
     """Verb from an Axum `.route(path, get(handler))` — the 2nd arg's call
     identifier if it names an HTTP verb, else ANY."""
-    args = next((c for c in _children(call_node) if _zero_arg(c, 'kind') == 'arguments'), None)
+    args = next((c for c in _children(call_node) if c.type == 'arguments'), None)
     if args is None:
         return 'ANY'
-    call_args = [a for a in _children(args) if _zero_arg(a, 'kind') == 'call_expression']
+    call_args = [a for a in _children(args) if a.type == 'call_expression']
     for ca in call_args:
         fn = _call_function_child(ca)
-        if fn is not None and _zero_arg(fn, 'kind') == 'identifier':
+        if fn is not None and fn.type == 'identifier':
             verb = _get_text(fn, content_bytes)
             if verb.lower() in _HTTP_VERBS:
                 return verb.upper()
@@ -172,7 +171,7 @@ def _process_call(node: Any, file_path: str, content_bytes: bytes,
         return
     line = _get_line(node)
 
-    if _zero_arg(fn, 'kind') == 'scoped_identifier':
+    if fn.type == 'scoped_identifier':
         path_text = _get_text(fn, content_bytes)
         # Actix-web programmatic routing: web::resource("/path") / web::scope("/path").
         # The verb lives on a chained `.route(web::get()...)` and a resource may
@@ -186,8 +185,8 @@ def _process_call(node: Any, file_path: str, content_bytes: bytes,
                 })
             return
 
-    if _zero_arg(fn, 'kind') == 'field_expression':
-        field = next((c for c in _children(fn) if _zero_arg(c, 'kind') == 'field_identifier'), None)
+    if fn.type == 'field_expression':
+        field = next((c for c in _children(fn) if c.type == 'field_identifier'), None)
         if field is not None and _get_text(field, content_bytes) == 'route':
             path = _first_string_arg(node, content_bytes)
             if path and path.startswith('/'):

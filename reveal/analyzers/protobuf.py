@@ -3,7 +3,6 @@ from typing import Dict, List, Any, Optional, Tuple
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 from ..core import node_children as _children
-from ..core.treesitter_compat import _zero_arg
 from ..utils.results import ResultBuilder
 from reveal.reveal_types import CONTRACT_VERSION
 
@@ -64,11 +63,11 @@ class ProtobufAnalyzer(TreeSitterAnalyzer):
 
         for pkg_node in package_nodes:
             for child in _children(pkg_node):
-                if _zero_arg(child, 'kind') == 'full_ident':
+                if child.type == 'full_ident':
                     package_name = self._get_node_text(child)
                     return {
-                        'line_start': _zero_arg(pkg_node, 'start_position').row + 1,
-                        'line_end': _zero_arg(pkg_node, 'end_position').row + 1,
+                        'line_start': pkg_node.start_point.row + 1,
+                        'line_end': pkg_node.end_point.row + 1,
                         'name': package_name,
                     }
 
@@ -86,8 +85,8 @@ class ProtobufAnalyzer(TreeSitterAnalyzer):
 
             rpcs = self._extract_service_rpcs(service_node)
             services.append({
-                'line_start': _zero_arg(service_node, 'start_position').row + 1,
-                'line_end': _zero_arg(service_node, 'end_position').row + 1,
+                'line_start': service_node.start_point.row + 1,
+                'line_end': service_node.end_point.row + 1,
                 'name': service_name,
                 'rpcs': rpcs,
             })
@@ -97,9 +96,9 @@ class ProtobufAnalyzer(TreeSitterAnalyzer):
     def _find_identifier_in(self, node: Any, child_type: str) -> Optional[str]:
         """Find identifier text inside the first child of the given type."""
         for child in _children(node):
-            if _zero_arg(child, 'kind') == child_type:
+            if child.type == child_type:
                 id_node = next(
-                    (gc for gc in _children(child) if _zero_arg(gc, 'kind') == 'identifier'), None
+                    (gc for gc in _children(child) if gc.type == 'identifier'), None
                 )
                 return self._get_node_text(id_node) if id_node else None
         return None
@@ -107,7 +106,7 @@ class ProtobufAnalyzer(TreeSitterAnalyzer):
     def _find_identifier_text(self, node: Any) -> Optional[str]:
         """Find first identifier text among direct children of node."""
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'identifier':
+            if child.type == 'identifier':
                 return self._get_node_text(child)
         return None
 
@@ -144,8 +143,8 @@ class ProtobufAnalyzer(TreeSitterAnalyzer):
         return {
             'name': rpc_name,
             'signature': signature,
-            'line_start': _zero_arg(rpc_node, 'start_position').row + 1,
-            'line_end': _zero_arg(rpc_node, 'end_position').row + 1,
+            'line_start': rpc_node.start_point.row + 1,
+            'line_end': rpc_node.end_point.row + 1,
         }
 
     def _get_rpc_name(self, rpc_node: Any) -> Optional[str]:
@@ -157,7 +156,7 @@ class ProtobufAnalyzer(TreeSitterAnalyzer):
         request_type = None
         response_type = None
         for child in _children(rpc_node):
-            if _zero_arg(child, 'kind') != 'message_or_enum_type':
+            if child.type != 'message_or_enum_type':
                 continue
             type_text = self._find_identifier_text(child)
             if not type_text:
@@ -176,14 +175,14 @@ class ProtobufAnalyzer(TreeSitterAnalyzer):
         # Find returns position for reference
         returns_pos = None
         for child in _children(rpc_node):
-            if _zero_arg(child, 'kind') == 'returns':
-                returns_pos = _zero_arg(child, 'start_position').row
+            if child.type == 'returns':
+                returns_pos = child.start_point.row
                 break
 
         # Check each stream keyword position
         for child in _children(rpc_node):
-            if _zero_arg(child, 'kind') == 'stream':
-                stream_pos = _zero_arg(child, 'start_position').row
+            if child.type == 'stream':
+                stream_pos = child.start_point.row
                 if returns_pos is None or stream_pos < returns_pos:
                     is_streaming_request = True
                 else:
@@ -211,8 +210,8 @@ class ProtobufAnalyzer(TreeSitterAnalyzer):
                 if (info := self._format_field_info(field_node)) is not None
             ]
             messages.append({
-                'line_start': _zero_arg(msg_node, 'start_position').row + 1,
-                'line_end': _zero_arg(msg_node, 'end_position').row + 1,
+                'line_start': msg_node.start_point.row + 1,
+                'line_end': msg_node.end_point.row + 1,
                 'name': message_name,
                 'fields': fields,
             })
@@ -222,7 +221,7 @@ class ProtobufAnalyzer(TreeSitterAnalyzer):
         """A message's name sits in its `message_name` child, which the generic
         strategies do not read; without it `Outer.Inner` has no container to
         resolve through (BACK-1479)."""
-        if _zero_arg(node, 'kind') == 'message':
+        if node.type == 'message':
             return self._get_message_name(node)
         return super()._get_node_name(node)
 
@@ -234,11 +233,11 @@ class ProtobufAnalyzer(TreeSitterAnalyzer):
         """Build a display string for a protobuf field node, or None if unnamed."""
         field_type = field_name = field_number = None
         for child in _children(field_node):
-            if _zero_arg(child, 'kind') == 'type':
+            if child.type == 'type':
                 field_type = self._get_node_text(child)
-            elif _zero_arg(child, 'kind') == 'identifier':
+            elif child.type == 'identifier':
                 field_name = self._get_node_text(child)
-            elif _zero_arg(child, 'kind') == 'field_number':
+            elif child.type == 'field_number':
                 field_number = self._get_node_text(child)
         if not field_name:
             return None
@@ -256,9 +255,9 @@ class ProtobufAnalyzer(TreeSitterAnalyzer):
         value_name = None
         value_number = None
         for field_child in _children(enum_field):
-            if _zero_arg(field_child, 'kind') == 'identifier':
+            if field_child.type == 'identifier':
                 value_name = self._get_node_text(field_child)
-            elif _zero_arg(field_child, 'kind') == 'int_lit':
+            elif field_child.type == 'int_lit':
                 value_number = self._get_node_text(field_child)
         if not value_name:
             return None
@@ -279,8 +278,8 @@ class ProtobufAnalyzer(TreeSitterAnalyzer):
             if not enum_name:
                 continue
             enums.append({
-                'line_start': _zero_arg(enum_node, 'start_position').row + 1,
-                'line_end': _zero_arg(enum_node, 'end_position').row + 1,
+                'line_start': enum_node.start_point.row + 1,
+                'line_end': enum_node.end_point.row + 1,
                 'name': enum_name,
                 'values': self._get_enum_body_values(enum_node),
             })
@@ -291,7 +290,7 @@ class ProtobufAnalyzer(TreeSitterAnalyzer):
         nodes = []
 
         def walk(node):
-            if _zero_arg(node, 'kind') == node_type:
+            if node.type == node_type:
                 nodes.append(node)
             for child in _children(node):
                 walk(child)

@@ -27,7 +27,7 @@ from reveal.adapters.ast.nav_outline import element_outline, scope_chain
 from reveal.adapters.ast.nav_varflow import var_flow
 from reveal.analyzers.go import GoAnalyzer
 from reveal.analyzers.rust import RustAnalyzer
-from reveal.core.treesitter_compat import _zero_arg, ts_parse, tree_root
+from reveal.core.treesitter_compat import ts_parse, tree_root
 
 # BACK-1149: component-layer test -- single adapter/module in isolation, no subprocess/CLI/MCP
 pytestmark = pytest.mark.component
@@ -66,9 +66,9 @@ class TestExitLabel(unittest.TestCase):
         found, stack = [], [root]
         while stack:
             n = stack.pop()
-            if _zero_arg(n, 'kind') in kinds:
-                found.append(tax.exit_label(n, _zero_arg(n, 'kind')))
-            stack.extend(reversed([n.child(i) for i in range(_zero_arg(n, 'child_count'))]))
+            if n.type in kinds:
+                found.append(tax.exit_label(n, n.type))
+            stack.extend(reversed([n.child(i) for i in range(n.child_count)]))
         return found
 
     def test_every_exit_kind_is_labeled(self):
@@ -178,14 +178,14 @@ def _first_function(lang, code, fn_kinds):
     content_bytes = code.encode('utf-8')
     root = tree_root(ts_parse(ts.get_parser(lang), code))
     get_text = lambda n: content_bytes[
-        _zero_arg(n, 'start_byte') : _zero_arg(n, 'end_byte')
+        n.start_byte : n.end_byte
     ].decode('utf-8', 'replace')
     stack = [root]
     while stack:
         n = stack.pop()
-        if _zero_arg(n, 'kind') in fn_kinds:
+        if n.type in fn_kinds:
             return n, get_text
-        for i in range(_zero_arg(n, 'child_count')):
+        for i in range(n.child_count):
             stack.append(n.child(i))
     raise AssertionError(f'no function node found in {lang} sample')
 
@@ -213,8 +213,8 @@ class TestForEachVisibility(unittest.TestCase):
 
     def test_java_enhanced_for_loop_var_is_written(self):
         node, get_text = _first_function('java', self.JAVA, {'method_declaration'})
-        events = var_flow(node, 'x', _zero_arg(node, 'start_position').row + 1,
-                          _zero_arg(node, 'end_position').row + 1, get_text)
+        events = var_flow(node, 'x', node.start_point.row + 1,
+                          node.end_point.row + 1, get_text)
         self.assertTrue(
             any(e['kind'] == 'WRITE' for e in events),
             'Java enhanced-for loop variable never recorded as WRITE',
@@ -222,8 +222,8 @@ class TestForEachVisibility(unittest.TestCase):
 
     def test_js_for_of_loop_var_is_written(self):
         node, get_text = _first_function('javascript', self.JS, {'function_declaration'})
-        events = var_flow(node, 'x', _zero_arg(node, 'start_position').row + 1,
-                          _zero_arg(node, 'end_position').row + 1, get_text)
+        events = var_flow(node, 'x', node.start_point.row + 1,
+                          node.end_point.row + 1, get_text)
         self.assertTrue(
             any(e['kind'] == 'WRITE' for e in events),
             'JS for-of loop variable never recorded as WRITE',
@@ -251,7 +251,7 @@ class TestClassScopeVisibility(unittest.TestCase):
         """Parse code and return scope_chain keywords for the line containing marker."""
         content_bytes = code.encode('utf-8')
         get_text = lambda n: content_bytes[
-            _zero_arg(n, 'start_byte') : _zero_arg(n, 'end_byte')
+            n.start_byte : n.end_byte
         ].decode('utf-8', 'replace')
         root = tree_root(ts_parse(ts.get_parser(lang), code))
         line_no = code[:code.index(marker)].count('\n') + 1

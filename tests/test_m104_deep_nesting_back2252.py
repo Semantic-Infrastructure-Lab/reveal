@@ -12,7 +12,7 @@ import tempfile
 
 import pytest
 
-from reveal.core.treesitter_compat import _zero_arg, tree_root
+from reveal.core.treesitter_compat import tree_root
 from reveal.core.treesitter_parse import get_tree
 from reveal.rules.maintainability import _m104_treesitter
 from reveal.rules.maintainability.M104 import M104
@@ -63,5 +63,5 @@ def test_find_descendant_returns_first_match_in_document_order():
     root = tree_root(tree)
     found = _m104_treesitter._find_descendant(root, frozenset({'composite_literal'}))
     assert found is not None
-    text = source.encode('utf-8')[_zero_arg(found, 'start_byte'):_zero_arg(found, 'end_byte')].decode('utf-8')
+    text = source.encode('utf-8')[found.start_byte:found.end_byte].decode('utf-8')
     assert text.startswith('[]string')

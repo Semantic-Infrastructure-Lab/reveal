@@ -3,7 +3,6 @@ from typing import Dict, List, Any, Optional, Tuple
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 from ..core import node_children as _children
-from ..core.treesitter_compat import _zero_arg
 from ..utils.results import ResultBuilder
 from reveal.reveal_types import CONTRACT_VERSION
 
@@ -56,7 +55,7 @@ class GraphQLAnalyzer(TreeSitterAnalyzer):
             Name as string, or None if no name found
         """
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'name':
+            if child.type == 'name':
                 return self._get_node_text(child)
         return None
 
@@ -70,7 +69,7 @@ class GraphQLAnalyzer(TreeSitterAnalyzer):
             fields_definition node or None
         """
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'fields_definition':
+            if child.type == 'fields_definition':
                 return child
         return None
 
@@ -85,7 +84,7 @@ class GraphQLAnalyzer(TreeSitterAnalyzer):
         """
         fields = []
         for field_child in _children(fields_def):
-            if _zero_arg(field_child, 'kind') == 'field_definition':
+            if field_child.type == 'field_definition':
                 field_name = self._get_name_from_node(field_child)
                 if field_name:
                     fields.append(field_name)
@@ -94,10 +93,10 @@ class GraphQLAnalyzer(TreeSitterAnalyzer):
     def _extract_implements(self, type_def: Any) -> List[str]:
         """Extract implemented interfaces from type definition."""
         for child in _children(type_def):
-            if _zero_arg(child, 'kind') == 'implements_interfaces':
+            if child.type == 'implements_interfaces':
                 return [
                     name for c in _children(child)
-                    if _zero_arg(c, 'kind') == 'named_type'
+                    if c.type == 'named_type'
                     for name in [self._get_name_from_node(c)] if name
                 ]
         return []
@@ -114,7 +113,7 @@ class GraphQLAnalyzer(TreeSitterAnalyzer):
         """Extract arguments from arguments_definition node."""
         return [
             fmt for child in _children(args_def_node)
-            if _zero_arg(child, 'kind') == 'input_value_definition'
+            if child.type == 'input_value_definition'
             for fmt in [self._format_argument(child)] if fmt is not None
         ]
 
@@ -128,7 +127,7 @@ class GraphQLAnalyzer(TreeSitterAnalyzer):
             Type string (e.g., "User!", "[Post!]") or None
         """
         for child in _children(field_node):
-            if _zero_arg(child, 'kind') in ['type', 'non_null_type', 'list_type']:
+            if child.type in ['type', 'non_null_type', 'list_type']:
                 return self._get_type_string(child)
         return None
 
@@ -146,11 +145,11 @@ class GraphQLAnalyzer(TreeSitterAnalyzer):
         return_type = None
 
         for child in _children(field_node):
-            if _zero_arg(child, 'kind') == 'name':
+            if child.type == 'name':
                 field_name = self._get_node_text(child)
-            elif _zero_arg(child, 'kind') == 'arguments_definition':
+            elif child.type == 'arguments_definition':
                 args = self._extract_arguments(child)
-            elif _zero_arg(child, 'kind') in ['type', 'non_null_type', 'list_type']:
+            elif child.type in ['type', 'non_null_type', 'list_type']:
                 return_type = self._get_type_string(child)
 
         return field_name, args, return_type
@@ -177,8 +176,8 @@ class GraphQLAnalyzer(TreeSitterAnalyzer):
             fields = self._extract_field_names(fields_def) if fields_def else []
 
             type_info = {
-                'line': _zero_arg(type_def, 'start_position').row + 1,
-                'line_end': _zero_arg(type_def, 'end_position').row + 1,
+                'line': type_def.start_point.row + 1,
+                'line_end': type_def.end_point.row + 1,
                 'name': name,
                 'fields': fields,
             }
@@ -223,8 +222,8 @@ class GraphQLAnalyzer(TreeSitterAnalyzer):
                 continue
             variables = self._find_child_by_types(op, ['variable_definitions'])
             operations.append({
-                'line': _zero_arg(op, 'start_position').row + 1,
-                'line_end': _zero_arg(op, 'end_position').row + 1,
+                'line': op.start_point.row + 1,
+                'line_end': op.end_point.row + 1,
                 'name': self._get_name_from_node(op) or f'(anonymous {keyword})',
                 'signature': self._get_node_text(variables) if variables else '',
             })
@@ -240,8 +239,8 @@ class GraphQLAnalyzer(TreeSitterAnalyzer):
                 continue
             condition = self._find_child_by_types(frag, ['type_condition'])
             fragments.append({
-                'line': _zero_arg(frag, 'start_position').row + 1,
-                'line_end': _zero_arg(frag, 'end_position').row + 1,
+                'line': frag.start_point.row + 1,
+                'line_end': frag.end_point.row + 1,
                 'name': name,
                 'signature': f" {self._get_node_text(condition)}" if condition else '',
             })
@@ -257,13 +256,13 @@ class GraphQLAnalyzer(TreeSitterAnalyzer):
             if not fields_def:
                 continue
             for field_child in _children(fields_def):
-                if _zero_arg(field_child, 'kind') != 'field_definition':
+                if field_child.type != 'field_definition':
                     continue
                 field_name, args, return_type = self._extract_field_info(field_child)
                 if field_name:
                     operations.append({
-                        'line': _zero_arg(field_child, 'start_position').row + 1,
-                        'line_end': _zero_arg(field_child, 'end_position').row + 1,
+                        'line': field_child.start_point.row + 1,
+                        'line_end': field_child.end_point.row + 1,
                         'name': field_name,
                         'signature': self._build_field_signature(args, return_type),
                     })
@@ -281,12 +280,12 @@ class GraphQLAnalyzer(TreeSitterAnalyzer):
 
             values = []
             for child in _children(enum_def):
-                if _zero_arg(child, 'kind') == 'enum_values_definition':
+                if child.type == 'enum_values_definition':
                     values = self._extract_enum_values(child)
 
             enums.append({
-                'line': _zero_arg(enum_def, 'start_position').row + 1,
-                'line_end': _zero_arg(enum_def, 'end_position').row + 1,
+                'line': enum_def.start_point.row + 1,
+                'line_end': enum_def.end_point.row + 1,
                 'name': name,
                 'values': values,
             })
@@ -298,9 +297,9 @@ class GraphQLAnalyzer(TreeSitterAnalyzer):
         return [
             self._get_node_text(v)
             for val_child in _children(enum_values_def)
-            if _zero_arg(val_child, 'kind') == 'enum_value_definition'
+            if val_child.type == 'enum_value_definition'
             for v in _children(val_child)
-            if _zero_arg(v, 'kind') == 'enum_value'
+            if v.type == 'enum_value'
         ]
 
     def _extract_interfaces(self) -> List[Dict[str, Any]]:
@@ -317,8 +316,8 @@ class GraphQLAnalyzer(TreeSitterAnalyzer):
             fields = self._extract_field_names(fields_def) if fields_def else []
 
             interfaces.append({
-                'line': _zero_arg(iface_def, 'start_position').row + 1,
-                'line_end': _zero_arg(iface_def, 'end_position').row + 1,
+                'line': iface_def.start_point.row + 1,
+                'line_end': iface_def.end_point.row + 1,
                 'name': name,
                 'fields': fields,
             })
@@ -337,12 +336,12 @@ class GraphQLAnalyzer(TreeSitterAnalyzer):
 
             members = []
             for child in _children(union_def):
-                if _zero_arg(child, 'kind') == 'union_member_types':
+                if child.type == 'union_member_types':
                     members = self._extract_union_members(child)
 
             unions.append({
-                'line': _zero_arg(union_def, 'start_position').row + 1,
-                'line_end': _zero_arg(union_def, 'end_position').row + 1,
+                'line': union_def.start_point.row + 1,
+                'line_end': union_def.end_point.row + 1,
                 'name': name,
                 'members': members,
             })
@@ -360,7 +359,7 @@ class GraphQLAnalyzer(TreeSitterAnalyzer):
         """
         members = []
         for member_child in _children(union_member_types):
-            if _zero_arg(member_child, 'kind') == 'named_type':
+            if member_child.type == 'named_type':
                 member_name = self._get_name_from_node(member_child)
                 if member_name:
                     members.append(member_name)
@@ -375,8 +374,8 @@ class GraphQLAnalyzer(TreeSitterAnalyzer):
             name = self._get_name_from_node(scalar_def)
             if name:
                 scalars.append({
-                    'line': _zero_arg(scalar_def, 'start_position').row + 1,
-                    'line_end': _zero_arg(scalar_def, 'end_position').row + 1,
+                    'line': scalar_def.start_point.row + 1,
+                    'line_end': scalar_def.end_point.row + 1,
                     'name': name,
                 })
 
@@ -394,12 +393,12 @@ class GraphQLAnalyzer(TreeSitterAnalyzer):
 
             fields = []
             for child in _children(input_def):
-                if _zero_arg(child, 'kind') == 'input_fields_definition':
+                if child.type == 'input_fields_definition':
                     fields = self._extract_input_field_names(child)
 
             inputs.append({
-                'line': _zero_arg(input_def, 'start_position').row + 1,
-                'line_end': _zero_arg(input_def, 'end_position').row + 1,
+                'line': input_def.start_point.row + 1,
+                'line_end': input_def.end_point.row + 1,
                 'name': name,
                 'fields': fields,
             })
@@ -417,7 +416,7 @@ class GraphQLAnalyzer(TreeSitterAnalyzer):
         """
         fields = []
         for field_child in _children(input_fields_def):
-            if _zero_arg(field_child, 'kind') == 'input_value_definition':
+            if field_child.type == 'input_value_definition':
                 field_name = self._get_name_from_node(field_child)
                 if field_name:
                     fields.append(field_name)
@@ -426,13 +425,13 @@ class GraphQLAnalyzer(TreeSitterAnalyzer):
     def _find_child_by_types(self, node, types) -> 'Optional[Any]':
         """Return the first child whose .type is in *types*, or None."""
         for child in _children(node):
-            if _zero_arg(child, 'kind') in types:
+            if child.type in types:
                 return child
         return None
 
     def _get_type_string(self, type_node) -> str:
         """Convert a type node to a string representation."""
-        node_type = _zero_arg(type_node, 'kind')
+        node_type = type_node.type
 
         if node_type == 'non_null_type':
             inner = self._find_child_by_types(type_node, {'named_type', 'list_type'})

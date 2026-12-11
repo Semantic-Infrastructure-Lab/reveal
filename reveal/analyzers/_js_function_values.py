@@ -18,7 +18,6 @@ from typing import TYPE_CHECKING, Any, Iterator, List, Optional, Tuple
 
 from ..core import node_children as _children
 from ..conventions import JS_FUNCTION_FACTORIES
-from ..core.treesitter_compat import _zero_arg
 from ..reveal_types import StructureItem
 
 if TYPE_CHECKING:
@@ -99,11 +98,11 @@ class JSFunctionValueMixin(_Base):
         """
         name_node = value_node = call = None
         for ch in _children(variable_declarator_node):
-            if _zero_arg(ch, 'kind') == 'identifier' and name_node is None:
+            if ch.type == 'identifier' and name_node is None:
                 name_node = ch
-            elif _zero_arg(ch, 'kind') in ('arrow_function', 'function_expression', 'generator_function'):
+            elif ch.type in ('arrow_function', 'function_expression', 'generator_function'):
                 value_node = ch
-            elif _zero_arg(ch, 'kind') == 'call_expression' and value_node is None:
+            elif ch.type == 'call_expression' and value_node is None:
                 call = ch
                 value_node = self._call_wrapped_function_literal(ch)
         if value_node is not None and call is not None and not self._plain_call_is_function(call, name_node):
@@ -128,7 +127,7 @@ class JSFunctionValueMixin(_Base):
         actually carries the function literal.
         """
         for ch in _children(call_expression_node):
-            if _zero_arg(ch, 'kind') != 'arguments':
+            if ch.type != 'arguments':
                 continue
             if self._is_wrapper_call(call_expression_node):
                 # The component is the first argument; a trailing comparator is not it.
@@ -137,7 +136,7 @@ class JSFunctionValueMixin(_Base):
                 return None
             candidates = [
                 arg for arg in _children(ch)
-                if _zero_arg(arg, 'kind') in ('arrow_function', 'function_expression', 'generator_function')
+                if arg.type in ('arrow_function', 'function_expression', 'generator_function')
             ]
             if len(candidates) == 1:
                 return candidates[0]
@@ -153,7 +152,7 @@ class JSFunctionValueMixin(_Base):
         if self._is_wrapper_call(call) or self._is_imported_factory_call(call):
             return True
         return name_node is not None and self._is_called_in_scope(
-            _zero_arg(name_node, 'parent'), self._get_node_text(name_node))
+            name_node.parent, self._get_node_text(name_node))
 
     def _imported_names(self) -> frozenset:
         """The local names this file's ES imports bind (default, namespace, named and aliased), built once per tree."""
@@ -162,15 +161,15 @@ class JSFunctionValueMixin(_Base):
             found = set()
             for clause in self._find_nodes_by_type('import_clause'):
                 for ch in _children(clause):
-                    kind = _zero_arg(ch, 'kind')
+                    kind = ch.type
                     if kind == 'identifier':
                         found.add(self._get_node_text(ch))
                     elif kind == 'namespace_import':
-                        found.update(self._get_node_text(g) for g in _children(ch) if _zero_arg(g, 'kind') == 'identifier')
+                        found.update(self._get_node_text(g) for g in _children(ch) if g.type == 'identifier')
                     elif kind == 'named_imports':
                         for spec in _children(ch):
                             bound = spec.child_by_field_name('alias') or spec.child_by_field_name('name')
-                            if _zero_arg(spec, 'kind') == 'import_specifier' and bound is not None:
+                            if spec.type == 'import_specifier' and bound is not None:
                                 found.add(self._get_node_text(bound))
             names = self._imported_names_cache = frozenset(found)
         return names
@@ -181,9 +180,9 @@ class JSFunctionValueMixin(_Base):
         if sources is None:
             sources = {}
             for spec in self._find_nodes_by_type('import_specifier'):
-                statement = _zero_arg(spec, 'parent')
-                while statement is not None and _zero_arg(statement, 'kind') != 'import_statement':
-                    statement = _zero_arg(statement, 'parent')
+                statement = spec.parent
+                while statement is not None and statement.type != 'import_statement':
+                    statement = statement.parent
                 module = statement.child_by_field_name('source') if statement is not None else None
                 exported = spec.child_by_field_name('name')
                 if module is None or exported is None:
@@ -213,15 +212,15 @@ class JSFunctionValueMixin(_Base):
         for kind in ('lexical_declaration', 'variable_declaration'):
             for decl_node in self._find_nodes_by_type(kind):
                 for child in _children(decl_node):
-                    if _zero_arg(child, 'kind') != 'variable_declarator':
+                    if child.type != 'variable_declarator':
                         continue
-                    name_node = next((c for c in _children(child) if _zero_arg(c, 'kind') == 'identifier'), None)
-                    call = next((c for c in _children(child) if _zero_arg(c, 'kind') == 'call_expression'), None)
+                    name_node = next((c for c in _children(child) if c.type == 'identifier'), None)
+                    call = next((c for c in _children(child) if c.type == 'call_expression'), None)
                     if (name_node is None or call is None or self._call_wrapped_function_literal(call) is None
                             or self._plain_call_is_function(call, name_node)):
                         continue
                     callee = self._callee_parts(call)[1] or '<computed>'  # a curried or computed callee has no name
-                    records.append({'name': self._get_node_text(name_node), 'line': _zero_arg(child, 'start_position').row + 1,
+                    records.append({'name': self._get_node_text(name_node), 'line': child.start_point.row + 1,
                                     'callee': callee, 'imported': callee in self._imported_names()})
         return sorted(records, key=lambda r: r['line'])
 
@@ -235,7 +234,7 @@ class JSFunctionValueMixin(_Base):
                 for use in self._find_nodes_by_type(kind):
                     callee = (use.child_by_field_name('function') or use.child_by_field_name('constructor')
                               or use.child_by_field_name('name'))
-                    if callee is None or _zero_arg(callee, 'kind') != 'identifier':
+                    if callee is None or callee.type != 'identifier':
                         continue
                     text = self._get_node_text(callee)
                     if kind.startswith('jsx_') and not text[:1].isupper():
@@ -247,14 +246,14 @@ class JSFunctionValueMixin(_Base):
     def _declaring_scope(self, declarator):
         """The node whose span a declarator's name is visible in: its block (`let`/`const`), or the function
         or program (`var`)."""
-        declaration = _zero_arg(declarator, 'parent')
-        hoisted = declaration is not None and _zero_arg(declaration, 'kind') == 'variable_declaration'
-        node = _zero_arg(declaration, 'parent') if declaration is not None else None
+        declaration = declarator.parent
+        hoisted = declaration is not None and declaration.type == 'variable_declaration'
+        node = declaration.parent if declaration is not None else None
         while node is not None:
-            kind = _zero_arg(node, 'kind')
+            kind = node.type
             if kind == 'program' or kind in _FUNCTION_SCOPES or (kind == 'statement_block' and not hoisted):
                 return node
-            node = _zero_arg(node, 'parent')
+            node = node.parent
         return None
 
     def _is_called_in_scope(self, declarator, name: str) -> bool:
@@ -262,24 +261,24 @@ class JSFunctionValueMixin(_Base):
         scope = self._declaring_scope(declarator)
         if scope is None:
             return False
-        low, high = _zero_arg(scope, 'start_byte'), _zero_arg(scope, 'end_byte')
-        return any(low <= _zero_arg(call, 'start_byte') < high and not self._is_shadowed(call, scope, name)
+        low, high = scope.start_byte, scope.end_byte
+        return any(low <= call.start_byte < high and not self._is_shadowed(call, scope, name)
                    for call in self._called_index().get(name, ()))
 
     def _is_shadowed(self, call, scope, name: str) -> bool:
         """Whether something between `call` and `scope` binds NAME again (parameter, block declaration, catch
         or loop variable, or a function's own name). Over-reports on a parameter default that merely reads NAME,
         which can only withhold a function claim. A `var` in a nested block is not followed."""
-        span = (_zero_arg(scope, 'start_byte'), _zero_arg(scope, 'end_byte'))
-        node = _zero_arg(call, 'parent')
-        while node is not None and (_zero_arg(node, 'start_byte'), _zero_arg(node, 'end_byte')) != span:
+        span = (scope.start_byte, scope.end_byte)
+        node = call.parent
+        while node is not None and (node.start_byte, node.end_byte) != span:
             if self._node_rebinds(node, name):
                 return True
-            node = _zero_arg(node, 'parent')
+            node = node.parent
         return False
 
     def _node_rebinds(self, node, name: str) -> bool:
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         if kind in _FUNCTION_SCOPES:
             own = node.child_by_field_name('name') if kind != 'method_definition' else None  # a method name is a property key
             params = node.child_by_field_name('parameters') or node.child_by_field_name('parameter')
@@ -294,10 +293,10 @@ class JSFunctionValueMixin(_Base):
 
     def _block_declares(self, block, name: str) -> bool:
         for child in _children(block):
-            kind = _zero_arg(child, 'kind')
+            kind = child.type
             if kind in _DECLARATIONS:
                 if any(self._mentions(d.child_by_field_name('name'), name)
-                       for d in _children(child) if _zero_arg(d, 'kind') == 'variable_declarator'):
+                       for d in _children(child) if d.type == 'variable_declarator'):
                     return True
             elif kind in _NAMED_DECLARATIONS:
                 declared = child.child_by_field_name('name')
@@ -310,7 +309,7 @@ class JSFunctionValueMixin(_Base):
         stack = [node] if node is not None else []
         while stack:
             current = stack.pop()
-            if _zero_arg(current, 'kind') in ('identifier', 'shorthand_property_identifier_pattern') \
+            if current.type in ('identifier', 'shorthand_property_identifier_pattern') \
                     and self._get_node_text(current) == name:
                 return True
             stack.extend(_children(current))
@@ -319,7 +318,7 @@ class JSFunctionValueMixin(_Base):
     def _callee_parts(self, call) -> Tuple[str, str]:
         """(object text, property or identifier name) of a call's callee, '' when not a plain name."""
         callee = next(iter(_children(call)), None)
-        kind = _zero_arg(callee, 'kind') if callee is not None else None
+        kind = callee.type if callee is not None else None
         if callee is not None and kind == 'identifier':
             return '', self._get_node_text(callee)
         if callee is not None and kind == 'member_expression':
@@ -337,12 +336,12 @@ class JSFunctionValueMixin(_Base):
         """The component a ``memo`` / ``forwardRef`` / ``Object.assign`` call is given first."""
         is_assign = self._callee_parts(call) == ('Object', 'assign')
         first = next((a for a in _children(arguments)
-                      if _zero_arg(a, 'kind') not in ('(', ')', ',')), None)
+                      if a.type not in ('(', ')', ',')), None)
         if first is None:
             return None
-        if _zero_arg(first, 'kind') in _FUNCTION_LITERALS:
+        if first.type in _FUNCTION_LITERALS:
             return first
-        if _zero_arg(first, 'kind') == 'call_expression':
+        if first.type == 'call_expression':
             return self._call_wrapped_function_literal(first)
         return None
 
@@ -359,11 +358,11 @@ class JSFunctionValueMixin(_Base):
         `declare` around the declaration. The same shape as Go's type-body
         widening."""
         node = super()._extraction_node(node)
-        if _zero_arg(node, 'kind') in _FUNCTION_LITERALS:
-            binding = _zero_arg(node, 'parent')
-            while binding is not None and _zero_arg(binding, 'kind') in _VALUE_WRAPPERS:
-                binding = _zero_arg(binding, 'parent')
-            if binding is not None and _zero_arg(binding, 'kind') in _BINDINGS:
+        if node.type in _FUNCTION_LITERALS:
+            binding = node.parent
+            while binding is not None and binding.type in _VALUE_WRAPPERS:
+                binding = binding.parent
+            if binding is not None and binding.type in _BINDINGS:
                 node = self._binding_statement(binding)
         wrapper = self._declaration_wrapper(node)
         while wrapper is not None:
@@ -374,8 +373,8 @@ class JSFunctionValueMixin(_Base):
     def _declaration_wrapper(node):
         """The `export` statement or TypeScript `declare` wrapper whose declaration
         `node` is (`export declare function f(): void` has both), else None."""
-        holder = _zero_arg(node, 'parent')
-        kind = _zero_arg(holder, 'kind') if holder is not None else None
+        holder = node.parent
+        kind = holder.type if holder is not None else None
         if kind == 'export_statement':
             declaration = holder.child_by_field_name('declaration')
         elif kind == 'ambient_declaration':
@@ -383,7 +382,7 @@ class JSFunctionValueMixin(_Base):
             declaration = children[-1] if children else None
         else:
             return None
-        if declaration is None or _zero_arg(declaration, 'start_byte') != _zero_arg(node, 'start_byte'):
+        if declaration is None or declaration.start_byte != node.start_byte:
             return None
         return holder
 
@@ -392,12 +391,12 @@ class JSFunctionValueMixin(_Base):
         """The statement around a binding when it holds only that binding: the
         declaration of a lone declarator, the expression statement of an
         assignment. Otherwise the binding itself."""
-        statement = _zero_arg(binding, 'parent')
+        statement = binding.parent
         if statement is None:
             return binding
-        kind, statement_kind = _zero_arg(binding, 'kind'), _zero_arg(statement, 'kind')
+        kind, statement_kind = binding.type, statement.type
         if kind == 'variable_declarator' and statement_kind in _DECLARATIONS:
-            declarators = [c for c in _children(statement) if _zero_arg(c, 'kind') == 'variable_declarator']
+            declarators = [c for c in _children(statement) if c.type == 'variable_declarator']
             return statement if len(declarators) == 1 else binding
         if kind == 'assignment_expression' and statement_kind == 'expression_statement':
             return statement
@@ -417,7 +416,7 @@ class JSFunctionValueMixin(_Base):
     def _outline_bounds(self, value):
         """The node an outline row's line range starts at, or None when it is the value."""
         bounds = self._extraction_node(value)
-        return None if _zero_arg(bounds, 'start_byte') == _zero_arg(value, 'start_byte') else bounds
+        return None if bounds.start_byte == value.start_byte else bounds
 
     def _iter_function_values(self) -> Iterator[Tuple[str, Any]]:
         """(name, function node) for every JS-family function value, in shape
@@ -433,7 +432,7 @@ class JSFunctionValueMixin(_Base):
         for kind in ('lexical_declaration', 'variable_declaration'):
             for decl_node in self._find_nodes_by_type(kind):
                 for child in _children(decl_node):
-                    if _zero_arg(child, 'kind') != 'variable_declarator':
+                    if child.type != 'variable_declarator':
                         continue
                     name_node, value_node = self._arrow_or_fn_value(child)
                     if name_node and value_node:
@@ -444,9 +443,9 @@ class JSFunctionValueMixin(_Base):
             for field_node in self._find_nodes_by_type(field_type):
                 name_node = value_node = None
                 for ch in _children(field_node):
-                    if _zero_arg(ch, 'kind') in ('property_identifier', 'private_property_identifier') and name_node is None:
+                    if ch.type in ('property_identifier', 'private_property_identifier') and name_node is None:
                         name_node = ch
-                    elif _zero_arg(ch, 'kind') in _FUNCTION_LITERALS:
+                    elif ch.type in _FUNCTION_LITERALS:
                         value_node = ch
                 if name_node and value_node:
                     yield self._get_node_text(name_node), value_node
@@ -456,14 +455,14 @@ class JSFunctionValueMixin(_Base):
         # Only direct members -- arrows in an inline argument object
         # (`fetch(url, { onDone: () => {} })`) are callbacks, not API.
         for pair in self._find_nodes_by_type('pair'):
-            obj = _zero_arg(pair, 'parent')
-            holder = _zero_arg(obj, 'parent') if obj is not None else None
-            if holder is None or _zero_arg(holder, 'kind') not in _NAMED_OBJECT_HOLDERS:
+            obj = pair.parent
+            holder = obj.parent if obj is not None else None
+            if holder is None or holder.type not in _NAMED_OBJECT_HOLDERS:
                 continue
             key = pair.child_by_field_name('key')
             value = pair.child_by_field_name('value')
-            if (key is not None and value is not None and _zero_arg(key, 'kind') == 'property_identifier'
-                    and _zero_arg(value, 'kind') in _FUNCTION_LITERALS):
+            if (key is not None and value is not None and key.type == 'property_identifier'
+                    and value.type in _FUNCTION_LITERALS):
                 yield self._get_node_text(key), value
 
         # 4. CommonJS and prototype assignments
@@ -479,9 +478,9 @@ class JSFunctionValueMixin(_Base):
         `A.prototype.x = ...` -> x. Any other assignment is not a definition."""
         left = assignment.child_by_field_name('left')
         right = assignment.child_by_field_name('right')
-        if left is None or right is None or _zero_arg(right, 'kind') not in _FUNCTION_LITERALS:
+        if left is None or right is None or right.type not in _FUNCTION_LITERALS:
             return None
-        if _zero_arg(left, 'kind') != 'member_expression':
+        if left.type != 'member_expression':
             return None
         if self._get_node_text(left) == 'module.exports':
             own_name = right.child_by_field_name('name')
@@ -499,12 +498,12 @@ class JSFunctionValueMixin(_Base):
         `const api = { load: ... }`, `module.exports`), or the target of an
         assignment (`exports`, `A` for `A.prototype.m = ...`). Lets
         element_resolve qualify it (`api.load`) and resolve `api.load`."""
-        parent = _zero_arg(value, 'parent')
-        kind = _zero_arg(parent, 'kind') if parent is not None else None
+        parent = value.parent
+        kind = parent.type if parent is not None else None
         if kind == 'pair':
-            obj = _zero_arg(parent, 'parent')
-            holder = _zero_arg(obj, 'parent') if obj is not None else None
-            holder_kind = _zero_arg(holder, 'kind') if holder is not None else None
+            obj = parent.parent
+            holder = obj.parent if obj is not None else None
+            holder_kind = holder.type if holder is not None else None
             if holder_kind == 'variable_declarator':
                 name = holder.child_by_field_name('name')
                 return self._get_node_text(name) if name is not None else None
@@ -515,7 +514,7 @@ class JSFunctionValueMixin(_Base):
         if kind == 'assignment_expression':
             left = parent.child_by_field_name('left')
             owner = left.child_by_field_name('object') if left is not None else None
-            if owner is None or _zero_arg(left, 'kind') != 'member_expression':
+            if owner is None or left.type != 'member_expression':
                 return None
             text = self._get_node_text(owner)
             return text[:-len('.prototype')] if text.endswith('.prototype') else text

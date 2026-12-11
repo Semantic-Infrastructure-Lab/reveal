@@ -48,7 +48,7 @@ from typing import List, Dict, Any, Optional
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from ..base_mixins import ASTParsingMixin, TreeSitterParsingMixin
 from . import _exception_flow as flow
-from ...core import node_children, _zero_arg
+from ...core import node_children
 from ...registry import JS_TS_LANGUAGES, extensions_for_languages, language_for_extension
 from ...utils.pyparse import statement_index
 
@@ -550,7 +550,7 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
         stack = [root]
         while stack:
             node = stack.pop()
-            if _zero_arg(node, 'kind') in deferred:
+            if node.type in deferred:
                 continue
             yield node
             stack.extend(node_children(node))
@@ -558,12 +558,12 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
     def _forwarding_calls(self, block, call_kind: str):
         """Only statement, return and await call results count as forwarding."""
         for stmt in self._handler_nodes(block):
-            if _zero_arg(stmt, 'kind') not in ('expression_statement', 'return_statement'):
+            if stmt.type not in ('expression_statement', 'return_statement'):
                 continue
             stack = list(node_children(stmt))
             while stack:
                 expr = stack.pop()
-                kind = _zero_arg(expr, 'kind')
+                kind = expr.type
                 if kind == call_kind:
                     yield expr
                 elif kind in ('await_expression', 'parenthesized_expression'):
@@ -796,8 +796,8 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
 
             detections.append(self.create_detection(
                 file_path=file_path,
-                line=_zero_arg(node, 'start_position').row + 1,
-                column=_zero_arg(node, 'start_position').column + 1,
+                line=node.start_point.row + 1,
+                column=node.start_point.column + 1,
                 suggestion=(
                     "Consider:\n"
                     "  1. Catch specific exception types instead of Exception\n"
@@ -819,14 +819,14 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
         port yet — see BACK-1011).
         """
         declaration = next(
-            (c for c in node_children(node) if _zero_arg(c, 'kind') == 'catch_declaration'), None
+            (c for c in node_children(node) if c.type == 'catch_declaration'), None
         )
         if declaration is None:
             return True
 
         type_node = next(
             (c for c in node_children(declaration)
-             if _zero_arg(c, 'kind') in ('identifier', 'qualified_name')),
+             if c.type in ('identifier', 'qualified_name')),
             None
         )
         if type_node is None:
@@ -835,14 +835,14 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
 
     def _cs_has_visible_signal(self, node, content_bytes: bytes) -> bool:
         """True if the catch body re-throws or calls a visible logging method."""
-        block = next((c for c in node_children(node) if _zero_arg(c, 'kind') == 'block'), None)
+        block = next((c for c in node_children(node) if c.type == 'block'), None)
         if block is None:
             return False
 
         for descendant in self._handler_nodes(block):
-            if _zero_arg(descendant, 'kind') == 'throw_statement':
+            if descendant.type == 'throw_statement':
                 return True
-            if _zero_arg(descendant, 'kind') == 'invocation_expression':
+            if descendant.type == 'invocation_expression':
                 function = node_children(descendant)[0] if node_children(descendant) else None
                 if function is None:
                     continue
@@ -857,7 +857,7 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
         (BACK-1011: real corpus check found ~1/3 of raw hits were an
         explicitly-commented intentional swallow, e.g.
         `catch { // Logged at lower levels }`)."""
-        return any(_zero_arg(descendant, 'kind') == 'comment' for descendant in self._ts_walk(node))
+        return any(descendant.type == 'comment' for descendant in self._ts_walk(node))
 
     # ── Java (BACK-1011) ─────────────────────────────────────────────────────
 
@@ -873,13 +873,13 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
                 continue
             if self._java_has_visible_signal(node, content_bytes):
                 continue
-            if any(_zero_arg(d, 'kind') == 'comment' for d in self._ts_walk(node)):
+            if any(d.type == 'comment' for d in self._ts_walk(node)):
                 continue
 
             detections.append(self.create_detection(
                 file_path=file_path,
-                line=_zero_arg(node, 'start_position').row + 1,
-                column=_zero_arg(node, 'start_position').column + 1,
+                line=node.start_point.row + 1,
+                column=node.start_point.column + 1,
                 suggestion=(
                     "Consider:\n"
                     "  1. Catch specific exception types instead of Exception/Throwable\n"
@@ -898,30 +898,30 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
         Java always requires a typed parameter — there's no bare `catch {}`.
         """
         param = next(
-            (c for c in node_children(node) if _zero_arg(c, 'kind') == 'catch_formal_parameter'), None
+            (c for c in node_children(node) if c.type == 'catch_formal_parameter'), None
         )
         if param is None:
             return False
         catch_type = next(
-            (c for c in node_children(param) if _zero_arg(c, 'kind') == 'catch_type'), None
+            (c for c in node_children(param) if c.type == 'catch_type'), None
         )
         if catch_type is None:
             return False
         return any(
             self._ts_node_text(t, content_bytes) in self._JAVA_BROAD_TYPES
-            for t in node_children(catch_type) if _zero_arg(t, 'kind') == 'type_identifier'
+            for t in node_children(catch_type) if t.type == 'type_identifier'
         )
 
     def _java_has_visible_signal(self, node, content_bytes: bytes) -> bool:
         """True if the catch body re-throws or calls a visible logging method."""
-        block = next((c for c in node_children(node) if _zero_arg(c, 'kind') == 'block'), None)
+        block = next((c for c in node_children(node) if c.type == 'block'), None)
         if block is None:
             return False
 
         for descendant in self._handler_nodes(block):
-            if _zero_arg(descendant, 'kind') == 'throw_statement':
+            if descendant.type == 'throw_statement':
                 return True
-            if _zero_arg(descendant, 'kind') == 'method_invocation':
+            if descendant.type == 'method_invocation':
                 if self._java_call_name(descendant, content_bytes) in self._JAVA_VISIBLE_METHODS:
                     return True
                 if self._ts_node_text(descendant, content_bytes).startswith('System.err.println('):
@@ -931,8 +931,8 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
     def _java_forwards_exception(self, node, block, content_bytes: bytes) -> bool:
         """True if a direct/returned/awaited call hands the caught exception on
         (``listener.onFailure(e);``, BACK-1430; role and flow, BACK-1835)."""
-        param = next((c for c in node_children(node) if _zero_arg(c, 'kind') == 'catch_formal_parameter'), None)
-        ident = next((c for c in node_children(param) if _zero_arg(c, 'kind') == 'identifier'), None) if param else None
+        param = next((c for c in node_children(node) if c.type == 'catch_formal_parameter'), None)
+        ident = next((c for c in node_children(param) if c.type == 'identifier'), None) if param else None
         caught = self._ts_node_text(ident, content_bytes) if ident else None
         text = lambda n: self._ts_node_text(n, content_bytes)
         return self._ts_returns_caught(block, caught, content_bytes) or any(
@@ -949,9 +949,9 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
         """
         children = node_children(node)
         for i, child in enumerate(children):
-            if _zero_arg(child, 'kind') == '.' and i + 1 < len(children):
+            if child.type == '.' and i + 1 < len(children):
                 return self._ts_node_text(children[i + 1], content_bytes)
-        ident = next((c for c in children if _zero_arg(c, 'kind') == 'identifier'), None)
+        ident = next((c for c in children if c.type == 'identifier'), None)
         return self._ts_node_text(ident, content_bytes) if ident else None
 
     # ── JavaScript / TypeScript (BACK-1011) ─────────────────────────────────
@@ -971,13 +971,13 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
         for node in self._ts_nodes_of_kind(root, 'catch_clause'):
             if self._js_has_visible_signal(node, content_bytes):
                 continue
-            if any(_zero_arg(d, 'kind') == 'comment' for d in self._ts_walk(node)):
+            if any(d.type == 'comment' for d in self._ts_walk(node)):
                 continue
 
             detections.append(self.create_detection(
                 file_path=file_path,
-                line=_zero_arg(node, 'start_position').row + 1,
-                column=_zero_arg(node, 'start_position').column + 1,
+                line=node.start_point.row + 1,
+                column=node.start_point.column + 1,
                 suggestion=(
                     "Consider:\n"
                     "  1. Add visible logging: console.error(err) — any console.* call counts\n"
@@ -991,7 +991,7 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
 
     def _js_callee_is_visible(self, call, callee, content_bytes: bytes) -> bool:
         """``warn(msg)``, ``logger.error(..)``, ``console.*`` and ``console['x'](..)`` in a catch body."""
-        kind = _zero_arg(callee, 'kind')
+        kind = callee.type
         if kind == 'identifier':
             return (self._ts_node_text(callee, content_bytes) in self._JS_VISIBLE_METHODS
                     and self._has_call_arguments(call))
@@ -999,7 +999,7 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
         if not members:
             return False
         if kind == 'member_expression':
-            prop = next((c for c in members if _zero_arg(c, 'kind') == 'property_identifier'), None)
+            prop = next((c for c in members if c.type == 'property_identifier'), None)
             prop_text = self._ts_node_text(prop, content_bytes) if prop else None
             return (self._ts_node_text(members[0], content_bytes) == 'console'
                     or prop_text in self._JS_VISIBLE_METHODS)
@@ -1008,14 +1008,14 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
 
     def _js_has_visible_signal(self, node, content_bytes: bytes) -> bool:
         """True if the catch body re-throws or calls a visible logging method."""
-        block = next((c for c in node_children(node) if _zero_arg(c, 'kind') == 'statement_block'), None)
+        block = next((c for c in node_children(node) if c.type == 'statement_block'), None)
         if block is None:
             return False
 
         for descendant in self._handler_nodes(block):
-            if _zero_arg(descendant, 'kind') == 'throw_statement':
+            if descendant.type == 'throw_statement':
                 return True
-            if _zero_arg(descendant, 'kind') != 'call_expression':
+            if descendant.type != 'call_expression':
                 continue
             callee = node_children(descendant)[0] if node_children(descendant) else None
             if callee is None:
@@ -1027,25 +1027,25 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
     @staticmethod
     def _has_call_arguments(call) -> bool:
         """``warn(msg)`` reports something; a bare ``err()`` has nothing to say (BACK-1836)."""
-        args = next((c for c in node_children(call) if _zero_arg(c, 'kind') == 'arguments'), None)
-        return args is not None and any(_zero_arg(c, 'kind') not in ('(', ')', ',') for c in node_children(args))
+        args = next((c for c in node_children(call) if c.type == 'arguments'), None)
+        return args is not None and any(c.type not in ('(', ')', ',') for c in node_children(args))
 
     def _ts_returns_caught(self, block, caught: Optional[str], content_bytes: bytes) -> bool:
         """``return err``, ``return [null, err]`` or ``return {ok: false, error: err}``: the exception
         object itself goes back to the caller, as ``return e`` does in Python (BACK-1836)."""
         if not caught:
             return False
-        is_caught = lambda n: (_zero_arg(n, 'kind') in ('identifier', 'shorthand_property_identifier')
+        is_caught = lambda n: (n.type in ('identifier', 'shorthand_property_identifier')
                                and self._ts_node_text(n, content_bytes) == caught)
         for stmt in self._handler_nodes(block):
-            if _zero_arg(stmt, 'kind') != 'return_statement':
+            if stmt.type != 'return_statement':
                 continue
             for value in node_children(stmt):
-                kind = _zero_arg(value, 'kind')
+                kind = value.type
                 if kind == 'array':
                     parts = node_children(value)
                 elif kind == 'object':
-                    parts = [node_children(p)[-1] if _zero_arg(p, 'kind') == 'pair' and node_children(p) else p
+                    parts = [node_children(p)[-1] if p.type == 'pair' and node_children(p) else p
                              for p in node_children(value)]
                 else:
                     parts = [value]
@@ -1056,7 +1056,7 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
     def _js_forwards_exception(self, node, block, content_bytes: bytes) -> bool:
         """True if a direct/returned/awaited call hands the caught exception on
         (``reject(e);``, ``this.onError(e);``, BACK-1430; role and flow, BACK-1835)."""
-        param = next((c for c in node_children(node) if _zero_arg(c, 'kind') == 'identifier'), None)
+        param = next((c for c in node_children(node) if c.type == 'identifier'), None)
         caught = self._ts_node_text(param, content_bytes) if param else None
         text = lambda n: self._ts_node_text(n, content_bytes)
         return self._ts_returns_caught(block, caught, content_bytes) or any(
@@ -1075,13 +1075,13 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
                 continue
             if self._php_has_visible_signal(node, content_bytes):
                 continue
-            if any(_zero_arg(d, 'kind') == 'comment' for d in self._ts_walk(node)):
+            if any(d.type == 'comment' for d in self._ts_walk(node)):
                 continue
 
             detections.append(self.create_detection(
                 file_path=file_path,
-                line=_zero_arg(node, 'start_position').row + 1,
-                column=_zero_arg(node, 'start_position').column + 1,
+                line=node.start_point.row + 1,
+                column=node.start_point.column + 1,
                 suggestion=(
                     "Consider:\n"
                     "  1. Catch specific exception types instead of Exception/Throwable\n"
@@ -1096,14 +1096,14 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
 
     def _php_is_broad_catch(self, node, content_bytes: bytes) -> bool:
         """True if any type in a (possibly multi-catch `A | B`) clause is broad."""
-        type_list = next((c for c in node_children(node) if _zero_arg(c, 'kind') == 'type_list'), None)
+        type_list = next((c for c in node_children(node) if c.type == 'type_list'), None)
         if type_list is None:
             return False
         for named_type in node_children(type_list):
-            if _zero_arg(named_type, 'kind') != 'named_type':
+            if named_type.type != 'named_type':
                 continue
             name_node = next(
-                (n for n in self._ts_walk(named_type) if _zero_arg(n, 'kind') == 'name'), None
+                (n for n in self._ts_walk(named_type) if n.type == 'name'), None
             )
             if name_node and self._ts_node_text(name_node, content_bytes) in self._PHP_BROAD_TYPES:
                 return True
@@ -1112,25 +1112,25 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
     def _php_has_visible_signal(self, node, content_bytes: bytes) -> bool:
         """True if the catch body re-throws or calls a visible logging function/method."""
         block = next(
-            (c for c in node_children(node) if _zero_arg(c, 'kind') == 'compound_statement'), None
+            (c for c in node_children(node) if c.type == 'compound_statement'), None
         )
         if block is None:
             return False
 
         for descendant in self._handler_nodes(block):
-            if _zero_arg(descendant, 'kind') == 'throw_expression':
+            if descendant.type == 'throw_expression':
                 return True
-            if _zero_arg(descendant, 'kind') == 'function_call_expression':
+            if descendant.type == 'function_call_expression':
                 name_node = next(
-                    (c for c in node_children(descendant) if _zero_arg(c, 'kind') == 'name'), None
+                    (c for c in node_children(descendant) if c.type == 'name'), None
                 )
                 if name_node and self._ts_node_text(name_node, content_bytes) in self._PHP_VISIBLE_FUNCTIONS:
                     return True
-            if _zero_arg(descendant, 'kind') == 'member_call_expression':
+            if descendant.type == 'member_call_expression':
                 # The method name is the LAST direct 'name' child (the first
                 # 'name' inside member_access_expression belongs to the
                 # receiver, e.g. `$this->logger` in `$this->logger->error()`).
-                names = [c for c in node_children(descendant) if _zero_arg(c, 'kind') == 'name']
+                names = [c for c in node_children(descendant) if c.type == 'name']
                 if names and self._ts_node_text(names[-1], content_bytes) in self._PHP_VISIBLE_METHODS:
                     return True
         return False
@@ -1156,13 +1156,13 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
                 continue
             if self._kotlin_has_visible_signal(node, content_bytes):
                 continue
-            if any('comment' in _zero_arg(d, 'kind') for d in self._ts_walk(node)):
+            if any('comment' in d.type for d in self._ts_walk(node)):
                 continue
 
             detections.append(self.create_detection(
                 file_path=file_path,
-                line=_zero_arg(node, 'start_position').row + 1,
-                column=_zero_arg(node, 'start_position').column + 1,
+                line=node.start_point.row + 1,
+                column=node.start_point.column + 1,
                 suggestion=(
                     "Consider:\n"
                     "  1. Catch specific exception types instead of Exception/Throwable\n"
@@ -1178,7 +1178,7 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
     def _kotlin_is_broad_catch(self, node, content_bytes: bytes) -> bool:
         """True if the catch parameter's type is Exception/Throwable/RuntimeException."""
         type_node = next(
-            (c for c in node_children(node) if _zero_arg(c, 'kind') == 'user_type'), None
+            (c for c in node_children(node) if c.type == 'user_type'), None
         )
         if type_node is None:
             return False
@@ -1186,32 +1186,32 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
 
     def _kotlin_has_visible_signal(self, node, content_bytes: bytes) -> bool:
         """True if the catch body re-throws or calls a visible logging method."""
-        statements = next((c for c in node_children(node) if _zero_arg(c, 'kind') == 'statements'), None)
+        statements = next((c for c in node_children(node) if c.type == 'statements'), None)
         if statements is None:
             return False
 
         for descendant in self._ts_walk(statements):
-            if _zero_arg(descendant, 'kind') == 'jump_expression':
+            if descendant.type == 'jump_expression':
                 first = node_children(descendant)
-                if first and _zero_arg(first[0], 'kind') == 'throw':
+                if first and first[0].type == 'throw':
                     return True
-            if _zero_arg(descendant, 'kind') != 'call_expression':
+            if descendant.type != 'call_expression':
                 continue
             callee = node_children(descendant)[0] if node_children(descendant) else None
             if callee is None:
                 continue
-            if _zero_arg(callee, 'kind') == 'navigation_expression':
+            if callee.type == 'navigation_expression':
                 suffix = next(
-                    (c for c in node_children(callee) if _zero_arg(c, 'kind') == 'navigation_suffix'), None
+                    (c for c in node_children(callee) if c.type == 'navigation_suffix'), None
                 )
                 if suffix is None:
                     continue
                 name_node = next(
-                    (c for c in node_children(suffix) if _zero_arg(c, 'kind') == 'simple_identifier'), None
+                    (c for c in node_children(suffix) if c.type == 'simple_identifier'), None
                 )
                 if name_node and self._ts_node_text(name_node, content_bytes) in self._KOTLIN_VISIBLE_METHODS:
                     return True
-            elif _zero_arg(callee, 'kind') == 'simple_identifier':
+            elif callee.type == 'simple_identifier':
                 if self._ts_node_text(callee, content_bytes) in self._KOTLIN_VISIBLE_METHODS:
                     return True
         return False
@@ -1239,13 +1239,13 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
                 continue
             if self._swift_has_visible_signal(node, content_bytes):
                 continue
-            if any(_zero_arg(d, 'kind') == 'comment' for d in self._ts_walk(node)):
+            if any(d.type == 'comment' for d in self._ts_walk(node)):
                 continue
 
             detections.append(self.create_detection(
                 file_path=file_path,
-                line=_zero_arg(node, 'start_position').row + 1,
-                column=_zero_arg(node, 'start_position').column + 1,
+                line=node.start_point.row + 1,
+                column=node.start_point.column + 1,
                 suggestion=(
                     "Consider:\n"
                     "  1. Catch a specific error type: catch let e as SomeError\n"
@@ -1266,41 +1266,41 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
         `catch let e` binding produces a `pattern` with no `user_type` at
         all, which stays broad.
         """
-        pattern = next((c for c in node_children(node) if _zero_arg(c, 'kind') == 'pattern'), None)
+        pattern = next((c for c in node_children(node) if c.type == 'pattern'), None)
         if pattern is None:
             return True
-        type_node = next((c for c in self._ts_walk(pattern) if _zero_arg(c, 'kind') == 'user_type'), None)
+        type_node = next((c for c in self._ts_walk(pattern) if c.type == 'user_type'), None)
         if type_node is None:
             return True
         return self._ts_node_text(type_node, content_bytes) in self._SWIFT_BROAD_TYPES
 
     def _swift_has_visible_signal(self, node, content_bytes: bytes) -> bool:
         """True if the catch body re-throws or calls a visible print/log call."""
-        statements = next((c for c in node_children(node) if _zero_arg(c, 'kind') == 'statements'), None)
+        statements = next((c for c in node_children(node) if c.type == 'statements'), None)
         if statements is None:
             return False
 
         for descendant in self._ts_walk(statements):
-            if _zero_arg(descendant, 'kind') == 'control_transfer_statement':
+            if descendant.type == 'control_transfer_statement':
                 first = node_children(descendant)
-                if first and _zero_arg(first[0], 'kind') == 'throw_keyword':
+                if first and first[0].type == 'throw_keyword':
                     return True
-            if _zero_arg(descendant, 'kind') != 'call_expression':
+            if descendant.type != 'call_expression':
                 continue
             callee = node_children(descendant)[0] if node_children(descendant) else None
             if callee is None:
                 continue
-            if _zero_arg(callee, 'kind') == 'simple_identifier':
+            if callee.type == 'simple_identifier':
                 if self._ts_node_text(callee, content_bytes) in self._SWIFT_VISIBLE_FUNCTIONS:
                     return True
-            elif _zero_arg(callee, 'kind') == 'navigation_expression':
+            elif callee.type == 'navigation_expression':
                 suffix = next(
-                    (c for c in node_children(callee) if _zero_arg(c, 'kind') == 'navigation_suffix'), None
+                    (c for c in node_children(callee) if c.type == 'navigation_suffix'), None
                 )
                 if suffix is None:
                     continue
                 name_node = next(
-                    (c for c in node_children(suffix) if _zero_arg(c, 'kind') == 'simple_identifier'), None
+                    (c for c in node_children(suffix) if c.type == 'simple_identifier'), None
                 )
                 if name_node and self._ts_node_text(name_node, content_bytes) in self._SWIFT_VISIBLE_METHODS:
                     return True
@@ -1318,13 +1318,13 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
                 continue
             if self._cpp_has_visible_signal(node, content_bytes):
                 continue
-            if any(_zero_arg(d, 'kind') == 'comment' for d in self._ts_walk(node)):
+            if any(d.type == 'comment' for d in self._ts_walk(node)):
                 continue
 
             detections.append(self.create_detection(
                 file_path=file_path,
-                line=_zero_arg(node, 'start_position').row + 1,
-                column=_zero_arg(node, 'start_position').column + 1,
+                line=node.start_point.row + 1,
+                column=node.start_point.column + 1,
                 suggestion=(
                     "Consider:\n"
                     "  1. Catch specific exception types instead of std::exception/(...)\n"
@@ -1344,21 +1344,21 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
         `...` token directly under `parameter_list`.
         """
         param_list = next(
-            (c for c in node_children(node) if _zero_arg(c, 'kind') == 'parameter_list'), None
+            (c for c in node_children(node) if c.type == 'parameter_list'), None
         )
         if param_list is None:
             return False
-        if any(_zero_arg(c, 'kind') == '...' for c in node_children(param_list)):
+        if any(c.type == '...' for c in node_children(param_list)):
             return True
 
         declaration = next(
-            (c for c in node_children(param_list) if _zero_arg(c, 'kind') == 'parameter_declaration'), None
+            (c for c in node_children(param_list) if c.type == 'parameter_declaration'), None
         )
         if declaration is None:
             return False
         type_node = next(
             (c for c in node_children(declaration)
-             if _zero_arg(c, 'kind') in ('type_identifier', 'qualified_identifier')),
+             if c.type in ('type_identifier', 'qualified_identifier')),
             None
         )
         if type_node is None:
@@ -1369,12 +1369,12 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
     def _cpp_has_visible_signal(self, node, content_bytes: bytes) -> bool:
         """True if the catch body re-throws, streams to cerr/clog, or calls
         a visible stderr/logging function."""
-        block = next((c for c in node_children(node) if _zero_arg(c, 'kind') == 'compound_statement'), None)
+        block = next((c for c in node_children(node) if c.type == 'compound_statement'), None)
         if block is None:
             return False
 
         for descendant in self._handler_nodes(block):
-            kind = _zero_arg(descendant, 'kind')
+            kind = descendant.type
             if kind == 'throw_statement':
                 return True
             if kind in ('qualified_identifier', 'identifier'):
@@ -1397,13 +1397,13 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
         callee = children[0] if children else None
         if callee is None:
             return None
-        if _zero_arg(callee, 'kind') == 'field_expression':
+        if callee.type == 'field_expression':
             field = next(
-                (c for c in node_children(callee) if _zero_arg(c, 'kind') == 'field_identifier'), None
+                (c for c in node_children(callee) if c.type == 'field_identifier'), None
             )
             return self._ts_node_text(field, content_bytes) if field else None
-        if _zero_arg(callee, 'kind') == 'qualified_identifier':
+        if callee.type == 'qualified_identifier':
             return self._ts_node_text(callee, content_bytes).rsplit('::', 1)[-1]
-        if _zero_arg(callee, 'kind') == 'identifier':
+        if callee.type == 'identifier':
             return self._ts_node_text(callee, content_bytes)
         return None

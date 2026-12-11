@@ -15,7 +15,6 @@ from __future__ import annotations
 from typing import Any, Callable, List, Optional
 
 from .. import node_children as _children
-from ..treesitter_compat import _zero_arg
 from .sites import CallSite
 
 
@@ -29,24 +28,24 @@ def suffix_sites(children: List[Any], get_text: Callable[[Any], str]) -> List[Ca
         return sites
     base_parts: List[str] = []
     rest = children[1:]
-    if _zero_arg(children[0], 'kind') in ('IDENTIFIER', 'BUILTINIDENTIFIER'):
+    if children[0].type in ('IDENTIFIER', 'BUILTINIDENTIFIER'):
         base_parts = [get_text(children[0])]
-    elif (_zero_arg(children[0], 'kind') == '.' and len(children) > 1
-          and _zero_arg(children[1], 'kind') == 'IDENTIFIER'):
+    elif (children[0].type == '.' and len(children) > 1
+          and children[1].type == 'IDENTIFIER'):
         # `.fixed(&buf)` -- type-inferred enum-literal call: a bare `.` then the name,
         # never wrapped in `FieldOrFnCall` (BACK-730/BACK-754, real Ghostty source).
         base_parts = [get_text(children[1])]
         rest = children[2:]
     for child in rest:
-        kind = _zero_arg(child, 'kind')
+        kind = child.type
         if kind == 'FnCallArguments':
             callee = ''.join(base_parts)
             sites.append(CallSite(node=child, member=callee, receiver='', dotted=callee, args=child))
             base_parts = []
         elif kind == 'FieldOrFnCall':
             seg = _children(child)
-            names = [c for c in seg if _zero_arg(c, 'kind') == 'IDENTIFIER']
-            args = next((c for c in seg if _zero_arg(c, 'kind') == 'FnCallArguments'), None)
+            names = [c for c in seg if c.type == 'IDENTIFIER']
+            args = next((c for c in seg if c.type == 'FnCallArguments'), None)
             member = get_text(names[0]).strip() if names else ''
             if args is not None:
                 dotted = (''.join(base_parts) + f'.{member}' if base_parts and member
@@ -77,11 +76,11 @@ _CHAIN_BASE_TYPES = frozenset({'slice_type', 'array_type'})
 
 def unwrap_operand(node: Any) -> Any:
     """The innermost operand under WRAPPER_KINDS (`!builtin` -> `builtin`, `list[i].?` -> `list`)."""
-    while _zero_arg(node, 'kind') in WRAPPER_KINDS | _THROUGH_LINKS:
+    while node.type in WRAPPER_KINDS | _THROUGH_LINKS:
         inner = node.child_by_field_name('ok') or node.child_by_field_name('object')
         if inner is None:
-            named = [c for c in _children(node) if _zero_arg(c, 'is_named')]
-            inner = named[0] if _zero_arg(node, 'kind') in _THROUGH_LINKS and named else (
+            named = [c for c in _children(node) if c.is_named]
+            inner = named[0] if node.type in _THROUGH_LINKS and named else (
                 named[-1] if named else None)
         if inner is None:
             return node
@@ -99,21 +98,21 @@ def field_callee(node: Any, get_text: Callable[[Any], str]) -> Optional[str]:
     receiver is no name (`(Flags{...}).cval` -> `.cval`); and a chain with no receiver
     (`.fixed(&buf)`, a type-inferred enum-literal call) names its members alone, as Swift's
     implicit `.foo(x)` does."""
-    if _zero_arg(node, 'kind') != 'field_expression' or node.child_by_field_name('member') is None:
+    if node.type != 'field_expression' or node.child_by_field_name('member') is None:
         return None
     members: List[str] = []
     current: Optional[Any] = node
     while current is not None:
-        if _zero_arg(current, 'kind') == 'field_expression' and current.child_by_field_name('member') is not None:
+        if current.type == 'field_expression' and current.child_by_field_name('member') is not None:
             members.append(get_text(current.child_by_field_name('member')).strip())
             current = current.child_by_field_name('object')
-        elif _zero_arg(current, 'kind') in WRAPPER_KINDS | _THROUGH_LINKS:
+        elif current.type in WRAPPER_KINDS | _THROUGH_LINKS:
             inner = unwrap_operand(current)
             if inner is current:
                 break
             current = inner
-        elif _zero_arg(current, 'kind') in _CHAIN_BASE_TYPES:
-            named = [c for c in _children(current) if _zero_arg(c, 'is_named')]
+        elif current.type in _CHAIN_BASE_TYPES:
+            named = [c for c in _children(current) if c.is_named]
             if not named:
                 break
             current = named[-1]  # the element type, after any length or sentinel
@@ -122,6 +121,6 @@ def field_callee(node: Any, get_text: Callable[[Any], str]) -> Optional[str]:
     path = '.'.join(reversed(members))
     if current is None:
         return path or None
-    if _zero_arg(current, 'kind') == 'identifier':
+    if current.type == 'identifier':
         return f'{get_text(current).strip()}.{path}'
     return f'.{path}'

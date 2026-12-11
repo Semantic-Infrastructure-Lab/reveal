@@ -7,7 +7,7 @@ import pytest
 
 from reveal.analyzers.kotlin import KotlinAnalyzer
 from reveal.core.treesitter_parse import get_tree
-from reveal.core.treesitter_compat import _zero_arg, node_children, tree_root
+from reveal.core.treesitter_compat import node_children, tree_root
 
 # BACK-1149: component-layer test -- single analyzer in isolation, no subprocess/CLI/MCP
 pytestmark = pytest.mark.component
@@ -667,16 +667,16 @@ fun afterFunction(): Int {
 def _assert_declaration_parse_provenance(source, structure, category, name, line, normal_kind):
     root = tree_root(get_tree('kotlin', source))
     enclosing = [node for node in node_children(root)
-                 if _zero_arg(node, 'start_position').row + 1 == line]
+                 if node.start_point.row + 1 == line]
     assert len(enclosing) == 1
-    kind = _zero_arg(enclosing[0], 'kind')
+    kind = enclosing[0].type
     assert kind in {'ERROR', normal_kind}
     recovered = kind == 'ERROR'
     entries = [entry for entry in structure.get(category, []) if entry['name'] == name]
     assert len(entries) == 1
     entry = entries[0]
     assert entry['line'] == line
-    assert entry['line_end'] == _zero_arg(enclosing[0], 'end_position').row + 1
+    assert entry['line_end'] == enclosing[0].end_point.row + 1
     assert ('recovered_from_error' in entry) is recovered
     assert entry.get('recovered_from_error', False) is recovered
     warnings = [warning for warning in structure.get('parse_warnings', {}).get('items', [])
@@ -707,10 +707,10 @@ def test_malformed_declaration_recovery_is_required_and_guard_bites(
     path = tmp_path / 'damaged.kt'
     path.write_text(source, encoding='utf-8')
     root = tree_root(get_tree('kotlin', source))
-    errors = [node for node in node_children(root) if _zero_arg(node, 'kind') == 'ERROR']
+    errors = [node for node in node_children(root) if node.type == 'ERROR']
     assert len(errors) == 1
-    assert _zero_arg(errors[0], 'start_position').row + 1 == 3
-    assert [_zero_arg(node, 'kind') for node in node_children(errors[0])][:2] == [
+    assert errors[0].start_point.row + 1 == 3
+    assert [node.type for node in node_children(errors[0])][:2] == [
         declaration.split()[0], 'simple_identifier']
 
     actual = KotlinAnalyzer(str(path)).get_structure()

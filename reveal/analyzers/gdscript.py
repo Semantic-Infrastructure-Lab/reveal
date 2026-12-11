@@ -5,7 +5,6 @@ from typing import List, Optional
 from ..core import node_children as _children
 from ..core import node_prev_sibling as _prev_sibling
 from ..core.callees.gdscript import site_for as gdscript_site_for
-from ..core.treesitter_compat import _zero_arg
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 
@@ -25,16 +24,16 @@ class GDScriptAnalyzer(TreeSitterAnalyzer):
 
     def _annotation_name(self, node) -> Optional[str]:
         return next((self._get_node_text(child) for child in _children(node)
-                     if _zero_arg(child, 'kind') == 'identifier'), None)
+                     if child.type == 'identifier'), None)
 
     def _extract_decorators(self, node) -> List[str]:
         """Function annotations precede the declaration as sibling nodes."""
-        if _zero_arg(node, 'kind') != 'function_definition':
+        if node.type != 'function_definition':
             return []
         decorators: List[str] = []
         sibling = _prev_sibling(node)
         while sibling is not None:
-            kind = _zero_arg(sibling, 'kind')
+            kind = sibling.type
             if kind == 'annotation':
                 name = self._annotation_name(sibling)
                 if name in self._ANNOTATION_BARRIERS:
@@ -48,13 +47,13 @@ class GDScriptAnalyzer(TreeSitterAnalyzer):
 
     def _extract_class_bases(self, node) -> List[str]:
         """Read this class's declared type or resource path without resolving it."""
-        if _zero_arg(node, 'kind') != 'class_definition':
+        if node.type != 'class_definition':
             return super()._extract_class_bases(node)
         return [self._get_node_text(base).strip()
                 for child in _children(node)
-                if _zero_arg(child, 'kind') == 'extends_statement'
+                if child.type == 'extends_statement'
                 for base in _children(child)
-                if _zero_arg(base, 'kind') in ('type', 'string')]
+                if base.type in ('type', 'string')]
 
     # ── Callee naming (BACK-915 slice 4) ──────────────────────────────────────
 
@@ -79,6 +78,6 @@ class GDScriptAnalyzer(TreeSitterAnalyzer):
             return site.qualified if site.member else None
         # An `attribute_call` outside an `attribute` node has no receiver: just its name.
         name_node = next(
-            (c for c in _children(call_node) if _zero_arg(c, 'kind') == 'identifier'), None
+            (c for c in _children(call_node) if c.type == 'identifier'), None
         )
         return self._get_node_text(name_node) if name_node is not None else None

@@ -14,7 +14,6 @@ import re
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Set, Tuple
 from ...core import node_children as _children
-from ...core.treesitter_compat import _zero_arg
 
 # Go modules' semantic-import-versioning convention: a major version >= 2
 # suffixes the import path (`k8s.io/klog/v2`), and the package's declared name
@@ -165,10 +164,10 @@ class GoExtractor(LanguageExtractor):
 
             # Handle selector expressions (pkg.Function -> track 'pkg')
             if (
-                _zero_arg(node, 'parent')
-                and _zero_arg(_zero_arg(node, 'parent'), 'kind') == 'selector_expression'
+                node.parent
+                and node.parent.type == 'selector_expression'
             ):
-                root = self._get_root_identifier(_zero_arg(node, 'parent'), analyzer)
+                root = self._get_root_identifier(node.parent, analyzer)
                 if root:
                     symbols.add(root)
 
@@ -180,8 +179,8 @@ class GoExtractor(LanguageExtractor):
         # only for a type is falsely reported unused (BACK-420).
         for qt in analyzer._find_nodes_by_type('qualified_type'):
             if (
-                _zero_arg(qt, 'child_count') > 0
-                and _zero_arg(qt.child(0), 'kind') == 'package_identifier'
+                qt.child_count > 0
+                and qt.child(0).type == 'package_identifier'
             ):
                 symbols.add(analyzer._get_node_text(qt.child(0)))
 
@@ -196,23 +195,23 @@ class GoExtractor(LanguageExtractor):
             . "fmt"                         # dot + interpreted_string_literal
             _ "database/sql/driver"         # blank_identifier + interpreted_string_literal
         """
-        line_number = _zero_arg(spec_node, 'start_position').row + 1
+        line_number = spec_node.start_point.row + 1
 
         # Extract components from AST
         package_path = None
         alias = None
 
         for child in _children(spec_node):
-            if _zero_arg(child, 'kind') == 'interpreted_string_literal':
+            if child.type == 'interpreted_string_literal':
                 # Extract package path (strip quotes)
                 package_path = analyzer._get_node_text(child).strip('"')
-            elif _zero_arg(child, 'kind') == 'package_identifier':
+            elif child.type == 'package_identifier':
                 # Aliased import: f "io"
                 alias = analyzer._get_node_text(child)
-            elif _zero_arg(child, 'kind') == 'dot':
+            elif child.type == 'dot':
                 # Dot import: . "strings"
                 alias = '.'
-            elif _zero_arg(child, 'kind') == 'blank_identifier':
+            elif child.type == 'blank_identifier':
                 # Blank import: _ "database/sql/driver"
                 alias = '_'
 
@@ -295,17 +294,17 @@ class GoExtractor(LanguageExtractor):
         - Variable declarations (left side of :=)
         - Import names
         """
-        if not _zero_arg(node, 'parent'):
+        if not node.parent:
             return True
 
         # Walk up to check if inside import
         current = node
         while current:
-            if _zero_arg(current, 'kind') in ('import_declaration', 'import_spec'):
+            if current.type in ('import_declaration', 'import_spec'):
                 return False
-            current = _zero_arg(current, 'parent')
+            current = current.parent
 
-        parent_type = _zero_arg(_zero_arg(node, 'parent'), 'kind')
+        parent_type = node.parent.type
 
         # Skip definition contexts
         if parent_type in ('function_declaration', 'method_declaration',
@@ -317,17 +316,17 @@ class GoExtractor(LanguageExtractor):
         # For short variable declarations (x := 5), check if left side
         if parent_type == 'short_var_declaration':
             # First child (or part of expression_list) is being declared
-            _p = _zero_arg(node, 'parent')
-            if (_p and _zero_arg(_p, 'child_count') > 0 and
-                    _zero_arg(_p.child(0), 'start_byte') == _zero_arg(node, 'start_byte')):
+            _p = node.parent
+            if (_p and _p.child_count > 0 and
+                    _p.child(0).start_byte == node.start_byte):
                 return False
 
         # For var declarations
         if parent_type == 'var_spec':
             # Name is first child
-            _p = _zero_arg(node, 'parent')
-            if (_p and _zero_arg(_p, 'child_count') > 0 and
-                    _zero_arg(_p.child(0), 'start_byte') == _zero_arg(node, 'start_byte')):
+            _p = node.parent
+            if (_p and _p.child_count > 0 and
+                    _p.child(0).start_byte == node.start_byte):
                 return False
 
         return True
@@ -341,14 +340,14 @@ class GoExtractor(LanguageExtractor):
         """
         # Walk up selector expression chain to find root
         current = selector_node
-        while current and _zero_arg(current, 'kind') == 'selector_expression':
+        while current and current.type == 'selector_expression':
             if _children(current):
                 current = current.child(0)  # Get operand (left side)
             else:
                 break
 
         # Should now be an identifier
-        if current and _zero_arg(current, 'kind') == 'identifier':
+        if current and current.type == 'identifier':
             return analyzer._get_node_text(current)
 
         return None

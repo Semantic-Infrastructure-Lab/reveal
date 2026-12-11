@@ -15,7 +15,6 @@ from reveal.reveal_types import CONTRACT_VERSION
 from ..reveal_types import StructureItem
 from ..core import node_children as _children
 from ..core.callees.elixir import DEF_KEYWORDS, calls_nothing
-from ..core.treesitter_compat import _zero_arg
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer, _one_line_signature
 from ..utils.results import ResultBuilder
@@ -78,7 +77,7 @@ class ElixirAnalyzer(TreeSitterAnalyzer):
             name = self._elixir_definition_name(node)
             if not name:
                 continue
-            key = (_zero_arg(node, 'start_position').row + 1, name)
+            key = (node.start_point.row + 1, name)
             if key in seen:
                 continue
             seen.add(key)
@@ -95,7 +94,7 @@ class ElixirAnalyzer(TreeSitterAnalyzer):
             name = self._elixir_definition_name(node)
             if not name:
                 continue
-            key = (_zero_arg(node, 'start_position').row + 1, name)
+            key = (node.start_point.row + 1, name)
             if key in seen:
                 continue
             seen.add(key)
@@ -134,21 +133,21 @@ class ElixirAnalyzer(TreeSitterAnalyzer):
     def _keyword_qualified_name(self, node) -> Optional[str]:
         """``App.Shop.total`` for a definition inside its ``defmodule``s, None for any other node.
         A definition inside ``quote`` or ``defimpl`` is not the enclosing module's: its bare name."""
-        if _zero_arg(node, 'kind') != 'call' \
+        if node.type != 'call' \
                 or self._elixir_call_keyword(node) not in _ELIXIR_DEF_KEYWORDS | _ELIXIR_MODULE_KEYWORDS:
             return None
         name = self._elixir_definition_name(node)
         if not name:
             return None
         modules: List[str] = []
-        parent = _zero_arg(node, 'parent')
+        parent = node.parent
         while parent is not None:
-            keyword = self._elixir_call_keyword(parent) if _zero_arg(parent, 'kind') == 'call' else None
+            keyword = self._elixir_call_keyword(parent) if parent.type == 'call' else None
             if keyword in ('quote', 'defimpl'):
                 return name
             if keyword in _ELIXIR_MODULE_KEYWORDS:
                 modules.insert(0, self._elixir_definition_name(parent) or '?')
-            parent = _zero_arg(parent, 'parent')
+            parent = parent.parent
         return '.'.join(modules + [name])
 
     def extract_element(self, element_type: str, name: str) -> Optional[Dict[str, Any]]:
@@ -165,13 +164,13 @@ class ElixirAnalyzer(TreeSitterAnalyzer):
             source = (
                 self._get_node_text(node) if end_node is node
                 else self._get_text_span(
-                    _zero_arg(node, 'start_byte'), _zero_arg(end_node, 'end_byte')
+                    node.start_byte, end_node.end_byte
                 )
             )
             return {
                 'name': name,
-                'line_start': _zero_arg(node, 'start_position').row + 1,
-                'line_end': _zero_arg(end_node, 'end_position').row + 1,
+                'line_start': node.start_point.row + 1,
+                'line_end': end_node.end_point.row + 1,
                 'source': source,
             }
         return super().extract_element(element_type, name)
@@ -181,19 +180,19 @@ class ElixirAnalyzer(TreeSitterAnalyzer):
         ``arguments``, never the body that follows it (``, do: expr`` / ``do ... end``)."""
         if self._elixir_call_keyword(node) not in _ELIXIR_DEF_KEYWORDS:
             return super()._get_signature(node)
-        args = next((c for c in _children(node) if _zero_arg(c, 'kind') == 'arguments'), None)
+        args = next((c for c in _children(node) if c.type == 'arguments'), None)
         target = next(iter(_children(args)), None) if args is not None else None
         if target is None:
             return ''
         guard = ''
-        if _zero_arg(target, 'kind') == 'binary_operator':
+        if target.type == 'binary_operator':
             parts = _children(target)
             if len(parts) >= 3 and self._get_node_text(parts[1]).strip() == 'when':
                 guard = ' when ' + self._get_node_text(parts[-1])
                 target = parts[0]
         params = ''
-        if _zero_arg(target, 'kind') == 'call':
-            call_args = next((c for c in _children(target) if _zero_arg(c, 'kind') == 'arguments'), None)
+        if target.type == 'call':
+            call_args = next((c for c in _children(target) if c.type == 'arguments'), None)
             params = self._get_node_text(call_args) if call_args is not None else ''
         return _one_line_signature(params + guard)
 
@@ -201,7 +200,7 @@ class ElixirAnalyzer(TreeSitterAnalyzer):
         """The leading macro name of a ``call`` node (``def``, ``defmodule``, …),
         or None if the call doesn't start with a bare identifier."""
         kids = _children(call_node)
-        if kids and _zero_arg(kids[0], 'kind') == 'identifier':
+        if kids and kids[0].type == 'identifier':
             return self._get_node_text(kids[0])
         return None
 
@@ -216,24 +215,24 @@ class ElixirAnalyzer(TreeSitterAnalyzer):
           * ``def f(x) when guard`` / ``defguard g(n) when …`` → a ``when``
             ``binary_operator`` whose left operand is one of the above.
         """
-        args = next((c for c in _children(call_node) if _zero_arg(c, 'kind') == 'arguments'), None)
+        args = next((c for c in _children(call_node) if c.type == 'arguments'), None)
         if args is None:
             return None
         target = next(iter(_children(args)), None)
         if target is None:
             return None
         # Unwrap a `head when guard` clause to its left (the head).
-        if _zero_arg(target, 'kind') == 'binary_operator':
+        if target.type == 'binary_operator':
             left = next(iter(_children(target)), None)
             if left is not None:
                 target = left
-        if _zero_arg(target, 'kind') == 'alias':          # module name (Foo.Bar)
+        if target.type == 'alias':          # module name (Foo.Bar)
             return self._get_node_text(target)
-        if _zero_arg(target, 'kind') == 'identifier':     # zero-arg def
+        if target.type == 'identifier':     # zero-arg def
             return self._get_node_text(target)
-        if _zero_arg(target, 'kind') == 'call':           # name(args...)
+        if target.type == 'call':           # name(args...)
             head = next(
-                (c for c in _children(target) if _zero_arg(c, 'kind') == 'identifier'), None
+                (c for c in _children(target) if c.type == 'identifier'), None
             )
             if head is not None:
                 return self._get_node_text(head)

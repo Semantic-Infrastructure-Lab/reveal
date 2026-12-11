@@ -14,7 +14,6 @@ from unittest import mock
 import pytest
 
 from reveal.analyzers.python import PythonAnalyzer
-from reveal.core.treesitter_compat import _zero_arg, zero_arg_getter
 
 # BACK-1149: component-layer test -- single module in isolation, no subprocess/CLI/MCP/network
 pytestmark = pytest.mark.component
@@ -64,7 +63,7 @@ def _old_code_line_count(analyzer, body_node, line_start, line_end):
         if 'comment' not in kind:
             continue
         for comment_node in nodes:
-            row = _zero_arg(comment_node, 'start_position').row
+            row = comment_node.start_point.row
             if lo <= row <= hi:
                 analyzer._mark_non_code_rows(comment_node, non_code_rows)
     docstring = analyzer._leading_docstring_node(body_node)
@@ -102,22 +101,6 @@ def test_function_entries_carry_the_same_complexity_depth_calls(tmp_path):
     assert (items['f']['complexity'], items['f']['depth'], items['f']['code_line_count']) == (2, 1, 7)
     assert (items['inner']['complexity'], items['inner']['depth'], items['inner']['code_line_count']) == (1, 0, 2)
     assert items['g']['calls'] == ['f']
-
-
-def test_zero_arg_getter_equals_zero_arg_on_real_nodes(tmp_path):
-    analyzer = _analyzer(tmp_path)
-    nodes = analyzer._find_nodes_by_type('function_definition')
-    assert nodes
-    for name in ('kind', 'start_byte', 'child_count'):
-        getter = zero_arg_getter(type(nodes[0]), name)
-        for node in nodes:
-            assert getter(node) == _zero_arg(node, name)
-
-
-def test_zero_arg_getter_falls_back_per_call_for_unclassifiable_classes():
-    fake = mock.Mock()
-    fake.kind = 'identifier'
-    assert zero_arg_getter(type(fake), 'kind')(fake) == _zero_arg(fake, 'kind') == 'identifier'
 
 
 def test_find_uncalled_collects_structures_once_back1868(tmp_path):

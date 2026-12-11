@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from ...core import node_children as _children
-from ...core.treesitter_compat import _zero_arg
 from ...core import node_prev_sibling as _prev_sibling
 from .node_taxonomy import (  # noqa: F401 — re-exported for nav.py/back-compat
     SCOPE_NODES,
@@ -31,9 +30,9 @@ from reveal.utils.lines import split_lines
 
 def _between(node: Any, first: Any, stop: Any, get_text: Callable) -> str:
     """Source of ``node`` from ``first``'s start up to ``stop``'s start (both descendants)."""
-    base = _zero_arg(node, 'start_byte')
+    base = node.start_byte
     source: bytes = str(get_text(node)).encode('utf-8')
-    return source[_zero_arg(first, 'start_byte') - base:_zero_arg(stop, 'start_byte') - base].decode('utf-8')
+    return source[first.start_byte - base:stop.start_byte - base].decode('utf-8')
 
 
 def _node_label(node: Any, get_text: Callable, keyword: Optional[str] = None) -> str:
@@ -43,7 +42,7 @@ def _node_label(node: Any, get_text: Callable, keyword: Optional[str] = None) ->
     doesn't name their role (Ruby block-iterator calls — see _make_item).
     """
     if keyword is None:
-        keyword = scope_label(node, _zero_arg(node, 'kind'))
+        keyword = scope_label(node, node.type)
     catch = zig_catch_parts(node)
     # A Zig catch reads from its header up to the handler (`catch |err|`): the legacy
     # header node holds the payload, the 1.25 grammar's payload is the header's sibling.
@@ -70,10 +69,10 @@ def _end_line(node: Any, get_text: Callable) -> int:
     next line and the same source gives a different span per pack. Trimming that whitespace
     makes the record identical on every supported pack.
     """
-    row: int = _zero_arg(node, 'end_position').row
+    row: int = node.end_point.row
     text = get_text(node)
     trailing = text[len(text.rstrip()):]
-    start_row: int = _zero_arg(node, 'start_position').row
+    start_row: int = node.start_point.row
     if text.strip() and '\n' in trailing:
         row = max(start_row, row - trailing.count('\n'))
     return int(row) + 1
@@ -89,15 +88,15 @@ def _make_item(
     # keyword override: for nodes whose kind alone does not name their role --
     # a Ruby block-iterator `call` (the caller derives FOR/LOOP from the method
     # name) or a Kotlin/Swift jump wrapper (exit_label names it by its keyword).
-    node_kind = _zero_arg(node, 'kind')
+    node_kind = node.type
     resolved = keyword or scope_label(node, node_kind)
     catch = zig_catch_parts(node)
     start_node = catch[0] if catch is not None else node
     return {
-        'type': _zero_arg(node, 'kind'),
+        'type': node.type,
         'keyword': resolved,
         'label': _node_label(node, get_text, keyword=resolved),
-        'line_start': _zero_arg(start_node, 'start_position').row + 1,
+        'line_start': start_node.start_point.row + 1,
         'line_end': _end_line(node, get_text),
         'depth': depth,
         'is_exit': is_exit,
@@ -118,10 +117,10 @@ def _block_loop_keyword(node: Any, get_text: Callable) -> Optional[str]:
     callsites of the same method names (`Model.find(id)`) carry no block so
     never match — see the taxonomy comment on RUBY_ITERATOR_METHODS.
     """
-    if _zero_arg(node, 'kind') != 'call':
+    if node.type != 'call':
         return None
     block = node.child_by_field_name('block')
-    if block is None or _zero_arg(block, 'kind') not in RUBY_BLOCK_NODES:
+    if block is None or block.type not in RUBY_BLOCK_NODES:
         return None
     method = node.child_by_field_name('method')
     if method is None:
@@ -148,8 +147,8 @@ class OutlineDepth:
 
     def record(self, node: Any, start_node: Any = None) -> None:
         start = node if start_node is None else start_node
-        self.pruned_spans.append((_zero_arg(start, 'start_position').row + 1,
-                                  _zero_arg(node, 'end_position').row + 1))
+        self.pruned_spans.append((start.start_point.row + 1,
+                                  node.end_point.row + 1))
 
     def overlaps(self, from_line: int, to_line: int) -> bool:
         return any(start <= to_line and end >= from_line for start, end in self.pruned_spans)
@@ -197,7 +196,7 @@ def _collect_scope_interior(
 
 
 def _outline_role(node: Any, get_text: Callable) -> Tuple[Optional[str], Optional[str]]:
-    kind = _zero_arg(node, 'kind')
+    kind = node.type
     if kind in ALTERNATIVE_NODES:
         return 'alternative', None
     if kind in FUNCTION_TYPES or opens_scope(node, kind):
@@ -213,7 +212,7 @@ def _collect_outline_child(
     node: Any, depth: int, alternative_depth: int, items: List[Dict[str, Any]],
     get_text: Callable, max_depth: int, depth_evidence: Optional[OutlineDepth],
 ) -> None:
-    if not _zero_arg(node, 'is_named'):
+    if not node.is_named:
         return
     if _collect_zig_catch(node, depth, items, get_text, max_depth, depth_evidence):
         return
@@ -245,7 +244,7 @@ def _collect_zig_catch(
         return False
     header, handler = catch
     for child in _children(node):
-        if _zero_arg(child, 'end_byte') <= _zero_arg(header, 'start_byte'):
+        if child.end_byte <= header.start_byte:
             _collect_outline(child, depth, items, get_text, max_depth, depth_evidence)
     if depth > max_depth:
         if depth_evidence is not None:
@@ -301,11 +300,11 @@ def _dart_signature_for_body(body_node: Any) -> Any:
     prev = _prev_sibling(body_node)
     if prev is None:
         return None
-    if _zero_arg(prev, 'kind') == 'function_signature':
+    if prev.type == 'function_signature':
         return prev
-    if _zero_arg(prev, 'kind') == 'method_signature':
+    if prev.type == 'method_signature':
         for child in _children(prev):
-            if _zero_arg(child, 'kind') == 'function_signature':
+            if child.type == 'function_signature':
                 return child
     return None
 
@@ -319,8 +318,8 @@ def _find_ancestors(
     unit_start: Optional[Callable[[Any], Optional[int]]] = None,
 ) -> None:
     """Recursively find scope nodes that contain line_no."""
-    start = _zero_arg(node, 'start_position').row + 1
-    end = _zero_arg(node, 'end_position').row + 1
+    start = node.start_point.row + 1
+    end = node.end_point.row + 1
     if not (start <= line_no <= end):
         return
 
@@ -328,40 +327,40 @@ def _find_ancestors(
     # lines, but it isn't itself a DEF node — the name lives in a disjoint
     # sibling signature. Synthesize the DEF entry from that signature, spanning
     # signature-start → body-end, before descending into the body's scopes.
-    if _zero_arg(node, 'kind') == 'function_body':
+    if node.type == 'function_body':
         sig = _dart_signature_for_body(node)
         # Only synthesize when the line is purely inside the body. If it falls
         # on the signature itself, the normal DEF_NODES walk already visits
         # function_signature (a sibling subtree) and adds the DEF — synthesizing
         # too would double it.
         if sig is not None and not (
-            _zero_arg(sig, 'start_position').row + 1
+            sig.start_point.row + 1
             <= line_no
-            <= _zero_arg(sig, 'end_position').row + 1
+            <= sig.end_point.row + 1
         ):
             chain.append({
                 'type': 'function_signature',
                 'keyword': KEYWORD_LABEL.get('function_signature', 'DEF'),
                 'label': _node_label(sig, get_text),
-                'line_start': _entry_start(sig, _zero_arg(sig, 'start_position').row + 1, unit_start),
+                'line_start': _entry_start(sig, sig.start_point.row + 1, unit_start),
                 'line_end': end,
                 'depth': depth,
                 'condition': None,
             })
             depth += 1
 
-    node_kind = _zero_arg(node, 'kind')
+    node_kind = node.type
     catch = zig_catch_parts(node)
-    catch_start = _zero_arg(catch[0], 'start_position').row + 1 if catch is not None else start
-    if (_zero_arg(node, 'is_named') and catch_start <= line_no and
+    catch_start = catch[0].start_point.row + 1 if catch is not None else start
+    if (node.is_named and catch_start <= line_no and
             (opens_scope(node, node_kind) or node_kind in FUNCTION_TYPES)):
         condition = None
-        if _zero_arg(node, 'kind') in GATE_NODES:
+        if node.type in GATE_NODES:
             from .nav_exits import _get_condition  # noqa: PLC0415 — avoid import-time cost for non-JSON callers
             cond = _get_condition(node, get_text)
             condition = cond['text'] if cond else None
         chain.append({
-            'type': _zero_arg(node, 'kind'),
+            'type': node.type,
             'keyword': scope_label(node, node_kind),
             'label': _node_label(node, get_text),
             'line_start': _entry_start(node, catch_start, unit_start),

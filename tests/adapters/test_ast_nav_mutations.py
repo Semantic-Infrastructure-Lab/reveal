@@ -26,7 +26,7 @@ import unittest
 import tree_sitter_language_pack as ts
 
 import pytest
-from reveal.core.treesitter_compat import _zero_arg, ts_parse, tree_root
+from reveal.core.treesitter_compat import ts_parse, tree_root
 
 # BACK-1149: component-layer test -- single adapter/module in isolation, no subprocess/CLI/MCP
 pytestmark = pytest.mark.component
@@ -45,7 +45,7 @@ def _parse_python(code: str):
     root = tree_root(tree)
 
     def get_text(node):
-        return content_bytes[_zero_arg(node, 'start_byte') : _zero_arg(node, 'end_byte')].decode(
+        return content_bytes[node.start_byte : node.end_byte].decode(
             'utf-8'
         )
 
@@ -54,14 +54,14 @@ def _parse_python(code: str):
 
 def _find_func(root, get_text, name: str):
     """Find a function_definition node by name."""
-    stack = [root.child(i) for i in range(_zero_arg(root, 'child_count'))]
+    stack = [root.child(i) for i in range(root.child_count)]
     while stack:
         node = stack.pop()
-        if _zero_arg(node, 'kind') == 'function_definition':
-            for child in [node.child(i) for i in range(_zero_arg(node, 'child_count'))]:
-                if _zero_arg(child, 'kind') == 'identifier' and get_text(child) == name:
+        if node.type == 'function_definition':
+            for child in [node.child(i) for i in range(node.child_count)]:
+                if child.type == 'identifier' and get_text(child) == name:
                     return node
-        stack.extend(reversed([node.child(i) for i in range(_zero_arg(node, 'child_count'))]))
+        stack.extend(reversed([node.child(i) for i in range(node.child_count)]))
     return None
 
 

@@ -21,7 +21,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
-from ...core import get_tree, iter_tree, node_children, _zero_arg
+from ...core import get_tree, iter_tree, node_children
 from ...conventions import family_for_path
 from ...registry import language_for_extension
 
@@ -50,17 +50,17 @@ def _is_name_leaf(kind: str) -> bool:
 
 def _same_node(a, b) -> bool:
     return (a is not None and b is not None
-            and _zero_arg(a, 'start_byte') == _zero_arg(b, 'start_byte')
-            and _zero_arg(a, 'end_byte') == _zero_arg(b, 'end_byte'))
+            and a.start_byte == b.start_byte
+            and a.end_byte == b.end_byte)
 
 
 def _is_c_declarator_name(node) -> bool:
     """The name a C/C++ function declarator declares -- a definition or a
     prototype (`void run();` in a header), never a use."""
-    child, parent = node, _zero_arg(node, 'parent')
-    while parent is not None and _zero_arg(parent, 'kind') in _C_NAME_WRAPPERS:
-        child, parent = parent, _zero_arg(parent, 'parent')
-    return (parent is not None and _zero_arg(parent, 'kind') == 'function_declarator'
+    child, parent = node, node.parent
+    while parent is not None and parent.type in _C_NAME_WRAPPERS:
+        child, parent = parent, parent.parent
+    return (parent is not None and parent.type == 'function_declarator'
             and _same_node(parent.child_by_field_name('declarator'), child))
 
 
@@ -85,10 +85,10 @@ def _binding_kind(node):
     """How the node binds its name: 'function' for a variable bound to a
     function literal (`const f = () => {}`), 'member' for a parameter, field or
     property, 'variable' for any other variable, None when it is a use."""
-    parent = _zero_arg(node, 'parent')
+    parent = node.parent
     if parent is None:
         return None
-    parent_kind = _zero_arg(parent, 'kind')
+    parent_kind = parent.type
     if parent_kind.endswith('_pattern') and parent_kind != 'type_pattern':
         return 'variable'
     if not _BINDING_PARENT.search(parent_kind):
@@ -98,16 +98,16 @@ def _binding_kind(node):
     if _MEMBER_BINDING.search(parent_kind):
         return 'member'
     value = parent.child_by_field_name('value')
-    return 'function' if value is not None and _FUNCTION_VALUE.search(_zero_arg(value, 'kind')) else 'variable'
+    return 'function' if value is not None and _FUNCTION_VALUE.search(value.type) else 'variable'
 
 
 def _is_function_field(node) -> bool:
     """A JS-family class field whose value is a function literal (`public f = () => {}`), BACK-2180."""
-    parent = _zero_arg(node, 'parent')
-    if parent is None or _zero_arg(parent, 'kind') not in ('public_field_definition', 'field_definition'):
+    parent = node.parent
+    if parent is None or parent.type not in ('public_field_definition', 'field_definition'):
         return False
     value = parent.child_by_field_name('value')
-    return value is not None and bool(_FUNCTION_VALUE.search(_zero_arg(value, 'kind')))
+    return value is not None and bool(_FUNCTION_VALUE.search(value.type))
 
 
 def _name_binding(node, kind: str, family: str, name: str, defined_here: Dict[str, int]):
@@ -148,14 +148,14 @@ def _count_occurrences(file_path: str, family: str, names: Set[str], defined_her
     content = text.encode('utf-8')
     counts: Dict[str, int] = {}
     bound: Set[str] = set()   # names this file declares as a variable/parameter/field
-    for node in iter_tree(_zero_arg(tree, 'root_node')):
-        if _zero_arg(node, 'child_count'):
+    for node in iter_tree(tree.root_node):
+        if node.child_count:
             continue
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         if not (_is_name_leaf(kind) or kind == 'simple_symbol'
                 or (kind == 'string_content' and family in _STRING_CALLBACK_FAMILIES)):
             continue
-        name = content[_zero_arg(node, 'start_byte'):_zero_arg(node, 'end_byte')].decode(
+        name = content[node.start_byte:node.end_byte].decode(
             'utf-8', errors='replace').lstrip(':')
         if name not in present:
             continue
@@ -184,13 +184,13 @@ def _count_occurrences(file_path: str, family: str, names: Set[str], defined_her
 def _is_exported(node) -> bool:
     """`export function f` / `export const f = ...` / `export default function f`:
     the export is a use, as `function f; export { f }` already is."""
-    parent = _zero_arg(node, 'parent')
+    parent = node.parent
     for _ in range(3):
         if parent is None:
             return False
-        if _zero_arg(parent, 'kind') == 'export_statement':
+        if parent.type == 'export_statement':
             return True
-        parent = _zero_arg(parent, 'parent')
+        parent = parent.parent
     return False
 
 
@@ -259,10 +259,10 @@ def _tree_of(text: str, language: str):
 
 def _string_text(node, content: bytes) -> Optional[str]:
     """The text of a PHP string with no interpolation, else None."""
-    parts = [c for c in node_children(node) if _zero_arg(c, 'kind') not in ('"', "'")]
-    if any(_zero_arg(c, 'kind') != 'string_content' for c in parts) or len(parts) > 1:
+    parts = [c for c in node_children(node) if c.type not in ('"', "'")]
+    if any(c.type != 'string_content' for c in parts) or len(parts) > 1:
         return None
-    return b''.join(content[_zero_arg(c, 'start_byte'):_zero_arg(c, 'end_byte')] for c in parts).decode(
+    return b''.join(content[c.start_byte:c.end_byte] for c in parts).decode(
         'utf-8', errors='replace')
 
 
@@ -275,17 +275,17 @@ def _php_prefix_and_literals(text: str) -> Tuple[Set[str], Set[str]]:
     content = text.encode('utf-8')
     prefixes: Set[str] = set()
     literals: Set[str] = set()
-    for node in iter_tree(_zero_arg(tree, 'root_node')):
-        kind = _zero_arg(node, 'kind')
+    for node in iter_tree(tree.root_node):
+        kind = node.type
         if kind in _PHP_STRING_KINDS:
             literal = _string_text(node, content)
             if literal is not None:
                 literals.add(re.sub(r'\W', '_', literal))
         elif kind == 'binary_expression':
             parts = node_children(node)
-            if len(parts) == 3 and _zero_arg(parts[1], 'kind') == '.' \
-                    and _zero_arg(parts[0], 'kind') in _PHP_STRING_KINDS \
-                    and _zero_arg(parts[2], 'kind') not in _PHP_STRING_KINDS:
+            if len(parts) == 3 and parts[1].type == '.' \
+                    and parts[0].type in _PHP_STRING_KINDS \
+                    and parts[2].type not in _PHP_STRING_KINDS:
                 prefix = _string_text(parts[0], content)
                 if prefix and prefix.endswith('_') and len(prefix) >= _MIN_COMPUTED_PREFIX:
                     prefixes.add(prefix)
@@ -321,10 +321,10 @@ def _is_binding_name(analyzer, function_node) -> bool:
     callback to an ordinary call computes a value and owns nothing, so its JSX belongs to
     the scope above. Only the component wrappers (memo, forwardRef) pass their function's name on.
     """
-    arguments = _zero_arg(function_node, 'parent')
-    if arguments is None or _zero_arg(arguments, 'kind') != 'arguments':
+    arguments = function_node.parent
+    if arguments is None or arguments.type != 'arguments':
         return True
-    call = _zero_arg(arguments, 'parent')
+    call = arguments.parent
     callee = call.child_by_field_name('function') if call is not None else None
     return callee is not None and bool(_COMPONENT_WRAPPER.fullmatch(analyzer._get_node_text(callee)))
 
@@ -332,28 +332,28 @@ def _is_binding_name(analyzer, function_node) -> bool:
 def _jsx_owner(analyzer, node, by_name, value_names, elements):
     """(owner element or None, line of the innermost deferred scope or None) for one JSX use."""
     from ...core.nav_calls import is_deferred_scope
-    parent = _zero_arg(node, 'parent')
+    parent = node.parent
     deferred_line = None
     while parent is not None:
-        kind = _zero_arg(parent, 'kind')
+        kind = parent.type
         if kind in ('class_declaration', 'class', 'abstract_class_declaration'):
             # Class field initializers retain their source owner; they are not module callers.
             return {'name': analyzer._get_node_name(parent) or '<class>',
-                    'line': _zero_arg(parent, 'start_position').row + 1}, deferred_line
+                    'line': parent.start_point.row + 1}, deferred_line
         if is_deferred_scope(parent):
-            name = value_names.get((_zero_arg(parent, 'start_byte'), _zero_arg(parent, 'end_byte'))) \
+            name = value_names.get((parent.start_byte, parent.end_byte)) \
                 if _is_binding_name(analyzer, parent) else None
             name = name or analyzer._get_node_name(parent)
-            line = _zero_arg(parent, 'start_position').row + 1
+            line = parent.start_point.row + 1
             deferred_line = deferred_line or line
             matches = [e for e in by_name.get(name, []) if e['line'] <= line < e['line'] + max(e['line_count'], 1)]
             if matches:
                 return min(matches, key=lambda e: e['line_count']), deferred_line
-        parent = _zero_arg(parent, 'parent')
+        parent = parent.parent
     if deferred_line:
         # BACK-1829: an unnamed callback (test blocks, hooks) has no name to match, so use the
         # rule call sites use: the smallest containing element by line range.
-        return _smallest_containing(elements, _zero_arg(node, 'start_position').row + 1), deferred_line
+        return _smallest_containing(elements, node.start_point.row + 1), deferred_line
     return None, deferred_line
 
 
@@ -364,7 +364,7 @@ def _owner_tables(analyzer, elements):
         if element.get('category') in ('functions', 'methods'):
             by_name.setdefault(element['name'], []).append(element)
     values = analyzer._iter_function_values() if hasattr(analyzer, '_iter_function_values') else ()
-    value_names = {(_zero_arg(node, 'start_byte'), _zero_arg(node, 'end_byte')): name for name, node in values}
+    value_names = {(node.start_byte, node.end_byte): name for name, node in values}
     return by_name, value_names
 
 
@@ -381,7 +381,7 @@ def jsx_component_references(analyzer, elements):
         return []
     by_name, value_names = _owner_tables(analyzer, elements)
     references = []
-    for node in iter_tree(_zero_arg(tree, 'root_node')):
+    for node in iter_tree(tree.root_node):
         reference = jsx_reference_hit(node, analyzer._get_node_text)
         if reference is None:
             continue
@@ -417,12 +417,12 @@ def reflected_annotation_types(file_paths, *,
 def _reflected_class_names(call, name: Callable) -> Set[str]:
     """`X` of `recv.isAnnotationPresent(X.class)`, else nothing."""
     parts = node_children(call)
-    callee = [c for c in parts if _zero_arg(c, 'kind') == 'identifier']
-    args = [c for c in parts if _zero_arg(c, 'kind') == 'argument_list']
+    callee = [c for c in parts if c.type == 'identifier']
+    args = [c for c in parts if c.type == 'argument_list']
     if not (callee and args and name(callee[-1]) in _JAVA_ANNOTATION_READS):
         return set()
-    literals = [c for c in node_children(args[0]) if _zero_arg(c, 'kind') == 'class_literal']
-    return {name(t) for lit in literals for t in node_children(lit) if _zero_arg(t, 'kind') == 'type_identifier'}
+    literals = [c for c in node_children(args[0]) if c.type == 'class_literal']
+    return {name(t) for lit in literals for t in node_children(lit) if t.type == 'type_identifier'}
 
 
 def _java_annotation_facts(text: str) -> Tuple[Set[str], Set[str]]:
@@ -432,13 +432,13 @@ def _java_annotation_facts(text: str) -> Tuple[Set[str], Set[str]]:
     if tree is None:
         return set(), set()
     content = text.encode('utf-8')
-    name = lambda n: content[_zero_arg(n, 'start_byte'):_zero_arg(n, 'end_byte')].decode('utf-8', errors='replace')
+    name = lambda n: content[n.start_byte:n.end_byte].decode('utf-8', errors='replace')
     declared: Set[str] = set()
     read: Set[str] = set()
-    for node in iter_tree(_zero_arg(tree, 'root_node')):
-        kind = _zero_arg(node, 'kind')
+    for node in iter_tree(tree.root_node):
+        kind = node.type
         if kind == 'annotation_type_declaration':
-            declared.update(name(c) for c in node_children(node) if _zero_arg(c, 'kind') == 'identifier')
+            declared.update(name(c) for c in node_children(node) if c.type == 'identifier')
         elif kind == 'method_invocation':
             read.update(_reflected_class_names(node, name))
     return declared, read

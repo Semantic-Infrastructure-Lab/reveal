@@ -17,7 +17,6 @@ from .surface_rules import RuleScan
 
 from reveal.core import node_children as _children
 from reveal.core import tree_root
-from reveal.core.treesitter_compat import _zero_arg
 
 # ASP.NET Core verb attributes -> HTTP method. Each may carry its own route
 # template; several on one action are several routes (or one route answering
@@ -58,7 +57,7 @@ def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, Lis
     stack: List[Tuple[Any, _Controller]] = [(tree_root(tree), (None, None, []))]
     while stack:
         node, controller = stack.pop()
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         if kind in rule_kinds:
             visit(node, kind)
 
@@ -82,7 +81,7 @@ def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, Lis
 def _attribute_name(attribute_node: Any, content_bytes: bytes) -> Optional[str]:
     """`HttpGet` for [HttpGet], [HttpGetAttribute] and [Microsoft.AspNetCore.Mvc.HttpGet]."""
     for ch in _children(attribute_node):
-        if _zero_arg(ch, 'kind') in ('identifier', 'qualified_name'):
+        if ch.type in ('identifier', 'qualified_name'):
             name = _get_text(ch, content_bytes).rsplit('.', 1)[-1]
             return name[:-len('Attribute')] if name.endswith('Attribute') and name != 'Attribute' else name
     return None
@@ -94,13 +93,13 @@ def _attribute_args(attribute_node: Any, content_bytes: bytes) -> Tuple[List[str
     positional: List[str] = []
     named: Dict[str, str] = {}
     for ch in _children(attribute_node):
-        if _zero_arg(ch, 'kind') != 'attribute_argument_list':
+        if ch.type != 'attribute_argument_list':
             continue
         for arg in _children(ch):
-            if _zero_arg(arg, 'kind') != 'attribute_argument':
+            if arg.type != 'attribute_argument':
                 continue
             kids = _children(arg)
-            is_named = any(_zero_arg(k, 'kind') == '=' for k in kids)
+            is_named = any(k.type == '=' for k in kids)
             value = _argument_value(kids[-1], content_bytes) if kids else '?'
             if is_named:
                 named[_get_text(kids[0], content_bytes)] = value
@@ -110,7 +109,7 @@ def _attribute_args(attribute_node: Any, content_bytes: bytes) -> Tuple[List[str
 
 
 def _argument_value(node: Any, content_bytes: bytes) -> str:
-    kind = _zero_arg(node, 'kind')
+    kind = node.type
     if kind == 'string_literal':
         return _string_literal_text(node, content_bytes)
     if kind == 'verbatim_string_literal':
@@ -120,16 +119,16 @@ def _argument_value(node: Any, content_bytes: bytes) -> str:
 
 def _class_name(class_node: Any, content_bytes: bytes) -> Optional[str]:
     for ch in _children(class_node):
-        if _zero_arg(ch, 'kind') == 'identifier':
+        if ch.type == 'identifier':
             return _get_text(ch, content_bytes)
     return None
 
 
 def _base_type_names(class_node: Any, content_bytes: bytes) -> List[str]:
     for ch in _children(class_node):
-        if _zero_arg(ch, 'kind') == 'base_list':
+        if ch.type == 'base_list':
             return [type_simple_name(_get_text(b, content_bytes)) for b in _children(ch)
-                    if _zero_arg(b, 'kind') in ('identifier', 'generic_name', 'qualified_name')]
+                    if b.type in ('identifier', 'generic_name', 'qualified_name')]
     return []
 
 
@@ -147,7 +146,7 @@ def _class_route_prefixes(class_node: Any, content_bytes: bytes) -> Optional[Lis
 
 def _string_literal_text(node: Any, content_bytes: bytes) -> str:
     for ch in _children(node):
-        if _zero_arg(ch, 'kind') == 'string_literal_content':
+        if ch.type == 'string_literal_content':
             return _get_text(ch, content_bytes)
     return _get_text(node, content_bytes).strip('"')
 
@@ -155,8 +154,8 @@ def _string_literal_text(node: Any, content_bytes: bytes) -> str:
 def _find_method_attributes(method_node: Any) -> List[Any]:
     attrs: List[Any] = []
     for ch in _children(method_node):
-        if _zero_arg(ch, 'kind') == 'attribute_list':
-            attrs.extend(a for a in _children(ch) if _zero_arg(a, 'kind') == 'attribute')
+        if ch.type == 'attribute_list':
+            attrs.extend(a for a in _children(ch) if a.type == 'attribute')
     return attrs
 
 
@@ -181,15 +180,15 @@ def _method_name(method_node: Any, content_bytes: bytes) -> Optional[str]:
     # identifier as a non-direct child, so it never interferes.
     name = None
     for ch in _children(method_node):
-        if _zero_arg(ch, 'kind') == 'identifier':
+        if ch.type == 'identifier':
             name = _get_text(ch, content_bytes)
     return name
 
 
 def _is_static_modifier_present(method_node: Any) -> bool:
     for ch in _children(method_node):
-        if _zero_arg(ch, 'kind') == 'modifier' and any(
-            _zero_arg(m, 'kind') == 'static' for m in _children(ch)
+        if ch.type == 'modifier' and any(
+            m.type == 'static' for m in _children(ch)
         ):
             return True
     return False

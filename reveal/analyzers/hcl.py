@@ -3,7 +3,6 @@ from typing import Dict, List, Any, Optional, Tuple
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 from ..core import node_children as _children
-from ..core.treesitter_compat import _zero_arg
 from ..utils.results import ResultBuilder
 from reveal.reveal_types import CONTRACT_VERSION
 
@@ -60,8 +59,8 @@ class HCLAnalyzer(TreeSitterAnalyzer):
             attributes = self._extract_block_attributes(block_node)
 
             block_info = {
-                'line': _zero_arg(block_node, 'start_position').row + 1,
-                'line_end': _zero_arg(block_node, 'end_position').row + 1,
+                'line': block_node.start_point.row + 1,
+                'line_end': block_node.end_point.row + 1,
                 'name': name,
             }
 
@@ -85,9 +84,9 @@ class HCLAnalyzer(TreeSitterAnalyzer):
         labels = []
 
         for i, child in enumerate(_children(block_node)):
-            if _zero_arg(child, 'kind') == 'identifier' and i == 0:
+            if child.type == 'identifier' and i == 0:
                 block_identifier = self._get_node_text(child)
-            elif _zero_arg(child, 'kind') == 'string_lit':
+            elif child.type == 'string_lit':
                 # Remove quotes from string literals
                 label_text = self._get_node_text(child)
                 if label_text.startswith('"') and label_text.endswith('"'):
@@ -150,13 +149,13 @@ class HCLAnalyzer(TreeSitterAnalyzer):
         key = None
         value = None
         for attr_child in _children(attr_node):
-            if _zero_arg(attr_child, 'kind') == 'identifier' and key is None:
+            if attr_child.type == 'identifier' and key is None:
                 key = self._get_node_text(attr_child)
-            elif _zero_arg(attr_child, 'kind') in ['string_lit', 'number_lit', 'bool_lit']:
+            elif attr_child.type in ['string_lit', 'number_lit', 'bool_lit']:
                 value = self._get_node_text(attr_child)
                 if value and value.startswith('"') and value.endswith('"'):
                     value = value[1:-1]
-            elif _zero_arg(attr_child, 'kind') == 'expression':
+            elif attr_child.type == 'expression':
                 value = self._get_node_text(attr_child)
         return key, value
 
@@ -164,7 +163,7 @@ class HCLAnalyzer(TreeSitterAnalyzer):
         """Extract key-value attributes from a body node."""
         attributes = {}
         for child in _children(body_node):
-            if _zero_arg(child, 'kind') != 'attribute':
+            if child.type != 'attribute':
                 continue
             key, value = self._parse_attribute_node(child)
             if key:
@@ -174,6 +173,6 @@ class HCLAnalyzer(TreeSitterAnalyzer):
     def _extract_block_attributes(self, block_node) -> Dict[str, str]:
         """Extract key-value attributes from a block's body."""
         for child in _children(block_node):
-            if _zero_arg(child, 'kind') == 'body':
+            if child.type == 'body':
                 return self._extract_body_attributes(child)
         return {}

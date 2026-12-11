@@ -23,7 +23,7 @@ import ast
 import re
 from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple
 
-from ...core import node_children, _zero_arg
+from ...core import node_children
 
 # Debug-level or verbose logging is invisible in a normal run (BACK-983).
 _LOG_LEVEL = frozenset({
@@ -216,7 +216,7 @@ def _ts_role(node, name: Optional[str], receiver: Optional[str]) -> str:
 
 
 def _kind(node) -> str:
-    kind: str = _zero_arg(node, 'kind')
+    kind: str = node.type
     return kind
 
 

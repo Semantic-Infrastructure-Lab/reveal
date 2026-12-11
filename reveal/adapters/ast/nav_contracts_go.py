@@ -35,7 +35,6 @@ from .nav_surface_common import _get_text, _get_line, scan_file_with_grammar
 
 from reveal.core import node_children as _children
 from reveal.core import tree_root
-from reveal.core.treesitter_compat import _zero_arg
 
 _EMPTY_KEYS = ('interfaces', 'structs', 'methods')
 
@@ -62,7 +61,7 @@ def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, Lis
     stack = [tree_root(tree)]
     while stack:
         node = stack.pop()
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         if kind == 'type_spec':
             _process_type_spec(node, file_path, content_bytes, result)
         elif kind == 'method_declaration':
@@ -75,7 +74,7 @@ def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, Lis
 
 def _type_spec_name(node: Any, content_bytes: bytes):
     for ch in _children(node):
-        if _zero_arg(ch, 'kind') == 'type_identifier':
+        if ch.type == 'type_identifier':
             return _get_text(ch, content_bytes)
     return None
 
@@ -85,11 +84,11 @@ def _process_type_spec(node: Any, file_path: str, content_bytes: bytes,
     name = _type_spec_name(node, content_bytes)
     if name is None:
         return
-    body = next((c for c in _children(node) if _zero_arg(c, 'kind') in ('interface_type', 'struct_type')), None)
+    body = next((c for c in _children(node) if c.type in ('interface_type', 'struct_type')), None)
     if body is None:
         return
     line = _get_line(node)
-    if _zero_arg(body, 'kind') == 'struct_type':
+    if body.type == 'struct_type':
         result['structs'].append({'name': name, 'file': file_path, 'line': line})
         return
     # interface_type: method_elem children are methods; bare type_identifier
@@ -97,11 +96,11 @@ def _process_type_spec(node: Any, file_path: str, content_bytes: bytes,
     methods: List[Dict[str, Any]] = []
     embeds: List[str] = []
     for ch in _children(body):
-        if _zero_arg(ch, 'kind') == 'method_elem':
+        if ch.type == 'method_elem':
             sig = _method_elem_signature(ch, content_bytes)
             if sig is not None:
                 methods.append(sig)
-        elif _zero_arg(ch, 'kind') == 'type_identifier':
+        elif ch.type == 'type_identifier':
             embeds.append(_get_text(ch, content_bytes))
     result['interfaces'].append({
         'name': name, 'file': file_path, 'line': line,
@@ -119,12 +118,12 @@ def _param_type_texts(param_list: Any, content_bytes: bytes) -> List[str]:
     marking variadic params with a `...` prefix so `...string` != `string`."""
     types: List[str] = []
     for pdecl in _children(param_list):
-        kind = _zero_arg(pdecl, 'kind')
+        kind = pdecl.type
         if kind not in ('parameter_declaration', 'variadic_parameter_declaration'):
             continue
         type_node = None
         for ch in _children(pdecl):
-            if _zero_arg(ch, 'kind') != 'identifier':
+            if ch.type != 'identifier':
                 type_node = ch
         if type_node is None:
             continue
@@ -138,7 +137,7 @@ def _result_type_texts(node: Any, content_bytes: bytes) -> List[str]:
     parameter_list (parenthesized multi-return, possibly named)."""
     if node is None:
         return []
-    if _zero_arg(node, 'kind') == 'parameter_list':
+    if node.type == 'parameter_list':
         return _param_type_texts(node, content_bytes)
     return [_normalize_type_text(_get_text(node, content_bytes))]
 
@@ -152,7 +151,7 @@ def _method_elem_signature(node: Any, content_bytes: bytes):
     result_node = None
     stage = 0  # 0=seeking name, 1=seeking params, 2=seeking result
     for ch in _children(node):
-        kind = _zero_arg(ch, 'kind')
+        kind = ch.type
         if stage == 0:
             if kind == 'field_identifier':
                 name_node = ch
@@ -176,14 +175,14 @@ def _receiver_type(param_list: Any, content_bytes: bytes):
     """Extract the receiver type name from a method's receiver parameter_list,
     unwrapping a pointer receiver (`*T` → `T`)."""
     for pdecl in _children(param_list):
-        if _zero_arg(pdecl, 'kind') != 'parameter_declaration':
+        if pdecl.type != 'parameter_declaration':
             continue
         for ch in _children(pdecl):
-            if _zero_arg(ch, 'kind') == 'type_identifier':
+            if ch.type == 'type_identifier':
                 return _get_text(ch, content_bytes)
-            if _zero_arg(ch, 'kind') == 'pointer_type':
+            if ch.type == 'pointer_type':
                 for pc in _children(ch):
-                    if _zero_arg(pc, 'kind') == 'type_identifier':
+                    if pc.type == 'type_identifier':
                         return _get_text(pc, content_bytes)
     return None
 
@@ -199,7 +198,7 @@ def _process_method(node: Any, content_bytes: bytes,
     result_node = None
     stage = 0  # 0=seeking receiver, 1=seeking name, 2=seeking params, 3=seeking result
     for ch in _children(node):
-        kind = _zero_arg(ch, 'kind')
+        kind = ch.type
         if stage == 0:
             if kind == 'parameter_list':
                 recv_list = ch

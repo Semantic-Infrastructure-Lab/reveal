@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import AbstractSet, Any, Callable, Optional
 
 from .. import node_children as _children
-from ..treesitter_compat import _zero_arg
 from .generic import CHAIN_FULL
 
 _NEW_TYPE_KINDS = ('type_identifier', 'qualified_identifier', 'template_type')
@@ -30,7 +29,7 @@ def new_expression(
     like the other `new <name>` shapes. Non-class types (`new int[8]`) are not calls.
     """
     type_node = node.child_by_field_name('type')
-    if type_node is None or _zero_arg(type_node, 'kind') not in _NEW_TYPE_KINDS:
+    if type_node is None or type_node.type not in _NEW_TYPE_KINDS:
         return None
     name = _constructor_name(type_node, get_text)
     return f"new {name}" if name else None
@@ -51,15 +50,15 @@ def direct_init(
     the parent `declaration`'s 'type' field; no "new " prefix (no `new` in source).
     """
     value_node = node.child_by_field_name('value')
-    if value_node is None or _zero_arg(value_node, 'kind') != 'argument_list':
+    if value_node is None or value_node.type != 'argument_list':
         return None
-    decl_node = _zero_arg(node, 'parent')
+    decl_node = node.parent
     if decl_node is None:
         return None
     type_node = decl_node.child_by_field_name('type')
     if type_node is None:
         return None
-    kind = _zero_arg(type_node, 'kind')
+    kind = type_node.type
     if kind not in ('type_identifier', 'qualified_identifier'):
         return None
     text = get_text(type_node).strip()
@@ -82,7 +81,7 @@ def is_member_function_pointer_misparse(call_node: Any, get_text: Optional[Calla
     stack = _children(args)
     while stack:
         n = stack.pop()
-        if _zero_arg(n, 'kind') == 'pointer_type_declarator':
+        if n.type == 'pointer_type_declarator':
             return True
         stack.extend(_children(n))
     return False

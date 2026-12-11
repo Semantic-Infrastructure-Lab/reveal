@@ -5,7 +5,6 @@ from ..reveal_types import StructureItem
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 from ..core import node_children as _children
-from ..core.treesitter_compat import _zero_arg
 
 
 @register('.ps1', name='PowerShell', icon='⚡')
@@ -61,13 +60,13 @@ class PowerShellAnalyzer(TreeSitterAnalyzer):
         """
         # Look for 'function_name' child (PowerShell functions)
         for child in _children(node):
-            child_kind = _zero_arg(child, 'kind')
+            child_kind = child.type
             if child_kind in ('function_name', 'command_name'):
                 return self._get_node_text(child)
 
         # Look for 'identifier' or 'name' (generic fallback)
         for child in _children(node):
-            if _zero_arg(child, 'kind') in ('identifier', 'name'):
+            if child.type in ('identifier', 'name'):
                 return self._get_node_text(child)
 
         # Fallback to parent implementation
@@ -89,7 +88,7 @@ class PowerShellAnalyzer(TreeSitterAnalyzer):
     def _get_inline_params(self, node) -> Optional[str]:
         """Return inline params string if function Name($x, $y) form, else None."""
         for child in _children(node):
-            if _zero_arg(child, 'kind') != 'script_block_expression':
+            if child.type != 'script_block_expression':
                 continue
             text = self._get_node_text(child).strip()
             if not text.startswith('('):
@@ -102,7 +101,7 @@ class PowerShellAnalyzer(TreeSitterAnalyzer):
     def _get_param_block(self, node) -> Optional[str]:
         """Return param block string from script_block body, or None."""
         for child in _children(node):
-            if _zero_arg(child, 'kind') != 'script_block':
+            if child.type != 'script_block':
                 continue
             block_text = self._get_node_text(child)
             if 'param(' not in block_text.lower():
@@ -142,7 +141,7 @@ class PowerShellAnalyzer(TreeSitterAnalyzer):
                 if name:
                     structs.append({
                         'name': name,
-                        'line': _zero_arg(node, 'start_position').row + 1,
+                        'line': node.start_point.row + 1,
                         'type': 'class',
                     })
 

@@ -3,7 +3,6 @@
 from typing import List, Optional
 
 from ..core import node_children as _children
-from ..core.treesitter_compat import _zero_arg
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer, _NAME_KINDS
 
@@ -45,7 +44,7 @@ class SwiftAnalyzer(TreeSitterAnalyzer):
     }
 
     def _extract_class_bases(self, node) -> List[str]:
-        if _zero_arg(node, 'kind') in ('class_declaration', 'protocol_declaration'):
+        if node.type in ('class_declaration', 'protocol_declaration'):
             return self._extract_swift_inheritance(node)
         return super()._extract_class_bases(node)
 
@@ -57,10 +56,10 @@ class SwiftAnalyzer(TreeSitterAnalyzer):
         """
         decorators: List[str] = []
         for child in _children(node):
-            if _zero_arg(child, 'kind') != 'modifiers':
+            if child.type != 'modifiers':
                 continue
             for modifier in _children(child):
-                if _zero_arg(modifier, 'kind') == 'attribute':
+                if modifier.type == 'attribute':
                     decorators.append(self._get_node_text(modifier))
         return decorators
 
@@ -81,7 +80,7 @@ class SwiftAnalyzer(TreeSitterAnalyzer):
     # idiom for adding conformance separately from a type's primary
     # declaration — this made all such conformances invisible to `contracts`.
     def _get_node_name(self, node) -> Optional[str]:
-        if _zero_arg(node, 'kind') == 'class_declaration' and self._is_swift_extension(node):
+        if node.type == 'class_declaration' and self._is_swift_extension(node):
             name = self._swift_extension_type_name(node)
             if name:
                 return name
@@ -89,9 +88,9 @@ class SwiftAnalyzer(TreeSitterAnalyzer):
 
     def _is_swift_extension(self, node) -> bool:
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'extension':
+            if child.type == 'extension':
                 return True
-            if _zero_arg(child, 'kind') in ('class', 'struct', 'enum', 'actor'):
+            if child.type in ('class', 'struct', 'enum', 'actor'):
                 return False
         return False
 
@@ -101,12 +100,12 @@ class SwiftAnalyzer(TreeSitterAnalyzer):
         # (nested type reference; last type_identifier is the extended type's
         # own simple name, matching how its primary declaration is named).
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'user_type':
+            if child.type == 'user_type':
                 type_identifiers: List[str] = []
                 stack = [child]
                 while stack:
                     n = stack.pop(0)
-                    if _zero_arg(n, 'kind') == 'type_identifier':
+                    if n.type == 'type_identifier':
                         text = self._get_node_text(n).strip()
                         if text:
                             type_identifiers.append(text)
@@ -121,33 +120,33 @@ class SwiftAnalyzer(TreeSitterAnalyzer):
         # 'type_identifier' in simpler grammars — both handled).
         names: List[str] = []
         for child in _children(node):
-            if _zero_arg(child, 'kind') != 'inheritance_specifier':
+            if child.type != 'inheritance_specifier':
                 continue
             name = self._swift_specifier_name(child)
             if name:
                 names.append(name)
         # `enum Kind: String, Codable`: a leading builtin raw-value type is the enum's raw
         # type, not a protocol it conforms to, so it is no base (BACK-1414).
-        is_enum = any(_zero_arg(c, 'kind') == 'enum' for c in _children(node))
+        is_enum = any(c.type == 'enum' for c in _children(node))
         if is_enum and names and names[0] in _SWIFT_RAW_TYPES:
             names = names[1:]
         return names
 
     def _swift_specifier_name(self, specifier) -> Optional[str]:
         for child in _children(specifier):
-            if _zero_arg(child, 'kind') == 'user_type':
+            if child.type == 'user_type':
                 # The LAST type_identifier is the type's own name: Swift.Codable is
                 # 'Codable', not 'Swift' (BACK-1414).
                 for sub in reversed(_children(child)):
-                    if _zero_arg(sub, 'kind') == 'type_identifier':
+                    if sub.type == 'type_identifier':
                         text = self._get_node_text(sub).strip()
                         if text:
                             return text
-            elif _zero_arg(child, 'kind') == 'type_identifier':
+            elif child.type == 'type_identifier':
                 text = self._get_node_text(child).strip()
                 if text:
                     return text
-            elif _zero_arg(child, 'kind') == 'suppressed_constraint':
+            elif child.type == 'suppressed_constraint':
                 # Suppressed-conformance / noncopyable-type syntax (Swift 5.9+):
                 # `struct Foo: ~Copyable {}` parses as inheritance_specifier ->
                 # suppressed_constraint -> ('~', type_identifier). Without this
@@ -158,7 +157,7 @@ class SwiftAnalyzer(TreeSitterAnalyzer):
                 # suppression rather than a normal conformance — distinct and
                 # informative to consumers of bases.
                 for sub in _children(child):
-                    if _zero_arg(sub, 'kind') == 'type_identifier':
+                    if sub.type == 'type_identifier':
                         text = self._get_node_text(sub).strip()
                         if text:
                             return f'~{text}'
@@ -197,9 +196,9 @@ class SwiftAnalyzer(TreeSitterAnalyzer):
         # list text, `(y int)`) -- confirmed live and fixed as a byproduct
         # of this move, not a separate fix.
         for i, child in enumerate(kids):
-            if _zero_arg(child, 'kind') == 'func' and i + 1 < len(kids):
+            if child.type == 'func' and i + 1 < len(kids):
                 nxt = kids[i + 1]
-                nxt_kind = _zero_arg(nxt, 'kind')
+                nxt_kind = nxt.type
                 if nxt_kind not in _NAME_KINDS and nxt_kind != '(':
                     return self._get_node_text(nxt)
         return None

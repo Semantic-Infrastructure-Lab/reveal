@@ -27,7 +27,7 @@ from conftest import _run_reveal_direct
 from reveal.analyzers.imports.javascript import extract_js_imports
 from reveal.analyzers.imports.python import extract_python_imports
 from reveal.core import node_children, node_taxonomy
-from reveal.core.treesitter_compat import _zero_arg, ts_parse, tree_root
+from reveal.core.treesitter_compat import ts_parse, tree_root
 from reveal.utils.path_utils import to_posix
 from zig_grammar import by_grammar
 
@@ -202,7 +202,7 @@ _MARKER = re.compile(r'(?:mod|loc|gap)_[a-z]')
 
 
 def _text(node, source: bytes) -> str:
-    return source[_zero_arg(node, 'start_byte'):_zero_arg(node, 'end_byte')].decode('utf-8')
+    return source[node.start_byte:node.end_byte].decode('utf-8')
 
 
 def _markers(grammar: str):
@@ -242,7 +242,7 @@ def test_edge_scope_per_grammar(grammar, marker, expected):
 def test_every_snippet_parses_and_has_both_scopes(grammar):
     """Positive control: each snippet parses cleanly and has a module and a local case."""
     root = tree_root(ts_parse(ts.get_parser(grammar), SNIPPETS[grammar]))
-    assert not _zero_arg(root, 'has_error'), grammar
+    assert not root.has_error, grammar
     markers = set(_markers(grammar))
     assert {m for m in markers if m.startswith('mod_')}, markers
     assert {m for m in markers if m.startswith(('loc_', 'gap_'))}, markers
@@ -266,10 +266,10 @@ def test_zig_decl_is_local_only_with_a_function_prototype():
     too; a const Decl is module scope. Pack 1.25's const is a variable_declaration (BACK-2540)."""
     markers = _markers('zig')
     decl_parents = []
-    node = _zero_arg(markers['mod_a'], 'parent')
+    node = markers['mod_a'].parent
     while node is not None:
-        decl_parents.append(_zero_arg(node, 'kind'))
-        node = _zero_arg(node, 'parent')
+        decl_parents.append(node.type)
+        node = node.parent
     wrapper = by_grammar('Decl', 'variable_declaration')
     assert wrapper in decl_parents, f'positive control: the module-scope const sits in a {wrapper}'
     assert node_taxonomy.edge_scope(markers['mod_a']) == 'module'

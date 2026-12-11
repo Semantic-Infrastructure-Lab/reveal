@@ -2,7 +2,6 @@
 import pytest
 
 from reveal.adapters.ast.nav_boundary import collect_boundary, render_boundary
-from reveal.core.treesitter_compat import _zero_arg
 from test_statewrites_globals_back1898 import _expected, _scope
 
 pytestmark = pytest.mark.component
@@ -10,8 +9,8 @@ pytestmark = pytest.mark.component
 
 def _effects(language, name):
     tree, func, text, source = _scope(language, name)
-    start = _zero_arg(func, 'start_position').row + 1
-    end = _zero_arg(func, 'end_position').row + 1
+    start = func.start_point.row + 1
+    end = func.end_point.row + 1
     result = collect_boundary(func, start, end, text, language)
     assert collect_boundary(func, start, end, text, language) == result
     return result, source, render_boundary(result, start, end)

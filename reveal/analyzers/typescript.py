@@ -4,7 +4,6 @@ from typing import List
 from ..reveal_types import StructureItem
 from ..core import node_children as _children
 from ..core import node_prev_sibling as _prev_sibling
-from ..core.treesitter_compat import _zero_arg
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 from ._js_class_bases import JSClassBasesMixin
@@ -42,27 +41,27 @@ class _TypeScriptBase(
         parse of `class Foo { @Input() bar() {} }`. Walk backward through
         preceding siblings collecting consecutive 'decorator' nodes.
         """
-        if _zero_arg(node, 'kind') == 'method_definition':
+        if node.type == 'method_definition':
             decorators: List[str] = []
             sib = _prev_sibling(node)
-            while sib is not None and _zero_arg(sib, 'kind') == 'decorator':
+            while sib is not None and sib.type == 'decorator':
                 decorators.insert(0, self._get_node_text(sib))
                 sib = _prev_sibling(sib)
             return decorators
         own = [
             self._get_node_text(child)
             for child in _children(node)
-            if _zero_arg(child, 'kind') == 'decorator'
+            if child.type == 'decorator'
         ]
         # `@Component(...) export class Widget`: the decorator is a child of the export_statement,
         # the class's parent, not of the class (BACK-2535; also `export default`/`export abstract`).
-        parent = _zero_arg(node, 'parent')
-        if parent is None or _zero_arg(parent, 'kind') != 'export_statement':
+        parent = node.parent
+        if parent is None or parent.type != 'export_statement':
             return own
         exported = [
             self._get_node_text(child)
             for child in _children(parent)
-            if _zero_arg(child, 'kind') == 'decorator'
+            if child.type == 'decorator'
         ]
         return exported + own
 

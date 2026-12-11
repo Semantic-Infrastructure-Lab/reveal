@@ -5,7 +5,6 @@ from typing import Any, Callable, Optional
 
 from ...core import node_children
 from ...core.node_taxonomy import CLASS_NODES, DEF_NODES, FUNCTION_EXPRESSION_NODES, LAMBDA_NODES
-from ...core.treesitter_compat import _zero_arg
 from ...rules.base_mixins import kind_nodes
 from .nav_varflow import _declared_name_node, _MEMBER_ACCESS_KINDS, var_flow
 
@@ -17,27 +16,27 @@ _ROOTS = frozenset({'module', 'program'})
 
 
 def _span(node: Any) -> tuple:
-    return _zero_arg(node, 'start_byte'), _zero_arg(node, 'end_byte')
+    return node.start_byte, node.end_byte
 
 
 def _ancestors(node: Any):
     while node is not None:
         yield node
-        node = _zero_arg(node, 'parent')
+        node = node.parent
 
 
 def _owner(node: Any, language: str, *, block: bool = False):
     kinds = _FUNCTIONS | _CLASSES | _ROOTS
     if block and language in ('javascript', 'typescript', 'tsx'):
         kinds = kinds | {'statement_block', 'for_statement', 'for_in_statement', 'catch_clause'}
-    return next((part for part in _ancestors(node) if _zero_arg(part, 'kind') in kinds), None)
+    return next((part for part in _ancestors(node) if part.type in kinds), None)
 
 
 def _pattern_names(node: Any, text: Callable) -> set[str]:
     """Names in a parameter/pattern, excluding named keys, defaults and types."""
     if node is None:
         return set()
-    kind = _zero_arg(node, 'kind')
+    kind = node.type
     if kind in ('identifier', 'variable_name', 'shorthand_property_identifier_pattern'):
         return {text(node)}
     name = node.child_by_field_name('name')
@@ -58,7 +57,7 @@ def _pattern_names(node: Any, text: Callable) -> set[str]:
         if (part := node.child_by_field_name(field)) is not None
     }
     return set().union(*(_pattern_names(child, text) for child in node_children(node)
-                         if _zero_arg(child, 'is_named') and _span(child) not in excluded))
+                         if child.is_named and _span(child) not in excluded))
 
 
 class BindingScope:
@@ -72,12 +71,12 @@ class BindingScope:
         self.scope = func_node
         self.text = get_text
         self.root = next(reversed(list(_ancestors(func_node))))
-        self.language = language or ('python' if _zero_arg(self.root, 'kind') == 'module' else '')
+        self.language = language or ('python' if self.root.type == 'module' else '')
         self._writes: dict[str, list[Any]] = {}
 
     def _events(self, name: str) -> list[Any]:
         if name not in self._writes:
-            end = _zero_arg(self.root, 'end_position').row + 1
+            end = self.root.end_point.row + 1
             self._writes[name] = [event for event in
                                   var_flow(self.root, name, 1, end, self.text)
                                   if event['kind'] == 'WRITE']
@@ -97,30 +96,30 @@ class BindingScope:
         node = event['node']
         path = list(_ancestors(node))
         boundary = next((i for i, part in enumerate(path)
-                         if _zero_arg(part, 'kind') in _FUNCTIONS | _CLASSES | _ROOTS), len(path))
+                         if part.type in _FUNCTIONS | _CLASSES | _ROOTS), len(path))
         path = path[:boundary]
         # `var` hoists to the function; let/const remain in the nearest block.
         hoisted = self.language != 'python' and any(
-            _zero_arg(part, 'kind') == 'variable_declaration' for part in path)
+            part.type == 'variable_declaration' for part in path)
         owner = _owner(node, self.language, block=self.language != 'python' and not hoisted)
         if owner is None or _span(owner) != _span(scope):
             return False
         if self.language == 'python':
             # Container/member WRITE events mutate storage, but do not bind a name.
             assignment = next((i for i, part in enumerate(path)
-                               if _zero_arg(part, 'kind') in ('assignment', 'augmented_assignment')), len(path))
-            mutation = any(_zero_arg(part, 'kind') in _MEMBER_ACCESS_KINDS | {'subscript'}
+                               if part.type in ('assignment', 'augmented_assignment')), len(path))
+            mutation = any(part.type in _MEMBER_ACCESS_KINDS | {'subscript'}
                            for part in path[:assignment])
             return not mutation and not self._explicit(scope, name)
         # JS bare assignment resolves an existing binding; declarations introduce it.
-        return any(_zero_arg(part, 'kind') == 'variable_declarator' for part in path)
+        return any(part.type == 'variable_declarator' for part in path)
 
     def _named_declaration(self, scope: Any, name: str) -> bool:
         for declaration in kind_nodes(self.root, *_FUNCTIONS, *_CLASSES):
             name_node = _declared_name_node(declaration)
             if name_node is None or self.text(name_node) != name:
                 continue
-            owner = _owner(_zero_arg(declaration, 'parent'), self.language, block=True)
+            owner = _owner(declaration.parent, self.language, block=True)
             if owner is not None and _span(owner) == _span(scope):
                 return True
         return False
@@ -138,7 +137,7 @@ class BindingScope:
     def _import_names(self, node: Any) -> set[str]:
         names = set()
         for child in node_children(node):
-            kind = _zero_arg(child, 'kind')
+            kind = child.type
             if kind == 'aliased_import':
                 alias = child.child_by_field_name('alias')
                 if alias is not None:
@@ -156,7 +155,7 @@ class BindingScope:
             if owner is None or _span(owner) != _span(scope):
                 continue
             if name in _pattern_names(declaration, self.text):
-                return 'nonlocal' if _zero_arg(declaration, 'kind') == 'nonlocal_statement' else 'global'
+                return 'nonlocal' if declaration.type == 'nonlocal_statement' else 'global'
         return None
 
     def _owned_binding(self, name: str, node: Any) -> bool:
@@ -174,10 +173,10 @@ class BindingScope:
         if self._owned_binding(name, node):
             return True
         scopes = _FUNCTIONS | _ROOTS
-        if _zero_arg(self.scope, 'kind') in _CLASSES:
+        if self.scope.type in _CLASSES:
             scopes = scopes | _CLASSES
         for scope in _ancestors(node):
-            if _zero_arg(scope, 'kind') not in scopes:
+            if scope.type not in scopes:
                 continue
             if self._explicit(scope, name) or self._declared(scope, name):
                 return True
@@ -188,8 +187,8 @@ class BindingScope:
         if self.language not in ('python', 'javascript', 'typescript', 'tsx', 'php'):
             return None
         base = target
-        while _zero_arg(base, 'kind') not in ('identifier', 'variable_name'):
-            children = [child for child in node_children(base) if _zero_arg(child, 'is_named')]
+        while base.type not in ('identifier', 'variable_name'):
+            children = [child for child in node_children(base) if child.is_named]
             if not children:
                 return None
             base = children[0]
@@ -207,21 +206,21 @@ class BindingScope:
         # Python's plain name assignment introduces a local, even if a module
         # binding has the same spelling. Container/attribute stores read a root.
         if self.language == 'python' and _span(base) == _span(target):
-            return 'global' if _zero_arg(scope, 'kind') in _ROOTS else None
+            return 'global' if scope.type in _ROOTS else None
         return self._shared_root(target, name)
 
     def _shared_root(self, target: Any, name: str) -> Optional[str]:
         if self._owned_binding(name, target):
             return None
         owner = _owner(target, self.language)
-        if owner is not None and _zero_arg(owner, 'kind') in _CLASSES:
+        if owner is not None and owner.type in _CLASSES:
             if self._declared(owner, name):
                 return None
         scopes = _FUNCTIONS | _ROOTS
         if self.language != 'python':
             scopes = scopes | {'statement_block', 'for_statement', 'for_in_statement', 'catch_clause'}
         for enclosing in _ancestors(target):
-            kind = _zero_arg(enclosing, 'kind')
+            kind = enclosing.type
             if kind not in scopes:
                 continue
             explicit = self._explicit(enclosing, name)

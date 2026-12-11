@@ -3,7 +3,6 @@
 from typing import Any, Dict, List, Optional, Set
 
 from ..core import node_children as _children
-from ..core.treesitter_compat import _zero_arg
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 
@@ -93,7 +92,7 @@ class KotlinAnalyzer(TreeSitterAnalyzer):
         # start_byte-based sibling matching for the same reason) -- each
         # access can hand back a fresh wrapper object for the same
         # underlying node. Match ERROR ancestors by start_byte instead.
-        error_starts = {_zero_arg(n, 'start_byte') for n in error_nodes}
+        error_starts = {n.start_byte for n in error_nodes}
         recovered = {'functions': [], 'classes': [], 'interfaces': []}
         parse_warnings: List[Dict[str, Any]] = []
 
@@ -101,7 +100,7 @@ class KotlinAnalyzer(TreeSitterAnalyzer):
             if self._is_nested_error(node, error_starts):
                 continue  # a fragment of an already-handled outer ERROR
 
-            line = _zero_arg(node, 'start_position').row + 1
+            line = node.start_point.row + 1
             match = self._match_kotlin_error_declaration(node)
             if match is None:
                 parse_warnings.append({
@@ -116,7 +115,7 @@ class KotlinAnalyzer(TreeSitterAnalyzer):
                 continue
 
             keyword, name = match
-            line_end = _zero_arg(node, 'end_position').row + 1
+            line_end = node.end_point.row + 1
             entry: Dict[str, Any] = {
                 'line': line,
                 'line_end': line_end,
@@ -165,12 +164,12 @@ class KotlinAnalyzer(TreeSitterAnalyzer):
 
     @staticmethod
     def _is_nested_error(node, error_starts: Set[int]) -> bool:
-        ancestor = _zero_arg(node, 'parent')
+        ancestor = node.parent
         while ancestor is not None:
-            if (_zero_arg(ancestor, 'kind') == 'ERROR' and
-                    _zero_arg(ancestor, 'start_byte') in error_starts):
+            if (ancestor.type == 'ERROR' and
+                    ancestor.start_byte in error_starts):
                 return True
-            ancestor = _zero_arg(ancestor, 'parent')
+            ancestor = ancestor.parent
         return False
 
     def _match_kotlin_error_declaration(self, error_node) -> Optional[tuple]:
@@ -178,15 +177,15 @@ class KotlinAnalyzer(TreeSitterAnalyzer):
         [modifiers?, declaration-keyword, identifier] prefix, else None."""
         children = _children(error_node)
         idx = 0
-        if idx < len(children) and _zero_arg(children[idx], 'kind') == 'modifiers':
+        if idx < len(children) and children[idx].type == 'modifiers':
             idx += 1
         if (idx >= len(children) or
-                _zero_arg(children[idx], 'kind') not in _KOTLIN_ERROR_DECLARATION_KEYWORDS):
+                children[idx].type not in _KOTLIN_ERROR_DECLARATION_KEYWORDS):
             return None
-        keyword = _zero_arg(children[idx], 'kind')
+        keyword = children[idx].type
         idx += 1
         if (idx >= len(children) or
-                _zero_arg(children[idx], 'kind') not in ('simple_identifier', 'type_identifier')):
+                children[idx].type not in ('simple_identifier', 'type_identifier')):
             return None
         name = self._get_node_text(children[idx]).strip()
         if not name:
@@ -202,8 +201,8 @@ class KotlinAnalyzer(TreeSitterAnalyzer):
         lines: Set[int] = set()
         for node in self._find_nodes_by_type('class_declaration'):
             for child in _children(node):
-                if _zero_arg(child, 'kind') == 'interface':
-                    lines.add(_zero_arg(node, 'start_position').row + 1)
+                if child.type == 'interface':
+                    lines.add(node.start_point.row + 1)
                     break
         return lines
 
@@ -227,7 +226,7 @@ class KotlinAnalyzer(TreeSitterAnalyzer):
         return list(super()._get_class_node_types()) + ['object_declaration']
 
     def _extract_class_bases(self, node) -> List[str]:
-        if _zero_arg(node, 'kind') in ('class_declaration', 'object_declaration'):
+        if node.type in ('class_declaration', 'object_declaration'):
             return self._extract_kotlin_delegation(node)
         return super()._extract_class_bases(node)
 
@@ -239,10 +238,10 @@ class KotlinAnalyzer(TreeSitterAnalyzer):
         """
         decorators: List[str] = []
         for child in _children(node):
-            if _zero_arg(child, 'kind') != 'modifiers':
+            if child.type != 'modifiers':
                 continue
             for modifier in _children(child):
-                if _zero_arg(modifier, 'kind') == 'annotation':
+                if modifier.type == 'annotation':
                     decorators.append(self._get_node_text(modifier))
         return decorators
 
@@ -250,7 +249,7 @@ class KotlinAnalyzer(TreeSitterAnalyzer):
         # class Circle : Base(), Drawable  /  interface Drawable : Shape
         names: List[str] = []
         for child in _children(node):
-            if _zero_arg(child, 'kind') != 'delegation_specifier':
+            if child.type != 'delegation_specifier':
                 continue
             name = self._kotlin_delegation_name(child)
             if name:
@@ -259,14 +258,14 @@ class KotlinAnalyzer(TreeSitterAnalyzer):
 
     def _kotlin_delegation_name(self, specifier) -> Optional[str]:
         for child in _children(specifier):
-            if _zero_arg(child, 'kind') == 'constructor_invocation':
+            if child.type == 'constructor_invocation':
                 # Base() — the invoked supertype is a nested user_type
                 name = self._kotlin_user_type_name(child)
                 if name:
                     return name
-            elif _zero_arg(child, 'kind') == 'user_type':
+            elif child.type == 'user_type':
                 return self._kotlin_first_type_identifier(child)
-            elif _zero_arg(child, 'kind') == 'explicit_delegation':
+            elif child.type == 'explicit_delegation':
                 # BACK-805: `class Foo(...) : Bar by delegateExpr` — Kotlin's
                 # interface-delegation-by-object language feature. Confirmed
                 # via `--show-ast`: this is a THIRD delegation_specifier
@@ -288,12 +287,12 @@ class KotlinAnalyzer(TreeSitterAnalyzer):
                 # user_type being delegated TO matters.
                 name = None
                 for sub in _children(child):
-                    if _zero_arg(sub, 'kind') == 'user_type':
+                    if sub.type == 'user_type':
                         name = self._kotlin_first_type_identifier(sub)
                         break
                 if name:
                     return name
-            elif _zero_arg(child, 'kind') == 'function_type':
+            elif child.type == 'function_type':
                 # class Foo(...) : () -> T — a bare function-type supertype has
                 # no identifiable base name (it's structural, not nominal), but
                 # dropping it silently vanishes the whole delegation clause (and
@@ -307,7 +306,7 @@ class KotlinAnalyzer(TreeSitterAnalyzer):
 
     def _kotlin_user_type_name(self, container) -> Optional[str]:
         for child in _children(container):
-            if _zero_arg(child, 'kind') == 'user_type':
+            if child.type == 'user_type':
                 return self._kotlin_first_type_identifier(child)
         return None
 
@@ -317,7 +316,7 @@ class KotlinAnalyzer(TreeSitterAnalyzer):
         # implementer -> interface link in contracts, BACK-1414). Type arguments are
         # separate nodes, so List<Foo> still yields 'List', not 'Foo'.
         for child in reversed(_children(user_type)):
-            if _zero_arg(child, 'kind') == 'type_identifier':
+            if child.type == 'type_identifier':
                 text = self._get_node_text(child).strip()
                 if text:
                     return text
@@ -329,12 +328,12 @@ class KotlinAnalyzer(TreeSitterAnalyzer):
         # 'abstract' token (verified via --show-ast). Scan the modifiers subtree
         # for the token so the exact wrapper kind doesn't have to be hard-coded.
         for child in _children(node):
-            if _zero_arg(child, 'kind') != 'modifiers':
+            if child.type != 'modifiers':
                 continue
             for sub in _children(child):
-                if _zero_arg(sub, 'kind') == 'abstract':
+                if sub.type == 'abstract':
                     return True
                 for leaf in _children(sub):
-                    if _zero_arg(leaf, 'kind') == 'abstract':
+                    if leaf.type == 'abstract':
                         return True
         return False

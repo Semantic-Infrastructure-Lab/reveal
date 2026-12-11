@@ -31,7 +31,6 @@ from .core.node_taxonomy import (
     CLASS_BODY_NODES, CLASS_NODES, MEMBER_CONTAINER_NODES, NAMESPACE_NODES, TYPE_DECL_NODES,
     is_local_scope,
 )
-from .core.treesitter_compat import _zero_arg
 from .treesitter import CHILD_NODE_TYPES, FUNCTION_NODE_TYPES, is_definition
 
 # Bare-name tier for type declarations. Kept ahead of functions (display's
@@ -61,7 +60,7 @@ class Resolution:
 def _span(node) -> Tuple[int, int]:
     """Node identity. Not `is`: walking `children` builds fresh wrapper objects
     for the same node on every call; only _find_nodes_by_type's are cached."""
-    return _zero_arg(node, 'start_byte'), _zero_arg(node, 'end_byte')
+    return node.start_byte, node.end_byte
 
 
 def _in_tree_order(nodes: Iterable[Any]) -> List[Any]:
@@ -101,9 +100,9 @@ def pick_best_candidate(candidates, analyzer=None):
     for node in candidates:
         if end_node is not None:
             body = end_node(node)
-            if body is not node and _zero_arg(body, 'kind') == 'function_body':
+            if body is not node and body.type == 'function_body':
                 return node
-        if any(_zero_arg(child, 'kind') == 'block' for child in _children(node)):
+        if any(child.type == 'block' for child in _children(node)):
             return node
     return candidates[0]
 
@@ -168,7 +167,7 @@ def _unnamed_kind_matches(analyzer, name: str) -> List[List[Any]]:
 
 def _base_type_name(analyzer, type_node) -> Optional[str]:
     """`Foo` from a Rust impl's type/trait field: `Foo`, `Foo<T>`, `a::b::Foo`."""
-    kind = _zero_arg(type_node, 'kind')
+    kind = type_node.type
     if kind == 'generic_type':
         inner = type_node.child_by_field_name('type')
         return _base_type_name(analyzer, inner) if inner is not None else None
@@ -188,7 +187,7 @@ def container_names(analyzer, node) -> Tuple[str, ...]:
     the trait for `impl Trait for Type` but the Self type for
     `impl path::Trait for Type`, so it can't be used here.
     """
-    if _zero_arg(node, 'kind') == 'impl_item':
+    if node.type == 'impl_item':
         names = []
         for field_name in ('type', 'trait'):
             part = node.child_by_field_name(field_name)
@@ -215,7 +214,7 @@ def _member_nodes(analyzer, container, child_name: str, direct: bool) -> List[An
     stack = list(reversed(_children(container)))
     while stack:
         node = stack.pop()
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         if kind in CHILD_NODE_TYPES:
             if analyzer._get_node_name(node) == child_name:
                 found.append(node)
@@ -235,10 +234,10 @@ def go_receiver_type_name(analyzer, method_node) -> Optional[str]:
     """The receiver's type identifier of a Go method_declaration (`*Batch` -> Batch,
     `St[K]` and `*St[K]` -> St)."""
     for child in _children(method_node):
-        if _zero_arg(child, 'kind') != 'parameter_list':
+        if child.type != 'parameter_list':
             continue
         for param in _children(child):
-            if _zero_arg(param, 'kind') != 'parameter_declaration':
+            if param.type != 'parameter_declaration':
                 continue
             for part in _children(param):
                 name = _go_receiver_type(analyzer, part)
@@ -254,7 +253,7 @@ _GO_RECEIVER_WRAPPERS = frozenset({'pointer_type', 'generic_type'})
 
 
 def _go_receiver_type(analyzer, node) -> Optional[str]:
-    kind = _zero_arg(node, 'kind')
+    kind = node.type
     if kind == 'type_identifier':
         return str(analyzer._get_node_text(node))
     if kind in _GO_RECEIVER_WRAPPERS:
@@ -383,16 +382,16 @@ def owner_path(analyzer, node) -> Optional[str]:
     a Rust impl method's is the impl's Self type, and a class on the same line as
     its namespace is still inside it. The outline nests by this (BACK-1632).
     """
-    if _zero_arg(node, 'kind') == 'method_declaration' and getattr(analyzer, 'language', None) == 'go':
+    if node.type == 'method_declaration' and getattr(analyzer, 'language', None) == 'go':
         return go_receiver_type_name(analyzer, node)
     parts: List[str] = []
-    parent = _zero_arg(node, 'parent')
+    parent = node.parent
     while parent is not None:
-        if _zero_arg(parent, 'kind') in MEMBER_CONTAINER_NODES:
+        if parent.type in MEMBER_CONTAINER_NODES:
             names = container_names(analyzer, parent)
             if names:
                 parts.insert(0, names[0])
-        parent = _zero_arg(parent, 'parent')
+        parent = parent.parent
     owner_of = getattr(analyzer, '_function_value_owner', None)
     if not parts and owner_of is not None:
         owner = owner_of(node)
@@ -412,18 +411,18 @@ def is_method(analyzer, node) -> bool:
     is what encloses a local function there. An owner from a function value's binding
     (`Foo.prototype.bar = function () {}`) has no container and is a method.
     """
-    if _zero_arg(node, 'kind') == 'method_declaration' and getattr(analyzer, 'language', None) == 'go':
+    if node.type == 'method_declaration' and getattr(analyzer, 'language', None) == 'go':
         return True
     nested = False
-    parent = _zero_arg(node, 'parent')
+    parent = node.parent
     while parent is not None:
-        kind = _zero_arg(parent, 'kind')
+        kind = parent.type
         if is_local_scope(parent, kind) or kind == 'function_body':
             nested = True
         elif kind in CLASS_BODY_NODES or kind in CLASS_NODES or (
                 kind in MEMBER_CONTAINER_NODES and container_names(analyzer, parent)):
             return not nested and kind not in NAMESPACE_NODES
-        parent = _zero_arg(parent, 'parent')
+        parent = parent.parent
     return True
 
 
@@ -435,7 +434,7 @@ def qualified_name(analyzer, node, fallback: str = '?') -> str:
         label = keyword_name(node)
         if label:
             return str(label)
-    if _zero_arg(node, 'kind') in _FUNCTION_LITERALS:
+    if node.type in _FUNCTION_LITERALS:
         name = fallback
     else:
         name = analyzer._get_node_name(node) or fallback

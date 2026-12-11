@@ -3,7 +3,6 @@
 from typing import Any, Dict, List, Optional, cast
 
 from ..core import node_children as _children
-from ..core.treesitter_compat import _zero_arg
 from ..registry import register
 from ..reveal_types import CONTRACT_VERSION
 from ..treesitter import TreeSitterAnalyzer
@@ -56,38 +55,38 @@ class PythonAnalyzer(TreeSitterAnalyzer):
         if body_node is None:
             return None
         block = body_node
-        if _zero_arg(block, 'kind') != 'block':
+        if block.type != 'block':
             block = next(
-                (c for c in _children(body_node) if _zero_arg(c, 'kind') == 'block'),
+                (c for c in _children(body_node) if c.type == 'block'),
                 None,
             )
         if block is None:
             return None
         for child in _children(block):
-            kind = _zero_arg(child, 'kind')
+            kind = child.type
             return child if kind == 'string' else None
         return None
 
     def _extract_class_bases(self, node) -> List[str]:
-        if _zero_arg(node, 'kind') != 'class_definition':
+        if node.type != 'class_definition':
             return super()._extract_class_bases(node)
         # class Foo(ABC, abc.Meta, metaclass=ABCMeta): ...
         for child in _children(node):
-            if _zero_arg(child, 'kind') != 'argument_list':
+            if child.type != 'argument_list':
                 continue
             bases = []
             for item in _children(child):
-                if _zero_arg(item, 'kind') in ('identifier', 'attribute'):
+                if item.type in ('identifier', 'attribute'):
                     text = self._get_node_text(item).strip()
                     if text:
                         bases.append(text)
-                elif _zero_arg(item, 'kind') == 'subscript':
+                elif item.type == 'subscript':
                     # BACK-781: class Foo(Protocol[T]) — take the base name
                     # before the subscript, dropping the type parameter.
                     base = self._extract_subscript_base(item)
                     if base:
                         bases.append(base)
-                elif _zero_arg(item, 'kind') == 'keyword_argument':
+                elif item.type == 'keyword_argument':
                     # BACK-782: class Foo(metaclass=ABCMeta) — surface the
                     # metaclass value as a base so _is_abc's tail-match on
                     # bases sees it, same as an explicit ABC/ABCMeta base.
@@ -104,13 +103,13 @@ class PythonAnalyzer(TreeSitterAnalyzer):
         name_node, value_node = kids[0], kids[-1]
         if self._get_node_text(name_node).strip() != 'metaclass':
             return None
-        if _zero_arg(value_node, 'kind') in ('identifier', 'attribute'):
+        if value_node.type in ('identifier', 'attribute'):
             return self._get_node_text(value_node).strip() or None
         return None
 
     def _extract_subscript_base(self, subscript_node) -> Optional[str]:
         for gchild in _children(subscript_node):
-            if _zero_arg(gchild, 'kind') in ('identifier', 'attribute'):
+            if gchild.type in ('identifier', 'attribute'):
                 text = self._get_node_text(gchild).strip()
                 if text:
                     return text

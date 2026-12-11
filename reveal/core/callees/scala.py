@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import AbstractSet, Any, Callable, Optional
 
 from .. import node_children as _children
-from ..treesitter_compat import _zero_arg
 from .generic import CHAIN_FULL
 
 # Scala type-node kinds that can appear as the constructed type in an instance_expression.
@@ -18,16 +17,16 @@ def _simple_type_name(type_node: Any, get_text: Callable[[Any], str]) -> Optiona
     """Simple (last) name of a Scala constructor type, unwrapping generics
     (`new Array[Byte]`), qualified paths (`new java.io.File`, BACK-747), and
     qualified generics (`new scala.Array[Byte]`)."""
-    kind = _zero_arg(type_node, 'kind')
+    kind = type_node.type
     if kind == 'type_identifier':
         return get_text(type_node).strip() or None
     if kind == 'generic_type':
         base = next((c for c in _children(type_node)
-                     if _zero_arg(c, 'kind') in _SCALA_TYPE_KINDS), None)
+                     if c.type in _SCALA_TYPE_KINDS), None)
         return _simple_type_name(base, get_text) if base is not None else None
     if kind == 'stable_type_identifier':
         names = [c for c in _children(type_node)
-                 if _zero_arg(c, 'kind') == 'type_identifier']
+                 if c.type == 'type_identifier']
         return (get_text(names[-1]).strip() or None) if names else None
     if kind == 'field_expression':
         text = get_text(type_node).strip()
@@ -49,7 +48,7 @@ def instance(
     patterns apply unchanged.
     """
     for child in _children(node):
-        if _zero_arg(child, 'kind') in _SCALA_TYPE_KINDS:
+        if child.type in _SCALA_TYPE_KINDS:
             name = _simple_type_name(child, get_text)
             if name:
                 return f"new {name}"

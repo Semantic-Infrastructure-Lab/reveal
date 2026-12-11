@@ -3,7 +3,6 @@
 from typing import List, Optional
 
 from ..core import node_children as _children
-from ..core.treesitter_compat import _zero_arg
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 
@@ -27,7 +26,7 @@ class GoAnalyzer(TreeSitterAnalyzer):
     def _get_node_name(self, node) -> Optional[str]:
         # `type Foo interface {...}`: like struct_type, the name is a sibling
         # type_identifier under type_spec, not a child of interface_type.
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         if kind == 'interface_type':
             return self._struct_type_name(node)
         if kind in ('type_spec', 'type_alias'):
@@ -38,10 +37,10 @@ class GoAnalyzer(TreeSitterAnalyzer):
         """Name of a `type_spec`/`type_alias` that is neither a struct nor an interface
         (those are listed by their `struct_type`/`interface_type` body); None for those."""
         kids = _children(spec)
-        if any(_zero_arg(c, 'kind') in ('struct_type', 'interface_type') for c in kids):
+        if any(c.type in ('struct_type', 'interface_type') for c in kids):
             return None
         for child in kids:
-            if _zero_arg(child, 'kind') == 'type_identifier':
+            if child.type == 'type_identifier':
                 return self._get_node_text(child)
         return None
 
@@ -51,14 +50,14 @@ class GoAnalyzer(TreeSitterAnalyzer):
         outside it. Widen to the whole declaration (`type_declaration`) when it
         declares just this type; in a grouped `type ( ... )` block, to the one
         spec (`Foo struct {...}`)."""
-        if _zero_arg(node, 'kind') not in ('struct_type', 'interface_type'):
+        if node.type not in ('struct_type', 'interface_type'):
             return node
-        spec = _zero_arg(node, 'parent')
-        if spec is None or _zero_arg(spec, 'kind') not in ('type_spec', 'type_alias'):
+        spec = node.parent
+        if spec is None or spec.type not in ('type_spec', 'type_alias'):
             return node
-        decl = _zero_arg(spec, 'parent')
-        if decl is not None and _zero_arg(decl, 'kind') == 'type_declaration':
-            specs = [c for c in _children(decl) if _zero_arg(c, 'kind') in ('type_spec', 'type_alias')]
+        decl = spec.parent
+        if decl is not None and decl.type == 'type_declaration':
+            specs = [c for c in _children(decl) if c.type in ('type_spec', 'type_alias')]
             if len(specs) == 1:
                 return decl
         return spec
@@ -68,16 +67,16 @@ class GoAnalyzer(TreeSitterAnalyzer):
         interface_type) and struct embedding (a `field_declaration` carrying a
         type but no field name). Go has no inheritance, so embedding is the
         closest thing to bases."""
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         if kind == 'interface_type':
             return [n for n in (self._embedded_type_name(c) for c in _children(node)
-                                if _zero_arg(c, 'kind') == 'type_elem') if n]
+                                if c.type == 'type_elem') if n]
         if kind == 'struct_type':
             fields = [f for lst in _children(node)
-                      if _zero_arg(lst, 'kind') == 'field_declaration_list'
-                      for f in _children(lst) if _zero_arg(f, 'kind') == 'field_declaration']
+                      if lst.type == 'field_declaration_list'
+                      for f in _children(lst) if f.type == 'field_declaration']
             return [n for n in (self._embedded_type_name(f) for f in fields
-                                if not any(_zero_arg(c, 'kind') == 'field_identifier'
+                                if not any(c.type == 'field_identifier'
                                            for c in _children(f))) if n]
         return super()._extract_class_bases(node)
 
@@ -86,6 +85,6 @@ class GoAnalyzer(TreeSitterAnalyzer):
         `*` is dropped). None for unions/constraints (`~int | string`), which
         have no single type child."""
         for child in _children(node):
-            if _zero_arg(child, 'kind') in ('type_identifier', 'qualified_type'):
+            if child.type in ('type_identifier', 'qualified_type'):
                 return self._get_node_text(child)
         return None

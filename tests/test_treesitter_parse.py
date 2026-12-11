@@ -16,7 +16,7 @@ from unittest.mock import patch
 import pytest
 
 import reveal.core.treesitter_parse as seam
-from reveal.core import tree_root, _zero_arg
+from reveal.core import tree_root
 
 # BACK-1149: component-layer test -- the seam module and one adapter, in process
 pytestmark = pytest.mark.component
@@ -36,7 +36,7 @@ def _fresh_seam_state():
 class TestGetTree:
     def test_parses_source(self):
         root = tree_root(seam.get_tree('python', 'def f():\n    return 1\n'))
-        assert _zero_arg(root, 'kind') == 'module'
+        assert root.type == 'module'
 
     def test_unknown_language_raises_naming_it(self):
         with pytest.raises(seam.GrammarUnavailable) as caught:
@@ -79,7 +79,7 @@ class TestPackSpelling:
         fake = self._pack_knowing_only_csharp(tslp.get_parser)
         with patch('tree_sitter_language_pack.get_parser', side_effect=fake) as pack_get:
             root = tree_root(seam.get_tree('c_sharp', 'class A { void M() { int x = 1; } }'))
-            assert _zero_arg(root, 'kind') == 'compilation_unit'
+            assert root.type == 'compilation_unit'
             seam.get_parser('c_sharp')   # remembered: no second failed attempt
         assert [c.args[0] for c in pack_get.call_args_list] == ['c_sharp', 'csharp', 'csharp']
 

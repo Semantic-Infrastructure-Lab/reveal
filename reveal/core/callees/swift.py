@@ -9,26 +9,25 @@ from __future__ import annotations
 from typing import AbstractSet, Any, Callable, Optional
 
 from .. import node_children as _children
-from ..treesitter_compat import _zero_arg
 from .generic import CHAIN_FULL
 
 
 def _call_suffix(node: Any) -> Optional[Any]:
     """The `call_suffix` child of a Swift (or Kotlin) `call_expression`, else None."""
     kids = _children(node)
-    if len(kids) < 2 or _zero_arg(kids[-1], 'kind') != 'call_suffix':
+    if len(kids) < 2 or kids[-1].type != 'call_suffix':
         return None
     return kids[-1]
 
 
 def _value_arguments(suffix: Any) -> Optional[Any]:
-    return next((c for c in _children(suffix) if _zero_arg(c, 'kind') == 'value_arguments'), None)
+    return next((c for c in _children(suffix) if c.type == 'value_arguments'), None)
 
 
 def opens_subscript(value_arguments: Any) -> bool:
     """True when a `value_arguments` node is a subscript's `[...]`, not a call's `(...)`."""
     kids = _children(value_arguments)
-    return bool(kids) and _zero_arg(kids[0], 'kind') == '['
+    return bool(kids) and kids[0].type == '['
 
 
 def is_subscript(node: Any) -> bool:
@@ -50,13 +49,13 @@ def _is_function_reference(suffix: Any) -> bool:
     args = _value_arguments(suffix)
     if args is None:
         return False
-    arguments = [c for c in _children(args) if _zero_arg(c, 'kind') == 'value_argument']
+    arguments = [c for c in _children(args) if c.type == 'value_argument']
     return bool(arguments) and all(_is_label_only(arg) for arg in arguments)
 
 
 def _is_label_only(argument: Any) -> bool:
     """A `value_argument` that is labels and colons only (`a:b:`), with no value."""
-    kinds = [_zero_arg(c, 'kind') for c in _children(argument)]
+    kinds = [c.type for c in _children(argument)]
     return 'value_argument_label' in kinds and all(k in ('value_argument_label', ':') for k in kinds)
 
 
@@ -67,7 +66,7 @@ def _is_operator_application(node: Any) -> bool:
     never an expression that names a function.
     """
     head = node.child(0)
-    return head is not None and (not _zero_arg(head, 'is_named') or _zero_arg(head, 'kind') == 'bang')
+    return head is not None and (not head.is_named or head.type == 'bang')
 
 
 def _is_defer_block(node: Any, suffix: Any, get_text: Optional[Callable[[Any], str]]) -> bool:
@@ -80,10 +79,10 @@ def _is_defer_block(node: Any, suffix: Any, get_text: Optional[Callable[[Any], s
     if get_text is None:
         return False
     head = node.child(0)
-    if head is None or _zero_arg(head, 'kind') != 'simple_identifier' or get_text(head).strip() != 'defer':
+    if head is None or head.type != 'simple_identifier' or get_text(head).strip() != 'defer':
         return False
-    named = [c for c in _children(suffix) if _zero_arg(c, 'is_named')]
-    return len(named) == 1 and _zero_arg(named[0], 'kind') == 'lambda_literal'
+    named = [c for c in _children(suffix) if c.is_named]
+    return len(named) == 1 and named[0].type == 'lambda_literal'
 
 
 def is_non_call(node: Any, get_text: Optional[Callable[[Any], str]] = None) -> bool:
@@ -123,9 +122,9 @@ def constructor(
     constructed = node.child_by_field_name('constructed_type')
     if constructed is None:
         return None
-    if _zero_arg(constructed, 'kind') == 'user_type':
+    if constructed.type == 'user_type':
         base = next(
-            (c for c in _children(constructed) if _zero_arg(c, 'kind') == 'type_identifier'),
+            (c for c in _children(constructed) if c.type == 'type_identifier'),
             None,
         )
         if base is not None:

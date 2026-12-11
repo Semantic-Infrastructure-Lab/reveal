@@ -5,7 +5,7 @@ import pytest
 import tree_sitter_language_pack as ts
 
 from reveal.adapters.ast.nav_statewrites import collect_statewrites
-from reveal.core.treesitter_compat import _zero_arg, tree_root, ts_parse
+from reveal.core.treesitter_compat import tree_root, ts_parse
 from reveal.rules.base_mixins import kind_nodes
 
 pytestmark = pytest.mark.component
@@ -18,12 +18,12 @@ def _scope(language, name):
     content = source.encode('utf-8')
     tree = ts_parse(ts.get_parser(language), source)
     root = tree_root(tree)
-    assert not _zero_arg(root, 'has_error'), 'fixture must parse cleanly'
+    assert not root.has_error, 'fixture must parse cleanly'
     if language == 'python':
         compile(source, 'shared.py', 'exec')
 
     def text(node):
-        return content[_zero_arg(node, 'start_byte'):_zero_arg(node, 'end_byte')].decode('utf-8')
+        return content[node.start_byte:node.end_byte].decode('utf-8')
 
     funcs = kind_nodes(root, 'function_definition', 'function_declaration', 'method_declaration', 'class_definition')
     func = next(node for node in funcs if text(node.child_by_field_name('name')) == name)
@@ -32,8 +32,8 @@ def _scope(language, name):
 
 def _writes(language, name):
     tree, func, text, source = _scope(language, name)
-    start = _zero_arg(func, 'start_position').row + 1
-    end = _zero_arg(func, 'end_position').row + 1
+    start = func.start_point.row + 1
+    end = func.end_point.row + 1
     first = collect_statewrites(func, start, end, text, language)
     assert collect_statewrites(func, start, end, text, language) == first
     # A fresh tree gives the same answer as repeated calls on the same tree.
@@ -122,10 +122,10 @@ def test_php_capture_reference_analysis_is_currently_declined(capture):
     source = f'<?php $state=[]; $f=function () use ({capture}) {{ $state[1]=2; }};'
     tree = ts_parse(ts.get_parser('php'), source)
     root = tree_root(tree)
-    assert not _zero_arg(root, 'has_error')
+    assert not root.has_error
     func, = kind_nodes(root, 'anonymous_function')
     content = source.encode('utf-8')
-    text = lambda node: content[_zero_arg(node, 'start_byte'):_zero_arg(node, 'end_byte')].decode('utf-8')
+    text = lambda node: content[node.start_byte:node.end_byte].decode('utf-8')
     assert collect_statewrites(func, 1, 1, text, 'php') == []
 
 
@@ -138,10 +138,10 @@ def test_javascript_function_value_scope_shapes(definition, kind):
     source = 'const state = {};\n' + definition
     tree = ts_parse(ts.get_parser('javascript'), source)
     root = tree_root(tree)
-    assert not _zero_arg(root, 'has_error')
+    assert not root.has_error
     func, = kind_nodes(root, kind)
     content = source.encode('utf-8')
-    text = lambda node: content[_zero_arg(node, 'start_byte'):_zero_arg(node, 'end_byte')].decode('utf-8')
+    text = lambda node: content[node.start_byte:node.end_byte].decode('utf-8')
     assert collect_statewrites(func, 2, 2, text, 'javascript') == [
         dict(kind='global', line=2, target='state[key]', via='assignment')]
 

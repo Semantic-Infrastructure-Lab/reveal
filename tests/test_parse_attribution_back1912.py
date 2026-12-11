@@ -262,17 +262,14 @@ def test_tree_attempt_counts_compatibility_wrapper_not_native_retry(tmp_path, mo
             return object()
 
     monkeypatch.setattr(tp, 'get_parser', lambda language: BytesParser())
-    try:
-        with capture_parses(tmp_path) as capture:
-            first = tp.get_tree('bytes_fixture', SOURCE, filename=tmp_path / 'a.py')
-            assert tp.get_tree('bytes_fixture', SOURCE, filename=tmp_path / 'b.py') is first
-        assert calls == ['str', 'bytes']
-        attempt, = _events(capture, 'attempt')
-        assert attempt.phase == 'compatibility-wrapper'
-        assert len(_events(capture, 'artifact')) == 1
-        assert [event.outcome for event in _events(capture, 'outcome')] == ['built', 'cached']
-    finally:
-        compat._PARSE_TAKES_BYTES.pop(BytesParser, None)
+    with capture_parses(tmp_path) as capture:
+        first = tp.get_tree('bytes_fixture', SOURCE, filename=tmp_path / 'a.py')
+        assert tp.get_tree('bytes_fixture', SOURCE, filename=tmp_path / 'b.py') is first
+    assert calls == ['bytes']
+    attempt, = _events(capture, 'attempt')
+    assert attempt.phase == 'compatibility-wrapper'
+    assert len(_events(capture, 'artifact')) == 1
+    assert [event.outcome for event in _events(capture, 'outcome')] == ['built', 'cached']
 
 
 @pytest.mark.parametrize('field', ['filename', 'parser', 'source_hash', 'parsed_hash', 'phase', 'pid'])

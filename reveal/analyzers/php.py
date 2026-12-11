@@ -3,7 +3,6 @@
 from typing import List
 
 from ..core import node_children as _children
-from ..core.treesitter_compat import _zero_arg
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 
@@ -40,7 +39,7 @@ class PhpAnalyzer(TreeSitterAnalyzer):
     # cached in TreeSitterAnalyzer._get_or_build_structure().
 
     def _extract_class_bases(self, node) -> List[str]:
-        node_type = _zero_arg(node, 'kind')
+        node_type = node.type
         if node_type in ('class_declaration', 'anonymous_class'):
             # extends (base_clause) + implements (class_interface_clause).
             # BACK-801 (PHP recall oracle): 'anonymous_class' (`new class(...)
@@ -74,14 +73,14 @@ class PhpAnalyzer(TreeSitterAnalyzer):
         return [
             self._get_node_text(child)
             for child in _children(node)
-            if _zero_arg(child, 'kind') == 'attribute_list'
+            if child.type == 'attribute_list'
         ]
 
     def _is_abstract_class_node(self, node) -> bool:
         # abstract class Base { ... } — 'abstract' parses to its own
         # 'abstract_modifier' node child (distinct node kind, not a token).
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'abstract_modifier':
+            if child.type == 'abstract_modifier':
                 return True
         return False
 
@@ -93,10 +92,10 @@ class PhpAnalyzer(TreeSitterAnalyzer):
         # type references alongside the 'extends'/'implements' keyword token.
         names: List[str] = []
         for child in _children(node):
-            if _zero_arg(child, 'kind') != clause_kind:
+            if child.type != clause_kind:
                 continue
             for item in _children(child):
-                if _zero_arg(item, 'kind') in ('name', 'qualified_name'):
+                if item.type in ('name', 'qualified_name'):
                     text = self._get_node_text(item).strip()
                     if text:
                         names.append(text)

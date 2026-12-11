@@ -346,13 +346,12 @@ _ANONYMOUS_SCOPE_FAMILIES = frozenset({'js', 'python', 'php'})
 def _in_function_decorator(node: Any, get_text: Callable) -> bool:
     """Whether *node* sits in the decorator of a Python function: those calls are the decorated function's
     (BACK-731), so the module does not report them too (BACK-2782). A class decorator stays the module's."""
-    from ...core import _zero_arg
     while node is not None:
-        if _zero_arg(node, 'kind') == 'decorator':
-            decorated = _zero_arg(node, 'parent')
+        if node.type == 'decorator':
+            decorated = node.parent
             definition = decorated.child_by_field_name('definition') if decorated is not None else None
-            return definition is not None and _zero_arg(definition, 'kind') == 'function_definition'
-        node = _zero_arg(node, 'parent')
+            return definition is not None and definition.type == 'function_definition'
+        node = node.parent
     return False
 
 
@@ -364,7 +363,7 @@ def module_call_sites(file_path: str, analyzer, elements: Sequence[Dict[str, Any
     reports, so its calls are the module's (BACK-2191, BACK-2232)."""
     from ...conventions import family_for_path
     from ...registry import language_for_extension
-    from ...core import get_tree, _zero_arg
+    from ...core import get_tree
     from ...core.nav_calls import range_calls, DEFERRED_SCOPE_KINDS
     if family_for_path(file_path) not in _MODULE_CALL_FAMILIES:
         return []
@@ -372,14 +371,14 @@ def module_call_sites(file_path: str, analyzer, elements: Sequence[Dict[str, Any
     if language is None:
         return []
     tree = getattr(analyzer, 'tree', None) or get_tree(language, analyzer.content, filename=file_path)
-    root = _zero_arg(tree, 'root_node')
+    root = tree.root_node
     content = analyzer.content.encode('utf-8')
     def text(node):
-        return content[_zero_arg(node, 'start_byte'):_zero_arg(node, 'end_byte')].decode('utf-8', errors='replace')
+        return content[node.start_byte:node.end_byte].decode('utf-8', errors='replace')
     implicit = analyzer._implicit_call_nodes(root) if hasattr(analyzer, '_implicit_call_nodes') else ()
     # Python's root node is 'module'; only children are excluded by range_calls.
     owned = _listed_scope_test(elements) if family_for_path(file_path) in _ANONYMOUS_SCOPE_FAMILIES else None
-    return range_calls(root, 1, _zero_arg(root, 'end_position').row + 1, text,
+    return range_calls(root, 1, root.end_point.row + 1, text,
                        implicit_nodes=implicit, skip_kinds=DEFERRED_SCOPE_KINDS, include_jsx=True, owned_scope=owned,
                        calls_nothing=_in_function_decorator if language == 'python' else None)
 
@@ -399,7 +398,7 @@ def class_field_call_sites(file_path: str, analyzer) -> List[Dict[str, Any]]:
     ``_save = debounce(async () => ...)``) is a scope no one lists, so its calls had no caller."""
     from ...conventions import family_for_path
     from ...registry import language_for_extension
-    from ...core import get_tree, _zero_arg, node_children
+    from ...core import get_tree, node_children
     from ...core.nav_calls import range_calls
     if family_for_path(file_path) != 'js':
         return []
@@ -409,20 +408,20 @@ def class_field_call_sites(file_path: str, analyzer) -> List[Dict[str, Any]]:
     tree = getattr(analyzer, 'tree', None) or get_tree(language, analyzer.content, filename=file_path)
     content = analyzer.content.encode('utf-8')
     def text(node):
-        return content[_zero_arg(node, 'start_byte'):_zero_arg(node, 'end_byte')].decode('utf-8', errors='replace')
+        return content[node.start_byte:node.end_byte].decode('utf-8', errors='replace')
     out: List[Dict[str, Any]] = []
-    stack = [_zero_arg(tree, 'root_node')]
+    stack = [tree.root_node]
     while stack:
         node = stack.pop()
-        if _zero_arg(node, 'kind') in _CLASS_FIELD_KINDS:
+        if node.type in _CLASS_FIELD_KINDS:
             value = node.child_by_field_name('value')
             name = node.child_by_field_name('name') or node.child_by_field_name('property')
-            if value is not None and name is not None and _zero_arg(value, 'kind') not in _FUNCTION_VALUE_KINDS:
-                start = _zero_arg(node, 'start_position').row + 1
-                sites = range_calls(node, start, _zero_arg(node, 'end_position').row + 1, text)
+            if value is not None and name is not None and value.type not in _FUNCTION_VALUE_KINDS:
+                start = node.start_point.row + 1
+                sites = range_calls(node, start, node.end_point.row + 1, text)
                 if sites:
                     out.append({'name': text(name), 'line': start, 'sites': sites,
-                                'callable': _zero_arg(value, 'kind') not in _OBJECT_VALUE_KINDS})
+                                'callable': value.type not in _OBJECT_VALUE_KINDS})
             continue
         stack.extend(node_children(node))
     return out
@@ -430,11 +429,10 @@ def class_field_call_sites(file_path: str, analyzer) -> List[Dict[str, Any]]:
 
 def _listed_scope_test(elements: Sequence[Dict[str, Any]]):
     """Whether a deferred scope starts inside a listed function, method or class (its calls are that element's)."""
-    from ...core import _zero_arg
     spans = [(e['line'], e['line'] + max(e.get('line_count', 1), 1)) for e in elements
              if e.get('category') in ('functions', 'methods', 'classes') and 'line' in e]
     def owned(node) -> bool:
-        line = _zero_arg(node, 'start_position').row + 1
+        line = node.start_point.row + 1
         return any(start <= line < end for start, end in spans)
     return owned
 
@@ -458,16 +456,15 @@ def _qualified_spans(elements: Sequence[Dict[str, Any]]) -> List[Tuple[int, int,
 
 def _declared_names(root: Any, content: bytes, wanted: Set[str]) -> List[Tuple[int, str]]:
     """(line, name) for every name leaf in ``wanted`` that declares the name: a parameter or a variable."""
-    from ...core import _zero_arg, iter_tree
+    from ...core import iter_tree
     from ..calls.references import _binding_kind, _is_name_leaf
     declared = []
     for node in iter_tree(root):
-        if not _is_name_leaf(_zero_arg(node, 'kind')):
+        if not _is_name_leaf(node.type):
             continue
-        name = content[_zero_arg(node, 'start_byte'):_zero_arg(node, 'end_byte')].decode('utf-8', errors='replace')
-        if name in wanted and (_binding_kind(node) is not None or _zero_arg(
-                _zero_arg(node, 'parent'), 'kind') in _PARAMETER_LIST_KINDS):
-            declared.append((_zero_arg(node, 'start_position').row + 1, name))
+        name = content[node.start_byte:node.end_byte].decode('utf-8', errors='replace')
+        if name in wanted and (_binding_kind(node) is not None or node.parent.type in _PARAMETER_LIST_KINDS):
+            declared.append((node.start_point.row + 1, name))
     return declared
 
 
@@ -478,13 +475,13 @@ def shadowed_qualifiers(file_path: str, analyzer, elements: Sequence[Dict[str, A
     ``use std::iter``). A declaration is a name leaf calls' reference scan classifies as binding
     (``references._binding_kind``), or a bare name in a parameter list, anywhere in the element's lines."""
     from ...registry import language_for_extension
-    from ...core import get_tree, _zero_arg
+    from ...core import get_tree
     spans = _qualified_spans(elements)
     language = language_for_extension(Path(file_path).suffix) if spans else None
     if language is None:
         return {}
     tree = getattr(analyzer, 'tree', None) or get_tree(language, analyzer.content, filename=file_path)
-    declared = _declared_names(_zero_arg(tree, 'root_node'), analyzer.content.encode('utf-8'),
+    declared = _declared_names(tree.root_node, analyzer.content.encode('utf-8'),
                                set().union(*(q for _, _, q in spans)))
     shadows: Dict[str, List[str]] = {}
     for start, end, qualifiers in spans:

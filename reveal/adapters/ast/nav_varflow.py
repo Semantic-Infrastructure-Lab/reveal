@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable, Collection, Dict, List, Optional
 from ...core import node_children as _children
-from ...core.treesitter_compat import _zero_arg, iter_tree
+from ...core.treesitter_compat import iter_tree
 from .node_taxonomy import (
     FOR_NODES, FOR_EXPRESSION_NODES, FOR_EACH_NAME_VALUE_NODES,
     FOR_RANGE_LOOP_NODES, IF_WHILE_NODES, MATCH_EXPRESSION_NODES,
@@ -28,8 +28,8 @@ def _is_variable_identifier(node: Any, kind: str) -> bool:
         return True
     if kind != 'name':
         return False
-    parent = _zero_arg(node, 'parent')
-    if parent is None or _zero_arg(parent, 'kind') != 'variable_statement':
+    parent = node.parent
+    if parent is None or parent.type != 'variable_statement':
         return False
     name = parent.child_by_field_name('name')
     return name is not None and _start_pos(name) == _start_pos(node)
@@ -143,9 +143,9 @@ def _lua_assignment_sides(n: Any) -> tuple:
     smoke-tier audit)."""
     left = right = None
     for child in _children(n):
-        if _zero_arg(child, 'kind') == 'variable_list':
+        if child.type == 'variable_list':
             left = child
-        elif _zero_arg(child, 'kind') == 'expression_list':
+        elif child.type == 'expression_list':
             right = child
     return left, right
 
@@ -157,7 +157,7 @@ def _positional_assignment_sides(n: Any) -> tuple:
     `assignment_expression` expose the fields (BACK-476). The declaration
     form (`var x = ...`) is handled separately via _DECL_SHAPES; this is only
     the bare reassignment."""
-    named = [child for child in _children(n) if _zero_arg(child, 'is_named')]
+    named = [child for child in _children(n) if child.is_named]
     if len(named) >= 2:
         return named[0], named[-1]
     return None, None
@@ -177,9 +177,9 @@ _ZIG_ASSIGNMENT_OPERATORS = frozenset({
 
 def zig_variable_declaration_role(n: Any) -> Optional[str]:
     """'declare' or 'assign' for a Zig 1.25 `variable_declaration`, None for any other node."""
-    if _zero_arg(n, 'kind') != 'variable_declaration':
+    if n.type != 'variable_declaration':
         return None
-    kinds = [_zero_arg(child, 'kind') for child in _children(n)]
+    kinds = [child.type for child in _children(n)]
     if ('const' in kinds or 'var' in kinds) and 'identifier' in kinds:
         return 'declare'
     if any(kind in _ZIG_ASSIGNMENT_OPERATORS for kind in kinds):
@@ -210,11 +210,11 @@ def zig_assignment_target(n: Any) -> Optional[Any]:
 
 def _zig_assignment_parts(n: Any) -> tuple:
     """(target, value, augmented) of a Zig 1.25 keyword-less `variable_declaration`."""
-    named = [child for child in _children(n) if _zero_arg(child, 'is_named')]
+    named = [child for child in _children(n) if child.is_named]
     operator = next((child for child in _children(n)
-                     if _zero_arg(child, 'kind') in _ZIG_ASSIGNMENT_OPERATORS), None)
+                     if child.type in _ZIG_ASSIGNMENT_OPERATORS), None)
     target, value = (named[0], named[-1]) if len(named) >= 2 else (None, None)
-    return target, value, operator is not None and _zero_arg(operator, 'kind') != '='
+    return target, value, operator is not None and operator.type != '='
 
 
 @dataclass(frozen=True)
@@ -249,7 +249,7 @@ _FIELDED_SUBSCRIPTS = {
 
 def _fielded_subscript_parts(node: Any) -> Optional[tuple]:
     """(container, index) of ``container[index]`` when the grammar names both, else None."""
-    fields = _FIELDED_SUBSCRIPTS.get(_zero_arg(node, 'kind'))
+    fields = _FIELDED_SUBSCRIPTS.get(node.type)
     if fields is None:
         return None
     container = node.child_by_field_name(fields[0])
@@ -287,12 +287,12 @@ def _is_augmented_assignment(n: Any, ntype: str, get_text: Callable) -> bool:
     op = n.child_by_field_name('operator')
     if op is None and ntype == 'AssignExpr':
         op = next((child for child in _children(n)
-                   if _zero_arg(child, 'kind') == 'AssignOp'), None)
+                   if child.type == 'AssignOp'), None)
     if op is not None:
         return bool(get_text(op) != '=')
     # Go's assignment_statement has an unnamed middle operator token.
-    return bool(_zero_arg(n, 'child_count') == 3 and not _zero_arg(n.child(1), 'is_named')
-                and _zero_arg(n.child(1), 'kind') != '=')
+    return bool(n.child_count == 3 and not n.child(1).is_named
+                and n.child(1).type != '=')
 
 
 @dataclass
@@ -312,10 +312,10 @@ class VarFlowWalker:
     binding_scope: Optional[tuple] = None
 
     def walk(self, n: Any, c: str) -> None:
-        ntype = _zero_arg(n, 'kind')
-        line = _zero_arg(n, 'start_position').row + 1
+        ntype = n.type
+        line = n.start_point.row + 1
 
-        if (_zero_arg(n, 'end_position').row + 1 < self.from_line or line > self.to_line
+        if (n.end_point.row + 1 < self.from_line or line > self.to_line
                 or ntype == 'type'):
             return
 
@@ -336,7 +336,7 @@ class VarFlowWalker:
         without going through that candidate pass, so the same "not a variable"
         knowledge has to be applied here too (BACK-431 feature-breadth pass)."""
         if _is_variable_identifier(n, ntype) and self.get_text(n) == self.var_name:
-            pos = (_zero_arg(n, 'start_position').row, _zero_arg(n, 'start_position').column)
+            pos = (n.start_point.row, n.start_point.column)
             if pos == self.own_name_pos:
                 return True
             if self.from_line <= line <= self.to_line:
@@ -470,8 +470,8 @@ class VarFlowWalker:
         children = _children(n)
         if (
             len(children) == 3
-            and _zero_arg(children[0], 'kind') in ('identifier', 'name')
-            and _zero_arg(children[1], 'kind') == '='
+            and children[0].type in ('identifier', 'name')
+            and children[1].type == '='
         ):
             self.walk(children[2], 'READ')
             return
@@ -491,7 +491,7 @@ class VarFlowWalker:
         is a READ.
         """
         for child in _children(n):
-            if _zero_arg(child, 'kind') == 'assignment_expression':
+            if child.type == 'assignment_expression':
                 right = child.child_by_field_name('right')
                 if right is not None:
                     self.walk(right, 'READ')
@@ -520,11 +520,11 @@ class VarFlowWalker:
         if right:
             self.walk(right, 'READ')
         processed = {
-            (_zero_arg(left, 'start_byte'), _zero_arg(left, 'end_byte')) if left else None,
-            (_zero_arg(right, 'start_byte'), _zero_arg(right, 'end_byte')) if right else None,
+            (left.start_byte, left.end_byte) if left else None,
+            (right.start_byte, right.end_byte) if right else None,
         }
         for child in _children(n):
-            if (_zero_arg(child, 'start_byte'), _zero_arg(child, 'end_byte')) not in processed:
+            if (child.start_byte, child.end_byte) not in processed:
                 self.walk(child, c)
 
     def _walk_assignment_target(self, left: Any, is_augmented: bool) -> None:
@@ -563,15 +563,15 @@ class VarFlowWalker:
             value = getattr(self, shape.missing_value)(n, name)
 
         processed = {
-            (_zero_arg(name, 'start_byte'), _zero_arg(name, 'end_byte')) if name else None,
-            (_zero_arg(value, 'start_byte'), _zero_arg(value, 'end_byte')) if value else None,
+            (name.start_byte, name.end_byte) if name else None,
+            (value.start_byte, value.end_byte) if value else None,
         }
         if name:
             self.walk(name, c if shape.name_follows_context else 'WRITE')
         if value:
             self.walk(value, 'READ')
         for child in _children(n):
-            if (_zero_arg(child, 'start_byte'), _zero_arg(child, 'end_byte')) not in processed:
+            if (child.start_byte, child.end_byte) not in processed:
                 self.walk(child, 'READ')
 
     def _walk_c_declaration(self, n: Any) -> None:
@@ -586,7 +586,7 @@ class VarFlowWalker:
         existing handling.
         """
         for child in _children(n):
-            if _zero_arg(child, 'kind') in _C_BARE_DECLARATORS or self._is_fn_pointer_declarator(child):
+            if child.type in _C_BARE_DECLARATORS or self._is_fn_pointer_declarator(child):
                 self._walk_c_declarator(child)
             else:
                 self.walk(child, 'READ')
@@ -594,23 +594,23 @@ class VarFlowWalker:
     @staticmethod
     def _is_fn_pointer_declarator(d: Any) -> bool:
         """`int (*fp)(int);` declares a pointer variable; `int g(void);` is a prototype."""
-        if _zero_arg(d, 'kind') != 'function_declarator':
+        if d.type != 'function_declarator':
             return False
         inner = d.child_by_field_name('declarator')
-        return inner is not None and _zero_arg(inner, 'kind') == 'parenthesized_declarator'
+        return inner is not None and inner.type == 'parenthesized_declarator'
 
     def _walk_c_declarator(self, d: Any) -> None:
         """Walk one bare declarator: the declared identifier is a WRITE, the rest READ."""
-        kind = _zero_arg(d, 'kind')
+        kind = d.type
         if kind in ('identifier', 'field_identifier'):
             self.walk(d, 'WRITE')
             return
         inner = d.child_by_field_name('declarator')
         if inner is None and kind == 'parenthesized_declarator':
-            inner = next((c for c in _children(d) if _zero_arg(c, 'is_named')), None)
-        inner_span = (_zero_arg(inner, 'start_byte'), _zero_arg(inner, 'end_byte')) if inner is not None else None
+            inner = next((c for c in _children(d) if c.is_named), None)
+        inner_span = (inner.start_byte, inner.end_byte) if inner is not None else None
         for child in _children(d):
-            if inner_span is not None and (_zero_arg(child, 'start_byte'), _zero_arg(child, 'end_byte')) == inner_span:
+            if inner_span is not None and (child.start_byte, child.end_byte) == inner_span:
                 self._walk_c_declarator(child)
             else:
                 self.walk(child, 'READ')
@@ -625,7 +625,7 @@ class VarFlowWalker:
         Kotlin declaration is silently mislabeled as a read instead of a
         write (BACK-431 Issue G smoke-tier audit)."""
         for child in _children(n):
-            if _zero_arg(child, 'kind') == 'variable_declaration':
+            if child.type == 'variable_declaration':
                 return child
         return None
 
@@ -633,12 +633,12 @@ class VarFlowWalker:
     def _csharp_missing_value(n: Any, name: Optional[Any]) -> Optional[Any]:
         """C#'s variable_declarator has no 'value' field — the initializer
         is just the last named child that isn't the name (after '=')."""
-        name_range = (_zero_arg(name, 'start_byte'), _zero_arg(name, 'end_byte')) if name else None
+        name_range = (name.start_byte, name.end_byte) if name else None
         value = None
         for child in _children(n):
-            if not _zero_arg(child, 'is_named'):
+            if not child.is_named:
                 continue
-            child_range = (_zero_arg(child, 'start_byte'), _zero_arg(child, 'end_byte'))
+            child_range = (child.start_byte, child.end_byte)
             if name_range is not None and child_range == name_range:
                 continue
             value = child
@@ -652,19 +652,19 @@ class VarFlowWalker:
         name = None
         eq_idx = None
         for i, child in enumerate(children):
-            if _zero_arg(child, 'kind') == '=':
+            if child.type == '=':
                 eq_idx = i
                 break
-            if _zero_arg(child, 'kind') == 'identifier' and name is None:
+            if child.type == 'identifier' and name is None:
                 name = child
         processed = (
-            {(_zero_arg(name, 'start_byte'), _zero_arg(name, 'end_byte'))} if name else set()
+            {(name.start_byte, name.end_byte)} if name else set()
         )
         if name:
             self.walk(name, 'WRITE')
         if eq_idx is not None:
             for child in children[eq_idx + 1:]:
-                if (_zero_arg(child, 'start_byte'), _zero_arg(child, 'end_byte')) not in processed:
+                if (child.start_byte, child.end_byte) not in processed:
                     self.walk(child, 'READ')
 
     def _walk_zig_var_decl(self, n: Any) -> None:
@@ -672,16 +672,16 @@ class VarFlowWalker:
         (no name field in either); the name is the first identifier child."""
         name = None
         for child in _children(n):
-            if _zero_arg(child, 'kind') in ('IDENTIFIER', 'identifier'):
+            if child.type in ('IDENTIFIER', 'identifier'):
                 name = child
                 break
         processed = (
-            {(_zero_arg(name, 'start_byte'), _zero_arg(name, 'end_byte'))} if name else set()
+            {(name.start_byte, name.end_byte)} if name else set()
         )
         if name:
             self.walk(name, 'WRITE')
         for child in _children(n):
-            if (_zero_arg(child, 'start_byte'), _zero_arg(child, 'end_byte')) not in processed:
+            if (child.start_byte, child.end_byte) not in processed:
                 self.walk(child, 'READ')
 
     def _walk_scala_enumerator(self, n: Any) -> None:
@@ -690,28 +690,28 @@ class VarFlowWalker:
         expr` (value binding), and a bare boolean guard (`if cond`, wrapped
         in its own `guard` child) which binds nothing at all."""
         children = list(_children(n))
-        if children and _zero_arg(children[0], 'kind') == 'guard':
+        if children and children[0].type == 'guard':
             self.walk(children[0], 'READ')
             return
         name = None
         op_idx = None
         for i, child in enumerate(children):
-            if _zero_arg(child, 'kind') in ('<-', '='):
+            if child.type in ('<-', '='):
                 op_idx = i
                 break
-            if _zero_arg(child, 'kind') == 'identifier' and name is None:
+            if child.type == 'identifier' and name is None:
                 name = child
         if op_idx is None:
             for child in children:
                 self.walk(child, 'READ')
             return
         processed = (
-            {(_zero_arg(name, 'start_byte'), _zero_arg(name, 'end_byte'))} if name else set()
+            {(name.start_byte, name.end_byte)} if name else set()
         )
         if name:
             self.walk(name, 'WRITE')
         for child in children[op_idx + 1:]:
-            if (_zero_arg(child, 'start_byte'), _zero_arg(child, 'end_byte')) not in processed:
+            if (child.start_byte, child.end_byte) not in processed:
                 self.walk(child, 'READ')
 
     def _walk_named_expression(self, n: Any) -> None:
@@ -723,8 +723,8 @@ class VarFlowWalker:
         body = n.child_by_field_name('body')
         declaration = n.child_by_field_name('kind')
         initializer = n.child_by_field_name('initializer')
-        if (declaration is not None and _zero_arg(declaration, 'kind') in ('let', 'const')) or (
-                initializer is not None and _zero_arg(initializer, 'kind') == 'lexical_declaration'):
+        if (declaration is not None and declaration.type in ('let', 'const')) or (
+                initializer is not None and initializer.type == 'lexical_declaration'):
             # JS/TS loop declarations own their body and captured reads, while
             # `var` declarations and assignment-only loops keep function scope.
             binding = initializer if initializer is not None else left
@@ -735,16 +735,16 @@ class VarFlowWalker:
             return
         processed: set = set()
         if left:
-            processed.add((_zero_arg(left, 'start_byte'), _zero_arg(left, 'end_byte')))
+            processed.add((left.start_byte, left.end_byte))
             self.walk(left, 'WRITE')
         if right:
-            processed.add((_zero_arg(right, 'start_byte'), _zero_arg(right, 'end_byte')))
+            processed.add((right.start_byte, right.end_byte))
             self.walk(right, 'READ')
         if body:
-            processed.add((_zero_arg(body, 'start_byte'), _zero_arg(body, 'end_byte')))
+            processed.add((body.start_byte, body.end_byte))
             self.walk(body, 'READ')
         for child in _children(n):
-            if (_zero_arg(child, 'start_byte'), _zero_arg(child, 'end_byte')) not in processed:
+            if (child.start_byte, child.end_byte) not in processed:
                 self.walk(child, c)
 
     def _walk_bound_body(self, n: Any, bindings: List[Any], body: List[Any],
@@ -756,7 +756,7 @@ class VarFlowWalker:
         previous = self.binding_scope
         initial = [e for e in self.events[start:] if e.get('binding_scope') == previous]
         if any(e['kind'] == 'WRITE' for e in initial):
-            self.binding_scope = (_zero_arg(n, 'start_byte'), _zero_arg(n, 'end_byte'))
+            self.binding_scope = (n.start_byte, n.end_byte)
             for event in initial:
                 if event['kind'] == 'WRITE' or bind_initial_reads:
                     event['binding_scope'] = self.binding_scope
@@ -771,7 +771,7 @@ class VarFlowWalker:
             params = n.child_by_field_name('parameter')
         if params is None:
             params = next((c for c in _children(n)
-                           if _zero_arg(c, 'kind') == 'lambda_parameters'), None)
+                           if c.type == 'lambda_parameters'), None)
         parts = [c for c in _children(n) if params is None or _start_pos(c) != _start_pos(params)]
         self._walk_bound_body(n, [params] if params is not None else [], parts)
 
@@ -779,7 +779,7 @@ class VarFlowWalker:
         """Generators bind before the result expression, despite source order."""
         previous = self.binding_scope
         for clause in _children(n):
-            if _zero_arg(clause, 'kind') != 'for_in_clause':
+            if clause.type != 'for_in_clause':
                 continue
             right = clause.child_by_field_name('right')
             left = clause.child_by_field_name('left')
@@ -789,11 +789,11 @@ class VarFlowWalker:
             if left is not None:
                 self.walk(left, 'WRITE')
             if self.events[start:]:
-                self.binding_scope = (_zero_arg(n, 'start_byte'), _zero_arg(n, 'end_byte'))
+                self.binding_scope = (n.start_byte, n.end_byte)
                 for event in self.events[start:]:
                     event['binding_scope'] = self.binding_scope
         for child in _children(n):
-            if _zero_arg(child, 'kind') != 'for_in_clause':
+            if child.type != 'for_in_clause':
                 self.walk(child, 'READ')
         self.binding_scope = previous
 
@@ -804,7 +804,7 @@ class VarFlowWalker:
             binding = n.child_by_field_name('name')
         if binding is None:
             parameter = next((c for c in _children(n)
-                              if _zero_arg(c, 'kind') == 'catch_formal_parameter'), None)
+                              if c.type == 'catch_formal_parameter'), None)
             binding = parameter.child_by_field_name('name') if parameter is not None else None
         body = n.child_by_field_name('body')
         self._walk_bound_body(n, [binding] if binding is not None else [],
@@ -822,9 +822,9 @@ class VarFlowWalker:
 
     def _walk_with(self, n: Any, c: str) -> None:
         for child in _children(n):
-            if _zero_arg(child, 'kind') == 'with_clause':
+            if child.type == 'with_clause':
                 for item in _children(child):
-                    if _zero_arg(item, 'kind') == 'with_item':
+                    if item.type == 'with_item':
                         value = item.child_by_field_name('value')
                         alias = item.child_by_field_name('alias')
                         if value:
@@ -833,7 +833,7 @@ class VarFlowWalker:
                             self.walk(alias, 'WRITE')
                     else:
                         self.walk(item, c)
-            elif _zero_arg(child, 'kind') == 'as_pattern':
+            elif child.type == 'as_pattern':
                 children = _children(child)
                 if children:
                     self.walk(children[0], 'READ')
@@ -846,31 +846,31 @@ class VarFlowWalker:
         cond = n.child_by_field_name('condition')
         processed: set = set()
         if cond:
-            processed.add((_zero_arg(cond, 'start_byte'), _zero_arg(cond, 'end_byte')))
+            processed.add((cond.start_byte, cond.end_byte))
             self.walk(cond, 'READ/COND')
         for child in _children(n):
-            if (_zero_arg(child, 'start_byte'), _zero_arg(child, 'end_byte')) not in processed:
+            if (child.start_byte, child.end_byte) not in processed:
                 self.walk(child, c)
 
     def _walk_match(self, n: Any, c: str) -> None:
         value = n.child_by_field_name('value')
         processed: set = set()
         if value:
-            processed.add((_zero_arg(value, 'start_byte'), _zero_arg(value, 'end_byte')))
+            processed.add((value.start_byte, value.end_byte))
             self.walk(value, 'READ')
         for child in _children(n):
-            if (_zero_arg(child, 'start_byte'), _zero_arg(child, 'end_byte')) not in processed:
+            if (child.start_byte, child.end_byte) not in processed:
                 self.walk(child, c)
 
     def _expand_dict_writes(self, dict_node: Any, via: str) -> None:
         """Emit one WRITE event per key in a dict literal `{key: val, ...}`."""
         for pair in _children(dict_node):
-            if _zero_arg(pair, 'kind') == 'pair':
+            if pair.type == 'pair':
                 key_node = pair.child_by_field_name('key')
                 val_node = pair.child_by_field_name('value')
                 if key_node:
                     key_text = self.get_text(key_node)
-                    kline = _zero_arg(key_node, 'start_position').row + 1
+                    kline = key_node.start_point.row + 1
                     if self.from_line <= kline <= self.to_line:
                         self.events.append({
                             'kind': 'WRITE',
@@ -880,7 +880,7 @@ class VarFlowWalker:
                         })
                 if val_node:
                     self.walk(val_node, 'READ')
-            elif _zero_arg(pair, 'kind') not in ('{', '}', ','):
+            elif pair.type not in ('{', '}', ','):
                 self.walk(pair, 'READ')
 
     def _walk_call(self, n: Any, c: str) -> None:
@@ -903,29 +903,29 @@ class VarFlowWalker:
         func = n.child_by_field_name('function')
         args = n.child_by_field_name('arguments')
 
-        if func and _zero_arg(func, 'kind') == 'attribute':
+        if func and func.type == 'attribute':
             obj = func.child_by_field_name('object')
             attr = func.child_by_field_name('attribute')
             if obj and self.get_text(obj) == self.var_name and attr:
                 method = self.get_text(attr)
-                obj_line = _zero_arg(obj, 'start_position').row + 1
+                obj_line = obj.start_point.row + 1
                 if self.from_line <= obj_line <= self.to_line:
                     self.events.append({'kind': 'READ', 'line': obj_line, 'node': obj})
 
                 if method == 'update' and args:
                     for arg in _children(args):
-                        if _zero_arg(arg, 'kind') == 'dictionary':
+                        if arg.type == 'dictionary':
                             self._expand_dict_writes(arg, 'update')
-                        elif _zero_arg(arg, 'kind') not in (',', '(', ')'):
+                        elif arg.type not in (',', '(', ')'):
                             self.walk(arg, 'READ')
                 elif method == 'setdefault' and args:
                     arg_nodes = [
-                        ch for ch in _children(args) if _zero_arg(ch, 'kind') not in (',', '(', ')')
+                        ch for ch in _children(args) if ch.type not in (',', '(', ')')
                     ]
                     if arg_nodes:
                         key_node = arg_nodes[0]
                         key_text = self.get_text(key_node)
-                        kline = _zero_arg(key_node, 'start_position').row + 1
+                        kline = key_node.start_point.row + 1
                         if self.from_line <= kline <= self.to_line:
                             self.events.append({
                                 'kind': 'WRITE',
@@ -970,7 +970,7 @@ def var_flow(
     # WebGLRenderer.checkMaterialsReady).
     name_node = _declared_name_node(func_node)
     own_name_pos = (
-        (_zero_arg(name_node, 'start_position').row, _zero_arg(name_node, 'start_position').column)
+        (name_node.start_point.row, name_node.start_point.column)
         if name_node is not None and get_text(name_node) == var_name
         else None
     )
@@ -980,11 +980,11 @@ def var_flow(
     )
     walker.walk(func_node, 'READ')
     events = walker.events
-    events.sort(key=lambda e: (e['line'], _zero_arg(e['node'], 'start_position').column))
+    events.sort(key=lambda e: (e['line'], e['node'].start_point.column))
     seen: set = set()
     unique = []
     for ev in events:
-        key = (ev['line'], _zero_arg(ev['node'], 'start_position').column, ev['kind'])
+        key = (ev['line'], ev['node'].start_point.column, ev['kind'])
         if key not in seen:
             seen.add(key)
             unique.append(ev)
@@ -1039,9 +1039,9 @@ def _jsx_lowercase_tag_name_node(node: Any, get_text: Callable) -> Optional[Any]
     (Actions.tsx's SelectedShapeActions): `div`/`fieldset`/`legend` all read
     as bogus undefined variables (BACK-431 feature-breadth pass).
     """
-    if _zero_arg(node, 'kind') not in _JSX_TAG_KINDS:
+    if node.type not in _JSX_TAG_KINDS:
         return None
-    tag = next((c for c in _children(node) if _zero_arg(c, 'kind') == 'identifier'), None)
+    tag = next((c for c in _children(node) if c.type == 'identifier'), None)
     if tag is None:
         return None
     text = get_text(tag)
@@ -1064,9 +1064,9 @@ def _java_annotation_name_node(node: Any) -> Optional[Any]:
     its contents (rare, but possibly a real constant reference) still walk
     normally.
     """
-    if _zero_arg(node, 'kind') not in _JAVA_ANNOTATION_KINDS:
+    if node.type not in _JAVA_ANNOTATION_KINDS:
         return None
-    return next((c for c in _children(node) if _zero_arg(c, 'kind') == 'identifier'), None)
+    return next((c for c in _children(node) if c.type == 'identifier'), None)
 
 
 def _zig_suffix_expr_walkable_children(children: List[Any]) -> List[Any]:
@@ -1086,11 +1086,11 @@ def _zig_suffix_expr_walkable_children(children: List[Any]) -> List[Any]:
     if children:
         result.append(children[0])
     for child in children[1:]:
-        if _zero_arg(child, 'kind') == 'FnCallArguments':
+        if child.type == 'FnCallArguments':
             result.append(child)
-        elif _zero_arg(child, 'kind') == 'FieldOrFnCall':
+        elif child.type == 'FieldOrFnCall':
             for sub in _children(child):
-                if _zero_arg(sub, 'kind') == 'FnCallArguments':
+                if sub.type == 'FnCallArguments':
                     result.append(sub)
     return result
 
@@ -1115,7 +1115,7 @@ def _declared_name_node(scope_node: Any) -> Optional[Any]:
     for _ in range(10):
         if node is None:
             break
-        if _zero_arg(node, 'kind') in (
+        if node.type in (
             'identifier', 'variable_name', 'simple_identifier', 'IDENTIFIER'
         ):
             return node
@@ -1127,17 +1127,17 @@ def _declared_name_node(scope_node: Any) -> Optional[Any]:
     # feature-breadth pass, found via Ghostty's cellStyle), mirroring
     # ZigAnalyzer._get_node_name's '_extract_function_name' but usable here
     # without an analyzer instance.
-    if _zero_arg(scope_node, 'kind') == 'Decl':
+    if scope_node.type == 'Decl':
         for child in _children(scope_node):
-            if _zero_arg(child, 'kind') == 'FnProto':
+            if child.type == 'FnProto':
                 fn_children = _children(child)
                 for i, fc in enumerate(fn_children):
-                    if (_zero_arg(fc, 'kind') == 'fn' and i + 1 < len(fn_children) and
-                            _zero_arg(fn_children[i + 1], 'kind') == 'IDENTIFIER'):
+                    if (fc.type == 'fn' and i + 1 < len(fn_children) and
+                            fn_children[i + 1].type == 'IDENTIFIER'):
                         return fn_children[i + 1]
                 break
     for child in _children(scope_node):
-        if _zero_arg(child, 'kind') in (
+        if child.type in (
             'identifier', 'name', 'simple_identifier', 'property_identifier', 'IDENTIFIER'
         ):
             return child
@@ -1162,20 +1162,20 @@ _GO_STRUCT_TYPE_KINDS = frozenset({'type_identifier', 'qualified_type', 'generic
 def _go_names_non_struct_type(literal_type: Any, get_text: Callable) -> bool:
     """True when a Go literal's type is a same-file named type that is not a
     struct (`type Names map[string]int`), whose keys are value expressions."""
-    if _zero_arg(literal_type, 'kind') != 'type_identifier':
+    if literal_type.type != 'type_identifier':
         return False
     name = get_text(literal_type)
     root = literal_type
-    while _zero_arg(root, 'parent') is not None:
-        root = _zero_arg(root, 'parent')
+    while root.parent is not None:
+        root = root.parent
     for decl in _children(root):
-        if _zero_arg(decl, 'kind') != 'type_declaration':
+        if decl.type != 'type_declaration':
             continue
         for spec in _children(decl):
             spec_name = spec.child_by_field_name('name')
             spec_type = spec.child_by_field_name('type')
             if (spec_name is not None and spec_type is not None and get_text(spec_name) == name):
-                return bool(_zero_arg(spec_type, 'kind') != 'struct_type')
+                return bool(spec_type.type != 'struct_type')
     return False
 
 
@@ -1188,20 +1188,20 @@ def _go_struct_literal_key_node(node: Any, get_text: Callable) -> Optional[Any]:
     (`map[string]int{k: 1}` reads k), and a literal with an elided type
     (`{k: 1}` inside another literal) cannot be told apart without type
     information, so both keep their keys as reads."""
-    if _zero_arg(node, 'kind') != 'keyed_element':
+    if node.type != 'keyed_element':
         return None
     key = node.child_by_field_name('key')
-    if key is None or _zero_arg(key, 'kind') != 'literal_element':
+    if key is None or key.type != 'literal_element':
         return None
     parts = _children(key)
-    if len(parts) != 1 or _zero_arg(parts[0], 'kind') != 'identifier':
+    if len(parts) != 1 or parts[0].type != 'identifier':
         return None
-    body = _zero_arg(node, 'parent')
-    literal = _zero_arg(body, 'parent') if body is not None else None
-    if literal is None or _zero_arg(literal, 'kind') != 'composite_literal':
+    body = node.parent
+    literal = body.parent if body is not None else None
+    if literal is None or literal.type != 'composite_literal':
         return None
     literal_type = literal.child_by_field_name('type')
-    if literal_type is None or _zero_arg(literal_type, 'kind') not in _GO_STRUCT_TYPE_KINDS:
+    if literal_type is None or literal_type.type not in _GO_STRUCT_TYPE_KINDS:
         return None
     if _go_names_non_struct_type(literal_type, get_text):
         return None
@@ -1209,22 +1209,22 @@ def _go_struct_literal_key_node(node: Any, get_text: Callable) -> Optional[Any]:
 
 
 def _start_pos(node: Any) -> tuple:
-    point = _zero_arg(node, 'start_position')
+    point = node.start_point
     return (point.row, point.column)
 
 
 def _csharp_attribute_name_node(node: Any) -> Optional[Any]:
     """The `Obsolete` in C# `[Obsolete("x")]`. Python's member-access node is also
     called `attribute`, but it has `object`/`attribute` fields and no `name`."""
-    if _zero_arg(node, 'kind') != 'attribute':
+    if node.type != 'attribute':
         return None
     name = node.child_by_field_name('name')
-    return name if name is not None and _zero_arg(name, 'kind') == 'identifier' else None
+    return name if name is not None and name.type == 'identifier' else None
 
 
 def _scala_std_interpolator_node(node: Any, get_text: Callable) -> Optional[Any]:
     """The `s` / `f` / `raw` in `s"hello $name"`: a StringContext method, not a variable."""
-    if _zero_arg(node, 'kind') != 'interpolated_string_expression':
+    if node.type != 'interpolated_string_expression':
         return None
     interpolator = node.child_by_field_name('interpolator')
     if interpolator is not None and get_text(interpolator) in _SCALA_STD_INTERPOLATORS:
@@ -1238,12 +1238,12 @@ def _type_reference_children(node: Any) -> List[Any]:
     them: only the `<Bar>` list is."""
     # child_by_field_name, not field_name_for_child (missing on the tree-sitter-language-pack
     # 1.8.1 floor), and spans, not ==: the floor's vendored Node compares unequal to itself.
-    typed = {(_zero_arg(c, 'start_byte'), _zero_arg(c, 'end_byte'))
+    typed = {(c.start_byte, c.end_byte)
              for c in (node.child_by_field_name(f) for f in sorted(_TYPE_REF_FIELDS))
-             if c is not None and _zero_arg(c, 'kind') in _TYPE_REF_KINDS}
+             if c is not None and c.type in _TYPE_REF_KINDS}
     return [child for child in _children(node)
-            if _zero_arg(child, 'kind') == 'type_argument_list'
-            or (_zero_arg(child, 'start_byte'), _zero_arg(child, 'end_byte')) in typed]
+            if child.type == 'type_argument_list'
+            or (child.start_byte, child.end_byte) in typed]
 
 
 # Call-site named-argument labels name the callee's parameter and bind nothing in the
@@ -1260,17 +1260,17 @@ _NAMED_ARGUMENT_LABEL_KINDS = frozenset({'label', 'value_argument_label'})
 
 def _named_argument_labels(node: Any) -> List[Any]:
     """The label(s) of a named call argument (`json` in `f(json=x)`), or []."""
-    kind = _zero_arg(node, 'kind')
+    kind = node.type
     if kind in _NAMED_ARGUMENT_NAME_FIELD_KINDS:
         name = node.child_by_field_name('name')
         return [name] if name is not None else []
     if kind not in ('named_argument', 'value_argument'):
         return []
     children = _children(node)
-    labels = [c for c in children if _zero_arg(c, 'kind') in _NAMED_ARGUMENT_LABEL_KINDS]
+    labels = [c for c in children if c.type in _NAMED_ARGUMENT_LABEL_KINDS]
     if labels or kind == 'named_argument':
         return labels
-    return [label for label, after in zip(children, children[1:]) if _zero_arg(after, 'kind') == '=']
+    return [label for label, after in zip(children, children[1:]) if after.type == '=']
 
 
 def _non_variable_children(node: Any, get_text: Callable) -> List[Any]:
@@ -1296,10 +1296,10 @@ def _register_skip_positions(node: Any, skip_positions: set, get_text: Callable)
     variables, so the terminal-identifier collector skips them: a parameter's
     Swift `external_name` (call-site argument label), a lowercase JSX tag, and a
     Java annotation's type name (BACK-431 feature-breadth pass)."""
-    if _zero_arg(node, 'kind') == 'parameter':
+    if node.type == 'parameter':
         external_name = node.child_by_field_name('external_name')
         if external_name is not None:
-            point = _zero_arg(external_name, 'start_position')
+            point = external_name.start_point
             skip_positions.add((point.row, point.column))
     for skipped in _non_variable_children(node, get_text):
         skip_positions.update(_start_pos(part) for part in iter_tree(skipped))
@@ -1312,7 +1312,7 @@ def _member_access_children(node: Any) -> List[Any]:
     # GDScript puts a method call inside its attribute rather than a parent
     # call node. Its arguments remain reads; its name is a member.
     for child in children[1:]:
-        if _zero_arg(child, 'kind') == 'attribute_call':
+        if child.type == 'attribute_call':
             arguments = child.child_by_field_name('arguments')
             if arguments is not None:
                 out.append(arguments)
@@ -1329,7 +1329,7 @@ def _member_access_descent(node: Any) -> Optional[List[Any]]:
     --varflow queries. Every branch here was found via real-corpus dogfood
     (BACK-431 feature-breadth pass); see the original inline comments preserved
     below for the exact source each idiom came from."""
-    kind = _zero_arg(node, 'kind')
+    kind = node.type
     if kind in _MEMBER_ACCESS_KINDS:
         # `obj.field` / `obj:method()` — only the base object is a variable.
         return _member_access_children(node)
@@ -1340,7 +1340,7 @@ def _member_access_descent(node: Any) -> Optional[List[Any]]:
         # `.`/`?.` + member-name is not a variable (real AppFlowy source,
         # `find.byWidgetPredicate(...)`).
         children = _children(node)
-        if children and _zero_arg(children[0], 'kind') == 'index_selector':
+        if children and children[0].type == 'index_selector':
             return [children[0]]
         return []
     if kind == 'call' and node.child_by_field_name('receiver') is not None:
@@ -1376,7 +1376,7 @@ def _member_access_descent(node: Any) -> Optional[List[Any]]:
         # prefix operators (`!flag`, `-x`) have a named operator kind, and
         # `.some(let y)` has >2 children — both fall through to a generic walk.
         children = _children(node)
-        if len(children) == 2 and _zero_arg(children[0], 'kind') == '.':
+        if len(children) == 2 and children[0].type == '.':
             return []
         return None
     if kind == 'SuffixExpr':
@@ -1408,17 +1408,17 @@ def _collect_identifier_names(
     name_node = _declared_name_node(scope_node)
     skip_positions: set = set()
     if name_node is not None:
-        point = _zero_arg(name_node, 'start_position')
+        point = name_node.start_point
         skip_positions.add((point.row, point.column))
     stack = list(reversed(_children(scope_node)))
     while stack:
         node = stack.pop()
-        line = _zero_arg(node, 'start_position').row + 1
-        if _zero_arg(node, 'end_position').row + 1 < from_line or line > to_line:
+        line = node.start_point.row + 1
+        if node.end_point.row + 1 < from_line or line > to_line:
             continue
-        node_kind = _zero_arg(node, 'kind')
+        node_kind = node.type
         if _is_variable_identifier(node, node_kind) and from_line <= line <= to_line:
-            pos = (_zero_arg(node, 'start_position').row, _zero_arg(node, 'start_position').column)
+            pos = (node.start_point.row, node.start_point.column)
             if pos not in skip_positions:
                 text = get_text(node)
                 if text:
@@ -1442,7 +1442,7 @@ def all_var_flow(
 ) -> Dict[str, List[Dict[str, Any]]]:
     """Collect var_flow events for every identifier that appears in a line range."""
     if full_to is None:
-        full_to = _zero_arg(scope_node, 'end_position').row + 1
+        full_to = scope_node.end_point.row + 1
 
     names = _collect_identifier_names(scope_node, from_line, to_line, get_text)
     result: Dict[str, List[Dict[str, Any]]] = {}

@@ -14,7 +14,6 @@ invisible to `get_structure()`/`--outline` entirely.
 from typing import Any, List
 from ..reveal_types import StructureItem
 from ..core import node_children as _children
-from ..core.treesitter_compat import _zero_arg
 
 TEST_FRAMEWORK_CALLEE_NAMES = frozenset({
     'describe', 'it', 'test',
@@ -43,22 +42,22 @@ class JSTestCallbackMixin:
             callee_name = self._get_callee_name(call_node)
             if callee_name not in TEST_FRAMEWORK_CALLEE_NAMES:
                 continue
-            args_nodes = [ch for ch in _children(call_node) if _zero_arg(ch, 'kind') == 'arguments']
+            args_nodes = [ch for ch in _children(call_node) if ch.type == 'arguments']
             if not args_nodes:
                 continue
             arg_children = [
                 ch for ch in _children(args_nodes[0])
-                if _zero_arg(ch, 'kind') not in (',', '(', ')')
+                if ch.type not in (',', '(', ')')
             ]
             if not arg_children:
                 continue
             last_arg = arg_children[-1]
-            last_arg_kind = _zero_arg(last_arg, 'kind')
+            last_arg_kind = last_arg.type
             if last_arg_kind not in ('arrow_function', 'function_expression', 'function'):
                 continue
             # Optional string label as first arg (absent for beforeEach/afterEach etc.)
             test_name = None
-            first_arg_kind = _zero_arg(arg_children[0], 'kind') if len(arg_children) >= 2 else None
+            first_arg_kind = arg_children[0].type if len(arg_children) >= 2 else None
             if first_arg_kind in ('string', 'template_string'):
                 raw = self._get_node_text(arg_children[0])
                 test_name = raw.strip('"\'`')

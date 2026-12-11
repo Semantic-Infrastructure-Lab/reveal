@@ -61,7 +61,6 @@ from typing import Any, Callable, ClassVar, Dict, FrozenSet, List, Optional, Set
 from ...core import node_children as _children
 from ...core import tree_root
 from ...core.node_taxonomy import RUBY_BLOCK_NODES, edge_scope
-from ...core.treesitter_compat import _zero_arg
 from ...registry import extensions_for_languages
 from .base import ImportsDiskCache, LanguageExtractor, nearest_marker_dir, register_extractor
 from .file_index import basename_index, load_path_manifests
@@ -849,8 +848,8 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         found: List[Tuple[str, Any]] = []
         for node_type in self.spec.package_object_node_types:
             for node in analyzer._find_nodes_by_type(node_type):
-                parent = _zero_arg(node, 'parent')
-                if parent is None or _zero_arg(parent, 'parent') is not None:
+                parent = node.parent
+                if parent is None or parent.parent is not None:
                     continue
                 name = self._direct_identifier_name(node, analyzer)
                 if name:
@@ -874,7 +873,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
             if body is None:
                 continue
             for member in _children(body):
-                if _zero_arg(member, 'kind') not in self.spec.package_object_member_node_types:
+                if member.type not in self.spec.package_object_member_node_types:
                     continue
                 name = self._direct_identifier_name(member, analyzer, self._MEMBER_NAME_KINDS)
                 if name:
@@ -907,11 +906,11 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         for node_type in self.spec.package_node_types:
             for node in analyzer._find_nodes_by_type(node_type):
                 for child in _children(node):
-                    if _zero_arg(child, 'kind') in self._PACKAGE_NAME_CHILD_KINDS:
+                    if child.type in self._PACKAGE_NAME_CHILD_KINDS:
                         name = analyzer._get_node_text(child)
                         if not self.spec.chained_package_clauses:
                             namespaces.append(name)
-                        elif not any(_zero_arg(c, 'kind') == 'template_body' for c in _children(node)):
+                        elif not any(c.type == 'template_body' for c in _children(node)):
                             chain.append(name)  # braceless: nests in the previous
                         else:
                             namespaces.append(self._braced_package(node, name, chain, open_blocks))
@@ -923,12 +922,12 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         """A braced clause (BACK-2507) nests in the braceless chain before it and in any braced clause
         around it, so ``package catseffect`` + ``package examples { }`` is ``catseffect.examples``, not a
         bare ``examples``. Updates ``open_blocks`` (end byte, qualified name) for the clauses after it."""
-        start = _zero_arg(node, 'start_byte')
+        start = node.start_byte
         while open_blocks and open_blocks[-1][0] <= start:
             open_blocks.pop()
         base = open_blocks[-1][1] if open_blocks else '.'.join(chain)
         qualified = f'{base}.{name}' if base else name
-        open_blocks.append((_zero_arg(node, 'end_byte'), qualified))
+        open_blocks.append((node.end_byte, qualified))
         return qualified
 
     def resolve_namespace_targets(
@@ -1042,7 +1041,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
             if targets_arr is None:
                 continue
             for node in _children(targets_arr):
-                if _zero_arg(node, 'kind') != 'call_expression':
+                if node.type != 'call_expression':
                     continue
                 callee = self._manifest_callee_name(node, analyzer)
                 if callee not in calls:
@@ -1146,7 +1145,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         if args_parent is None:
             return None
         for arg in _children(args_parent):
-            if _zero_arg(arg, 'kind') != 'value_argument':
+            if arg.type != 'value_argument':
                 continue
             arg_label = cls._first_child_of_kind(arg, 'value_argument_label')
             if arg_label is not None and analyzer._get_node_text(arg_label) == label:
@@ -1162,7 +1161,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         ``simple_identifier``, so both ``.target`` and a bare ``target``
         resolve. None when no such identifier exists (a computed callee)."""
         for child in _children(call_node):
-            if _zero_arg(child, 'kind') == 'call_suffix':
+            if child.type == 'call_suffix':
                 break
             leaf = cls._last_identifier(child, analyzer)
             if leaf is not None:
@@ -1174,7 +1173,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         """Deepest-last ``simple_identifier`` text under ``node`` (its callee
         name for a dotted ``.a.b.target`` prefix), or None."""
         found: Optional[str] = None
-        if _zero_arg(node, 'kind') == 'simple_identifier':
+        if node.type == 'simple_identifier':
             found = analyzer._get_node_text(node)
         for child in _children(node):
             leaf = cls._last_identifier(child, analyzer)
@@ -1191,7 +1190,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         if args_parent is None:
             return None
         for arg in _children(args_parent):
-            if _zero_arg(arg, 'kind') != 'value_argument':
+            if arg.type != 'value_argument':
                 continue
             arg_label = cls._first_child_of_kind(arg, 'value_argument_label')
             if arg_label is None or analyzer._get_node_text(arg_label) != label:
@@ -1230,8 +1229,8 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         names: List[str] = []
         for node_type in self.spec.member_node_types:
             for node in analyzer._find_nodes_by_type(node_type):
-                parent = _zero_arg(node, 'parent')
-                if parent is None or _zero_arg(parent, 'kind') != 'source_file':
+                parent = node.parent
+                if parent is None or parent.type != 'source_file':
                     continue
                 name = self._top_level_member_name(node, analyzer)
                 if name:
@@ -1253,13 +1252,13 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         ``name: Type``), so that child is checked first when present.
         """
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'variable_declaration':
+            if child.type == 'variable_declaration':
                 for grandchild in _children(child):
-                    if _zero_arg(grandchild, 'kind') == 'simple_identifier':
+                    if grandchild.type == 'simple_identifier':
                         return analyzer._get_node_text(grandchild)
                 return None
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'simple_identifier':
+            if child.type == 'simple_identifier':
                 return analyzer._get_node_text(child)
         return None
 
@@ -1307,8 +1306,8 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         pairs: List[Tuple[str, str]] = []
         for container_type in self.spec.member_container_node_types:
             for container in analyzer._find_nodes_by_type(container_type):
-                parent = _zero_arg(container, 'parent')
-                if parent is None or _zero_arg(parent, 'parent') is not None:
+                parent = container.parent
+                if parent is None or parent.parent is not None:
                     continue
                 container_name = self._direct_identifier_name(container, analyzer)
                 if not container_name:
@@ -1317,7 +1316,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
                 if body is None:
                     continue
                 for member in _children(body):
-                    if _zero_arg(member, 'kind') not in self.spec.container_member_node_types:
+                    if member.type not in self.spec.container_member_node_types:
                         continue
                     member_name = self._direct_identifier_name(member, analyzer)
                     if member_name:
@@ -1336,7 +1335,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         kinds: a Kotlin type declaration names itself with a
         ``type_identifier`` (see :data:`_TYPE_NAME_KINDS`)."""
         for child in _children(node):
-            if _zero_arg(child, 'kind') in (kinds or cls._IDENTIFIER_KINDS):
+            if child.type in (kinds or cls._IDENTIFIER_KINDS):
                 return analyzer._get_node_text(child)
         return None
 
@@ -1346,7 +1345,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         wraps an ``object_definition``'s members in a ``template_body``
         (``{ ... }``), one level below the ``extends``/name children."""
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'template_body':
+            if child.type == 'template_body':
                 return child
         return None
 
@@ -1405,14 +1404,14 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         """True when *node* (a type declaration) sits directly under the
         compilation unit or a namespace body — not nested inside another
         type's own body. See :meth:`extract_namespaced_type_names`."""
-        parent = _zero_arg(node, 'parent')
+        parent = node.parent
         if parent is None:
             return False
-        if _zero_arg(parent, 'kind') in cls._FILE_ROOT_KINDS:
+        if parent.type in cls._FILE_ROOT_KINDS:
             return True
-        if _zero_arg(parent, 'kind') == 'declaration_list':
-            grandparent = _zero_arg(parent, 'parent')
-            return grandparent is not None and _zero_arg(grandparent, 'kind') in cls._NAMESPACE_BODY_KINDS
+        if parent.type == 'declaration_list':
+            grandparent = parent.parent
+            return grandparent is not None and grandparent.type in cls._NAMESPACE_BODY_KINDS
         return False
 
     def package_wildcard_prefix(self, stmt: ImportStatement) -> Optional[str]:
@@ -1528,10 +1527,10 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         refs: List[Tuple[int, str]] = []
 
         def walk(node) -> None:
-            kind = _zero_arg(node, 'kind')
+            kind = node.type
             if kind in self._CONSTANT_KINDS:
-                parent = _zero_arg(node, 'parent')
-                if parent is not None and _zero_arg(parent, 'kind') in self._CONSTANT_KINDS:
+                parent = node.parent
+                if parent is not None and parent.type in self._CONSTANT_KINDS:
                     return  # nested fragment of an already-captured outer chain
                 text = analyzer._get_node_text(node)
                 if text:
@@ -1546,7 +1545,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
                     # from path segments, not source text), and without this the
                     # exact-match lookup silently misses every absolute reference.
                     refs.append(
-                        (_zero_arg(node, 'start_position').row + 1, text.removeprefix('::'))
+                        (node.start_point.row + 1, text.removeprefix('::'))
                     )
                 return  # don't descend into a captured chain's own fragments
             for child in _children(node):
@@ -1592,7 +1591,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         constant_index: Optional[Dict[str, Tuple[str, str]]] = None,
     ) -> Optional[ImportStatement]:
         """Turn a dedicated import-statement node into an ImportStatement."""
-        if _zero_arg(node, 'kind') == 'preproc_call':
+        if node.type == 'preproc_call':
             # BACK-676: a #include nested inside a class/struct body (e.g.
             # Godot's bvh_tree.h .inc fragment-include idiom) isn't valid
             # top-level-only preproc_include grammar, so tree-sitter's C/C++
@@ -1602,11 +1601,11 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
             directive = node.child(0)
             if (
                 directive is None
-                or _zero_arg(directive, 'kind') != 'preproc_directive'
+                or directive.type != 'preproc_directive'
                 or analyzer._get_node_text(directive).strip() != '#include'
             ):
                 return None
-        if _zero_arg(node, 'kind') in self.spec.concat_relative_node_types:
+        if node.type in self.spec.concat_relative_node_types:
             result = self._concat_to_import(node, analyzer, file_path, constant_index)
             if result is not _NOT_CONCAT:
                 return result
@@ -1692,7 +1691,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         if target is None:
             return _NOT_CONCAT
 
-        if _zero_arg(target, 'kind') == 'string':
+        if target.type == 'string':
             # Bare string literal — PHP's `require`/`include` semantics
             # resolve an unqualified relative path against the importing
             # file's own directory (never a project root), same as Ruby's
@@ -1707,7 +1706,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
                 return None
             return ImportStatement(
                 file_path=file_path,
-                line_number=_zero_arg(node, 'start_position').row + 1,
+                line_number=node.start_point.row + 1,
                 module_name=module_name,
                 imported_names=[],
                 is_relative=True,
@@ -1717,7 +1716,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
                 skip_unused=True,
             )
 
-        if _zero_arg(target, 'kind') != 'binary_expression':
+        if target.type != 'binary_expression':
             # A variable (`$file`), a method/static call
             # (`$tpl->getFile(...)`, `OSCOM::getConfig(...)`), or anything
             # else this doesn't recognize — genuinely dynamic or unknown.
@@ -1740,7 +1739,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
                 return None
             return ImportStatement(
                 file_path=file_path,
-                line_number=_zero_arg(node, 'start_position').row + 1,
+                line_number=node.start_point.row + 1,
                 module_name=module_name,
                 imported_names=[],
                 is_relative=True,
@@ -1777,7 +1776,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
 
         return ImportStatement(
             file_path=file_path,
-            line_number=_zero_arg(node, 'start_position').row + 1,
+            line_number=node.start_point.row + 1,
             module_name=module_name,
             imported_names=[],
             is_relative=False,
@@ -1792,7 +1791,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
     def _first_child_of_kind(node, kind: str):
         """First direct child of ``node`` whose kind is exactly ``kind``."""
         for child in _children(node):
-            if _zero_arg(child, 'kind') == kind:
+            if child.type == kind:
                 return child
         return None
 
@@ -1811,10 +1810,10 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         expression) — the caller treats that as "don't know", not "dynamic".
         """
         for child in _children(node):
-            if _zero_arg(child, 'kind') in cls._REQUIRE_KEYWORD_KINDS:
+            if child.type in cls._REQUIRE_KEYWORD_KINDS:
                 continue
-            if _zero_arg(child, 'kind') == 'parenthesized_expression':
-                inner = [c for c in _children(child) if _zero_arg(c, 'kind') not in ('(', ')')]
+            if child.type == 'parenthesized_expression':
+                inner = [c for c in _children(child) if c.type not in ('(', ')')]
                 return inner[0] if inner else None
             return child
         return None
@@ -1833,7 +1832,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         if not children:
             return None
         last = children[-1]
-        if _zero_arg(last, 'kind') != 'string':
+        if last.type != 'string':
             return None
         content = _GenericTreeSitterImportExtractor._first_descendant_text(
             last, analyzer, ('string_content',)
@@ -1863,7 +1862,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         variable, a nested concatenation) returns False — the caller treats
         that as an honest skip, not a guess.
         """
-        kind = _zero_arg(operand, 'kind')
+        kind = operand.type
         if kind == 'name':
             return analyzer._get_node_text(operand).strip() == cls._DIR_RELATIVE_NAME
         if kind == 'function_call_expression':
@@ -1910,7 +1909,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         exactly as derivable as the single-level form, just walking that
         many extra parents.
         """
-        kind = _zero_arg(operand, 'kind')
+        kind = operand.type
         if kind == 'name':
             if analyzer._get_node_text(operand).strip() == cls._DIR_RELATIVE_NAME:
                 return file_path.parent
@@ -1922,7 +1921,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
             args = cls._first_child_of_kind(operand, 'arguments')
             if args is None:
                 return None
-            arg_nodes = [c for c in _children(args) if _zero_arg(c, 'kind') == 'argument']
+            arg_nodes = [c for c in _children(args) if c.type == 'argument']
             if not arg_nodes:
                 return None
             arg_text = cls._first_descendant_text(arg_nodes[0], analyzer, ('name',))
@@ -1966,7 +1965,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         see :meth:`extract_constant_defines`) ``known_constants``: the
         caller must treat that as an honest skip of the whole statement.
         """
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         if kind == 'string':
             content = self._first_descendant_text(node, analyzer, ('string_content',))
             if content is None:
@@ -2010,7 +2009,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         start of the chain is a shape this doesn't model (which operand
         actually applies is ambiguous) — honest skip, ``None``.
         """
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         if kind == 'string':
             return self._resolve_leaf_operand(node, analyzer, file_path, known_constants)
         if kind != 'binary_expression':
@@ -2099,12 +2098,12 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
             args_node = self._first_child_of_kind(node, 'arguments')
             if args_node is None:
                 continue
-            arg_wrappers = [c for c in _children(args_node) if _zero_arg(c, 'kind') == 'argument']
+            arg_wrappers = [c for c in _children(args_node) if c.type == 'argument']
             if len(arg_wrappers) < 2:
                 continue
             name_expr = self._first_argument_value(arg_wrappers[0])
             value_expr = self._first_argument_value(arg_wrappers[1])
-            if name_expr is None or value_expr is None or _zero_arg(name_expr, 'kind') != 'string':
+            if name_expr is None or value_expr is None or name_expr.type != 'string':
                 continue
             const_name = self._first_descendant_text(name_expr, analyzer, ('string_content',))
             if not const_name:
@@ -2126,7 +2125,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
     def _callee_name(node, analyzer) -> Optional[str]:
         """The call's own identifier (its first ``identifier`` child), or None."""
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'identifier':
+            if child.type == 'identifier':
                 name: str = analyzer._get_node_text(child)
                 return name
         return None
@@ -2153,7 +2152,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
 
         return ImportStatement(
             file_path=file_path,
-            line_number=_zero_arg(node, 'start_position').row + 1,
+            line_number=node.start_point.row + 1,
             module_name=module,
             imported_names=[],
             is_relative=module.startswith('.'),
@@ -2169,7 +2168,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         stack = list(reversed(_children(node)))
         while stack:
             cur = stack.pop()
-            if _zero_arg(cur, 'kind') in kinds:
+            if cur.type in kinds:
                 return analyzer._get_node_text(cur)
             stack.extend(reversed(_children(cur)))
         return None
@@ -2280,7 +2279,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
 
         return ImportStatement(
             file_path=file_path,
-            line_number=_zero_arg(node, 'start_position').row + 1,
+            line_number=node.start_point.row + 1,
             module_name=module_name,
             imported_names=[],
             is_relative=is_relative,
@@ -3320,7 +3319,7 @@ class PhpImportExtractor(_GenericTreeSitterImportExtractor):
         statement = super()._node_to_import(node, analyzer, file_path, constant_index)
         if statement is not None:
             statement.scope = edge_scope(node)
-            statement.dynamic = _zero_arg(node, 'kind') != 'namespace_use_declaration'
+            statement.dynamic = node.type != 'namespace_use_declaration'
         return statement
 
 
@@ -3465,11 +3464,11 @@ class RubyImportExtractor(_GenericTreeSitterImportExtractor):
     @staticmethod
     def _is_literal_loader(node, analyzer) -> bool:
         children = _children(node)
-        if [_zero_arg(child, 'kind') for child in children] != ['identifier', 'argument_list']:
+        if [child.type for child in children] != ['identifier', 'argument_list']:
             return False
         args = [child for child in _children(children[1])
-                if _zero_arg(child, 'kind') not in {'(', ')'}]
-        if len(args) != 1 or _zero_arg(args[0], 'kind') != 'string':
+                if child.type not in {'(', ')'}]
+        if len(args) != 1 or args[0].type != 'string':
             return False
         text = analyzer._get_node_text(args[0])
         return (len(text) > 2 and text[0] in {'"', "'"} and text[-1] == text[0]

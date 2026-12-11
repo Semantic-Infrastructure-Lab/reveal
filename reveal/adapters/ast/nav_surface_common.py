@@ -17,7 +17,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
-from reveal.core.treesitter_compat import _zero_arg, error_node_spans, tree_has_recovery_artifacts, tree_root
+from reveal.core.treesitter_compat import error_node_spans, tree_has_recovery_artifacts, tree_root
 from reveal.core.treesitter_parse import get_tree
 
 from .surface_matrix import RECOVERED_KEY, UNPARSED_KEY
@@ -26,11 +26,11 @@ logger = logging.getLogger(__name__)
 
 
 def _get_text(node, content_bytes: bytes) -> str:
-    return content_bytes[_zero_arg(node, 'start_byte'):_zero_arg(node, 'end_byte')].decode('utf-8')
+    return content_bytes[node.start_byte:node.end_byte].decode('utf-8')
 
 
 def _get_line(node) -> int:
-    return int(_zero_arg(node, 'start_position').row) + 1
+    return int(node.start_point.row) + 1
 
 
 def scan_file_with_grammar(

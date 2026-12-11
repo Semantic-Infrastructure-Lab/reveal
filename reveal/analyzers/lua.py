@@ -4,7 +4,6 @@ from typing import Any, List, Optional, Tuple
 
 from ..reveal_types import StructureItem
 from ..core import node_children as _children
-from ..core.treesitter_compat import _zero_arg
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 
@@ -46,7 +45,7 @@ class LuaAnalyzer(TreeSitterAnalyzer):
         -> just the final segment, matching `_name_via_dot_index`'s
         existing convention for `function M.setter(...)` declarations.
         """
-        kind = _zero_arg(target_node, 'kind')
+        kind = target_node.type
         if kind == 'identifier':
             return self._get_node_text(target_node)
         if kind == 'dot_index_expression':
@@ -74,23 +73,23 @@ class LuaAnalyzer(TreeSitterAnalyzer):
         ordering is the only reliable distinguishing signal.
         """
         kids = _children(field_node)
-        if not kids or _zero_arg(kids[0], 'kind') != 'identifier':
+        if not kids or kids[0].type != 'identifier':
             return None, None
         name_node = kids[0]
         value_node = next(
-            (c for c in kids if _zero_arg(c, 'kind') == value_kind), None
+            (c for c in kids if c.type == value_kind), None
         )
         return (name_node, value_node) if value_node else (None, None)
 
     def _lua_assignment_pairs(self, statement) -> List[Tuple[Any, Any]]:
         """Pair positional assignment targets and values before filtering functions."""
         children = _children(statement)
-        targets = next((c for c in children if _zero_arg(c, 'kind') == 'variable_list'), None)
-        values = next((c for c in children if _zero_arg(c, 'kind') == 'expression_list'), None)
+        targets = next((c for c in children if c.type == 'variable_list'), None)
+        values = next((c for c in children if c.type == 'expression_list'), None)
         if targets is None or values is None:
             return []
-        return list(zip([c for c in _children(targets) if _zero_arg(c, 'is_named')],
-                        [c for c in _children(values) if _zero_arg(c, 'is_named')]))
+        return list(zip([c for c in _children(targets) if c.is_named],
+                        [c for c in _children(values) if c.is_named]))
 
     def _extraction_node(self, node):
         """A function literal bound to one name reads from its binding: `local f = function`,
@@ -98,20 +97,20 @@ class LuaAnalyzer(TreeSitterAnalyzer):
         `function(...)` cut at the literal (COMMAND_MODEL rule 9, BACK-2841; JS/TS got the same
         rule in BACK-2837). An assignment that binds several names keeps the literal."""
         node = super()._extraction_node(node)
-        if _zero_arg(node, 'kind') != 'function_definition':
+        if node.type != 'function_definition':
             return node
-        parent = _zero_arg(node, 'parent')
-        if parent is not None and _zero_arg(parent, 'kind') == 'field':
+        parent = node.parent
+        if parent is not None and parent.type == 'field':
             return parent
-        if parent is None or _zero_arg(parent, 'kind') != 'expression_list':
+        if parent is None or parent.type != 'expression_list':
             return node
-        statement = _zero_arg(parent, 'parent')
-        if statement is None or _zero_arg(statement, 'kind') != 'assignment_statement':
+        statement = parent.parent
+        if statement is None or statement.type != 'assignment_statement':
             return node
         if len(self._lua_assignment_pairs(statement)) != 1:
             return node
-        declaration = _zero_arg(statement, 'parent')
-        if declaration is not None and _zero_arg(declaration, 'kind') == 'variable_declaration':
+        declaration = statement.parent
+        if declaration is not None and declaration.type == 'variable_declaration':
             return declaration
         return statement
 
@@ -130,7 +129,7 @@ class LuaAnalyzer(TreeSitterAnalyzer):
         # `local NAME = function...` / `NAME = function...` / `M.k = function...`
         for stmt in self._find_nodes_by_type('assignment_statement'):
             for target_node, value_node in self._lua_assignment_pairs(stmt):
-                if _zero_arg(value_node, 'kind') != 'function_definition':
+                if value_node.type != 'function_definition':
                     continue
                 name = self._lua_function_expr_name(target_node)
                 if name:
@@ -151,13 +150,13 @@ class LuaAnalyzer(TreeSitterAnalyzer):
     def _function_scope_has_own_entry(self, node) -> bool:
         """An anonymous `function_definition` (e.g. a callback argument) has no entry
         of its own, so its calls must stay with the enclosing function (BACK-1313)."""
-        if _zero_arg(node, 'kind') != 'function_definition':
+        if node.type != 'function_definition':
             return True
         starts = getattr(self, '_lua_named_starts', None)
         if starts is None:
             starts = self._lua_named_starts = {
-                _zero_arg(v, 'start_byte') for _, v in self._lua_named_function_values()}
-        return _zero_arg(node, 'start_byte') in starts
+                v.start_byte for _, v in self._lua_named_function_values()}
+        return node.start_byte in starts
 
     def _find_named_language_specific_function(self, name: str):
         """Resolve `name` against Lua's `name = function...`/table-field
@@ -169,26 +168,26 @@ class LuaAnalyzer(TreeSitterAnalyzer):
 
     def _lua_binding_path(self, node) -> Optional[str]:
         """Literal assignment/table-field path; computed and call-derived owners decline."""
-        parent = _zero_arg(node, 'parent')
-        kind = _zero_arg(parent, 'kind') if parent is not None else None
+        parent = node.parent
+        kind = parent.type if parent is not None else None
         if kind == 'expression_list':
-            statement = _zero_arg(parent, 'parent')
-            span = (_zero_arg(node, 'start_byte'), _zero_arg(node, 'end_byte'))
+            statement = parent.parent
+            span = (node.start_byte, node.end_byte)
             for target, value in self._lua_assignment_pairs(statement):
-                if ((_zero_arg(value, 'start_byte'), _zero_arg(value, 'end_byte')) == span
-                        and _zero_arg(target, 'kind') in self._LUA_ASSIGN_TARGET_KINDS):
+                if ((value.start_byte, value.end_byte) == span
+                        and target.type in self._LUA_ASSIGN_TARGET_KINDS):
                     return self._get_node_text(target)
         elif kind == 'field':
-            name, value = self._lua_table_field_name_value(parent, _zero_arg(node, 'kind'))
+            name, value = self._lua_table_field_name_value(parent, node.type)
             if name is not None and value is not None:
-                owner = self._lua_binding_path(_zero_arg(parent, 'parent'))
+                owner = self._lua_binding_path(parent.parent)
                 if owner:
                     return f'{owner}.{self._get_node_text(name)}'
         return None
 
     def _function_value_owner(self, node) -> Optional[str]:
         """Owner of a Lua declaration or named literal through the resolver's value hook."""
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         if kind == 'function_declaration':
             name = node.child_by_field_name('name')
             path = self._get_node_text(name).replace(':', '.') if name is not None else None
@@ -216,7 +215,7 @@ class LuaAnalyzer(TreeSitterAnalyzer):
         # above; return just the final segment, matching how every other
         # bare-name function lookup in reveal works.
         for child in kids:
-            if _zero_arg(child, 'kind') == 'dot_index_expression':
+            if child.type == 'dot_index_expression':
                 return self._get_node_text(child).rsplit('.', 1)[-1]
         return None
 
@@ -238,6 +237,6 @@ class LuaAnalyzer(TreeSitterAnalyzer):
         # function lookup in reveal (and `_name_via_dot_index`'s
         # convention).
         for child in kids:
-            if _zero_arg(child, 'kind') == 'method_index_expression':
+            if child.type == 'method_index_expression':
                 return self._get_node_text(child).rsplit(':', 1)[-1]
         return None

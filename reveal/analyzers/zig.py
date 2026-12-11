@@ -13,7 +13,6 @@ from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 from ..complexity import calculate_complexity
 from ..core import node_children as _children, node_next_sibling as _next_sibling, node_prev_sibling as _prev_sibling
-from ..core.treesitter_compat import _zero_arg
 from ..core.nav_calls import range_calls
 from ..utils.results import ResultBuilder
 from reveal.reveal_types import CONTRACT_VERSION
@@ -34,18 +33,18 @@ _LEGACY_TEST_KIND = 'TestDecl'
 
 def is_function_node(node) -> bool:
     """A Zig function declaration in either grammar (a legacy `Decl` only when it holds an `FnProto`)."""
-    kind = _zero_arg(node, 'kind')
+    kind = node.type
     if kind == FUNCTION_KIND:
         return True
     return kind == _LEGACY_FUNCTION_KIND and any(
-        _zero_arg(child, 'kind') == 'FnProto' for child in _children(node))
+        child.type == 'FnProto' for child in _children(node))
 
 
 def is_binding(var_node) -> bool:
     """A 1.25 `variable_declaration` that declares (`const`/`var`). The 1.25 grammar also parses a
     plain assignment (`x = y`, `self.f = y`, `_ = y`, `x += 1`) as a keyword-less
     `variable_declaration`; that is a write, not a declaration."""
-    return any(_zero_arg(child, 'kind') in ('const', 'var') for child in _children(var_node))
+    return any(child.type in ('const', 'var') for child in _children(var_node))
 
 
 @register('.zig', name='Zig', icon='⚡')
@@ -121,21 +120,21 @@ class ZigAnalyzer(TreeSitterAnalyzer):
 
     def _is_pub(self, node) -> bool:
         """`pub` is a child token of a 1.25 declaration and the previous sibling of a legacy `Decl`."""
-        if _zero_arg(node, 'kind') in (FUNCTION_KIND, VARIABLE_KIND):
-            return any(_zero_arg(child, 'kind') == 'pub' for child in _children(node))
+        if node.type in (FUNCTION_KIND, VARIABLE_KIND):
+            return any(child.type == 'pub' for child in _children(node))
         previous = _prev_sibling(node)
-        return bool(previous and _zero_arg(previous, 'kind') == 'pub')
+        return bool(previous and previous.type == 'pub')
 
     def _member_declaration(self, var_node):
         """The declaration a file- or container-level variable belongs to (its span and `pub`), or None
         for a variable declared inside a function body. A legacy `VarDecl` is wrapped in a `Decl`
         only at those levels; a 1.25 `variable_declaration` is the declaration itself."""
-        parent = _zero_arg(var_node, 'parent')
+        parent = var_node.parent
         if parent is None:
             return None
-        if _zero_arg(var_node, 'kind') == _LEGACY_VARIABLE_KIND:
-            return parent if _zero_arg(parent, 'kind') == _LEGACY_FUNCTION_KIND else None
-        parent_kind = _zero_arg(parent, 'kind')
+        if var_node.type == _LEGACY_VARIABLE_KIND:
+            return parent if parent.type == _LEGACY_FUNCTION_KIND else None
+        parent_kind = parent.type
         return var_node if parent_kind == 'source_file' or parent_kind in CONTAINER_KINDS else None
 
     # -- Functions --------------------------------------------------------------------------
@@ -143,13 +142,13 @@ class ZigAnalyzer(TreeSitterAnalyzer):
     def _find_fn_proto(self, decl_node):
         """Find the FnProto child of a legacy `Decl`."""
         for child in _children(decl_node):
-            if _zero_arg(child, 'kind') == 'FnProto':
+            if child.type == 'FnProto':
                 return child
         return None
 
     def _function_name(self, node) -> Optional[str]:
         """Name of a function declaration in either grammar."""
-        if _zero_arg(node, 'kind') == FUNCTION_KIND:
+        if node.type == FUNCTION_KIND:
             name = node.child_by_field_name('name')
             return self._get_node_text(name) if name is not None else None
         fn_proto = self._find_fn_proto(node)
@@ -164,17 +163,17 @@ class ZigAnalyzer(TreeSitterAnalyzer):
         returns None and falls through."""
         if is_function_node(node):
             return self._function_name(node)
-        if _zero_arg(node, 'kind') == _LEGACY_FUNCTION_KIND:
+        if node.type == _LEGACY_FUNCTION_KIND:
             return None
         return super()._get_node_name(node)
 
     def _extract_function_name(self, fn_proto) -> Optional[str]:
         """Extract function name from a legacy FnProto node."""
         for fn_child in _children(fn_proto):
-            if _zero_arg(fn_child, 'kind') == 'fn':
+            if fn_child.type == 'fn':
                 # Next sibling should be the identifier (function name)
                 next_sib = _next_sibling(fn_child)
-                if next_sib and _zero_arg(next_sib, 'kind') == 'IDENTIFIER':
+                if next_sib and next_sib.type == 'IDENTIFIER':
                     return self._get_node_text(next_sib)
         return None
 
@@ -183,9 +182,9 @@ class ZigAnalyzer(TreeSitterAnalyzer):
         if not is_function_node(node):
             return None
         parts: List[str] = []
-        parent = _zero_arg(node, 'parent')
+        parent = node.parent
         while parent is not None:
-            kind = _zero_arg(parent, 'kind')
+            kind = parent.type
             if kind == 'ContainerDecl' or kind in CONTAINER_KINDS:
                 name, declaration = self._container_binding(parent)
                 if not name:
@@ -194,27 +193,27 @@ class ZigAnalyzer(TreeSitterAnalyzer):
                 parent = declaration
             elif is_function_node(parent):
                 break  # A local named container belongs to its binding, not its enclosing function.
-            parent = _zero_arg(parent, 'parent')
+            parent = parent.parent
         return '.'.join(parts) or None
 
     def _container_binding(self, container) -> tuple:
         """The declaration binding this exact container, not an enclosing type: the nearest
         enclosing legacy `Decl` or declaring `variable_declaration`, when its value is this container."""
-        declaration = _zero_arg(container, 'parent')
+        declaration = container.parent
         while declaration is not None and not (
-                _zero_arg(declaration, 'kind') == _LEGACY_FUNCTION_KIND
-                or (_zero_arg(declaration, 'kind') == VARIABLE_KIND and is_binding(declaration))):
-            declaration = _zero_arg(declaration, 'parent')
+                declaration.type == _LEGACY_FUNCTION_KIND
+                or (declaration.type == VARIABLE_KIND and is_binding(declaration))):
+            declaration = declaration.parent
         if declaration is None:
             return None, None
-        variable = (declaration if _zero_arg(declaration, 'kind') == VARIABLE_KIND
+        variable = (declaration if declaration.type == VARIABLE_KIND
                     else self._find_var_decl_in_node(declaration))
         if variable is None:
             return None, None
         name, value = self._extract_var_name_and_container(variable)
         if value is None or (
-                _zero_arg(value, 'start_byte'), _zero_arg(value, 'end_byte')) != (
-                _zero_arg(container, 'start_byte'), _zero_arg(container, 'end_byte')):
+                value.start_byte, value.end_byte) != (
+                container.start_byte, container.end_byte):
             return None, None
         return name, declaration
 
@@ -226,33 +225,33 @@ class ZigAnalyzer(TreeSitterAnalyzer):
     def _get_param_name(self, param_decl) -> Optional[str]:
         """Get the identifier name from a legacy ParamDecl node, or None."""
         for p in _children(param_decl):
-            if _zero_arg(p, 'kind') == 'IDENTIFIER':
+            if p.type == 'IDENTIFIER':
                 return self._get_node_text(p)
         return None
 
     def _iter_param_decl_names(self, param_decl_list) -> Iterator[str]:
         """Yield parameter names from a legacy ParamDeclList node."""
         for param_child in _children(param_decl_list):
-            if _zero_arg(param_child, 'kind') == 'ParamDecl':
+            if param_child.type == 'ParamDecl':
                 name = self._get_param_name(param_child)
                 if name:
                     yield name
 
     def _function_params(self, node) -> List[str]:
         """Parameter names of a function declaration in either grammar; `...` has none."""
-        if _zero_arg(node, 'kind') == FUNCTION_KIND:
+        if node.type == FUNCTION_KIND:
             names: List[str] = []
             for child in _children(node):
-                if _zero_arg(child, 'kind') != 'parameters':
+                if child.type != 'parameters':
                     continue
                 for param in _children(child):
-                    name = param.child_by_field_name('name') if _zero_arg(param, 'kind') == 'parameter' else None
-                    if name is not None and _zero_arg(name, 'kind') == 'identifier':
+                    name = param.child_by_field_name('name') if param.type == 'parameter' else None
+                    if name is not None and name.type == 'identifier':
                         names.append(self._get_node_text(name))
             return names
         fn_proto = self._find_fn_proto(node)
         for fn_child in _children(fn_proto) if fn_proto else []:
-            if _zero_arg(fn_child, 'kind') == 'ParamDeclList':
+            if fn_child.type == 'ParamDeclList':
                 return list(self._iter_param_decl_names(fn_child))
         return []
 
@@ -262,8 +261,8 @@ class ZigAnalyzer(TreeSitterAnalyzer):
 
     def _build_function_info(self, decl_node, fn_name: str, signature: str, has_pub: bool) -> StructureItem:
         """Build function information dictionary."""
-        line_start = _zero_arg(decl_node, 'start_position').row + 1
-        line_end = _zero_arg(decl_node, 'end_position').row + 1
+        line_start = decl_node.start_point.row + 1
+        line_end = decl_node.end_point.row + 1
         func_info: StructureItem = {
             'line': line_start,
             'line_end': line_end,
@@ -315,7 +314,7 @@ class ZigAnalyzer(TreeSitterAnalyzer):
     def _find_var_decl_in_node(self, decl_node) -> Any:
         """Find the VarDecl child of a legacy `Decl` node."""
         for child in _children(decl_node):
-            if _zero_arg(child, 'kind') == _LEGACY_VARIABLE_KIND:
+            if child.type == _LEGACY_VARIABLE_KIND:
                 return child
         return None
 
@@ -326,9 +325,9 @@ class ZigAnalyzer(TreeSitterAnalyzer):
         """
         var_name = None
         container_decl = None
-        if _zero_arg(var_decl, 'kind') == VARIABLE_KIND:
+        if var_decl.type == VARIABLE_KIND:
             for child in _children(var_decl):
-                kind = _zero_arg(child, 'kind')
+                kind = child.type
                 if kind == 'identifier' and var_name is None:
                     var_name = self._get_node_text(child)  # the first identifier; a type annotation follows it
                 elif kind in CONTAINER_KINDS:
@@ -336,17 +335,17 @@ class ZigAnalyzer(TreeSitterAnalyzer):
             return var_name, container_decl
 
         for var_child in _children(var_decl):
-            if _zero_arg(var_child, 'kind') == 'IDENTIFIER':
+            if var_child.type == 'IDENTIFIER':
                 var_name = self._get_node_text(var_child)
             candidate = self._unwrap_expression(var_child)
-            if _zero_arg(candidate, 'kind') == 'ContainerDecl':
+            if candidate.type == 'ContainerDecl':
                 container_decl = candidate
 
         return var_name, container_decl
 
     def _unwrap_expression(self, node):
         """Unwrap only single-child legacy expression shells; calls/operators remain intact."""
-        while _zero_arg(node, 'kind') in ('ErrorUnionExpr', 'SuffixExpr'):
+        while node.type in ('ErrorUnionExpr', 'SuffixExpr'):
             children = _children(node)
             if len(children) != 1:
                 break
@@ -355,15 +354,15 @@ class ZigAnalyzer(TreeSitterAnalyzer):
 
     def _is_correct_container_type(self, container_decl, container_type: str) -> bool:
         """Check if a container is of the specified type (struct/enum/union)."""
-        kind = _zero_arg(container_decl, 'kind')
+        kind = container_decl.type
         if kind in CONTAINER_KINDS:
             return CONTAINER_KINDS[kind] == container_type  # `union(enum)` is a union_declaration
         for cont_child in _children(container_decl):
-            if _zero_arg(cont_child, 'kind') == 'ContainerDeclType':
+            if cont_child.type == 'ContainerDeclType':
                 children = _children(cont_child)
                 # The declared kind is first: union(enum) is a union, not an enum.
-                return bool(children and _zero_arg(children[0], 'kind') == container_type)
-            if _zero_arg(cont_child, 'kind') == container_type:
+                return bool(children and children[0].type == container_type)
+            if cont_child.type == container_type:
                 return True
         return False
 
@@ -372,7 +371,7 @@ class ZigAnalyzer(TreeSitterAnalyzer):
         marker, is none). A struct or union field is named only when it is typed (`x: T`): a tuple
         field (`struct { u32, Foo }`) holds its type in the `name` field."""
         name = field.child_by_field_name('name')
-        if name is None or _zero_arg(name, 'kind') != 'identifier':
+        if name is None or name.type != 'identifier':
             return None
         text = self._get_node_text(name)
         if is_enum:
@@ -381,11 +380,11 @@ class ZigAnalyzer(TreeSitterAnalyzer):
 
     def _extract_container_field_names(self, member) -> List[str]:
         """Extract field names from a legacy ContainerField node."""
-        parent = _zero_arg(member, 'parent')
+        parent = member.parent
         is_enum = parent is not None and self._is_correct_container_type(parent, 'enum')
         for field_child in _children(member):
             candidate = self._unwrap_expression(field_child) if is_enum else field_child
-            if _zero_arg(candidate, 'kind') == 'IDENTIFIER':
+            if candidate.type == 'IDENTIFIER':
                 name = self._get_node_text(candidate)
                 return [] if is_enum and name == '_' else [name]
         return []
@@ -394,22 +393,22 @@ class ZigAnalyzer(TreeSitterAnalyzer):
         """Extract field names from a legacy ContainerDeclAuto node."""
         fields = []
         for member in _children(cont_decl_auto):
-            if _zero_arg(member, 'kind') == 'ContainerField':
+            if member.type == 'ContainerField':
                 fields.extend(self._extract_container_field_names(member))
         return fields
 
     def _extract_container_members(self, container_decl) -> List[str]:
         """Direct field names of a container, in either grammar (not nested types or methods)."""
-        if _zero_arg(container_decl, 'kind') in CONTAINER_KINDS:
+        if container_decl.type in CONTAINER_KINDS:
             is_enum = self._is_correct_container_type(container_decl, 'enum')
             names = (self._field_name(child, is_enum) for child in _children(container_decl)
-                     if _zero_arg(child, 'kind') == 'container_field')
+                     if child.type == 'container_field')
             return [name for name in names if name]
         members = []
         for cont_child in _children(container_decl):
-            if _zero_arg(cont_child, 'kind') == 'ContainerField':
+            if cont_child.type == 'ContainerField':
                 members.extend(self._extract_container_field_names(cont_child))
-            elif _zero_arg(cont_child, 'kind') == 'ContainerDeclAuto':
+            elif cont_child.type == 'ContainerDeclAuto':
                 members.extend(self._extract_fields_from_auto(cont_child))
         return members
 
@@ -418,8 +417,8 @@ class ZigAnalyzer(TreeSitterAnalyzer):
     ) -> StructureItem:
         """Build container information dictionary."""
         container_info: StructureItem = {
-            'line': _zero_arg(decl_node, 'start_position').row + 1,
-            'line_end': _zero_arg(decl_node, 'end_position').row + 1,
+            'line': decl_node.start_point.row + 1,
+            'line_end': decl_node.end_point.row + 1,
             'name': var_name,
             'members': members,
         }
@@ -460,7 +459,7 @@ class ZigAnalyzer(TreeSitterAnalyzer):
         measurement, BACK-730). `test {}` has no name.
         """
         for child in _children(test_node):
-            kind = _zero_arg(child, 'kind')
+            kind = child.type
             if kind in ('STRINGLITERALSINGLE', 'string'):
                 name = self._get_node_text(child)
                 return name[1:-1] if name.startswith('"') and name.endswith('"') else name
@@ -475,8 +474,8 @@ class ZigAnalyzer(TreeSitterAnalyzer):
                 if self._function_name(node) == name:
                     return {
                         'name': name,
-                        'line_start': _zero_arg(node, 'start_position').row + 1,
-                        'line_end': _zero_arg(node, 'end_position').row + 1,
+                        'line_start': node.start_point.row + 1,
+                        'line_end': node.end_point.row + 1,
                         'source': self._get_node_text(node),
                     }
         if element_type == 'test' and self.tree:
@@ -485,8 +484,8 @@ class ZigAnalyzer(TreeSitterAnalyzer):
                 test_node = test_nodes[0]
                 return {
                     'name': name,
-                    'line_start': _zero_arg(test_node, 'start_position').row + 1,
-                    'line_end': _zero_arg(test_node, 'end_position').row + 1,
+                    'line_start': test_node.start_point.row + 1,
+                    'line_end': test_node.end_point.row + 1,
                     'source': self._get_node_text(test_node),
                 }
         return super().extract_element(element_type, name)
@@ -503,8 +502,8 @@ class ZigAnalyzer(TreeSitterAnalyzer):
         for test_node in self._test_nodes():
             test_name = self._get_test_name(test_node)
             if test_name:
-                line_start = _zero_arg(test_node, 'start_position').row + 1
-                line_end = _zero_arg(test_node, 'end_position').row + 1
+                line_start = test_node.start_point.row + 1
+                line_end = test_node.end_point.row + 1
                 tests.append({
                     'line': line_start,
                     'line_end': line_end,

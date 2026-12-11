@@ -3,7 +3,6 @@
 from typing import List, Optional
 
 from ..core import node_children as _children
-from ..core.treesitter_compat import _zero_arg
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 
@@ -40,12 +39,12 @@ class CSharpAnalyzer(TreeSitterAnalyzer):
     def _get_node_name(self, node) -> Optional[str]:
         # An indexer (`public T this[int i] { ... }`) has no identifier child;
         # C# itself names it `this`.
-        if _zero_arg(node, 'kind') == 'indexer_declaration':
+        if node.type == 'indexer_declaration':
             return 'this'
         return super()._get_node_name(node)
 
     def _extract_class_bases(self, node) -> List[str]:
-        node_type = _zero_arg(node, 'kind')
+        node_type = node.type
         # BACK-797: 'record_declaration' shares the same 'base_list' heritage
         # shape as class/interface (`record Foo(...) : IBar { ... }`) — added
         # alongside CLASS_NODE_TYPES gaining 'record_declaration', otherwise
@@ -61,10 +60,10 @@ class CSharpAnalyzer(TreeSitterAnalyzer):
         # as its own separate 'modifier' wrapper node (unlike Java's single
         # grouped 'modifiers' node), each containing one token child.
         for child in _children(node):
-            if _zero_arg(child, 'kind') != 'modifier':
+            if child.type != 'modifier':
                 continue
             for sub in _children(child):
-                if _zero_arg(sub, 'kind') == 'abstract':
+                if sub.type == 'abstract':
                     return True
         return False
 
@@ -78,13 +77,13 @@ class CSharpAnalyzer(TreeSitterAnalyzer):
         return [
             self._get_node_text(child)
             for child in _children(node)
-            if _zero_arg(child, 'kind') == 'attribute_list'
+            if child.type == 'attribute_list'
         ]
 
     def _extract_csharp_base_list(self, node) -> List[str]:
         # class Dog : Animal, IAnimal { ... }  /  interface IDerived : IBase { ... }
         base_list = next(
-            (c for c in _children(node) if _zero_arg(c, 'kind') == 'base_list'), None
+            (c for c in _children(node) if c.type == 'base_list'), None
         )
         if base_list is None:
             return []
@@ -96,7 +95,7 @@ class CSharpAnalyzer(TreeSitterAnalyzer):
         return names
 
     def _csharp_base_item_name(self, item) -> Optional[str]:
-        kind = _zero_arg(item, 'kind')
+        kind = item.type
         if kind == 'qualified_name':
             # BACK-797: a namespace-qualified base (`System.IDisposable`,
             # `MediaBrowser.Controller.Resolvers.ItemResolver<T>`) is a
@@ -114,12 +113,12 @@ class CSharpAnalyzer(TreeSitterAnalyzer):
             # own simple name is always the rightmost non-'.' child, which
             # may itself be a plain `identifier` or (for `Ns.Foo<T>`) a
             # `generic_name`; recurse to unwrap either.
-            children = [c for c in _children(item) if _zero_arg(c, 'kind') != '.']
+            children = [c for c in _children(item) if c.type != '.']
             return self._csharp_base_item_name(children[-1]) if children else None
         if kind == 'generic_name':
             # IFoo<T> — extract the base identifier, drop the type args
             ident = next(
-                (g for g in _children(item) if _zero_arg(g, 'kind') == 'identifier'), None
+                (g for g in _children(item) if g.type == 'identifier'), None
             )
             return self._get_node_text(ident).strip() if ident is not None else None
         if kind in ('identifier', 'type_identifier'):

@@ -35,7 +35,6 @@ from .surface_rules import RuleScan
 
 from reveal.core import node_children as _children
 from reveal.core import tree_root
-from reveal.core.treesitter_compat import _zero_arg
 
 # Sinatra DSL verbs → HTTP method (Rails draw blocks: nav_surface_rails.py).
 _ROUTE_VERBS: Dict[str, str] = {
@@ -67,16 +66,16 @@ def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, Lis
     stack = [tree_root(tree)]
     while stack:
         node = stack.pop()
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         if kind in rule_kinds:
             visit(node, kind)
 
         if kind == 'call':
-            start = _zero_arg(node, 'start_byte')
+            start = node.start_byte
             in_routes = any(lo <= start < hi for lo, hi in route_blocks)
             if not in_routes and is_route_block(node, content_bytes):
                 surfaces['http'].extend(scan_route_block(node, content_bytes, file_path))
-                route_blocks.append((start, _zero_arg(node, 'end_byte')))
+                route_blocks.append((start, node.end_byte))
                 in_routes = True
             _process_call(node, file_path, content_bytes, surfaces, in_routes)
         elif kind == 'element_reference':
@@ -91,7 +90,7 @@ def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, Lis
 
 def _string_content(string_node: Any, content_bytes: bytes) -> str:
     for ch in _children(string_node):
-        if _zero_arg(ch, 'kind') == 'string_content':
+        if ch.type == 'string_content':
             return _get_text(ch, content_bytes)
     return _get_text(string_node, content_bytes).strip('"\'')
 
@@ -100,14 +99,14 @@ def _string_arg_texts(arg_list: Any, content_bytes: bytes) -> List[str]:
     """Ordered string-literal texts among an `argument_list`'s direct args."""
     out: List[str] = []
     for arg in _children(arg_list):
-        if _zero_arg(arg, 'kind') == 'string':
+        if arg.type == 'string':
             out.append(_string_content(arg, content_bytes))
     return out
 
 
 def _arg_list_child(node: Any) -> Optional[Any]:
     for ch in _children(node):
-        if _zero_arg(ch, 'kind') == 'argument_list':
+        if ch.type == 'argument_list':
             return ch
     return None
 
@@ -115,16 +114,16 @@ def _arg_list_child(node: Any) -> Optional[Any]:
 def _pair_string_value(arg_list: Any, key: str, content_bytes: bytes) -> Optional[str]:
     """Find `key: 'value'` among an argument_list's `pair` children."""
     for arg in _children(arg_list):
-        if _zero_arg(arg, 'kind') != 'pair':
+        if arg.type != 'pair':
             continue
         children = _children(arg)
-        key_node = next((c for c in children if _zero_arg(c, 'kind') in ('hash_key_symbol', 'simple_symbol')), None)
+        key_node = next((c for c in children if c.type in ('hash_key_symbol', 'simple_symbol')), None)
         if key_node is None:
             continue
         key_text = _get_text(key_node, content_bytes).lstrip(':')
         if key_text != key:
             continue
-        value_node = next((c for c in children if _zero_arg(c, 'kind') == 'string'), None)
+        value_node = next((c for c in children if c.type == 'string'), None)
         if value_node is not None:
             return _string_content(value_node, content_bytes)
     return None
@@ -133,7 +132,7 @@ def _pair_string_value(arg_list: Any, key: str, content_bytes: bytes) -> Optiona
 def _process_call(node: Any, file_path: str, content_bytes: bytes,
                   surfaces: Dict[str, List[Dict[str, Any]]], in_routes: bool = False) -> None:
     children = _children(node)
-    ident = next((c for c in children if _zero_arg(c, 'kind') == 'identifier'), None)
+    ident = next((c for c in children if c.type == 'identifier'), None)
     if ident is None:
         return
     name = _get_text(ident, content_bytes)
@@ -143,9 +142,9 @@ def _process_call(node: Any, file_path: str, content_bytes: bytes,
     # self, e.g. top-level DSL invocations like `get '/x' do ... end`) does
     # not. Checking child kinds directly (not `children[0] is ident`) matters
     # because a receiver can itself be an `identifier` (e.g. `http.get(url)`).
-    has_receiver = any(_zero_arg(c, 'kind') == '.' for c in children)
+    has_receiver = any(c.type == '.' for c in children)
 
-    if name == 'fetch' and children and _zero_arg(children[0], 'kind') == 'constant' and \
+    if name == 'fetch' and children and children[0].type == 'constant' and \
             _get_text(children[0], content_bytes) == 'ENV':
         args = _arg_list_child(node)
         strings = _string_arg_texts(args, content_bytes) if args else []
@@ -173,10 +172,10 @@ def _process_element_reference(node: Any, file_path: str, content_bytes: bytes,
                                 surfaces: Dict[str, List[Dict[str, Any]]]) -> None:
     # ENV['KEY'] — element_reference with a leading ENV constant and a string index.
     children = _children(node)
-    if not children or _zero_arg(children[0], 'kind') != 'constant' or \
+    if not children or children[0].type != 'constant' or \
             _get_text(children[0], content_bytes) != 'ENV':
         return
-    key = next((c for c in children if _zero_arg(c, 'kind') == 'string'), None)
+    key = next((c for c in children if c.type == 'string'), None)
     if key is None:
         return
     surfaces['env'].append({

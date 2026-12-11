@@ -3,7 +3,6 @@
 from typing import List, Optional
 
 from ..core import node_children as _children
-from ..core.treesitter_compat import _zero_arg
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 
@@ -28,7 +27,7 @@ class ScalaAnalyzer(TreeSitterAnalyzer):
     def _extract_decorators(self, node) -> List[str]:
         """Scala annotations are direct children of their owning declaration."""
         return [self._get_node_text(child) for child in _children(node)
-                if _zero_arg(child, 'kind') == 'annotation']
+                if child.type == 'annotation']
 
     # ── Class bases (BACK-645) ──────────────────────────────────────────────
     # `class Foo[T] extends Bar[T] with Baz { ... }` previously fell through
@@ -45,17 +44,17 @@ class ScalaAnalyzer(TreeSitterAnalyzer):
     # implements-list handling.
 
     def _extract_class_bases(self, node) -> List[str]:
-        if _zero_arg(node, 'kind') != 'class_definition':
+        if node.type != 'class_definition':
             return super()._extract_class_bases(node)
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'extends_clause':
+            if child.type == 'extends_clause':
                 bases = []
                 for item in _children(child):
-                    if _zero_arg(item, 'kind') == 'type_identifier':
+                    if item.type == 'type_identifier':
                         text = self._get_node_text(item).strip()
                         if text:
                             bases.append(text)
-                    elif _zero_arg(item, 'kind') == 'generic_type':
+                    elif item.type == 'generic_type':
                         base = self._extract_generic_type_base(item)
                         if base:
                             bases.append(base)
@@ -87,9 +86,9 @@ class ScalaAnalyzer(TreeSitterAnalyzer):
         # unguarded even on the shared base; the explicit `language`
         # check that used to gate it is gone, dispatch now does that job.
         for i, child in enumerate(kids):
-            if _zero_arg(child, 'kind') == 'def' and i + 1 < len(kids):
+            if child.type == 'def' and i + 1 < len(kids):
                 nxt = kids[i + 1]
-                if _zero_arg(nxt, 'kind') == 'operator_identifier':
+                if nxt.type == 'operator_identifier':
                     text = self._get_node_text(nxt).strip()
                     if text:
                         return text

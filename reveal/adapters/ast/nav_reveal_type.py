@@ -25,7 +25,7 @@ from typing import Any, Callable, Dict, List, Literal, Optional
 from ...core import suppress_treesitter_warnings  # noqa: F401 — called at scan time
 from ...core import node_children as _children
 from ...core import tree_root
-from ...core.treesitter_compat import _zero_arg, tree_has_recovery_artifacts
+from ...core.treesitter_compat import tree_has_recovery_artifacts
 from ...utils.path_utils import _walk_code_files, failure_of, to_posix
 
 TYPE_SOURCE_WARNING_CODE = 'W-AST-TYPE-SOURCE'
@@ -142,12 +142,12 @@ def _walk(
     evidence: List[Dict[str, Any]],
     func_stack: List[str],
 ) -> None:
-    ntype = _zero_arg(node, 'kind')
+    ntype = node.type
 
     if ntype in ('function_definition', 'async_function_definition'):
         name_node = node.child_by_field_name('name')
         func_name = get_text(name_node) if name_node else '?'
-        func_line = _zero_arg(node, 'start_position').row + 1
+        func_line = node.start_point.row + 1
 
         params_node = node.child_by_field_name('parameters')
         if params_node:
@@ -200,14 +200,14 @@ def _check_parameters(
     evidence: List[Dict[str, Any]],
 ) -> None:
     for child in _children(params_node):
-        ctype = _zero_arg(child, 'kind')
+        ctype = child.type
         if ctype == 'identifier':
             if get_text(child) == var_name:
                 evidence.append({
                     'file': to_posix(file_path),
                     'function': func_name,
                     'func_line': func_line,
-                    'line': _zero_arg(child, 'start_position').row + 1,
+                    'line': child.start_point.row + 1,
                     'kind': 'param',
                     'annotation': '',
                     'shape': '',
@@ -220,7 +220,7 @@ def _check_parameters(
                     'file': to_posix(file_path),
                     'function': func_name,
                     'func_line': func_line,
-                    'line': _zero_arg(child, 'start_position').row + 1,
+                    'line': child.start_point.row + 1,
                     'kind': 'param',
                     'annotation': annotation,
                     'shape': '',
@@ -232,7 +232,7 @@ def _check_parameters(
                     'file': to_posix(file_path),
                     'function': func_name,
                     'func_line': func_line,
-                    'line': _zero_arg(child, 'start_position').row + 1,
+                    'line': child.start_point.row + 1,
                     'kind': 'param',
                     'annotation': '',
                     'shape': '',
@@ -242,7 +242,7 @@ def _check_parameters(
 def _first_identifier(node: Any, get_text: Callable) -> Optional[tuple]:
     """Return (name, node) of the first identifier child, or None."""
     for child in _children(node):
-        if _zero_arg(child, 'kind') == 'identifier':
+        if child.type == 'identifier':
             return (get_text(child), child)
     return None
 
@@ -253,9 +253,9 @@ def _extract_annotation(typed_node: Any, get_text: Callable) -> str:
     # Children: identifier, ":", type_node
     found_colon = False
     for child in _children(typed_node):
-        if _zero_arg(child, 'kind') == ':':
+        if child.type == ':':
             found_colon = True
-        elif found_colon and _zero_arg(child, 'kind') not in ('=', 'comment'):
+        elif found_colon and child.type not in ('=', 'comment'):
             return get_text(child).strip()
     return ''
 
@@ -284,7 +284,7 @@ def _check_assignment(
 
 
 def _lhs_contains_var(node: Any, var_name: str, get_text: Callable) -> bool:
-    if _zero_arg(node, 'kind') == 'identifier' and get_text(node) == var_name:
+    if node.type == 'identifier' and get_text(node) == var_name:
         return True
     # tuple/list unpacking: a, b = ...
     for child in _children(node):
@@ -313,7 +313,7 @@ def _add_assign(
         'file': to_posix(file_path),
         'function': func_stack[-1] if func_stack else '',
         'func_line': 0,
-        'line': _zero_arg(node, 'start_position').row + 1,
+        'line': node.start_point.row + 1,
         'kind': 'assign',
         'annotation': annotation,
         'shape': shape,
@@ -346,7 +346,7 @@ def _check_for(
         'file': to_posix(file_path),
         'function': func_stack[-1] if func_stack else '',
         'func_line': 0,
-        'line': _zero_arg(node, 'start_position').row + 1,
+        'line': node.start_point.row + 1,
         'kind': 'for',
         'annotation': '',
         'shape': shape,
@@ -369,7 +369,7 @@ _FROM_TEXT_TYPES = frozenset({'identifier', 'attribute'})
 def _infer_dict_shape(node: Any, get_text: Callable) -> str:
     keys = []
     for child in _children(node):
-        if _zero_arg(child, 'kind') == 'pair':
+        if child.type == 'pair':
             key_node = child.child_by_field_name('key')
             if key_node:
                 k = get_text(key_node).strip('"\'')
@@ -399,7 +399,7 @@ def _infer_await_shape(node: Any, get_text: Callable) -> str:
 def _infer_shape(node: Any, get_text: Callable) -> str:
     if node is None:
         return ''
-    ntype = _zero_arg(node, 'kind')
+    ntype = node.type
     if ntype in _SIMPLE_SHAPES:
         return _SIMPLE_SHAPES[ntype]
     if ntype in _LITERAL_TYPES:

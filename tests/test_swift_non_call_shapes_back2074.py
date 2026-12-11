@@ -19,7 +19,7 @@ from reveal.adapters.calls.index import _bare_callee_name
 from reveal.core import node_children
 from reveal.core.nav_calls import range_calls
 from reveal.core.node_taxonomy import FUNCTION_TYPES
-from reveal.core.treesitter_compat import _zero_arg, tree_root, ts_parse
+from reveal.core.treesitter_compat import tree_root, ts_parse
 from reveal.registry import get_analyzer
 
 
@@ -45,7 +45,7 @@ def _first_function(root):
     stack = [root]
     while stack:
         node = stack.pop()
-        if _zero_arg(node, 'kind') in FUNCTION_TYPES:
+        if node.type in FUNCTION_TYPES:
             return node
         stack.extend(reversed(node_children(node)))
     raise AssertionError('no function node found')
@@ -58,7 +58,7 @@ def _nav_callees(path, language='swift'):
     root = tree_root(ts_parse(ts.get_parser(language), src))
 
     def get_text(node):
-        return content[_zero_arg(node, 'start_byte'):_zero_arg(node, 'end_byte')].decode('utf-8')
+        return content[node.start_byte:node.end_byte].decode('utf-8')
 
     return [c['callee'] for c in range_calls(_first_function(root), 1, 999, get_text)]
 
@@ -281,7 +281,7 @@ def test_bundle_info_dictionary_subscript_is_still_an_env_read(tmp_path):
     root = tree_root(ts_parse(ts.get_parser('swift'), src))
 
     def get_text(node):
-        return content[_zero_arg(node, 'start_byte'):_zero_arg(node, 'end_byte')].decode('utf-8')
+        return content[node.start_byte:node.end_byte].decode('utf-8')
 
     func = _first_function(root)
     effects = collect_effects(func, 1, 999, get_text, language='swift')

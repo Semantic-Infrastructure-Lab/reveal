@@ -4,7 +4,6 @@ from typing import Any, Dict, List, Optional
 
 from ..core import node_children as _children
 from ..core import node_prev_sibling as _prev_sibling
-from ..core.treesitter_compat import _zero_arg
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 
@@ -28,13 +27,13 @@ class RustAnalyzer(TreeSitterAnalyzer):
     def _extract_class_bases(self, node) -> List[str]:
         """Supertraits of a trait (`trait A: B + Debug`, the `trait_bounds` child);
         for a struct, the traits it implements (`impl Trait for A`)."""
-        if _zero_arg(node, 'kind') == 'struct_item':
+        if node.type == 'struct_item':
             return self._implemented_traits().get(self._get_node_name(node) or '', [])
-        if _zero_arg(node, 'kind') == 'trait_item':
+        if node.type == 'trait_item':
             for child in _children(node):
-                if _zero_arg(child, 'kind') == 'trait_bounds':
+                if child.type == 'trait_bounds':
                     return [self._get_node_text(b) for b in _children(child)
-                            if _zero_arg(b, 'kind') in ('type_identifier', 'scoped_type_identifier',
+                            if b.type in ('type_identifier', 'scoped_type_identifier',
                                                         'generic_type')]
         return super()._extract_class_bases(node)
 
@@ -51,7 +50,7 @@ class RustAnalyzer(TreeSitterAnalyzer):
             target = impl.child_by_field_name('type')
             if trait is None or target is None:
                 continue
-            if _zero_arg(target, 'kind') == 'generic_type':
+            if target.type == 'generic_type':
                 target = target.child_by_field_name('type') or target
             trait_name = self._get_node_text(trait)
             bucket = result.setdefault(self._get_node_text(target), [])
@@ -64,14 +63,14 @@ class RustAnalyzer(TreeSitterAnalyzer):
         """BACK-1291: inside an `impl_item` that names a trait (`impl Display for A`),
         as opposed to an inherent `impl A`. Nested fns inside a method body stop at
         the first enclosing function so a helper isn't mistaken for a trait method."""
-        parent = _zero_arg(node, 'parent')
+        parent = node.parent
         while parent is not None:
-            kind = _zero_arg(parent, 'kind')
+            kind = parent.type
             if kind == 'impl_item':
                 return parent.child_by_field_name('trait') is not None
             if kind == 'function_item':
                 return False
-            parent = _zero_arg(parent, 'parent')
+            parent = parent.parent
         return False
 
     # Keywords a token tree can hold right before a `(...)` group (`match (a, b)`).
@@ -94,25 +93,25 @@ class RustAnalyzer(TreeSitterAnalyzer):
         stack = list(_children(func_node))
         while stack:
             node = stack.pop()
-            kind = _zero_arg(node, 'kind')
+            kind = node.type
             if kind in self._TOKEN_TREE_SKIP:
                 continue
             if kind == 'token_tree':
                 self._token_tree_calls(node, found)
                 continue
             stack.extend(_children(node))
-        found.sort(key=lambda n: _zero_arg(n, 'start_byte'))
+        found.sort(key=lambda n: n.start_byte)
         return found
 
     def _token_tree_calls(self, tree, found: List[Any]) -> None:
         kids = _children(tree)
         for i, child in enumerate(kids):
-            kind = _zero_arg(child, 'kind')
+            kind = child.type
             if kind == 'token_tree':
                 self._token_tree_calls(child, found)
             elif kind == 'identifier' and i + 1 < len(kids):
                 group = kids[i + 1]
-                if (_zero_arg(group, 'kind') == 'token_tree'
+                if (group.type == 'token_tree'
                         and self._get_node_text(group).startswith('(')
                         and self._get_node_text(child) not in self._TOKEN_TREE_NON_CALLS):
                     found.append(child)
@@ -130,7 +129,7 @@ class RustAnalyzer(TreeSitterAnalyzer):
         """
         decorators: List[str] = []
         sib = _prev_sibling(node)
-        while sib is not None and _zero_arg(sib, 'kind') == 'attribute_item':
+        while sib is not None and sib.type == 'attribute_item':
             decorators.insert(0, self._get_node_text(sib))
             sib = _prev_sibling(sib)
         return decorators

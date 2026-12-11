@@ -38,7 +38,7 @@ from typing import List, Dict, Any, Optional
 
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from ..base_mixins import TreeSitterParsingMixin
-from ...core import node_children, _zero_arg
+from ...core import node_children
 
 logger = logging.getLogger(__name__)
 
@@ -87,23 +87,23 @@ def compute_status(self) -> str:
         for node in self._ts_nodes_of_kind(root, 'property_declaration'):
 
             accessor_list = next(
-                (c for c in node_children(node) if _zero_arg(c, 'kind') == 'accessor_list'), None
+                (c for c in node_children(node) if c.type == 'accessor_list'), None
             )
             if accessor_list is None:
                 continue  # expression-bodied property, e.g. `public string X => _x;`
 
             name = next(
                 (self._ts_node_text(c, content.encode('utf-8'))
-                 for c in node_children(node) if _zero_arg(c, 'kind') == 'identifier'),
+                 for c in node_children(node) if c.type == 'identifier'),
                 '?'
             )
 
             for accessor in node_children(accessor_list):
-                if _zero_arg(accessor, 'kind') != 'accessor_declaration':
+                if accessor.type != 'accessor_declaration':
                     continue
                 keyword, block = None, None
                 for c in node_children(accessor):
-                    k = _zero_arg(c, 'kind')
+                    k = c.type
                     if k in ('get', 'set'):
                         keyword = k
                     elif k == 'block':
@@ -111,8 +111,8 @@ def compute_status(self) -> str:
                 if keyword != 'get' or block is None:
                     continue  # auto-property accessor (`get;`) or a `set`
 
-                line = _zero_arg(block, 'start_position').row + 1
-                end_line = _zero_arg(block, 'end_position').row + 1
+                line = block.start_point.row + 1
+                end_line = block.end_point.row + 1
                 line_count = end_line - line + 1
                 if line_count > self.MAX_PROPERTY_LINES:
                     detections.append(self.create_detection(
@@ -140,18 +140,18 @@ def compute_status(self) -> str:
         for node in self._ts_nodes_of_kind(root, 'getter'):
 
             function_body = next(
-                (c for c in node_children(node) if _zero_arg(c, 'kind') == 'function_body'), None
+                (c for c in node_children(node) if c.type == 'function_body'), None
             )
             if function_body is None:
                 continue
 
             body_children = node_children(function_body)
-            if not body_children or _zero_arg(body_children[0], 'kind') != '{':
+            if not body_children or body_children[0].type != '{':
                 continue  # expression-bodied `get() = expr` — nothing to measure
 
             name = self._kotlin_property_name(node, content_bytes)
-            line = _zero_arg(function_body, 'start_position').row + 1
-            end_line = _zero_arg(function_body, 'end_position').row + 1
+            line = function_body.start_point.row + 1
+            end_line = function_body.end_point.row + 1
             line_count = end_line - line + 1
             if line_count > self.MAX_PROPERTY_LINES:
                 detections.append(self.create_detection(
@@ -170,29 +170,29 @@ def compute_status(self) -> str:
         grammar shapes. Nodes from separate tree-sitter accesses aren't
         identity/equality-comparable, so the sibling case matches by
         `start_byte` rather than `is`/`==`/`list.index()`."""
-        parent = _zero_arg(getter_node, 'parent')
+        parent = getter_node.parent
         if parent is None:
             return '?'
-        if _zero_arg(parent, 'kind') == 'property_declaration':
+        if parent.type == 'property_declaration':
             return self._kotlin_extract_name(parent, content_bytes)
 
         siblings = node_children(parent)
-        getter_start = _zero_arg(getter_node, 'start_byte')
+        getter_start = getter_node.start_byte
         idx = next(
-            (i for i, s in enumerate(siblings) if _zero_arg(s, 'start_byte') == getter_start), None
+            (i for i, s in enumerate(siblings) if s.start_byte == getter_start), None
         )
         if idx is None:
             return '?'
         for sib in reversed(siblings[:idx]):
-            if _zero_arg(sib, 'kind') == 'property_declaration':
+            if sib.type == 'property_declaration':
                 return self._kotlin_extract_name(sib, content_bytes)
         return '?'
 
     def _kotlin_extract_name(self, property_decl_node, content_bytes: bytes) -> str:
         for c in node_children(property_decl_node):
-            if _zero_arg(c, 'kind') == 'variable_declaration':
+            if c.type == 'variable_declaration':
                 for gc in node_children(c):
-                    if _zero_arg(gc, 'kind') == 'simple_identifier':
+                    if gc.type == 'simple_identifier':
                         return self._ts_node_text(gc, content_bytes)
         return '?'
 
@@ -213,16 +213,16 @@ def compute_status(self) -> str:
         for node in self._ts_nodes_of_kind(root, 'property_declaration'):
 
             computed_property = next(
-                (c for c in node_children(node) if _zero_arg(c, 'kind') == 'computed_property'), None
+                (c for c in node_children(node) if c.type == 'computed_property'), None
             )
             if computed_property is None:
                 continue  # stored property, or a willSet/didSet observer block
 
             cp_children = node_children(computed_property)
             computed_getter = next(
-                (c for c in cp_children if _zero_arg(c, 'kind') == 'computed_getter'), None
+                (c for c in cp_children if c.type == 'computed_getter'), None
             )
-            has_setter = any(_zero_arg(c, 'kind') == 'computed_setter' for c in cp_children)
+            has_setter = any(c.type == 'computed_setter' for c in cp_children)
 
             if computed_getter is not None:
                 target = computed_getter
@@ -232,8 +232,8 @@ def compute_status(self) -> str:
                 continue  # set-only, no getter to measure (invalid Swift, but be defensive)
 
             name = self._swift_property_name(node, content_bytes)
-            line = _zero_arg(target, 'start_position').row + 1
-            end_line = _zero_arg(target, 'end_position').row + 1
+            line = target.start_point.row + 1
+            end_line = target.end_point.row + 1
             line_count = end_line - line + 1
             if line_count > self.MAX_PROPERTY_LINES:
                 detections.append(self.create_detection(
@@ -248,9 +248,9 @@ def compute_status(self) -> str:
 
     def _swift_property_name(self, property_decl_node, content_bytes: bytes) -> str:
         for c in node_children(property_decl_node):
-            if _zero_arg(c, 'kind') == 'pattern':
+            if c.type == 'pattern':
                 for gc in node_children(c):
-                    if _zero_arg(gc, 'kind') == 'simple_identifier':
+                    if gc.type == 'simple_identifier':
                         return self._ts_node_text(gc, content_bytes)
         return '?'
 

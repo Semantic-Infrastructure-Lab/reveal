@@ -9,7 +9,6 @@ from typing import AbstractSet, Any, Callable, Dict, List, NamedTuple, Optional,
 from ...core import node_children as _children
 from ...core.callees.elixir import calls_nothing as _elixir_calls_nothing
 from ...core.callees.swift import is_subscript as _is_swift_subscript
-from ...core.treesitter_compat import _zero_arg
 from .nav_calls import range_calls
 from .node_taxonomy import MEMBER_ACCESS_NODES as _MEMBER_ACCESS_NODES
 from reveal.utils.lines import split_lines
@@ -1851,7 +1850,7 @@ def _node_channel(node: Any, call_kinds: AbstractSet[str]) -> Optional[str]:
     Swift's subscript `x?["k"]` is a `call_expression` that calls nothing (BACK-2074): it is
     a subscript here, its base being child(0) as for the other subscript kinds.
     """
-    kind = _zero_arg(node, 'kind')
+    kind = node.type
     if kind == 'call_expression' and _is_swift_subscript(node):
         return 'property'
     if kind in call_kinds:
@@ -1882,8 +1881,8 @@ def _collect_property_effects(
     stack = [func_node]
     while stack:
         node = stack.pop()
-        line = _zero_arg(node, 'start_position').row + 1
-        if _zero_arg(node, 'end_position').row + 1 < from_line or line > to_line:
+        line = node.start_point.row + 1
+        if node.end_point.row + 1 < from_line or line > to_line:
             continue
         channel = _node_channel(node, CALL_NODE_TYPES)
         if channel == 'call':
@@ -1908,8 +1907,8 @@ def _collect_property_effects(
             if callee is None and node.child_by_field_name('receiver') is None:
                 callee = node.child(0)
             if callee is not None:
-                callee_spans.add((_zero_arg(callee, 'start_byte'), _zero_arg(callee, 'end_byte')))
-        elif channel == 'property' and (_zero_arg(node, 'start_byte'), _zero_arg(node, 'end_byte')) not in callee_spans:
+                callee_spans.add((callee.start_byte, callee.end_byte))
+        elif channel == 'property' and (node.start_byte, node.end_byte) not in callee_spans:
             # child(0) is the base in every shape this matches: the receiver of
             # a member access (`process.env` in `process.env.FOO`) and the
             # subject of a subscript (`os.environ` in `os.environ['FOO']`).
@@ -1976,10 +1975,10 @@ def _collect_statement_exits(func_node: Any, from_line: int, to_line: int,
     stack = list(_children(func_node))
     while stack:
         node = stack.pop()
-        line = _zero_arg(node, 'start_position').row + 1
-        if _zero_arg(node, 'end_position').row + 1 < from_line or line > to_line:
+        line = node.start_point.row + 1
+        if node.end_point.row + 1 < from_line or line > to_line:
             continue
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         # Ruby's bare `exit` is already a call site (range_calls); only PHP's
         # statement forms have no call node.
         if kind == 'exit_statement' or (
@@ -2037,9 +2036,9 @@ def _resolve_definition_node(file_path: str, name: str, analyzer_cache: Dict[str
     node = _find_element_node(analyzer, name)
     if node is None:
         return None
-    start = _zero_arg(node, 'start_position').row + 1
+    start = node.start_point.row + 1
     end_node = getattr(analyzer, '_function_end_node', lambda n: n)(node)
-    end = _zero_arg(end_node, 'end_position').row + 1
+    end = end_node.end_point.row + 1
     return end_node, start, end, analyzer._get_node_text, getattr(analyzer, 'language', None)
 
 

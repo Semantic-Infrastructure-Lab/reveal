@@ -17,7 +17,7 @@ from reveal.adapters.ast.nav_narrow import (
     _block_always_exits,
     _fmt_types,
 )
-from reveal.core.treesitter_compat import _zero_arg, tree_root
+from reveal.core.treesitter_compat import tree_root
 
 # BACK-1149: component-layer test -- single adapter/module in isolation, no subprocess/CLI/MCP
 pytestmark = pytest.mark.component
@@ -41,14 +41,14 @@ def _analyzer(path: str) -> PythonAnalyzer:
 def _find_func(analyzer: PythonAnalyzer, name: str):
     for n in [
         tree_root(analyzer.tree).child(i)
-        for i in range(_zero_arg(tree_root(analyzer.tree), 'child_count'))
+        for i in range(tree_root(analyzer.tree).child_count)
     ]:
-        if _zero_arg(n, 'kind') == 'function_definition':
+        if n.type == 'function_definition':
             ident = next(
                 (
                     c
-                    for c in [n.child(i) for i in range(_zero_arg(n, 'child_count'))]
-                    if _zero_arg(c, 'kind') == 'identifier'
+                    for c in [n.child(i) for i in range(n.child_count)]
+                    if c.type == 'identifier'
                 ),
                 None,
             )
@@ -141,18 +141,18 @@ def f(x: Optional[str]) -> None:
         fn = _find_func(self.a, 'f')
         body = next(
             c
-            for c in [fn.child(i) for i in range(_zero_arg(fn, 'child_count'))]
-            if _zero_arg(c, 'kind') == 'block'
+            for c in [fn.child(i) for i in range(fn.child_count)]
+            if c.type == 'block'
         )
         conds = []
-        for stmt in [body.child(i) for i in range(_zero_arg(body, 'child_count'))]:
-            if _zero_arg(stmt, 'kind') == 'if_statement':
+        for stmt in [body.child(i) for i in range(body.child_count)]:
+            if stmt.type == 'if_statement':
                 skip = {'if', ':', 'block', 'elif_clause', 'else_clause', 'comment'}
                 cond = next(
                     (
                         c
-                        for c in [stmt.child(i) for i in range(_zero_arg(stmt, 'child_count'))]
-                        if _zero_arg(c, 'kind') not in skip
+                        for c in [stmt.child(i) for i in range(stmt.child_count)]
+                        if c.type not in skip
                     ),
                     None,
                 )

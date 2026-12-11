@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import NoReturn, Optional, TYPE_CHECKING
 
 from .core import tree_root
-from .core.treesitter_compat import _zero_arg
 from .utils.results import FailureCause, NavSourceFailure, execution_exit_code, execution_failed, failure_execution_facts
 
 if TYPE_CHECKING:
@@ -256,7 +255,7 @@ def _resolve_func_node(analyzer, element: str):
             # Same code as the plain element miss: a named target that matches nothing (BACK-2492).
             _fail_nav(2, FailureCause.INVALID_REQUEST, diagnostic)
     else:
-        func_start = _zero_arg(func_node, 'start_position').row + 1
+        func_start = func_node.start_point.row + 1
         # Dart's grammar splits a function into sibling `function_signature`
         # + `function_body` nodes rather than nesting the body inside one
         # function node (see TreeSitterAnalyzer._function_end_node) — every
@@ -264,7 +263,7 @@ def _resolve_func_node(analyzer, element: str):
         # walk only the one-line signature and see the body as empty, no
         # matter what func_end says.
         end_node = getattr(analyzer, '_function_end_node', lambda n: n)(func_node)
-        func_end = _zero_arg(end_node, 'end_position').row + 1
+        func_end = end_node.end_point.row + 1
         if end_node is not func_node:
             func_node = end_node
     return func_node, func_start, func_end

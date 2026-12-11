@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Dict, Optional, Sequence, Tuple, cast
 
 from reveal.base import FileAnalyzer
-from reveal.core.treesitter_compat import _zero_arg
 from reveal.element_resolve import (
     TYPE_TIER, Resolution, ambiguity_note, ambiguity_summary, describe_candidates, resolve_bare_name, resolve_path,
     resolve_scope_qualified,
@@ -679,7 +678,7 @@ def _extract_hierarchical_element(analyzer, element: str):
 
 def _node_key(node) -> Tuple[str, int, int]:
     """A node's identity across accesses (the binding builds a new object per access, BACK-1880)."""
-    return (_zero_arg(node, 'kind'), _zero_arg(node, 'start_byte'), _zero_arg(node, 'end_byte'))
+    return (node.type, node.start_byte, node.end_byte)
 
 
 def _element_nodes(analyzer):

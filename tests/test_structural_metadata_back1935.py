@@ -6,7 +6,6 @@ from reveal.analyzers.dart import DartAnalyzer
 from reveal.analyzers.gdscript import GDScriptAnalyzer
 from reveal.analyzers.scala import ScalaAnalyzer
 from reveal.core import tree_root
-from reveal.core.treesitter_compat import _zero_arg
 
 pytestmark = pytest.mark.component
 
@@ -15,7 +14,7 @@ def _structure(tmp_path, analyzer_type, extension, source):
     path = tmp_path / f'sample.{extension}'
     path.write_text(source, encoding='utf-8')
     analyzer = analyzer_type(str(path))
-    assert _zero_arg(tree_root(analyzer.tree), 'has_error') is False
+    assert tree_root(analyzer.tree).has_error is False
     return analyzer.get_structure()
 
 

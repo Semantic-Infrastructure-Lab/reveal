@@ -16,7 +16,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple, cast
 
 from .core import tree_root
-from .core.treesitter_compat import _zero_arg
 from reveal.utils.lines import split_lines
 from reveal.utils.path_utils import to_posix
 
@@ -577,7 +576,7 @@ def _element_units(analyzer) -> Dict[Tuple[str, int, int], Tuple[int, int]]:
     from .display.element import _element_nodes, _node_key  # noqa: I006
     if not hasattr(analyzer, 'element_span'):
         return {}
-    return {_node_key(node): (analyzer.element_span(node)['line_start'], _zero_arg(node, 'start_position').row + 1)
+    return {_node_key(node): (analyzer.element_span(node)['line_start'], node.start_point.row + 1)
             for node in _element_nodes(analyzer)}
 
 

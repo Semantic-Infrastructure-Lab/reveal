@@ -14,7 +14,6 @@ from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 from ..core import node_children as _children
 from ..core import tree_root
-from ..core.treesitter_compat import _zero_arg
 from ..utils.results import ResultBuilder
 from reveal.reveal_types import CONTRACT_VERSION
 
@@ -28,8 +27,8 @@ def _extract_key_pair_element(analyzer, name: str, pairs: List[Any]) -> Optional
     for pair in pairs:
         key_name, _ = analyzer._extract_key_info(pair)
         if key_name == name:
-            start_line = _zero_arg(pair, 'start_position').row + 1
-            end_line = _zero_arg(pair, 'end_position').row + 1
+            start_line = pair.start_point.row + 1
+            end_line = pair.end_point.row + 1
             source = '\n'.join(analyzer.lines[start_line-1:end_line])
 
             return {
@@ -54,10 +53,10 @@ class YamlAnalyzer(TreeSitterAnalyzer):
         """Extract block_mapping_pair nodes from a block_node child."""
         pairs: List[Any] = []
         for mapping_child in _children(block_node):
-            if _zero_arg(mapping_child, 'kind') == 'block_mapping':
+            if mapping_child.type == 'block_mapping':
                 pairs.extend(
                     p for p in _children(mapping_child)
-                    if _zero_arg(p, 'kind') == 'block_mapping_pair'
+                    if p.type == 'block_mapping_pair'
                 )
         return pairs
 
@@ -65,7 +64,7 @@ class YamlAnalyzer(TreeSitterAnalyzer):
         """Return mapping pairs from a YAML document node."""
         pairs: List[Any] = []
         for child in _children(doc_node):
-            if _zero_arg(child, 'kind') == 'block_node':
+            if child.type == 'block_node':
                 pairs.extend(self._get_mapping_pairs(child))
         return pairs
 
@@ -80,13 +79,13 @@ class YamlAnalyzer(TreeSitterAnalyzer):
         pairs: List[Any] = []
         root = tree_root(self.tree)
         for node in _children(root):
-            if _zero_arg(node, 'kind') == 'document':
+            if node.type == 'document':
                 pairs.extend(self._get_document_mapping_pairs(node))
-        if _zero_arg(root, 'kind') == 'ERROR':
+        if root.type == 'ERROR':
             # A syntax error after the keys makes the whole stream an ERROR
             # node whose children are the recovered pairs (BACK-1096).
             pairs.extend(p for p in _children(root)
-                         if _zero_arg(p, 'kind') == 'block_mapping_pair')
+                         if p.type == 'block_mapping_pair')
         return pairs
 
     def _extract_key_info(self, pair_node):
@@ -116,7 +115,7 @@ class YamlAnalyzer(TreeSitterAnalyzer):
             key_name, _ = self._extract_key_info(pair)
             if key_name:
                 keys.append({
-                    'line_start': _zero_arg(pair, 'start_position').row + 1,
+                    'line_start': pair.start_point.row + 1,
                     'name': key_name,
                 })
 
@@ -172,8 +171,8 @@ class JsonAnalyzer(TreeSitterAnalyzer):
         if not self.tree:
             return pairs
         for node in _children(tree_root(self.tree)):
-            if _zero_arg(node, 'kind') == 'object':
-                pairs.extend(c for c in _children(node) if _zero_arg(c, 'kind') == 'pair')
+            if node.type == 'object':
+                pairs.extend(c for c in _children(node) if c.type == 'pair')
         return pairs
 
     def _extract_key_info(self, pair_node):
@@ -203,7 +202,7 @@ class JsonAnalyzer(TreeSitterAnalyzer):
             key_name, _ = self._extract_key_info(pair)
             if key_name:
                 keys.append({
-                    'line_start': _zero_arg(pair, 'start_position').row + 1,
+                    'line_start': pair.start_point.row + 1,
                     'name': key_name,
                 })
 

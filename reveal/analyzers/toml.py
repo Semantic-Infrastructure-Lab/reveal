@@ -14,7 +14,6 @@ from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 from ..core import node_children as _children
 from ..core import tree_root
-from ..core.treesitter_compat import _zero_arg
 from ..utils.results import ResultBuilder
 from reveal.reveal_types import CONTRACT_VERSION
 
@@ -36,10 +35,10 @@ class TomlAnalyzer(TreeSitterAnalyzer):
     def _process_toml_pair_node(self, node, keys: list) -> None:
         """Extract a top-level key-value pair node into the keys list."""
         key_node = node.child(0) if _children(node) else None
-        key_kind = _zero_arg(key_node, 'kind') if key_node is not None else None
+        key_kind = key_node.type if key_node is not None else None
         if key_kind in ['bare_key', 'dotted_key', 'quoted_key']:
             keys.append({
-                'line_start': _zero_arg(node, 'start_position').row + 1,
+                'line_start': node.start_point.row + 1,
                 'name': self._get_node_text(key_node),
             })
 
@@ -47,7 +46,7 @@ class TomlAnalyzer(TreeSitterAnalyzer):
         """Extract a table/table_array node into the sections list."""
         section_name = self._extract_table_name(node)
         section_info: Dict[str, Any] = {
-            'line_start': _zero_arg(node, 'start_position').row + 1,
+            'line_start': node.start_point.row + 1,
             'line_end': self._find_section_end_line(node),
             'name': section_name,
         }
@@ -64,9 +63,9 @@ class TomlAnalyzer(TreeSitterAnalyzer):
         keys: list = []
 
         for node in _children(tree_root(self.tree)):
-            if _zero_arg(node, 'kind') == 'pair':
+            if node.type == 'pair':
                 self._process_toml_pair_node(node, keys)
-            elif _zero_arg(node, 'kind') in ('table', 'table_array_element'):
+            elif node.type in ('table', 'table_array_element'):
                 self._process_toml_table_node(node, outline, sections)
 
         result = {}
@@ -90,16 +89,16 @@ class TomlAnalyzer(TreeSitterAnalyzer):
         """Extract section name from table node."""
         # Find the key node between [ and ]
         for child in _children(node):
-            if _zero_arg(child, 'kind') in ['bare_key', 'dotted_key', 'quoted_key']:
+            if child.type in ['bare_key', 'dotted_key', 'quoted_key']:
                 return self._get_node_text(child)
         return ''
 
     def _find_section_end_line(self, node) -> int:
         """Last line of a table: its final key, without the blank and comment lines that
         precede the next table (tree-sitter ends a table at column 0 of the next one)."""
-        end = _zero_arg(node, 'end_position')
+        end = node.end_point
         last = end.row if end.column == 0 else end.row + 1
-        first = _zero_arg(node, 'start_position').row + 1
+        first = node.start_point.row + 1
         while last > first and _is_filler(self.lines[last - 1]):
             last -= 1
         return last
@@ -109,11 +108,11 @@ class TomlAnalyzer(TreeSitterAnalyzer):
         if not self.tree:
             return super().extract_element(element_type, name)
         for node in _children(tree_root(self.tree)):
-            if _zero_arg(node, 'kind') not in ['table', 'table_array_element']:
+            if node.type not in ['table', 'table_array_element']:
                 continue
             if self._extract_table_name(node) != name:
                 continue
-            start_line = _zero_arg(node, 'start_position').row + 1
+            start_line = node.start_point.row + 1
             end_line = self._find_section_end_line(node)
             source = '\n'.join(self.lines[start_line - 1:end_line])
             return {'name': name, 'line_start': start_line, 'line_end': end_line, 'source': source}

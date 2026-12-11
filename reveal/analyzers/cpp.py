@@ -3,7 +3,6 @@
 from typing import List
 
 from ..core import node_children as _children
-from ..core.treesitter_compat import _zero_arg
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 
@@ -43,13 +42,13 @@ class CppAnalyzer(TreeSitterAnalyzer):
     # regardless of access level, matching every other language's behavior.
 
     def _extract_class_bases(self, node) -> List[str]:
-        if _zero_arg(node, 'kind') not in ('class_specifier', 'struct_specifier'):
+        if node.type not in ('class_specifier', 'struct_specifier'):
             return super()._extract_class_bases(node)
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'base_class_clause':
+            if child.type == 'base_class_clause':
                 bases = []
                 for item in _children(child):
-                    if _zero_arg(item, 'kind') in ('type_identifier', 'qualified_identifier', 'template_type'):
+                    if item.type in ('type_identifier', 'qualified_identifier', 'template_type'):
                         text = self._get_node_text(item).strip()
                         if text:
                             bases.append(text)

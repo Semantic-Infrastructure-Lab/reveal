@@ -46,7 +46,6 @@ from .surface_rules import RuleScan
 
 from reveal.core import node_children as _children
 from reveal.core import tree_root
-from reveal.core.treesitter_compat import _zero_arg
 
 # HTTP-verb selector fields → normalised method. Both the upper-case forms
 # (Gin/Echo) and the title-case forms (Chi/gorilla) are listed explicitly
@@ -84,7 +83,7 @@ def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, Lis
     stack = [tree_root(tree)]
     while stack:
         node = stack.pop()
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         if kind in rule_kinds:
             visit(node, kind)
 
@@ -102,9 +101,9 @@ def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, Lis
 
 def _package_name(tree: Any, content_bytes: bytes) -> Optional[str]:
     for ch in _children(tree_root(tree)):
-        if _zero_arg(ch, 'kind') == 'package_clause':
+        if ch.type == 'package_clause':
             for c in _children(ch):
-                if _zero_arg(c, 'kind') == 'package_identifier':
+                if c.type == 'package_identifier':
                     return _get_text(c, content_bytes)
     return None
 
@@ -112,7 +111,7 @@ def _package_name(tree: Any, content_bytes: bytes) -> Optional[str]:
 def _string_literal_text(node: Any, content_bytes: bytes) -> str:
     """Text of an interpreted_string_literal, stripping the surrounding quotes."""
     for ch in _children(node):
-        if _zero_arg(ch, 'kind') == 'interpreted_string_literal_content':
+        if ch.type == 'interpreted_string_literal_content':
             return _get_text(ch, content_bytes)
     return _get_text(node, content_bytes).strip('"`')
 
@@ -120,7 +119,7 @@ def _string_literal_text(node: Any, content_bytes: bytes) -> str:
 def _function_name(node: Any, content_bytes: bytes) -> Optional[str]:
     """Name of a function_declaration (its direct ``identifier`` child)."""
     for ch in _children(node):
-        if _zero_arg(ch, 'kind') == 'identifier':
+        if ch.type == 'identifier':
             return _get_text(ch, content_bytes)
     return None
 
@@ -140,14 +139,14 @@ def _selector_parts(node: Any, content_bytes: bytes):
     ``os.Getenv``/``r.GET`` case; a nested expression for a chained call, whose
     text is returned as-is). The field is the trailing ``field_identifier``.
     """
-    if _zero_arg(node, 'kind') != 'selector_expression':
+    if node.type != 'selector_expression':
         return None, None
     kids = _children(node)
     if not kids:
         return None, None
     field = None
     for ch in kids:
-        if _zero_arg(ch, 'kind') == 'field_identifier':
+        if ch.type == 'field_identifier':
             field = _get_text(ch, content_bytes)
     receiver = _get_text(kids[0], content_bytes)
     return receiver, field
@@ -155,17 +154,17 @@ def _selector_parts(node: Any, content_bytes: bytes):
 
 def _first_string_arg(call_node: Any, content_bytes: bytes) -> Optional[str]:
     for ch in _children(call_node):
-        if _zero_arg(ch, 'kind') != 'argument_list':
+        if ch.type != 'argument_list':
             continue
         for arg in _children(ch):
-            if _zero_arg(arg, 'kind') == 'interpreted_string_literal':
+            if arg.type == 'interpreted_string_literal':
                 return _string_literal_text(arg, content_bytes)
     return None
 
 
 def _process_call(node: Any, file_path: str, content_bytes: bytes,
                   surfaces: Dict[str, List[Dict[str, Any]]]) -> None:
-    selector = next((c for c in _children(node) if _zero_arg(c, 'kind') == 'selector_expression'), None)
+    selector = next((c for c in _children(node) if c.type == 'selector_expression'), None)
     if selector is None:
         return
     receiver, field = _selector_parts(selector, content_bytes)

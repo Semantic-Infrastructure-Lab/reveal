@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import AbstractSet, Any, Callable, Optional
 
-from ..treesitter_compat import _zero_arg
 from .generic import CHAIN_COLLAPSE, CHAIN_FULL, subtree_contains_call
 
 # Receivers that would make a readable nav label too long fall back to `.method`.
@@ -19,11 +18,11 @@ def is_attribute_write(call_node: Any) -> bool:
     and the recall oracle, BACK-1302); `+=`/`||=` (`operator_assignment`) reads
     first, so it is.
     """
-    parent = _zero_arg(call_node, 'parent')
-    if parent is None or _zero_arg(parent, 'kind') != 'assignment':
+    parent = call_node.parent
+    if parent is None or parent.type != 'assignment':
         return False
     left = parent.child_by_field_name('left')
-    return left is not None and _zero_arg(left, 'start_byte') == _zero_arg(call_node, 'start_byte')
+    return left is not None and left.start_byte == call_node.start_byte
 
 
 def is_ruby_call(node: Any) -> bool:

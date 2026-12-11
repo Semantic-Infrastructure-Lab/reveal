@@ -21,7 +21,6 @@ from pathlib import Path
 from typing import Callable, FrozenSet, List, Set, Optional, Tuple
 from ...core import node_children as _children, node_prev_sibling as _prev_sibling
 from ...core.node_taxonomy import edge_scope
-from ...core.treesitter_compat import _zero_arg
 
 logger = logging.getLogger(__name__)
 
@@ -121,14 +120,14 @@ class PythonExtractor(LanguageExtractor):
         Returns:
             True if import is inside TYPE_CHECKING block
         """
-        current = _zero_arg(node, 'parent')
+        current = node.parent
         while current:
-            is_if = _zero_arg(current, 'kind') == 'if_statement'
-            if is_if and _zero_arg(current, 'child_count') > 1:
+            is_if = current.type == 'if_statement'
+            if is_if and current.child_count > 1:
                 condition_text = self._get_node_text_from_tree(current.child(1), analyzer)
                 if 'TYPE_CHECKING' in condition_text:
                     return True
-            current = _zero_arg(current, 'parent')
+            current = current.parent
         return False
 
     def _get_node_text_from_tree(self, node, analyzer_or_tree) -> str:
@@ -146,7 +145,7 @@ class PythonExtractor(LanguageExtractor):
         scope = edge_scope(node)
 
         # Get source line (0-indexed -> 1-indexed)
-        start_row = _zero_arg(node, 'start_position').row
+        start_row = node.start_point.row
         line_number = start_row + 1
         source_line = source_lines[start_row].rstrip() if start_row < len(source_lines) else ""
 
@@ -200,10 +199,10 @@ class PythonExtractor(LanguageExtractor):
         level = 0
 
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'relative_import':
+            if child.type == 'relative_import':
                 is_relative = True
                 module_name, level = self._parse_relative_import(child, analyzer)
-            elif (_zero_arg(child, 'kind') == 'dotted_name' and _prev_sibling(child) and
+            elif (child.type == 'dotted_name' and _prev_sibling(child) and
                   analyzer._get_node_text(_prev_sibling(child)) == 'from'):
                 module_name = analyzer._get_node_text(child)
                 break
@@ -215,12 +214,12 @@ class PythonExtractor(LanguageExtractor):
         level = 0
         module_name = ''
         for subchild in _children(rel_node):
-            if _zero_arg(subchild, 'kind') == '.':
+            if subchild.type == '.':
                 level += 1
-            elif _zero_arg(subchild, 'kind') == 'import_prefix':
+            elif subchild.type == 'import_prefix':
                 # tree-sitter-python wraps dots in import_prefix node
-                level += sum(1 for c in _children(subchild) if _zero_arg(c, 'kind') == '.')
-            elif _zero_arg(subchild, 'kind') == 'dotted_name':
+                level += sum(1 for c in _children(subchild) if c.type == '.')
+            elif subchild.type == 'dotted_name':
                 module_name = analyzer._get_node_text(subchild)
         return module_name, level
 
@@ -236,7 +235,7 @@ class PythonExtractor(LanguageExtractor):
 
         for child in _children(node):
             # Wait until we see the 'import' keyword
-            if _zero_arg(child, 'kind') == 'import':
+            if child.type == 'import':
                 seen_import_keyword = True
                 continue
 
@@ -244,18 +243,18 @@ class PythonExtractor(LanguageExtractor):
                 continue
 
             # Skip commas and parentheses
-            if _zero_arg(child, 'kind') in [',', '(', ')']:
+            if child.type in [',', '(', ')']:
                 continue
 
             # Wildcard import: from x import *
-            if (_zero_arg(child, 'kind') == 'wildcard_import' or
+            if (child.type == 'wildcard_import' or
                     analyzer._get_node_text(child) == '*'):
                 return ['*'], 'star_import'
 
             # Regular imports: from x import Name or from x import Name as Alias
-            if _zero_arg(child, 'kind') == 'dotted_name':
+            if child.type == 'dotted_name':
                 imported_names.append(analyzer._get_node_text(child))
-            elif _zero_arg(child, 'kind') == 'aliased_import':
+            elif child.type == 'aliased_import':
                 imported_names.append(analyzer._get_node_text(child))
 
         return imported_names, import_type
@@ -267,7 +266,7 @@ class PythonExtractor(LanguageExtractor):
         scope = edge_scope(node)
 
         # Get source line (0-indexed -> 1-indexed)
-        start_row = _zero_arg(node, 'start_position').row
+        start_row = node.start_point.row
         line_number = start_row + 1
         source_line = source_lines[start_row].rstrip() if start_row < len(source_lines) else ""
 
@@ -321,8 +320,8 @@ class PythonExtractor(LanguageExtractor):
                 symbols.add(name)
 
             # Also handle attribute access (os.path -> track 'os')
-            parent = _zero_arg(node, 'parent')
-            if parent and _zero_arg(parent, 'kind') == 'attribute':
+            parent = node.parent
+            if parent and parent.type == 'attribute':
                 # Get root of attribute chain
                 root = self._get_root_identifier(parent, analyzer)
                 if root:
@@ -354,10 +353,10 @@ class PythonExtractor(LanguageExtractor):
         - Assignment targets
         - Import names
         """
-        if not _zero_arg(node, 'parent'):
+        if not node.parent:
             return True
 
-        parent_type = _zero_arg(_zero_arg(node, 'parent'), 'kind')
+        parent_type = node.parent.type
 
         # Fast path: common definition/import contexts at immediate parent level.
         # import_from_name covers `from x import NAME` identifiers;
@@ -368,20 +367,20 @@ class PythonExtractor(LanguageExtractor):
 
         # Check for import statement ancestor. Import identifiers are at most
         # 2-3 levels below their containing import_statement, so bound the walk.
-        current = _zero_arg(node, 'parent')
+        current = node.parent
         for _ in range(3):
-            if _zero_arg(current, 'kind') in ('import_statement', 'import_from_statement'):
+            if current.type in ('import_statement', 'import_from_statement'):
                 return False
-            current = _zero_arg(current, 'parent')
+            current = current.parent
             if current is None:
                 break
 
         # For assignments and keyword args, only filter the target/key (left side),
         # not the value (right side) which is a genuine usage context.
         if parent_type in ('assignment', 'keyword_argument'):
-            _p = _zero_arg(node, 'parent')
-            if (_p and _zero_arg(_p, 'child_count') > 0 and
-                    _zero_arg(_p.child(0), 'start_byte') == _zero_arg(node, 'start_byte')):
+            _p = node.parent
+            if (_p and _p.child_count > 0 and
+                    _p.child(0).start_byte == node.start_byte):
                 return False
 
         return True
@@ -395,7 +394,7 @@ class PythonExtractor(LanguageExtractor):
         """
         # Walk up the attribute chain to find the root
         current = attribute_node
-        while current and _zero_arg(current, 'kind') == 'attribute':
+        while current and current.type == 'attribute':
             # Attribute nodes have structure: object.attribute
             if _children(current):
                 current = current.child(0)
@@ -403,7 +402,7 @@ class PythonExtractor(LanguageExtractor):
                 break
 
         # Current should now be an identifier
-        if current and _zero_arg(current, 'kind') == 'identifier':
+        if current and current.type == 'identifier':
             result = analyzer._get_node_text(current)
             return str(result) if result is not None else None
 
@@ -443,7 +442,7 @@ class PythonExtractor(LanguageExtractor):
     def _extract_string_literals(self, node, analyzer) -> List[str]:
         """Recursively extract string content from AST nodes."""
         strings = []
-        if _zero_arg(node, 'kind') == 'string':
+        if node.type == 'string':
             text = analyzer._get_node_text(node).strip('"\'')
             strings.append(text)
         for child in _children(node):
@@ -572,18 +571,18 @@ _SUBSCRIPT_PUNCTUATION = frozenset({'[', ']', ','})
 
 
 def _span(node) -> Tuple[int, int]:
-    return (_zero_arg(node, 'start_byte'), _zero_arg(node, 'end_byte'))
+    return (node.start_byte, node.end_byte)
 
 
 def _subscript_arguments(container) -> list:
     """The type arguments of a ``type_parameter`` or ``subscript`` node, in order."""
-    children = [c for c in _children(container) if _zero_arg(c, 'kind') not in _SUBSCRIPT_PUNCTUATION]
-    return children[1:] if _zero_arg(container, 'kind') == 'subscript' else children
+    children = [c for c in _children(container) if c.type not in _SUBSCRIPT_PUNCTUATION]
+    return children[1:] if container.type == 'subscript' else children
 
 
 def _subscript_name(container, analyzer) -> str:
     """Last dotted segment of the subscripted name: ``typing.Literal[...]`` -> ``Literal``."""
-    named = container if _zero_arg(container, 'kind') == 'subscript' else _zero_arg(container, 'parent')
+    named = container if container.type == 'subscript' else container.parent
     head = _children(named)[0]
     return str(analyzer._get_node_text(head)).rsplit('.', 1)[-1].strip()
 
@@ -596,11 +595,11 @@ def _is_forward_reference(string_node, analyzer) -> bool:
     only ``T`` is a type (pyflakes and ruff agree; BACK-1837).
     """
     child = string_node
-    parent = _zero_arg(child, 'parent')
+    parent = child.parent
     in_annotation = False
-    while parent is not None and _zero_arg(parent, 'kind') in _ANNOTATION_CONTAINERS | {'type'}:
-        in_annotation = in_annotation or _zero_arg(parent, 'kind') == 'type'
-        if _zero_arg(parent, 'kind') in ('type_parameter', 'subscript'):
+    while parent is not None and parent.type in _ANNOTATION_CONTAINERS | {'type'}:
+        in_annotation = in_annotation or parent.type == 'type'
+        if parent.type in ('type_parameter', 'subscript'):
             name = _subscript_name(parent, analyzer)
             if name == 'Literal':
                 return False
@@ -608,7 +607,7 @@ def _is_forward_reference(string_node, analyzer) -> bool:
                 arguments = _subscript_arguments(parent)
                 if arguments and _span(child) != _span(arguments[0]):
                     return False
-        child, parent = parent, _zero_arg(parent, 'parent')
+        child, parent = parent, parent.parent
     return in_annotation
 
 

@@ -9,7 +9,6 @@ import pytest
 from conftest import _run_reveal_direct
 from reveal.adapters.ast import nav_boundary, nav_effects
 from reveal.adapters.calls import index as calls_index
-from reveal.core.treesitter_compat import _zero_arg
 from reveal.file_handler import _find_element_node
 from reveal.registry import get_analyzer
 from reveal.utils.exclusions import exclusion_scope
@@ -77,8 +76,8 @@ def _raw(entry, boundary=False):
     node = _find_element_node(analyzer, 'entry')
     assert node is not None
     end = getattr(analyzer, '_function_end_node', lambda value: value)(node)
-    first = _zero_arg(node, 'start_position').row + 1
-    last = _zero_arg(end, 'end_position').row + 1
+    first = node.start_point.row + 1
+    last = end.end_point.row + 1
     collector = nav_boundary.collect_boundary_transitive if boundary else nav_effects.collect_effects_transitive
     value = collector(str(entry), 'entry', node, first, last, analyzer._get_node_text,
                       language=analyzer.language, depth=2)

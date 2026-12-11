@@ -11,7 +11,7 @@ import pytest
 import tree_sitter_language_pack as ts
 
 from reveal.adapters.ast.nav_exits import collect_exits, collect_gate_chains
-from reveal.core.treesitter_compat import _zero_arg, ts_parse, tree_root, node_children
+from reveal.core.treesitter_compat import ts_parse, tree_root, node_children
 
 
 def _method(code: str, name: str):
@@ -20,12 +20,12 @@ def _method(code: str, name: str):
     root = tree_root(ts_parse(ts.get_parser('ruby'), src))
 
     def get_text(node):
-        return data[_zero_arg(node, 'start_byte'):_zero_arg(node, 'end_byte')].decode('utf-8')
+        return data[node.start_byte:node.end_byte].decode('utf-8')
 
     stack = [root]
     while stack:
         node = stack.pop()
-        if _zero_arg(node, 'kind') in ('method', 'singleton_method'):
+        if node.type in ('method', 'singleton_method'):
             name_node = node.child_by_field_name('name')
             if get_text(name_node) == name:
                 return node, get_text
@@ -35,7 +35,7 @@ def _method(code: str, name: str):
 
 def _returns(code: str, name: str):
     node, get_text = _method(code, name)
-    end = _zero_arg(node, 'end_position').row + 1
+    end = node.end_point.row + 1
     return [(r['kind'], r['line'], r['text'])
             for r in collect_gate_chains(node, 1, end, get_text)
             if r['kind'] == 'RETURN']
@@ -43,7 +43,7 @@ def _returns(code: str, name: str):
 
 def _exits(code: str, name: str):
     node, get_text = _method(code, name)
-    end = _zero_arg(node, 'end_position').row + 1
+    end = node.end_point.row + 1
     return [(r['kind'], r['line'], r['text'])
             for r in collect_exits(node, 1, end, get_text)
             if r['kind'] == 'RETURN']

@@ -23,7 +23,7 @@ import tree_sitter_language_pack as ts
 
 from conftest import _run_reveal_direct
 from reveal.analyzers.imports.javascript import extract_js_imports
-from reveal.core.treesitter_compat import _zero_arg, ts_parse, tree_root
+from reveal.core.treesitter_compat import ts_parse, tree_root
 from reveal.utils.path_utils import to_posix
 
 M, L = 'module', 'local'
@@ -96,7 +96,7 @@ def _json(uri):
 def test_importer_parses_cleanly(language):
     """Positive control: no case is recovered from an ERROR node."""
     root = tree_root(ts_parse(ts.get_parser(language), _importer(language)))
-    assert not _zero_arg(root, 'has_error')
+    assert not root.has_error
 
 
 @pytest.mark.parametrize('language', sorted(LANGUAGES))

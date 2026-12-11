@@ -13,7 +13,7 @@ import unittest
 import tree_sitter_language_pack as ts
 
 import pytest
-from reveal.core.treesitter_compat import _zero_arg, ts_parse, tree_root
+from reveal.core.treesitter_compat import ts_parse, tree_root
 
 # BACK-1149: component-layer test -- single adapter/module in isolation, no subprocess/CLI/MCP
 pytestmark = pytest.mark.component
@@ -28,7 +28,7 @@ def _parse_python(code: str):
     root = tree_root(tree)
 
     def get_text(node):
-        return content_bytes[_zero_arg(node, 'start_byte') : _zero_arg(node, 'end_byte')].decode(
+        return content_bytes[node.start_byte : node.end_byte].decode(
             'utf-8'
         )
 
@@ -37,14 +37,14 @@ def _parse_python(code: str):
 
 def _find_func_with_text(root, get_text, name: str):
     """Find a function_definition node whose identifier matches name."""
-    stack = [root.child(i) for i in range(_zero_arg(root, 'child_count'))]
+    stack = [root.child(i) for i in range(root.child_count)]
     while stack:
         node = stack.pop()
-        if _zero_arg(node, 'kind') == 'function_definition':
-            for child in [node.child(i) for i in range(_zero_arg(node, 'child_count'))]:
-                if _zero_arg(child, 'kind') == 'identifier' and get_text(child) == name:
+        if node.type == 'function_definition':
+            for child in [node.child(i) for i in range(node.child_count)]:
+                if child.type == 'identifier' and get_text(child) == name:
                     return node
-        stack.extend(reversed([node.child(i) for i in range(_zero_arg(node, 'child_count'))]))
+        stack.extend(reversed([node.child(i) for i in range(node.child_count)]))
     return None
 
 
@@ -365,7 +365,7 @@ class TestScopeChainDefRecognitionCrossLanguage(unittest.TestCase):
 
         def get_text(node):
             return content_bytes[
-                _zero_arg(node, 'start_byte') : _zero_arg(node, 'end_byte')
+                node.start_byte : node.end_byte
             ].decode('utf-8')
 
         return scope_chain(root, line_no, get_text)
@@ -659,7 +659,7 @@ class TestVarFlow(unittest.TestCase):
 
     def test_no_duplicate_events(self):
         events = self._flow('result')
-        positions = [(e['line'], _zero_arg(e['node'], 'start_position').column) for e in events]
+        positions = [(e['line'], e['node'].start_point.column) for e in events]
         self.assertEqual(len(positions), len(set(positions)))
 
 
@@ -856,7 +856,7 @@ def _parse_lang(lang: str, code: str):
     tree = ts_parse(parser, src)
 
     def get_text(node):
-        return content_bytes[_zero_arg(node, 'start_byte') : _zero_arg(node, 'end_byte')].decode(
+        return content_bytes[node.start_byte : node.end_byte].decode(
             'utf-8'
         )
 
@@ -864,14 +864,14 @@ def _parse_lang(lang: str, code: str):
 
 
 def _find_any_func(root, get_text, name: str):
-    stack = [root.child(i) for i in range(_zero_arg(root, 'child_count'))]
+    stack = [root.child(i) for i in range(root.child_count)]
     while stack:
         node = stack.pop()
         if (
-            'function' in _zero_arg(node, 'kind') or 'method' in _zero_arg(node, 'kind')
+            'function' in node.type or 'method' in node.type
         ) and name in get_text(node):
             return node
-        stack.extend(node.child(i) for i in range(_zero_arg(node, 'child_count')))
+        stack.extend(node.child(i) for i in range(node.child_count))
     return None
 
 

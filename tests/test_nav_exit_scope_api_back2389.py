@@ -3,7 +3,7 @@ import pytest
 from tree_sitter_language_pack import get_parser
 
 from reveal.adapters.ast.nav_exits import ExitOwnership, collect_exits, collect_gate_chains
-from reveal.core.treesitter_compat import _zero_arg, node_children, tree_root, ts_parse
+from reveal.core.treesitter_compat import node_children, tree_root, ts_parse
 
 pytestmark = pytest.mark.component
 
@@ -11,14 +11,14 @@ pytestmark = pytest.mark.component
 def _scope(language, source, kind, needle=None):
     tree = ts_parse(get_parser(language), source)
     root = tree_root(tree)
-    assert not _zero_arg(root, 'has_error'), source
+    assert not root.has_error, source
     data = source.encode('utf-8')
     def text(node):
-        return data[_zero_arg(node, 'start_byte'):_zero_arg(node, 'end_byte')].decode('utf-8')
+        return data[node.start_byte:node.end_byte].decode('utf-8')
     stack = [root]
     while stack:
         node = stack.pop()
-        if _zero_arg(node, 'kind') == kind and (needle is None or needle in text(node)):
+        if node.type == kind and (needle is None or needle in text(node)):
             return tree, node, text
         stack.extend(reversed(node_children(node)))
     pytest.fail('scope not found: ' + kind)
@@ -183,7 +183,7 @@ def test_ownership_filters_the_existing_walk_without_revisiting_subtrees(monkeyp
     children = nav_exits._children
     exit_at = nav_exits._exit_at
     def counted_children(n):
-        reads[(_zero_arg(n, 'kind'), _zero_arg(n, 'start_byte'), _zero_arg(n, 'end_byte'))] += 1
+        reads[(n.type, n.start_byte, n.end_byte)] += 1
         return children(n)
     def counted_exit(n, get_text, call_types):
         seen_exits.append(get_text(n))

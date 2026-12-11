@@ -25,7 +25,6 @@ from .base import ImportsDiskCache, LanguageExtractor, register_extractor
 from ...registry import JS_TS_LANGUAGES, extensions_for_languages
 from ...core import node_children as _children
 from ...core.node_taxonomy import edge_scope
-from ...core.treesitter_compat import _zero_arg
 
 logger = logging.getLogger(__name__)
 
@@ -594,11 +593,11 @@ class JavaScriptExtractor(LanguageExtractor):
 
             # Also handle member expression (foo.bar -> track 'foo')
             if (
-                _zero_arg(node, 'parent')
-                and _zero_arg(_zero_arg(node, 'parent'), 'kind') == 'member_expression'
+                node.parent
+                and node.parent.type == 'member_expression'
             ):
                 # Get root of member expression chain
-                root = self._get_root_identifier(_zero_arg(node, 'parent'), analyzer)
+                root = self._get_root_identifier(node.parent, analyzer)
                 if root:
                     symbols.add(root)
 
@@ -626,7 +625,7 @@ class JavaScriptExtractor(LanguageExtractor):
             Module path or None
         """
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'string':
+            if child.type == 'string':
                 # Get string content, strip quotes
                 return str(analyzer._get_node_text(child)).strip("'\"")
         return None
@@ -641,7 +640,7 @@ class JavaScriptExtractor(LanguageExtractor):
             import_clause node or None
         """
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'import_clause':
+            if child.type == 'import_clause':
                 return child
         return None
 
@@ -653,7 +652,7 @@ class JavaScriptExtractor(LanguageExtractor):
         """
         names = []
         for subchild in _children(child):
-            if _zero_arg(subchild, 'kind') == 'import_specifier':
+            if subchild.type == 'import_specifier':
                 name_node = subchild.child_by_field_name('name')
                 if name_node is None:
                     continue
@@ -677,19 +676,19 @@ class JavaScriptExtractor(LanguageExtractor):
         alias = None
 
         for child in _children(import_clause):
-            if _zero_arg(child, 'kind') == 'namespace_import':
+            if child.type == 'namespace_import':
                 import_type = 'namespace_import'
                 imported_names = ['*']
                 id_node = next(
-                    (sc for sc in _children(child) if _zero_arg(sc, 'kind') == 'identifier'), None
+                    (sc for sc in _children(child) if sc.type == 'identifier'), None
                 )
                 alias = analyzer._get_node_text(id_node) if id_node else None
 
-            elif _zero_arg(child, 'kind') == 'named_imports':
+            elif child.type == 'named_imports':
                 # import { foo, bar } from 'module'
                 imported_names.extend(self._parse_named_imports_child(child, analyzer))
 
-            elif _zero_arg(child, 'kind') == 'identifier':
+            elif child.type == 'identifier':
                 # Default import: import foo from 'module'
                 imported_names.insert(0, analyzer._get_node_text(child))
                 if import_type == 'es6_import':
@@ -707,7 +706,7 @@ class JavaScriptExtractor(LanguageExtractor):
             import foo, { bar } from 'module'       # import_clause with both
             import 'module'                         # just string node (side-effect)
         """
-        line_number = _zero_arg(node, 'start_position').row + 1
+        line_number = node.start_point.row + 1
 
         # Extract module path
         module_path = self._extract_module_path_from_import(node, analyzer)
@@ -759,17 +758,17 @@ class JavaScriptExtractor(LanguageExtractor):
 
         imported_names: List[str] = []
         for child in _children(node):
-            kind = _zero_arg(child, 'kind')
+            kind = child.type
             if kind in ('*', 'namespace_export'):
                 imported_names = ['*']
             elif kind == 'export_clause':
                 for spec in _children(child):
-                    if _zero_arg(spec, 'kind') == 'export_specifier':
+                    if spec.type == 'export_specifier':
                         spec_children = _children(spec)
                         if spec_children:
                             imported_names.append(analyzer._get_node_text(spec_children[0]))
 
-        line_number = _zero_arg(node, 'start_position').row + 1
+        line_number = node.start_point.row + 1
         return ImportStatement(
             file_path=file_path,
             line_number=line_number,
@@ -791,11 +790,11 @@ class JavaScriptExtractor(LanguageExtractor):
             'require', 'import', or None
         """
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'identifier':
+            if child.type == 'identifier':
                 text = analyzer._get_node_text(child)
                 if text == 'require':
                     return 'require'
-            elif _zero_arg(child, 'kind') == 'import':
+            elif child.type == 'import':
                 return 'import'
         return None
 
@@ -805,10 +804,10 @@ class JavaScriptExtractor(LanguageExtractor):
         Returns:
             Module path string or None
         """
-        args_node = next((c for c in _children(node) if _zero_arg(c, 'kind') == 'arguments'), None)
+        args_node = next((c for c in _children(node) if c.type == 'arguments'), None)
         if args_node:
             str_node = next(
-                (a for a in _children(args_node) if _zero_arg(a, 'kind') == 'string'), None
+                (a for a in _children(args_node) if a.type == 'string'), None
             )
             if str_node:
                 text = analyzer._get_node_text(str_node)
@@ -857,11 +856,11 @@ class JavaScriptExtractor(LanguageExtractor):
             const foo = require('module')           -> ['foo']
             const { foo, bar } = require('module')  -> ['foo', 'bar']
         """
-        parent = _zero_arg(node, 'parent')
-        if not parent or _zero_arg(parent, 'kind') != 'variable_declarator':
+        parent = node.parent
+        if not parent or parent.type != 'variable_declarator':
             return []
 
-        if not _zero_arg(parent, 'child_count'):
+        if not parent.child_count:
             return []
 
         left_side = analyzer._get_node_text(parent.child(0))
@@ -912,7 +911,7 @@ class JavaScriptExtractor(LanguageExtractor):
         if not module_path:
             return None
 
-        line_number = _zero_arg(node, 'start_position').row + 1
+        line_number = node.start_point.row + 1
         # BACK-2078: positional, like every extractor's (node_taxonomy.edge_scope): a call in
         # a function, method or arrow body is 'local'; at top level or directly in a class
         # body (field initializer, static block) it is 'module'.
@@ -937,16 +936,16 @@ class JavaScriptExtractor(LanguageExtractor):
         - Import names
         - Object property keys
         """
-        if not _zero_arg(node, 'parent'):
+        if not node.parent:
             return True
 
-        parent_type = _zero_arg(_zero_arg(node, 'parent'), 'kind')
+        parent_type = node.parent.type
 
         # A TS parameter's `pattern` is the binding; its default `value`
         # (`x = DEFAULT`) is a use (BACK-1395).
         if parent_type in ('required_parameter', 'optional_parameter'):
-            value = _zero_arg(node, 'parent').child_by_field_name('value')
-            return value is not None and _zero_arg(value, 'start_byte') == _zero_arg(node, 'start_byte')
+            value = node.parent.child_by_field_name('value')
+            return value is not None and value.start_byte == node.start_byte
 
         # Skip definition contexts
         if parent_type in ('function_declaration', 'class_declaration', 'method_definition',
@@ -956,17 +955,17 @@ class JavaScriptExtractor(LanguageExtractor):
         # For variable declarations, check if this is the identifier being declared
         if parent_type == 'variable_declarator':
             # First child is the name being declared
-            _p = _zero_arg(node, 'parent')
-            if (_p and _zero_arg(_p, 'child_count') > 0 and
-                    _zero_arg(_p.child(0), 'start_byte') == _zero_arg(node, 'start_byte')):
+            _p = node.parent
+            if (_p and _p.child_count > 0 and
+                    _p.child(0).start_byte == node.start_byte):
                 return False
 
         # For member expressions like { key: value }, skip keys
         if parent_type == 'pair':
             # First child is the key
-            _p = _zero_arg(node, 'parent')
-            if (_p and _zero_arg(_p, 'child_count') > 0 and
-                    _zero_arg(_p.child(0), 'start_byte') == _zero_arg(node, 'start_byte')):
+            _p = node.parent
+            if (_p and _p.child_count > 0 and
+                    _p.child(0).start_byte == node.start_byte):
                 return False
 
         # Import bindings — default (`import Foo from 'x'`, parent import_clause),
@@ -987,7 +986,7 @@ class JavaScriptExtractor(LanguageExtractor):
         """
         # Walk up the member expression chain to find the root
         current = member_expr_node
-        while current and _zero_arg(current, 'kind') == 'member_expression':
+        while current and current.type == 'member_expression':
             # Member expression has structure: object.property
             if _children(current):
                 current = current.child(0)  # Get 'object' part
@@ -995,7 +994,7 @@ class JavaScriptExtractor(LanguageExtractor):
                 break
 
         # Current should now be an identifier
-        if current and _zero_arg(current, 'kind') == 'identifier':
+        if current and current.type == 'identifier':
             result = analyzer._get_node_text(current)
             return str(result) if result is not None else None
 

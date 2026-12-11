@@ -29,7 +29,6 @@ from typing import Any, Callable, Dict, List, Optional
 
 from ...core import node_children as _children
 from ...core.callees.dart import MEMBER_SELECTORS as _DART_MEMBER_SELECTORS
-from ...core.treesitter_compat import _zero_arg
 from .nav_bindings import BindingScope
 from .nav_effects import collect_effects
 from .nav_varflow import resolve_assignment_sides, zig_assignment_target
@@ -101,29 +100,29 @@ def _subscript_kind(base_text: str) -> Optional[str]:
 
 def _dart_member_target(left: Any) -> bool:
     children = _children(left)
-    if not children or _zero_arg(children[-1], 'kind') not in _DART_MEMBER_SELECTORS:
+    if not children or children[-1].type not in _DART_MEMBER_SELECTORS:
         return False
     # The same selector wrapper also contains index_selector for a[0].
-    return any(_zero_arg(child, 'kind') == 'identifier' for child in _children(children[-1]))
+    return any(child.type == 'identifier' for child in _children(children[-1]))
 
 
 def _zig_member_target(left: Any) -> bool:
     children = _children(left)
-    if _zero_arg(left, 'kind') == 'ErrorUnionExpr':
+    if left.type == 'ErrorUnionExpr':
         return len(children) == 1 and _zig_member_target(children[0])
-    if _zero_arg(left, 'kind') != 'SuffixExpr':
+    if left.type != 'SuffixExpr':
         return False
-    if not children or _zero_arg(children[-1], 'kind') != 'FieldOrFnCall':
+    if not children or children[-1].type != 'FieldOrFnCall':
         return False
     # SuffixExpr also holds bare locals, indexing and calls. Only a final
     # field segment is a member store; a call segment owns FnCallArguments.
-    kinds = {_zero_arg(child, 'kind') for child in _children(children[-1])}
+    kinds = {child.type for child in _children(children[-1])}
     return 'IDENTIFIER' in kinds and 'FnCallArguments' not in kinds
 
 
 def _target_kind(left: Any, get_text: Callable) -> Optional[str]:
     """Classify an assignment's left-hand target, or None if not state-relevant."""
-    ltype = _zero_arg(left, 'kind')
+    ltype = left.type
     if ltype in ('ErrorUnionExpr', 'SuffixExpr'):
         return _member_kind(get_text(left)) if _zig_member_target(left) else None
     if ltype == 'assignable_expression':
@@ -139,10 +138,10 @@ def _target_kind(left: Any, get_text: Callable) -> Optional[str]:
         # has neither and correctly falls through un-classified, same as
         # every other language's bare-identifier write.
         children = _children(left)
-        if any(_zero_arg(c, 'kind') == 'navigation_suffix' for c in children):
+        if any(c.type == 'navigation_suffix' for c in children):
             return _member_kind(get_text(left))
         for child in children:
-            if _zero_arg(child, 'kind') == 'navigation_expression':
+            if child.type == 'navigation_expression':
                 return _target_kind(child, get_text)
         return None
     if ltype == 'instance_variable':
@@ -172,8 +171,8 @@ def _assignment_targets(left: Any) -> List[Any]:
     matching _MEMBER_ACCESS_NODES/_SUBSCRIPT_NODES directly.
     Lua uses variable_list for the same single/multiple-target role.
     """
-    if _zero_arg(left, 'kind') in ('expression_list', 'variable_list'):
-        return [c for c in _children(left) if _zero_arg(c, 'is_named')]
+    if left.type in ('expression_list', 'variable_list'):
+        return [c for c in _children(left) if c.is_named]
     return [left]
 
 
@@ -185,18 +184,18 @@ def _walk_assignments(
     results: List[Dict[str, Any]],
     bindings: BindingScope,
 ) -> None:
-    start = _zero_arg(node, 'start_position').row + 1
-    end = _zero_arg(node, 'end_position').row + 1
+    start = node.start_point.row + 1
+    end = node.end_point.row + 1
     if start > to_line or end < from_line:
         return
     zig_target = zig_assignment_target(node)
-    if zig_target is not None or (_zero_arg(node, 'is_named') and _zero_arg(node, 'kind') in _ASSIGNMENT_NODES):
+    if zig_target is not None or (node.is_named and node.type in _ASSIGNMENT_NODES):
         # BACK-478 Finding 2: was `node.child_by_field_name('left')` directly —
         # blind to Kotlin/Swift's fieldless `assignment` node (positional
         # children only, the same shape BACK-476 fixed for --varflow/--keys).
         # resolve_assignment_sides is the shared fallback (BACK-456/476). A Zig 1.25
         # assignment is a keyword-less variable_declaration (BACK-2540).
-        left = zig_target if zig_target is not None else resolve_assignment_sides(node, _zero_arg(node, 'kind'))[0]
+        left = zig_target if zig_target is not None else resolve_assignment_sides(node, node.type)[0]
         line = start
         if left is not None and from_line <= line <= to_line:
             for target in _assignment_targets(left):

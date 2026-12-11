@@ -3,7 +3,6 @@
 from typing import Any, List, Optional
 
 from ..core import node_children as _children
-from ..core.treesitter_compat import _zero_arg
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 
@@ -34,13 +33,13 @@ class RubyAnalyzer(TreeSitterAnalyzer):
     # already renders its full 'A::B::C' text as one node).
 
     def _extract_class_bases(self, node) -> List[str]:
-        if _zero_arg(node, 'kind') not in ('class', 'module'):
+        if node.type not in ('class', 'module'):
             return super()._extract_class_bases(node)
         bases = []
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'superclass':
+            if child.type == 'superclass':
                 for item in _children(child):
-                    if _zero_arg(item, 'kind') in ('constant', 'scope_resolution'):
+                    if item.type in ('constant', 'scope_resolution'):
                         text = self._get_node_text(item).strip()
                         if text:
                             bases.append(text)
@@ -52,7 +51,7 @@ class RubyAnalyzer(TreeSitterAnalyzer):
 
     def _literal_mixin_bases(self, node) -> List[str]:
         """Direct receiverless include/extend dependencies; no runtime or MRO inference."""
-        if _zero_arg(node, 'kind') != 'call' or node.child_by_field_name('receiver') is not None:
+        if node.type != 'call' or node.child_by_field_name('receiver') is not None:
             return []
         method = node.child_by_field_name('method')
         if method is None or self._get_node_text(method) not in ('include', 'extend'):
@@ -71,14 +70,14 @@ class RubyAnalyzer(TreeSitterAnalyzer):
     @staticmethod
     def _is_literal_mixin_name(node) -> bool:
         """Qualified mixins must contain constants, including each scope prefix."""
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         if kind == 'constant':
             return True
         if kind != 'scope_resolution':
             return False
         name = node.child_by_field_name('name')
         scope = node.child_by_field_name('scope')
-        return (name is not None and _zero_arg(name, 'kind') == 'constant'
+        return (name is not None and name.type == 'constant'
                 and (scope is None or RubyAnalyzer._is_literal_mixin_name(scope)))
 
     # ── Callee naming (BACK-915 slice 4) ──────────────────────────────────────
@@ -112,12 +111,12 @@ class RubyAnalyzer(TreeSitterAnalyzer):
         stack = list(_children(func_node))
         while stack:
             node = stack.pop()
-            kind = _zero_arg(node, 'kind')
+            kind = node.type
             if kind in self._RUBY_SCOPE_NODES:
                 continue
             if kind == 'identifier':
-                parent = _zero_arg(node, 'parent')
-                pkind = _zero_arg(parent, 'kind') if parent is not None else None
+                parent = node.parent
+                pkind = parent.type if parent is not None else None
                 name = self._get_node_text(node)
                 if pkind in self._RUBY_SCOPE_NODES:
                     continue  # the method's own name
@@ -129,7 +128,7 @@ class RubyAnalyzer(TreeSitterAnalyzer):
                     # `params` too, and skipping it lost ~3.5% of call edges on
                     # Rails code (BACK-1310 recall re-run).
                     method = parent.child_by_field_name('method')
-                    if method is not None and _zero_arg(method, 'start_byte') == _zero_arg(node, 'start_byte'):
+                    if method is not None and method.start_byte == node.start_byte:
                         continue
                     idents.append((name, node))
                 else:
@@ -139,10 +138,10 @@ class RubyAnalyzer(TreeSitterAnalyzer):
 
     @staticmethod
     def _is_assignment_target(parent, node) -> bool:
-        if parent is None or _zero_arg(parent, 'kind') not in ('assignment', 'operator_assignment'):
+        if parent is None or parent.type not in ('assignment', 'operator_assignment'):
             return False
         left = parent.child_by_field_name('left')
-        return left is not None and _zero_arg(left, 'start_byte') == _zero_arg(node, 'start_byte')
+        return left is not None and left.start_byte == node.start_byte
 
     # ── Node naming (BACK-918/BACK-915) ─────────────────────────────────────
     def _name_via_ruby_special_name(self, kids) -> Optional[str]:
@@ -162,6 +161,6 @@ class RubyAnalyzer(TreeSitterAnalyzer):
         # constructor_definition) — a name-shaped child whose KIND, not an
         # identifier/name-kind child of it, carries the name.
         for child in kids:
-            if _zero_arg(child, 'kind') in ('setter', 'operator'):
+            if child.type in ('setter', 'operator'):
                 return self._get_node_text(child)
         return None

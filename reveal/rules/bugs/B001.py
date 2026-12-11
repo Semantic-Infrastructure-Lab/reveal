@@ -19,7 +19,7 @@ from typing import List, Dict, Any, Optional
 
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from ..base_mixins import ASTParsingMixin, TreeSitterParsingMixin
-from ...core import node_children, _zero_arg
+from ...core import node_children
 from ...registry import extensions_for_languages, language_for_extension
 
 logger = logging.getLogger(__name__)
@@ -100,13 +100,13 @@ class B001(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
 
         content_bytes = content.encode('utf-8')
         for node in self._ts_nodes_of_kind(root, 'catch_clause'):
-            if any(_zero_arg(c, 'kind') == 'catch_declaration' for c in node_children(node)):
+            if any(c.type == 'catch_declaration' for c in node_children(node)):
                 continue
 
             detections.append(self.create_detection(
                 file_path=file_path,
-                line=_zero_arg(node, 'start_position').row + 1,
-                column=_zero_arg(node, 'start_position').column + 1,
+                line=node.start_point.row + 1,
+                column=node.start_point.column + 1,
                 message="Bare 'catch { }' names no exception type, catching everything",
                 suggestion="Catch a specific exception type instead of a bare 'catch { }'.",
                 context=self._ts_node_text(node, content_bytes).split('\n')[0],
@@ -128,17 +128,17 @@ class B001(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
         content_bytes = content.encode('utf-8')
         for node in self._ts_nodes_of_kind(root, 'catch_clause'):
             param_list = next(
-                (c for c in node_children(node) if _zero_arg(c, 'kind') == 'parameter_list'), None
+                (c for c in node_children(node) if c.type == 'parameter_list'), None
             )
             if param_list is None:
                 continue
-            if not any(_zero_arg(c, 'kind') == '...' for c in node_children(param_list)):
+            if not any(c.type == '...' for c in node_children(param_list)):
                 continue
 
             detections.append(self.create_detection(
                 file_path=file_path,
-                line=_zero_arg(node, 'start_position').row + 1,
-                column=_zero_arg(node, 'start_position').column + 1,
+                line=node.start_point.row + 1,
+                column=node.start_point.column + 1,
                 message="'catch (...)' catches everything, including non-exception thrown values",
                 suggestion="Catch std::exception (or a specific type) instead of 'catch (...)'.",
                 context=self._ts_node_text(node, content_bytes).split('\n')[0],

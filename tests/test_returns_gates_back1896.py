@@ -7,7 +7,7 @@ from tree_sitter_language_pack import get_parser
 
 from conftest import _run_reveal_direct
 from reveal.adapters.ast.nav_exits import collect_exits, collect_gate_chains
-from reveal.core.treesitter_compat import _zero_arg, tree_root, ts_parse
+from reveal.core.treesitter_compat import tree_root, ts_parse
 
 pytestmark = pytest.mark.conformance
 FIXTURES = Path(__file__).parent / 'fixtures' / 'conformance' / 'returns_back1896'
@@ -17,10 +17,10 @@ EXPECTED = json.loads((FIXTURES / 'expected.json').read_text(encoding='utf-8'))
 def _collect(language, source):
     tree = ts_parse(get_parser(language), source)
     root = tree_root(tree)
-    assert not _zero_arg(root, 'has_error'), source
+    assert not root.has_error, source
     content = source.encode('utf-8')
     def text(node):
-        return content[_zero_arg(node, 'start_byte'):_zero_arg(node, 'end_byte')].decode('utf-8')
+        return content[node.start_byte:node.end_byte].decode('utf-8')
     return tree, root, text
 
 

@@ -21,7 +21,6 @@ from typing import AbstractSet, Any, Callable, Optional, Tuple
 from .. import node_children as _children
 from ..node_taxonomy import MEMBER_ACCESS_NODES as _MEMBER_ACCESS_KINDS
 from . import zig
-from ..treesitter_compat import _zero_arg
 from reveal.utils.lines import split_lines
 
 CHAIN_FULL = 'full'
@@ -103,7 +102,7 @@ def _callee_operand(callee_node: Any, kind: str) -> Tuple[Optional[Any], str]:
         kids = _children(callee_node)
         return (kids[-1] if kids else None), _FALL_THROUGH
     named = [c for c in _children(callee_node)
-             if _zero_arg(c, 'is_named') and _zero_arg(c, 'kind') != 'try_operator']
+             if c.is_named and c.type != 'try_operator']
     return (named[-1] if named else None), _DECLINE
 
 
@@ -114,12 +113,12 @@ def unwrap_parenthesized_callee(node: Any) -> Optional[Any]:
     the LAST comma operand; `(a = b)(x)`, an inline function or a ternary have
     no nameable callee -> None (BACK-1305).
     """
-    while _zero_arg(node, 'kind') in ('parenthesized_expression', 'sequence_expression'):
-        operands = [c for c in _children(node) if _zero_arg(c, 'kind') not in ('(', ')', ',')]
+    while node.type in ('parenthesized_expression', 'sequence_expression'):
+        operands = [c for c in _children(node) if c.type not in ('(', ')', ',')]
         if not operands:
             return None
-        node = operands[-1] if _zero_arg(node, 'kind') == 'sequence_expression' else operands[0]
-    return None if _zero_arg(node, 'kind') in _UNNAMEABLE_CALLEE_KINDS else node
+        node = operands[-1] if node.type == 'sequence_expression' else operands[0]
+    return None if node.type in _UNNAMEABLE_CALLEE_KINDS else node
 
 
 def _receiver_contains_call(member_node: Any, call_node_types: AbstractSet[str]) -> bool:
@@ -128,14 +127,14 @@ def _receiver_contains_call(member_node: Any, call_node_types: AbstractSet[str])
     The trailing property child (e.g. `.catch`) is skipped — we only care whether
     the *object* being accessed is itself a call result (chained/fluent call).
     """
-    named = [c for c in _children(member_node) if _zero_arg(c, 'is_named')]
+    named = [c for c in _children(member_node) if c.is_named]
     # The last named child is the property/field being accessed; the receiver is
     # everything before it. Only scan the receiver for nested calls.
     for child in named[:-1] if len(named) > 1 else named:
         stack = [child]
         while stack:
             node = stack.pop()
-            if _zero_arg(node, 'kind') in call_node_types:
+            if node.type in call_node_types:
                 return True
             stack.extend(_children(node))
     return False
@@ -146,7 +145,7 @@ def subtree_contains_call(node: Any, call_node_types: AbstractSet[str]) -> bool:
     stack = [node]
     while stack:
         cur = stack.pop()
-        if _zero_arg(cur, 'kind') in call_node_types:
+        if cur.type in call_node_types:
             return True
         stack.extend(_children(cur))
     return False
@@ -154,7 +153,7 @@ def subtree_contains_call(node: Any, call_node_types: AbstractSet[str]) -> bool:
 
 def _trailing_property_name(member_node: Any, get_text: Callable[[Any], str]) -> Optional[str]:
     """Return the trailing property/field identifier text of a member-access node."""
-    named = [c for c in _children(member_node) if _zero_arg(c, 'is_named')]
+    named = [c for c in _children(member_node) if c.is_named]
     if not named:
         return None
     trailing = named[-1]
@@ -162,8 +161,8 @@ def _trailing_property_name(member_node: Any, get_text: Callable[[Any], str]) ->
     # 'navigation_suffix' node (['.', simple_identifier]) rather than exposing
     # the identifier as a direct child — using its text as-is doubles the
     # leading dot the caller already prepends (BACK-478 move 1 step 2).
-    if _zero_arg(trailing, 'kind') == 'navigation_suffix':
-        suffix_named = [c for c in _children(trailing) if _zero_arg(c, 'is_named')]
+    if trailing.type == 'navigation_suffix':
+        suffix_named = [c for c in _children(trailing) if c.is_named]
         if not suffix_named:
             return None
         trailing = suffix_named[-1]
@@ -188,7 +187,7 @@ def callee_name_from_node(
     a callee that is itself a call (`f(...)()`, IIFE) has no name of its own
     (BACK-732), and the `chain_receiver='collapse'` policy. Pass None to skip both.
     """
-    kind = _zero_arg(callee_node, 'kind')
+    kind = callee_node.type
 
     # `f(...)()`: the inner call is already its own edge from the tree walk, so
     # emitting its raw text would add a second, un-normalized entry (BACK-732).

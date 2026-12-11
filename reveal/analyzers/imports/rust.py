@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import Callable, Dict, FrozenSet, Iterator, List, Set, Optional, Tuple
 from ...core import node_children as _children, node_prev_sibling as _prev_sibling
 from ...core.node_taxonomy import edge_scope
-from ...core.treesitter_compat import _zero_arg
 
 logger = logging.getLogger(__name__)
 
@@ -68,8 +67,8 @@ def _is_field(parent, field: str, node) -> bool:
     """True when `node` is `parent`'s child in the named grammar field."""
     child = parent.child_by_field_name(field)
     return (child is not None
-            and _zero_arg(child, 'start_byte') == _zero_arg(node, 'start_byte')
-            and _zero_arg(child, 'end_byte') == _zero_arg(node, 'end_byte'))
+            and child.start_byte == node.start_byte
+            and child.end_byte == node.end_byte)
 
 
 # A `name` child of these is a definition; every other child (an `impl`'s
@@ -202,10 +201,10 @@ class RustExtractor(LanguageExtractor):
 
             # Handle field expressions (foo.bar -> track 'foo')
             if (
-                _zero_arg(node, 'parent')
-                and _zero_arg(_zero_arg(node, 'parent'), 'kind') == 'field_expression'
+                node.parent
+                and node.parent.type == 'field_expression'
             ):
-                root = self._get_root_identifier(_zero_arg(node, 'parent'), analyzer)
+                root = self._get_root_identifier(node.parent, analyzer)
                 if root:
                     symbols.add(root)
 
@@ -221,7 +220,7 @@ class RustExtractor(LanguageExtractor):
             use std::collections::*;              # use_wildcard
             use serde;  pub use reqwest;          # identifier: a crate (or item) named bare (BACK-2562)
         """
-        line_number = _zero_arg(node, 'start_position').row + 1
+        line_number = node.start_point.row + 1
 
         # `pub use foo::Bar;` re-exports Bar as part of this module's public
         # API for OTHER files to consume — it's never "locally unused" by
@@ -233,12 +232,12 @@ class RustExtractor(LanguageExtractor):
         # search/mod.rs re-exporting its `federated` submodule's public API —
         # 15 false positives in one file).
         is_reexport = any(
-            _zero_arg(child, 'kind') == 'visibility_modifier' for child in _children(node)
+            child.type == 'visibility_modifier' for child in _children(node)
         )
 
         # Find the main use clause (skip 'pub', 'use' keywords, ';')
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'scoped_identifier':
+            if child.type == 'scoped_identifier':
                 # Simple use: use std::collections::HashMap
                 use_path = analyzer._get_node_text(child)
                 return [self._create_import(
@@ -246,15 +245,15 @@ class RustExtractor(LanguageExtractor):
                     source_line=_line_text(analyzer, line_number),
                 )]
 
-            elif _zero_arg(child, 'kind') == 'scoped_use_list':
+            elif child.type == 'scoped_use_list':
                 # Nested use: use std::{fs, io}
                 return self._parse_scoped_use_list(child, file_path, line_number, analyzer, is_reexport)
 
-            elif _zero_arg(child, 'kind') == 'use_as_clause':
+            elif child.type == 'use_as_clause':
                 # Aliased use: use std::io::Result as IoResult
                 return self._parse_use_as_clause(child, file_path, line_number, analyzer, is_reexport)
 
-            elif _zero_arg(child, 'kind') == 'identifier':
+            elif child.type == 'identifier':
                 # One segment: use serde;  pub use reqwest_eventsource;
                 use_path = analyzer._get_node_text(child)
                 return [self._create_import(
@@ -262,7 +261,7 @@ class RustExtractor(LanguageExtractor):
                     source_line=_line_text(analyzer, line_number),
                 )]
 
-            elif _zero_arg(child, 'kind') == 'use_wildcard':
+            elif child.type == 'use_wildcard':
                 # Glob use: use std::collections::*
                 use_path = analyzer._get_node_text(child)
                 return [self._create_import(
@@ -297,11 +296,11 @@ class RustExtractor(LanguageExtractor):
         use_list_node = None
 
         for child in _children(node):
-            if _zero_arg(child, 'kind') in (
+            if child.type in (
                 'identifier', 'scoped_identifier', 'crate', 'super', 'self'
             ):
                 base_path = analyzer._get_node_text(child)
-            elif _zero_arg(child, 'kind') == 'use_list':
+            elif child.type == 'use_list':
                 use_list_node = child
 
         if not base_path or not use_list_node:
@@ -335,7 +334,7 @@ class RustExtractor(LanguageExtractor):
         imports: List[ImportStatement] = []
 
         for item in _children(use_list_node):
-            if _zero_arg(item, 'kind') == 'identifier':
+            if item.type == 'identifier':
                 # Simple item: fs
                 item_name = analyzer._get_node_text(item)
                 full_path = f"{base_path}::{item_name}"
@@ -343,12 +342,12 @@ class RustExtractor(LanguageExtractor):
                     file_path, line_number, full_path, imported_name=item_name, skip_unused=is_reexport,
                     source_line=_line_text(analyzer, line_number),
                 ))
-            elif _zero_arg(item, 'kind') == 'use_as_clause':
+            elif item.type == 'use_as_clause':
                 # Aliased item: io as MyIo
                 imports.extend(self._parse_nested_use_as(
                     item, file_path, line_number, analyzer, base_path, is_reexport
                 ))
-            elif _zero_arg(item, 'kind') == 'scoped_identifier':
+            elif item.type == 'scoped_identifier':
                 # Nested path: collections::HashMap
                 item_path = analyzer._get_node_text(item)
                 full_path = f"{base_path}::{item_path}"
@@ -357,16 +356,16 @@ class RustExtractor(LanguageExtractor):
                     file_path, line_number, full_path, imported_name=imported_name, skip_unused=is_reexport,
                     source_line=_line_text(analyzer, line_number),
                 ))
-            elif _zero_arg(item, 'kind') == 'scoped_use_list':
+            elif item.type == 'scoped_use_list':
                 # Nested group: sub::{x, y} - recurse with the combined base path.
                 nested_base = None
                 nested_list = None
                 for nc in _children(item):
-                    if _zero_arg(nc, 'kind') in (
+                    if nc.type in (
                         'identifier', 'scoped_identifier', 'crate', 'super', 'self'
                     ):
                         nested_base = analyzer._get_node_text(nc)
-                    elif _zero_arg(nc, 'kind') == 'use_list':
+                    elif nc.type == 'use_list':
                         nested_list = nc
                 if nested_base and nested_list:
                     imports.extend(self._parse_use_list_items(
@@ -384,9 +383,9 @@ class RustExtractor(LanguageExtractor):
         alias = None
 
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'scoped_identifier':
+            if child.type == 'scoped_identifier':
                 use_path = analyzer._get_node_text(child)
-            elif _zero_arg(child, 'kind') == 'identifier':
+            elif child.type == 'identifier':
                 if analyzer._get_node_text(_prev_sibling(child) or child) == 'as':
                     alias = analyzer._get_node_text(child)
                 elif use_path is None:  # `use serde as s;`: the bare crate before `as` (BACK-2562)
@@ -411,7 +410,7 @@ class RustExtractor(LanguageExtractor):
         # `scoped_identifier` (`d::Thing as T`, BACK-1710); the alias is the identifier
         # after `as`.
         for child in _children(node):
-            kind = _zero_arg(child, 'kind')
+            kind = child.type
             if kind in ('identifier', 'scoped_identifier') and item_path is None:
                 item_path = analyzer._get_node_text(child)
             elif kind == 'identifier':
@@ -490,18 +489,18 @@ class RustExtractor(LanguageExtractor):
         - Variable bindings (let statements)
         - Use statement names
         """
-        if not _zero_arg(node, 'parent'):
+        if not node.parent:
             return True
 
         # Walk up to check if inside use declaration
         current = node
         while current:
-            if _zero_arg(current, 'kind') == 'use_declaration':
+            if current.type == 'use_declaration':
                 return False
-            current = _zero_arg(current, 'parent')
+            current = current.parent
 
-        parent = _zero_arg(node, 'parent')
-        parent_type: str = _zero_arg(parent, 'kind')
+        parent = node.parent
+        parent_type: str = parent.type
 
         # Decided by grammar field, not parent kind: `fn f(x: Duration)` and
         # `impl Display for D` put the *type* directly under parameter/impl_item,
@@ -523,14 +522,14 @@ class RustExtractor(LanguageExtractor):
         """
         # Walk up field expression chain to find root
         current = field_expr_node
-        while current and _zero_arg(current, 'kind') == 'field_expression':
+        while current and current.type == 'field_expression':
             if _children(current):
                 current = current.child(0)  # Get value (left side)
             else:
                 break
 
         # Should now be an identifier
-        if current and _zero_arg(current, 'kind') == 'identifier':
+        if current and current.type == 'identifier':
             return analyzer._get_node_text(current)
 
         return None

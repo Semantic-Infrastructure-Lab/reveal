@@ -7,7 +7,7 @@ from reveal.adapters.ast.nav_boundary import collect_boundary
 from reveal.adapters.ast.nav_exits import collect_deps, collect_mutations
 from reveal.adapters.ast.nav_varflow import var_flow
 from reveal.core import treesitter_parse as ts
-from reveal.core.treesitter_compat import _zero_arg, iter_tree, tree_root, ts_parse
+from reveal.core.treesitter_compat import iter_tree, tree_root, ts_parse
 
 
 CLOSURES = [
@@ -37,14 +37,14 @@ def parsed(language, code):
     src = textwrap.dedent(code)
     data = src.encode('utf-8')
     root = tree_root(ts_parse(ts.get_parser(language), src))
-    assert not _zero_arg(root, 'has_error'), src
+    assert not root.has_error, src
 
     def text(node):
-        return data[_zero_arg(node, 'start_byte'):_zero_arg(node, 'end_byte')].decode('utf-8')
+        return data[node.start_byte:node.end_byte].decode('utf-8')
 
     scopes = {'function_definition', 'function_declaration', 'method_declaration', 'function_item'}
-    scope = next(n for n in iter_tree(root) if _zero_arg(n, 'kind') in scopes)
-    return scope, text, _zero_arg(scope, 'end_position').row + 1
+    scope = next(n for n in iter_tree(root) if n.type in scopes)
+    return scope, text, scope.end_point.row + 1
 
 
 @pytest.mark.parametrize('language,code,expected', CLOSURES + CATCHES + LOOPS)
@@ -123,10 +123,10 @@ def test_explicit_builtin_shadows_remain_inputs(prefix, signature):
     scope, text, end = parsed('python', prefix + f'def target({signature}):\n    return open(path)\n')
     # Select target when the negative control declares a same-named helper.
     if prefix.startswith('def'):
-        root = _zero_arg(scope, 'parent')
-        scope = next(n for n in iter_tree(root) if _zero_arg(n, 'kind') == 'function_definition'
+        root = scope.parent
+        scope = next(n for n in iter_tree(root) if n.type == 'function_definition'
                      and text(n.child_by_field_name('name')) == 'target')
-        end = _zero_arg(scope, 'end_position').row + 1
+        end = scope.end_point.row + 1
     result = collect_boundary(scope, 1, end, text, 'python')
     assert {d['var'] for d in result['inputs']} == {'open', 'path'}
     assert result.get('builtins', []) == []
@@ -218,7 +218,7 @@ def target(open):
     f = lambda p: open(p)
     consume(f)
 ''')
-    inner = next(n for n in iter_tree(scope) if _zero_arg(n, 'kind') == 'lambda')
+    inner = next(n for n in iter_tree(scope) if n.type == 'lambda')
     result = collect_boundary(inner, 2, 2, text, 'python')
     assert {d['var'] for d in result['inputs']} == {'open'}
     assert result.get('builtins', []) == []

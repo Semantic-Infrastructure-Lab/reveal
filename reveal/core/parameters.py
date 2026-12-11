@@ -1,7 +1,7 @@
 """Bound parameter names from qualified syntax shapes; unknown is never an empty list."""
 from typing import Any, Callable, List, Optional
 
-from . import _zero_arg, node_children
+from . import node_children
 
 # These languages have explicit binding fields qualified by native grammar fixtures.
 PARAMETER_LANGUAGES = frozenset({'python', 'javascript', 'typescript', 'tsx', 'go', 'rust',
@@ -27,18 +27,18 @@ def parameter_list(node: Any) -> Any:
     declarator = node.child_by_field_name('declarator')
     if declarator is not None:
         return parameter_list(declarator)
-    return next((c for c in node_children(node) if _zero_arg(c, 'kind') in _LISTS), None)
+    return next((c for c in node_children(node) if c.type in _LISTS), None)
 
 
 def _bindings(node: Any, text: Callable) -> Optional[List[str]]:
-    kind = _zero_arg(node, 'kind')
+    kind = node.type
     if kind in _LEAVES:
         return [text(node)]
     if kind in ('self_parameter', 'positional_separator', 'keyword_separator'):
         return []
     # Go groups bind several names; C uses declarator chains; C# has a name field.
     if kind == 'parameter_declaration':
-        names = [c for c in node_children(node) if _zero_arg(c, 'kind') == 'identifier']
+        names = [c for c in node_children(node) if c.type == 'identifier']
         if names:
             return [text(n) for n in names]
     field = _BINDING_FIELD.get(kind)
@@ -53,9 +53,9 @@ def _bindings(node: Any, text: Callable) -> Optional[List[str]]:
 
 def _wrapped_bindings(node: Any, kind: str, text: Callable) -> Optional[List[str]]:
     """Binding containers whose children, rather than a named field, own the names."""
-    children = [c for c in node_children(node) if _zero_arg(c, 'is_named')]
+    children = [c for c in node_children(node) if c.is_named]
     if kind == 'spread_parameter':
-        binding = next((c for c in children if _zero_arg(c, 'kind') == 'variable_declarator'), None)
+        binding = next((c for c in children if c.type == 'variable_declarator'), None)
         return _bindings(binding, text) if binding is not None else None
     if kind in _WRAPPERS or kind == 'typed_parameter':
         return _bindings(children[0], text) if children else None
@@ -86,5 +86,5 @@ def parameter_names(node: Any, language: str, text: Callable) -> Optional[List[s
         if single is not None:
             return _bindings(single, text)
         return [] if language == 'ruby' else None
-    names = _binding_sequence([c for c in node_children(params) if _zero_arg(c, 'is_named')], text)
+    names = _binding_sequence([c for c in node_children(params) if c.is_named], text)
     return [n for n in names if n not in ('self', 'cls')] if names is not None and language == 'python' else names

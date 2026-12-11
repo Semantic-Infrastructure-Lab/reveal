@@ -27,7 +27,6 @@ from reveal.core.callees import (
     extract_by_kind,
     is_misparsed_call,
 )
-from reveal.core.treesitter_compat import _zero_arg
 from reveal.registry import extensions_for_languages, js_ts_grammar
 
 logger = logging.getLogger(__name__)
@@ -100,18 +99,18 @@ _SEPARATORS = ('::', '->', '.')
 
 def _text(content: bytes) -> Callable[[Any], str]:
     def get_text(n: Any) -> str:
-        start, end = _zero_arg(n, 'start_byte'), _zero_arg(n, 'end_byte')
+        start, end = n.start_byte, n.end_byte
         return content[start:end].decode('utf-8', 'replace')
     return get_text
 
 
 def _line(node: Any) -> int:
-    row: int = _zero_arg(node, 'start_position').row
+    row: int = node.start_point.row
     return row + 1
 
 
 def _find(node: Any, *kinds: str) -> Optional[Any]:
-    return next((c for c in _children(node) if _zero_arg(c, 'kind') in kinds), None)
+    return next((c for c in _children(node) if c.type in kinds), None)
 
 
 def _split_path(path: str) -> Tuple[str, str, str]:
@@ -129,14 +128,14 @@ def _split_path(path: str) -> Tuple[str, str, str]:
 
 def _string_value(node: Any, get_text: Callable[[Any], str]) -> Optional[str]:
     """Literal text of a string node, None when it interpolates or is not a string."""
-    kind = _zero_arg(node, 'kind')
+    kind = node.type
     if kind == 'argument' or kind == 'value_argument':      # C#/PHP/Kotlin/Swift wrappers
-        named = [c for c in _children(node) if _zero_arg(c, 'is_named')]
+        named = [c for c in _children(node) if c.is_named]
         return _string_value(named[-1], get_text) if named else None
     if kind not in _STRING_KINDS:
         return None
-    named = [c for c in _children(node) if _zero_arg(c, 'is_named')]
-    if any(_zero_arg(c, 'kind') not in _LITERAL_PART_KINDS and 'content' not in _zero_arg(c, 'kind')
+    named = [c for c in _children(node) if c.is_named]
+    if any(c.type not in _LITERAL_PART_KINDS and 'content' not in c.type
            for c in named):
         return None                       # interpolation: `$x`, `${x}`, `#{x}`, `\\(x)`, `{x}`
     parts = [get_text(c) for c in named]
@@ -149,12 +148,12 @@ def _string_value(node: Any, get_text: Callable[[Any], str]) -> Optional[str]:
 def _args_of(node: Any, get_text: Callable[[Any], str]) -> Args:
     """String-literal args of a call/new node, position-preserving."""
     arg_list = _find(node, *_ARG_LIST_KINDS)
-    if arg_list is not None and _zero_arg(arg_list, 'kind') == 'call_suffix':
+    if arg_list is not None and arg_list.type == 'call_suffix':
         arg_list = _find(arg_list, 'value_arguments')
     if arg_list is None:
         return ()
     return tuple(_string_value(c, get_text)
-                 for c in _children(arg_list) if _zero_arg(c, 'is_named'))
+                 for c in _children(arg_list) if c.is_named)
 
 
 # ── per-language imports ────────────────────────────────────────────────────
@@ -170,7 +169,7 @@ def _go_import(node: Any, get_text: Callable) -> List[Import]:
 
 def _rust_use_paths(node: Any, get_text: Callable, prefix: str = '') -> List[Tuple[str, str]]:
     """Flatten a use tree into (full path, alias) pairs."""
-    kind = _zero_arg(node, 'kind')
+    kind = node.type
     join = lambda p, s: f"{p}::{s}" if p else s  # noqa: E731
     if kind == 'use_as_clause':
         path = node.child_by_field_name('path')
@@ -182,13 +181,13 @@ def _rust_use_paths(node: Any, get_text: Callable, prefix: str = '') -> List[Tup
         base = join(prefix, get_text(path)) if path else prefix
         out: List[Tuple[str, str]] = []
         for c in _children(lst) if lst else []:
-            if _zero_arg(c, 'is_named'):
+            if c.is_named:
                 out.extend(_rust_use_paths(c, get_text, base))
         return out
     if kind == 'use_list':
         out = []
         for c in _children(node):
-            if _zero_arg(c, 'is_named'):
+            if c.is_named:
                 out.extend(_rust_use_paths(c, get_text, prefix))
         return out
     return [(join(prefix, get_text(node)), '')]
@@ -207,12 +206,12 @@ def _dotted_import(kinds: Tuple[str, ...]) -> Callable[[Any, Callable], List[Imp
     def handler(node: Any, get_text: Callable) -> List[Import]:
         out = []
         clauses = [c for c in _children(node)
-                   if _zero_arg(c, 'kind') == 'namespace_use_clause'] or [node]
+                   if c.type == 'namespace_use_clause'] or [node]
         for clause in clauses:
             kids = _children(clause)
-            eq = next((i for i, c in enumerate(kids) if _zero_arg(c, 'kind') == '='), None)
+            eq = next((i for i, c in enumerate(kids) if c.type == '='), None)
             if eq is not None:                    # C# `using Alias = Ns.Type;`: target follows `=`
-                mod = next((c for c in kids[eq + 1:] if _zero_arg(c, 'kind') in kinds), None)
+                mod = next((c for c in kids[eq + 1:] if c.type in kinds), None)
                 alias = kids[eq - 1] if eq else None
             else:
                 mod = _find(clause, *kinds)
@@ -220,7 +219,7 @@ def _dotted_import(kinds: Tuple[str, ...]) -> Callable[[Any, Callable], List[Imp
             if mod is None:
                 continue
             alias_text = get_text(alias) if alias else ''
-            if alias is not None and _zero_arg(alias, 'kind') == 'import_alias':
+            if alias is not None and alias.type == 'import_alias':
                 alias_text = alias_text.replace('as', '', 1).strip()     # Kotlin `as F`
             out.append(Import(get_text(mod).lstrip('\\'), alias=alias_text, line=_line(clause)))
         return out
@@ -242,7 +241,7 @@ def _ts_import(node: Any, get_text: Callable) -> List[Import]:
     stack = list(_children(node))
     while stack:
         n = stack.pop()
-        kind = _zero_arg(n, 'kind')
+        kind = n.type
         if kind == 'import_specifier':
             nm = n.child_by_field_name('name')
             if nm is not None:
@@ -348,7 +347,7 @@ def _ruby_call_is_real(node: Any) -> bool:
 
 
 def _callee_name(node: Any, get_text: Callable, call_kinds: frozenset, chain: str) -> Optional[str]:
-    handled, name = extract_by_kind(_zero_arg(node, 'kind'), node, get_text,
+    handled, name = extract_by_kind(node.type, node, get_text,
                                     call_node_types=call_kinds, chain_receiver=chain)
     if handled:
         return name
@@ -360,7 +359,7 @@ def _callee_name(node: Any, get_text: Callable, call_kinds: frozenset, chain: st
 
 def _call_fact(node: Any, get_text: Callable, call_kinds: frozenset,
                want: Optional[CallFilter] = None, check_misparse: bool = False) -> Optional[Call]:
-    if not _zero_arg(node, 'child_count'):
+    if not node.child_count:
         return None
     name = _callee_name(node, get_text, call_kinds, CHAIN_COLLAPSE)
     if not name:
@@ -369,7 +368,7 @@ def _call_fact(node: Any, get_text: Callable, call_kinds: frozenset,
     receiver, short, sep = _split_path(name)
     if want is not None and not want(receiver, short):
         return None
-    if check_misparse and is_misparsed_call(_zero_arg(node, 'kind'), node):
+    if check_misparse and is_misparsed_call(node.type, node):
         return None                     # a C++ member-function-pointer declaration, not a call
     qualified = re.sub(r'\s+', '', _callee_name(node, get_text, call_kinds, CHAIN_FULL) or name)
     return Call(receiver, short, _args_of(node, get_text), _line(node), sep, qualified,
@@ -378,7 +377,7 @@ def _call_fact(node: Any, get_text: Callable, call_kinds: frozenset,
 
 def _new_fact(node: Any, get_text: Callable, call_kinds: frozenset,
               want: Optional[NewFilter] = None) -> Optional[New]:
-    handled, name = extract_by_kind(_zero_arg(node, 'kind'), node, get_text,
+    handled, name = extract_by_kind(node.type, node, get_text,
                                     call_node_types=call_kinds, chain_receiver=CHAIN_COLLAPSE)
     if not (handled and name):
         return None
@@ -396,16 +395,16 @@ def _declarator_callee(decl: Any) -> Optional[Any]:
     """The callee name node when a declarator is spelled like a call: `name(args)` read as an
     `init_declarator` (string/expression arguments) or a `function_declarator` (arguments that
     could be parameters, `argv[0]`)."""
-    kind = _zero_arg(decl, 'kind')
+    kind = decl.type
     if kind == 'init_declarator':
         callee, args = decl.child_by_field_name('declarator'), decl.child_by_field_name('value')
-        if args is None or _zero_arg(args, 'kind') != 'argument_list':
+        if args is None or args.type != 'argument_list':
             return None
     elif kind == 'function_declarator':
         callee, args = decl.child_by_field_name('declarator'), decl.child_by_field_name('parameters')
     else:
         return None
-    if callee is None or args is None or _zero_arg(callee, 'kind') not in _CALLEE_KINDS:
+    if callee is None or args is None or callee.type not in _CALLEE_KINDS:
         return None
     return callee
 
@@ -415,11 +414,11 @@ def _declaration_call_fact(node: Any, get_text: Callable, want: Optional[CallFil
     type, so the call is a declaration `<macro> execvp(...)` (BACK-1320). Block-level only: at
     file or class scope the same shape is a prototype or a global, which a macro never prefixes.
     The callee must pass the rule filter, so a plain `Foo x("a")` costs one name test."""
-    parent = _zero_arg(node, 'parent')
-    if parent is None or _zero_arg(parent, 'kind') != 'compound_statement':
+    parent = node.parent
+    if parent is None or parent.type != 'compound_statement':
         return None
     type_node = node.child_by_field_name('type')
-    if type_node is None or _zero_arg(type_node, 'kind') != 'type_identifier':
+    if type_node is None or type_node.type != 'type_identifier':
         return None
     for child in _children(node):
         callee = _declarator_callee(child)
@@ -520,7 +519,7 @@ def _walk_tree(root: Any, collector: FactCollector) -> List[Fact]:
     stack = [root]
     while stack:
         node = stack.pop()
-        collector.visit(node, _zero_arg(node, 'kind'))
+        collector.visit(node, node.type)
         stack.extend(reversed(_children(node)))
     return collector.facts()
 

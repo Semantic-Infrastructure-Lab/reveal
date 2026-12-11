@@ -1,5 +1,5 @@
 {
- "exempt_ceiling": 31,
+ "exempt_ceiling": 29,
  "caches": {
   "disk:adapter_import_graph": {
    "owner": "disk"
@@ -171,16 +171,6 @@
   "reveal/core/disk_cache.py::build_fingerprint": {
    "owner": "process-exempt",
    "reason": "fingerprint of the installed reveal and tree-sitter files; an edit to a running dev checkout is not seen (inventory: keep)",
-   "holds": "plain"
-  },
-  "reveal/core/treesitter_compat.py::_ACCESSORS": {
-   "owner": "process-exempt",
-   "reason": "accessor functions per binding class, resolved once; holds no node",
-   "holds": "plain"
-  },
-  "reveal/core/treesitter_compat.py::_PARSE_TAKES_BYTES": {
-   "owner": "process-exempt",
-   "reason": "one bool per parser class; holds no node",
    "holds": "plain"
   },
   "reveal/core/treesitter_compat.py::_ROOT_MEMO": {

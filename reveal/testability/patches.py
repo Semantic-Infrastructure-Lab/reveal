@@ -15,7 +15,7 @@ from typing import Callable, Any, Dict, Iterable, List, Optional, Sequence, Tupl
 from ..utils.path_utils import (TestLayout, _display_name_for_language, _walk_code_files, failure_of, in_test_scope,
                                 is_test_basename_for_language, tally_files_by_language, to_posix)
 from ..utils.pyparse import parse_python
-from ..core.treesitter_compat import _zero_arg, suppress_treesitter_warnings, tree_root
+from ..core.treesitter_compat import suppress_treesitter_warnings, tree_root
 from ..core.treesitter_parse import GrammarUnavailable, get_tree
 from ..registry import JS_TS_LANGUAGES, extensions_for_languages, js_ts_grammar
 from ..reveal_types import PathFailure
@@ -310,7 +310,7 @@ _MOCK_MODULE_KINDS = frozenset({'jest.mock', 'vi.mock'})
 
 
 def _ts_node_text(node, src_bytes: bytes) -> str:
-    start, end = _zero_arg(node, 'start_byte'), _zero_arg(node, 'end_byte')
+    start, end = node.start_byte, node.end_byte
     return src_bytes[start:end].decode('utf-8', errors='replace')
 
 
@@ -320,33 +320,33 @@ _TEST_CALLEE_NAMES = frozenset({'describe', 'it', 'test', 'fit', 'xit', 'xtest'}
 
 def _ts_enclosing_test_name(node, src_bytes: bytes) -> str:
     """Walk up the tree via parent() to find the innermost test/it/describe label."""
-    current = _zero_arg(node, 'parent')
+    current = node.parent
     while current is not None:
-        if _zero_arg(current, 'kind') == 'call_expression':
+        if current.type == 'call_expression':
             callee = current.child(0)
             if callee is not None:
                 callee_text = _ts_node_text(callee, src_bytes)
                 if callee_text in _TEST_CALLEE_NAMES:
-                    for i in range(_zero_arg(current, 'child_count')):
+                    for i in range(current.child_count):
                         ch = current.child(i)
-                        if _zero_arg(ch, 'kind') == 'arguments':
-                            for j in range(_zero_arg(ch, 'child_count')):
+                        if ch.type == 'arguments':
+                            for j in range(ch.child_count):
                                 arg = ch.child(j)
-                                if _zero_arg(arg, 'kind') == 'string':
+                                if arg.type == 'string':
                                     val = _ts_get_string_value(arg, src_bytes)
                                     if val:
                                         return val
                             break
-        current = _zero_arg(current, 'parent')
+        current = current.parent
     return '<module>'
 
 
 
 def _ts_get_string_value(string_node, src_bytes: bytes) -> Optional[str]:
     """Return the string content of a tree-sitter string literal node."""
-    for i in range(_zero_arg(string_node, 'child_count')):
+    for i in range(string_node.child_count):
         ch = string_node.child(i)
-        if _zero_arg(ch, 'kind') == 'string_fragment':
+        if ch.type == 'string_fragment':
             return _ts_node_text(ch, src_bytes)
     # Fallback: strip surrounding quotes from raw text
     raw = _ts_node_text(string_node, src_bytes)
@@ -357,13 +357,13 @@ def _ts_get_string_value(string_node, src_bytes: bytes) -> Optional[str]:
 
 def _ts_args_list(call_node) -> List[Any]:
     """Return the argument nodes of a call_expression (excluding punctuation)."""
-    for i in range(_zero_arg(call_node, 'child_count')):
+    for i in range(call_node.child_count):
         ch = call_node.child(i)
-        if _zero_arg(ch, 'kind') == 'arguments':
+        if ch.type == 'arguments':
             return [
                 ch.child(j)
-                for j in range(_zero_arg(ch, 'child_count'))
-                if _zero_arg(ch.child(j), 'kind') not in ('(', ')', ',')
+                for j in range(ch.child_count)
+                if ch.child(j).type not in ('(', ')', ',')
             ]
     return []
 
@@ -371,15 +371,15 @@ def _ts_args_list(call_node) -> List[Any]:
 def _ts_parse_callee(call_node, src_bytes: bytes) -> Optional[tuple]:
     """Return (namespace, method) if callee is a member_expression like jest.mock."""
     callee = call_node.child(0)
-    if callee is None or _zero_arg(callee, 'kind') != 'member_expression':
+    if callee is None or callee.type != 'member_expression':
         return None
     # children: identifier, '.', property_identifier
     obj_node = prop_node = None
-    for i in range(_zero_arg(callee, 'child_count')):
+    for i in range(callee.child_count):
         ch = callee.child(i)
-        if _zero_arg(ch, 'kind') == 'identifier' and obj_node is None:
+        if ch.type == 'identifier' and obj_node is None:
             obj_node = ch
-        elif _zero_arg(ch, 'kind') == 'property_identifier':
+        elif ch.type == 'property_identifier':
             prop_node = ch
     if obj_node is None or prop_node is None:
         return None
@@ -420,13 +420,13 @@ def _scan_file_ts(file_path: Path) -> PatchUses:
         uses.skipped.append((to_posix(file_path), f'{type(exc).__name__}: {exc}'))
         return uses
 
-    if _zero_arg(root, 'has_error'):
+    if root.has_error:
         uses.recovered_files.append(to_posix(file_path))
     # Iterative DFS to avoid Python recursion-limit issues on large files
     stack = [root]
     while stack:
         node = stack.pop()
-        if _zero_arg(node, 'kind') == 'call_expression':
+        if node.type == 'call_expression':
             callee_key = _ts_parse_callee(node, src_bytes)
             if callee_key is not None:
                 patch_kind = _TS_CALLEE_KINDS.get(callee_key)
@@ -435,7 +435,7 @@ def _scan_file_ts(file_path: Path) -> PatchUses:
                     if use is not None:
                         uses.append(use)
         # Push children in reverse order to maintain document order
-        for i in range(_zero_arg(node, 'child_count') - 1, -1, -1):
+        for i in range(node.child_count - 1, -1, -1):
             stack.append(node.child(i))
     return uses
 
@@ -454,7 +454,7 @@ def _ts_build_patch_use(
     target_qualname: Optional[str] = None
 
     if patch_kind in _MOCK_MODULE_KINDS:
-        if args and _zero_arg(args[0], 'kind') == 'string':
+        if args and args[0].type == 'string':
             mod = _ts_get_string_value(args[0], src_bytes)
             if mod:
                 target_raw = mod
@@ -466,7 +466,7 @@ def _ts_build_patch_use(
     elif patch_kind in _SPY_KINDS:
         if len(args) >= 2:
             obj_text = _ts_node_text(args[0], src_bytes)
-            if _zero_arg(args[1], 'kind') == 'string':
+            if args[1].type == 'string':
                 sym: Optional[str] = _ts_get_string_value(args[1], src_bytes)
             else:
                 sym = _ts_node_text(args[1], src_bytes)
@@ -483,7 +483,7 @@ def _ts_build_patch_use(
     # jest.fn() / vi.fn() — no meaningful target; target_raw stays '<unknown>'
 
     test_name = _ts_enclosing_test_name(node, src_bytes)
-    line = _zero_arg(node, 'start_position').row + 1  # rows are 0-indexed
+    line = node.start_point.row + 1  # rows are 0-indexed
 
     return PatchUse(
         test_file=file_path,

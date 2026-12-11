@@ -36,7 +36,6 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from .nav_surface_common import _get_text, _get_line
 
 from reveal.core import node_children as _children
-from reveal.core.treesitter_compat import _zero_arg
 
 _VERBS = ('get', 'post', 'put', 'patch', 'delete', 'options')
 _CANONICAL_ACTIONS = ('index', 'create', 'new', 'show', 'update', 'destroy')
@@ -70,11 +69,11 @@ _SINGULAR_ACTIONS: Tuple[Tuple[str, Tuple[str, ...], str], ...] = (
 def is_route_block(node: Any, content_bytes: bytes) -> bool:
     """`X.routes.draw do ... end` (also `.append`/`.prepend`)."""
     kids = _children(node)
-    method = next((c for c in kids if _zero_arg(c, 'kind') == 'identifier'), None)
+    method = next((c for c in kids if c.type == 'identifier'), None)
     if method is None or _get_text(method, content_bytes) not in _ROUTE_BLOCK_METHODS:
         return False
     receiver = kids[0] if kids else None
-    if receiver is None or _zero_arg(receiver, 'kind') != 'call' \
+    if receiver is None or receiver.type != 'call' \
             or not _get_text(receiver, content_bytes).endswith('.routes'):
         return False
     return _block_of(node) is not None
@@ -152,7 +151,7 @@ class _Interpreter:
             self.depth -= 1
 
     def _statement(self, stmt: Any, scope: _Scope, env: Dict[str, Optional[str]]) -> None:
-        kind = _zero_arg(stmt, 'kind')
+        kind = stmt.type
         if kind == 'call':
             self._call(stmt, scope, env)
         elif kind in ('if', 'unless', 'elsif', 'if_modifier', 'unless_modifier'):
@@ -161,7 +160,7 @@ class _Interpreter:
             # `base = "/c/:id"` then `get "#{base}/x"`: a local bound to a
             # literal is substituted; bound to anything else, it is unknown.
             kids = _children(stmt)
-            if kids and _zero_arg(kids[0], 'kind') == 'identifier':
+            if kids and kids[0].type == 'identifier':
                 env[_get_text(kids[0], self.content_bytes)] = \
                     _literal(kids[-1], self.content_bytes, env)
         elif kind in _CONTROL_KINDS:
@@ -172,15 +171,15 @@ class _Interpreter:
         """Both branches are reported -- the environment is not known
         statically -- and each route under one carries the condition it needs
         (`if Rails.env.test?`), so a test-only route does not read as live."""
-        kids = [c for c in _children(stmt) if _zero_arg(c, 'is_named')]
+        kids = [c for c in _children(stmt) if c.is_named]
         if len(kids) < 2:
             return
         if kind.endswith('_modifier'):
             cond_node, branches = kids[-1], [(kids[0], True)]
         else:
             cond_node = kids[0]
-            branches = [(k, _zero_arg(k, 'kind') == 'then') for k in kids[1:]
-                        if _zero_arg(k, 'kind') in ('then', 'else', 'elsif')]
+            branches = [(k, k.type == 'then') for k in kids[1:]
+                        if k.type in ('then', 'else', 'elsif')]
         text = ' '.join(_get_text(cond_node, self.content_bytes).split())
         if len(text) > _PLACEHOLDER_MAX:
             text = text[:_PLACEHOLDER_MAX] + '…'
@@ -197,7 +196,7 @@ class _Interpreter:
             self.condition = outer
 
     def _call(self, node: Any, scope: _Scope, env: Dict[str, Optional[str]]) -> None:
-        has_receiver = any(_zero_arg(c, 'kind') == '.' for c in _children(node))
+        has_receiver = any(c.type == '.' for c in _children(node))
         method = _call_name(node, self.content_bytes)
         if has_receiver:
             if method in _LOOP_METHODS or _block_of(node) is not None:
@@ -292,7 +291,7 @@ class _Interpreter:
             target = scope.module + target  # `to:` is relative to the namespace's module
         on = _option(args, 'on', self.content_bytes)
         on_level = _literal(on, self.content_bytes, env) if on is not None else None
-        is_symbol = _zero_arg(path_node, 'kind') == 'simple_symbol'
+        is_symbol = path_node.type == 'simple_symbol'
         segment = self._text(path_node, env)
         route_scope = self._decomposed_scope(scope, on_level)
         if is_symbol and route_scope.level in ('collection', 'member', 'new') \
@@ -427,12 +426,12 @@ class _Interpreter:
                env: Dict[str, Optional[str]]) -> None:
         """Mapper#scope: a positional path, or `path:` (nil changes nothing)."""
         positional = [p for p in _positional(args)
-                      if _zero_arg(p, 'kind') in ('string', 'simple_symbol')]
+                      if p.type in ('string', 'simple_symbol')]
         path_opt = _option(args, 'path', self.content_bytes)
         segment = ''
         if positional:
             segment = '/'.join(self._text(p, env) for p in positional)
-        elif path_opt is not None and _zero_arg(path_opt, 'kind') != 'nil':
+        elif path_opt is not None and path_opt.type != 'nil':
             segment = self._text(path_opt, env)
         module_opt = _option(args, 'module', self.content_bytes)
         module = _literal(module_opt, self.content_bytes, env) if module_opt is not None else None
@@ -510,44 +509,44 @@ def resolve_engine_mounts(http_entries: List[Dict[str, Any]]) -> None:
 # -- tree helpers -----------------------------------------------------------
 
 def _call_name(node: Any, content_bytes: bytes) -> str:
-    method = next((c for c in _children(node) if _zero_arg(c, 'kind') == 'identifier'), None)
+    method = next((c for c in _children(node) if c.type == 'identifier'), None)
     return _get_text(method, content_bytes) if method is not None else ''
 
 
 def _block_of(node: Any) -> Optional[Any]:
-    return next((c for c in _children(node) if _zero_arg(c, 'kind') in ('do_block', 'block')), None)
+    return next((c for c in _children(node) if c.type in ('do_block', 'block')), None)
 
 
 def _block_body(block: Optional[Any]) -> Optional[Any]:
     if block is None:
         return None
     return next((c for c in _children(block)
-                 if _zero_arg(c, 'kind') in ('body_statement', 'block_body')), None)
+                 if c.type in ('body_statement', 'block_body')), None)
 
 
 def _block_params(block: Any, content_bytes: bytes) -> List[str]:
-    params = next((c for c in _children(block) if _zero_arg(c, 'kind') == 'block_parameters'), None)
+    params = next((c for c in _children(block) if c.type == 'block_parameters'), None)
     if params is None:
         return []
     return [_get_text(c, content_bytes) for c in _children(params)
-            if _zero_arg(c, 'kind') == 'identifier']
+            if c.type == 'identifier']
 
 
 def _arg_list(node: Any) -> Optional[Any]:
-    return next((c for c in _children(node) if _zero_arg(c, 'kind') == 'argument_list'), None)
+    return next((c for c in _children(node) if c.type == 'argument_list'), None)
 
 
 def _positional(args: Optional[Any]) -> List[Any]:
     if args is None:
         return []
     return [c for c in _children(args)
-            if _zero_arg(c, 'kind') not in ('pair', '(', ')', ',', 'block_argument')]
+            if c.type not in ('pair', '(', ')', ',', 'block_argument')]
 
 
 def _pair_key(pair: Any, content_bytes: bytes) -> Tuple[Optional[str], bool]:
     """(key, is_symbol) of `key: v` / `:key => v` / `"key" => v`."""
     key = _children(pair)[0]
-    kind = _zero_arg(key, 'kind')
+    kind = key.type
     if kind == 'hash_key_symbol':
         return _get_text(key, content_bytes), True
     if kind == 'simple_symbol':
@@ -560,7 +559,7 @@ def _option(args: Optional[Any], key: str, content_bytes: bytes) -> Optional[Any
     if args is None:
         return None
     for pair in _children(args):
-        if _zero_arg(pair, 'kind') != 'pair':
+        if pair.type != 'pair':
             continue
         name, is_symbol = _pair_key(pair, content_bytes)
         if is_symbol and name == key:
@@ -576,13 +575,13 @@ def _string_valued_pair(args: Optional[Any], content_bytes: bytes) -> Optional[T
         return None
     candidates = list(_children(args))
     for arg in list(candidates):
-        kind = _zero_arg(arg, 'kind')
+        kind = arg.type
         if kind == 'hash':
             candidates.extend(_children(arg))
-        elif kind == 'call' and _children(arg) and _zero_arg(_children(arg)[0], 'kind') == 'hash':
+        elif kind == 'call' and _children(arg) and _children(arg)[0].type == 'hash':
             candidates.extend(_children(_children(arg)[0]))
     for pair in candidates:
-        if _zero_arg(pair, 'kind') != 'pair':
+        if pair.type != 'pair':
             continue
         _, is_symbol = _pair_key(pair, content_bytes)
         if not is_symbol:
@@ -597,7 +596,7 @@ def _literal(node: Optional[Any], content_bytes: bytes,
     (literal loop variables). None when any part is not a literal."""
     if node is None:
         return None
-    kind = _zero_arg(node, 'kind')
+    kind = node.type
     if kind == 'simple_symbol':
         return _get_text(node, content_bytes).lstrip(':')
     if kind in ('hash_key_symbol', 'bare_symbol', 'bare_string', 'identifier'):
@@ -607,11 +606,11 @@ def _literal(node: Optional[Any], content_bytes: bytes,
     if kind == 'string':
         parts = []
         for ch in _children(node):
-            ch_kind = _zero_arg(ch, 'kind')
+            ch_kind = ch.type
             if ch_kind in ('string_content', 'escape_sequence'):
                 parts.append(_get_text(ch, content_bytes))
             elif ch_kind == 'interpolation':
-                inner = [c for c in _children(ch) if _zero_arg(c, 'kind') not in ('#{', '}')]
+                inner = [c for c in _children(ch) if c.type not in ('#{', '}')]
                 value = _literal(inner[0], content_bytes, env) if len(inner) == 1 else None
                 if value is None:
                     return None
@@ -624,13 +623,13 @@ def _literal_list(node: Optional[Any], content_bytes: bytes) -> Optional[List[st
     """`%w[a b]`, `%i[a b]`, `[:a, "b"]` -> ['a', 'b']; None if not all literal."""
     if node is None:
         return None
-    kind = _zero_arg(node, 'kind')
+    kind = node.type
     if kind not in ('string_array', 'symbol_array', 'array'):
         return None
     out = []
     for ch in _children(node):
-        ch_kind = _zero_arg(ch, 'kind')
-        if ch_kind in ('%w(', '%i(', '[', ']', ',') or not _zero_arg(ch, 'is_named'):
+        ch_kind = ch.type
+        if ch_kind in ('%w(', '%i(', '[', ']', ',') or not ch.is_named:
             continue
         value = _literal(ch, content_bytes)
         if value is None:
@@ -644,11 +643,11 @@ def _disabled_verbs(body: Optional[Any], content_bytes: bytes) -> frozenset:
     `patch "x"` nor a resource's PATCH update is ever added."""
     disabled = set()
     for stmt in _children(body) if body is not None else []:
-        if _zero_arg(stmt, 'kind') != 'method':
+        if stmt.type != 'method':
             continue
-        kids = [c for c in _children(stmt) if _zero_arg(c, 'is_named')]
-        name = next((c for c in kids if _zero_arg(c, 'kind') == 'identifier'), None)
-        has_body = any(_zero_arg(c, 'kind') in ('body_statement', 'block_body') for c in kids)
+        kids = [c for c in _children(stmt) if c.is_named]
+        name = next((c for c in kids if c.type == 'identifier'), None)
+        has_body = any(c.type in ('body_statement', 'block_body') for c in kids)
         if name is not None and not has_body and _get_text(name, content_bytes) in _VERBS:
             disabled.add(_get_text(name, content_bytes))
     return frozenset(disabled)
@@ -656,8 +655,8 @@ def _disabled_verbs(body: Optional[Any], content_bytes: bytes) -> frozenset:
 
 def _placeholder(node: Any, content_bytes: bytes) -> str:
     text = ' '.join(_get_text(node, content_bytes).split())
-    for ch in _children(node) if _zero_arg(node, 'kind') == 'string' else []:
-        if _zero_arg(ch, 'kind') == 'interpolation':
+    for ch in _children(node) if node.type == 'string' else []:
+        if ch.type == 'interpolation':
             return _interpolated_placeholder(node, content_bytes)
     return '{' + text + '}' if len(text) <= _PLACEHOLDER_MAX else '{…}'
 
@@ -666,7 +665,7 @@ def _interpolated_placeholder(node: Any, content_bytes: bytes) -> str:
     """"#{root}/x" -> "{root}/x": literal runs kept, each unknown part braced."""
     parts = []
     for ch in _children(node):
-        kind = _zero_arg(ch, 'kind')
+        kind = ch.type
         if kind in ('string_content', 'escape_sequence'):
             parts.append(_get_text(ch, content_bytes))
         elif kind == 'interpolation':

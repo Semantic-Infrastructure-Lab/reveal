@@ -28,7 +28,7 @@ import unittest
 import tree_sitter_language_pack as ts
 
 import pytest
-from reveal.core.treesitter_compat import _zero_arg, ts_parse, tree_root
+from reveal.core.treesitter_compat import ts_parse, tree_root
 
 # BACK-1149: component-layer test -- single adapter/module in isolation, no subprocess/CLI/MCP
 pytestmark = pytest.mark.component
@@ -47,7 +47,7 @@ def _parse_python(code: str):
     root = tree_root(tree)
 
     def get_text(node):
-        return content_bytes[_zero_arg(node, 'start_byte') : _zero_arg(node, 'end_byte')].decode(
+        return content_bytes[node.start_byte : node.end_byte].decode(
             'utf-8'
         )
 
@@ -56,14 +56,14 @@ def _parse_python(code: str):
 
 def _find_func(root, get_text, name: str):
     """Find a function_definition node by name."""
-    stack = [root.child(i) for i in range(_zero_arg(root, 'child_count'))]
+    stack = [root.child(i) for i in range(root.child_count)]
     while stack:
         node = stack.pop()
-        if _zero_arg(node, 'kind') == 'function_definition':
-            for child in [node.child(i) for i in range(_zero_arg(node, 'child_count'))]:
-                if _zero_arg(child, 'kind') == 'identifier' and get_text(child) == name:
+        if node.type == 'function_definition':
+            for child in [node.child(i) for i in range(node.child_count)]:
+                if child.type == 'identifier' and get_text(child) == name:
                     return node
-        stack.extend(reversed([node.child(i) for i in range(_zero_arg(node, 'child_count'))]))
+        stack.extend(reversed([node.child(i) for i in range(node.child_count)]))
     return None
 
 
@@ -80,7 +80,7 @@ def _parse_php(code: str):
     root = tree_root(tree)
 
     def get_text(node):
-        return content_bytes[_zero_arg(node, 'start_byte') : _zero_arg(node, 'end_byte')].decode(
+        return content_bytes[node.start_byte : node.end_byte].decode(
             'utf-8'
         )
 
@@ -96,7 +96,7 @@ def _parse_scala(code: str):
     root = tree_root(tree)
 
     def get_text(node):
-        return content_bytes[_zero_arg(node, 'start_byte') : _zero_arg(node, 'end_byte')].decode(
+        return content_bytes[node.start_byte : node.end_byte].decode(
             'utf-8'
         )
 
@@ -112,7 +112,7 @@ def _parse_swift(code: str):
     root = tree_root(tree)
 
     def get_text(node):
-        return content_bytes[_zero_arg(node, 'start_byte') : _zero_arg(node, 'end_byte')].decode(
+        return content_bytes[node.start_byte : node.end_byte].decode(
             'utf-8'
         )
 
@@ -128,7 +128,7 @@ def _parse_gdscript(code: str):
     root = tree_root(tree)
 
     def get_text(node):
-        return content_bytes[_zero_arg(node, 'start_byte') : _zero_arg(node, 'end_byte')].decode(
+        return content_bytes[node.start_byte : node.end_byte].decode(
             'utf-8'
         )
 
@@ -534,7 +534,7 @@ class TestBack650OverloadDisambiguation(unittest.TestCase):
             # Regression: pre-fix, this returned the abstract (bodyless)
             # declaration at line 3, a 1-line no-op range that hides the
             # override's entire body including the LogError call.
-            self.assertGreater(_zero_arg(node, 'end_position').row, 4)
+            self.assertGreater(node.end_point.row, 4)
 
     def test_expression_bodied_and_block_bodied_overload_resolves_to_block(self):
         import pathlib
@@ -566,7 +566,7 @@ class TestBack650OverloadDisambiguation(unittest.TestCase):
             # Regression: pre-fix, this returned the expression-bodied
             # wrapper at line 3-4, silently hiding the Thread.Sleep effect
             # in the real block-bodied overload below it.
-            self.assertGreater(_zero_arg(node, 'end_position').row, 5)
+            self.assertGreater(node.end_point.row, 5)
 
     def test_true_overload_with_no_disambiguating_signal_falls_back_to_first(self):
         # Both candidates are equally block-bodied (real overloads, no
@@ -596,7 +596,7 @@ class TestBack650OverloadDisambiguation(unittest.TestCase):
             node = _find_element_node(analyzer, 'Write')
             self.assertIsNotNone(node)
             self.assertEqual(
-                _zero_arg(node, 'start_position').row, 2
+                node.start_point.row, 2
             )  # first Write(string s), line 3
 
     def test_pick_best_candidate_single_candidate_returned_directly(self):
@@ -635,7 +635,7 @@ class TestBack650OverloadDisambiguation(unittest.TestCase):
             # Regression: pre-fix, this returned the abstract signature at
             # line 2 (a 1-line node with no sibling body), not the real
             # implementation at line 7-9.
-            self.assertEqual(_zero_arg(node, 'start_position').row, 6)  # 0-indexed: line 7
+            self.assertEqual(node.start_point.row, 6)  # 0-indexed: line 7
 
     def test_dart_abstract_and_override_same_name_bare_extraction_resolves_to_override(self):
         # BACK-771: the bare `reveal file.dart name` extraction path
@@ -698,7 +698,7 @@ class TestBack547RustMacroInvocation(unittest.TestCase):
 
         def get_text(node):
             return content_bytes[
-                _zero_arg(node, 'start_byte') : _zero_arg(node, 'end_byte')
+                node.start_byte : node.end_byte
             ].decode('utf-8')
         return root, get_text
 
@@ -1327,7 +1327,7 @@ class TestBack741RustTurbofishAndParenCalleeInNavCalls(unittest.TestCase):
 
         def get_text(node):
             return content_bytes[
-                _zero_arg(node, 'start_byte') : _zero_arg(node, 'end_byte')
+                node.start_byte : node.end_byte
             ].decode('utf-8')
         return root, get_text
 

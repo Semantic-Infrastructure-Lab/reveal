@@ -15,7 +15,6 @@ from .registry import (
 )
 from .core import node_children as _children
 from .core import tree_root
-from .core.treesitter_compat import _zero_arg
 from .capabilities import (
     CONFORMANCE_SMOKE_TESTED, CONFORMANCE_STRUCTURE_ONLY, CONFORMANCE_TIER1_VERIFIED,
     CONFORMANCE_UNTESTED, get_capability,
@@ -239,7 +238,7 @@ def _format_ast_node(node, depth: int = 0, max_depth: Optional[int] = None, pref
 
     # Node type and text
     indent = "  " * depth
-    node_type = _zero_arg(node, 'kind')
+    node_type = node.type
 
     # BACK-1129: tree-sitter's error-recovery inserts MISSING tokens as
     # ordinary-looking zero-width leaves -- with no marker, a MISSING ')'
@@ -248,12 +247,12 @@ def _format_ast_node(node, depth: int = 0, max_depth: Optional[int] = None, pref
     # to miss in a large tree (ERROR already renders literally as the text
     # "ERROR" via its node kind, but with no highlighting it's easy to scroll
     # past on anything but a tiny file).
-    is_missing = bool(_zero_arg(node, 'is_missing'))
+    is_missing = bool(node.is_missing)
     marker = " ⚠ MISSING" if is_missing else (" ⚠ ERROR" if node_type == 'ERROR' else "")
 
     # Show text for leaf nodes
-    if _zero_arg(node, 'child_count') == 0:
-        text = src_bytes[_zero_arg(node, 'start_byte'):_zero_arg(node, 'end_byte')].decode('utf-8', errors='ignore') if src_bytes else ""
+    if node.child_count == 0:
+        text = src_bytes[node.start_byte:node.end_byte].decode('utf-8', errors='ignore') if src_bytes else ""
         if len(text) > 50:
             text = text[:47] + "..."
         lines.append(f"{indent}{node_type}: \"{text}\"{marker}")

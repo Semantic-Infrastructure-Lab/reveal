@@ -10,8 +10,7 @@ import heapq
 import logging
 from typing import Any, Dict, List, Optional, Tuple
 
-from ..core import _zero_arg, get_tree, iter_tree, tree_root
-from ..core.treesitter_compat import zero_arg_getter
+from ..core import get_tree, iter_tree, tree_root
 from ..core.treesitter_parse import _ThreadLocalMemo
 from ..utils.invocation_log import json_answer_running
 from ..utils.pyparse import parse_python
@@ -92,10 +91,9 @@ def _build_kind_buckets(root: Any) -> Dict[str, Tuple[List[Any], List[int]]]:
     walking the whole tree to find its own few kinds (BACK-1880). Callers must not mutate
     the lists.
     """
-    kind_of = zero_arg_getter(type(root), 'kind')
     buckets: Dict[str, Tuple[List[Any], List[int]]] = {}
     for ordinal, node in enumerate(iter_tree(root)):
-        kind = kind_of(node)
+        kind = node.type
         entry = buckets.get(kind)
         if entry is None:
             buckets[kind] = entry = ([], [])
@@ -271,6 +269,6 @@ class TreeSitterParsingMixin:
 
     def _ts_node_text(self, node, content_bytes: bytes) -> str:
         """Return the source text spanned by a tree-sitter node."""
-        start = _zero_arg(node, 'start_byte')
-        end = _zero_arg(node, 'end_byte')
+        start = node.start_byte
+        end = node.end_byte
         return content_bytes[start:end].decode('utf-8', errors='replace')

@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import AbstractSet, Any, Callable, Optional
 
 from .. import node_children as _children
-from ..treesitter_compat import _zero_arg
 from .generic import CHAIN_FULL
 
 
@@ -24,16 +23,16 @@ def member_call(
     method_name: Optional[str] = None
     seen_arrow = False
     for child in _children(node):
-        if _zero_arg(child, 'kind') in ('->', '?->'):
+        if child.type in ('->', '?->'):
             seen_arrow = True
             continue
-        if _zero_arg(child, 'kind') == 'arguments':
+        if child.type == 'arguments':
             break
         if not seen_arrow:
             if receiver_text is None:
                 receiver_text = get_text(child).strip()
         else:
-            if _zero_arg(child, 'kind') == 'name':
+            if child.type == 'name':
                 method_name = get_text(child).strip()
                 break
     if receiver_text and method_name:
@@ -83,14 +82,14 @@ def object_creation(
     `Dictionary<K, V>`) so they match plain `new Foo()`.
     """
     for child in _children(node):
-        kind = _zero_arg(child, 'kind')
+        kind = child.type
         if kind in ('name', 'qualified_name', 'scoped_type_identifier', 'identifier', 'type_identifier'):
             class_name = get_text(child).strip()
             if class_name:
                 return f"new {class_name}"
         if kind in ('generic_name', 'generic_type'):
             base = next((c for c in _children(child)
-                         if _zero_arg(c, 'kind') in ('identifier', 'type_identifier', 'scoped_type_identifier')), None)
+                         if c.type in ('identifier', 'type_identifier', 'scoped_type_identifier')), None)
             if base is not None:
                 class_name = get_text(base).strip()
                 if class_name:

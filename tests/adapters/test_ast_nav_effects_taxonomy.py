@@ -30,7 +30,7 @@ import unittest
 from reveal.core import treesitter_parse as ts
 
 import pytest
-from reveal.core.treesitter_compat import _zero_arg, ts_parse, tree_root
+from reveal.core.treesitter_compat import ts_parse, tree_root
 
 # BACK-1149: component-layer test -- single adapter/module in isolation, no subprocess/CLI/MCP
 pytestmark = pytest.mark.component
@@ -49,7 +49,7 @@ def _parse_php(code: str):
     root = tree_root(tree)
 
     def get_text(node):
-        return content_bytes[_zero_arg(node, 'start_byte') : _zero_arg(node, 'end_byte')].decode(
+        return content_bytes[node.start_byte : node.end_byte].decode(
             'utf-8'
         )
 
@@ -564,8 +564,8 @@ class TestCollectEffectsCSharpBack401(unittest.TestCase):
         lines = code.split('\n')
 
         def get_text(node):
-            sr, sc = _zero_arg(node, 'start_position').row, _zero_arg(node, 'start_position').column
-            er, ec = _zero_arg(node, 'end_position').row, _zero_arg(node, 'end_position').column
+            sr, sc = node.start_point.row, node.start_point.column
+            er, ec = node.end_point.row, node.end_point.column
             if sr == er:
                 return lines[sr][sc:ec]
             parts = [lines[sr][sc:]]
@@ -596,16 +596,16 @@ class TestJavaEffectsBack416(unittest.TestCase):
         root = tree_root(ts_parse(parser, code))
 
         def get_text(node):
-            return cb[_zero_arg(node, 'start_byte'):_zero_arg(node, 'end_byte')].decode('utf-8')
+            return cb[node.start_byte:node.end_byte].decode('utf-8')
 
         stack = [root]
         func = None
         while stack:
             n = stack.pop()
-            if _zero_arg(n, 'kind') == 'method_declaration' and fname in get_text(n):
+            if n.type == 'method_declaration' and fname in get_text(n):
                 func = n
                 break
-            stack.extend(n.child(i) for i in range(_zero_arg(n, 'child_count')))
+            stack.extend(n.child(i) for i in range(n.child_count))
         return collect_effects(func, 1, 999, get_text)
 
     CODE = (
@@ -639,15 +639,15 @@ class TestJavaEffectsBack416(unittest.TestCase):
         parser = get_parser('java')
         cb = self.CODE.encode()
         root = tree_root(ts_parse(parser, self.CODE))
-        gt = lambda n: cb[_zero_arg(n, 'start_byte'):_zero_arg(n, 'end_byte')].decode()
+        gt = lambda n: cb[n.start_byte:n.end_byte].decode()
         stack = [root]
         func = None
         while stack:
             n = stack.pop()
-            if _zero_arg(n, 'kind') == 'method_declaration':
+            if n.type == 'method_declaration':
                 func = n
                 break
-            stack.extend(n.child(i) for i in range(_zero_arg(n, 'child_count')))
+            stack.extend(n.child(i) for i in range(n.child_count))
         callees = [c['callee'] for c in range_calls(func, 1, 999, gt)]
         self.assertIn('Files.createDirectories', callees)
         self.assertIn('path.resolveIndex', callees)
@@ -1081,7 +1081,7 @@ class TestTypeScriptEffectsBack547(unittest.TestCase):
 
         def get_text(node):
             return content_bytes[
-                _zero_arg(node, 'start_byte') : _zero_arg(node, 'end_byte')
+                node.start_byte : node.end_byte
             ].decode('utf-8')
 
         effects = collect_effects(root, 1, 999, get_text, language='typescript')
@@ -1113,7 +1113,7 @@ class TestTypeScriptEffectsBack547(unittest.TestCase):
 
         def get_text(node):
             return content_bytes[
-                _zero_arg(node, 'start_byte') : _zero_arg(node, 'end_byte')
+                node.start_byte : node.end_byte
             ].decode('utf-8')
 
         effects = collect_effects(root, 1, 999, get_text, language='python')
@@ -1147,7 +1147,7 @@ class TestTypeScriptEffectsBack547(unittest.TestCase):
 
         def get_text(node):
             return content_bytes[
-                _zero_arg(node, 'start_byte') : _zero_arg(node, 'end_byte')
+                node.start_byte : node.end_byte
             ].decode('utf-8')
 
         effects = collect_effects(root, 1, 999, get_text, language='ruby')
@@ -1177,7 +1177,7 @@ class TestTypeScriptEffectsBack547(unittest.TestCase):
 
         def get_text(node):
             return content_bytes[
-                _zero_arg(node, 'start_byte') : _zero_arg(node, 'end_byte')
+                node.start_byte : node.end_byte
             ].decode('utf-8')
 
         effects = collect_effects(root, 1, 999, get_text, language='typescript')
@@ -1200,7 +1200,7 @@ class TestTypeScriptEffectsBack547(unittest.TestCase):
 
         def get_text(node):
             return content_bytes[
-                _zero_arg(node, 'start_byte') : _zero_arg(node, 'end_byte')
+                node.start_byte : node.end_byte
             ].decode('utf-8')
 
         effects = collect_effects(root, 1, 999, get_text, language='typescript')
@@ -1269,7 +1269,7 @@ class TestBack1468NodeFsVerbFilter(unittest.TestCase):
 
         def get_text(node):
             return content_bytes[
-                _zero_arg(node, 'start_byte') : _zero_arg(node, 'end_byte')
+                node.start_byte : node.end_byte
             ].decode('utf-8')
 
         effects = collect_effects(root, 1, 999, get_text, language='typescript')
@@ -1706,7 +1706,7 @@ class TestBack547RubyDbAndFileTaxonomy(unittest.TestCase):
 
         def get_text(node):
             return content_bytes[
-                _zero_arg(node, 'start_byte') : _zero_arg(node, 'end_byte')
+                node.start_byte : node.end_byte
             ].decode('utf-8')
 
         effects = collect_effects(root, 1, 999, get_text, language='ruby')
@@ -1917,7 +1917,7 @@ class TestBack727KotlinSixCategoryWidening(unittest.TestCase):
 
         def get_text(node):
             return content_bytes[
-                _zero_arg(node, 'start_byte') : _zero_arg(node, 'end_byte')
+                node.start_byte : node.end_byte
             ].decode('utf-8')
 
         effects = collect_effects(root, 1, 999, get_text, language='kotlin')

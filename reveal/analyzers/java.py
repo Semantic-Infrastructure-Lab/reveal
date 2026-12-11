@@ -3,7 +3,6 @@
 from typing import List, Optional
 
 from ..core import node_children as _children
-from ..core.treesitter_compat import _zero_arg
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 
@@ -36,7 +35,7 @@ class JavaAnalyzer(TreeSitterAnalyzer):
     # handled generically and cached in TreeSitterAnalyzer._get_or_build_structure().
 
     def _extract_class_bases(self, node) -> List[str]:
-        node_type = _zero_arg(node, 'kind')
+        node_type = node.type
         if node_type in ('class_declaration', 'record_declaration'):
             # BACK-810/811: 'record_declaration' (Java 16+ records) shares
             # 'class_declaration''s 'superclass'/'super_interfaces' child
@@ -61,12 +60,12 @@ class JavaAnalyzer(TreeSitterAnalyzer):
         # class Dog extends Animal implements Derived, Other { ... }
         bases: List[str] = []
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'superclass':
+            if child.type == 'superclass':
                 for c in _children(child):
                     name = self._java_simple_type_name(c)
                     if name:
                         bases.append(name)
-            elif _zero_arg(child, 'kind') == 'super_interfaces':
+            elif child.type == 'super_interfaces':
                 bases.extend(self._extract_java_type_list(child))
         return bases
 
@@ -78,10 +77,10 @@ class JavaAnalyzer(TreeSitterAnalyzer):
         """
         decorators: List[str] = []
         for child in _children(node):
-            if _zero_arg(child, 'kind') != 'modifiers':
+            if child.type != 'modifiers':
                 continue
             for modifier in _children(child):
-                if _zero_arg(modifier, 'kind') in ('marker_annotation', 'annotation'):
+                if modifier.type in ('marker_annotation', 'annotation'):
                     decorators.append(self._get_node_text(modifier))
         return decorators
 
@@ -107,13 +106,13 @@ class JavaAnalyzer(TreeSitterAnalyzer):
         for the large majority of `contracts` implementer false negatives
         measured against samples/java (Elasticsearch).
         """
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         if kind == 'type_identifier':
             text = self._get_node_text(node).strip()
             return text or None
         if kind == 'generic_type':
             for c in _children(node):
-                if _zero_arg(c, 'kind') in ('type_identifier', 'scoped_type_identifier'):
+                if c.type in ('type_identifier', 'scoped_type_identifier'):
                     return self._java_simple_type_name(c)
             return None
         if kind == 'scoped_type_identifier':
@@ -123,7 +122,7 @@ class JavaAnalyzer(TreeSitterAnalyzer):
             # the base's own simple name is always the RIGHTMOST type_identifier child.
             last_name = None
             for c in _children(node):
-                if _zero_arg(c, 'kind') == 'type_identifier':
+                if c.type == 'type_identifier':
                     last_name = self._get_node_text(c).strip()
             return last_name or None
         return None
@@ -131,7 +130,7 @@ class JavaAnalyzer(TreeSitterAnalyzer):
     def _extract_java_interface_bases(self, node) -> List[str]:
         # interface Derived extends Base, Other { ... }
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'extends_interfaces':
+            if child.type == 'extends_interfaces':
                 return self._extract_java_type_list(child)
         return []
 
@@ -139,10 +138,10 @@ class JavaAnalyzer(TreeSitterAnalyzer):
         # public abstract class Shape { ... } — 'abstract' is a token child of
         # a single grouped 'modifiers' node, not a distinct node kind.
         for child in _children(node):
-            if _zero_arg(child, 'kind') != 'modifiers':
+            if child.type != 'modifiers':
                 continue
             for sub in _children(child):
-                if _zero_arg(sub, 'kind') == 'abstract':
+                if sub.type == 'abstract':
                     return True
         return False
 
@@ -156,7 +155,7 @@ class JavaAnalyzer(TreeSitterAnalyzer):
         # `_java_simple_type_name`.
         names: List[str] = []
         for child in _children(wrapper_node):
-            if _zero_arg(child, 'kind') != 'type_list':
+            if child.type != 'type_list':
                 continue
             for item in _children(child):
                 name = self._java_simple_type_name(item)

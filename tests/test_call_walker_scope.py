@@ -25,7 +25,7 @@ import tree_sitter_language_pack as ts
 from reveal.core import node_children
 from reveal.core.nav_calls import range_calls
 from reveal.core.node_taxonomy import FUNCTION_TYPES
-from reveal.core.treesitter_compat import _zero_arg, ts_parse, tree_root
+from reveal.core.treesitter_compat import ts_parse, tree_root
 from reveal.registry import get_analyzer
 
 # BACK-1149: guards an internal invariant/output-contract (registry, schema, or cross-module consistency)
@@ -36,10 +36,10 @@ def _outer_function(root):
     stack = [root]
     while stack:
         node = stack.pop()
-        if _zero_arg(node, 'kind') in FUNCTION_TYPES:
+        if node.type in FUNCTION_TYPES:
             # Dart's function node is only the signature; the body is a sibling.
-            if _zero_arg(node, 'kind') == 'function_signature':
-                return _zero_arg(node, 'parent')
+            if node.type == 'function_signature':
+                return node.parent
             return node
         stack.extend(reversed(node_children(node)))
     raise AssertionError('no function node found')
@@ -57,7 +57,7 @@ def _walk(tmp_path, suffix, language, src, from_line=1, to_line=999):
     func_node = _outer_function(root)
 
     def get_text(node):
-        return content[_zero_arg(node, 'start_byte'):_zero_arg(node, 'end_byte')].decode('utf-8')
+        return content[node.start_byte:node.end_byte].decode('utf-8')
 
     nav = [(c['line'], c['callee'], c['first_arg']) for c in range_calls(
         func_node, from_line, to_line, get_text,

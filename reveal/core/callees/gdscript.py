@@ -10,19 +10,18 @@ from __future__ import annotations
 from typing import Any, Callable, List, Optional
 
 from .. import node_children as _children
-from ..treesitter_compat import _zero_arg
 from .sites import CallSite
 
 
 def _member_name(call_node: Any, get_text: Callable[[Any], str]) -> str:
-    name_node = next((c for c in _children(call_node) if _zero_arg(c, 'kind') == 'identifier'), None)
+    name_node = next((c for c in _children(call_node) if c.type == 'identifier'), None)
     return get_text(name_node).strip() if name_node else ''
 
 
 def _receiver_text(attribute: Any, call_node: Any, get_text: Callable[[Any], str]) -> str:
     """Source text from the start of the `attribute` up to the `.` before this call."""
     source = get_text(attribute).encode('utf-8')
-    prefix = source[:_zero_arg(call_node, 'start_byte') - _zero_arg(attribute, 'start_byte')]
+    prefix = source[:call_node.start_byte - attribute.start_byte]
     text = prefix.decode('utf-8', 'replace').rstrip()
     return text[:-1].rstrip() if text.endswith('.') else text
 
@@ -34,10 +33,10 @@ def attribute_sites(attribute: Any, get_text: Callable[[Any], str]) -> List[Call
     if not children:
         return sites
     dotted: List[str] = []
-    if _zero_arg(children[0], 'kind') == 'identifier':
+    if children[0].type == 'identifier':
         dotted = [get_text(children[0])]
     for child in children[1:]:
-        kind = _zero_arg(child, 'kind')
+        kind = child.type
         if kind == 'identifier':
             member = get_text(child).strip()
             if member:
@@ -57,9 +56,9 @@ def attribute_sites(attribute: Any, get_text: Callable[[Any], str]) -> List[Call
 
 def site_for(call_node: Any, get_text: Callable[[Any], str]) -> Optional[CallSite]:
     """The `CallSite` for one `attribute_call` node, or None if it is not inside an `attribute`."""
-    parent = _zero_arg(call_node, 'parent')
-    if parent is None or _zero_arg(parent, 'kind') != 'attribute':
+    parent = call_node.parent
+    if parent is None or parent.type != 'attribute':
         return None
-    start = _zero_arg(call_node, 'start_byte')
+    start = call_node.start_byte
     return next((s for s in attribute_sites(parent, get_text)
-                 if _zero_arg(s.node, 'start_byte') == start), None)
+                 if s.node.start_byte == start), None)

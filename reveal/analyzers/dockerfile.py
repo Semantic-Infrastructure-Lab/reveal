@@ -14,7 +14,6 @@ from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 from ..core import node_children as _children
 from ..core import tree_root
-from ..core.treesitter_compat import _zero_arg
 from ..utils.results import ResultBuilder
 from reveal.reveal_types import CONTRACT_VERSION
 
@@ -53,13 +52,13 @@ class DockerfileAnalyzer(TreeSitterAnalyzer):
 
         # Extract all instructions
         for node in _children(tree_root(self.tree)):
-            if _zero_arg(node, 'kind') in instruction_map:
-                key = instruction_map[_zero_arg(node, 'kind')]
+            if node.type in instruction_map:
+                key = instruction_map[node.type]
                 if key not in structure:
                     structure[key] = []
 
                 # Extract instruction content
-                line_num = _zero_arg(node, 'start_position').row + 1
+                line_num = node.start_point.row + 1
                 content = self._get_instruction_content(node)
 
                 if key == 'from':
@@ -96,7 +95,7 @@ class DockerfileAnalyzer(TreeSitterAnalyzer):
         # Get all text except the directive keyword itself
         parts = []
         for child in _children(node):
-            if _zero_arg(child, 'kind') not in ['FROM', 'RUN', 'COPY', 'ADD', 'ENV', 'EXPOSE',
+            if child.type not in ['FROM', 'RUN', 'COPY', 'ADD', 'ENV', 'EXPOSE',
                                   'WORKDIR', 'ENTRYPOINT', 'CMD', 'LABEL', 'ARG']:
                 # Get text content, handling line continuations
                 text = self._get_node_text(child)

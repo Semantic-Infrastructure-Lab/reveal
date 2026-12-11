@@ -14,7 +14,6 @@ from .node_taxonomy import (
     exit_label, is_rust_try_operator, zig_catch_parts, MEMBER_CONTAINER_NODES,
 )
 from ...core import node_children as _children, node_prev_sibling as _prev_sibling
-from ...core.treesitter_compat import _zero_arg
 from reveal.utils.lines import split_lines
 from reveal.reveal_types import WarningEntry
 
@@ -41,13 +40,13 @@ _RUBY_STATEMENT_PARENTS: frozenset = frozenset({
 def bare_exit_name(node: Any, get_text: Callable) -> Optional[str]:
     """`die` / `exit` / `raise` / ... when node is one written as a bare
     statement (PHP `die;`, Ruby `raise`), else None."""
-    kind = _zero_arg(node, 'kind')
+    kind = node.type
     if kind not in ('name', 'identifier'):
         return None
-    parent = _zero_arg(node, 'parent')
+    parent = node.parent
     if parent is None:
         return None
-    parent_kind = _zero_arg(parent, 'kind')
+    parent_kind = parent.type
     in_statement = (parent_kind == 'expression_statement' if kind == 'name'
                     else parent_kind in _RUBY_STATEMENT_PARENTS)
     if not in_statement:
@@ -98,16 +97,16 @@ def _find_rust_tail_expression(scope_node: Any) -> Optional[Any]:
     """
     body = None
     for child in _children(scope_node):
-        if _zero_arg(child, 'kind') == 'block':
+        if child.type == 'block':
             body = child
     if body is None:
         return None
     last = None
     for child in _children(body):
-        if _zero_arg(child, 'kind') in ('{', '}'):
+        if child.type in ('{', '}'):
             continue
         last = child
-    if last is not None and _zero_arg(last, 'kind') not in _RUST_BLOCK_STATEMENT_KINDS:
+    if last is not None and last.type not in _RUST_BLOCK_STATEMENT_KINDS:
         return last
     return None
 
@@ -134,13 +133,13 @@ _RUBY_NO_TAIL_KINDS: frozenset = frozenset({
 
 def _named_statements(node: Any) -> List[Any]:
     return [c for c in _children(node)
-            if _zero_arg(c, 'is_named') and _zero_arg(c, 'kind') != 'comment']
+            if c.is_named and c.type != 'comment']
 
 
 def _ruby_tail_values(node: Any, get_text: Callable,
                       call_node_types: Collection[str]) -> List[Any]:
     """Leaf nodes whose value a Ruby statement evaluates to, branch by branch."""
-    kind = _zero_arg(node, 'kind')
+    kind = node.type
     if kind in _RUBY_NO_TAIL_KINDS:
         return []
     if kind in _RUBY_MODIFIER_KINDS:
@@ -151,7 +150,7 @@ def _ruby_tail_values(node: Any, get_text: Callable,
         if kind in ('then', 'else'):
             parts = parts[-1:]
         else:
-            parts = [c for c in parts if _zero_arg(c, 'kind') in _RUBY_BRANCH_KINDS]
+            parts = [c for c in parts if c.type in _RUBY_BRANCH_KINDS]
         values: List[Any] = []
         for part in parts:
             values.extend(_ruby_tail_values(part, get_text, call_node_types))
@@ -166,15 +165,15 @@ def find_tail_expressions(scope_node: Any, get_text: Callable,
     """Implicit-return value nodes of a function whose language returns its
     last expression: Rust's `function_item` tail, Ruby's `method` /
     `singleton_method` last statement (one per if/case branch)."""
-    kind = _zero_arg(scope_node, 'kind')
+    kind = scope_node.type
     if kind == 'function_item':
         tail = _find_rust_tail_expression(scope_node)
         return [tail] if tail is not None else []
     if kind in _RUBY_METHOD_KINDS:
         for child in _children(scope_node):
-            if _zero_arg(child, 'kind') == 'body_statement':
+            if child.type == 'body_statement':
                 stmts = _named_statements(child)
-                if stmts and _zero_arg(stmts[-1], 'kind') not in ('rescue', 'ensure'):
+                if stmts and stmts[-1].type not in ('rescue', 'ensure'):
                     return _ruby_tail_values(stmts[-1], get_text, call_node_types)
     return []
 
@@ -184,7 +183,7 @@ def _tail_returns(scope_node: Any, from_line: int, to_line: int, get_text: Calla
     """RETURN items for the implicit returns of scope_node within a line range."""
     items = []
     for tail in find_tail_expressions(scope_node, get_text, call_node_types):
-        tail_line = _zero_arg(tail, 'start_position').row + 1
+        tail_line = tail.start_point.row + 1
         if from_line <= tail_line <= to_line:
             text = split_lines(get_text(tail))[0].strip()
             if len(text) > 80:
@@ -211,7 +210,7 @@ def _exit_at(node: Any, get_text: Callable,
     an exit call (`die(...)`, `raise X`, `ERR_FAIL_*`), or a bare exit name
     (PHP `die;`, Ruby `raise`). descend: whether the walk continues into it
     (a call's arguments can hold further calls)."""
-    ntype = _zero_arg(node, 'kind')
+    ntype = node.type
     label = exit_label(node, ntype)
     if label is not None:
         return label, _first_line(get_text(node)), False
@@ -261,14 +260,14 @@ _EXIT_CLASS_KINDS = frozenset({'class_declaration', 'class_definition', 'class_s
 
 
 def _exit_callable(node: Any, language: str) -> bool:
-    kind = _zero_arg(node, 'kind')
+    kind = node.type
     if language == 'zig':
         if kind == 'function_declaration':  # pack 1.25 grammar (BACK-2540); `extern fn` has no body
             return node.child_by_field_name('body') is not None
-        parts = {_zero_arg(c, 'kind') for c in _children(node)} if kind == 'Decl' else set()
+        parts = {c.type for c in _children(node)} if kind == 'Decl' else set()
         return {'FnProto', 'Block'} <= parts
     key = 'js' if language in _JS_EXIT_LANGUAGES else language
-    return _zero_arg(node, 'is_named') and kind in _EXIT_CALLABLE_KINDS.get(key, ())
+    return node.is_named and kind in _EXIT_CALLABLE_KINDS.get(key, ())
 
 
 def _field_is(node: Any, child: Any, name: str) -> bool:
@@ -277,26 +276,26 @@ def _field_is(node: Any, child: Any, name: str) -> bool:
 
 
 def _body_edge(node: Any, child: Any) -> bool:
-    return (_field_is(node, child, 'body') or _zero_arg(child, 'kind') in _EXIT_BODY_CHILDREN
-            or (_zero_arg(node, 'kind') == 'function_body' and _zero_arg(child, 'kind') == 'block'))
+    return (_field_is(node, child, 'body') or child.type in _EXIT_BODY_CHILDREN
+            or (node.type == 'function_body' and child.type == 'block'))
 
 
 def _parameter_edge(node: Any, child: Any) -> bool:
     return (_field_is(node, child, 'parameters') or _field_is(node, child, 'parameter')
-            or _zero_arg(child, 'kind') in _EXIT_PARAMETER_CHILDREN)
+            or child.type in _EXIT_PARAMETER_CHILDREN)
 
 
 def _js_deferred_field(node: Any, child: Any) -> bool:
-    if _zero_arg(node, 'kind') not in {'field_definition', 'public_field_definition', 'property_definition'}:
+    if node.type not in {'field_definition', 'public_field_definition', 'property_definition'}:
         return False
     return _field_is(node, child, 'value') and not any(
-        _zero_arg(c, 'kind') == 'static' for c in _children(node))
+        c.type == 'static' for c in _children(node))
 
 
 def _first_generator_clause(node: Any) -> bool:
     previous = _prev_sibling(node)
     while previous is not None:
-        if _zero_arg(previous, 'kind') == 'for_in_clause':
+        if previous.type == 'for_in_clause':
             return False
         previous = _prev_sibling(previous)
     return True
@@ -304,18 +303,18 @@ def _first_generator_clause(node: Any) -> bool:
 
 def _generator_deferred_edge(node: Any, child: Any) -> bool:
     """Only a generator's leftmost iterable operand is evaluated at formation."""
-    kind = _zero_arg(node, 'kind')
+    kind = node.type
     if kind == 'generator_expression':
-        return _zero_arg(child, 'kind') != 'for_in_clause' or not _first_generator_clause(child)
+        return child.type != 'for_in_clause' or not _first_generator_clause(child)
     if kind == 'for_in_clause':
-        parent = _zero_arg(node, 'parent')
-        if parent is not None and _zero_arg(parent, 'kind') == 'generator_expression':
+        parent = node.parent
+        if parent is not None and parent.type == 'generator_expression':
             return not (_first_generator_clause(node) and _field_is(node, child, 'right'))
     return False
 
 
 def _language_exit_uncertainty(language: str, node: Any, child: Any) -> Optional[str]:
-    kind = _zero_arg(child, 'kind')
+    kind = child.type
     if language == 'python' and _generator_deferred_edge(node, child):
         return 'Python generator region execution is deferred until iteration'
     if language == 'rust' and kind == 'async_block':
@@ -371,14 +370,14 @@ class ExitOwnership:
 
     def __post_init__(self) -> None:
         qualified = _exit_callable(self.scope_node, self.language)
-        if self.language == 'dart' and _zero_arg(self.scope_node, 'kind') == 'function_signature':
+        if self.language == 'dart' and self.scope_node.type == 'function_signature':
             qualified = False  # A resolved signature alone has no invocation body.
         self.mode = 'selected_callable' if qualified else 'source_scope'
         if self.mode == 'selected_callable':
             self.reason = 'verified_callable_syntax'
-        elif _zero_arg(self.scope_node, 'parent') is None:
+        elif self.scope_node.parent is None:
             self.reason = 'source_root_inventory'
-        elif _zero_arg(self.scope_node, 'kind') in MEMBER_CONTAINER_NODES:
+        elif self.scope_node.type in MEMBER_CONTAINER_NODES:
             self.reason = 'aggregate_scope_inventory'
         else:
             self.reason = 'unqualified_resolved_scope'
@@ -388,7 +387,7 @@ class ExitOwnership:
         self.unresolved_sites.clear()
 
     def selected(self, node: Any) -> bool:
-        return (_zero_arg(node, 'kind') == _zero_arg(self.scope_node, 'kind')
+        return (node.type == self.scope_node.type
                 and _same_span(node, self.scope_node))
 
     def allows(self, node: Any, child: Any) -> bool:
@@ -402,22 +401,22 @@ class ExitOwnership:
             return True
         if self.language == 'python':
             return not _body_edge(node, child)
-        if self.language == 'dart' and _zero_arg(node, 'kind') == 'function_body':
+        if self.language == 'dart' and node.type == 'function_body':
             return False
         return not (_body_edge(node, child) or _parameter_edge(node, child)
-                    or _zero_arg(child, 'kind') in _EXIT_DECLARATOR_CHILDREN)
+                    or child.type in _EXIT_DECLARATOR_CHILDREN)
 
     def _selected_edge(self, node: Any, child: Any) -> bool:
         if self.language == 'python':
             return _body_edge(node, child)
         if self.language in _JS_EXIT_LANGUAGES or self.language == 'ruby':
             return _body_edge(node, child) or _parameter_edge(node, child)
-        return _zero_arg(child, 'kind') not in {'lambda_capture_specifier', 'capture_list'}
+        return child.type not in {'lambda_capture_specifier', 'capture_list'}
 
     def context(self, node: Any, child: Any, inherited: Optional[Tuple[str, int, int]]) -> Optional[Tuple[str, int, int]]:
         if self.mode == 'source_scope':
             return None
-        kind = _zero_arg(child, 'kind')
+        kind = child.type
         cause = _language_exit_uncertainty(self.language, node, child)
         if cause is None and kind in _EXIT_CLASS_KINDS and self.language not in _EXIT_CLASS_EVALUATION_KNOWN:
             cause = 'Local aggregate initializer execution ownership is not qualified'
@@ -426,16 +425,16 @@ class ExitOwnership:
             cause = 'Invocation-associated header execution ownership is not qualified'
         if cause is None:
             return inherited
-        return cause, _zero_arg(child, 'start_position').row + 1, _zero_arg(child, 'end_position').row + 1
+        return cause, child.start_point.row + 1, child.end_point.row + 1
 
     def record(self, node: Any, kind: str, text: str, context: Optional[Tuple[str, int, int]]) -> None:
         if context is None:
             return
         cause, start, end = context
-        site: ExitOwnershipSite = {'line': _zero_arg(node, 'start_position').row + 1,
+        site: ExitOwnershipSite = {'line': node.start_point.row + 1,
                                    'kind': kind, 'text': text,
-                                   'start_byte': _zero_arg(node, 'start_byte'),
-                                   'end_byte': _zero_arg(node, 'end_byte'),
+                                   'start_byte': node.start_byte,
+                                   'end_byte': node.end_byte,
                                    'region_start': start, 'region_end': end, 'cause': cause}
         if site not in self.unresolved_sites:
             self.unresolved_sites.append(site)
@@ -465,7 +464,7 @@ class ExitOwnership:
                              'message': 'Callable ownership is not qualified for this resolved scope; '
                                         'the result is a source-scope inventory and can cross callable owners.'})
         if (self.mode == 'selected_callable' and self.language == 'dart'
-                and _zero_arg(self.scope_node, 'kind') == 'function_body'):
+                and self.scope_node.type == 'function_body'):
             warnings.append({'type': 'ownership_scope_limited',
                              'message': 'Dart navigation resolved a function body; signature and constructor '
                                         'initializer context is not available here. Use a source-region '
@@ -509,8 +508,8 @@ def collect_exits(
     stack = list(reversed(list(_exit_children(scope_node, ownership))))
     while stack:
         node, context = stack.pop()
-        line = _zero_arg(node, 'start_position').row + 1
-        if _zero_arg(node, 'end_position').row + 1 < from_line or line > to_line:
+        line = node.start_point.row + 1
+        if node.end_point.row + 1 < from_line or line > to_line:
             continue
 
         if from_line <= line <= to_line:
@@ -615,7 +614,7 @@ def collect_mutations(
     get_text: Callable,
 ) -> List[Dict[str, Any]]:
     """Identify variables written in a range that are read after it (potential returns)."""
-    full_to = _zero_arg(scope_node, 'end_position').row + 1
+    full_to = scope_node.end_point.row + 1
     all_events = all_var_flow(
         scope_node, from_line, to_line, get_text, full_to=full_to
     )
@@ -695,18 +694,18 @@ _GATE_NODE_TYPES: frozenset = GATE_NODES
 
 def _positional_if_parts(node: Any):
     """Dart's ordinary if header span and bodies, without guessing patterns."""
-    if (_zero_arg(node, 'kind') != 'if_statement' or
+    if (node.type != 'if_statement' or
             node.child_by_field_name('condition') is not None):
         return None
     children = [c for c in _children(node)
-                if _zero_arg(c, 'kind') not in ('comment', 'line_comment', 'block_comment')]
-    if [_zero_arg(c, 'kind') for c in children[:2]] != ['if', '(']:
+                if c.type not in ('comment', 'line_comment', 'block_comment')]
+    if [c.type for c in children[:2]] != ['if', '(']:
         return None
-    close = next((i for i, c in enumerate(children) if _zero_arg(c, 'kind') == ')'), None)
+    close = next((i for i, c in enumerate(children) if c.type == ')'), None)
     if close is None:
         return None
     condition, bodies = children[2:close], children[close + 1:]
-    if not condition or not all(_zero_arg(c, 'is_named') for c in condition):
+    if not condition or not all(c.is_named for c in condition):
         return None
     selected = _positional_if_bodies(node, bodies)
     if selected is None:
@@ -716,17 +715,17 @@ def _positional_if_parts(node: Any):
 
 def _positional_if_bodies(node: Any, bodies: List[Any]):
     """Verify the positional tail agrees with the existing branch fields."""
-    if len(bodies) not in (1, 3) or not _zero_arg(bodies[0], 'is_named'):
+    if len(bodies) not in (1, 3) or not bodies[0].is_named:
         return None
     alternative = None
     if len(bodies) == 3:
-        if _zero_arg(bodies[1], 'kind') != 'else' or not _zero_arg(bodies[2], 'is_named'):
+        if bodies[1].type != 'else' or not bodies[2].is_named:
             return None
         alternative = bodies[2]
     expected = [node.child_by_field_name(field) for field in ('consequence', 'alternative')]
-    expected_spans = [(_zero_arg(c, 'start_byte'), _zero_arg(c, 'end_byte'))
+    expected_spans = [(c.start_byte, c.end_byte)
                       for c in expected if c is not None]
-    body_spans = [(_zero_arg(c, 'start_byte'), _zero_arg(c, 'end_byte'))
+    body_spans = [(c.start_byte, c.end_byte)
                   for c in (bodies[0], alternative) if c is not None]
     if body_spans != expected_spans:
         return None
@@ -740,12 +739,12 @@ def _branch_parts(node: Any):
     if consequence is None:
         consequence = node.child_by_field_name('body')
     alternative = node.child_by_field_name('alternative')
-    if _zero_arg(node, 'kind') in ('IfStatement', 'IfExpr'):
+    if node.type in ('IfStatement', 'IfExpr'):
         children = _children(node)
-        prefix = next((c for c in children if _zero_arg(c, 'kind') == 'IfPrefix'), None)
+        prefix = next((c for c in children if c.type == 'IfPrefix'), None)
         if prefix is not None:
-            condition = next((c for c in _children(prefix) if _zero_arg(c, 'is_named')), None)
-            bodies = [c for c in children if _zero_arg(c, 'is_named') and not _same_span(c, prefix)]
+            condition = next((c for c in _children(prefix) if c.is_named), None)
+            bodies = [c for c in children if c.is_named and not _same_span(c, prefix)]
             consequence = bodies[0] if bodies else None
             alternative = bodies[1] if len(bodies) > 1 else None
     return condition, consequence, alternative
@@ -757,20 +756,20 @@ def _get_condition(node: Any, get_text: Callable) -> Optional[Dict[str, Any]]:
     positional = _positional_if_parts(node)
     if positional is not None:
         first, last, _, _ = positional
-        start = _zero_arg(first, 'start_byte') - _zero_arg(node, 'start_byte')
-        end = _zero_arg(last, 'end_byte') - _zero_arg(node, 'start_byte')
+        start = first.start_byte - node.start_byte
+        end = last.end_byte - node.start_byte
         text = get_text(node).encode('utf-8')[start:end].decode('utf-8').strip()
-        line = _zero_arg(first, 'start_position').row + 1
+        line = first.start_point.row + 1
         return {'line': line, 'text': text[:57] + '...' if len(text) > 60 else text}
     if cond is None:
         # An unrecognized Dart token header (for example if-case) must not
         # inherit the PHP parenthesized-expression fallback below.
-        if (_zero_arg(node, 'kind') == 'if_statement' and
-                any(_zero_arg(c, 'kind') == '(' for c in _children(node))):
+        if (node.type == 'if_statement' and
+                any(c.type == '(' for c in _children(node))):
             return None
         # PHP: condition is a parenthesized_expression positional child
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'parenthesized_expression':
+            if child.type == 'parenthesized_expression':
                 cond = child
                 break
     if cond is None:
@@ -781,19 +780,20 @@ def _get_condition(node: Any, get_text: Callable) -> Optional[Dict[str, Any]]:
     # Ruby `unless`/`until` (and their modifiers) invert the sense — the body
     # runs when the condition is FALSE, so a bare condition text reads
     # backwards. Prefix the keyword so the gate line is honest (BACK-500).
-    kind = _zero_arg(node, 'kind')
+    kind = node.type
     if kind in ('unless', 'unless_modifier', 'until', 'until_modifier'):
         text = f'{kind.split("_")[0]} {text}'
     if len(text) > 60:
         text = text[:57] + '...'
-    return {'line': _zero_arg(cond, 'start_position').row + 1, 'text': text}
+    return {'line': cond.start_point.row + 1, 'text': text}
 
 
 def _same_span(left: Any, right: Any) -> bool:
-    """Bindings at the language-pack floor compare nodes by identity."""
-    return right is not None and all(
-        _zero_arg(left, field) == _zero_arg(right, field)
-        for field in ('start_byte', 'end_byte')
+    """Compare nodes by byte span."""
+    return (
+        right is not None
+        and left.start_byte == right.start_byte
+        and left.end_byte == right.end_byte
     )
 
 
@@ -808,8 +808,8 @@ def _branch_gates(node: Any, gates: List[Dict[str, Any]], get_text: Callable):
     _, consequence, alternative = _branch_parts(node)
     remaining = gates + [dict(condition, text=f'not ({condition["text"]})')] if condition else gates
     for child in _children(node):
-        kind = _zero_arg(child, 'kind')
-        if _zero_arg(child, 'is_named') and (
+        kind = child.type
+        if child.is_named and (
                 kind in ELIF_NODES | ELSE_NODES or _same_span(child, alternative)):
             yield child, remaining
             # Flat sibling elif chains must carry every earlier failed test.
@@ -833,14 +833,14 @@ def _try_children(node: Any, gates: List[Dict[str, Any]]):
     """
     header = None
     for child in _children(node):
-        kind = _zero_arg(child, 'kind')
+        kind = child.type
         if kind == 'on' or (kind == 'catch_clause' and
                             child.child_by_field_name('body') is None):
             if header is None:
                 header = child
         context = gates
         if kind == 'block' and header is not None:
-            context = gates + [{'line': _zero_arg(header, 'start_position').row + 1,
+            context = gates + [{'line': header.start_point.row + 1,
                                 'text': 'on exception'}]
             header = None
         yield child, context
@@ -848,8 +848,8 @@ def _try_children(node: Any, gates: List[Dict[str, Any]]):
 
 def _gated_children(node: Any, gates: List[Dict[str, Any]], get_text: Callable):
     """Child contexts for branch selection, loops and exception handlers."""
-    kind = _zero_arg(node, 'kind')
-    if (kind in IF_NODES | ELIF_NODES and _zero_arg(node, 'is_named') and
+    kind = node.type
+    if (kind in IF_NODES | ELIF_NODES and node.is_named and
             _branch_parts(node)[1] is not None):
         yield from _branch_gates(node, gates, get_text)
         return
@@ -857,7 +857,7 @@ def _gated_children(node: Any, gates: List[Dict[str, Any]], get_text: Callable):
     catch = zig_catch_parts(node)
     if catch is not None:
         header, handler = catch
-        context = gates + [{'line': _zero_arg(header, 'start_position').row + 1,
+        context = gates + [{'line': header.start_point.row + 1,
                             'text': 'on exception'}]
         for child in _children(node):
             yield child, context if _same_span(child, handler) else gates
@@ -869,8 +869,8 @@ def _gated_children(node: Any, gates: List[Dict[str, Any]], get_text: Callable):
 
     context = gates
     handler = None
-    if kind in EXCEPT_NODES | CATCH_NODES and _zero_arg(node, 'is_named'):
-        context = gates + [{'line': _zero_arg(node, 'start_position').row + 1,
+    if kind in EXCEPT_NODES | CATCH_NODES and node.is_named:
+        context = gates + [{'line': node.start_point.row + 1,
                             'text': 'on exception'}]
         # Ruby's rescue modifier has a normal body and a handler expression.
         handler = node.child_by_field_name('handler')
@@ -910,8 +910,8 @@ def collect_gate_chains(
     results: List[Dict[str, Any]] = []
 
     def walk(node: Any, gates: List[Dict[str, Any]], context=None) -> None:
-        line = _zero_arg(node, 'start_position').row + 1
-        if _zero_arg(node, 'end_position').row + 1 < from_line or line > to_line:
+        line = node.start_point.row + 1
+        if node.end_point.row + 1 < from_line or line > to_line:
             return
 
         if from_line <= line <= to_line:

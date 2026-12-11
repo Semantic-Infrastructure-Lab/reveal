@@ -23,7 +23,10 @@ from .core import node_children as _children
 from .core import node_next_sibling as _next_sibling
 from .core import node_prev_sibling as _prev_sibling
 from .core import iter_tree as _iter_tree
-from .core.treesitter_compat import _zero_arg, first_error_position, tree_has_recovery_artifacts, zero_arg_getter
+from .core.treesitter_compat import (
+    first_error_position,
+    tree_has_recovery_artifacts,
+)
 from .core import tree_root
 from .core.node_taxonomy import (
     DEF_NODES as _DEF_NODES,
@@ -454,7 +457,7 @@ def is_definition(node) -> bool:
     """Whether `node` defines what it names. Only a BODY_DEFINED_NODES kind can fail: a
     C/C++ struct, union, enum or class without a body is a mention (`struct Batch *b`,
     `enum Color c`) or a forward declaration (BACK-1627)."""
-    return (_zero_arg(node, 'kind') not in _BODY_DEFINED_NODES
+    return (node.type not in _BODY_DEFINED_NODES
             or node.child_by_field_name('body') is not None)
 
 
@@ -465,10 +468,10 @@ def _last_row(node, content: bytes) -> int:
     next row: at column 0 (tree-sitter-rust's line comments), or after that row's
     indentation (the pre-1.25 Zig grammar's `doc_comment` inside a container). When only
     whitespace precedes the end on its row, that row is not the node's own."""
-    start_row = _zero_arg(node, 'start_position').row
-    end = _zero_arg(node, 'end_position')
+    start_row = node.start_point.row
+    end = node.end_point
     if end.row > start_row:
-        end_byte = _zero_arg(node, 'end_byte')
+        end_byte = node.end_byte
         if not content[end_byte - end.column:end_byte].strip():
             return int(end.row - 1)
     return int(end.row)
@@ -489,8 +492,8 @@ def _node_before(node):
         previous = _prev_sibling(node)
         if previous is not None:
             return previous
-        parent = _zero_arg(node, 'parent')
-        if parent is None or _zero_arg(parent, 'start_byte') != _zero_arg(node, 'start_byte'):
+        parent = node.parent
+        if parent is None or parent.start_byte != node.start_byte:
             return None
         node = parent
     return None
@@ -928,7 +931,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
             nodes = self._find_nodes_by_type(import_type)
             for node in nodes:
                 imports.append({
-                    'line': _zero_arg(node, 'start_position').row + 1,
+                    'line': node.start_point.row + 1,
                     'content': self._get_node_text(node).rstrip(),
                 })
 
@@ -936,9 +939,9 @@ class TreeSitterAnalyzer(FileAnalyzer):
         # (`import_or_export` -> `library_import` | `library_export`), so
         # a plain node-kind-set entry would also capture exports as imports.
         for node in self._find_nodes_by_type('import_or_export'):
-            if any(_zero_arg(child, 'kind') == 'library_import' for child in _children(node)):
+            if any(child.type == 'library_import' for child in _children(node)):
                 imports.append({
-                    'line': _zero_arg(node, 'start_position').row + 1,
+                    'line': node.start_point.row + 1,
                     'content': self._get_node_text(node).rstrip(),
                 })
 
@@ -1056,9 +1059,9 @@ class TreeSitterAnalyzer(FileAnalyzer):
 
             # Find function child and collect decorators
             for child in _children(decorated_node):
-                if _zero_arg(child, 'kind') in function_types:
+                if child.type in function_types:
                     func_node = child
-                elif _zero_arg(child, 'kind') == 'decorator':
+                elif child.type == 'decorator':
                     decorators.append(self._get_node_text(child))
 
             if func_node:
@@ -1072,7 +1075,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
                     )
                     functions.append(func_dict)
                     # Track by func_node line (not decorated_node line) for matching
-                    func_line = _zero_arg(func_node, 'start_position').row + 1
+                    func_line = func_node.start_point.row + 1
                     tracking_lines.add((func_line, name))
 
         return functions, tracking_lines
@@ -1084,13 +1087,13 @@ class TreeSitterAnalyzer(FileAnalyzer):
 
         nodes = [node for kind in function_types for node in self._find_nodes_by_type(kind)]
         # Line-only ordering cannot break ties between different definition kinds.
-        nodes.sort(key=lambda node: _zero_arg(node, 'start_byte'))
+        nodes.sort(key=lambda node: node.start_byte)
         for node in nodes:
             name = self._get_node_name(node)
             if not name:
                 continue
 
-            line_start = _zero_arg(node, 'start_position').row + 1
+            line_start = node.start_point.row + 1
             if (line_start, name) in processed_funcs:
                 continue  # Already processed as decorated
 
@@ -1114,9 +1117,9 @@ class TreeSitterAnalyzer(FileAnalyzer):
         """
         # Use decorated_node bounds if available (includes decorators)
         bounds_node = decorated_node if decorated_node else node
-        line_start = _zero_arg(bounds_node, 'start_position').row + 1
+        line_start = bounds_node.start_point.row + 1
         end_node = self._function_end_node(bounds_node)
-        line_end = _zero_arg(end_node, 'end_position').row + 1
+        line_end = end_node.end_point.row + 1
         if self._outline_only:  # BACK-1560: get_outline() locates, it doesn't measure
             located: StructureItem = {'line': line_start, 'line_end': line_end, 'name': name,
                                       'decorators': decorators}
@@ -1163,9 +1166,9 @@ class TreeSitterAnalyzer(FileAnalyzer):
         # BACK-1286: a `get x()` / `set x()` member is run by property access,
         # never a call expression, so calls://?uncalled must not read it as dead.
         accessor = next(
-            (k for k in (_zero_arg(c, 'kind') for c in _children(node)) if k in ('get', 'set')),
+            (k for k in (c.type for c in _children(node)) if k in ('get', 'set')),
             None,
-        ) if _zero_arg(node, 'kind') == 'method_definition' else None
+        ) if node.type == 'method_definition' else None
         if accessor:
             result['accessor'] = accessor
         # BACK-1291: a method of `impl Trait for T` is reached by trait dispatch,
@@ -1200,8 +1203,8 @@ class TreeSitterAnalyzer(FileAnalyzer):
         leaves its line counted as code; a comment/docstring on its own
         line(s) does not.
         """
-        sp = _zero_arg(node, 'start_position')
-        ep = _zero_arg(node, 'end_position')
+        sp = node.start_point
+        ep = node.end_point
         start_row, start_col = sp.row, sp.column
         end_row, end_col = ep.row, ep.column
 
@@ -1244,7 +1247,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
             found: List[Tuple[int, Any]] = []
             for kind, nodes in (self._node_cache or {}).items():
                 if 'comment' in kind:
-                    found.extend((_zero_arg(n, 'start_position').row, n) for n in nodes)
+                    found.extend((n.start_point.row, n) for n in nodes)
             found.sort(key=lambda pair: pair[0])
             self._line_index = (blank_rows, [row for row, _ in found], [n for _, n in found])
         return self._line_index
@@ -1318,9 +1321,9 @@ class TreeSitterAnalyzer(FileAnalyzer):
 
             # Find class child and collect decorators
             for child in _children(decorated_node):
-                if _zero_arg(child, 'kind') in class_types:
+                if child.type in class_types:
                     class_node = child
-                elif _zero_arg(child, 'kind') == 'decorator':
+                elif child.type == 'decorator':
                     decorators.append(self._get_node_text(child))
 
             if class_node:
@@ -1334,7 +1337,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
                     )
                     classes.append(class_dict)
                     # Track by class_node line (not decorated_node line) for matching
-                    class_line = _zero_arg(class_node, 'start_position').row + 1
+                    class_line = class_node.start_point.row + 1
                     tracking_lines.add((class_line, name))
 
         return classes, tracking_lines
@@ -1348,11 +1351,11 @@ class TreeSitterAnalyzer(FileAnalyzer):
 
         Falls back to 'anonymous@L{line}' when no base class is present.
         """
-        line = _zero_arg(node, 'start_position').row + 1
+        line = node.start_point.row + 1
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'base_clause':
+            if child.type == 'base_clause':
                 for base_child in _children(child):
-                    if _zero_arg(base_child, 'kind') == 'name':
+                    if base_child.type == 'name':
                         base_name = self._get_node_text(base_child)
                         return f'anonymous({base_name})@L{line}'
         return f'anonymous@L{line}'
@@ -1369,12 +1372,12 @@ class TreeSitterAnalyzer(FileAnalyzer):
                 if not name:
                     # PHP anonymous classes have no identifier child — generate a
                     # synthetic name from the extends clause and line number.
-                    if _zero_arg(node, 'kind') == 'anonymous_class':
+                    if node.type == 'anonymous_class':
                         name = self._get_anonymous_class_name(node)
                     else:
                         continue
 
-                line_start = _zero_arg(node, 'start_position').row + 1
+                line_start = node.start_point.row + 1
                 if (line_start, name) in processed_classes:
                     continue  # Already processed as decorated
 
@@ -1420,7 +1423,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
         # analyzers/scala.py's _extract_class_bases — kept here rather than
         # behind the JS-only mixin since scala.py calls it directly.
         for gchild in _children(generic_type):
-            if _zero_arg(gchild, 'kind') == 'type_identifier':
+            if gchild.type == 'type_identifier':
                 return self._get_node_text(gchild).strip() or None
         return None
 
@@ -1438,8 +1441,8 @@ class TreeSitterAnalyzer(FileAnalyzer):
             name = self._get_node_name(node)
             if not name:
                 continue
-            line_start = _zero_arg(node, 'start_position').row + 1
-            line_end = _zero_arg(node, 'end_position').row + 1
+            line_start = node.start_point.row + 1
+            line_end = node.end_point.row + 1
             entry: StructureItem = {
                 'line': line_start,
                 'line_end': line_end,
@@ -1463,8 +1466,8 @@ class TreeSitterAnalyzer(FileAnalyzer):
         """
         # Use decorated_node bounds if available (includes decorators)
         bounds_node = decorated_node if decorated_node else node
-        line_start = _zero_arg(bounds_node, 'start_position').row + 1
-        line_end = _zero_arg(bounds_node, 'end_position').row + 1
+        line_start = bounds_node.start_point.row + 1
+        line_end = bounds_node.end_point.row + 1
 
         result: StructureItem = {
             'line': line_start,
@@ -1477,7 +1480,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
         # consumers (e.g. contracts command) can distinguish from concrete classes.
         # Other languages (Java, C#) share 'class_declaration' for both and mark
         # abstractness via a modifier keyword instead — see _is_abstract_class_node.
-        if _zero_arg(node, 'kind') == 'abstract_class_declaration' or self._is_abstract_class_node(node):
+        if node.type == 'abstract_class_declaration' or self._is_abstract_class_node(node):
             result['is_abstract'] = True
         return self._with_owner(result, node)
 
@@ -1499,8 +1502,8 @@ class TreeSitterAnalyzer(FileAnalyzer):
             for node in nodes:
                 name = self._get_node_name(node)
                 if name:
-                    line_start = _zero_arg(node, 'start_position').row + 1
-                    line_end = _zero_arg(node, 'end_position').row + 1
+                    line_start = node.start_point.row + 1
+                    line_end = node.end_point.row + 1
                     struct: StructureItem = {
                         'line': line_start,
                         'line_end': line_end,
@@ -1575,9 +1578,8 @@ class TreeSitterAnalyzer(FileAnalyzer):
             # bucket is byte-identical to the old `stack=[root]; pop; push
             # reversed(children)` walk (verified over 557K real nodes).
             root = tree_root(self.tree)
-            kind_of = zero_arg_getter(type(root), 'kind')  # BACK-1875: once per walk
             for node in _iter_tree(root):
-                kind = kind_of(node)
+                kind = node.type
                 bucket = cache.get(kind)
                 if bucket is None:
                     cache[kind] = [node]
@@ -1655,7 +1657,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
         IMPORTANT: Tree-sitter uses byte offsets, not character offsets!
         Must slice the UTF-8 bytes, not the string, to handle multi-byte characters.
         """
-        return self._get_text_span(_zero_arg(node, 'start_byte'), _zero_arg(node, 'end_byte'))
+        return self._get_text_span(node.start_byte, node.end_byte)
 
     def _source_bytes(self) -> bytes:
         """content.encode('utf-8'), cached per instance to avoid re-encoding the
@@ -1698,18 +1700,18 @@ class TreeSitterAnalyzer(FileAnalyzer):
         first = self._leading_run_start(node)
         end_node = self._function_end_node(node)
         content = self._source_bytes()
-        start = _zero_arg(first, 'start_byte')
-        line_begin = start - _zero_arg(first, 'start_position').column
+        start = first.start_byte
+        line_begin = start - first.start_point.column
         if not content[line_begin:start].strip():
             start = line_begin
-        end = _zero_arg(end_node, 'end_byte')
+        end = end_node.end_byte
         trailing = _TRAILING_SEMICOLON.match(content, end)
         if trailing:
             end = trailing.end(1)
         return {
-            'line_start': _zero_arg(first, 'start_position').row + 1,
-            'decl_line': _zero_arg(node, 'start_position').row + 1,
-            'line_end': _zero_arg(end_node, 'end_position').row + 1,
+            'line_start': first.start_point.row + 1,
+            'decl_line': node.start_point.row + 1,
+            'line_end': end_node.end_point.row + 1,
             'source': content[start:end].decode('utf-8'),
         }
 
@@ -1729,13 +1731,13 @@ class TreeSitterAnalyzer(FileAnalyzer):
         """
         content = self._source_bytes()
         first = node
-        top = _zero_arg(node, 'start_position').row
+        top = node.start_point.row
         sibling = _node_before(node)
         while sibling is not None:
-            kind = _zero_arg(sibling, 'kind')
+            kind = sibling.type
             if 'comment' not in kind and kind not in _ATTACHED_SIBLING_KINDS:
                 break
-            row = _zero_arg(sibling, 'start_position').row
+            row = sibling.start_point.row
             if _last_row(sibling, content) < top - 1:
                 break
             before = _node_before(sibling)
@@ -1754,8 +1756,8 @@ class TreeSitterAnalyzer(FileAnalyzer):
         the keyword and name (Go's `type_spec`) widens it, so `reveal f.go Foo`
         prints `type Foo struct {...}`, not `struct {...}`.
         """
-        parent = _zero_arg(node, 'parent')
-        if parent is not None and _zero_arg(parent, 'kind') == 'decorated_definition':
+        parent = node.parent
+        if parent is not None and parent.type == 'decorated_definition':
             return parent
         return node
 
@@ -1774,7 +1776,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
         references found" for a variable declared and read three lines into
         the body).
         """
-        if _zero_arg(node, 'kind') in (
+        if node.type in (
             'function_signature', 'constructor_signature', 'factory_constructor_signature',
             'getter_signature', 'setter_signature', 'constant_constructor_signature',
         ):
@@ -1797,7 +1799,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
             # final language): AppFlowy's `SpaceBloc` constructor -- real
             # calls to `super(...)`, `on<SpaceEvent>(...)`, and everything
             # inside that handler -- reported ZERO calls before this fix.
-            if sibling is not None and _zero_arg(sibling, 'kind') == 'initializers':
+            if sibling is not None and sibling.type == 'initializers':
                 sibling = None
             if sibling is None:
                 # Methods wrap function_signature in a method_signature node
@@ -1810,16 +1812,16 @@ class TreeSitterAnalyzer(FileAnalyzer):
                 # (BACK-760) wrap the same way: `method_signature(constructor_
                 # signature)` / `method_signature(factory_constructor_signature)`,
                 # optionally followed by `initializers` (handled above).
-                parent = _zero_arg(node, 'parent')
+                parent = node.parent
                 # 'constant_constructor_signature' wraps in 'declaration',
                 # not 'method_signature' -- checked defensively even though
                 # a real `const` constructor can't carry an imperative body
                 # under Dart's own language rules (so this branch is not
                 # expected to ever actually find a function_body sibling
                 # for it in practice).
-                if parent is not None and _zero_arg(parent, 'kind') in ('method_signature', 'declaration'):
+                if parent is not None and parent.type in ('method_signature', 'declaration'):
                     sibling = _next_sibling(parent)
-            if sibling is not None and _zero_arg(sibling, 'kind') == 'function_body':
+            if sibling is not None and sibling.type == 'function_body':
                 return sibling
         return node
 
@@ -1862,15 +1864,15 @@ class TreeSitterAnalyzer(FileAnalyzer):
         extra: List[str] = []
         seen_extra: set = set()
         for child in _children(decorated_node):
-            if _zero_arg(child, 'kind') != 'decorator':
+            if child.type != 'decorator':
                 continue
             stack = _children(child)
             while stack:
                 dec_node = stack.pop()
-                if _zero_arg(dec_node, 'kind') in CALL_NODE_TYPES:
+                if dec_node.type in CALL_NODE_TYPES:
                     name = self._get_callee_name(dec_node)
                     if name:
-                        call_lines.setdefault(name, []).append(_zero_arg(dec_node, 'start_position').row + 1)
+                        call_lines.setdefault(name, []).append(dec_node.start_point.row + 1)
                     if name and name not in seen_extra:
                         extra.append(name)
                         seen_extra.add(name)
@@ -1895,14 +1897,14 @@ class TreeSitterAnalyzer(FileAnalyzer):
         lookup before the generic child-scanning (which would find nothing
         and return None).
         """
-        parent = _zero_arg(node, 'parent')
+        parent = node.parent
         # Only a *declared* type has a name. The same node kind also appears as an
         # anonymous type expression -- `map[string]interface{}`, `[]struct{...}`,
         # a parameter, a `var x struct{...}` -- where the parent's
         # type_identifier sibling is some other type (`string`), not a name.
-        if parent is not None and _zero_arg(parent, 'kind') in ('type_spec', 'type_alias'):
+        if parent is not None and parent.type in ('type_spec', 'type_alias'):
             for sibling in _children(parent):
-                if _zero_arg(sibling, 'kind') == 'type_identifier':
+                if sibling.type == 'type_identifier':
                     return self._get_node_text(sibling)
         return None
 
@@ -1924,7 +1926,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
         """
         kids = _children(node)
         for i, child in enumerate(kids):
-            if _zero_arg(child, 'kind') == 'operator' and i + 1 < len(kids):
+            if child.type == 'operator' and i + 1 < len(kids):
                 return f'operator {self._get_node_text(kids[i + 1])}'
         return None
 
@@ -1956,7 +1958,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
         # PRIORITY 1: For C/C++ functions, look inside declarators FIRST —
         # these contain the actual function/variable name, not the type.
         for child in kids:
-            if _zero_arg(child, 'kind') in (
+            if child.type in (
                 'function_declarator', 'pointer_declarator', 'reference_declarator', 'declarator',
             ):
                 # Recursively search for identifier (may be nested deep)
@@ -1986,12 +1988,12 @@ class TreeSitterAnalyzer(FileAnalyzer):
         # renamed "T"/"Task" in Jellyfin's `LibraryManager.cs`/
         # `LimitedConcurrencyLibraryScheduler.cs`.
         for i, child in enumerate(kids):
-            if _zero_arg(child, 'kind') in _PARAM_LIST_KINDS and i > 0:
+            if child.type in _PARAM_LIST_KINDS and i > 0:
                 prev = kids[i - 1]
-                prev_kind = _zero_arg(prev, 'kind')
+                prev_kind = prev.type
                 if prev_kind in _NAME_KINDS:
                     return self._get_node_text(prev)
-                if prev_kind == 'type_parameter_list' and i > 1 and _zero_arg(kids[i - 2], 'kind') in _NAME_KINDS:
+                if prev_kind == 'type_parameter_list' and i > 1 and kids[i - 2].type in _NAME_KINDS:
                     return self._get_node_text(kids[i - 2])
         return None
 
@@ -1999,7 +2001,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
         # PRIORITY 2b: no adjacent parameter list — first identifier/name child
         # (classes, fields, variables; excludes field_identifier, see PRIORITY 4)
         for child in kids:
-            if _zero_arg(child, 'kind') in ('identifier', 'name', 'constant', 'simple_identifier', 'property_identifier',
+            if child.type in ('identifier', 'name', 'constant', 'simple_identifier', 'property_identifier',
                                             'private_property_identifier'):
                 return self._get_node_text(child)
         return None
@@ -2038,14 +2040,14 @@ class TreeSitterAnalyzer(FileAnalyzer):
         # PRIORITY 3: type_identifier (fallback for structs, classes) — only
         # used if no name was found in declarators.
         for child in kids:
-            if _zero_arg(child, 'kind') == 'type_identifier':
+            if child.type == 'type_identifier':
                 return self._get_node_text(child)
         return None
 
     def _name_via_field_identifier(self, kids) -> Optional[str]:
         # PRIORITY 4: field_identifier (for struct fields)
         for child in kids:
-            if _zero_arg(child, 'kind') == 'field_identifier':
+            if child.type == 'field_identifier':
                 return self._get_node_text(child)
         return None
 
@@ -2066,22 +2068,22 @@ class TreeSitterAnalyzer(FileAnalyzer):
         match; `_struct_type_name` is a special case with no name-shaped
         descendant at all, so it's checked before any of them.
         """
-        if _zero_arg(node, 'kind') == 'struct_type':
+        if node.type == 'struct_type':
             return self._struct_type_name(node)
-        if _zero_arg(node, 'kind') == 'operator_declaration':
+        if node.type == 'operator_declaration':
             return self._operator_declaration_name(node)
-        if _zero_arg(node, 'kind') == 'constructor_definition':
+        if node.type == 'constructor_definition':
             return self._constructor_definition_name(node)
-        if _zero_arg(node, 'kind') == 'init_declaration':
+        if node.type == 'init_declaration':
             return 'init'
-        if _zero_arg(node, 'kind') in _NAMESPACE_KINDS:
+        if node.type in _NAMESPACE_KINDS:
             # The name is a qualified name node (PHP `App\Models`, C# `App.Models`), which
             # no strategy below reads whole; PHP's global `namespace { }` has none (BACK-1636).
             name_node = node.child_by_field_name('name')
             return self._get_node_text(name_node) if name_node is not None else None
-        if _zero_arg(node, 'kind') == 'deinit_declaration':
+        if node.type == 'deinit_declaration':
             return 'deinit'
-        if _zero_arg(node, 'kind') in (
+        if node.type in (
             'constructor_signature', 'factory_constructor_signature', 'constant_constructor_signature',
         ):
             return self._dart_constructor_name(node)
@@ -2090,7 +2092,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
         # child scan cannot tell `std::string Foo::bar()`'s return type from its
         # declarator (both can be qualified_identifier), and reference returns
         # (`const T &Foo::get()`) wrap the declarator in reference_declarator.
-        if _zero_arg(node, 'kind') == 'function_definition':
+        if node.type == 'function_definition':
             declarator = node.child_by_field_name('declarator')
             if declarator is not None:
                 name = self._find_identifier_in_tree(declarator)
@@ -2154,23 +2156,23 @@ class TreeSitterAnalyzer(FileAnalyzer):
         loop (BACK-547 fourth language) while sanity-checking constructor/
         destructor coverage before trusting any recall numbers.
         """
-        if _zero_arg(node, 'kind') in ('operator_name', 'destructor_name'):
+        if node.type in ('operator_name', 'destructor_name'):
             return self._get_node_text(node)
 
         # Conversion operator (`operator bool() const`): the name is everything
         # before the parameter list, whitespace-normalized.
-        if _zero_arg(node, 'kind') == 'operator_cast':
+        if node.type == 'operator_cast':
             text = self._get_node_text(node)
             for child in _children(node):
-                if _zero_arg(child, 'kind') == 'abstract_function_declarator':
-                    text = text[:_zero_arg(child, 'start_byte') - _zero_arg(node, 'start_byte')]
+                if child.type == 'abstract_function_declarator':
+                    text = text[:child.start_byte - node.start_byte]
                     break
             return ' '.join(text.split())
 
-        if _zero_arg(node, 'kind') == 'qualified_identifier':
+        if node.type == 'qualified_identifier':
             parts = []
             for child in _children(node):
-                kind = _zero_arg(child, 'kind')
+                kind = child.type
                 if kind in (
                     'identifier', 'namespace_identifier', 'field_identifier',
                     'type_identifier', 'operator_name', 'destructor_name',
@@ -2190,13 +2192,13 @@ class TreeSitterAnalyzer(FileAnalyzer):
                 return '::'.join(parts)
 
         # Check current node
-        if _zero_arg(node, 'kind') in ('identifier', 'name', 'simple_identifier', 'field_identifier'):
+        if node.type in ('identifier', 'name', 'simple_identifier', 'field_identifier'):
             return self._get_node_text(node)
 
         # Search children recursively
         for child in _children(node):
             # Skip pointer/reference symbols and parameter lists
-            if _zero_arg(child, 'kind') in ('*', '&', 'parameter_list', 'parameters'):
+            if child.type in ('*', '&', 'parameter_list', 'parameters'):
                 continue
 
             name = self._find_identifier_in_tree(child)
@@ -2207,14 +2209,14 @@ class TreeSitterAnalyzer(FileAnalyzer):
 
     def _signature_head(self, node) -> str:
         """The node's text up to the start of its body or initializer list (all of it if it has neither)."""
-        ends = [c for c in _children(node) if _zero_arg(c, 'kind') in _SIGNATURE_END_KINDS]
+        ends = [c for c in _children(node) if c.type in _SIGNATURE_END_KINDS]
         body = node.child_by_field_name('body') if hasattr(node, 'child_by_field_name') else None
         if body is not None:
             ends.append(body)
         if not ends:
             return self._get_node_text(node)
-        end = min(_zero_arg(c, 'start_byte') for c in ends)
-        return self._get_text_span(_zero_arg(node, 'start_byte'), end)
+        end = min(c.start_byte for c in ends)
+        return self._get_text_span(node.start_byte, end)
 
     @staticmethod
     def _signature_paren(head: str, name: Optional[str]) -> int:
@@ -2247,7 +2249,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
         return_type = ''
 
         for i, child in enumerate(kids):
-            if _zero_arg(child, 'kind') in _PARAM_LIST_KINDS and i > 0 and _zero_arg(kids[i - 1], 'kind') in _NAME_KINDS:
+            if child.type in _PARAM_LIST_KINDS and i > 0 and kids[i - 1].type in _NAME_KINDS:
                 params_text = self._get_node_text(child)
                 break
 
@@ -2255,12 +2257,12 @@ class TreeSitterAnalyzer(FileAnalyzer):
             # No name-adjacent parameter list found (e.g. anonymous
             # functions/lambdas) — fall back to the first one present.
             for child in kids:
-                if _zero_arg(child, 'kind') in _PARAM_LIST_KINDS:
+                if child.type in _PARAM_LIST_KINDS:
                     params_text = self._get_node_text(child)
                     break
 
         for child in kids:
-            if _zero_arg(child, 'kind') in ('return_type', 'type'):
+            if child.type in ('return_type', 'type'):
                 return_type = ' -> ' + self._get_node_text(child).strip(': ')
 
         if params_text:
@@ -2344,9 +2346,9 @@ class TreeSitterAnalyzer(FileAnalyzer):
         by a per-analyzer hook registered in `CALLEE_KIND_HOOKS`; they project from
         the shared `CallSite` decoders (BACK-1309, BACK-1280).
         """
-        if not _zero_arg(call_node, 'child_count'):
+        if not call_node.child_count:
             return None
-        kind = _zero_arg(call_node, 'kind')
+        kind = call_node.type
         # C++ mfp declaration (BACK-745); Swift subscript, function reference, `-(x)`, `defer` (BACK-2074)
         if is_misparsed_call(kind, call_node, self._get_node_text):
             return None
@@ -2397,7 +2399,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
                 if paired_body is not sibling:
                     if occluded is None:
                         occluded = set()
-                    occluded.add(_zero_arg(paired_body, 'start_byte'))
+                    occluded.add(paired_body.start_byte)
         return occluded
 
     def _complexity_depth_and_calls(self, func_node, call_lines: Optional[Dict[str, List[int]]] = None
@@ -2449,14 +2451,10 @@ class TreeSitterAnalyzer(FileAnalyzer):
         # top-level seed; only the recursive step reverses) so `calls` order
         # is unchanged.
         # BACK-1865: every node's kind is read once, when it is pushed, and rides
-        # the stack entry; the getter is resolved once per walk (all nodes share
-        # a class), not once per read.
-        kind_of = zero_arg_getter(type(func_node), 'kind')
-        child_count_of = zero_arg_getter(type(func_node), 'child_count')
-        start_of = zero_arg_getter(type(func_node), 'start_position')
+        # the stack entry.
         stack: List[Tuple[Any, Optional[str], int, str]] = []
         for child in _children(func_node):
-            child_kind = kind_of(child)
+            child_kind = child.type
             stack.append((child, None, 1 if is_nesting(child_kind, child) else 0, child_kind))
         while stack:
             node, parent_kind, depth, kind = stack.pop()
@@ -2466,7 +2464,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
             if kind in CALL_NODE_TYPES:
                 name = self._get_callee_name(node)
                 if name:
-                    _note_call(calls, lines_of, name, start_of(node).row + 1)
+                    _note_call(calls, lines_of, name, node.start_point.row + 1)
             if is_decision(kind, parent_kind, node, self._get_node_text):
                 decision_count += 1
 
@@ -2474,9 +2472,9 @@ class TreeSitterAnalyzer(FileAnalyzer):
                 continue
 
             children = []
-            for i in range(child_count_of(node)):
+            for i in range(node.child_count):
                 child = node.child(i)
-                children.append((child, kind_of(child)))
+                children.append((child, child.type))
             # BACK-760 (Dart): a nested named local function
             # (`local_function_declaration > lambda_expression >
             # function_signature, function_body`) is the ONE shape in this
@@ -2501,12 +2499,12 @@ class TreeSitterAnalyzer(FileAnalyzer):
             occluded_bodies = self._occluded_body_starts(children)
 
             for child, child_kind in reversed(children):
-                if occluded_bodies is not None and _zero_arg(child, 'start_byte') in occluded_bodies:
+                if occluded_bodies is not None and child.start_byte in occluded_bodies:
                     continue
                 child_depth = depth + 1 if is_nesting(child_kind, child) else depth
                 stack.append((child, kind, child_depth, child_kind))
 
         for node in self._implicit_call_nodes(func_node):
-            _note_call(calls, lines_of, self._get_node_text(node), _zero_arg(node, 'start_position').row + 1)
+            _note_call(calls, lines_of, self._get_node_text(node), node.start_point.row + 1)
         _merge_call_lines(call_lines, lines_of)
         return decision_count + 1, max_depth, calls

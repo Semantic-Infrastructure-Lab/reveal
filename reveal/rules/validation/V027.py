@@ -54,7 +54,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional
 
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
-from ...core.treesitter_compat import _zero_arg, node_children, tree_root, ts_parse
+from ...core.treesitter_compat import node_children, tree_root, ts_parse
 from ...core.treesitter_parse import get_parser
 from ...utils.path_utils import to_posix
 
@@ -227,7 +227,7 @@ class V027(BaseRule):
 
 def _find_tables(node: Any) -> Iterator[Any]:
     """Yield every pipe_table node in the tree (not descending into one already found)."""
-    if _zero_arg(node, 'kind') == 'pipe_table':
+    if node.type == 'pipe_table':
         yield node
         return
     for child in node_children(node):
@@ -244,20 +244,20 @@ def _iter_param_column_entries(root: Any, guide_text: str) -> Iterator[tuple]:
     content_bytes = guide_text.encode('utf-8')
 
     def cell_text(cell: Any) -> str:
-        start = _zero_arg(cell, 'start_byte')
-        end = _zero_arg(cell, 'end_byte')
+        start = cell.start_byte
+        end = cell.end_byte
         return content_bytes[start:end].decode('utf-8').strip()
 
     for table in _find_tables(root):
         header = next(
-            (c for c in node_children(table) if _zero_arg(c, 'kind') == 'pipe_table_header'),
+            (c for c in node_children(table) if c.type == 'pipe_table_header'),
             None,
         )
         if header is None:
             continue
         headers = [
             cell_text(c) for c in node_children(header)
-            if _zero_arg(c, 'kind') == 'pipe_table_cell'
+            if c.type == 'pipe_table_cell'
         ]
         param_col = next(
             (i for i, h in enumerate(headers) if h.lower() in ('parameter', 'param')),
@@ -267,11 +267,11 @@ def _iter_param_column_entries(root: Any, guide_text: str) -> Iterator[tuple]:
             continue
 
         for row in node_children(table):
-            if _zero_arg(row, 'kind') != 'pipe_table_row':
+            if row.type != 'pipe_table_row':
                 continue
-            cells = [c for c in node_children(row) if _zero_arg(c, 'kind') == 'pipe_table_cell']
+            cells = [c for c in node_children(row) if c.type == 'pipe_table_cell']
             if param_col >= len(cells):
                 continue
-            line = _zero_arg(row, 'start_position').row + 1
+            line = row.start_point.row + 1
             for name in re.findall(r'`([a-zA-Z][a-zA-Z0-9_-]*)`', cell_text(cells[param_col])):
                 yield name, line

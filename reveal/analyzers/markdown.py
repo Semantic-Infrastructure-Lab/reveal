@@ -16,7 +16,6 @@ from ..structure_options import StructureOptions
 from ..core import node_children as _children
 from ..core import get_tree, iter_tree, tree_root
 from ..core.treesitter_parse import GrammarUnavailable
-from ..core.treesitter_compat import _zero_arg
 from ..utils.github_anchors import heading_anchors, html_anchor_ids
 from ..utils.results import ResultBuilder
 from ..utils.lines import split_lines
@@ -150,7 +149,7 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
         root = tree_root(tree) if tree else None
         if not root:
             return []
-        return [node for node in iter_tree(root) if _zero_arg(node, 'kind') == node_type]
+        return [node for node in iter_tree(root) if node.type == node_type]
 
     def _should_include_headings(self, options: StructureOptions, outline_mode: bool) -> bool:
         """Determine if headings should be included in output.
@@ -310,17 +309,17 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
         for node in self._find_nodes_by_type('atx_heading'):
             level, title = None, None
             for child in _children(node):
-                kind = _zero_arg(child, 'kind')
+                kind = child.type
                 if kind.startswith('atx_h') and kind.endswith('_marker'):
                     level = int(kind[5])  # atx_h2_marker -> 2
                 elif kind == 'inline':
                     title = _ATX_CLOSING_RE.sub('', self._get_node_text(child)).strip()
             if level and title:
-                index.append((_zero_arg(node, 'start_position').row + 1, level, title))
+                index.append((node.start_point.row + 1, level, title))
         for node in self._find_nodes_by_type('setext_heading'):
             level, title = None, None
             for child in _children(node):
-                kind = _zero_arg(child, 'kind')
+                kind = child.type
                 if kind == 'setext_h1_underline':
                     level = 1
                 elif kind == 'setext_h2_underline':
@@ -328,7 +327,7 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
                 elif kind == 'paragraph':
                     title = ' '.join(self._get_node_text(child).split())
             if level and title:
-                index.append((_zero_arg(node, 'start_position').row + 1, level, title))
+                index.append((node.start_point.row + 1, level, title))
         index.sort()
         return index
 
@@ -420,7 +419,7 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
             Link text or None if not found
         """
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'link_text':
+            if child.type == 'link_text':
                 # In inline grammar, link_text contains the text directly
                 return cast(str, self._get_node_text(child))
         return None
@@ -435,7 +434,7 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
             Link URL or None if not found
         """
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'link_destination':
+            if child.type == 'link_destination':
                 # In inline grammar, link_destination contains the URL directly
                 return cast(str, self._get_node_text(child))
         return None
@@ -451,8 +450,8 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
         Returns:
             Dict with link metadata
         """
-        line = _zero_arg(node, 'start_position').row + 1
-        column = _zero_arg(node, 'start_position').column + 1
+        line = node.start_point.row + 1
+        column = node.start_point.column + 1
 
         link_info = self._classify_link(url, text, line)
         link_info['column'] = column
@@ -660,7 +659,7 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
             Language identifier or 'text' if not specified
         """
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'info_string':
+            if child.type == 'info_string':
                 # Language tag (e.g., 'python', 'javascript')
                 # In new grammar, info_string directly contains the language text
                 lang = cast(str, self._get_node_text(child).strip())
@@ -683,7 +682,7 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
         delimiters = []
         content = None
         for child in _children(node):
-            kind = _zero_arg(child, 'kind')
+            kind = child.type
             if kind == 'fenced_code_block_delimiter':
                 delimiters.append(self._get_node_text(child))
             elif kind == 'code_fence_content':
@@ -701,8 +700,8 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
         A block node's end position sits at column 0 of the line after it (it owns its
         trailing newline), so that row is not part of the block.
         """
-        start = _zero_arg(node, 'start_position').row + 1
-        end_pos = _zero_arg(node, 'end_position')
+        start = node.start_point.row + 1
+        end_pos = node.end_point
         end = end_pos.row + 1 if end_pos.column else end_pos.row
         return start, max(start, end)
 
@@ -846,7 +845,7 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
         in_code_block = self._code_block_lines()
 
         for node in code_span_nodes:
-            if _zero_arg(node, 'start_position').row + 1 in in_code_block:
+            if node.start_point.row + 1 in in_code_block:
                 continue
             # Extract the code text - in new grammar, code_span text includes backticks
             # So we need to strip them
@@ -856,8 +855,8 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
 
             if source:
                 # Get position (tree-sitter is 0-indexed)
-                line = _zero_arg(node, 'start_position').row + 1
-                column = _zero_arg(node, 'start_position').column + 1
+                line = node.start_point.row + 1
+                column = node.start_point.column + 1
 
                 inline_blocks.append({
                     'line': line,

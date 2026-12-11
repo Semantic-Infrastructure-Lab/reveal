@@ -29,7 +29,6 @@ from .surface_rules import RuleScan
 
 from reveal.core import node_children as _children
 from reveal.core import tree_root
-from reveal.core.treesitter_compat import _zero_arg
 
 # Ktor bare-verb route builders → HTTP method.
 _KTOR_ROUTE_VERBS: Dict[str, str] = {
@@ -59,7 +58,7 @@ def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, Lis
     # CLI entrypoint: a top-level `fun main` (direct child of the file only, so a
     # class method named main isn't misclassified as an entrypoint).
     for child in _children(root):
-        if _zero_arg(child, 'kind') == 'function_declaration' and \
+        if child.type == 'function_declaration' and \
                 _function_name(child, content_bytes) == 'main':
             surfaces['cli'].append({
                 'type': 'main', 'name': 'main', 'file': file_path, 'line': _get_line(child),
@@ -71,7 +70,7 @@ def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, Lis
     stack: List[Tuple[Any, _Controller]] = [(root, (None, None, []))]
     while stack:
         node, controller = stack.pop()
-        kind = _zero_arg(node, 'kind')
+        kind = node.type
         if kind in rule_kinds:
             visit(node, kind)
 
@@ -100,7 +99,7 @@ _Controller = Tuple[Optional[str], Optional[List[str]], List[str]]
 
 def _class_name(class_node: Any, content_bytes: bytes) -> Optional[str]:
     for ch in _children(class_node):
-        if _zero_arg(ch, 'kind') == 'type_identifier':
+        if ch.type == 'type_identifier':
             return _get_text(ch, content_bytes)
     return None
 
@@ -108,11 +107,11 @@ def _class_name(class_node: Any, content_bytes: bytes) -> Optional[str]:
 def _supertype_names(class_node: Any, content_bytes: bytes) -> List[str]:
     names = []
     for ch in _children(class_node):
-        if _zero_arg(ch, 'kind') == 'delegation_specifier':
+        if ch.type == 'delegation_specifier':
             for sub in _children(ch):
-                if _zero_arg(sub, 'kind') == 'constructor_invocation':
-                    sub = next((t for t in _children(sub) if _zero_arg(t, 'kind') == 'user_type'), sub)
-                if _zero_arg(sub, 'kind') == 'user_type':
+                if sub.type == 'constructor_invocation':
+                    sub = next((t for t in _children(sub) if t.type == 'user_type'), sub)
+                if sub.type == 'user_type':
                     names.append(type_simple_name(_get_text(sub, content_bytes)))
     return names
 
@@ -120,9 +119,9 @@ def _supertype_names(class_node: Any, content_bytes: bytes) -> List[str]:
 def _function_name(func_node: Any, content_bytes: bytes) -> Optional[str]:
     # A top-level `fun main` has no receiver_type; its name is the simple_identifier.
     for ch in _children(func_node):
-        if _zero_arg(ch, 'kind') == 'receiver_type':
+        if ch.type == 'receiver_type':
             return None  # extension function — not the entrypoint
-        if _zero_arg(ch, 'kind') == 'simple_identifier':
+        if ch.type == 'simple_identifier':
             return _get_text(ch, content_bytes)
     return None
 
@@ -130,35 +129,35 @@ def _function_name(func_node: Any, content_bytes: bytes) -> Optional[str]:
 
 def _string_content(string_node: Any, content_bytes: bytes) -> str:
     for ch in _children(string_node):
-        if _zero_arg(ch, 'kind') == 'string_content':
+        if ch.type == 'string_content':
             return _get_text(ch, content_bytes)
     return _get_text(string_node, content_bytes).strip('"')
 
 
 def _call_suffix(node: Any) -> Optional[Any]:
     for ch in _children(node):
-        if _zero_arg(ch, 'kind') == 'call_suffix':
+        if ch.type == 'call_suffix':
             return ch
     return None
 
 
 def _has_annotated_lambda(call_suffix_node: Any) -> bool:
-    return any(_zero_arg(c, 'kind') == 'annotated_lambda' for c in _children(call_suffix_node))
+    return any(c.type == 'annotated_lambda' for c in _children(call_suffix_node))
 
 
 def _value_arguments(call_suffix_node: Any) -> Optional[Any]:
     for ch in _children(call_suffix_node):
-        if _zero_arg(ch, 'kind') == 'value_arguments':
+        if ch.type == 'value_arguments':
             return ch
     return None
 
 
 def _first_string_arg(value_arguments_node: Any, content_bytes: bytes) -> Optional[str]:
     for arg in _children(value_arguments_node):
-        if _zero_arg(arg, 'kind') != 'value_argument':
+        if arg.type != 'value_argument':
             continue
         for sub in _children(arg):
-            if _zero_arg(sub, 'kind') == 'string_literal':
+            if sub.type == 'string_literal':
                 return _string_content(sub, content_bytes)
     return None
 
@@ -169,11 +168,11 @@ def _navigation_receiver_and_method(nav_node: Any, content_bytes: bytes) -> tupl
         return None, None
     receiver = children[0]
     suffix = children[-1]
-    if _zero_arg(suffix, 'kind') != 'navigation_suffix':
+    if suffix.type != 'navigation_suffix':
         return None, None
     method = None
     for ch in _children(suffix):
-        if _zero_arg(ch, 'kind') == 'simple_identifier':
+        if ch.type == 'simple_identifier':
             method = _get_text(ch, content_bytes)
     return _get_text(receiver, content_bytes), method
 
@@ -190,7 +189,7 @@ def _process_call(node: Any, file_path: str, content_bytes: bytes,
     line = _get_line(node)
 
     # Ktor route: bare verb identifier + trailing handler closure.
-    if _zero_arg(callee, 'kind') == 'simple_identifier':
+    if callee.type == 'simple_identifier':
         verb = _get_text(callee, content_bytes)
         if verb in _KTOR_ROUTE_VERBS and _has_annotated_lambda(suffix):
             vargs = _value_arguments(suffix)
@@ -244,15 +243,15 @@ def _class_route_prefixes(class_node: Any, content_bytes: bytes) -> Optional[Lis
 
 def _plain_function_name(func_node: Any, content_bytes: bytes) -> Optional[str]:
     for ch in _children(func_node):
-        if _zero_arg(ch, 'kind') == 'simple_identifier':
+        if ch.type == 'simple_identifier':
             return _get_text(ch, content_bytes)
     return None
 
 
 def _find_annotations(func_node: Any) -> List[Any]:
     for ch in _children(func_node):
-        if _zero_arg(ch, 'kind') == 'modifiers':
-            return [m for m in _children(ch) if _zero_arg(m, 'kind') == 'annotation']
+        if ch.type == 'modifiers':
+            return [m for m in _children(ch) if m.type == 'annotation']
     return []
 
 
@@ -263,7 +262,7 @@ def _annotation_name_and_elements(annotation_node: Any,
     text, an enum constant its last segment (RequestMethod.GET -> GET),
     anything else '?'."""
     for ch in _children(annotation_node):
-        kind = _zero_arg(ch, 'kind')
+        kind = ch.type
         if kind == 'user_type':
             return _get_text(ch, content_bytes), {}
         if kind != 'constructor_invocation':
@@ -271,16 +270,16 @@ def _annotation_name_and_elements(annotation_node: Any,
         name = None
         elements: Dict[str, List[str]] = {}
         for sub in _children(ch):
-            sub_kind = _zero_arg(sub, 'kind')
+            sub_kind = sub.type
             if sub_kind == 'user_type':
                 name = _get_text(sub, content_bytes)
             elif sub_kind == 'value_arguments':
                 for arg in _children(sub):
-                    if _zero_arg(arg, 'kind') != 'value_argument':
+                    if arg.type != 'value_argument':
                         continue
                     kids = _children(arg)
                     key = 'value'
-                    if any(_zero_arg(k, 'kind') == '=' for k in kids):
+                    if any(k.type == '=' for k in kids):
                         key = _get_text(kids[0], content_bytes)
                     elements[key] = _element_values(kids[-1], content_bytes)
         return name, elements
@@ -288,9 +287,9 @@ def _annotation_name_and_elements(annotation_node: Any,
 
 
 def _element_values(node: Any, content_bytes: bytes) -> List[str]:
-    kind = _zero_arg(node, 'kind')
+    kind = node.type
     if kind == 'collection_literal':
-        return [value for ch in _children(node) if _zero_arg(ch, 'kind') not in ('[', ']', ',')
+        return [value for ch in _children(node) if ch.type not in ('[', ']', ',')
                 for value in _element_values(ch, content_bytes)]
     if kind == 'string_literal':
         return [_string_content(node, content_bytes)]

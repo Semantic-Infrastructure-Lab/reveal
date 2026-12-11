@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional, overload
 
-from .treesitter_compat import _zero_arg, node_children
+from .treesitter_compat import node_children
 
 
 # ---------------------------------------------------------------------------
@@ -661,8 +661,8 @@ def is_rust_try_operator(node: Any) -> bool:
     tells them apart: Rust's always holds a literal `?` token, Kotlin's opens
     with `try` (BACK-428, BACK-1530). --exits reads it as an early RETURN; a
     scope test must skip it."""
-    return (_zero_arg(node, 'kind') == 'try_expression'
-            and any(_zero_arg(c, 'kind') == '?' for c in node_children(node)))
+    return (node.type == 'try_expression'
+            and any(c.type == '?' for c in node_children(node)))
 
 
 def exit_label(node: Any, kind: str) -> Optional[str]:
@@ -673,7 +673,7 @@ def exit_label(node: Any, kind: str) -> Optional[str]:
     the exit is reported at the whole statement (`return x`, not `return`)."""
     if kind in JUMP_WRAPPER_NODES:
         first = node_children(node)[:1]
-        kind = _zero_arg(first[0], 'kind') if first else ''
+        kind = first[0].type if first else ''
     return KEYWORD_LABEL[kind] if kind in EXIT_NODES else None
 
 
@@ -689,8 +689,8 @@ def is_do_block(node: Any) -> bool:
     is `repeat_while_statement`) and Lua's `do ... end` never do. DO_NODES
     alone made --loopmap list those blocks as loops and complexity count them
     as decisions (BACK-1541)."""
-    return (_zero_arg(node, 'kind') == 'do_statement'
-            and not any(_zero_arg(c, 'kind') in _DO_LOOP_CONDITION_TOKENS
+    return (node.type == 'do_statement'
+            and not any(c.type in _DO_LOOP_CONDITION_TOKENS
                         for c in node_children(node)))
 
 
@@ -703,19 +703,19 @@ def zig_catch_parts(node: Any) -> Optional[tuple[Any, Any]]:
     whose header is the `catch` token, then an optional `|err|` payload, then the
     handler (which may be an anonymous token: `catch unreachable`).
     """
-    kind = _zero_arg(node, 'kind')
+    kind = node.type
     children = node_children(node)
     if kind == 'catch_expression':
         for index, child in enumerate(children):
-            if _zero_arg(child, 'kind') == 'catch':
-                rest = [c for c in children[index + 1:] if _zero_arg(c, 'kind') != 'payload']
+            if child.type == 'catch':
+                rest = [c for c in children[index + 1:] if c.type != 'payload']
                 return (child, rest[0]) if rest else None
         return None
     if kind != 'BinaryExpr':
         return None
     for index, child in enumerate(children[:-1]):
-        if (_zero_arg(child, 'kind') == 'BitwiseOp' and
-                any(_zero_arg(token, 'kind') == 'catch' for token in node_children(child))):
+        if (child.type == 'BitwiseOp' and
+                any(token.type == 'catch' for token in node_children(child))):
             return child, children[index + 1]
     return None
 
@@ -730,11 +730,11 @@ def is_prefix_try(node: Any) -> bool:
     `try { } catch` block, which also opens with the bare `try` token but always has a
     catch or finally clause. Swift's `try f()` starts with a `try_operator` node and
     Rust's `x?` with its operand, so neither matches."""
-    if _zero_arg(node, 'kind') != 'try_expression':
+    if node.type != 'try_expression':
         return False
     children = node_children(node)
-    return (bool(children) and _zero_arg(children[0], 'kind') == 'try'
-            and not any(_zero_arg(c, 'kind') in _TRY_HANDLER_NODES for c in children))
+    return (bool(children) and children[0].type == 'try'
+            and not any(c.type in _TRY_HANDLER_NODES for c in children))
 
 
 def scope_label(node: Any, kind: str) -> str:
@@ -762,7 +762,7 @@ def is_local_scope(node: Any, kind: str) -> bool:
     if kind not in LOCAL_SCOPE_NODES:
         return False
     if kind == 'Decl':
-        return any(_zero_arg(c, 'kind') == 'FnProto' for c in node_children(node))
+        return any(c.type == 'FnProto' for c in node_children(node))
     return True
 
 
@@ -787,15 +787,15 @@ def edge_scope(node: Any, *, unclassified_kinds: frozenset[str] = frozenset()) -
     does not confer local scope; a known enclosing function still does. Without
     one, the result is None. Omitting the option preserves the positional rule.
     """
-    current = _zero_arg(node, 'parent')
+    current = node.parent
     unclassified = False
     while current is not None:
-        kind = _zero_arg(current, 'kind')
+        kind = current.type
         if kind in unclassified_kinds:
             unclassified = True
         elif is_local_scope(current, kind):
             return LOCAL_SCOPE
-        current = _zero_arg(current, 'parent')
+        current = current.parent
     return None if unclassified else MODULE_SCOPE
 
 
@@ -815,11 +815,11 @@ def opens_scope(node: Any, kind: str) -> bool:
     if kind not in SCOPE_NODES:
         return False
     if kind == 'do_statement' and is_do_block(node):
-        return any(_zero_arg(c, 'kind') == 'catch_block' for c in node_children(node))
+        return any(c.type == 'catch_block' for c in node_children(node))
     if kind != 'try_expression':
         return True
     first = node_children(node)[:1]
-    return bool(first) and _zero_arg(first[0], 'kind') == 'try' and not is_prefix_try(node)
+    return bool(first) and first[0].type == 'try' and not is_prefix_try(node)
 
 
 # ---------------------------------------------------------------------------

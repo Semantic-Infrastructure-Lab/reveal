@@ -7,7 +7,7 @@ import pytest
 from tree_sitter_language_pack import get_parser
 
 from reveal.complexity import calculate_complexity_and_depth
-from reveal.core.treesitter_compat import _zero_arg, tree_root, ts_parse
+from reveal.core.treesitter_compat import tree_root, ts_parse
 
 LONE_IF = {
     'python': 'def f(a):\n    if a:\n        return 1\n    return 2\n',
@@ -30,7 +30,7 @@ IF_IN_FOR = {
 
 def _depth(language, source):
     root = tree_root(ts_parse(get_parser(language), source))
-    assert not _zero_arg(root, 'has_error'), source
+    assert not root.has_error, source
     return calculate_complexity_and_depth(root)
 
 

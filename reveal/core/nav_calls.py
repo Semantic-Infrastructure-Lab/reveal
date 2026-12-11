@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import Any, Callable, Dict, List, Optional, Sequence
 from . import node_children as _children
-from .treesitter_compat import _zero_arg
 from .callees.dart import cascade_sites as dart_cascade_sites, selector_sites as dart_selector_sites
 from .callees.zig import suffix_sites as zig_suffix_sites
 from .callees.gdscript import attribute_sites as gdscript_attribute_sites
@@ -23,12 +22,12 @@ DEFERRED_SCOPE_KINDS = frozenset({
 
 def is_deferred_scope(node: Any, kinds: frozenset = DEFERRED_SCOPE_KINDS) -> bool:
     """Call and reference collectors share the scope boundary policy."""
-    return _zero_arg(node, 'kind') in kinds
+    return node.type in kinds
 
 
 def jsx_reference_hit(node: Any, get_text: Callable) -> Optional[Dict[str, Any]]:
     """One component-use reference; paired closing tags and intrinsic tags are excluded."""
-    if _zero_arg(node, 'kind') not in ('jsx_self_closing_element', 'jsx_opening_element'):
+    if node.type not in ('jsx_self_closing_element', 'jsx_opening_element'):
         return None
     name_node = node.child_by_field_name('name')
     if name_node is None:
@@ -36,7 +35,7 @@ def jsx_reference_hit(node: Any, get_text: Callable) -> Optional[Dict[str, Any]]
     name = ''.join(get_text(name_node).split())
     if not name or ':' in name or ('-' in name) or ('.' not in name and name[0] in 'abcdefghijklmnopqrstuvwxyz'):
         return None
-    return {'line': _zero_arg(node, 'start_position').row + 1, 'callee': name,
+    return {'line': node.start_point.row + 1, 'callee': name,
             'relationship': 'jsx_reference', 'first_arg': None, 'has_more_args': False}
 
 
@@ -59,9 +58,9 @@ def _generic_call_hits(
     reference = jsx_reference_hit(node, get_text) if include_jsx else None
     if reference is not None and from_line <= reference['line'] <= to_line:
         return [reference]
-    line = _zero_arg(node, 'start_position').row + 1
+    line = node.start_point.row + 1
     in_range = from_line <= line <= to_line
-    node_kind = _zero_arg(node, 'kind')
+    node_kind = node.type
     # Dart's 'argument_part' is excluded for the same reason: _dart_selector_hits /
     # _dart_cascade_hits already emit each call with its qualified callee, and
     # this generic path read the `(args)` node's own text -- a junk `()` callee
@@ -94,7 +93,7 @@ def _dart_selector_hits(
     # (createNewPageInSpace) — every call in the function, including
     # `find.byWidgetPredicate(...)` and 8 others, was silently invisible
     # to --calls (BACK-431 feature-breadth pass).
-    if not any(_zero_arg(c, 'kind') == 'selector' for c in children):
+    if not any(c.type == 'selector' for c in children):
         return []
     hits = _extract_dart_selector_calls(children, get_text)
     return [call for call in hits if from_line <= call['line'] <= to_line]
@@ -112,7 +111,7 @@ def _zig_suffix_hits(
     # cellStyle): `cell.hasStyling()` and `self.page.styles.get(...)`
     # were both silently invisible to --calls (BACK-431 feature-breadth
     # pass).
-    if _zero_arg(node, 'kind') != 'SuffixExpr':
+    if node.type != 'SuffixExpr':
         return []
     hits = _extract_zig_suffix_calls(children, get_text)
     return [call for call in hits if from_line <= call['line'] <= to_line]
@@ -134,8 +133,8 @@ def _gdscript_attribute_hits(
     # (ik_fabrik.gd's chain_backward): `bone_nodes[...].normalized()`
     # and 4 others were silently invisible (BACK-431 feature-breadth
     # pass).
-    if not (_zero_arg(node, 'kind') == 'attribute' and
-            any(_zero_arg(c, 'kind') == 'attribute_call' for c in children)):
+    if not (node.type == 'attribute' and
+            any(c.type == 'attribute_call' for c in children)):
         return []
     hits = _extract_gdscript_attribute_calls(children, get_text, node)
     return [call for call in hits if from_line <= call['line'] <= to_line]
@@ -162,7 +161,7 @@ def _dart_cascade_hits(
     # builder-chain idiom (289 files use `..`). `cascade_section` is a
     # Dart-only kind name, so this is a no-op scan for every other
     # language.
-    if _zero_arg(node, 'kind') != 'cascade_section':
+    if node.type != 'cascade_section':
         return []
     hits = _extract_dart_cascade_calls(node, get_text)
     return [call for call in hits if from_line <= call['line'] <= to_line]
@@ -182,20 +181,20 @@ def _decorator_arg_hits(
     # convention as the Dart signature-adjacent extras above -- a
     # decorator belongs to the whole function regardless of which
     # --calls sub-range was requested.
-    parent = _zero_arg(func_node, 'parent')
-    if parent is None or _zero_arg(parent, 'kind') != 'decorated_definition':
+    parent = func_node.parent
+    if parent is None or parent.type != 'decorated_definition':
         return []
     hits: List[Dict[str, Any]] = []
     for sibling in _children(parent):
-        if _zero_arg(sibling, 'kind') != 'decorator':
+        if sibling.type != 'decorator':
             continue
         dec_stack = _children(sibling)
         while dec_stack:
             dnode = dec_stack.pop()
-            if _zero_arg(dnode, 'kind') in call_node_types:
+            if dnode.type in call_node_types:
                 callee = _extract_callee(dnode, get_text, call_node_types)
                 if callee and callee not in seen_callees:
-                    dline = _zero_arg(dnode, 'start_position').row + 1
+                    dline = dnode.start_point.row + 1
                     first_arg, has_more = _extract_first_arg(dnode, get_text)
                     hits.append({
                         'line': dline, 'callee': callee,
@@ -249,8 +248,8 @@ def range_calls(
     stack = list(reversed(_children(func_node)))
     while stack:
         node = stack.pop()
-        line = _zero_arg(node, 'start_position').row + 1
-        if _zero_arg(node, 'end_position').row + 1 < from_line or line > to_line:
+        line = node.start_point.row + 1
+        if node.end_point.row + 1 < from_line or line > to_line:
             continue
         if _skips_scope(node, skip_kinds, owned_scope):
             continue
@@ -265,16 +264,16 @@ def range_calls(
         stack.extend(reversed(children))
 
     for node in implicit_nodes:
-        parent = _zero_arg(node, 'parent')
+        parent = node.parent
         skipped = False
         while parent is not None and skip_kinds:
             if _skips_scope(parent, skip_kinds, owned_scope):
                 skipped = True
                 break
-            parent = _zero_arg(parent, 'parent')
+            parent = parent.parent
         if skipped:
             continue
-        line = _zero_arg(node, 'start_position').row + 1
+        line = node.start_point.row + 1
         if from_line <= line <= to_line:
             results.append({'line': line, 'callee': get_text(node).strip(),
                             'first_arg': None, 'has_more_args': False})
@@ -291,7 +290,7 @@ def _sites_to_hits(sites: Any, get_text: Callable) -> List[Dict[str, Any]]:
     hits: List[Dict[str, Any]] = []
     for site in sites:
         first_arg, has_more = _extract_first_arg(site.arg_node, get_text)
-        hits.append({'line': _zero_arg(site.node, 'start_position').row + 1,
+        hits.append({'line': site.node.start_point.row + 1,
                      'callee': site.dotted or None,
                      'first_arg': first_arg, 'has_more_args': has_more})
     return hits
@@ -321,18 +320,18 @@ def _extract_callee(
     call_node_types: Optional[frozenset] = None,
 ) -> Optional[str]:
     """Extract callee name from a call expression node."""
-    if not _zero_arg(call_node, 'child_count'):
+    if not call_node.child_count:
         return None
 
     # Call-shaped nodes that are really other syntax (C++ mfp declaration, BACK-745; Swift
     # subscript, function reference, `-(x)`, `defer { }`, BACK-2074)
-    if is_misparsed_call(_zero_arg(call_node, 'kind'), call_node, get_text):
+    if is_misparsed_call(call_node.type, call_node, get_text):
         return None
 
     # Language-specific call shapes shared with the analyzer path (PHP, Java, Scala,
     # Swift, ...): one implementation in core/callees, fluent chains collapse for nav.
     handled, name = extract_by_kind(
-        _zero_arg(call_node, 'kind'), call_node, get_text,
+        call_node.type, call_node, get_text,
         call_node_types=call_node_types, chain_receiver=CHAIN_COLLAPSE,
     )
     if handled:
@@ -360,15 +359,15 @@ _ARG_CONTAINER_KINDS = (
 
 def _arg_container(call_node: Any) -> Any:
     """The argument-list node of a call, or `call_node` itself when it already is one."""
-    if _zero_arg(call_node, 'kind') in _ARG_CONTAINER_KINDS:
+    if call_node.type in _ARG_CONTAINER_KINDS:
         return call_node
     for child in _children(call_node):
-        kind = _zero_arg(child, 'kind')
+        kind = child.type
         if kind in _ARG_CONTAINER_KINDS:
             return child
         if kind == 'call_suffix':  # Kotlin/Swift: call_expression > call_suffix > value_arguments
             for inner in _children(child):
-                if _zero_arg(inner, 'kind') in _ARG_CONTAINER_KINDS:
+                if inner.type in _ARG_CONTAINER_KINDS:
                     return inner
     return None
 
@@ -380,8 +379,8 @@ def _extract_first_arg(call_node: Any, get_text: Callable) -> tuple:
         return None, False
     real_args = [
         c for c in _children(container)
-        if _zero_arg(c, 'kind') not in ('(', ')', ',', 'comment')
-        and _zero_arg(c, 'is_named')
+        if c.type not in ('(', ')', ',', 'comment')
+        and c.is_named
     ]
     if not real_args:
         return None, False

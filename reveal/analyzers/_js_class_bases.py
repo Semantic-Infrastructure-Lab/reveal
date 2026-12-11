@@ -17,14 +17,13 @@ directly by `analyzers/scala.py`, so it stays a shared method on
 from typing import List
 
 from ..core import node_children as _children
-from ..core.treesitter_compat import _zero_arg
 
 
 class JSClassBasesMixin:
     """Mix into any JS-family `TreeSitterAnalyzer` subclass for extends/implements support."""
 
     def _extract_class_bases(self, node) -> List[str]:
-        node_type = _zero_arg(node, 'kind')
+        node_type = node.type
         if node_type in ('class_declaration', 'abstract_class_declaration'):
             return self._extract_ts_class_bases(node)
         if node_type == 'interface_declaration':
@@ -34,7 +33,7 @@ class JSClassBasesMixin:
     def _extract_ts_class_bases(self, node) -> List[str]:
         # class Foo extends Bar implements IBaz, IQux { ... }
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'class_heritage':
+            if child.type == 'class_heritage':
                 return self._extract_ts_heritage_bases(child)
         return []
 
@@ -47,11 +46,11 @@ class JSClassBasesMixin:
         # `heritage` (JS) — JS has no `implements`, so only extends applies.
         bases = []
         for heritage_child in _children(heritage):
-            if _zero_arg(heritage_child, 'kind') == 'extends_clause':
+            if heritage_child.type == 'extends_clause':
                 bases.extend(self._extract_ts_extends_names(heritage_child))
-            elif _zero_arg(heritage_child, 'kind') == 'implements_clause':
+            elif heritage_child.type == 'implements_clause':
                 bases.extend(self._extract_ts_implements_names(heritage_child))
-            elif _zero_arg(heritage_child, 'kind') in ('identifier', 'type_identifier'):
+            elif heritage_child.type in ('identifier', 'type_identifier'):
                 text = self._get_node_text(heritage_child).strip()
                 if text:
                     bases.append(text)
@@ -67,14 +66,14 @@ class JSClassBasesMixin:
         # namespaced base, e.g. every React.Component-based class component)
         names = []
         for item in _children(extends_clause):
-            item_kind = _zero_arg(item, 'kind')
+            item_kind = item.type
             if item_kind in ('identifier', 'type_identifier'):
                 text = self._get_node_text(item).strip()
                 if text:
                     names.append(text)
             elif item_kind == 'member_expression':
                 for child in _children(item):
-                    if _zero_arg(child, 'kind') == 'property_identifier':
+                    if child.type == 'property_identifier':
                         text = self._get_node_text(child).strip()
                         if text:
                             names.append(text)
@@ -84,12 +83,12 @@ class JSClassBasesMixin:
         # implements_clause: "implements TypeA, TypeB, ..."
         names = []
         for item in _children(implements_clause):
-            if _zero_arg(item, 'kind') == 'generic_type':
+            if item.type == 'generic_type':
                 # e.g. implements IFoo<T> — extract base name
                 base = self._extract_generic_type_base(item)
                 if base:
                     names.append(base)
-            elif _zero_arg(item, 'kind') in ('type_identifier', 'identifier'):
+            elif item.type in ('type_identifier', 'identifier'):
                 text = self._get_node_text(item).strip()
                 if text:
                     names.append(text)
@@ -98,10 +97,10 @@ class JSClassBasesMixin:
     def _extract_ts_interface_bases(self, node) -> List[str]:
         # interface IFoo extends IBar, IBaz { ... }
         for child in _children(node):
-            if _zero_arg(child, 'kind') == 'extends_type_clause':
+            if child.type == 'extends_type_clause':
                 bases = []
                 for item in _children(child):
-                    if _zero_arg(item, 'kind') in ('type_identifier', 'identifier'):
+                    if item.type in ('type_identifier', 'identifier'):
                         text = self._get_node_text(item).strip()
                         if text:
                             bases.append(text)

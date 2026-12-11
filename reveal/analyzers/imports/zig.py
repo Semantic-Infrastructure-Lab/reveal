@@ -30,7 +30,6 @@ from typing import List, Optional, Set
 
 from ...core import node_children as _children
 from ...core.node_taxonomy import edge_scope
-from ...core.treesitter_compat import _zero_arg
 from .base import ImportsDiskCache, LanguageExtractor, register_extractor
 from .types import ImportStatement
 
@@ -99,13 +98,13 @@ class ZigImportExtractor(LanguageExtractor):
         ``arguments`` under a 1.25 ``builtin_function``) holds the string-literal argument.
         Non-string-literal args (impossible in valid Zig, but be defensive) are skipped.
         """
-        parent = _zero_arg(node, 'parent')
+        parent = node.parent
         if parent is None:
             return None
 
         args_node = None
         for child in _children(parent):
-            if _zero_arg(child, 'kind') == args_kind:
+            if child.type == args_kind:
                 args_node = child
                 break
         if args_node is None:
@@ -120,13 +119,13 @@ class ZigImportExtractor(LanguageExtractor):
 
         return ImportStatement(
             file_path=file_path,
-            line_number=_zero_arg(node, 'start_position').row + 1,
+            line_number=node.start_point.row + 1,
             module_name=module,
             imported_names=[],
             is_relative=module.startswith('.') or module.endswith('.zig'),
             import_type='import',
             alias=None,
-            source_line=_line_text(analyzer, _zero_arg(node, 'start_position').row + 1),
+            source_line=_line_text(analyzer, node.start_point.row + 1),
             skip_unused=True,
             # BACK-2079: an @import in a fn body is local, positionally. Zig evaluates it at
             # compile time and allows import cycles, so local is not deferred loading.
@@ -139,7 +138,7 @@ class ZigImportExtractor(LanguageExtractor):
         stack = list(reversed(_children(node)))
         while stack:
             cur = stack.pop()
-            if _zero_arg(cur, 'kind') in kinds:
+            if cur.type in kinds:
                 return analyzer._get_node_text(cur)
             stack.extend(reversed(_children(cur)))
         return None
