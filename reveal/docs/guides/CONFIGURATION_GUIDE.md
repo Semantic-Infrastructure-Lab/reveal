@@ -338,15 +338,16 @@ monorepos:
 
 ```bash
 export REVEAL_I002_MAX_FILES=50000
-export REVEAL_I002_CYCLE_LIMIT=0   # see below: otherwise cycles are still skipped past 2,000 files
+export REVEAL_I002_CYCLE_LIMIT=0   # see below: otherwise cycles are still skipped past 5,000 files
 reveal check very-large-monorepo/
 ```
 
 #### `REVEAL_I002_CYCLE_LIMIT`
-I002 skips whole-project cycle detection by default past 2,000 source files (and says so),
-because it can take minutes on a correct but large root. Set a higher number, or `0`, to always
-run it. This is separate from `REVEAL_I002_MAX_FILES`, which aborts on a root that is probably
-mis-detected.
+I002 skips whole-project cycle detection by default past 5,000 source files (and says so),
+because it can take minutes on a correct but large root. Single-file `reveal check FILE`
+skips I002 by scope (disclosed, exit 0) unless `--select I002` is passed. Set a higher number,
+or `0`, to always run it on directory targets. This is separate from `REVEAL_I002_MAX_FILES`,
+which aborts on a root that is probably mis-detected.
 
 #### `REVEAL_D005_MAX_FILES` / `REVEAL_T006_MAX_FILES`
 Same kind of ceiling for the two other rules that index the whole project once per run.

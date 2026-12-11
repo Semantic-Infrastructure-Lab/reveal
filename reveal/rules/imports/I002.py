@@ -54,7 +54,9 @@ _DEFAULT_MAX_GRAPH_FILES = import_analysis.DEFAULT_FILE_CAP
 # (the same honest-decline convention used elsewhere in reveal rather than a
 # flag nobody would find in time — see BACK-547/capabilities.py precedent).
 # Override with REVEAL_I002_CYCLE_LIMIT to force the scan on a big tree.
-_DEFAULT_CYCLE_DETECTION_MAX_FILES = 2000
+# Raised from 2,000 to 5,000 (BACK-2853, matching D005/T006): 2,352 files now
+# runs in ~6 s parallel (~36.5 s cold serial) after import-graph optimizations.
+_DEFAULT_CYCLE_DETECTION_MAX_FILES = 5000
 
 
 def _max_graph_files() -> int:

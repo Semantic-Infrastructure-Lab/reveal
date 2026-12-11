@@ -571,6 +571,30 @@ def _emit_check_outputs(analyzer: FileAnalyzer, path: str, output_format: str, a
     return failed
 
 
+def _single_file_i002_scope(
+    path: str,
+    select: Optional[List[str]],
+    ignore: Optional[List[str]],
+) -> Tuple[Optional[List[str]], List[Dict[str, Any]], List[str]]:
+    """BACK-2853: single-file ``reveal check FILE`` skips whole-project I002 by scope unless explicitly selected."""
+    from .capabilities import load_order_cycle_extension
+    from .rules.scan_caches import rule_will_run
+    explicit = bool(select and any(code.upper() in ('I002', 'I') for code in select))
+    if explicit or not rule_will_run("I002", select, ignore) or not load_order_cycle_extension(Path(path).suffix):
+        return ignore, [], []
+    effective_ignore = [*(ignore or ()), 'I002']
+    ledger_entry = [{
+        'rule': 'I002',
+        'status': 'skipped',
+        'reason': 'single-file target (run on a directory, with --select I002, or reveal imports <dir> --circular)',
+    }]
+    disclosure = [
+        "I002: project-wide circular-dependency check is skipped for single-file targets; "
+        "run 'reveal check <dir>', '--select I002', or 'reveal imports <dir> --circular'."
+    ]
+    return effective_ignore, ledger_entry, disclosure
+
+
 def run_pattern_detection(
     analyzer: FileAnalyzer,
     path: str,
@@ -616,11 +640,15 @@ def run_pattern_detection(
     content = analyzer.content
 
     # Run rules
+    from .rules.scan_caches import get_scan_disclosures
+    effective_ignore, scope_ledger, scope_disclosures = _single_file_i002_scope(path, select, ignore)
+
     rule_errors: List[dict] = []
     ledger: List[dict] = []
     detections = RuleRegistry.check_file(
-        path, structure, content, select=select, ignore=ignore, errors=rule_errors, coverage=ledger
+        path, structure, content, select=select, ignore=effective_ignore, errors=rule_errors, coverage=ledger
     )
+    ledger.extend(scope_ledger)
     outcomes = CoverageTally()
     outcomes.add(ledger)
     # BACK-1083: a tree-sitter recovery parse (structure['_has_errors'], set by
@@ -629,9 +657,8 @@ def run_pattern_detection(
     source_degraded = structure_parse_degraded(structure)
     # BACK-1466: the same rule/language gaps recursive check discloses (W-CAP-1
     # T006, W-CAP-2 I001) -- without them a single-file ✅ claims more than ran.
-    from reveal.rules.scan_caches import get_scan_disclosures
-    scan_disclosures = get_scan_disclosures([Path(path)], select, ignore)
-    disclosures = scan_disclosures + capability_disclosures([path], select, ignore)
+    scan_disclosures = get_scan_disclosures([Path(path)], select, effective_ignore)
+    disclosures = scan_disclosures + capability_disclosures([path], select, effective_ignore) + scope_disclosures
 
     counts = severity_counts(detections)
     severity_arg = severity_arg or 'medium'

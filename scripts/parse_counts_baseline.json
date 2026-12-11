@@ -1137,7 +1137,7 @@
             "scan_budgets": [
               {
                 "analyzed_files": 3,
-                "cycle_limit": 2000,
+                "cycle_limit": 5000,
                 "exact": true,
                 "limit": 20000,
                 "returned": 3,
