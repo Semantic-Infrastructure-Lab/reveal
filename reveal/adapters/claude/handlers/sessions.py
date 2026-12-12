@@ -16,7 +16,7 @@ from ....utils.time_window import resolve_today, window_end, window_start
 from ....utils.results import ResultBuilder, note_warning
 from .workspace import skipped_entries_warning
 from ..catalog import SessionEntries, collect_session_entries, attach_catalog_evidence
-from ..discovery import directory_entries
+from ..discovery import directory_entries, symlink_sibling_transcripts
 from ..content import ContentScans
 from ..analysis.records import TranscriptRecords
 from ....errors import RequestValidationError
@@ -193,7 +193,15 @@ def _collect_sessions_from_dir(project_dir: Path) -> SessionEntries:
             stat = jsonl_file.stat()
             if not stat_module.S_ISREG(stat.st_mode):
                 raise ValueError('JSONL-named entry is not a regular transcript file')
-            modified = datetime.fromtimestamp(stat.st_mtime).isoformat()
+            latest_mtime = stat.st_mtime
+            for sibling in symlink_sibling_transcripts(jsonl_file, project_dir, sessions.discovery_failures):
+                try:
+                    s_stat = sibling.stat()
+                except OSError:
+                    continue
+                if stat_module.S_ISREG(s_stat.st_mode) and s_stat.st_mtime > latest_mtime:
+                    latest_mtime = s_stat.st_mtime
+            modified = datetime.fromtimestamp(latest_mtime).isoformat()
         except _SCAN_ERRORS as exc:
             # A link whose transcript is gone (a session directory's conversation.jsonl link, before or after its transcript)
             # holds no transcript to lose, so it is counted apart, not as a failed candidate (BACK-2924).

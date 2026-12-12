@@ -30,6 +30,37 @@ def directory_entries(directory: Path, failures: Failures) -> List[Path]:
     return paths
 
 
+def symlink_sibling_transcripts(transcript: Path, session_dir: Path, failures: Failures) -> List[Path]:
+    """Return non-agent sibling ``*.jsonl`` transcripts from a symlinked transcript's target directory (BACK-2869).
+
+    When ``--base-path`` points at a session directory holding a single ``conversation.jsonl`` symlink
+    into ``~/.claude/projects/<encoded>/``, later ``/clear`` transcripts live beside the symlink target
+    rather than in *session_dir*. Returning those siblings from one seam lets both session lookup
+    (``other_transcripts`` disclosure) and session listing (latest ``modified`` timestamp) see them.
+    """
+    if not transcript.is_symlink():
+        return []
+    try:
+        target = transcript.resolve()
+        resolved_dir = session_dir.resolve()
+    except OSError as exc:
+        failures.append((transcript, exc))
+        return []
+    if target.parent == resolved_dir or not target.parent.is_dir():
+        return []
+    siblings: List[Path] = []
+    for entry in directory_entries(target.parent, failures):
+        if not entry.match('*.jsonl') or entry.stem.startswith('agent-'):
+            continue
+        try:
+            if entry.resolve() == target:
+                continue
+        except OSError:
+            continue
+        siblings.append(entry)
+    return siblings
+
+
 class ConversationDiscovery:
     """Retain discovery loss instead of letting glob suppression prove absence."""
 
@@ -64,7 +95,11 @@ class ConversationDiscovery:
             files = [p for p in self._files(directory) if not p.stem.startswith('agent-')]
             if files:
                 files.sort(key=lambda p: (self.timestamp(p, self.failures, self.recoveries), p.name))
-                self.other_transcripts = files[1:]
+                known = {p.resolve() for p in files}
+                siblings = [p for p in symlink_sibling_transcripts(files[0], directory, self.failures)
+                            if p.resolve() not in known]
+                siblings.sort(key=lambda p: (self.timestamp(p, self.failures, self.recoveries), p.name))
+                self.other_transcripts = files[1:] + siblings
                 return files[0]
         return None
 
