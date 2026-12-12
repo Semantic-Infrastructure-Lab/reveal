@@ -129,13 +129,25 @@ def test_a_free_function_shadowed_by_a_method_reads_back_as_itself(tmp_path, mon
     assert read['line_start'] == row['line'] and not read.get('candidates')
 
 
-@pytest.mark.xfail(strict=True, reason='BACK-2719, BACK-2912: calls rows name a method bare (calls --uncalled `deep (method)`, '
-                                       'its JSON entry has no owner), not by the address an ast row and the element '
-                                       'read use')
 def test_calls_rows_spell_a_method_as_the_ast_row_does(tmp_path, monkeypatch):
     name, source, _ = SAMPLES['python']
     _write(tmp_path, monkeypatch, name, source)
     run = _run_reveal_direct('calls', '.', '--uncalled', '--format', 'json')
     assert run.returncode == 0, run.stderr
-    names = {entry.get('qualified_name', entry['name']) for entry in json.loads(run.stdout)['entries']}
+    entries = json.loads(run.stdout)['entries']
+    names = {entry.get('qualified_name', entry['name']) for entry in entries}
     assert 'Outer.Inner.deep' in names
+    text_uncalled = _run_reveal_direct('calls', '.', '--uncalled')
+    assert text_uncalled.returncode == 0, text_uncalled.stderr
+    assert 'Outer.Inner.deep' in text_uncalled.stdout
+
+    # calls --callers also carries caller_qualified_name in JSON and prints Owner.method in text (BACK-2912)
+    _write(tmp_path, monkeypatch, 'caller_sample.py',
+           'def target():\n    return 1\n\nclass Service:\n    def run(self):\n        return target()\n')
+    callers_json = _run_reveal_direct('calls', '.', '--callers', 'target', '--format', 'json')
+    assert callers_json.returncode == 0, callers_json.stderr
+    recs = [r for lvl in json.loads(callers_json.stdout)['levels'] for r in lvl['callers']]
+    assert any(r.get('caller_qualified_name') == 'Service.run' for r in recs)
+    callers_text = _run_reveal_direct('calls', '.', '--callers', 'target')
+    assert callers_text.returncode == 0, callers_text.stderr
+    assert 'Service.run' in callers_text.stdout

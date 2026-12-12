@@ -316,7 +316,7 @@ def test_text_row_leads_with_the_first_call_line(tmp_path):
     root, target, _ = _family(tmp_path, 'python')
     text = _cli_text('calls', str(root), '--callers', target)
     assert re.search(r'm\.py:7  caller  \(calls target\) \[lines 7, 9\]$', _row(text, 'caller')), text
-    assert re.search(r'm\.py:14  method  \(calls target\)$', _row(text, 'method')), text
+    assert re.search(r'm\.py:14  Box\.method  \(calls target\)$', _row(text, 'Box.method')), text
 
 
 def test_text_row_of_a_module_is_unchanged(tmp_path):

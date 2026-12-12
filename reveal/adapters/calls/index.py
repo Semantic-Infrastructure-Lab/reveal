@@ -676,6 +676,8 @@ def build_callers_index(path: str, structures: Optional[StructureList] = None, *
                 'file': to_posix(file_path),  # '/' on every OS (BACK-1586)
                 'caller': elem.get('name', ''),
                 'caller_def_line': elem.get('line', 0),
+                **({'caller_owner': elem['owner'], 'caller_qualified_name': elem['qualified_name']}
+                   if elem.get('qualified_name') else {}),
                 **_shadow_field(elem),
             }
             call_lines = elem.get('call_lines', {})
@@ -1896,6 +1898,8 @@ def find_uncalled(
 
             entries.append({
                 'name': name,
+                **({'owner': elem['owner'], 'qualified_name': elem['qualified_name']}
+                   if elem.get('qualified_name') else {}),
                 'file': to_posix(file_path),  # '/' on every OS (BACK-1586)
                 'line': candidate.line_no,
                 'category': 'methods' if candidate.is_method else 'functions',

@@ -176,7 +176,7 @@ def _render_text(data: Dict[str, Any]) -> None:
             print(f"{label}:")
         for rec in callers:
             file_path = rec['file']  # relative path from project root
-            caller = rec['caller']
+            caller = rec.get('caller_qualified_name') or rec['caller']
             line = _row_line(rec)
             call_expr = rec.get('call_expr', rec.get('callee', target))
             verb = {'jsx_reference': 'JSX reference to',
@@ -353,14 +353,15 @@ def _render_ranking_text(data: Dict[str, Any]) -> None:
         return
 
     for entry in entries:
-        name = entry['name']
+        name = entry.get('qualified_name') or entry['name']
         count = entry['caller_count']
         callers = entry.get('callers', [])
         plural = 'caller' if count == 1 else 'callers'
         print(f"  {name}  ({count} {plural})")
         for rec in callers[:5]:  # show up to 5 callers per entry
             # the callers row's rule: the first call line leads, further lines follow (BACK-2714)
-            print(f"    {rec['file']}:{_row_line(rec)}  {rec['caller']}{_site_locations(rec)}")
+            caller_label = rec.get('caller_qualified_name') or rec['caller']
+            print(f"    {rec['file']}:{_row_line(rec)}  {caller_label}{_site_locations(rec)}")
         if len(callers) > 5:
             print(f"    … and {len(callers) - 5} more")
         print()
@@ -395,7 +396,7 @@ def _render_uncalled_text(data: Dict[str, Any]) -> None:
         return
 
     for entry in entries:
-        name = entry['name']
+        name = entry.get('qualified_name') or entry['name']
         file_path = entry['file']
         line = entry['line']
         category = entry.get('category', 'functions')
