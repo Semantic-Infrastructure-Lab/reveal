@@ -302,30 +302,10 @@ class PythonExtractor(LanguageExtractor):
         with actually-used symbols.
         """
         analyzer = self._get_tree_analyzer(str(file_path))
-        if not analyzer:
+        if not analyzer or not getattr(analyzer, 'tree', None):
             return set()
 
-        symbols = set()
-
-        # Find identifier nodes (tree-sitter node type for names)
-        identifier_nodes = analyzer._find_nodes_by_type('identifier')
-
-        for node in identifier_nodes:
-            # Extract the identifier text
-            name = analyzer._get_node_text(node)
-
-            # Filter out identifiers in assignment/definition contexts
-            # We want to track usage, not definitions
-            if self._is_usage_context(node):
-                symbols.add(name)
-
-            # Also handle attribute access (os.path -> track 'os')
-            parent = node.parent
-            if parent and parent.type == 'attribute':
-                # Get root of attribute chain
-                root = self._get_root_identifier(parent, analyzer)
-                if root:
-                    symbols.add(root)
+        symbols = self._walk_usage_symbols(analyzer)
 
         # A forward reference in a type annotation is a binding use even
         # though tree-sitter represents its name as string content. Keep this
@@ -344,6 +324,36 @@ class PythonExtractor(LanguageExtractor):
 
         return symbols
 
+    def _walk_usage_symbols(self, analyzer) -> Set[str]:
+        """Single downward walk collecting identifier usages and attribute chain roots
+        without climbing ``Node.parent`` (BACK-2916)."""
+        skip_parents = frozenset({
+            'function_definition', 'class_definition', 'parameters',
+            'dotted_name', 'aliased_import', 'import_from_name',
+        })
+        first_child_skip = frozenset({'assignment', 'keyword_argument'})
+        import_nodes = frozenset({'import_statement', 'import_from_statement'})
+        symbols: Set[str] = set()
+        stack = [(analyzer.tree.root_node, '', False)]
+        while stack:
+            node, parent_type, is_first = stack.pop()
+            ntype = node.type
+            if ntype in import_nodes:
+                continue
+            if ntype == 'identifier':
+                if parent_type not in skip_parents and not (is_first and parent_type in first_child_skip):
+                    symbols.add(analyzer._get_node_text(node))
+                continue
+            if ntype == 'attribute' and parent_type != 'attribute':
+                root = self._get_root_identifier(node, analyzer)
+                if root:
+                    symbols.add(root)
+            children = _children(node)
+            if children:
+                for idx in range(len(children) - 1, -1, -1):
+                    stack.append((children[idx], ntype, idx == 0))
+        return symbols
+
     def _is_usage_context(self, node) -> bool:
         """Check if identifier node is in a usage context (not definition).
 
@@ -353,10 +363,11 @@ class PythonExtractor(LanguageExtractor):
         - Assignment targets
         - Import names
         """
-        if not node.parent:
+        parent = node.parent
+        if not parent:
             return True
 
-        parent_type = node.parent.type
+        parent_type = parent.type
 
         # Fast path: common definition/import contexts at immediate parent level.
         # import_from_name covers `from x import NAME` identifiers;
@@ -367,7 +378,7 @@ class PythonExtractor(LanguageExtractor):
 
         # Check for import statement ancestor. Import identifiers are at most
         # 2-3 levels below their containing import_statement, so bound the walk.
-        current = node.parent
+        current = parent
         for _ in range(3):
             if current.type in ('import_statement', 'import_from_statement'):
                 return False
@@ -378,9 +389,7 @@ class PythonExtractor(LanguageExtractor):
         # For assignments and keyword args, only filter the target/key (left side),
         # not the value (right side) which is a genuine usage context.
         if parent_type in ('assignment', 'keyword_argument'):
-            _p = node.parent
-            if (_p and _p.child_count > 0 and
-                    _p.child(0).start_byte == node.start_byte):
+            if parent.child_count > 0 and parent.child(0).start_byte == node.start_byte:
                 return False
 
         return True

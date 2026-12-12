@@ -522,6 +522,7 @@ def _query_undeclared_uri(
 ) -> Dict[str, Any]:
     from .adapters.base import _default_from_uri
     from .adapters.factory import _canonical_init, uses_bound_query_call
+    from .utils.gitignore import gitignore_scope, split_respect_gitignore
     legacy_element = _legacy_element(adapter_class, scheme, element_name)
     # A declared noun's legacy element joins its URI as on the CLI and takes the bound route below (its row noted by
     # _noted_answer).

@@ -210,6 +210,15 @@ def _skips_scope(node: Any, skip_kinds: frozenset, owned_scope: Optional[Callabl
     return is_deferred_scope(node, skip_kinds) and (owned_scope is None or owned_scope(node))
 
 
+def _walk_children(node: Any, skip_function_decorators: bool) -> Sequence[Any]:
+    children = _children(node)
+    if skip_function_decorators and node.type == 'decorated_definition':
+        defn = node.child_by_field_name('definition')
+        if defn is not None and defn.type == 'function_definition':
+            return [c for c in children if c.type != 'decorator']
+    return children
+
+
 def range_calls(
     func_node: Any,
     from_line: int,
@@ -221,6 +230,7 @@ def range_calls(
     include_jsx: bool = False,
     owned_scope: Optional[Callable[[Any], bool]] = None,
     calls_nothing: Optional[Callable[[Any, Callable], bool]] = None,
+    skip_function_decorators: bool = False,
 ) -> List[Dict[str, Any]]:
     """Return call sites within a line range.
 
@@ -253,7 +263,7 @@ def range_calls(
             continue
         if _skips_scope(node, skip_kinds, owned_scope):
             continue
-        children = _children(node)
+        children = _walk_children(node, skip_function_decorators)
         if calls_nothing is None or not calls_nothing(node, get_text):
             results.extend(_generic_call_hits(node, call_node_types, get_text, from_line, to_line,
                                               include_jsx=include_jsx))

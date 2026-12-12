@@ -60,6 +60,30 @@ def build_alias_map(file_path: str) -> Dict[str, str]:
 ClassAliasSpan = Tuple[int, int, Dict[str, str]]
 
 
+def _has_candidate_alias_assign(source: str, alias_map: Dict[str, str]) -> bool:
+    """Fast sound pre-filter (BACK-2915): true whenever *source* could contain a class body
+    assigning an alias from *alias_map* (``A = alias``, ``A: T = alias``, parenthesized or
+    line-continued). Skips ``ast.parse`` on the ~99.8% of Python files that cannot match."""
+    if 'class ' not in source and 'class\t' not in source:
+        return False
+    if '=' not in source:
+        return False
+    import re
+    pattern = r'=\s*(?:(?:#[^\n]*\n|\s|\\|\()+)?(?:' + '|'.join(re.escape(a) for a in alias_map) + r')\b'
+    return re.search(pattern, source) is not None
+
+
+def _parse_alias_candidate(file_path: str, alias_map: Dict[str, str]) -> Optional[ast.AST]:
+    """Read, pre-filter, and AST-parse *file_path* only if it may bind an alias in a class body."""
+    try:
+        source = Path(file_path).read_text(encoding='utf-8')
+        if not _has_candidate_alias_assign(source, alias_map):
+            return None
+        return parse_python(source, file_path)
+    except (OSError, ValueError, SyntaxError):
+        return None
+
+
 def build_class_attribute_aliases(file_path: str, alias_map: Dict[str, str]) -> List[ClassAliasSpan]:
     """Python class bodies that rebind an import alias as a class attribute (BACK-1846).
 
@@ -74,9 +98,8 @@ def build_class_attribute_aliases(file_path: str, alias_map: Dict[str, str]) -> 
     """
     if not alias_map or Path(file_path).suffix not in ('.py', '.pyi'):
         return []
-    try:
-        tree = parse_python(Path(file_path).read_text(encoding='utf-8'), file_path)
-    except (OSError, ValueError, SyntaxError):
+    tree = _parse_alias_candidate(file_path, alias_map)
+    if tree is None:
         return []
     spans: List[ClassAliasSpan] = []
     for node in ast.walk(tree):

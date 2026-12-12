@@ -380,7 +380,7 @@ def module_call_sites(file_path: str, analyzer, elements: Sequence[Dict[str, Any
     owned = _listed_scope_test(elements) if family_for_path(file_path) in _ANONYMOUS_SCOPE_FAMILIES else None
     return range_calls(root, 1, root.end_point.row + 1, text,
                        implicit_nodes=implicit, skip_kinds=DEFERRED_SCOPE_KINDS, include_jsx=True, owned_scope=owned,
-                       calls_nothing=_in_function_decorator if language == 'python' else None)
+                       skip_function_decorators=(language == 'python'))
 
 
 _CLASS_FIELD_KINDS = frozenset({'public_field_definition', 'field_definition'})
@@ -454,17 +454,31 @@ def _qualified_spans(elements: Sequence[Dict[str, Any]]) -> List[Tuple[int, int,
     return spans
 
 
-def _declared_names(root: Any, content: bytes, wanted: Set[str]) -> List[Tuple[int, str]]:
-    """(line, name) for every name leaf in ``wanted`` that declares the name: a parameter or a variable."""
-    from ...core import iter_tree
+def _declared_names(root: Any, content: bytes, wanted: Set[str],
+                    min_line: int = 1, max_line: Optional[int] = None) -> List[Tuple[int, str]]:
+    """(line, name) for every name leaf in ``wanted`` that declares the name: a parameter or a variable.
+
+    Carries parent downward and filters by byte-encoded ``wanted`` + line span before calling
+    ``_binding_kind``, avoiding upward ``.parent`` climbs and redundant decodes (BACK-2916)."""
+    from ...core.treesitter_compat import node_children
     from ..calls.references import _binding_kind, _is_name_leaf
-    declared = []
-    for node in iter_tree(root):
-        if not _is_name_leaf(node.type):
+    wanted_bytes = {name.encode('utf-8') for name in wanted}
+    declared: List[Tuple[int, str]] = []
+    stack: List[Tuple[Any, Any]] = [(root, None)]
+    while stack:
+        node, parent = stack.pop()
+        if node.end_point.row + 1 < min_line or (max_line is not None and node.start_point.row + 1 > max_line):
             continue
-        name = content[node.start_byte:node.end_byte].decode('utf-8', errors='replace')
-        if name in wanted and (_binding_kind(node) is not None or node.parent.type in _PARAMETER_LIST_KINDS):
-            declared.append((node.start_point.row + 1, name))
+        children = node_children(node)
+        if not children:
+            if _is_name_leaf(node.type):
+                raw = content[node.start_byte:node.end_byte]
+                if raw in wanted_bytes:
+                    if (parent is not None and parent.type in _PARAMETER_LIST_KINDS) or _binding_kind(node) is not None:
+                        declared.append((node.start_point.row + 1, raw.decode('utf-8', errors='replace')))
+        else:
+            for child in reversed(children):
+                stack.append((child, node))
     return declared
 
 
@@ -481,8 +495,12 @@ def shadowed_qualifiers(file_path: str, analyzer, elements: Sequence[Dict[str, A
     if language is None:
         return {}
     tree = getattr(analyzer, 'tree', None) or get_tree(language, analyzer.content, filename=file_path)
-    declared = _declared_names(tree.root_node, analyzer.content.encode('utf-8'),
-                               set().union(*(q for _, _, q in spans)))
+    declared = _declared_names(
+        tree.root_node, analyzer.content.encode('utf-8'),
+        set().union(*(q for _, _, q in spans)),
+        min_line=min(s for s, _, _ in spans),
+        max_line=max(e for _, e, _ in spans),
+    )
     shadows: Dict[str, List[str]] = {}
     for start, end, qualifiers in spans:
         names = sorted({name for line, name in declared if start <= line <= end and name in qualifiers})
