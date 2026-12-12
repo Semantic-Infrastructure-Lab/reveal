@@ -242,17 +242,23 @@ class TestRevealNavTool(unittest.TestCase):
         self.assertNotIn('[reveal error', result)
 
     def test_every_dispatch_boolean_flag_is_reachable(self):
-        # BACK-457 regression: every boolean flag name nav_handlers._NAV_DISPATCH
-        # declares must actually work through reveal_nav, not just appear in a
+        # BACK-457 regression: every no-value element flag declared in nav_params
+        # must actually work through reveal_nav, not just appear in a
         # hand-maintained list that can silently drift (as loopmap/fanout/
-        # statewrites/writes previously did). Exercises the real dispatch table
-        # instead of a copy of it, so a newly added flag can't be forgotten here.
-        from reveal.nav_handlers import NAV_BOOLEAN_FLAG_NAMES
-        for flag in sorted(NAV_BOOLEAN_FLAG_NAMES - {'scope'}):
+        # statewrites/writes previously did). Exercises the real declarations
+        # instead of a copy, so a newly added flag can't be forgotten here.
+        from reveal.nav_params import ELEMENT_VIEW_SPECS, KIND, VIEW
+        no_value_words = {
+            entry.name for spec in (VIEW, KIND) for entry in spec.legacy if not entry.flag_optional
+        } | {
+            word for spec in ELEMENT_VIEW_SPECS if spec.role == 'operation' and spec.type == 'boolean'
+            for word in (spec.name, *spec.legacy_words)
+        }
+        for flag in sorted(no_value_words - {'scope'}):
             result = self.reveal_nav('reveal/adapters/ast/nav_exits.py', 'collect_gate_chains', flag)
             self.assertNotIn(
                 '[reveal error: unknown nav flag', result,
-                f"flag '{flag}' from NAV_BOOLEAN_FLAG_NAMES is not dispatched by reveal_nav",
+                f"flag '{flag}' from nav_params declarations is not dispatched by reveal_nav",
             )
 
     def test_writes_alias_reachable_via_mcp(self):

@@ -293,7 +293,7 @@ def _request(params: Any, path: str, element: Optional[str], spelled: Mapping[st
 def bind_element_request(source: Mapping[str, Any], spelled: Optional[Mapping[str, str]] = None, *, path: str,
                          element: Optional[str] = None) -> Optional[ElementRequest]:
     """The one binding of an element request, for the CLI route (a typed source read off the main parser's namespace by
-    ``declared.typed_source``) and MCP ``reveal_nav`` (a typed source it builds). None when the source gives no element
+    ``declared.typed_source``; MCP ``reveal_nav`` routes through the same CLI path). None when the source gives no element
     control. Otherwise: the path must be a file (a directory refuses every element view, X2/E13), the controls bind
     through the declarations (legacy flags translated, conflicting values, one answer per request) and each given
     control must be read by the selected answer or meet what it requires (Applicability, D10). Every refusal is the

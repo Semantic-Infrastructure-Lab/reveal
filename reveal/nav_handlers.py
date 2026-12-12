@@ -532,19 +532,6 @@ ELEMENT_HANDLERS: Dict[str, Callable[[_NavCtx], Optional[Dict[str, Any]]]] = {
 }
 
 
-def _no_value_words() -> frozenset:
-    """The element words that take no value, from the declarations: the view's and flow's no-value legacy words, and
-    the switch operations with their legacy words (the names MCP ``reveal_nav`` takes without a flag_value)."""
-    from .nav_params import ELEMENT_VIEW_SPECS, KIND, VIEW
-    words = {entry.name for spec in (VIEW, KIND) for entry in spec.legacy if not entry.flag_optional}
-    words |= {word for spec in ELEMENT_VIEW_SPECS if spec.role == 'operation' and spec.type == 'boolean'
-              for word in (spec.name, *spec.legacy_words)}
-    return frozenset(words)
-
-
-NAV_BOOLEAN_FLAG_NAMES: frozenset = _no_value_words()
-
-
 def _single_line_ref(element: Optional[str], flag: str) -> int:
     """The line number a --scope/--around element names; NavRequestValidationError (exit 2) when it names none.
 
