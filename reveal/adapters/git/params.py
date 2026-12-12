@@ -111,7 +111,8 @@ WHERE = ParamSpec('where', 'array', 'Existing commit predicates; repeat to AND (
                   cli=CliBinding(('--where',)), fields=tuple(COMMIT_FILTER_FIELDS), answers=_COMMITS)
 # Legacy raw is detail=raw (raw=false: the structure, the omitted level); summary is the older word for normal.
 DETAIL = ParamSpec('detail', 'string', 'normal, full blame, or raw historical file content', None, detail_level,
-                   ('--view blame --detail full',), choices=('normal', 'full', 'raw'), cli=CliBinding(('--detail',)),
+                   ('reveal git src/app.py --view blame --detail full',), choices=('normal', 'full', 'raw'),
+                   cli=CliBinding(('--detail',)),
                    legacy=(verbose_legacy('full', 'detail=full (--detail full)'), LegacySpelling('raw', codec=raw_detail),
                            LegacySpelling('detail', value='summary', codec=lambda _: 'normal')),
                    answers=(_BLAME, 'git_file'))
@@ -137,14 +138,14 @@ OFFSET = ParamSpec('offset', 'integer', 'Rows skipped after sorting', 0,
                    lambda v: nonnegative_display_limit(v, name='offset'), ('--offset 1',), minimum=0,
                    cli=CliBinding(('--offset',)), answers=_ROWS)
 CONTEXT = ParamSpec('context', 'integer', 'Context lines for a diff', None,
-                    lambda v: nonnegative_display_limit(v, name='context'), ('--view diff --context 0',), minimum=0,
+                    lambda v: nonnegative_display_limit(v, name='context'), ('reveal git src/app.py --view diff --context 0',), minimum=0,
                     cli=CliBinding(('--context',)), answers=(_DIFF,))
 # Blame's suppression is two controls (Scott 2026-11-22, BACK-2733): the commits to suppress (they filter, so they repeat
 # and commas join) and the auto-ignore switch (.git-blame-ignore-revs and the noise heuristic; COMMAND_MODEL "Switches").
 # The older word ignore carried both in one scalar: ignore=off is auto-ignore=off and ignore=SHAS the commits, so its
 # value decides its target (LegacySpelling.sets_when); its answers are the same, its row notes the replacement.
 IGNORE_COMMITS = ParamSpec('ignore-commits', 'array', 'Blame commit hash prefixes to suppress (comma-separated; repeat '
-                           'to add more)', None, commit_prefixes, ('--view blame --ignore-commits deadbeef',),
+                           'to add more)', None, commit_prefixes, ('reveal git src/app.py --view blame --ignore-commits deadbeef',),
                            aliases=('ignore_commits',), repeatable=True,
                            cli=CliBinding(('--ignore-commits',), dest='ignore_commits'), answers=(_BLAME,),
                            legacy=(LegacySpelling('ignore', flag='--ignore', sets=(('auto-ignore', 'off'),),
@@ -152,11 +153,11 @@ IGNORE_COMMITS = ParamSpec('ignore-commits', 'array', 'Blame commit hash prefixe
                                                   codec=lambda raw: None if _ignore_off(raw) else raw),))
 AUTO_IGNORE = ParamSpec('auto-ignore', 'boolean', 'Auto-ignore noise commits in blame (.git-blame-ignore-revs and the '
                         'noise heuristic): on (the default) or off', None, switch_value,
-                        ('--view blame --auto-ignore off',), aliases=('auto_ignore',),
+                        ('reveal git src/app.py --view blame --auto-ignore off',), aliases=('auto_ignore',),
                         cli=CliBinding(('--auto-ignore',), dest='auto_ignore'), answers=(_BLAME,))
 PARAM_SPECS = (VIEW, WHERE, DETAIL, MERGES, SORT, LIMIT, SCAN_LIMIT, OFFSET, CONTEXT,
                string('ref', 'Starting branch, tag or commit'),
-               string('element', 'Semantic element name', examples=('--element main',),
+               string('element', 'Semantic element name', examples=('reveal git src/app.py --view history --element main',),
                       answers=('git_file_history', _BLAME, _DIFF, 'git_timeline')),
                string('bucket', 'Timeline period: week or month', examples=('--view history --bucket month',),
                       choices=('week', 'month'), answers=('git_timeline',)),

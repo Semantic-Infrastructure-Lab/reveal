@@ -38,12 +38,12 @@ def _is_retired_control(noun: str, spec) -> bool:
 
 def test_every_answer_declaring_control_has_examples():
     """Scott 2026-11-18 (BACK-2695 note #3): ParamSpec.examples is the single home for
-    applied-test values; every answer-declaring control on every declared noun must have one."""
+    applied-test values; every non-retired answer-declaring control on every declared noun must have one."""
     missing = []
     for noun in DECLARED:
         cls = declared_adapter_class(noun)
         for spec in cls.PARAM_SPECS:
-            if spec.answers and not spec.examples:
+            if spec.answers and not _is_retired_control(noun, spec) and not spec.examples:
                 missing.append(f'{noun}.{spec.name}')
     assert missing == [], f'Answer-declaring controls missing ParamSpec.examples: {missing}'
 

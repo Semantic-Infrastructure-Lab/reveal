@@ -83,11 +83,11 @@ SEARCH = ParamSpec('search', 'string',
                    TermValue('search', '--match TEXT'), role='operation')
 # match is read by the content search it selects, not beside a legacy search (that answer reads search's own term).
 MATCH = ParamSpec('match', 'array', 'Match text in session content (user and agent messages) on the catalog; repeat '
-                  'to require every term in each session', None, _terms, ('--match auth',), uri_codec='percent',
+                  'to require every term in each session', None, _terms, ('reveal codex sessions/ --match auth',), uri_codec='percent',
                   repeatable=True, cli=CliBinding(('--match',)), answers=(f'{_SEARCH}+default',))
 WHERE = replace(where_param('Session predicates, ANDed: session~=TEXT, a case-insensitive substring of the title or '
                             'first user message in the SQLite session index (not content search). A bare URI key with '
-                            'its operator (?session~=TEXT) is the same filter', ("--where 'session~=demo'",),
+                            'its operator (?session~=TEXT) is the same filter', ("reveal codex sessions/ --where 'session~=demo'",),
                             legacy=(LegacySpelling('filter', codec=_session_substring),),
                             convert=_session_terms, default=None, fields=('session',)), answers=(_LIST,))
 _BOUNDS, _BOUNDED_BY = (_LIST, _SEARCH), ('where|search|match',)
@@ -95,17 +95,18 @@ SINCE, UNTIL = (  # Codex's time bounds (COMMAND_MODEL "Time window", BACK-2728)
     time_window_param(name, description, examples=examples, answers=_BOUNDS, requires=_BOUNDED_BY)
     for name, description, examples in (
         ('since', 'Lower-bound date on session updated_at; filtered/search views only',
-         ("--where 'session~=demo' --since 2025-01-01",)),
+         ("reveal codex sessions/ --where 'session~=demo' --since 2025-01-01",)),
         ('until', 'Upper-bound date on session updated_at, the whole day included; filtered/search views only',
-         ("--where 'session~=demo' --until 2099-01-01",))))
+         ("reveal codex sessions/ --where 'session~=demo' --until 2099-01-01",))))
 KEY = ParamSpec('key', 'string', 'Dot-path config key lookup, applied after secret masking', None, string_value,
-                ('--key model',), answers=('codex_config',), cli=CliBinding(('--key',)))
+                ('reveal codex config --key model',), answers=('codex_config',), cli=CliBinding(('--key',)))
 VIEW = ParamSpec('view', 'string', 'A session answer: ' + ', '.join(SESSION_VIEWS) + '; a path view (/tools) is '
                  'the same selection', None, string_value, choices=tuple(SESSION_VIEWS),
                  role='operation', cli=CliBinding(('--view',)),
                  legacy=tuple(LegacySpelling(name, codec=_view_word(name)) for name in QUERY_VIEWS))
 DETAIL = ParamSpec('detail', 'string', 'For /exchanges: full shows complete prompts and answers in text output (JSON '
-                   'already contains full text); normal shows previews', None, string_value, ('--detail full',),
+                   'already contains full text); normal shows previews', None, string_value,
+                   ('--view exchanges --detail full',),
                    choices=('normal', 'full'), cli=CliBinding(('--detail',)), answers=('codex_exchanges',),
                    legacy=(LegacySpelling('full', codec=legacy_switch('full', 'full', 'normal')),))
 # The answers that hold a list of rows (CodexAdapter.BUDGET_LIST_FIELD): the shared --limit/--offset page them, and the
@@ -118,10 +119,10 @@ PAGE_FIELDS = {
 }
 _PAGED = tuple(PAGE_FIELDS)
 LIMIT = ParamSpec('limit', 'integer', 'Answer rows of a list answer; zero is uncapped; source/input budgets are unchanged',
-                  None, lambda value: nonnegative_display_limit(value, name='limit'), ('--limit 1',), minimum=0,
+                  None, lambda value: nonnegative_display_limit(value, name='limit'), ('reveal codex sessions/ --limit 1',), minimum=0,
                   zero_policy='uncapped', cli=CliBinding(('--limit',)), answers=_PAGED)
 OFFSET = ParamSpec('offset', 'integer', 'Answer rows of a list answer skipped before --limit', None,
-                   lambda value: nonnegative_display_limit(value, name='offset'), ('--offset 1',), minimum=0,
+                   lambda value: nonnegative_display_limit(value, name='offset'), ('reveal codex sessions/ --offset 1',), minimum=0,
                    cli=CliBinding(('--offset',)), answers=_PAGED)
 # --head/--tail/--range slice the rows of every list answer today, after the URI or on the subcommand: flag-only legacy
 # modifiers until the cut (their notes are the flag:codex.<flag> rows); --check/--lint never changed an answer.

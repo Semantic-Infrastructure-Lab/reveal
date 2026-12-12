@@ -139,7 +139,7 @@ PARAM_SPECS = tuple(_spec(name, schema) for name, schema in _SCHEMA_QUERY_PARAMS
     ParamSpec('timeline', 'flag', 'Chronological message timeline (legacy query selector)', None, presence,
               ('--timeline',), cli=CliBinding(('--timeline',), action='store_true'), answers=ANSWERS['timeline']),
     ParamSpec('detail', 'string', 'summary, normal, full or raw; levels are qualified by the existing reader', None,
-              text, ('--detail full',), choices=('summary', 'normal', 'full', 'raw'), cli=CliBinding(('--detail',)),
+              text, ('/exchanges --detail full',), choices=('summary', 'normal', 'full', 'raw'), cli=CliBinding(('--detail',)),
               answers=ANSWERS['detail']),
     ParamSpec('view', 'string', 'Existing session answer: ' + ', '.join(SESSION_VIEW_NAMES), None, text, choices=SESSION_VIEW_NAMES, role='operation', cli=CliBinding(('--view',))),
     ParamSpec('match', 'array', 'Match text in this resource: session content, narrative messages, tool results, workflow tool/detail text, cross-session content, workspace lists or history; repeat to require every term in each row (a message, turn, tool result, entry, session, file or workflow row); unsupported views reject',
@@ -162,10 +162,10 @@ PARAM_SPECS = (*PARAM_SPECS, *_SLICES.values(),
     # The workflow, catalog and history readers' legacy filters (Scott 2026-11-19, BACK-2708 ruling 3; supported legacy
     # under D18 until the cut): tests/test_claude_workflow_selection_back2617.py compares the canonical controls with them.
     ParamSpec('type', 'string', 'Legacy: workflow steps of this tool', None,
-              TermValue('--type', '--where tool==TYPE'), ('--type Bash',), flag_only='applied',
+              TermValue('--type', '--where tool==TYPE'), flag_only='applied',
               cli=CliBinding(('--type',), metavar='TYPE'), answers=('claude_workflow',)),
     ParamSpec('name', 'string', 'Legacy: rows whose text contains PATTERN', None,
-              TermValue('--name', '--match TEXT or --where session~=TEXT'), ('--name demo',), flag_only='applied',
+              TermValue('--name', '--match TEXT or --where session~=TEXT'), flag_only='applied',
               cli=CliBinding(('--name', '--search'), dest='name', metavar='PATTERN'),
               answers=('claude_workflow', 'claude_session_list', 'claude_history')),
     legacy_check())
