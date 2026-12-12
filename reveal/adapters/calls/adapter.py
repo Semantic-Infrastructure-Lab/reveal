@@ -36,8 +36,11 @@ from ...utils.query_binding import bound_constructor_params, boolean_value, deta
 from ...utils.query_parser import (WALK_DEPTH, CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec,
                                    depth_param, exclude_param, nonempty_scalar, nonnegative_display_limit,
                                    param_schema, peek_query_items, legacy_slices)
-from ...utils.path_utils import to_posix, named_path_candidates, to_relative_display
+from ...config import RevealConfig
+from ...utils.path_utils import TestLayout, to_posix, named_path_candidates, to_relative_display
 from ...errors import RequestValidationError
+
+TEST_CHOICES = ('include', 'exclude')
 from ...utils.results import LOST_EVIDENCE, ResultBuilder, analysis_failure_text, note_truncation
 
 
@@ -142,6 +145,12 @@ _DETAIL = ParamSpec('detail', 'string', 'Callees only: normal (default) or full;
                     cli=CliBinding(('--detail',), nargs='?', const=True, metavar='LEVEL'), answers=(_C,))
 _TEST_FRAMEWORK = _flag_spec('test-framework', 'Include test-framework entrypoints: as callers in rank, and as '
                              'dead-code candidates in uncalled (default: false)', dest='test_framework', answers=(_K, _U))
+_TESTS = ParamSpec('tests', 'string',
+                   'Test/support files, selected by the project test/support policy (conventional names plus '
+                   'test_layout.additional_paths): include them (default) or exclude them from callers, callees, '
+                   'and uncalled answers',
+                   'include', nonempty_scalar, examples=('--tests exclude',), choices=TEST_CHOICES, role='analysis',
+                   cli=CliBinding(('--tests',), metavar='{include,exclude}'), answers=(_Q, _C, _R, _U))
 _FORMAT = ParamSpec('format', 'string', 'Output format: text, json or dot (Graphviz, --format dot; it draws '
                     'callers, a callees walk, root and modules, and exits 2 on the other views)', None, nonempty_scalar, examples=('--format dot',), choices=('text', 'json', 'dot'),
                     role='presentation', answers=(_Q, _C, _R, _U, _M))
@@ -158,7 +167,7 @@ _CALLEE_EDGE_SCHEMA = {'type': 'object', 'properties': {
     'expanded': {'type': 'boolean'}, 'ambiguous': {'type': 'boolean'}, 'candidates': {'type': 'array'}}}
 # exclude: the shared walk control every walking noun declares (BACK-2730); the walk's scope applies it.
 _PARAM_SPECS: Tuple[ParamSpec, ...] = (_CALLERS, _CALLEES, _ROOT, _DEPTH, _DETAIL, _RANK, _TOP, _UNCALLED, _TYPE, _MODULES,
-                _EXTERNAL, _BUILTINS, _TEST_FRAMEWORK, _FORMAT, exclude_param())
+                _EXTERNAL, _BUILTINS, _TEST_FRAMEWORK, _TESTS, _FORMAT, exclude_param())
 # --head/--tail/--range slice this noun's rows today: flag-only legacy modifiers until the cut, read by the answers named
 # (BACK-2673; their notes are the flag:<noun>.<flag> RETIREMENTS rows).
 _SLICED = ('calls_query', 'calls_callees', 'calls_callees_recursive', 'calls_ranking', 'calls_uncalled')
@@ -902,9 +911,12 @@ class CallsAdapter(ResourceAdapter):
     def _uncalled(self) -> RevealResult:
         params = self.query_params
         top = _TOP.read(params)
+        tests = _TESTS.read(params)
         data = find_uncalled(self.path, only_functions=_TYPE.read(params) == 'function',
                              top=0 if top is None else top,
                              include_test_framework=_TEST_FRAMEWORK.read(params))
+        if tests == 'exclude':
+            _filter_uncalled_tests(data, self._directory())
         result = self._answer('calls_uncalled', data, query_format=_FORMAT.read(params) or '', uncalled=True)
         note_truncation(result, 'entries', len(data['entries']), data['total_uncalled'], 'limit',
                         hint='raise --limit N (0 = all)')
@@ -913,10 +925,13 @@ class CallsAdapter(ResourceAdapter):
     def _callee_walk(self, root: str) -> RevealResult:
         params = self.query_params
         depth = _DEPTH.read(params)
+        tests = _TESTS.read(params)
         source = callee_source(self.path)
         walk = walk_callees(self.path, _qualified_callee_name(root, self._directory()), depth=2 if depth is None else depth,
                             include_builtins=_BUILTINS.read(params), source=source)
         data = callee_levels(walk)
+        if tests == 'exclude':
+            _filter_walk_tests(data, self._directory())
         data['root'] = root
         data['path'] = self.path
         return self._answer('calls_callees_recursive', data, query_format=_FORMAT.read(params) or '',
@@ -944,6 +959,7 @@ class CallsAdapter(ResourceAdapter):
         params = self.query_params
         depth = _DEPTH.read(params) or 1
         include_builtins = _BUILTINS.read(params)
+        tests = _TESTS.read(params)
         walked = depth > 1 or detail
         lookup = _qualified_callee_name(name, self._directory())
         file_filter, bare = _split_root(lookup)
@@ -957,21 +973,28 @@ class CallsAdapter(ResourceAdapter):
             if walked:
                 data.update(_walk_view(walk_callees(self.path, lookup, depth=depth, include_builtins=include_builtins,
                                                     source=source), detail))
+        unfiltered_matches = len(data.get('matches') or ())
+        if tests == 'exclude':
+            _filter_callees_tests(data, self._directory())
         data['path'] = self.path
         return self._answer('calls_callees', data, query_format=query_format, unmeasured_walk=walked,
                             census=source.language_census(self.path),
-                            absent=lambda: not data['matches'],
-                            rule=lambda declined: _callees_rule(depth, include_builtins, declined))
+                            absent=lambda: unfiltered_matches == 0,
+                            rule=lambda declined: _callees_rule(depth, include_builtins, declined, tests=tests))
 
     def _callers(self, name: str, query_format: str) -> RevealResult:
         depth = _DEPTH.read(self.query_params) or 1
+        tests = _TESTS.read(self.query_params)
         data = find_callers(self.path, name, depth=depth)
+        unfiltered_total = data['total_callers']
+        if tests == 'exclude':
+            _filter_callers_tests(data, self._directory())
         data['path'] = self.path
         # No caller and no definition: the name names nothing here. A name with call sites and
         # no definition (a library function) has an answer.
         return self._answer('calls_query', data, query_format=query_format,
-                            absent=lambda: data['total_callers'] == 0 and not self._defines(name),
-                            rule=lambda declined: _callers_rule(name, depth, declined))
+                            absent=lambda: unfiltered_total == 0 and not self._defines(name),
+                            rule=lambda declined: _callers_rule(name, depth, declined, tests=tests))
 
     def _defines(self, name: str) -> bool:
         """Any element of any kind (a class too: `Foo()` calls it) is named *name* or its bare tail."""
@@ -1011,7 +1034,77 @@ def _walk_view(walk: CalleeWalk, detail: bool) -> Dict[str, Any]:
             **{key: view[key] for key in _WALK_TOTALS}, **capped}
 
 
-def _callers_rule(name: str, depth: int, declined: List[str]) -> Dict[str, Any]:
+def _calls_test_layout(directory: Path) -> TestLayout:
+    layout = TestLayout.for_path(directory, fallback_root=directory)
+    return RevealConfig.get(layout.anchor).apply_test_layout(layout)
+
+
+def _is_test_file(file_str: Optional[str], layout: TestLayout, base: Path) -> bool:
+    if not file_str:
+        return False
+    p = Path(file_str)
+    if not p.is_absolute():
+        p = base / p
+    return layout.is_test(p)
+
+
+def _filter_callers_tests(data: Dict[str, Any], directory: Path) -> None:
+    """Exclude test/support caller rows through the shared TestLayout policy (BACK-2919)."""
+    layout = _calls_test_layout(directory)
+    kept_levels = []
+    for lvl in data.get('levels') or ():
+        callers = [row for row in lvl.get('callers') or () if not _is_test_file(row.get('file'), layout, directory)]
+        if callers:
+            kept_levels.append({**lvl, 'callers': callers})
+    data['levels'] = kept_levels
+    data['total_callers'] = sum(len(lvl['callers']) for lvl in kept_levels)
+
+
+def _non_test_edges(edges: List[Dict[str, Any]], layout: TestLayout, directory: Path) -> List[Dict[str, Any]]:
+    return [e for e in edges
+            if not _is_test_file(e.get('caller_file'), layout, directory)
+            and not _is_test_file(e.get('callee_file'), layout, directory)]
+
+
+def _filter_walk_tests(data: Dict[str, Any], directory: Path) -> None:
+    """Exclude test/support edges and definitions from a callee walk (BACK-2919)."""
+    layout = _calls_test_layout(directory)
+    if 'levels' in data:
+        kept_levels = []
+        all_edges: List[Dict[str, Any]] = []
+        for lvl in data['levels']:
+            edges = _non_test_edges(lvl.get('callees') or [], layout, directory)
+            if edges:
+                kept_levels.append({**lvl, 'callees': edges})
+                all_edges.extend(edges)
+        data['levels'] = kept_levels
+        data['total_edges'] = len(all_edges)
+        data['total_resolved'] = sum(1 for e in all_edges if e.get('resolved'))
+        data['total_unresolved'] = len(all_edges) - data['total_resolved']
+        data['total_ambiguous'] = sum(1 for e in all_edges if e.get('ambiguous'))
+    if 'definitions' in data:
+        data['definitions'] = [d for d in data['definitions'] if not _is_test_file(d.get('file'), layout, directory)]
+
+
+def _filter_callees_tests(data: Dict[str, Any], directory: Path) -> None:
+    """Exclude test/support matches and walk entries from callees answers (BACK-2919)."""
+    layout = _calls_test_layout(directory)
+    if 'matches' in data:
+        data['matches'] = [m for m in data['matches'] if not _is_test_file(m.get('file'), layout, directory)]
+        if 'total_matches' in data:
+            data['total_matches'] = len(data['matches'])
+    _filter_walk_tests(data, directory)
+
+
+def _filter_uncalled_tests(data: Dict[str, Any], directory: Path) -> None:
+    """Exclude test/support entries from uncalled answers (BACK-2919)."""
+    layout = _calls_test_layout(directory)
+    entries = [e for e in data.get('entries') or () if not _is_test_file(e.get('file'), layout, directory)]
+    data['entries'] = entries
+    data['total_uncalled'] = len(entries)
+
+
+def _callers_rule(name: str, depth: int, declined: List[str], *, tests: str = 'include') -> Dict[str, Any]:
     """find_callers' rule, for its JSON and its ``Rule:`` line (ground rule 4). The callers
     and depth-2 snapshots measure levels 1 and 2."""
     text = (f"Rule: callers whose body calls {name} by bare name or import alias, except a call its imports bind "
@@ -1019,6 +1112,8 @@ def _callers_rule(name: str, depth: int, declined: List[str]) -> Dict[str, Any]:
             f"up by name carrying its definition site; explicit imports label module-level function targets without filtering candidates, "
             f"same-named candidates still join; each (file, caller) once; depth {depth} "
             f"({WALK_DEPTH[0]}..{WALK_DEPTH[1]}). Measured: levels 1 and 2.")
+    if tests == 'exclude':
+        text += ' Test files excluded (--tests exclude).'
     if declined:
         text += f" No recall snapshot: {', '.join(declined)}."
     return {
@@ -1028,13 +1123,14 @@ def _callers_rule(name: str, depth: int, declined: List[str]) -> Dict[str, Any]:
         'expansion': 'by_name_with_import_target_evidence',
         'once_per': 'file_caller_definition',
         'depth': depth,
+        'tests': tests,
         'measured': {'depth_1': True, 'depth_2': True, 'beyond_depth_2': False},
         'unmeasured_languages': declined,
         'text': text,
     }
 
 
-def _callees_rule(depth: int, include_builtins: bool, declined: List[str]) -> Dict[str, Any]:
+def _callees_rule(depth: int, include_builtins: bool, declined: List[str], *, tests: str = 'include') -> Dict[str, Any]:
     """The callee walk's rule, for its JSON and its ``Rule:`` line (ground rule 4)."""
     builtins = 'included' if include_builtins else 'hidden'
     text = ("Rule: callees by definition: each definition of the name, then each definition a call reaches, "
@@ -1044,6 +1140,8 @@ def _callees_rule(depth: int, include_builtins: bool, declined: List[str]) -> Di
             "else a same-file one or the one its imports name, else it is ambiguous and "
             f"not expanded; builtins {builtins}{'' if include_builtins else ' (--builtins shows them)'}; "
             f"depth {depth} ({WALK_DEPTH[0]}..{WALK_DEPTH[1]}). Measured: depth-1 call lists only.")
+    if tests == 'exclude':
+        text += ' Test files excluded (--tests exclude).'
     if declined:
         text += f" No recall snapshot: {', '.join(declined)}."
     return {
@@ -1053,6 +1151,7 @@ def _callees_rule(depth: int, include_builtins: bool, declined: List[str]) -> Di
         'resolution': ['language_family', 'same_file_or_import', 'ambiguous'],
         'builtins': builtins,
         'depth': depth,
+        'tests': tests,
         'measured': {'depth_1': True, 'beyond_depth_1': False, 'detail': False},
         'unmeasured_languages': declined,
         'text': text,
