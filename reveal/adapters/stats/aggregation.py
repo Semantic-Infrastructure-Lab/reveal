@@ -1,18 +1,21 @@
 """Aggregation and hotspot identification for stats adapter."""
 
+import math
 from pathlib import Path
-from typing import Dict, Any, Iterable, List, Optional
+from typing import Dict, Any, Iterable, List, Optional, Tuple
 from reveal.reveal_types import CONTRACT_VERSION
 
+from ...registry import get_code_extensions
 from ...utils.results import ResultBuilder
 
-# Calibrated against this repo + samples/python + samples/typescript (BACK-483
-# threshold calibration):
-# files touched more than 20 times in scope start contributing to the score,
-# weighted low relative to complexity/quality so churn alone on a small,
-# simple file doesn't outrank genuinely complex files.
+# Calibrated against this repo + samples/python + samples/typescript (BACK-483, BACK-2593):
+# files touched more than 20 times in scope amplify an existing code-quality hotspot score
+# multiplicatively, capped at 2.5x (at 160+ commits). Churn alone never turns a clean file
+# or a documentation file into a hotspot.
 CHURN_THRESHOLD = 20
-CHURN_WEIGHT = 0.2
+CHURN_WEIGHT = 0.2  # kept for backwards compatibility with callers/tests importing the constant
+CHURN_MAX_LOG = 3.0
+CHURN_MULTIPLIER_WEIGHT = 0.5
 
 # The serious-hotspot predicate `--fail-on findings` gates on: a file quality below 70 or a function
 # complexity above 20. Fixed thresholds, not read from C901's config (BACK-2149, Scott 2026-11-06).
@@ -89,79 +92,88 @@ def aggregate_stats(file_stats: List[Dict[str, Any]], source_path: Path) -> Dict
     )
 
 
+def _is_hotspot_code_file(stats: Dict[str, Any], code_exts: frozenset) -> bool:
+    """Only code files (or files containing extracted functions) are ranked as code hotspots (BACK-2593)."""
+    if stats.get('elements', {}).get('functions', 0) > 0:
+        return True
+    return Path(stats['file']).suffix.lower() in code_exts
+
+
+def _base_hotspot_score(stats: Dict[str, Any]) -> Tuple[float, List[str]]:
+    """Quality/complexity risk score before churn amplification."""
+    score = 0.0
+    issues: List[str] = []
+
+    quality = stats['quality']['score']
+    if quality < 70:
+        score += (70 - quality) / 10
+        issues.append(f"Quality: {quality:.1f}/100")
+
+    complexity = stats['complexity']['average']
+    if complexity > 10:
+        score += complexity - 10
+        issues.append(f"Avg complexity: {complexity:.1f}")
+
+    long_funcs = stats['quality']['long_functions']
+    if long_funcs > 0:
+        score += long_funcs * 5
+        issues.append(f"{long_funcs} function(s) >100 lines")
+
+    deep_nest = stats['quality']['deep_nesting']
+    if deep_nest > 0:
+        score += deep_nest * 3
+        issues.append(f"{deep_nest} function(s) depth >4")
+
+    return score, issues
+
+
+def _churn_multiplier(commit_count: Optional[int]) -> float:
+    """Bounded logarithmic churn multiplier (1.0x at <=20 commits, capped at 2.5x at 160+ commits)."""
+    if commit_count is None or commit_count <= CHURN_THRESHOLD:
+        return 1.0
+    return 1.0 + min(math.log2(commit_count / CHURN_THRESHOLD), CHURN_MAX_LOG) * CHURN_MULTIPLIER_WEIGHT
+
+
 def identify_hotspots(
     file_stats: List[Dict[str, Any]],
     churn_counts: Optional[Dict[str, int]] = None,
 ) -> List[Dict[str, Any]]:
-    """Rank every hotspot file, most severe first.
+    """Rank every code hotspot file, most severe first (BACK-2593).
 
-    Hotspots are files with quality issues: long functions, high complexity,
-    deep nesting, or low quality scores — optionally weighted by churn.
-
-    Args:
-        file_stats: List of file statistics
-        churn_counts: Optional map of stats['file'] display path -> commit
-            touch count in scope (BACK-483). None when git is unavailable or
-            churn scoring was opted out of (?churn=false) — in that case
-            scoring falls back to today's complexity-only behavior.
-
-    Returns:
-        Every file with a positive hotspot score, sorted by severity. The caller cuts
-        it to its ``?top=N`` and records the cut (BACK-1543): a cap applied here lost
-        the total, so ``stats://?hotspots=true`` showed 10 of 387 as the whole list.
+    Hotspots are code files with quality issues: long functions, high complexity,
+    deep nesting, or low quality scores — optionally amplified by bounded
+    multiplicative git churn. Non-code docs/configs and clean files with churn
+    alone are not ranked as code hotspots.
     """
-    # Score each file by number and severity of issues
+    code_exts = frozenset(get_code_extensions())
     scored_files = []
     for stats in file_stats:
-        hotspot_score = 0
-        issues = []
+        if not _is_hotspot_code_file(stats, code_exts):
+            continue
+        base_score, issues = _base_hotspot_score(stats)
+        if base_score <= 0:
+            continue
 
-        # Low quality score
-        quality = stats['quality']['score']
-        if quality < 70:
-            hotspot_score += (70 - quality) / 10
-            issues.append(f"Quality: {quality:.1f}/100")
-
-        # High complexity
-        complexity = stats['complexity']['average']
-        if complexity > 10:
-            hotspot_score += complexity - 10
-            issues.append(f"Avg complexity: {complexity:.1f}")
-
-        # Long functions
-        long_funcs = stats['quality']['long_functions']
-        if long_funcs > 0:
-            hotspot_score += long_funcs * 5
-            issues.append(f"{long_funcs} function(s) >100 lines")
-
-        # Deep nesting
-        deep_nest = stats['quality']['deep_nesting']
-        if deep_nest > 0:
-            hotspot_score += deep_nest * 3
-            issues.append(f"{deep_nest} function(s) depth >4")
-
-        # Churn (commit count in scope) — optional, None when git-unavailable
         commit_count = churn_counts.get(stats['file']) if churn_counts is not None else None
+        hotspot_score = base_score * _churn_multiplier(commit_count)
         if commit_count is not None and commit_count > CHURN_THRESHOLD:
-            hotspot_score += (commit_count - CHURN_THRESHOLD) * CHURN_WEIGHT
             issues.append(f"Touched {commit_count} times in scope")
 
-        if hotspot_score > 0:
-            details = {
-                'lines': stats['lines']['total'],
-                'functions': stats['elements']['functions'],
-                'complexity': stats['complexity']['average'],
-            }
-            if churn_counts is not None:
-                details['commit_count'] = commit_count if commit_count is not None else 0
+        details: Dict[str, Any] = {
+            'lines': stats['lines']['total'],
+            'functions': stats['elements']['functions'],
+            'complexity': stats['complexity']['average'],
+        }
+        if churn_counts is not None:
+            details['commit_count'] = commit_count if commit_count is not None else 0
 
-            scored_files.append({
-                'file': stats['file'],
-                'hotspot_score': round(hotspot_score, 1),
-                'quality_score': quality,
-                'issues': issues,
-                'details': details,
-            })
+        scored_files.append({
+            'file': stats['file'],
+            'hotspot_score': round(hotspot_score, 1),
+            'quality_score': stats['quality']['score'],
+            'issues': issues,
+            'details': details,
+        })
 
     scored_files.sort(key=lambda x: x['hotspot_score'], reverse=True)
     return scored_files

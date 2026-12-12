@@ -2005,7 +2005,7 @@ See [Configuration](#configuration) for full details.
 
 **A**:
 - **quality_score**: File quality (0-100, higher is better) - how clean the code is
-- **hotspot_score**: Refactoring priority (0-∞, higher is worse) - how urgent the issues are
+- **hotspot_score**: Refactoring priority for code files (higher is worse) — combines quality, complexity, long functions, and deep nesting, amplified by bounded multiplicative git churn (up to 2.5× at 160+ commits). Non-code docs/configs and clean files with churn alone are excluded.
 
 A file can have quality 55 (bad) but hotspot 30 (moderate urgency) if issues are minor. Another file with quality 60 (slightly better) but hotspot 80 (high urgency) may have critical issues like 5 long functions.
 

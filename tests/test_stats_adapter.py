@@ -573,13 +573,25 @@ class TestStatsAdapterChurnIntegration:
             parents = [] if repo.is_empty else [repo.head.target]
             return repo.create_commit("HEAD", author, author, msg, tree_oid, parents)
 
-        (repo_dir / "core.py").write_text(TestHotspotsChurn.COMPLEX_CODE)
+        # Use deeply nested code (>4 levels) so core.py has a genuine base hotspot score
+        # that churn amplifies multiplicatively (BACK-2593: churn alone no longer invents hotspots).
+        deep_code = (
+            "def complex1(x):\n"
+            "    if x > 0:\n"
+            "        if x > 10:\n"
+            "            if x > 20:\n"
+            "                if x > 30:\n"
+            "                    if x > 40:\n"
+            "                        return 'very big'\n"
+            "    return 'zero'\n"
+        )
+        (repo_dir / "core.py").write_text(deep_code)
         (repo_dir / "util.py").write_text("def add(a, b): return a + b\n")
         commit("initial")
 
-        # Touch core.py 25 more times (> CHURN_THRESHOLD=20) so it fires the churn term.
+        # Touch core.py 25 more times (> CHURN_THRESHOLD=20) so it fires the churn multiplier.
         for i in range(25):
-            (repo_dir / "core.py").write_text(TestHotspotsChurn.COMPLEX_CODE + f"\n# rev {i}\n")
+            (repo_dir / "core.py").write_text(deep_code + f"\n# rev {i}\n")
             commit(f"revise core {i}")
 
         return repo_dir
@@ -593,14 +605,16 @@ class TestStatsAdapterChurnIntegration:
         assert any('Touched 26 times in scope' in i for i in core_hotspot['issues'])
 
     def test_churn_false_opts_out(self, churn_dir):
-        """With churn=false, core.py isn't complex enough on its own to be a
-        hotspot at all — it only ranks with churn's help — proving the churn
-        term (not some other factor) is what opted out."""
-        adapter = StatsAdapter(str(churn_dir), 'hotspots=true&churn=false')
-        result = adapter.get_structure()
+        """With churn=false, core.py keeps its base complexity/nesting score without
+        churn amplification or commit_count (BACK-2593)."""
+        with_churn = StatsAdapter(str(churn_dir), 'hotspots=true').get_structure()
+        without_churn = StatsAdapter(str(churn_dir), 'hotspots=true&churn=false').get_structure()
 
-        assert not any(h['file'] == 'core.py' for h in result['hotspots'])
-        assert not any('commit_count' in h['details'] for h in result['hotspots'])
+        h_with = next(h for h in with_churn['hotspots'] if h['file'] == 'core.py')
+        h_without = next(h for h in without_churn['hotspots'] if h['file'] == 'core.py')
+        assert h_with['hotspot_score'] > h_without['hotspot_score']
+        assert not any('commit_count' in h['details'] for h in without_churn['hotspots'])
+        assert not any('Touched' in i for i in h_without['issues'])
 
     def test_non_git_directory_falls_back_gracefully(self, tmp_path):
         """A plain (non-git) directory must not error and must omit commit_count."""
