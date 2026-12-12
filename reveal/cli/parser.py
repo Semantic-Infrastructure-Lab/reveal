@@ -219,32 +219,38 @@ def _format_default() -> str:
     return value
 
 
-def _add_global_options(target, *, main_modes: bool = True) -> None:
+def _add_global_options(target, *, main_modes: bool = True, compact: bool = False) -> None:
     """Add global output flags to a parser or argument group.
 
-    Called by both _build_global_options_parser() (for subcommand inheritance)
-    and create_argument_parser() (for the main parser's named group). *main_modes* False leaves out the
-    main command's modes that answer no request of their own (``--disable-breadcrumbs`` writes the user's
-    config): a declared noun's parser does not take them, so they exit 2 there as any unknown option
-    (BACK-2673; a URI's flags are its noun's).
+    Called by both _build_global_options_parser() (for subcommand inheritance),
+    create_declared_parser() (compact=True: shared options as one-line entries after the noun's own,
+    COMMAND_MODEL rule 6), and create_argument_parser() (for the main parser's named group). *main_modes*
+    False leaves out the main command's modes that answer no request of their own (``--disable-breadcrumbs``
+    writes the user's config): a declared noun's parser does not take them, so they exit 2 there as any
+    unknown option (BACK-2673; a URI's flags are its noun's).
     """
-    target.add_argument('--format', choices=['text', 'json', 'typed', 'grep'], default=_format_default(),
-                        help='Output format (text, json, typed [typed JSON with types/relationships], grep). '
-                             'Each target accepts only the formats it renders (help://schemas/<adapter>); '
-                             'another value exits 2 with the supported list. Defaults to $REVEAL_FORMAT if set.')
+    target.add_argument('--format', choices=['text', 'json', 'typed', 'grep'], metavar='{text,json,grep}',
+                        default=_format_default(),
+                        help=('Output format (text, json, grep). Defaults to $REVEAL_FORMAT if set.' if compact else
+                              'Output format (text, json, grep). '
+                              'Each target accepts only the formats it renders (help://schemas/<adapter>); '
+                              'another value exits 2 with the supported list. Defaults to $REVEAL_FORMAT if set.'))
     # The --stdin sentence is the main parser's only: --stdin --check is live there, and a
     # declared noun has no --stdin.
     stdin_sinks = (' With --stdin it needs --check and file paths only: JSON holds one aggregate '
                    'document; text/grep hold the corresponding per-file stdout stream.') if main_modes else ''
-    target.add_argument('--output', metavar='FORMAT[=PATH]', action='append', default=None,
-                        help='An output sink, repeatable. FORMAT alone is the stdout sink (the same as --format); '
-                             'FORMAT=PATH also writes the result to PATH in that format, one invocation and '
-                             'one parse for a human report plus a machine artifact; give several for several '
-                             'files. scheme://resource URIs, `reveal check` and declared adapter commands only; '
-                             'explicit JSON destinations are written even with JSON stdout. A format the '
-                             'command does not render exits 2 before the '
-                             'scan; a write that fails exits 3 with the answer printed and the other sinks '
-                             'written.' + stdin_sinks)
+    output_help = ('Output sink, repeatable (FORMAT or FORMAT=PATH); '
+                   'a write that fails exits 3 with the answer printed and the other sinks written.'
+                   if compact else
+                   'An output sink, repeatable. FORMAT alone is the stdout sink (the same as --format); '
+                   'FORMAT=PATH also writes the result to PATH in that format, one invocation and '
+                   'one parse for a human report plus a machine artifact; give several for several '
+                   'files. scheme://resource URIs, `reveal check` and declared adapter commands only; '
+                   'explicit JSON destinations are written even with JSON stdout. A format the '
+                   'command does not render exits 2 before the '
+                   'scan; a write that fails exits 3 with the answer printed and the other sinks '
+                   'written.' + stdin_sinks)
+    target.add_argument('--output', metavar='FORMAT[=PATH]', action='append', default=None, help=output_help)
     target.add_argument('--also-json', metavar='PATH', default=None,
                         help='Retired: use --output json=PATH. Also write the result as JSON to PATH, in addition to '
                              '--format\'s primary output -- one invocation, one parse, both a '
@@ -252,10 +258,11 @@ def _add_global_options(target, *, main_modes: bool = True) -> None:
                              'scheme://resource URIs, `reveal check` and declared adapter commands only; '
                              'also written when --format is json. A write that fails exits 3.')
     target.add_argument('--fail-on', choices=['none', 'findings', 'low', 'medium', 'high'], default=None,
-                        help='Findings gate: Check defaults to high (low/medium/high); other qualified commands use findings. none suppresses findings only; '
-                             'required analysis/output failures remain errors. Unsupported operations reject it.')
+                        help=('Findings gate (default: none); unsupported values exit 2.' if compact else
+                              'Findings gate: Check defaults to high (low/medium/high); other qualified commands use findings. none suppresses findings only; '
+                              'required analysis/output failures remain errors. Unsupported operations reject it.'))
     target.add_argument('--copy', '-c', action='store_true',
-                        help='Copy output to clipboard (also prints normally)')
+                        help='Copy output to clipboard' if compact else 'Copy output to clipboard (also prints normally)')
     target.add_argument('--verbose', '-v', action='store_true',
                         help='Show detailed output (e.g., all results instead of a truncated summary for imports)')
     add_switch_argument(target, 'breadcrumbs')
@@ -263,15 +270,13 @@ def _add_global_options(target, *, main_modes: bool = True) -> None:
         target.add_argument('--disable-breadcrumbs', action='store_true',
                             help='Permanently disable breadcrumbs in user config')
     target.add_argument('--provenance', action='store_true',
-                        help='Attach an "execution" block (reveal_version, repo commit/dirty '
-                             'state, config digest, platform) to JSON adapter results')
+                        help=('Attach execution provenance block to JSON output' if compact else
+                              'Attach an "execution" block (reveal_version, repo commit/dirty '
+                              'state, config digest, platform) to JSON adapter results'))
     target.add_argument('--perf', action='store_true',
-                        help='Append one JSON line (elapsed_s, peak_rss_kb, argv, exit_code) '
-                             'to a perf log for this invocation. Default path '
-                             '~/.reveal/perf.jsonl, override with REVEAL_PERF_LOG_PATH. Can '
-                             'also be enabled for every invocation via REVEAL_PERF_LOG=1. '
-                             'Handled before argparse (works pre-dispatch); registered here '
-                             'only so it shows up in --help.')
+                        help=('Append one JSON timing line to ~/.reveal/perf.jsonl ($REVEAL_PERF_LOG_PATH)' if compact else
+                              'Append one JSON line (elapsed_s, peak_rss_kb, argv, exit_code) '
+                              'to ~/.reveal/perf.jsonl (override: REVEAL_PERF_LOG_PATH; enable globally: REVEAL_PERF_LOG=1)'))
 
 
 def _build_global_options_parser(*, main_modes: bool = True) -> argparse.ArgumentParser:
@@ -625,7 +630,7 @@ def _add_universal_operation_flags(parser: argparse.ArgumentParser) -> None:
                         help='Batch mode: process multiple URIs from stdin with aggregated results')
 
 
-def _add_universal_filter_flags(parser: argparse.ArgumentParser) -> None:
+def _add_universal_filter_flags(parser: argparse.ArgumentParser, *, compact: bool = False) -> None:
     """Add filtering flags for field selection and budget constraints.
 
     These flags enable token reduction through field selection and explicit
@@ -634,13 +639,15 @@ def _add_universal_filter_flags(parser: argparse.ArgumentParser) -> None:
     """
     # Field selection
     parser.add_argument('--fields', type=str, metavar='FIELDS',
-                        help='Keep only these fields of a URI adapter\'s JSON result (with --format json; '
-                             'comma-separated; top-level keys, list.key, or a key of each list item; '
-                             'nested: field.subfield). See help://fields')
+                        help=('Keep only these JSON fields (comma-separated; help://fields)' if compact else
+                              'Keep only these fields of a URI adapter\'s JSON result (with --format json; '
+                              'comma-separated; top-level keys, list.key, or a key of each list item; '
+                              'nested: field.subfield). See help://fields'))
 
     # Budget constraints
     parser.add_argument('--max-items', type=nonnegative_count, metavar='N',
-                        help='Stop after N results (budget mode); on a file, caps each outline category and says so')
+                        help=('Stop after N results (budget mode)' if compact else
+                              'Stop after N results (budget mode); on a file, caps each outline category and says so'))
     parser.add_argument('--max-snippet-chars', type=nonnegative_count, metavar='N',
                         help='Truncate long string values to N characters')
 
@@ -865,7 +872,12 @@ def create_argument_parser(
     _add_extraction_options(g_resources)
 
     if not full_help:
+        from .routing.declared import hide_retired_flags
         _collapse_specialized_groups(parser)
+        hide_retired_flags(parser, '', ())
+        for action in parser._actions:
+            if '--hotspots' in action.option_strings:
+                action.help = argparse.SUPPRESS
 
     return parser
 

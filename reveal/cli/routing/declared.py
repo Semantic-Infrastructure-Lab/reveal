@@ -524,7 +524,7 @@ def create_declared_parser(name: str, *, uri_request: bool = False) -> '_Declare
     """The noun's subcommand parser, generated from its declarations. *uri_request*: the parser that reads a URI request
     of the noun (``declared_uri_request``), whose resource is the URI's path in one positional even where the
     subcommand spells it in several words (``ResourceSpec.parts``: ``reveal diff LEFT RIGHT``)."""
-    from ..parser import (_build_global_options_parser, _add_universal_filter_flags, _add_base_path_option,
+    from ..parser import (_add_global_options, _add_universal_filter_flags, _add_base_path_option,
                           add_declared_presentation_options, scalar_settings)
     from ..global_flags import add_exclude_argument, add_gitignore_arguments
     from ...utils.query_binding import add_declared_arguments
@@ -534,28 +534,31 @@ def create_declared_parser(name: str, *, uri_request: bool = False) -> '_Declare
     exits = exit_codes_text(name, getattr(adapter, 'FINDINGS_POLICIES', ('none',)))
     epilog = '\n\n'.join(part for part in (help_info.get('epilog'), exits) if part)
     parser = _DeclaredParser(
-        prog=f'reveal {name}', parents=[_build_global_options_parser(main_modes=False)],
+        prog=f'reveal {name}',
         description=help_info['description'], epilog=epilog,
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.declarations = tuple(adapter.PARAM_SPECS)
     parser.noun = name
     scalar_settings(parser)
+    shared = parser.add_argument_group('Shared options')
+    _add_global_options(shared, main_modes=False, compact=True)
     _describe_fail_on(parser, tuple(getattr(adapter, 'FINDINGS_POLICIES', ('none',))))
     # The global --all reaches every declared noun's subcommand as it reaches its URI form (BACK-2654): it binds
     # what the noun's --all declaration gives the selected answer; an answer with no cap is already every row, so
     # --all there answers as without it, with no note (COMMAND_MODEL "Applicability", BACK-2656).
-    parser.add_argument('--all', action='store_true',
-                        help='Show all results: lift the cap of the selected answer (the same as --all on the URI '
-                             'form; an answer with no cap answers as without it)')
+    shared.add_argument('--all', action='store_true',
+                        help='Lift the row cap of the selected answer')
     add_declared_arguments(parser, adapter.PARAM_SPECS, adapter.RESOURCE_SPEC, joined=uri_request)
     add_declared_presentation_options(parser, getattr(adapter, 'CLI_PRESENTATION_FLAGS', ()))
     _offer_noun_formats(parser, adapter)
     if callable(getattr(adapter, 'reconfigure_base_path', None)):
         _add_base_path_option(parser)
-    _add_universal_filter_flags(parser)
+    _add_universal_filter_flags(shared, compact=True)
     if adapter.RESOURCE_SPEC.walks:
-        add_exclude_argument(parser)
-        add_gitignore_arguments(parser)
+        add_exclude_argument(shared, help='Exclude paths matching .gitignore pattern (repeatable)')
+        add_gitignore_arguments(shared)
+    # COMMAND_MODEL rule 6: a noun's --help shows its own options first and the shared ones after, as one line each.
+    parser._action_groups.append(parser._action_groups.pop(parser._action_groups.index(shared)))
     hide_retired_flags(parser, name, adapter.PARAM_SPECS)
     return parser
 

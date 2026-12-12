@@ -55,8 +55,11 @@ def test_a_declared_noun_hides_it_from_help_and_still_writes_it(tmp_path):
     assert (tmp_path / 'out.json').exists() and 'use --output json=PATH' in result.stderr
 
 
-def test_the_main_help_still_lists_it():
-    assert '--also-json PATH' in _run_reveal_direct('--help').stdout
+def test_the_main_help_hides_it_as_retired_while_help_all_lists_it():
+    """BACK-2931: plain reveal --help hides retired flags (--also-json -> --output json=PATH),
+    matching declared nouns; --help-all / full_help keeps listing it until the cut."""
+    assert '--also-json' not in _run_reveal_direct('--help').stdout
+    assert '--also-json PATH' in _run_reveal_direct('--help-all').stdout
 
 
 def test_one_declaration_decides_help_and_rejection():
