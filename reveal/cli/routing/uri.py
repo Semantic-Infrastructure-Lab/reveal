@@ -1105,7 +1105,7 @@ def _fail_unread_element(adapter_class: Any, scheme: str, resource: str, element
 
 
 def _fail_element_not_found(adapter, element_name: str, section: Optional[str], resource: str,
-                            scheme: Optional[str], *, request_error: Optional[Exception] = None) -> NoReturn:
+                            scheme: Optional[str], *, request_error: Optional[RequestValidationError] = None) -> NoReturn:
     """Fail an element lookup that found nothing. The adapter's element names go in the
     result (``available_elements``) and, in text, on stderr after the error; help:// adds its
     way back into discovery. This exit used to print on stderr only, so ``--format json``

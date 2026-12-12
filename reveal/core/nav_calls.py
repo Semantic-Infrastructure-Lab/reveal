@@ -210,8 +210,8 @@ def _skips_scope(node: Any, skip_kinds: frozenset, owned_scope: Optional[Callabl
     return is_deferred_scope(node, skip_kinds) and (owned_scope is None or owned_scope(node))
 
 
-def _walk_children(node: Any, skip_function_decorators: bool) -> Sequence[Any]:
-    children = _children(node)
+def _walk_children(node: Any, skip_function_decorators: bool) -> List[Any]:
+    children: List[Any] = list(_children(node))
     if skip_function_decorators and node.type == 'decorated_definition':
         defn = node.child_by_field_name('definition')
         if defn is not None and defn.type == 'function_definition':

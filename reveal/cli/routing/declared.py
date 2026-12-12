@@ -1399,8 +1399,8 @@ def _invalid_answer(adapter, name, path, message, args, cause=None, *, result_ty
         _emit_result(result, args, name, _render_router_result, execution_facts=facts, execution_answer=answer,
                      announce_error=announce_error, default_fail_on=default_fail_on)
     return Answer(result, 'router', emit, execution_facts=facts, public_diagnostic=message,
-                  exception=error if isinstance(error, ConfigLoadError) else None,
-                  request_error=error if isinstance(error, (RequestValidationError, UnicodeDecodeError)) else None)
+                  exception=error if isinstance(error, (ConfigLoadError, UnicodeDecodeError)) else None,
+                  request_error=error if isinstance(error, RequestValidationError) else None)
 
 
 def is_closed_reader(exc: BaseException) -> bool:
