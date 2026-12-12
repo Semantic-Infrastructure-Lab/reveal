@@ -52,6 +52,15 @@ class ImportBuild:
     structures: List[Dict[str, Any]] = field(default_factory=list)
 
 
+def _scope_candidates(scope: ScanScope, files: ImportFileSet) -> List[Path]:
+    candidates = list(files.candidates)
+    focus = scope.focus
+    if focus is not None and focus.is_file() and focus not in candidates and (
+            focus.suffix in scope.extensions or focus.suffix.lower() in scope.lowercase_extensions):
+        candidates.append(focus)
+    return candidates
+
+
 def analyze(scope: ScanScope, *, on_file_processed: Optional[Callable[[Path], None]] = None,
             structure_reader: Optional[file_extraction.StructureReader] = None) -> ImportBuild:
     """Discover, extract and resolve one explicit build scope through the existing resolver.
@@ -59,44 +68,49 @@ def analyze(scope: ScanScope, *, on_file_processed: Optional[Callable[[Path], No
     Callbacks disable graph reuse. A structure_reader must be picklable (normally a
     module-level function) when extraction uses a process pool; on_file_processed runs
     only in the parent, after each file, in discovery order. Structures live only on
-    this returned build, never in the shared analysis cache. Discovery runs even on a
-    cache hit to retain fresh disclosures.
+    this returned build, never in the shared analysis cache.
     """
+    cacheable_call = structure_reader is None and on_file_processed is None
+    if cacheable_call:
+        recalled = build_cache._recall_by_scope(scope)
+        if recalled is not None:
+            return ImportBuild(*recalled)
     files = discover(scope)
-    candidates = list(files.candidates)
-    focus = scope.focus
-    if focus is not None and focus.is_file() and focus not in candidates and (
-            focus.suffix in scope.extensions or focus.suffix.lower() in scope.lowercase_extensions):
-        candidates.append(focus)
+    candidates = _scope_candidates(scope, files)
     key = build_cache._graph_cache_key(candidates, files.index, scope.root, files.traversal_failures,
-                                       scope.cap, scope.extensions) if (structure_reader is None and
-                                       on_file_processed is None) else None
-    cached, key, variant = _stored_build(scope, key)
+                                       scope.cap, scope.extensions) if cacheable_call else None
+    cached, key, variant, scope_key = _stored_build(scope, key, files)
     if cached is not None:
         return ImportBuild(cached, files)
     built = _extract_and_resolve(scope, files, candidates, structure_reader, on_file_processed)
     analysis = built.analysis
     resolved = analysis.resolution
-    if key is not None and analysis.cacheable and not resolved.traversal_failures:
-        disk_cache.put(build_cache._ADAPTER_IMPORT_GRAPH_NAMESPACE, key, analysis)
     if key is not None and not resolved.traversal_failures:
-        build_cache._remember_graph(scope.root, variant, analysis)
+        if analysis.cacheable:
+            disk_cache.put(build_cache._ADAPTER_IMPORT_GRAPH_NAMESPACE, key, analysis)
+        build_cache._remember_graph(scope.root, variant, analysis, scope_key=scope_key, files=files)
     return built
 
 
-def _stored_build(scope: ScanScope, key: Optional[str]
-                  ) -> Tuple[Optional[ImportAnalysis], Optional[str], Tuple[str, Any, bool]]:
-    """The stored build that answers ``scope``, and the key and variant a new build of it is
+def _stored_build(scope: ScanScope, key: Optional[str], files: Optional[ImportFileSet] = None
+                  ) -> Tuple[Optional[ImportAnalysis], Optional[str], Tuple[str, Any, bool], Optional[Tuple[Any, ...]]]:
+    """The stored build that answers ``scope``, and the key, variant and scope_key a new build of it is
     stored under. A whole-root build of the same tree answers a focused request too (it resolved
     every file); a focused build is stored under its own key (BACK-2565), never served to a
     request that needs the whole graph."""
     variant = (key or '', scope_cache_key(), gitignore_enabled())
-    cached = build_cache._cached_graph(scope.root, key, variant)
-    if cached is None and scope.focus_only and key is not None:
+    can_scope_memo = files is not None and not files.traversal_failures
+    whole_scope_key = build_cache._scope_memo_key(scope, focused=False) if can_scope_memo else None
+    cached = build_cache._cached_graph(scope.root, key, variant, scope_key=whole_scope_key, files=files)
+    if cached is not None:
+        return cached, key, variant, whole_scope_key
+    if scope.focus_only and key is not None:
         key = build_cache._focused_graph_key(key, scope.focus)
         variant = (key, *variant[1:])
-        cached = build_cache._cached_graph(scope.root, key, variant)
-    return cached, key, variant
+        focused_scope_key = build_cache._scope_memo_key(scope, focused=True) if can_scope_memo else None
+        cached = build_cache._cached_graph(scope.root, key, variant, scope_key=focused_scope_key, files=files)
+        return cached, key, variant, focused_scope_key
+    return cached, key, variant, whole_scope_key
 
 
 def _extract_and_resolve(scope: ScanScope, files: ImportFileSet, candidates: List[Path],

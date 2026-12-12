@@ -299,7 +299,7 @@ def _merge_call_lines(kept: Dict[str, Any], record: Dict[str, Any]) -> None:
 
 
 def _bfs_level(
-    index: Dict[str, List[Dict[str, Any]]],
+    index: Any,
     current_targets: Set[_ReverseTarget],
     visited_callers: Set[Tuple[str, str, int]],
     resolver: Any = None,
@@ -730,6 +730,72 @@ def bound_view(index: CallersIndex, notes: Optional[List[str]] = None, *,
     if notes is not None and capped:
         notes.append(capped)
     return view
+
+
+class _LazyBoundView:
+    """On-demand ``bound_view`` for ``find_callers`` (BACK-2579): resolves only the BFS keys
+    actually looked up instead of re-keying every record in the callers index. Exact same
+    per-key record set as ``bound_view``, including bare calls moved under their import origin."""
+
+    def __init__(self, index: CallersIndex, *, bindings: Any = None) -> None:
+        from ...analyzers.imports.bindings import reaches
+        self._index = index
+        self._definitions = getattr(index, 'definitions', None) or {}
+        self._bindings = _query_bindings(index) if bindings is None else bindings
+        self._reaches = reaches
+        self._resolved: Dict[str, List[Dict[str, Any]]] = {}
+        self._origin_to_keys: Optional[Dict[str, List[str]]] = None
+
+    def _index_files(self) -> List[str]:
+        source = getattr(self._index, 'source', None)
+        if source is not None and getattr(source, 'structures', None):
+            return [s['file'] for s in source.structures if s.get('file')]
+        return list({r['file'] for recs in self._index.values() for r in recs if r.get('file')})
+
+    def _origin_keys(self, target: str) -> Sequence[str]:
+        if self._bindings is None or not self._definitions or not hasattr(self._bindings, 'origin_names'):
+            return ()
+        if self._origin_to_keys is None:
+            origin_map: Dict[str, Set[str]] = {}
+            for file_path in self._index_files():
+                for origin, local_names in self._bindings.origin_names(file_path).items():
+                    for local_name in local_names:
+                        if local_name in self._definitions and local_name in self._index:
+                            origin_map.setdefault(origin, set()).add(local_name)
+            self._origin_to_keys = {origin: sorted(names) for origin, names in origin_map.items()}
+        return self._origin_to_keys.get(target, ())
+
+    def _stayed_records(self, key: str) -> List[Dict[str, Any]]:
+        files = self._definitions.get(key)
+        records = self._index.get(key, ())
+        if self._bindings is None or not files:
+            return list(records)
+        return [r for r in records if _bound_key(key, r, files, self._bindings, self._reaches) == key]
+
+    def _moved_records(self, key: str) -> List[Dict[str, Any]]:
+        moved: List[Dict[str, Any]] = []
+        moved_ids: Set[int] = set()
+        for orig_key in self._origin_keys(key):
+            if orig_key == key:
+                continue
+            orig_files = self._definitions.get(orig_key)
+            if not orig_files:
+                continue
+            for record in self._index.get(orig_key, ()):
+                if '.' in str(record.get('call_expr') or ''):
+                    continue
+                if _bound_key(orig_key, record, orig_files, self._bindings, self._reaches) == key:
+                    rec_id = id(record)
+                    if rec_id not in moved_ids:
+                        moved_ids.add(rec_id)
+                        moved.append(record)
+        return moved
+
+    def get(self, key: str, default: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+        if key not in self._resolved:
+            self._resolved[key] = self._stayed_records(key) + self._moved_records(key)
+        cached = self._resolved[key]
+        return cached if cached or default is None else default
 
 
 def _shadow_field(elem: Dict[str, Any]) -> Dict[str, Tuple[str, ...]]:
@@ -1312,7 +1378,7 @@ def find_callers(
     index = build_callers_index(path)
     notes: List[str] = []
     bindings = _query_bindings(index)
-    view = bound_view(index, notes, bindings=bindings)
+    view = _LazyBoundView(index, bindings=bindings)
 
     # BFS up to *depth* levels
     visited_callers: Set[Tuple[str, str, int]] = set()
@@ -1334,9 +1400,10 @@ def find_callers(
             break
         current_targets = next_targets
 
-    capped_note = resolver.capped_note() if resolver is not None else None
-    if capped_note:
-        notes.append(capped_note)
+    for capped_note in (bindings.capped_note() if bindings is not None else None,
+                        resolver.capped_note() if resolver is not None else None):
+        if capped_note:
+            notes.append(capped_note)
     total = sum(len(lvl['callers']) for lvl in levels)
     result: Dict[str, Any] = {
         'target': target,

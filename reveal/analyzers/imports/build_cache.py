@@ -2,10 +2,12 @@
 import hashlib
 from collections import OrderedDict
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 from ...core import disk_cache
 from ...reveal_types import PathFailure
+from ...utils.exclusions import scope_cache_key
+from ...utils.gitignore import gitignore_enabled
 from ...utils.request_cache import in_host_request, register_request_cache, register_validated_cache
 from .base import get_all_extensions, get_package_manifests, marker_ancestry
 from .file_index import resolution_fingerprint
@@ -48,6 +50,34 @@ def _graph_cache_key(candidates: List[Path], file_index: Dict[str, List[Path]], 
     return hashlib.sha256(identity.encode('utf-8')).hexdigest()
 
 
+def _context_manifest_stamp(root: Path) -> Optional[Tuple[Tuple[str, int, int], ...]]:
+    """Stat stamp of package manifests above *root* (``_tree_stamp`` only walks inside *root*)."""
+    entries: List[Tuple[str, int, int]] = []
+    for path in _context_manifests(root):
+        try:
+            st = path.stat()
+        except OSError:
+            return None
+        entries.append((str(path), st.st_mtime_ns, st.st_size))
+    return tuple(entries)
+
+
+def _scope_memo_key(scope: Any, *, focused: bool = False) -> Optional[Tuple[Any, ...]]:
+    """Scope identity for skipping discovery on a validated host-request memo hit (BACK-2579)."""
+    manifests = _context_manifest_stamp(scope.root)
+    if manifests is None:
+        return None
+    focus_tag = str(scope.focus) if focused and scope.focus is not None else None
+    return (scope.cap, scope.extensions, scope_cache_key(), gitignore_enabled(), manifests, focus_tag)
+
+
+class _MemoEntry(NamedTuple):
+    variant: Tuple[str, Any, bool]
+    analysis: ImportAnalysis
+    scope_key: Optional[Tuple[Any, ...]] = None
+    files: Any = None
+
+
 # BACK-1054 (the BACK-2109 pattern): inside a host request (MCP, reveal.api) the resolved graph of
 # a scan root is kept across requests while the tree stamp of that root is unchanged
 # (register_validated_cache), so a repeated per-file ?importers= answers without a rebuild when
@@ -56,7 +86,9 @@ def _graph_cache_key(candidates: List[Path], file_index: Dict[str, List[Path]], 
 # the source set, targets and file cap) and the --exclude/gitignore scope the walk ran under,
 # which the tree stamp cannot see. A build with a gitignore-off scope lives for its request only
 # (the BACK-2118 rule). &scope, &tests and &lazy are applied at presentation: never a variant.
-_GRAPH_MEMO: 'OrderedDict[str, List[Tuple[Tuple[str, Any, bool], ImportAnalysis]]]' = OrderedDict()
+# BACK-2579: each entry also carries its validated scope_key and ImportFileSet so a warm
+# host-request hit skips the whole-root discovery walk and stat fingerprint.
+_GRAPH_MEMO: 'OrderedDict[str, List[_MemoEntry]]' = OrderedDict()
 _GRAPH_MEMO_ROOTS = 4
 _GRAPH_MEMO_VARIANTS = 2
 
@@ -73,7 +105,7 @@ def _evict_graph_root(root: str) -> None:
 
 def _drop_request_local_graphs() -> None:
     for root, builds in tuple(_GRAPH_MEMO.items()):
-        kept = [build for build in builds if build[0][2]]
+        kept = [build for build in builds if build.variant[2]]
         if kept:
             _GRAPH_MEMO[root] = kept
         else:
@@ -84,29 +116,63 @@ register_request_cache(__name__ + '.graph_request_local', _drop_request_local_gr
 register_validated_cache(__name__ + '.graph', _GRAPH_MEMO, _evict_graph_root)
 
 
+def _find_scope_entry(entries: Sequence[_MemoEntry], scope_key: Tuple[Any, ...],
+                      focus_file: Optional[Path] = None) -> Optional[_MemoEntry]:
+    for entry in entries:
+        if entry.files is None or entry.scope_key != scope_key:
+            continue
+        if focus_file is not None and focus_file not in entry.files.candidates:
+            continue
+        return entry
+    return None
+
+
+def _recall_by_scope(scope: Any) -> Optional[Tuple[ImportAnalysis, Any]]:
+    """Recall a validated host-request build before running ``discover(scope)`` (BACK-2579)."""
+    if not in_host_request():
+        return None
+    root_key = str(scope.root)
+    entries = _GRAPH_MEMO.get(root_key)
+    whole_key = _scope_memo_key(scope, focused=False) if entries else None
+    if not entries or whole_key is None:
+        return None
+    focus_file = scope.focus if scope.focus is not None and scope.focus.is_file() else None
+    hit = _find_scope_entry(entries, whole_key, focus_file)
+    if hit is None and scope.focus_only and scope.focus is not None:
+        focused_key = _scope_memo_key(scope, focused=True)
+        hit = _find_scope_entry(entries, focused_key) if focused_key is not None else None
+    if hit is None:
+        return None
+    _GRAPH_MEMO.move_to_end(root_key)
+    return hit.analysis, hit.files
+
+
 def _recall_graph(root: Path, variant: Tuple[str, Any, bool]) -> Optional[ImportAnalysis]:
     """The build this host request may reuse for *root* and *key*; None outside a request."""
     if not in_host_request():
         return None
-    for built_for, analysis in _GRAPH_MEMO.get(str(root), []):
-        if built_for == variant:
+    for entry in _GRAPH_MEMO.get(str(root), []):
+        if entry.variant == variant:
             _GRAPH_MEMO.move_to_end(str(root))
-            return analysis
+            return entry.analysis
     return None
 
 
-def _remember_graph(root: Path, variant: Tuple[str, Any, bool], analysis: ImportAnalysis) -> None:
+def _remember_graph(root: Path, variant: Tuple[str, Any, bool], analysis: ImportAnalysis,
+                    *, scope_key: Optional[Tuple[Any, ...]] = None, files: Any = None) -> None:
     """Keep a cacheable build for the rest of this host request and the next ones (validated)."""
     if not in_host_request() or not analysis.cacheable:
         return
-    builds = [build for build in _GRAPH_MEMO.get(str(root), []) if build[0] != variant]
-    _GRAPH_MEMO[str(root)] = [*builds, (variant, analysis)][-_GRAPH_MEMO_VARIANTS:]
+    builds = [build for build in _GRAPH_MEMO.get(str(root), []) if build.variant != variant]
+    entry = _MemoEntry(variant, analysis, scope_key, files)
+    _GRAPH_MEMO[str(root)] = [*builds, entry][-_GRAPH_MEMO_VARIANTS:]
     _GRAPH_MEMO.move_to_end(str(root))
     if len(_GRAPH_MEMO) > _GRAPH_MEMO_ROOTS:
         _GRAPH_MEMO.popitem(last=False)
 
 
-def _cached_graph(root: Path, key: Optional[str], variant: Tuple[str, Any, bool]) -> Optional[ImportAnalysis]:
+def _cached_graph(root: Path, key: Optional[str], variant: Tuple[str, Any, bool],
+                  *, scope_key: Optional[Tuple[Any, ...]] = None, files: Any = None) -> Optional[ImportAnalysis]:
     """The stored build for *key*: the host-request memo first, then the disk layer (a disk hit
     joins the memo). A record from before the cascade (no ``resolution``) is a miss."""
     if key is None:
@@ -116,7 +182,7 @@ def _cached_graph(root: Path, key: Optional[str], variant: Tuple[str, Any, bool]
         cached = disk_cache.get(_ADAPTER_IMPORT_GRAPH_NAMESPACE, key)
     if not isinstance(cached, ImportAnalysis) or cached.resolution is None:
         return None
-    _remember_graph(root, variant, cached)
+    _remember_graph(root, variant, cached, scope_key=scope_key, files=files)
     return cached
 
 

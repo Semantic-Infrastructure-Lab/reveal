@@ -187,6 +187,15 @@ def _not_in_tree(stmt: ImportStatement) -> bool:
     return stmt.intra_verdict is not True and not stmt.is_relative
 
 
+class _FileBoundInfo(NamedTuple):
+    """Per-file import binding pre-check: all bound local names and origin -> local names."""
+    names: FrozenSet[str]
+    origins: Dict[str, FrozenSet[str]]
+
+
+_EMPTY_BOUND_INFO = _FileBoundInfo(frozenset(), {})
+
+
 class ProjectBindings:
     """The import bindings of the files at one target (a directory or a file), from the import
     analysis imports:// builds for it: ``service.project_scope``, the project root the shared climb
@@ -199,7 +208,7 @@ class ProjectBindings:
         self._target = target
         self._files: Dict[str, Dict[str, Binding]] = {}
         self._extractions: Optional[Dict[str, Any]] = None
-        self._bound_names: Dict[str, FrozenSet[str]] = {}
+        self._bound_info: Dict[str, _FileBoundInfo] = {}
         self._scope_root: Optional[str] = None
         self._capped_note: Optional[str] = None
 
@@ -209,16 +218,25 @@ class ProjectBindings:
         capped). Files past the cap have no bindings, so their calls resolve by bare name (BACK-2570)."""
         return self._capped_note
 
+    def _info(self, file_path: str) -> _FileBoundInfo:
+        info = self._bound_info.get(file_path)
+        if info is None:
+            info = _bound_info_in(file_path, self._root())
+            self._bound_info[file_path] = info
+        return info
+
     def get(self, file_path: str, name: str) -> Optional[Binding]:
         """What ``name`` is bound to in ``file_path``: None unless one of the file's own imports binds
         it, which its import extraction answers without the project's analysis, so a file (or a
         whole query) whose calls go through no import never builds it. Same answer as
         ``of(file_path).get(name)``: the analysis binds from the same statements."""
-        if file_path not in self._bound_names:
-            self._bound_names[file_path] = _names_bound_in(file_path, self._root())
-        if name not in self._bound_names[file_path]:
+        if name not in self._info(file_path).names:
             return None
         return self.of(file_path).get(name)
+
+    def origin_names(self, file_path: str) -> Dict[str, FrozenSet[str]]:
+        """Origin spelling -> local names bound to that origin in ``file_path`` (no resolution)."""
+        return self._info(file_path).origins
 
     def _root(self) -> Optional[str]:
         """The tree whose stamp keeps this target's remembered bound names: the target directory,
@@ -257,11 +275,11 @@ class ProjectBindings:
         return self._files[file_path]
 
 
-# Target directory -> absolute path -> the names that file's import statements bind, kept across
+# Target directory -> absolute path -> _FileBoundInfo (bound names + origin map), kept across
 # host requests while that tree is unchanged (register_validated_cache, as the callers index is). The extraction's own in-process layer is emptied at every request (BACK-2083)
 # and the disk layer may be off, so without this every ?callers= query re-parsed every file holding a
 # call to the name (BACK-2579).
-_BOUND_NAMES: 'OrderedDict[str, Dict[str, FrozenSet[str]]]' = OrderedDict()
+_BOUND_NAMES: 'OrderedDict[str, Dict[str, _FileBoundInfo]]' = OrderedDict()
 _BOUND_NAMES_ROOTS = 4
 
 
@@ -277,15 +295,25 @@ def clear_bound_names() -> None:
     _BOUND_NAMES.clear()
 
 
-def _names_bound_in(file_path: str, root: Optional[str]) -> FrozenSet[str]:
-    """Every local name the file's own import statements bind (no resolution). Inside a host
-    request, a file under ``root`` is read once while the root's tree is unchanged; an extraction
-    its content did not decide (``ImportExtraction.cacheable``) is not kept."""
+def _build_bound_info(statements: Iterable[ImportStatement]) -> _FileBoundInfo:
+    names = frozenset(name for stmt in statements for name in bound_names(stmt))
+    origins_mut: Dict[str, Set[str]] = {}
+    for stmt in statements:
+        for local_name, origin in _origins(stmt).items():
+            if origin:
+                origins_mut.setdefault(origin, set()).add(local_name)
+    return _FileBoundInfo(names, {origin: frozenset(locals_) for origin, locals_ in origins_mut.items()})
+
+
+def _bound_info_in(file_path: str, root: Optional[str]) -> _FileBoundInfo:
+    """Every local name and origin mapping the file's own import statements bind (no resolution).
+    Inside a host request, a file under ``root`` is read once while the root's tree is unchanged;
+    an extraction its content did not decide (``ImportExtraction.cacheable``) is not kept."""
     from .base import get_extractor
     path = Path(file_path)
     extractor = get_extractor(path)
     if extractor is None:
-        return frozenset()
+        return _EMPTY_BOUND_INFO
     key = _absolute(path)
     kept_at = root if root is not None and in_host_request() and _under(key, _absolute(root)) else None
     remembered = _BOUND_NAMES.get(kept_at) if kept_at is not None else None
@@ -294,14 +322,19 @@ def _names_bound_in(file_path: str, root: Optional[str]) -> FrozenSet[str]:
     try:
         statements = extractor.extract_imports(path)
     except OSError:
-        return frozenset()
-    names = frozenset(name for stmt in statements for name in bound_names(stmt))
+        return _EMPTY_BOUND_INFO
+    info = _build_bound_info(statements)
     if kept_at is not None and extractor.analysis.cacheable:
-        _BOUND_NAMES.setdefault(kept_at, {})[key] = names
+        _BOUND_NAMES.setdefault(kept_at, {})[key] = info
         _BOUND_NAMES.move_to_end(kept_at)
         while len(_BOUND_NAMES) > _BOUND_NAMES_ROOTS:
             _BOUND_NAMES.popitem(last=False)
-    return names
+    return info
+
+
+def _names_bound_in(file_path: str, root: Optional[str]) -> FrozenSet[str]:
+    """Every local name the file's own import statements bind (no resolution)."""
+    return _bound_info_in(file_path, root).names
 
 
 def _under(path: str, root: str) -> bool:

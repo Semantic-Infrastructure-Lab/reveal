@@ -58,7 +58,7 @@ def test_service_host_warm_and_after_edit_match_uncached_answer(tree):
         cold = service.analyze(_scope(tree))
         warm = service.analyze(_scope(tree))
         assert warm.analysis is cold.analysis
-        assert warm.files is not cold.files  # discovery disclosures are request-local
+        assert warm.files == cold.files  # BACK-2579: validated host-request memo skips re-discovery
     (tree / 'a.py').write_text('VALUE = 12\n', encoding='utf-8')
     with host_request():
         edited = service.analyze(_scope(tree))
@@ -130,13 +130,14 @@ def test_discovery_build_and_extraction_counts_keep_existing_reuse_and_edit_guar
     with host_request():
         next_request = service.analyze(_scope(tree))
     assert cold.analysis is warm.analysis is next_request.analysis
-    assert counts == {'discover': 3, 'build': 1, 'extract': 4}
+    # BACK-2579: validated host-request hits reuse the memoized discovery & graph (1 walk, not 3).
+    assert counts == {'discover': 1, 'build': 1, 'extract': 4}
     # An unhosted library request deliberately does not read the validated memo.
     direct = service.analyze(_scope(tree))
     assert _edges(direct.analysis) == _edges(cold.analysis)
-    assert counts == {'discover': 4, 'build': 2, 'extract': 8}
+    assert counts == {'discover': 2, 'build': 2, 'extract': 8}
     (tree / 'a.py').write_text('VALUE = 12\n', encoding='utf-8')
     with host_request():
         edited = service.analyze(_scope(tree))
     assert _edges(edited.analysis) == {'main.js': ['leaf.js']}
-    assert counts == {'discover': 5, 'build': 3, 'extract': 12}
+    assert counts == {'discover': 3, 'build': 3, 'extract': 12}
