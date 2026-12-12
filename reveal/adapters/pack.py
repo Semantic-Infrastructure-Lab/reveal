@@ -81,6 +81,12 @@ _APPROX_CHARS_PER_TOKEN = 4
 # like 'main' inside 'maintainability' or 'core' inside 'decorator'.
 _KEY_DIR_SEGMENTS = {'main', 'core', 'api', 'routes', 'models', 'schema', 'auth', 'config'}
 
+# Whole-component parent directories that hold test-support, examples, or optional
+# contrib modules — never project entry points (BACK-2907: contrib/testing/app.py
+# claimed the +10 entry-point bonus over core library modules like app/base.py).
+_SUPPORT_DIR_SEGMENTS = frozenset({'testing', 'fixtures', 'examples', 'samples', 'benchmarks'})
+_NON_ENTRYPOINT_DIR_SEGMENTS = _SUPPORT_DIR_SEGMENTS | {'contrib'}
+
 # Non-source data/markup extensions (BACK-526): supporting material, not
 # "key modules" of the codebase's logic. Penalized in _compute_priority so a
 # data blob sitting in a key-named directory can't masquerade as a core module.
@@ -667,7 +673,10 @@ def _compute_priority(
     rel_str = str(rel).lower()
     # Path segments without extension, for whole-component matching
     rel_parts = {p.lower() for p in rel.parts}
+    parent_parts = {p.lower() for p in rel.parts[:-1]}
     rel_stem = path.stem.lower()
+    provenance = classify_path_provenance(rel.parts[:-1], rel.name)
+    is_support_or_noise = provenance in ('test', 'vendor') or bool(parent_parts & _NON_ENTRYPOINT_DIR_SEGMENTS)
     score = 0.0
 
     # Changed files (--against): highest priority — above entry points
@@ -687,19 +696,24 @@ def _compute_priority(
     # of these per sub-package/plugin too — a non-root instance (caller has
     # already determined a shallower same-named file exists) falls through
     # to ordinary scoring instead of claiming the same ONE-per-project bonus.
-    if _is_entry_config_file(name) and is_root_config:
-        score += 10.0
-    elif _is_entry_point_name(name):
-        file_size = _file_size(path, size_bytes)
-        if file_size > 2000:
+    # BACK-2907: test/vendor/support/contrib files are never project entry
+    # points, and a deeply nested submodule named app.py/main.py (depth > 2)
+    # is not the root entry point (cap its bonus at +1.0, below key modules
+    # and high-fan-in files).
+    if not is_support_or_noise:
+        if _is_entry_config_file(name) and is_root_config:
             score += 10.0
-        elif file_size >= 500:
-            # Below a real logic module's 2.0 — same tier discipline as the
-            # __init__.py bonus below, so a thin-but-real entry point still
-            # lands in "Other files", not "Key modules".
-            score += 1.0
-        # < 500 bytes: no bonus — indistinguishable from a near-empty
-        # re-export/routing stub without deeper content analysis.
+        elif _is_entry_point_name(name):
+            file_size = _file_size(path, size_bytes)
+            if file_size > 2000:
+                score += 10.0 if len(rel.parts) <= 2 else 1.0
+            elif file_size >= 500:
+                # Below a real logic module's 2.0 — same tier discipline as the
+                # __init__.py bonus below, so a thin-but-real entry point still
+                # lands in "Other files", not "Key modules".
+                score += 1.0
+            # < 500 bytes: no bonus — indistinguishable from a near-empty
+            # re-export/routing stub without deeper content analysis.
 
     # __init__.py: modest bonus only for substantial ones (re-export stubs
     # < 500 bytes are already excluded by _collect_candidates). Score below
@@ -742,12 +756,12 @@ def _compute_priority(
     # shared classifier. Filename-based test detection (test_/_test prefix,
     # PascalCase *Test suffix) is also folded in here now, replacing the
     # separate substring scan below for that part.
-    if classify_path_provenance(rel.parts[:-1], rel.name) in ('test', 'vendor'):
+    if provenance in ('test', 'vendor'):
         score -= 3.0
     # Remaining noise categories classify_path_provenance doesn't cover
     # (it classifies test/vendor/minified/first-party, not "supporting
-    # docs" or build caches).
-    if rel_parts & {'docs', '__pycache__'}:
+    # docs", test-support helpers, or build caches).
+    if rel_parts & {'docs', '__pycache__'} or parent_parts & _SUPPORT_DIR_SEGMENTS:
         score -= 3.0
     if '/.' in rel_str:
         score -= 3.0
