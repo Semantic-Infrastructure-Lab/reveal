@@ -237,7 +237,8 @@ def test_pack_over_mcp_states_its_rule(project):
     assert 'Rules: --format json (edge_rule.text)' in text.splitlines()  # the CLI text's pointer (BACK-2599)
     assert 'Rule: fan-in counts' not in text
     plain = reveal_pack(str(project))
-    assert 'Rule' not in plain and 'Next: ' not in plain  # the MCP layout leaves out the not-requested notice
+    # BACK-2921: reveal_pack routes through _run_command, matching CLI reveal pack output.
+    assert 'Ranked by file name and recency only' in plain and 'Next: ' not in plain
 
 
 # ------------------------------------------------------------------ deps

@@ -24,7 +24,7 @@ def test_ast_where_is_built_by_the_factory():
     # noun), type and depth (kind and nesting_depth, Q5/Q10); the listing is the answer it filters (Applicability)
     from dataclasses import replace
     assert WHERE.open_fields and WHERE == replace(
-        where_param('Filter expressions, ANDed; repeat --where for multiple bounds', legacy=WHERE.legacy,
+        where_param('Filter expressions, ANDed; repeat --where for multiple bounds', WHERE.examples, legacy=WHERE.legacy,
                     open_fields=WHERE.open_fields, retired_fields=('calls', 'callee_of', 'type', 'depth'),
                     field_words=(('type', 'kind'), ('depth', 'nesting_depth'))),
         answers=('ast_query',))

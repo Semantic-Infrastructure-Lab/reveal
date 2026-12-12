@@ -38,7 +38,8 @@ def symlink_sibling_transcripts(transcript: Path, session_dir: Path, failures: F
     rather than in *session_dir*. Returning those siblings from one seam lets both session lookup
     (``other_transcripts`` disclosure) and session listing (latest ``modified`` timestamp) see them.
     """
-    if not transcript.is_symlink():
+    is_symlink = getattr(transcript, 'is_symlink', None)
+    if not callable(is_symlink) or not is_symlink():
         return []
     try:
         target = transcript.resolve()

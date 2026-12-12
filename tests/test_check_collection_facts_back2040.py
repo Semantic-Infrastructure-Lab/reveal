@@ -47,4 +47,5 @@ def test_old_scan_and_mcp_note_helper_positional_calls_remain_compatible(tmp_pat
     result = fc.FileCollectionResult([], 1, 2, 3, {})
     assert result.traversal_failures == ()
     assert fc._scan_disclosures([], ['E501'], None) == ([], False)
+    assert mcp_server._check_notes([], ['E501'], None, []) == ([], False)
     assert fc._collection_disclosures(result, tmp_path) == []
