@@ -373,10 +373,11 @@ it to require every term in a session):
 
 Matching uses decoded message text with Unicode lowercase comparisons. Literal
 UTF-8, JSON Unicode escapes, quotes and backslashes therefore produce the same
-matches. This does not add accent normalization or full case folding. Eligible
-records must be decoded to establish absence; use the existing date bounds to
-limit large stores. Snippet limits and total match counts keep their existing
-meaning.
+matches. This does not add accent normalization or full case folding. A parallel
+byte scan first rules out rollouts whose bytes cannot hold a required term
+(recorded with receipt decision `source-absent`), and decodes every remaining or
+inconclusive rollout; use the existing date bounds to limit large stores. Snippet
+limits and total match counts keep their existing meaning.
 
 ```bash
 reveal codex://sessions/ --match authentication

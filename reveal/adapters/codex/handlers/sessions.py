@@ -7,8 +7,10 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Union
 from reveal.reveal_types import CONTRACT_VERSION
 
+from ....utils.jsonl_records import scan_transcripts
 from ....utils.match_terms import match_terms, term_echo
-from ....utils.results import ResultBuilder, note_truncation
+from ....utils.parallel import worker_lost_warning
+from ....utils.results import ResultBuilder, note_truncation, note_warning
 from ....utils.time_window import resolve_today, window_end, window_start
 from ..analysis.normalize import normalize_record
 
@@ -173,9 +175,18 @@ def search_sessions(db_path: Path, query: Union[str, Sequence[str]], max_matches
     matched: List[Dict[str, Any]] = []
     found_total = 0
 
+    valid_paths = [
+        Path(raw) for d in rows
+        for raw in (d.get('rollout_path'),)
+        if isinstance(raw, str) and raw and '\x00' not in raw
+    ]
+    scan = scan_transcripts(valid_paths, terms) if terms else None
+    lost: List[Path] = []
+
     sources = []
     for d in rows:
-        snippets, found, proof = scan_rollout(d, terms, max_matches_per_session, _record_snippet)
+        snippets, found, proof = scan_rollout(
+            d, terms, max_matches_per_session, _record_snippet, scan=scan, lost_out=lost)
         sources.append(proof)
         if snippets:
             found_total += found
@@ -186,6 +197,7 @@ def search_sessions(db_path: Path, query: Union[str, Sequence[str]], max_matches
 
     result = acquisition.attach({**base, 'sessions': matched, 'total': len(matched)})
     attach_content_evidence(result, sources)
+    note_warning(result, worker_lost_warning(lost, 'they were not searched, so matches may be missing'))
     note_truncation(result, 'matches', sum(len(m['matches']) for m in matched), found_total,
                     'matches_per_session', hint='raise --matches N (0 keeps every match)')
     return result

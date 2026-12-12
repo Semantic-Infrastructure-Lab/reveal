@@ -2,22 +2,33 @@
 from pathlib import Path
 from typing import Any
 
-from ...utils.jsonl_records import TranscriptRecords, valid_record_proof
+from ...utils.jsonl_records import SOURCE_ABSENT, TranscriptRecords, read_required, valid_record_proof
 from ...utils.results import AnalysisCompleteness, FailureCause, note_warning, result_execution_facts
 from .catalog import answer_requirement_error as catalog_error
 from .rollout import ROLLOUT_RULE, unavailable_rollout, rollout_lost
 
-CONTENT_RULE = 'Required catalog rows after date scope; consume every nonblank JSONL record before message substring matching and per-session snippet caps; object decoding does not validate every event payload'
+CONTENT_RULE = (
+    'Required catalog rows after date scope; consume every nonblank JSONL record before message substring matching '
+    'and per-session snippet caps, or none when a byte scan of the file proved a required term absent '
+    '(decision source-absent); object decoding does not validate every event payload'
+)
 
 
-def scan_rollout(row, terms, cap, snippet_of):
+def scan_rollout(row, terms, cap, snippet_of, *, scan=None, lost_out=None):
     """The snippets of one session's rollout: *snippet_of(record, terms)* gives a message's snippet and the terms it
     holds. The session matches only when every term is held by some message (terms AND per session, rule 19); one term
     is the search it always was."""
     raw = row.get('rollout_path')
     if not isinstance(raw, str) or not raw or '\x00' in raw:
         return [], 0, {**unavailable_rollout(raw), 'session_id': row['id']}
-    read = TranscriptRecords(Path(raw), replace_decode=True, opener=open)
+    path = Path(raw)
+    if scan is not None:
+        reads: list[TranscriptRecords] = []
+        if not read_required(path, scan, reads, lost_out, replace_decode=True):
+            skipped = reads[-1]
+            return [], 0, {**skipped.receipt(), 'opened': skipped.opened,
+                           'count_rule': ROLLOUT_RULE, 'session_id': row['id']}
+    read = TranscriptRecords(path, replace_decode=True, opener=open)
     snippets: list[dict[str, Any]] = []
     found = 0
     held: set[str] = set()
@@ -39,7 +50,9 @@ def scan_rollout(row, terms, cap, snippet_of):
 
 
 def _usable_source(source):
-    return bool(source['analyzed_records']) or (source['opened'] and not rollout_lost(source))
+    return (bool(source['analyzed_records'])
+            or (source['opened'] and not rollout_lost(source))
+            or (source.get('decision') == SOURCE_ABSENT and not rollout_lost(source)))
 
 
 def attach_content_evidence(result, sources):
@@ -92,7 +105,8 @@ def _valid_source(source):
             and 0 <= source['recovered_records'] <= source['candidate_records']
             and isinstance(source.get('failures'), list) and type(source.get('opened')) is bool
             and isinstance(source.get('source'), str) and isinstance(source.get('session_id'), str)
-            and source.get('decision') in ('exhausted', 'interrupted', 'unavailable')
+            and source.get('decision') in ('exhausted', 'interrupted', 'unavailable', SOURCE_ABSENT)
+            and (source['decision'] != SOURCE_ABSENT or source['candidate_records'] == 0)
             and source.get('count_rule') == ROLLOUT_RULE)
 
 

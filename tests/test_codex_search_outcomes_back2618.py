@@ -20,7 +20,7 @@ def test_search_retains_rollout_source_decisions(codex, state, exit_code):
     elif state == 'partial':
         path.write_bytes(path.read_bytes() + b'{broken\n[]\n')
     elif state == 'failed':
-        path.write_bytes(b'{broken\n')
+        path.write_bytes(b'{broken authentication\n')
     elif state == 'missing':
         path.unlink()
     elif state == 'repaired':
@@ -102,7 +102,7 @@ def test_sdk_search_partial_failed_and_fresh_repair(codex, monkeypatch):
         assert not partial.is_error, _text(partial)
         answer = json.loads(_text(partial))
         assert answer['total'] == 1 and answer['meta']['content_analysis']['failed_sources'] == 1
-        path.write_bytes(b'{broken\n')
+        path.write_bytes(b'{broken authentication\n')
         assert (await session.call_tool('reveal_query', request)).is_error
         path.write_bytes(original)
         healthy = await session.call_tool('reveal_query', request)
@@ -151,7 +151,7 @@ def test_repeated_search_refreshes_rollout_failure_and_recovery(codex):
     original = path.read_bytes()
     adapter = CodexAdapter('sessions', query='search=authentication')
     assert adapter.get_structure()['meta']['content_analysis']['failed_sources'] == 0
-    path.write_bytes(b'{broken\n')
+    path.write_bytes(b'{broken authentication\n')
     assert adapter.get_structure()['meta']['content_analysis']['failed_sources'] == 1
     path.write_bytes(original)
     assert adapter.get_structure()['meta']['content_analysis']['failed_sources'] == 0
