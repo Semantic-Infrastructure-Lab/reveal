@@ -112,6 +112,15 @@ _WILDCARD_SELECTORS = frozenset({'_', '*'})
 _IMPORT_COMMENT = re.compile(r'/\*.*?\*/|//[^\n]*', re.DOTALL)
 
 
+def _terminal_imported_names(module_name: str, alias: Optional[str]) -> List[str]:
+    """Simple name bound by a dotted JVM import (`import a.b.C` -> `['C']`, aliased -> `['C as Alias']`).
+    Wildcards (`*`, `_`) bind no single name (BACK-2568)."""
+    simple = module_name.rsplit('.', 1)[-1].strip('`')
+    if not simple or simple in ('*', '_'):
+        return []
+    return [f'{simple} as {alias}'] if alias else [simple]
+
+
 def _named_import_targets(text: str, keywords: FrozenSet[str]) -> List[Tuple[str, Optional[str]]]:
     """``(dotted name, alias)`` for each target one Scala import declaration names (BACK-1237).
 
@@ -724,6 +733,8 @@ class _ImportSpec:
     # BACK-2514: an import that resolves to nothing absolute is read again relative to each package the
     # file's own clauses open, innermost first (Scala; ``extract_opened_packages``)
     relative_package_imports: bool = False
+    # BACK-2568: dotted JVM imports (`import a.b.C`) bind their terminal simple name `C` (or alias).
+    binds_terminal_segment: bool = False
 
 
 class _GenericTreeSitterImportExtractor(LanguageExtractor):
@@ -1582,6 +1593,8 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
             stmt = self._build(dotted, node, file_path)
             if stmt is not None:
                 stmt.alias = alias
+                if self.spec.binds_terminal_segment:
+                    stmt.imported_names = _terminal_imported_names(stmt.module_name, alias)
                 stmt.source_line = raw.strip()
                 statements.append(stmt)
         return statements
@@ -2211,6 +2224,9 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
             return remainder
         return remainder[:end + 1]
 
+    def _imported_names(self, module_name: str, alias: Optional[str]) -> List[str]:
+        return _terminal_imported_names(module_name, alias) if self.spec.binds_terminal_segment else []
+
     def _build(self, raw: str, node, file_path: Path) -> Optional[ImportStatement]:
         """Parse cleaned source text into an ImportStatement (data-driven)."""
         source_line = raw.strip()
@@ -2281,7 +2297,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
             file_path=file_path,
             line_number=node.start_point.row + 1,
             module_name=module_name,
-            imported_names=[],
+            imported_names=self._imported_names(module_name, alias),
             is_relative=is_relative,
             import_type='include' if self.spec.resolve_includes else 'import',
             alias=alias,
@@ -2978,6 +2994,7 @@ _JAVA_SPEC = _ImportSpec(
     # BACK-1712: `import a.b.C` names a/b/C.java and nothing shorter; a match on
     # `b/C.java` alone is a same-named class in another package.
     package_is_directory=True,
+    binds_terminal_segment=True,
 )
 
 _CSHARP_SPEC = _ImportSpec(
@@ -3147,6 +3164,7 @@ _KOTLIN_SPEC = _ImportSpec(
         'class_declaration', 'object_declaration', 'type_alias',
     }),
     namespaced_type_fallback=True,
+    binds_terminal_segment=True,
 )
 
 # BACK-514: Lua/Scala/Dart/Zig/GDScript were absent from the table entirely —
@@ -3171,6 +3189,7 @@ _SCALA_SPEC = _ImportSpec(
     chained_package_clauses=True,
     # BACK-1237: `import a.{X, Y}` and `import a.X, b.Y` name one target each.
     selector_imports=True,
+    binds_terminal_segment=True,
     peel_nested_members=True,
     # BACK-2514: `import Directory._` inside `package gitbucket.core.util` is read relative to the
     # packages the clauses open.

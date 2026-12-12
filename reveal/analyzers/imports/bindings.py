@@ -82,8 +82,13 @@ def _origins(stmt: ImportStatement) -> Dict[str, str]:
     module = stmt.module_name or ''
     if stmt.import_type == 'default_import':
         return {name: module for name in bound_names(stmt)}
-    named = {bound_name(entry): f"{module}.{entry.split(' as ')[0].strip()}"
-             for entry in stmt.imported_names if entry != '*'}
+    named = {}
+    for entry in stmt.imported_names:
+        if entry == '*':
+            continue
+        raw = entry.split(' as ')[0].strip()
+        origin = module if module == raw or module.endswith(f'.{raw}') else f'{module}.{raw}'
+        named[bound_name(entry)] = origin
     if not named and (stmt.alias or stmt.import_type == 'namespace_import'):
         return {name: module for name in bound_names(stmt)}
     return named
