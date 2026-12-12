@@ -5,7 +5,7 @@ import sys
 import argparse
 import shutil
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 # Package root, resolved the same way for both an editable and a physical
 # install. Surfaced by --version so a stale/orphaned non-editable copy
@@ -630,7 +630,7 @@ def _add_universal_operation_flags(parser: argparse.ArgumentParser) -> None:
                         help='Batch mode: process multiple URIs from stdin with aggregated results')
 
 
-def _add_universal_filter_flags(parser: argparse.ArgumentParser, *, compact: bool = False) -> None:
+def _add_universal_filter_flags(parser: Any, *, compact: bool = False) -> None:
     """Add filtering flags for field selection and budget constraints.
 
     These flags enable token reduction through field selection and explicit

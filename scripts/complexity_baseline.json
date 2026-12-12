@@ -7,7 +7,7 @@
   "reveal/adapters/ast/nav_varflow.py::VarFlowWalker._walk_call": 24,
   "reveal/adapters/ast/surface_rules.py::_call_fields": 23,
   "reveal/adapters/help.py::HelpAdapter._search_help": 22,
-  "reveal/adapters/pack.py::_compute_priority": 27,
+  "reveal/adapters/pack.py::_compute_priority": 25,
   "reveal/adapters/xlsx.py::XlsxAdapter._parse_xmla_tables": 25,
   "reveal/analyzers/_js_function_values.py::JSFunctionValueMixin._iter_function_values": 25,
   "reveal/analyzers/imports/javascript.py::_get_tsconfig_aliases": 25
@@ -73,7 +73,7 @@
   "reveal/adapters/hotspots.py::_build_test_name_index": 19,
   "reveal/adapters/imports.py::ImportsRenderer._render_circular_dependencies": 17,
   "reveal/adapters/pack.py::_compute_graph_relevance": 18,
-  "reveal/adapters/pack.py::_compute_priority": 27,
+  "reveal/adapters/pack.py::_compute_priority": 25,
   "reveal/adapters/ssl/adapter.py::SSLAdapter.get_structure": 16,
   "reveal/adapters/surface.py::_scan_surface": 17,
   "reveal/adapters/xlsx.py::XlsxAdapter._build_powerpivot_banner": 18,

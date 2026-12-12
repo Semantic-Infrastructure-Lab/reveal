@@ -657,6 +657,25 @@ def _file_size(path: Path, size_bytes: Optional[int]) -> int:
     return path.stat().st_size if size_bytes is None else size_bytes
 
 
+def _entrypoint_priority_bonus(
+    path: Path, rel: Path, name: str, *, is_root_config: bool, is_support_or_noise: bool,
+    size_bytes: Optional[int],
+) -> float:
+    """Entry-point priority bonus for first-party root/shallow entry points (BACK-1196, BACK-1206, BACK-2907)."""
+    if is_support_or_noise:
+        return 0.0
+    if _is_entry_config_file(name) and is_root_config:
+        return 10.0
+    if not _is_entry_point_name(name):
+        return 0.0
+    file_size = _file_size(path, size_bytes)
+    if file_size > 2000:
+        return 10.0 if len(rel.parts) <= 2 else 1.0
+    if file_size >= 500:
+        return 1.0
+    return 0.0
+
+
 def _compute_priority(
     path: Path,
     rel: Path,
@@ -683,37 +702,11 @@ def _compute_priority(
     if is_changed:
         score += 20.0
 
-    # Entry points: highest priority. BACK-1196: gate the bonus on content
-    # for the convention-based names (_ENTRY_POINT_PATTERNS) the same way
-    # __init__.py already is below — 'index.js'/'main.py'/etc. are
-    # resolution/routing CONVENTIONS, not guaranteed real entry points. A
-    # flat basename match previously scored these 10.0 (5x a real logic
-    # module's 2.0) with no size/content check at all, so a tree of
-    # near-empty barrel files could dominate a budget-constrained selection.
-    # Config/build files (Makefile, package.json, ...) are one-per-project,
-    # not a repeated convention, so they keep the full bonus unconditionally
-    # for the project's own root config. BACK-1206: a monorepo can have one
-    # of these per sub-package/plugin too — a non-root instance (caller has
-    # already determined a shallower same-named file exists) falls through
-    # to ordinary scoring instead of claiming the same ONE-per-project bonus.
-    # BACK-2907: test/vendor/support/contrib files are never project entry
-    # points, and a deeply nested submodule named app.py/main.py (depth > 2)
-    # is not the root entry point (cap its bonus at +1.0, below key modules
-    # and high-fan-in files).
-    if not is_support_or_noise:
-        if _is_entry_config_file(name) and is_root_config:
-            score += 10.0
-        elif _is_entry_point_name(name):
-            file_size = _file_size(path, size_bytes)
-            if file_size > 2000:
-                score += 10.0 if len(rel.parts) <= 2 else 1.0
-            elif file_size >= 500:
-                # Below a real logic module's 2.0 — same tier discipline as the
-                # __init__.py bonus below, so a thin-but-real entry point still
-                # lands in "Other files", not "Key modules".
-                score += 1.0
-            # < 500 bytes: no bonus — indistinguishable from a near-empty
-            # re-export/routing stub without deeper content analysis.
+    # Entry points: highest priority (gated on content, root/depth, and first-party provenance).
+    score += _entrypoint_priority_bonus(
+        path, rel, name, is_root_config=is_root_config,
+        is_support_or_noise=is_support_or_noise, size_bytes=size_bytes,
+    )
 
     # __init__.py: modest bonus only for substantial ones (re-export stubs
     # < 500 bytes are already excluded by _collect_candidates). Score below

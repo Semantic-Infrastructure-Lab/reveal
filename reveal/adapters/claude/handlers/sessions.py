@@ -171,6 +171,19 @@ def _extract_project_from_dir(dir_name: str) -> str:
     return parts[-1] if parts else ''
 
 
+def _latest_transcript_mtime(jsonl_file: Path, project_dir: Path, base_mtime: float, failures) -> float:
+    """Return the latest regular-file mtime across *jsonl_file* and any symlinked sibling transcripts (BACK-2869)."""
+    latest = base_mtime
+    for sibling in symlink_sibling_transcripts(jsonl_file, project_dir, failures):
+        try:
+            s_stat = sibling.stat()
+        except OSError:
+            continue
+        if stat_module.S_ISREG(s_stat.st_mode) and s_stat.st_mtime > latest:
+            latest = s_stat.st_mtime
+    return latest
+
+
 def _collect_sessions_from_dir(project_dir: Path) -> SessionEntries:
     """Collect session entry dicts from one project directory."""
     sessions = SessionEntries()
@@ -193,14 +206,7 @@ def _collect_sessions_from_dir(project_dir: Path) -> SessionEntries:
             stat = jsonl_file.stat()
             if not stat_module.S_ISREG(stat.st_mode):
                 raise ValueError('JSONL-named entry is not a regular transcript file')
-            latest_mtime = stat.st_mtime
-            for sibling in symlink_sibling_transcripts(jsonl_file, project_dir, sessions.discovery_failures):
-                try:
-                    s_stat = sibling.stat()
-                except OSError:
-                    continue
-                if stat_module.S_ISREG(s_stat.st_mode) and s_stat.st_mtime > latest_mtime:
-                    latest_mtime = s_stat.st_mtime
+            latest_mtime = _latest_transcript_mtime(jsonl_file, project_dir, stat.st_mtime, sessions.discovery_failures)
             modified = datetime.fromtimestamp(latest_mtime).isoformat()
         except _SCAN_ERRORS as exc:
             # A link whose transcript is gone (a session directory's conversation.jsonl link, before or after its transcript)
