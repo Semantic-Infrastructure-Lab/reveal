@@ -14,7 +14,7 @@ from typing import Any, Callable, Dict, Iterator, NoReturn, Optional, Sequence, 
 from ..argparsing import RevealArgumentParser
 from .ledger import FlagLedger, complete, delegate, ledger_of, mark, peek
 from ...config import require_selected_config
-from ...errors import ConfigLoadError
+from ...errors import ConfigLoadError, ConfigValidationError
 from ...utils.severity import CHECK_GATES
 from ...utils.path_utils import to_posix
 from ...adapters.factory import predicted_result_type, scope_path_of
@@ -1387,6 +1387,19 @@ def detach_stdout() -> None:
         os.close(fd)
 
 
+def _write_declared_body(result: Any, output_format: str, renderer_owns_json: bool,
+                         json_document: Any, render: Callable, render_kwargs: Dict[str, Any]) -> None:
+    from ...display.formatting import print_result_control_notes
+    from ...rendering.base import emit_rendered
+    from ...utils.json_utils import print_json_result
+    if output_format == 'json' and not renderer_owns_json:
+        print_json_result(json_document(result) if json_document else result)
+    else:
+        emit_rendered(render, result, output_format, **render_kwargs)
+    print_result_control_notes(result, output_format)
+    sys.stdout.flush()
+
+
 def emit_declared_result(result, args, scheme, render, facts, *, execution_answer=None, announce_error=True,
                          default_fail_on=None, renderer_owns_json=False, json_document=None, **render_kwargs) -> None:
     """Finalize selected D6 facts; legacy emitters keep their existing policy.
@@ -1394,10 +1407,7 @@ def emit_declared_result(result, args, scheme, render, facts, *, execution_answe
     File structures own their current JSON representation through the renderer;
     their output and failures still pass through this same boundary.
     """
-    from ...display.formatting import print_result_control_notes
-    from ...rendering.base import emit_rendered
-    from ...utils.json_utils import (attach_provenance, print_json_result, write_also_json,
-                                     write_requested_artifact)
+    from ...utils.json_utils import attach_provenance, write_also_json, write_requested_artifact
     from ...utils.results import (FailureCause, execution_exit_code,
                                  failure_execution_facts, merge_execution_facts, note_incomplete)
     from .uri import announce_outcome
@@ -1416,12 +1426,9 @@ def emit_declared_result(result, args, scheme, render, facts, *, execution_answe
             execution_answer.exception = failure
     code = execution_exit_code(facts, fail_on=policy)
     try:
-        if output_format == 'json' and not renderer_owns_json:
-            print_json_result(json_document(result) if json_document else result)
-        else:
-            emit_rendered(render, result, output_format, **render_kwargs)
-        print_result_control_notes(result, output_format)
-        sys.stdout.flush()
+        _write_declared_body(result, output_format, renderer_owns_json, json_document, render, render_kwargs)
+    except (ConfigValidationError, ConfigLoadError):
+        raise
     except Exception as exc:  # boundary-ok: broad-except -- selected output boundary contains renderer/plugin failures, discloses required output failure and exits 3
         if is_closed_reader(exc):
             # Reader closure alone retains 0; independently established failures survive.

@@ -62,13 +62,11 @@ def test_documented_health_targets_draw_no_config_warning(project):
 @pytest.mark.parametrize('section,key', [('health:\n  targets: 5\n', 'health.targets'), ('health: 5\n', 'health')],
                          ids=['targets-not-a-list', 'health-not-a-mapping'])
 def test_health_targets_of_the_wrong_shape_fall_back_in_the_json(project, section, key):
-    control = _cli(project, 'health', '--all', '--format', 'json', cwd=project)
+    # BACK-2681: invalid health.targets fails closed with exit 2 naming the file and key.
     _write(project / '.reveal.yaml', 'root: true\n' + section)
     result = _cli(project, 'health', '--all', '--format', 'json', cwd=project)
-    assert result.returncode == control.returncode, result.stderr
-    entries = _config_warnings(json.loads(result.stdout))
-    assert [(w['code'], w['key']) for w in entries] == [('config_schema_invalid', key)]
-    assert 'health.targets ignored' not in result.stderr, result.stderr
+    assert result.returncode == 2, result.stderr
+    assert key in (result.stderr + result.stdout)
 
 
 @pytest.mark.cli
@@ -89,13 +87,14 @@ def test_a_config_warning_does_not_make_health_report_an_incomplete_check(projec
 
 @pytest.mark.cli
 def test_unloadable_quality_file_is_in_the_json_and_not_on_stderr(project):
+    # BACK-2681: an unloadable .reveal/stats-quality.yaml fails closed with exit 3 naming the file.
     quality = project / '.reveal' / 'stats-quality.yaml'
     _write(quality, 'thresholds: [unclosed\n')
     result = _cli(project, f'metrics://{project.as_posix()}', '--format', 'json')
-    entries = [w for w in _config_warnings(json.loads(result.stdout)) if w.get('path') == quality.as_posix()]
-    assert [w['code'] for w in entries] == ['config_load_failed'], result.stdout
-    assert 'while parsing' in entries[0]['reason'] and 'default' in entries[0]['message']
-    assert 'quality scores use the defaults' not in result.stderr, result.stderr
+    assert result.returncode == 3, result.stderr
+    doc = json.loads(result.stdout)
+    assert quality.as_posix() in doc['error']
+    assert 'while parsing' in doc['error']
 
 
 @pytest.mark.cli
@@ -114,7 +113,7 @@ def test_mcp_json_carries_the_quality_file_warning_and_no_stderr(project):
     _write(project / '.reveal' / 'stats-quality.yaml', 'thresholds: [unclosed\n')
     text = mcp_server.reveal_query(f'metrics://{project.as_posix()}', provenance=True)
     assert getattr(text, 'stderr', '') == ''
-    assert 'config_load_failed' in [w['code'] for w in _config_warnings(json.loads(text))]
+    assert 'stats-quality.yaml' in text and 'could not be loaded' in text
 
 
 # --- readers whose config failed to resolve (the loader no longer raises on any file it can

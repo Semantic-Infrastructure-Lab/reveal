@@ -82,11 +82,11 @@ def test_no_config_anywhere_is_the_defaults(project):
     assert get_quality_config(project / 'src') == QUALITY_DEFAULTS
 
 
-def test_a_malformed_root_config_is_named_not_skipped(project, caplog):
+def test_a_malformed_root_config_is_named_not_skipped(project):
+    from reveal.errors import ConfigLoadError
     _config(project, 'thresholds: [unclosed\n')
-    with caplog.at_level('WARNING', logger='reveal.adapters.stats.queries'):
-        assert get_quality_config(project / 'src') == QUALITY_DEFAULTS
-    assert 'stats-quality.yaml ignored, quality scores use the defaults' in caplog.text
+    with pytest.raises(ConfigLoadError, match='stats-quality.yaml'):
+        get_quality_config(project / 'src')
 
 
 def test_the_defaults_are_not_mutated_by_a_loaded_config(project):

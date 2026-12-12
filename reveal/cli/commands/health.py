@@ -75,9 +75,9 @@ def _detect_targets() -> List[str]:
     """
     # 1. Check .reveal.yaml for configured targets under `health.targets`
     from reveal.config import get_config
-    # get_config reports a file it can't load, and its schema drops a `health:` or `targets:` of
-    # the wrong shape (saying so in the answer), so what is left is a list of strings.
-    raw: dict = get_config(Path('.'))._config
+    cfg = get_config(Path('.'))
+    cfg.require('health')
+    raw: dict = cfg._config
     health_targets = raw.get('health', {}).get('targets', [])
     if health_targets:
         return list(health_targets)

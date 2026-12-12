@@ -252,6 +252,7 @@ def run_check(args: Namespace) -> None:
         # Load project profiles from .reveal.yaml (if any) before resolving
         path_for_config = getattr(args, 'path', None) or '.'
         cfg = RevealConfig.get(start_path=Path(path_for_config))
+        cfg.require('profiles')
         project_profiles = cfg._config.get('profiles') or None
 
         try:

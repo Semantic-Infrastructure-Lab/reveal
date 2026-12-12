@@ -60,7 +60,11 @@ _FAILING_CODES = frozenset({'config_file_missing', 'config_load_failed'})
 # The top-level keys whose readers go through RevealConfig.require: an invalid value of one fails the answer
 # that reads it. Any other key's reader has no such check yet, so its invalid value stays a warning with the
 # default used (BACK-2663) rather than vanishing; it joins here when its reader calls require (BACK-2677).
-_REQUIRED_KEYS = frozenset({'ignore', 'rules', 'overrides', 'adapters', 'plugins', 'test_layout', 'architecture'})
+_REQUIRED_KEYS = frozenset({
+    'ignore', 'rules', 'overrides', 'adapters', 'plugins', 'test_layout', 'architecture',
+    'health', 'profiles', 'display',
+})
+_UNREAD_SCHEMA_KEYS = frozenset({'cache', 'extends', 'include', 'imports', 'output'})
 
 # The entries one RevealConfig load collects, set by RevealConfig.get around the load; each
 # instance keeps them, and every get() of it records them in the running invocation.
@@ -996,7 +1000,10 @@ class RevealConfig:
             key = '.'.join(str(part) for part in where)
             invalid = bool(where) and where[0] not in _SELF_VALIDATED_KEYS and error.validator != 'additionalProperties'
             required = invalid and where[0] in _REQUIRED_KEYS
+            unread = invalid and where[0] in _UNREAD_SCHEMA_KEYS
             message = (f"config {to_posix(path)}: {key}: {error.message}" if required else
+                       f"config {to_posix(path)}: {key}: {error.message}; that setting is currently unread and ignored"
+                       if unread else
                        f"config {to_posix(path)}: {key}: {error.message}; that value was ignored and its default used"
                        if invalid else f"config {to_posix(path)}: {error.message}")
             if message not in said:
@@ -1318,6 +1325,7 @@ class RevealConfig:
         Returns:
             True if breadcrumbs should be displayed (default: True for TTY)
         """
+        self.require('display')
         display_config = self._config.get('display', {})
 
         # Explicit config always wins

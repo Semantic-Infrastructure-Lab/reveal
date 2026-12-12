@@ -65,11 +65,10 @@ def test_element_failure_is_a_failed_result(tmp_path, broken_on_bad_py):
     assert warning['type'] == 'analysis_failed' and warning['files'] == ['bad.py']
 
 
-def test_malformed_quality_config_is_named(tmp_path, caplog):
+def test_malformed_quality_config_is_named(tmp_path):
+    from reveal.errors import ConfigLoadError
     cfg = tmp_path / '.reveal' / 'stats-quality.yaml'
     cfg.parent.mkdir()
     cfg.write_text('thresholds: [unclosed\n', encoding='utf-8')
-    with caplog.at_level(logging.WARNING, logger='reveal.adapters.stats.queries'):
-        config = get_quality_config(tmp_path)
-    assert config == QUALITY_DEFAULTS
-    assert 'stats-quality.yaml ignored, quality scores use the defaults' in caplog.text
+    with pytest.raises(ConfigLoadError, match='stats-quality.yaml'):
+        get_quality_config(tmp_path)

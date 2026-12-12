@@ -46,19 +46,45 @@ QUALITY_DEFAULTS = {
 }
 
 
-def _merge_quality_section(config: Dict[str, Any], loaded: Dict[str, Any], key: str) -> None:
-    """Merge a single config section (thresholds or penalties) in-place."""
-    if key not in loaded or not isinstance(loaded[key], dict):
+def _validate_quality_number(config_path: Path, key: str, value: Any) -> None:
+    from ...errors import ConfigValidationError
+    from ...utils.path_utils import to_posix
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+        raise ConfigValidationError(
+            f"config {to_posix(config_path)}: {key} must be a non-negative number, got {value!r}; "
+            "fix or remove that value"
+        )
+
+
+def _merge_quality_section(config: Dict[str, Any], loaded: Dict[str, Any], key: str,
+                           config_path: Path) -> None:
+    """Merge a single config section (thresholds or penalties) in-place, failing closed on invalid shapes."""
+    from ...errors import ConfigValidationError
+    from ...utils.path_utils import to_posix
+    if key not in loaded:
         return
+    raw_section = loaded[key]
+    if not isinstance(raw_section, dict):
+        raise ConfigValidationError(
+            f"config {to_posix(config_path)}: {key} must be a mapping; fix or remove that value"
+        )
     if not isinstance(config.get(key), dict):
         return
-    loaded_section = cast(Dict[str, Any], loaded[key])
+    loaded_section = cast(Dict[str, Any], raw_section)
     config_section = cast(Dict[str, Any], config[key])
     if key == 'penalties':
-        for subkey in loaded_section:
+        for subkey, subval in loaded_section.items():
+            if not isinstance(subval, dict):
+                raise ConfigValidationError(
+                    f"config {to_posix(config_path)}: penalties.{subkey} must be a mapping; fix or remove that value"
+                )
+            for k, v in subval.items():
+                _validate_quality_number(config_path, f"penalties.{subkey}.{k}", v)
             if subkey in config_section:
-                config_section[subkey].update(loaded_section[subkey])
+                config_section[subkey].update(subval)
     else:
+        for k, v in loaded_section.items():
+            _validate_quality_number(config_path, f"thresholds.{k}", v)
         config_section.update(loaded_section)
 
 
@@ -84,15 +110,21 @@ def _read_deprecated_penalty_key(config_path: Path, config: Dict[str, Any], load
 def _apply_yaml_config_file(config_path: Path, config: Dict[str, Any]) -> bool:
     """Load a YAML config file and merge into config. Returns True if merged."""
     import yaml
+    from ...errors import ConfigValidationError
+    from ...utils.path_utils import to_posix
     if not config_path.exists():
         return False
     with open(config_path, encoding='utf-8') as f:
         loaded_raw = yaml.safe_load(f)
-    if not loaded_raw or not isinstance(loaded_raw, dict):
-        return False
+    if loaded_raw is None:
+        return True
+    if not isinstance(loaded_raw, dict):
+        raise ConfigValidationError(
+            f"config {to_posix(config_path)}: top-level value must be a mapping; fix or remove that file"
+        )
     loaded: Dict[str, Any] = _read_deprecated_penalty_key(config_path, config, loaded_raw)
     for key in ['thresholds', 'penalties']:
-        _merge_quality_section(config, loaded, key)
+        _merge_quality_section(config, loaded, key, config_path)
     return True
 
 
@@ -106,13 +138,16 @@ def get_quality_config(path: Path) -> Dict[str, Any]:
     3. ~/.config/reveal/stats-quality.yaml (user)
     4. Hardcoded QUALITY_DEFAULTS (fallback)
 
-    Args:
-        path: Base path for config search
-
-    Returns:
-        Quality config dict with thresholds and penalties
+    Fails closed (BACK-2681): unreadable or invalid YAML raises ``ConfigLoadError`` (exit 3),
+    and malformed section/value types raise ``ConfigValidationError`` (exit 2).
+    Honors ``REVEAL_NO_CONFIG=1`` to bypass all quality config files.
     """
+    import os
+    from ...errors import ConfigLoadError
+    from ...utils.path_utils import to_posix
     config = copy.deepcopy(QUALITY_DEFAULTS)
+    if os.environ.get('REVEAL_NO_CONFIG', '').lower() in ('1', 'true', 'yes'):
+        return config
 
     scanned = (path if path.is_dir() else path.parent).resolve()  # one spelling, so the walk meets the root
     project_root = resolve_project_root(scanned)
@@ -128,13 +163,12 @@ def get_quality_config(path: Path) -> Dict[str, Any]:
         try:
             if _apply_yaml_config_file(config_path, config):
                 break
-        # Unreadable, not YAML, or a section of the wrong shape: the user's file
-        # is ignored, which changes every score, so the answer says which file and why.
-        except (OSError, yaml.YAMLError, TypeError, ValueError, AttributeError) as e:
+        except (OSError, yaml.YAMLError) as e:
             why = failure_of(e).cause.split('\n', 1)[0]
-            note_config_warning(config_load_failed_warning(config_path, why), logging.WARNING,
-                                "%s ignored, quality scores use the defaults: %s", config_path, e)
-            return copy.deepcopy(QUALITY_DEFAULTS)
+            raise ConfigLoadError(
+                f"config {to_posix(config_path)} could not be loaded ({why}), so quality thresholds "
+                "are unknown; fix the file, or set REVEAL_NO_CONFIG=1 to run without config"
+            ) from e
 
     return config
 
