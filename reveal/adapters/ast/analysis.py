@@ -598,7 +598,29 @@ def _flatten_structure(file_path: str, structure: Dict[str, Any], analyzer, outl
                 continue
             result['elements'].append(create_element_dict(
                 file_path, category, cast(StructureItem, item), analyzer, metrics=not outline))
+    _disambiguate_shadowed_addresses(result['elements'])
     return result
+
+
+def _disambiguate_shadowed_addresses(elements: List[Dict[str, Any]]) -> None:
+    """When an unowned element shares its bare name with another element in the same file (e.g. top-level
+    ``def format`` beside ``Formatter.format``), its bare name is ambiguous on element read; give it the
+    unique ``:START-END`` address as ``qualified_name`` (BACK-2913)."""
+    counts: Dict[str, int] = {}
+    for elem in elements:
+        if elem.get('category') == 'imports':
+            continue
+        name = elem.get('name')
+        if name:
+            counts[name] = counts.get(name, 0) + 1
+    for elem in elements:
+        if elem.get('category') == 'imports' or elem.get('qualified_name'):
+            continue
+        name = elem.get('name')
+        line = elem.get('line')
+        line_count = elem.get('line_count')
+        if name and counts.get(name, 0) > 1 and line and line_count:
+            elem['qualified_name'] = f':{line}-{line + line_count - 1}'
 
 
 def _call_site_layer_complete(layer: Dict[str, Any], family: Optional[str]) -> bool:

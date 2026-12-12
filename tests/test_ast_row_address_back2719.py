@@ -117,10 +117,6 @@ def test_the_element_view_echoes_the_rows_spelling(tmp_path, monkeypatch):
     assert api.element(name, row['qualified_name'], view='flow')['meta']['element'] == row['qualified_name']
 
 
-@pytest.mark.xfail(strict=True, reason="BACK-2719, BACK-2913: a free function's row prints its bare name, and when a member "
-                                       "shares that name the element read picks the member (Formatter.format at line "
-                                       "2) and names both as candidates; a unique row address needs the candidates' "
-                                       "rule (qualified name if unique, else :START-END)")
 def test_a_free_function_shadowed_by_a_method_reads_back_as_itself(tmp_path, monkeypatch):
     _write(tmp_path, monkeypatch, 'm.py', 'class Formatter:\n    def format(self, record):\n        return record\n\n\n'
                                           'def format(record):\n    return record\n')
