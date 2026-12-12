@@ -1250,3 +1250,141 @@ def scope_dict_for_path(
                              respect_gitignore=respect_gitignore, on_error=on_error,
                              on_hidden=on_hidden)
     return census.to_scope_dict(capability_tiers=capability_tiers_for(census.language_extensions))
+
+
+# ── Unified capability x language tier table (BACK-1900, plan rule 8) ────────
+
+TIER_GATED = 'gated'
+TIER_MEASURED = 'measured'
+TIER_STRUCTURE_ONLY = 'structure-only'
+PLAN_TIERS = (TIER_GATED, TIER_MEASURED, TIER_STRUCTURE_ONLY)
+_TIER_RANK = {TIER_GATED: 0, TIER_MEASURED: 1, TIER_STRUCTURE_ONLY: 2}
+
+SCORECARD_CAPABILITIES = ('ast', 'imports', 'calls', 'surface', 'contracts', 'patches', 'check')
+SCORECARD_LANGUAGES = (
+    'python', 'typescript', 'tsx', 'javascript', 'go', 'rust', 'java',
+    'c', 'cpp', 'kotlin', 'scala', 'csharp', 'php', 'ruby', 'swift',
+    'dart', 'lua', 'zig', 'gdscript',
+)
+
+_LANG_ALIASES = {
+    'py': 'python', 'js': 'javascript', 'ts': 'typescript',
+    'c++': 'cpp', 'c#': 'csharp', 'cs': 'csharp',
+}
+# Single source of truth for recall-gated import languages (re-exported by
+# analyzers/imports/resolution.py; pinned to tests/corpus/manifest.yaml by
+# tests/test_imports_importers_back1054.py) and calls snapshot languages
+# (re-exported by adapters/calls/confidence.py). Defining them here avoids
+# upward imports from capabilities into analyzers/ or adapters/ (BACK-1900).
+IMPORT_RECALL_GATED = frozenset({
+    'c', 'cpp', 'go', 'java', 'javascript', 'kotlin', 'python', 'rust', 'scala',
+    'typescript', 'tsx',
+})
+SNAPSHOT_LANGUAGES = frozenset({
+    'python', 'typescript', 'tsx', 'javascript', 'go', 'rust', 'java', 'ruby', 'php', 'csharp',
+    'kotlin', 'swift', 'cpp', 'c', 'scala', 'zig', 'lua', 'gdscript', 'dart',
+})
+_IMPORTS_MEASURED_UNGATED = frozenset({'csharp', 'php', 'ruby', 'swift', 'dart', 'lua', 'zig', 'gdscript'})
+_SURFACE_CONTRACTS_MEASURED = frozenset({
+    'python', 'javascript', 'typescript', 'tsx', 'java', 'csharp',
+    'php', 'swift', 'kotlin', 'ruby', 'go', 'rust', 'cpp',
+})
+_PATCHES_MEASURED = frozenset({'python', 'javascript', 'typescript', 'tsx'})
+_CHECK_MEASURED = frozenset({'python'})
+
+
+def _normalize_language(language: str) -> str:
+    key = language.lower().strip()
+    return _LANG_ALIASES.get(key, key)
+
+
+def _ast_tier(lang: str) -> str:
+    for cap in CAPABILITIES.values():
+        if cap.language == lang:
+            if cap.conformance_level == 'tier1-verified':
+                return TIER_GATED
+            if cap.conformance_level == 'smoke-tested':
+                return TIER_MEASURED
+            return TIER_STRUCTURE_ONLY
+    return TIER_STRUCTURE_ONLY
+
+
+def capability_tier(capability: str, language: str) -> str:
+    """Return the plan rule-8 tier (``gated`` / ``measured`` / ``structure-only``)
+    for *(capability, language)* from the single live registry (BACK-1900)."""
+    cap = capability.lower().strip()
+    lang = _normalize_language(language)
+    if cap == 'ast':
+        return _ast_tier(lang)
+    if cap == 'imports':
+        if lang in IMPORT_RECALL_GATED:
+            return TIER_GATED
+        return TIER_MEASURED if lang in _IMPORTS_MEASURED_UNGATED else TIER_STRUCTURE_ONLY
+    if cap == 'calls':
+        if lang == 'python':
+            return TIER_GATED
+        return TIER_MEASURED if lang in SNAPSHOT_LANGUAGES else TIER_STRUCTURE_ONLY
+    if cap in ('surface', 'contracts'):
+        return TIER_MEASURED if lang in _SURFACE_CONTRACTS_MEASURED else TIER_STRUCTURE_ONLY
+    if cap == 'patches':
+        return TIER_MEASURED if lang in _PATCHES_MEASURED else TIER_STRUCTURE_ONLY
+    if cap == 'check':
+        return TIER_MEASURED if lang in _CHECK_MEASURED else TIER_STRUCTURE_ONLY
+    return TIER_STRUCTURE_ONLY
+
+
+def capability_tier_table(languages: Optional[Iterable[str]] = None) -> Dict[str, Dict[str, str]]:
+    """Generate the full ``{language: {capability: tier}}`` matrix from live registrations."""
+    langs = tuple(SCORECARD_LANGUAGES) if languages is None else tuple(_normalize_language(l) for l in languages)
+    return {lang: {cap: capability_tier(cap, lang) for cap in SCORECARD_CAPABILITIES} for lang in langs}
+
+
+def capability_tiers_summary(capability: str, languages: Iterable[str]) -> Dict[str, Any]:
+    """Summarize the tier of *capability* over the scanned *languages*.
+
+    Reports the weakest tier present in scope (``structure-only`` > ``measured`` > ``gated``)
+    so mixed-language answers never overstate their validation coverage.
+    """
+    by_language = {
+        lang: capability_tier(capability, lang)
+        for lang in sorted({_normalize_language(item) for item in languages if item})
+    }
+    if not by_language:
+        overall = TIER_STRUCTURE_ONLY
+    else:
+        overall = max(by_language.values(), key=lambda t: _TIER_RANK[t])
+    return {'capability': capability, 'tier': overall, 'by_language': by_language}
+
+
+def capability_tiers_for_files(capability: str, paths: Iterable[Any]) -> Dict[str, Any]:
+    """Summarize *capability*'s tier from file paths via ``registry.language_for_extension``."""
+    from .registry import language_for_extension
+    langs = set()
+    for item in paths:
+        if not item:
+            continue
+        suffix = Path(item).suffix
+        if suffix and (lang := language_for_extension(suffix)):
+            langs.add(lang)
+    return capability_tiers_summary(capability, langs)
+
+
+def capability_tiers_from_coverage(capability: str, coverage: Dict[str, Any]) -> Dict[str, Any]:
+    """Summarize *capability*'s tier from a coverage dict (``by_language`` or ``dominant_language``)."""
+    by_lang = coverage.get('by_language')
+    langs = list(by_lang.keys()) if isinstance(by_lang, dict) else []
+    if not langs and coverage.get('dominant_language'):
+        langs = [coverage['dominant_language']]
+    return capability_tiers_summary(capability, langs)
+
+
+def render_capability_scorecard_markdown(languages: Optional[Iterable[str]] = None) -> str:
+    """Render the capability x language tier table as Markdown from ``capability_tier_table()``."""
+    table = capability_tier_table(languages)
+    header = '| Language | ' + ' | '.join(f'`{cap}`' for cap in SCORECARD_CAPABILITIES) + ' |'
+    sep = '|---|' + '|'.join('---' for _ in SCORECARD_CAPABILITIES) + '|'
+    rows = [
+        f'| `{lang}` | ' + ' | '.join(tiers[cap] for cap in SCORECARD_CAPABILITIES) + ' |'
+        for lang, tiers in table.items()
+    ]
+    return '\n'.join([header, sep, *rows]) + '\n'

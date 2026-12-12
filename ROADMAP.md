@@ -108,8 +108,7 @@ comparison against an agent working without reveal runs before the 1.0 freeze
 5. **Measure what is still judgment.** Each heuristic output is measured, narrowed or
    retired, starting with the file hotspot score (BACK-2593);
    precision oracles for the element flags from independent tools (BACK-2203); rule precision beyond Python (BACK-1095); more languages
-   in the recall gate (BACK-2079); each answer names its tier, and the language scorecard
-   is generated from the same data (BACK-1900).
+   in the recall gate (BACK-2079). Capability-by-language tiers (`gated` / `measured` / `structure-only`) are now generated from one live table (`meta.capability_tier` and `scripts/generate_scorecard.py`).
 6. **Docs that cannot drift.** Every example in the README, the agent guide, the guides and
    `help://examples` now runs in CI; the ones that need a live host still skip until recorded
    host fixtures exist (BACK-1615). `--agent-help` and `help://quick` are generated from

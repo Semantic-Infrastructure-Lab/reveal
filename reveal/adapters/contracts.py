@@ -1121,7 +1121,7 @@ class ContractsAdapter(ResourceAdapter):
             errors.append({'code': 'E_CONTRACTS_DISCOVERY' if traversal_failures else 'E_CONTRACTS_COVERAGE',
                            'message': discovery_error})
 
-        return ResultBuilder.create(
+        result = ResultBuilder.create(
             result_type=self.RESULT_TYPE,
             source=self.path,
             contract_version=CONTRACT_VERSION,
@@ -1131,3 +1131,6 @@ class ContractsAdapter(ResourceAdapter):
             errors=errors,
             data=report,
         )
+        from ..capabilities import capability_tiers_from_coverage
+        result['meta']['capability_tier'] = capability_tiers_from_coverage('contracts', report.get('coverage', {}))
+        return result

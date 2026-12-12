@@ -80,6 +80,8 @@ class RevealMeta(TypedDict, total=False):
     # What stats:// and hotspots count as issues: the counting rule, the rule set
     # (count, id, codes) and any plugin rule left out for declaring no scope (BACK-1884).
     issue_count: Dict[str, Any]
+    # Plan rule-8 capability x language tier summary (gated / measured / structure-only, BACK-1900).
+    capability_tier: Dict[str, Any]
 
 
 class _RevealResultRequired(TypedDict):

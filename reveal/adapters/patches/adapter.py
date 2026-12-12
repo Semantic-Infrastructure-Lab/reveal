@@ -136,6 +136,11 @@ PARAM_SPECS = (_VIEW, _LIMIT, _MIN, _TARGET, _PRIVATE, _SUPPRESS, _WHERE, *_PRES
                *legacy_slices(head=(), tail=(), range=()))
 
 
+def _patch_capability_tier(patches: Any) -> Dict[str, Any]:
+    from ...capabilities import capability_tiers_for_files
+    return capability_tiers_for_files('patches', (getattr(p, 'test_file', None) for p in patches))
+
+
 @register_adapter('patches')
 @register_renderer(PatchesRenderer)
 class PatchesAdapter(ResourceAdapter):
@@ -371,4 +376,5 @@ class PatchesAdapter(ResourceAdapter):
         )
         # BACK-1543: '?limit=3&group=file' showed 3 of 124 groups as all of them.
         note_truncation(result, 'groups', len(groups), len(ranked), 'limit', hint='raise --limit N')
+        result['meta']['capability_tier'] = _patch_capability_tier(patches)
         return result

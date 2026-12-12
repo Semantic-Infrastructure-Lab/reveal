@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from ...analyzers._capability_table import calls_extraction_confidence
+from ...capabilities import SNAPSHOT_LANGUAGES, capability_tiers_summary
 from ...defaults import (
     CALL_GRAPH_DYNAMIC_DISPATCH_VOCAB,
     CALL_GRAPH_DEFAULT_DISPATCH_VOCAB,
@@ -62,12 +63,7 @@ _UNCALLED_DERIVED_SIGNAL_WARNING = {
 }
 
 
-# The languages a per-language recall snapshot measures (calls-recall-oracle, 19 pairs:
-# javascript has two corpora; tsx is scored inside the typescript corpus, whose 307 files
-# are .ts/.tsx).
-SNAPSHOT_LANGUAGES = frozenset({
-    'python', 'typescript', 'tsx', 'javascript', 'go', 'rust', 'java', 'ruby', 'php', 'csharp',
-    'kotlin', 'swift', 'cpp', 'c', 'scala', 'zig', 'lua', 'gdscript', 'dart'})
+# SNAPSHOT_LANGUAGES is imported from reveal.capabilities (single source of truth, BACK-1900).
 
 # The languages with no snapshot whose extractor yields call sources: one of their files in scope
 # withholds the answer's confidence and is named (decision i, BACK-2066). A language whose files
@@ -315,5 +311,6 @@ def build_meta(path: str, *, uncalled: bool = False, unmeasured_walk: bool = Fal
     return {
         'parse_mode': 'tree_sitter_partial' if known_loss else 'tree_sitter_full',
         'confidence': _reported_confidence(confidence, known_loss, declines, uncalled),
+        'capability_tier': capability_tiers_summary('calls', per_language.keys()),
         'warnings': warnings,
     }

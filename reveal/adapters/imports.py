@@ -1793,6 +1793,9 @@ class ImportsAdapter(ResourceAdapter):
         raw_metadata = self.get_metadata() if failures == 'scan' else self.get_metadata(failures=failures)
         metadata = _spell_metadata_paths(raw_metadata, display)
         response['meta'].update(metadata)
+        from ..capabilities import capability_tiers_for_files
+        response['meta']['capability_tier'] = capability_tiers_for_files(
+            'imports', getattr(self.analysis, 'scanned_files', ()))
         # Additive-stage compatibility alias: one owner, not a second metadata store.
         response['metadata'] = response['meta']
         failed = metadata.get('files_failed')

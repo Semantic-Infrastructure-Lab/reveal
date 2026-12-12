@@ -25,7 +25,7 @@ from ..rendering.adapters.surface import (  # noqa: F401 -- _SURFACE_LABELS and 
     _recovered_note,
     _unparsed_note,
 )
-from ..capabilities import capability_tiers_for
+from ..capabilities import capability_tiers_for, capability_tiers_summary
 from ..registry import (
     JS_TS_LANGUAGES, _is_cpp_header_content, extensions_for_languages, language_for_extension,
 )
@@ -644,6 +644,7 @@ class SurfaceAdapter(ResourceAdapter):
             warnings.append({'type': PARSE_RECOVERED, 'code': 'W-SURFACE-3', 'message': _recovered_note(
                 report['recovered_files'], _count_error_region(report['surfaces']))})
 
+        scope_data = report.pop('scope')
         result = ResultBuilder.create(
             result_type=self.RESULT_TYPE,
             source=Path(self.path),  # a path object: the envelope writes it with '/' (BACK-2310)
@@ -651,8 +652,10 @@ class SurfaceAdapter(ResourceAdapter):
             parse_mode='ast+tree_sitter',
             warnings=warnings,
             errors=errors,
-            scope=report.pop('scope'),
+            scope=scope_data,
             data=report,
         )
+        scope_langs = [row['language'] for row in scope_data.get('languages', []) if row.get('language')]
+        result['meta']['capability_tier'] = capability_tiers_summary('surface', scope_langs)
         _cut_rows(result, limit)
         return result

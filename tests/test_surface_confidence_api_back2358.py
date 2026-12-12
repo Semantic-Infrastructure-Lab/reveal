@@ -67,6 +67,7 @@ def test_complete_baseline_answer_survives_estimate_omission(tmp_path, case):
         'rule': 'is_test_path',
         'basis': 'scan-root name and relative paths; project boundary unknown',
     }
+    assert legacy['meta'].pop('capability_tier')['capability'] == 'surface'  # additive field (BACK-1900)
     assert _digest(legacy, tmp_path) == BASELINE[case]
     expected = AnalysisCompleteness.INCOMPLETE if case in ('parse', 'recovered') else AnalysisCompleteness.COMPLETE
     assert adapter.execution_facts(result).completeness is expected

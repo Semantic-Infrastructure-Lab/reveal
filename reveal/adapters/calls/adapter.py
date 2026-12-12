@@ -844,13 +844,17 @@ class CallsAdapter(ResourceAdapter):
             data['path'] = to_posix(data['path'])
         if absent is not None and clean and absent():
             data['error'] = _calls_absence_message(data)
-        return ResultBuilder.create(
+        capability_tier = meta.pop('capability_tier', None)
+        result = ResultBuilder.create(
             result_type=result_type,
             source=to_posix(self.path),
             contract_version=CONTRACT_VERSION,
             data=data,
             **meta,
         )
+        if capability_tier is not None:
+            result['meta']['capability_tier'] = capability_tier
+        return result
 
     def _module_graph(self) -> RevealResult:
         """A shim over imports ?importers (BACK-1054 slice S5, Q4/Q8): the import edges under the scanned

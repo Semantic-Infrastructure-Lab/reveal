@@ -1201,7 +1201,7 @@
         "second.ts"
       ],
       "parser_versions": {
-        "python.ast": "3.12.16",
+        "python.ast": "3.13.18",
         "tree-sitter": "0.25.2",
         "tree-sitter-language-pack": "1.29.0"
       },
@@ -1332,7 +1332,7 @@
         "second.ts"
       ],
       "parser_versions": {
-        "python.ast": "3.12.16",
+        "python.ast": "3.13.18",
         "tree-sitter": "0.25.2",
         "tree-sitter-language-pack": "1.29.0"
       },
@@ -1588,7 +1588,7 @@
         "second.ts"
       ],
       "parser_versions": {
-        "python.ast": "3.12.16",
+        "python.ast": "3.13.18",
         "tree-sitter": "0.25.2",
         "tree-sitter-language-pack": "1.29.0"
       },
@@ -1642,6 +1642,14 @@
             "not_implemented": {}
           },
           "meta": {
+            "capability_tier": {
+              "by_language": {
+                "python": "measured",
+                "typescript": "measured"
+              },
+              "capability": "surface",
+              "tier": "measured"
+            },
             "errors": [],
             "parse_mode": "ast+tree_sitter",
             "warnings": []
@@ -1719,7 +1727,7 @@
         "second.ts"
       ],
       "parser_versions": {
-        "python.ast": "3.12.16",
+        "python.ast": "3.13.18",
         "tree-sitter": "0.25.2",
         "tree-sitter-language-pack": "1.29.0"
       },
