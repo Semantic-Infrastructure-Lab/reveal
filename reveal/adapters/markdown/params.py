@@ -38,11 +38,11 @@ def _selector(name: str, view: str):
 _LIST, _AGGREGATE, _LINT = 'markdown_query', 'markdown_aggregate', 'markdown_frontmatter_lint'
 _FILTERED = (_LIST, _AGGREGATE)
 WHERE = ParamSpec('where', 'array', 'Frontmatter expressions, ANDed; repeat for multiple constraints',
-                  [], strings, role='filter-expression', repeatable=True, cli=CliBinding(('--where',)),
-                  open_fields='any front matter key', answers=_FILTERED)
+                  [], strings, ("--where 'status=active'",), role='filter-expression', repeatable=True,
+                  cli=CliBinding(('--where',)), open_fields='any front matter key', answers=_FILTERED)
 MATCH = ParamSpec('match', 'array', 'Body terms, ANDed; repeat to require multiple terms',
-                  [], strings, legacy=(LegacySpelling('body-contains', flag='--body-contains'),), uri_codec='percent',
-                  repeatable=True, cli=CliBinding(('--match',)), answers=_FILTERED)
+                  [], strings, ('--match guide',), legacy=(LegacySpelling('body-contains', flag='--body-contains'),),
+                  uri_codec='percent', repeatable=True, cli=CliBinding(('--match',)), answers=_FILTERED)
 VIEW = ParamSpec('view', 'string', 'Answer view: list, links, aggregate or lint', None, str,
                  choices=('list', 'links', 'aggregate', 'lint'), role='operation', cli=CliBinding(('--view',)),
                  legacy=(LegacySpelling('link-graph', codec=_selector('link-graph', 'links'), flag='--link-graph',
@@ -50,6 +50,7 @@ VIEW = ParamSpec('view', 'string', 'Answer view: list, links, aggregate or lint'
                          LegacySpelling('lint', codec=_selector('lint', 'lint'), flag='--lint', flag_value=True)))
 # aggregate=F is --view aggregate --field F: a legacy word of field that sets the view (ruling Q2-A).
 FIELD = ParamSpec('field', 'string', 'Frontmatter field counted by the aggregate view', None, str,
+                  ('--view aggregate --field status',),
                   legacy=(LegacySpelling('aggregate', codec=lambda raw: raw or None, flag='--aggregate',
                                          sets=(('view', 'aggregate'),)),),  # an empty value states nothing
                   cli=CliBinding(('--field',)), answers=(_AGGREGATE,))
@@ -57,17 +58,20 @@ FIELD = ParamSpec('field', 'string', 'Frontmatter field counted by the aggregate
 BACKLINKS = ParamSpec('backlinks', 'string', 'Reverse link target, relative to the scanned directory',
                       None, required_value('backlinks', '--backlinks guide.md'), role='operation', cli=CliBinding(('--backlinks',)), uri_codec='percent')
 LINT_FIELDS = ParamSpec('lint-fields', 'array', 'Required frontmatter fields for the lint view', None, fields,
-                        aliases=('lint_fields',), cli=CliBinding(('--lint-fields',)), answers=(_LINT,))
+                        ('--view lint --lint-fields title,status',), aliases=('lint_fields',),
+                        cli=CliBinding(('--lint-fields',)), answers=(_LINT,))
 FIELDS = ParamSpec('columns', 'array', 'Additional frontmatter fields displayed as listing columns', None, fields,
-                   legacy=(LegacySpelling('fields'),), cli=CliBinding(('--columns',)), answers=(_LIST,))
+                   ('--columns status,tags',), legacy=(LegacySpelling('fields'),),
+                   cli=CliBinding(('--columns',)), answers=(_LIST,))
 # explain is evidence of the body match's ranking: without a match there is nothing to explain (COMMAND_MODEL "Applicability").
 EXPLAIN = ParamSpec('explain', 'boolean', 'Include per-term body relevance evidence', False, boolean_value,
-                    cli=CliBinding(('--explain',), action='store_true'), answers=(_LIST,), requires=('match',))
+                    ('--match guide --explain',), cli=CliBinding(('--explain',), action='store_true'),
+                    answers=(_LIST,), requires=('match',))
 SORT = ParamSpec('sort', 'string', 'Frontmatter field; prefix - for descending', None, str,
-                 cli=CliBinding(('--sort',)), answers=(_LIST,))
-LIMIT = ParamSpec('limit', 'integer', 'Answer rows; 0 = no cap', None, int, minimum=0,
+                 ('--sort=-title',), cli=CliBinding(('--sort',)), answers=(_LIST,))
+LIMIT = ParamSpec('limit', 'integer', 'Answer rows; 0 = no cap', None, int, ('--limit 1',), minimum=0,
                   zero_policy='no cap', cli=CliBinding(('--limit',)), answers=(_LIST,))
-OFFSET = ParamSpec('offset', 'integer', 'Answer rows skipped after sorting', 0, int, minimum=0,
+OFFSET = ParamSpec('offset', 'integer', 'Answer rows skipped after sorting', 0, int, ('--offset 1',), minimum=0,
                    cli=CliBinding(('--offset',)), answers=(_LIST,))
 PARAM_SPECS: Tuple[ParamSpec, ...] = (WHERE, MATCH, VIEW, FIELD, BACKLINKS, LINT_FIELDS, FIELDS, EXPLAIN, SORT, LIMIT,
                                       OFFSET)

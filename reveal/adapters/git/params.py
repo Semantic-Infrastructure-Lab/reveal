@@ -77,9 +77,9 @@ COMMIT_FILTER_FIELDS = {
 }
 
 
-def string(name, description, *, legacy=(), choices=(), role=None, answers=()):
-    return ParamSpec(name, 'string', description, None, nonempty_scalar, legacy=legacy, choices=choices, role=role,
-                     cli=CliBinding(('--' + name,)), answers=answers)
+def string(name, description, *, examples=(), legacy=(), choices=(), role=None, answers=()):
+    return ParamSpec(name, 'string', description, None, nonempty_scalar, examples, legacy=legacy, choices=choices,
+                     role=role, cli=CliBinding(('--' + name,)), answers=answers)
 
 
 # The answers each control is read by (COMMAND_MODEL "Applicability", BACK-2656). The repository overview, a ref's
@@ -107,59 +107,66 @@ VIEW = string('view', 'history, blame, diff or ownership; omitted preserves reso
                       LegacySpelling('view', value='log', codec=lambda _: 'history')),
               choices=('history', 'blame', 'diff', 'ownership'), role='operation')  # log: a value entry of history
 WHERE = ParamSpec('where', 'array', 'Existing commit predicates; repeat to AND (Git DSL percent-decodes values)',
-                  [], predicates, role='filter-expression', repeatable=True, cli=CliBinding(('--where',)),
-                  fields=tuple(COMMIT_FILTER_FIELDS), answers=_COMMITS)
+                  [], predicates, ("--where 'message~=fix'",), role='filter-expression', repeatable=True,
+                  cli=CliBinding(('--where',)), fields=tuple(COMMIT_FILTER_FIELDS), answers=_COMMITS)
 # Legacy raw is detail=raw (raw=false: the structure, the omitted level); summary is the older word for normal.
 DETAIL = ParamSpec('detail', 'string', 'normal, full blame, or raw historical file content', None, detail_level,
-                   choices=('normal', 'full', 'raw'), cli=CliBinding(('--detail',)),
+                   ('--view blame --detail full',), choices=('normal', 'full', 'raw'), cli=CliBinding(('--detail',)),
                    legacy=(verbose_legacy('full', 'detail=full (--detail full)'), LegacySpelling('raw', codec=raw_detail),
                            LegacySpelling('detail', value='summary', codec=lambda _: 'normal')),
                    answers=(_BLAME, 'git_file'))
 # One on/off switch on every view (COMMAND_MODEL "Switches"): a legacy boolean spelling (merges=0/1) is its value, and
 # legacy no_merges is merges=off (the Metrics declaration, BACK-2621).
 MERGES = ParamSpec('merges', 'boolean', 'Include or exclude merge commits; omitted preserves each view default',
-                   None, switch_value, cli=CliBinding(('--merges',)),
+                   None, switch_value, ('--merges off',), cli=CliBinding(('--merges',)),
                    legacy=(LegacySpelling('no_merges', codec=legacy_switch('no_merges', 'off', 'on'),
                                           flag='--no-merges', flag_value=True),), answers=_ROWS)
-SORT = string('sort', 'Commit field; prefix - for descending', answers=_ROWS)
+SORT = string('sort', 'Commit field; prefix - for descending', examples=('--sort author',), answers=_ROWS)
 LIMIT = ParamSpec('limit', 'integer', 'Returned rows; 0 = no cap (a legacy type= aggregate request binds its limit as scan-limit)', None,
-                  lambda v: nonnegative_display_limit(v, name='limit'), minimum=0,
+                  lambda v: nonnegative_display_limit(v, name='limit'), ('--limit 1',), minimum=0,
                   zero_policy='no cap', cli_flags=(('all', '1000000'),), cli=CliBinding(('--limit',)), answers=_ROWS)
 # Omitted, the timeline reads at most 20,000 commits and ownership every commit; 0 is no budget (it read every commit
 # while declared 'count no commits', BACK-2616 B16).
 SCAN_LIMIT = ParamSpec('scan-limit', 'integer', 'Commit-input budget for ownership or timeline (omitted: timeline '
                        '20,000, ownership unbounded; 0 = no budget); required loss exits 3',
-                       None, lambda v: nonnegative_display_limit(v, name='scan-limit'), minimum=0,
+                       None, lambda v: nonnegative_display_limit(v, name='scan-limit'),
+                       ('--view ownership --scan-limit 1',), minimum=0,
                        aliases=('scan_limit',), zero_policy='no cap',
                        cli=CliBinding(('--scan-limit',), dest='scan_limit'), answers=_AGGREGATES)
 OFFSET = ParamSpec('offset', 'integer', 'Rows skipped after sorting', 0,
-                   lambda v: nonnegative_display_limit(v, name='offset'), minimum=0,
+                   lambda v: nonnegative_display_limit(v, name='offset'), ('--offset 1',), minimum=0,
                    cli=CliBinding(('--offset',)), answers=_ROWS)
 CONTEXT = ParamSpec('context', 'integer', 'Context lines for a diff', None,
-                    lambda v: nonnegative_display_limit(v, name='context'), minimum=0,
+                    lambda v: nonnegative_display_limit(v, name='context'), ('--view diff --context 0',), minimum=0,
                     cli=CliBinding(('--context',)), answers=(_DIFF,))
 # Blame's suppression is two controls (Scott 2026-11-22, BACK-2733): the commits to suppress (they filter, so they repeat
 # and commas join) and the auto-ignore switch (.git-blame-ignore-revs and the noise heuristic; COMMAND_MODEL "Switches").
 # The older word ignore carried both in one scalar: ignore=off is auto-ignore=off and ignore=SHAS the commits, so its
 # value decides its target (LegacySpelling.sets_when); its answers are the same, its row notes the replacement.
 IGNORE_COMMITS = ParamSpec('ignore-commits', 'array', 'Blame commit hash prefixes to suppress (comma-separated; repeat '
-                           'to add more)', None, commit_prefixes, aliases=('ignore_commits',), repeatable=True,
+                           'to add more)', None, commit_prefixes, ('--view blame --ignore-commits deadbeef',),
+                           aliases=('ignore_commits',), repeatable=True,
                            cli=CliBinding(('--ignore-commits',), dest='ignore_commits'), answers=(_BLAME,),
                            legacy=(LegacySpelling('ignore', flag='--ignore', sets=(('auto-ignore', 'off'),),
                                                   sets_when=_ignore_off,
                                                   codec=lambda raw: None if _ignore_off(raw) else raw),))
 AUTO_IGNORE = ParamSpec('auto-ignore', 'boolean', 'Auto-ignore noise commits in blame (.git-blame-ignore-revs and the '
-                        'noise heuristic): on (the default) or off', None, switch_value, aliases=('auto_ignore',),
+                        'noise heuristic): on (the default) or off', None, switch_value,
+                        ('--view blame --auto-ignore off',), aliases=('auto_ignore',),
                         cli=CliBinding(('--auto-ignore',), dest='auto_ignore'), answers=(_BLAME,))
 PARAM_SPECS = (VIEW, WHERE, DETAIL, MERGES, SORT, LIMIT, SCAN_LIMIT, OFFSET, CONTEXT,
                string('ref', 'Starting branch, tag or commit'),
-               string('element', 'Semantic element name', answers=('git_file_history', _BLAME, _DIFF, 'git_timeline')),
-               string('bucket', 'Timeline period: week or month', choices=('week', 'month'), answers=('git_timeline',)),
+               string('element', 'Semantic element name', examples=('--element main',),
+                      answers=('git_file_history', _BLAME, _DIFF, 'git_timeline')),
+               string('bucket', 'Timeline period: week or month', examples=('--view history --bucket month',),
+                      choices=('week', 'month'), answers=('git_timeline',)),
                IGNORE_COMMITS, AUTO_IGNORE,
                # since/until are settings (one bound each, COMMAND_MODEL "Conflicting values") in the one time-window
                # grammar (COMMAND_MODEL "Time window", BACK-2728), compared at the bound's precision as date>=/date<=
-               *(time_window_param(name, description, answers=_COMMITS)
-                 for name, description in (('since', 'Inclusive starting date'), ('until', 'Inclusive ending date'))))
+               *(time_window_param(name, description, examples=examples, answers=_COMMITS)
+                 for name, description, examples in (
+                     ('since', 'Inclusive starting date', ('--since 2025-01-01',)),
+                     ('until', 'Inclusive ending date', ('--until 2099-01-01',)))))
 # --head/--tail/--range slice this noun's rows today: flag-only legacy modifiers until the cut, read by the answers named
 # (BACK-2673; their notes are the flag:<noun>.<flag> RETIREMENTS rows).
 _SLICED = ('git_repository', 'git_ref', 'git_file_history', 'git_directory_history')

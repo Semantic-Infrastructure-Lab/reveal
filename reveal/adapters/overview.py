@@ -213,8 +213,8 @@ _IMPORTS = ParamSpec('imports', 'boolean', 'Import analysis: on (default) or off
                                             flag='--no-imports', flag_value=True),))
 # verbose only lifts the section caps: the legacy word of all (rule 16 parity, BACK-2654 note #17)
 _ALL = ParamSpec('all', 'boolean', 'Expand map evidence; diagnostic details remain capped at 50',
-                 False, boolean_value, role='presentation', legacy=(verbose_legacy(True, 'all=true (--all)'),),
-                 answers=('overview',))
+                 False, boolean_value, ('--all',), role='presentation',
+                 legacy=(verbose_legacy(True, 'all=true (--all)'),), answers=('overview',))
 
 
 def _section_rows(params: Any) -> tuple[int, int]:

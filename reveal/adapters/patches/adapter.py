@@ -123,7 +123,10 @@ def pressure_thresholds(params: Any) -> tuple:
 
 
 # Its examples name the view that reads them (the scan refuses the pressure report's controls).
-_PRESSURE_EXAMPLES = {'test-paths': ('--view pressure --test-paths tests',)}
+_PRESSURE_EXAMPLES = {
+    'test-paths': ('--view pressure --test-paths tests',),
+    'include_unresolved': ('--view pressure --include-unresolved',),
+}
 _PRESSURE_SPECS = tuple(replace(spec, answers=_PRESSURE, examples=_PRESSURE_EXAMPLES.get(spec.name, spec.examples))
                         for spec in PRESSURE_SPECS if spec.name in ('test-paths', 'include_unresolved'))
 # --head/--tail/--range slice this noun's rows today: flag-only legacy modifiers until the cut, read by every answer

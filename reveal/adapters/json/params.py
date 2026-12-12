@@ -40,22 +40,23 @@ VIEW = ParamSpec('view', 'string', 'Answer view: value, schema, flatten, type, k
 # BACK-2656); whether the value at the path is a list only the data can tell (array_controls_unread_by_data).
 _VALUE, _FLATTEN = ('json_value',), ('json_flatten',)
 WHERE = ParamSpec('where', 'array', 'Array-element predicates, ANDed; repeat for multiple constraints',
-                  [], expressions, role='filter-expression', repeatable=True, cli=CliBinding(('--where',)),
-                  open_fields='any key of the array elements', answers=_VALUE)
+                  [], expressions, ("--where 'score>1'",), role='filter-expression', repeatable=True,
+                  cli=CliBinding(('--where',)), open_fields='any key of the array elements', answers=_VALUE)
 DETAIL = ParamSpec('detail', 'string', 'Flatten text detail: full (default) or raw lines',
-                   'full', str, choices=('full', 'raw'), cli=CliBinding(('--detail',)), answers=_FLATTEN)
+                   'full', str, ('--view flatten --detail raw',), choices=('full', 'raw'),
+                   cli=CliBinding(('--detail',)), answers=_FLATTEN)
 SORT = ParamSpec('sort', 'string', 'Array field; prefix - for descending', None, str,
-                 cli=CliBinding(('--sort',)), answers=_VALUE)
-LIMIT = ParamSpec('limit', 'integer', 'Array rows; 0 = no cap', None, lambda v: nonnegative('limit', v), minimum=0,
-                  zero_policy='no cap', cli=CliBinding(('--limit',)), answers=_VALUE)
-OFFSET = ParamSpec('offset', 'integer', 'Array rows skipped after sorting', 0, lambda v: nonnegative('offset', v), minimum=0,
-                   cli=CliBinding(('--offset',)), answers=_VALUE)
+                 ('--sort=-score',), cli=CliBinding(('--sort',)), answers=_VALUE)
+LIMIT = ParamSpec('limit', 'integer', 'Array rows; 0 = no cap', None, lambda v: nonnegative('limit', v),
+                  ('--limit 1',), minimum=0, zero_policy='no cap', cli=CliBinding(('--limit',)), answers=_VALUE)
+OFFSET = ParamSpec('offset', 'integer', 'Array rows skipped after sorting', 0, lambda v: nonnegative('offset', v),
+                   ('--offset 1',), minimum=0, cli=CliBinding(('--offset',)), answers=_VALUE)
 # ?gron&data-only answers the flatten lines as a bare JSON array, which no canonical request answers (--view flatten
 # --detail raw keeps the envelope): a standalone legacy control with no flag until the cut, so a request giving it has
 # no canonical form and says only its own param:json.data-only note (COMMAND_MODEL "Legacy operations", BACK-2725).
 DATA_ONLY = ParamSpec('data-only', 'boolean', 'Deprecated compatibility control: with the flatten view, the lines as a '
                       'bare JSON array and no text header (--view flatten --detail raw answers them in the envelope)',
-                      False, boolean_value, answers=_FLATTEN)
+                      False, boolean_value, ('?view=flatten&data-only=true',), answers=_FLATTEN)
 ARRAY_CONTROLS = (WHERE, SORT, LIMIT, OFFSET)
 PARAM_SPECS: Tuple[ParamSpec, ...] = (VIEW, WHERE, DETAIL, SORT, LIMIT, OFFSET, DATA_ONLY)
 # --head/--tail/--range slice this noun's rows today: flag-only legacy modifiers until the cut, read by the answers named

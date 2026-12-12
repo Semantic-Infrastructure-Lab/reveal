@@ -687,9 +687,9 @@ class ParamSpec:
         return result
 
 
-_SLICE_MODIFIERS = {'head': ('integer', 'Legacy: the first N rows', whole_number, 'N'),
-                    'tail': ('integer', 'Legacy: the last N rows', whole_number, 'N'),
-                    'range': ('string', 'Legacy: rows START-END, 1-indexed (START- is open-ended)', line_range, 'START-END')}
+_SLICE_MODIFIERS = {'head': ('integer', 'Legacy: the first N rows', whole_number, 'N', ('--head 5',)),
+                    'tail': ('integer', 'Legacy: the last N rows', whole_number, 'N', ('--tail 5',)),
+                    'range': ('string', 'Legacy: rows START-END, 1-indexed (START- is open-ended)', line_range, 'START-END', ('--range 2-5',))}
 
 
 def legacy_slices(**answers: Tuple[str, ...]) -> Tuple[ParamSpec, ...]:
@@ -700,10 +700,10 @@ def legacy_slices(**answers: Tuple[str, ...]) -> Tuple[ParamSpec, ...]:
     unknown = set(answers) - set(_SLICE_MODIFIERS)
     if unknown:
         raise ValueError(f'no legacy slice modifier {sorted(unknown)}')
-    return tuple(ParamSpec(name, kind, description, None, convert, minimum=0 if kind == 'integer' else None,
+    return tuple(ParamSpec(name, kind, description, None, convert, examples, minimum=0 if kind == 'integer' else None,
                            flag_only='applied', answers=answers[name],
                            cli=CliBinding((f'--{name}',), metavar=metavar, exclusive='slice'))
-                 for name, (kind, description, convert, metavar) in _SLICE_MODIFIERS.items() if name in answers)
+                 for name, (kind, description, convert, metavar, examples) in _SLICE_MODIFIERS.items() if name in answers)
 
 
 def legacy_check() -> ParamSpec:

@@ -27,6 +27,7 @@ def _legacy_depth(value: object) -> str:
 # Retired fields note their row (Q2): calls/callee_of retired to the calls noun (BACK-2066); type is kind and depth is
 # nesting_depth, the same filter (Q5, Q10; the element's JSON key stays depth, D16).
 WHERE = replace(where_param('Filter expressions, ANDed; repeat --where for multiple bounds',
+                            ("--where 'lines>10'", "--where 'complexity>=5'"),
                             legacy=(LegacySpelling('depth', codec=_legacy_depth),),
                             open_fields='any element key the analyzer emits (name, complexity, line_count, ...), plus '
                                         'kind, lines, nesting_depth, decorator, param_type, return_type, has_annotations, '
@@ -35,8 +36,8 @@ WHERE = replace(where_param('Filter expressions, ANDed; repeat --where for multi
                             field_words=(('type', 'kind'), ('depth', 'nesting_depth'))),
                 answers=_LISTING)
 KIND = ParamSpec('kind', 'string', 'Element kind (function, method, class, struct, import, interface, ...)',
-                 None, string_value, legacy=(LegacySpelling('type', flag='--type'),), cli=CliBinding(('--kind',)),
-                 answers=_LISTING)
+                 None, string_value, ('--kind function',), legacy=(LegacySpelling('type', flag='--type'),),
+                 cli=CliBinding(('--kind',)), answers=_LISTING)
 # calls is a retired value (the within-file call graph retired to the calls noun), declared by its value-keyed entry:
 # it answers until the cut on either spelling, each with its value row's note (value:ast.show=calls,
 # value:ast.view=calls), and has no canonical form.
@@ -45,18 +46,19 @@ VIEW = ParamSpec('view', 'string', 'Answer view: dict-heatmap or dict-schemas (P
                  legacy=(LegacySpelling('show', flag='--show'), LegacySpelling('show', value='calls')), role='operation',
                  cli=CliBinding(('--view',)))
 BUILTINS = ParamSpec('builtins', 'boolean', 'Include builtin calls in each element\'s calls list', False,
-                     boolean_value, cli=CliBinding(('--builtins',), action='store_true'), answers=_LISTING)
+                     boolean_value, ('--builtins',), cli=CliBinding(('--builtins',), action='store_true'),
+                     answers=_LISTING)
 # Names a variable: one with no occurrence in the analyzed Python files is a target that matches nothing (plan rule 9).
 REVEAL_TYPE = ParamSpec('reveal-type', 'string', 'Type evidence for a variable (Python only)',
                         None, required_value('reveal-type', '--reveal-type NAME', string_value), aliases=('reveal_type',), uri_codec='raw', role='operation', names='symbol',
                         cli=CliBinding(('--reveal-type',), dest='reveal_type'))
 SORT = ParamSpec('sort', 'string', 'Sort field; prefix - for descending', None, string_value,
-                 cli=CliBinding(('--sort',)), answers=_LISTING)
+                 ('--sort=-lines',), cli=CliBinding(('--sort',)), answers=_LISTING)
 LIMIT = ParamSpec('limit', 'integer', 'Answer rows; 0 = no cap (every row, past the 200-result default)', None,
-                  whole_number, minimum=0, zero_policy='no cap', cli_flags=(('all', '1000000'),),
+                  whole_number, ('--limit 1',), minimum=0, zero_policy='no cap', cli_flags=(('all', '1000000'),),
                   cli=CliBinding(('--limit',)), answers=_LISTING)
 OFFSET = ParamSpec('offset', 'integer', 'Answer rows skipped after sorting', 0, whole_number,
-                   minimum=0, cli=CliBinding(('--offset',)), answers=_LISTING)
+                   ('--offset 1',), minimum=0, cli=CliBinding(('--offset',)), answers=_LISTING)
 PARAM_SPECS: Tuple[ParamSpec, ...] = (WHERE, KIND, VIEW, BUILTINS, REVEAL_TYPE, SORT, LIMIT, OFFSET)
 # --head/--tail/--range slice this noun's rows today: flag-only legacy modifiers until the cut, read by the answers named
 # (BACK-2673; their notes are the flag:<noun>.<flag> RETIREMENTS rows).

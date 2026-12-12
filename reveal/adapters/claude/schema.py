@@ -2,7 +2,7 @@
 
 _SCHEMA_QUERY_PARAMS = {
     'summary': {'type': 'flag', 'description': 'Session overview plus per-tool success rates, message sizes and thinking-block count'},
-    'errors': {'type': 'flag', 'description': 'Filter for messages containing errors'},
+    'errors': {'type': 'flag', 'description': 'Filter for messages containing errors', 'examples': ['--errors']},
     'tools': {'type': 'string', 'description': 'Filter for specific tool usage (comma-separated for multiple)', 'examples': ['--tools Bash', '--tools Edit', '--tools Bash,Read']},
     'contains': {'type': 'string', 'description': 'Modifier, not a view: on /messages it keeps the narrative turns containing the text; with ?tools= or ?errors it keeps the tool results containing the text. Refused on any other answer (use ?search= at the session root)', 'examples': ['/messages?contains=reveal', '?tools=Bash&contains=error']},
     'search': {
