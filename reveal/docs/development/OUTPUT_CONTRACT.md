@@ -138,7 +138,7 @@ Every adapter/analyzer output MUST include these fields:
   relative to `source` (`imports://` files) or spelled from the cwd like `source` itself
   (`ast://`, `markdown://`'s `path`, suggested `next_commands`), so a consumer can always
   resolve them from where it ran reveal. Kept on purpose (BACK-1216): `pack://`'s per-file
-  `path` is a drill-back anchor, and `depends://`'s warnings name the absolute scan root
+  `path` is a drill-back anchor, and retired `depends://`'s warnings name the absolute scan root
   that climbed. The contract harness
   (`tests/test_output_contract_compliance.py`, invariant `abs_path`) runs every
   registered adapter and subcommand on a relative path and fails on any absolute one.

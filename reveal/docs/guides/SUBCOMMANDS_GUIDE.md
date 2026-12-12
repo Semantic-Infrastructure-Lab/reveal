@@ -312,7 +312,7 @@ returns the attributed cause as an error only when nothing survived. The check u
 uncapped candidate counts, so `--budget`, `--fields` and `--max-items` cannot hide it.
 
 The specialized `reveal_pack` MCP tool runs the same declared path, so
-`architecture` and `focus` build the same optional graph signals, a requested signal
+its architecture and focus flags build the same optional graph signals, a requested signal
 that could not be built is named in its text, and a total loss of candidates is a tool
 error. Its defaults remain 8000 tokens with content enabled, compared with the CLI/URI
 defaults of 2000 tokens and content disabled, and it keeps its own text layout.

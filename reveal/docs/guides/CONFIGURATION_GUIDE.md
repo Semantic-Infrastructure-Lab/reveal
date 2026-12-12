@@ -358,7 +358,7 @@ Both default to `5000` `.py` files.
 - **T006** (TypedDict available but a param uses an untyped dict): past the ceiling, T006 still
   runs but only matches TypedDicts defined in the same module as the function.
 
-Either skip is reported in `check`/`review` output (`scan_disclosures` in JSON), so a capped scan
+Either skip is reported in `check` output (`scan_disclosures` in JSON), so a capped scan
 is never mistaken for "nothing found".
 
 ```bash

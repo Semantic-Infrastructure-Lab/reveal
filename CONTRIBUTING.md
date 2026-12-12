@@ -484,7 +484,7 @@ def test_lua_structure():
 ### Cold serial parser-count gate
 
 The primary Python 3.12 `ci-local.sh --no-tests` run includes
-`scripts/check_parse_counts.py`. It runs `overview --no-git`, `hotspots`, default
+`scripts/check_parse_counts.py`. It runs `overview --no-git`, `hotspots` (retired at the cut; replaced by `metrics --view hotspots`), default
 `check`, and `surface --kind env` five times each in fresh subprocesses. Each run
 copies the pinned three-file corpus, uses an empty user-config directory, disables
 Reveal's disk cache, and sets `REVEAL_MAX_WORKERS=1`. Complete root-PID audits and a
@@ -629,8 +629,7 @@ the complete `ImportAnalysis` artifact, fresh discovery facts (`ImportFileSet`),
 optional structures. Shared scan inputs live in `analyzers/imports/inputs.py` and
 remain available through the service. Discovery uses the existing file-index walker;
 the cascade in `resolution.py` retains namespace, member, Swift module, Zeitwerk,
-PHP-constant and gemspec resolution and their diagnostics. `imports://` and
-`depends://` use this build; I002 retains its existing `resolve_graph` operation.
+PHP-constant and gemspec resolution and their diagnostics. `imports://` (and retired `depends://`) use this build; I002 retains its existing `resolve_graph` operation.
 
 Use `analyzers/imports/views.py`'s `ImportView` for shared fan-in, entry-point,
 component, cycle and metadata projections. Resource adapters retain query validation,

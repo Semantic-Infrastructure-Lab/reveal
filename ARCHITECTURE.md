@@ -233,7 +233,7 @@ class MyAdapter(ResourceAdapter):
 |-------|---------|
 | `'results'` | `ast://`, `ssl://`, `claude://`, `markdown://` |
 | `'commits'` | `git://` |
-| `'files'` | `stats://` |
+| `'files'` | `metrics://` |
 | `'checks'` | `domain://`, `mysql://` |
 | `'levels'` | `calls://` |
 
@@ -268,7 +268,7 @@ Three help tiers serve different consumers:
 Adapters serve help via two patterns:
 
 1. **`help.py` module** — rich Python-generated help (ast://, calls://, json://, etc.)
-2. **YAML files** — `reveal/adapters/help_data/<adapter>.yaml` loaded via `load_help_data()` (sqlite://, domain://, ssl://, imports://, stats://, mysql://, diff://, nginx://, xlsx://, stats://)
+2. **YAML files** — `reveal/adapters/help_data/<adapter>.yaml` loaded via `load_help_data()` (sqlite://, domain://, ssl://, imports://, metrics://, mysql://, diff://, nginx://, xlsx://)
 
 ---
 
@@ -279,7 +279,7 @@ Several subcommands compose adapters into higher-level workflows. The full list 
 | Subcommand | File | What it composes |
 |------------|------|-----------------|
 | `reveal check <dir>` | `cli/commands/check.py` | Runs quality rules (B/M/I/V/L/N series) |
-| `reveal review <diff>` | `cli/commands/review.py` | diff + check + hotspots + complexity delta |
+| `reveal review <diff>` | `cli/commands/review.py` | Retired (BACK-2068): replaced by `reveal check --changed <range>` and `reveal diff`; answers until the cut |
 | `reveal health <dir>` | `cli/commands/health.py` | CI-oriented: exit 0 pass, 1 findings, 2 usage, 3 a check failed or was incomplete (`--fail-on none` skips 1) |
 | `reveal pack <dir>` | `adapters/pack.py` (declared) | Token-budgeted context snapshots for LLMs |
 | `reveal hotspots <dir>` | `adapters/hotspots.py` (declared) | Retired (BACK-2149): `reveal metrics <dir> --view hotspots` (files) and `reveal ast <dir> --where 'complexity>=10' --sort=-complexity` (functions) replace it; it answers until the cut |
@@ -287,17 +287,17 @@ Several subcommands compose adapters into higher-level workflows. The full list 
 
 `main()` parses the command line once, into an `Invocation`, which names the subcommand. `main._dispatch_and_run` runs a subcommand and the path/URI form the same way: parse with the command's own parser, apply the global flags and `--copy`, and run. A subcommand runs through `cli/routing/subcommand.py`, which applies the flag ledger and the `--exclude`/REVEAL_IGNORE walk scope (BACK-1058, BACK-1539). Subcommands call adapters programmatically (not via URI routing) and compose their outputs.
 
-### Example: `reveal review`
+### Example: `reveal check --changed` (replaces retired `reveal review`)
 
 ```
-reveal review main..feature
+reveal check --changed main..feature
       │
-      ├─ diff://git://main/.:git://HEAD/.    → changed functions + complexity delta
-      ├─ reveal check <changed files>        → rule violations
-      └─ metrics:// ?hotspots=true on changed files → complexity spikes
+      ├─ git diff main..feature              → changed files in range
+      ├─ reveal check <changed files>        → rule violations (B/M/I/V/L/N series)
+      └─ reveal diff git://main/. git://HEAD/. → structural diff + complexity delta
              │
              ▼
-         Unified review report (text or JSON)
+         Unified check/diff workflow (text or JSON)
 ```
 
 ---

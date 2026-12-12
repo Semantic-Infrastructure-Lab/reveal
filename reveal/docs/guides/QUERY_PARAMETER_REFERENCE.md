@@ -371,9 +371,9 @@ reveal metrics . --view hotspots --code-only
 - **`calls`**, **`callee_of`**, **`show=calls`** - Retired keys: each still answers with a replaced-by
   note. Use `reveal calls` instead
   ```bash
-  reveal calls src --callers validate_item   # was ast://src?calls=validate_item
-  reveal src --grep 'send'                   # was ast://src?calls=*send* (a pattern)
-  reveal calls src --callees main            # was ast://src?callee_of=main
+  reveal calls src --callers validate_item   # was: ast://src?calls=validate_item
+  reveal src --grep 'send'                   # was: ast://src?calls=*send* (a pattern)
+  reveal calls src --callees main            # was: ast://src?callee_of=main
   ```
 
 - **`--view dict-heatmap`** (was `show=dict-heatmap`) - Rank untyped dicts by distinct string keys read (`x['k']`, `x.get('k')`, `'k' in x`); covers dict-annotated and unannotated params, loop variables (`for elem in structure['functions']`), and locals; suggests TypedDict names. Each result carries a `source` field.
@@ -567,7 +567,7 @@ site). A scanned call-source language with no recall snapshot (Elixir, Objective
 
 ---
 
-### depends:// - Inverse Dependency Graph
+### depends:// (retired) - Inverse Dependency Graph
 
 **Purpose**: Find all files that import a given module ("what depends on this?")
 
@@ -586,7 +586,7 @@ reveal imports src --importers utils.py   # one file's importers, each with its 
   ```
 
 - **`format=dot`** (string) - Output GraphViz DOT format for visualization (directory mode only — single-file
-  targets ignore this param and return plain text): `depends://src?format=dot`; the current spelling is `reveal imports src --importers --format dot`
+  targets ignore this param and return plain text): retired `depends://src?format=dot` is replaced by `reveal imports src --importers --format dot`
 
 ---
 

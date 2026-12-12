@@ -655,9 +655,9 @@ not counted; set `scope = RuleScope.FILE` on it, see the
 Why: a cross-file rule answers differently when a scan cap trips, a sibling file changes or
 the project root is mis-detected, so counting it gave one file two scores. Its scan-cap and
 discovery-loss notes (`analysis_incomplete` with a `rule`) no longer qualify Stats, and they no
-longer fail `metrics`/`hotspots` with exit 3 — `check` still discloses them for the rules it
+longer fail `metrics` (or retired `hotspots`) with exit 3 — `check` still discloses them for the rules it
 runs. A rule that crashes is unchanged: `check_rules_failed` marks the file's count as a
-lower bound and `metrics`/`hotspots` exit 3. Directory enumeration loss
+lower bound and `metrics` (or retired `hotspots`) exits 3. Directory enumeration loss
 (`analysis_incomplete`, `unit: directories`) is unchanged too.
 
 **Historical score measurement.** Where no cross-file rule detected,
@@ -753,7 +753,7 @@ Starting hotspot score: **0**
 Hotspots are sorted by **hotspot score** (descending) and limited to **10** (`limit=N` for more, `0` for all). Each entry carries
 `provenance`, the path-only tag of its file under the scan root: `"test"`, `"vendor"`, `"minified"`, or
 `null` for first party (text output appends `[test]`, `[vendor]` or `[minified]`). It is the tag
-`reveal hotspots` put on its file entries; `view=provenance` answers for every file, adds banner and
+retired `reveal hotspots` put on its file entries; `view=provenance` answers for every file, adds banner and
 locale heuristics and spells first party `first_party`. The tag reads only the path under the target,
 so `tests/proj`, `./tests/proj`, `.` from inside it and the absolute path give the same tags.
 
@@ -773,7 +773,7 @@ so a CI run that forgot the ranking passed).
 reveal metrics ./src --view hotspots --fail-on findings          # CI gate: exit 1 on a finding
 ```
 
-This is the gate `reveal hotspots --fail-on findings` had. The functions themselves are ranked by
+This is the gate that replaces retired `reveal hotspots --fail-on findings`. The functions themselves are ranked by
 `reveal ast ./src --where 'complexity>=10' --sort=-complexity --limit 10 --format json`.
 
 ### Example

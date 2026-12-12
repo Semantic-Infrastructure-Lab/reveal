@@ -137,7 +137,7 @@ reveal ast file.py --where 'name~=authenticate' --where 'complexity>10' --kind f
 #                          ^^^^^^^^^^^^^^^^^^^^ ← --name becomes --where 'name~=...'
 ```
 
-**Why the rename?** `--name` is an ergonomic shorthand; `name~=` is a formal predicate: "name matches regex". They mean the same thing but belong to different layers. (`--search` was the old name for `--name` and remains a backwards-compat alias.)
+**Why the rename?** `--name` is an ergonomic shorthand; `name~=` is a formal predicate: "name matches regex". They mean the same thing but belong to different layers. (`--search` was replaced by `--name` and remains a deprecated alias.)
 
 **Scope:** both `--name` and `--where 'name~=...'` match named code elements only — functions, classes, structs, imports. They do **not** search text content. Use `--grep` for that:
 

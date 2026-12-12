@@ -573,10 +573,10 @@ Common fields (result items):
 - `signature`, `complexity`, `depth`
 - `decorators`, `bases`, `calls`, `called_by`
 
-#### Stats Adapter
+#### Metrics Adapter
 
 Top-level (directory): `summary` (`summary.total_files`, `summary.avg_quality_score`, ...),
-`files` (list), or `hotspots` with `?view=hotspots`.
+`files` (list), or the hotspots list with `--view hotspots`.
 
 Items of `files`:
 - `file`
