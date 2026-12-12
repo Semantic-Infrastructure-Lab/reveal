@@ -1104,6 +1104,43 @@ def _note_walk_policy(query_policy: Optional[bool], typed_policy: Any) -> Option
     return False if typed_policy is False else None
 
 
+def _bind_api_overrides(adapter: Any, path: str, query_str: str, api_overrides: Dict[str, Any]) -> Any:
+    """Bind URI query plus typed API overrides, validating resource existence and original URI first."""
+    from ...adapters.factory import _reject_unread_controls
+    from ...utils.query_binding import bind_declared_params, bind_resource_path, expand_resource_user, prepare_declared_params
+    if getattr(adapter, 'SOURCE_BEFORE_CONTROLS', False):
+        return prepare_declared_params(adapter.PARAM_SPECS, query_str, 'uri')
+    bind_resource_path(adapter.RESOURCE_SPEC, expand_resource_user(path), transport='uri',
+                       resolve=getattr(adapter, 'resource_path', None))
+    validate = getattr(adapter, 'validate_original_request', None)
+
+    def _validate_original(bound: Any) -> None:
+        if validate:
+            validate(bound, path)
+        if api_overrides:
+            _reject_unread_controls(adapter, bound, path)
+
+    return bind_declared_params(
+        adapter.PARAM_SPECS, query_str, transport='uri',
+        overrides=api_overrides, validate=_validate_original)
+
+
+def _join_uri_source(adapter: Any, path: str, query_str: str, source: Any,
+                     spelled: Optional[Dict[str, str]], api_overrides: Optional[Dict[str, Any]]) -> Any:
+    if api_overrides is not None:
+        return _bind_api_overrides(adapter, path, query_str, api_overrides)
+    from ...utils.query_binding import join_uri_and_flags, prepare_declared_params
+    uri_params = prepare_declared_params(adapter.PARAM_SPECS, query_str, 'uri')
+    return join_uri_and_flags(adapter.PARAM_SPECS, uri_params, source, spelled=spelled)
+
+
+def _raw_uri_resource(raw_path: str, query_resource: str, uri_query: Optional[str]) -> Optional[str]:
+    if uri_query is None:
+        return None
+    q = query_resource.partition('?')[2]
+    return f'{raw_path}?{q}' if q else raw_path
+
+
 def _run_declared(name: str, args, path: str, source: Any, transport: str, consumed=(), *,
                   answer_consumer=None, spelled: Optional[Dict[str, str]] = None,
                   uri_query: Optional[str] = None, api_overrides: Optional[Dict[str, Any]] = None) -> None:
@@ -1144,32 +1181,19 @@ def _run_declared(name: str, args, path: str, source: Any, transport: str, consu
                 source = prepare_declared_params(adapter.PARAM_SPECS, source, transport, spelled=spelled)
                 if uri_query is not None:
                     _join_walk_policy(args, query_walk_policy, typed_walk_policy, uri_query)
-                    if api_overrides is not None:
-                        from ...adapters.factory import _reject_unread_controls
-                        from ...utils.query_binding import bind_declared_params
-                        validate = getattr(adapter, 'validate_original_request', None)
-
-                        def _validate_original(bound: Any) -> None:
-                            if validate:
-                                validate(bound, path)
-                            if api_overrides:
-                                _reject_unread_controls(adapter, bound, path)
-
-                        source = bind_declared_params(
-                            adapter.PARAM_SPECS, query_resource.partition('?')[2], transport='uri',
-                            overrides=api_overrides, validate=_validate_original)
-                    else:
-                        uri_params = prepare_declared_params(
-                            adapter.PARAM_SPECS, query_resource.partition('?')[2], 'uri')
-                        source = join_uri_and_flags(adapter.PARAM_SPECS, uri_params, source, spelled=spelled)
+                    source = _join_uri_source(adapter, path, query_resource.partition('?')[2],
+                                              source, spelled, api_overrides)
                     transport = 'uri'  # one request now, bound as the URI binds (its path's codec included)
                 note_retired_where_fields(name, adapter.PARAM_SPECS, source, transport)
                 _note_uri_request(name, adapter, path, source, transport, spelled_query, early=True,
                                   walk_policy=note_walk)
-            except ValueError as exc:
-                consume(_invalid_prepared_answer(adapter, name, path, query_resource, str(exc), args, error=exc))
+            except (ValueError, FileNotFoundError, NotADirectoryError) as exc:
+                consume(_invalid_prepared_answer(adapter, name, path, query_resource,
+                                                 _resource_error_message(exc, path), args,
+                                                 error=_resource_error(exc, path)))
                 return
             expected_type = predicted_result_type(adapter, source)
+            raw_path = path
             try:
                 path = bind_resource_path(adapter.RESOURCE_SPEC, expand_resource_user(path), transport=transport,
                                           resolve=getattr(adapter, 'resource_path', None))
@@ -1193,7 +1217,9 @@ def _run_declared(name: str, args, path: str, source: Any, transport: str, consu
                 return
             with exclusion_scope(root, excludes), gitignore_scope(respect):
                 answer = _declared_answer(adapter, name, path, source, transport, args, expected_type,
-                                          scope_path=scope_path, already_bound=api_overrides is not None)
+                                          scope_path=scope_path, already_bound=api_overrides is not None,
+                                          api_overrides=api_overrides,
+                                          raw_resource=_raw_uri_resource(raw_path, query_resource, uri_query))
                 _note_uri_request(name, adapter, path, source, transport, spelled_query, answer=answer,
                                   walk_policy=note_walk)
                 consume(answer)
@@ -1309,15 +1335,17 @@ def _validate_bound_request(adapter_class, params, path, args):
 
 
 def _declared_answer(adapter_class, name: str, path: str, source: Any, transport: str, args, expected_type: str,
-                     *, scope_path: str | None = None, already_bound: bool = False):
+                     *, scope_path: str | None = None, already_bound: bool = False,
+                     api_overrides: Optional[Dict[str, Any]] = None, raw_resource: Optional[str] = None):
     from ...adapters.factory import _canonical_init, check_resource_exists
     from ...utils.query_binding import bind_prepared_params
     from ...utils.path_utils import to_posix
     from .uri import _answer, _call_adapter, _renderer_class_of, _structure_answer, _configure_base_path
     scope = path if scope_path is None else scope_path
+    source_first = bool(getattr(adapter_class, 'SOURCE_BEFORE_CONTROLS', False))
     try:
         params = source
-        if not getattr(adapter_class, 'SOURCE_BEFORE_CONTROLS', False):
+        if not source_first:
             if not already_bound:
                 params = bind_prepared_params(adapter_class.PARAM_SPECS, source, transport=transport)
             _validate_bound_request(adapter_class, params, path, args)
@@ -1334,8 +1362,12 @@ def _declared_answer(adapter_class, name: str, path: str, source: Any, transport
                                result_type=expected_type, error=exc)
 
     def resolve():
-        adapter = _call_adapter(lambda: _canonical_init(adapter_class, path, params=params),
-                                name, scope, adapter_class, classify_validation=True)
+        if source_first and api_overrides is not None:
+            build = lambda: _canonical_init(adapter_class, raw_resource if raw_resource is not None else path,
+                                            overrides=api_overrides)
+        else:
+            build = lambda: _canonical_init(adapter_class, path, params=params)
+        adapter = _call_adapter(build, name, scope, adapter_class, classify_validation=True)
         _configure_base_path(adapter, args, name, scope, adapter_class, qualified=True)
         return _structure_answer(adapter, _renderer_class_of(name), args, name, scope,
                                  source_path=scope, facts_of=adapter_class.execution_facts, expected_type=expected_type)
@@ -1367,7 +1399,7 @@ def _invalid_answer(adapter, name, path, message, args, cause=None, *, result_ty
         _emit_result(result, args, name, _render_router_result, execution_facts=facts, execution_answer=answer,
                      announce_error=announce_error, default_fail_on=default_fail_on)
     return Answer(result, 'router', emit, execution_facts=facts, public_diagnostic=message,
-                  request_error=error if isinstance(error, RequestValidationError) else None)
+                  request_error=error if isinstance(error, (RequestValidationError, ConfigLoadError, UnicodeDecodeError)) else None)
 
 
 def is_closed_reader(exc: BaseException) -> bool:

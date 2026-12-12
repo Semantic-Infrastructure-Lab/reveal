@@ -49,18 +49,11 @@ def test_grep_names_a_file_whose_structure_failed(tmp_path, monkeypatch, caplog)
     assert 'hits shown without their enclosing element' in caplog.text
 
 
-def test_health_targets_of_the_wrong_shape_are_named(tmp_path, monkeypatch, caplog):
-    """The config schema owns `health:` since BACK-2659: it drops the wrong shape and names it, in
-    the answer (config_schema_invalid, key `health`) and, outside an invocation, in the log."""
-    from reveal.utils.invocation_log import log_scope
+def test_health_targets_of_the_wrong_shape_are_named(tmp_path, monkeypatch):
+    """BACK-2681: invalid health: fails closed with ConfigValidationError naming the file and key."""
+    import pytest
+    from reveal.errors import ConfigValidationError
     (tmp_path / '.reveal.yaml').write_text('health: [not, a, mapping]\n', encoding='utf-8')
     monkeypatch.chdir(tmp_path)
-    with caplog.at_level(logging.WARNING, logger='reveal.config'):
-        targets = health._detect_targets()
-    assert targets == ['.']  # fell through to the default
-    assert 'Invalid config in' in caplog.text and '.reveal.yaml' in caplog.text
-    with log_scope(to_stderr=False) as log:
-        assert health._detect_targets() == ['.']
-    (entry,) = log.warnings.values()
-    assert (entry['code'], entry['key']) == ('config_schema_invalid', 'health')
-    assert 'health:' in entry['message'] and 'default' in entry['message']
+    with pytest.raises(ConfigValidationError, match=r'health'):
+        health._detect_targets()

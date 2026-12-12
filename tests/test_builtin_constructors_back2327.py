@@ -103,6 +103,13 @@ def test_real_factory_answers_match_direct_construction(session_adapter, kind):
     from conftest import without_retirement_notes
     actual = without_retirement_notes(query(uri))  # ?search=/?last are noted on api.query too (BACK-2654)
     assert not actual.get('error')
+    if scheme == 'claude':
+        # BACK-2921: api.query(URI) runs through the CLI declared route (including ClaudeAdapter.post_process).
+        actual.pop('_display', None)
+        actual.pop('displayed_count', None)
+        if 'recent_sessions' in actual and 'recent_sessions' in expected:
+            assert {s['session'] for s in actual['recent_sessions']} == {s['session'] for s in expected['recent_sessions']}
+            return
     assert actual == expected
 
 

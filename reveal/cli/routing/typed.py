@@ -59,7 +59,7 @@ def _invalid_request(answer: Any) -> Exception:
     BACK-2720), else one with the CLI's message."""
     from ...errors import RequestValidationError
     for exc in (answer.exception, getattr(answer, 'request_error', None)):
-        if isinstance(exc, RequestValidationError):
+        if isinstance(exc, (RequestValidationError, UnicodeDecodeError)):
             return exc
     return RequestValidationError(answer.public_diagnostic or _answer_dict(answer).get('error') or 'invalid request')
 
@@ -69,7 +69,7 @@ def _analysis_failure(answer: Any, facts: Any) -> Exception:
     itself, built inside the request's invocation scope so it carries its notes as the CLI's document does."""
     from ...errors import AnalysisFailedError
     from ...utils.results import analysis_failure_text, note_incomplete
-    exc: Optional[Exception] = answer.exception
+    exc: Optional[Exception] = answer.exception or getattr(answer, 'request_error', None)
     if exc is not None:
         return exc
     result = _answer_dict(answer)
