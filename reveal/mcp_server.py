@@ -844,44 +844,15 @@ def reveal_pack(
         architecture: Prepend an architecture brief (entry points + high fan-in
             core abstractions) before the file listing
     """
-    from pathlib import Path
-    from .cli.routing.declared import run_declared_command
-    from .cli.invocation import Invocation, invocation_scope
-    from .rendering.adapters.pack import _format_pack_result, pack_rule_lines
-    from .utils.json_utils import set_provenance_enabled
-
-    p = Path(path)
-    if not p.exists():
+    if not Path(path).exists():
         return _tool_failure(f"{path}: not found")
 
-    argv = ['reveal', 'pack', str(p), '--budget', str(budget)]
+    argv = ['pack', path, '--budget', str(budget), '--format', 'text']
     for flag, value in (('--focus', focus), ('--against', since)):
         if value:
             argv += [flag, value]
     argv += [flag for flag, on in (('--content', content), ('--architecture', architecture)) if on]
-    args = _default_args(path=str(p), budget=str(budget), focus=focus or None, against=since or None,
-                         content=content, architecture=architecture, format='text')
-
-    def render(result):
-        meta = result['meta']
-        text = _format_pack_result(
-            p, result['files'], meta, meta['budget_tokens'], meta['budget_lines'],
-            content=content,
-            architecture=result.get('architecture', False), content_data=result.get('content'),
-            rule_lines=pack_rule_lines(result, relevance_note=False))
-        if (focus or architecture) and meta.get('relevance_warning'):
-            # A requested optional signal that could not be built; the default
-            # "not requested" notice stays out of this tool's layout.
-            text += f"\n  ⚠ {meta['relevance_warning']}"
-        return text
-
-    invocation = Invocation.parse(argv)
-    with _capture_lock, invocation_scope(invocation, retirements_to_stderr=False, form='mcp'):
-        apply_global_flags(args)
-        try:
-            return _run_declared_tool(run_declared_command, 'pack', args, render=render)
-        finally:
-            set_provenance_enabled(False)
+    return _run_command(argv)
 
 
 @mcp_tool(annotations=_LOCAL_READONLY, title='Reveal: Quality Check')
@@ -904,131 +875,17 @@ def reveal_check(path: str, severity: str = '', select: str = '', ignore: str = 
             (same as CLI --select; see reveal_run(['help://rules']) for the list)
         ignore: Comma-separated rule codes/series to exclude, e.g. 'N'
     """
-    from pathlib import Path
-    from .cli.file_checker import _check_json, _tally, _json_file_entries
-
-    p = Path(path)
-    if not p.exists():
+    if not Path(path).exists():
         return _tool_failure(f"{path}: no such file or directory")
 
-    try:
-        severity_filter, select_list, ignore_list = _check_filters(severity, select, ignore)
-    except ValueError as e:
-        return _tool_failure(f"{e}")
-
-    inputs = _check_inputs(p)
-    if inputs is None:
-        return f"No files found to check in {path}"
-    directory, collection, files = inputs
-
-    try:
-        checked = _check_json(files, directory, select_list, ignore_list, severity_filter)
-        tally = _tally(checked)
-        total_issues = tally.total_issues
-        file_results, _ = _json_file_entries(checked)
-    except (TestLayoutValidationError, ConfigValidationError, ConfigLoadError) as exc:
-        return _tool_failure(str(exc), exception=exc)
-    notes, incomplete = _check_notes(
-        files, select_list, ignore_list, file_results, collection=collection, directory=directory)
-
-    zero_verdict = _check_zero_verdict(notes, incomplete)
-    notes += _check_low_notes(tally.severity_totals)
-    notes, zero_verdict = _check_hidden(tally.severity_totals, severity_filter, notes, zero_verdict, incomplete)
-    if total_issues == 0:
-        return "\n".join(notes + [zero_verdict])
-
-    lines = list(notes)
-    for fr in file_results:
-        n = fr['issues']
-        if not n:
-            continue
-        lines.append(f"\n{fr['file']}: Found {n} issue{'s' if n != 1 else ''}\n")
-        for d in fr['detections']:
-            loc = f"L{d['line']}"
-            if d.get('column'):
-                loc += f" C{d['column']}"
-            lines.append(f"  {loc} [{d['rule_code']}] {d['message']} ({d['severity']})")
-            if d.get('suggestion'):
-                lines.append(f"  → {d['suggestion']}")
-
-    lines.append(f"\n{total_issues} issue{'s' if total_issues != 1 else ''} found.")
-    return "\n".join(lines)
-
-
-def _check_low_notes(counts: dict) -> list[str]:
-    """One count line, separate from coverage/discovery notes used for the verdict."""
-    low = counts.get('low', 0)
-    return [f'Low findings: {low}'] if low else []
-
-
-def _check_filters(severity: str, select: str, ignore: str) -> tuple:
-    """``(severity, select, ignore)`` as the check runs them; a ValueError names an unknown level (BACK-2873) or
-    rule code (BACK-1605: an error, as on the CLI, not a clean result)."""
-    from argparse import ArgumentTypeError
-    from .cli.global_flags import severity_level
-    from .rules import parse_rule_patterns, parse_rule_selection
-    try:
-        level = severity_level(severity or 'medium')
-    except ArgumentTypeError as error:
-        raise ValueError(str(error)) from None
-    return level, parse_rule_selection(select) if select else None, parse_rule_patterns(ignore) or None
-
-
-def _check_hidden(counts: dict, severity: str, notes: list, zero_verdict: str, incomplete) -> tuple:
-    """``(notes, zero_verdict)`` naming the findings *severity* hid (BACK-2880). MCP check has no --fail-on, so the
-    CLI's default gate decides which ones matter; an incomplete scan keeps its own verdict."""
-    from .utils.severity import check_fail_on, hidden_gate_warning
-    hidden = hidden_gate_warning(counts, severity, check_fail_on(None))
-    if hidden is None:
-        return notes, zero_verdict
-    return [*notes, hidden['message']], zero_verdict if incomplete else "No findings shown."
-
-
-def _check_inputs(path) -> tuple | None:
-    """The existing check inventory, retaining failed discovery even with no files."""
-    from .cli.file_checker import collect_files_to_check
-    if path.is_dir():
-        directory = path.resolve()
-        collection = collect_files_to_check(directory)
-        if not collection.files and not collection.traversal_failures:
-            return None
-        return directory, collection, collection.files
-    return path.parent.resolve(), None, [path.resolve()]
-
-
-def _check_zero_verdict(notes, incomplete) -> str:
-    """Keep discovery and rule losses distinct from a complete zero-findings answer."""
-    if incomplete:
-        return "No findings in the checked population; scan incomplete."
-    if notes:
-        return "No issues found (some rules skip these languages; see notes above)."
-    return "No issues found."
-
-
-def _check_notes(files, select_list, ignore_list, file_results, *,
-                 collection=None, directory=None) -> tuple[list[str], bool]:
-    """Request-scoped diagnostics that precede every MCP check verdict, and whether
-    any of them makes the scan incomplete (the CLI's exit 3). A language gap is a
-    note only (BACK-1826)."""
-    from .checks import capability_disclosures
-    from .rules.scan_caches import get_scan_disclosures
-    disclosures = get_scan_disclosures(files, select_list, ignore_list, directory=directory)
-    if collection is not None and directory is not None:
-        from .cli.file_checker import _collection_disclosures
-        disclosures = _collection_disclosures(collection, directory) + disclosures
-    incomplete = bool(disclosures)
-    notes = [f"⚠️  {n}" for n in
-             disclosures + capability_disclosures(files, select_list, ignore_list)]
-    for fr in file_results:
-        incomplete = incomplete or fr.get('status') in ('error', 'warning') or bool(fr.get('rule_errors'))
-        if fr.get('status') == 'error':
-            notes.append(f"⚠️  {fr['file']}: could not be checked -- {fr.get('detail', 'analyzer error')}")
-        elif fr.get('status') == 'warning':
-            notes.append(f"⚠️  {fr['file']}: " + fr.get('detail', 'did not parse cleanly; results may be incomplete or incorrect'))
-        for err in fr.get('rule_errors', []):
-            notes.append(f"⚠️  {fr['file']}: rule {err['rule']} crashed and did not run -- {err['error']}")
-
-    return notes, incomplete
+    argv = ['check', path]
+    if severity:
+        argv += ['--severity', severity]
+    if select:
+        argv += ['--select', select]
+    if ignore:
+        argv += ['--ignore', ignore]
+    return _run_command(argv)
 
 
 @mcp_tool(annotations=_OPEN_WORLD_READONLY, title='Reveal: Health Verdict')
@@ -1046,10 +903,10 @@ def reveal_health(target: str, select: str = '') -> str:
         target: Path or URI to check (e.g. './src', 'ssl://example.com', 'mysql://host')
         select: Rule categories to check for code targets (e.g. 'B,S,I,C')
     """
-    from .cli.commands.health import run_health
-
-    args = _default_args(targets=[target], select=select or None, health_all=False)
-    return _run_and_capture(run_health, args)
+    argv = ['health', target]
+    if select:
+        argv += ['--select', select]
+    return _run_command(argv)
 
 
 @mcp_tool(annotations=_LOCAL_READONLY, title='Reveal: Pre-Merge Review')
@@ -1092,17 +949,14 @@ def reveal_grep(path: str, pattern: str, ignore_case: bool = False) -> str:
         pattern: Regex pattern to search for
         ignore_case: Case-insensitive match (default False)
     """
-    from pathlib import Path
-    from .cli.routing.grep import handle_grep, handle_grep_directory
-
-    p = Path(path)
-    if not p.exists():
+    if not Path(path).exists():
         return _tool_failure(f"path not found: {path}")
 
-    args = _default_args(ignore_case=ignore_case)
-    if p.is_dir():
-        return _run_and_capture(handle_grep_directory, str(p), pattern, args)
-    return _run_and_capture(handle_grep, str(p), pattern, args)
+    argv = ['--format', 'text', '--grep', pattern]
+    if ignore_case:
+        argv.append('--ignore-case')
+    argv += ['--', path]
+    return _run_command(argv)
 
 
 @mcp_tool(annotations=_LOCAL_READONLY, title='Reveal: Call-Graph Trace')

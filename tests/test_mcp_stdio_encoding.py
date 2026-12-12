@@ -117,10 +117,10 @@ def test_config_edits_are_visible_between_live_requests(child, tmp_path):
         return answer['result']['content'][0]['text']
 
     threshold(20)
-    assert '[E501]' in check(child)
+    assert 'E501' in check(child)
     threshold(200)
     edited = check(child)
-    assert edited == 'No issues found.'
+    assert 'No issues found' in edited and 'E501' not in edited
     assert check(child) == edited
     with open(tmp_path / 'fresh-stderr.txt', 'wb') as err:
         fresh = _McpChild(err)
@@ -131,4 +131,4 @@ def test_config_edits_are_visible_between_live_requests(child, tmp_path):
     config.unlink()
     # Removing the root config returns to the default 100-column threshold.
     path.write_text('VALUE = "' + 'x' * 110 + '"\n', encoding='utf-8')
-    assert '[E501]' in check(child)
+    assert 'E501' in check(child)

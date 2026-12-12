@@ -68,8 +68,15 @@ def test_defaults_are_unchanged():
     {}, {'content': False}, {'budget': 1}, {'budget': 0}, {'since': 'HEAD~1'},
     {'since': 'HEAD~1', 'content': False},
 ])
-def test_text_layout_matches_the_historical_sequence_on_healthy_input(repo, kwargs):
-    assert reveal_pack(str(repo), **kwargs) == legacy(repo, **kwargs)
+def test_text_layout_matches_cli_argv_owner_on_healthy_input(repo, kwargs):
+    """BACK-2921: reveal_pack routes through _run_command and matches reveal_run(['pack', ...]) byte-for-byte."""
+    from reveal.mcp_server import reveal_run
+    argv = ['pack', str(repo), '--budget', str(kwargs.get('budget', 8000)), '--format', 'text']
+    if kwargs.get('since'):
+        argv += ['--against', kwargs['since']]
+    if kwargs.get('content', True):
+        argv.append('--content')
+    assert reveal_pack(str(repo), **kwargs) == reveal_run(argv)
 
 
 def test_architecture_and_focus_compute_the_graph_signals_once(repo, monkeypatch):
