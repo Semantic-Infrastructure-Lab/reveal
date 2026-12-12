@@ -54,10 +54,10 @@ def test_non_check_commands_reject_severity_policy(tree):
 def test_mcp_uses_the_same_display_threshold_and_low_count(tree):
     from reveal.mcp_server import reveal_check
     answer = reveal_check(str(tree / 'Dockerfile'), select='E501,S701')
-    assert '[S701]' in answer and '[E501]' not in answer
+    assert 'S701' in answer and 'E501' not in answer
     assert answer.count('Low findings: 1') == 1
     answer = reveal_check(str(tree / 'Dockerfile'), severity='low', select='E501')
-    assert '[E501]' in answer
+    assert 'E501' in answer
 
 
 @pytest.mark.parametrize('policy', ['none', 'low', 'medium', 'high', 'findings'])

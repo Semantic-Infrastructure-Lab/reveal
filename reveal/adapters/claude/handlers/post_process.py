@@ -185,10 +185,12 @@ def _post_process_messages(result: Dict[str, Any], args: Any) -> None:
     if msgs is None:
         return
     total_before = len(msgs)
-    msgs = _slice_list(msgs, args)
-    result['messages'] = msgs
-    note_truncation(result, 'messages', len(msgs), total_before, 'display-selection')
-    result['total_turns'] = len(msgs)
+    sliced = _slice_list(msgs, args)
+    if len(sliced) == total_before:
+        return
+    result['messages'] = sliced
+    note_truncation(result, 'messages', len(sliced), total_before, 'display-selection')
+    result['total_turns'] = len(sliced)
 
 
 def _post_process_message_range(result: Dict[str, Any], args: Any) -> None:

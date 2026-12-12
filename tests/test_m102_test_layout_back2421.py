@@ -224,7 +224,7 @@ def test_registered_sdk_observes_policy_edits_and_reports_invalid_policy(project
         assert not healthy.is_error and 'No issues' in _text(healthy)
         write(project / '.reveal.yaml', 'test_layout:\n  additional_paths: []\n')
         changed = await request()
-        assert not changed.is_error and '[M102]' in _text(changed)
+        assert not changed.is_error and 'M102' in _text(changed) and 'Found ' in _text(changed)
         write(project / '.reveal.yaml', 'test_layout:\n  additional_paths: [../escape]\n')
         rejected = await request()
         assert rejected.is_error and 'test_layout' in _text(rejected)

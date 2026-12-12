@@ -35,7 +35,7 @@ def snapshot():
     if host == 'mcp':
         from reveal import mcp_server
         text = mcp_server.reveal_check(target, ignore=','.join(ignored))
-        assert text == 'No issues found.' or ('[Q901]' in text and '1 issue found.' in text), text
+        assert 'No issues found' in text or ('Q901' in text and 'Found 1 issue' in text), text
         return 'custom_old' in text, 'custom_new' in text
     from reveal import api
     rows = api.check(target, ignore=ignored)

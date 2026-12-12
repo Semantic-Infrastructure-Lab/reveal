@@ -244,9 +244,9 @@ def test_host_requests_from_two_threads_read_the_file_again(proj, monkeypatch, l
     _age(proj)
     lookup_fails.armed.add(proj / 'b.py')
     first = _in_thread(lambda: mcp_server.reveal_check(str(proj), select='I002'))
-    assert first.count('[I002]') == 0 and 'parsed with errors' in first, first
+    assert first.count('Circular dependency') == 0 and 'parsed with errors' in first, first
     second = _in_thread(lambda: mcp_server.reveal_check(str(proj), select='I002'))
-    assert second.count('[I002]') == 3, 'request 2 served the graph built while the lookup failed'
+    assert second.count('Circular dependency') == 3, 'request 2 served the graph built while the lookup failed'
 
 
 @pytest.mark.disk_cache

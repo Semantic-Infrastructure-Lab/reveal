@@ -150,6 +150,12 @@ RULES: Dict[str, Dict[str, Any]] = {
         'home': (),
         'scope': (('prefix', 'reveal/adapters/'),),
     },
+    'transport-second-route': {
+        'task': 'BACK-2921',
+        'fix': 'route MCP tools through _run_command(argv) rather than binding outside the CLI argv owner',
+        'home': (),
+        'scope': (('prefix', 'reveal/mcp_server.py'),),
+    },
     'walker': {
         'task': 'BACK-1515 (removal: BACK-1223)',
         'fix': 'walk through reveal.utils.path_utils (_walk_code_files, walk_tree, walk_with_causes, list_dir)',
@@ -386,6 +392,10 @@ class _Scanner(ast.NodeVisitor):
         self.class_stack.pop()
 
     def _visit_func(self, node) -> None:
+        if (self.rel == 'reveal/mcp_server.py'
+                and any(isinstance(d, ast.Call) and _dotted(d.func) == 'mcp_tool' for d in node.decorator_list)
+                and not any(_calls_name(n, '_run_command') for n in ast.walk(node) if isinstance(n, ast.Call))):
+            self._add('transport-second-route', node)
         self.func_stack.append(node.name)
         bound = [a.arg for a in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs)
                  if _names_oserror(a.annotation)]

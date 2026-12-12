@@ -96,7 +96,7 @@ def _age(root):
 
 
 def _host_check(root):
-    return mcp_server.reveal_check(str(root), select='I002').count('[I002]')
+    return mcp_server.reveal_check(str(root), select='I002').count('Circular dependency')
 
 
 # ------------------------------------------------------------- disk cache, through the CLI

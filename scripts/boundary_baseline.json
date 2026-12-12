@@ -78,6 +78,9 @@
  "subcommand-output": {
   "reveal/cli/commands/review.py": 1
  },
+ "transport-second-route": {
+  "reveal/mcp_server.py": 3
+ },
  "tree-sitter-import": {},
  "walker": {}
 }

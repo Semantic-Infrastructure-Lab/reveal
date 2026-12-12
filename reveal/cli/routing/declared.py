@@ -751,7 +751,8 @@ def _labelled(label: str) -> Iterator[None]:
         _REQUEST_LABEL.reset(token)
 
 
-def run_declared_uri_command(name: str, uri: str, element: Optional[str], args) -> None:
+def run_declared_uri_command(name: str, uri: str, element: Optional[str], args, *,
+                             answer_consumer=None, api_overrides: Optional[Dict[str, Any]] = None) -> None:
     """A declared noun's URI request read by its own parser (``declared_uri_request``): the URI's spellings are noted
     as on every URI route, then the typed flags join the URI's query (``run_declared_command``)."""
     from .uri import _note_retired_spellings
@@ -760,15 +761,23 @@ def run_declared_uri_command(name: str, uri: str, element: Optional[str], args) 
     resource = peek(args, adapter.RESOURCE_SPEC.name)
     try:
         _note_retired_spellings(uri)
+        if api_overrides:
+            from ..invocation import note_uri_spelling, param_scheme, request_noted, retirement_note
+            says_request = bool(query) or bool(getattr(adapter, 'ANALYSIS_ONLY', False))
+            say = note_uri_spelling if request_noted(name) and says_request else retirement_note
+            for key in api_overrides:
+                say(f'param:{param_scheme(name)}.{key}')
         if element:  # a positional element's own row (target:NOUN.element) notes here
             legacy = legacy_element_resource(name, resource, element)
             if legacy is None:
-                _refuse_element(name, resource, element, args)
+                _refuse_element(name, resource, element, args, answer_consumer)
                 return
             resource = legacy
     except RetiredSpellingError as exc:
-        answer_retired_spelling(exc, args, _declared_refusal(adapter, name, args, resource or '', query))
-    run_declared_command(name, args, uri_query=query, resource=resource)
+        answer_retired_spelling(exc, args, _declared_refusal(adapter, name, args, resource or '', query),
+                                answer_consumer)
+    run_declared_command(name, args, answer_consumer=answer_consumer, uri_query=query, resource=resource,
+                         api_overrides=api_overrides)
 
 
 def legacy_element_resource(name: str, path: str, element: str) -> Optional[str]:
@@ -793,15 +802,17 @@ def _refuse_element(name: str, path: str, element: str, args, answer_consumer=No
 
 
 def run_declared_command(name: str, args, *, answer_consumer=None, uri_query: Optional[str] = None,
-                         resource: Optional[str] = None) -> None:
+                         resource: Optional[str] = None, api_overrides: Optional[Dict[str, Any]] = None) -> None:
     """Bind original argparse values; no URI string is constructed. *uri_query*: the query of the URI these flags
     followed, the request's second source (joined under "Conflicting values", BACK-2673). *resource*: the resource in
     place of the positionals' (a URI request whose noted legacy element joins its path, ``legacy_element_resource``)."""
     with _labelled(f'reveal {name}' if uri_query is None else f'{name}://'):
-        _run_declared_command(name, args, answer_consumer=answer_consumer, uri_query=uri_query, resource=resource)
+        _run_declared_command(name, args, answer_consumer=answer_consumer, uri_query=uri_query, resource=resource,
+                              api_overrides=api_overrides)
 
 
-def _run_declared_command(name: str, args, *, answer_consumer, uri_query: Optional[str], resource: Optional[str]) -> None:
+def _run_declared_command(name: str, args, *, answer_consumer, uri_query: Optional[str], resource: Optional[str],
+                          api_overrides: Optional[Dict[str, Any]] = None) -> None:
     from ...utils.query_binding import convert_flag_only, typed_resource
     adapter = declared_adapter_class(name)
     if resource is None:
@@ -813,7 +824,8 @@ def _run_declared_command(name: str, args, *, answer_consumer, uri_query: Option
             adapter.PARAM_SPECS, args,
             carried=lambda spec, source, spelled: _bind_global_carried(adapter, spec, args, uri_query, source, spelled))
         _run_declared(name, args, resource, source, 'typed',
-                      answer_consumer=answer_consumer, spelled=spelled, uri_query=uri_query)
+                      answer_consumer=answer_consumer, spelled=spelled, uri_query=uri_query,
+                      api_overrides=api_overrides)
     except RetiredSpellingError as exc:  # a typed flag's row, the binder's, the request note, an owner's while it binds
         path = resource or ('' if uri_query is not None else '.')
         answer_retired_spelling(exc, args, _declared_refusal(adapter, name, args, path, uri_query), answer_consumer)
@@ -1094,7 +1106,7 @@ def _note_walk_policy(query_policy: Optional[bool], typed_policy: Any) -> Option
 
 def _run_declared(name: str, args, path: str, source: Any, transport: str, consumed=(), *,
                   answer_consumer=None, spelled: Optional[Dict[str, str]] = None,
-                  uri_query: Optional[str] = None) -> None:
+                  uri_query: Optional[str] = None, api_overrides: Optional[Dict[str, Any]] = None) -> None:
     """*uri_query*: on the typed transport, the query of the URI the flags followed; the two prepared sources join
     into one request under "Conflicting values" (``join_uri_and_flags``) that binds as the URI does."""
     from ...utils.exclusions import exclusion_scope
@@ -1132,8 +1144,24 @@ def _run_declared(name: str, args, path: str, source: Any, transport: str, consu
                 source = prepare_declared_params(adapter.PARAM_SPECS, source, transport, spelled=spelled)
                 if uri_query is not None:
                     _join_walk_policy(args, query_walk_policy, typed_walk_policy, uri_query)
-                    source = join_uri_and_flags(adapter.PARAM_SPECS, prepare_declared_params(
-                        adapter.PARAM_SPECS, query_resource.partition('?')[2], 'uri'), source, spelled=spelled)
+                    if api_overrides is not None:
+                        from ...adapters.factory import _reject_unread_controls
+                        from ...utils.query_binding import bind_declared_params
+                        validate = getattr(adapter, 'validate_original_request', None)
+
+                        def _validate_original(bound: Any) -> None:
+                            if validate:
+                                validate(bound, path)
+                            if api_overrides:
+                                _reject_unread_controls(adapter, bound, path)
+
+                        source = bind_declared_params(
+                            adapter.PARAM_SPECS, query_resource.partition('?')[2], transport='uri',
+                            overrides=api_overrides, validate=_validate_original)
+                    else:
+                        uri_params = prepare_declared_params(
+                            adapter.PARAM_SPECS, query_resource.partition('?')[2], 'uri')
+                        source = join_uri_and_flags(adapter.PARAM_SPECS, uri_params, source, spelled=spelled)
                     transport = 'uri'  # one request now, bound as the URI binds (its path's codec included)
                 note_retired_where_fields(name, adapter.PARAM_SPECS, source, transport)
                 _note_uri_request(name, adapter, path, source, transport, spelled_query, early=True,
@@ -1165,7 +1193,7 @@ def _run_declared(name: str, args, path: str, source: Any, transport: str, consu
                 return
             with exclusion_scope(root, excludes), gitignore_scope(respect):
                 answer = _declared_answer(adapter, name, path, source, transport, args, expected_type,
-                                          scope_path=scope_path)
+                                          scope_path=scope_path, already_bound=api_overrides is not None)
                 _note_uri_request(name, adapter, path, source, transport, spelled_query, answer=answer,
                                   walk_policy=note_walk)
                 consume(answer)
@@ -1281,7 +1309,7 @@ def _validate_bound_request(adapter_class, params, path, args):
 
 
 def _declared_answer(adapter_class, name: str, path: str, source: Any, transport: str, args, expected_type: str,
-                     *, scope_path: str | None = None):
+                     *, scope_path: str | None = None, already_bound: bool = False):
     from ...adapters.factory import _canonical_init, check_resource_exists
     from ...utils.query_binding import bind_prepared_params
     from ...utils.path_utils import to_posix
@@ -1290,7 +1318,8 @@ def _declared_answer(adapter_class, name: str, path: str, source: Any, transport
     try:
         params = source
         if not getattr(adapter_class, 'SOURCE_BEFORE_CONTROLS', False):
-            params = bind_prepared_params(adapter_class.PARAM_SPECS, source, transport=transport)
+            if not already_bound:
+                params = bind_prepared_params(adapter_class.PARAM_SPECS, source, transport=transport)
             _validate_bound_request(adapter_class, params, path, args)
         # stat distinguishes absence from inaccessible required work.
         check_resource_exists(adapter_class, path, scope)

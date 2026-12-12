@@ -75,7 +75,7 @@ class TestMcpRevealCheck:
         from reveal.mcp_server import reveal_check
         out = reveal_check(str(java_file))
         assert "W-CAP-2" in out and "scan incomplete" not in out
-        assert out.rstrip().endswith("see notes above).")
+        assert "No issues found (see the notes above)" in out
 
     def test_directory_result_carries_disclosures(self, java_file):
         from reveal.mcp_server import reveal_check
@@ -85,7 +85,8 @@ class TestMcpRevealCheck:
         from reveal.mcp_server import reveal_check
         p = tmp_path / "clean.py"
         p.write_text("def foo():\n    pass\n", encoding="utf-8")
-        assert reveal_check(str(p)) == "No issues found."
+        out = reveal_check(str(p))
+        assert "No issues found" in out and "W-CAP" not in out
 
     def test_unparseable_file_is_not_reported_clean(self, tmp_path):
         from reveal.mcp_server import reveal_check

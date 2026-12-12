@@ -184,8 +184,8 @@ def test_empty_source_index_is_still_incomplete_in_ordinary_mcp_answer(project, 
     assert type(answer) is str
     note = _directory_note(answer.splitlines())
     assert root.as_posix() in note
-    assert 'No findings in the checked population; scan incomplete.' in answer
-    assert 'No issues found.' not in answer
+    assert 'No findings in the checked population; scan incomplete' in answer
+    assert 'No issues found' not in answer
 
 
 @pytest.mark.parametrize('unknown_root', [False, True])

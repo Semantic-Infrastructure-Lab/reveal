@@ -294,7 +294,7 @@ def test_clean_unchanged_request_reuses_healthy_index_and_exact_output(tmp_path,
     checked, _ = _project(tmp_path / 'project')
     first = reveal_check(str(checked), select='T006', severity='low')
     cached = rule._project_index[checked.parent]
-    assert '2 issues found.' in first and not _notes(checked)
+    assert 'Found 2 issues' in first and not _notes(checked)
     assert reveal_check(str(checked), select='T006', severity='low') == first
     assert rule._project_index[checked.parent] is cached and len(fault['builds']) == 1
 

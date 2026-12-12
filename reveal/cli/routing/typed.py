@@ -177,6 +177,72 @@ def answer_typed_request(noun: str, target: Optional[str], controls: Mapping[str
         return documents[-1]
 
 
+def _relax_overridden_required(parser: argparse.ArgumentParser, controls: Mapping[str, Any]) -> None:
+    """A required option satisfied by a non-None override kwarg is not missing at parse time."""
+    non_null = {k for k, v in controls.items() if v is not None}
+    if not non_null:
+        return
+    for action in parser._actions:
+        if action.required and (action.dest in non_null or any(
+            s.lstrip('-').replace('-', '_') in non_null for s in action.option_strings
+        )):
+            action.required = False
+
+
+def _ledger_query(query: str, controls: Mapping[str, Any]) -> str:
+    """Drop URI query keys explicitly cleared to None so FlagLedger does not flag them unused."""
+    cleared = {k for k, v in controls.items() if v is None}
+    if not query or not cleared:
+        return query
+    return '&'.join(p for p in query.split('&') if p and p.partition('=')[0].lower() not in cleared)
+
+
+def answer_declared_uri(uri: str, element_name: Optional[str], controls: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
+    """Answer a declared noun's URI request ``api.query(URI, element_name, **controls)`` through the CLI's own
+    declared URI dispatch (BACK-2921), returning None for undeclared/plugin schemes."""
+    from ..invocation import Invocation, invocation_scope, record_typed_spellings
+    from ...utils.invocation_log import answer_is_json
+    from ...utils.json_utils import json_answer
+    from ...utils.results import execution_failed, note_incomplete
+    from .declared import create_declared_parser, declared_adapter_class, parse_declared_uri_args, run_declared_uri_command
+    from .subcommand import dispatch_subcommand
+    scheme, _, rest = uri.partition('://')
+    if declared_adapter_class(scheme) is None:
+        return None
+    path_part, _, query = rest.partition('?')
+    parser = create_declared_parser(scheme, uri_request=True)
+    parser.raise_usage_errors = True
+    parser.uri_query = query
+    _relax_overridden_required(parser, controls)
+    extra = [element_name] if element_name is not None else []
+    raw_argv = ['--format=json', '--', path_part, *extra]
+    invocation = Invocation.parse(['reveal', uri, '--format=json', *extra])
+    documents: List[Dict[str, Any]] = []
+
+    def consume(answer: Any) -> None:
+        facts = answer.execution_facts
+        if facts is not None and execution_failed(facts):
+            raise _failure(answer, facts)
+        note_incomplete(answer.result, facts)
+        documents.append(json_answer(answer.result))
+
+    overrides = dict(controls)
+    ledger_q = _ledger_query(query, overrides)
+    with invocation_scope(invocation, retirements_to_stderr=False, form='python'):
+        args, parsed_element = parse_declared_uri_args(parser, raw_argv)
+        record_typed_spellings(parser, raw_argv)
+        answer_is_json(True)
+        dispatch_subcommand(
+            scheme, parser,
+            lambda typed: run_declared_uri_command(
+                scheme, uri, parsed_element, typed, answer_consumer=consume, api_overrides=overrides),
+            args, '?' + ledger_q if ledger_q else '',
+        )
+        if not documents:
+            raise RuntimeError(f'reveal {uri} returned without an answer')
+        return documents[-1]
+
+
 # --- the path read (D21, BACK-2325): api.analyze(PATH, **controls) is ``reveal PATH --flags --format json`` -------------
 
 def path_read_options(parser: argparse.ArgumentParser, element: bool = False) -> Dict[str, Tuple[str, argparse.Action]]:

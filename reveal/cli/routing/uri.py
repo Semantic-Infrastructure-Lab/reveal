@@ -158,7 +158,7 @@ def _call_adapter(call: Callable[[], Any], scheme: str, resource: str,
             _fail(scheme, resource, str(e), adapter_class=adapter_class, result_type=result_type, code='element_not_found',
                   request_error=e, failure_cause=FailureCause.INVALID_REQUEST)
         # An element the resource names (diff://a.py:b.py/nope) misses as a named element does: its names listed.
-        _fail_element_not_found(adapter, e.element, None, resource, scheme)
+        _fail_element_not_found(adapter, e.element, None, resource, scheme, request_error=e)
     except Exception as e:  # boundary-ok: broad-except -- the router's boundary for every adapter: the query ends as a failed result via _fail, exit 1
         logger.debug('%s:// adapter call raised', scheme, exc_info=True)
         # A setting that cannot be used is the request's fault (2) or unknown input (3) on every operation, legacy
@@ -1105,7 +1105,7 @@ def _fail_unread_element(adapter_class: Any, scheme: str, resource: str, element
 
 
 def _fail_element_not_found(adapter, element_name: str, section: Optional[str], resource: str,
-                            scheme: Optional[str]) -> NoReturn:
+                            scheme: Optional[str], *, request_error: Optional[Exception] = None) -> NoReturn:
     """Fail an element lookup that found nothing. The adapter's element names go in the
     result (``available_elements``) and, in text, on stderr after the error; help:// adds its
     way back into discovery. This exit used to print on stderr only, so ``--format json``
@@ -1125,6 +1125,7 @@ def _fail_element_not_found(adapter, element_name: str, section: Optional[str], 
     extra: dict[str, Any] = {'available_elements': elements} if elements else {}
     _fail(scheme or 'unknown', resource, f"Element '{element_name}' not found",
           adapter_class=type(adapter), code='element_not_found', detail=detail,
+          request_error=request_error or ElementNotFoundError(element_name, f"Element '{element_name}' not found"),
           failure_cause=FailureCause.INVALID_REQUEST, **extra)
 
 

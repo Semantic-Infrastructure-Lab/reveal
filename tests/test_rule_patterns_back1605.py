@@ -62,9 +62,10 @@ def test_cli_known_code_still_runs():
 class TestMcpRevealCheck:
     def test_unknown_select_and_ignore_are_errors(self):
         from reveal.mcp_server import reveal_check
-        assert reveal_check(FILE, select='S012') == (
-            '[reveal error: unknown rule code or prefix: S012 (reveal help://rules lists them)]')
-        assert reveal_check(FILE, ignore='ZZ').startswith('[reveal error: unknown rule code')
+        out = reveal_check(FILE, select='S012')
+        assert out.startswith('[reveal error:') and 'unknown rule code or prefix: S012 (reveal help://rules lists them)' in out
+        out_ign = reveal_check(FILE, ignore='ZZ')
+        assert out_ign.startswith('[reveal error:') and 'unknown rule code' in out_ign
 
     def test_docstring_examples_name_real_rules(self):
         from reveal.mcp_server import reveal_check

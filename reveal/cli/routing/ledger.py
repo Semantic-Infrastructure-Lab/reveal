@@ -128,6 +128,8 @@ class FlagLedger:
         for dest, value in self.set_flags.items():
             if dest not in self.delegated and str(value) in typed.get(dest, []):
                 self.delegated[dest] = dest
+        from ...utils.query_parser import _KEY_LOG
+        outer = _KEY_LOG.get()
         with collect_query_keys(warnings_to_stderr=not self.json_primary, unused_warnings=self._answer_warnings) as log:
             # Live sets let the JSON writer see facts after analysis/postprocessing,
             # before dispatch unwinds. The final snapshot still supports text reports.
@@ -139,6 +141,9 @@ class FlagLedger:
             finally:
                 self.seen_keys, self.used_keys = set(log.seen), set(log.used)
                 self.used.update(self._walk_scopes_applied())
+                if outer is not None:
+                    outer.seen.update(log.seen)
+                    outer.used.update(log.used)
 
     def _walk_scopes_applied(self) -> set[str]:
         """The walk controls a walk applied during this dispatch: ``exclude`` (the flag and the URI key: BACK-2730) when

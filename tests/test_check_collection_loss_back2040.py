@@ -195,7 +195,7 @@ def test_decorated_check_keeps_ordinary_incomplete_narrative_even_with_no_surviv
     assert to_posix(project) in answer and 'missing file population is unknown' in answer
     assert 'No files found' not in answer and 'No issues found.' not in answer
     if population == 'partial_positive':
-        assert 'E501' in answer and '1 issue found.' in answer
+        assert 'E501' in answer and 'Found 1 issue in 1 file' in answer
     else:
         assert 'No findings in the checked population' in answer
 

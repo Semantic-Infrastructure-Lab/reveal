@@ -341,6 +341,18 @@ def _scope_path(adapter_class: Any, resource: str) -> str:
     return os.path.expanduser(scope_path_of(adapter_class, path))
 
 
+def _query_declared_uri(scheme: str, uri: str, element_name: Optional[str],
+                        controls: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    from .cli.routing.declared import declared_adapter_class
+    if declared_adapter_class(scheme) is None:
+        return None
+    from .cli.routing.typed import answer_declared_uri
+    from .utils.invocation_log import log_scope
+    from .utils.request_cache import host_request
+    with host_request(), log_scope(to_stderr=False):
+        return answer_declared_uri(uri, element_name, controls)
+
+
 def _query_noun(noun: str, target: Optional[str], controls: Dict[str, Any]) -> Dict[str, Any]:
     """The noun form, in one host request and invocation log as the URI form (and an MCP tool call) is."""
     from .cli.routing.typed import answer_typed_request
@@ -494,6 +506,21 @@ def query(
         )
 
     _refuse_removed_controls(scheme, uri, kwargs)
+    declared_result = _query_declared_uri(scheme, uri, element_name, kwargs)
+    return declared_result if declared_result is not None else _query_undeclared_uri(
+        adapter_class, scheme, uri, resource, element_name, respect_gitignore, kwargs)
+
+
+def _query_undeclared_uri(
+    adapter_class: Any,
+    scheme: str,
+    uri: str,
+    resource: str,
+    element_name: Optional[str],
+    respect_gitignore: Optional[bool],
+    kwargs: Dict[str, Any],
+) -> Dict[str, Any]:
+    from .adapters.base import _default_from_uri
     from .adapters.factory import _canonical_init, uses_bound_query_call
     legacy_element = _legacy_element(adapter_class, scheme, element_name)
     # A declared noun's legacy element joins its URI as on the CLI and takes the bound route below (its row noted by
@@ -521,37 +548,15 @@ def query(
         answer_is_json(True)
         if uses_bound_query_call(adapter_class) and legacy_element is None:
             bound = _canonical_init(adapter_class, resource, overrides=kwargs)
-            from .cli.routing.declared import declared_adapter_class
-            # The CLI answers a declared noun's URI by its declared route, which exits on the answer's facts; the other
-            # bound schemes take the generic URI route, which does not read them (stats://).
-            declared = declared_adapter_class(scheme) is not None
 
             def bound_answer(bound=bound):
-                from .errors import NotApplicableError
                 from .utils.exclusions import exclusion_scope
-                try:
-                    with exclusion_scope(*_walk_scope(adapter_class, resource, bound)):  # the URI's exclude (BACK-2730)
-                        result = bound.get_structure()
-                except NotApplicableError as error:
-                    if not declared:
-                        raise
-                    # The declined answer the noun form returns (exit 0), built as the CLI's route builds it (D21, BACK-2789).
-                    from .cli.routing.typed import answer_decline
-                    params = _bound_uri_params(scheme, uri, kwargs)
-                    result = answer_decline(bound, scheme, _scope_path(adapter_class, resource),
-                                            params[2] if params is not None else None, error)
+                with exclusion_scope(*_walk_scope(adapter_class, resource, bound)):  # the URI's exclude (BACK-2730)
+                    result = bound.get_structure()
                 facts_of = getattr(type(bound), 'execution_facts', None)
                 if callable(facts_of) and isinstance(result, dict):
-                    facts = facts_of(result)
-                    if declared:
-                        # A failed answer raises as the noun form's does, through its one mapping (D21, BACK-2788).
-                        from .cli.routing.typed import answer_failure
-                        failure = answer_failure(bound, _spelled(result), facts)
-                        if failure is not None:
-                            raise failure
-                    # The CLI's order: the incomplete marker, then the retirement notes (COMMAND_MODEL 'Transports').
                     from .utils.results import note_incomplete
-                    note_incomplete(result, facts)
+                    note_incomplete(result, facts_of(result))
                 return result
             bound_result: Dict[str, Any] = _noted_answer(scheme, uri, kwargs, bound_answer, element_note)
             return _spelled(bound_result)

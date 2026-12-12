@@ -148,12 +148,12 @@ def test_ordinary_mcp_notes_disclose_loss_before_zero_or_positive_verdict(projec
     assert len(observed['events']) == 1 and len(observed['collections']) == 1
     assert all(status['status'] == 'ok' for _, _, status in observed['checks'])
     assert 'directory enumeration' in answer, answer
-    assert 'No files found' not in answer and 'No issues found.' not in answer
+    assert 'No files found' not in answer and 'No issues found' not in answer
     if population == 'child-positive':
-        assert answer.index('directory enumeration') < answer.index('[E501]')
-        assert '1 issue found.' in answer
+        assert 'E501' in answer
+        assert answer.index('directory enumeration') < answer.index('Found 1 issue in 1 file')
     else:
-        assert 'No findings in the checked population; scan incomplete.' in answer
+        assert 'No findings in the checked population; scan incomplete' in answer
 
 
 @pytest.mark.parametrize('unknown', [False, True])

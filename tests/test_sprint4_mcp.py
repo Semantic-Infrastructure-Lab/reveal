@@ -19,12 +19,12 @@ def test_cycle_removed_between_direct_and_registered_requests(tmp_path, monkeypa
     a.write_text('import b\n', encoding='utf-8'); b.write_text('import a\n', encoding='utf-8')
     assert 'Circular dependency' in m.reveal_check(str(tmp_path), select='I002')
     b.write_text('value = 2\n', encoding='utf-8')
-    assert m.reveal_check(str(tmp_path), select='I002') == 'No issues found.'
+    assert 'No issues found' in m.reveal_check(str(tmp_path), select='I002')
     registered = m.mcp._tool_manager._tools['reveal_check'].fn
     b.write_text('import a\n', encoding='utf-8')
     assert 'Circular dependency' in registered(path=str(tmp_path), select='I002')
     b.write_text('value = 2\n', encoding='utf-8')
-    assert registered(path=str(tmp_path), select='I002') == 'No issues found.'
+    assert 'No issues found' in registered(path=str(tmp_path), select='I002')
 
 
 def test_d005_removed_duplicate_does_not_keep_cached_findings(tmp_path):
@@ -32,10 +32,10 @@ def test_d005_removed_duplicate_does_not_keep_cached_findings(tmp_path):
     files = [tmp_path / f'f{i}.py' for i in range(3)]
     for file in files:
         file.write_text('NAMES = ["a", "b", "c", "d", "e"]\n', encoding='utf-8')
-    assert '[D005]' in m.reveal_check(str(tmp_path), select='D005')
+    assert 'D005' in m.reveal_check(str(tmp_path), select='D005') and 'Found ' in m.reveal_check(str(tmp_path), select='D005')
     for i, file in enumerate(files):
         file.write_text(f'VALUE = {i}\n', encoding='utf-8')
-    assert m.reveal_check(str(tmp_path), select='D005') == 'No issues found.'
+    assert 'No issues found' in m.reveal_check(str(tmp_path), select='D005')
 
 
 def test_typeddict_index_refreshes_on_next_request(tmp_path):
@@ -93,7 +93,8 @@ def test_cap_is_disclosed_and_does_not_leak_to_second_project(tmp_path, monkeypa
     monkeypatch.setenv('REVEAL_I002_MAX_FILES', '1')
     answer = m.reveal_check(str(roots[0]), select='I002')
     assert 'skipping circular-dependency' in answer and 'No issues found' not in answer
-    assert m.reveal_check(str(roots[1]), select='I002') == 'No issues found.'
+    clean = m.reveal_check(str(roots[1]), select='I002')
+    assert 'No issues found' in clean and 'skipping circular-dependency' not in clean
 
 
 def test_review_does_not_borrow_another_projects_disclosure(tmp_path):
