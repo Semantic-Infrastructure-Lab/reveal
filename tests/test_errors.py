@@ -133,11 +133,13 @@ class TestAnalyzerNotFoundError:
         assert ".py" in suggestions_str or "Similar supported extensions" in suggestions_str
 
     def test_context_includes_path(self):
-        """Context includes file path."""
+        """Context includes file path and omits misleading fallback_enabled=True (BACK-2901)."""
         error = AnalyzerNotFoundError("test.xyz")
         assert error.context["file"] == "test.xyz"
         assert "extension" in error.context
-        assert "fallback_enabled" in error.context
+        assert "fallback_enabled" not in error.context
+        disabled = AnalyzerNotFoundError("test.xyz", allow_fallback=False)
+        assert disabled.context["fallback_enabled"] is False
 
     def test_suggestions_include_common_actions(self):
         """Suggestions include common actions."""

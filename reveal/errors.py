@@ -210,11 +210,12 @@ class AnalyzerNotFoundError(RevealError):
             f"Request support for {ext}: https://github.com/Semantic-Infrastructure-Lab/reveal/issues"
         )
 
-        context = {
+        context: Dict[str, Any] = {
             'file': path,
             'extension': ext,
-            'fallback_enabled': allow_fallback
         }
+        if not allow_fallback:
+            context['fallback_enabled'] = False
 
         super().__init__(
             message=message,
