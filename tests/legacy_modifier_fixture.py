@@ -52,7 +52,19 @@ def enrich(root):
 
 
 @pytest.fixture
-def rich(workspace):  # noqa: F811
+def rich(_rich_workspace_dir, monkeypatch):  # noqa: F811
     """The enriched project; the current directory holds ``proj``, Claude's and Codex's homes."""
-    enrich(workspace.parent.parent / 'proj')
-    return workspace.parent.parent
+    from reveal.adapters.base import get_adapter_class
+    from reveal.cli.routing.declared import declared_adapter_class
+    from test_declared_parity_back2053 import ENV_VARIABLE
+
+    base, claude, codex = _rich_workspace_dir
+    monkeypatch.chdir(base)
+    claude_adapter = declared_adapter_class('claude')
+    monkeypatch.setattr(claude_adapter, 'CLAUDE_HOME', claude)
+    monkeypatch.setattr(claude_adapter, 'CONVERSATION_BASE', claude / 'projects')
+    codex_adapter = get_adapter_class('codex')
+    monkeypatch.setattr(codex_adapter, 'CODEX_HOME', codex)
+    monkeypatch.setattr(codex_adapter, 'CODEX_DB', codex / 'state_5.sqlite')
+    monkeypatch.setenv(ENV_VARIABLE, 'parity-value')
+    return base

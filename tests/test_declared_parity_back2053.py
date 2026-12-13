@@ -146,44 +146,20 @@ RETIRED_NOUN_ROWS = ('subcommand:trace', 'scheme:trace', 'subcommand:testability
 
 
 @pytest.fixture
-def project(tmp_path, monkeypatch):
+def project(_parity_project_dir, monkeypatch):
+    base, claude, codex = _parity_project_dir
     for key in RETIRED_NOUN_ROWS:
         monkeypatch.delitem(RETIREMENTS, key)
-    monkeypatch.chdir(tmp_path)
-    from claude_session_fixture import build_claude_home
+    monkeypatch.chdir(base)
     # Environment tests can reload the implementation and replace the registry class.
     ClaudeAdapter = declared_adapter_class('claude')
-    claude = build_claude_home(tmp_path / 'home')
     monkeypatch.setattr(ClaudeAdapter, 'CLAUDE_HOME', claude)
     monkeypatch.setattr(ClaudeAdapter, 'CONVERSATION_BASE', claude / 'projects')
-    from codex_session_fixture import build_codex_home
     CodexAdapter = declared_adapter_class('codex')
-    codex = build_codex_home(tmp_path / 'codex-home')
     monkeypatch.setattr(CodexAdapter, 'CODEX_HOME', codex)
     monkeypatch.setattr(CodexAdapter, 'CODEX_DB', codex / 'state_5.sqlite')
-    import sqlite3
-    from contextlib import closing
-    with closing(sqlite3.connect(tmp_path / 'app.db')) as connection, connection:  # sqlite's resource, beside proj
-        connection.executescript('CREATE TABLE users(id INTEGER PRIMARY KEY);'
-                                 'CREATE TABLE posts(id INTEGER, user_id INTEGER REFERENCES users(id));'
-                                 'INSERT INTO posts VALUES (1, 9);')
-    from test_retirements_back2066 import sample_workbook
-    sample_workbook(tmp_path)  # xlsx's resource, beside proj (BACK-2626)
     monkeypatch.setenv(ENV_VARIABLE, 'parity-value')  # env's resource (BACK-2626)
-    root = tmp_path / 'proj'
-    (root / 'tests').mkdir(parents=True)
-    (root / 'app.py').write_text(APP, encoding='utf-8')
-    (root / 'data.json').write_text('{"items": [1, 2]}', encoding='utf-8')
-    (root / 'tests' / 'test_app.py').write_text(
-        'from app import serve\n\n\ndef test_serve():\n    assert serve("") is None\n', encoding='utf-8')
-    import pygit2
-    repo = pygit2.init_repository(str(root))
-    for file in ('app.py', 'data.json', 'tests/test_app.py'):
-        repo.index.add(file)
-    repo.index.write()
-    sig = pygit2.Signature('Fixture', 'fixture@example.com', 1700000000, 0)
-    repo.create_commit('HEAD', sig, sig, 'fixture', repo.index.write_tree(), [])
-    return root
+    return base / 'proj'
 
 
 def argv_for(noun, spelling, resource='proj'):
@@ -423,8 +399,9 @@ def test_all_lifts_the_same_cap_on_both_forms(project, noun, cli, query):
     """BACK-2654 item 1c: `reveal NOUN PATH --all` answers as `NOUN://PATH --all` (the subcommand used to exit 2
     "unsupported control '--all'"), and the cap it lifts is the one the selected answer reads."""
     branches = ''.join(f'    if x == {i}:\n        return {i}\n' for i in range(12))
-    for n in range(14):
-        (project / f'hot_{n}.py').write_text(f'def hot_{n}(x):\n{branches}    return -1\n', encoding='utf-8')
+    created = [project / f'hot_{n}.py' for n in range(14)]
+    for path in created:
+        path.write_text(f'def {path.stem}(x):\n{branches}    return -1\n', encoding='utf-8')
 
     def answer(*flags):
         a = _run_reveal_direct(noun, 'proj', *cli, '--no-gitignore', '--format', 'json', *flags)
@@ -437,8 +414,12 @@ def test_all_lifts_the_same_cap_on_both_forms(project, noun, cli, query):
     def ranked(result):
         return len(result.get('hotspots') or result.get('file_hotspots') or [])
 
-    capped, lifted = answer(), answer('--all')
-    assert ranked(capped) == 10 and ranked(lifted) > 10, (ranked(capped), ranked(lifted))
+    try:
+        capped, lifted = answer(), answer('--all')
+        assert ranked(capped) == 10 and ranked(lifted) > 10, (ranked(capped), ranked(lifted))
+    finally:
+        for path in created:
+            path.unlink(missing_ok=True)
 
 
 @pytest.mark.parametrize('noun', ['ast', 'calls', 'git', 'metrics'])

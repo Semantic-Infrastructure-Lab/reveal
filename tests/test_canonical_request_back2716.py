@@ -219,19 +219,25 @@ def test_the_walk_policy_a_uri_splits_off_is_repeated_as_its_flag(project):  # n
     """Every URI entry point splits ?respect_gitignore= off before binding, so the note never saw it: the recommended
     command walked the ignored files away. With an ignored file the answers show it (the positive control: the
     policy changes this answer)."""
-    (project / '.gitignore').write_text('ignored.py\n', encoding='utf-8')
-    (project / 'ignored.py').write_text('def ignored():\n    return 1\n', encoding='utf-8')
-    uri = _run_reveal_direct('metrics://proj?respect_gitignore=off', '--format', 'json')
-    notes = [w['replacement'] for w in _json(uri)['meta']['warnings'] if w.get('field') == 'request:metrics']
-    assert notes == ['reveal metrics proj --respect-gitignore off']
-    canonical_run = _run_reveal_direct(*shlex.split(notes[0])[1:], '--format', 'json')
-    assert _without_command(_json(canonical_run)) == _without_command(_json(uri))
-    walked = _run_reveal_direct('metrics', 'proj', '--format', 'json')
-    assert _without_command(_json(walked)) != _without_command(_json(uri))
-    from reveal import api
-    answer = api.query('metrics://proj?respect_gitignore=off')
-    assert [w['replacement'] for w in answer['meta']['warnings'] if w.get('field') == 'request:metrics'] == [
-        'api.query("metrics", "proj", respect_gitignore=\'off\')']
+    gitignore = project / '.gitignore'
+    ignored = project / 'ignored.py'
+    gitignore.write_text('ignored.py\n', encoding='utf-8')
+    ignored.write_text('def ignored():\n    return 1\n', encoding='utf-8')
+    try:
+        uri = _run_reveal_direct('metrics://proj?respect_gitignore=off', '--format', 'json')
+        notes = [w['replacement'] for w in _json(uri)['meta']['warnings'] if w.get('field') == 'request:metrics']
+        assert notes == ['reveal metrics proj --respect-gitignore off']
+        canonical_run = _run_reveal_direct(*shlex.split(notes[0])[1:], '--format', 'json')
+        assert _without_command(_json(canonical_run)) == _without_command(_json(uri))
+        walked = _run_reveal_direct('metrics', 'proj', '--format', 'json')
+        assert _without_command(_json(walked)) != _without_command(_json(uri))
+        from reveal import api
+        answer = api.query('metrics://proj?respect_gitignore=off')
+        assert [w['replacement'] for w in answer['meta']['warnings'] if w.get('field') == 'request:metrics'] == [
+            'api.query("metrics", "proj", respect_gitignore=\'off\')']
+    finally:
+        gitignore.unlink(missing_ok=True)
+        ignored.unlink(missing_ok=True)
 
 
 def test_a_control_that_gained_a_flag_renders_it():

@@ -740,3 +740,103 @@ def without_mcp_request_note(text: str) -> str:
     """An MCP tool result without the request note's ``[note: ...]`` block (BACK-2716) and a replaced tool's own
     (BACK-2872)."""
     return _MCP_REQUEST_NOTE.sub('', without_mcp_tool_note(text))
+
+
+@pytest.fixture(scope='session')
+def _parity_project_dir(tmp_path_factory) -> tuple[Path, Path, Path]:
+    """Session-scoped read-only fixture tree for ``test_declared_parity_back2053.project`` (BACK-2906).
+
+    Building Claude/Codex homes, SQLite DB, OpenPyXL workbook and a pygit2 repo once per worker removes
+    ~300ms of per-test disk I/O across all parity tests. Callers that mutate the tree must restore it in
+    a ``finally`` block.
+    """
+    import sqlite3
+    from contextlib import closing
+    import pygit2
+    from claude_session_fixture import build_claude_home
+    from codex_session_fixture import build_codex_home
+    from test_declared_parity_back2053 import APP
+    from test_retirements_back2066 import sample_workbook
+
+    base = tmp_path_factory.mktemp('parity_project')
+    claude = build_claude_home(base / 'home')
+    codex = build_codex_home(base / 'codex-home')
+    with closing(sqlite3.connect(base / 'app.db')) as connection, connection:
+        connection.executescript('CREATE TABLE users(id INTEGER PRIMARY KEY);'
+                                 'CREATE TABLE posts(id INTEGER, user_id INTEGER REFERENCES users(id));'
+                                 'INSERT INTO posts VALUES (1, 9);')
+    sample_workbook(base)
+    root = base / 'proj'
+    (root / 'tests').mkdir(parents=True)
+    (root / 'app.py').write_text(APP, encoding='utf-8')
+    (root / 'data.json').write_text('{"items": [1, 2]}', encoding='utf-8')
+    (root / 'tests' / 'test_app.py').write_text(
+        'from app import serve\n\n\ndef test_serve():\n    assert serve("") is None\n', encoding='utf-8')
+    repo = pygit2.init_repository(str(root))
+    for file in ('app.py', 'data.json', 'tests/test_app.py'):
+        repo.index.add(file)
+    repo.index.write()
+    sig = pygit2.Signature('Fixture', 'fixture@example.com', 1700000000, 0)
+    repo.create_commit('HEAD', sig, sig, 'fixture', repo.index.write_tree(), [])
+    return base, claude, codex
+
+
+@pytest.fixture(scope='session')
+def _conformance_workspace_dir(tmp_path_factory) -> tuple[Path, Path, Path]:
+    """Session-scoped read-only fixture tree for ``test_vocabulary_conformance_back2654.workspace`` (BACK-2906).
+
+    Shared across conformance and backstop test modules; any test that writes temporary files into it
+    must remove them in a ``finally`` block.
+    """
+    import sqlite3
+    from contextlib import closing
+    import pygit2
+    from claude_session_fixture import build_claude_home
+    from codex_session_fixture import build_codex_home
+    from test_declared_parity_back2053 import APP
+    from test_retirements_back2066 import SOURCE, commit_sample, sample_database, sample_workbook
+
+    base = tmp_path_factory.mktemp('conformance_ws')
+    claude = build_claude_home(base / 'home')
+    codex = build_codex_home(base / 'codex-home')
+    with closing(sqlite3.connect(base / 'app.db')) as connection, connection:
+        connection.executescript('CREATE TABLE users(id INTEGER PRIMARY KEY);'
+                                 'CREATE TABLE posts(id INTEGER, user_id INTEGER REFERENCES users(id));'
+                                 'INSERT INTO posts VALUES (1, 9);')
+    root = base / 'proj'
+    (root / 'tests').mkdir(parents=True)
+    (root / 'app.py').write_text(APP, encoding='utf-8')
+    (root / 'data.json').write_text('{"items": [1, 2]}', encoding='utf-8')
+    (root / 'rows.json').write_text('[{"name": "a", "n": 1}, {"name": "b", "n": 2}]', encoding='utf-8')
+    (root / 'guide.md').write_text('---\ntitle: Guide\nn: 3\n---\n# Guide\n\nBody text.\n', encoding='utf-8')
+    (root / 'tests' / 'test_app.py').write_text(
+        'from app import serve\n\n\ndef test_serve():\n    assert serve("") is None\n', encoding='utf-8')
+    repo = pygit2.init_repository(str(root))
+    for file in ('app.py', 'data.json', 'tests/test_app.py'):
+        repo.index.add(file)
+    repo.index.write()
+    signature = pygit2.Signature('Fixture', 'fixture@example.com', 1700000000, 0)
+    repo.create_commit('HEAD', signature, signature, 'fixture', repo.index.write_tree(), [])
+    sample = base / 'sample' / 'sample.py'
+    sample.parent.mkdir()
+    sample.write_text(SOURCE, encoding='utf-8')
+    (sample.parent / 'test_sample.py').write_text(
+        'from unittest import mock\n\n\n@mock.patch("sample.os.getcwd")\ndef test_it(m):\n    assert m\n', encoding='utf-8')
+    (sample.parent / 'rows.json').write_text('[{"n": 1}, {"n": 2}]', encoding='utf-8')
+    sample_database(sample.parent)
+    sample_workbook(sample.parent)
+    sample_workbook(base)
+    commit_sample(sample)
+    return base, claude, codex
+
+
+@pytest.fixture(scope='session')
+def _rich_workspace_dir(tmp_path_factory, _conformance_workspace_dir: tuple[Path, Path, Path]) -> tuple[Path, Path, Path]:
+    """Session-scoped read-only enriched fixture tree for ``legacy_modifier_fixture.rich`` (BACK-2906)."""
+    from legacy_modifier_fixture import enrich
+
+    src_base, src_claude, src_codex = _conformance_workspace_dir
+    base = tmp_path_factory.mktemp('rich_ws') / 'ws'
+    shutil.copytree(src_base, base)
+    enrich(base / 'proj')
+    return base, base / src_claude.relative_to(src_base), base / src_codex.relative_to(src_base)

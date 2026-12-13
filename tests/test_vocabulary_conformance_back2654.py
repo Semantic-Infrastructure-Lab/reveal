@@ -387,54 +387,19 @@ NOT_YET_BASELINE = {'1a': 0, '1b': 0, '1c': 0, '1d': 0, '2': 0, '3': 0, '3b': 0,
 # --- the fixture -------------------------------------------------------------------------------------------
 
 @pytest.fixture
-def workspace(tmp_path, monkeypatch):
+def workspace(_conformance_workspace_dir, monkeypatch):
     """The parity gate's project (code, tests, JSON, one git commit), Claude and Codex homes, and the
     retirement cases' sample file in a directory of its own."""
-    from claude_session_fixture import build_claude_home
-    from codex_session_fixture import build_codex_home
-    monkeypatch.chdir(tmp_path)
+    base, claude, codex = _conformance_workspace_dir
+    monkeypatch.chdir(base)
     claude_adapter = declared_adapter_class('claude')
-    claude = build_claude_home(tmp_path / 'home')
     monkeypatch.setattr(claude_adapter, 'CLAUDE_HOME', claude)
     monkeypatch.setattr(claude_adapter, 'CONVERSATION_BASE', claude / 'projects')
     codex_adapter = get_adapter_class('codex')
-    codex = build_codex_home(tmp_path / 'codex-home')
     monkeypatch.setattr(codex_adapter, 'CODEX_HOME', codex)
     monkeypatch.setattr(codex_adapter, 'CODEX_DB', codex / 'state_5.sqlite')
-    import sqlite3
-    from contextlib import closing
-    with closing(sqlite3.connect(tmp_path / 'app.db')) as connection, connection:  # sqlite's resource (BACK-2626)
-        connection.executescript('CREATE TABLE users(id INTEGER PRIMARY KEY);'
-                                 'CREATE TABLE posts(id INTEGER, user_id INTEGER REFERENCES users(id));'
-                                 'INSERT INTO posts VALUES (1, 9);')
-    root = tmp_path / 'proj'
-    (root / 'tests').mkdir(parents=True)
-    (root / 'app.py').write_text(APP, encoding='utf-8')
-    (root / 'data.json').write_text('{"items": [1, 2]}', encoding='utf-8')
-    (root / 'rows.json').write_text('[{"name": "a", "n": 1}, {"name": "b", "n": 2}]', encoding='utf-8')
-    (root / 'guide.md').write_text('---\ntitle: Guide\nn: 3\n---\n# Guide\n\nBody text.\n', encoding='utf-8')
-    (root / 'tests' / 'test_app.py').write_text(
-        'from app import serve\n\n\ndef test_serve():\n    assert serve("") is None\n', encoding='utf-8')
-    import pygit2
-    repo = pygit2.init_repository(str(root))
-    for file in ('app.py', 'data.json', 'tests/test_app.py'):
-        repo.index.add(file)
-    repo.index.write()
-    signature = pygit2.Signature('Fixture', 'fixture@example.com', 1700000000, 0)
-    repo.create_commit('HEAD', signature, signature, 'fixture', repo.index.write_tree(), [])
-    sample = tmp_path / 'sample' / 'sample.py'
-    sample.parent.mkdir()
-    sample.write_text(SOURCE, encoding='utf-8')
-    # a test file that patches, so the patches retirement cases have a scan to answer (BACK-2625)
-    (sample.parent / 'test_sample.py').write_text(
-        'from unittest import mock\n\n\n@mock.patch("sample.os.getcwd")\ndef test_it(m):\n    assert m\n', encoding='utf-8')
-    (sample.parent / 'rows.json').write_text('[{"n": 1}, {"n": 2}]', encoding='utf-8')  # JSON's retirement cases (BACK-2615)
-    sample_database(sample.parent)  # sqlite's retirement case (BACK-2626)
-    sample_workbook(sample.parent)  # xlsx's retirement cases (BACK-2626)
-    sample_workbook(tmp_path)  # xlsx's resource (BACK-2626)
     monkeypatch.setenv(ENV_VARIABLE, 'parity-value')  # env's resource (BACK-2626)
-    commit_sample(sample)
-    return sample
+    return base / 'sample' / 'sample.py'
 
 
 # --- requests ----------------------------------------------------------------------------------------------
@@ -3105,12 +3070,21 @@ POSITIVE_CONTROLS = [('metrics', '1a', '--hotspots vs ?hotspots= conflict'),
                      ('calls', '31', '--depth 5 answers'), ('trace', '31', '--depth 5 answers')]
 
 
-@pytest.mark.parametrize('noun,rule,label', POSITIVE_CONTROLS)
-def test_a_probe_passes_a_conforming_case(workspace, noun, rule, label):
+def _grouped_positive_controls():
+    grouped = {}
+    for noun, rule, label in POSITIVE_CONTROLS:
+        grouped.setdefault((noun, rule), []).append(label)
+    return [(noun, rule, tuple(labels)) for (noun, rule), labels in grouped.items()]
+
+
+@pytest.mark.parametrize('noun,rule,labels', _grouped_positive_controls(),
+                         ids=[f'{n}-{r}' for n, r, _ in _grouped_positive_controls()])
+def test_a_probe_passes_a_conforming_case(workspace, noun, rule, labels):
     if rule in MCP_PROBES:
         pytest.importorskip('mcp')
     _state, cases = measure(noun, rule, workspace)
-    assert [case.ok for case in cases if case.label == label] == [True], [c for c in cases if c.label == label]
+    for label in labels:
+        assert [case.ok for case in cases if case.label == label] == [True], [c for c in cases if c.label == label]
 
 
 def test_the_matchers_reject_the_answers_the_rules_replace():
@@ -3355,9 +3329,15 @@ def test_the_typo_warning_has_one_builder():
 def kinded(workspace):
     """Markdown front matter and JSON rows whose keys are named like shared controls (kind, match, depth)."""
     from pathlib import Path
-    Path('proj/kinded.md').write_text('---\nkind: guide\ndepth: 3\n---\n# Kinded\n', encoding='utf-8')
-    Path('proj/kinds.json').write_text('[{"kind": "a", "match": 1}, {"kind": "b", "match": 2}]', encoding='utf-8')
-    return workspace
+    md = Path('proj/kinded.md')
+    js = Path('proj/kinds.json')
+    md.write_text('---\nkind: guide\ndepth: 3\n---\n# Kinded\n', encoding='utf-8')
+    js.write_text('[{"kind": "a", "match": 1}, {"kind": "b", "match": 2}]', encoding='utf-8')
+    try:
+        yield workspace
+    finally:
+        md.unlink(missing_ok=True)
+        js.unlink(missing_ok=True)
 
 
 # (bare URI, the where URI it translates to, rows the where answer has: the filter binds or answers a disclosed zero)
@@ -3532,18 +3512,24 @@ _WALKING = [noun for noun in NOUNS if noun not in RULED_EXEMPT_NOUNS
             and getattr(_adapter(noun).RESOURCE_SPEC, 'walks', False)]
 
 
-def _with_an_ignored_file():
-    with open(os.path.join('proj', '.gitignore'), 'w', encoding='utf-8') as handle:
-        handle.write('ignored_mod.py\n')
-    with open(os.path.join('proj', 'ignored_mod.py'), 'w', encoding='utf-8') as handle:
-        handle.write('def hidden(x):\n    return x\n')
+@pytest.fixture
+def _with_an_ignored_file(workspace):
+    from pathlib import Path
+    gitignore = Path('proj/.gitignore')
+    ignored = Path('proj/ignored_mod.py')
+    gitignore.write_text('ignored_mod.py\n', encoding='utf-8')
+    ignored.write_text('def hidden(x):\n    return x\n', encoding='utf-8')
+    try:
+        yield workspace
+    finally:
+        gitignore.unlink(missing_ok=True)
+        ignored.unlink(missing_ok=True)
 
 
 @pytest.mark.parametrize('noun', _WALKING)
-def test_no_gitignore_answers_as_respect_gitignore_off(workspace, noun):
+def test_no_gitignore_answers_as_respect_gitignore_off(_with_an_ignored_file, noun):
     """Rule 16 parity before --no-gitignore becomes the legacy spelling of --respect-gitignore off (rule 15, item D2):
     on every noun that walks, URI and subcommand, JSON and text, the two answer identically (notes aside)."""
-    _with_an_ignored_file()
     forms = {'URI': [_uri(noun)]}
     if _sub(noun) is not None:
         forms['subcommand'] = _sub(noun)
@@ -3556,8 +3542,7 @@ def test_no_gitignore_answers_as_respect_gitignore_off(workspace, noun):
 
 @pytest.mark.parametrize('request_argv', [['proj'], ['check', 'proj', '--select', 'E501', '--severity', 'low']],
                          ids=['file-tree', 'check'])
-def test_no_gitignore_answers_as_respect_gitignore_off_on_the_file_route_and_check(workspace, request_argv):
-    _with_an_ignored_file()
+def test_no_gitignore_answers_as_respect_gitignore_off_on_the_file_route_and_check(_with_an_ignored_file, request_argv):
     for extra in ([], ['--format', 'json']):
         legacy, canonical = _run(*request_argv, '--no-gitignore', *extra), _run(*request_argv, '--respect-gitignore', 'off', *extra)
         assert canonical.rc != 2 and _noteless(legacy) == _noteless(canonical), (legacy.brief(), canonical.brief())
@@ -3575,10 +3560,9 @@ def _noteless(run):
     return run.rc, doc
 
 
-def test_the_ignored_file_fixture_changes_walking_answers(workspace):
+def test_the_ignored_file_fixture_changes_walking_answers(_with_an_ignored_file):
     """Positive control for the parity tests: with the ignored file present, --no-gitignore changes the answer of the
     file tree, check and the walking nouns named here, so an equal answer above is evidence."""
-    _with_an_ignored_file()
     changed = [noun for noun in _WALKING
                if _answer(_run(_uri(noun), '--no-gitignore', '--format', 'json'), noun)
                != _answer(_run(_uri(noun), '--format', 'json'), noun)]

@@ -15,9 +15,17 @@ from test_declared_parity_back2053 import project  # noqa: F401  (the fixture)
 FIELD = 'respect_gitignore'
 
 
-def _ignoring(project):  # noqa: F811
-    (project / '.gitignore').write_text('ignored.py\n', encoding='utf-8')
-    (project / 'ignored.py').write_text('def ignored():\n    return 1\n', encoding='utf-8')
+@pytest.fixture
+def ignored_project(project):  # noqa: F811
+    gitignore = project / '.gitignore'
+    ignored = project / 'ignored.py'
+    gitignore.write_text('ignored.py\n', encoding='utf-8')
+    ignored.write_text('def ignored():\n    return 1\n', encoding='utf-8')
+    try:
+        yield project
+    finally:
+        gitignore.unlink(missing_ok=True)
+        ignored.unlink(missing_ok=True)
 
 
 def _answer(*argv):
@@ -38,25 +46,22 @@ def _files(answer):
 
 
 @pytest.mark.parametrize('noun', ['ast', 'markdown', 'imports', 'metrics'])
-def test_a_walk_that_read_the_policy_says_nothing_about_it(project, noun):  # noqa: F811
-    _ignoring(project)
+def test_a_walk_that_read_the_policy_says_nothing_about_it(ignored_project, noun):
     uri = _answer(f'{noun}://proj?{FIELD}=off')
     typed = _answer(noun, 'proj', '--respect-gitignore', 'off')
     assert _unused(uri) == [] and _unused(typed) == []
 
 
-def test_the_positive_control_the_policy_changed_the_answer(project):  # noqa: F811
+def test_the_positive_control_the_policy_changed_the_answer(ignored_project):
     """Without this the no-warning assertion above could pass on an answer the policy never reached."""
-    _ignoring(project)
     assert 'proj/ignored.py' in _files(_answer(f'ast://proj?{FIELD}=off'))
     assert 'proj/ignored.py' in _files(_answer('ast', 'proj', '--respect-gitignore', 'off'))
     assert 'proj/ignored.py' not in _files(_answer('ast', 'proj'))
 
 
-def test_an_answer_that_reads_no_walk_policy_says_so_in_both_spellings(project):  # noqa: F811
+def test_an_answer_that_reads_no_walk_policy_says_so_in_both_spellings(ignored_project):
     """A file read never reads the walk policy. The URI said so and the flag, exempt as process-global, did not: now
     both name the control, each as the caller spelled it (rule 24 compares them by the control they name)."""
-    _ignoring(project)
     uri = _unused(_answer(f'metrics://proj/app.py?{FIELD}=off'))
     typed = _unused(_answer('metrics', 'proj/app.py', '--respect-gitignore', 'off'))
     assert [w['fields'] for w in uri] == [[FIELD]]
