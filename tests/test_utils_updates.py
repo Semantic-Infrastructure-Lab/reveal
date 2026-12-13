@@ -27,9 +27,10 @@ class TestUpdateCheckDisabledInConfig:
         with patch('reveal.config._read_user_config', return_value={'network': {}}):
             assert _update_check_disabled_in_config() is False
 
-    @patch.dict(os.environ, {}, clear=True)
     @patch('reveal.config.get_cache_path')
-    def test_check_for_updates_skips_when_config_disables_it(self, mock_cache_path):
+    def test_check_for_updates_skips_when_config_disables_it(self, mock_cache_path, monkeypatch):
+        monkeypatch.delenv('REVEAL_NO_UPDATE_CHECK', raising=False)
+        monkeypatch.delenv('CI', raising=False)
         with patch('reveal.utils.updates._update_check_disabled_in_config', return_value=True):
             check_for_updates()
         mock_cache_path.assert_not_called()
@@ -46,6 +47,22 @@ class TestUpdateCheckDisabledInConfig:
 class TestCheckForUpdates:
     """Tests for check_for_updates function."""
 
+    @pytest.fixture(autouse=True)
+    def _isolated_env(self, tmp_path, monkeypatch):
+        """Clear ambient env vars (e.g. REVEAL_NO_UPDATE_CHECK, CI) while keeping HOME/XDG
+        isolated to tmp_path so Path.home() never falls back to /etc/passwd and reads the
+        developer's real ~/.config/reveal (BACK-2895)."""
+        for key in list(os.environ):
+            monkeypatch.delenv(key, raising=False)
+        monkeypatch.setenv('HOME', str(tmp_path))
+        monkeypatch.setenv('USERPROFILE', str(tmp_path))
+        monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / '.config'))
+
+    def test_isolated_home_never_reads_real_user_config(self, tmp_path):
+        """BACK-2895: cleared env keeps HOME isolated instead of falling back to real ~/.config/reveal."""
+        assert Path.home() == tmp_path
+        assert _update_check_disabled_in_config() is False
+
     @patch.dict(os.environ, {'REVEAL_NO_UPDATE_CHECK': '1'})
     @patch('reveal.config.get_cache_path')
     def test_opt_out_with_environment_variable(self, mock_cache_path):
@@ -56,7 +73,6 @@ class TestCheckForUpdates:
         # Should not call get_cache_path since we return early
         mock_cache_path.assert_not_called()
 
-    @patch.dict(os.environ, {}, clear=True)
     @patch('reveal.config.get_cache_path')
     def test_proceeds_without_opt_out(self, mock_cache_path, tmp_path):
         """Should proceed with check when opt-out not set."""
@@ -71,7 +87,6 @@ class TestCheckForUpdates:
         # Should have called get_cache_path
         mock_cache_path.assert_called_once_with('last_update_check')
 
-    @patch.dict(os.environ, {}, clear=True)
     @patch('reveal.config.get_cache_path')
     def test_skips_check_when_recently_checked(self, mock_cache_path, tmp_path):
         """Should skip check if checked within last 24 hours."""
@@ -89,7 +104,6 @@ class TestCheckForUpdates:
             # Should not make network call
             mock_urlopen.assert_not_called()
 
-    @patch.dict(os.environ, {}, clear=True)
     @patch('reveal.config.get_cache_path')
     @patch('urllib.request.urlopen')
     @patch('reveal.version.__version__', '0.48.0')
@@ -116,7 +130,6 @@ class TestCheckForUpdates:
         # Should have made network call
         mock_urlopen.assert_called_once()
 
-    @patch.dict(os.environ, {}, clear=True)
     @patch('reveal.config.get_cache_path')
     @patch('urllib.request.urlopen')
     @patch('reveal.version.__version__', '0.48.0')
@@ -139,7 +152,6 @@ class TestCheckForUpdates:
         # Should have made network call
         mock_urlopen.assert_called_once()
 
-    @patch.dict(os.environ, {}, clear=True)
     @patch('reveal.config.get_cache_path')
     @patch('urllib.request.urlopen')
     @patch('reveal.version.__version__', '0.48.0')
@@ -166,7 +178,6 @@ class TestCheckForUpdates:
         # Should have made network call (invalid cache = proceed)
         mock_urlopen.assert_called_once()
 
-    @patch.dict(os.environ, {}, clear=True)
     @patch('reveal.config.get_cache_path')
     @patch('urllib.request.urlopen')
     @patch('reveal.version.__version__', '0.47.0')
@@ -192,7 +203,6 @@ class TestCheckForUpdates:
         assert "0.48.0" in captured.err
         assert "0.47.0" in captured.err
 
-    @patch.dict(os.environ, {}, clear=True)
     @patch('reveal.config.get_cache_path')
     @patch('urllib.request.urlopen')
     @patch('reveal.version.__version__', '0.48.0')
@@ -216,7 +226,6 @@ class TestCheckForUpdates:
         captured = capsys.readouterr()
         assert "Update available" not in captured.out + captured.err
 
-    @patch.dict(os.environ, {}, clear=True)
     @patch('reveal.config.get_cache_path')
     @patch('urllib.request.urlopen')
     @patch('reveal.version.__version__', '0.49.0')
@@ -240,7 +249,6 @@ class TestCheckForUpdates:
         captured = capsys.readouterr()
         assert "Update available" not in captured.out + captured.err
 
-    @patch.dict(os.environ, {}, clear=True)
     @patch('reveal.config.get_cache_path')
     @patch('urllib.request.urlopen')
     @patch('reveal.version.__version__', '0.48.0')
@@ -267,7 +275,6 @@ class TestCheckForUpdates:
         cached_time = datetime.fromisoformat(cache_file.read_text(encoding='utf-8'))
         assert before_time <= cached_time <= after_time
 
-    @patch.dict(os.environ, {}, clear=True)
     @patch('reveal.config.get_cache_path')
     @patch('urllib.request.urlopen')
     def test_fails_silently_on_network_error(self, mock_urlopen, mock_cache_path, tmp_path):
@@ -281,7 +288,6 @@ class TestCheckForUpdates:
         # Should not raise exception
         check_for_updates()
 
-    @patch.dict(os.environ, {}, clear=True)
     @patch('reveal.config.get_cache_path')
     @patch('urllib.request.urlopen')
     @patch('reveal.version.__version__', '0.48.0')
@@ -300,7 +306,6 @@ class TestCheckForUpdates:
         # Should not raise exception
         check_for_updates()
 
-    @patch.dict(os.environ, {}, clear=True)
     @patch('reveal.config.get_cache_path')
     @patch('urllib.request.urlopen')
     @patch('reveal.version.__version__', 'not.a.valid.version')
@@ -325,7 +330,6 @@ class TestCheckForUpdates:
         captured = capsys.readouterr()
         assert "Update available" not in captured.out + captured.err
 
-    @patch.dict(os.environ, {}, clear=True)
     @patch('reveal.config.get_cache_path')
     @patch('urllib.request.urlopen')
     @patch('reveal.version.__version__', '0.48.0')
@@ -351,7 +355,6 @@ class TestCheckForUpdates:
         assert request.full_url == 'https://pypi.org/pypi/reveal-cli/json'
         assert 'reveal-cli/0.48.0' in request.headers['User-agent']
 
-    @patch.dict(os.environ, {}, clear=True)
     @patch('reveal.config.get_cache_path')
     @patch('urllib.request.urlopen')
     @patch('reveal.version.__version__', '0.48.0')
@@ -375,7 +378,6 @@ class TestCheckForUpdates:
         call_args = mock_urlopen.call_args
         assert call_args[1]['timeout'] == 1
 
-    @patch.dict(os.environ, {}, clear=True)
     @patch('reveal.config.get_cache_path')
     @patch('urllib.request.urlopen')
     @patch('reveal.version.__version__', '0.10.0')
