@@ -214,11 +214,14 @@ def _grep_tree(tmp_path, n=10):
 def test_grep_files_reports_files_the_broken_pool_refused(tmp_path, monkeypatch, caplog):
     files = _grep_tree(tmp_path)
     monkeypatch.setattr(parallel, 'ProcessPoolExecutor', _BreaksOnSubmit)
-    with caplog.at_level(logging.WARNING, logger=parallel.logger.name):
+    with caplog.at_level(logging.DEBUG, logger=parallel.logger.name):
         found = parallel.grep_files(files, 'needle')
     assert found == [files[0]], 'the one scanned file matches; lost files are not matches'
+    assert set(found.lost) == set(files[1:])
     assert 'not scanned, a pool worker died' in caplog.text
     assert '9 file(s)' in caplog.text
+    # BACK-2754: callers disclose lost files in JSON/text meta.warnings, so grep_files emits no stderr WARNING.
+    assert not any(r.levelno >= logging.WARNING for r in caplog.records)
 
 
 def test_grep_files_negative_control_a_healthy_pool(tmp_path, monkeypatch, caplog):
@@ -283,8 +286,10 @@ def test_imports_real_dying_worker_costs_only_lost_files(tmp_path, pools):
 def test_grep_files_real_dying_worker_costs_only_lost_files(tmp_path, monkeypatch, caplog):
     files = _grep_tree(tmp_path)
     monkeypatch.setattr(parallel, '_scan_one', _scan_dying)
-    with caplog.at_level(logging.WARNING, logger=parallel.logger.name):
+    with caplog.at_level(logging.DEBUG, logger=parallel.logger.name):
         found = parallel.grep_files(files, 'needle', workers=2)
     assert files[2] not in found and files[3] not in found
     assert set(found) <= set(files)
+    assert files[2] in found.lost
     assert 'not scanned, a pool worker died (BrokenProcessPool' in caplog.text
+    assert not any(r.levelno >= logging.WARNING for r in caplog.records)

@@ -306,8 +306,8 @@ def grep_files(
             except Exception as e:  # boundary-ok: broad-except -- future.result() re-raises whatever the worker raised; the lost file is reported by the warning below
                 lost.append((path, e))
     if lost:
-        logger.warning("grep_files: %d file(s) not scanned, a pool worker died (%s: %s): %s%s",
-                       len(lost), type(lost[0][1]).__name__, lost[0][1],
-                       ', '.join(str(p) for p, _ in lost[:5]), ' ...' if len(lost) > 5 else '')
+        logger.debug("grep_files: %d file(s) not scanned, a pool worker died (%s: %s): %s%s",
+                     len(lost), type(lost[0][1]).__name__, lost[0][1],
+                     ', '.join(str(p) for p, _ in lost[:5]), ' ...' if len(lost) > 5 else '')
     matches.lost = [p for p, _ in lost]
     return matches
