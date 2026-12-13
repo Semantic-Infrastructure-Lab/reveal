@@ -114,6 +114,13 @@ def test_a_list_item_is_judged_without_its_neighbours():
     'reveal ssl://example.com --check --advanced',
     "reveal 'claude://session/NAME/message' --offset 9 --limit 11",
     'reveal ast src/ --limit 3',
+    '### 4. Unified Health Checks (`reveal health`)',
+    '# `reveal health --all` checks the `health.targets` list in .reveal.yaml',
+    'reveal health ssl://api.example.com && deploy.sh || alert_oncall.sh',
+    'reveal health ssl://api.example.com --format json | jq .overall_exit',
+    'reveal health TARGET [TARGET ...]',
+    '## reveal health — Ops Health Check',
+    'Each entry is the result `reveal <uri> --check --format json` gives for that URI.',
 ])
 def test_the_live_spellings_are_not_flagged(line):
     assert scan(line) == []

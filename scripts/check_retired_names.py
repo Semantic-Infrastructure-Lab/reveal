@@ -54,8 +54,8 @@ REPLACED_BY_CONTEXT = re.compile(r'retired|retiring|deprecated|replaced|replaces
 LIST_ITEM = re.compile(r'\s*(?:[-*+]|\d+\.)\s')
 
 # `--check` / `--lint` are retired for the file route only: `reveal ssl://host --check`,
-# `reveal @hosts.txt --check` and `reveal --stdin --check` are the live spellings.
-FILE_ROUTE_CHECK = re.compile(r"reveal\s+(?!@|-|\S*://)[^\s|'\"]+\s[^|\n]*--(?:check|lint)(?![\w-])")
+# `reveal @hosts.txt --check`, `reveal --stdin --check` and `reveal <uri> --check` are the live spellings.
+FILE_ROUTE_CHECK = re.compile(r"reveal\s+(?!@|-|<uri>|\S*://)[^\s|'\"]+\s[^|\n]*--(?:check|lint)(?![\w-])")
 # `--verbose` is retired on the declared nouns only (it is `--detail full` there, or the noun's legacy word verbose;
 # COMMAND_MODEL "Detail", BACK-2654): the file route, nginx and review keep the live flag.
 # JSON's view words, retired as the first bare word of a query (BACK-2615): `?type=book` filters a data field.
@@ -70,7 +70,8 @@ def _declared_verbose():
 
 
 # `reveal health` takes ops targets; a plain path (code) is `reveal check`'s. `.conf` stays an ops target.
-HEALTH_ARG = re.compile(r"reveal\s+health\b([^|\n#]*)")
+HEALTH_ARG = re.compile(r"reveal\s+health\b([^`|\n#;&—]*)")
+_HEALTH_VALUE_FLAGS = frozenset({'--format', '-f', '--timeout', '--config', '--select', '--ignore'})
 def _outline_names_a_code_element(line):
     from reveal.cli.invocation import Invocation
     from reveal.cli.parser import create_argument_parser
@@ -108,8 +109,16 @@ def _health_names_a_code_path(line):
     # Generated help aligns a prose description after the usage with two or
     # more spaces. Its words are not positional health targets.
     arguments = re.split(r'\s{2,}', match.group(1).strip(), maxsplit=1)[0]
+    skip_next = False
     for token in arguments.split():
-        if token.startswith(('-', '[', '<')) or '://' in token or token.endswith('.conf'):  # a flag, a placeholder, an ops target
+        if skip_next:
+            skip_next = False
+            continue
+        if token in _HEALTH_VALUE_FLAGS:
+            skip_next = True
+            continue
+        if (token.startswith(('-', '[', '<')) or token.endswith(']') or '://' in token
+                or token.endswith('.conf') or token.isupper()):  # flag, placeholder, ops target, or ALL-CAPS metavariable (TARGET)
             continue
         return True
     return False
