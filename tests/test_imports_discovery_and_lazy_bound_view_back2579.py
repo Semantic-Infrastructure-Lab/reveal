@@ -15,6 +15,8 @@ def _write(root: Path, files: dict) -> Path:
         path = root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding='utf-8')
+        # Backdate mtime so Windows' 15.6ms NTFS tick never lands >= host_request() started_ns.
+        os.utime(path, (1_700_000_000, 1_700_000_000))
     return root
 
 
