@@ -290,13 +290,34 @@ def _text_operand(node: Optional[ast.AST]) -> Optional[str]:
     return None
 
 
-def _names_oserror(node: Optional[ast.AST]) -> bool:
-    """Whether an ``except`` type or an annotation names an OSError-family class (alone or in a tuple)."""
+def _names_oserror(node: Optional[ast.AST], extra: Set[str] = frozenset()) -> bool:  # type: ignore[assignment]
+    """Whether an ``except`` type, tuple constant or annotation names an OSError-family class."""
     if isinstance(node, ast.Name):
-        return node.id in _OSERROR_NAMES
+        return node.id in _OSERROR_NAMES or node.id in extra
     if isinstance(node, ast.Tuple):
-        return any(_names_oserror(element) for element in node.elts)
+        return any(_names_oserror(element, extra) for element in node.elts)
+    if isinstance(node, ast.Starred):
+        return _names_oserror(node.value, extra)
     return False
+
+
+def _module_oserror_tuples(body: List[ast.stmt]) -> Set[str]:
+    """Module-level names assigned a tuple (or name) containing an OSError-family class (BACK-2923)."""
+    bindings: List[Tuple[str, ast.AST]] = []
+    for stmt in body:
+        if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
+            bindings.append((stmt.targets[0].id, stmt.value))
+        elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) and stmt.value is not None:
+            bindings.append((stmt.target.id, stmt.value))
+    found: Set[str] = set()
+    changed = True
+    while changed:
+        changed = False
+        for name, value in bindings:
+            if name not in found and _names_oserror(value, found):
+                found.add(name)
+                changed = True
+    return found
 
 
 def _is_bare_path(node: ast.AST) -> bool:
@@ -360,7 +381,12 @@ class _Scanner(ast.NodeVisitor):
         self.parent_map: Dict[ast.AST, ast.AST] = {}
         self.silent_rule = B006()
         self.oserror_names: List[str] = []
+        self.oserror_tuples: Set[str] = set()
         self.logging_calls = 0
+
+    def visit_Module(self, node: ast.Module) -> None:
+        self.oserror_tuples = _module_oserror_tuples(node.body)
+        self.generic_visit(node)
 
     # -- bookkeeping --------------------------------------------------------
     def _add(self, rule: str, node: Any) -> None:
@@ -463,7 +489,7 @@ class _Scanner(ast.NodeVisitor):
     visit_TryStar = visit_Try
 
     def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
-        bound = bool(node.name) and _names_oserror(node.type)
+        bound = bool(node.name) and _names_oserror(node.type, self.oserror_tuples)
         if bound:
             self.oserror_names.append(str(node.name))
         self.generic_visit(node)

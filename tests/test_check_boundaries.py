@@ -430,3 +430,26 @@ def test_main_names_the_lazy_cycle_fix(ratchet, capsys):
     assert ratchet({'lazy-cycle': {'reveal/x.py': [7]}}, {'lazy-cycle': {}}) == 1
     out = capsys.readouterr().out
     assert '[lazy-cycle] reveal/x.py: 0 -> 1  lines [7]' in out and 'move the function down a layer' in out
+
+
+def test_oserror_cause_resolves_module_level_exception_tuple():
+    """BACK-2923: except _ENTRY_ERRORS as e where _ENTRY_ERRORS = (OSError, ...) is caught by oserror-cause."""
+    src = (
+        "_IO_ERRORS = (OSError, ValueError)\n"
+        "_ALL_ERRORS = (*_IO_ERRORS, KeyError)\n"
+        "def read(p):\n"
+        "    try:\n"
+        "        return open(p).read()\n"
+        "    except _ALL_ERRORS as e:\n"
+        "        return str(e)\n"
+    )
+    assert _hits(src) == {'oserror-cause': [7]}
+    non_os = (
+        "_PARSE_ERRORS = (ValueError, KeyError)\n"
+        "def parse(x):\n"
+        "    try:\n"
+        "        return int(x)\n"
+        "    except _PARSE_ERRORS as e:\n"
+        "        return str(e)\n"
+    )
+    assert 'oserror-cause' not in _hits(non_os)

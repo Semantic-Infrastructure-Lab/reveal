@@ -122,7 +122,8 @@ class ZipXMLAnalyzer(FileAnalyzer):
         except ET.ParseError as e:
             self.parse_error = f"Invalid XML content: {e}"
         except _ARCHIVE_PART_ERRORS as e:
-            self.parse_error = f"Error opening document: {e}"
+            from ...utils.causes import failure_message
+            self.parse_error = f"Error opening document: {failure_message(e)}"
 
     @staticmethod
     def _get_xml_text(xml_tree: ET.Element, tag: str, prefix: str,

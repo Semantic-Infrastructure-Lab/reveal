@@ -284,13 +284,14 @@ class MySQLConnection:
             assert ps_status is not None, "Failed to query performance_schema status"
             ps_enabled = bool(ps_status['enabled'])
         except MYSQL_ERRORS as e:
+            from ...utils.causes import failure_message
             # The query failed (privilege, old server, lost connection): report
             # disabled, with the reason so it does not read as a measured "off"
             return {
                 'enabled': False,
                 'counters_reset_detected': False,
                 'likely_reset_time': None,
-                'error': f'performance_schema status query failed: {e}',
+                'error': f'performance_schema status query failed: {failure_message(e)}',
             }
 
         if not ps_enabled:
@@ -313,12 +314,13 @@ class MySQLConnection:
                 WHERE TIMER_START > 0
             """)
         except MYSQL_ERRORS as e:
+            from ...utils.causes import failure_message
             # The digest table is missing or unreadable: assume no reset, say why
             return {
                 'enabled': True,
                 'counters_reset_detected': False,
                 'likely_reset_time': None,
-                'error': f'performance_schema digest query failed: {e}',
+                'error': f'performance_schema digest query failed: {failure_message(e)}',
             }
 
         if not oldest_event or not oldest_event.get('oldest_timestamp'):

@@ -206,8 +206,10 @@ def _fetch_acme_ssl_data(rows: list, check_ssl_health) -> list:
                             'ssl_not_after': message[:60] if state == 'error' else leaf.get('not_after', ''),
                             'ssl_message': message[:60] if state == 'warning' else ''})
         except _CERT_CHECK_ERRORS as exc:
+            from ...utils.causes import failure_message
+            msg = failure_message(exc)
             results.append({**r, 'ssl_status': 'error', 'ssl_days': None,
-                            'ssl_not_after': str(exc)[:60], 'error': str(exc)})
+                            'ssl_not_after': msg[:60], 'error': msg})
     return results
 
 
@@ -463,7 +465,8 @@ def _load_disk_cert(cert_path: str, load_certificate_from_file) -> dict:
             'not_after': disk_leaf.not_after,
         }
     except _CERT_CHECK_ERRORS as exc:
-        return {'status': f"error: {str(exc)[:40]}", 'expiry': None, 'serial': None, 'not_after': None}
+        from ...utils.causes import failure_message
+        return {'status': f"error: {failure_message(exc)[:40]}", 'expiry': None, 'serial': None, 'not_after': None}
 
 
 def _load_live_cert(domain: str, check_ssl_health) -> dict:
@@ -489,7 +492,8 @@ def _load_live_cert(domain: str, check_ssl_health) -> dict:
             'not_after': not_after,
         }
     except _CERT_CHECK_ERRORS as exc:
-        return {'status': f"error: {str(exc)[:40]}", 'expiry': None, 'serial': None, 'not_after': None}
+        from ...utils.causes import failure_message
+        return {'status': f"error: {failure_message(exc)[:40]}", 'expiry': None, 'serial': None, 'not_after': None}
 
 
 def _cert_match_label(disk: dict, live: dict) -> str:
