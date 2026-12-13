@@ -32,7 +32,7 @@ BUILTIN_SCHEMES = (
     'env', 'ast', 'claude', 'diff', 'ssl', 'domain', 'help', 'imports', 'json',
     'markdown', 'mysql', 'reveal', 'sqlite', 'metrics', 'stats', 'xlsx', 'cpanel',
     'autossl', 'letsencrypt', 'nginx', 'calls', 'classify', 'depends', 'patches',
-    'codex', 'surface', 'contracts', 'hotspots', 'deps', 'architecture', 'git',
+    'codex', 'surface', 'contracts', 'deps', 'architecture', 'git',
     'overview', 'testability', 'trace', 'pack',
 )
 # Absent without their optional dependency; every other import failure is a bug.

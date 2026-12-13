@@ -227,21 +227,21 @@ EXEMPT = {
     **{(noun, '6'): 'declares no alias: nothing to note or keep note-free' for noun in (
         'architecture', 'deps', 'json', 'overview', 'trace')},
     **{(noun, '8a'): 'no where expression: a bare key is never read as a field'
-       for noun in ('architecture', 'calls', 'contracts', 'deps', 'hotspots', 'imports', 'overview',
+       for noun in ('architecture', 'calls', 'contracts', 'deps', 'imports', 'overview',
                     'pack', 'sqlite', 'surface', 'testability', 'trace', 'xlsx')},
     **{(noun, '8b'): 'declares no where control: there are no field filters' for noun in (
-        'architecture', 'calls', 'contracts', 'deps', 'hotspots', 'imports', 'overview', 'pack', 'sqlite', 'surface',
+        'architecture', 'calls', 'contracts', 'deps', 'imports', 'overview', 'pack', 'sqlite', 'surface',
         'testability', 'trace', 'xlsx')},
     **{(noun, '16'): 'no legacy word and no standalone legacy parameter: nothing to translate or mark' for noun in (
         'trace',)},
     **{(noun, '17'): 'one control at most selects the answer: no two selections to give' for noun in (
-        'architecture', 'contracts', 'deps', 'hotspots', 'overview', 'pack', 'testability',
+        'architecture', 'contracts', 'deps', 'overview', 'pack', 'testability',
         'trace')},
     **{(noun, '24'): 'a retired twin: its own scheme: row of RETIREMENTS is its note, not the request note'
-       for noun in ('architecture', 'deps', 'hotspots', 'testability', 'trace')},
+       for noun in ('architecture', 'deps', 'testability', 'trace')},
     **{(noun, '20'): 'no answer reports a declared control unread, on any resource ANSWER_TARGETS lists (a control '
                      'read and not applied is the Step 4 backstop\'s)' for noun in (
-        'contracts', 'deps', 'hotspots', 'pack', 'sqlite', 'testability', 'trace')},
+        'contracts', 'deps', 'pack', 'sqlite', 'testability', 'trace')},
     # env declares no control (BACK-2626): the resource names the variable, and --check/--lint is an inert flag-only
     # modifier that every answer reads. Each probe below finds nothing to give; rules 3, 3b, 4, 14, 18, 21j, 22 and 23
     # conform. Its rows are the two flag rows (rule 23's) and show_secrets, removed at the error stage (BACK-2752).
@@ -305,24 +305,24 @@ EXEMPT = {
         ('10', 'declares no control with an alias or a legacy entry'),
         ('20', 'declares no control an answer could leave unread'))},
     **{(noun, '25'): 'declares no since/until: no time window to check' for noun in (
-        'architecture', 'ast', 'calls', 'contracts', 'deps', 'env', 'help', 'hotspots', 'imports', 'json', 'markdown',
+        'architecture', 'ast', 'calls', 'contracts', 'deps', 'env', 'help', 'imports', 'json', 'markdown',
         'overview', 'pack', 'patches', 'reveal', 'sqlite', 'surface', 'testability', 'trace', 'xlsx')},
     **{(noun, '27'): 'declares no match or where, and no text-valued standalone word whose replacement is one: no term '
-                     'to be empty (hotspots ?functions_only is a switch)'
-       for noun in ('architecture', 'calls', 'contracts', 'deps', 'env', 'hotspots', 'imports', 'overview', 'pack',
+                     'to be empty'
+       for noun in ('architecture', 'calls', 'contracts', 'deps', 'env', 'imports', 'overview', 'pack',
                     'reveal', 'sqlite', 'surface', 'testability', 'trace')},
     **{(noun, '26'): 'does not walk a tree: no walk to exclude from (--exclude and ?exclude= are refused by rule 3; JSON\'s '
                      'bare ?exclude= is its generated legacy where term, rule 8a)'
        for noun in ('claude', 'codex', 'env', 'git', 'help', 'json', 'reveal', 'sqlite', 'xlsx')},
     **{(noun, '26'): 'a retired twin: its URI answers through its own scheme: row until the cut (rule 24\'s exemption); '
                      'its --exclude is the walk scope every walking parser carries'
-       for noun in ('architecture', 'deps', 'hotspots', 'testability', 'trace')},
+       for noun in ('architecture', 'deps', 'testability', 'trace')},
     **{(noun, '29'): 'declares no shared control (SHARED_CONTROL_NAMES): no value domain to compare'
        for noun in ('deps', 'env', 'reveal')},
     ('sqlite', '29'): 'declares only a noun-valued shared control (view, its own answers): nothing to judge',
     **{(noun, '30'): 'declares no control: nothing a flag must spell' for noun in ('env', 'reveal')},
     **{(noun, '31'): 'declares no depth: no walk to bound' for noun in (
-        'architecture', 'ast', 'claude', 'codex', 'contracts', 'deps', 'diff', 'env', 'git', 'help', 'hotspots',
+        'architecture', 'ast', 'claude', 'codex', 'contracts', 'deps', 'diff', 'env', 'git', 'help',
         'imports', 'json', 'markdown', 'metrics', 'overview', 'pack', 'patches', 'reveal', 'sqlite', 'surface',
         'testability', 'xlsx')},
 }
@@ -1647,8 +1647,7 @@ _IGNORED, _EXCLUDED = 'tests', 'guide.md'
 # ``ignore`` is its own always-on scoping setting, not a default of ``--exclude``; every walk honours it, while an
 # EVIDENCE walk (path_utils.EVIDENCE) does not honour ``--exclude``, so narrowing a report never shrinks the facts that
 # judge it. Hotspots' has_test_hint is the only such field (the test-name index, ``_build_test_name_index``).
-EVIDENCE_FIELDS = {'hotspots': (('has_test_hint',), 'ignore hides evidence, --exclude does not (BACK-1201, BACK-1259; '
-                                                    'COMMAND_MODEL Defaults)')}
+EVIDENCE_FIELDS = {}
 
 
 def _without_fields(value, names):
@@ -2443,7 +2442,7 @@ def probe_empty_match_term(noun):
 # --- rule 26: walk exclusion (Scott 2026-11-22, BACK-2730, Option B) -------------------------------------------------
 
 # The retired twins answer through their own scheme: row until the cut (rule 24's exemption); they are not measured here.
-RETIRED_TWINS = ('architecture', 'deps', 'hotspots', 'testability', 'trace')
+RETIRED_TWINS = ('architecture', 'deps', 'testability', 'trace')
 # Two patterns the fixture project holds (its tests/ directory and a Markdown file), so an exclusion changes most answers.
 _WALK_A, _WALK_B = 'tests', 'guide.md'
 _FILE_TARGET = 'proj/app.py'

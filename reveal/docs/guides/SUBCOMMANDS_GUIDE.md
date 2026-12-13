@@ -640,8 +640,7 @@ reveal metrics . --view hotspots --fail-on findings        # CI gate
 reveal ast . --where 'complexity>=10' --sort=-complexity --limit 10 --format json   # Most complex functions
 ```
 
-See the [metrics guide](../adapters/METRICS_ADAPTER_GUIDE.md#findings-gate) for the gate and the
-[hotspots guide](../adapters/HOTSPOTS_ADAPTER_GUIDE.md) for the retired answer's fields.
+See the [metrics guide](../adapters/METRICS_ADAPTER_GUIDE.md#findings-gate) for the gate and file-hotspot fields.
 
 ---
 

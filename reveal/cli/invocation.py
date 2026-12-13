@@ -143,10 +143,6 @@ COMMANDS: Dict[str, CommandSpec] = {
                      'Ops health: SSL + databases + DNS + nginx',
                      ('text', 'json'), help_guide=_SUBCOMMANDS_GUIDE,
                      role='ops', starter='reveal health sqlite://app.db'),
-    'hotspots':     _declared('hotspots',
-                     'reveal hotspots [path]',
-                     'Retired: use reveal metrics <path> --view hotspots (files, --fail-on findings) and reveal ast '
-                     '<path> --sort=-complexity (functions); high-complexity files and functions'),
     'imports':      _declared('imports',
                      'reveal imports [path]',
                      'Import graph: who imports what (--importers), fan-in, cycles, unused imports, layer violations',
@@ -215,7 +211,7 @@ COMMANDS: Dict[str, CommandSpec] = {
 
 
 # Order of the `--help-all` subcommand listing: task entry points first, tooling last.
-EPILOG_ORDER = ('ast', 'overview', 'imports', 'deps', 'hotspots', 'git', 'claude', 'codex', 'json', 'sqlite', 'xlsx', 'env', 'markdown', 'metrics', 'contracts', 'surface',
+EPILOG_ORDER = ('ast', 'overview', 'imports', 'deps', 'git', 'claude', 'codex', 'json', 'sqlite', 'xlsx', 'env', 'markdown', 'metrics', 'contracts', 'surface',
                 'patches', 'testability', 'calls', 'trace', 'diff', 'check', 'review', 'health', 'pack', 'help', 'dev',
                 'scaffold', 'offline', 'architecture')
 
@@ -243,8 +239,6 @@ EXIT_CODE_WORDING: Dict[str, Dict[int, str]] = {
     'deps': {1: 'circular dependencies or unused imports matched --fail-on findings (default: none)'},
     'imports': {1: 'the --circular, --unused or --violations view had a row and --fail-on findings was given '
                    '(default: none)'},
-    'hotspots': {1: 'file quality below 70 or function complexity above 20 matched '
-                    '--fail-on findings (default: none)'},
     'metrics': {1: 'with --view hotspots, an analysed file with quality below 70 or a function with complexity '
                    'above 20 matched --fail-on findings (default: none)'},
 }
@@ -388,9 +382,6 @@ LEGACY_CLI_MODIFIERS: Dict[str, Dict[str, str]] = {
     'codex': {'--head': _LIMIT_N, '--range': _OFFSET,
               '--tail': '--offset TOTAL-N --limit N (the last N rows have no spelling of their own)',
               **_no_check('codex')},
-    'hotspots': {'--head': '--limit N, which caps each list',
-                 '--tail': '--limit N, which keeps each list\'s worst N (each list is ranked worst first)',
-                 '--range': '--limit N, which caps each list (hotspots has no offset)'},
     'imports': {'--head': '--limit N on a ranking or the entrypoints',
                 '--tail': 'a descending --sort with --limit N (the last N rows have no spelling of their own)',
                 '--range': '--limit N on a ranking (imports has no offset)'},
@@ -620,10 +611,7 @@ RETIREMENTS: Dict[str, Retirement] = {
                                     standalone=True),
     'param:architecture.verbose': Retirement('architecture ?verbose (--verbose)',
                                              'reveal overview <path> --all, the same uncapped map'),
-    'param:hotspots.verbose': Retirement('hotspots ?verbose (--verbose)', '--limit 0, both rankings uncapped'),
-    # limit is Hotspots' and Testability's cap (COMMAND_MODEL "Caps", BACK-2673): top is the same value's old word.
-    **{f'param:{noun}.top': Retirement(f'{noun} ?top=N (--top N)', '--limit N, which caps each list; 0 is uncapped')
-       for noun in ('hotspots', 'testability')},
+    'param:testability.top': Retirement('testability ?top=N (--top N)', '--limit N, which caps each list; 0 is uncapped'),
     'param:testability.tests': Retirement('testability ?tests=PATHS (--tests PATHS)', '--test-paths PATHS'),
     'param:testability.verbose': Retirement('testability ?verbose (--verbose)',
                                             'reveal patches <path> --view pressure --limit 0, every group'),
@@ -738,15 +726,12 @@ RETIREMENTS: Dict[str, Retirement] = {
                                       "reveal metrics <path> --view hotspots [--fail-on findings] (files) and "
                                       "reveal ast <path> --where 'complexity>=10' --sort=-complexity --limit 10 "
                                       '(functions); has_test_hint, an unmeasured test-name heuristic, has no '
-                                      'replacement field (use a coverage tool)'),
+                                      'replacement field (use a coverage tool)',
+                                      stage='error', removed=True),
     'scheme:hotspots': Retirement('hotspots://', 'reveal metrics <path> --view hotspots (files) and '
                                   "reveal ast <path> --where 'complexity>=10' --sort=-complexity --limit 10 (functions); has_test_hint, "
-                                  'an unmeasured test-name heuristic, has no replacement field (use a coverage tool)'),
-    'param:hotspots.functions_only': Retirement('hotspots ?functions_only (--functions-only)',
-                                                "reveal ast <path> --where 'complexity>=10' --sort=-complexity --limit 10, the same "
-                                                'function ranking (min_complexity=N is complexity>=N, top=N is --limit N)', standalone=True),
-    'param:hotspots.files_only': Retirement('hotspots ?files_only (--files-only)',
-                                            'reveal metrics <path> --view hotspots, the same file ranking', standalone=True),
+                                  'an unmeasured test-name heuristic, has no replacement field (use a coverage tool)',
+                                  stage='error', removed=True),
     # testability became patches ?view=pressure (D2, Q-P4-2, BACK-2160): the old scheme answers from the patches owner,
     # unchanged, until the cut.
     'subcommand:testability': Retirement('reveal testability', 'reveal patches <path> --view pressure (the same answer)'),

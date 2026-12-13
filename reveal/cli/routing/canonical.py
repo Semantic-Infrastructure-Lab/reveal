@@ -178,8 +178,6 @@ _LEGACY_REQUEST: Dict[Tuple[str, str], Any] = {
     ('calls', 'modules'): None,       # another noun
     ('calls', 'external'): None,      # another noun
     ('calls', 'uncalled'): None,      # the language's own dead-code tool
-    ('hotspots', 'functions_only'): None,
-    ('hotspots', 'files_only'): None,
     ('metrics', 'hotspots'): None,
     ('metrics', 'top'): None,
     ('surface', 'top'): None,         # text entries only; limit also caps the JSON

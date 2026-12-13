@@ -264,7 +264,7 @@ def test_a_retirement_row_validates_itself():
 # An answer of each noun that reads its legacy CLI modifiers, and the flags typed after it.
 _MODIFIER_REQUESTS = {
     **{noun: (lambda noun: lambda f: [f'{noun}://{Path(f).parent}'])(noun)
-       for noun in ('ast', 'git', 'hotspots', 'markdown', 'metrics', 'pack', 'patches')},
+       for noun in ('ast', 'git', 'markdown', 'metrics', 'pack', 'patches')},
     'calls': lambda f: [f'calls://{Path(f).parent}?sort=-callers'],
     'claude': lambda f: ['claude://session/my-session?view=messages'],
     'codex': lambda f: ['codex://019e5cc5-0000-7000-8000-000000000001/messages'],  # codex_session_fixture.DOC_SESSION_ID
@@ -389,13 +389,11 @@ PRODUCTION_CASES = {
     'param:surface.depth': lambda f: ['surface', str(Path(f).parent), '--view', 'dir', '--depth', '1'],
     'param:surface.top': lambda f: ['surface', str(Path(f).parent), '--top', '1'],
     'param:architecture.verbose': lambda f: [f'architecture://{Path(f).parent}?verbose'],
-    'param:hotspots.verbose': lambda f: [f'hotspots://{Path(f).parent}?verbose'],
     'param:testability.verbose': lambda f: [f'testability://{Path(f).parent}?test-paths={Path(f).parent}&verbose'],
     'param:deps.verbose': lambda f: [f'deps://{Path(f).parent}?verbose'],
     # Metrics vocabulary (BACK-2621): each legacy spelling alone, on the one source file.
     'param:metrics.hotspots': lambda f: [f'metrics://{f}?hotspots=true'],
     'param:metrics.top': lambda f: [f'metrics://{f}?view=hotspots&top=1'],
-    'param:hotspots.top': lambda f: [f'hotspots://{Path(f).parent}?top=1'],
     'param:testability.top': lambda f: [f'testability://{Path(f).parent}?test-paths={Path(f).parent}&top=1'],
     'param:testability.tests': lambda f: [f'testability://{Path(f).parent}?tests={Path(f).parent}'],
     'param:metrics.min_lines': lambda f: [f'metrics://{f}?min_lines=1'],
@@ -483,8 +481,6 @@ PRODUCTION_CASES = {
     # replacement and proves it gives the same ranking. A retired parameter of the retired noun notes beside it.
     'subcommand:hotspots': lambda f: ['hotspots', str(Path(f).parent)],
     'scheme:hotspots': lambda f: [f'hotspots://{Path(f).parent}'],
-    'param:hotspots.functions_only': lambda f: [f'hotspots://{Path(f).parent}?functions_only=true'],
-    'param:hotspots.files_only': lambda f: ['hotspots', str(Path(f).parent), '--files-only'],
     # BACK-2673: the main parser's flags a declared noun keeps, typed after an answer that reads them (one row per flag
     # per noun, generated from LEGACY_CLI_MODIFIERS; tests/test_legacy_slice_flags_back2673.py runs each on both
     # spellings).
@@ -499,12 +495,11 @@ PYTHON_CASES = {
     'python:element.element_type': lambda f: api.element(f, 'auth_gate', element_type='function'),
 }
 # The row a case notes beside its own: a parameter of a noun that is itself retired.
-ALSO_NOTED = {'param:hotspots.functions_only': 'scheme:hotspots', 'param:hotspots.files_only': 'subcommand:hotspots',
-              'param:architecture.verbose': 'scheme:architecture', 'param:hotspots.verbose': 'scheme:hotspots',
+ALSO_NOTED = {'param:architecture.verbose': 'scheme:architecture',
               'param:testability.verbose': 'scheme:testability', 'param:deps.verbose': 'scheme:deps',
-              'param:hotspots.top': 'scheme:hotspots', 'param:testability.top': 'scheme:testability',
+              'param:testability.top': 'scheme:testability',
               'param:testability.tests': 'scheme:testability',
-              **{f'flag:{noun}.{flag}': f'scheme:{noun}' for noun in ('hotspots', 'testability')
+              **{f'flag:{noun}.{flag}': f'scheme:{noun}' for noun in ('testability',)
                  for flag in LEGACY_CLI_MODIFIERS[noun]},
               'param:calls.type': 'param:calls.uncalled', 'param:calls.external': 'param:calls.modules',
               # ?show=calls spells show too; the retired value leaves no canonical form, so show says its row (BACK-2613)
@@ -565,7 +560,9 @@ def test_a_removed_row_says_removed_and_is_an_error_from_the_start():
     assert Retirement('old://', 'new://', 'error', removed=True).text == 'old:// was removed; use new://.'
     with pytest.raises(ValueError):
         Retirement('old://', 'new://', removed=True)
-    assert [k for k, row in RETIREMENTS.items() if row.removed] == ['param:env.show_secrets', 'scheme:python']
+    assert sorted(k for k, row in RETIREMENTS.items() if row.removed) == [
+        'param:env.show_secrets', 'scheme:hotspots', 'scheme:python', 'subcommand:hotspots',
+    ]
     assert RETIREMENTS['scheme:python'].stage == RETIREMENTS['param:env.show_secrets'].stage == 'error'
     assert RETIREMENTS['scheme:python'].text.startswith('python:// was removed; use python -m site')
     assert RETIREMENTS['param:env.show_secrets'].text == (

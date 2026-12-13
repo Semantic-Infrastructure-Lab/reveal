@@ -8,9 +8,7 @@ noise such as a .venv is not the project's evidence.
 import pytest
 
 from conftest import _run_reveal_direct
-from reveal.adapters.hotspots import _build_test_name_index
 from reveal.rules.maintainability import M102 as m102_module
-from reveal.utils.exclusions import exclusion_scope
 
 
 @pytest.fixture
@@ -46,16 +44,3 @@ def test_m102_an_import_inside_a_venv_is_not_the_projects(pkg):
     venv.mkdir(parents=True)
     (venv / 'm.py').write_text('from pkg import orphan\n', encoding='utf-8')
     assert 'pkg/orphan.py' in _m102()
-
-
-def test_hotspots_test_index_ignores_exclude_and_vendored_tests(tmp_path):
-    (tmp_path / 'tests').mkdir()
-    (tmp_path / 'tests' / 'test_core.py').write_text(
-        'def test_compute():\n    pass\n', encoding='utf-8')
-    vendored = tmp_path / 'vendor' / 'lib' / 'tests'
-    vendored.mkdir(parents=True)
-    (vendored / 'test_theirs.py').write_text('def test_parse():\n    pass\n', encoding='utf-8')
-    with exclusion_scope(tmp_path, ['tests']):
-        names = _build_test_name_index(tmp_path)
-    assert 'compute' in names
-    assert 'parse' not in names

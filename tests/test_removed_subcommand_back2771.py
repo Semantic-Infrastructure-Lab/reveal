@@ -33,7 +33,7 @@ def _remove(monkeypatch, noun):
     """Remove *noun* as the cut does: its row at error and removed, its CommandSpec deleted. Returns the row."""
     key = f'subcommand:{noun}'
     monkeypatch.setitem(RETIREMENTS, key, replace(RETIREMENTS[key], stage='error', removed=True))
-    monkeypatch.delitem(COMMANDS, noun)
+    monkeypatch.delitem(COMMANDS, noun, raising=False)
     return RETIREMENTS[key]
 
 
@@ -118,18 +118,18 @@ def test_a_dot_slash_spelling_still_reads_the_directory(proj, monkeypatch):
 
 @pytest.mark.parametrize('removed', [False, True], ids=['error-stage', 'removed'])
 def test_the_shadow_hint_prints_before_a_retired_subcommands_error(proj, monkeypatch, removed):
-    (proj / 'hotspots').mkdir()
-    (proj / 'hotspots' / 'inner.py').write_text('def inner():\n    return 1\n', encoding='utf-8')
-    key = 'subcommand:hotspots'
+    (proj / 'deps').mkdir()
+    (proj / 'deps' / 'inner.py').write_text('def inner():\n    return 1\n', encoding='utf-8')
+    key = 'subcommand:deps'
     if removed:
-        row = _remove(monkeypatch, 'hotspots')
+        row = _remove(monkeypatch, 'deps')
     else:
         row = replace(RETIREMENTS[key], stage='error')
         monkeypatch.setitem(RETIREMENTS, key, row)
-    result = _run_reveal_in(proj, 'hotspots', '.')
+    result = _run_reveal_in(proj, 'deps', '.')
     assert result.returncode == 2, result.stdout[:300]
     lines = result.stderr.splitlines()
-    hint = 'note: ./hotspots/ exists — use ./hotspots or hotspots/ to target it'
+    hint = 'note: ./deps/ exists — use ./deps or deps/ to target it'
     assert hint in lines and f'error: {row.text}' in lines, result.stderr
     assert lines.index(hint) < lines.index(f'error: {row.text}')
 
@@ -189,7 +189,7 @@ def test_every_subcommand_and_scheme_row_names_live_code_or_is_removed():
 def test_the_guard_names_each_kind_of_orphan(monkeypatch):
     from reveal.cli.invocation import orphaned_retirements
     monkeypatch.delitem(COMMANDS, 'trace')  # code deleted, row not marked removed
-    monkeypatch.setitem(RETIREMENTS, 'subcommand:hotspots',  # row marked removed, code still there
-                        replace(RETIREMENTS['subcommand:hotspots'], stage='error', removed=True))
+    monkeypatch.setitem(RETIREMENTS, 'subcommand:deps',  # row marked removed, code still there
+                        replace(RETIREMENTS['subcommand:deps'], stage='error', removed=True))
     monkeypatch.setitem(RETIREMENTS, 'scheme:stats', replace(RETIREMENTS['scheme:stats'], stage='error', removed=True))
-    assert orphaned_retirements() == ['scheme:stats', 'subcommand:hotspots', 'subcommand:trace']
+    assert orphaned_retirements() == ['scheme:stats', 'subcommand:deps', 'subcommand:trace']

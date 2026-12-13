@@ -123,7 +123,6 @@ FIXTURE_URIS = {
     'deps': 'deps://proj',
     'diff': 'diff://proj/app_old.py:proj/app.py',
     'git': 'git://proj/app.py',
-    'hotspots': 'hotspots://proj',
     'imports': 'imports://proj',
     'json': 'json://proj/data.json',
     'markdown': 'markdown://proj',
@@ -184,7 +183,6 @@ SUBCOMMAND_ARGV = {
     'contracts': ['proj'],
     'deps': ['proj'],
     'health': ['proj'],
-    'hotspots': ['proj'],
     'imports': ['proj'],
     'metrics': ['proj'],
     'overview': ['proj'],
@@ -213,7 +211,6 @@ NOT_A_QUERY = {
 # is not vacuously green.
 SUBCOMMAND_CUT_ARGV = {
     'check': ['--severity', 'low', '--max-items', '1'],
-    'hotspots': ['--top', '1', '--min-complexity', '1'],
 }
 
 # Invariant 7 runs each adapter that has a cap knob on the wider tree: its FIXTURE_URIS row
@@ -1079,7 +1076,7 @@ def test_a_disclosed_total_is_the_real_total(harness, scheme):
 def test_the_own_cap_invariant_bites(harness):
     """Positive control: on wide/ a knob at 1 really cuts these adapters' lists, so
     test_an_adapters_own_cap_is_disclosed is not vacuously green."""
-    expected = ['architecture', 'ast', 'calls', 'codex', 'depends', 'git', 'hotspots', 'imports', 'json', 'markdown', 'metrics', 'overview',
+    expected = ['architecture', 'ast', 'calls', 'codex', 'depends', 'git', 'imports', 'json', 'markdown', 'metrics', 'overview',
                 'patches', 'stats', 'xlsx']
     cuts = {scheme: _knob_cuts(harness, scheme)
             for scheme in sorted(s for s in FIXTURE_URIS if _cap_knobs(s))}
@@ -1351,7 +1348,6 @@ def test_rule_budget_pack_default_points_and_names_the_next_step(harness):
 _RULE_SENTENCE_KEY = re.compile(r'(?:^|_)rule$|^known_limits$|^reading_note$|^relevance_warning$|^basis$')
 # Retired nouns keep their full rule text until the cut deletes them; each replacement carries the pointer.
 _RULE_BUDGET_RETIRED = {
-    'hotspots': 'retired; metrics --view hotspots carries the pointer (issue-count rule, McCabe caveat)',
     'deps': 'retired; imports --circular/--external/--unused carry the pointer (edge_rule.text)',
     'depends': 'retired; imports --importers carries the pointer (edge_rule.text); its known_limits and edge rule '
                'print in full until the cut, as deps and hotspots do',

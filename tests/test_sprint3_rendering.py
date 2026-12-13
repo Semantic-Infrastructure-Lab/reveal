@@ -5,7 +5,6 @@ import json
 import pytest
 from reveal.rendering.adapters.architecture import ArchitectureRenderer
 from reveal.adapters.architecture import ArchitectureAdapter
-from reveal.rendering.adapters.hotspots import HotspotsRenderer
 from reveal.rendering.base import BaseRenderer, emit_rendered
 from reveal.cli.routing.subcommand import emit_subcommand_result
 from reveal.cli.routing.uri import resolve_uri
@@ -20,14 +19,8 @@ def architecture_result(tmp_path):
     return result
 
 
-@pytest.mark.parametrize('name', ['architecture', 'hotspots'])
-def test_pure_bodies_and_single_diagnostic_owner(name, tmp_path, capsys):
-    if name == 'architecture':
-        renderer, result = ArchitectureRenderer, architecture_result(tmp_path)
-    else:
-        renderer = HotspotsRenderer
-        result = {'path': 'src', 'file_hotspots': [], 'function_hotspots': [],
-                  'meta': {'errors': [{'message': 'partial hotspots scan'}]}}
+def test_pure_bodies_and_single_diagnostic_owner(tmp_path, capsys):
+    renderer, result = ArchitectureRenderer, architecture_result(tmp_path)
     body = renderer.render_structure(result)
     assert isinstance(body, str) and not capsys.readouterr().out
     emit_rendered(renderer.render_structure, result)
@@ -42,7 +35,7 @@ def test_pure_bodies_and_single_diagnostic_owner(name, tmp_path, capsys):
         assert output.count(error['message']) == 1
 
 
-@pytest.mark.parametrize('name', ['architecture', 'hotspots'])
+@pytest.mark.parametrize('name', ['architecture'])
 def test_real_failed_result_and_distinct_details(name, tmp_path, capsys):
     answer = resolve_uri(f'{name}://{tmp_path / "missing"}', Namespace(format='text'))
     assert answer.result.get('error')
@@ -87,25 +80,17 @@ def test_recorded_framework_warning_is_not_rediscovered(tmp_path, monkeypatch):
     assert 'Recorded framework' in text and 'recorded marker' in text
 
 
-def test_stats_exclusions_survive_hotspots_composition(tmp_path, capsys):
+def test_stats_exclusions_survive_repeated_calls(tmp_path):
     from reveal.adapters.stats import StatsAdapter
-    from reveal.adapters.hotspots import HotspotsAdapter
     (tmp_path / 'demo.py').write_text('value = 1\n', encoding='utf-8')
     (tmp_path / 'component.vue').write_text('<template/>', encoding='utf-8')
-    for adapter in [StatsAdapter(str(tmp_path)), HotspotsAdapter(str(tmp_path))]:
-        result = adapter.get_structure()
-        warnings = (result.get('meta') or {}).get('warnings', [])
-        matching = [w for w in warnings if w.get('type') == 'unsupported_extensions']
-        assert len(matching) == 1 and matching[0]['excluded_by_extension']['.vue'] == 1
-        if isinstance(adapter, StatsAdapter):
-            assert result['summary']['excluded'] == 1
-            (tmp_path / 'component.vue').unlink()
-            repeated = adapter.get_structure()
-            assert repeated['summary']['excluded'] == 0
-            assert not any(w.get('type') == 'unsupported_extensions' for w in repeated.get('meta', {}).get('warnings', []))
-            (tmp_path / 'component.vue').write_text('<template/>', encoding='utf-8')
-        if isinstance(adapter, HotspotsAdapter):
-            emit_rendered(HotspotsRenderer.render_structure, result)
-            body = capsys.readouterr().out
-            assert body.count('no analyzer is registered') == 1
-            assert 'quality looks good' not in body.lower()
+    adapter = StatsAdapter(str(tmp_path))
+    result = adapter.get_structure()
+    warnings = (result.get('meta') or {}).get('warnings', [])
+    matching = [w for w in warnings if w.get('type') == 'unsupported_extensions']
+    assert len(matching) == 1 and matching[0]['excluded_by_extension']['.vue'] == 1
+    assert result['summary']['excluded'] == 1
+    (tmp_path / 'component.vue').unlink()
+    repeated = adapter.get_structure()
+    assert repeated['summary']['excluded'] == 0
+    assert not any(w.get('type') == 'unsupported_extensions' for w in repeated.get('meta', {}).get('warnings', []))

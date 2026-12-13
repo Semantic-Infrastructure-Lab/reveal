@@ -58,13 +58,13 @@ class TestLimitBecomesNativeTop:
     def test_typed_top_and_a_different_limit_are_rejected(self):
         """BACK-2654 rule 1: the typed top used to win over --limit. Since BACK-2673 top is limit's legacy word, so
         the two spellings of the cap meet in the binder, which names both."""
-        from reveal.adapters.hotspots import HotspotsAdapter
+        from reveal.adapters.testability import TestabilityAdapter
         from reveal.utils.query_binding import bind_declared_params
-        query = inject_query_flags('hotspots://x?top=7', 'hotspots', _args(limit=3)).partition('?')[2]
+        query = inject_query_flags('testability://x?top=7', 'testability', _args(limit=3)).partition('?')[2]
         with pytest.raises(ValueError, match='top.*limit|limit.*top'):
-            bind_declared_params(HotspotsAdapter.PARAM_SPECS, query, transport='uri')
-        same = inject_query_flags('hotspots://x?top=7', 'hotspots', _args(limit=7)).partition('?')[2]
-        assert bind_declared_params(HotspotsAdapter.PARAM_SPECS, same, transport='uri')['limit'] == 7
+            bind_declared_params(TestabilityAdapter.PARAM_SPECS, query, transport='uri')
+        same = inject_query_flags('testability://x?top=7', 'testability', _args(limit=7)).partition('?')[2]
+        assert bind_declared_params(TestabilityAdapter.PARAM_SPECS, same, transport='uri')['limit'] == 7
 
     @pytest.mark.parametrize('scheme', ['imports', 'architecture', 'deps', 'classify'])
     def test_adapters_without_a_cap_keep_the_universal_key(self, scheme):
@@ -80,7 +80,7 @@ class TestLimitBecomesNativeTop:
         """BACK-2654 rule 1: two flags setting top differently name both (--limit used to be dropped with a note)."""
         from reveal.errors import RequestValidationError
         with pytest.raises(RequestValidationError, match='--limit conflicts with --all'):
-            inject_query_flags('hotspots://x', 'hotspots', _args(all=True, limit=2))
+            inject_query_flags('testability://x', 'testability', _args(all=True, limit=2))
 
     def test_universal_limit_collision_is_rejected_too(self):
         # ast:// --all is limit=1000000: --all --limit 2 sets limit twice (BACK-2654 rule 1).
@@ -120,17 +120,16 @@ def _lists(stdout):
 
 
 class TestLimitLive:
-    def test_hotspots_limit_caps_both_lists_without_a_warning(self, tree):
-        proc = run_reveal(f'hotspots://{tree}', '--limit', '2', '--format', 'json')
+    def test_metrics_hotspots_limit_caps_list_without_a_warning(self, tree):
+        proc = run_reveal('metrics', str(tree), '--view', 'hotspots', '--limit', '2', '--format', 'json')
         assert proc.returncode == 0, proc.stderr
         assert 'Unknown query param' not in proc.stderr
-        lists = _lists(proc.stdout)
-        assert lists['file_hotspots'] == 2 and lists['function_hotspots'] == 2
+        assert _lists(proc.stdout)['hotspots'] == 2
 
-    def test_hotspots_limit_zero_is_uncapped_not_empty(self, tree):
-        proc = run_reveal(f'hotspots://{tree}', '--limit', '0', '--format', 'json')
+    def test_metrics_hotspots_limit_zero_is_uncapped_not_empty(self, tree):
+        proc = run_reveal('metrics', str(tree), '--view', 'hotspots', '--limit', '0', '--format', 'json')
         assert proc.returncode == 0, proc.stderr
-        assert _lists(proc.stdout)['file_hotspots'] == 4
+        assert _lists(proc.stdout)['hotspots'] == 4
 
     @pytest.mark.parametrize('output_format', ['text', 'json'])
     def test_imports_refuses_limit_on_the_default_view(self, tree, output_format):
@@ -164,14 +163,18 @@ class TestLimitLive:
         text = run_reveal(f'depends://{imported}', '--limit', '1').stdout
         assert 'Top 1 of 2 module(s) imported internally' in text
 
-    @pytest.mark.parametrize('flag,said', [('--limit', 'limit must be a whole number'), ('--head', 'head must be >= 0'),
+    @pytest.mark.parametrize('flag,said', [('--limit', 'limit must be >= 0'), ('--head', 'head must be >= 0'),
                                            ('--tail', 'tail must be >= 0')])
     def test_negative_counts_are_rejected(self, tree, flag, said):
         # A declared control's value (the cap since BACK-2673; --head/--tail as flag-only modifiers): the binder
         # refuses it as an invalid request, exit 2, on the URI form as on the subcommand.
-        proc = run_reveal(f'hotspots://{tree}', flag, '-1')
+        proc = run_reveal(f'metrics://{tree}?view=hotspots', flag, '-1')
         assert proc.returncode == 2
         assert said in proc.stderr
+
+
+class _TwoListAdapter:
+    BUDGET_LIST_FIELD = ('file_hotspots', 'function_hotspots')
 
 
 class TestHeadTailRangeOnSeveralLists:
@@ -182,8 +185,8 @@ class TestHeadTailRangeOnSeveralLists:
 
     def _apply(self, capsys, adapter=None, **flags):
         result = json.loads(json.dumps(self.RESULT))
-        adapter = adapter or get_adapter_class('hotspots')
-        out = _apply_head_tail_range(result, _nav(**flags), adapter, scheme='hotspots')
+        adapter = adapter or _TwoListAdapter
+        out = _apply_head_tail_range(result, _nav(**flags), adapter, scheme='two_list')
         return out, capsys.readouterr().err
 
     def test_head_slices_each_declared_list(self, capsys):
@@ -225,10 +228,9 @@ class TestHeadTailRangeOnSeveralLists:
 
     def test_max_items_cuts_each_list_like_head(self, capsys):
         """BACK-1498: --max-items left a several-list result whole, where --head cut each."""
-        hotspots = get_adapter_class('hotspots')
         out = _apply_budget_constraints(
             {k: list(v) for k, v in self.RESULT.items()},
-            Namespace(max_items=2, max_snippet_chars=None), hotspots, 'hotspots')
+            Namespace(max_items=2, max_snippet_chars=None), _TwoListAdapter, 'two_list')
         assert (len(out['file_hotspots']), len(out['function_hotspots'])) == (2, 2)
         assert len(out['risks']) == 4  # not a declared list
         cuts = {w['field']: (w['shown'], w['total']) for w in out['meta']['warnings']}
@@ -239,19 +241,19 @@ class TestHeadTailRangeOnSeveralLists:
     def test_one_list_keeps_its_cursor(self):
         out = _apply_budget_constraints({'file_hotspots': [{'n': i} for i in range(5)]},
                                         Namespace(max_items=2, max_snippet_chars=None),
-                                        get_adapter_class('hotspots'), 'hotspots')
+                                        _TwoListAdapter, 'two_list')
         assert out['meta']['budget']['next_cursor'] == 'offset=2'
 
-    def test_live_hotspots_max_items(self, tree):
-        proc = run_reveal(f'hotspots://{tree}', '--max-items', '1', '--format', 'json')
+    def test_live_ast_max_items(self, tree):
+        proc = run_reveal('ast', str(tree), '--max-items', '1', '--format', 'json')
         assert proc.returncode == 0, proc.stderr
-        assert _lists(proc.stdout)['file_hotspots'] == 1
+        assert _lists(proc.stdout)['results'] == 1
         assert 'has no effect' not in proc.stderr
 
-    def test_live_hotspots_head(self, tree):
-        proc = run_reveal(f'hotspots://{tree}', '--head', '1', '--format', 'json')
+    def test_live_ast_head(self, tree):
+        proc = run_reveal('ast', str(tree), '--head', '1', '--format', 'json')
         assert proc.returncode == 0, proc.stderr
-        assert _lists(proc.stdout)['file_hotspots'] == 1
+        assert _lists(proc.stdout)['results'] == 1
 
     def test_live_calls_ranking_header_counts_what_it_shows(self, imported):
         text = run_reveal(f'calls://{imported}?rank=callers', '--head', '1').stdout

@@ -102,15 +102,8 @@ class LanguageConventions:
     # ?external table (BACK-2551). None = the dot rule (`module.split('.')[0]`: Python, JS). Each family
     # states its own because the spelling of a package differs (Go module path, Rust crate, Java group).
     package_key: Optional[Callable[[str], str]] = None
-    # How to find which names the tests cover (hotspots `has_test_hint`, BACK-1276).
-    # Basename patterns for test files (group 1 = the module under test), and
-    # source patterns (MULTILINE, group 1 = the name under test) applied to test
-    # files. `colocated_test_symbols`: tests live inline in ordinary source files
-    # (Rust `#[cfg(test)]`), so symbol patterns run on every file of the family.
-    # No patterns = no way to tell, which callers must report as unknown, not "untested".
+    # Basename patterns for test files (group 1 = the module under test).
     test_file_patterns: Tuple[Pattern[str], ...] = ()
-    test_symbol_patterns: Tuple[Pattern[str], ...] = ()
-    colocated_test_symbols: bool = False
     # Exact basenames that are test infrastructure though no pattern matches (`conftest.py`).
     test_file_names: FrozenSet[str] = frozenset()
     # Lowercase basenames a runtime/build tool starts from (pack's entry-point bonus,
@@ -127,11 +120,6 @@ class LanguageConventions:
     def is_test_basename(self, name: str) -> bool:
         """True if file *name* is a test file by this family's own naming convention."""
         return name in self.test_file_names or any(p.match(name) for p in self.test_file_patterns)
-
-    @property
-    def has_test_index(self) -> bool:
-        """True if this family has any rule for attributing tests to names."""
-        return bool(self.test_file_patterns or self.test_symbol_patterns)
 
     def is_implicit_name(self, name: str) -> bool:
         """True if *name* is invoked by the language/runtime rather than called."""
@@ -388,10 +376,6 @@ _CONVENTIONS: Dict[str, LanguageConventions] = {
             stdlib_key=_python_stdlib_key,
             test_file_patterns=(re.compile(r'^test_(.+)\.py$'), re.compile(r'^(.+)_test\.py$')),
             test_file_names=frozenset({'conftest.py'}),
-            test_symbol_patterns=(
-                re.compile(r'^\s*(?:async\s+)?def\s+test_(\w+)', re.MULTILINE),
-                re.compile(r'^\s*class\s+Test(\w+)', re.MULTILINE),
-            ),
             builtins=PYTHON_BUILTINS,
             implicit_decorators=frozenset({'property', 'classmethod', 'staticmethod'}),
             entry_point_decorators=PYTHON_ENTRY_POINT_DECORATORS,
@@ -441,9 +425,6 @@ _CONVENTIONS: Dict[str, LanguageConventions] = {
             reexport_files=frozenset({'doc.go'}),
             stdlib_key=_go_stdlib_key, package_key=_go_package_key,
             test_file_patterns=(re.compile(r'^(.+)_test\.go$'),),
-            test_symbol_patterns=(
-                re.compile(r'^func\s+(?:Test|Benchmark|Example|Fuzz)(\w+)', re.MULTILINE),
-            ),
             implicit_names=frozenset({'main', 'init'}),
             test_name_pattern=re.compile(r'^(Test|Benchmark|Example|Fuzz)(?![a-z])'),
             test_file_suffixes=('_test.go',),
@@ -457,10 +438,6 @@ _CONVENTIONS: Dict[str, LanguageConventions] = {
             reexport_files=frozenset({'mod.rs'}),
             entry_point_decorators=PYTHON_ENTRY_POINT_DECORATORS,
             stdlib_key=_rust_stdlib_key,
-            test_symbol_patterns=(re.compile(
-                r'#\[(?:\w+::)?(?:test|rstest)\b[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*(?:async\s+)?fn\s+(?:test_)?(\w+)'
-            ),),
-            colocated_test_symbols=True,
             test_file_patterns=(re.compile(r'^(.+)_tests\.rs$'),),
             test_file_names=frozenset({'tests.rs'}),
             implicit_names=frozenset({'main'}),
@@ -537,7 +514,6 @@ _CONVENTIONS: Dict[str, LanguageConventions] = {
             }),
             test_name_prefixes=('test',), test_prefixes_in_test_files_only=True,
             test_file_patterns=(re.compile(r'^(.+?)Tests?\.java$'), re.compile(r'^Test(.+)\.java$')),
-            test_symbol_patterns=(re.compile(r'(?:void|fun)\s+`?test(\w+)', re.MULTILINE),),
         ),
         LanguageConventions(
             family='kotlin', same_package_visibility=True, test_annotation_markers=_JVM_TEST_MARKERS,
@@ -547,7 +523,6 @@ _CONVENTIONS: Dict[str, LanguageConventions] = {
             stdlib_key=_prefix_stdlib_key('kotlin', 'java', 'javax'), package_key=_jvm_package_key,
             test_name_prefixes=('test',), test_prefixes_in_test_files_only=True,
             test_file_patterns=(re.compile(r'^(.+?)Tests?\.kts?$'), re.compile(r'^Test(.+)\.kts?$')),
-            test_symbol_patterns=(re.compile(r'(?:void|fun)\s+`?test(\w+)', re.MULTILINE),),
         ),
         LanguageConventions(
             family='scala', same_package_visibility=True, test_annotation_markers=_JVM_TEST_MARKERS,

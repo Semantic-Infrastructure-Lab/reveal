@@ -57,7 +57,6 @@
  "tests/test_cli_contracts.py": 1,
  "tests/test_cli_flags_integration.py": 15,
  "tests/test_cli_health.py": 3,
- "tests/test_cli_hotspots.py": 10,
  "tests/test_cli_introspection.py": 8,
  "tests/test_cli_pack.py": 70,
  "tests/test_cli_review.py": 2,

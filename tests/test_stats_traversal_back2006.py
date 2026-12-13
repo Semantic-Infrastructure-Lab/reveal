@@ -8,7 +8,6 @@ import pytest
 
 from conftest import _run_reveal_direct as run
 from reveal.adapters.ast import AstAdapter
-from reveal.adapters.hotspots import HotspotsAdapter
 from reveal.adapters.stats import StatsAdapter
 
 
@@ -83,7 +82,7 @@ def test_stats_actual_discovery_loss_survives_zero_and_filtered_rows(tmp_path, m
 @pytest.mark.parametrize('survivor', [True, False])
 def test_required_owner_facts_retain_stats_loss_with_clean_ast(tmp_path, monkeypatch, survivor):
     child = tree(tmp_path, survivor=survivor)
-    adapter = HotspotsAdapter(str(tmp_path), 'files_only=true')
+    adapter = StatsAdapter(str(tmp_path), params={'view': 'hotspots'})
     clean_ast = AstAdapter(str(tmp_path), 'complexity>9').get_structure()
     with monkeypatch.context() as context:
         deny_stats(context, {child})
@@ -95,18 +94,12 @@ def test_required_owner_facts_retain_stats_loss_with_clean_ast(tmp_path, monkeyp
     assert not warnings(adapter.get_structure())
 
 
-@pytest.mark.parametrize('mode,cli,query', [
-    ('default', [], ''),
-    ('files', ['--files-only'], 'files_only=true'),
-    ('functions', ['--functions-only'], 'functions_only=true'),
-    ('both', ['--files-only', '--functions-only'], 'files_only=true&functions_only=true'),
-])
 @pytest.mark.parametrize('form', ['command', 'uri'])
 @pytest.mark.parametrize('provenance', [False, True])
-def test_hotspots_actual_cli_has_required_stats_loss_before_projection(tmp_path, monkeypatch, mode, cli, query, form, provenance):
+def test_metrics_hotspots_actual_cli_has_required_stats_loss_before_projection(tmp_path, monkeypatch, form, provenance):
     child = tree(tmp_path)
-    argv = (['hotspots', str(tmp_path), *cli] if form == 'command'
-            else [f'hotspots://{tmp_path}' + ('?' + query if query else '')])
+    argv = (['metrics', str(tmp_path), '--view', 'hotspots'] if form == 'command'
+            else [f'metrics://{tmp_path}?view=hotspots'])
     flags = ['--format', 'json', '--fields', 'path'] + (['--provenance'] if provenance else [])
     deny_stats(monkeypatch, {child})
     result = run(*argv, *flags)
@@ -121,8 +114,8 @@ def test_hotspots_actual_cli_has_required_stats_loss_before_projection(tmp_path,
 @pytest.mark.parametrize('survivor', [True, False])
 def test_actual_text_and_json_artifact_preserve_stats_diagnostic(tmp_path, monkeypatch, form, survivor):
     child = tree(tmp_path, survivor=survivor)
-    argv = (['hotspots', str(tmp_path), '--files-only'] if form == 'command'
-            else [f'hotspots://{tmp_path}?files_only=true'])
+    argv = (['metrics', str(tmp_path), '--view', 'hotspots'] if form == 'command'
+            else [f'metrics://{tmp_path}?view=hotspots'])
     artifact = tmp_path / 'answer.json'
     deny_stats(monkeypatch, {child})
     result = run(*argv, '--also-json', str(artifact))

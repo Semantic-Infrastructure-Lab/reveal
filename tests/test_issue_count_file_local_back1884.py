@@ -16,7 +16,6 @@ from pathlib import Path
 import pytest
 
 from conftest import _clear_module_caches, _run_reveal_direct as run, needs_forked_workers
-from reveal.adapters.hotspots import HotspotsAdapter
 from reveal.adapters.stats import MetricsAdapter
 from reveal.rules import RuleRegistry
 from reveal.rules.base import RuleScope
@@ -94,8 +93,8 @@ def test_stats_and_hotspots_agree_on_one_file(tmp_path):
     root = project(tmp_path)
     stats = stats_files(json.loads(run(f'stats://{root}', '--format', 'json').stdout))['pkg/risky.py']
     overview = json.loads(run('overview', str(root), '--no-imports', '--format', 'json').stdout)
-    hotspots = json.loads(run('hotspots', str(root), '--files-only', '--format', 'json').stdout)
-    ranked = {row['file']: row for row in hotspots['file_hotspots']}['pkg/risky.py']
+    hotspots = json.loads(run('metrics', str(root), '--view', 'hotspots', '--format', 'json').stdout)
+    ranked = {row['file']: row for row in hotspots['hotspots']}['pkg/risky.py']
     assert stats['quality']['local_check_issues'] > 0
     assert 'stats' not in overview and 'issue_count' not in overview.get('meta', {})
     assert overview['map'] is None and overview['scope']['total_code_files'] > 0
@@ -141,7 +140,7 @@ def deny_directory(monkeypatch, directory):
 
 
 COMMANDS = {
-    'hotspots': ('hotspots', '{root}', '--format', 'json'),
+    'hotspots': ('metrics', '{root}', '--view', 'hotspots', '--format', 'json'),
     'overview': ('overview', '{root}', '--no-imports', '--format', 'json'),
 }
 
@@ -272,7 +271,7 @@ def test_scoring_consumers_share_the_rule_and_overview_omits_it(tmp_path):
     stats = json.loads(run(f'stats://{root}', '--format', 'json').stdout)
     one = json.loads(run(f'stats://{root}/pkg/risky.py', '--format', 'json').stdout)
     overview = json.loads(run('overview', str(root), '--no-imports', '--format', 'json').stdout)
-    hotspots = json.loads(run('hotspots', str(root), '--format', 'json').stdout)
+    hotspots = json.loads(run('metrics', str(root), '--view', 'hotspots', '--format', 'json').stdout)
     assert 'issue_count' not in overview.get('meta', {})
     metas = [issue_count_meta(r) for r in (stats, one, hotspots)]
     for meta in metas:
@@ -283,20 +282,15 @@ def test_scoring_consumers_share_the_rule_and_overview_omits_it(tmp_path):
 @pytest.mark.parametrize('args', [
     ('stats://{root}',),
     ('stats://{root}/pkg/risky.py',),
-    ('hotspots', '{root}'),
+    ('metrics', '{root}', '--view', 'hotspots'),
 ])
 def test_the_text_footer_names_the_rule_and_the_rule_set(tmp_path, args):
     root = project(tmp_path)
     out = run(*[a.format(root=root) for a in args]).stdout
     meta = issue_count_meta(json.loads(run(*[a.format(root=root) for a in args], '--format', 'json').stdout))
     assert_states_the_rule(meta)  # the JSON states the rule, its field, rule count and rule set
-    if args[0] == 'hotspots':  # the retired hotspots twin still prints the full footer (BACK-2685 left it)
-        line, = [row for row in out.splitlines() if COUNTING_RULE in row]
-        assert meta['rule_set_id'] in line and f"{meta['rule_count']} rules" in line
-        assert 'local_check_issues' in line
-    else:  # metrics text points at the JSON field that states the rule (BACK-2685)
-        assert 'Rules: --format json (meta.issue_count.rule)' in out.splitlines()
-        assert COUNTING_RULE not in out
+    assert any('Rules: --format json (meta.issue_count.rule' in line for line in out.splitlines()), out
+    assert COUNTING_RULE not in out
 
 
 def test_the_field_is_renamed_in_every_stats_view(tmp_path):
@@ -411,12 +405,6 @@ def test_overview_is_independent_where_a_cross_file_rule_detects(tmp_path, monke
     assert any(d['rule_code'] == 'I002' for file in findings['files'] for d in file['detections'])
 
 
-def test_hotspots_adapter_states_the_rule_without_file_ranking(tmp_path):
-    root = project(tmp_path)
-    result = HotspotsAdapter(str(root), 'functions_only=true').get_structure()
-    assert_states_the_rule(issue_count_meta(result))
-
-
 def _plugin_rules():
     """Two plugin-style rules that flag line 1 of every file; one declares its scope."""
     from reveal.rules.base import BaseRule, RulePrefix, Severity
@@ -481,7 +469,7 @@ def test_review_still_reports_a_cap_on_a_rule_its_own_quality_pass_runs(tmp_path
 
 
 @pytest.mark.mcp
-@pytest.mark.parametrize('scheme, query', [('hotspots', ''), ('overview', '?no_imports=true')])
+@pytest.mark.parametrize('scheme, query', [('metrics', '?view=hotspots'), ('overview', '?no_imports=true')])
 def test_the_mcp_query_tool_adds_no_incomplete_note_for_a_scan_cap(tmp_path, monkeypatch, scheme, query):
     """mcp_server appends 'Required analysis is incomplete' to an INCOMPLETE answer; a cap alone is not one."""
     from reveal import mcp_server
@@ -489,7 +477,7 @@ def test_the_mcp_query_tool_adds_no_incomplete_note_for_a_scan_cap(tmp_path, mon
     monkeypatch.setenv('REVEAL_D005_MAX_FILES', '3')
     answer = mcp_server.reveal_query(f'{scheme}://{root}{query}')
     assert 'Required analysis is incomplete' not in answer, answer
-    if scheme == 'hotspots':
-        assert COUNTING_RULE in answer
+    if scheme == 'metrics':
+        assert 'Rules: --format json (meta.issue_count.rule' in answer
     else:
         assert 'Code scope' in answer and COUNTING_RULE not in answer
