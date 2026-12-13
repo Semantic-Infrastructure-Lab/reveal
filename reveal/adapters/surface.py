@@ -43,7 +43,7 @@ from ..utils.path_utils import (
     failure_of,
 )
 from ..utils.query_parser import (
-    CliBinding, LegacySpelling, ParamSpec, ResourceSpec, exclude_param, nonnegative_display_limit,
+    CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec, exclude_param, nonnegative_display_limit,
     param_schema,
 )
 from ..utils.query_binding import bound_constructor_params, legacy_switch
@@ -435,8 +435,11 @@ def _no_detector_reason(matrix: Dict[str, Any], type_filter: str, subject: str) 
 def _surface_limit(value: Any, name: str) -> int:
     """Numeric surface controls need a value; bare presence is not integer one."""
     if isinstance(value, bool):
-        raise ValueError(f'{name} must be a non-negative integer, not a boolean')
-    return nonnegative_display_limit(value, name)
+        raise ParamValueError(f'{name} must be a non-negative integer, not a boolean')
+    try:
+        return nonnegative_display_limit(value, name)
+    except ValueError as exc:
+        raise ParamValueError(str(exc)) from None
 
 
 def _blank_is_omitted(value: Any) -> Any:

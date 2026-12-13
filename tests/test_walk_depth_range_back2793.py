@@ -271,3 +271,36 @@ def test_surface_directory_depth_has_no_upper_bound(chain):
 
 def test_a_directory_tree_depth_is_not_a_walk_depth(chain):
     assert _run_reveal_in(chain, '.', '--depth', '9').returncode == 0
+
+
+# -- BACK-2794 leftovers: effects --transitive JSON depth, markdown --depth -1, surface -1 wording, nesting-depth 0
+
+def test_effects_transitive_json_states_depth(chain):
+    """BACK-2794 (B2): effects --transitive JSON meta includes the effective hop budget."""
+    res = _cli(chain, 'chain.py', 'f6', '--view', 'effects', '--transitive', '--depth', '2')
+    assert res.returncode == 0, res.stderr
+    doc = json.loads(res.stdout)
+    assert doc['meta']['depth'] == 2
+
+
+def test_markdown_negative_depth_exits_2(tmp_path):
+    """BACK-2794 (B3): markdown --depth -1 exits 2 instead of printing an empty outline."""
+    md = tmp_path / 'doc.md'
+    md.write_text('# Title\n\n## Section\n', encoding='utf-8')
+    res = _run_reveal_in(tmp_path, 'doc.md', '--depth', '-1')
+    assert res.returncode == 2 and '--depth' in res.stderr
+
+
+def test_surface_negative_dir_depth_says_non_negative(chain):
+    """BACK-2794 (B6): surface --dir-depth -1 says 'non-negative integer', not 'whole number'."""
+    res = _cli(chain, 'surface', '.', '--view', 'dir', '--dir-depth', '-1')
+    assert res.returncode == 2
+    assert 'non-negative integer' in res.stderr and 'whole number' not in res.stderr, res.stderr
+
+
+def test_nesting_depth_zero_omits_legacy_flag_text(chain):
+    """BACK-2794 (B7): canonical --nesting-depth 0 refusal does not mention legacy structural flags."""
+    res = _cli(chain, 'chain.py', 'main', '--view', 'flow', '--nesting-depth', '0')
+    assert res.returncode == 2
+    assert 'nesting-depth must be a positive integer' in res.stderr
+    assert 'legacy structural flag' not in res.stderr

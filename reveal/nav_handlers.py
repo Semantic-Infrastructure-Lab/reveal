@@ -404,7 +404,7 @@ def _nav_sideeffects(ctx: _NavCtx) -> Optional[Dict[str, Any]]:
         note = skipped_files_note(effects.skipped) if transitive else None
         # The view's name and its mode, never the old flags' words (BACK-2796): every spelling answers one document.
         return _nav_json('effects', ctx.analyzer.path, ctx.element, from_line, to_line, findings,
-                         extra_meta={'mode': ctx.request.mode},
+                         extra_meta={'mode': ctx.request.mode, **({'depth': depth} if transitive else {})},
                          warnings=[n for n in (note, _traversal_note(effects.traversal_failures),
                                                ambiguous_hops_note(effects.ambiguous)) if n])
     elif transitive:

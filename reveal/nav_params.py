@@ -103,12 +103,10 @@ def flow_kinds(value: Any) -> Tuple[str, ...]:
 
 
 def nesting_depth(value: Any) -> int:
-    """``--nesting-depth``: structural depth, a positive integer. A legacy structural flag's ``--depth`` binds here, so
-    the refusal names both spellings."""
+    """``--nesting-depth``: structural depth, a positive integer (BACK-2794)."""
     depth = whole_number(value)
     if depth < 1:
-        raise ParamValueError(f'nesting-depth (--depth on a legacy structural flag) must be a positive integer, '
-                              f'got {value!r}')
+        raise ParamValueError(f'nesting-depth must be a positive integer, got {value!r}')
     return depth
 
 
