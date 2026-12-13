@@ -49,6 +49,7 @@ class StructureList(List[Dict[str, Any]]):
         self.traversal_failures: List[PathFailure] = []
         self.hidden = HiddenTally()
         self.walked = 0
+        self.scanned = 0
 
     def adopt_walk(self, other: 'StructureList') -> None:
         """Take *other*'s walk facts (failures, hidden entries, kept files), not its structures."""
@@ -56,6 +57,7 @@ class StructureList(List[Dict[str, Any]]):
         self.traversal_failures.extend(other.traversal_failures)
         self.hidden.update(other.hidden)
         self.walked += other.walked
+        self.scanned += other.scanned
 
     def hidden_warning(self) -> Optional[WarningEntry]:
         """The shared ``scope_hidden`` warning when the walk kept no code file but hid some."""
@@ -161,7 +163,8 @@ def function_values_dropped_warning(summary: Optional[Dict[str, Any]]) -> Option
 
 
 def try_add_file_structure(file_path: str, structures: StructureList, outline: bool = False,
-                           needle: Optional[str] = None, *, warn: bool = True) -> None:
+                           needle: Optional[str] = None, *, warn: bool = True,
+                           count_scanned: bool = True) -> None:
     """Keep usable structure and attribute required loss in ``structures.skipped``.
 
     Args:
@@ -169,7 +172,10 @@ def try_add_file_structure(file_path: str, structures: StructureList, outline: b
         structures: List to append structure to
         warn: Print the per-file stderr line for a failure. False for a scan the user
             did not ask for (the calls widening hint, BACK-2649); ``skipped`` still records it.
+        count_scanned: Increment ``structures.scanned`` for analyzed files (BACK-2894).
+            False when re-expanding an already-counted outline entry.
     """
+    from ...registry import get_analyzer
     structure, failure = analyze_file_outcome(file_path, outline, needle)
     if failure:
         if warn:
@@ -177,6 +183,10 @@ def try_add_file_structure(file_path: str, structures: StructureList, outline: b
         structures.skipped.append((file_path, failure))
     if structure:
         structures.append(structure)
+        if count_scanned:
+            structures.scanned += 1
+    elif count_scanned and failure is None and get_analyzer(file_path) is not None:
+        structures.scanned += 1
 
 
 

@@ -227,6 +227,22 @@ def test_full_source_read_loss_differs_from_filtered_empty_and_partial(tmp_path,
     assert AstAdapter.execution_facts(result).completeness is AnalysisCompleteness.INCOMPLETE
 
 
+def test_file_with_no_definitions_counts_as_scanned(tmp_path):
+    """BACK-2894: a valid code file with no functions/classes still counts in total_files / Files scanned."""
+    empty = tmp_path / 'constants.py'
+    empty.write_text('# only a comment and constant\nVALUE = 42\n', encoding='utf-8')
+    res_json = run(tmp_path, '', '--format', 'json')
+    assert res_json.returncode == 0, res_json.stderr
+    data = json.loads(res_json.stdout)
+    assert data['total_files'] == 1 and data['total_results'] == 0
+    res_text = run(tmp_path, '')
+    assert res_text.returncode == 0 and 'Files scanned: 1' in res_text.stdout
+    # Outline fast path (name=...) also counts the file as scanned.
+    res_outline = run(tmp_path, 'name=missing', '--format', 'json')
+    assert res_outline.returncode == 0
+    assert json.loads(res_outline.stdout)['total_files'] == 1
+
+
 @pytest.mark.parametrize('malformed', [
     {}, {'results': []}, {'total_files': 0, 'total_results': 0, 'displayed_results': 0, 'results': None},
     {'total_files': -1, 'total_results': 0, 'displayed_results': 0, 'results': []},

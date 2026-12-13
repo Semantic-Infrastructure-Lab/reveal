@@ -523,7 +523,7 @@ class AstAdapter(ResourceAdapter):
         for struct in outline:
             hit_in_text = struct.pop('name_in_text', False)
             if apply_filters([struct], query) or hit_in_text:
-                try_add_file_structure(struct['file'], structures)  # a failure is skipped, as in a full scan
+                try_add_file_structure(struct['file'], structures, count_scanned=False)  # a failure is skipped, as in a full scan
             else:
                 structures.append(struct)
         return structures
@@ -573,7 +573,7 @@ class AstAdapter(ResourceAdapter):
                 'path': self.path,
                 'query': canonical_query_dict(self.query),
                 'show_mode': self.show_mode,
-                'total_files': len(structures),
+                'total_files': structures.scanned,
                 'total_results': len(filtered),
                 'displayed_results': len(controlled),
                 'results': controlled
@@ -581,7 +581,7 @@ class AstAdapter(ResourceAdapter):
         )
         result['meta'] = self.create_meta(
             parse_mode='tree_sitter_full',
-            confidence=1.0 if structures else 0.0,
+            confidence=1.0 if structures.scanned else 0.0,
             warnings=_query_warnings(structures, filtered, controlled, control, self.query),
             errors=[]
         )
