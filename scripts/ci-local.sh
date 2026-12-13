@@ -379,21 +379,16 @@ step "CLI basics"
 "$VENV/bin/reveal" --version >>"$LOG" 2>&1 && "$VENV/bin/reveal" --list-supported >>"$LOG" 2>&1 || fail "CLI basics"
 
 if [[ $PRIMARY -eq 1 ]]; then
+    # Independent read-only ratchets run in parallel with reveal://, mypy, doc-hygiene and pytest (BACK-2906).
     # Counts of re-implemented shared infrastructure; each may only fall (BACK-1512).
-    step "Shared-seam ratchet"
-    "$PY" scripts/check_boundaries.py 2>&1 | tee -a "$LOG" | tail -20
-    [[ ${PIPESTATUS[0]} -eq 0 ]] || fail "shared-seam ratchet (see scripts/check_boundaries.py)"
+    bg_step "Shared-seam ratchet" "$PY" scripts/check_boundaries.py
 
     # Each function over the C901 threshold is frozen at its score; scores may only fall.
-    step "Complexity ratchet"
-    "$PY" scripts/check_complexity.py 2>&1 | tee -a "$LOG" | tail -20
-    [[ ${PIPESTATUS[0]} -eq 0 ]] || fail "complexity ratchet (see scripts/check_complexity.py)"
+    bg_step "Complexity ratchet" "$PY" scripts/check_complexity.py
 
     # README, ROADMAP, the first section of AGENT_HELP, help://quick and help://examples name a retired
     # spelling only in a "replaced by" sentence (BACK-2196).
-    step "Retired-names ratchet"
-    "$PY" scripts/check_retired_names.py 2>&1 | tee -a "$LOG" | tail -20
-    [[ ${PIPESTATUS[0]} -eq 0 ]] || fail "retired-names ratchet (see scripts/check_retired_names.py)"
+    bg_step "Retired-names ratchet" "$PY" scripts/check_retired_names.py
 
     # Five fresh serial runs of each pinned command, independent of RUN_TESTS.
     step "Cold serial parser-count ratchet"
@@ -448,12 +443,15 @@ if [[ $PRIMARY -eq 1 ]]; then
     "$VENV/bin/actionlint" .github/workflows/*.yml >>"$LOG" 2>&1 \
         || { tail -12 "$LOG"; fail "workflow lint (actionlint)"; }
 
-    step "B006 ratchet"
-    BASELINE=$(cat .github/b006_baseline.txt)
-    COUNT=$( ("$VENV/bin/reveal" check reveal --select=B006 --format=json 2>/dev/null || true) \
-        | "$PY" -c "import json,sys; print(json.load(sys.stdin)['summary']['total_issues'])")
-    echo "B006 issues: $COUNT (baseline: $BASELINE)" | tee -a "$LOG"
-    [[ "$COUNT" -le "$BASELINE" ]] || fail "B006 count increased ($BASELINE -> $COUNT)"
+    _b006_ratchet() {
+        local baseline count
+        baseline=$(cat .github/b006_baseline.txt)
+        count=$( ("$VENV/bin/reveal" check reveal --select=B006 --format=json 2>/dev/null || true) \
+            | "$PY" -c "import json,sys; print(json.load(sys.stdin)['summary']['total_issues'])")
+        echo "B006 issues: $count (baseline: $baseline)"
+        [[ "$count" -le "$baseline" ]] || { echo "B006 count increased ($baseline -> $count)" >&2; return 1; }
+    }
+    bg_step "B006 ratchet" _b006_ratchet
 fi
 
 # The suite runs last: the quick lints and ratchets above fail in seconds, the suite takes minutes.

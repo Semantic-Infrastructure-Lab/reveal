@@ -298,6 +298,51 @@ def generated_rows():
     return generated_retirements()
 
 
+@functools.lru_cache(maxsize=None)
+def _prefilter_tokens(key):
+    """Required literal substring(s) for *key*: at least one must appear in ``line`` before running
+    ``_patterns(key)`` (BACK-2906). Empty tuple means no prefilter (always run the regexes)."""
+    kind, _, rest = key.partition(':')
+    if kind == 'subcommand':
+        return (rest,)
+    if kind == 'scheme':
+        return (f'{rest}://',)
+    if kind == 'param':
+        _, _, param = rest.partition('.')
+        return (param,)
+    if kind == 'value':
+        _, _, pair = rest.partition('.')
+        param, _, _ = pair.partition('=')
+        return (param,)
+    if kind == 'flag' and not rest.startswith('--'):
+        _, _, flag = rest.partition('.')
+        return (flag,)
+    if kind == 'flag':
+        if key == 'flag:--check':
+            return ('--check', '--lint')
+        if key == 'flag:--format=typed':
+            return ('--format',)
+        return (rest,)
+    if kind == 'mcp':
+        return (f'{rest}(',)
+    if kind == 'python':
+        function, _, _ = rest.partition('.')
+        return (f'{function}(',)
+    if kind == 'target':
+        if key == 'target:health.code':
+            return ('health',)
+        if key == 'target:nav.outline':
+            return ('--outline',)
+        if rest.endswith('.all'):
+            return ('--all',)
+        if key == 'target:help.search-term':
+            return ('help://search/',)
+        if rest.endswith('.element'):
+            return (f"{rest[:-len('.element')]}://",)
+    return ()
+
+
+@functools.lru_cache(maxsize=1)
 def teaching_table():
     """Every retired spelling a teaching surface must not name: the RETIREMENTS rows and the generated family."""
     return {**RETIREMENTS, **generated_rows()}
@@ -306,12 +351,19 @@ def teaching_table():
 def scan(text, table=None):
     """Every (line number, key, line) where *text* teaches a retired spelling."""
     table = teaching_table() if table is None else table
+    compiled = [(key, _prefilter_tokens(key), _patterns(key)) for key in table]
     hits = []
     for number, unit, line in _units(text):
+        # Every pattern in _build_patterns requires at least one of these markers on the line.
+        if ('reveal' not in line and '://' not in line and '--' not in line
+                and '`' not in line and '(' not in line):
+            continue
         if REPLACED_BY_CONTEXT.search(unit):
             continue
-        for key in table:
-            if any(_matches(p, line) for p in _patterns(key)):
+        for key, tokens, patterns in compiled:
+            if tokens and not any(tok in line for tok in tokens):
+                continue
+            if any(_matches(p, line) for p in patterns):
                 hits.append((number, key, line.strip()[:140]))
     return hits
 

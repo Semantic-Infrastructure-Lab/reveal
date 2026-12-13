@@ -569,12 +569,14 @@ class TestI002Preload:
 
     def test_preload_runs_when_select_includes_i_category(self, tmp_path):
         """_i002_preload builds the graph when --select includes the I category."""
+        (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
         (tmp_path / "a.py").write_text("import os\n")
         result = _i002_preload(tmp_path, select=["I"], ignore=None)
         assert isinstance(result, dict)
 
     def test_preload_runs_when_ignore_is_none(self, tmp_path):
         """_i002_preload attempts graph build when ignore=None."""
+        (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
         (tmp_path / "a.py").write_text("import os\n")
         result = _i002_preload(tmp_path, select=None, ignore=None)
         # Should return a dict (may be empty if no cycles, but a dict either way)
@@ -582,6 +584,7 @@ class TestI002Preload:
 
     def test_preload_runs_when_ignore_excludes_i002(self, tmp_path):
         """_i002_preload attempts graph build when I002 is not in ignore list."""
+        (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
         (tmp_path / "a.py").write_text("import os\n")
         result = _i002_preload(tmp_path, select=None, ignore=["V001"])
         assert isinstance(result, dict)
