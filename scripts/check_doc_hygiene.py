@@ -85,18 +85,15 @@ def _anchor_exists(md_path, anchor):
 
 
 def check_broken_links(md_file):
-    """Use reveal to extract links and find broken ones."""
+    """Use reveal's in-process MarkdownAnalyzer to extract links and find broken ones (BACK-2906)."""
+    if str(PROJECT_ROOT) not in sys.path:
+        sys.path.insert(0, str(PROJECT_ROOT))
+    from reveal.analyzers.markdown import MarkdownAnalyzer
+
     broken = []
     try:
-        result = subprocess.run(
-            ['reveal', str(md_file), '--links', '--format', 'json'],
-            capture_output=True, text=True, timeout=10,
-        )
-        if result.returncode != 0:
-            return broken
-
-        data = json.loads(result.stdout)
-        for link in data.get('structure', {}).get('links', []):
+        data = MarkdownAnalyzer(str(md_file)).get_structure(extract_links=True)
+        for link in data.get('links', []):
             if link.get('broken'):
                 url = link.get('url', '')
                 # Cross-file anchor: reveal may flag these as broken if it
@@ -113,7 +110,7 @@ def check_broken_links(md_file):
                     'text': link.get('text', ''),
                     'url': url,
                 })
-    except (subprocess.TimeoutExpired, json.JSONDecodeError, KeyError):
+    except (OSError, KeyError, ValueError):
         pass
     return broken
 

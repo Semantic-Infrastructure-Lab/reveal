@@ -919,6 +919,8 @@ def _named_fixture_commands(docs=None):
     params = []
     for query, (source, tokens, failing) in seen.items():
         reason = ('the doc shows it failing' if failing else
+                  'run as written by the self-validation gate step'
+                  if ' '.join(tokens[1:]) in SCHEMA_GATE_STEPS else
                   'qualified in dedicated navigation fixture (BACK-2444)'
                   if (source, query) in DOC_SOURCE_COHORT else
                   _source_cohort_reason(source, tokens) or _named_fixture_skip(tokens, fixture_names))
