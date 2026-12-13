@@ -100,7 +100,7 @@ right-sized semantic context are the product.
    through `imports`; finish per-language parity before the old names stop working (BACK-2079, BACK-2063);
    the public-path recall gate and the oracle-free graph invariants run in CI and stay green
    in every language.
-3. **One quality family.** `metrics` absorbs the retiring `hotspots` noun (BACK-2149). Compact overview
+3. **One quality family.** `metrics` has absorbed the retired `hotspots` noun. Compact overview
    already uses one import analysis; the old dashboard assessment passes were removed.
 4. **The rest of the result contract.** Typed outcomes at the remaining adapter and analyzer
    boundaries (BACK-1857), one rendering layer (BACK-916), one scan-budget policy
