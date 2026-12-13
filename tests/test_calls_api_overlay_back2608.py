@@ -62,7 +62,6 @@ def test_false_zero_and_none_are_effective(project):
     assert ask(project, 'rank=callers&top=1', top=0) == ask(project, 'rank=callers&top=0')
     assert ask(project, 'callees=top&detail=true', detail=False) == ask(project, 'callees=top')
     assert ask(project, 'callees=top&detail=true', detail=None) == ask(project, 'callees=top')
-    assert ask(project, 'uncalled=true', uncalled=False, callers='sink') == ask(project, 'callers=sink')
     assert ask(project, 'callers=sink', callers=None, callees='top') == ask(project, 'callees=top')
 
 

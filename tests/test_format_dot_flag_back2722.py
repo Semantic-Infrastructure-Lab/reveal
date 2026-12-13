@@ -56,7 +56,6 @@ CALLS_GRAPHS = [
 ]
 CALLS_REFUSALS = [
     ('callees=top', ('--callees', 'top'), 'callees at depth 1 has none'),
-    ('uncalled', ('--uncalled',), 'uncalled has none'),
     ('rank=callers', ('--sort=-callers',), "control 'format' is not read by this answer"),
 ]
 

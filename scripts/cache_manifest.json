@@ -72,9 +72,6 @@
   "reveal/adapters/calls/index.py::_INDEX_CACHE": {
    "owner": "validated"
   },
-  "reveal/adapters/calls/index.py::_REFERENCE_CACHE": {
-   "owner": "validated"
-  },
   "reveal/adapters/factory.py::_legacy_init_warned": {
    "owner": "process-exempt",
    "reason": "warn-once flag: adapter class names already warned about"

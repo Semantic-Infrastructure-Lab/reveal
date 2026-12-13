@@ -39,17 +39,6 @@ def _row(request, lang: str, key: str):
     return row
 
 
-def test_uncalled_excludes_implicit_entry_points(lang, request):
-    expected = _row(request, lang, 'uncalled')
-    result = _json(f"calls://{FIXTURES_DIR / lang}?uncalled")
-    assert sorted(e['name'] for e in result['entries']) == sorted(expected)
-
-
-def test_uncalled_counts_test_entry_points(lang, request):
-    result = _json(f"calls://{FIXTURES_DIR / lang}?uncalled")
-    assert result['test_entrypoints_excluded'] == EXPECTED[lang]['test_entrypoints_excluded']
-
-
 def test_stdlib_import_classification(lang, request):
     expected = _row(request, lang, 'imports')
     result = _json(f"imports://{FIXTURES_DIR / lang}?scope=path")
@@ -67,10 +56,3 @@ def test_stdlib_import_classification(lang, request):
 
     walk(result)
     assert {m: got.get(m) for m in expected} == expected
-
-
-def test_has_test_hint(lang, request):
-    expected = _row(request, lang, 'has_test_hint')
-    result = _json(f"hotspots://{FIXTURES_DIR / lang}?min_complexity=1&functions_only=true&top=50")
-    got = {f['name']: f['has_test_hint'] for f in result['function_hotspots']}
-    assert {n: got.get(n) for n in expected} == expected

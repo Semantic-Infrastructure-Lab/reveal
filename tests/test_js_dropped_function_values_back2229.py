@@ -37,7 +37,7 @@ export const plain = (q) => helper(q);
 '''
 PYTHON = 'def helper():\n    return 1\n\ndef run():\n    return helper()\n'
 DROPPED = {'imported', 'timer', 'store'}
-MODES = ['callers=helper', 'callees=helper', 'rank=callers&top=3', 'uncalled=true', 'target=helper']
+MODES = ['callers=helper', 'callees=helper', 'rank=callers&top=3', 'target=helper']
 
 
 @pytest.fixture

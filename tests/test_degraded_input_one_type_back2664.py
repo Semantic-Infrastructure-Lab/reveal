@@ -42,7 +42,7 @@ def _of_type(answer, kind):
 
 
 @pytest.mark.parametrize('query', ['ast://{}', 'metrics://{}', 'imports://{}', 'calls://{}?rank=callers',
-                                   'calls://{}?modules', 'overview://{}', 'deps://{}', 'hotspots://{}',
+                                   'calls://{}?modules', 'overview://{}', 'deps://{}',
                                    'pack://{}?architecture=true'])
 def test_every_noun_names_the_recovered_file_once_under_one_type_and_exits_3(project, query):
     code, answer = _json(query.format(project.as_posix()))
@@ -55,7 +55,7 @@ def test_every_noun_names_the_recovered_file_once_under_one_type_and_exits_3(pro
 def test_clean_tree_has_no_recovered_warning(project):
     """Control: the same nouns are clean once the file parses."""
     (project / 'bad.c').write_text('int broken(int x) { return x + 1; }\n', encoding='utf-8')
-    for query in ('metrics://{}', 'imports://{}', 'calls://{}?modules', 'hotspots://{}'):
+    for query in ('metrics://{}', 'imports://{}', 'calls://{}?modules'):
         code, answer = _json(query.format(project.as_posix()))
         assert code == 0 and not _of_type(answer, 'parse_recovered'), (query, answer['meta'])
 

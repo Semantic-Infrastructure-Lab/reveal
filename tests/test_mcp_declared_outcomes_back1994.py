@@ -133,7 +133,7 @@ def test_partial_analysis_remains_usable_and_explicit(tmp_path, provenance):
 
 def test_all_declared_consumers_keep_analysis_origin_across_repeated_calls(tmp_path):
     classes = ('architecture.ArchitectureAdapter', 'contracts.ContractsAdapter',
-               'deps.DepsAdapter', 'hotspots.HotspotsAdapter',
+               'deps.DepsAdapter',
                'overview.OverviewAdapter', 'surface.SurfaceAdapter')
     code = """
 from pathlib import Path

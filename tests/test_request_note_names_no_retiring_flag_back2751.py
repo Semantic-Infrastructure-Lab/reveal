@@ -41,14 +41,11 @@ def test_a_standalone_word_is_recommended_in_its_replacement_flag(tree, query, s
 @pytest.mark.parametrize('query, scheme', [
     ('top=0', 'overview'),            # top=0 shows no graph rows; no limit value spells that
     ('root=f&depth=2', 'calls'),      # --callees answers the same walk in another result type (conformance rule 24)
-    ('uncalled=true', 'calls'),       # the language's own dead-code tool
     ('modules=true', 'calls'),        # another noun
     ('external=true', 'calls'),
     ('top=5', 'surface'),             # text entries only; limit also caps the JSON
     ('hotspots=true', 'metrics'),      # --view hotspots lists the files with findings, the legacy word every file
     ('hotspots=true&top=2', 'metrics'),
-    ('files_only=true', 'hotspots'),
-    ('functions_only=true', 'hotspots'),
 ])
 def test_a_word_with_no_canonical_form_says_no_request_note_but_its_own_row(tree, query, scheme):
     result = run(f'{scheme}://{tree.as_posix()}?{query}')

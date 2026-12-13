@@ -533,38 +533,6 @@ adapters:
       review: honored
       via:
       - declared-binding
-  hotspots:
-    all:
-      via:
-      - declared
-    code_only:
-      reason: 'metrics'' own switch (BACK-2621): no other adapter has a data/config
-        file filter; the flag ledger reports it unused here'
-      review: not-applicable
-      via: []
-    hotspots:
-      reason: 'metrics'' own switch (BACK-2621): no other adapter ranks file hotspots;
-        the flag ledger reports it unused here'
-      review: not-applicable
-      via: []
-    respect_gitignore:
-      via:
-      - declared
-    since:
-      reason: function-level complexity/length hotspots; no git-churn integration
-        in this adapter (unlike stats://, which does have one) -- no per-item date
-        exists
-      review: not-applicable
-      via: []
-    until:
-      reason: function-level complexity/length hotspots; no git-churn integration
-        in this adapter (unlike stats://, which does have one) -- no per-item date
-        exists
-      review: not-applicable
-      via: []
-    verbose:
-      via:
-      - declared-binding
   imports:
     all:
       reason: ?rank= is unclamped by default (imports.py:207-210); the one real cap

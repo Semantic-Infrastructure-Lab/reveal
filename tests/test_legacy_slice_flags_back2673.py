@@ -25,8 +25,6 @@ SLICING = [
     ('claude', 'claude://session/my-session/workflow', ['claude', 'session/my-session/workflow'], 'workflow', ALL),
     ('git', 'git://proj', ['git', 'proj'], 'commits.recent', ALL),
     ('git', 'git://proj/mod_a.py?view=history', ['git', 'proj/mod_a.py', '--view', 'history'], 'commits', ALL),
-    ('hotspots', 'hotspots://proj?min_complexity=1', ['hotspots', 'proj', '--min-complexity', '1'],
-     'function_hotspots', ALL),
     ('imports', 'imports://proj?sort=-fan-in', ['imports', 'proj', '--sort=-fan-in'], 'entries', ALL),
     ('imports', 'imports://proj?entrypoints', ['imports', 'proj', '--entrypoints'], 'entries', ALL),
     ('json', 'json://proj/rows.json', ['json', 'proj/rows.json'], 'value', ALL),
@@ -130,12 +128,12 @@ def test_no_transport_gains_a_spelling(rich):  # noqa: F811  (negative controls)
     from reveal import query
     from reveal.errors import UnsupportedOverrideError
     from reveal.mcp_server import reveal_query
-    # (AST's open field set folds a bare head=1 into where, as any element key: hotspots has no field filter)
-    run = C._run('hotspots://proj?head=1')
+    # (AST's open field set folds a bare head=1 into where, as any element key: testability has no field filter)
+    run = C._run('testability://proj?head=1')
     assert run.rc == 2 and "unsupported control 'head'" in run.err
     with pytest.raises(UnsupportedOverrideError, match="unsupported control 'head'"):
         query('ast://proj', head=1)
-    assert "unsupported control 'head'" in reveal_query('hotspots://proj?head=1')
+    assert "unsupported control 'head'" in reveal_query('testability://proj?head=1')
 
 
 def test_a_noun_that_never_sliced_still_refuses_the_flags(rich):  # noqa: F811  (negative control)

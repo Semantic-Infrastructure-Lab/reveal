@@ -291,7 +291,7 @@ def _python_reason(source):
 
 
 @pytest.mark.cli
-@pytest.mark.parametrize('noun', ['metrics', 'hotspots'])
+@pytest.mark.parametrize('noun', ['metrics'])
 def test_a_broken_python_file_carries_pythons_parse_message_and_line(tmp_path, noun):
     root = tmp_path / 'proj'
     root.mkdir()

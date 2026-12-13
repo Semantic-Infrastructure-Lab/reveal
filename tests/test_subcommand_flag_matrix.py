@@ -9,7 +9,7 @@ inherited automatically the way `--format`/`--copy` are via `_build_global_optio
 This surfaced a distinct bug shape from the URI dimension: a subcommand parser *inheriting*
 --verbose from the shared parent, with nothing in that subcommand's own code ever reading
 `args.verbose` -- accepted, parsed, and silently thrown away. Found and fixed for
-architecture/deps/hotspots/testability this session (BACK-1362); this test locks the
+architecture/deps/testability this session (BACK-1362); this test locks the
 finding in so a future subcommand can't regress the same way unnoticed.
 
 Cell classification, per (subcommand, flag):
@@ -75,7 +75,6 @@ PROBES = {
     ('claude', 'until'): (['sessions', '--base-path', '{claude}'], '1900-01-01'),
     ('architecture', 'verbose'): (['{pkg}'], True),
     ('deps', 'verbose'): (['{pkg}'], True),
-    ('hotspots', 'verbose'): (['{pkg}'], True),
     ('imports', 'verbose'): (['{pkg}', '--importers'], True),
     ('testability', 'verbose'): (['{pkg}', '--test-paths', '{tests}'], True),
     ('check', 'respect_gitignore'): (['{tree}'], False),
@@ -85,14 +84,13 @@ PROBES = {
     ('markdown', 'respect_gitignore'): (['{tree}'], False),
     ('contracts', 'respect_gitignore'): (['{tree}'], False),
     ('deps', 'respect_gitignore'): (['{tree}'], False),
-    ('hotspots', 'respect_gitignore'): (['{tree}'], False),
     ('imports', 'respect_gitignore'): (['{tree}'], False),
     ('metrics', 'respect_gitignore'): (['{tree}'], False),
     ('pack', 'respect_gitignore'): (['{tree}'], False),
     ('surface', 'respect_gitignore'): (['{tree}'], False),
     ('testability', 'respect_gitignore'): (['{tree}'], False),
     ('trace', 'respect_gitignore'): (['{tree}', '--from', 'a'], False),
-    ('calls', 'respect_gitignore'): (['{tree}', '--uncalled'], False),
+    ('calls', 'respect_gitignore'): (['{tree}', '--sort=-callers'], False),
     ('overview', 'respect_gitignore'): (['{tree}'], False),
     ('overview', 'all'): (['{pkg}'], True),
 }

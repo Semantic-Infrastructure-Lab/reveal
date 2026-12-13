@@ -386,12 +386,6 @@ class TestPreservation:
             assert f'{old}:// is deprecated' not in result.stderr
             assert any(f'{old}:// is deprecated' in m for m in notes(answer)), notes(answer)
             assert_equal_answer(answer, query(uri(project, expected_controls)))
-        result, answer = cli_json('hotspots', str(project))
-        assert result.returncode == 0
-        assert any('reveal hotspots' in m and 'reveal metrics' in m for m in notes(answer)), notes(answer)
-        result, answer = cli_json(f'hotspots://{project.as_posix()}?files_only')
-        assert result.returncode == 0
-        assert any('files_only' in m for m in notes(answer)), notes(answer)
 
     def test_required_output_failure_beats_success_and_recovers(self, project):
         good, full = cli_json('metrics', str(project), '--sort', 'file', '--limit', '1')

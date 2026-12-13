@@ -114,12 +114,11 @@ def test_outside_a_host_request_every_query_walks(tmp_path, walks, monkeypatch):
 
 
 def test_other_modes_keep_their_own_census(tmp_path, walks):
-    """Negative control: callers and uncalled hold no stored source; each still counts languages."""
+    """Negative control: callers hold no stored source; each still counts languages."""
     root = make_tree(tmp_path / 'modes')
     query(root, 'callers=leaf')
     query(root, 'callers=leaf')
-    query(root, 'uncalled')
-    assert walks == ['modes'] * 3, walks
+    assert walks == ['modes'] * 2, walks
 
 
 def test_a_different_root_is_a_different_census(tmp_path, walks):

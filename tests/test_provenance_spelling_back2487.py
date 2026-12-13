@@ -43,18 +43,3 @@ def test_ast_provenance_is_spelling_independent(nested_target, spelling):
     data = _json(_run_reveal_in(cwd, f'ast://{target}?type=function', '--format', 'json'))
     got = {r['name']: r['provenance'] for r in data['results']}
     assert got == _EXPECTED
-
-
-@pytest.mark.parametrize('spelling', ['relative', 'absolute'])
-def test_hotspots_functions_share_file_paths_and_provenance(nested_target, spelling):
-    cwd, root = nested_target
-    target = 'tests/proj' if spelling == 'relative' else str(root)
-    data = _json(_run_reveal_in(cwd, 'hotspots', target, '--format', 'json'))
-    functions = {f['name']: (f['file'], f['provenance']) for f in data['function_hotspots']}
-    assert functions == {
-        'mainline': ('app/core.py', None),
-        'vendored': ('vendor/lib.py', 'vendor'),
-        'test_thing': ('tests/test_lib.py', 'test'),
-    }
-    # One path convention per answer: function entries match file entries.
-    assert {f for f, _ in functions.values()} == {e['file'] for e in data['file_hotspots']}

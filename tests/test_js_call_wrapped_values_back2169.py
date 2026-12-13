@@ -56,8 +56,3 @@ def test_callers_name_the_real_function_and_not_the_value_it_assigns(project):
     callers = {c['caller'] for level in run(f'calls://{project}?callers=helper')['levels'] for c in level['callers']}
     assert 'outer' in callers
     assert not PHANTOMS & callers
-
-
-def test_uncalled_does_not_report_a_member_call_result(project):
-    names = {e['name'] for e in run(f'calls://{project}?uncalled=true')['entries']}
-    assert not PHANTOMS & names

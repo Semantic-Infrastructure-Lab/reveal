@@ -40,7 +40,7 @@ ROWS = [
     ('calls epilog', lambda: _noun_help('calls'),
      ('--uncalled or --modules', 'calls://<path>?callers=NAME and the rest are the same request', '(?target=, ?root=)'),
      ('One mode per request: --callers, --callees or --sort. Two modes exit 2.',
-      '(legacy --target, --root, --uncalled and --modules still answer, with a note naming the replacement)')),
+      '(legacy --target, --root and --modules still answer, with a note naming the replacement)')),
     ('calls syntax (help://calls)', _calls_syntax,
      ('calls://<path>?callers=', 'calls://<path>?callees=', '| --uncalled | --modules'),
      ('reveal calls <path> --callers NAME [--depth N] [--format dot]',

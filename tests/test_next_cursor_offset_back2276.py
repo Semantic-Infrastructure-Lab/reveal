@@ -96,7 +96,7 @@ def test_no_offset_cursor_is_the_returned_count(py_tree):
 
 def test_adapter_without_offset_keeps_the_returned_count(py_tree):
     """A supported Calls request still reports the unshifted returned count."""
-    proc = _run_reveal_direct(f'calls://{py_tree.as_posix()}?uncalled',
+    proc = _run_reveal_direct(f'calls://{py_tree.as_posix()}?sort=-callers',
                               '--max-items=1', '--format=json')
     assert proc.returncode == 0, proc.stderr
     payload = json.loads(proc.stdout)

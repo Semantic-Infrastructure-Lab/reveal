@@ -98,7 +98,6 @@ def test_grep_declarations_are_the_measured_ones():
     (f'ast://{DISPLAY}', '--format', 'typed'),
     ('help://quick', '--format', 'grep'),
     ('surface', DISPLAY, '--format', 'grep'),
-    ('hotspots', DISPLAY, '--format', 'typed'),
     ('review', DISPLAY, '--format', 'grep'),
     ('health', DISPLAY, '--format', 'typed'),
 ], ids=lambda a: ' '.join(str(x).replace(str(PKG), 'reveal') for x in a))

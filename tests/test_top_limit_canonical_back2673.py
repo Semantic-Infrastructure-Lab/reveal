@@ -11,8 +11,7 @@ from reveal.cli.invocation import RETIREMENTS
 from legacy_modifier_fixture import rich, workspace  # noqa: F401  (fixtures)
 
 # noun -> (subcommand flags, URI query) selecting an answer with several rows in each list
-CASES = {'hotspots': (['--min-complexity', '1'], 'min_complexity=1', ('file_hotspots', 'function_hotspots')),
-         'testability': (['--min-patches', '1', '--min-categories', '1', '--include-unresolved'],
+CASES = {'testability': (['--min-patches', '1', '--min-categories', '1', '--include-unresolved'],
                          'min_patches=1&min_categories=1&include_unresolved=true', ('patch_hotspots', 'boundary_hotspots'))}
 NOUNS = sorted(CASES)
 

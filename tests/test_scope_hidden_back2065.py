@@ -1,7 +1,7 @@
 """BACK-2065: analysis engines said a clean zero when .gitignore hid the whole tree.
 
 ``imports://`` printed 'Total Files: 0', ``depends://`` 'No internal imports found',
-``calls://?target=`` 'No callers found', ``calls://?uncalled`` 'Total defined: 0' and
+``calls://?target=`` 'No callers found', and
 ``surface://`` 'No external surfaces detected' for a directory under an ignored path,
 while the path forms (tree, ``--grep``) already said '... N entries hidden by .gitignore
 (use --respect-gitignore off to show)' (BACK-1224, BACK-1546). The walker's ``on_hidden`` tally
@@ -54,7 +54,6 @@ def _uris(target: Path):
         'imports': f'imports://{t}',
         'depends': f'depends://{t}',
         'calls_target': f'calls://{t}?target=helper',
-        'calls_uncalled': f'calls://{t}?uncalled',
         'surface': f'surface://{t}',
     }
 
@@ -65,7 +64,7 @@ def _scope_hidden(data):
 
 # depends:// walks from the project root it finds (gen/, by its pyproject.toml): pkg/ and
 # pyproject.toml are the entries hidden there. The others walk gen/pkg: a.py and b.py.
-EXPECTED_HIDDEN = {'imports': 2, 'depends': 2, 'calls_target': 2, 'calls_uncalled': 2, 'surface': 2}
+EXPECTED_HIDDEN = {'imports': 2, 'depends': 2, 'calls_target': 2, 'surface': 2}
 
 
 @pytest.mark.parametrize('engine', sorted(EXPECTED_HIDDEN))
@@ -91,7 +90,6 @@ def test_no_gitignore_answers_and_drops_the_warning(repo):
     expected = {
         'imports': '2 with imports',
         'calls_target': 'Total:      1',
-        'calls_uncalled': 'Total defined:        2',
         'surface': 'import requests',
     }
     for engine, needle in expected.items():

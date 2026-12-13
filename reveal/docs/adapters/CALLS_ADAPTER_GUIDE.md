@@ -164,8 +164,7 @@ Limitations). `--view effects --transitive` follows a
 render-only reference as a hop (rendering a child runs it) and labels it `(JSX render)`; the `chain` of
 the JSON findings ends in `<Child/>`. Dynamic render scheduling, Angular/HTML strings and Vue/Svelte
 navigation remain outside this relationship model. Known limit: a scope is identified by its name and line, so two same-named functions
-on one line (minified or generated code) are one scope and share each other's JSX references. The existing conservative
-`uncalled` suppression remains separate from caller attribution.
+on one line (minified or generated code) are one scope and share each other's JSX references.
 
 The `calls://` adapter builds a **project-level callers index** from all code files under the given path:
 
@@ -197,26 +196,23 @@ callee → [(file, caller_func, caller_def_line, call_lines), ...]
 | `root` | string | — | Retired: use `callees=NAME&depth=N`, the same walk (`?root` defaults to depth 2). A replaced-by note is printed. Root function name (or `FILE:NAME`) for a level-by-level callee walk. Every matching definition is a starting point and each definition is expanded once, at the shallowest level it is reached. Every call site of an expanded definition is an edge (`call_expr`), including one to a definition already reached, which has `expanded: false`. A callee name that several definitions share, with none in the caller's file or imports, is listed as `ambiguous` with its candidates and not expanded. Totals count edges: `total_edges` = `total_resolved` (ambiguous included, also counted in `total_ambiguous`) + `total_unresolved` |
 | `modules` | boolean | `false` | Retired: a module-level graph, one edge per import that resolves under the path (`imports://<path>?importers&scope=path`, no call count; see [Retired spellings](#retired-spellings)) |
 | `external` | boolean | `false` | Retired, with `modules`: importers from the whole project root (`scope=root`) |
-| `test-framework` | boolean | `false` | Include test-framework entrypoints as callers in `?sort=-callers`, and as dead-code candidates in `?uncalled` |
-| `tests` | `include` or `exclude` | `include` | Test/support files, selected by the shared project test/support policy (conventional names plus `test_layout.additional_paths`): `include` them (default) or `exclude` them from `--callers`, `--callees`, and `--uncalled` answers |
+| `test-framework` | boolean | `false` | Include test-framework entrypoints as callers in `?sort=-callers` |
+| `tests` | `include` or `exclude` | `include` | Test/support files, selected by the shared project test/support policy (conventional names plus `test_layout.additional_paths`): `include` them (default) or `exclude` them from `--callers` and `--callees` answers |
 | `exclude` | pattern, repeatable | — | The the walk's scope, the same as `--exclude PATTERN`: matching files and directories are not scanned, combined with `REVEAL_IGNORE` and config `ignore`; a file target needs no pruning and answers as without it; an empty pattern exits 2. |
 
-> Exactly one of `callers`, `callees`, `sort`, `uncalled` or `modules` per request (the retired
+> Exactly one of `callers`, `callees`, `sort` or `modules` per request (the retired
 > `root` counts as a selector too; the retired `target` is `callers` under its older name). The `path:name` shorthand is the
 > callers mode, so with any other mode it exits 2. Two modes exit 2 and name both;
 > before calls was a declared noun they resolved silently by a hidden precedence. No mode exits 2.
 > Values are typed, never coerced: `callers=123` is the name `123`; a malformed value (`depth=abc`,
-> `top=-1`, `rank=often`, `type=klass`, `builtins=maybe`) exits 2 naming the parameter. Boolean
+> `top=-1`, `rank=often`, `builtins=maybe`) exits 2 naming the parameter. Boolean
 > keys take `true/false/yes/no/1/0` or bare presence.
 
-Canonical `sort=-callers`, `limit=N` and `kind=KIND` share their declared
-CLI/URI/API binding. Legacy `rank=callers`, `top=N` and `type=KIND` keep working
+Canonical `sort=-callers` and `limit=N` share their declared
+CLI/URI/API binding. Legacy `rank=callers` and `top=N` keep working
 with one replaced-by note until the cut. Equal cap aliases coalesce; conflicting
 values exit 2. `target` is `callers` spelled the old way: the same name twice is one value, two names exit 2.
 
-`kind=function` retains the module-function selection for `uncalled`.
-`kind=method` retains the current unfiltered function-and-method population;
-it does not promise method-only results. No population changed.
 `detail=normal|full`; the older valueless `--detail` (`?detail`) and `true`/`false` are deprecated and work until 1.0 with a note naming `--detail full` (`--detail normal`).
 `--max-items` remains a separate output budget: zero means an empty page,
 whereas `limit=0` is uncapped. `where`, `match`, `offset`, `since` and `until`
@@ -240,7 +236,7 @@ keywords.
 
 ### Subcommand and exit codes
 
-`reveal calls <path>` takes the same parameters as flags (`--callers NAME`, `--callees NAME`, `--depth N`, `--detail full`, `--sort=-callers`, `--limit N`, `--uncalled`, `--type KIND`, `--modules`,
+`reveal calls <path>` takes the same parameters as flags (`--callers NAME`, `--callees NAME`, `--depth N`, `--detail full`, `--sort=-callers`, `--limit N`, `--modules`,
 `--external`, `--builtins`, `--test-framework`, `--tests {include,exclude}`, and the retired `--target`/`--root`, which print the
 same note as `?target=`/`?root=`); both spellings give equal JSON through one execution path. `?format=dot` is `--format dot`. Details: [SUBCOMMANDS_GUIDE](../guides/SUBCOMMANDS_GUIDE.md#reveal-calls--cross-file-call-graph).
 
@@ -512,11 +508,6 @@ error (`could not be taken (PermissionError: ...)`), not an empty scope.
 W-CALLS-13 says the import analysis behind call resolution stopped at its file cap (20,000 source files): the
 callers, `--sort=-callers` and callee walks that read it match calls from the files past the cap by bare name
 only. It is not a loss of evidence and does not withhold the confidence; a project under the cap never sees it.
-`?uncalled` (retired) withholds it in every language, because the figure is call-extraction recall and
-says nothing about dead code; over a JavaScript, TypeScript, TSX, Java or PHP scan W-CALLS-11 also names the
-language and states the figures of the languages in scope: a source review of 20 claims per corpus found 0 of 20
-(three.js), 12 of 20 (VS Code), 1 of 20 (Excalidraw), 1 of 20 (Elasticsearch server, one directory scanned),
-0 of 20 (Guava) and 0 of 20 (WordPress) dead, so the list is a review list, not findings.
 
 **Function values left out.** In JavaScript and TypeScript, `const NAME = callee(fn)` is listed as a function only
 when the file calls `NAME` (or `callee` is `memo`, `forwardRef` or `useCallback`): `setTimeout(fn)` and `derived(fn)`
@@ -592,7 +583,7 @@ reveal calls src/ --callers validate_item --format=json
 ### Dot (Graphviz)
 
 Directed graph format for visualisation. It draws callers, a callees walk (`depth=2-5` or `detail=full`), the
-retired `?root` and `?modules`; `?callees=NAME` at depth 1, `?sort=-callers` and `?uncalled` have no graph,
+retired `?root` and `?modules`; `?callees=NAME` at depth 1 and `?sort=-callers` have no graph,
 and `format=dot` on them exits 2 naming the views that have one.
 
 ```bash
@@ -641,7 +632,7 @@ reveal calls src/ --callers validate_item      # every caller the index sees, wi
 reveal calls src/ --callers validate_item --depth 2  # and their callers
 ```
 
-An empty answer means no static caller, not that the function is dead: runtime dispatch (framework entry points, console scripts, dispatch tables) leaves no call. For a whole-project dead-code list use the language's own tool (vulture, knip, staticcheck/deadcode, rustc `dead_code`, Roslyn IDE0051, Periphery, Psalm); `?uncalled` is retired because its bare-name matching measured too imprecise to list candidates (see [Retired spellings](#retired-spellings)).
+An empty answer means no static caller, not that the function is dead: runtime dispatch (framework entry points, console scripts, dispatch tables) leaves no call. For a whole-project dead-code list use the language's own tool (vulture, knip, staticcheck/deadcode, rustc `dead_code`, Roslyn IDE0051, Periphery, Psalm); `?uncalled` was removed because its bare-name matching measured too imprecise to list candidates (see [Retired spellings](#retired-spellings)).
 
 ### Workflow 3: Trace an Execution Path
 
@@ -738,16 +729,7 @@ directory enumeration, surviving observations remain available with
 Directory diagnostics count identified directories; the number of missing files
 is unknown. Text shows required-loss warnings once, and supported DOT views send
 them to stderr to keep stdout a valid graph. These warnings retain Calls' legacy
-exit behavior; exit 0 alone does not establish complete analysis. An uncalled
-candidate remains a heuristic, not proof of dead code.
-
-The non-Python reference pass for `?uncalled` also discloses actual file-read
-failures. Losing callback or function-pointer evidence can make an active
-function appear uncalled, so these classifications may be incorrect as well as
-incomplete. Diagnostics identify the attempted file even if the OS error omits
-its filename. They belong to that query and do not contaminate the healthy
-caller index; a later successful read restores the normal result. A single-file
-definition query can still require reference evidence from sibling files.
+exit behavior; exit 0 alone does not establish complete analysis.
 
 The independent language census used for confidence also reports actual directory
 loss, even when a healthy retained query index supplies every observed caller.
@@ -809,14 +791,6 @@ trigger() {
 
 `reveal 'calls://.?callers=doResolve'` lists both `fn` and `trigger` as callers, since executing `trigger()` does transitively execute that call. This is intentional depth, not a bug — it doesn't cause false negatives — but it means callers counts for functions called from inline closures will be higher than a naive "innermost scope only" model expects. Each credited scope's `call_lines` holds that call's line too, from the same walk, so a component that both renders `<Btn/>` and holds `const cb = () => Btn()` names the closure's line beside its own calls. Plain anonymous/inline arrows (callback arguments, object-literal property values) don't get their own element at all and are attributed only to the nearest enclosing named scope, same as a Python `lambda`.
 
-### False Positives in `?uncalled` (retired)
-
-`?uncalled` is retired (D8) and answers unchanged until the cut. It uses static name matching and cannot see runtime dispatch. Common sources of false positives: framework entry points (`@mcp.tool()`, `@app.route()`), console scripts wired in `pyproject.toml`, dispatch table functions (`_RENDERERS = {'key': fn}`), and unsupported top-level/class-body call shapes.
-
-A function used without being called is not listed, in any language: passed as a value, callback or function pointer (C `qsort(..., cmp)`, C++ `&Class::method` in Godot's `ClassDB::bind_method`, Go `wg.Go(l.run)`, Java `X::m`, a JS callback, object-literal value, `export` or JSX `<Button/>`), called outside a function body (module level, a Kotlin `init {}` block, a Scala class body), named in a PHP hook string or callable array (`add_action('init', 'fn')`, `[$this, 'm']`) or a Ruby symbol (`before_action :authenticate`). The rule is by name, like the rest of `calls://`: any other occurrence of the name counts, so an unrelated variable of the same name can hide a dead function. A function referenced only from a non-code file (Redis's `commands.def` table) is still listed. Constructors are excluded in Java, C#, C++ and Dart (recognized by their declaration: no return type), as are overrides wherever the language marks them (`override` in C#/Kotlin/Swift/C++, including a C++ `override` on the in-class declaration of an out-of-line definition, and `@Override`/`@override` in Java/Dart), framework-registered methods (Spring/JAX-RS/Dagger annotations, ASP.NET `[HttpGet]`/`[Route]`, ASP.NET `Invoke`/`Configure` by name), Swift `init`/`deinit`/operators, C/C++ `main`, operators, destructors and GoogleTest/Catch2 `TEST(...)` bodies, and Godot's GDCLASS hooks (`_bind_methods`, `_notification`, ...) in classes that declare `GDCLASS`. The exact list for the scanned language is printed with the result. Rust calls inside macro arguments (`format!("{}", h())`) are recovered best-effort from the macro's token tree.
-
-Add `# noqa: uncalled` to a `def` line to exclude a specific function from results. The suppression is narrow — the function still appears in all other `calls://` queries.
-
 ---
 
 ## Performance & Caching
@@ -831,15 +805,11 @@ The project-level index is cached in memory per process per directory:
   matching callers index and prevents retention. An index in which a file could not
   be read (a denied permission, an I/O error) or was lost to a dead worker is returned
   but not retained either, so the next request reads that file again; a failure the
-  file's content causes is retained. Python reference discovery,
-  read or parse failures also prevent retaining the reference set, so access or
-  source recovery can rebuild it. These guards do not establish general warm-cache
-  freshness. The non-Python reference pass runs again per uncalled query and keeps
-  its read-loss diagnostics local to that query; it does not evict healthy indexes.
+  file's content causes is retained. These guards do not establish general warm-cache freshness.
 - **Rebuild cost**: depends on the source population and analysis work; use a
   narrower directory when the question permits it.
 
-Serialized MCP requests validate retained callers and Python-reference caches
+Serialized MCP requests validate retained callers caches
 with the shared path/mtime/size fingerprint, rebuilding changed roots while
 preserving unchanged entries. Each distinct retained root incurs a validation
 walk, including on unrelated tool requests. These fingerprints are not atomic
@@ -902,7 +872,7 @@ A: A few possibilities:
 
 **Q: How do I find functions that are never called (dead code)?**
 
-A: For one function, ask who calls it: `reveal 'calls://src/?callers=NAME'`. For a whole-project list, use the language's own tool (vulture, knip, staticcheck/deadcode, rustc `dead_code`, Roslyn IDE0051, Periphery, Psalm). `?uncalled` is retired and measured low on precision; see [Retired spellings](#retired-spellings).
+A: For one function, ask who calls it: `reveal 'calls://src/?callers=NAME'`. For a whole-project list, use the language's own tool (vulture, knip, staticcheck/deadcode, rustc `dead_code`, Roslyn IDE0051, Periphery, Psalm). `?uncalled` was removed, having measured low on precision; see [Retired spellings](#retired-spellings).
 
 **Q: How do I audit code for dangerous builtins like `eval` or `open`?**
 
@@ -937,7 +907,7 @@ result). At the cut the same text becomes an exit-2 error.
 | `ast://<path>?calls=NAME` | `calls://<path>?callers=NAME`; a pattern (`calls=*send*`) is a `reveal <path> --grep 'send'` text search |
 | `ast://<path>?callee_of=NAME` | `calls://<path>?callees=NAME` |
 | `ast://<path>?show=calls` | `calls://<path>?callers=NAME` or `?callees=NAME` |
-| `calls://<path>?uncalled`, `reveal calls --uncalled` | `?callers=NAME`, `--callers NAME` for one function, or the language's own dead-code tool (vulture, knip, staticcheck/deadcode, rustc `dead_code`, Roslyn IDE0051, Periphery, Psalm). It still answers, unchanged in shape and with no `meta.confidence` in any language, until the cut (D8): a 20-claim source review found 0 to 12 real dead functions per corpus |
+| `calls://<path>?uncalled`, `reveal calls --uncalled`, `?type=`/`--type` | Removed: exit 2. Use `--callers NAME` for one function, or the language's own tool (vulture, knip, staticcheck/deadcode, rustc `dead_code`, Roslyn IDE0051, Periphery, Psalm) |
 | `calls://<path>?modules`, `reveal calls --modules` | `imports://<path>?importers&scope=path`, `reveal imports <path> --importers --scope path`. The old spelling already answers from it: one edge per import with both ends under the path, so an import used without a call is an edge too (on the celery corpus the call-resolved graph had 79 of its 1,453 import edges), and edges have no `call_count`. An import that resolves outside the path (an `import '../package.json'`) is counted in `outside_path_edges`, not listed. Its `calls_module_graph` shape is kept, with the imports `edge_rule`; a file parsed only through error recovery (`parse_recovered`), an unreadable file or directory exits 3. `&format=dot` is `imports://<path>?importers&scope=path&format=dot` |
 | `calls://<path>?modules&external`, `--external` | `imports://<path>?importers` (`scope=root`, the default): importers from the whole project root, spelled from the path. The old flag named no external module: on the 24 measured corpora every edge it added was a file under the path that the default had dropped for being spelled as a host path |
 

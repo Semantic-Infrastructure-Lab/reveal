@@ -84,11 +84,6 @@ def test_the_outline_lists_a_plain_call_declarator_only_when_the_file_calls_it(p
     assert not VALUES & names
 
 
-def test_uncalled_does_not_report_a_plain_call_value(project):
-    names = {e['name'] for e in run(f'calls://{project}?uncalled=true')['entries']}
-    assert not VALUES & names
-
-
 def test_callers_do_not_name_a_plain_call_value(project):
     callers = {c['caller'] for level in run(f'calls://{project}?callers=helper')['levels'] for c in level['callers']}
     assert {'onClick', 'cb'} <= callers

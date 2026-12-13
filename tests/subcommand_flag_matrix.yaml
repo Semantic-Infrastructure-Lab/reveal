@@ -414,35 +414,6 @@ subcommands:
       review: honored
       via:
       - declared-read
-  hotspots:
-    all:
-      reason: 'BACK-2654 item 1c: the declared runner binds --all through the URI form''s own --all declaration (top=1000000); test_declared_parity_back2053.py::test_option_values_are_read_alike compares both forms; test_all_lifts_the_same_cap_on_both_forms proves 10 -> 14 rows on both forms.'
-      review: honored
-      via:
-      - declared-read
-    respect_gitignore:
-      reason: 'BACK-1386: applied to every walker by apply_global_flags; PROBES entry
-        proves an output diff'
-      review: honored
-      via:
-      - declared-global
-    since:
-      reason: --since is not declared on `reveal hotspots`'s own parser -- argparse
-        rejects it loudly (unrecognized arguments), not a silent gap
-      review: not-applicable
-      via: []
-    until:
-      reason: --until is not declared on `reveal hotspots`'s own parser -- argparse
-        rejects it loudly (unrecognized arguments), not a silent gap
-      review: not-applicable
-      via: []
-    verbose:
-      reason: 'BACK-1362: fixed this session -- lifts --top to UNLIMITED_TOP (same
-        meaning hotspots://...?all=true already has); PROBES entry proves an output
-        diff'
-      review: honored
-      via:
-      - declared-read
   imports:
     all:
       reason: 'BACK-2654 item 1c: accepted as on the URI form; imports declares no --all (no cap it lifts), so the flag ledger names it unused on both forms (unused_flag), compared by test_declared_parity_back2053.py::test_option_values_are_read_alike'

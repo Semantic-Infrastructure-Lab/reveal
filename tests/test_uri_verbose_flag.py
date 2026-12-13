@@ -67,7 +67,7 @@ def test_adapters_without_declaration_untouched(scheme, undeclared_plugin):
     assert inject_query_flags('src', scheme, _args(verbose=True)) == 'src'
 
 
-@pytest.mark.parametrize('scheme,resource', [('hotspots', 'src?verbose=true'), ('claude', 'src?detail=full'),
+@pytest.mark.parametrize('scheme,resource', [('claude', 'src?detail=full'),
                                              ('stats', 'src?detail=full')])
 def test_a_declared_noun_binds_verbose_from_its_declarations(scheme, resource):
     assert inject_query_flags('src', scheme, _args(verbose=True)) == resource

@@ -96,20 +96,20 @@ def _assert_clean_json(text):
 
 
 def test_a_text_file_sink_beside_a_json_stdout_holds_the_text_render(project, tmp_path):
-    plain = run('hotspots', str(project), '--format', 'text')
+    plain = run('metrics', str(project), '--view', 'hotspots', '--format', 'text')
     text_out = tmp_path / 'o.txt'
-    both = run('hotspots', str(project), '--format', 'json', '--output', f'text={text_out}')
+    both = run('metrics', str(project), '--view', 'hotspots', '--format', 'json', '--output', f'text={text_out}')
     assert both.returncode == 0, both.stderr
-    assert _assert_clean_json(both.stdout)['type'] == 'hotspots_scan'
+    assert _assert_clean_json(both.stdout)['type'] == 'stats_summary'
     assert text_out.read_text(encoding='utf-8') == plain.stdout
-    assert plain.stdout.startswith('\nHotspots:'), plain.stdout
+    assert plain.stdout.startswith('Codebase Statistics:'), plain.stdout
 
 
 @pytest.mark.parametrize('kind', ['json', 'text'])
 def test_a_file_sink_does_not_change_the_stdout_answer(project, tmp_path, kind):
     """Negative control: the stdout of a run with a file sink is the stdout of the same run without one."""
-    bare = run('hotspots', str(project), '--format', 'json')
-    sunk = run('hotspots', str(project), '--format', 'json', '--output', f'{kind}={tmp_path / "o.out"}')
+    bare = run('metrics', str(project), '--view', 'hotspots', '--format', 'json')
+    sunk = run('metrics', str(project), '--view', 'hotspots', '--format', 'json', '--output', f'{kind}={tmp_path / "o.out"}')
     assert sunk.returncode == bare.returncode == 0, sunk.stderr
 
     def strip(doc):
@@ -132,11 +132,11 @@ def test_a_grep_file_sink_on_a_uri_holds_the_grep_render(project, tmp_path):
 
 def test_several_file_sinks_are_each_written_once(project, tmp_path):
     out_json, out_json2, out_text = tmp_path / 'a.json', tmp_path / 'b.json', tmp_path / 'c.txt'
-    result = run('hotspots', str(project), '--output', f'json={out_json}', '--output', f'json={out_json2}',
+    result = run('metrics', str(project), '--view', 'hotspots', '--output', f'json={out_json}', '--output', f'json={out_json2}',
                  '--output', f'text={out_text}')
     assert result.returncode == 0, result.stderr
     assert out_json.read_text(encoding='utf-8') == out_json2.read_text(encoding='utf-8')
-    assert json.loads(out_json.read_text(encoding='utf-8'))['type'] == 'hotspots_scan'
+    assert json.loads(out_json.read_text(encoding='utf-8'))['type'] == 'stats_summary'
     assert out_text.read_text(encoding='utf-8') == result.stdout
 
 
@@ -149,11 +149,11 @@ def test_several_json_sinks_on_check_are_each_written(project, tmp_path):
 
 
 def test_a_format_the_target_does_not_render_is_a_sink_error_before_the_scan(project, tmp_path):
-    """hotspots renders text and json only; grep=PATH is refused like --format grep, with exit 2 and no file."""
+    """metrics renders text and json only; grep=PATH is refused like --format grep, with exit 2 and no file."""
     out = tmp_path / 'o.grep'
-    result = run('hotspots', str(project), '--output', f'grep={out}')
+    result = run('metrics', str(project), '--view', 'hotspots', '--output', f'grep={out}')
     assert result.returncode == 2, result.stderr
-    assert 'grep is not supported by reveal hotspots' in result.stderr, result.stderr
+    assert 'grep is not supported by reveal metrics' in result.stderr, result.stderr
     assert result.stdout == ''
     assert not out.exists()
 
@@ -162,10 +162,10 @@ def test_a_format_the_target_does_not_render_is_a_sink_error_before_the_scan(pro
 def test_one_failing_sink_exits_3_and_the_other_sinks_and_the_answer_survive(project, tmp_path, bad_first):
     good, bad = tmp_path / 'good.json', tmp_path / 'no-such-dir' / 'bad.txt'
     sinks = [f'text={bad}', f'json={good}'] if bad_first else [f'json={good}', f'text={bad}']
-    result = run('hotspots', str(project), '--output', sinks[0], '--output', sinks[1])
+    result = run('metrics', str(project), '--view', 'hotspots', '--output', sinks[0], '--output', sinks[1])
     assert result.returncode == 3, result.stderr
-    assert 'Hotspots:' in result.stdout
-    assert json.loads(good.read_text(encoding='utf-8'))['type'] == 'hotspots_scan'
+    assert 'Codebase Statistics:' in result.stdout
+    assert json.loads(good.read_text(encoding='utf-8'))['type'] == 'stats_summary'
     # the OSError text repr-quotes the path, which doubles backslashes on Windows: match the parts
     assert 'no-such-dir' in result.stderr and bad.name in result.stderr
 
@@ -178,7 +178,7 @@ def test_an_unwritable_sink_on_a_uri_exits_3_with_the_answer_not_a_traceback(pro
 
 
 @pytest.mark.parametrize('argv', [
-    lambda p, out: ['hotspots', str(p), '--output', f'json={out}'],
+    lambda p, out: ['metrics', str(p), '--view', 'hotspots', '--output', f'json={out}'],
     lambda p, out: ['check', str(p), '--output', f'json={out}'],
     lambda p, out: [f'ast://{p}?type=function', '--output', f'json={out}'],
 ], ids=['declared-noun', 'check', 'uri'])

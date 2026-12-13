@@ -37,7 +37,7 @@ def _text(root, query):
     return result.stdout
 
 
-@pytest.mark.parametrize('query', ['rank=callers', 'callers=b', 'callees=a', 'uncalled'])
+@pytest.mark.parametrize('query', ['rank=callers', 'callers=b', 'callees=a'])
 def test_every_text_view_names_the_hidden_tree(tmp_path, query):
     assert HIDDEN in _text(_ignored_corpus(tmp_path), query)
 

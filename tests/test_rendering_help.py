@@ -1105,7 +1105,7 @@ class TestDecisionTreeClusterCoverage(unittest.TestCase):
         # BACK-1154's originally-diagnosed gap — regression guard.
         reachable = self._reachable_schemes()
         previously_missing = {
-            'overview', 'pack', 'hotspots', 'contracts',
+            'overview', 'pack', 'contracts',
             'surface', 'patches',
             'autossl', 'letsencrypt', 'json', 'reveal',
         }
@@ -1440,7 +1440,6 @@ class TestNoStaleAgentHelpDescriptions(unittest.TestCase):
         for line in self._agent_help_contexts(text):
             self.assertNotIn('quick reference', line.lower(),
                              f'QUICK_START.md calls --agent-help a quick reference: {line!r}')
-
 
 
 def test_help_search_query_param_is_counted_as_read():

@@ -39,7 +39,7 @@ def test_encoded_resource_uses_actual_exclusion_scope(project, policy):
 
 
 @pytest.mark.parametrize('scheme', ['ast', 'surface', 'contracts', 'trace', 'overview',
-    'architecture', 'calls', 'imports', 'metrics', 'stats', 'hotspots', 'deps',
+    'architecture', 'calls', 'imports', 'metrics', 'stats', 'deps',
     'patches', 'testability', 'pack'])
 def test_declared_resource_codec_applies_to_factory_uri_paths(project, scheme):
     owner = get_adapter_class(scheme)

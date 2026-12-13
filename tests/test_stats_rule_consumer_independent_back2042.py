@@ -137,7 +137,7 @@ def test_two_root_owner_loss_changes_no_measured_row_in_any_view(tmp_path, actua
     no_scoring_note(result)
 
 
-@pytest.mark.parametrize('scheme', ['hotspots', 'overview'])
+@pytest.mark.parametrize('scheme', ['overview'])
 @pytest.mark.parametrize('view', ['json', 'text', 'projected', 'artifact'])
 def test_declared_composites_exit_zero_after_a_real_owner_loss(tmp_path, actual, scheme, view):
     checked, hidden = project(tmp_path)

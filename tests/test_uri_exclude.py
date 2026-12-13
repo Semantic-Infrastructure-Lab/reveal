@@ -104,52 +104,6 @@ def test_contracts_honors_file_shaped_exclude(tmp_path):
     assert filtered < baseline
 
 
-def test_calls_uncalled_honors_exclude(tree):
-    """Their row 3: calls:// total_uncalled was unchanged by the flag."""
-    baseline = _query(tree, 'calls://.?uncalled=true&type=function',
-                      key='total_uncalled')
-    filtered = _query(tree, 'calls://.?uncalled=true&type=function',
-                      '--exclude', 'app/assets/*', key='total_uncalled')
-    assert baseline > filtered
-
-
-def test_hotspots_uri_honors_exclude(tree):
-    """Their row 2: the top-N stayed entirely inside the excluded directory.
-
-    hotspots:// composes stats:// (file list) and ast:// (function list); the
-    former filters via its own ?exclude= param, so both halves need covering.
-    """
-    out = subprocess.run(
-        [sys.executable, '-m', 'reveal', 'hotspots://.?top=5',
-         '--exclude', 'app/assets/*', '--format', 'json'],
-        capture_output=True, text=True, encoding='utf-8', cwd=str(tree), timeout=600,
-    )
-    assert out.returncode == 0, out.stderr
-    result = json.loads(out.stdout)
-    leaked = [
-        e['file'] for e in result['file_hotspots'] + result['function_hotspots']
-        if 'app/assets' in e.get('file', '')
-    ]
-    assert not leaked, f'excluded files still ranked: {leaked}'
-
-
-def test_hotspots_subcommand_accepts_exclude(tree):
-    """The subcommand form used to die with 'unrecognized arguments' while the
-    uri:// form accepted the same flag."""
-    out = subprocess.run(
-        [sys.executable, '-m', 'reveal', 'hotspots', '.', '--exclude', 'app/assets/*'],
-        capture_output=True, text=True, encoding='utf-8', cwd=str(tree), timeout=600,
-    )
-    # Exit code is hotspots' own severity signal (1 == critical hotspots found),
-    # so only the parser error and the filtering are asserted here.
-    assert 'unrecognized arguments' not in out.stderr, out.stderr
-    # BACK-1271 tripwire: a locale-decoded text=True child leaves stdout None on Windows.
-    assert out.stdout is not None, (
-        f'stdout was None (BACK-1271); returncode={out.returncode!r} stderr={out.stderr!r}'
-    )
-    assert 'app/assets' not in out.stdout, out.stdout
-
-
 def test_check_subcommand_still_honors_exclude(tree):
     """The one form that already worked must not regress."""
     def files_checked(*flags):

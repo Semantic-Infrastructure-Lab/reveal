@@ -419,13 +419,11 @@ reveal calls [PATH] --sort=-callers [--limit N] [--builtins] [--test-framework]
 | `--root NAME` | `root` | Retired: `--callees NAME --depth N` is the same walk (`--root` defaulted to depth 2); prints a note |
 | `--depth N` | `depth` | Whole integer 1–5 (outside it exits 2, `depth must be 1..5, got N`): callers levels (default 1), callee walk levels for `--callees` (default 1) and the retired `--root` (default 2); other modes refuse it (exit 2) |
 | `--rank callers` | `rank=callers` | Rank the functions and classes the path defines by caller count |
-| `--top N` | `top` | Entries for `--rank` (default 10) or the retired `--uncalled` (default all); 0 = all; negative values reject |
-| `--uncalled` | `uncalled` | Retired (D8): functions/methods with no callers; `--callers NAME` for one function, the language's own tool for a project-wide list; prints a note and no confidence |
-| `--type KIND` | `type` | With the retired `--uncalled`: `function` (module-level only) or `method` |
+| `--top N` | `top` | Entries for `--rank` (default 10); 0 = all; negative values reject |
 | `--modules` | `modules` | Retired: module graph, one edge per import under PATH (`reveal imports PATH --importers --scope path`); prints a note |
 | `--external` | `external` | Retired, with `--modules`: importers from the whole project root (`reveal imports PATH --importers`) |
 | `--builtins` | `builtins` | Include language builtins in callees (every depth), the retired root and rank output; rank also lists names the path does not define (library methods) |
-| `--test-framework` | `test-framework` | Count test-framework entrypoints (rank callers, and the retired `--uncalled`) |
+| `--test-framework` | `test-framework` | Count test-framework entrypoints as rank callers |
 
 `?format=dot` (Graphviz) has no subcommand spelling; `--format` takes `text` or `json`.
 `--limit N` sets the result cap and `--all` lifts it, on the subcommand and the URI.
@@ -445,7 +443,7 @@ W-CALLS-9 and its `walk_rule` (a `Rule:` line in text) says `beyond_depth_1: fal
 A language in PATH that yields call sources and has no recall snapshot (Elixir, Objective-C)
 withholds the confidence and is named (W-CALLS-10); shell, SQL and other files with no call edges do not.
 A PATH with no source file counted (empty, or all of it hidden by `.gitignore`) withholds it too (W-CALLS-12).
-The retired `?uncalled` withholds it in every language (W-CALLS-11 also names the measured precision for JavaScript, TypeScript, TSX, Java and PHP).
+`?uncalled`/`--uncalled` and `--type` were removed and exit 2: use `--callers NAME` for one function, and the language's own tool for a project-wide dead-code list.
 
 A directory named `calls` in the current directory is shadowed by the verb: `reveal calls`
 prints `note: ./calls/ exists — use ./calls or calls/ to target it`; `reveal calls/` is the path.
@@ -608,19 +606,16 @@ reveal surface . --format json       # Machine-readable output
 
 ---
 
-## reveal hotspots — Retired (use `reveal metrics --view hotspots` and the `ast://` complexity sort)
+## reveal hotspots — Retired and removed (use `reveal metrics --view hotspots` and `reveal ast`)
 
-`reveal hotspots` and `hotspots://` are retired into two commands: the file ranking and
-its findings gate are `reveal metrics --view hotspots`, the function ranking is `reveal ast`'s complexity sort.
-Until the cut release they still answer as before (`hotspots_scan`, the same exits: 0 complete, 1 a
-`--fail-on findings` match, 2 invalid input, 3 incomplete), with one note on stderr and a
-`retired_spelling` entry in JSON `meta.warnings`.
+`reveal hotspots` and `hotspots://` are retired and removed: both exit 2 naming the two commands that replace them.
+The file ranking and its findings gate are `reveal metrics --view hotspots`; the function ranking is
+`reveal ast`'s complexity sort.
 
 | Retired | Use instead |
 |---------|-------------|
-| `reveal hotspots PATH` (files) | `reveal metrics PATH --view hotspots` |
+| `reveal hotspots PATH` (files), `--files-only` | `reveal metrics PATH --view hotspots` |
 | `reveal hotspots PATH` (functions), `--functions-only` | `reveal ast PATH --where 'complexity>=10' --sort=-complexity --limit 10 --format json` |
-| `--files-only` | `reveal metrics PATH --view hotspots` |
 | `--min-complexity N`, `--top N` (functions) | `--where 'complexity>=N'`, `--limit N` on `reveal ast` |
 | `--top N` (files) | `reveal metrics PATH --view hotspots --limit N` |
 | `--fail-on findings` | `reveal metrics PATH --view hotspots --fail-on findings` |
@@ -629,9 +624,9 @@ Until the cut release they still answer as before (`hotspots_scan`, the same exi
 `metrics --view hotspots --fail-on findings` exits 1 when any analysed file has quality below 70 or a
 function with complexity above 20 (`summary.has_findings`). The verdict is taken over every analysed
 file before the file filters and the `--top`, `--limit` and `--offset` cuts, so it does not move with
-`--min-complexity` (an average-complexity filter on metrics). Each file entry carries the same
-path-only `provenance` tag the hotspots noun put on its file entries. `reveal ast`'s text output groups the
-ranked functions by file; `--format json` keeps the global order.
+`--min-complexity` (an average-complexity filter on metrics). Each file entry carries a path-only
+`provenance` tag. `reveal ast`'s text output groups the ranked functions by file; `--format json` keeps
+the global order.
 
 ```bash
 reveal metrics ./src --view hotspots                       # Worst 10 files

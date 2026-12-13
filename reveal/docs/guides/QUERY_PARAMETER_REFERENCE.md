@@ -25,7 +25,7 @@ flag until 1.0, then exits 2. The keys stay listed here so an old spelling can b
 | **markdown** | `where` (front-matter fields), `match`, `view` (`list`, `links`, `aggregate`, `lint`), `field`, `backlinks`, `columns`, `lint-fields`, `explain`, `sort`, `limit`, `offset` (retired, with a note: `body-contains`, `fields`, `link-graph`, `lint`, `aggregate`) | `reveal markdown docs/ --where status=draft` |
 | **metrics** | `view` (`hotspots`, `provenance`), `where` (field filters), `code-only`, `churn`, `merges`, `since`, `tests`, `detail`, `exclude`, `sort`, `limit`, `offset` (retired, with a note: `hotspots`, `top`, `min_lines`, `max_lines`, `min_complexity`, `max_complexity`, `min_functions`, `no_merges`, `summary_only`) | `reveal metrics . --view hotspots` |
 | **ast** | `kind`, `where` (fields `name`, `complexity`, `lines`, `nesting_depth`, `decorator`, `param_type`, `return_type`, `has_annotations`, `callers`, `kind`), `view` (`dict-heatmap`, `dict-schemas`), `reveal-type`, `builtins`, `sort`, `limit`, `offset` (noted legacy words: `type`, `depth`, `show`; retired, with a note: `calls`, `callee_of`, `show=calls`) | `reveal ast src --where 'complexity>10'` |
-| **calls** | `callers`, `callees`, `detail`, `rank`, `top`, `depth`, `format`, `builtins`, `modules`, `external`, `exclude` (retired, with a note: `uncalled`, `target`, `root`) | `reveal calls src --callers fn` |
+| **calls** | `callers`, `callees`, `detail`, `rank`, `top`, `depth`, `format`, `builtins`, `modules`, `external`, `exclude` (retired, with a note: `target`, `root`) | `reveal calls src --callers fn` |
 | **claude://** | `view`, `detail`, `errors`, `tools`, `match`, `where`, `sort`, `offset`, `limit`, `tokens` | `reveal claude://session/NAME --detail summary` |
 | **codex://** | `where` (`session~=TEXT`), `match`, `matches`, `since`, `until`, `view`, `detail`, `key`, `limit`, `offset` (retired, with a note: `filter`, `search`, `full`, `last`, `tokens`, `goal`) | `reveal codex://sessions/ --match auth-refactor` |
 | **depends://** (retired, with a note: use `reveal imports PATH --importers`) | `top`, `format` | `depends://src?top=10` |
@@ -44,9 +44,9 @@ flag until 1.0, then exits 2. The keys stay listed here so an old spelling can b
 | **reveal://** | none (any key, `--sort`/`--limit` or `api.query` keyword exits 2 naming it) | N/A |
 
 `--sort`, `--limit` and `--offset` are applied by `ast`, `markdown`, `json`, `git` and
-`metrics`; `imports` (`--sort=-fan-in`) and `calls` (`--sort=-callers`; `--limit` also caps the retired `?uncalled`) take
+`metrics`; `imports` (`--sort=-fan-in`) and `calls` (`--sort=-callers`) take
 `--sort` and `--limit N` for their ranking and reject `--offset` (`top` is calls' legacy spelling of `limit`, with a note).
-Metrics' `--view hotspots` ranking and the retired `hotspots://` cap with `--limit N` too (`top=N` is their legacy
+Metrics' `--view hotspots` ranking caps with `--limit N` too (`top=N` is their legacy
 spelling, with a note), and so does `reveal patches PATH --view pressure` (`top=N` is its legacy spelling); the retired
 `depends://` caps with `top=N` (its `--limit N` flag maps to it). A declared noun rejects an option it does not
 take (exit 2, naming its controls), and one its selected answer does not read (`--sort`, `--limit` and `--offset`
@@ -469,7 +469,7 @@ reveal metrics . --view hotspots --code-only
   ```
 
 - **`--format`** - Output format: `text` (default), `json`, `dot` (Graphviz). `dot` draws callers, a
-  callees walk (`--depth 2`-`5` or `--detail`), `root` and `modules`; callees at depth 1, the ranking and `uncalled`
+  callees walk (`--depth 2`-`5` or `--detail`), `root` and `modules`; callees at depth 1 and the ranking
   have no graph and exit 2
   ```bash
   reveal calls src --callers main --format dot   # Graphviz: | dot -Tsvg > graph.svg
@@ -496,10 +496,10 @@ reveal metrics . --view hotspots --code-only
   reveal imports src --scope path --importers   # the same edges, as each module's importers
   ```
 
-One mode per request (`--callers`, `--callees`, the `--sort=-callers` ranking, or the retired `modules`, `uncalled`,
+One mode per request (`--callers`, `--callees`, the `--sort=-callers` ranking, or the retired `modules`,
 `target` and `root`); two exit 2.
 A name that names nothing exits 2 (`callees`: no definition; `callers`: no definition and no call
-site). A scanned call-source language with no recall snapshot (Elixir, Objective-C) withholds `meta.confidence` and is named (W-CALLS-10); a scope with no source file counted withholds it too (W-CALLS-12). The retired `?uncalled` withholds it in every language (W-CALLS-11 also names the measured precision for JavaScript, TypeScript, TSX, Java and PHP); use `--callers NAME`.
+site). A scanned call-source language with no recall snapshot (Elixir, Objective-C) withholds `meta.confidence` and is named (W-CALLS-10); a scope with no source file counted withholds it too (W-CALLS-12).
 
 - **`external=true`** - Retired with `modules`: importers from the whole project root (imports'
   default `--scope root`), not only those under the path. Import edges never reach stdlib or third-party

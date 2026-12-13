@@ -19,8 +19,6 @@ from reveal.errors import RequestValidationError
 REQUEST = 'request:ast'
 # (row key, the API call that spells it): every API entry, and both forms of query.
 CASES = {
-    'subcommand:hotspots': lambda: api.query('hotspots', 'proj'),
-    'scheme:hotspots': lambda: api.query('hotspots://proj'),
     REQUEST: lambda: api.query('ast://proj'),
     'param:calls.top': lambda: api.query('calls', 'proj', top=3, sort='-callers'),
     'flag:--search': lambda: api.analyze('proj/app.py', search='main'),

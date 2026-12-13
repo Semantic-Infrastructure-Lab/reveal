@@ -281,16 +281,15 @@ def test_the_subcommand_says_what_its_uri_form_says(proj):
 
 
 def test_a_subcommand_cut_is_printed_before_its_findings_exit(proj):
-    """hotspots exits 1 on findings when asked (--fail-on findings; default none); the cut line still prints first."""
-    _two_complex_functions(proj, branches=24)  # complexity > 20 is a hotspots finding
-    r = _run_reveal_direct('hotspots', '.', '--top', '1', '--min-complexity', '1', '--fail-on', 'findings')
+    """metrics --view hotspots exits 1 on findings when asked (--fail-on findings; default none); the cut line still
+    prints first."""
+    _two_complex_functions(proj, branches=24)  # average complexity makes both files hotspots, one a finding
+    argv = ['metrics', '.', '--view', 'hotspots', '--limit', '1']
+    r = _run_reveal_direct(*argv, '--fail-on', 'findings')
     assert r.returncode == 1
-    assert '⚠ Truncated function_hotspots: showing 1 of ' in r.stdout
-    payload = json.loads(_run_reveal_direct(
-        'hotspots', '.', '--top', '1', '--min-complexity', '1', '--format', 'json').stdout)
-    # Both files score as hotspots too; that cut was silent until BACK-1543.
-    assert sorted(c['field'] for c in truncations_of(payload)) == [
-        'file_hotspots', 'function_hotspots']
+    assert '⚠ Truncated hotspots: showing 1 of 2' in r.stdout, r.stdout
+    payload = json.loads(_run_reveal_direct(*argv, '--format', 'json').stdout)
+    assert [c['field'] for c in truncations_of(payload)] == ['hotspots']
 
 
 def test_an_uncut_subcommand_says_nothing(proj):
@@ -321,8 +320,7 @@ def _two_hotspot_files(proj):
 # (argv, field): stats ranked every hotspot file, then kept ?top=N and dropped the total.
 OWN_CAPS = [
     (['stats://.?hotspots=true&top=1'], 'hotspots'),
-    (['hotspots://.?top=1'], 'file_hotspots'),
-    (['hotspots', '.', '--top', '1'], 'file_hotspots'),
+    (['metrics', '.', '--view', 'hotspots', '--limit', '1'], 'hotspots'),
 ]
 
 
@@ -330,7 +328,8 @@ OWN_CAPS = [
 def test_an_adapters_own_cap_is_disclosed(proj, argv, field):
     _two_hotspot_files(proj)
     r = _run_reveal_direct(*argv)
-    assert f'⚠ Truncated {field}: showing 1 of 2 — raise ?top=N' in r.stdout, r.stdout
+    raise_with = 'raise --limit N' if argv[0] == 'metrics' else 'raise ?top=N'
+    assert f'⚠ Truncated {field}: showing 1 of 2 — {raise_with}' in r.stdout, r.stdout
     payload = json.loads(_run_reveal_direct(*argv, '--format', 'json').stdout)
     cuts = {c['field']: (c['shown'], c['total']) for c in truncations_of(payload)}
     assert cuts[field] == (1, 2)
@@ -338,7 +337,7 @@ def test_an_adapters_own_cap_is_disclosed(proj, argv, field):
 
 @pytest.mark.parametrize('argv', [
     ['stats://.?hotspots=true&top=0'],
-    ['hotspots://.?top=0'],
+    ['metrics', '.', '--view', 'hotspots', '--limit', '0'],
 ])
 def test_top_zero_lists_every_hotspot(proj, argv):
     """0 means no cap (BACK-1505); stats:// gave [:0], an empty list that reads as clean."""

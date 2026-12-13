@@ -25,7 +25,7 @@ B_PY = ('from a import target\n\n\ndef c():\n    return target()\n\n\n'
 
 # Every declared noun that reads a directory or a file, with a query its request needs.
 NOUNS = [('ast', '?complexity>0'), ('architecture', ''), ('calls', '?callers=target'), ('calls', '?callees=caller'),
-         ('contracts', ''), ('deps', ''), ('hotspots', ''), ('imports', ''), ('markdown', ''), ('metrics', ''),
+         ('contracts', ''), ('deps', ''), ('imports', ''), ('markdown', ''), ('metrics', ''),
          ('metrics', '?hotspots'), ('overview', ''), ('pack', ''), ('patches', ''), ('surface', ''),
          ('testability', ''), ('trace', '?from=caller'), ('git', ''), ('json', '/ok.json')]
 IDS = [f'{noun}{query}' for noun, query in NOUNS]
@@ -64,7 +64,7 @@ def test_json_answer_has_nothing_beside_it_on_stderr(tmp_path, noun, query):
 
 @pytest.mark.cli
 @pytest.mark.parametrize('noun,query', [('ast', '?complexity>0'), ('trace', '?from=caller'),
-                                        ('hotspots', ''), ('metrics', '?hotspots')])
+                                        ('metrics', '?hotspots')])
 def test_every_dropped_line_is_stated_in_the_json(tmp_path, noun, query):
     """The text answer's per-file lines name a file whose failure the JSON also names, so not printing
     them beside the JSON loses nothing (BACK-1998's rule for dropping a stderr append)."""

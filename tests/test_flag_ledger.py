@@ -669,13 +669,12 @@ def _walk_tree(root):
 WALKERS = {
     'ast': ['proj'],
     'architecture': ['proj'],
-    'calls': ['proj', '--uncalled'],
+    'calls': ['proj', '--sort=-callers'],
     'check': ['proj'],
     'contracts': ['proj'],
     'deps': ['proj'],
     # A directory pair walks both sides; the right side has no skipme/, so pruning it changes the comparison (BACK-2214).
     'diff': ['proj', 'proj/many'],
-    'hotspots': ['proj'],
     'imports': ['proj'],
     'markdown': ['proj'],
     'metrics': ['proj'],

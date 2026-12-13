@@ -15,7 +15,7 @@ from reveal.utils.path_utils import census_for_path
 pytestmark = pytest.mark.component
 # ?modules answers from imports ?importers and runs no calls census (BACK-1054 slice S5): its directory
 # loss is the import walk's, pinned in tests/test_calls_modules_shim_back1054.py and test_calls_loss_back2011.py.
-MODES = ['target=leaf', 'callees=entry', 'root=entry', 'uncalled&top=1', 'rank=callers&top=1']
+MODES = ['target=leaf', 'callees=entry', 'root=entry', 'rank=callers&top=1']
 
 
 def write(path, text):
@@ -81,8 +81,7 @@ def observations(result):
 def test_actual_census_loss_all_modes_preserves_healthy_query_observations(tmp_path, monkeypatch, query, scope):
     root = tmp_path / 'affected'; child = project(root)
     baseline = CallsAdapter(str(root), query).get_structure()
-    # ?uncalled carries no confidence at all (BACK-2195); the other modes carry the extraction figure.
-    assert baseline['meta'].get('confidence') == (None if query.startswith('uncalled') else calls_extraction_confidence('python'))
+    assert baseline['meta'].get('confidence') == calls_extraction_confidence('python')
     state = fault(monkeypatch, {root if scope == 'root' else child})
     result = CallsAdapter(str(root), query).get_structure()
     assert state['events'] and all(label == 'census' for label, _ in state['events'])

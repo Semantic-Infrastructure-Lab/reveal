@@ -76,9 +76,9 @@ def test_clean_sibling_still_exits_0_without_the_warning(tmp_path, lang):
     assert sorted(c['caller'] for level in answer['levels'] for c in level['callers']) == ['c', 'd']
 
 
-@pytest.mark.parametrize('query', ['callees=c', 'callers=b&depth=2', 'sort=-callers', 'uncalled'])
+@pytest.mark.parametrize('query', ['callees=c', 'callers=b&depth=2', 'sort=-callers'])
 def test_every_index_mode_discloses_it(tmp_path, query):
-    # The forward source (callees), the deeper callers walk, ranking and uncalled each build their
+    # The forward source (callees), the deeper callers walk, ranking each build their
     # answer from the same collection; C has no Python reference parse to disclose it another way.
     root = _tree(tmp_path, 'c', broken=True)
     code, answer, result = _calls(root, query)

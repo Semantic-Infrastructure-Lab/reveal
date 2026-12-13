@@ -26,29 +26,6 @@ def test_negative_top_is_usage_error_in_both_forms(tmp_path, command, uri):
         assert 'Traceback' not in result.stderr
 
 
-def test_real_clean_hotspots_result_keeps_clean_verdict(tmp_path):
-    (tmp_path / 'clean.py').write_text('def small():\n    return 1\n', encoding='utf-8')
-    result = _run('hotspots', tmp_path)
-    assert result.returncode == 0
-    assert 'No hotspots found in the requested analyzed population.' in result.stdout
-    assert 'Code quality looks good' not in result.stdout  # BACK-1974: no all-clear claim
-    assert 'complexity is McCabe' in result.stdout
-
-
-def test_empty_hotspots_does_not_call_internal_filter_a_typo(tmp_path):
-    result = _run('hotspots', tmp_path)
-    assert result.returncode == 0
-    assert 'Filter key(s)' not in result.stdout
-    assert 'Code quality looks good' not in result.stdout
-
-
-def test_parse_degraded_hotspots_never_claims_clean(tmp_path):
-    (tmp_path / 'broken.py').write_text('def broken(:\n    pass\n', encoding='utf-8')
-    result = _run('hotspots', tmp_path)
-    assert result.returncode == 3  # required parse loss is incomplete analysis (D6), not a clean 0
-    assert 'Code quality looks good' not in result.stdout
-
-
 def _diagnostic_lines(result):
     """Diagnostics from both streams, prefix-normalised: `⚠ text`, `Warning: text` and central retirement `note: text` lines."""
     lines = result.stdout.splitlines() + result.stderr.splitlines()
@@ -57,7 +34,7 @@ def _diagnostic_lines(result):
 
 
 @pytest.mark.parametrize('command', [
-    'deps', 'contracts', 'pack', 'architecture', 'hotspots', 'surface',
+    'deps', 'contracts', 'pack', 'architecture', 'surface',
 ])
 def test_migrated_subcommands_emit_each_diagnostic_once(tmp_path, command):
     # Six .sh files have no import extraction, so every subcommand has something to warn about

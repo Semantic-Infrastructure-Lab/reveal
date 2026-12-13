@@ -71,14 +71,6 @@ def test_a_single_file_target_is_tagged_from_its_own_name(project):
         'test_core.py': 'test'}
 
 
-def test_the_tag_agrees_with_the_hotspots_nouns_file_tag(project):
-    """Negative control on the sibling that had it: hotspots' file_hotspots[].provenance is unchanged and equal."""
-    result = run('hotspots', 'tests/proj', '--files-only', '--top', '0', '--format', 'json', '--no-gitignore')
-    assert result.returncode == 0, result.stderr
-    doc = json.loads(result.stdout)
-    assert {entry['file']: entry['provenance'] for entry in doc['file_hotspots']} == FILES
-
-
 def test_the_page_and_the_view_keep_their_own_shapes(project):
     """Only hotspots[] entries gain the tag: files[] rows and the provenance view are unchanged."""
     result = run('metrics', 'tests/proj', '--hotspots', '--format', 'json', '--no-gitignore')

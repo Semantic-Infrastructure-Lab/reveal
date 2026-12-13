@@ -12,7 +12,6 @@ shape, type and source, and differ in the message only. Text mode is the unchang
 ``RequestValidationError`` with the row's text (BACK-2803).
 """
 import json
-import re
 from dataclasses import replace
 
 import pytest
@@ -35,8 +34,8 @@ CASES = {
     # binding, typed by the bound prediction: calls_ranking, where the flag form says calls_query).
     'declared URI key': ('param:calls.top', ['calls://.?sort=-callers&top=3'],
                          ['calls://.?sort=-callers&limit=1&limit=2']),
-    'subcommand': ('subcommand:hotspots', ['hotspots', '.'], ['hotspots', '.', '--limit', 'x']),
-    'declared scheme': ('scheme:hotspots', ['hotspots://.'], ['hotspots://.?limit=x']),
+    'subcommand': ('subcommand:deps', ['deps', '.'], ['deps', '.', '--top', 'x']),
+    'declared scheme': ('scheme:deps', ['deps://.'], ['deps://.?top=x']),
     'scheme on the URI route': ('scheme:stats', ['stats://.'], ['stats://.', '--limit', 'x']),
 }
 

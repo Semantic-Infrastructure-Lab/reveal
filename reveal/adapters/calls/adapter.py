@@ -194,7 +194,7 @@ def _selected_modes(params: Any) -> List[str]:
 
 
 # The views format=dot draws a graph for. Callees at depth 1 (a per-definition call list without edge
-# resolution), rank and uncalled (tables) have no dot renderer and printed text under format=dot (BACK-2108).
+# resolution), rank (a table) has no dot renderer and printed text under format=dot (BACK-2108).
 _DOT_REJECTION = ('format=dot draws a graph for callers, a callees walk (depth=2-5 or detail=full), root and modules; '
                   '{view} has none: use format=text or format=json')
 
@@ -217,7 +217,7 @@ _HELP: Dict[str, Any] = {
               '         reveal calls <path>:<function>           # shorthand for --callers <function>',
     'parameters': {spec.name: spec.description for spec in _PARAM_SPECS},
     'epilog': 'One mode per request: --callers, --callees or --sort. Two modes exit 2. A callee walk beyond '
-              'depth 1 and --detail full are not measured (W-CALLS-9). (legacy --target, --root, --uncalled and '
+              'depth 1 and --detail full are not measured (W-CALLS-9). (legacy --target, --root and '
               '--modules still answer, with a note naming the replacement)',
     'examples': [
         {'uri': 'reveal calls src/ --callers validate_item',
@@ -252,14 +252,8 @@ _HELP: Dict[str, Any] = {
         '(W-CALLS-9).',
         'A scanned language that yields call sources and has no recall snapshot (Elixir, Objective-C) withholds '
         'meta.confidence and is named (W-CALLS-10); shell, SQL and other files with no call edges do not. '
-        'A scope with no source file counted withholds it too (W-CALLS-12). '
-        '?uncalled is retired (D8) and answers unchanged until the cut, with a note and no meta.confidence in any '
-        'language; over JavaScript, TypeScript, TSX, Java or PHP W-CALLS-11 also names the measured precision.',
-        '?uncalled: web/CLI framework routes (Flask, FastAPI, Click, …) are dispatched by the '
-        'framework, not a static call, so they false-flag as dead code by default. Declare '
-        'project-specific entry-point decorators in .reveal.yaml to exclude them: '
-        'adapters.calls.entry_points.decorators: [route, get, post, command].',
-        'One mode per request: callers (or target, its older name), callees, root, rank, uncalled or modules; '
+        'A scope with no source file counted withholds it too (W-CALLS-12).',
+        'One mode per request: callers (or target, its older name), callees, root, rank or modules; '
         'two exit 2 and name both, and so does the path:name shorthand with an explicit mode. '
         'A malformed value (depth=abc, top=-1, rank=other, detail=yes: detail is normal or full), callers=FILE:NAME '
         'or detail outside callees exits 2 naming the parameter; names are never coerced (callers=123 is the name 123).',
@@ -477,12 +471,11 @@ _SCHEMA: Dict[str, Any] = {
         'definition an edge; not measured in any language (W-CALLS-9 in meta.warnings, walk_rule.measured).',
         'A call-source language with no recall snapshot in scope: no meta.confidence, W-CALLS-10 names it (languages). '
         'No source file counted in scope: no meta.confidence, W-CALLS-12. '
-        '?uncalled (retired, D8): no meta.confidence in any language; over JS/TS/TSX, Java or PHP W-CALLS-11 names the language and the measured precision.',
         '?modules is retired: it answers from reveal imports <path> --importers --scope path, one edge per '
         'import that resolves under the path (an import used without a call counts too; no call_count), and '
         '&external counts importers from the whole project root (scope=root). A file tree-sitter read only '
         'through error recovery is named in a parse_recovered warning and exits 3, as on every noun.',
-        'Exactly one mode per request (callers, callees, rank, uncalled, modules, or the retired target and '
+        'Exactly one mode per request (callers, callees, rank, modules, or the retired target and '
         'root), else exit 2 '
         'naming both. Exit 0 complete, 2 rejected before analysis or a name with no definition (callers: and '
         'no call site), 3 required analysis or output failed or incomplete.',
@@ -646,11 +639,11 @@ class CallsAdapter(ResourceAdapter):
     ANALYSIS_ONLY = True
     HELP_CLUSTER = 'Code Analysis'
 
-    BUDGET_LIST_FIELD = ('levels', 'entries')  # ?target= depth levels; ?rank=callers / ?uncalled entries (BACK-1497)
+    BUDGET_LIST_FIELD = ('levels', 'entries')  # ?target= depth levels; ?rank=callers entries (BACK-1497)
     BUDGET_COUNT_FIELDS = {'entries': ('top',)}  # ?rank=callers: 'top' is the number shown (BACK-2653)
     LEGACY_INIT = False  # canonical (resource, query) signature — BACK-907
     RESOURCE_IS_PATH = True  # a nonexistent path is an error, not an empty result (BACK-1321)
-    # limit caps ranking/uncalled only; --all keeps its finite expansion, spelled with the canonical limit (top is
+    # limit caps ranking only; --all keeps its finite expansion, spelled with the canonical limit (top is
     # limit's legacy word, deleted at the cut: BACK-2654 Step 5).
     CLI_QUERY_FLAGS = {'all': 'limit=1000000', 'limit': 'limit={value}', 'respect_gitignore': 'respect_gitignore=false'}
 

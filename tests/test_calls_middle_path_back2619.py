@@ -106,7 +106,7 @@ class TestPreservation:
             'field': 'entries', 'shown': 1, 'total': 14, 'exact': True, 'cause': 'limit'}
 
     def test_limit_on_a_walk_is_refused(self, project):
-        # limit caps the ranking and uncalled only; on a walk it is refused, no longer ignored with a note (BACK-2656).
+        # limit caps the ranking only; on a walk it is refused, no longer ignored with a note (BACK-2656).
         result, _cut = cli_json('calls', str(project), '--callers', 'sink', '--depth', '2', '--limit', '1')
         assert result.returncode == 2
         assert "control 'limit' is not read by this answer (calls_query" in result.stderr
@@ -319,12 +319,11 @@ class TestProposedChanges:
             assert cap == submitted, f'global --limit {submitted} must bind exactly, got {cap}; finite sentinels are not uncapped'
 
     @pytest.mark.parametrize('controls', ['sort=-callers&top=1', 'rank=callers&limit=1',
-                                          'uncalled&kind=function&top=0', 'callees=top&detail=full'])
+                                          'callees=top&detail=full'])
     def test_registered_stdio_tool_canonical_answer(self, project, controls):
         from test_mcp_expected_errors_back1992 import _run, _text
         legacy = {'sort=-callers&top=1': 'rank=callers&top=1',
                   'rank=callers&limit=1': 'rank=callers&top=1',
-                  'uncalled&kind=function&top=0': 'uncalled&type=function&top=0',
                   'callees=top&detail=full': 'callees=top&detail=true'}[controls]
         expected = query(uri(project, legacy))
         assert expected['type'].startswith('calls_') and not expected.get('error')
@@ -381,20 +380,6 @@ class TestProposedChanges:
             assert result.returncode == 0, result.stderr
         assert_equal_answer(actual, expected)
 
-    @pytest.mark.parametrize('transport', ['cli', 'uri', 'api', 'mcp'])
-    def test_kind_function_keeps_existing_uncalled_selection(self, project, transport):
-        expected = query(uri(project, 'uncalled&type=function&top=0'))
-        assert 'orphan' in {e['name'] for e in expected['entries']}
-        assert 'unused' not in {e['name'] for e in expected['entries']}
-        if transport == 'api':
-            actual = query(uri(project, 'uncalled&top=0'), kind='function')
-        elif transport == 'mcp':
-            actual = mcp_json(uri(project, 'uncalled&kind=function&top=0'))
-        else:
-            result, actual = (cli_json('calls', str(project), '--uncalled', '--kind', 'function', '--top', '0')
-                              if transport == 'cli' else cli_json(uri(project, 'uncalled&kind=function&top=0')))
-            assert result.returncode == 0, result.stderr
-        assert_equal_answer(actual, expected)
 
     @pytest.mark.parametrize('legacy,canonical', [('top=1', 'limit=1'), ('rank=callers', 'sort=-callers')])
     def test_legacy_vocabulary_keeps_answer_and_names_replacement(self, project, legacy, canonical):

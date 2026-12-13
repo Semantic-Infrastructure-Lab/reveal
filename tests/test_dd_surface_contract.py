@@ -152,21 +152,6 @@ def test_imports_circular_query_emits_cycle_shape():
     )
 
 
-def test_calls_uncalled_query_emits_entries_shape():
-    d = _json(
-        "calls://uncalled",
-        f"calls://{REPO_STR}?uncalled&type=function",
-        "--format",
-        "json",
-    )
-    _assert_keys(
-        d, ("type", "entries", "total_uncalled", "total_defined"), "calls://?uncalled"
-    )
-    assert d["type"] == "calls_uncalled", (
-        f"calls://?uncalled wrong contract type: {d['type']!r}"
-    )
-
-
 def test_check_selected_rules_emit_summary():
     d = _json("check B,S", "check", REPO_STR, "--select", "B,S", "--format", "json")
     _assert_keys(d, ("files", "summary"), "check --select B,S")
@@ -238,7 +223,7 @@ DD_SURFACE = [
     ("surface", ("surface", REPO_STR, "--format", "json")),
     ("ast://", (f"ast://{REPO_STR}?complexity>0&sort=-complexity", "--format", "json")),
     ("imports://", (f"imports://{REPO_STR}?circular&scope=path", "--format", "json")),
-    ("calls://", (f"calls://{REPO_STR}?uncalled&type=function", "--format", "json")),
+    ("calls://", (f"calls://{REPO_STR}?callees=process_order", "--format", "json")),
     ("check", ("check", REPO_STR, "--select", "B,S", "--format", "json")),
     ("git://ownership", (f"git://{REPO_STR}?type=ownership", "--format", "json")),
     ("stats://", (f"stats://{REPO_STR}", "--format", "json")),

@@ -52,7 +52,7 @@ def test_every_declaration_has_a_spec():
 
 def test_declarations_exist():
     assert {(s, d) for s, d, _ in _declarations()} >= {
-        ('hotspots', 'all'), ('git', 'since'), ('git', 'until'),
+        ('git', 'since'), ('git', 'until'),
         ('overview', 'respect_gitignore'), ('stats', 'respect_gitignore')}
 
 
@@ -155,7 +155,7 @@ def test_all_and_verbose_stay_silent_on_adapters_without_a_declaration(undeclare
 
 
 def test_all_and_verbose_inject_where_declared():
-    assert _inject('.', 'hotspots', all=True)[0] == '.?limit=0'  # hotspots' cap is limit (BACK-2673), --all its 0 (BACK-2729)
+    assert _inject('.', 'testability', all=True)[0] == '.?limit=0'  # testability's cap is limit (BACK-2673), --all its 0 (BACK-2729)
     # BACK-2654 rule 4: --verbose binds from the noun's declarations, never CLI_QUERY_FLAGS: imports declares the
     # legacy word verbose (detail=full), claude only detail
     assert _inject('.', 'imports', verbose=True)[0] == '.?verbose=true'

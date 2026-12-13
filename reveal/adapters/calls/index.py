@@ -20,7 +20,6 @@ import re
 import sys
 from collections import OrderedDict
 from dataclasses import dataclass, field
-from functools import partial
 from pathlib import Path
 from itertools import groupby
 from typing import Any, Callable, Dict, FrozenSet, Iterator, List, NamedTuple, Optional, Sequence, Set, Tuple
@@ -37,7 +36,7 @@ from .confidence import language_census
 from ...conventions import conventions_for, decorator_names, family_for_path, is_builtin_anywhere
 from ...defaults import TEST_FRAMEWORK_CALLEE_NAMES
 from ...utils.gitignore import gitignore_enabled
-from ...utils.path_utils import _walk_code_files, is_unsafe_scan_root, to_posix, failure_of
+from ...utils.path_utils import _walk_code_files, is_unsafe_scan_root, to_posix
 from ...core.definition_names import lookup_keys, name_matches
 from ...reveal_types import PathFailure
 
@@ -73,63 +72,6 @@ def _get_decorator_names(elem: Dict[str, Any]) -> Set[str]:
     group holds several: C# ``[HttpPost, Authorize]`` names both (``conventions.decorator_names``).
     """
     return {name for d in elem.get('decorators', []) for name in decorator_names(d)}
-
-
-def _is_method_elem(elem: Dict[str, Any], decorator_names: Set[str]) -> bool:
-    """Return True if *elem* is a method (not a module-level function)."""
-    sig = elem.get('signature', '')
-    return (
-        elem.get('category') == 'methods'
-        or sig.startswith('(self') or sig.startswith('(cls')
-        or 'classmethod' in decorator_names
-        or 'staticmethod' in decorator_names
-    )
-
-
-def _is_implicit_element(
-    name: str,
-    is_method: bool,
-    decorator_names: Set[str],
-    only_functions: bool,
-    extra_implicit_decorators: FrozenSet[str] = frozenset(),
-    lang_family: str = '',
-) -> bool:
-    """Return True if element is implicitly invoked and should never be flagged as dead code.
-
-    extra_implicit_decorators (BACK-952) extends _IMPLICIT_DECORATORS with
-    project-declared entry-point decorators (.reveal.yaml adapters.calls.
-    entry_points.decorators) — web/CLI framework routes (Flask @app.route,
-    FastAPI @app.get, Click @cli.command, …) that are invoked by the
-    framework, not a static call expression, so they'd otherwise false-flag
-    as dead code on every web app codebase.
-
-    JS/TS/Java-family ``constructor`` methods (BACK-1009) get the same
-    treatment as Python's ``__init__``, for a different reason: unlike
-    Python (where ``ClassName()`` indexes under the literal definition
-    name) or Java/C# (where the constructor method is itself named after
-    the class), JS/TS's `new ClassName(...)` is indexed under "ClassName"
-    (`_extract_js_new_callee`/`_bare_callee_name`) while the method
-    definition is always literally named ``constructor`` — the two names
-    never match, so every constructor in a TS/JS codebase was flagged
-    dead code (measured 18.5% of all `?uncalled` hits on the VS Code
-    corpus).
-    """
-    if only_functions and is_method:
-        return True
-    conv = conventions_for(lang_family)
-    if conv.is_implicit_name(name):
-        return True
-    return bool(decorator_names & (
-        conv.implicit_decorators | conv.entry_point_decorators | extra_implicit_decorators
-    ))
-
-
-def _uncalled_entry_mtime(entry: Dict[str, Any]) -> float:
-    """Return negated mtime for sort key (most-recently-modified first)."""
-    try:
-        return -os.stat(entry['file']).st_mtime
-    except OSError:
-        return 0.0
 
 
 def _bare_callee_name(callee: str) -> str:

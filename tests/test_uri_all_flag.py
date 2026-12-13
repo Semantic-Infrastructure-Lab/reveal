@@ -5,7 +5,6 @@ cap (`ResourceAdapter.CLI_QUERY_FLAGS['all']`) and the CLI injects it for `--all
 """
 
 from argparse import Namespace
-import re
 
 import pytest
 
@@ -23,11 +22,6 @@ def test_default_declares_no_cap():
     assert 'all' not in adapters_base.ResourceAdapter.CLI_QUERY_FLAGS
 
 
-def test_hotspots_declares_top():
-    from reveal import adapters  # noqa: F401
-    assert adapters_base.get_adapter_class('hotspots').CLI_QUERY_FLAGS['all'] == 'limit=1000000'  # the cap (BACK-2673)
-
-
 @pytest.mark.parametrize('scheme,fragment', [
     ('ast', 'limit=1000000'), ('patches', 'limit=1000000'),
     ('testability', 'limit=1000000'), ('stats', 'limit=1000000'), ('metrics', 'limit=1000000'),
@@ -43,12 +37,11 @@ def test_back1379_adapters_declare_all(scheme, fragment):
 
 
 def test_calls_all_reaches_only_the_answers_that_read_its_cap():
-    """--all lifts the selected answer's cap only (Scott 2026-11-18, BACK-2656): calls' ranking and uncalled read
+    """--all lifts the selected answer's cap only (Scott 2026-11-18, BACK-2656): calls' ranking reads
     limit; a callers request has no cap, so --all is satisfied there and nothing is injected."""
     from reveal import adapters  # noqa: F401
     assert adapters_base.get_adapter_class('calls').CLI_QUERY_FLAGS['all'] == 'limit=1000000'
     assert inject_query_flags('src?sort=-callers', 'calls', _args(all=True)) == 'src?sort=-callers&limit=0'
-    assert inject_query_flags('src?uncalled', 'calls', _args(all=True)) == 'src?uncalled&limit=0'
     assert inject_query_flags('src?callers=main', 'calls', _args(all=True)) == 'src?callers=main'
 
 
@@ -63,9 +56,9 @@ def test_git_all_reaches_only_the_answers_that_read_its_cap():
 
 
 def test_all_injects_fragment():
-    # Hotspots' cap is limit since BACK-2673 (top is its legacy word); --all binds its uncapping 0 (BACK-2729).
-    assert inject_query_flags('src', 'hotspots', _args(all=True)) == 'src?limit=0'
-    assert inject_query_flags('src?functions_only=true', 'hotspots', _args(all=True)) \
+    # Testability's cap is limit since BACK-2673 (top is its legacy word); --all binds its uncapping 0 (BACK-2729).
+    assert inject_query_flags('src', 'testability', _args(all=True)) == 'src?limit=0'
+    assert inject_query_flags('src?functions_only=true', 'testability', _args(all=True)) \
         == 'src?functions_only=true&limit=0'
 
 
@@ -75,20 +68,20 @@ def test_an_explicit_uri_value_and_all_conflict():
     from reveal.errors import RequestValidationError
     for uri in ('src?limit=3', 'src?a=1&limit=3'):
         with pytest.raises(RequestValidationError, match='--all conflicts with limit=3'):
-            inject_query_flags(uri, 'hotspots', _args(all=True))
+            inject_query_flags(uri, 'testability', _args(all=True))
     # the value --all binds is --limit 0's (BACK-2729): equal, one setting; the old sentinel is a different value
-    assert inject_query_flags('src?limit=0', 'hotspots', _args(all=True)) == 'src?limit=0'
+    assert inject_query_flags('src?limit=0', 'testability', _args(all=True)) == 'src?limit=0'
     with pytest.raises(RequestValidationError, match='--all conflicts with limit=1000000'):
-        inject_query_flags('src?limit=1000000', 'hotspots', _args(all=True))
+        inject_query_flags('src?limit=1000000', 'testability', _args(all=True))
 
 
 def test_key_match_is_exact_not_substring():
     # 'slimit=1' contains 'limit=1' but is a different parameter.
-    assert inject_query_flags('src?slimit=1', 'hotspots', _args(all=True)) == 'src?slimit=1&limit=0'
+    assert inject_query_flags('src?slimit=1', 'testability', _args(all=True)) == 'src?slimit=1&limit=0'
 
 
 def test_without_all_flag_nothing_changes():
-    assert inject_query_flags('src', 'hotspots', _args()) == 'src'
+    assert inject_query_flags('src', 'testability', _args()) == 'src'
 
 
 @pytest.mark.parametrize('scheme', ['contracts', 'claude', 'nosuchscheme'])
@@ -99,27 +92,6 @@ def test_adapters_without_declaration_untouched(scheme):
 def test_surface_declares_all_as_limit_zero():
     # surface's --limit caps the answer since BACK-2623, so --all binds --limit 0's value (BACK-2729)
     assert inject_query_flags('src', 'surface', _args(all=True)) == 'src?limit=0'
-
-
-def test_end_to_end_lifts_hotspots_cap(tmp_path):
-    from contextlib import redirect_stderr, redirect_stdout
-    from io import StringIO
-    from reveal.cli.defaults import _default_args
-    from reveal.cli.routing.uri import handle_uri
-
-    body = '\n'.join(f'    if x == {i}:\n        return {i}' for i in range(14))
-    for n in range(14):
-        (tmp_path / f'm{n}.py').write_text(f'def f{n}(x):\n{body}\n    return -1\n')
-
-    def functions_listed(**flags):
-        out = StringIO()
-        with redirect_stdout(out), redirect_stderr(StringIO()):
-            handle_uri(f'hotspots://{tmp_path}?functions_only=true', None, _default_args(**flags))
-        # Count function rows, excluding the now-visible McCabe caveat.
-        return len(re.findall(r'\bf\d+\s+complexity:', out.getvalue()))
-
-    assert functions_listed() == 10
-    assert functions_listed(all=True) == 14
 
 
 def _pairs(resource):
@@ -145,7 +117,7 @@ def test_all_lifts_the_cap_of_the_answer_the_request_selects():
             ['hotspots=true', 'top=0']
     # Negative controls: nouns whose answers declare no cap of their own keep their declaration.
     assert inject_query_flags('src?hotspots=true', 'calls', _args(all=True)) == 'src?hotspots=true&limit=0'
-    assert inject_query_flags('src', 'hotspots', _args(all=True)) == 'src?limit=0'
+    assert inject_query_flags('src', 'testability', _args(all=True)) == 'src?limit=0'
 
 
 def test_end_to_end_metrics_all_keeps_the_legacy_ranking_and_notes_nothing_elsewhere(tmp_path):

@@ -45,7 +45,6 @@ def _refused(argv, control, answer):
 # --- calls --------------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize('argv,control,answer', [
-    (('calls://.?callers=serve&kind=function',), 'kind', 'calls_query, callers, callers=serve'),
     (('calls://.?callers=serve&external',), 'external', 'calls_query'),
     (('calls://.?callers=serve&builtins',), 'builtins', 'calls_query'),
     (('calls://.?callers=serve&limit=1',), 'limit', 'calls_query'),            # a stderr-only note before
@@ -53,15 +52,11 @@ def _refused(argv, control, answer):
     (('calls://.?callers=serve&detail=false',), 'detail', 'calls_query'),      # given, though off
     (('calls://.?callees=serve&test-framework',), 'test-framework', 'calls_callees'),
     (('calls://.?callees=serve&limit=2',), 'limit', 'calls_callees'),
-    (('calls://.?uncalled&depth=2',), 'depth', 'calls_uncalled'),              # a stderr-only note before
-    (('calls://.?uncalled&builtins',), 'builtins', 'calls_uncalled'),
     (('calls://.?sort=-callers&format=json',), 'format', 'calls_ranking'),
     (('calls://.?sort=-callers&format=dot',), 'format', 'calls_ranking'),      # calls' dot check before
-    (('calls://.?sort=-callers&kind=function',), 'kind', 'calls_ranking'),
     (('calls://.?modules&depth=2',), 'depth', 'calls_module_graph'),
     (('calls://.?modules&limit=1',), 'limit', 'calls_module_graph'),
     (('calls', '.', '--callers', 'serve', '--limit', '1'), 'limit', 'calls_query'),   # the subcommand
-    (('calls', '.', '--uncalled', '--depth', '2'), 'depth', 'calls_uncalled'),
     (('calls://.?callers=serve', '--limit', '1'), 'limit', 'calls_query'),            # the URI and a flag
 ])
 def test_calls_refuses_a_control_its_answer_does_not_read(proj, argv, control, answer):
@@ -72,14 +67,14 @@ def test_calls_api_refuses_the_same_request(proj):
     from reveal import api
     with pytest.raises(RequestValidationError, match=r"control 'builtins' is not read by this answer \(calls_query"):
         api.query('calls://.?callers=serve', builtins=True)
-    with pytest.raises(RequestValidationError, match=r"control 'depth' is not read by this answer \(calls_uncalled"):
-        api.query('calls://.?uncalled&depth=2')
+    with pytest.raises(RequestValidationError, match=r"control 'depth' is not read by this answer \(calls_ranking"):
+        api.query('calls://.?sort=-callers&depth=2')
 
 
 @pytest.mark.parametrize('uri', [
     'calls://.?callers=serve&depth=2&format=json', 'calls://.?callees=serve&builtins&detail&depth=2',
     'calls://.?root=serve&depth=2&builtins', 'calls://.?sort=-callers&limit=1&builtins&test-framework',
-    'calls://.?uncalled&kind=function&limit=1&test-framework&format=json', 'calls://.?modules&external',
+    'calls://.?modules&external',
 ])
 def test_calls_answers_where_its_controls_are_read(proj, uri):
     run, doc = _run(uri)

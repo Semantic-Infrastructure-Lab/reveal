@@ -75,7 +75,6 @@ MODES = {
     'callees_builtins': (['--callees', 'serve', '--builtins'], 'callees=serve&builtins=true'),
     'root': (['--root', 'main', '--depth', '3'], 'root=main&depth=3'),
     'rank': (['--rank', 'callers', '--top', '3'], 'rank=callers&top=3'),
-    'uncalled': (['--uncalled', '--type', 'function'], 'uncalled&type=function'),
     'modules': (['--modules'], 'modules'),
 }
 
@@ -156,7 +155,7 @@ def test_numeric_name_is_a_name_not_a_crash(project):
 @pytest.mark.parametrize('flags,query,names', [
     (['--target', 'helper', '--callees', 'serve'], 'target=helper&callees=serve', ('target', 'callees')),
     (['--root', 'main', '--target', 'helper'], 'root=main&target=helper', ('root', 'target')),
-    (['--rank', 'callers', '--uncalled'], 'rank=callers&uncalled', ('rank', 'uncalled')),
+    (['--rank', 'callers', '--modules'], 'rank=callers&modules', ('rank', 'modules')),
     (['--modules', '--callees', 'serve'], 'modules&callees=serve', ('callees', 'modules')),
 ])
 def test_two_modes_are_rejected_naming_both(project, flags, query, names):
@@ -172,7 +171,7 @@ def test_two_modes_are_rejected_naming_both(project, flags, query, names):
 
 
 def test_a_false_presence_mode_is_not_a_second_mode(project):
-    result = run('calls://proj?target=helper&uncalled=false', '--format', 'json')
+    result = run('calls://proj?target=helper&modules=false', '--format', 'json')
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)['type'] == 'calls_query'
 
@@ -194,7 +193,6 @@ def test_bare_name_flag_is_usage_with_its_message(project, query):
     (['--rank', 'callers', '--top', '-1'], 'rank=callers&top=-1'),
     (['--rank', 'callers', '--top', 'abc'], 'rank=callers&top=abc'),
     (['--rank', 'often'], 'rank=often'),
-    (['--uncalled', '--type', 'klass'], 'uncalled&type=klass'),
     ([], 'callees=serve&builtins=maybe'),
     ([], 'target=helper&format=xml'),
 ])
@@ -262,10 +260,10 @@ def test_directory_named_calls_in_cwd(project):
     shadow = project.parent / 'calls'
     shadow.mkdir()
     (shadow / 'thing.py').write_text('def thing():\n    return 1\n', encoding='utf-8')
-    verb = run('calls', '--uncalled', '--format', 'json', '--no-gitignore')
+    verb = run('calls', '--sort=-callers', '--format', 'json', '--no-gitignore')
     assert verb.returncode == 0, verb.stderr
     assert 'note: ./calls/ exists' in verb.stderr
-    assert json.loads(verb.stdout)['type'] == 'calls_uncalled'
+    assert json.loads(verb.stdout)['type'] == 'calls_ranking'
     as_path = run('calls/', '--format', 'json')
     assert as_path.returncode == 0, as_path.stderr
     assert 'calls_' not in json.loads(as_path.stdout).get('type', '')
@@ -280,7 +278,7 @@ def test_generated_help_names_every_mode_and_its_exits():
     # Moved (BACK-2755): the legacy modes and words have note-stage RETIREMENTS rows, so a declared noun's usage and
     # --help no longer list them as arguments; each still parses and answers with its note (conformance column 28).
     listed = [line.strip().split('  ')[0] for line in result.stdout.splitlines() if line.startswith('  -')]
-    for flag in ('--target', '--root', '--rank', '--top', '--uncalled', '--modules', '--external'):
+    for flag in ('--target', '--root', '--rank', '--top', '--modules', '--external'):
         assert not [line for line in listed if flag in line.replace(',', ' ').split()], flag
     assert '1..5 levels to walk' in result.stdout
     assert 'Exit codes:' in result.stdout

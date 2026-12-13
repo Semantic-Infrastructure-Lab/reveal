@@ -98,13 +98,13 @@ def test_ignored_subdirectory_of_the_target_with_code_left_stays_quiet(repo):
     assert _scope_hidden(data) == []
 
 
-@pytest.mark.parametrize('engine', ['imports', 'calls_target', 'calls_uncalled', 'surface'])
+@pytest.mark.parametrize('engine', ['imports', 'calls_target', 'surface'])
 def test_sibling_engines_already_warn_for_the_same_target(repo, engine):
     """Sibling-path control: these walk the target itself, so the same ignored target
     was never silent; the shared seam change must keep it that way."""
     t = (repo / 'gen' / 'pkg').as_posix()
     uri = {'imports': f'imports://{t}', 'calls_target': f'calls://{t}?target=helper',
-           'calls_uncalled': f'calls://{t}?uncalled', 'surface': f'surface://{t}'}[engine]
+           'surface': f'surface://{t}'}[engine]
     data = json.loads(_run_reveal_direct(uri, '--format', 'json').stdout)
     [warning] = _scope_hidden(data)
     assert warning['suggestion'] == '--respect-gitignore off'

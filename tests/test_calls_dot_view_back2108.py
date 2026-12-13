@@ -31,7 +31,7 @@ def root(tmp_path):
 
 
 @pytest.mark.parametrize('query', ['callees=a&format=dot', 'callees=a&depth=1&format=dot',
-                                   'callees=m.py:a&format=dot', 'uncalled&format=dot'])
+                                   'callees=m.py:a&format=dot'])
 def test_dot_on_a_view_without_a_graph_exits_2_and_says_why(root, query):
     result = run(f'calls://{root}?{query}')
     assert result.returncode == 2, (result.stdout, result.stderr)

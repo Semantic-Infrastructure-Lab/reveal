@@ -245,9 +245,7 @@ class DisplayDefaults:
 # This is EXTRACTION confidence only -- "did calls:// find the real call edges that exist in the
 # source" -- not the separate, unmeasured question of how much a language's dynamic-dispatch
 # idioms (method_missing, reflection, eval, ...) hide real callers from ANY static tool. See
-# CALL_GRAPH_DYNAMIC_DISPATCH_VOCAB below for that per-language caveat, and
-# adapters/calls/adapter.py's `?uncalled` handling for why that query gets its own, more
-# conservative framing (derived-signal vs. extraction).
+# CALL_GRAPH_DYNAMIC_DISPATCH_VOCAB below for that per-language caveat.
 CALL_GRAPH_EXTRACTION_CONFIDENCE: Dict[str, float] = {
     'python': 1.0,
     'typescript': 1.0,
@@ -299,48 +297,3 @@ CALL_GRAPH_DYNAMIC_DISPATCH_VOCAB: Dict[str, str] = {
     'lua': 'metatables (__index/__call), _G table lookups',
 }
 CALL_GRAPH_DEFAULT_DISPATCH_VOCAB = 'runtime dispatch mechanisms specific to this language'
-
-# Per-language description of what calls://?uncalled actually excludes as
-# "implicitly invoked, not statically reachable" (BACK-1197). Previously the
-# renderer printed Python's own exclusion vocabulary ("__dunder__ methods and
-# @property/@classmethod/@staticmethod") unconditionally on every language,
-# reading as a completeness caveat while describing exclusions that don't
-# apply -- and worse, Ruby's real equivalent (initialize, invoked by .new,
-# never a source-level call edge) was not actually excluded at all: 365 of
-# 2,235 uncalled entries (16.3%) on one real corpus. See
-# conventions.py's LanguageConventions for the matching exclusion
-# logic -- this dict is the disclosure half, that's the enforcement half.
-_CPP_IMPLICIT_EXCLUSIONS = (
-    'main and test-registration macros; in C++ also constructors, destructors, operators, '
-    'methods declared override/final, and Godot GDCLASS hooks (_bind_methods, _notification, ...)'
-)
-CALL_GRAPH_IMPLICIT_EXCLUSION_VOCAB: Dict[str, str] = {
-    'python': '__dunder__ methods and @property/@classmethod/@staticmethod',
-    'ruby': "initialize (invoked by .new), included/extended/inherited/method_missing/"
-            "respond_to_missing? (Ruby's module/metaprogramming callback hooks)",
-    'javascript': 'constructor methods and get/set accessors (invoked by `new` / property access, never a call expression)',
-    'typescript': 'constructor methods and get/set accessors (invoked by `new` / property access, never a call expression)',
-    'tsx': 'constructor methods and get/set accessors (invoked by `new` / property access, never a call expression)',
-    'go': 'main and init (invoked by the runtime) and Test*/Benchmark*/Example*/Fuzz* functions in _test.go files (invoked by `go test`)',
-    'rust': 'main and #[test]/#[bench] functions (invoked by the runtime / test harness)',
-    # BACK-1392: constructors are recognized by their declaration shape (no return type),
-    # overrides by the `override` keyword or an @Override/@override annotation.
-    'java': 'constructors, @Override methods, main, serialization hooks (readObject, writeReplace, ...), '
-            'JUnit 3 test* methods of TestCase subclasses, and Spring/JAX-RS/Dagger/EventBus-registered '
-            'methods (@GetMapping, @Bean, @Provides, @Subscribe, ...)',
-    'csharp': 'constructors, override methods, Main, ASP.NET actions ([HttpGet], [Route], ...) '
-              'and middleware/Startup methods invoked by name (Invoke, Configure, ...)',
-    'cpp': _CPP_IMPLICIT_EXCLUSIONS,
-    # .h counts as C, so a header-heavy C++ tree can be C-dominant: same (C/C++) text.
-    'c': _CPP_IMPLICIT_EXCLUSIONS,
-    'kotlin': 'override functions, main, and Spring/Dagger-registered functions (@Bean, @Provides, ...)',
-    'swift': 'init/deinit, operator functions (==, <, ...) and override methods',
-    'php': 'magic methods (__construct, __destruct, __get/__set, __call/__callStatic, __toString, '
-           '__invoke, __clone, __sleep/__wakeup, __serialize/__unserialize, ...)',
-    'dart': 'constructors (including named and factory constructors) and @override methods '
-            '(Flutter build/createState/initState, ...)',
-}
-CALL_GRAPH_DEFAULT_IMPLICIT_EXCLUSION_VOCAB = (
-    "no language-specific conventions for this language: constructors and framework-invoked "
-    "methods may be listed"
-)

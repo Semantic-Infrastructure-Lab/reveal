@@ -73,7 +73,11 @@ def rich_workspace(tmp_path_factory):
         'def helper(items):\n'
         '    return len(items) + 1\n\n'
         'def other_helper(x):\n'
-        '    return str(x)\n',
+        '    return str(x)\n\n'
+        'def expect(x):\n'
+        '    return x\n\n'
+        'def check_it(x):\n'
+        '    return expect(x)\n',  # a test-framework name: rank hides it unless --test-framework
         encoding='utf-8',
     )
     (proj / 'app.py').write_text(
@@ -363,10 +367,8 @@ def _prepare_pair(rich_workspace, noun: str, target_fn, spec):
     if spec.name == 'limit':
         tokens = _replace_flag_value(tokens, '--limit', '1')
 
-    if noun == 'calls' and not any(t in ('--callers', '--callees', '--sort', '--uncalled') for t in tokens):
-        if spec.name in ('kind', 'test-framework'):
-            tokens = ['--uncalled', *tokens]
-        elif spec.name == 'limit':
+    if noun == 'calls' and not any(t in ('--callers', '--callees', '--sort') for t in tokens):
+        if spec.name in ('test-framework', 'limit'):
             tokens = ['--sort=-callers', *tokens]
         else:
             tokens = ['--callees', 'main', *tokens]

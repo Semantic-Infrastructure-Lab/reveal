@@ -56,7 +56,6 @@ _SEAM_FILES = {'cli/parser.py', 'cli/routing/uri.py', 'main.py'}
 # under test happens to contain, and neither costs what probing reveal/ itself did
 # (6-59s per probe, BACK-1451).
 PROBES = {
-    ('hotspots', 'all'): ('hotspots://{pkg}', True),
     ('overview', 'all'): ('overview://{pkg}', True),
     ('overview', 'verbose'): ('overview://{pkg}', True),
     ('git', 'since'): ('git://{tree}', '2099-01-01'),
@@ -83,11 +82,10 @@ PROBES = {
     # BACK-1386: every walker honors it (probe_tree's *ignored* files).
     ('architecture', 'respect_gitignore'): ('architecture://{tree}', False),
     ('ast', 'respect_gitignore'): ('ast://{tree}', False),
-    ('calls', 'respect_gitignore'): ('calls://{tree}?uncalled', False),
+    ('calls', 'respect_gitignore'): ('calls://{tree}?sort=-callers', False),
     ('contracts', 'respect_gitignore'): ('contracts://{tree}', False),
     ('depends', 'respect_gitignore'): ('depends://{tree}/a.py', False),
     ('deps', 'respect_gitignore'): ('deps://{tree}', False),
-    ('hotspots', 'respect_gitignore'): ('hotspots://{tree}', False),
     ('imports', 'respect_gitignore'): ('imports://{tree}', False),
     ('markdown', 'respect_gitignore'): ('markdown://{tree}', False),
     ('pack', 'respect_gitignore'): ('pack://{tree}', False),

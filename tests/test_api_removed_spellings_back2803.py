@@ -27,7 +27,7 @@ def _remove(monkeypatch, noun):
     return RETIREMENTS[key]
 
 
-@pytest.mark.parametrize('noun', ['hotspots', 'deps', 'trace', 'architecture', 'testability'])
+@pytest.mark.parametrize('noun', ['deps', 'trace', 'architecture', 'testability'])
 def test_the_noun_form_names_a_removed_nouns_row(proj, monkeypatch, noun):
     row = _remove(monkeypatch, noun)
     with pytest.raises(RequestValidationError) as caught:
@@ -37,13 +37,13 @@ def test_the_noun_form_names_a_removed_nouns_row(proj, monkeypatch, noun):
 
 
 def test_an_unknown_noun_still_names_the_nouns(proj, monkeypatch):
-    _remove(monkeypatch, 'hotspots')
+    _remove(monkeypatch, 'deps')
     with pytest.raises(ValueError, match='neither a noun nor a URI'):
         api.query('nosuchnoun', str(proj))
 
 
 def test_a_live_noun_still_answers_beside_a_removed_one(proj, monkeypatch):
-    _remove(monkeypatch, 'hotspots')
+    _remove(monkeypatch, 'deps')
     document = api.query('ast', str(proj))
     assert document['type'] == 'ast_query'
 

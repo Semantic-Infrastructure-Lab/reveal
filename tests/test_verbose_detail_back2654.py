@@ -17,7 +17,7 @@ from reveal.cli.invocation import COMMANDS, RETIREMENTS
 from reveal.cli.routing.declared import declared_adapter_class
 from reveal.defaults import UNLIMITED_TOP
 
-NOUNS = ('architecture', 'ast', 'calls', 'claude', 'codex', 'contracts', 'deps', 'git', 'hotspots', 'imports', 'json',
+NOUNS = ('architecture', 'ast', 'calls', 'claude', 'codex', 'contracts', 'deps', 'git', 'imports', 'json',
          'markdown', 'metrics', 'overview', 'pack', 'patches', 'surface', 'testability', 'trace')
 
 
@@ -38,7 +38,7 @@ def test_one_declared_path_carries_the_global_verbose():
 # (noun, the control declaring the legacy word verbose, what verbose=true translates to)
 OWNERS = [('imports', 'detail', 'full'), ('git', 'detail', 'full'), ('pack', 'detail', 'full'),
           ('overview', 'all', True), ('architecture', 'all', True),
-          ('hotspots', 'limit', 0), ('testability', 'limit', 0), ('deps', 'top', 0)]  # limit is their cap (BACK-2673)
+          ('testability', 'limit', 0), ('deps', 'top', 0)]  # limit is their cap (BACK-2673)
 
 
 @pytest.mark.parametrize('noun,owner,value', OWNERS)
@@ -58,7 +58,7 @@ N = 25
 @pytest.fixture
 def capped(tmp_path, monkeypatch):
     """25 chained modules, each with a complexity-13 function, and 25 mock targets patched three times each: more
-    rows than every default cap (overview 5, hotspots 10, deps 10, testability 20)."""
+    rows than every default cap (overview 5, deps 10, testability 20)."""
     monkeypatch.chdir(tmp_path)
     root = tmp_path / 'proj'
     (root / 'pkg').mkdir(parents=True)
@@ -86,7 +86,7 @@ def _text(*argv):
     return result.returncode, result.stdout
 
 
-CANONICAL = {'overview': '?all=true', 'architecture': '?all=true', 'hotspots': '?top=0', 'testability': '?top=0',
+CANONICAL = {'overview': '?all=true', 'architecture': '?all=true', 'testability': '?top=0',
              'deps': '?top=0'}
 
 
@@ -103,7 +103,7 @@ def test_a_capping_nouns_verbose_answers_as_its_uncapping_control(capped, noun, 
 
 
 def test_verbose_and_a_different_cap_conflict(capped):
-    result = _run_reveal_direct(f'hotspots://{capped}?top=3', '--verbose')
+    result = _run_reveal_direct(f'testability://{capped}?top=3', '--verbose')
     assert result.returncode == 2 and 'verbose' in result.stderr and 'top' in result.stderr
 
 

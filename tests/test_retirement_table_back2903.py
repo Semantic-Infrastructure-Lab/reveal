@@ -28,7 +28,7 @@ def test_a_key_whose_own_spelling_retires_is_replaced_by_that_rows_destination()
 
 def test_the_task_examples_name_only_current_spellings():
     rows = _request_rows()
-    for key, retired_flag in [('request:calls.uncalled', '--uncalled'), ('request:calls.modules', '--modules'),
+    for key, retired_flag in [('request:calls.modules', '--modules'),
                               ('request:calls.external', '--external'), ('request:calls.root', '--root'),
                               ('request:metrics.hotspots', '--hotspots'), ('request:metrics.top', '--top'),
                               ('request:overview.top', '--top'), ('request:surface.top', '--top')]:

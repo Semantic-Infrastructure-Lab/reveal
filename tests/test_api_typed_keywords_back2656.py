@@ -38,7 +38,6 @@ def _answer(uri, **keywords):
 @pytest.mark.parametrize('uri,keywords,query', [
     ('deps://.', {'no_circular': True}, 'no_circular=true'),            # dropped in silence before
     ('patches://tests', {'group': 'file'}, 'group=file'),               # dropped in silence before
-    ('hotspots://.', {'files_only': True}, 'files_only=true'),          # TypeError before
     ('pack://.', {'budget': 100}, 'budget=100'),                        # TypeError before
     ('testability://.', {'test_paths': ['tests']}, 'test-paths=tests'),  # TypeError before (a typed array)
 ])
@@ -61,7 +60,7 @@ def test_a_second_view_is_a_conflict_not_an_unread_control(proj):
         api.query('patches://.', view='pressure', group='file')
 
 
-@pytest.mark.parametrize('uri', ['deps://.', 'patches://tests', 'hotspots://.', 'pack://.', 'testability://.'])
+@pytest.mark.parametrize('uri', ['deps://.', 'patches://tests', 'pack://.', 'testability://.'])
 def test_an_undeclared_keyword_is_still_the_unsupported_control_error(proj, uri):
     with pytest.raises((TypeError, ValueError), match="unsupported control 'bogus'"):
         api.query(uri, bogus=1)

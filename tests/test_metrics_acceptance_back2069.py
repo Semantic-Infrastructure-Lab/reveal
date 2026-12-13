@@ -21,7 +21,7 @@ import pytest
 from conftest import _run_reveal_direct as run
 from reveal.adapters.stats.issue_count import COUNTING_RULE, COUNT_FIELD
 from reveal.rules import RuleRegistry
-from reveal.cli.invocation import RETIREMENTS, Retirement
+from reveal.cli.invocation import Retirement
 
 pytestmark = pytest.mark.component
 
@@ -179,18 +179,6 @@ def test_metrics_keeps_the_file_local_issue_count_and_names_its_rule_set(project
     assert COUNTING_RULE not in text.stdout and basis['rule_set_id']
 
 
-@pytest.mark.parametrize('spelling', HOTSPOT_SPELLINGS)
-def test_file_hotspots_rank_the_same_files_the_hotspots_noun_shows(project, spelling):
-    ranked = _json(HOTSPOT_SPELLINGS[spelling](project))['hotspots']
-    assert [(h['file'], h['hotspot_score']) for h in ranked] == [('src/tangled.py', 5.0)]
-    assert ranked[0]['issues'] == ['Avg complexity: 15.0']
-
-    noun = _json(['hotspots', str(project)])
-    assert [(h['file'], h['hotspot_score'], h['quality_score']) for h in noun['file_hotspots']] == [
-        (h['file'], h['hotspot_score'], h['quality_score']) for h in ranked]
-    assert noun['meta']['issue_count']['rule'] == COUNTING_RULE
-
-
 def _answer(doc):
     """The answer without the retirement fact and without the echoed source spelling."""
     doc = dict(doc)
@@ -228,20 +216,6 @@ def test_a_retired_spelling_prints_its_replacement_and_answers_like_metrics(proj
 
     text = run(*old_argv(project))
     assert text.returncode == 0 and text.stderr.count(note) == 1
-
-
-def test_the_hotspots_noun_prints_only_its_own_retirement_note(project):
-    """Negative control on a sibling: the hotspots noun composes metrics in-process, so it says nothing
-    about stats://. It is retired itself since BACK-2149, so its one note is its own."""
-    result = run('hotspots', str(project), '--format', 'json')
-    assert result.returncode == 0, result.stderr
-    assert 'stats://' not in result.stderr
-    text = run('hotspots', str(project))
-    assert [line for line in text.stderr.splitlines() if 'deprecated' in line] == [
-        f"note: {RETIREMENTS['subcommand:hotspots'].text}"]
-    assert 'deprecated' not in result.stderr  # the JSON carries it (BACK-2659)
-    assert [w['field'] for w in json.loads(result.stdout).get('meta', {}).get('warnings', [])
-            if w.get('code') == 'retired_spelling'] == ['subcommand:hotspots']
 
 
 @pytest.mark.parametrize('argv', [lambda d: [f'metrics://{d}?view=everything'],

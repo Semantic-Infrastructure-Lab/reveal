@@ -189,7 +189,6 @@ Reveal has both a **path-based interface** (`reveal <path>` + flags) and a set o
 | `reveal architecture [path] [--against REF]` | Retired: use reveal overview [path] [--against REF] | `reveal architecture --help` |
 | `reveal imports [path]` | Import graph: who imports what (--importers), fan-in, cycles, unused imports, layer violations | `reveal imports --help` |
 | `reveal deps [path]` | Retired: use reveal imports <path> --external, --circular or --unused (one graph build); dependency health: external packages, circular deps, unused imports | `reveal deps --help` |
-| `reveal hotspots [path]` | Retired: use reveal metrics <path> --view hotspots (files, --fail-on findings) and reveal ast <path> --sort=-complexity (functions); high-complexity files and functions | `reveal hotspots --help` |
 | `reveal metrics [path]` | Per-file lines, complexity and quality; --view hotspots ranks files; --view provenance tags every file | `reveal metrics --help` |
 | `reveal contracts [path]` | Architectural seams: ABCs, Protocols/interfaces, TypedDicts, dataclasses *(11 languages: Python, TypeScript, Java, C#, PHP, Swift, Kotlin, Ruby, Go, Rust, C++)* | `reveal contracts --help` |
 | `reveal surface [path]` | External surfaces: CLI commands, HTTP routes, env vars, network calls, FS writes, subprocess calls *(11 languages: Python, TypeScript, Java, C#, PHP, Swift, Kotlin, Ruby, Go, Rust, C++)* | `reveal surface --help` |
@@ -1253,7 +1252,7 @@ reveal calls src/ --callers validate_item --depth 2
 reveal calls src/ --sort=-callers --limit 20
 ```
 
-One mode per request (`--callers`, `--callees`, `--sort`, or the retired `--modules` and `--uncalled`): two exit 2 and name
+One mode per request (`--callers`, `--callees`, `--sort`, or the retired `--modules`): two exit 2 and name
 both, and a malformed value (`--depth abc`, `--limit -1`, `--callers a.py:f`, `--detail full` without `--callees`)
 exits 2 naming the parameter. The retired `--target` and `--root` still answer, with a note naming
 `--callers` and `--callees NAME --depth N`. A name that names nothing (callees: no definition;
@@ -1262,7 +1261,7 @@ directory could not be read, or a file has syntax tree-sitter could only recover
 `reveal ast`); the answer still prints with its warning naming the files, and such a tree never claims a name is
 absent. A callee walk beyond depth 1
 and `detail` are not measured in any language (W-CALLS-9; the JSON `walk_rule` and the text `Rules:` pointer disclose
-so), a scanned call-source language with no recall snapshot (Elixir, Objective-C) withholds the confidence (W-CALLS-10), and so does a scope with no source file counted (W-CALLS-12). The retired `--uncalled` still answers, with a note and no confidence in any language (W-CALLS-11 names the measured precision for JS/TS, Java and PHP); use `--callers NAME`.
+so), a scanned call-source language with no recall snapshot (Elixir, Objective-C) withholds the confidence (W-CALLS-10), and so does a scope with no source file counted (W-CALLS-12).
 
 **Two commands — different scopes:**
 
@@ -1307,7 +1306,6 @@ beyond depth 1 and `--detail full` are not measured (W-CALLS-9).
 `reveal trace --from FUNC` and `trace://<path>?from=FUNC` are retired: they still print trace's
 frames (the same walk), with a note naming `reveal calls --callees FUNC --depth N --detail full`.
 
-
 ---
 
 ### Task: "Add a custom analyzer for a new file type" (plugin auto-discovery)
@@ -1338,7 +1336,7 @@ reveal calls src/ --callers validate_item          # every caller the index sees
 reveal calls src/ --callers validate_item --depth 2  # and their callers
 ```
 
-For a whole-project dead-code list use the language's own tool: vulture (Python), knip (JS/TS), staticcheck or deadcode (Go), rustc `dead_code` (Rust), Roslyn IDE0051 (C#), Periphery (Swift), Psalm (PHP). `calls --uncalled` is retired (D8): bare-name matching measured too imprecise to list candidates, so it still answers, with a note and no confidence, until the cut.
+For a whole-project dead-code list use the language's own tool: vulture (Python), knip (JS/TS), staticcheck or deadcode (Go), rustc `dead_code` (Rust), Roslyn IDE0051 (C#), Periphery (Swift), Psalm (PHP). `calls --uncalled` was removed (exit 2): bare-name matching measured too imprecise to list candidates.
 
 **Interpreting absence of evidence:** "No callers found" means no *static* callers were detected in the scanned path. It does not mean the function is dead: runtime dispatch (callbacks, plugin loaders, framework hooks, `getattr`-based dispatch) may call it without leaving a static trace. A function referenced without being called (a callback, `&Class::method`, `X::m`, `+= OnEvent`, a JSX component, a Ruby `before_action :x` symbol) counts as used. When `.gitignore` hid the whole scanned tree, the empty answer carries `⚠ No files left to analyze: N entries hidden by .gitignore (use --respect-gitignore off to show)` (a `scope_hidden` warning in JSON `meta.warnings`); `reveal imports`, `reveal surface` and the retired `depends://` say the same.
 
@@ -1431,10 +1429,10 @@ file before filters and cuts; `--fail-on findings` exits 1 on it, the default `-
 The `reveal ast` query ranks functions by cyclomatic complexity across the tree (text keeps that global order
 and names the file on each row, as JSON does).
 
-`reveal hotspots` (and `hotspots://`) is retired: it answers as before until the cut and prints a note
-naming these two commands; `--files-only` is `metrics --view hotspots`, `--functions-only` the `reveal ast` query
-(`--min-complexity N` is `complexity>=N`, `--top N` is `limit=N`). Its `has_test_hint` field is retired with
-no replacement: it was an unmeasured test-name heuristic, not coverage; use the language's coverage tool.
+`reveal hotspots` (and `hotspots://`) was removed and exits 2 naming these two commands; `--files-only` is
+`metrics --view hotspots`, `--functions-only` the `reveal ast` query (`--min-complexity N` is `complexity>=N`,
+`--top N` is `limit=N`). Its `has_test_hint` field has no replacement: it was an unmeasured test-name
+heuristic, not coverage; use the language's coverage tool.
 See the [metrics guide](adapters/METRICS_ADAPTER_GUIDE.md#findings-gate).
 
 **Use case:** Identify the 10 worst files in a codebase — start technical debt work here. Output is the data behind the Hotspots section of the retired `reveal review`.
@@ -1602,7 +1600,6 @@ reveal dev inspect-config                      # Show effective .reveal.yaml res
 **Plugin discovery:** Custom adapters/analyzers placed in `<cwd>/.reveal/adapters/` or `~/.reveal/adapters/` are auto-discovered on first use. No registration needed beyond the `register_*` decorator.
 
 **Use case:** Reveal is intentionally extensible — when an agent needs to navigate a domain reveal doesn't yet understand (a custom DSL, a proprietary file format, an internal service), scaffold an adapter rather than hand-rolling parsing logic. The scaffolds include test stubs and follow the contract enforced by reveal's own quality rules.
-
 
 ---
 
@@ -2828,7 +2825,7 @@ reveal calls ./src --sort=-callers --max-snippet-chars 80
 # Combine: first 50 items, strings max 80 chars
 reveal calls ./src --sort=-callers --max-items 50 --max-snippet-chars 80
 ```
-Any cut list is disclosed the same way, whatever cut it (`--max-items`, `--head`, `--limit`, an adapter's default cap): text output ends with `⚠ Truncated <field>: showing N of M — <how to see more>`, and JSON carries it as a `meta.warnings` entry `{"type": "truncated", "field", "shown", "total", "cause", "message"}`. When a URI result has one list, `--max-items` also adds `meta.budget` with a cursor for pagination. A result with several lists (`hotspots://`, `reveal://`) and a file's lists are each cut on their own, like `--head`, so they carry only the per-list entries. A truncated result exits 0.
+Any cut list is disclosed the same way, whatever cut it (`--max-items`, `--head`, `--limit`, an adapter's default cap): text output ends with `⚠ Truncated <field>: showing N of M — <how to see more>`, and JSON carries it as a `meta.warnings` entry `{"type": "truncated", "field", "shown", "total", "cause", "message"}`. When a URI result has one list, `--max-items` also adds `meta.budget` with a cursor for pagination. A result with several lists (`reveal://`) and a file's lists are each cut on their own, like `--head`, so they carry only the per-list entries. A truncated result exits 0.
 
 ### JSON Format Details
 
@@ -3291,7 +3288,7 @@ reveal metrics ./src --view hotspots --limit 20     # Show top 20 instead of def
 reveal metrics . --view hotspots --format json    # JSON output for CI/scripting
 ```
 
-**`reveal metrics --help`** — full options. The retired `reveal hotspots` still answers and prints a note
+**`reveal metrics --help`** — full options. The removed `reveal hotspots` exits 2 and names its replacements
 naming `metrics --view hotspots` (files) and the `reveal ast` complexity sort (functions).
 
 ---

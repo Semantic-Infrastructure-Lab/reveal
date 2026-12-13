@@ -15,12 +15,10 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from ...analyzers._capability_table import calls_extraction_confidence
-from ...capabilities import SNAPSHOT_LANGUAGES, capability_tiers_summary
+from ...capabilities import SNAPSHOT_LANGUAGES, capability_tiers_summary  # noqa: F401 (SNAPSHOT_LANGUAGES re-exported)
 from ...defaults import (
     CALL_GRAPH_DYNAMIC_DISPATCH_VOCAB,
     CALL_GRAPH_DEFAULT_DISPATCH_VOCAB,
-    CALL_GRAPH_IMPLICIT_EXCLUSION_VOCAB,
-    CALL_GRAPH_DEFAULT_IMPLICIT_EXCLUSION_VOCAB,
 )
 from ...utils.path_utils import HiddenTally, OnHidden, census_for_path, hidden_entries_warning, failure_of
 from ..ast.analysis import (analysis_skipped_warning, function_values_dropped_warning, recovered_files_warning,
@@ -153,8 +151,7 @@ def build_meta(path: str, *, unmeasured_walk: bool = False,
     vocabulary, printed unconditionally on every language) for the dominant
     language's own dispatch idioms. A scanned language in UNMEASURED_CALL_SOURCE_LANGUAGES
     makes the confidence null and is named (W-CALLS-10); *unmeasured_walk* adds the
-    W-CALLS-9 decline for a callee walk beyond depth 1 or --detail; *uncalled* makes it null in every
-    language (BACK-2195) and, over a family whose dead-code claims were measured low, names it (W-CALLS-11).
+    W-CALLS-9 decline for a callee walk beyond depth 1 or --detail.
     A census that counted no file has nothing to weight: no confidence, and W-CALLS-12 says so (BACK-2106);
     one that could not be taken says that instead, with its cause (BACK-2248).
 
@@ -188,14 +185,10 @@ def build_meta(path: str, *, unmeasured_walk: bool = False,
         )
         dominant = max(per_language.items(), key=lambda kv: kv[1])[0]
         vocab = CALL_GRAPH_DYNAMIC_DISPATCH_VOCAB.get(dominant, CALL_GRAPH_DEFAULT_DISPATCH_VOCAB)
-        implicit_vocab = CALL_GRAPH_IMPLICIT_EXCLUSION_VOCAB.get(
-            dominant, CALL_GRAPH_DEFAULT_IMPLICIT_EXCLUSION_VOCAB
-        )
     else:
         # Nothing counted (or no census to count by), nothing to weight: _declines adds W-CALLS-12 and the number is withheld.
         dominant = ''
         vocab = CALL_GRAPH_DEFAULT_DISPATCH_VOCAB
-        implicit_vocab = CALL_GRAPH_DEFAULT_IMPLICIT_EXCLUSION_VOCAB
 
     # W-CALLS-2..4 (MRO, importlib, eval/exec) are Python concepts: printed on a
     # C or PHP scan they described a failure mode that does not exist there
