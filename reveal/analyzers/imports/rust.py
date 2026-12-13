@@ -19,6 +19,7 @@ from ...core.node_taxonomy import edge_scope
 logger = logging.getLogger(__name__)
 
 from .packages import EMPTY_PACKAGES, PackageModel, PackageUnit
+from .rust_modules import RustPackageTrees, build_crate_tree, resolve_in_module_trees
 from .types import ImportStatement
 from ...utils.request_cache import register_request_cache
 from .base import ImportsDiskCache, LanguageExtractor, nearest_marker_dir, register_extractor
@@ -536,9 +537,10 @@ class RustExtractor(LanguageExtractor):
 
     def package_units(self, manifests: List[Path], files: List[Path],
                       on_error: Callable[[OSError], None], *, root: Optional[Path] = None) -> List[PackageUnit]:
-        """Each Cargo package: its library crate, its targets' root directories and its path
-        dependencies, workspace-inherited ones included (BACK-2549)."""
-        return _cargo_units(manifests, files, on_error)
+        """Each Cargo package: its library crate, its targets' root directories, its crate
+        module trees (BACK-2560), and its path dependencies, workspace-inherited ones
+        included (BACK-2549)."""
+        return _cargo_units(manifests, files, on_error, extractor=self)
 
     def resolve_import_targets(
         self,
@@ -547,6 +549,10 @@ class RustExtractor(LanguageExtractor):
         search_paths: Optional[List[Path]] = None,
         packages: Optional[PackageModel] = None,
     ) -> List[Path]:
+        model = packages or EMPTY_PACKAGES
+        directory = base_path.resolve()
+        if model.owns(directory):
+            return self._resolve_targets_in_package(stmt, base_path, directory, model)
         primary = self.resolve_import(stmt, base_path, search_paths=search_paths, packages=packages)
         return [primary] if primary is not None else []
 
@@ -582,7 +588,8 @@ class RustExtractor(LanguageExtractor):
         model = packages or EMPTY_PACKAGES
         directory = base_path.resolve()
         if model.owns(directory):
-            return self._resolve_in_package(stmt, base_path, directory, model)
+            targets = self._resolve_targets_in_package(stmt, base_path, directory, model)
+            return targets[0] if targets else None
         use_path = stmt.module_name
 
         # Skip external crates (don't start with crate/super/self)
@@ -612,6 +619,30 @@ class RustExtractor(LanguageExtractor):
             return self._resolve_from_dir(use_path[6:], base_path)  # Remove 'self::'
 
         return None
+
+    def _resolve_targets_in_package(self, stmt: ImportStatement, base_path: Path, directory: Path,
+                                    model: PackageModel) -> List[Path]:
+        """Resolution where the package model read the file's manifest.
+
+        When the importing file belongs to a Cargo target's module tree (BACK-2560),
+        walks that tree exclusively (supporting ``#[path]``, ``#[cfg]`` alternatives,
+        inline ``mod x { }``, repeated ``super::super::``, and module-level re-exports).
+        Falls back to the filesystem convention only for files outside every crate tree.
+        """
+        unit = model.unit_for(directory)
+        if unit is not None:
+            file_path = (
+                stmt.file_path.resolve()
+                if stmt.file_path.is_absolute()
+                else (directory / Path(stmt.file_path).name).resolve()
+            )
+            tree_targets = resolve_in_module_trees(
+                unit, file_path, stmt.line_number, stmt.module_name, model,
+            )
+            if tree_targets is not None:
+                return tree_targets
+        primary = self._resolve_in_package(stmt, base_path, directory, model)
+        return [primary] if primary is not None else []
 
     def _resolve_in_package(self, stmt: ImportStatement, base_path: Path, directory: Path,
                             model: PackageModel) -> Optional[Path]:
@@ -783,9 +814,20 @@ class RustExtractor(LanguageExtractor):
         parts = path.split('::')
         if not parts:
             return None
-        bases = [current_file_dir]
-        if current_file_dir != current_file_dir.parent:
-            bases.append(current_file_dir.parent)
+        extra_supers = 0
+        while parts and parts[0] == 'super':
+            extra_supers += 1
+            parts = parts[1:]
+        if not parts:
+            return None
+        anchor = current_file_dir
+        for _ in range(extra_supers):
+            if anchor == anchor.parent:
+                return None
+            anchor = anchor.parent
+        bases = [anchor]
+        if anchor != anchor.parent:
+            bases.append(anchor.parent)
         for base in bases:
             result = self._deepest_module_match(parts, base)
             if result:
@@ -874,19 +916,99 @@ def _read_cargo(manifest: Path, on_error: Callable[[OSError], None]) -> Optional
     return None
 
 
-def _cargo_units(manifests: List[Path], files: List[Path], on_error: Callable[[OSError], None]) -> List[PackageUnit]:
+def _cargo_units(
+    manifests: List[Path],
+    files: List[Path],
+    on_error: Callable[[OSError], None],
+    extractor: Optional[RustExtractor] = None,
+) -> List[PackageUnit]:
     docs = {m: doc for m in manifests if (doc := _read_cargo(m, on_error)) is not None}
+    resolved_files = [f.resolve() for f in files]
     # `<dir>/<name>/main.rs` is its own target root; the scanned files say where such roots are
-    main_dirs = {f.resolve().parent for f in files if f.name == 'main.rs'}
+    main_dirs = {f.parent for f in resolved_files if f.name == 'main.rs'}
     units = []
     for manifest, doc in docs.items():
         package = doc.get('package')
         if isinstance(package, dict) and isinstance(package.get('name'), str):
-            units.append(_cargo_unit(manifest, doc, package, docs, main_dirs))
+            units.append(_cargo_unit(manifest, doc, package, docs, main_dirs, resolved_files, extractor))
     return units
 
 
-def _cargo_unit(manifest: Path, doc: dict, package: dict, docs: Dict[Path, dict], main_dirs: Set[Path]) -> PackageUnit:
+def _cargo_edition_is_2015(package_dir: Path, package: dict, docs: Dict[Path, dict]) -> bool:
+    edition = package.get('edition')
+    if isinstance(edition, str):
+        return edition == '2015'
+    if isinstance(edition, dict) and edition.get('workspace') is True:
+        for directory in (package_dir, *package_dir.parents):
+            ws = docs.get(directory / 'Cargo.toml', {}).get('workspace')
+            if isinstance(ws, dict):
+                ws_pkg = ws.get('package')
+                ws_edition = ws_pkg.get('edition') if isinstance(ws_pkg, dict) else None
+                if isinstance(ws_edition, str):
+                    return ws_edition == '2015'
+                break
+    return False
+
+
+def _explicit_target_files(package_dir: Path, doc: dict) -> Set[Path]:
+    roots: Set[Path] = set()
+    for table in _CARGO_TARGET_TABLES:
+        entries = doc.get(table)
+        for entry in entries if isinstance(entries, list) else ():
+            if isinstance(entry, dict) and isinstance(entry.get('path'), str):
+                candidate = (package_dir / entry['path']).resolve()
+                if candidate.is_file():
+                    roots.add(candidate)
+    return roots
+
+
+def _auto_target_files(package_dir: Path, package: dict, resolved_files: List[Path]) -> Set[Path]:
+    roots: Set[Path] = set()
+    resolved_pkg_dir = package_dir.resolve()
+    for flag, parts in _CARGO_AUTO_DIRS:
+        if package.get(flag, True) is False:
+            continue
+        auto = resolved_pkg_dir.joinpath(*parts)
+        roots.update(
+            f for f in resolved_files
+            if f.parent == auto or (f.name == 'main.rs' and f.parent.parent == auto)
+        )
+    return roots
+
+
+def _cargo_crate_root_files(
+    package_dir: Path,
+    doc: dict,
+    package: dict,
+    library_root: Optional[Path],
+    resolved_files: List[Path],
+) -> Tuple[Path, ...]:
+    """Every Cargo target's root ``.rs`` file (resolved, existing) for ``package_dir``."""
+    roots = _explicit_target_files(package_dir, doc) | _auto_target_files(package_dir, package, resolved_files)
+    if library_root is not None and library_root.is_file():
+        roots.add(library_root)
+    if package.get('autobins', True) is not False:
+        default_main = (package_dir / 'src' / 'main.rs').resolve()
+        if default_main.is_file():
+            roots.add(default_main)
+    build = package.get('build')
+    build_file = (package_dir / build).resolve() if isinstance(build, str) else (
+        (package_dir / 'build.rs').resolve() if build is not False else None
+    )
+    if build_file is not None and build_file.is_file():
+        roots.add(build_file)
+    return tuple(sorted(roots))
+
+
+def _cargo_unit(
+    manifest: Path,
+    doc: dict,
+    package: dict,
+    docs: Dict[Path, dict],
+    main_dirs: Set[Path],
+    resolved_files: List[Path],
+    extractor: Optional[RustExtractor] = None,
+) -> PackageUnit:
     package_dir = manifest.parent
     lib_table = doc.get('lib')
     lib: dict = lib_table if isinstance(lib_table, dict) else {}
@@ -896,9 +1018,24 @@ def _cargo_unit(manifest: Path, doc: dict, package: dict, docs: Dict[Path, dict]
         default = package_dir / 'src' / 'lib.rs'
         library_root = default if default.is_file() else None
     name = lib['name'] if isinstance(lib.get('name'), str) else package['name']
+    module_index: object = None
+    if extractor is not None:
+        root_files = _cargo_crate_root_files(package_dir, doc, package, library_root, resolved_files)
+        is_2015 = _cargo_edition_is_2015(package_dir, package, docs)
+        trees = tuple(
+            build_crate_tree(
+                root_file,
+                is_2015,
+                extractor._get_tree_analyzer,
+                extractor._parse_use_declaration,
+            )
+            for root_file in root_files
+        )
+        module_index = RustPackageTrees(trees)
     return PackageUnit(manifest, name.replace('-', '_'), library_root,
                        _cargo_target_roots(package_dir, doc, package, library_root, main_dirs),
-                       tuple(sorted(set(_cargo_local_dependencies(package_dir, doc, docs)))))
+                       tuple(sorted(set(_cargo_local_dependencies(package_dir, doc, docs)))),
+                       module_index=module_index)
 
 
 def _cargo_target_roots(package_dir: Path, doc: dict, package: dict, library_root: Optional[Path],

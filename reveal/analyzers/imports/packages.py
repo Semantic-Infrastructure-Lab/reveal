@@ -25,6 +25,8 @@ class PackageUnit:
     target_roots: Tuple[Path, ...] = ()
     # (name as importers spell it, the depended-on package's manifest, resolved): in-tree dependencies only.
     local_dependencies: Tuple[Tuple[str, Path], ...] = ()
+    # Optional language-owned module index built during package_units (Rust: RustPackageTrees, BACK-2560).
+    module_index: object = None
 
 
 @dataclass(frozen=True)
