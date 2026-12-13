@@ -39,7 +39,7 @@ def test_explicit_nonpositive_structural_depth_is_rejected(python_file, flag, de
     result = _run_reveal_direct(python_file, 'work', flag, '--depth', depth, '--format', fmt)
     assert result.returncode == 2, (result.stdout, result.stderr)
     assert refused_without_answer(result, fmt)  # JSON: the refusal's document (BACK-2756)
-    assert '--depth' in result.stderr
+    assert 'nesting-depth' in result.stderr
     assert 'positive' in result.stderr
 
 

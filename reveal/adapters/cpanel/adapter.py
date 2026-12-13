@@ -292,7 +292,6 @@ def _get_disk_cert_status(domain: str) -> Dict[str, Any]:
             'common_name': leaf.common_name,
         }
     except _CERT_CHECK_ERRORS as exc:  # unreadable file, or load_certificate_from_file's ValueError for an unparseable one
-        from ...utils.causes import failure_message
         return {'status': 'error', 'cert_path': cert_path, 'error': failure_message(exc)[:80]}
 
 
@@ -329,7 +328,6 @@ def _get_live_cert_status(domain: str) -> Dict[str, Any]:
             'live_serial': cert.get('serial_number'),
         }
     except _CERT_CHECK_ERRORS as exc:
-        from ...utils.causes import failure_message
         msg = failure_message(exc)[:80]
         return {'live_status': 'error', 'live_error': msg, 'error': msg}
 
@@ -888,7 +886,6 @@ class CpanelAdapter(ResourceAdapter):
                                         'ssl_not_after': (message[:60] if state == 'error'
                                                           else leaf.get('not_after', ''))}
                         except _CERT_CHECK_ERRORS as exc:
-                            from ...utils.causes import failure_message
                             enriched = {**row, 'ssl_status': 'error', 'ssl_days': None,
                                         'ssl_not_after': failure_message(exc)[:60]}
                         acl_fail = enriched['acl_status'] == 'denied'
