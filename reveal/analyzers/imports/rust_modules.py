@@ -137,7 +137,23 @@ def _path_attr_in_item(attr_item, analyzer) -> Optional[str]:
 
 
 def _extract_path_attr(mod_node, analyzer) -> Optional[str]:
-    """Return the string value of a preceding ``#[path = "..."]`` attribute on ``mod_node``."""
+    """Return the string value of a ``#[path = "..."]`` attribute on ``mod_node``.
+
+    Supports both newer tree-sitter-rust grammars (``1.29+``, where ``attribute_item``
+    nodes sit inside an ``attributes`` child of ``mod_item``) and older grammars
+    (``1.25``, where ``attribute_item`` nodes are preceding siblings of ``mod_item``).
+    """
+    for child in _children(mod_node):
+        if child.type == 'attribute_item':
+            value = _path_attr_in_item(child, analyzer)
+            if value is not None:
+                return value
+        elif child.type == 'attributes':
+            for attr_child in _children(child):
+                if attr_child.type == 'attribute_item':
+                    value = _path_attr_in_item(attr_child, analyzer)
+                    if value is not None:
+                        return value
     sibling = _prev_sibling(mod_node)
     while sibling is not None and sibling.type in ('attribute_item', 'line_comment', 'block_comment'):
         if sibling.type == 'attribute_item':
