@@ -333,11 +333,56 @@ JAVA_ANONYMOUS = '''class CacheTest {
 '''
 
 
-@pytest.mark.xfail(strict=True, reason='BACK-2491: enum-constant and anonymous class bodies have no '
-                   'owner in the structure, so D001 cannot tell them apart (analyzer change proposed)')
+KOTLIN_OBJECT_EXPRESSIONS = '''class CacheTest {
+    fun testA(): Any {
+        return object : Loader {
+            override fun load(key: Any): Any {
+                val msg = "unexpected: " + key.toString()
+                throw AssertionError(msg)
+            }
+        }
+    }
+
+    fun testB(): Any {
+        val loader = object : Loader {
+            override fun load(key: Any): Any {
+                val msg = "unexpected: " + key.toString()
+                throw AssertionError(msg)
+            }
+        }
+        return listOf(loader)
+    }
+}
+'''
+
+JAVA_SAME_ANONYMOUS_DUPLICATE = '''class CacheTest {
+    void testA() {
+        Object loader = new Object() {
+            public String first(String key) {
+                String trimmed = key.trim();
+                return trimmed.toLowerCase();
+            }
+
+            public String second(String key) {
+                String trimmed = key.trim();
+                return trimmed.toLowerCase();
+            }
+        };
+    }
+}
+'''
+
+
 @pytest.mark.parametrize('name,source', [
     pytest.param('CaseFormat.java', JAVA_ENUM_CONSTANTS, id='enum-constants'),
     pytest.param('CacheTest.java', JAVA_ANONYMOUS, id='anonymous-classes'),
+    pytest.param('CacheTest.kt', KOTLIN_OBJECT_EXPRESSIONS, id='kotlin-object-expressions'),
 ])
 def test_java_bodies_without_their_own_owner_are_not_compared(tmp_path, name, source):
     assert _detect(tmp_path, source, name) == []
+
+
+def test_duplicate_methods_inside_same_anonymous_body_still_fire_d001(tmp_path):
+    """Negative control: two identical methods in the SAME anonymous class body share owner_body_line."""
+    detections = _detect(tmp_path, JAVA_SAME_ANONYMOUS_DUPLICATE, 'SameAnon.java')
+    assert len(detections) == 1

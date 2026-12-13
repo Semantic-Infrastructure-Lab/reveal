@@ -400,6 +400,30 @@ def owner_path(analyzer, node) -> Optional[str]:
     return '.'.join(parts) or None
 
 
+def unnamed_body_line(node) -> Optional[int]:
+    """1-based line of the unnamed class body ``node`` is a member of, or None.
+
+    A Java enum constant's body (``ONE { ... }``), an anonymous class
+    (``new T() { ... }``), and a Kotlin object expression (``object : T { ... }``)
+    hold methods of their own type, but have no name for ``owner_path`` to record:
+    their members carry the enclosing type's owner. The body's line tells two such
+    bodies apart (BACK-2495). Returns None when the nearest class-like container
+    is a named one.
+    """
+    parent = node.parent
+    while parent is not None:
+        kind = parent.type
+        if kind in MEMBER_CONTAINER_NODES:
+            return None
+        if kind in CLASS_BODY_NODES:
+            outer = parent.parent
+            if outer is not None and outer.type in MEMBER_CONTAINER_NODES:
+                return None
+            return int(parent.start_point.row) + 1
+        parent = parent.parent
+    return None
+
+
 def is_method(analyzer, node) -> bool:
     """Whether the definition `node` is a method of a type, for one that has an owner.
 

@@ -95,6 +95,8 @@ class D001(BaseRule):
                 continue
             func_hash = sha256(normalized.encode('utf-8')).hexdigest()[:16]
             scope = func.get('owner') or class_for(func.get('line', 0)) or '__module__'
+            if func.get('owner_body_line'):
+                scope = f"{scope}@{func['owner_body_line']}"
             scope_hashes[scope][func_hash].append((
                 func.get('name', '<unknown>'), func.get('line', 0), len(func_body)
             ))

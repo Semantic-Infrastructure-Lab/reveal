@@ -1188,12 +1188,15 @@ class TreeSitterAnalyzer(FileAnalyzer):
         its namespace's line can't be told inside it by line (BACK-1649).
         An owned `function` that is not a method (in a namespace or a function body)
         says so with `method: False`, which ast://?type=method reads (BACK-2283)."""
-        from .element_resolve import is_method, owner_path  # element_resolve imports this module
+        from .element_resolve import is_method, owner_path, unnamed_body_line  # element_resolve imports this module
         owner = owner_path(self, node)
         if owner:
             item['owner'] = owner
             if function and not is_method(self, node):
                 item['method'] = False
+        body_line = unnamed_body_line(node) if function else None
+        if body_line:
+            item['owner_body_line'] = body_line
         return item
 
     def _is_trait_impl_method(self, node) -> bool:
