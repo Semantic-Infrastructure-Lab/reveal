@@ -123,23 +123,23 @@ def sample_files(lang: str, n: int, seed: int) -> list[Path]:
 # Worker side: runs against whichever reveal tree is on sys.path (--src).
 # --------------------------------------------------------------------------
 
-def _function_scopes(root, function_types, zero_arg, node_children):
+def _function_scopes(root, function_types):
     """Function nodes to feed nav; Dart signatures resolve to the sibling body's parent."""
     out, stack = [], [root]
     while stack:
         n = stack.pop()
-        k = zero_arg(n, "kind")
+        k = n.type
         if k in function_types:
             scope = n
             if k == "function_signature":
-                scope = zero_arg(n, "parent")
-                while scope is not None and zero_arg(scope, "kind") == "method_signature":
-                    scope = zero_arg(scope, "parent")
+                scope = n.parent
+                while scope is not None and scope.type == "method_signature":
+                    scope = scope.parent
             out.append(scope)
-        stack.extend(node_children(n))
+        stack.extend(n.children)
     seen, uniq = set(), []
     for n in out:
-        key = (zero_arg(n, "start_byte"), zero_arg(n, "end_byte"))
+        key = (n.start_byte, n.end_byte)
         if key not in seen:
             seen.add(key)
             uniq.append(n)
@@ -149,10 +149,9 @@ def _function_scopes(root, function_types, zero_arg, node_children):
 def worker_agree(langs: list[str], n: int, topn: int) -> dict:
     import tree_sitter_language_pack as ts
     from reveal.adapters.calls.index import _bare_callee_name
-    from reveal.core import node_children
     from reveal.core.nav_calls import range_calls
     from reveal.core.node_taxonomy import FUNCTION_TYPES
-    from reveal.core.treesitter_compat import _zero_arg, ts_parse, tree_root
+    from reveal.core.treesitter_compat import ts_parse, tree_root
     from reveal.registry import get_analyzer
 
     def bare(names):
@@ -177,7 +176,7 @@ def worker_agree(langs: list[str], n: int, topn: int) -> dict:
                 tree = tree_root(ts_parse(parser, src))
 
                 def text(node):
-                    return content[_zero_arg(node, "start_byte"):_zero_arg(node, "end_byte")].decode("utf-8", "replace")
+                    return content[node.start_byte:node.end_byte].decode("utf-8", "replace")
 
                 # Nav runs per analyzer element RANGE, exactly like `ast://file?fn --calls`:
                 # scanning only named-function nodes would miss calls inside anonymous
@@ -185,7 +184,7 @@ def worker_agree(langs: list[str], n: int, topn: int) -> dict:
                 nav_names = set()
                 hook = getattr(an, "_implicit_call_nodes", None)
                 # Ruby's paren-less-call hook is defined per function body, so feed it those.
-                implicit = [n for fnode in _function_scopes(tree, FUNCTION_TYPES, _zero_arg, node_children)
+                implicit = [n for fnode in _function_scopes(tree, FUNCTION_TYPES)
                             for n in hook(fnode)] if hook else []
                 for lo, hi in ranges:
                     kw = {"implicit_nodes": implicit} if hook else {}
@@ -256,10 +255,9 @@ def worker_raw(langs: list[str], n: int) -> dict:
     analyzer order is not stable, and an unsorted diff reports false changes.
     """
     import tree_sitter_language_pack as ts
-    from reveal.core import node_children
     from reveal.core.nav_calls import range_calls
     from reveal.core.node_taxonomy import FUNCTION_TYPES
-    from reveal.core.treesitter_compat import _zero_arg, ts_parse, tree_root
+    from reveal.core.treesitter_compat import ts_parse, tree_root
     from reveal.registry import get_analyzer
 
     out: dict = {}
@@ -275,10 +273,10 @@ def worker_raw(langs: list[str], n: int) -> dict:
                 tree = tree_root(ts_parse(parser, src))
 
                 def text(node):
-                    return content[_zero_arg(node, "start_byte"):_zero_arg(node, "end_byte")].decode("utf-8", "replace")
+                    return content[node.start_byte:node.end_byte].decode("utf-8", "replace")
 
                 hook = getattr(an, "_implicit_call_nodes", None)
-                implicit = [x for f in _function_scopes(tree, FUNCTION_TYPES, _zero_arg, node_children)
+                implicit = [x for f in _function_scopes(tree, FUNCTION_TYPES)
                             for x in hook(f)] if hook else []
                 entries = []
                 for fn in fns:
