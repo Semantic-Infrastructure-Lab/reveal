@@ -329,7 +329,7 @@ PRODUCTION_CASES = {
     'param:calls.target': lambda f: [f'calls://{Path(f).parent}?target=auth_gate'],
     'param:calls.rank': lambda f: [f'calls://{Path(f).parent}?rank=callers&limit=1'],
     'param:calls.top': lambda f: [f'calls://{Path(f).parent}?sort=-callers&top=1'],
-    'param:calls.type': lambda f: [f'calls://{Path(f).parent}?uncalled&type=function'],
+    'param:calls.type': lambda f: [f'calls://{Path(f).parent}?type=function'],
     # Calls detail's two-level spelling (BACK-2774 ruling S1): the valueless flag stands for true.
     'value:calls.detail=true': lambda f: ['calls', str(Path(f).parent), '--callees', 'auth_gate', '--detail'],
     'value:calls.detail=false': lambda f: ['calls', str(Path(f).parent), '--callees', 'auth_gate', '--detail', 'false'],
@@ -561,6 +561,7 @@ def test_a_removed_row_says_removed_and_is_an_error_from_the_start():
     with pytest.raises(ValueError):
         Retirement('old://', 'new://', removed=True)
     assert sorted(k for k, row in RETIREMENTS.items() if row.removed) == [
+        'param:calls.type', 'param:calls.uncalled',
         'param:env.show_secrets', 'scheme:hotspots', 'scheme:python', 'subcommand:hotspots',
     ]
     assert RETIREMENTS['scheme:python'].stage == RETIREMENTS['param:env.show_secrets'].stage == 'error'

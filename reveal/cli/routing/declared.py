@@ -216,6 +216,17 @@ class _DeclaredParser(JsonUsageParser):
         flags = [token for token in message.partition(':')[2].split() if token.startswith('-')]
         teaching = message.startswith('unrecognized arguments:') and bool(flags)
         if teaching:
+            if self.noun:
+                from ..invocation import RETIREMENTS
+                for token in flags:
+                    raw = token.lstrip('-').split('=', 1)[0]
+                    for key in (f'param:{self.noun}.{raw}', f'param:{self.noun}.{raw.replace("-", "_")}'):
+                        row = RETIREMENTS.get(key)
+                        if row is not None and row.removed:
+                            self.raise_if_asked(row.text)
+                            self.answer_in_json(row.text)
+                            self._print_message(f'error: {row.text}\n', sys.stderr)
+                            self.exit(2)
             from ...utils.query_binding import unsupported_controls_message
             message = unsupported_controls_message(self.declarations, flags)
         self.raise_if_asked(message)

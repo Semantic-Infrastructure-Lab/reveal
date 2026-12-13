@@ -60,7 +60,6 @@ def test_retirement_inventory_matches_the_shipped_migrations():
                                    'param:codex.filter', 'param:codex.full', 'param:codex.goal', 'param:codex.last', 'param:codex.search', 'param:codex.tokens',
                                    'param:deps.verbose', 'param:git.ignore', 'param:git.no_merges', 'param:git.raw', 'param:git.type', 'param:git.verbose',
                                    'param:json.data-only', 'param:json.flatten', 'param:json.gron', 'param:json.keys', 'param:json.length', 'param:json.schema', 'param:json.type',
-                                   'param:hotspots.files_only', 'param:hotspots.functions_only', 'param:hotspots.verbose',
                                    'param:imports.max_files', 'param:imports.rank', 'param:imports.top', 'param:imports.verbose',
                                    'param:markdown.aggregate', 'param:markdown.body-contains', 'param:markdown.fields', 'param:markdown.link-graph',
                                     'param:markdown.lint',
@@ -74,7 +73,7 @@ def test_retirement_inventory_matches_the_shipped_migrations():
                                    'target:reveal.element', 'value:ast.show=calls', 'value:ast.view=calls',
                                    'value:calls.detail=false', 'value:calls.detail=true',
                                     'value:git.detail=summary', 'value:git.view=log',
-                                   'param:hotspots.top', 'param:testability.top'])
+                                   'param:testability.top'])
 
 
 def test_table_covers_the_four_codes_and_commands_only_reword_them():

@@ -85,20 +85,6 @@
       "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers, extensionless Ruby DSL files and top-level scopes in other languages are outside this relationship scope."
     ]
   },
-  "uncalled": {
-    "uri": "calls://proj?uncalled",
-    "exit": 0,
-    "fields": {},
-    "standing": [
-      "Dynamic dispatch (getattr/setattr, importlib, eval/exec) is not resolved.",
-      "Method resolution order (MRO) is not considered.",
-      "Calls via importlib/dynamic imports are not tracked.",
-      "Calls inside string-evaluated code (eval/exec) are not detected.",
-      "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers, extensionless Ruby DSL files and top-level scopes in other languages are outside this relationship scope.",
-      "'Uncalled' is a derived heuristic, not a separately measured signal, so it carries no confidence: call extraction is measured, dead code is not, and every convention-invoked call static analysis cannot see (runtime constructors, framework lifecycle hooks, dynamic dispatch) is also missing. Zero callers found is not proof of dead code.",
-      "Excludes __dunder__ methods and @property/@classmethod/@staticmethod (implicitly invoked, not statically reachable)."
-    ]
-  },
   "root": {
     "uri": "calls://proj?root=main&depth=2",
     "exit": 0,

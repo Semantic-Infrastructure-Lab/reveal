@@ -12,7 +12,7 @@ _STANDING_RULE_TYPES = frozenset({'analysis_limit', 'scope_limit', 'derived_sign
                                    'implicit_exclusion', 'not_measured'})
 _RULE_FIELDS = ('walk_rule.text', 'rule', 'edge_rule.text')
 # The languages actually encountered are request-specific uncertainty, not boilerplate.
-_REQUEST_WARNING_CODES = frozenset({'W-CALLS-10', 'W-CALLS-11', 'W-CALLS-12'})
+_REQUEST_WARNING_CODES = frozenset({'W-CALLS-10', 'W-CALLS-12'})
 
 # Printed above every view: what the answer lost, what no measurement covers (W-CALLS-9/10) and what the
 # function-value rule left out (BACK-2229).
@@ -66,10 +66,6 @@ def render_calls_structure(data: Dict[str, Any], output_format: str, *, detail: 
 
     if data.get('type') == 'calls_ranking':
         _render_ranking_text(data)
-        return
-
-    if data.get('type') == 'calls_uncalled':
-        _render_uncalled_text(data)
         return
 
     if output_format == 'dot':
@@ -365,44 +361,6 @@ def _render_ranking_text(data: Dict[str, Any]) -> None:
         if len(callers) > 5:
             print(f"    … and {len(callers) - 5} more")
         print()
-
-
-def _render_uncalled_text(data: Dict[str, Any]) -> None:
-    """Render ?uncalled output — functions/methods with no callers."""
-    path = data.get('path', '.')
-    total_defined = data.get('total_defined', 0)
-    total_uncalled = data.get('total_uncalled', 0)
-    test_excluded = data.get('test_entrypoints_excluded', 0)
-    entries = data.get('entries', [])
-
-    print(f"Dead code candidates: {path}")
-    print(f"Total defined:        {total_defined} functions/methods")
-    if entries and len(entries) < total_uncalled:
-        print(f"Uncalled:             {total_uncalled}  (showing top {len(entries)})")
-    else:
-        print(f"Uncalled:             {total_uncalled}")
-    if test_excluded:
-        print(f"Note: excluded {test_excluded} test-runner entrypoint(s) "
-              f"([Fact]/@Test/test_*, etc.) — add ?test-framework=true to include")
-    # BACK-1198: the language-aware dispatch caveat + the "uncalled is a derived signal" warning, both
-    # computed per-request by the adapter, print near the number they qualify — previously
-    # this rendered ~2,235 lines below the count on a large uncalled list,
-    # past where anyone reading the header would see it.
-    _print_caveats(data)
-    print()
-
-    if not entries:
-        print("  No uncalled functions found.")
-        return
-
-    for entry in entries:
-        name = entry.get('qualified_name') or entry['name']
-        file_path = entry['file']
-        line = entry['line']
-        category = entry.get('category', 'functions')
-        kind = 'method' if category == 'methods' else 'function'
-        private_tag = ', private' if entry.get('is_private') else ''
-        print(f"  {file_path}:{line}  {name}  ({kind}{private_tag})")
 
 
 def _render_callees_recursive_text(data: Dict[str, Any]) -> None:

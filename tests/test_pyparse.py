@@ -6,7 +6,6 @@ import warnings
 
 import pytest
 
-from reveal.adapters.calls.index import find_uncalled
 from reveal.adapters.surface import _scan_surface
 from reveal.utils.pyparse import downlevel_source, parse_python
 
@@ -98,14 +97,3 @@ class TestConsumers:
         report = _scan_surface(tmp_path)
         assert report['unparsed_files'] == ['old.py']
         assert any('old.py' in limit for limit in report['_meta']['known_limits'])
-
-    def test_uncalled_sees_module_level_calls_in_a_314_file(self, tmp_path):
-        (tmp_path / 'm.py').write_text(
-            "import threading\n\n"
-            "def worker():\n    return 1\n\n"
-            "def main():\n"
-            "    t = threading.Thread(target=worker)\n"
-            "    try:\n        t.start()\n"
-            "    except ValueError, TypeError:\n        pass\n\n"
-            "if __name__ == '__main__':\n    main()\n", encoding='utf-8')
-        assert find_uncalled(str(tmp_path))['entries'] == []

@@ -3,7 +3,7 @@
 from pathlib import PureWindowsPath  # handles '/' and '\\' separators alike
 import pytest
 
-from reveal.adapters.calls.index import _get_decorator_names, find_uncalled, rank_by_callers
+from reveal.adapters.calls.index import _get_decorator_names, rank_by_callers
 from reveal.conventions import (
     EMPTY, PYTHON_BUILTINS, conventions_for, family_for_path, is_builtin_anywhere,
 )
@@ -59,36 +59,6 @@ def _write(tmp_path, name, body):
     (tmp_path / name).write_text(body, encoding='utf-8')
 
 
-class TestScopedInUncalled:
-    """Conventions must not leak across languages (the BACK-1272 P1 bug class)."""
-
-    @pytest.fixture(autouse=True)
-    def _no_disk_cache(self, monkeypatch):
-        monkeypatch.setenv('REVEAL_DISK_CACHE', '0')
-
-    def test_go_constructor_and_dunder_are_still_reported(self, tmp_path):
-        _write(tmp_path, 'a.go', 'package p\nfunc constructor() {}\nfunc __x__() {}\n')
-        names = {e['name'] for e in find_uncalled(str(tmp_path))['entries']}
-        assert {'constructor', '__x__'} <= names
-
-    def test_python_dunder_and_test_prefix_excluded(self, tmp_path):
-        _write(tmp_path, 'a.py', 'class C:\n    def __repr__(self):\n        return ""\n\ndef test_it():\n    pass\n\ndef dead():\n    pass\n')
-        result = find_uncalled(str(tmp_path))
-        assert [e['name'] for e in result['entries']] == ['dead']
-        assert result['test_entrypoints_excluded'] == 1
-
-    def test_kotlin_junit_annotation_excluded(self, tmp_path):
-        _write(tmp_path, 'T.kt', 'class T {\n    @Test\n    fun works() {}\n    fun dead() {}\n}\n')
-        result = find_uncalled(str(tmp_path))
-        assert [e['name'] for e in result['entries']] == ['dead']
-        assert result['test_entrypoints_excluded'] == 1
-
-    def test_java_name_not_treated_as_python_test(self, tmp_path):
-        _write(tmp_path, 'A.java', 'class A {\n    void test_helper() {}\n}\n')
-        names = [e['name'] for e in find_uncalled(str(tmp_path))['entries']]
-        assert 'test_helper' in names
-
-
 class TestScopedBuiltins:
     @pytest.fixture(autouse=True)
     def _no_disk_cache(self, monkeypatch):
@@ -105,34 +75,7 @@ class TestScopedBuiltins:
         assert files == {'b.rb'}
 
 
-class TestGoAndRustEntryPoints:
-    """BACK-1274: Go tests/main/init and Rust #[test]/main are not dead code."""
-
-    @pytest.fixture(autouse=True)
-    def _no_disk_cache(self, monkeypatch):
-        monkeypatch.setenv('REVEAL_DISK_CACHE', '0')
-
-    def test_go_test_functions_only_in_test_files(self, tmp_path):
-        _write(tmp_path, 'a_test.go', 'package p\nfunc TestRead(t int) {}\nfunc BenchmarkRead(b int) {}\n'
-               'func ExampleRead() {}\nfunc FuzzRead(f int) {}\nfunc Testable() {}\nfunc helper() {}\n')
-        _write(tmp_path, 'a.go', 'package p\nfunc TestNotATest() {}\nfunc main() {}\nfunc init() {}\nfunc dead() {}\n')
-        result = find_uncalled(str(tmp_path))
-        assert {e['name'] for e in result['entries']} == {'Testable', 'TestNotATest', 'dead', 'helper'}
-        assert result['test_entrypoints_excluded'] == 4
-
-    def test_rust_test_attributes_and_main(self, tmp_path):
-        _write(tmp_path, 'a.rs', '#[test]\nfn it_works() {}\n\n#[tokio::test(flavor = "multi_thread")]\n'
-               'async fn async_works() {}\n\n#[bench]\nfn bench_it() {}\n\nfn main() {}\n\n#[inline]\nfn dead() {}\n')
-        result = find_uncalled(str(tmp_path))
-        assert [e['name'] for e in result['entries']] == ['dead']
-        assert result['test_entrypoints_excluded'] == 3
-
-    def test_test_names_do_not_leak_across_languages(self, tmp_path):
-        _write(tmp_path, 'a.rs', 'fn TestLooksLikeGo() {}\nfn init() {}\n')
-        _write(tmp_path, 'b_test.py', 'def TestLooksLikeGo():\n    pass\n')
-        names = {e['name'] for e in find_uncalled(str(tmp_path))['entries']}
-        assert {'TestLooksLikeGo', 'init'} <= names
-
+class TestGoProfile:
     def test_go_profile_is_file_scoped(self):
         go = conventions_for('go')
         assert go.is_test_name('TestX', 'pkg/x_test.go')
@@ -377,95 +320,3 @@ class TestEntryPointAndReexportFiles:
             assert Path(f).name not in conventions_for_path(Path(f).name).reexport_files, f
 
 
-class TestConstructorsOverridesAndFrameworkHooks:
-    """BACK-1392: the ?uncalled caveat said constructors were excluded; outside
-    JS/TS/Ruby they were not, nor were overrides and framework-invoked methods.
-    Each case keeps one genuinely dead method, which must still be reported."""
-
-    @pytest.fixture(autouse=True)
-    def _no_disk_cache(self, monkeypatch):
-        monkeypatch.setenv('REVEAL_DISK_CACHE', '0')
-
-    def _uncalled(self, tmp_path, name, body):
-        _write(tmp_path, name, body)
-        return sorted(e['name'] for e in find_uncalled(str(tmp_path))['entries'])
-
-    def test_java_constructors_including_private_and_annotated(self, tmp_path):
-        body = ('class Svc {\n'
-                '    private Svc() {}\n'
-                '    @Inject\n'
-                '    public Svc(int x) { }\n'
-                '    int Legacy() { return 1; }\n'   # a method named like a type: has a return type
-                '    void dead() {}\n'
-                '    enum Kind {\n        A;\n        Kind() {}\n    }\n'
-                '}\n')
-        assert self._uncalled(tmp_path, 'Svc.java', body) == ['Legacy', 'dead']
-
-    def test_csharp_ctor_actions_override_and_middleware(self, tmp_path):
-        body = ('public class Ctl : ControllerBase {\n'
-                '    public Ctl(int x) {}\n'
-                '    [HttpGet("items")]\n'
-                '    public int List() { return 1; }\n'
-                '    protected override Task HandleRequirementAsync(object c) { return null; }\n'
-                '    public Task InvokeAsync(object ctx) { return null; }\n'
-                '    public int Dead() { return 2; }\n'
-                '}\n')
-        assert self._uncalled(tmp_path, 'Ctl.cs', body) == ['Dead']
-
-    def test_kotlin_override_and_dagger(self, tmp_path):
-        body = ('class D : B() {\n'
-                '    override fun f() {}\n'
-                '    @Provides fun provide(): Int = 1\n'
-                '    @Binds\n    fun bind(x: Int): Int\n'
-                '    fun dead() {}\n'
-                '}\n')
-        assert self._uncalled(tmp_path, 'D.kt', body) == ['dead']
-
-    def test_swift_init_operators_and_override(self, tmp_path):
-        body = ('struct P: Equatable {\n'
-                '    init(x: Int) {}\n'
-                '    static func == (l: P, r: P) -> Bool { return true }\n'
-                '}\n'
-                'class V: UIView {\n'
-                '    override func layoutSubviews() {}\n'
-                '    deinit {}\n'
-                '    func dead() {}\n'
-                '}\n')
-        assert self._uncalled(tmp_path, 'p.swift', body) == ['dead']
-
-    def test_dart_constructors_and_override_annotation(self, tmp_path):
-        body = ('class Foo extends StatefulWidget {\n'
-                '  const Foo();\n'
-                '  Foo.named();\n'
-                '  factory Foo.make() => Foo();\n'
-                '  @override\n'
-                '  State<Foo> createState() => _FooState();\n'
-                '  helper() => 1;\n'            # untyped lower-case method is not a constructor
-                '  void dead() {}\n'
-                '}\n')
-        assert self._uncalled(tmp_path, 'w.dart', body) == ['dead', 'helper']
-
-    def test_cpp_in_class_ctor_and_header_declared_override(self, tmp_path):
-        _write(tmp_path, 'node.h', 'class Node : public Base {\n'
-                                   'public:\n'
-                                   '    Node() {}\n'
-                                   '    explicit Node(int x) {}\n'
-                                   '    void ready() override;\n'
-                                   '    void dead();\n'
-                                   '};\n')
-        body = 'void Node::ready() {}\nvoid Node::dead() {}\n'
-        assert self._uncalled(tmp_path, 'node.cpp', body) == ['Node::dead']
-
-    def test_godot_hooks_only_in_gdclass_classes(self, tmp_path):
-        _write(tmp_path, 'sprite.h', 'class Sprite : public Node2D {\n    GDCLASS(Sprite, Node2D);\n};\n')
-        _write(tmp_path, 'sprite.cpp', 'void Sprite::_bind_methods() {}\nvoid Sprite::_notification(int w) {}\n')
-        _write(tmp_path, 'plain.h', 'class Plain {};\n')
-        body = 'bool Plain::_get(int k) { return false; }\n'
-        assert self._uncalled(tmp_path, 'plain.cpp', body) == ['Plain::_get']
-
-    def test_gtest_macro_is_a_test_entry_point_not_a_constructor(self, tmp_path):
-        _write(tmp_path, 'lib_tests.cpp', 'TEST(Suite, Works) {\n    int x = 1;\n}\n')
-        result = find_uncalled(str(tmp_path))
-        assert (result['entries'], result['test_entrypoints_excluded']) == ([], 1)
-        listed = find_uncalled(str(tmp_path), include_test_framework=True)
-        assert [e['name'] for e in listed['entries']] == ['TEST']

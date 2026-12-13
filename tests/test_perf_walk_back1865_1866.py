@@ -103,18 +103,6 @@ def test_function_entries_carry_the_same_complexity_depth_calls(tmp_path):
     assert items['g']['calls'] == ['f']
 
 
-def test_find_uncalled_collects_structures_once_back1868(tmp_path):
-    """find_uncalled used to build every file's structure twice (once itself, once in build_callers_index)."""
-    from reveal.adapters.calls import index as calls_index
-
-    (tmp_path / "m.py").write_text("def used():\n    return 1\n\ndef dead():\n    return used()\n", encoding="utf-8")
-    calls_index._INDEX_CACHE.clear()
-    with mock.patch.object(calls_index, "collect_structures", wraps=calls_index.collect_structures) as spy:
-        result = calls_index.find_uncalled(str(tmp_path))
-    assert spy.call_count == 1
-    assert [e["name"] for e in result["entries"]] == ["dead"]
-
-
 def test_extract_function_body_splits_a_file_once_back1869():
     """D001/D002 ask for every function body of one file; the file used to be re-split per function."""
     from reveal.rules.duplicates import _bodies

@@ -16,7 +16,6 @@ MODES = [
     ('target=leaf&depth=2', 'total_callers'),
     ('callees=entry', 'total_calls'),
     ('root=entry', 'total_resolved'),
-    ('uncalled&top=1', 'total_defined'),
     ('rank=callers&top=1', 'total_unique_callees'),
     ('modules', 'total_edges'),
 ]
@@ -115,7 +114,7 @@ def test_real_loss_dot_and_json_channels(tmp_path, monkeypatch, capsys, query, q
     assert not output.err
 
 
-def test_required_file_loss_withholds_confidence_and_uncalled_wording(tmp_path, monkeypatch):
+def test_required_file_loss_withholds_confidence(tmp_path, monkeypatch):
     root = tmp_path / 'affected'
     make_tree(root)
     real = analysis.create_element_dict
@@ -126,14 +125,10 @@ def test_required_file_loss_withholds_confidence_and_uncalled_wording(tmp_path, 
         return real(path, *args, **kwargs)
 
     monkeypatch.setattr(analysis, 'create_element_dict', fail)
-    result = CallsAdapter(str(root), 'uncalled').get_structure()
+    result = CallsAdapter(str(root), 'target=leaf').get_structure()
     assert required(result)
     assert 'confidence' not in result['meta']
     assert result['meta']['parse_mode'] == 'tree_sitter_partial'
-    warning = next(w for w in result['meta']['warnings'] if w.get('code') == 'W-CALLS-5')
-    assert 'confidence above' not in warning['message']
-    assert 'evidence it needs is missing' in warning['message']
-    assert 'Zero callers found is not proof of dead code.' in warning['message']
 
 
 def test_supplied_known_loss_propagates_warm_index(tmp_path, monkeypatch):
@@ -153,7 +148,7 @@ def test_clean_empty_is_full_and_warning_only_controls_keep_score(tmp_path, quer
     assert result[count] == 0
     assert not required(result)
     assert result['meta']['parse_mode'] == 'tree_sitter_full'
-    # ?modules' edges are imports' (BACK-1054 slice S5): no calls extraction estimate; ?uncalled carries none (BACK-2195);
+    # ?modules' edges are imports' (BACK-1054 slice S5): no calls extraction estimate;
     # an empty scope counts no file, so no mode has a figure to report (BACK-2106).
     assert result['meta'].get('confidence') is None
     assert ('W-CALLS-12' in [w.get('code') for w in result['meta']['warnings']]) == (query != 'modules')

@@ -40,28 +40,6 @@ _CALL_GRAPH_WARNINGS = [
      'message': 'Calls inside string-evaluated code (eval/exec) are not detected.'},
 ]
 
-# BACK-1198: "derived signal" caveat, distinct from the extraction-confidence
-# warnings above — only attached to ?uncalled results. A zero-callers count
-# is not itself a measured signal; it's DERIVED from call extraction plus
-# every convention-invoked call no static tool sees (constructors invoked by
-# the language runtime, e.g. Ruby's `.new` -> `initialize`; framework
-# lifecycle hooks; dynamic dispatch). Reporting one confidence number for
-# both extraction accuracy and "is this really dead code" was the actual
-# modelling error this ticket found; BACK-2195 (D8) withholds the number for
-# ?uncalled in every language.
-_UNCALLED_DERIVED_SIGNAL_WARNING = {
-    'type': 'derived_signal',
-    'code': 'W-CALLS-5',
-    'message': (
-        "'Uncalled' is a derived heuristic, not a separately measured "
-        "signal, so it carries no confidence: call extraction is measured, "
-        "dead code is not, and every convention-invoked call static analysis "
-        "cannot see (runtime constructors, framework lifecycle hooks, "
-        "dynamic dispatch) is also missing. "
-        "Zero callers found is not proof of dead code."
-    ),
-}
-
 
 # SNAPSHOT_LANGUAGES is imported from reveal.capabilities (single source of truth, BACK-1900).
 
@@ -115,61 +93,25 @@ def _census_unavailable_warning(cause: str) -> Dict[str, Any]:
                         'so no measured recall figure applies.')}
 
 
-# ?uncalled dead-code precision, measured by source review (BACK-1899, VALIDATION.md): 20 claims per
-# corpus, one to three corpora per language. The calls confidence is extraction recall and says nothing
-# about it. Each family contributes one sentence, shown only when a language of that family is in scope.
-_UNCALLED_MEASURED_LOW = (
-    (frozenset({'javascript', 'typescript', 'tsx'}),
-     'JavaScript/TypeScript: 0 of 20 (three.js), 12 of 20 (VS Code) and 1 of 20 (Excalidraw) uncalled claims '
-     'were dead; public API, framework hooks, class-field initializers, decorators and string-keyed dispatch '
-     'read as dead.'),
-    (frozenset({'java'}),
-     'Java: 1 of 20 (Elasticsearch server, scanned in server/src/main/java only; the other 19 are used '
-     'elsewhere in the repo) and 1 of 20 (Guava) were dead; Caliper benchmarks, methods dispatched by an '
-     'annotation read outside the scan, methods looked up by name, fixtures read by reflection and callers outside the '
-     'scanned directory read as dead.'),
-    (frozenset({'php'}),
-     'PHP: 1 of 20 (WordPress) were dead; public API, deprecated shims and interface methods read as '
-     'dead.'),
-)
-UNCALLED_MEASURED_LOW_LANGUAGES = frozenset().union(*(langs for langs, _ in _UNCALLED_MEASURED_LOW))
-
-
-def _uncalled_measured_low_warning(per_language: Dict[str, int]) -> Optional[Dict[str, Any]]:
-    """W-CALLS-11, naming each scanned language whose dead-code claims were measured low and stating
-    the figures of only those families, or None."""
-    named = sorted(lang for lang in per_language if lang in UNCALLED_MEASURED_LOW_LANGUAGES)
-    if not named:
-        return None
-    figures = ' '.join(text for langs, text in _UNCALLED_MEASURED_LOW if langs.intersection(named))
-    return {'code': 'W-CALLS-11', 'type': 'not_measured', 'languages': named,
-            'message': ('Confidence withheld: dead-code precision is measured low. In a 20-claim source '
-                        f'review per corpus, {figures} Treat this as a review list, not findings.')}
-
-
-def _declines(per_language: Dict[str, int], unmeasured_walk: bool, uncalled: bool = False,
+def _declines(per_language: Dict[str, int], unmeasured_walk: bool,
               census_unavailable: Optional[str] = None) -> List[Dict[str, Any]]:
-    """W-CALLS-9 for an unmeasured walk, W-CALLS-10 for unmeasured languages, W-CALLS-11 for
-    ?uncalled over a language whose dead-code claims were measured low, W-CALLS-12 for a census
+    """W-CALLS-9 for an unmeasured walk, W-CALLS-10 for unmeasured languages, W-CALLS-12 for a census
     that counted no file (rule 8) or, naming *census_unavailable*, one that could not be taken."""
     declines = [dict(_UNMEASURED_WALK_WARNING)] if unmeasured_walk else []
     unmeasured = _unmeasured_language_warning(per_language)
-    measured_low = _uncalled_measured_low_warning(per_language) if uncalled else None
     empty = None if sum(per_language.values()) else (
         _census_unavailable_warning(census_unavailable) if census_unavailable else dict(_EMPTY_CENSUS_WARNING))
-    return declines + [w for w in (unmeasured, measured_low, empty) if w]
+    return declines + [w for w in (unmeasured, empty) if w]
 
 
 # The declines that withhold the number (W-CALLS-9 qualifies the walk, not the figure).
-_WITHHOLDING_DECLINES = frozenset({'W-CALLS-10', 'W-CALLS-11', 'W-CALLS-12'})
+_WITHHOLDING_DECLINES = frozenset({'W-CALLS-10', 'W-CALLS-12'})
 
 
-def _reported_confidence(confidence: Optional[float], known_loss: bool, declines: List[Dict[str, Any]],
-                         uncalled: bool = False) -> Optional[float]:
-    """No number while evidence was lost, a scanned call-source language has no recall snapshot, the
-    census counted no file, or the request is ?uncalled (the figure is call-extraction recall, not a
-    measure of dead code; D8)."""
-    if uncalled or known_loss or any(w['code'] in _WITHHOLDING_DECLINES for w in declines):
+def _reported_confidence(confidence: Optional[float], known_loss: bool, declines: List[Dict[str, Any]]) -> Optional[float]:
+    """No number while evidence was lost, a scanned call-source language has no recall snapshot, or the
+    census counted no file."""
+    if known_loss or any(w['code'] in _WITHHOLDING_DECLINES for w in declines):
         return None
     return confidence
 
@@ -195,7 +137,7 @@ def language_census(path: str, *,
         return {}
 
 
-def build_meta(path: str, *, uncalled: bool = False, unmeasured_walk: bool = False,
+def build_meta(path: str, *, unmeasured_walk: bool = False,
                skipped: Sequence[Tuple[str, str]] = (),
                traversal_failures: Sequence[PathFailure] = (),
                census: Optional[Dict[str, int]] = None,
@@ -268,33 +210,13 @@ def build_meta(path: str, *, uncalled: bool = False, unmeasured_walk: bool = Fal
         warnings.append({'type': 'scope_limit', 'code': 'W-CALLS-8', 'message': (
             'JSX component uses are typed jsx_reference relationships; runtime render scheduling is unresolved. '
             'Class-field initializer navigation, string/HTML/Angular templates and Vue/Svelte component relationships are outside this scope.')})
-    declines = _declines(per_language, unmeasured_walk, uncalled,
+    declines = _declines(per_language, unmeasured_walk,
                          census_unavailable[0].cause if census_unavailable else None)
     warnings.extend(declines)
     known_loss = any((skipped, directory_failures, recovered))
-    if uncalled:
-        heuristic = _UNCALLED_DERIVED_SIGNAL_WARNING
-        if known_loss:
-            heuristic = {**heuristic, 'message': (
-                "'Uncalled' is a derived heuristic, not a separately measured "
-                "signal, and the evidence it needs is missing. "
-                "Convention-invoked calls (runtime constructors, framework lifecycle hooks, "
-                "dynamic dispatch) remain outside static analysis. "
-                "Zero callers found is not proof of dead code.")}
-        warnings.append(heuristic)
-        # BACK-1197: name what was ACTUALLY excluded for the language being
-        # scanned, replacing the renderer's old hardcoded Python-only line.
-        warnings.append({
-            'type': 'implicit_exclusion',
-            'code': 'W-CALLS-6',
-            'message': f'Excludes {implicit_vocab} (implicitly invoked, not statically reachable).',
-        })
 
     # Required analysis loss can leave usable observations alongside missing ones.
-    consequence = (
-        "analysis is incomplete; missing source or reference evidence can make uncalled "
-        "classifications incorrect or incomplete"
-        if uncalled else "analysis is incomplete; some callers, callees or uncalled results may be missing")
+    consequence = "analysis is incomplete; some callers or callees results may be missing"
     failed = analysis_skipped_warning(list(skipped), None, consequence)
 
     path_obj = Path(path)
@@ -310,7 +232,7 @@ def build_meta(path: str, *, uncalled: bool = False, unmeasured_walk: bool = Fal
 
     return {
         'parse_mode': 'tree_sitter_partial' if known_loss else 'tree_sitter_full',
-        'confidence': _reported_confidence(confidence, known_loss, declines, uncalled),
+        'confidence': _reported_confidence(confidence, known_loss, declines),
         'capability_tier': capability_tiers_summary('calls', per_language.keys()),
         'warnings': warnings,
     }

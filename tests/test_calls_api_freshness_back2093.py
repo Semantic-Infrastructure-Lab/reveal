@@ -1,6 +1,6 @@
-"""BACK-2093 R5, R13, R8: ``reveal.api.query`` serves calls indexes built before an edit.
+"""BACK-2093 R5, R13: ``reveal.api.query`` serves calls indexes built before an edit.
 
-The calls indexes (``_INDEX_CACHE``, ``_REFERENCE_CACHE``) are keyed on the mtimes of the
+The calls index (``_INDEX_CACHE``) is keyed on the mtimes of the
 directory and its immediate child directories, so an in-place edit at any depth, or a
 new file two directories down, leaves the key unchanged. A long-lived MCP host is fresh
 anyway: every request resets the owner-registered caches under its request lock, and a
@@ -38,10 +38,6 @@ def append(path, text):
 def api_callers(root):
     result = api.query(f'calls://{root.as_posix()}?target=helper')
     return sorted((os.path.basename(c['file']), c['caller']) for level in result['levels'] for c in level['callers'])
-
-
-def api_uncalled(root):
-    return sorted(entry['name'] for entry in api.query(f'calls://{root.as_posix()}?uncalled')['entries'])
 
 
 @pytest.fixture(autouse=True)
@@ -94,16 +90,6 @@ def test_new_file_two_levels_down_is_seen_by_the_next_query(tmp_path):
     assert api_callers(root) == [('new.py', 'deep_caller')]
 
 
-def test_uncalled_sees_a_bare_reference_added_in_place(tmp_path):
-    """R8: ``REGISTRY = [cb]`` is a use only _REFERENCE_CACHE records; clearing _INDEX_CACHE
-    alone did not fix it."""
-    root = tmp_path / 'r8'
-    write(root / 'main.py', 'def cb():\n    return 1\n\ndef run():\n    return 2\n')
-    assert api_uncalled(root) == ['cb', 'run']
-    append(root / 'main.py', '\nREGISTRY = [cb]\n')
-    assert api_uncalled(root) == ['run']
-
-
 # ------------------------------------------------------------- controls
 
 def test_mcp_sees_the_same_in_place_edit(r5):
@@ -117,7 +103,8 @@ def test_unchanged_tree_reuses_the_index_across_queries(r5, builds):
     """Negative control: no edit, no rebuild (counted builds, not timing)."""
     first = api_callers(r5)
     assert api_callers(r5) == first == [('use.py', 'one')]
-    assert api_uncalled(r5) == ['one']
+    ranked = api.query(f'calls://{r5.as_posix()}?rank=callers')
+    assert [entry['name'] for entry in ranked['entries']] == ['helper']
     assert len(builds) == 1, builds
 
 

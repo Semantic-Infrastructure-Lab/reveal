@@ -190,8 +190,7 @@ callee → [(file, caller_func, caller_def_line, call_lines), ...]
 | `callees` | string | — | Function name, or `FILE:NAME` for the definitions in one file, to find **callees of** (forward lookup). Depth 1 lists each definition's calls (`matches`); depth 2-5 walks level by level (see [`callees`](#callees)) |
 | `detail` | normal or full | normal | `?callees` only: full adds `params` and `effects` to every definition the walk reaches (`definitions[]`); with any other mode it exits 2. Not measured (W-CALLS-9) |
 | `sort` | string | — | `-callers` selects the existing in-degree ranking operation |
-| `uncalled` | flag | — | Retired (D8): lists functions/methods with no static callers, with no confidence; use `?callers=NAME` for one function (see [Retired spellings](#retired-spellings)) |
-| `limit` | integer | 10 for ranking, all for `?uncalled` | Max results for `?sort=-callers` or `?uncalled`; `0` = all; a negative or non-whole value exits 2. Zero is truly uncapped; walk modes retain their existing warning instead of cutting graph rows |
+| `limit` | integer | 10 | Max results for `--sort=-callers`; `0` = all; a negative or non-whole value exits 2. Zero is truly uncapped; walk modes retain their existing warning instead of cutting graph rows |
 | `depth` | integer | 1 (the retired `?root`: 2) | Levels for `?callers` and `?callees` (and the retired `?root`): a whole integer 1–5 (1 = direct only); `depth=0`, `depth=6`, `depth=abc` or `1.5` exits 2 (`depth must be 1..5, got N` for a whole number outside the range). A callee walk beyond depth 1 is not measured (W-CALLS-9) |
 | `builtins` | boolean | `false` | Include Python builtins in output (applies to `?callees` at every depth, the retired `?root` and `?sort=-callers`); in `?sort=-callers` also ranks names the scan does not define, such as library methods |
 | `format` | string | `text` | Output format: `text`, `json`, or `dot`; another value exits 2 |

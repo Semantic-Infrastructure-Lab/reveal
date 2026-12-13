@@ -177,7 +177,6 @@ _LEGACY_REQUEST: Dict[Tuple[str, str], Any] = {
     ('calls', 'root'): None,          # --callees answers the same walk in another result type (conformance rule 24)
     ('calls', 'modules'): None,       # another noun
     ('calls', 'external'): None,      # another noun
-    ('calls', 'uncalled'): None,      # the language's own dead-code tool
     ('metrics', 'hotspots'): None,
     ('metrics', 'top'): None,
     ('surface', 'top'): None,         # text entries only; limit also caps the JSON

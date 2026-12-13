@@ -27,10 +27,6 @@ def callers(result):
     return {record['caller'] for level in result['levels'] for record in level['callers']}
 
 
-def uncalled(result):
-    return {entry['name'] for entry in result['entries']}
-
-
 @pytest.mark.parametrize('change', ['overwrite', 'add', 'delete'])
 def test_decorated_host_callers_follow_deep_edit_and_membership(tmp_path, change):
     root = tmp_path / 'affected'
@@ -56,28 +52,6 @@ def test_decorated_host_callers_follow_deep_edit_and_membership(tmp_path, change
     assert reveal_query(f'calls://{sibling.as_posix()}?target=target') == baseline
 
 
-@pytest.mark.parametrize('change', ['overwrite', 'add', 'delete'])
-def test_decorated_host_reference_derived_uncalled_follows_deep_changes(tmp_path, change):
-    root = tmp_path / 'affected'
-    write(root / 'definitions.py', 'def kept():\n    return 1\n\ndef dead():\n    return 2\n')
-    reference = root / 'included' / 'deep' / 'references.py'
-    write(reference, 'BOUND = 1\n' if change == 'add' else 'BOUND = kept\n')
-    expected_initial = {'kept', 'dead'} if change == 'add' else {'dead'}
-    assert uncalled(query(root, 'uncalled')) == expected_initial
-    cheap_key = index._dir_cache_key(root)
-    if change == 'overwrite':
-        write(reference, 'BOUND = dead\n', age=30)
-        expected = {'kept'}
-    elif change == 'add':
-        write(reference.parent / 'added.py', 'BOUND = kept\n', age=30)
-        expected = {'dead'}
-    else:
-        reference.unlink()
-        expected = {'kept', 'dead'}
-    assert index._dir_cache_key(root) == cheap_key
-    assert uncalled(query(root, 'uncalled')) == expected
-
-
 def test_existing_path_key_validated_owner_still_keeps_then_evicts_raw_path(tmp_path, monkeypatch):
     source = tmp_path / 'source.py'
     write(source, 'value = 1\n')
@@ -100,17 +74,14 @@ def test_existing_path_key_validated_owner_still_keeps_then_evicts_raw_path(tmp_
     assert isinstance(evicted[0], Path)
 
 
-def test_unchanged_host_requests_keep_both_calls_lru_objects(tmp_path):
-    write(tmp_path / 'definitions.py', 'def kept():\n    return 1\n\ndef dead():\n    return 2\n')
-    write(tmp_path / 'references.py', 'BOUND = kept\n')
-    before = query(tmp_path, 'uncalled')
+def test_unchanged_host_requests_keep_calls_lru_object(tmp_path):
+    write(tmp_path / 'definitions.py', 'def kept():\n    return 1\n\ndef caller():\n    return kept()\n')
+    before = query(tmp_path, 'target=kept')
     callers_object = index._INDEX_CACHE[str(tmp_path)][1]
-    references_object = index._REFERENCE_CACHE[str(tmp_path)][1]
-    after = query(tmp_path, 'uncalled')
-    assert before['entries'] == after['entries']
+    after = query(tmp_path, 'target=kept')
+    assert before['levels'] == after['levels']
     assert before['meta'] == after['meta']
     assert index._INDEX_CACHE[str(tmp_path)][1] is callers_object
-    assert index._REFERENCE_CACHE[str(tmp_path)][1] is references_object
 
 
 @pytest.fixture
@@ -163,37 +134,31 @@ def test_raw_string_and_path_owners_share_one_stamp_including_none(tmp_path, mon
     assert caches == {'string':{}, 'path':{}}
 
 
-@pytest.mark.parametrize('reverse', [False, True])
-def test_actual_calls_evictions_do_not_remove_other_registration_or_orphan_stamp(tmp_path, monkeypatch, reverse):
-    write(tmp_path / 'source.py', 'def visible():\n    return 1\n')
-    query(tmp_path, 'uncalled')
+def test_actual_calls_eviction_rebuilds_and_restamps(tmp_path, monkeypatch):
+    write(tmp_path / 'source.py', 'def visible():\n    return 1\n\ndef caller():\n    return visible()\n')
+    query(tmp_path, 'target=visible')
     callers_before = index._INDEX_CACHE[str(tmp_path)][1]
-    references_before = index._REFERENCE_CACHE[str(tmp_path)][1]
-    names = [name for name,(cache,_) in request_cache._VALIDATED.items()
-             if cache is index._INDEX_CACHE or cache is index._REFERENCE_CACHE]
-    assert len(names) == 2
-    reference_name = next(name for name in names if request_cache._VALIDATED[name][0] is index._REFERENCE_CACHE)
-    request_cache._STAMPS.pop((reference_name,str(tmp_path)))
-    if reverse:
-        names.reverse()
-    monkeypatch.setattr(request_cache, '_VALIDATED', {name:request_cache._VALIDATED[name] for name in names})
-    query(tmp_path, 'uncalled')
-    assert index._INDEX_CACHE[str(tmp_path)][1] is callers_before
-    assert index._REFERENCE_CACHE[str(tmp_path)][1] is not references_before
-    assert (reference_name,str(tmp_path)) in request_cache._STAMPS
+    names = [name for name, (cache, _) in request_cache._VALIDATED.items()
+             if cache is index._INDEX_CACHE]
+    assert len(names) == 1
+    callers_name = names[0]
+    request_cache._STAMPS.pop((callers_name, str(tmp_path)))
+    monkeypatch.setattr(request_cache, '_VALIDATED', {callers_name: request_cache._VALIDATED[callers_name]})
+    query(tmp_path, 'target=visible')
+    assert index._INDEX_CACHE[str(tmp_path)][1] is not callers_before
+    assert (callers_name, str(tmp_path)) in request_cache._STAMPS
 
 
 def test_externally_built_calls_entries_are_never_stored_for_host_reuse(tmp_path):
     from reveal.adapters.calls import CallsAdapter
 
-    write(tmp_path / 'source.py', 'def visible():\n    return 1\n')
-    result = CallsAdapter(str(tmp_path), 'uncalled').get_structure()
+    write(tmp_path / 'source.py', 'def visible():\n    return 1\n\ndef caller():\n    return visible()\n')
+    result = CallsAdapter(str(tmp_path), 'target=visible').get_structure()
     # BACK-2474: outside a host request nothing would revalidate an entry, so none is stored.
     assert str(tmp_path) not in index._INDEX_CACHE
-    assert str(tmp_path) not in index._REFERENCE_CACHE
-    actual = query(tmp_path, 'uncalled')
-    assert actual['entries'] == result['entries']
-    assert str(tmp_path) in index._INDEX_CACHE and str(tmp_path) in index._REFERENCE_CACHE
+    actual = query(tmp_path, 'target=visible')
+    assert actual['levels'] == result['levels']
+    assert str(tmp_path) in index._INDEX_CACHE
 
 
 def test_midrequest_changed_entry_is_not_sealed_as_trusted(tmp_path, isolated_owner):
@@ -208,8 +173,8 @@ def test_midrequest_changed_entry_is_not_sealed_as_trusted(tmp_path, isolated_ow
     assert not cache
 
 
-def test_same_request_reuse_and_one_uncalled_structural_collection(tmp_path, monkeypatch):
-    write(tmp_path / 'source.py', 'def visible():\n    return 1\n')
+def test_same_request_reuse_and_one_structural_collection(tmp_path, monkeypatch):
+    write(tmp_path / 'source.py', 'def visible():\n    return 1\n\ndef caller():\n    return visible()\n')
     real = index.collect_structures
     collected = []
 
@@ -219,19 +184,17 @@ def test_same_request_reuse_and_one_uncalled_structural_collection(tmp_path, mon
 
     monkeypatch.setattr(index, 'collect_structures', collect)
     with request_cache.host_request():
-        result = index.find_uncalled(str(tmp_path))
-        assert {entry['name'] for entry in result['entries']} == {'visible'}
+        first = index.build_callers_index(str(tmp_path))
         cached = index._INDEX_CACHE[str(tmp_path)][1]
+        assert first is cached
         assert index.build_callers_index(str(tmp_path)) is cached
         assert len(collected) == 1
 
 
 @pytest.mark.usefixtures('hosted')
-def test_callers_and_reference_lrus_keep_eight_entry_limit(tmp_path):
+def test_callers_lru_keeps_eight_entry_limit(tmp_path):
     roots = [tmp_path / f'root_{number}' for number in range(9)]
     for root in roots:
         write(root / 'source.py', 'def visible():\n    return target()\n')
         index.build_callers_index(str(root))
-        index._python_referenced_names(root)
     assert list(index._INDEX_CACHE) == [str(root) for root in roots[1:]]
-    assert list(index._REFERENCE_CACHE) == [str(root) for root in roots[1:]]

@@ -532,7 +532,9 @@ RETIREMENTS: Dict[str, Retirement] = {
     'param:calls.target': Retirement('calls ?target= (--target)', '--callers FUNC, the same answer'),
     'param:calls.rank': Retirement('calls ?rank=callers (--rank callers)', '--sort=-callers'),
     'param:calls.top': Retirement('calls ?top=N (--top N)', '--limit N; 0 is uncapped'),
-    'param:calls.type': Retirement('calls ?type=KIND (--type KIND)', '--kind KIND; legacy method keeps its existing population'),
+    'param:calls.type': Retirement('calls ?type=KIND (--type KIND)',
+                                   '--callers NAME for one function (uncalled was removed; D8)',
+                                   stage='error', removed=True),
     # detail was a boolean (BACK-2774 ruling S1): its two-level spelling is the one scale's full and normal. The
     # valueless --detail and ?detail stand for true (a bare flag carries its const, a bare key binds true).
     'value:calls.detail=true': Retirement('calls valueless --detail (?detail, --detail true)', '--detail full, the same answer'),
@@ -642,12 +644,13 @@ RETIREMENTS: Dict[str, Retirement] = {
     'param:calls.external': Retirement('calls ?external (--external)',
                                        'reveal imports <path> --importers (--scope root, the default), importers '
                                        'from the whole project root', standalone=True),
-    # D8 (BACK-2195): ?uncalled is retired. It answers unchanged in shape until the cut (BACK-2200), with no
-    # confidence in any language; ?callers=NAME answers "is this used?" and the language's own tool answers the rest.
+    # D8 (BACK-2195, BACK-2200): ?uncalled was removed at the cut; ?callers=NAME answers "is this used?"
+    # and the language's own tool answers the rest.
     'param:calls.uncalled': Retirement('calls ?uncalled (--uncalled)',
                                        '--callers NAME for one function, or the language\'s own '
                                        'dead-code tool (vulture, knip, staticcheck/deadcode, rustc dead_code, '
-                                       'Roslyn IDE0051, Periphery, Psalm)', standalone=True),
+                                       'Roslyn IDE0051, Periphery, Psalm)',
+                                       stage='error', removed=True, standalone=True),
     # Decision (e): ast's call filters are retired, not kept as element filters; calls= matched call
     # text in every scanned file instead of the callers index, so the two could disagree.
     # Claude vocabulary retains its legacy readers/codecs until the cut (BACK-2617).

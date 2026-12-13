@@ -26,7 +26,7 @@ from reveal.reveal_types import CONTRACT_VERSION, ErrorEntry, RevealResult, Warn
 
 from ..base import ResourceAdapter, register_adapter, register_renderer
 from .confidence import build_meta as _call_graph_meta
-from .index import (find_callers, find_callees, find_uncalled, rank_by_callers, module_graph_from_importers,
+from .index import (find_callers, find_callees, rank_by_callers, module_graph_from_importers,
                     walk_callees, callee_levels, callee_source, source_directory, CalleeWalk, _bare_callee_name,
                     _split_root)
 from ..ast.analysis import collect_structures
@@ -78,7 +78,7 @@ def _calls_sort(value: Any) -> str:
 # The answer each mode selects (_MODE_TYPES); a control declares the ones that read it (COMMAND_MODEL "Applicability",
 # BACK-2656). The callers answer is also what a request with no mode is typed as (it answers the missing-mode error).
 _Q, _C, _R = 'calls_query', 'calls_callees', 'calls_callees_recursive'
-_K, _U, _M = 'calls_ranking', 'calls_uncalled', 'calls_module_graph'
+_K, _M = 'calls_ranking', 'calls_module_graph'
 
 
 def _name_spec(name: str, description: str, example: str) -> ParamSpec:
@@ -115,18 +115,10 @@ _RANK = ParamSpec('sort', 'string', 'Select caller ranking, most-called first: -
                   _calls_sort, examples=('--sort=-callers',), choices=('-callers',), role='operation',
                   legacy=(LegacySpelling('rank', codec=_calls_rank, flag='--rank'),),
                   cli=CliBinding(('--sort',), metavar='-callers'))
-_TOP = ParamSpec('limit', 'integer', 'Max entries for rank (default 10) or uncalled (default all); 0 = all; '
+_TOP = ParamSpec('limit', 'integer', 'Max entries for rank (default 10); 0 = all; '
                  'other modes refuse it', None, _calls_top, examples=('--limit 20',), minimum=0,
                  zero_policy='all', role='analysis', legacy=(LegacySpelling('top', codec=_calls_top, flag='--top'),),
-                 cli=CliBinding(('--limit',), dest='top', metavar='N'), answers=(_K, _U))
-_UNCALLED = _flag_spec('uncalled', 'List every function/method with no callers (retired, D8: ?callers=NAME for one '
-                       'function, the language\'s own dead-code tool for the rest; prints no confidence)',
-                       role='operation')
-_TYPE = ParamSpec('kind', 'string', 'For uncalled: function selects module-level functions; '
-                 'legacy method keeps the unfiltered function-and-method population', None,
-                  nonempty_scalar, examples=('--kind function',), choices=('function', 'method'), role='analysis',
-                  legacy=(LegacySpelling('type', flag='--type'),), cli=CliBinding(('--kind',), dest='type', metavar='KIND'),
-                  answers=(_U,))
+                 cli=CliBinding(('--limit',), dest='top', metavar='N'), answers=(_K,))
 _MODULES = _flag_spec('modules', 'Module-level dependency graph: one edge per import that resolves under the path '
                       '(retired: the same edges as reveal imports <path> --importers --scope path)', role='operation')
 _EXTERNAL = _flag_spec('external', 'With modules: also count importers from the rest of the project root '
@@ -143,17 +135,16 @@ _DETAIL = ParamSpec('detail', 'string', 'Callees only: normal (default) or full;
                     legacy=(LegacySpelling('detail', value='true', codec=lambda _: 'full'),
                             LegacySpelling('detail', value='false', codec=lambda _: 'normal')),
                     cli=CliBinding(('--detail',), nargs='?', const=True, metavar='LEVEL'), answers=(_C,))
-_TEST_FRAMEWORK = _flag_spec('test-framework', 'Include test-framework entrypoints: as callers in rank, and as '
-                             'dead-code candidates in uncalled (default: false)', dest='test_framework', answers=(_K, _U))
+_TEST_FRAMEWORK = _flag_spec('test-framework', 'Include test-framework entrypoints as callers in rank (default: false)',
+                             dest='test_framework', answers=(_K,))
 _TESTS = ParamSpec('tests', 'string',
                    'Test/support files, selected by the project test/support policy (conventional names plus '
-                   'test_layout.additional_paths): include them (default) or exclude them from callers, callees, '
-                   'and uncalled answers',
+                   'test_layout.additional_paths): include them (default) or exclude them from callers and callees answers',
                    'include', nonempty_scalar, examples=('--tests exclude',), choices=TEST_CHOICES, role='analysis',
-                   cli=CliBinding(('--tests',), metavar='{include,exclude}'), answers=(_Q, _C, _R, _U))
+                   cli=CliBinding(('--tests',), metavar='{include,exclude}'), answers=(_Q, _C, _R))
 _FORMAT = ParamSpec('format', 'string', 'Output format: text, json or dot (Graphviz, --format dot; it draws '
                     'callers, a callees walk, root and modules, and exits 2 on the other views)', None, nonempty_scalar, examples=('--format dot',), choices=('text', 'json', 'dot'),
-                    role='presentation', answers=(_Q, _C, _R, _U, _M))
+                    role='presentation', answers=(_Q, _C, _R, _M))
 
 _RESOURCE = ResourceSpec(uri_codec='existing-path-first')
 # One callee-walk edge (levels[].callees[]): both definition lines, and the lines of the call in the caller
@@ -166,24 +157,24 @@ _CALLEE_EDGE_SCHEMA = {'type': 'object', 'properties': {
     'relationship': {'type': 'string'}, 'reference_lines': {'type': 'array', 'items': {'type': 'integer'}},
     'expanded': {'type': 'boolean'}, 'ambiguous': {'type': 'boolean'}, 'candidates': {'type': 'array'}}}
 # exclude: the shared walk control every walking noun declares (BACK-2730); the walk's scope applies it.
-_PARAM_SPECS: Tuple[ParamSpec, ...] = (_CALLERS, _CALLEES, _ROOT, _DEPTH, _DETAIL, _RANK, _TOP, _UNCALLED, _TYPE, _MODULES,
+_PARAM_SPECS: Tuple[ParamSpec, ...] = (_CALLERS, _CALLEES, _ROOT, _DEPTH, _DETAIL, _RANK, _TOP, _MODULES,
                 _EXTERNAL, _BUILTINS, _TEST_FRAMEWORK, _TESTS, _FORMAT, exclude_param())
 # --head/--tail/--range slice this noun's rows today: flag-only legacy modifiers until the cut, read by the answers named
 # (BACK-2673; their notes are the flag:<noun>.<flag> RETIREMENTS rows).
-_SLICED = ('calls_query', 'calls_callees', 'calls_callees_recursive', 'calls_ranking', 'calls_uncalled')
+_SLICED = ('calls_query', 'calls_callees', 'calls_callees_recursive', 'calls_ranking')
 _PARAM_SPECS = (*_PARAM_SPECS, *legacy_slices(head=_SLICED, tail=_SLICED, range=_SLICED))
 
 # The mode selectors: exactly one per request. The order is the one messages name them in; target binds as
 # callers (a legacy word), so naming both is one mode given twice.
-_MODES = ('callers', 'callees', 'root', 'rank', 'uncalled', 'modules')
+_MODES = ('callers', 'callees', 'root', 'rank', 'modules')
 # The result type each mode answers with. A rejected request with several modes is typed by the
 # first of them in this order, the precedence get_structure applied before modes were exclusive.
-_MODE_TYPES = {'modules': 'calls_module_graph', 'rank': 'calls_ranking', 'uncalled': 'calls_uncalled',
+_MODE_TYPES = {'modules': 'calls_module_graph', 'rank': 'calls_ranking',
                'root': 'calls_callees_recursive', 'callees': 'calls_callees', 'callers': 'calls_query'}
-# Only the current flags: a retired mode (target, root, uncalled, modules) still answers with its own note, but a
+# Only the current flags: a retired mode (target, root, modules) still answers with its own note, but a
 # request naming no mode is taught the spelling that survives 1.0 (BACK-2896).
 _MISSING_MODE = 'calls needs a question: --callers NAME, --callees NAME (--depth N to walk) or --sort=-callers'
-_PRESENCE_FLAGS = ('uncalled', 'modules')
+_PRESENCE_FLAGS = ('modules',)
 
 
 def _selects(name: str, value: Any) -> bool:
@@ -214,8 +205,6 @@ def _dot_rejection(mode: str, supplied: Dict[str, Any]) -> Optional[str]:
         walked = ('detail' in supplied and _DETAIL.validate(_DETAIL.canonical_value('detail', supplied['detail'])) == 'full'
                   or 'depth' in supplied and _DEPTH.validate(supplied['depth']) > 1)
         return None if walked else _DOT_REJECTION.format(view='callees at depth 1')
-    if mode == 'uncalled':  # the ranking does not read format at all (its declaration refuses it)
-        return _DOT_REJECTION.format(view=mode)
     return None
 
 
@@ -424,10 +413,6 @@ _SCHEMA: Dict[str, Any] = {
         # validation. Minimal entries (no full example payload) close the gap;
         # expand if a consumer needs the detailed shape.
         {
-            'type': 'calls_uncalled',
-            'description': 'Statically-uncalled functions/files (?uncalled=true) — dead-code candidates',
-        },
-        {
             'type': 'calls_ranking',
             'description': 'Functions, methods and classes defined under the path, ranked by unique callers '
                            '(?rank=callers), with rule and undefined_callees; builtins=true ranks every called name',
@@ -513,7 +498,6 @@ _ANSWER_FIELDS: Dict[str, Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...
     'calls_callees_recursive': (('root',), ('levels',),
                                 ('total_edges', 'total_resolved', 'total_unresolved', 'total_ambiguous')),
     'calls_ranking': ((), ('entries',), ('total_unique_callees',)),
-    'calls_uncalled': ((), ('entries',), ('total_uncalled',)),
     'calls_module_graph': ((), ('nodes', 'edges'), ('total_nodes', 'total_edges')),
 }
 
@@ -793,7 +777,7 @@ class CallsAdapter(ResourceAdapter):
         # Every mode key is read here, whichever mode answers: the flag ledger counts each as applied.
         callers, callees_target, root, rank = (spec.read(params) or ''
                                                for spec in (_CALLERS, _CALLEES, _ROOT, _RANK))
-        uncalled, modules, detail = _UNCALLED.read(params), _MODULES.read(params), _DETAIL.read(params) == 'full'
+        modules, detail = _MODULES.read(params), _DETAIL.read(params) == 'full'
         if self._shorthand_conflict:
             return self._usage(f'calls://{self._shorthand_conflict} is shorthand for callers=NAME, so with '
                                f'{_selected_modes(params)[0]}= it names two modes: calls takes one mode per request')
@@ -801,8 +785,6 @@ class CallsAdapter(ResourceAdapter):
             return self._module_graph()
         if rank == '-callers':
             return self._ranking()
-        if uncalled:
-            return self._uncalled()
         if root:
             return self._callee_walk(root)
         if not callers and not callees_target:
@@ -813,7 +795,7 @@ class CallsAdapter(ResourceAdapter):
         return self._callers(callers, query_format)
 
     def _answer(self, result_type: str, data: Dict[str, Any], *, query_format: str = '',
-                uncalled: bool = False, unmeasured_walk: bool = False,
+                unmeasured_walk: bool = False,
                 census: Optional[Dict[str, int]] = None,
                 absent: Optional[Callable[[], bool]] = None,
                 rule: Optional[Callable[[List[str]], Dict[str, Any]]] = None) -> RevealResult:
@@ -828,7 +810,7 @@ class CallsAdapter(ResourceAdapter):
             data['_query_format'] = query_format
         dropped = data.pop('function_values_dropped', None)
         analysis_capped = data.pop('import_analysis_capped', None)
-        meta = _call_graph_meta(self.path, uncalled=uncalled, unmeasured_walk=unmeasured_walk,
+        meta = _call_graph_meta(self.path, unmeasured_walk=unmeasured_walk,
                                 skipped=data.pop('analysis_skipped', ()),
                                 traversal_failures=data.pop('analysis_traversal_failures', ()),
                                 recovered=data.pop('analysis_recovered', ()), census=census, dropped=dropped)
@@ -909,20 +891,6 @@ class CallsAdapter(ResourceAdapter):
         result = self._answer('calls_ranking', data)
         # BACK-1543: 'top'/'total_unique_callees' said it; the marker is what gets printed.
         note_truncation(result, 'entries', len(data['entries']), data['total_unique_callees'], 'limit',
-                        hint='raise --limit N (0 = all)')
-        return result
-
-    def _uncalled(self) -> RevealResult:
-        params = self.query_params
-        top = _TOP.read(params)
-        tests = _TESTS.read(params)
-        data = find_uncalled(self.path, only_functions=_TYPE.read(params) == 'function',
-                             top=0 if top is None else top,
-                             include_test_framework=_TEST_FRAMEWORK.read(params))
-        if tests == 'exclude':
-            _filter_uncalled_tests(data, self._directory())
-        result = self._answer('calls_uncalled', data, query_format=_FORMAT.read(params) or '', uncalled=True)
-        note_truncation(result, 'entries', len(data['entries']), data['total_uncalled'], 'limit',
                         hint='raise --limit N (0 = all)')
         return result
 
@@ -1098,14 +1066,6 @@ def _filter_callees_tests(data: Dict[str, Any], directory: Path) -> None:
         if 'total_matches' in data:
             data['total_matches'] = len(data['matches'])
     _filter_walk_tests(data, directory)
-
-
-def _filter_uncalled_tests(data: Dict[str, Any], directory: Path) -> None:
-    """Exclude test/support entries from uncalled answers (BACK-2919)."""
-    layout = _calls_test_layout(directory)
-    entries = [e for e in data.get('entries') or () if not _is_test_file(e.get('file'), layout, directory)]
-    data['entries'] = entries
-    data['total_uncalled'] = len(entries)
 
 
 def _callers_rule(name: str, depth: int, declined: List[str], *, tests: str = 'include') -> Dict[str, Any]:

@@ -17,7 +17,7 @@ from reveal.utils.results import ResultBuilder
 
 
 QUERIES = ('target=target', 'callees=visible', 'root=visible',
-           'uncalled', 'rank=callers', 'modules')
+           'rank=callers', 'modules')
 
 
 def make_tree(root):
@@ -66,10 +66,6 @@ def test_actual_traversal_loss_reaches_all_query_envelopes(tmp_path, monkeypatch
     assert 'analysis_skipped' not in result
     if query == 'target=target' and not empty:
         assert result['total_callers'] == 1
-    if query == 'uncalled':
-        heuristic = next(w['message'] for w in result['meta']['warnings'] if w.get('code') == 'W-CALLS-5')
-        assert 'confidence above' not in heuristic
-        assert 'not proof of dead code' in heuristic
 
 
 @pytest.mark.parametrize('query', QUERIES)
@@ -87,9 +83,8 @@ def test_healthy_sibling_and_repaired_adapter_retain_clean_metadata(tmp_path, mo
     repaired = adapter.get_structure()
     assert not loss_warning(repaired)
     assert repaired['meta']['parse_mode'] == 'tree_sitter_full'
-    # ?modules' edges are imports' (BACK-1054 slice S5): its rule is edge_rule, not calls' extraction estimate;
-    # ?uncalled carries no confidence (BACK-2195).
-    if query == 'modules' or query.startswith('uncalled'):
+    # ?modules' edges are imports' (BACK-1054 slice S5): its rule is edge_rule, not calls' extraction estimate.
+    if query == 'modules':
         assert 'confidence' not in repaired['meta']
     else:
         assert isinstance(repaired['meta']['confidence'], float)
@@ -149,7 +144,7 @@ def test_dot_warning_uses_stderr_and_preserves_graph_stdout(tmp_path, capsys, qu
     assert captured.err.count(warning['message']) == 1
 
 
-@pytest.mark.parametrize('extra', [(), ('--head', '1'), ('--tail', '1'), ('--fields', 'entries')])
+@pytest.mark.parametrize('extra', [(), ('--head', '1'), ('--tail', '1'), ('--fields', 'levels')])
 @pytest.mark.parametrize('query_override', [False, True])
 def test_cli_json_projections_and_artifact_preserve_loss(tmp_path, monkeypatch, extra, query_override):
     root = tmp_path / 'affected'
@@ -157,7 +152,7 @@ def test_cli_json_projections_and_artifact_preserve_loss(tmp_path, monkeypatch, 
     artifact = tmp_path / 'answer.json'
     deny_child(monkeypatch, child)
     output = _run_reveal_direct(
-        f'calls://{root.as_posix()}?uncalled&top=1' + ('&format=json' if query_override else ''),
+        f'calls://{root.as_posix()}?target=target' + ('&format=json' if query_override else ''),
         '--format', 'text' if query_override else 'json',
         '--also-json', str(artifact), *extra)
     assert output.returncode == 3  # D6 since calls is declared (BACK-2066): known loss is incomplete analysis, 3

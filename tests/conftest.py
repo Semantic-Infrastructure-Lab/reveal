@@ -584,7 +584,6 @@ _MODULE_CACHES = (
     ('reveal.rules.duplicates.D005', '_project_index'),
     ('reveal.rules.types.T006', '_project_index'),
     ('reveal.adapters.calls.index', '_INDEX_CACHE'),
-    ('reveal.adapters.calls.index', '_REFERENCE_CACHE'),
     ('reveal.adapters.calls.index', '_CALLEE_CACHE'),
     ('reveal.analyzers.imports.build_cache', '_GRAPH_MEMO'),
     ('reveal.analyzers.imports.bindings', '_BOUND_NAMES'),

@@ -56,16 +56,15 @@ def test_relative_and_absolute_ranking_consumers_keep_spelling_and_follow_edit(t
     assert set(index._INDEX_CACHE) == {'project', str(root)}
 
 
-def test_host_projection_keeps_known_loss_and_does_not_retain_either_lru(tmp_path, monkeypatch):
+def test_host_projection_keeps_known_loss_and_does_not_retain_lru(tmp_path, monkeypatch):
     root = tmp_path / 'project'; child = root / 'included_child'
-    write(root / 'visible.py', 'def visible():\n    return 1\n')
-    write(child / 'hidden.py', 'def hidden():\n    return 2\n')
+    write(root / 'visible.py', 'def target():\n    return 1\n\ndef visible():\n    return target()\n')
+    write(child / 'hidden.py', 'def hidden():\n    return target()\n')
     sibling = tmp_path / 'sibling'
-    write(sibling / 'clean.py', 'def clean():\n    return 3\n')
-    clean_text = reveal_query(f'calls://{root}?uncalled')
-    sibling_text = reveal_query(f'calls://{sibling}?uncalled')
+    write(sibling / 'clean.py', 'def clean():\n    return 3\n\ndef run():\n    return clean()\n')
+    clean_text = reveal_query(f'calls://{root}?rank=callers')
+    sibling_text = reveal_query(f'calls://{sibling}?rank=callers')
     sibling_index = index._INDEX_CACHE[str(sibling)][1]
-    sibling_refs = index._REFERENCE_CACHE[str(sibling)][1]
     real = os.scandir
 
     def scandir(path):
@@ -75,52 +74,14 @@ def test_host_projection_keeps_known_loss_and_does_not_retain_either_lru(tmp_pat
 
     with monkeypatch.context() as context:
         context.setattr(os, 'scandir', scandir)
-        result = request(f'calls://{root}?uncalled', '--format', 'json',
-                         '--fields', 'entries,total_uncalled', '--max-items', '0')
+        result = request(f'calls://{root}?rank=callers', '--format', 'json',
+                         '--fields', 'entries,total_unique_callees', '--max-items', '0')
         assert result.returncode == 3, result.stderr  # D6 since calls is declared (BACK-2066): known loss is incomplete analysis, 3
         payload = json.loads(result.stdout)
-        assert payload['entries'] == [] and payload['total_uncalled'] == 1
+        assert payload['entries'] == [] and payload['total_unique_callees'] == 1
         warnings = [w for w in payload['meta']['warnings'] if w.get('type') == 'analysis_incomplete']
         assert len(warnings) == 1 and warnings[0]['count'] == 1
         assert str(root) not in index._INDEX_CACHE
-        assert str(root) not in index._REFERENCE_CACHE
-        assert reveal_query(f'calls://{sibling}?uncalled') == sibling_text
+        assert reveal_query(f'calls://{sibling}?rank=callers') == sibling_text
         assert index._INDEX_CACHE[str(sibling)][1] is sibling_index
-        assert index._REFERENCE_CACHE[str(sibling)][1] is sibling_refs
-    assert reveal_query(f'calls://{root}?uncalled') == clean_text
-
-
-@pytest.mark.parametrize('reverse', [False, True])
-def test_actual_mixed_trust_reset_and_changed_seal_remain_registration_local(tmp_path, monkeypatch, reverse):
-    write(tmp_path / 'defs.py', 'def kept():\n    return 1\n\ndef dead():\n    return 2\n')
-    source = tmp_path / 'included' / 'deep' / 'refs.py'
-    write(source, 'BOUND = kept\n')
-    query(tmp_path, 'uncalled')
-    before_index = index._INDEX_CACHE[str(tmp_path)][1]
-    names = [name for name, (cache, _) in request_cache._VALIDATED.items()
-             if cache is index._INDEX_CACHE or cache is index._REFERENCE_CACHE]
-    references = next(name for name in names if request_cache._VALIDATED[name][0] is index._REFERENCE_CACHE)
-    callers = next(name for name in names if name != references)
-    original_stamp = request_cache._STAMPS[(callers, str(tmp_path))]
-    request_cache._STAMPS.pop((references, str(tmp_path)))
-    if reverse:
-        names.reverse()
-    monkeypatch.setattr(request_cache, '_VALIDATED', {name: request_cache._VALIDATED[name] for name in names})
-    request_cache.reset_request_caches()
-    assert index._INDEX_CACHE[str(tmp_path)][1] is before_index
-    assert str(tmp_path) not in index._REFERENCE_CACHE
-    started = request_cache.request_started_ns()
-    source.write_text('BOUND = dead\n', encoding='utf-8')
-    future = started + 60_000_000_000
-    os.utime(source, ns=(future, future))
-    result = index.find_uncalled(str(tmp_path))
-    assert {r['name'] for r in result['entries']} == {'kept'}
-    request_cache.seal_request_caches(started)
-    assert request_cache._STAMPS[(callers, str(tmp_path))] == original_stamp
-    assert (references, str(tmp_path)) not in request_cache._STAMPS
-    # A subsequent request sees the changed tree and safely rebuilds the old callers artifact.
-    aged = time.time_ns() - 30_000_000_000
-    os.utime(source, ns=(aged, aged))
-    assert {r['name'] for r in query(tmp_path, 'uncalled')['entries']} == {'kept'}
-    assert index._INDEX_CACHE[str(tmp_path)][1] is not before_index
-    assert (references, str(tmp_path)) in request_cache._STAMPS
+    assert reveal_query(f'calls://{root}?rank=callers') == clean_text

@@ -120,15 +120,13 @@ def leaked_keys(result):
     return {key for row in records(result) for key in INTERNAL_CALL_KEYS if key in row}
 
 
-def test_private_reference_fields_do_not_leak_into_ast_or_uncalled(tmp_path):
+def test_private_reference_fields_do_not_leak_into_ast(tmp_path):
     from conftest import _run_reveal_direct
-    from reveal.adapters.calls.index import find_uncalled
     (tmp_path / 'App.tsx').write_text('function Button(){return null;}\nfunction App(){Button(); return <Button/>;}\n'
                                     'function Lone(){return <Button/>;}\nButton();\n<Button/>;\n', encoding='utf-8')
     ast_result = _run_reveal_direct('ast://' + str(tmp_path), '--format', 'json')
     assert ast_result.returncode == 0
     assert leaked_keys(json.loads(ast_result.stdout)) == set()
-    assert leaked_keys(find_uncalled(str(tmp_path))) == set()
     text = _run_reveal_direct('ast://' + str(tmp_path)).stdout
     assert 'App' in text and not any(re.search(rf'\b{key}\b', text) for key in INTERNAL_CALL_KEYS)
 

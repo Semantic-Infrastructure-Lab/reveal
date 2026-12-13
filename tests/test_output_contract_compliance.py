@@ -217,7 +217,7 @@ SUBCOMMAND_CUT_ARGV = {
 # with 'proj' read as 'wide', plus any other views listed here (a view is where a list, and
 # the knob that caps it, lives: calls:// ranks only under ?uncalled or ?rank=).
 OWN_CAP_URIS = {
-    'calls': ['calls://wide?uncalled', 'calls://wide?rank=callers'],
+    'calls': ['calls://wide?rank=callers'],
     'depends': ['depends://wide/pkg/y.py'],
     # history newest-first, the same file oldest-first (a sort must see every commit, not
     # the ones walked before the limit), and the repository view's recent commits, branches
@@ -241,7 +241,7 @@ BATCH_URIS = {
 # derived-signal and exclusion caveats; the fixture home has no tests, so testability://home
 # declines as not applicable.
 WARNING_URIS = [
-    'calls://proj?uncalled',
+    'calls://proj?rank=callers',
     'testability://home',
 ]
 
@@ -737,8 +737,8 @@ def test_the_warning_type_invariant_bites(harness):
                                      {'type': '', 'message': 'm'},
                                      {'type': 'k', 'code': 'W-X-2', 'message': 'm'}]}}
     assert [w['message'] for w in _untyped_warnings(untyped)] == ['m', 'm']
-    code, payload, _ = harness.run('calls://proj?uncalled')
-    assert payload['meta']['warnings'], 'the ?uncalled fixture run carries no warnings'
+    code, payload, _ = harness.run('calls://proj?callers=helper')
+    assert payload['meta']['warnings'], 'the calls fixture run carries no warnings'
 
 
 def test_the_abs_path_invariant_bites(harness):
@@ -1449,7 +1449,7 @@ def test_patches_pressure_header_names_no_retiring_noun(harness):
     assert text.startswith('Patch Pressure: proj'), text.splitlines()[0]
 
 
-@pytest.mark.parametrize('case', ['callers', 'not-found', 'callees', 'walk', 'rank', 'uncalled', 'modules'])
+@pytest.mark.parametrize('case', ['callers', 'not-found', 'callees', 'walk', 'rank', 'modules'])
 def test_rule_budget_default_omits_long_sentences(harness, case):
     expected = _RULE_BUDGET_CASES['calls'][case]
     _, text, _ = harness.run_raw(expected['uri'])
@@ -1506,7 +1506,7 @@ def test_rule_budget_missing_callee_detail_uses_request_not_rows(harness, detail
     assert (sentence in text) == detail, 'full rule must follow the request even without definition rows'
 
 
-@pytest.mark.parametrize('code', ['W-CALLS-10', 'W-CALLS-11', 'W-CALLS-12'])
+@pytest.mark.parametrize('code', ['W-CALLS-10', 'W-CALLS-12'])
 def test_rule_budget_keeps_request_specific_uncertainty(harness, code):
     from reveal.adapters.calls.renderer import render_calls_structure
     _, payload, _ = harness.run('calls://proj?callers=helper')

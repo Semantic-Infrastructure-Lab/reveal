@@ -38,12 +38,3 @@ def test_callers_index_records_name_their_file_with_forward_slashes(structures):
     index = calls_index.build_callers_index('.', structures)
 
     assert {rec['file'] for records in index.values() for rec in records} == {'pkg/a.py'}
-
-
-def test_uncalled_entries_name_their_file_with_forward_slashes(structures, monkeypatch, tmp_path):
-    monkeypatch.setattr(calls_index, 'collect_structures', lambda *_a, **_k: structures)
-
-    found = calls_index.find_uncalled(str(tmp_path))
-
-    files = {entry['file'] for entry in found['entries']}
-    assert files == {'pkg/a.py'}, found

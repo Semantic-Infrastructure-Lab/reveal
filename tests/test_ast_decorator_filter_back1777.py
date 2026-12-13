@@ -318,16 +318,3 @@ class TestAtStyleControls:
     def test_qualified_at_style(self, tree, query, expected):
         assert _names(tree['at'], query) == expected
 
-
-class TestCallsEntryPoints:
-    """The calls adapter's bare names come from the same parser: an action carrying a
-    grouped `[HttpPost, Authorize]` is a framework entry point, not dead code."""
-
-    def test_grouped_attribute_action_is_not_uncalled(self, tree):
-        from reveal.adapters.calls.index import find_uncalled
-        uncalled = {e['name'] for e in find_uncalled(str(tree['cs']))['entries']}
-        assert 'Create' not in uncalled
-        # Sibling controls: an undecorated private method stays a candidate, and a
-        # single-attribute action stays excluded.
-        assert 'Helper' in uncalled
-        assert 'List' not in uncalled
