@@ -7,7 +7,7 @@ tested the absolute path, so a project under ~/.cache/ lost every gemspec.
 import pytest
 
 from reveal.adapters.imports import ImportsAdapter
-from reveal.analyzers.imports.resolution import ProjectResolver
+from reveal.analyzers.imports import inputs as analysis_inputs
 from reveal.analyzers.imports.file_index import (
     basename_index, discover_import_files, load_path_manifests,
 )
@@ -37,10 +37,10 @@ def test_imports_and_depends_see_the_same_graph_files(project):
     exts = frozenset({'.py', '.pyi', '.ts'})
     with exclusion_scope(project, ['b.py']):
         imports, _ = ImportsAdapter._discover_candidate_files(project, exts, get_code_extensions())
-        depends, _ = ProjectResolver()._discover_files(project, exts)
+        discovered = analysis_inputs.discover(analysis_inputs.ScanScope(project, exts))
     expected = ['.github/scripts/ci.py', 'src/a.py', 'src/app.ts']
     assert _rel(project, imports) == expected
-    assert _rel(project, depends) == expected
+    assert _rel(project, discovered.candidates) == expected
 
 
 def test_gitignored_and_excluded_files_stay_resolution_targets(project):

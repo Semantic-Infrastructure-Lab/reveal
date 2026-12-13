@@ -199,9 +199,9 @@ def test_repeated_actual_directory_events_have_bounded_unique_display(tmp_path, 
     assert entry['count'] == 7 and len(entry['directories']) == 5
     assert 'and 2 more' in entry['message']
     assert result['warning'].count('identified directory enumeration(s) failed') == 1
-    # The established helper remains a pair even when its FileSet had failures.
-    files, index = ProjectResolver()._discover_files(root, frozenset({'.py'}))
-    assert files == [target] and 'target.py' in index
+    from reveal.analyzers.imports import inputs as analysis_inputs
+    discovered = analysis_inputs.discover(analysis_inputs.ScanScope(root, frozenset({'.py'})))
+    assert list(discovered.candidates) == [target] and 'target.py' in discovered.index
 
 
 def test_direct_element_projection_retains_current_graph_disclosure(tmp_path, monkeypatch):

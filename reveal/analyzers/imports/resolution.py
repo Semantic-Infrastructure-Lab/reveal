@@ -342,15 +342,8 @@ def indexes_project_declarations(extractor: Any) -> bool:
                 or getattr(spec, 'convention_autoloaded', False))
 
 
-def resolve_project(scope: analysis_inputs.ScanScope) -> ProjectResolution:
-    """One cascade build of ``scope.root``: the walk is capped at ``scope.cap`` source files and
-    judges what it hid at ``scope.focus``; only files with an extension in ``scope.extensions``
-    are parsed (resolution targets stay extension-agnostic)."""
-    return ProjectResolver(cap=scope.cap, focus=scope.focus).resolve(scope.root, scope.extensions)
-
-
 class ProjectResolver:
-    """The cascade's phases over one scan root; ``resolve`` runs them in order."""
+    """The cascade's phases over one scan root (``prepare`` + ``resolve_entries``)."""
 
     def __init__(self, cap: Optional[int] = None, focus: Optional[Path] = None, focus_only: bool = False):
         self._cap = cap
@@ -362,37 +355,6 @@ class ProjectResolver:
         self.result = ProjectResolution()
         self._graph = ImportGraph()
         self._ruby_inventory_roots_seen: Set[Path] = set()
-
-    def resolve(self, scan_root: Path, supported_exts: frozenset) -> ProjectResolution:
-        """Build the import graph of ``scan_root``.
-
-        ``supported_exts`` (BACK-525 layer 4) restricts the *parse corpus* (``files`` -- what
-        actually gets tree-sitter'd for import statements); ``file_index`` (the resolution
-        basename map) stays extension-agnostic regardless, since it needs to hold
-        non-source-extension include targets too (BACK-491: ``.inc``/``.tcc``).
-        """
-        self.result = ProjectResolution(scan_root=scan_root)
-        self._ruby_inventory_roots_seen = set()
-        # Phases, split out for readability/complexity (BACK-566), same order and behavior
-        # as before: (1) walk the tree into `files` + a basename index; (2) the project-wide
-        # inputs extraction needs (PHP constants, Swift manifests, gemspec roots); (3) parse
-        # every file once into its imports and its part of the indices; (4) resolve each
-        # import to graph edges and add the convention-only Zeitwerk edges.
-        files, file_index = self._discover_files(scan_root, supported_exts)
-        inputs = self.prepare(files, scan_root)
-        return self.resolve_entries(scan_root, files, file_index, self.index_files(files, inputs), inputs)
-
-    @staticmethod
-    def index_files(files: List[Path], inputs: 'ResolutionInputs') -> Dict[Path, 'FileEntry']:
-        """Every file with an extractor parsed once, serially, into its ``FileEntry``."""
-        entries: Dict[Path, FileEntry] = {}
-        for file_path in files:
-            extractor = get_extractor(file_path)
-            if extractor:
-                entries[file_path] = index_file(
-                    file_path, extractor, extract_file(file_path, extractor, inputs.constant_index),
-                    inputs.manifest_dirs)
-        return entries
 
     def prepare(self, files: List[Path], scan_root: Path) -> 'ResolutionInputs':
         """The project-wide inputs per-file extraction and indexing read, built once before it.
@@ -434,29 +396,6 @@ class ProjectResolver:
         self._build_zeitwerk_edges(files, indices.zeitwerk_index)
         self._graph.traversal_failures = list(self.result.traversal_failures)
         return self.result
-
-    def _discover_files(
-        self, scan_root: Path, supported_exts: frozenset,
-    ) -> Tuple[List[Path], Dict[str, List[Path]]]:
-        """Walk `scan_root` into the parse corpus + a basename index.
-
-        BACK-498: discover files the same way ImportsAdapter._build_graph does —
-        since BACK-1580 literally the same walk (``discover_import_files``), not a
-        raw rglob, which both scans build artifacts/vendor dirs it shouldn't and,
-        on a repo where scan_root ends up far above the real project, times out —
-        and build a basename -> [full paths] index alongside it. Package/namespace-resolved
-        languages (Java, Kotlin, C#, PHP, Swift) need that index to resolve a
-        dotted/qualified import to a file without their own tree walk; without
-        it `resolve_import` silently fails for every such import and depends://
-        reports "No dependents found" even though imports://?sort=-fan-in sees
-        the same edge (BACK-491 built this index for imports:// only).
-
-        Records the file-count cap, the walk's losses and what it hid on ``self.result``.
-        """
-        files = analysis_inputs.discover(analysis_inputs.ScanScope(
-            scan_root, supported_exts, cap=self._cap, focus=self._focus))
-        self.record_discovery(files)
-        return list(files.candidates), files.index
 
     def record_discovery(self, files: analysis_inputs.ImportFileSet) -> None:
         """The walk's census on the record: its losses, what it hid, and the cap's accounting

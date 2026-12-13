@@ -2049,11 +2049,14 @@ class TestDependsAdapterSwiftModuleFanout:
         located `Api` module. Only the real target dir maps."""
         from reveal.adapters.depends import DependsAdapter
         root = self._custom_path_workspace(tmp_path)
-        from reveal.analyzers.imports.resolution import ProjectResolver
+        from reveal.analyzers.imports import inputs as analysis_inputs, get_extractor
+        from reveal.analyzers.imports.resolution import ProjectResolver, extract_file, index_file
         resolver = ProjectResolver()
-        files, _ = resolver._discover_files(root, frozenset({'.swift'}))
+        files = list(analysis_inputs.discover(analysis_inputs.ScanScope(root, frozenset({'.swift'}))).candidates)
         inputs = resolver.prepare(files, root)
-        idx = resolver._build_resolution_indices(files, resolver.index_files(files, inputs), inputs)
+        entries = {fp: index_file(fp, ext, extract_file(fp, ext, inputs.constant_index), inputs.manifest_dirs)
+                   for fp in files if (ext := get_extractor(fp))}
+        idx = resolver._build_resolution_indices(files, entries, inputs)
         # Every Api-module file must be a real file under Sources/ (the path:
         # override), never a phantom from the dependency reference.
         for p in idx.module_index['Api']:
