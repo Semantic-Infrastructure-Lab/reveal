@@ -228,15 +228,8 @@ def _find_project_root(path: Path) -> Optional[Path]:
 
 
 def _max_project_files() -> int:
-    raw = os.environ.get('REVEAL_T006_MAX_FILES')
-    if raw:
-        try:
-            value = int(raw)
-            if value > 0:
-                return value
-        except ValueError:
-            logger.debug("Invalid REVEAL_T006_MAX_FILES=%r, using default", raw)
-    return _DEFAULT_MAX_PROJECT_FILES
+    from ...utils.invocation_log import read_env_int
+    return read_env_int('REVEAL_T006_MAX_FILES', _DEFAULT_MAX_PROJECT_FILES, minimum=1)
 
 
 def _build_index(project_root: Path) -> Dict[str, Any]:

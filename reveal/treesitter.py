@@ -111,14 +111,8 @@ _DEFAULT_STRUCTURE_CACHE_MAX_FILES = 100_000
 
 def _structure_cache_max_files() -> int:
     """Read the structure-cache entry cap, honoring REVEAL_STRUCTURE_CACHE_MAX_FILES."""
-    raw = os.environ.get('REVEAL_STRUCTURE_CACHE_MAX_FILES')
-    if raw is None:
-        return _DEFAULT_STRUCTURE_CACHE_MAX_FILES
-    try:
-        return int(raw)
-    except ValueError:
-        logger.debug("Invalid REVEAL_STRUCTURE_CACHE_MAX_FILES=%r, using default", raw)
-        return _DEFAULT_STRUCTURE_CACHE_MAX_FILES
+    from .utils.invocation_log import read_env_int
+    return read_env_int('REVEAL_STRUCTURE_CACHE_MAX_FILES', _DEFAULT_STRUCTURE_CACHE_MAX_FILES)
 
 
 # =============================================================================

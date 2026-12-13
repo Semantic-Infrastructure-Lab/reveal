@@ -67,14 +67,8 @@ class ImportsDiskCache:
 
     def max_files(self) -> int:
         """Read the entry cap, honoring this cache's env var override."""
-        raw = os.environ.get(self._env_var)
-        if raw is None:
-            return self._default_max_files
-        try:
-            return int(raw)
-        except ValueError:
-            logger.debug("Invalid %s=%r, using default", self._env_var, raw)
-            return self._default_max_files
+        from ...utils.invocation_log import read_env_int
+        return read_env_int(self._env_var, self._default_max_files)
 
     def fingerprint(self, path_str: str, mtime_ns: int) -> Optional[str]:
         """Disk-cache key for one file's extracted imports, or None to skip caching."""

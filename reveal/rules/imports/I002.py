@@ -61,30 +61,16 @@ _DEFAULT_CYCLE_DETECTION_MAX_FILES = 5000
 
 def _max_graph_files() -> int:
     """Read the import-graph file ceiling, honoring REVEAL_I002_MAX_FILES."""
-    raw = os.environ.get('REVEAL_I002_MAX_FILES')
-    if raw:
-        try:
-            value = int(raw)
-            if value > 0:
-                return value
-        except ValueError:
-            logger.debug("Invalid REVEAL_I002_MAX_FILES=%r, using default", raw)
-    return _DEFAULT_MAX_GRAPH_FILES
+    from ...utils.invocation_log import read_env_int
+    return read_env_int('REVEAL_I002_MAX_FILES', _DEFAULT_MAX_GRAPH_FILES, minimum=1)
 
 
 def _cycle_detection_max_files() -> int:
     """Read the cycle-detection auto-skip threshold (BACK-615), honoring
     REVEAL_I002_CYCLE_LIMIT. Set to 0 (or a value >= REVEAL_I002_MAX_FILES)
     to disable the auto-skip entirely and always run full cycle detection."""
-    raw = os.environ.get('REVEAL_I002_CYCLE_LIMIT')
-    if raw:
-        try:
-            value = int(raw)
-            if value >= 0:
-                return value
-        except ValueError:
-            logger.debug("Invalid REVEAL_I002_CYCLE_LIMIT=%r, using default", raw)
-    return _DEFAULT_CYCLE_DETECTION_MAX_FILES
+    from ...utils.invocation_log import read_env_int
+    return read_env_int('REVEAL_I002_CYCLE_LIMIT', _DEFAULT_CYCLE_DETECTION_MAX_FILES, minimum=0)
 
 
 def _find_project_root(path: Path) -> Optional[Path]:

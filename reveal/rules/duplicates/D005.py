@@ -96,15 +96,8 @@ _DEFAULT_MAX_PROJECT_FILES = 5000
 
 def _max_project_files() -> int:
     """Read the scan ceiling, honoring REVEAL_D005_MAX_FILES."""
-    raw = os.environ.get('REVEAL_D005_MAX_FILES')
-    if raw:
-        try:
-            value = int(raw)
-            if value > 0:
-                return value
-        except ValueError:
-            logger.debug("Invalid REVEAL_D005_MAX_FILES=%r, using default", raw)
-    return _DEFAULT_MAX_PROJECT_FILES
+    from ...utils.invocation_log import read_env_int
+    return read_env_int('REVEAL_D005_MAX_FILES', _DEFAULT_MAX_PROJECT_FILES, minimum=1)
 
 
 # ── Helpers (module-level, no self) ──────────────────────────────────────────

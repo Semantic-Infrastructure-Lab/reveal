@@ -13,10 +13,14 @@ answer, when the host asked for stderr; a host that did not (MCP, the library AP
 its result instead.
 """
 
+import logging
+import os
 import sys
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any, Dict, Iterator, List, Optional, Tuple
+
+logger = logging.getLogger(__name__)
 
 
 class InvocationLog:
@@ -144,3 +148,44 @@ def open_worker_log() -> None:
     invocation's warnings, so the worker's process (spawn, forkserver) never prints them a
     second time, unprefixed, outside the answer."""
     _LOG.set(InvocationLog(to_stderr=False))
+
+
+def read_env_int(
+    name: str,
+    default: int,
+    *,
+    minimum: Optional[int] = None,
+    clamp_min: Optional[int] = None,
+) -> int:
+    """Read an integer tuning knob from ``os.environ[name]`` (BACK-2930).
+
+    On a non-integer or out-of-range value (when *minimum* is set), discloses a
+    ``config_env_invalid`` warning once per invocation via ``record_warning`` (or logs
+    at WARNING outside an invocation) and returns *default*.
+    """
+    raw = os.environ.get(name)
+    if raw is None or raw == '':
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        entry = {
+            'type': 'config_env_invalid',
+            'code': 'config_env_invalid',
+            'source': name,
+            'message': f"{name}={raw!r} is not an integer; using default {default}",
+        }
+        if not record_warning(entry):
+            logger.warning("Invalid %s=%r (not an integer); using default %d", name, raw, default)
+        return default
+    if minimum is not None and value < minimum:
+        entry = {
+            'type': 'config_env_invalid',
+            'code': 'config_env_invalid',
+            'source': name,
+            'message': f"{name}={raw!r} must be >= {minimum}; using default {default}",
+        }
+        if not record_warning(entry):
+            logger.warning("Invalid %s=%r (must be >= %d); using default %d", name, raw, minimum, default)
+        return default
+    return max(clamp_min, value) if clamp_min is not None else value

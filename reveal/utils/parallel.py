@@ -28,13 +28,8 @@ def pool_worker_count(default: int) -> int:
     suite under pytest-xdist and for byte-identical verification; BACK-1004,
     BACK-1436). A non-integer value is ignored and *default* applies.
     """
-    override = os.environ.get('REVEAL_MAX_WORKERS')
-    if override:
-        try:
-            return max(1, int(override))
-        except ValueError:
-            pass
-    return max(1, default)
+    from .invocation_log import read_env_int
+    return read_env_int('REVEAL_MAX_WORKERS', max(1, default), clamp_min=1)
 
 
 def submit_each(executor, fn, items: Iterable) -> list[Future]:
