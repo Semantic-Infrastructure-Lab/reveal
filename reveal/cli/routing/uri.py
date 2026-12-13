@@ -937,7 +937,8 @@ def _check_answer(adapter, renderer_class: type[Any], args: 'Namespace',
                   scheme: Optional[str] = None, resource: str = '') -> Answer:
     check_kwargs = _build_check_kwargs(adapter, args)
     result = _call_adapter(lambda: adapter.check(**check_kwargs),
-                           scheme or 'unknown', resource, type(adapter))
+                           scheme or 'unknown', resource, type(adapter),
+                           classify_validation=True)
     return Answer(result, 'check', lambda _answer: _emit_check(result, adapter, renderer_class, args))
 
 

@@ -268,20 +268,9 @@ class SSLRenderer(TypeDispatchRenderer):
 
     @staticmethod
     def _parse_expiring_within(expiring_within: Optional[str] = None) -> Optional[int]:
-        """Parse expiring_within parameter to integer days.
-
-        Args:
-            expiring_within: String like '30d' or '30'
-
-        Returns:
-            Integer days, or None if invalid/not provided
-        """
-        if not expiring_within:
-            return None
-        try:
-            return int(expiring_within.rstrip('d'))
-        except ValueError:
-            return None
+        """Parse expiring_within parameter to integer days (BACK-2929)."""
+        from .certificate import parse_expiring_within
+        return parse_expiring_within(expiring_within)
 
     @staticmethod
     def _render_single_host_header(host: str, port: int, status: str,

@@ -8,7 +8,7 @@ from ..base import AdapterFlag, ResourceAdapter, register_adapter, register_rend
 from ..help_data import load_help_data
 from .certificate import (
     SSL_CHECK_ERRORS, SSLFetcher, CertificateInfo, check_ssl_health,
-    load_certificate_from_file, status_exit_code,
+    load_certificate_from_file, parse_expiring_within, status_exit_code,
 )
 from ...utils.path_utils import failure_of
 from .probe import probe_http_redirect
@@ -707,13 +707,13 @@ class SSLAdapter(ResourceAdapter):
         probe_http = kwargs.get('probe_http', False)
         severity = kwargs.get('severity')
 
-        # --expiring-within=N (or ?expiring-within=N in URI) overrides warn_days
-        expiring_within = kwargs.get('expiring_within') or getattr(self, 'query_params', {}).get('expiring-within')
-        if expiring_within:
-            try:
-                warn_days = int(str(expiring_within).rstrip('d'))
-            except (ValueError, TypeError):
-                pass
+        # --expiring-within=N (or ?expiring-within=N in URI) overrides warn_days (BACK-2929)
+        expiring_within = kwargs.get('expiring_within')
+        if expiring_within is None:
+            expiring_within = getattr(self, 'query_params', {}).get('expiring-within')
+        parsed_days = parse_expiring_within(expiring_within)
+        if parsed_days is not None:
+            warn_days = parsed_days
 
         # Handle local cert file validation from nginx config (no network)
         if local_certs:

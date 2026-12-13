@@ -2174,6 +2174,29 @@ class TestExpiringWithinExitCode(unittest.TestCase):
             call_kwargs = mock_check.call_args[1]
             self.assertEqual(call_kwargs['warn_days'], 30)
 
+    def test_expiring_within_rejects_invalid_values(self):
+        """BACK-2929: invalid --expiring-within values raise RequestValidationError in adapter and renderer."""
+        from reveal.errors import RequestValidationError
+        adapter = self._make_adapter()
+        for bad in ('abc', '-5', '30dd', '3.5', ''):
+            with self.assertRaises(RequestValidationError) as ctx:
+                adapter.check(expiring_within=bad)
+            self.assertIn(repr(bad), str(ctx.exception))
+            with self.assertRaises(RequestValidationError) as rctx:
+                SSLRenderer._parse_expiring_within(bad)
+            self.assertIn(repr(bad), str(rctx.exception))
+
+    def test_expiring_within_invalid_cli_exits_2(self):
+        """BACK-2929: CLI exits 2 naming the bad value on both flag and URI query forms."""
+        from conftest import _run_reveal_direct
+        for argv in (
+            ('ssl://example.com', '--check', '--expiring-within', 'abc'),
+            ('ssl://example.com?expiring-within=abc', '--check'),
+        ):
+            res = _run_reveal_direct(*argv)
+            self.assertEqual(res.returncode, 2, (argv, res.stdout, res.stderr))
+            self.assertIn('abc', res.stderr)
+
     def test_routing_passes_expiring_within_to_check(self):
         """_build_check_kwargs should include expiring_within when set on args."""
         from reveal.cli.routing import _build_check_kwargs

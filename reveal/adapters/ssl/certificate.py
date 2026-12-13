@@ -1,6 +1,7 @@
 """SSL certificate fetching and analysis."""
 
 import http.client
+import re
 import socket
 import ssl
 from dataclasses import dataclass
@@ -11,7 +12,32 @@ from cryptography import x509
 from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.backends import default_backend
 
+from ...errors import RequestValidationError
 from ...utils.severity import filter_by_severity
+
+_EXPIRING_WITHIN_RE = re.compile(r'^[0-9]+[dD]?$')
+
+
+def parse_expiring_within(value: object) -> Optional[int]:
+    """Parse ``--expiring-within`` / ``?expiring-within=`` into non-negative whole days (BACK-2929).
+
+    Accepts ``None`` (unset), whole-day integers or strings with an optional single ``d`` suffix
+    (e.g. ``30``, ``'30'``, ``'30d'``). Raises ``RequestValidationError`` naming the bad value
+    for anything else so CLI exits 2 instead of silently falling back to the default threshold.
+    """
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise RequestValidationError(
+            f"invalid --expiring-within value {value!r}: expected non-negative whole days (e.g. 30 or 30d)"
+        )
+    text = str(value).strip()
+    if not _EXPIRING_WITHIN_RE.match(text):
+        raise RequestValidationError(
+            f"invalid --expiring-within value {value!r}: expected non-negative whole days (e.g. 30 or 30d)"
+        )
+    digits = text[:-1] if text[-1] in ('d', 'D') else text
+    return int(digits)
 
 # Named failures of a live TLS check: socket and TLS errors (OSError covers
 # ssl.SSLError, socket.timeout, socket.gaierror), a bad hostname or an
