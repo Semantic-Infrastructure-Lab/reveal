@@ -1099,13 +1099,18 @@ def _unread_controls_message(declarations: tuple, unread: list, facets: tuple, p
     """Named by the control, whatever spelling carried it: a URI key, a flag injected into the query (--limit can
     reach a URI as a legacy key) and a legacy flag all name one control; its retirement note names the old spelling.
     Bare field keys folded into the filter expression are named as typed beside it."""
-    reads = ', '.join(_label(spec) for spec in declarations if spec.role != 'operation' and _reads(spec, facets))
+    retired = _retired_controls(declarations)
+    reads = ', '.join(
+        _label(spec) for spec in declarations
+        if spec.role != 'operation' and not spec.flag_only and spec.name not in retired and _reads(spec, facets)
+    )
     where = '; '.join(f"{_label(spec)} is read by: {', '.join(spec.answers)}" for spec in unread)
     several = len(unread) > 1
     named = ', '.join(repr(_label(spec)) if spec.flag_only else _as_typed(params, spec.name) for spec in unread)
+    reads_clause = f"controls this answer reads: {reads}" if reads else "this answer reads no controls"
     return (f"control{'s' if several else ''} {named} "
             f"{'are' if several else 'is'} not read by this answer ({', '.join(facets)}); {where}; "
-            f"controls this answer reads: {reads or '(none)'}")
+            f"{reads_clause}")
 
 
 def unread_by_data_warning(params: Dict[str, Any], names: Iterable[str], reason: str) -> Optional[Dict[str, Any]]:

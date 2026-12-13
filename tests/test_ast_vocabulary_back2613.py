@@ -304,7 +304,7 @@ def test_b3_legacy_slices_are_read_by_the_listing_only(tree, argv):
     refusal lists no control it reads."""
     code, _, err = doc(tree, 'ast', 'pkg', *argv)
     assert code == 2 and 'is not read by this answer' in err and 'is read by: ast_query' in err, (code, err)
-    assert 'controls this answer reads: (none)' in err, err
+    assert 'this answer reads no controls' in err, err
     code, answer, _ = doc(tree, 'ast', 'pkg', '--head', '2')
     assert code == 0 and len(answer['results']) == 2
 

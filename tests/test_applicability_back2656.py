@@ -69,6 +69,23 @@ def test_several_unread_controls_are_named_together():
         _check(_uri('alpha=1&gamma=2'))
 
 
+def test_unread_message_omits_retired_and_flag_only_and_says_no_controls(monkeypatch):
+    """BACK-2699: 'controls this answer reads' omits retired/flag-only controls and avoids '(none)'."""
+    from reveal.utils import query_binding
+    from reveal.utils.query_parser import CliBinding, ParamSpec
+
+    specs = (
+        ParamSpec('view', 'string', 'view selector', None, str, role='operation'),
+        ParamSpec('only_a', 'string', 'a-only', None, str, answers=('view=a',)),
+        ParamSpec('legacy_removed', 'string', 'retired', None, str, answers=('view=b',)),
+        ParamSpec('head', 'integer', 'slice', None, int, flag_only='applied', cli=CliBinding('--head'), answers=('view=b',)),
+    )
+    monkeypatch.setattr(query_binding, '_retired_controls', lambda _d: frozenset({'legacy_removed'}))
+    msg = query_binding._unread_controls_message(specs, [specs[1]], ('view=b',), {'view': 'b', 'only_a': 'x'})
+    assert 'legacy_removed' not in msg and '--head' not in msg and '(none)' not in msg, msg
+    assert msg.endswith('this answer reads no controls'), msg
+
+
 def test_the_answer_is_predicted_only_when_a_given_control_declares_answers():
     def unreachable():
         raise AssertionError('predicted although no given control declares its answers')
