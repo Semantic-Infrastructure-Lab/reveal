@@ -1,5 +1,5 @@
 # Reveal Roadmap
-> **Last updated**: 2026-11-09
+> **Last updated**: 2026-12-13
 
 Where reveal is going and what will change for the people who use it. What has already
 shipped is in [CHANGELOG.md](CHANGELOG.md); measured accuracy per language is in
@@ -22,7 +22,7 @@ Everything reveal does sits on one ladder, and the docs teach it in this order:
 | 1. Structure | What does this contain? | `reveal FILE` | `reveal DOC.md` |
 | 2. Content | Show me this one thing | `reveal FILE NAME`, `reveal FILE :N-M`, `--grep` | `reveal DOC.md "Heading"` |
 | 3. Relations | What connects to it? | `calls`, `imports`, `git` | `markdown` links and backlinks |
-| 4. Behaviour | What does this function touch? | `--view boundary` and the element flags | |
+| 4. Behaviour | What does this function touch? | `--view boundary\|effects\|flow\|exits` | |
 | 5. Judgment inputs | Where are risk, debt and boundaries? | `metrics`, `check`, `surface`, `contracts`, `patches`, `diff` | `check` (links, front matter) |
 
 ### The core tier: a promise
@@ -83,9 +83,9 @@ Two problems shape the current work.
 - **The help moves with the code** and is run in CI.
 
 Command mapping, the path/element JSON envelope, and the severity defaults for
-`check` are implemented. First-call questions remain regression coverage. One bounded
-comparison against an agent working without reveal runs before the 1.0 freeze
-(BACK-2833); until it does, no comparative agent-effectiveness claim is made.
+`check` are implemented. First-call questions remain regression coverage. Reveal
+quotes no comparative token-savings ratio (`BACK-1618`): progressive disclosure and
+right-sized semantic context are the product.
 
 **Next, in priority order**
 
@@ -107,7 +107,7 @@ comparison against an agent working without reveal runs before the 1.0 freeze
    (BACK-1052).
 5. **Measure what is still judgment.** Each heuristic output is measured, narrowed or
    retired:
-   precision oracles for the element flags from independent tools (BACK-2203); rule precision beyond Python (BACK-1095); more languages
+   precision oracles for the element views from independent tools (BACK-2203); rule precision beyond Python (BACK-1095); more languages
    in the recall gate (BACK-2079). Capability-by-language tiers (`gated` / `measured` / `structure-only`) are now generated from one live table (`meta.capability_tier` and `scripts/generate_scorecard.py`).
 6. **Docs that cannot drift.** Every example in the README, the agent guide, the guides and
    `help://examples` now runs in CI; the ones that need a live host still skip until recorded
@@ -116,8 +116,14 @@ comparison against an agent working without reveal runs before the 1.0 freeze
    with replacement rows and JSON refusal documents.
    Consumers, the MCP tools included, move to the new names before the cut (BACK-2071).
 
-**After 1.0.** 1.0 freezes names, exit codes and the JSON envelope. These follow it:
+**After 1.0.** 1.0 freezes names, exit codes and the JSON envelope. These follow it,
+with semantic depth leading:
 
+- **Deeper semantic analysis across languages.** Precision oracles and richer answers for
+  Rung-4 element views (`--view boundary|effects|flow|exits`, BACK-2203), stronger
+  cross-file `calls` target identity and false-positive attribution (BACK-2073, BACK-2611),
+  and raising `surface`, `contracts`, `imports`, and `check` beyond Python (BACK-2079,
+  BACK-1095).
 - **A smaller core and a public adapter framework.** The hosting-operations adapters move
   to a separate `reveal-ops` package installed through pip entry points, with a "write your
   own adapter" guide and one contract test every adapter passes (BACK-2162, BACK-2165).
@@ -139,7 +145,7 @@ above lands.
 | Where do I start? | `reveal overview DIR` | retired `architecture` alias |
 | Who calls this, what does it call? | `reveal calls DIR --callers F` / `--callees F --depth N [--detail full]` | `trace`, `trace://`, `?root=`, `?target=` |
 | Who imports this, what does it import? | `reveal imports DIR --importers [FILE]`, `--external`, `--circular`, `--unused` | `depends://`, `deps`, `calls ?modules` |
-| Per-file size, complexity, churn, provenance | `reveal metrics DIR`, `?view=provenance` | `stats://`, `classify://`, file `hotspots` (being absorbed) |
+| Per-file size, complexity, churn, provenance | `reveal metrics DIR`, `--view provenance` | `stats://`, `classify://`, file `hotspots` (retiring at 1.0) |
 | Rule findings, including only what a diff changed | `reveal check PATH`, `--changed RANGE` | `--check`, `review`, `health` on code |
 | How honest is the test suite? | `reveal patches DIR --view pressure` | `testability` |
 | Find elements by name | `--name PATTERN` | `--search` |
@@ -148,8 +154,8 @@ above lands.
 compares a tracked ref with the live working tree. Follow its drill-down commands
 for detailed quality, complexity, import relationships and history.
 
-Element flags are becoming one option: `reveal PATH ELEMENT --view
-boundary|effects|flow|exits|vars`. The first renames have shipped: `--deps` is replaced by
+Element views use one option: `reveal PATH ELEMENT --view
+boundary|effects|flow|exits`. The first renames have shipped: `--deps` is replaced by
 `--inputs`, `--mutations`/`--writes` by `--outputs`, and `--calls` by `--callsites`. Each
 old flag keeps working with a note until the cut, and a view is checked in every
 language before it absorbs a flag.
@@ -172,8 +178,7 @@ language before it absorbs a flag.
 
 One contract for every command: 0 completed, 1 completed with findings when a findings gate
 is on, 2 invalid invocation or resource, 3 analysis or output failed or was incomplete.
-Incomplete wins over findings. `check` gates on findings by default (on high-severity
-findings only once BACK-2602 lands); `--fail-on none` reports them without exit 1.
+Incomplete wins over findings. `check` gates on high-severity findings by default; `--fail-on none` reports them without exit 1.
 
 ---
 
@@ -264,7 +269,7 @@ These violate reveal's mission ("reveal reveals, doesn't modify") or fail the [S
 | `reveal debt --rate N` / debt-in-dollars scoring | A business opinion (dollar rate) layered on structural metrics. The inputs (`metrics`, `check`, `imports --circular`, `overview`) are JSON-exportable; compute the valuation in the consumer's script. Decision: BACK-385. |
 | Vendor-specific `surface` sub-categories (`ai-provider`, `agent-framework`, etc.) | A curated vendor list names the *vendor identity*, not the *coupling type* — breaking the pattern of every other category (`network`, `db`, `sdk`, `env`). The data is already in `surface --kind sdk`; the list would be stale the week a new framework ships. Use `reveal surface . --kind sdk \| grep -E 'openai\|anthropic\|litellm'`. Decision: BACK-381/382. |
 | A `--no-fail` flag on every command | Exit policy is one contract: `--fail-on none` reports findings without failing where a command gates on findings, and `\|\| true` is the Unix idiom elsewhere. |
-| `calls ?uncalled` dead-code lists | Retiring: bare-name matching cannot reach useful precision across languages. Use `?callers=NAME` for one function and the language's own tools (vulture, knip, staticcheck, rustc's `dead_code`) for the rest. |
+| `calls ?uncalled` dead-code lists | Retiring: bare-name matching cannot reach useful precision across languages. Use `--callers NAME` for one function and the language's own tools (vulture, knip, staticcheck, rustc's `dead_code`) for the rest. |
 | `semantic://` embedding search | Requires ML infrastructure; over-engineered |
 | Runtime execution traces (recorded runs) | Wrong domain (debugging tools). `calls --callees F --detail` is a static call-graph narrative, not a runtime trace. |
 | `live://` real-time monitoring | Wrong domain (observability tools) |
