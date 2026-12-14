@@ -70,10 +70,10 @@ def _cut(answer, field):
     return entries[0]
 
 
-def _pressure(proj, top=None):
-    query = (f'view=pressure&test-paths={(proj / "tests").as_posix()}&min_patches=1&min_categories=1'
-             f'&include_unresolved=true' + (f'&top={top}' if top is not None else ''))
-    return f'patches://{(proj / "pkg").as_posix()}?{query}'
+def _pressure(proj, limit=None):
+    return ('patches', (proj / 'pkg').as_posix(), '--view', 'pressure', '--test-paths', (proj / 'tests').as_posix(),
+            '--where', 'patches>=1', '--where', 'categories>=1', '--include-unresolved',
+            *(() if limit is None else ('--limit', str(limit))))
 
 
 # git: the repository view nests its commit list.
@@ -88,12 +88,19 @@ def test_git_repository_view_max_items_cuts_recent_commits(repo, ref):
 
 
 def test_git_repository_view_limit_and_max_items_name_both_cuts(repo):
-    answer = _json(f'git://{repo.as_posix()}?limit=4', '--max-items', '2')
+    answer = _json(f'git://{repo.as_posix()}', '--limit', '4', '--max-items', '2')
     assert len(answer['commits']['recent']) == 2
     entry = _cut(answer, 'commits.recent')
     assert entry['shown'] == 2 and entry['causes'] == ['max_items', 'limit']
 
 
+def test_git_repository_view_limit_is_the_head(repo):
+    uncut = _json(f'git://{repo.as_posix()}')['commits']['recent']
+    head = _json(f'git://{repo.as_posix()}', '--limit', '2')['commits']['recent']
+    assert len(uncut) > 2 and head == uncut[:2]
+
+
+@pytest.mark.until_cut
 def test_git_repository_view_head_and_tail(repo):
     uncut = _json(f'git://{repo.as_posix()}')['commits']['recent']
     head = _json(f'git://{repo.as_posix()}', '--head', '2')['commits']['recent']
@@ -118,12 +125,18 @@ def test_json_value_list_max_items_cuts_and_restates(proj):
 
 
 def test_json_value_limit_then_max_items_restates_displayed_results(proj):
-    answer = _json(f'json://{(proj / "data.json").as_posix()}/items?limit=5', '--max-items', '1')
+    answer = _json(f'json://{(proj / "data.json").as_posix()}/items', '--limit', '5', '--max-items', '1')
     assert len(answer['value']) == answer['displayed_results'] == 1
     assert answer['total_matches'] == 8
     assert _cut(answer, 'value')['causes'] == ['max_items', 'limit']
 
 
+def test_json_value_last_row_by_descending_sort(proj):
+    answer = _json(f'json://{(proj / "data.json").as_posix()}/items', '--sort=-id', '--limit', '1')
+    assert [row['id'] for row in answer['value']] == [7]
+
+
+@pytest.mark.until_cut
 def test_json_value_tail(proj):
     answer = _json(f'json://{(proj / "data.json").as_posix()}/items', '--tail', '1')
     assert [row['id'] for row in answer['value']] == [7]
@@ -140,9 +153,9 @@ def test_json_object_value_is_not_a_row_list(proj):
 # patches ?view=pressure: testability's lists and counts.
 
 def test_patches_pressure_max_items_cuts_both_lists_and_restates_counts(proj):
-    uncut = _json(_pressure(proj))
+    uncut = _json(*_pressure(proj))
     assert len(uncut['patch_hotspots']) > 1 and len(uncut['boundary_hotspots']) > 1, 'the fixture must have rows'
-    answer = _json(_pressure(proj), '--max-items', '1')
+    answer = _json(*_pressure(proj), '--max-items', '1')
     summary = answer['summary']
     assert len(answer['patch_hotspots']) == summary['patch_groups_reported'] == 1
     assert len(answer['boundary_hotspots']) == summary['boundary_profiles_reported'] == 1
@@ -152,29 +165,29 @@ def test_patches_pressure_max_items_cuts_both_lists_and_restates_counts(proj):
 
 def test_patches_default_view_still_cuts_groups(proj):
     """Control: the scan view's one list keeps its single-list cut and count."""
-    answer = _json(f'patches://{proj.as_posix()}', '--max-items', '1')
+    answer = _json('patches', proj.as_posix(), '--max-items', '1')
     assert answer['displayed_groups'] == len(answer['groups']) == 1
 
 
 # Conformance: every list that follows the noun's own cap is cut by --max-items.
 # (noun case -> list path, request at a cap size n)
 _CAP_CASES = {
-    'ast': ('results', lambda p, n: f'ast://{(p / "pkg").as_posix()}?limit={n}'),
-    'metrics': ('files', lambda p, n: f'metrics://{(p / "pkg").as_posix()}?limit={n}'),
-    'imports': ('entries', lambda p, n: f'imports://{(p / "pkg").as_posix()}?sort=-fan-in&limit={n}'),
-    'calls': ('entries', lambda p, n: f'calls://{(p / "pkg").as_posix()}?rank=callers&limit={n}'),
-    'patches': ('groups', lambda p, n: f'patches://{p.as_posix()}?limit={n}'),
-    'patches-pressure': ('patch_hotspots', lambda p, n: _pressure(p, top=n)),
-    'json-value': ('value', lambda p, n: f'json://{(p / "data.json").as_posix()}/items?limit={n}'),
-    'git-repository': ('commits.recent', lambda p, n: f'git://{p.as_posix()}?limit={n}'),
+    'ast': ('results', lambda p, n: ('ast', (p / 'pkg').as_posix(), '--limit', str(n))),
+    'metrics': ('files', lambda p, n: ('metrics', (p / 'pkg').as_posix(), '--limit', str(n))),
+    'imports': ('entries', lambda p, n: ('imports', (p / 'pkg').as_posix(), '--sort=-fan-in', '--limit', str(n))),
+    'calls': ('entries', lambda p, n: ('calls', (p / 'pkg').as_posix(), '--sort=-callers', '--limit', str(n))),
+    'patches': ('groups', lambda p, n: ('patches', p.as_posix(), '--limit', str(n))),
+    'patches-pressure': ('patch_hotspots', lambda p, n: _pressure(p, limit=n)),
+    'json-value': ('value', lambda p, n: (f'json://{(p / "data.json").as_posix()}/items', '--limit', str(n))),
+    'git-repository': ('commits.recent', lambda p, n: (f'git://{p.as_posix()}', '--limit', str(n))),
 }
 
 # Exemptions, each with its written reason. A strict xfail: the cell fails the suite once the budget reaches
 # the list, so the exemption is removed with the fix.
 _MAP_SECTIONS_REASON = ('map sections follow ?top, the Caps-row divergence Overview\'s own package closes (BACK-2669)')
 _EXEMPT_CASES = {
-    f'{noun}-{section}': (f'map.{section}.rows', lambda p, n, noun=noun: f'{noun}://{p.as_posix()}?top={n}')
-    for noun in ('overview', 'architecture') for section in ('fan_in', 'entrypoints')
+    f'overview-{section}': (f'map.{section}.rows', lambda p, n: ('overview', p.as_posix(), '--limit', str(n)))
+    for section in ('fan_in', 'entrypoints')
 }
 _CAP_CASES.update(_EXEMPT_CASES)
 
@@ -185,6 +198,17 @@ _CAP_CASES.update(_EXEMPT_CASES)
 def test_every_list_the_cap_shapes_is_reachable_by_the_budget(request, case):
     path, uri = _CAP_CASES[case]
     proj = request.getfixturevalue('repo' if case.startswith('git') else 'proj')
-    small, large = _at(_json(uri(proj, 2)), path), _at(_json(uri(proj, 5)), path)
+    small, large = _at(_json(*uri(proj, 2)), path), _at(_json(*uri(proj, 5)), path)
     assert len(small) == 2 and len(large) > 2, 'the list must follow the cap'
-    assert len(_at(_json(uri(proj, 5), '--max-items', '1'), path)) == 1
+    assert len(_at(_json(*uri(proj, 5), '--max-items', '1'), path)) == 1
+
+
+@pytest.mark.until_cut
+@pytest.mark.xfail(strict=True, reason=_MAP_SECTIONS_REASON)
+@pytest.mark.parametrize('section', ['fan_in', 'entrypoints'])
+def test_the_architecture_uri_map_cap_is_reachable_by_the_budget(proj, section):
+    uri = f'architecture://{proj.as_posix()}'
+    path = f'map.{section}.rows'
+    small, large = _at(_json(f'{uri}?top=2'), path), _at(_json(f'{uri}?top=5'), path)
+    assert len(small) == 2 and len(large) > 2, 'the list must follow the cap'
+    assert len(_at(_json(f'{uri}?top=5', '--max-items', '1'), path)) == 1
