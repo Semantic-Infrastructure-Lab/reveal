@@ -56,7 +56,7 @@ REVEAL_PKG = Path(__file__).resolve().parent.parent / 'reveal'
 FLAGS = ('verbose', 'all', 'since', 'until', 'respect_gitignore')
 
 # The live subcommand table (reveal/cli/invocation.py), read without importing main.py.
-from reveal.cli.invocation import COMMANDS as SUBCOMMANDS  # noqa: E402
+from reveal.cli.invocation import COMMANDS as SUBCOMMANDS, RETIREMENTS  # noqa: E402
 
 # A flag genuinely read by a different module than the subcommand's own, because the
 # subcommand forwards `args` wholesale into a shared helper (e.g. check -> file_checker).
@@ -309,8 +309,26 @@ def claude_store(tmp_path_factory):
     return home / 'projects'
 
 
-@pytest.mark.parametrize('name,flag', sorted(PROBES))
+# The current spelling of each flag that has one; the matrix flag name stays the parser dest.
+_CURRENT_CLI = {'verbose': ['--detail', 'full'], 'respect_gitignore': ['--respect-gitignore', 'off']}
+_RETIRING_NOUNS = {name for name, _ in PROBES if f'subcommand:{name}' in RETIREMENTS}
+
+
+@pytest.mark.parametrize('name,flag', sorted(key for key in PROBES if key[0] not in _RETIRING_NOUNS))
 def test_honored_cell_changes_output(name, flag, probe_tree, flag_probe_corpus, claude_store, monkeypatch):
+    _assert_flag_changes_output(name, flag, _CURRENT_CLI.get(flag), probe_tree, flag_probe_corpus, claude_store,
+                                monkeypatch)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('name,flag', sorted(key for key in PROBES
+                                             if key[0] in _RETIRING_NOUNS or key[1] in _CURRENT_CLI))
+def test_honored_cell_changes_output_in_its_retiring_spelling(
+        name, flag, probe_tree, flag_probe_corpus, claude_store, monkeypatch):
+    _assert_flag_changes_output(name, flag, None, probe_tree, flag_probe_corpus, claude_store, monkeypatch)
+
+
+def _assert_flag_changes_output(name, flag, spelling, probe_tree, flag_probe_corpus, claude_store, monkeypatch):
     argv, value = PROBES[name, flag]
     # Relative {pkg}/{tests}, as the reveal/ probes were (see test_flag_routing_matrix.py).
     monkeypatch.chdir(flag_probe_corpus)
@@ -318,7 +336,9 @@ def test_honored_cell_changes_output(name, flag, probe_tree, flag_probe_corpus, 
             for a in argv]
     baseline = _run_subcommand(name, argv)
     cli_flag = _FLAG_TO_CLI[flag]
-    if flag == 'respect_gitignore':
+    if spelling:
+        changed_argv = [*argv, *spelling]
+    elif flag == 'respect_gitignore':
         changed_argv = [*argv, '--no-gitignore']
     elif isinstance(value, bool):
         changed_argv = [*argv, cli_flag]
