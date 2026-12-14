@@ -10,6 +10,8 @@ the default ``&scope=root`` already was.
 """
 import json
 
+import pytest
+
 from conftest import _run_reveal_in
 
 
@@ -24,29 +26,29 @@ def _project(tmp_path):
     return proj
 
 
-def _json(tmp_path, uri):
-    result = _run_reveal_in(tmp_path, uri, '--format', 'json')
-    assert result.returncode == 0, (uri, result.stderr)
-    assert str(tmp_path) not in result.stdout and tmp_path.as_posix() not in result.stdout, (uri, result.stdout)
+def _json(tmp_path, *argv):
+    result = _run_reveal_in(tmp_path, *argv, '--format', 'json')
+    assert result.returncode == 0, (argv, result.stderr)
+    assert str(tmp_path) not in result.stdout and tmp_path.as_posix() not in result.stdout, (argv, result.stdout)
     return json.loads(result.stdout)
 
 
 def test_importers_list_no_target_above_a_pinned_root(tmp_path):
     """BACK-2251: a target above the pinned root is not a row; the host path still never appears."""
     _project(tmp_path)
-    data = _json(tmp_path, 'imports://proj/src?importers&root=proj/src')
+    data = _json(tmp_path, 'imports', 'proj/src', '--importers', '--root', 'proj/src')
     assert {e['file']: e['importers'] for e in data['entries']} == {'b.ts': ['a.ts']}
 
 
 def test_the_fan_in_ranking_lists_no_target_above_a_pinned_root(tmp_path):
     _project(tmp_path)
-    data = _json(tmp_path, 'imports://proj/src?rank=fan-in&root=proj/src')
+    data = _json(tmp_path, 'imports', 'proj/src', '--sort=-fan-in', '--root', 'proj/src')
     assert sorted(e['file'] for e in data['entries']) == ['a.ts', 'b.ts']
 
 
 def test_the_default_view_resolves_a_target_above_a_pinned_root_relative(tmp_path):
     _project(tmp_path)
-    data = _json(tmp_path, 'imports://proj/src?root=proj/src')
+    data = _json(tmp_path, 'imports', 'proj/src', '--root', 'proj/src')
     assert {s['line']: s['resolved'] for s in data['files']['a.ts']} == {1: '../assets/x.css', 2: 'b.ts'}
 
 
@@ -54,7 +56,18 @@ def test_the_project_root_answer_keeps_its_spelling(tmp_path):
     """Negative control: under the default scope the same target is under the scan root and was already
     spelled from the requested directory; the in-root target keeps its name."""
     _project(tmp_path)
-    data = _json(tmp_path, 'imports://proj/src')
+    data = _json(tmp_path, 'imports', 'proj/src')
     assert {s['line']: s['resolved'] for s in data['files']['a.ts']} == {1: '../assets/x.css', 2: 'b.ts'}
-    importers = _json(tmp_path, 'imports://proj/src?importers')
+    importers = _json(tmp_path, 'imports', 'proj/src', '--importers')
     assert {e['file']: e['importers'] for e in importers['entries']} == {'b.ts': ['a.ts']}
+
+
+@pytest.mark.until_cut
+def test_query_string_spellings_list_no_target_above_a_pinned_root(tmp_path):
+    _project(tmp_path)
+    importers = _json(tmp_path, 'imports://proj/src?importers&root=proj/src')
+    assert {e['file']: e['importers'] for e in importers['entries']} == {'b.ts': ['a.ts']}
+    ranking = _json(tmp_path, 'imports://proj/src?rank=fan-in&root=proj/src')
+    assert sorted(e['file'] for e in ranking['entries']) == ['a.ts', 'b.ts']
+    default = _json(tmp_path, 'imports://proj/src?root=proj/src')
+    assert {s['line']: s['resolved'] for s in default['files']['a.ts']} == {1: '../assets/x.css', 2: 'b.ts'}

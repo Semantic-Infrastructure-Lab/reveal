@@ -53,7 +53,7 @@ def builds(monkeypatch):
 
 def _resolved(root):
     """What `import pkg` in a.py resolved to, through the CLI: None or a path."""
-    result = _run_reveal_direct(f'imports://{root}', '--format', 'json')
+    result = _run_reveal_direct('imports', str(root), '--format', 'json')
     assert result.returncode == 0, result.stderr
     (statement,) = json.loads(result.stdout)['files']['a.py']
     return statement['resolved']

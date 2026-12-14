@@ -73,7 +73,7 @@ def project(tmp_path):
 
 
 def run(*argv):
-    out = _run_reveal_direct(*argv, '--no-gitignore', '--format', 'json')
+    out = _run_reveal_direct(*argv, '--respect-gitignore', 'off', '--format', 'json')
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
 
@@ -85,7 +85,7 @@ def test_the_outline_lists_a_plain_call_declarator_only_when_the_file_calls_it(p
 
 
 def test_callers_do_not_name_a_plain_call_value(project):
-    callers = {c['caller'] for level in run(f'calls://{project}?callers=helper')['levels'] for c in level['callers']}
+    callers = {c['caller'] for level in run('calls', str(project), '--callers', 'helper')['levels'] for c in level['callers']}
     assert {'onClick', 'cb'} <= callers
     assert not VALUES & callers
 

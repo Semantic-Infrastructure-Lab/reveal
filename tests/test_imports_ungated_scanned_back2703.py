@@ -18,7 +18,7 @@ def project(tmp_path):
 
 
 def test_a_file_with_no_edges_still_names_its_ungated_language(project):
-    rule = api.query(f'imports://{project}')['edge_rule']
+    rule = api.query('imports', str(project))['edge_rule']
     assert rule['ungated_languages'] == ['csharp', 'lua']
     assert rule['ungated_edges'] == 1  # the edge count stays beside it
     assert 'Not gated by default recall checks: csharp, lua, 1 edge(s)' in rule['text']
@@ -26,4 +26,4 @@ def test_a_file_with_no_edges_still_names_its_ungated_language(project):
 
 def test_a_gated_language_is_not_named(project):
     (project / 'a.py').write_text('import os\n', encoding='utf-8')
-    assert 'python' not in api.query(f'imports://{project}')['edge_rule']['ungated_languages']
+    assert 'python' not in api.query('imports', str(project))['edge_rule']['ungated_languages']
