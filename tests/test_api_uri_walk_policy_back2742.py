@@ -28,6 +28,24 @@ def _unused(document):
     return [w for w in document['meta']['warnings'] if w.get('code') in ('unused_query_param', 'unused_flag')]
 
 
+def test_the_api_noun_form_says_the_unread_policy_as_the_cli_does(proj, capsys):
+    document = api.query('metrics', 'proj/app.py', respect_gitignore='off')
+    assert capsys.readouterr().err == ''
+    cli = json.loads(_run_reveal_direct('metrics', 'proj/app.py', '--respect-gitignore', 'off', '--format', 'json').stdout)
+    assert _unused(document) == _unused(cli)
+    assert [w['fields'] for w in _unused(document)] == [['--respect-gitignore']]
+
+
+@pytest.mark.parametrize('path,keywords', [('proj', {'respect_gitignore': 'off'}), ('proj/app.py', {})])
+def test_control_a_noun_walk_or_no_policy_draws_no_fact(proj, capsys, path, keywords):
+    document = api.query('metrics', path, **keywords)
+    assert capsys.readouterr().err == ''
+    assert _unused(document) == []
+    flags = ['--respect-gitignore', 'off'] if keywords else []
+    assert _unused(json.loads(_run_reveal_direct('metrics', path, *flags, '--format', 'json').stdout)) == []
+
+
+@pytest.mark.until_cut
 def test_the_api_uri_form_says_the_unread_policy_as_the_cli_does(proj, capsys):
     document = api.query(FILE_URI)
     assert capsys.readouterr().err == ''
@@ -37,6 +55,7 @@ def test_the_api_uri_form_says_the_unread_policy_as_the_cli_does(proj, capsys):
         'message': 'Input respect_gitignore has no effect for this operation.'}]
 
 
+@pytest.mark.until_cut
 def test_the_uri_and_its_recommended_call_name_the_same_control(proj):
     by_uri = api.query(FILE_URI)
     by_noun = api.query('metrics', 'proj/app.py', respect_gitignore='off')
@@ -44,6 +63,7 @@ def test_the_uri_and_its_recommended_call_name_the_same_control(proj):
     assert [w['fields'] for w in _unused(by_noun)] == [['--respect-gitignore']]
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri', ['metrics://proj?respect_gitignore=off', 'metrics://proj/app.py'])
 def test_control_a_walk_or_no_policy_draws_no_fact(proj, capsys, uri):
     document = api.query(uri)
