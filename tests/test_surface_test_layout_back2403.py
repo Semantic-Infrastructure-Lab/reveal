@@ -86,14 +86,16 @@ def test_api_repeat_config_edit_current_provenance_and_old_result(tmp_path):
     env(tmp_path, 'helpers/support.py', 'HELPER')
     env(tmp_path, 'app.py', 'APP')
     config = write(tmp_path, '.reveal.yaml', 'test_layout:\n  additional_paths: [helpers]\n')
-    uri = f'surface://{tmp_path.as_posix()}?source_only=true'
-    old = query(uri)
+    def scan():
+        return query('surface', str(tmp_path), tests='exclude')
+
+    old = scan()
     config.write_text('test_layout:\n  additional_paths: [./helpers]\n', encoding='utf-8')
-    equal = query(uri)
+    equal = scan()
     assert old['test_scope']['effective_policy'] == equal['test_scope']['effective_policy']
     assert old['test_scope']['declaration'] != equal['test_scope']['declaration']
     config.write_text('test_layout:\n  additional_paths: []\n', encoding='utf-8')
-    fresh = query(uri)
+    fresh = scan()
     assert names(fresh) == {'HELPER', 'APP'}
     assert names(old) == {'APP'}
     assert old['test_scope']['additional_paths'] == ['helpers']
@@ -104,9 +106,9 @@ def test_nested_and_markerless_anchors(tmp_path):
     project(tmp_path)
     write(tmp_path, '.reveal.yaml', 'test_layout:\n  additional_paths: [child/helpers]\n')
     env(tmp_path, 'child/helpers/support.py', 'HELPER')
-    assert names(query(f'surface://{(tmp_path / "child").as_posix()}?source_only=true')) == set()
+    assert names(query('surface', str(tmp_path / 'child'), tests='exclude')) == set()
     project(tmp_path / 'child')
-    assert names(query(f'surface://{(tmp_path / "child").as_posix()}?source_only=true')) == {'HELPER'}
+    assert names(query('surface', str(tmp_path / 'child'), tests='exclude')) == {'HELPER'}
     markerless = tmp_path / 'elsewhere' / 'tests'
     env(markerless, 'helper.py', 'TEST')
     # Explicit low-level context stays conventional and honors the selected project boundary.
@@ -121,21 +123,21 @@ def test_cli_api_and_registered_mcp_match(tmp_path):
     write(tmp_path, '.reveal.yaml', 'test_layout:\n  additional_paths: [helpers]\n')
     env(tmp_path, 'helpers/support.py', 'HELPER')
     env(tmp_path, 'app.py', 'APP')
-    uri = f'surface://{tmp_path.as_posix()}?source_only=true'
-    expected = query(uri)
-    response = _run_reveal_direct(uri, '--format', 'json')
+    argv = ['surface', str(tmp_path), '--tests', 'exclude']
+    expected = query('surface', str(tmp_path), tests='exclude')
+    response = _run_reveal_direct(*argv, '--format', 'json')
     assert response.returncode == 0, response.stderr
     actual = json.loads(response.stdout)
     assert actual['surfaces'] == expected['surfaces']
     assert actual['test_scope'] == expected['test_scope']
-    text = _run_reveal_direct('surface', str(tmp_path), '--source-only')
+    text = _run_reveal_direct(*argv)
     assert text.returncode == 0, text.stderr
     assert 'declared additional paths' in text.stdout
     pytest.importorskip('mcp')
     from test_mcp_expected_errors_back1992 import _run, _text
 
     async def scenario(session):
-        result = await session.call_tool('reveal_query', {'uri': uri, 'provenance': True})
+        result = await session.call_tool('reveal_run', {'args': [*argv, '--format', 'json', '--provenance']})
         assert not result.is_error, _text(result)
         payload = json.loads(_text(result))
         assert payload['surfaces'] == expected['surfaces']

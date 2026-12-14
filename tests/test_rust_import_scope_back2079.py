@@ -159,8 +159,8 @@ def _crate(root):
     return root
 
 
-def _query(root, query):
-    out = _run_reveal_direct(f'imports://{to_posix(root)}?{query}&scope=path', '--format', 'json')
+def _query(root, *flags):
+    out = _run_reveal_direct('imports', to_posix(root), *flags, '--scope', 'path', '--format', 'json')
     return out, json.loads(out.stdout)
 
 
@@ -168,7 +168,7 @@ def _views(root):
     """{mode: {(importer, target)}} from the public importer summary, and each mode's edge_rule."""
     pairs, rules = {}, {}
     for mode in ('include', 'exclude', 'only'):
-        out, answer = _query(root, f'importers&lazy={mode}')
+        out, answer = _query(root, '--importers', '--lazy', mode)
         assert out.returncode == 0, out.stderr
         pairs[mode] = {(importer, row['file']) for row in answer['entries'] for importer in row['importers']}
         rules[mode] = answer['edge_rule']
@@ -265,13 +265,13 @@ def test_wrong_scope_mutation_keeps_the_union_and_breaks_a_mode(tmp_path, monkey
 @pytest.mark.parametrize('mode', ['include', 'exclude', 'only'])
 def test_empty_target_and_missing_target_in_each_mode(tmp_path, mode):
     root = _crate(tmp_path / 'fx')
-    out, empty = _query(root, f'importers=src/t_unused.rs&lazy={mode}')
+    out, empty = _query(root, '--importers', 'src/t_unused.rs', '--lazy', mode)
     assert out.returncode == 0, out.stderr
     assert empty['count'] == 0 and empty['importers'] == []
-    out, macro = _query(root, f'importers=src/t_macro.rs&lazy={mode}')
+    out, macro = _query(root, '--importers', 'src/t_macro.rs', '--lazy', mode)
     assert out.returncode == 0 and macro['importers'] == []
-    missing = _run_reveal_direct(f'imports://{to_posix(root)}?importers=src/missing.rs&scope=path&lazy={mode}',
-                                 '--format', 'json')
+    missing = _run_reveal_direct('imports', to_posix(root), '--importers', 'src/missing.rs', '--scope', 'path',
+                                 '--lazy', mode, '--format', 'json')
     assert missing.returncode == 2
 
 
@@ -279,7 +279,7 @@ def test_empty_target_and_missing_target_in_each_mode(tmp_path, mode):
 def test_partial_input_stays_incomplete(tmp_path, mode):
     root = _crate(tmp_path / 'fx')
     (root / 'src' / 'broken.rs').write_text('fn broken( {{{\n', encoding='utf-8')
-    out, partial = _query(root, f'importers&lazy={mode}')
+    out, partial = _query(root, '--importers', '--lazy', mode)
     assert out.returncode == 3, out.stderr
     assert partial['metadata']['files_failed_count'] == 1
 
@@ -288,10 +288,10 @@ def test_a_cycle_closed_only_by_a_fn_local_use_leaves_the_default_cycle_view(tmp
     """`?circular` reads the module-scope view (BACK-2077): the imp <-> t_fn cycle runs through the
     fn-local `use crate::t_fn::FN`, so only &lazy=include still reports it."""
     root = _crate(tmp_path / 'fx')
-    out, default = _query(root, 'circular')
+    out, default = _query(root, '--circular')
     assert out.returncode == 0, out.stderr
     assert default['count'] == 0
-    out, union = _query(root, 'circular&lazy=include')
+    out, union = _query(root, '--circular', '--lazy', 'include')
     assert out.returncode == 0 and union['count'] == 1
 
 
@@ -300,7 +300,7 @@ def test_a_module_scope_back_edge_is_still_a_cycle(tmp_path):
     root = _crate(tmp_path / 'fx')
     imp = root / 'src' / 'imp.rs'
     imp.write_text('use crate::t_fn::FN;\n' + IMP, encoding='utf-8')
-    out, default = _query(root, 'circular')
+    out, default = _query(root, '--circular')
     assert out.returncode == 0, out.stderr
     assert default['count'] == 1
 

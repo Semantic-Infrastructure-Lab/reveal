@@ -8,9 +8,9 @@ runs over it with the same ``--exclude`` flags and REVEAL_IGNORE, and each comma
 must equal its purpose's:
 
 - analysis: the files the user wants analyzed. Dot-dirs are source (BACK-1038).
-- display: what a reader sees of the tree, so also what ``--grep`` searches and pack:// packs.
+- display: what a reader sees of the tree, so also what ``--grep`` searches and pack packs.
   Dot entries are hidden, as in ``ls`` and ``rg``.
-- docs: markdown://. As analysis, but a build/ or vendor/ README is still a doc.
+- docs: markdown. As analysis, but a build/ or vendor/ README is still a doc.
 
 ``KNOWN_DISAGREEMENTS`` is the live work list. It may only shrink: its cases are strict xfails,
 so a fix that makes one agree fails here until its entry is deleted.
@@ -84,42 +84,42 @@ def _check(root):
 
 
 def _ast(root):
-    return _dirs((r['file'] for r in _json(root, 'ast://.')['results']), '.py')
+    return _dirs((r['file'] for r in _json(root, 'ast', '.')['results']), '.py')
 
 
 def _stats(root):
-    return _dirs((f['file'] for f in _json(root, 'stats://.')['files']), '.py')
+    return _dirs((f['file'] for f in _json(root, 'metrics', '.')['files']), '.py')
 
 
 def _surface(root):
-    hits = _json(root, 'surface://.')['surfaces']['subprocess']
+    hits = _json(root, 'surface', '.')['surfaces']['subprocess']
     return _dirs((h['file'] for h in hits), '.py')
 
 
 def _pack(root):
     return _dirs((f['relative'] if 'relative' in f else f['file']
-                  for f in _json(root, 'pack://.')['files']), '.py')
+                  for f in _json(root, 'pack', '.')['files']), '.py')
 
 
 def _imports(root):
-    return _dirs(_json(root, 'imports://.')['files'], '.py')
+    return _dirs(_json(root, 'imports', '.')['files'], '.py')
 
 
 def _markdown(root):
-    return _dirs((r['relative_path'] for r in _json(root, 'markdown://.')['results']), '.md')
+    return _dirs((r['relative_path'] for r in _json(root, 'markdown', '.')['results']), '.md')
 
 
 COMMANDS = {
     'tree': ('display', _tree),
     '--files': ('display', _files),
     '--grep': ('display', _grep),
-    'pack://': ('display', _pack),
+    'pack': ('display', _pack),
     'check': ('analysis', _check),
-    'ast://': ('analysis', _ast),
-    'stats://': ('analysis', _stats),
-    'surface://': ('analysis', _surface),
-    'imports://': ('analysis', _imports),
-    'markdown://': ('docs', _markdown),
+    'ast': ('analysis', _ast),
+    'metrics': ('analysis', _stats),
+    'surface': ('analysis', _surface),
+    'imports': ('analysis', _imports),
+    'markdown': ('docs', _markdown),
 }
 
 # command -> why it disagrees today, and the task that fixes it. Shrink-only.

@@ -165,6 +165,25 @@ def test_cross_file_rule_owner_loss_never_reaches_stats_counts_or_scores(
     assert_no_scan_note(result)
 
 
+@pytest.mark.parametrize('output_format', ['text', 'json'])
+def test_actual_public_metrics_prints_the_counting_rule_not_a_rule_disclosure(tmp_path, observed, output_format):
+    root = project(tmp_path / 'project')
+    observed.update(mode='read', hidden=root / 'included')
+    response = run('metrics', str(root / 'checked.py'), '--format', output_format)
+    assert observed['events'] == []
+    _assert_counting_rule_only(response, output_format)
+
+
+def _assert_counting_rule_only(response, output_format):
+    assert response.returncode == 0
+    if output_format == 'json':
+        assert_no_scan_note(json.loads(response.stdout))
+    else:
+        assert 'D005' not in response.stdout and 'incomplete' not in response.stdout.lower(), response.stdout
+        assert 'Rules: --format json (meta.issue_count.rule)' in response.stdout, response.stdout  # BACK-2685
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('target', ['file', 'element'])
 @pytest.mark.parametrize('output_format', ['text', 'json'])
 def test_actual_public_stats_and_element_print_the_counting_rule_not_a_rule_disclosure(
@@ -177,12 +196,7 @@ def test_actual_public_stats_and_element_print_the_counting_rule_not_a_rule_disc
     if target == 'element':  # refused before any read, as metrics:// refuses it (BACK-2694)
         assert response.returncode == 2 and "takes no positional element ('checked.py')" in response.stderr
         return
-    assert response.returncode == 0
-    if output_format == 'json':
-        assert_no_scan_note(json.loads(response.stdout))
-    else:
-        assert 'D005' not in response.stdout and 'incomplete' not in response.stdout.lower(), response.stdout
-        assert 'Rules: --format json (meta.issue_count.rule)' in response.stdout, response.stdout  # BACK-2685
+    _assert_counting_rule_only(response, output_format)
 
 
 @pytest.mark.parametrize('query', ['min_lines=99', 'summary_only=true', 'limit=1&offset=1'])

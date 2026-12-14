@@ -6,7 +6,7 @@ Unlike tests/test_smoke_tier.py's full-analysis languages (which get
 --outline/--varflow/--exits/etc.), every tier C analyzer advertises only
 "File structure" capability (confirmed via --language-info) — there is no
 per-language nav-flag surface to smoke here. The bar is: analyzer routing
-works, structure view and --check don't crash, on real (not synthetic) files.
+works, structure view and check don't crash, on real (not synthetic) files.
 
 The real files live inside the large open-source repos catalogued in
 tests/corpus/manifest.yaml. That corpus is NOT committed and won't exist in CI
@@ -72,10 +72,10 @@ def test_structure_non_crash(case):
 
 def test_check_non_crash(case):
     lang, path = case
-    result = _run(str(path), "--check")
+    result = _run("check", str(path))
     # BACK-1099: 3 = "scan incomplete" (file didn't parse cleanly / a rule
     # raised) is a legitimate, intentional non-crash exit code alongside
     # 0 (clean) and 1 (issues found) -- some tier C corpus files (real,
     # messy shell/PowerShell/etc. scripts) legitimately hit tree-sitter's
     # error-recovery path and should NOT read as "check crashed."
-    _assert_sane(result, f"{lang} --check", ok_codes=(0, 1, 3))
+    _assert_sane(result, f"{lang} check", ok_codes=(0, 1, 3))
