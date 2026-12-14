@@ -1,6 +1,6 @@
 """BACK-1492: element diff must see body-only edits, and adapter errors must not traceback.
 
-`reveal diff://a.py:b.py foo` compared signature/line count/complexity only, so
+`reveal diff://a.py:b.py/foo` compared signature/line count/complexity only, so
 `return 1` -> `return 10` reported "identical in both resources". A failing
 get_element also escaped as a raw traceback instead of the one-line adapter error
 that the structure path prints.
@@ -59,7 +59,7 @@ class TestBodyComparison:
         assert 'identical' not in result['message']
 
     def test_cli_text_shows_unified_diff(self, files):
-        proc = run_reveal(files, 'diff://a.py:b.py', 'foo')
+        proc = run_reveal(files, 'diff://a.py:b.py/foo')
         assert proc.returncode == 0, proc.stderr
         assert 'MODIFIED' in proc.stdout
         assert '-    return 1' in proc.stdout and '+    return 10' in proc.stdout
@@ -94,20 +94,20 @@ class TestGitSource:
         git('commit', '-qm', 'a')
         (tmp_path / "m.py").write_text(TEN, encoding='utf-8')
         git('commit', '-qam', 'b')
-        proc = run_reveal(tmp_path, 'diff://git://m.py@HEAD~1:git://m.py@HEAD', 'foo')
+        proc = run_reveal(tmp_path, 'diff://git://m.py@HEAD~1:git://m.py@HEAD/foo')
         assert proc.returncode == 0, proc.stderr
         assert 'MODIFIED' in proc.stdout and '+    return 10' in proc.stdout
 
 
 class TestElementErrors:
     def test_missing_file_is_a_clean_error_not_a_traceback(self, files):
-        proc = run_reveal(files, 'diff://nonexist.py:b.py', 'foo')
+        proc = run_reveal(files, 'diff://nonexist.py:b.py/foo')
         assert proc.returncode == 2  # BACK-2639: absent path target, plan rule 9
         assert 'Traceback' not in proc.stderr
         assert 'Error (diff://)' in proc.stderr
 
     def test_missing_file_json_has_error_envelope(self, files):
-        proc = run_reveal(files, 'diff://nonexist.py:b.py', 'foo', '--format', 'json')
+        proc = run_reveal(files, 'diff://nonexist.py:b.py/foo', '--format', 'json')
         assert proc.returncode == 2  # BACK-2639: absent path target, plan rule 9
         assert 'Traceback' not in proc.stderr
         assert '"invalid_request"' in proc.stdout

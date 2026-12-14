@@ -56,18 +56,25 @@ def run_reveal(*args):
 class TestEndToEnd:
     @pytest.mark.parametrize('pattern', ['a,b.py', '100%.py'])
     def test_stats_exclude(self, tree, pattern):
-        proc = run_reveal(f'stats://{tree}', '--exclude', pattern)
+        proc = run_reveal('metrics', str(tree), '--exclude', pattern)
         assert proc.returncode == 0, proc.stderr
         assert 'Files:      2' in proc.stdout
 
-    @pytest.mark.parametrize('form', [['overview', '{t}'], ['overview://{t}']])
-    def test_overview_exclude(self, tree, form):
-        proc = run_reveal(*[a.format(t=tree) for a in form], '--exclude', 'a,b.py')
+    def test_overview_exclude(self, tree):
+        self._assert_overview_excludes('overview', str(tree))
+
+    @pytest.mark.until_cut
+    def test_overview_uri_exclude(self, tree):
+        self._assert_overview_excludes(f'overview://{tree}')
+
+    @staticmethod
+    def _assert_overview_excludes(*request):
+        proc = run_reveal(*request, '--exclude', 'a,b.py')
         assert proc.returncode == 0, proc.stderr
         assert 'Code scope  2 recognized code files' in proc.stdout
 
     def test_pack_exclude(self, tree):
-        with_it = run_reveal(f'pack://{tree}')
-        without = run_reveal(f'pack://{tree}', '--exclude', 'a,b.py')
+        with_it = run_reveal('pack', str(tree))
+        without = run_reveal('pack', str(tree), '--exclude', 'a,b.py')
         assert 'a,b.py' in with_it.stdout
         assert 'a,b.py' not in without.stdout

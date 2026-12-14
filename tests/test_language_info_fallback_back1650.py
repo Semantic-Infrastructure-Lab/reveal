@@ -50,7 +50,7 @@ def test_r_is_the_r_language_not_a_substring_match():
 
 def test_every_fallback_in_languages_json_resolves():
     proc = subprocess.run(
-        [sys.executable, '-m', 'reveal', '--languages', '--format', 'json'],
+        [sys.executable, '-m', 'reveal', 'help://languages', '--format', 'json'],
         capture_output=True, text=True, timeout=120, encoding='utf-8',
     )
     assert proc.returncode == 0, proc.stderr

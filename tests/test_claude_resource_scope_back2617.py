@@ -46,10 +46,10 @@ def test_sdk_rejects_bad_scope_and_accepts_followup(transcript, workspace_home, 
     monkeypatch.setenv('REVEAL_CLAUDE_HOME', str(workspace_home))
     monkeypatch.setenv('REVEAL_CLAUDE_DIR', str(workspace_home / 'projects'))
     async def scenario(session):
-        failed = await session.call_tool('reveal_query', {'uri': 'claude://info/chain'})
+        failed = await session.call_tool('reveal_run', {'args': ['claude://info/chain']})
         assert failed.is_error
         assert 'does not support a resource suffix' in _text(failed)
-        healthy = await session.call_tool('reveal_query', {'uri': 'claude://info/', 'provenance': True})
+        healthy = await session.call_tool('reveal_run', {'args': ['claude://info/', '--format', 'json', '--provenance']})
         assert not healthy.is_error, _text(healthy)
         assert json.loads(_text(healthy))['type'] == 'claude_info'
     _run(transcript.parent, scenario)
