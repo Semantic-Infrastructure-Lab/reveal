@@ -6,7 +6,6 @@ from typing import Callable, Dict, Any, Optional, List, Iterator, cast
 from ...registry import DECLARATION_ONLY_EXTENSIONS, get_analyzer
 from ...utils.path_utils import OnHidden, _walk_code_files
 from ...utils.results import PARSE_RECOVERED, outcome_of
-from ...utils.causes import failure_cause
 
 
 def _is_excluded_code_only(file_path: Path) -> bool:
@@ -143,7 +142,8 @@ def analyze_file(file_path: Path, calculate_file_stats_func) -> Optional[Dict[st
         return cast(Dict[str, Any], stats)
 
     except Exception as e:  # boundary-ok: broad-except -- any analyzer, any file: one failure must not stop a repo-wide scan; the returned analysis_failed record is counted and named in the run's analysis_failed warning
-        return {'analysis_failed': f"{failure_cause(e)}", 'path': str(file_path)}
+        # boundary-ok: oserror-cause -- metrics names the file as typed; the public error path respells it (BACK-2831)
+        return {'analysis_failed': f"{type(e).__name__}: {e}", 'path': str(file_path)}
 
 
 def is_failure(file_stats: Optional[Dict[str, Any]]) -> bool:
