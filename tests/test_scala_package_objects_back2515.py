@@ -11,12 +11,11 @@ declares the name is the dependency (the package object's file); the aliased cla
 A package wildcard (``import a.ex._``) and a package rename (``import a.{kernel => k}``) name no declaration
 and stay without an edge (BACK-2506 policy); the controls below pin that.
 
-Each answer is read through ``imports://<file>?importers`` and compared as the full set of
+Each answer is read through ``imports <file> --importers`` and compared as the full set of
 (importer, target, line) rows, so a lost right edge fails as loudly as a kept wrong one.
 """
 import json
 import os
-import urllib.parse
 from pathlib import Path
 
 import pytest
@@ -37,9 +36,8 @@ def _write(root: Path, files: dict) -> Path:
 def _edges(scan: Path, suffix: str = '.scala') -> set:
     """Every (importer, target, line) row the public importers view reports under ``scan``."""
     rows = set()
-    quoted_root = urllib.parse.quote(scan.as_posix(), safe='/:')
     for target in sorted(scan.rglob(f'*{suffix}')):
-        response = _run_reveal_direct(f'imports://{target.as_posix()}?importers&root={quoted_root}',
+        response = _run_reveal_direct('imports', target.as_posix(), '--importers', '--root', scan.as_posix(),
                                       '--format', 'json')
         assert response.returncode == 0, response.stderr
         for row in json.loads(response.stdout)['importers']:

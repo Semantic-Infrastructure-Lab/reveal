@@ -81,22 +81,25 @@ def project(tmp_path):
     return _tree(tmp_path / 'p', FILES)
 
 
-def _run(uri, *extra):
-    out = _run_reveal_direct(uri, *extra)
+def _run(*request):
+    out = _run_reveal_direct(*request)
     assert out.returncode == 0, out.stderr
     return out.stdout
 
 
-def _json(uri):
-    return json.loads(_run(uri, '--format', 'json'))
+def _json(request):
+    return json.loads(_run(*request, '--format', 'json'))
 
 
-def _uri(root, query):
-    return f'imports://{to_posix(root)}?{query}'
+FAN_IN_VIEW = '--sort=-fan-in'
 
 
-def _query(base, lazy):
-    return base if lazy is None else f'{base}&lazy={lazy}'
+def _imports(root, *flags):
+    return ['imports', to_posix(root), *flags]
+
+
+def _lazy(lazy):
+    return [] if lazy is None else ['--lazy', lazy]
 
 
 def _ranks(data):
@@ -115,7 +118,7 @@ def _cycles(data):
 @pytest.mark.parametrize('lazy', [None, 'include', 'exclude', 'only'])
 def test_fan_in_by_lazy_mode(project, lazy):
     mode = lazy or 'include'  # fan-in's default counts every edge (the oracles' rule)
-    data = _json(_uri(project, _query('rank=fan-in', lazy)))
+    data = _json(_imports(project, FAN_IN_VIEW, *_lazy(lazy)))
     assert _ranks(data) == (FAN_IN[mode], FAN_OUT[mode])
     rule = data['edge_rule']
     assert rule['lazy'] == mode
@@ -128,7 +131,7 @@ def test_fan_in_by_lazy_mode(project, lazy):
 @pytest.mark.parametrize('lazy', [None, 'include', 'exclude', 'only'])
 def test_cycles_by_lazy_mode(project, lazy):
     mode = lazy or 'exclude'  # ?circular's default leaves lazy edges out (BACK-445)
-    data = _json(_uri(project, _query('circular', lazy)))
+    data = _json(_imports(project, '--circular', *_lazy(lazy)))
     assert _cycles(data) == CYCLES[mode]
     assert data['count'] == len(CYCLES[mode])
     assert data['edge_rule']['lazy'] == mode
@@ -138,15 +141,15 @@ def test_cycles_by_lazy_mode(project, lazy):
 
 
 def test_lazy_exclude_equals_the_circular_default(project):
-    default = _json(_uri(project, 'circular'))
-    explicit = _json(_uri(project, 'circular&lazy=exclude'))
+    default = _json(_imports(project, '--circular'))
+    explicit = _json(_imports(project, '--circular', '--lazy', 'exclude'))
     for key in ('cycles', 'cycle_paths', 'count'):
         assert default[key] == explicit[key]
 
 
 def test_modes_partition_the_edges(project):
     """Oracle-free invariant: include = exclude + only, per file, for fan-in and fan-out."""
-    by_mode = {m: _ranks(_json(_uri(project, f'rank=fan-in&lazy={m}'))) for m in FAN_IN}
+    by_mode = {m: _ranks(_json(_imports(project, FAN_IN_VIEW, '--lazy', m))) for m in FAN_IN}
     for which in (0, 1):
         files = set().union(*(by_mode[m][which] for m in by_mode))
         for f in files:
@@ -157,23 +160,23 @@ def test_modes_partition_the_edges(project):
 def test_has_cycles_in_the_fan_in_view_keeps_the_cycle_rule(project):
     """fan-in counts lazy edges; its has_cycles still uses the cycle rule (lazy left out)."""
     rings = _tree(project.parent / 'rings', {k: FILES[k] for k in ('ring_a.py', 'ring_b.py')})
-    data = _json(_uri(rings, 'rank=fan-in'))
+    data = _json(_imports(rings, FAN_IN_VIEW))
     assert _ranks(data)[0] == {'ring_a.py': 1, 'ring_b.py': 1}
     assert data['metadata']['has_cycles'] is False
     assert data['metadata']['cycles_lazy'] == 'exclude'
-    assert _json(_uri(rings, 'rank=fan-in&lazy=include'))['metadata']['has_cycles'] is True
+    assert _json(_imports(rings, FAN_IN_VIEW, '--lazy', 'include'))['metadata']['has_cycles'] is True
 
 
 def test_entrypoints_and_components_count_lazy_edges(project):
-    entry = {to_posix(e['file']) for e in _json(_uri(project, 'entrypoints'))['entries']}
+    entry = {to_posix(e['file']) for e in _json(_imports(project, '--entrypoints'))['entries']}
     assert 'ring_a.py' not in entry  # its only importer is ring_b's lazy import
     assert 'ring_a.py' in {to_posix(e['file'])
-                           for e in _json(_uri(project, 'entrypoints&lazy=exclude'))['entries']}
-    components = _json(_uri(project, 'components'))
+                           for e in _json(_imports(project, '--entrypoints', '--lazy', 'exclude'))['entries']}
+    components = _json(_imports(project, '--components'))
     assert components['edge_rule']['lazy'] == 'include'
     (row,) = components['components']
     assert row['internal'] == 8  # every edge but typed's TYPE_CHECKING import
-    assert _json(_uri(project, 'components&lazy=exclude'))['components'][0]['internal'] == 6
+    assert _json(_imports(project, '--components', '--lazy', 'exclude'))['components'][0]['internal'] == 6
 
 
 def test_unknown_lazy_value_is_rejected_before_graph_work(project, monkeypatch):
@@ -185,7 +188,7 @@ def test_unknown_lazy_value_is_rejected_before_graph_work(project, monkeypatch):
 
 
 def test_unknown_lazy_value_fails_the_cli(project):
-    out = _run_reveal_direct(_uri(project, 'circular&lazy=sometimes'))
+    out = _run_reveal_direct(*_imports(project, '--circular', '--lazy', 'sometimes'))
     assert out.returncode == 2  # D6 (BACK-1054): a usage error (was 1)
     assert 'lazy must be one of' in out.stderr
 
@@ -199,22 +202,35 @@ def test_schema_declares_lazy():
 
 def test_text_prints_the_rule(project):
     """Text points at the rule (BACK-2685); the JSON states it, and circular's --detail full prints it."""
-    for query in ('rank=fan-in', 'circular', 'rank=fan-in&lazy=only'):
-        assert 'Rules: --format json (edge_rule.text)' in _run(_uri(project, query))
-    fan_in = _json(_uri(project, 'rank=fan-in'))['edge_rule']['text']
+    for flags in ([FAN_IN_VIEW], ['--circular'], [FAN_IN_VIEW, '--lazy', 'only']):
+        assert 'Rules: --format json (edge_rule.text)' in _run(*_imports(project, *flags))
+    fan_in = _json(_imports(project, FAN_IN_VIEW))['edge_rule']['text']
     assert 'Rule:' in fan_in and 'function-level (lazy) imports included' in fan_in
     assert 'TYPE_CHECKING imports excluded' in fan_in
-    circular = _json(_uri(project, 'circular'))['edge_rule']['text']
+    circular = _json(_imports(project, '--circular'))['edge_rule']['text']
     assert 'Rule:' in circular and 'function-level (lazy) imports excluded' in circular
     assert '--lazy include' in circular
-    assert circular in _run(_uri(project, 'circular&detail=full'))
-    assert 'only function-level (lazy) imports' in _json(_uri(project, 'rank=fan-in&lazy=only'))['edge_rule']['text']
-    assert 'Rules: --format json (edge_rule.text)' in _run(f'imports://{to_posix(project)}')
+    assert circular in _run(*_imports(project, '--circular', '--detail', 'full'))
+    assert 'only function-level (lazy) imports' in _json(_imports(project, FAN_IN_VIEW, '--lazy', 'only'))['edge_rule']['text']
+    assert 'Rules: --format json (edge_rule.text)' in _run(*_imports(project))
 
 
+def test_a_files_importers_print_their_rule(project):
+    r = to_posix(project)
+    request = ['imports', f'{r}/core.py', '--importers', '--root', r]
+    data = _json(request)
+    assert sorted(to_posix(d['file']) for d in data['importers']) == ['both.py', 'eager.py', 'lazy.py']
+    rule = data['edge_rule']
+    assert (rule['lazy'], rule['type_checking'], rule['tests']) == ('include', 'excluded', 'included')
+    # imports text points at its rule (BACK-2685); depends:// printed it in full
+    assert 'Rules: --format json (edge_rule.text)' in _run(*request)
+    assert 'function-level (lazy) imports included' in rule['text']
+
+
+@pytest.mark.until_cut
 def test_depends_prints_its_rule(project):
     r = to_posix(project)
-    data = _json(f'depends://{r}/core.py?root={r}')
+    data = _json([f'depends://{r}/core.py?root={r}'])
     assert sorted(to_posix(d['file']) for d in data['dependents']) == ['both.py', 'eager.py', 'lazy.py']
     rule = data['edge_rule']
     assert (rule['lazy'], rule['type_checking'], rule['tests']) == ('include', 'excluded', 'included')
@@ -232,11 +248,11 @@ def test_unclassified_language_is_disclosed(tmp_path):
     })
     for lazy, fan_in in (('include', {'a.rb': 1, 'a.js': 1, 'p.py': 1}), ('exclude', {'a.rb': 1}),
                          ('only', {'a.js': 1, 'p.py': 1})):
-        data = _json(_uri(root, f'rank=fan-in&lazy={lazy}'))
+        data = _json(_imports(root, FAN_IN_VIEW, '--lazy', lazy))
         assert _ranks(data)[0] == fan_in, lazy
         assert data['edge_rule']['unclassified_edges'] == 1
         assert data['edge_rule']['unclassified_languages'] == ['ruby']
-    text = _run(_uri(root, 'rank=fan-in&lazy=exclude'))
+    text = _run(*_imports(root, FAN_IN_VIEW, '--lazy', 'exclude'))
     assert 'Import scope is unknown for 1 edge(s) in ruby' in text
 
 

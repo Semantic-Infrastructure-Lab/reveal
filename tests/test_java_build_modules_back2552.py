@@ -83,7 +83,7 @@ def repo(tmp_path):
 
 
 def _resolved(cwd: Path, target: str = '.'):
-    result = _run_reveal_in(cwd, f'imports://{target}', '--format', 'json')
+    result = _run_reveal_in(cwd, 'imports', target, '--format', 'json')
     assert result.returncode == 0, result.stderr
     return {(file, s['module']): s['resolved'] for file, stmts in json.loads(result.stdout)['files'].items()
             for s in stmts}

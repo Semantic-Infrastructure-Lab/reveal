@@ -89,8 +89,8 @@ def _tree(root, files):
     return root
 
 
-def _query(root, query):
-    out = _run_reveal_direct(f'imports://{to_posix(root)}?{query}&scope=path', '--format', 'json')
+def _query(root, *flags):
+    out = _run_reveal_direct('imports', to_posix(root), *flags, '--scope', 'path', '--format', 'json')
     return out, json.loads(out.stdout)
 
 
@@ -107,7 +107,7 @@ def test_public_modes_preserve_mixed_and_unknown_pairs(tmp_path, mode, expected)
         'mixed.rb': "require_relative 'target'\ndef example\n  require_relative 'target'\nend\n",
         'unknown.rb': "[1].each { require_relative 'target' }\ndef example\n require_relative 'target'\nend\n",
     })
-    out, answer = _query(root, f'importers=target.rb&lazy={mode}')
+    out, answer = _query(root, '--importers', 'target.rb', '--lazy', mode)
     assert out.returncode == 0, out.stderr
     assert {row['file'] for row in answer['importers']} == expected
     assert answer['edge_rule']['unclassified_edges'] == 1
@@ -119,13 +119,13 @@ def test_convention_plus_local_pair_stays_unknown_and_not_local_only(tmp_path):
         'app/models/widget.rb': 'class Widget\nend\n',
         'source.rb': "def example\n require_relative 'app/models/widget'\n Widget\nend\n",
     })
-    out, include = _query(root, 'importers=app/models/widget.rb&lazy=include')
+    out, include = _query(root, '--importers', 'app/models/widget.rb', '--lazy', 'include')
     assert out.returncode == 0, out.stderr
     assert len(include['importers']) == 1
     assert include['edge_rule']['unclassified_edges'] == 1
-    out, only = _query(root, 'importers=app/models/widget.rb&lazy=only')
+    out, only = _query(root, '--importers', 'app/models/widget.rb', '--lazy', 'only')
     assert out.returncode == 0 and only['importers'] == []
-    out, exclude = _query(root, 'importers=app/models/widget.rb&lazy=exclude')
+    out, exclude = _query(root, '--importers', 'app/models/widget.rb', '--lazy', 'exclude')
     assert out.returncode == 0 and len(exclude['importers']) == 1
 
 
@@ -135,10 +135,10 @@ def test_cycle_default_and_explicit_union(tmp_path, local_back_edge, default_cou
     if local_back_edge:
         back = 'def example\n' + back + 'end\n'
     root = _tree(tmp_path / 'project', {'a.rb': "require_relative 'b'\n", 'b.rb': back})
-    out, default = _query(root, 'circular')
+    out, default = _query(root, '--circular')
     assert out.returncode == 0, out.stderr
     assert default['count'] == default_count
-    out, union = _query(root, 'circular&lazy=include')
+    out, union = _query(root, '--circular', '--lazy', 'include')
     assert out.returncode == 0 and union['count'] == 1
 
 
@@ -149,14 +149,15 @@ def test_partial_no_match_and_cap_disclosures_survive(tmp_path, mode):
         'source.rb': "def example\n require_relative 'target'\nend\n",
         'broken.rb': 'def broken( {{{',
     })
-    out, partial = _query(root, f'importers&lazy={mode}')
+    out, partial = _query(root, '--importers', '--lazy', mode)
     assert out.returncode == 3, out.stderr
     assert partial['metadata']['files_failed_count'] == 1
-    out, empty = _query(root, f'importers=unused.rb&lazy={mode}')
+    out, empty = _query(root, '--importers', 'unused.rb', '--lazy', mode)
     assert out.returncode == 3 and empty['count'] == 0 and empty['importers'] == []
-    out = _run_reveal_direct(f'imports://{to_posix(root)}?importers=missing.rb&scope=path&lazy={mode}', '--format', 'json')
+    out = _run_reveal_direct('imports', to_posix(root), '--importers', 'missing.rb', '--scope', 'path', '--lazy', mode,
+                             '--format', 'json')
     assert out.returncode == 2
-    out, capped = _query(root, f'importers&lazy={mode}&max_files=1')
+    out, capped = _query(root, '--importers', '--lazy', mode, '--scan-limit', '1')
     assert out.returncode == 3 and capped['metadata']['scan_budget']['capped']
     assert any(row['type'] == 'scan_capped' for row in capped['meta']['warnings'])
 

@@ -86,8 +86,8 @@ def _no_disk_cache(tmp_path, monkeypatch):
     monkeypatch.setenv('REVEAL_DISK_CACHE', '0')
 
 
-def _json(uri):
-    out = _run_reveal_direct(uri, '--format', 'json')
+def _json(*request):
+    out = _run_reveal_direct(*request, '--format', 'json')
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
 
@@ -116,7 +116,7 @@ def test_lazy_views_split_edges_by_scope(tmp_path, language):
     root = _write(tmp_path / 'p', {**files, f'm{ext}': _importer(language)})
     by_lazy = {}
     for lazy in ('include', 'exclude', 'only'):
-        data = _json(f'imports://{to_posix(root)}?rank=fan-in&lazy={lazy}')
+        data = _json('imports', to_posix(root), '--sort=-fan-in', '--lazy', lazy)
         by_lazy[lazy] = {to_posix(e['file'])[:-len(ext)] for e in data['entries'] if e['fan_in']}
         rule = data['edge_rule']
         assert (rule['unclassified_edges'], rule['unclassified_languages']) == (0, []), lazy
@@ -148,8 +148,8 @@ EAGER_BACK_EDGE = {
 }
 
 
-def _cycles(root, extra=''):
-    data = _json(f'imports://{to_posix(root)}?circular{extra}')
+def _cycles(root, *extra):
+    data = _json('imports', to_posix(root), '--circular', *extra)
     return data['count'], data['metadata']['has_cycles']
 
 
@@ -157,14 +157,14 @@ def _cycles(root, extra=''):
 def test_lazy_back_edge_is_not_a_cycle(tmp_path, language):
     root = _write(tmp_path / 'lazy', LAZY_BACK_EDGE[language])
     assert _cycles(root) == (0, False)
-    assert _cycles(root, '&lazy=include') == (1, True), 'positive control: the back-edge is real'
+    assert _cycles(root, '--lazy', 'include') == (1, True), 'positive control: the back-edge is real'
 
 
 @pytest.mark.parametrize('language', sorted(LANGUAGES))
 def test_module_level_cycle_is_still_reported(tmp_path, language):
     root = _write(tmp_path / 'eager', EAGER_BACK_EDGE[language])
     assert _cycles(root) == (1, True)
-    assert _cycles(root, '&lazy=only') == (0, False)
+    assert _cycles(root, '--lazy', 'only') == (0, False)
 
 
 @pytest.mark.parametrize('language', ['typescript', 'tsx'])
