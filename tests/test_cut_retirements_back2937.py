@@ -103,6 +103,28 @@ def test_a_retired_spelling_is_refused_naming_its_replacement(cut, key):
                 argv, row.text, said[:400])
 
 
+def _transport_keys():
+    """Rows a Python or MCP caller can spell: a URI (scheme, query key or value) or a command word."""
+    return [key for key in ROWS if key.startswith(('subcommand:', 'scheme:', 'param:', 'value:'))]
+
+
+@pytest.mark.parametrize('key', _transport_keys())
+def test_mcp_reveal_run_refuses_what_the_cli_refuses(cut, key):
+    from reveal import mcp_server
+    for argv in _requests(key):
+        said = str(mcp_server.reveal_run(argv))
+        assert 'error:' in said and any(words in said for words in REFUSALS), (argv, said[:400])
+
+
+@pytest.mark.parametrize('key', [key for key in _transport_keys() if not key.startswith('subcommand:')])
+def test_the_python_api_refuses_a_retired_uri(cut, key):
+    from reveal import api
+    from reveal.errors import RequestValidationError
+    for argv in _requests(key):
+        with pytest.raises(RequestValidationError, match='is deprecated; use|was removed; use'):
+            api.query(argv[0])
+
+
 def test_every_row_has_a_request():
     """A new row needs a way to type it here, or nothing checks that the cut refuses it."""
     covered = {key for key in ROWS if _requests(key)} | set(MCP_CALLS) | PYTHON_KEYS

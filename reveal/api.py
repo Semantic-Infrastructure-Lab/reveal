@@ -493,12 +493,16 @@ def query(
     from .utils.gitignore import gitignore_scope, split_respect_gitignore
 
     scheme, resource = uri.split("://", 1)
+    # A scheme at the error stage is refused before its parser or binder reads the rest, as on the CLI: their own
+    # complaints (trace --from, an unknown key) must not answer for a retired spelling (BACK-2937).
+    from .cli.invocation import refused_noun_row, retirement_note
+    if refused_noun_row(scheme.lower()) is not None:
+        retirement_note(f"scheme:{scheme.lower()}")
     # BACK-1386: same ?respect_gitignore= handling as the CLI's handle_uri.
     resource, respect_gitignore = split_respect_gitignore(resource)
     adapter_class = get_adapter_class(scheme)
     if adapter_class is None:
-        from .cli.invocation import current_schemes, retirement_note
-        retirement_note(f"scheme:{scheme.lower()}")  # a removed scheme raises with its row's text, as the CLI does
+        from .cli.invocation import current_schemes
         supported = ", ".join(f"{s}://" for s in current_schemes())
         raise ValueError(
             f"Unsupported URI scheme: {scheme}://\n"
