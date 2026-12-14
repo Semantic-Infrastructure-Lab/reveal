@@ -69,52 +69,108 @@ def _args(src, roots, spelling, query=''):
     return [f'testability://{src.as_posix()}?test-paths={encoded}'+('&'+query if query else '')]
 
 
+def _noun(src, roots=None):
+    paths = [] if roots is None else ['--test-paths', *map(str, roots)]
+    return ['patches', str(src), '--view', 'pressure', *paths]
+
+
+def test_existing_success_uses_report_owner_identity(project):
+    src, tests = project
+    _assert_success(_noun(src, [tests]))
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('spelling', ['native', 'uri'])
-def test_existing_success_uses_report_owner_identity(project, spelling):
+def test_retiring_success_uses_report_owner_identity(project, spelling):
     src, tests = project
     # Plain existing paths avoid folding codec failure into identity proof.
-    args = ['testability', str(src), '--test-paths', str(tests)] if spelling == 'native' else [f'testability://{src}?test-paths={tests}']
+    _assert_success(['testability', str(src), '--test-paths', str(tests)] if spelling == 'native'
+                    else [f'testability://{src}?test-paths={tests}'])
+
+
+def _assert_success(args):
     response = run(*args, '--format', 'json')
     assert response.returncode == 0
     assert json.loads(response.stdout)['type'] == 'testability_report'
 
 
+def _bad_roots(src, tests, kind):
+    missing = src.parent / 'missing'
+    return [tests, missing] if kind == 'mixed' else ([missing] if kind == 'missing' else [''])
+
+
+@pytest.mark.parametrize('kind', ['mixed', 'missing', 'explicit-empty'])
+def test_explicit_bad_roots_reject_before_either_collector(project, observed, kind):
+    src, tests = project
+    _assert_rejected_before_collectors(_noun(src, _bad_roots(src, tests, kind)), observed)
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('spelling', ['native', 'uri'])
 @pytest.mark.parametrize('kind', ['mixed', 'missing', 'explicit-empty'])
-def test_explicit_bad_roots_reject_before_either_collector(project, observed, spelling, kind):
+def test_retiring_bad_roots_reject_before_either_collector(project, observed, spelling, kind):
     src, tests = project
-    missing = src.parent / 'missing'
-    roots = [tests, missing] if kind == 'mixed' else ([missing] if kind == 'missing' else [''])
+    roots = _bad_roots(src, tests, kind)
     # These paths contain no encoded characters: isolate preflight from codec behavior.
     args = ['testability', str(src), '--test-paths', *map(str, roots)] if spelling == 'native' else [f'testability://{src}?test-paths='+','.join(map(str, roots))]
+    _assert_rejected_before_collectors(args, observed)
+
+
+def _assert_rejected_before_collectors(args, observed):
     response = run(*args, '--format', 'json')
     assert response.returncode == 2, (response.stdout, response.stderr, observed)
     assert observed['calls'] == [] and observed['builds'] == []
 
 
-@pytest.mark.parametrize('spelling', ['native', 'uri'])
-def test_explicit_root_operational_error_is_analysis_failure_before_collectors(project, observed, monkeypatch, spelling):
+def test_explicit_root_operational_error_is_analysis_failure_before_collectors(project, observed, monkeypatch):
     src, tests = project
+    _assert_root_operational_error(_noun(src, [tests]), tests, observed, monkeypatch)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('spelling', ['native', 'uri'])
+def test_retiring_root_operational_error_is_analysis_failure(project, observed, monkeypatch, spelling):
+    src, tests = project
+    args = ['testability', str(src), '--test-paths', str(tests)] if spelling == 'native' else [f'testability://{src}?test-paths={tests}']
+    _assert_root_operational_error(args, tests, observed, monkeypatch)
+
+
+def _assert_root_operational_error(args, tests, observed, monkeypatch):
     real_stat = Path.stat
     def stat(path, *args, **kwargs):
         if path == tests and observed['active'] is None:
             raise PermissionError(13, 'actual explicit test-root permission failure', str(path))
         return real_stat(path, *args, **kwargs)
     monkeypatch.setattr(Path, 'stat', stat)
-    args = ['testability', str(src), '--test-paths', str(tests)] if spelling == 'native' else [f'testability://{src}?test-paths={tests}']
     response = run(*args, '--format', 'json')
     assert response.returncode == 3, (response.stdout, response.stderr)
     assert observed['calls'] == [] and observed['builds'] == []
     assert 'PermissionError' in response.stdout + response.stderr or 'permission failure' in response.stdout + response.stderr
 
 
-@pytest.mark.parametrize('name', ['tests,extra', 'tests&top=0', 'tests with spaces', 'tests%26literal', 'tests+plus=Ω'])
-@pytest.mark.parametrize('spelling', ['native', 'uri'])
-def test_typed_and_comma_percent_roots_preserve_actual_requested_population(project, observed, name, spelling):
+SPECIAL_NAMES = ['tests,extra', 'tests&top=0', 'tests with spaces', 'tests%26literal', 'tests+plus=Ω']
+
+
+@pytest.mark.parametrize('name', SPECIAL_NAMES)
+def test_typed_and_comma_percent_roots_preserve_actual_requested_population(project, observed, name):
     src, _ = project
     root = src.parent / name
     _write(root / 'test_special.py', PATCH * 3)
-    response = run(*_args(src, [root], spelling), '--format', 'json')
+    _assert_population(_noun(src, [root]), root, observed)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('name', SPECIAL_NAMES)
+@pytest.mark.parametrize('spelling', ['native', 'uri'])
+def test_retiring_comma_percent_roots_preserve_actual_requested_population(project, observed, name, spelling):
+    src, _ = project
+    root = src.parent / name
+    _write(root / 'test_special.py', PATCH * 3)
+    _assert_population(_args(src, [root], spelling), root, observed)
+
+
+def _assert_population(args, root, observed):
+    response = run(*args, '--format', 'json')
     assert response.returncode == 0, (response.stdout, response.stderr)
     result = json.loads(response.stdout)
     assert result['summary']['total_patch_uses'] == 3, result
@@ -127,15 +183,30 @@ def test_native_typed_relative_numeric_like_test_paths_are_strings(project, monk
     src, _ = project
     _write(src.parent / name / 'test_special.py', PATCH * 3)
     monkeypatch.chdir(src.parent)
-    response = run('testability', 'src', '--test-paths', name, '--format', 'json')
+    response = run('patches', 'src', '--view', 'pressure', '--test-paths', name, '--format', 'json')
     assert response.returncode == 0, (response.stdout, response.stderr)
     result = json.loads(response.stdout)
     assert result['summary']['total_patch_uses'] == 3 and result['tests'] == [name]
 
 
-@pytest.mark.parametrize('population', ['constant-allfailed', 'pure-profile-survives', 'patch-use-survives'])
+POPULATIONS = ['constant-allfailed', 'pure-profile-survives', 'patch-use-survives']
+
+
+@pytest.mark.parametrize('population', POPULATIONS)
+def test_actual_required_loss_never_looks_complete_from_empty_ranked_arrays(tmp_path, observed, population):
+    _assert_required_loss(tmp_path, observed, population, _noun)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('population', POPULATIONS)
 @pytest.mark.parametrize('spelling', ['native', 'uri'])
-def test_actual_required_loss_never_looks_complete_from_empty_ranked_arrays(tmp_path, observed, population, spelling):
+def test_retiring_required_loss_never_looks_complete(tmp_path, observed, population, spelling):
+    _assert_required_loss(tmp_path, observed, population, lambda src, roots: (
+        ['testability', str(src), '--test-paths', str(roots[0])] if spelling == 'native'
+        else [f'testability://{src}?test-paths={roots[0]}']))
+
+
+def _assert_required_loss(tmp_path, observed, population, request):
     src, tests = tmp_path / 'src', tmp_path / 'tests'
     if population == 'patch-use-survives':
         _write(src / 'bridge.ts', 'const broken = ;\n')
@@ -143,8 +214,7 @@ def test_actual_required_loss_never_looks_complete_from_empty_ranked_arrays(tmp_
     else:
         _write(src / 'bridge.py', 'VALUE=1\n' if population == 'constant-allfailed' else SOURCE)
         _write(tests / 'test_bridge.py', 'def broken(:\n')
-    args = ['testability', str(src), '--test-paths', str(tests)] if spelling == 'native' else [f'testability://{src}?test-paths={tests}']
-    response = run(*args, '--format', 'json')
+    response = run(*request(src, [tests]), '--format', 'json')
     assert response.returncode == 3, (response.stdout, response.stderr, observed)
     result = json.loads(response.stdout)
     assert result['patch_hotspots'] == result['boundary_hotspots'] == []
@@ -157,8 +227,21 @@ def test_actual_required_loss_never_looks_complete_from_empty_ranked_arrays(tmp_
 @pytest.mark.parametrize('stage', ['patches', 'profiles'])
 def test_actual_directory_loss_is_incomplete_even_with_surviving_hidden_domain_observation(project, observed, stage):
     src, tests = project
+    args = [*_noun(src, [tests]), '--where', 'patches>=99', '--where', 'categories>=99']
+    _assert_directory_loss(args, src, tests, observed, stage)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('stage', ['patches', 'profiles'])
+def test_retiring_uri_directory_loss_is_incomplete(project, observed, stage):
+    src, tests = project
+    args = [f'testability://{src}?test-paths={tests}&min_patches=99&min_categories=99']
+    _assert_directory_loss(args, src, tests, observed, stage)
+
+
+def _assert_directory_loss(args, src, tests, observed, stage):
     observed['denied'] = {tests if stage == 'patches' else src}
-    response = run(f'testability://{src}?test-paths={tests}&min_patches=99&min_categories=99', '--format', 'json')
+    response = run(*args, '--format', 'json')
     assert observed['events'] == [(stage, tests if stage == 'patches' else src)]
     assert response.returncode == 3, (response.stdout, response.stderr)
     result = json.loads(response.stdout)
@@ -166,13 +249,24 @@ def test_actual_directory_loss_is_incomplete_even_with_surviving_hidden_domain_o
     assert any(w.get('unit') == 'directories' for w in result['meta']['warnings'])
 
 
+def test_existing_empty_test_directory_is_valid_zero_not_explicit_empty_input(tmp_path, observed):
+    _assert_empty_test_directory(tmp_path, observed, _noun)
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('spelling', ['native', 'uri'])
-def test_existing_empty_test_directory_is_valid_zero_not_explicit_empty_input(tmp_path, observed, spelling):
+def test_retiring_empty_test_directory_is_valid_zero(tmp_path, observed, spelling):
+    _assert_empty_test_directory(tmp_path, observed, lambda source, roots: (
+        ['testability', str(source), '--test-paths', str(roots[0])] if spelling == 'native'
+        else [f'testability://{source}?test-paths={roots[0]}']))
+
+
+def _assert_empty_test_directory(tmp_path, observed, request):
     source = tmp_path / 'constant.py'
     _write(source, 'VALUE=1\n')
     tests = tmp_path / 'empty_tests'
     tests.mkdir()
-    args = ['testability', str(source), '--test-paths', str(tests)] if spelling == 'native' else [f'testability://{source}?test-paths={tests}']
+    args = request(source, [tests])
     response = run(*args, '--format', 'json')
     assert response.returncode == 0
     result = json.loads(response.stdout)
@@ -181,10 +275,19 @@ def test_existing_empty_test_directory_is_valid_zero_not_explicit_empty_input(tm
     assert all(count == 0 and not skipped and not errors for _, count, skipped, errors in observed['calls'])
 
 
+def test_omitted_no_tests_is_legitimate_nonapplicability_zero(tmp_path):
+    _assert_no_tests_zero(tmp_path, _noun(tmp_path / 'src'))
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('spelling', ['native', 'uri'])
-def test_omitted_no_tests_is_legitimate_nonapplicability_zero(tmp_path, spelling):
-    _write(tmp_path / 'src' / 'constant.py', 'VALUE=1\n')
+def test_retiring_omitted_no_tests_is_zero(tmp_path, spelling):
     args = ['testability', str(tmp_path / 'src')] if spelling == 'native' else [f'testability://{tmp_path/"src"}']
+    _assert_no_tests_zero(tmp_path, args)
+
+
+def _assert_no_tests_zero(tmp_path, args):
+    _write(tmp_path / 'src' / 'constant.py', 'VALUE=1\n')
     response = run(*args, '--format', 'json')
     assert response.returncode == 0, (response.stdout, response.stderr)
 
@@ -196,6 +299,23 @@ def test_numeric_validation_uses_exact_whole_values_and_usage_error(project, obs
     response = run(f'testability://{src}?test-paths={tests}&top={value}', '--format', 'json')
     assert response.returncode == 2, (response.stdout, response.stderr)
     assert observed['calls'] == [] and observed['builds'] == []
+
+
+@pytest.mark.parametrize('value', ['1.9', 'true', 'NaN', 'inf', '-2.0', '-1'])
+def test_noun_limit_rejects_values_that_are_not_whole_counts(project, observed, value):
+    src, tests = project
+    response = run(*_noun(src, [tests]), f'--limit={value}', '--format', 'json')
+    assert response.returncode == 2, (response.stdout, response.stderr)
+    assert observed['calls'] == [] and observed['builds'] == []
+
+
+# 9007199254740993.0 stays on the URI case below: patches --limit reads it as ...992 (float; BACK-2942).
+@pytest.mark.parametrize('value,expected', [('3.0', 3), ('0.0', 0)])
+def test_accepted_whole_decimal_limit_normalization_is_exact(project, observed, value, expected):
+    src, tests = project
+    response = run(*_noun(src, [tests]), '--limit', value, '--format', 'json')
+    assert response.returncode == 0
+    assert observed['builds'][0]['top'] == expected
 
 
 @pytest.mark.parametrize('value,expected', [('9007199254740993.0', 9007199254740993), ('0.0', 0)])
@@ -210,18 +330,29 @@ def test_accepted_uri_whole_decimal_normalization_is_exact(project, observed, va
 def test_binding_feature_whole_decimal_native_spelling_harmonization(project, observed, value):
     """Feature adoption: old argparse rejects these URI-compatible whole values."""
     src, tests = project
-    response = run('testability', str(src), '--test-paths', str(tests), '--top', value, '--format', 'json')
+    response = run(*_noun(src, [tests]), '--limit', value, '--format', 'json')
     assert response.returncode == 0
     assert observed['builds'][0]['top'] == (3 if value == '+3.0' else 0)
 
 
+@pytest.mark.parametrize('partial', [False, True])
+def test_declared_text_accepts_ranked_top_without_render_failure(project, observed, partial):
+    src, tests = project
+    _assert_declared_text(_noun(src, [tests]), tests, observed, partial)
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('spelling', ['native', 'uri'])
 @pytest.mark.parametrize('partial', [False, True])
-def test_declared_text_accepts_ranked_top_without_render_failure(project, observed, spelling, partial):
+def test_retiring_declared_text_accepts_ranked_top(project, observed, spelling, partial):
     src, tests = project
+    _assert_declared_text(_args(src, [tests], spelling), tests, observed, partial)
+
+
+def _assert_declared_text(args, tests, observed, partial):
     if partial:
         _write(tests / 'test_broken.py', 'def broken(:\n')
-    response = run(*_args(src, [tests], spelling), '--format', 'text')
+    response = run(*args, '--format', 'text')
     assert response.returncode == (3 if partial else 0), (response.stdout, response.stderr)
     assert 'Patch Pressure:' in response.stdout  # the header names patches, not the retiring noun (BACK-2599)
     assert 'Production Patch Hotspots' in response.stdout
@@ -232,15 +363,31 @@ def test_declared_text_accepts_ranked_top_without_render_failure(project, observ
         assert 'missing from the report' in response.stdout
 
 
-@pytest.mark.parametrize('spelling', ['native', 'uri'])
-def test_binding_features_cut_both_lists_before_fields_and_keep_full_artifact(project, spelling, tmp_path):
-    src, tests = project
+def _write_fan_out(src):
     _write(src / 'bridge.py', 'import requests\nimport os\ndef run():\n    open("data")\n    requests.get("https://example.com")\n    return os.getenv("TOKEN")\n')
-    artifact = tmp_path / 'answer.json'
+
+
+def test_binding_features_cut_both_lists_before_fields_and_keep_full_artifact(project, tmp_path):
+    src, tests = project
+    _write_fan_out(src)
+    args = [*_noun(src, [tests]), '--where', 'patches>=1', '--where', 'categories>=1', '--include-unresolved']
+    _assert_cut_lists(args, tmp_path, '--output', 'json=')
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('spelling', ['native', 'uri'])
+def test_retiring_binding_features_cut_both_lists(project, spelling, tmp_path):
+    src, tests = project
+    _write_fan_out(src)
     if spelling == 'native':
         args = _args(src, [tests], spelling) + ['--min-patches', '1', '--min-categories', '1', '--include-unresolved']
     else:
         args = _args(src, [tests], spelling, 'min_patches=1&min_categories=1&include_unresolved=true')
+    _assert_cut_lists(args, tmp_path, '--also-json', '')
+
+
+def _assert_cut_lists(args, tmp_path, sidecar_flag, sidecar_prefix):
+    artifact = tmp_path / 'answer.json'
     uncut = run(*args, '--format', 'json')
     data = json.loads(uncut.stdout)
     assert uncut.returncode == 0 and len(data['patch_hotspots']) == len(data['boundary_hotspots']) == 1
@@ -249,7 +396,7 @@ def test_binding_features_cut_both_lists_before_fields_and_keep_full_artifact(pr
     data = json.loads(response.stdout)
     assert response.returncode == 0, (response.stdout, response.stderr)
     sidecar = run(*args, '--max-items', '0', '--fields', 'patch_hotspots,boundary_hotspots',
-                  '--also-json', str(artifact), '--provenance')
+                  sidecar_flag, f'{sidecar_prefix}{artifact}', '--provenance')
     assert sidecar.returncode == 0, (sidecar.stdout, sidecar.stderr)
     saved = json.loads(artifact.read_text(encoding='utf-8'))
     assert saved['patch_hotspots'] == saved['boundary_hotspots'] == []
@@ -269,6 +416,7 @@ def test_typed_numeric_controls_reject_boolean_fraction_and_nonfinite(project, v
         TestabilityAdapter(str(src), params={'test-paths': [str(tests)], 'top': value})
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('output_format', ['text', 'json'])
 def test_verbose_is_top_zero_and_conflicts_with_an_explicit_top(project, observed, output_format):
     # BACK-2654 note #17: --verbose is the legacy word of top=0 (every group). It used to override an explicit
