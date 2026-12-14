@@ -646,7 +646,8 @@ def _reset_provenance_state():
 
 # Test files that still type a retiring spelling (BACK-2938), one path per line. Every other file, a new one included,
 # runs with the retirement table as the cut leaves it, so a retiring spelling there is refused. The list only shrinks
-# (tests/test_cut_pending_ratchet_back2938.py). In-process only: a `reveal` subprocess keeps the shipped stages.
+# (tests/test_cut_pending_ratchet_back2938.py). A test in an unlisted file that checks a retiring spelling itself carries
+# `@pytest.mark.until_cut`. In-process only: a `reveal` subprocess keeps the shipped stages.
 CUT_PENDING_FILE = Path(__file__).parent / 'cut_pending.txt'
 CUT_PENDING = frozenset(CUT_PENDING_FILE.read_text(encoding='utf-8').split())
 
@@ -667,7 +668,8 @@ def _cut_table():
 
 @pytest.fixture(autouse=True)
 def _cut_stage(request, monkeypatch, _cut_table):
-    if request.path.relative_to(request.config.rootpath).as_posix() in CUT_PENDING:
+    listed = request.path.relative_to(request.config.rootpath).as_posix() in CUT_PENDING
+    if listed or request.node.get_closest_marker('until_cut'):
         yield
         return
     from reveal.cli import invocation
