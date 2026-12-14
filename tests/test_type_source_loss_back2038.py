@@ -81,6 +81,10 @@ def fault(monkeypatch):
     return state
 
 
+def _argv(root, name='cfg'):
+    return ['ast', root.as_posix(), '--reveal-type', name]
+
+
 def _owner(root):
     return AstAdapter(str(root), 'reveal_type=cfg')
 
@@ -126,7 +130,7 @@ def test_real_type_source_loss_disclosed_despite_healthy_hint_census(tmp_path, f
 def test_text_empty_and_nonempty_footer_qualify_only_displayed_source_portion(tmp_path, fault, visible):
     hidden = _project(tmp_path / 'project', visible)
     fault['denied'] = {hidden}
-    response = run(f'ast://{hidden.parent.as_posix()}?reveal_type=cfg')
+    response = run(*_argv(hidden.parent))
     assert response.returncode == 3 and fault['events']
     output = response.stdout + response.stderr
     assert 'displayed' in output.lower() and 'analyzed portion' in output.lower()
@@ -137,11 +141,10 @@ def test_text_empty_and_nonempty_footer_qualify_only_displayed_source_portion(tm
 def test_positive_uncapped_native_evidence_cut_zero_keeps_honest_text_and_sidecar(tmp_path, fault):
     hidden = _project(tmp_path / 'project')
     fault['denied'] = {hidden}
-    uri = f'ast://{hidden.parent.as_posix()}?reveal_type=cfg'
     uncut = _owner(hidden.parent).get_structure()
     assert uncut['total_results'] == 1 and uncut['results'][0]['kind'] == 'param'
     artifact = tmp_path / 'answer.json'
-    response = run(uri, '--max-items', '0', '--also-json', artifact)
+    response = run(*_argv(hidden.parent), '--max-items', '0', '--output', f'json={artifact}')
     saved = json.loads(artifact.read_text(encoding='utf-8'))
     assert response.returncode == 3 and saved['total_results'] == 1 and saved['results'] == []
     output = response.stdout + response.stderr
@@ -154,7 +157,7 @@ def test_positive_uncapped_native_evidence_cut_zero_keeps_honest_text_and_sideca
 def test_grep_preserves_only_native_rows_on_stdout_and_one_source_warning_on_stderr(tmp_path, fault, visible):
     hidden = _project(tmp_path / 'project', visible)
     fault['denied'] = {hidden}
-    response = run(f'ast://{hidden.parent.as_posix()}?reveal_type=cfg', '--format', 'grep')
+    response = run(*_argv(hidden.parent), '--format', 'grep')
     assert response.returncode == 3 and fault['events']
     expected = f'{(hidden.parent / "visible.py").as_posix()}:1:cfg\n' if visible else ''
     assert response.stdout == expected
@@ -173,11 +176,11 @@ def test_json_projection_provenance_and_same_adapter_persistent_repair_sibling(t
     assert first['total_results'] == second['total_results'] == 1 and first == second
     assert len(fault['events']) == 2 and owner.get_structure()['total_results'] == 1
     assert sibling_owner.get_structure() == unaffected
-    response = run(f'ast://{hidden.parent.as_posix()}?reveal_type=cfg', '--format', 'json',
+    response = run(*_argv(hidden.parent), '--format', 'json',
                    '--fields', 'total_results', '--provenance')
     data = json.loads(response.stdout)
     assert response.returncode == 3 and data['total_results'] == 1
-    assert data['execution']['command'].startswith('reveal ast://')
+    assert data['execution']['command'].startswith('reveal ast ')
     _warning(data)
     fault['denied'] = set()
     assert owner.get_structure() == baseline and sibling_owner.get_structure() == unaffected
@@ -185,10 +188,10 @@ def test_json_projection_provenance_and_same_adapter_persistent_repair_sibling(t
 
 def test_decorated_mcp_keeps_useful_partial_and_source_attribution(tmp_path, fault):
     pytest.importorskip('mcp')
-    from reveal.mcp_server import _ToolFailure, reveal_query
+    from reveal.mcp_server import _ToolFailure, reveal_run
     hidden = _project(tmp_path / 'project', False)
     fault['denied'] = {hidden}
-    answer = reveal_query(f'ast://{hidden.parent.as_posix()}?reveal_type=cfg', provenance=True)
+    answer = reveal_run([*_argv(hidden.parent), '--format', 'json', '--provenance'])
     assert type(answer) is str and not isinstance(answer, _ToolFailure)
     data = json.loads(answer)
     assert data['total_results'] == 0 and fault['hints'] == [{'python': 2}]
@@ -198,8 +201,8 @@ def test_decorated_mcp_keeps_useful_partial_and_source_attribution(tmp_path, fau
 def test_hint_only_loss_keeps_prior_and_original_empty_text_footer(tmp_path, fault):
     hidden = _project(tmp_path / 'project', False)
     # Use a variable genuinely absent from all native sources.
-    uri = f'ast://{hidden.parent.as_posix()}?reveal_type=absent'
-    clean = run(uri)
+    request = _argv(hidden.parent, 'absent')
+    clean = run(*request)
     fault.update(stage='hint', denied={hidden})
     result = AstAdapter(str(hidden.parent), 'reveal_type=absent').get_structure()
     assert result['total_results'] == 0 and result['meta']['confidence'] == 1.0
@@ -207,7 +210,7 @@ def test_hint_only_loss_keeps_prior_and_original_empty_text_footer(tmp_path, fau
     assert 'hint census' in result['meta']['warnings'][0]['message']
     # The advisory loss keeps the clean answer: a complete search that finds the variable nowhere exits 2 naming it on
     # both runs (plan rule 9, BACK-2613 Q6; it answered an empty list, exit 0), never exit 3.
-    response = run(uri)
+    response = run(*request)
     assert clean.returncode == response.returncode == 2 and response.stderr == clean.stderr
     assert "'absent' has no occurrence" in response.stderr
     assert 'analyzed portion' not in response.stdout + response.stderr
@@ -230,12 +233,12 @@ def test_report_exclusion_noise_singlefile_and_unrelated_dict_mode_stay_exact(tm
     noise = hidden.parent / '.venv'
     noise.mkdir()
     (noise / 'hidden.py').write_text(HIDDEN, encoding='utf-8')
-    uri = f'ast://{hidden.parent.as_posix()}?reveal_type=cfg'
-    baseline = run(uri, '--exclude', 'included', '--format', 'json')
+    request = _argv(hidden.parent)
+    baseline = run(*request, '--exclude', 'included', '--format', 'json')
     file_owner = _owner(hidden.parent / 'visible.py')
     file_baseline = file_owner.get_structure()
     fault['denied'] = {hidden, noise.resolve()}
-    response = run(uri, '--exclude', 'included', '--format', 'json')
+    response = run(*request, '--exclude', 'included', '--format', 'json')
     assert response.returncode == 0 and response.stdout == baseline.stdout and not fault['events']
     assert file_owner.get_structure() == file_baseline
     assert file_baseline['meta']['confidence'] == 1.0
