@@ -47,17 +47,16 @@ COMMANDS = {
     'structure': (['{t}'], {0}),
     'files': (['{t}', '--files'], {0}),
     'grep': (['{t}', '--grep', 'return'], {0}),
-    'imports': (['imports://{t}'], {0}),
-    'depends': (['depends://{t}'], {0}),
-    'ast-name': (['ast://{t}?name=parse'], {0}),
-    'ast-typed': (['ast://{t}?type=function&name=parse'], {0}),
-    'uncalled': (['calls://{t}?uncalled'], {0}),
+    'imports': (['imports', '{t}'], {0}),
+    'importers': (['imports', '{t}', '--importers'], {0}),
+    'ast-name': (['ast', '{t}', '--where', 'name=parse'], {0}),
+    'ast-typed': (['ast', '{t}', '--kind', 'function', '--where', 'name=parse'], {0}),
     'check-rules': (['check', '{t}', '--select', 'B001,B003,B006,M104'], {0, 1}),
-    'stats': (['stats://{t}'], {0}),
-    'overview': (['overview://{t}'], {0}),
-    'hotspots': (['hotspots://{t}'], {0}),
+    'metrics': (['metrics', '{t}'], {0}),
+    'overview': (['overview', '{t}'], {0}),
+    'hotspots': (['metrics', '{t}', '--view', 'hotspots'], {0}),
 }
-DEFAULT_COMMANDS = ['structure', 'imports', 'depends', 'ast-name', 'uncalled', 'stats', 'overview', 'hotspots']
+DEFAULT_COMMANDS = ['structure', 'imports', 'importers', 'ast-name', 'metrics', 'overview', 'hotspots']
 
 
 def corpus_root() -> Path:

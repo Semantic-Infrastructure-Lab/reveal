@@ -19,7 +19,7 @@ Two invariants hold with no ground truth, and any violation fails the run naming
     "(first imported at line N)", D001 and D002 write "(line N)" (reveal/rules/imports/I005.py,
     duplicates/D001.py, D002.py). A message of such a rule that does not carry a pointer is itself a
     violation, so a reworded message cannot make the check pass by matching nothing.
-  * I002 versus ``imports://<corpus>?circular`` (BACK-2156 option B, one finding per file per cycle
+  * I002 versus ``imports <corpus> --circular`` (BACK-2156 option B, one finding per file per cycle
     group): the files with an I002 finding are exactly the load-order-language members of the cycle
     groups, once each, except members ``check`` records as skipped or errored (generated files, which
     no rule judges) and members under a scan root I002 declined over its 2000-file threshold (check
@@ -74,7 +74,7 @@ COUNTING_RULES = {
                'for rules with at least min_hits findings in total; reported, never failed',
     'self_line': 'a duplicate-style finding whose pointer line equals its own line; a message without a pointer '
                  'also fails',
-    'i002_circular': 'files with an I002 finding == load-order-language members of imports://?circular groups '
+    'i002_circular': 'files with an I002 finding == load-order-language members of imports --circular groups '
                      'that check judged, one finding each',
 }
 
@@ -199,7 +199,7 @@ def declined_by_i002(path: str, scan_roots: list[tuple[str, bool]]) -> bool:
 def i002_circular_violations(report: dict, groups: list[list[str]],
                              is_load_order: Callable[[str], bool] = is_load_order_path,
                              root: str | None = None) -> dict:
-    """Compare files with an I002 finding to the members of ``?circular`` cycle groups.
+    """Compare files with an I002 finding to the members of ``--circular`` cycle groups.
 
     Expected: findings == judged load-order members, one each. A member is unjudged, and disclosed
     in ``unjudged`` / ``declined`` rather than failed, when ``check`` marks it skipped or errored
@@ -277,15 +277,15 @@ def measure_check(root: Path, timeout: int, runner: Runner) -> tuple[dict, dict]
 
 
 def measure_circular(root: Path, timeout: int, runner: Runner) -> tuple[list[list[str]], dict]:
-    data, code, seconds = run_json([f'imports://{to_posix(root)}?circular', '--format', 'json'], timeout, runner)
+    data, code, seconds = run_json(['imports', to_posix(root), '--circular', '--format', 'json'], timeout, runner)
     groups = data.get('cycles')
     if not isinstance(groups, list):
-        raise MeasurementFailed('imports ?circular result has no cycles list')
+        raise MeasurementFailed('imports --circular result has no cycles list')
     return groups, {'exit_code': code, 'seconds': round(seconds, 1), 'count': data.get('count')}
 
 
 def measure_corpus(entry: dict, root: Path, timeout: int, runner: Runner) -> dict:
-    """One corpus: pin check, check run, ?circular run, both invariants. Raises MeasurementFailed."""
+    """One corpus: pin check, check run, --circular run, both invariants. Raises MeasurementFailed."""
     name = corpus_key(entry)
     try:
         source_identity(root, entry['sha'])
@@ -400,7 +400,7 @@ def format_table(result: dict) -> str:
         for v in inv['violations']:
             where = f"{v.get('file')}:{v['line']}" if 'line' in v else v.get('file')
             out.append(f"    {v['corpus']} {v['kind']} {v.get('rule', '')} {where}")
-    out += ['', 'I002 vs ?circular coverage (load-order members / judged by check; unjudged = skipped or errored, declined = scan root over the I002 threshold)']
+    out += ['', 'I002 vs --circular coverage (load-order members / judged by check; unjudged = skipped or errored, declined = scan root over the I002 threshold)']
     for r in rows:
         i = r['i002_circular']
         if i['members']:

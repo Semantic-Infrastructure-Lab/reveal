@@ -22,7 +22,7 @@ single pass and is never listed.
 Profile with the work serialised and the cache cold, or the numbers are not per-file:
 
     REVEAL_DISK_CACHE=0 REVEAL_MAX_WORKERS=1 python -m cProfile -o /tmp/p.prof \\
-        ~/.local/bin/reveal 'calls://some/dir?uncalled'
+        ~/.local/bin/reveal calls some/dir --callers main
     python scripts/profile_multiplicity.py /tmp/p.prof --units 216
     python scripts/profile_multiplicity.py /tmp/p.prof --units-from get_structure   # units = that function's ncalls
 
