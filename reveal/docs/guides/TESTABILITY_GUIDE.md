@@ -163,7 +163,7 @@ reveal patches src --view pressure --test-paths tests --format json
 The JSON output includes confidence metadata because static target resolution is
 best-effort. Do not treat the report as a precise runtime call graph.
 
-The raw scan (`patches://tests`, type `patches_scan`) reports `total_uses`, `total_targets`
+The raw scan (`reveal patches tests`, type `patches_scan`) reports `total_uses`, `total_targets`
 and `displayed_groups` at the top level. The pressure view (type `testability_report`)
 carries the `summary` object below.
 

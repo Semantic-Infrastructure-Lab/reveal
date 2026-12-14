@@ -75,7 +75,7 @@ replaced-by note on stderr, and carries a `retired_spelling` entry in JSON
 | the rule pass over a directory | `reveal check ./src` |
 | the structural changes section | `reveal 'diff://git://main/.:git://feature/.'` |
 | the hotspots section | `reveal metrics <path> --view hotspots` |
-| the complex-functions section | `reveal 'ast://<path>?complexity>10&sort=-complexity'` |
+| the complex-functions section | `reveal ast '<path>' --where 'complexity>10' --sort=-complexity` |
 
 ### Exit Codes
 
@@ -492,7 +492,7 @@ the same way, replaced by `reveal_run`.
 | Retired | Use instead |
 |---------|-------------|
 | `reveal trace PATH --from FUNC [--depth N]` | `reveal calls PATH --callees FUNC --depth N --detail full` (trace's default depth was 2) |
-| `reveal 'trace://PATH?from=FUNC&depth=N'` | `reveal 'calls://PATH?callees=FUNC&depth=N&detail=full'` |
+| `reveal 'trace://PATH?from=FUNC&depth=N'` | `reveal calls PATH --callees FUNC --depth N --detail full` |
 | `--from FILE:FUNC` | `--callees FILE:FUNC` |
 
 `--detail full` adds each reached definition's `params:` and `effects:`; the effect tags are listed in
@@ -943,5 +943,5 @@ reveal patches src --view pressure --test-paths tests --format json
 
 ### See Also
 
-- `reveal 'patches://tests?view=target'` — Raw patch-pressure scan (what this command joins against production boundaries)
+- `reveal patches tests --view target` — Raw patch-pressure scan (what this command joins against production boundaries)
 - `reveal help://testability` — Full testability workflow guide (interpretation, boundary taxonomy, false-positive notes)

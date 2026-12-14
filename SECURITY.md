@@ -52,7 +52,7 @@ design when run) — or, on ordinary commands, an automatic PyPI version check:
 The list above is not just enumerated from memory — it's verified against
 reveal's own source with `reveal surface --kind network --tests exclude`
 (taxonomy-based import scan) cross-checked against a full
-`reveal 'imports://.' --format json` dump of every import in the codebase
+`reveal imports . --format json` dump of every import in the codebase
 (2,748 imports, 72 unique top-level external modules). No network-capable
 import exists outside the adapters/features listed here.
 

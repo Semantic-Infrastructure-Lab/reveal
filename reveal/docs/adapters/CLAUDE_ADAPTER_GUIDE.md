@@ -141,7 +141,7 @@ Python callers can bind the existing query controls without constructing a URI q
 
 ```python
 from reveal.api import query
-calls = query("claude://session/my-session?tools=Read", tools="Bash")
+calls = query("claude://session/my-session", tools="Bash")
 ```
 
 Typed overrides apply after the original controls validate. Strings stay literal;
@@ -947,7 +947,7 @@ reveal claude://session/infernal-earth-0118 --detail summary
 ### ?timeline
 
 The existing query selector returns the chronological message timeline, like
-`/timeline`: `reveal 'claude://session/my-session?timeline'`.
+`/timeline`: `reveal claude://session/my-session --timeline`.
 
 ### ?digest
 
@@ -1728,7 +1728,7 @@ for session in $(ls -1t $SESSION_DIR | head -10); do
     jq -r '([.tools[] | .success] | add) / ([.tools[] | .count] | add) * 100')
 
   # Get error count
-  ERROR_COUNT=$(reveal "claude://session/$session?errors" --format json | \
+  ERROR_COUNT=$(reveal "claude://session/$session" --errors --format json | \
     jq -r '.error_count // 0')
 
   echo "Success Rate: $SUCCESS_RATE%"
@@ -1852,17 +1852,17 @@ reveal claude://session/my-session/tools --format json | jq '.tools | to_entries
    - **Limitation**: Read-only analysis (can't edit conversations)
    - **Design**: Intentional (inspection tool, not editor)
 
-6. **Cross-session search available via `claude://sessions/?match=term`**
+6. **Cross-session search available via `reveal claude://sessions/ --match term`**
    - **Status**: Implemented — byte-scans every session JSONL file in parallel, decodes the sessions that scan cannot rule out, returns one snippet per match
    - **Default**: 20 results; use `--all` for full scan; `?since=DATE` narrows corpus
-   - **Examples**: `reveal 'claude://sessions/?match=validate_token'`, `reveal 'claude://sessions/?match=auth&since=2026-03-01'`
+   - **Examples**: `reveal claude://sessions/ --match validate_token`, `reveal claude://sessions/ --since 2026-03-01 --match auth`
 
 ---
 
 ### Design Limitations (Intentional)
 
 1. **No conversation editing**: Read-only (by design)
-2. **Cross-session search available** via `claude://sessions/?match=term`; full multi-session analysis not supported (by design)
+2. **Cross-session search available** via `reveal claude://sessions/ --match term`; full multi-session analysis not supported (by design)
 3. **No real-time monitoring**: File-based analysis only (by design)
 
 ---
@@ -1890,7 +1890,7 @@ A stock Claude Code install stores transcripts at `~/.claude/projects/<project-d
 
 #### Cross-session search
 
-Cross-session content search is fully implemented via `claude://sessions/?match=term`:
+Cross-session content search is fully implemented via `reveal claude://sessions/ --match term`:
 
 Search matches decoded message blocks and `toolUseResult` sidecars, so JSON
 escaping does not change whether text matches. File tracking likewise matches
@@ -1998,12 +1998,12 @@ results through the existing composite reader. On `/workflow`, it matches litera
 substrings of tool name or operation detail, using the existing CLI selection
 helper rather than tool-result text. On session catalogs it searches
 cross-session content; plan/agent/memory listings and history match their own
-text. For example, `claude://session/my-session/messages?match=Fixed` is a
-narrative filter, while `claude://session/my-session?match=Fixed` searches all
+text. For example, `reveal claude://session/my-session/messages --match Fixed` is a
+narrative filter, while `reveal claude://session/my-session --match Fixed` searches all
 message content. A repeated `match` ANDs its terms per row of the answer (per
 message in a session search, per session across sessions, per turn, tool
 result, history entry, plan, agent, memory or workflow row):
-`claude://history?match=fix&match=auth` keeps the entries holding both. JSON
+`reveal claude://history --match fix --match auth` keeps the entries holding both. JSON
 echoes the terms as a list, one term included (`term`, `search`, the composite
 `query` receipt's `contains`, `meta.workflow_selection.match`); text prints one
 term as itself and several joined by `AND`. Raw records and views without an
@@ -2014,7 +2014,7 @@ and original URI conflicts validate before API overrides. Legacy names retain
 their existing populations. Legacy parameter retirements are recorded separately.
 
 The canonical session `view` control selects an existing reader without adding
-another analysis path: `claude://session/my-session?view=messages` is the same
+another analysis path: `reveal claude://session/my-session --view messages` is the same
 reader as `/messages`. Supported names are `overview`, `messages`, `prompts`,
 `thinking`, `tools`, `files`, `workflow`, `agents`, `context`, `timeline`, `errors`,
 `tokens`, `digest`, `exchanges`, `message`, `search` and `chain`. `view=search`
@@ -2042,7 +2042,7 @@ Canonical `where` scopes session catalog listings with repeatable
 Matching is a case-insensitive literal substring of the catalog's session label
 (derived from its project/session directory or UUID filename), not a README
 title, arbitrary transcript filename or message-content search. For example,
-`claude://sessions?where=session~=refactor&where=session~=auth` requires both
+`reveal claude://sessions --where 'session~=refactor' --where 'session~=auth'` requires both
 substrings. The selected expressions and their rule remain in `scope.where`
 and `scope.where_rule`. On `/workflow`, repeated `tool==NAME` expressions AND
 case-insensitive exact tool-name equality, reusing the legacy workflow type
@@ -2296,7 +2296,7 @@ ERROR_LOG="error-trends.csv"
 echo "Date,Session,Error Count,Success Rate" > $ERROR_LOG
 
 for session in $(ls -1t ~/.claude/projects/my-project | head -20); do
-  ERRORS=$(reveal "claude://session/$session?errors" --format json | jq -r '.error_count // 0')
+  ERRORS=$(reveal "claude://session/$session" --errors --format json | jq -r '.error_count // 0')
   SUCCESS=$(reveal claude://session/$session/tools --format json | jq -r '(([.tools[] | .success] | add) / ([.tools[] | .count] | add) * 100) // 0')
   DATE=$(stat -c %y ~/.claude/projects/my-project/$session | cut -d' ' -f1)
 
@@ -2447,7 +2447,7 @@ while true; do
   for session in $(ls -1t $SESSION_DIR | head -5); do
     SUCCESS=$(reveal claude://session/$session/tools --format json 2>/dev/null | \
       jq -r '(([.tools[] | .success] | add) / ([.tools[] | .count] | add) * 100) // "N/A"')
-    ERRORS=$(reveal "claude://session/$session?errors" --format json 2>/dev/null | \
+    ERRORS=$(reveal "claude://session/$session" --errors --format json 2>/dev/null | \
       jq -r '.error_count // 0')
 
     printf "%-30s | Success: %5s%% | Errors: %2s\n" "$session" "$SUCCESS" "$ERRORS"
@@ -2871,7 +2871,7 @@ tools:
 
 ### `claude://hooks` — Hook Scripts
 
-List or read the files and directories under `~/.claude/hooks/`. Each entry's name is shown in the EVENT column even when it is not an event name (a README or a helper script is listed the same way). Which hooks Claude Code actually runs is set by the `hooks` block in `settings.json`: see `claude://settings?key=hooks`. Executability is shown for each entry.
+List or read the files and directories under `~/.claude/hooks/`. Each entry's name is shown in the EVENT column even when it is not an event name (a README or a helper script is listed the same way). Which hooks Claude Code actually runs is set by the `hooks` block in `settings.json`: see `reveal claude://settings --key hooks`. Executability is shown for each entry.
 
 ```bash
 # List all hook events
@@ -2947,7 +2947,7 @@ A: Approximate (±10%). Formula: `tokens ≈ characters / 4`. Use for relative c
 
 **Q: Can I analyze multiple sessions at once?**
 
-A: Some views span sessions: `claude://` (the session list), `claude://sessions/?match=<term>` (cross-session search) and `claude://history`. For per-session analysis across many sessions use shell loops. See [Integration Examples](#integration-examples).
+A: Some views span sessions: `claude://` (the session list), `reveal claude://sessions/ --match '<term>'` (cross-session search) and `claude://history`. For per-session analysis across many sessions use shell loops. See [Integration Examples](#integration-examples).
 
 ---
 
@@ -2977,7 +2977,7 @@ A: Common causes:
 - Permission problems
 - Incorrect paths
 
-Review: `reveal 'claude://session/my-session?tools=Bash&errors'`
+Review: `reveal claude://session/my-session --errors --tools Bash`
 
 ---
 
@@ -3008,7 +3008,7 @@ A: `reveal claude://session/my-session/files --format json | jq '.files[] | sele
 
 **Q: Can I see file diffs?**
 
-A: Partly. `reveal 'claude://session/my-session/files?patches=true' --format json` returns each Edit's hunks in `operations[].patch`. For the resulting diff of a file, use git.
+A: Partly. `reveal claude://session/my-session/files --patches true --format json` returns each Edit's hunks in `operations[].patch`. For the resulting diff of a file, use git.
 
 ---
 
@@ -3038,7 +3038,7 @@ A: Surrounding messages before/after error (helps understand what led to error).
 
 **Q: Can I filter errors by tool?**
 
-A: Yes: `reveal 'claude://session/my-session?tools=Bash&errors'`
+A: Yes: `reveal claude://session/my-session --errors --tools Bash`
 
 ---
 
@@ -3093,7 +3093,7 @@ A:
 
 **Q: Can I search across all sessions?**
 
-A: Yes — use `claude://sessions/?match=term`:
+A: Yes — use `reveal claude://sessions/ --match term`:
 ```bash
 reveal claude://sessions/ --match error
 reveal claude://sessions/ --since 2026-03-01 --match auth

@@ -128,7 +128,7 @@ Every adapter/analyzer output MUST include these fields:
   - Database: `"localhost:3306/mydb"`
   - Runtime: `"env://"`
   - URL: `"https://api.example.com"`
-- **Paths are spelled as the user named the target** (BACK-1366): `metrics://src` and
+- **Paths are spelled as the user named the target** (BACK-1366): `reveal metrics src` and
   `reveal metrics src` both report `"source": "src"`, never the resolved
   `/home/<user>/.../src`, and an absolute input stays absolute. Separators are `/` on
   every OS. The URI router, `ResourceAdapter.compose` (for a composed sibling's
@@ -187,7 +187,7 @@ These fields are OPTIONAL but recommended for common patterns:
 - **Examples**:
   ```python
   'next_steps': [
-      'reveal ast://src/main.py:MainClass',
+      'reveal ast src/main.py:MainClass',
       "reveal metrics src/ --view hotspots"
   ]
   ```
@@ -1224,7 +1224,7 @@ arrays stay complete. Existing API resource splitting/decoding and host-request
 scope remain unchanged. A known typed keyword binds as its URI query key does on every declared
 noun and meets the same checks, the unread-control refusal included; deps, hotspots, pack, patches and
 testability used to drop it or raise Python's unexpected-keyword `TypeError` (BACK-2656). The noun's own
-request checks run too, as on the CLI: `api.query('patches://P?view=pressure&test-paths=nope')` raises the CLI's
+request checks run too, as on the CLI: `api.query('patches', 'P', view='pressure', test_paths=('nope',))` raises the CLI's
 `Test path not found` as a `RequestValidationError` (BACK-2325). On a declared
 noun `element_name` is refused as the CLI refuses a positional element, before the adapter is built,
 naming the URI form (BACK-2687). Plugins and undeclared adapters keep forwarding keywords and the
@@ -1548,7 +1548,7 @@ reveal check reveal/adapters/ --select V023
         }
     ],
     'next_steps': [
-        'reveal ast://src/api/auth.py:authenticate',
+        'reveal ast src/api/auth.py:authenticate',
         "reveal metrics src/api/ --view hotspots"
     ],
     'status': {

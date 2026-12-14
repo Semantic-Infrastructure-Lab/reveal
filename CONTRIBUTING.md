@@ -590,7 +590,7 @@ names its `BACK-N`. Internal work (CI, test harnesses, ratchets) goes in
 
 **Active backlog**:
 - `reveal file.py :N` — extract the semantic unit at a given line number (BACK-099)
-- `imports://?violations` — architecture layer enforcement (BACK-100)
+- `reveal imports --violations` — architecture layer enforcement (BACK-100)
 - nginx N008–N012 security rules
 
 **Not planned**: See [ROADMAP.md — Explicitly Not Planned](ROADMAP.md#explicitly-not-planned)

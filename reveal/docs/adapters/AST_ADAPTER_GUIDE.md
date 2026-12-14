@@ -309,9 +309,9 @@ Expression fields for `where` (legacy inline expressions remain accepted):
 | `type` | string | Element type: `function` (methods included), `method` (functions that are members of a type), `class`, `struct`, `import`, `interface`, `module`, `namespace`, `test`. Supports OR with `\|` or `,` | `type=function`, `type=method`, `type=class\|function` |
 | `name` | string | Element name with wildcards (`*` = any chars, `?` = one char) or regex | `name=test_*`, `name~=^test_` |
 | `decorator` | string | Decorator, annotation or attribute name (bracket attributes match by name, qualified names by trailing segments), with wildcards or regex | `decorator=property`, `decorator=HttpGet`, `decorator=*cache*` |
-| `calls` | string | Retired (prints a replaced-by note): use `calls://<path>?callers=NAME`, or `--grep 'PATTERN'` for a pattern | `calls=validate_item` |
-| `callee_of` | string | Retired (prints a replaced-by note): use `calls://<path>?callees=NAME` | `callee_of=main` |
-| `callers` | integer | Number of inbound callers in the same file (length of `called_by`). For project-wide counts use `calls://<path>?callers=NAME`. High values find high-coupling functions | `callers>5`, `callers>3&complexity>10`, `callers==0` |
+| `calls` | string | Retired (prints a replaced-by note): use `reveal calls '<path>' --callers NAME`, or `--grep 'PATTERN'` for a pattern | `calls=validate_item` |
+| `callee_of` | string | Retired (prints a replaced-by note): use `reveal calls '<path>' --callees NAME` | `callee_of=main` |
+| `callers` | integer | Number of inbound callers in the same file (length of `called_by`). For project-wide counts use `reveal calls '<path>' --callers NAME`. High values find high-coupling functions | `callers>5`, `callers>3&complexity>10`, `callers==0` |
 | `param_type` | string | Find functions where any parameter has a given type annotation (parses the signature string; glob supported; bare type name matches generics too) | `param_type=dict`, `param_type=Dict*`, `param_type=Optional*` |
 | `return_type` | string | Find functions with a given return type annotation (parses the `-> TYPE` suffix; glob supported) | `return_type=bool`, `return_type=List*` |
 | `has_annotations` | boolean | Filter by presence of type annotations — `has_annotations=false` finds fully unannotated functions | `has_annotations=false`, `has_annotations=true` |
@@ -498,7 +498,7 @@ The AST adapter extracts call graph data from every function and method during a
 
 - **`calls`** — list of function names called by this function (outgoing calls)
 - **`called_by`** — list of function names that call this function, within the same file
-- `resolved_calls` is retired: where a call lands across files is `calls://<path>?callees=FILE:NAME&depth=2`, whose `levels[].callees[]` give each call's `callee_file` and `callee_def_line` by the import resolution `imports://` uses
+- `resolved_calls` is retired: where a call lands across files is `reveal calls '<path>' --callees FILE:NAME --depth 2`, whose `levels[].callees[]` give each call's `callee_file` and `callee_def_line` by the import resolution `imports://` uses
 
 Call graph fields appear automatically in JSON output and in the default text renderer (as `calls:` and `called by:` lines below each function).
 
@@ -551,7 +551,7 @@ Example result:
 }
 ```
 
-Which file `validate_token` is: `reveal 'calls://src/?callees=auth.py:authenticate&depth=2' --format=json`.
+Which file `validate_token` is: `reveal calls src/ --callees auth.py:authenticate --depth 2 --format=json`.
 
 ---
 
@@ -949,7 +949,7 @@ jq '.results[] | select(.line_count > 100)' structure_cache.json
 
 AST queries operate on individual code elements, not relationships between files:
 
-❌ Find all callers of X with an `ast://` filter — ✅ use `calls://<path>?callers=X`
+❌ Find all callers of X with an `ast://` filter — ✅ use `reveal calls '<path>' --callers X`
 ✅ Find all classes that inherit from Y: filter `bases` in JSON,
 `jq '.results[] | select(.bases | index("Y"))'`
 ✅ Use `imports://` adapter for dependency analysis

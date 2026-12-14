@@ -145,7 +145,7 @@ jobs:
         # Exits 0 unless incomplete (3); --fail-on findings makes it a gate
 
       - name: Top 10 complex functions
-        run: reveal 'ast://src/?complexity>=10&sort=-complexity&limit=10' --format json
+        run: reveal ast src/ --where 'complexity>=10' --sort=-complexity --limit 10 --format json
 ```
 
 ### Quality Score Tracking
@@ -169,7 +169,7 @@ jobs:
 
       - name: Collect quality metrics
         run: |
-          reveal metrics://src/ --format json > metrics.json
+          reveal metrics src/ --format json > metrics.json
           cat metrics.json | jq '{
             quality_score: .summary.avg_quality_score,
             total_functions: .summary.total_functions,

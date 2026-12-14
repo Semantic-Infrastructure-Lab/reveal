@@ -799,7 +799,7 @@ Top Hotspots (10):
 
 **Workflow**:
 1. **Identify** hotspots: `reveal metrics ./src --view hotspots`
-2. **Inspect** top file: `reveal metrics://./src/core.py` (detailed stats)
+2. **Inspect** top file: `reveal metrics ./src/core.py` (detailed stats)
 3. **Analyze** structure: `reveal ast ./src/core.py --kind function` (see functions)
 4. **Review** code: `reveal ./src/core.py` (read implementation)
 5. **Refactor** prioritizing highest hotspot scores
@@ -1090,7 +1090,7 @@ import subprocess
 
 # Get stats
 result = subprocess.run(
-    ['reveal', 'metrics://./src', '--format=json'],
+    ['reveal', 'metrics', './src', '--format=json'],
     capture_output=True, text=True
 )
 data = json.loads(result.stdout)
@@ -1112,7 +1112,7 @@ from statistics import mean, stdev
 
 # Get stats
 result = subprocess.run(
-    ['reveal', 'metrics://./src', '--format=json'],
+    ['reveal', 'metrics', './src', '--format=json'],
     capture_output=True, text=True
 )
 data = json.loads(result.stdout)
@@ -1165,12 +1165,12 @@ jobs:
         run: |
           git fetch origin ${{ github.base_ref }}
           git checkout origin/${{ github.base_ref }}
-          reveal metrics://./src --format=json > before.json
+          reveal metrics ./src --format=json > before.json
 
       - name: Checkout PR branch
         run: |
           git checkout ${{ github.sha }}
-          reveal metrics://./src --format=json > after.json
+          reveal metrics ./src --format=json > after.json
 
       - name: Compare metrics
         run: |
@@ -1214,7 +1214,7 @@ jobs:
    DATE=$(date +%Y-%m-%d)
 
    # Get stats
-   STATS=$(reveal metrics://./src --format=json)
+   STATS=$(reveal metrics ./src --format=json)
 
    # Extract metrics
    FILES=$(echo $STATS | jq '.summary.total_files')
@@ -1406,7 +1406,7 @@ reveal metrics ./src/core
 
 The metrics adapter supports **custom quality thresholds** via `.reveal/stats-quality.yaml`:
 
-**Location**: `.reveal/stats-quality.yaml` in the scanned directory (for a file, its directory), else in each parent up to the project root, else `~/.config/reveal/stats-quality.yaml`. The nearest file wins and files are not merged, so `reveal metrics://./src` and `reveal metrics://.` read the same project-root config unless `./src/.reveal/` has its own.
+**Location**: `.reveal/stats-quality.yaml` in the scanned directory (for a file, its directory), else in each parent up to the project root, else `~/.config/reveal/stats-quality.yaml`. The nearest file wins and files are not merged, so `reveal metrics ./src` and `reveal metrics .` read the same project-root config unless `./src/.reveal/` has its own.
 
 **Default config** (if file doesn't exist):
 ```yaml
@@ -1523,7 +1523,7 @@ The metrics adapter **does not distinguish** generated code from hand-written co
 Performance considerations:
 - Analyzing 1,000+ files takes 5-10 seconds
 - Analyzing 10,000+ files takes 30-60 seconds
-- For very large repos, use specific paths (e.g., `metrics://./src/core`)
+- For very large repos, use specific paths (e.g., `reveal metrics ./src/core`)
 
 ### 5. Quality Score Context
 
@@ -1797,7 +1797,7 @@ echo "Report generated: report.html"
       "type": "shell",
       "command": "reveal",
       "args": [
-        "metrics://${file}",
+        "metrics", "${file}",
         "--format=json"
       ],
       "presentation": {
@@ -1968,7 +1968,7 @@ jq -s '.[0].summary as $a | .[1].summary as $b | {
 ### Q7: Why is analysis slow on large repos?
 
 **A**: The metrics adapter parses **every supported file** recursively. For large repos:
-1. **Use specific paths**: `metrics://./src/core` instead of `metrics://./`
+1. **Use specific paths**: `reveal metrics ./src/core` instead of `reveal metrics ./`
 2. **Use code-only**: Skip data/config files
 3. **Use filters**: `lines>50` to skip tiny files
 4. **Run in background**: Long analyses can run async
@@ -2069,7 +2069,7 @@ git commit -m "chore: weekly stats snapshot"
 
 **A**: Not directly. A notebook is counted as raw text with 0 functions. Options:
 1. **Export to .py**: `jupyter nbconvert --to script notebook.ipynb`
-2. **Analyze exported .py**: `reveal metrics://notebook.py`
+2. **Analyze exported .py**: `reveal metrics notebook.py`
 
 Alternatively, use Jupyter-specific tools like `nbqa`.
 

@@ -40,9 +40,9 @@ mysql://localhost:3306/db       # MySQL database
 
 **Path-based resources**:
 ```bash
-ast://./src                     # Code analysis of directory
+json://./config.json            # JSON document
 git://./repo                    # Git repository
-metrics://./src                   # Code metrics
+sqlite://./app.db               # SQLite database
 ```
 
 **Element-based resources**:
@@ -323,7 +323,7 @@ Select specific fields to reduce output size:
 reveal ssl://example.com --fields host,valid_until,days_until_expiry --format json
 
 # Stats - each file's name and quality score
-reveal metrics://src --fields file,quality.score --format json
+reveal metrics src --fields file,quality.score --format json
 
 # Git - one file's commits
 reveal git://src/app.py --view history --fields hash,author,date,message --format json
@@ -391,14 +391,14 @@ reveal mysql://localhost/db --check
 ```bash
 # JSON for composability
 reveal ssl://example.com --format=json | jq '.expiry'
-reveal metrics://src --format=json | jq '.files[] | select(.quality.score < 70)'
+reveal metrics src --format=json | jq '.files[] | select(.quality.score < 70)'
 ```
 
 ### 4. Use --fields for Efficiency
 ```bash
 # Reduce tokens when you know what you need
 reveal ssl://example.com --fields host,days_until_expiry --format json
-reveal metrics://src --fields file,quality.score --format json
+reveal metrics src --fields file,quality.score --format json
 ```
 
 ### 5. Batch Process with stdin

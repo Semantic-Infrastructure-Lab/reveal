@@ -194,7 +194,7 @@ callee → [(file, caller_func, caller_def_line, call_lines), ...]
 | `builtins` | boolean | `false` | Include Python builtins in output (applies to `?callees` at every depth, the retired `?root` and `?sort=-callers`); in `?sort=-callers` also ranks names the scan does not define, such as library methods |
 | `format` | string | `text` | Output format: `text`, `json`, or `dot`; another value exits 2 |
 | `root` | string | — | Retired: use `callees=NAME&depth=N`, the same walk (`?root` defaults to depth 2). A replaced-by note is printed. Root function name (or `FILE:NAME`) for a level-by-level callee walk. Every matching definition is a starting point and each definition is expanded once, at the shallowest level it is reached. Every call site of an expanded definition is an edge (`call_expr`), including one to a definition already reached, which has `expanded: false`. A callee name that several definitions share, with none in the caller's file or imports, is listed as `ambiguous` with its candidates and not expanded. Totals count edges: `total_edges` = `total_resolved` (ambiguous included, also counted in `total_ambiguous`) + `total_unresolved` |
-| `modules` | boolean | `false` | Retired: a module-level graph, one edge per import that resolves under the path (`imports://<path>?importers&scope=path`, no call count; see [Retired spellings](#retired-spellings)) |
+| `modules` | boolean | `false` | Retired: a module-level graph, one edge per import that resolves under the path (`reveal imports '<path>' --scope path --importers`, no call count; see [Retired spellings](#retired-spellings)) |
 | `external` | boolean | `false` | Retired, with `modules`: importers from the whole project root (`scope=root`) |
 | `test-framework` | boolean | `false` | Include test-framework entrypoints as callers in `?sort=-callers` |
 | `tests` | `include` or `exclude` | `include` | Test/support files, selected by the shared project test/support policy (conventional names plus `test_layout.additional_paths`): `include` them (default) or `exclude` them from `--callers` and `--callees` answers |
@@ -224,7 +224,7 @@ its existing URI-format behavior; use global `--format json` for ranked JSON.
 
 ```python
 from reveal.api import query
-answer = query("calls://src", callers="validate_item", depth=2)
+answer = query("calls", "src", callers="validate_item", depth=2)
 ```
 
 Canonical keyword controls override validated URI values before the mode is selected.
@@ -789,7 +789,7 @@ trigger() {
 }
 ```
 
-`reveal 'calls://.?callers=doResolve'` lists both `fn` and `trigger` as callers, since executing `trigger()` does transitively execute that call. This is intentional depth, not a bug — it doesn't cause false negatives — but it means callers counts for functions called from inline closures will be higher than a naive "innermost scope only" model expects. Each credited scope's `call_lines` holds that call's line too, from the same walk, so a component that both renders `<Btn/>` and holds `const cb = () => Btn()` names the closure's line beside its own calls. Plain anonymous/inline arrows (callback arguments, object-literal property values) don't get their own element at all and are attributed only to the nearest enclosing named scope, same as a Python `lambda`.
+`reveal calls . --callers doResolve` lists both `fn` and `trigger` as callers, since executing `trigger()` does transitively execute that call. This is intentional depth, not a bug — it doesn't cause false negatives — but it means callers counts for functions called from inline closures will be higher than a naive "innermost scope only" model expects. Each credited scope's `call_lines` holds that call's line too, from the same walk, so a component that both renders `<Btn/>` and holds `const cb = () => Btn()` names the closure's line beside its own calls. Plain anonymous/inline arrows (callback arguments, object-literal property values) don't get their own element at all and are attributed only to the nearest enclosing named scope, same as a Python `lambda`.
 
 ---
 

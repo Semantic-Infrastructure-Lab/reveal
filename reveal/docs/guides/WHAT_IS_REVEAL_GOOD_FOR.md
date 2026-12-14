@@ -116,7 +116,7 @@ This is one of Reveal's clearest differentiators.
 
 Reveal is very good at answering "what else will this touch?"
 
-The two key tools are `calls://` and `imports://?importers`:
+The two key tools are `calls://` and `reveal imports --importers`:
 
 ```bash
 reveal calls src/ --callers validate_token --depth 3
@@ -144,12 +144,12 @@ Use Reveal for this when:
 Important nuance:
 
 - `calls://` is static, name-based analysis, so it is best for impact estimation and relative coupling, not perfect runtime truth
-- `imports://<path>?importers` answers module import impact, which complements function-level call graph analysis
+- `reveal imports '<path>' --importers` answers module import impact, which complements function-level call graph analysis
 
 Reveal is especially good here because it gives you both:
 
 - **function-level impact** with `calls://`
-- **module-level impact** with `imports://?importers`
+- **module-level impact** with `reveal imports --importers`
 - **structural debt signals** with `imports://` (`?circular`, `?unused`, `?external`)
 
 ---
@@ -511,7 +511,7 @@ These are good fits, but less central than the top-tier workflows above:
 
 - quick inspection of JSON, env files, SQLite, and MySQL resources
 - documentation quality audits and link validation
-- architecture diagrams via GraphViz output from `calls://` or `imports://?importers&format=dot`
+- architecture diagrams via GraphViz output from `calls://` or `reveal imports --importers --format dot`
 - release validation with `diff://` (structural changes in code: functions, classes, imports, interfaces, structs, types)
 - budget-constrained adapter output using `--fields`, `--max-items`, and `--max-snippet-chars`
 
@@ -601,7 +601,7 @@ Start with the workflow that matches your job:
 | Learn a repo | `reveal .` → `reveal src/` → `reveal file.py` |
 | Investigate code quality | `reveal metrics . --view hotspots` and `reveal check .` |
 | Review a PR | `reveal check --changed main..HEAD` |
-| Estimate refactor blast radius | `reveal 'calls://src/?callers=func'` and `reveal 'imports://path/to/module.py?importers'` |
+| Estimate refactor blast radius | `reveal calls src/ --callers func` and `reveal imports path/to/module.py --importers` |
 | Prepare AI context | `reveal pack src/ --against main --budget 8000 --content` |
 | Discover Reveal capabilities | `reveal help://` or `reveal help://schemas` |
 | Investigate docs | `reveal markdown docs/ --view links` |

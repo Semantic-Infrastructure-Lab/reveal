@@ -482,8 +482,8 @@ A: As a review list, yes: it is opt-in and ranks candidates for a human to read.
 
 **Q: How do I find copy-pasted code between files?**
 A: Currently requires manual workflow:
-1. Use `reveal 'ast://./src?name=*pattern*'` to find similar names
-2. Use `reveal 'ast://./src?complexity>10'` to find complex functions
+1. Use `reveal ast ./src --where 'name=*pattern*'` to find similar names
+2. Use `reveal ast ./src --where 'complexity>10'` to find complex functions
 3. Manually inspect candidate files
 4. Check each file with `reveal check file.py --select D001`
 

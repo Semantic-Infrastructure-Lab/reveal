@@ -796,7 +796,7 @@ External wildcards (`java.util.*`) are not counted.
 
 **How paths are spelled**: every path in an answer (rows, `resolved`, cycle members, components,
 `metadata.files_failed`, `files_lost` and `extraction_diagnostics`, failed-directory warnings) is relative to
-the requested directory, which for a file target is the file's own directory: `imports://pkg/a.py` names
+the requested directory, which for a file target is the file's own directory: `reveal imports pkg/a.py` names
 itself `a.py`, a sibling `b.py` and a module above it `../top.py`. A file outside the requested path is
 spelled with `../`, including a target outside a pinned `--root` or a `--scope path` root
 (`../assets/x.css`). These fields never print a host path; a module the source itself writes as an absolute
@@ -818,7 +818,7 @@ reveal imports src --unused
 
 | Flag | Description | Example |
 |------|-------------|---------|
-| `--format=<type>` | Output format (text, json) | `reveal imports://src --format=json` |
+| `--format=<type>` | Output format (text, json) | `reveal imports src --format=json` |
 | `--detail full` | Full cycle groups and their edges (`--circular`; other views ignore it and say so); the URI spells it `--detail full`, and the global `--verbose` it replaces still means `full` | `reveal imports src --circular --detail full` |
 
 ### Examples
@@ -1264,7 +1264,7 @@ cat > import_health_report.md <<EOF
 # Import Health Report - $(date +%Y-%m-%d)
 
 ## Overview
-$(reveal imports://src --format=json | jq '.metadata')
+$(reveal imports src --format=json | jq '.metadata')
 
 ## Unused Imports
 $(reveal imports src --unused --format=json | jq '.count')
@@ -1273,7 +1273,7 @@ $(reveal imports src --unused --format=json | jq '.count')
 $(reveal imports src --circular --format=json | jq '.count')
 
 ## Status
-$(reveal imports://src)
+$(reveal imports src)
 EOF
 
 # 5. Address issues

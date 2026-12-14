@@ -2735,7 +2735,7 @@ reveal 'codex://plugins'
 | "Where did the session stop?" | `... --view last` |
 | "What was the goal?" | `... --view goal` |
 | "Find sessions titled/about X" | `codex://sessions/ --where 'session~=X'` |
-| "Has X been discussed?" | `codex://sessions/?search=X` |
+| "Has X been discussed?" | `reveal codex://sessions/ --match X` |
 | "What's in memory?" | `codex://memories` |
 | "Is memory pipeline running?" | `codex://memories/pipeline` |
 | "What skills/plugins are installed?" | `codex://skills` / `codex://plugins` |

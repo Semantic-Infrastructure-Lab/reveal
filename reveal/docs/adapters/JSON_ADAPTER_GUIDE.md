@@ -1281,7 +1281,7 @@ import json
 
 # Get JSON value
 result = subprocess.run(
-    ["reveal", "json://data.json/users?status=active", "--format=json"],
+    ["reveal", "json://data.json/users", "--where", "status=active", "--format=json"],
     capture_output=True,
     text=True
 )

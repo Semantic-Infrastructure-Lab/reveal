@@ -78,7 +78,7 @@ result first, then in the items of the result's lists:
   and a note on stderr that lists the fields the result does have.
 - A failed result (one with a top-level `error`) is left whole.
 - `--fields` works on URI adapters. On a plain file (`reveal file.py`) it is not applied,
-  and a note says so; use `ast://file.py` instead.
+  and a note says so; use `reveal ast file.py` instead.
 
 ---
 
@@ -440,7 +440,7 @@ import json
 import subprocess
 
 result = subprocess.run(
-    ['reveal', 'ast://src?kind=function', '--max-items=50', '--format=json'],
+    ['reveal', 'ast', 'src', '--kind', 'function', '--max-items=50', '--format=json'],
     capture_output=True, text=True
 )
 
@@ -530,7 +530,7 @@ offset=0
 page_size=500
 
 while true; do
-    result=$(reveal "ast://src?kind=function&limit=$page_size&offset=$offset" --format=json)
+    result=$(reveal ast src --kind function --limit "$page_size" --offset "$offset" --format=json)
     returned=$(echo "$result" | jq '.results | length')
     total=$(echo "$result" | jq '.total_results')
     echo "$result" | jq -c '.results[] | {name, line}' >> functions.jsonl
