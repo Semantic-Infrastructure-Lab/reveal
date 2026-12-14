@@ -102,12 +102,16 @@ def evidence(monkeypatch):
     return state
 
 
-def _argv(src, suite, spelling='uri'):
-    # Thresholds intentionally hide every ranked row; raw observations remain authoritative.
+def _argv(src, suite, spelling='noun', minimum=99, unresolved=False):
+    # The default thresholds intentionally hide every ranked row; raw observations remain authoritative.
     if spelling == 'command':
-        return ['testability', str(src), '--test-paths', str(suite), '--min-patches', '99',
-                '--min-categories', '99', '--top', '1']
-    return [f'testability://{src.as_posix()}?test-paths={suite.as_posix()}&min_patches=99&min_categories=99&top=1']
+        return ['testability', str(src), '--test-paths', str(suite), '--min-patches', str(minimum),
+                '--min-categories', '99', '--top', '1'] + (['--include-unresolved'] if unresolved else [])
+    if spelling == 'uri':
+        return [f'testability://{src.as_posix()}?test-paths={suite.as_posix()}&min_patches={minimum}'
+                '&min_categories=99&top=1' + ('&include_unresolved=true' if unresolved else '')]
+    return ['patches', str(src), '--view', 'pressure', '--test-paths', str(suite), '--where', f'patches>={minimum}',
+            '--where', 'categories>=99', '--limit', '1'] + (['--include-unresolved'] if unresolved else [])
 
 
 def _raw(evidence, component):
@@ -116,8 +120,7 @@ def _raw(evidence, component):
     return rows[-1]
 
 
-@pytest.mark.parametrize('spelling', ['command', 'uri'])
-@pytest.mark.parametrize('source,tests,patch_count,profile_count,read_source', [
+REQUIRED_LOSSES = [  # (source, tests, patch_count, profile_count, read_source)
     ('constant', 'bad', 0, 0, False),  # Conservative FAILED, not useful clean-file availability.
     ('pure', 'bad', 0, 1, False),  # INCOMPLETE despite no ranked boundary rows.
     ('constant', 'patch', 1, 0, True),  # INCOMPLETE: real patch survives source read loss.
@@ -125,8 +128,10 @@ def _raw(evidence, component):
     ('recovered_profile', 'bad', 0, 1, False),  # Real recovered function is a positive.
     ('constant', 'recovered_patch', 1, 0, False),
     ('constant', 'recovered_zero', 0, 0, False),
-])
-def test_native_required_loss_never_exits_clean_after_ranking_hides_rows(
+]
+
+
+def _assert_required_loss_never_exits_clean(
         tmp_path, evidence, spelling, source, tests, patch_count, profile_count, read_source):
     src, suite = _project(tmp_path / 'project', source, tests)
     evidence['read_source'] = read_source
@@ -143,6 +148,22 @@ def test_native_required_loss_never_exits_clean_after_ranking_hides_rows(
     if source in ('pure', 'recovered_profile'):
         assert profiles[1][0].categories == set() and profiles[1][0].line == 1
     assert response.returncode == 3, data
+
+
+@pytest.mark.parametrize('source,tests,patch_count,profile_count,read_source', REQUIRED_LOSSES)
+def test_native_required_loss_never_exits_clean_after_ranking_hides_rows(
+        tmp_path, evidence, source, tests, patch_count, profile_count, read_source):
+    _assert_required_loss_never_exits_clean(
+        tmp_path, evidence, 'noun', source, tests, patch_count, profile_count, read_source)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('spelling', ['command', 'uri'])
+@pytest.mark.parametrize('source,tests,patch_count,profile_count,read_source', REQUIRED_LOSSES)
+def test_testability_spellings_never_exit_clean_after_ranking_hides_rows(
+        tmp_path, evidence, spelling, source, tests, patch_count, profile_count, read_source):
+    _assert_required_loss_never_exits_clean(
+        tmp_path, evidence, spelling, source, tests, patch_count, profile_count, read_source)
 
 
 @pytest.mark.parametrize('population', ['source_positive', 'source_zero', 'unknown_tests_root', 'test_read'])
@@ -194,9 +215,9 @@ def test_protocol_defense_ordinary_required_child_exception_uses_analysis_failur
 @pytest.mark.parametrize('source,failed', [('constant', True), ('pure', False)])
 def test_existing_generic_mcp_consumer_distinguishes_failed_from_useful_partial(tmp_path, evidence, source, failed):
     pytest.importorskip('mcp')
-    from reveal.mcp_server import _ToolFailure, reveal_query
+    from reveal.mcp_server import _ToolFailure, reveal_run
     src, suite = _project(tmp_path / 'project', source, 'bad')
-    result = reveal_query(_argv(src, suite)[0], provenance=True)
+    result = reveal_run([*_argv(src, suite), '--format', 'json', '--provenance'])
     assert _raw(evidence, 'patches')[2]
     assert len(_raw(evidence, 'profiles')[1]) == (0 if failed else 1)
     if failed:
@@ -214,13 +235,13 @@ def test_positive_uncapped_patch_and_required_source_loss_survive_presentation(t
     src, suite = _project(tmp_path / 'project', 'constant', 'patch')
     evidence['read_source'] = True
     artifact = tmp_path / 'answer.json'
-    flags = ['--max-items', '0', '--provenance'] if view == 'projection' else ['--max-items', '0', '--also-json', str(artifact)]
+    flags = ['--max-items', '0', '--provenance'] if view == 'projection' else ['--max-items', '0', '--output', f'json={artifact}']
     if view == 'projection':
         flags += ['--format', 'json', '--fields', 'patch_hotspots,boundary_hotspots']
-    uri = _argv(src, suite)[0].replace('min_patches=99', 'min_patches=1') + '&include_unresolved=true'
-    uncut = run(uri, '--format', 'json')
+    argv = _argv(src, suite, minimum=1, unresolved=True)
+    uncut = run(*argv, '--format', 'json')
     assert len(json.loads(uncut.stdout)['patch_hotspots']) == 1
-    response = run(uri, *flags)
+    response = run(*argv, *flags)
     assert len(_raw(evidence, 'patches')[1]) == 1 and _raw(evidence, 'profiles')[2]
     assert response.returncode == 3, response.stdout
     data = json.loads(response.stdout if view == 'projection' else artifact.read_text(encoding='utf-8'))
@@ -266,10 +287,10 @@ def test_controls_clean_zero_advisories_and_native_unresolved_rows_remain_valid(
 
 def test_control_requested_caps_and_advisory_warnings_do_not_imply_loss(tmp_path, evidence):
     src, suite = _project(tmp_path / 'project', 'pure', 'patch')
-    uri = _argv(src, suite)[0].replace('min_patches=99', 'min_patches=1') + '&include_unresolved=true'
-    uncut = run(uri, '--format', 'json')
+    argv = _argv(src, suite, minimum=1, unresolved=True)
+    uncut = run(*argv, '--format', 'json')
     assert len(json.loads(uncut.stdout)['patch_hotspots']) == 1
-    response = run(uri, '--max-items', '0', '--format', 'json')
+    response = run(*argv, '--max-items', '0', '--format', 'json')
     data = json.loads(response.stdout)
     assert len(_raw(evidence, 'patches')[1]) == len(_raw(evidence, 'profiles')[1]) == 1
     # Legacy Testability ignores this requested cut; binding harmonization is separate.
