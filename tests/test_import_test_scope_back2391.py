@@ -245,6 +245,22 @@ def test_query_string_spelling_applies_the_test_scope_and_path_scope(tmp_path):
     assert conflict.returncode == 2 and "control 'root' requires scope=root" in conflict.stderr, conflict.stderr
 
 
+@pytest.mark.until_cut
+def test_query_string_views_apply_the_test_scope(tmp_path):
+    root = _write(tmp_path / 'tests' / 'repo')
+
+    def answer(query):
+        result = _run_reveal_direct(f'imports://{root}?{query}', '--format', 'json')
+        assert result.returncode == 0, result.stderr
+        return json.loads(result.stdout)
+
+    assert [row['fan_in'] for row in answer('importers&tests=include')['entries']] == [3, 1]
+    assert [row['fan_in'] for row in answer('importers&tests=exclude')['entries']] == [1, 1]
+    assert {row['package'] for row in answer('external&tests=exclude')['external_packages']} == {'requests'}
+    app = next(row for row in answer('entrypoints')['entries'] if row['file'] == 'pkg/app.py')
+    assert app['is_test'] is False and app['fan_out'] == 1
+
+
 @pytest.mark.parametrize('view', ['importers', 'external'])
 def test_fallback_basis_is_visible_in_both_text_and_json(tmp_path, view):
     root = _write(tmp_path / 'tests', {'runner.py': 'import core\n', 'core.py': 'VALUE=1\n'})
