@@ -114,8 +114,7 @@ def test_existing_numeric_helpers_fall_back_with_one_native_graph_build(project,
     assert failures == [] and len(lost) == 1 and integrity_warnings(lost[0], project.resolve()) == native['warnings']
 
 
-@pytest.mark.parametrize('view', ['cli-json', 'uri-json', 'cli-text'])
-def test_public_pack_retains_healthy_primary_measurements_and_advisory_outcome(project, observed, view):
+def _assert_public_pack_view(project, observed, view):
     configure(project, observed, 'child')
     if view == 'uri-json':
         args = ['pack://' + str(project) + '?architecture=true', '--format', 'json']
@@ -143,6 +142,16 @@ def test_public_pack_retains_healthy_primary_measurements_and_advisory_outcome(p
         assert 'not computed completely' not in response.stdout + response.stderr
     assert native['warnings'][0]['message'] in warning and 'Optional import graph is incomplete' in warning
     assert 'heuristics and recency' not in warning
+
+
+@pytest.mark.parametrize('view', ['cli-json', 'cli-text'])
+def test_public_pack_retains_healthy_primary_measurements_and_advisory_outcome(project, observed, view):
+    _assert_public_pack_view(project, observed, view)
+
+
+@pytest.mark.until_cut
+def test_public_pack_uri_retains_healthy_primary_measurements_and_advisory_outcome(project, observed):
+    _assert_public_pack_view(project, observed, 'uri-json')
 
 
 def test_both_requested_signals_keep_existing_two_builds_and_deduplicate_original_causes(project, observed):
@@ -197,7 +206,7 @@ def test_existing_raised_construction_failure_keeps_typed_cause_and_pair(project
     assert result['meta']['selected'] == 2 and failures[0] in result['meta']['relevance_warning']
 
 
-def test_specialized_mcp_and_uri_text_share_the_declared_signals(project, observed):
+def _assert_specialized_tool_and_text_share_the_signals(project, observed, request):
     pytest.importorskip('mcp')
     from reveal.mcp_server import reveal_pack
     configure(project, observed, 'child')
@@ -208,8 +217,18 @@ def test_specialized_mcp_and_uri_text_share_the_declared_signals(project, observ
     assert len(observed['builds']) == 2 and specialized.count('Optional import graph is incomplete') == 1
     observed['builds'].clear()
     observed['events'].clear()
-    response = run('pack://' + str(project) + '?architecture=true')
+    response = run(*request)
     assert len(observed['builds']) == 1 and observed['events'] == [project / 'included']
     # BACK-2666: the loss is a named warning of the answer (exit 3), printed once with the pack, not an advisory.
     assert response.returncode == 3 and 'Selected 2 of 2 files' in response.stdout
     assert response.stdout.count('directory enumeration') == 1 and 'directory enumeration' not in response.stderr
+
+
+def test_specialized_mcp_and_cli_text_share_the_declared_signals(project, observed):
+    _assert_specialized_tool_and_text_share_the_signals(project, observed, ['pack', str(project), '--architecture'])
+
+
+@pytest.mark.until_cut
+def test_specialized_mcp_and_uri_text_share_the_declared_signals(project, observed):
+    _assert_specialized_tool_and_text_share_the_signals(project, observed,
+                                                        ['pack://' + str(project) + '?architecture=true'])
