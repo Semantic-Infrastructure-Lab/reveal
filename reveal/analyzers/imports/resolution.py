@@ -66,6 +66,18 @@ def _can_stat(path: Path) -> bool:
     return True
 
 
+def _refused_at(error: OSError) -> PathFailure:
+    """The failure, named by what refused: for a path inside an unreadable directory, that directory
+    (which the walk may name too), not the file asked for."""
+    failure = failure_of(error)
+    if error.filename is None:
+        return failure
+    blocked = Path(os.fsdecode(error.filename))
+    while blocked.parent != blocked and not _can_stat(blocked):
+        blocked = blocked.parent
+    return PathFailure(to_posix(blocked), failure.cause)
+
+
 @dataclass(frozen=True)
 class ScanRoot:
     """The directory one request resolves imports at, and why (BACK-525, BACK-610)."""
@@ -390,8 +402,8 @@ class ProjectResolver:
             constants_ambiguous=len(constant_ambiguous),
             manifest_dirs=self._build_manifest_module_dirs(files),
             manifest_target_names=self._build_manifest_target_names(files),
-            load_path_roots=self._build_load_path_roots(files, scan_root, on_error=self._record_probe_failure),
-            packages=self._build_package_model(files, root=scan_root, on_error=self._record_probe_failure),
+            load_path_roots=self._build_load_path_roots(files, scan_root, on_error=self._record_manifest_failure),
+            packages=self._build_package_model(files, root=scan_root, on_error=self._record_manifest_failure),
         )
 
     def resolve_entries(self, scan_root: Path, files: List[Path], file_index: Dict[str, List[Path]],
@@ -468,16 +480,14 @@ class ProjectResolver:
                 self.result.files_failed.append(str(file_path))  # BACK-1598
         return indices
 
+    def _record_manifest_failure(self, error: OSError) -> None:
+        """Resolution loss joins graph diagnostics without changing the source census."""
+        self.result.traversal_failures += (_refused_at(error),)
+
     def _record_probe_failure(self, error: OSError) -> None:
-        """A path resolution could not read (a manifest, a candidate target) joins the graph
-        diagnostics without changing the source census. It is named once, by what refused: the
-        unreadable directory above a candidate (which the walk may have recorded already)."""
-        failure = failure_of(error)
-        if error.filename is not None:
-            blocked = Path(os.fsdecode(error.filename))
-            while blocked.parent != blocked and not _can_stat(blocked):
-                blocked = blocked.parent
-            failure = PathFailure(to_posix(blocked), failure.cause)
+        """An import candidate that could not be probed (BACK-2946). Every statement probes, so
+        one refusal is recorded once."""
+        failure = _refused_at(error)
         if failure not in self.result.traversal_failures:
             self.result.traversal_failures += (failure,)
 
