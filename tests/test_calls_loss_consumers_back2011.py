@@ -144,9 +144,28 @@ def test_dot_warning_uses_stderr_and_preserves_graph_stdout(tmp_path, capsys, qu
     assert captured.err.count(warning['message']) == 1
 
 
+@pytest.mark.parametrize('extra', [(), ('--max-items', '1'), ('--fields', 'levels')])
+def test_cli_json_projections_and_artifact_preserve_loss(tmp_path, monkeypatch, extra):
+    root = tmp_path / 'affected'
+    child = make_tree(root)
+    artifact = tmp_path / 'answer.json'
+    deny_child(monkeypatch, child)
+    output = _run_reveal_direct('calls', root.as_posix(), '--callers', 'target', '--format', 'json',
+                                '--output', f'json={artifact}', *extra)
+    assert output.returncode == 3  # D6 since calls is declared (BACK-2066): known loss is incomplete analysis, 3
+    result = json.loads(output.stdout)
+    assert len(loss_warning(result)) == 1
+    assert 'confidence' not in result['meta']
+    saved = json.loads(artifact.read_text(encoding='utf-8'))
+    assert len(loss_warning(saved)) == 1
+    assert 'confidence' not in saved['meta']
+    assert saved == result
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('extra', [(), ('--head', '1'), ('--tail', '1'), ('--fields', 'levels')])
 @pytest.mark.parametrize('query_override', [False, True])
-def test_cli_json_projections_and_artifact_preserve_loss(tmp_path, monkeypatch, extra, query_override):
+def test_uri_cli_json_projections_and_artifact_preserve_loss(tmp_path, monkeypatch, extra, query_override):
     root = tmp_path / 'affected'
     child = make_tree(root)
     artifact = tmp_path / 'answer.json'

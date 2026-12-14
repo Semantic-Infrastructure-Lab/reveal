@@ -38,16 +38,16 @@ VIEWS = {
     'callers-depth2': ['--callers', 'leaf', '--depth', '2'],
     'callees': ['--callees', 'run'],
     'callees-walk': ['--callees', 'main', '--depth', '3'],
-    'rank': ['--rank', 'callers'],
+    'rank': ['--sort=-callers'],
 }
 
-# The same requests through a library host, by URI.
+# The same requests through a library host, as (noun, target, keywords).
 HOST_VIEWS = {
-    'callers': 'calls://.?callers=helper',
-    'callers-depth2': 'calls://.?callers=leaf&depth=2',
-    'callees': 'calls://.?callees=run',
-    'callees-walk': 'calls://.?callees=main&depth=3',
-    'rank': 'calls://.?rank=callers',
+    'callers': ('calls', '.', {'callers': 'helper'}),
+    'callers-depth2': ('calls', '.', {'callers': 'leaf', 'depth': 2}),
+    'callees': ('calls', '.', {'callees': 'run'}),
+    'callees-walk': ('calls', '.', {'callees': 'main', 'depth': 3}),
+    'rank': ('calls', '.', {'sort': '-callers'}),
 }
 
 FILES = {
