@@ -10,6 +10,11 @@ from test_declared_parity_back2053 import NOUNS, argv_for, project
 
 pytestmark = pytest.mark.contract
 
+# Nouns that retire at the cut, under both spellings; every other noun's URI spelling retires too.
+RETIRING_NOUNS = ('architecture', 'deps', 'testability', 'trace')
+CURRENT_NOUNS = [noun for noun in NOUNS if noun not in RETIRING_NOUNS]
+RETIRING_REQUESTS = ([(noun, 'uri') for noun in NOUNS] + [(noun, 'cli') for noun in RETIRING_NOUNS])
+
 
 def test_owner_writes_explicit_json_destination_beside_json_stdout(tmp_path):
     destination = tmp_path / 'result.json'
@@ -19,10 +24,7 @@ def test_owner_writes_explicit_json_destination_beside_json_stdout(tmp_path):
     assert json.loads(destination.read_text(encoding='utf-8')) == {'type': 'fixture', 'answer': 7}
 
 
-@pytest.mark.parametrize('noun', NOUNS)
-@pytest.mark.parametrize('spelling', ['cli', 'uri'])
-@pytest.mark.parametrize('provenance', [False, True])
-def test_declared_json_destination_equals_primary_document(project, tmp_path, noun, spelling, provenance):
+def _assert_json_destination_mirrors(tmp_path, noun, spelling, provenance):
     destination = tmp_path / 'mirror.json'
     extra = ['--provenance'] if provenance else []
     result = _run_reveal_direct(*argv_for(noun, spelling), '--format', 'json',
@@ -36,9 +38,20 @@ def test_declared_json_destination_equals_primary_document(project, tmp_path, no
         assert primary['execution']
 
 
-@pytest.mark.parametrize('route', ['declared', 'uri', 'check-file', 'check-directory'])
-@pytest.mark.parametrize('legacy', [False, True])
-def test_failed_json_destination_keeps_primary_and_exits_three(project, tmp_path, route, legacy):
+@pytest.mark.parametrize('noun', CURRENT_NOUNS)
+@pytest.mark.parametrize('provenance', [False, True])
+def test_declared_json_destination_equals_primary_document(project, tmp_path, noun, provenance):
+    _assert_json_destination_mirrors(tmp_path, noun, 'cli', provenance)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('noun,spelling', RETIRING_REQUESTS)
+@pytest.mark.parametrize('provenance', [False, True])
+def test_retiring_json_destination_equals_primary_document(project, tmp_path, noun, spelling, provenance):
+    _assert_json_destination_mirrors(tmp_path, noun, spelling, provenance)
+
+
+def _assert_failed_json_destination(tmp_path, route, legacy):
     argv = {'declared': ['metrics', 'proj'], 'uri': ['ast://proj?type=function'],
             'check-file': ['check', 'proj/app.py'], 'check-directory': ['check', 'proj']}[route]
     destination = tmp_path / 'missing' / 'mirror.json'
@@ -50,6 +63,18 @@ def test_failed_json_destination_keeps_primary_and_exits_three(project, tmp_path
     assert primary['meta']['output_errors'][0]['code'] == 'artifact_write_failed'
     assert result.stderr.count('Requested JSON artifact failed') == 1
     assert 'Traceback' not in result.stderr
+
+
+@pytest.mark.parametrize('route', ['declared', 'check-file', 'check-directory'])
+def test_failed_json_destination_keeps_primary_and_exits_three(project, tmp_path, route):
+    _assert_failed_json_destination(tmp_path, route, False)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('route,legacy', [('uri', False), ('uri', True), ('declared', True), ('check-file', True),
+                                          ('check-directory', True)])
+def test_failed_retiring_json_destination_keeps_primary_and_exits_three(project, tmp_path, route, legacy):
+    _assert_failed_json_destination(tmp_path, route, legacy)
 
 
 @pytest.mark.parametrize('target', ['proj/app.py', 'proj'])
@@ -68,9 +93,7 @@ def test_no_file_sink_keeps_json_stdout_unchanged(project):
     assert json.loads(result.stdout)['type'] == 'stats_summary'
 
 
-@pytest.mark.parametrize('noun', NOUNS)
-@pytest.mark.parametrize('spelling', ['cli', 'uri'])
-def test_declared_text_destination_is_the_existing_primary_text_view(project, tmp_path, noun, spelling):
+def _assert_text_destination_is_the_text_view(tmp_path, noun, spelling):
     separate = _run_reveal_direct(*argv_for(noun, spelling), '--format', 'text')
     destination = tmp_path / 'view.txt'
     result = _run_reveal_direct(*argv_for(noun, spelling), '--format', 'json',
@@ -78,6 +101,17 @@ def test_declared_text_destination_is_the_existing_primary_text_view(project, tm
     assert result.returncode == separate.returncode
     assert json.loads(result.stdout)['type']
     assert destination.read_text(encoding='utf-8') == separate.stdout
+
+
+@pytest.mark.parametrize('noun', CURRENT_NOUNS)
+def test_declared_text_destination_is_the_existing_primary_text_view(project, tmp_path, noun):
+    _assert_text_destination_is_the_text_view(tmp_path, noun, 'cli')
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('noun,spelling', RETIRING_REQUESTS)
+def test_retiring_text_destination_is_the_existing_primary_text_view(project, tmp_path, noun, spelling):
+    _assert_text_destination_is_the_text_view(tmp_path, noun, spelling)
 
 
 def test_empty_directory_json_destination_is_a_completed_empty_answer(tmp_path):
@@ -91,8 +125,7 @@ def test_empty_directory_json_destination_is_a_completed_empty_answer(tmp_path):
     assert json.loads(destination.read_text(encoding='utf-8')) == primary
 
 
-@pytest.mark.parametrize('legacy', [False, True])
-def test_legacy_uri_failed_source_and_requested_write_failure_exits_three(tmp_path, monkeypatch, legacy):
+def _assert_failed_source_and_failed_write(tmp_path, monkeypatch, legacy):
     key = '__SHINING_TEST_ABSENT_KEY__'
     monkeypatch.delenv(key, raising=False)
     destination = tmp_path / 'missing' / 'out.json'
@@ -105,6 +138,15 @@ def test_legacy_uri_failed_source_and_requested_write_failure_exits_three(tmp_pa
     assert result.stderr.count('Error (env://)') == 1
     assert result.stderr.count('Requested JSON artifact failed') == 1
     assert not destination.exists()
+
+
+def test_legacy_uri_failed_source_and_requested_write_failure_exits_three(tmp_path, monkeypatch):
+    _assert_failed_source_and_failed_write(tmp_path, monkeypatch, False)
+
+
+@pytest.mark.until_cut
+def test_legacy_uri_failed_source_and_failed_also_json_write_exits_three(tmp_path, monkeypatch):
+    _assert_failed_source_and_failed_write(tmp_path, monkeypatch, True)
 
 
 @pytest.mark.parametrize('with_sink', [False, True])

@@ -23,12 +23,25 @@ A_PY = 'def target():\n    return 1\n\n\ndef caller():\n    return target()\n'
 B_PY = ('from a import target\n\n\ndef c():\n    return target()\n\n\n'
         'def broken(:\n    pass\n\n\ndef d():\n    return target()\n')
 
-# Every declared noun that reads a directory or a file, with a query its request needs.
+# Every declared noun that reads a directory or a file, with a query its request needs: the retiring URI request.
 NOUNS = [('ast', '?complexity>0'), ('architecture', ''), ('calls', '?callers=target'), ('calls', '?callees=caller'),
          ('contracts', ''), ('deps', ''), ('imports', ''), ('markdown', ''), ('metrics', ''),
          ('metrics', '?hotspots'), ('overview', ''), ('pack', ''), ('patches', ''), ('surface', ''),
          ('testability', ''), ('trace', '?from=caller'), ('git', ''), ('json', '/ok.json')]
 IDS = [f'{noun}{query}' for noun, query in NOUNS]
+# The same questions as flags, for the nouns that stay (git:// and json:// are resource URIs and stay as they are).
+REQUESTS = [('ast', ['--where', 'complexity>0']), ('calls', ['--callers', 'target']),
+            ('calls', ['--callees', 'caller']), ('contracts', []), ('imports', []), ('markdown', []), ('metrics', []),
+            ('metrics', ['--view', 'hotspots']), ('overview', []), ('pack', []), ('patches', []), ('surface', []),
+            ('git', None), ('json', None)]
+REQUEST_IDS = [' '.join([noun, *(flags or [])]) for noun, flags in REQUESTS]
+_URI_RESOURCES = {'git': '', 'json': '/ok.json'}
+
+
+def _argv(noun, flags, root):
+    if flags is None:
+        return [f'{noun}://{root.as_posix()}{_URI_RESOURCES[noun]}']
+    return [noun, root.as_posix(), *flags]
 
 
 def _degraded(root):
@@ -53,28 +66,51 @@ def _cli(cwd, *argv, **env):
                           encoding='utf-8', env=full, cwd=cwd, timeout=180)
 
 
-@pytest.mark.cli
-@pytest.mark.parametrize('noun,query', NOUNS, ids=IDS)
-def test_json_answer_has_nothing_beside_it_on_stderr(tmp_path, noun, query):
-    root = _degraded(tmp_path / 'proj')
-    result = _cli(tmp_path, _uri(noun, query, root), '--format', 'json')
+def _assert_a_quiet_json_answer(tmp_path, argv):
+    result = _cli(tmp_path, *argv, '--format', 'json')
     json.loads(result.stdout)
     assert result.stderr == '', result.stderr
 
 
 @pytest.mark.cli
-@pytest.mark.parametrize('noun,query', [('ast', '?complexity>0'), ('trace', '?from=caller'),
-                                        ('metrics', '?hotspots')])
-def test_every_dropped_line_is_stated_in_the_json(tmp_path, noun, query):
-    """The text answer's per-file lines name a file whose failure the JSON also names, so not printing
-    them beside the JSON loses nothing (BACK-1998's rule for dropping a stderr append)."""
+@pytest.mark.parametrize('noun,flags', REQUESTS, ids=REQUEST_IDS)
+def test_json_answer_has_nothing_beside_it_on_stderr(tmp_path, noun, flags):
+    _assert_a_quiet_json_answer(tmp_path, _argv(noun, flags, _degraded(tmp_path / 'proj')))
+
+
+@pytest.mark.cli
+@pytest.mark.until_cut
+@pytest.mark.parametrize('noun,query', NOUNS, ids=IDS)
+def test_json_answer_of_a_uri_request_has_nothing_beside_it_on_stderr(tmp_path, noun, query):
     root = _degraded(tmp_path / 'proj')
-    text = _cli(tmp_path, _uri(noun, query, root))
-    document = json.dumps(json.loads(_cli(tmp_path, _uri(noun, query, root), '--format', 'json').stdout))
+    _assert_a_quiet_json_answer(tmp_path, [_uri(noun, query, root)])
+
+
+def _assert_every_dropped_line_is_stated(tmp_path, argv):
+    text = _cli(tmp_path, *argv)
+    document = json.dumps(json.loads(_cli(tmp_path, *argv, '--format', 'json').stdout))
     named = [name for name in ('b.py', 'bad.ipynb') if any(name in line for line in text.stderr.splitlines())]
     assert named, text.stderr  # the text answer still prints them
     for name in named:
         assert name in document, (name, document[:2000])
+
+
+@pytest.mark.cli
+@pytest.mark.parametrize('noun,flags', [('ast', ['--where', 'complexity>0']), ('calls', ['--callees', 'caller']),
+                                        ('metrics', ['--view', 'hotspots'])], ids=['ast', 'calls', 'metrics'])
+def test_every_dropped_line_is_stated_in_the_json(tmp_path, noun, flags):
+    """The text answer's per-file lines name a file whose failure the JSON also names, so not printing
+    them beside the JSON loses nothing (BACK-1998's rule for dropping a stderr append)."""
+    _assert_every_dropped_line_is_stated(tmp_path, _argv(noun, flags, _degraded(tmp_path / 'proj')))
+
+
+@pytest.mark.cli
+@pytest.mark.until_cut
+@pytest.mark.parametrize('noun,query', [('ast', '?complexity>0'), ('trace', '?from=caller'),
+                                        ('metrics', '?hotspots')])
+def test_every_dropped_line_of_a_uri_request_is_stated_in_the_json(tmp_path, noun, query):
+    root = _degraded(tmp_path / 'proj')
+    _assert_every_dropped_line_is_stated(tmp_path, [_uri(noun, query, root)])
 
 
 @pytest.mark.cli
@@ -84,7 +120,7 @@ def test_contracts_drops_only_a_line_about_a_file_outside_its_languages(tmp_path
     rule for a file outside the answer)."""
     from reveal.adapters.contracts import _uses_shared_structures
     root = _degraded(tmp_path / 'proj')
-    text = _cli(tmp_path, _uri('contracts', '', root))
+    text = _cli(tmp_path, 'contracts', root.as_posix())
     lines = [line for line in text.stderr.splitlines() if line.startswith('Warning: Failed to analyze')]
     assert lines and all('bad.ipynb' in line for line in lines), text.stderr
     assert not _uses_shared_structures((root / 'bad.ipynb').as_posix())
@@ -95,7 +131,7 @@ def test_a_pool_worker_prints_no_per_file_line_beside_a_json_answer(tmp_path):
     root = _degraded(tmp_path / 'proj')
     for i in range(12):
         (root / f'broken{i}.py').write_text(B_PY, encoding='utf-8')
-    result = _cli(tmp_path, _uri('metrics', '', root), '--format', 'json', REVEAL_MAX_WORKERS='4')
+    result = _cli(tmp_path, 'metrics', root.as_posix(), '--format', 'json', REVEAL_MAX_WORKERS='4')
     assert 'broken' in result.stdout
     assert result.stderr == '', result.stderr
 
@@ -170,11 +206,9 @@ def test_diff_git_directory_skip_is_in_the_json_not_beside_it(tmp_path):
     assert 'BOOM_ANALYZER_FAILED' in _cli(repo, DIFF_URI).stderr  # the text answer still prints it
 
 
-@pytest.mark.mcp
-@pytest.mark.component
-def test_real_stdio_session_sends_one_block_per_noun_in_json_mode(tmp_path):
-    """One server, each noun on its own copy of the fixture (a per-process parse cache would hide a
-    second print of the same file). Every JSON answer is one content block: nothing rode beside it."""
+def _assert_one_block_per_answer(tmp_path, requests, call):
+    """One server, each request on its own copy of the fixture (a per-process parse cache would hide a second print of
+    the same file). *call(noun, extra, root)* is the tool name and arguments of one request; DIFF's root is None."""
     pytest.importorskip('mcp')
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
@@ -191,14 +225,13 @@ def test_real_stdio_session_sends_one_block_per_noun_in_json_mode(tmp_path):
             async with stdio_client(params, errlog=errlog) as (read, write):
                 async with ClientSession(read, write) as session:
                     await session.initialize()
-                    for index, (noun, query) in enumerate(NOUNS):
+                    for index, (noun, extra) in enumerate(requests):
                         root = _degraded(tmp_path / f'p{index}')
-                        result = await session.call_tool('reveal_query',
-                                                         {'uri': _uri(noun, query, root), 'provenance': True})
-                        assert not result.is_error, (noun, query, result.content[0].text[:300])
+                        result = await session.call_tool(*call(noun, extra, root))
+                        assert not result.is_error, (noun, extra, result.content[0].text[:300])
                         json.loads(result.content[0].text)
-                        blocks[f'{noun}{query}'] = [block.text for block in result.content[1:]]
-                    result = await session.call_tool('reveal_query', {'uri': DIFF_URI, 'provenance': True})
+                        blocks[f'{noun}{extra}'] = [block.text for block in result.content[1:]]
+                    result = await session.call_tool(*call('diff', None, None))
                     assert not result.is_error, result.content[0].text[:300]
                     assert 'BOOM_ANALYZER_FAILED' in result.content[0].text  # the skip reached the JSON
                     blocks['diff'] = [block.text for block in result.content[1:]]
@@ -210,6 +243,27 @@ def test_real_stdio_session_sends_one_block_per_noun_in_json_mode(tmp_path):
     # The SDK's log handler wraps lines at the terminal width, so whitespace is collapsed first.
     server_log = ' '.join((tmp_path / 'server-stderr.txt').read_text(encoding='utf-8').split())
     assert 'beside a JSON answer' not in server_log, server_log[-2000:]
+
+
+@pytest.mark.mcp
+@pytest.mark.component
+def test_real_stdio_session_sends_one_block_per_noun_in_json_mode(tmp_path):
+    def call(noun, flags, root):
+        argv = [DIFF_URI] if root is None else _argv(noun, flags, root)
+        return 'reveal_run', {'args': [*argv, '--format', 'json', '--provenance']}
+
+    _assert_one_block_per_answer(tmp_path, REQUESTS, call)
+
+
+@pytest.mark.mcp
+@pytest.mark.component
+@pytest.mark.until_cut
+def test_real_stdio_session_sends_one_block_per_uri_request_in_json_mode(tmp_path):
+    def call(noun, query, root):
+        uri = DIFF_URI if root is None else _uri(noun, query, root)
+        return 'reveal_query', {'uri': uri, 'provenance': True}
+
+    _assert_one_block_per_answer(tmp_path, NOUNS, call)
 
 
 def test_stderr_beside_a_json_answer_is_logged_for_the_operator_not_sent(caplog):
