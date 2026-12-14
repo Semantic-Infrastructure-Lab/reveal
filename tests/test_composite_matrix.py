@@ -104,14 +104,29 @@ def test_overview_non_crash_and_json(lang_dir):
     assert d["map"]["metadata"]["scanned_files"] + sum(d["map"]["metadata"]["unsupported_extensions"].values()) >= 1
 
 
+@pytest.mark.until_cut
 def test_architecture_non_crash_and_json(lang_dir):
     _json("architecture", str(lang_dir), desc=f"{lang_dir.name} architecture")
 
 
+@pytest.mark.until_cut
 def test_deps_non_crash_and_json(lang_dir):
     _json("deps", str(lang_dir), desc=f"{lang_dir.name} deps")
 
 
+@pytest.mark.parametrize("view", ["--external", "--circular", "--unused"])
+def test_imports_views_non_crash_and_json(lang_dir, view):
+    """``deps`` retires into these three ``imports`` views."""
+    _json("imports", str(lang_dir), view, desc=f"{lang_dir.name} imports {view}")
+
+
+def test_check_directory_non_crash_and_json(lang_dir):
+    """``review DIR`` retires into ``check DIR``."""
+    d = _json("check", str(lang_dir), desc=f"{lang_dir.name} check")
+    assert d["summary"]["files_checked"] >= 1
+
+
+@pytest.mark.until_cut
 def test_review_non_crash_and_json(lang_dir):
     d = _json("review", str(lang_dir), desc=f"{lang_dir.name} review")
     assert "sections" in d
@@ -131,6 +146,23 @@ def test_contracts_non_crash_and_json(lang_dir):
     _json("contracts", str(lang_dir), desc=f"{lang_dir.name} contracts")
 
 
+def test_patch_pressure_without_tests_names_the_test_paths_flag(lang_dir):
+    """A fixture with no test files: a clear message, not a crash or a silent empty report claiming
+    coverage that was never measured."""
+    result = _run("patches", str(lang_dir), "--view", "pressure")
+    _assert_sane(result, f"{lang_dir.name} patches pressure (no --test-paths)")
+    assert "--test-paths" in (result.stdout + result.stderr)
+
+
+def test_patch_pressure_with_explicit_tests_path(lang_dir):
+    d = _json(
+        "patches", str(lang_dir), "--view", "pressure", "--test-paths", str(lang_dir),
+        desc=f"{lang_dir.name} patches pressure",
+    )
+    assert d["source_type"] == "directory"
+
+
+@pytest.mark.until_cut
 def test_testability_requires_explicit_tests_path(lang_dir):
     """No --test-paths: must fail with a clear message, not a crash or a silent
     empty report claiming coverage that was never measured."""
@@ -139,6 +171,7 @@ def test_testability_requires_explicit_tests_path(lang_dir):
     assert "--test-paths" in (result.stdout + result.stderr)
 
 
+@pytest.mark.until_cut
 def test_testability_with_explicit_tests_path(lang_dir):
     d = _json(
         "testability", str(lang_dir), "--test-paths", str(lang_dir),
@@ -147,6 +180,20 @@ def test_testability_with_explicit_tests_path(lang_dir):
     assert d["source_type"] == "directory"
 
 
+def test_callee_walk_agrees_with_the_callers_query(lang_dir):
+    """``trace`` retires into ``calls --callees``: the walk starts at the entry function and follows its calls."""
+    entry = ENTRY_FUNCTION[lang_dir.name]
+    walk = _json("calls", str(lang_dir), "--callees", entry, "--depth", "3", "--detail", "full",
+                 desc=f"{lang_dir.name} callee walk")
+    assert walk["target"] == entry
+    assert walk["definitions"][0]["name"] == entry
+    assert walk["levels"] and walk["levels"][0]["callees"], f"{lang_dir.name}: no calls found under {entry}"
+
+    calls = _json("calls", str(lang_dir), "--callers", entry, desc=f"{lang_dir.name} calls --callers")
+    assert calls["target"] == entry, f"{lang_dir.name}: calls --callers answered for another target"
+
+
+@pytest.mark.until_cut
 def test_trace_agrees_with_calls_uri(lang_dir):
     """trace's resolved root must be the same function calls:// finds."""
     entry = ENTRY_FUNCTION[lang_dir.name]
@@ -178,6 +225,14 @@ def test_overview_mixed_dir_covers_every_language(fixtures_dir):
 
 
 
+def test_imports_mixed_dir_covers_every_language(fixtures_dir):
+    d = _json("imports", str(fixtures_dir), desc="mixed imports")
+    seen_exts = {Path(f).suffix.lstrip(".") for f in d["files"]}
+    missing = {"py", "c", "cpp", "cs", "go", "java", "js", "rs", "ts"} - seen_exts
+    assert not missing, f"imports silently dropped extensions: {missing}"
+
+
+@pytest.mark.until_cut
 def test_deps_mixed_dir_covers_every_language(fixtures_dir):
     d = _json("deps", str(fixtures_dir), desc="mixed deps")
     files = d["base"]["files"]
@@ -193,5 +248,10 @@ def test_surface_mixed_dir_non_crash_and_json(fixtures_dir):
     _json("surface", str(fixtures_dir), desc="mixed surface")
 
 
+def test_check_mixed_dir_non_crash_and_json(fixtures_dir):
+    _json("check", str(fixtures_dir), desc="mixed check")
+
+
+@pytest.mark.until_cut
 def test_review_mixed_dir_non_crash_and_json(fixtures_dir):
     _json("review", str(fixtures_dir), desc="mixed review")
