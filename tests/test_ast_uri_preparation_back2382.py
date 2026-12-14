@@ -57,6 +57,7 @@ def _direct(resource, mode):
     return stopped.value.code, json.loads(out.getvalue())
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('mode', ['element', 'stdin', 'batch', 'check'])
 @pytest.mark.parametrize('failure', ['%FF', '%00', 'permission'])
 def test_preparation_failure_is_one_structured_answer_on_every_transport(project, monkeypatch, mode, failure):
@@ -75,6 +76,7 @@ def test_preparation_failure_is_one_structured_answer_on_every_transport(project
         assert code == (3 if failure == 'permission' else 2)
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('mode', ['element', 'stdin'])
 @pytest.mark.parametrize('failure', ['%FF', '%00'])
 def test_real_cli_unqualified_preparation_is_structured_failure(project, mode, failure):
@@ -89,6 +91,7 @@ def test_real_cli_unqualified_preparation_is_structured_failure(project, mode, f
     assert json.loads(result.stdout)['error']
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('observation', ['scope', 'sibling'])
 def test_exclusion_scope_is_cleared_when_later_preparation_fails(project, monkeypatch, observation):
     original = gitignore.split_respect_gitignore
@@ -114,6 +117,7 @@ def test_exclusion_scope_is_cleared_when_later_preparation_fails(project, monkey
         assert {row['name'] for row in answer['results']} == {'keep', 'omit'}
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('leading_home', ['~', '%7E'])
 def test_encoded_home_uses_expanded_path_for_preflight_and_exclusions(tmp_path, monkeypatch, leading_home):
     home = tmp_path / 'controlled home'

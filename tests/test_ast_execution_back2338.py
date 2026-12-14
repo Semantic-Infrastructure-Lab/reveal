@@ -1,4 +1,4 @@
-"""Qualified AST queries preserve owner evidence through the existing URI answer."""
+"""Qualified AST queries preserve owner evidence through the existing answer."""
 
 import json
 import subprocess
@@ -20,14 +20,14 @@ def root(tmp_path):
     return tmp_path
 
 
-def run(root, query='', *options):
-    return _run_reveal_direct(f'ast://{root}' + ('?' + query if query else ''), *options)
+def run(root, *flags):
+    return _run_reveal_direct('ast', root, *flags)
 
 
 @pytest.mark.parametrize('query', ['name~=[', 'decorator~=(', 'name!~(', 'name~=' + 'a' * 300])
 @pytest.mark.parametrize('output', ['text', 'json'])
 def test_invalid_query_is_usage_with_useful_diagnostic(root, query, output):
-    result = run(root, query, '--format', output)
+    result = run(root, '--where', query, '--format', output)
     assert result.returncode == 2
     assert 'regex' in result.stderr.lower() or 'regular expression' in result.stderr.lower()
     if output == 'json':
@@ -39,9 +39,9 @@ def test_invalid_query_is_usage_with_useful_diagnostic(root, query, output):
 
 
 def test_real_cli_invalid_query_and_declared_sibling_agree(root):
-    for scheme, query in [('ast', 'name~=['), ('imports', 'lazy=bogus')]:
+    for noun, flags in [('ast', ['--where', 'name~=[']), ('imports', ['--lazy', 'bogus'])]:
         result = subprocess.run(
-            [sys.executable, '-m', 'reveal', f'{scheme}://{root}?{query}', '--format', 'json'],
+            [sys.executable, '-m', 'reveal', noun, str(root), *flags, '--format', 'json'],
             capture_output=True, text=True, encoding='utf-8', timeout=30)
         assert result.returncode == 2
         assert json.loads(result.stdout)['error']
@@ -50,13 +50,13 @@ def test_real_cli_invalid_query_and_declared_sibling_agree(root):
 
 def test_python_api_keeps_validation_exception(root):
     with pytest.raises(ValueError, match='Invalid regular expression'):
-        api.query(f'ast://{root}?name~=[')
+        api.query('ast', str(root), where='name~=[')
 
 
-@pytest.mark.parametrize('options', [[], ['--fields', 'results'], ['--head', '0']])
+@pytest.mark.parametrize('options', [[], ['--fields', 'results'], ['--limit', '0']])
 def test_required_parse_loss_survives_projection(root, options):
     (root / 'broken.py').write_text('def broken(:\n', encoding='utf-8')
-    result = run(root, '', '--format', 'json', *options)
+    result = run(root, '--format', 'json', *options)
     assert result.returncode == 3
     answer = json.loads(result.stdout)
     assert answer['results']
@@ -67,23 +67,24 @@ def test_runtime_error_is_required_failure_not_usage(root, monkeypatch, error):
     def fail(self, **kwargs):
         raise error
     monkeypatch.setattr(AstAdapter, 'get_structure', fail)
-    result = run(root, '', '--format', 'json')
+    result = run(root, '--format', 'json')
     assert result.returncode == 3
     assert json.loads(result.stdout)['error'] == str(error)
 
 
 def test_ordinary_missing_resource_is_usage(root):
-    result = run(root / 'absent', '', '--format', 'json')
+    result = run(root / 'absent', '--format', 'json')
     assert result.returncode == 2
     assert 'Path not found' in json.loads(result.stdout)['error']
 
 
 # reveal_type=missing left this list: a complete search with no occurrence exits 2 (plan rule 9, BACK-2613 Q6;
 # tests/test_ast_type_execution_back2342.py).
-@pytest.mark.parametrize('query', ['name=absent', 'name=a*&limit=1', 'typo_key=unused', 'show=dict-heatmap',
-                                   'show=dict-schemas'])
-def test_completed_empty_cut_warning_and_legacy_modes_stay_successful(root, query):
-    result = run(root, query, '--format', 'json')
+@pytest.mark.parametrize('flags', [
+    ['--where', 'name=absent'], ['--where', 'name=a*', '--limit', '1'], ['--where', 'typo_key=unused'],
+    ['--view', 'dict-heatmap'], ['--view', 'dict-schemas']])
+def test_completed_empty_cut_warning_and_legacy_modes_stay_successful(root, flags):
+    result = run(root, *flags, '--format', 'json')
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)['results'] is not None
 
@@ -96,7 +97,7 @@ def test_required_loss_from_owner_is_not_any_meta_error(root, monkeypatch):
         structures.skipped.append(('lost.py', 'PermissionError: unreadable'))
         return structures
     monkeypatch.setattr(AstAdapter, '_collect_structures', partial)
-    result = run(root, '', '--format', 'json')
+    result = run(root, '--format', 'json')
     assert result.returncode == 3
     assert json.loads(result.stdout)['results']
 
@@ -105,11 +106,12 @@ def test_decline_stays_nonerror(root, monkeypatch):
     def decline(self, **kwargs):
         raise NotApplicableError('not relevant')
     monkeypatch.setattr(AstAdapter, 'get_structure', decline)
-    result = run(root, '', '--format', 'json')
+    result = run(root, '--format', 'json')
     assert result.returncode == 0
     assert json.loads(result.stdout)['applicable'] is False
 
 
+@pytest.mark.until_cut
 def test_legacy_sibling_failure_keeps_legacy_exit(root):
     result = _run_reveal_direct(f'stats://{root / "absent"}', '--format', 'json')
     assert result.returncode == 1
@@ -117,7 +119,7 @@ def test_legacy_sibling_failure_keeps_legacy_exit(root):
 
 
 def test_requested_artifact_failure_still_outranks_complete_analysis(root):
-    result = run(root, '', '--also-json', str(root))
+    result = run(root, '--output', f'json={root}')
     assert result.returncode == 3
     assert 'alpha' in result.stdout
     assert 'Error' in result.stderr
@@ -162,7 +164,7 @@ def test_metadata_error_alone_is_not_required_loss(root, monkeypatch):
         result['meta']['errors'].append({'code': 'optional_detail', 'message': 'optional evidence unavailable'})
         return result
     monkeypatch.setattr(AstAdapter, 'get_structure', answer)
-    result = run(root, '', '--format', 'json')
+    result = run(root, '--format', 'json')
     assert result.returncode == 0
     assert json.loads(result.stdout)['meta']['errors']
 
@@ -174,7 +176,7 @@ def test_returned_required_failure_survives_field_projection(root, monkeypatch):
         result['error'] = 'required analysis failed'
         return result
     monkeypatch.setattr(AstAdapter, 'get_structure', failed)
-    result = run(root, '', '--format', 'json', '--fields', 'results')
+    result = run(root, '--format', 'json', '--fields', 'results')
     assert result.returncode == 3
     assert json.loads(result.stdout)['results']
 
@@ -197,7 +199,7 @@ def test_stat_permission_failure_is_analysis_not_absence(root, monkeypatch):
             raise PermissionError('SOURCE_STAT_DENIED')
         return original(self, *args, **kwargs)
     monkeypatch.setattr(Path, 'stat', denied)
-    result = run(root, '', '--format', 'json')
+    result = run(root, '--format', 'json')
     assert result.returncode == 3
     assert 'SOURCE_STAT_DENIED' in json.loads(result.stdout)['error']
 
@@ -214,13 +216,13 @@ def test_full_source_read_loss_differs_from_filtered_empty_and_partial(tmp_path,
             raise PermissionError('SOURCE_READ_DENIED')
         return original(file, *args, **kwargs)
     monkeypatch.setattr(builtins, 'open', denied)
-    failed = run(tmp_path, '', '--format', 'json')
+    failed = run(tmp_path, '--format', 'json')
     assert failed.returncode == 3
     result = json.loads(failed.stdout)
     assert result['total_files'] == 0
     assert AstAdapter.execution_facts(result).completeness is AnalysisCompleteness.FAILED
     (tmp_path / 'healthy.py').write_text('def present(): pass\n', encoding='utf-8')
-    partial = run(tmp_path, 'name=absent', '--format', 'json')
+    partial = run(tmp_path, '--where', 'name=absent', '--format', 'json')
     assert partial.returncode == 3
     result = json.loads(partial.stdout)
     assert result['total_files'] == 1 and result['results'] == []
@@ -231,14 +233,14 @@ def test_file_with_no_definitions_counts_as_scanned(tmp_path):
     """BACK-2894: a valid code file with no functions/classes still counts in total_files / Files scanned."""
     empty = tmp_path / 'constants.py'
     empty.write_text('# only a comment and constant\nVALUE = 42\n', encoding='utf-8')
-    res_json = run(tmp_path, '', '--format', 'json')
+    res_json = run(tmp_path, '--format', 'json')
     assert res_json.returncode == 0, res_json.stderr
     data = json.loads(res_json.stdout)
     assert data['total_files'] == 1 and data['total_results'] == 0
-    res_text = run(tmp_path, '')
+    res_text = run(tmp_path)
     assert res_text.returncode == 0 and 'Files scanned: 1' in res_text.stdout
     # Outline fast path (name=...) also counts the file as scanned.
-    res_outline = run(tmp_path, 'name=missing', '--format', 'json')
+    res_outline = run(tmp_path, '--where', 'name=missing', '--format', 'json')
     assert res_outline.returncode == 0
     assert json.loads(res_outline.stdout)['total_files'] == 1
 
@@ -252,7 +254,7 @@ def test_malformed_success_cannot_be_clean_empty(root, monkeypatch, malformed):
     from reveal.utils.results import ResultBuilder
     monkeypatch.setattr(AstAdapter, 'get_structure', lambda self, **kwargs:
                         ResultBuilder.create('ast_query', self.path, data=malformed))
-    result = run(root, '', '--format', 'json')
+    result = run(root, '--format', 'json')
     assert result.returncode == 3
     assert json.loads(result.stdout)['error']
 
@@ -262,10 +264,18 @@ def test_runtime_invalid_request_code_does_not_reclassify_analysis(root, monkeyp
     monkeypatch.setattr(AstAdapter, 'get_structure', lambda self, **kwargs:
                         ResultBuilder.create('ast_query', self.path, error='body failed',
                                              errors=[{'code': 'invalid_request', 'message': 'body failed'}]))
-    result = run(root, '', '--format', 'json')
+    result = run(root, '--format', 'json')
     assert result.returncode == 3
 
 
+def test_nul_resource_is_structured_usage(root):
+    result = run(f'{root}\x00invalid', '--format', 'json')
+    assert result.returncode == 2
+    assert json.loads(result.stdout)['error'] == 'Resource path must not contain NUL'
+    assert 'Traceback' not in result.stderr
+
+
+@pytest.mark.until_cut
 def test_nul_resource_is_structured_usage_from_library_transport(root):
     from contextlib import redirect_stderr, redirect_stdout
     from io import StringIO
@@ -283,13 +293,13 @@ def test_non_nul_preparation_valueerror_is_required_failure(root, monkeypatch):
     def failed(*args):
         raise ValueError('SCOPE_PREPARATION_FAILED')
     monkeypatch.setattr('reveal.utils.exclusions.dispatch_scope', failed)
-    result = run(root, '', '--format', 'json')
+    result = run(root, '--format', 'json')
     assert result.returncode == 3
     assert json.loads(result.stdout)['error'] == 'SCOPE_PREPARATION_FAILED'
 
 
 def test_missing_path_diagnostic_serializes_backslash_spelling():
-    result = _run_reveal_direct('ast://missing_back2338\\absent.py', '--format', 'json')
+    result = run('missing_back2338\\absent.py', '--format', 'json')
     assert result.returncode == 2
     answer = json.loads(result.stdout)
     assert answer['error'] == 'Path not found: missing_back2338/absent.py'
@@ -299,8 +309,8 @@ def test_missing_path_diagnostic_serializes_backslash_spelling():
 @pytest.mark.parametrize('failure', ['missing', 'validation'])
 def test_dict_preconstruction_failure_retains_operation_identity(root, mode, failure):
     path = root / 'absent' if failure == 'missing' else root
-    query = f'show={mode}' + ('&name~=[' if failure == 'validation' else '')
-    response = run(path, query, '--format', 'json')
+    bad = ['--where', 'name~=['] if failure == 'validation' else []
+    response = run(path, '--view', mode, *bad, '--format', 'json')
     assert response.returncode == 2
     answer = json.loads(response.stdout)
     assert answer['type'] == 'ast_' + mode.replace('-', '_')

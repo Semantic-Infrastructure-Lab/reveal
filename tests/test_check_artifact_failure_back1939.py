@@ -5,7 +5,7 @@ artifact that fails is "requested output failed", exit 3, with the primary answe
 failure disclosed once. check had two writers of its own (single file, directory) that warned
 and kept the scan's exit, so a CI gate read 0 for a run whose machine artifact was never
 written. The artifact owner is flag-agnostic (`write_requested_artifact`), so a later sink flag
-inherits the policy; these tests drive it through today's `--also-json` spelling.
+inherits the policy; these tests drive it through `--output json=PATH`.
 
 A directory path is the portable unwritable target (it cannot be opened as a file on any OS).
 """
@@ -53,7 +53,7 @@ TARGETS = [
 def test_unwritable_artifact_exits_three_and_keeps_the_answer(tree, label, target, own_exit, fmt):
     alone = _reveal(tree, 'check', target, '--format', fmt)
     assert alone.returncode == own_exit, alone.stderr
-    failed = _reveal(tree, 'check', target, '--format', fmt, '--also-json', 'sink')
+    failed = _reveal(tree, 'check', target, '--format', fmt, '--output', 'json=sink')
     assert failed.returncode == 3, (failed.returncode, failed.stderr)
     assert failed.stdout == alone.stdout                              # primary answer, in full
     assert failed.stdout.strip() or (own_exit == 0 and fmt == 'grep')  # (a clean grep report is empty)
@@ -65,13 +65,13 @@ def test_unwritable_artifact_exits_three_and_keeps_the_answer(tree, label, targe
 @pytest.mark.parametrize('label, target, own_exit', TARGETS, ids=[t[0] for t in TARGETS])
 def test_exit_zero_does_not_hide_the_artifact_failure(tree, label, target, own_exit):
     """Required output failure survives the legacy --exit-zero override (execution_exit_code)."""
-    result = _reveal(tree, 'check', target, '--exit-zero', '--also-json', 'sink')
+    result = _reveal(tree, 'check', target, '--exit-zero', '--output', 'json=sink')
     assert result.returncode == 3, result.stderr
     assert result.stderr.count(_FAILED) == 1
 
 
 def test_stdin_check_exits_three_on_an_unwritable_artifact(tree):
-    result = _reveal(tree, '--stdin', '--check', '--also-json', 'sink', stdin='ok/ok.py\n')
+    result = _reveal(tree, '--stdin', '--check', '--output', 'json=sink', stdin='ok/ok.py\n')
     assert result.returncode == 3, (result.returncode, result.stderr)
     assert result.stderr.count(_FAILED) == 1
 
@@ -92,7 +92,7 @@ def test_written_artifact_keeps_the_scan_exit_and_the_format_json_document(tree,
 @pytest.mark.parametrize('label, target, own_exit', TARGETS, ids=[t[0] for t in TARGETS])
 def test_json_primary_keeps_requested_artifact_failure(tree, label, target, own_exit):
     """A requested destination fails independently of the JSON primary (BACK-2447)."""
-    result = _reveal(tree, 'check', target, '--format', 'json', '--also-json', 'sink')
+    result = _reveal(tree, 'check', target, '--format', 'json', '--output', 'json=sink')
     assert result.returncode == 3, result.stderr
     assert result.stderr.count(_FAILED) == 1
     assert json.loads(result.stdout)['type'] == 'check'
@@ -103,7 +103,7 @@ def test_artifact_failure_cannot_lower_a_degraded_scan(tree):
     broken = tree / 'broken.py'
     broken.write_text('def (:\n    return\n', encoding='utf-8')
     try:
-        result = _reveal(tree, 'check', 'broken.py', '--also-json', 'sink')
+        result = _reveal(tree, 'check', 'broken.py', '--output', 'json=sink')
     finally:
         broken.unlink()
     assert result.returncode == 3

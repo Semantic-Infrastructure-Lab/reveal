@@ -109,25 +109,38 @@ def test_multiple_failed_directories_keep_shared_display_bound(tmp_path, monkeyp
     assert 'and 2 more' in loss['message']
 
 
-@pytest.mark.parametrize('extra', [(), ('--head','1'), ('--fields','summary'), ('--exclude','visible.py')])
-def test_cli_projection_retains_loss_json_artifact_and_legacy_zero_exit(tmp_path, monkeypatch, extra):
+def _assert_projection_retains_loss(tmp_path, monkeypatch, request, extra, exit_code):
     root = tmp_path / 'affected'
     child = make_tree(root)
     artifact = tmp_path / 'answer.json'
     deny(monkeypatch, {child})
     # Text plus sidecar exercises the artifact owner; global JSON intentionally has no sidecar.
-    text = _run_reveal_direct(f'classify://{root.as_posix()}', '--also-json', str(artifact), *extra)
-    assert text.returncode == 0
+    text = _run_reveal_direct(*request(root), '--output', f'json={artifact}', *extra)
+    assert text.returncode == exit_code
     assert (text.stdout + text.stderr).count('missing file population is unknown') == 1
     loss = warning(json.loads(artifact.read_text(encoding='utf-8')))
     assert loss['count'] == 1
-    machine = _run_reveal_direct(f'classify://{root.as_posix()}', '--format', 'json', *extra)
-    assert machine.returncode == 0
+    machine = _run_reveal_direct(*request(root), '--format', 'json', *extra)
+    assert machine.returncode == exit_code
     result = json.loads(machine.stdout)
     assert warning(result) == loss
     if extra == ('--exclude','visible.py'):
         assert result['summary']['total'] == 0
         assert result['summary']['excluded'] == 0
+
+
+@pytest.mark.parametrize('extra', [(), ('--fields','summary'), ('--exclude','visible.py')])
+def test_cli_projection_retains_loss_json_artifact_and_incomplete_exit(tmp_path, monkeypatch, extra):
+    # metrics is a declared noun: known loss is incomplete analysis, exit 3 (classify:// kept exit 0).
+    _assert_projection_retains_loss(
+        tmp_path, monkeypatch, lambda root: ('metrics', root.as_posix(), '--view', 'provenance'), extra, 3)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('extra', [(), ('--head','1'), ('--fields','summary'), ('--exclude','visible.py')])
+def test_cli_projection_retains_loss_json_artifact_and_legacy_zero_exit(tmp_path, monkeypatch, extra):
+    _assert_projection_retains_loss(
+        tmp_path, monkeypatch, lambda root: (f'classify://{root.as_posix()}',), extra, 0)
 
 
 def test_clean_and_intentionally_excluded_siblings_are_exactly_unchanged(tmp_path, monkeypatch):

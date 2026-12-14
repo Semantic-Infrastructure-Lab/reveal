@@ -76,15 +76,20 @@ def warning_types(document):
 
 # --- Q9: the standing caveats are one pointer line in text, full text in JSON ------------------------------------
 
-@pytest.mark.parametrize('argv', [
-    ('ast', 'pkg', '--where', 'complexity>1'),
-    ('ast://pkg?complexity>1',),
-])
-def test_complexity_caveat_is_the_pointer_in_text(tree, argv):
+def _assert_complexity_caveat_is_the_pointer(tree, argv):
     code, out, _ = text(tree, *argv)
     assert code == 0
     assert out.splitlines().count(POINTER) == 1, out
     assert MCCABE not in out, out
+
+
+def test_complexity_caveat_is_the_pointer_in_text(tree):
+    _assert_complexity_caveat_is_the_pointer(tree, ('ast', 'pkg', '--where', 'complexity>1'))
+
+
+@pytest.mark.until_cut
+def test_complexity_caveat_is_the_pointer_for_a_uri_query(tree):
+    _assert_complexity_caveat_is_the_pointer(tree, ('ast://pkg?complexity>1',))
 
 
 def test_complexity_caveat_full_text_stays_in_json(tree):
@@ -161,17 +166,22 @@ def _text_row_names(out, names):
     return found
 
 
-@pytest.mark.parametrize('argv', [
-    ('ast', 'pkg', '--sort=-name', '--kind', 'function'),
-    ('ast://pkg?sort=-name&kind=function',),
-])
-def test_sorted_text_prints_rows_in_the_answer_order(tree, argv):
+def _assert_sorted_text_follows_the_answer(tree, argv):
     document = answer(tree, *argv)
     order = [row['name'] for row in document['results']]
     assert order == ['test_one', 'helper', 'delta', 'beta', 'alpha']
     code, out, _ = text(tree, *argv)
     assert code == 0
     assert _text_row_names(out, order) == order, out
+
+
+def test_sorted_text_prints_rows_in_the_answer_order(tree):
+    _assert_sorted_text_follows_the_answer(tree, ('ast', 'pkg', '--sort=-name', '--kind', 'function'))
+
+
+@pytest.mark.until_cut
+def test_sorted_uri_query_text_prints_rows_in_the_answer_order(tree):
+    _assert_sorted_text_follows_the_answer(tree, ('ast://pkg?sort=-name&kind=function',))
 
 
 def test_sorted_text_names_the_file_on_each_row(tree):

@@ -10,6 +10,8 @@ import json
 
 import pytest
 
+from conftest import _run_reveal_direct
+
 from reveal import api
 from reveal.errors import RequestValidationError
 
@@ -28,13 +30,35 @@ def proj(tmp_path, monkeypatch):
     return tmp_path
 
 
-def _answer(uri, **keywords):
-    result = json.loads(json.dumps(api.query(uri, **keywords), default=str))
+def _stable(result):
     result.pop('execution', None)
     (result.get('meta') or {}).pop('timing', None)
     return result
 
 
+def _answer(uri, *target, **keywords):
+    return _stable(json.loads(json.dumps(api.query(uri, *target, **keywords), default=str)))
+
+
+@pytest.mark.parametrize('noun,target,keywords,flags', [
+    ('patches', 'tests', {'view': 'file'}, ['--view', 'file']),
+    ('pack', '.', {'budget': 100}, ['--budget', '100']),
+    ('patches', '.', {'view': 'pressure', 'test_paths': ['tests']}, ['--view', 'pressure', '--test-paths', 'tests']),
+])
+def test_a_noun_keyword_answers_as_its_flag(proj, noun, target, keywords, flags):
+    keyword = _answer(noun, target, **keywords)
+    cli = _run_reveal_direct(noun, target, *flags, '--format', 'json')
+    assert keyword == _stable(json.loads(cli.stdout)), cli.stderr
+    assert keyword != _answer(noun, target), 'the control must change this answer, or the comparison proves nothing'
+
+
+@pytest.mark.parametrize('noun', ['patches', 'pack'])
+def test_an_undeclared_noun_keyword_is_the_unsupported_control_error(proj, noun):
+    with pytest.raises((TypeError, ValueError), match="unsupported control 'bogus'"):
+        api.query(noun, '.', bogus=1)
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri,keywords,query', [
     ('deps://.', {'no_circular': True}, 'no_circular=true'),            # dropped in silence before
     ('patches://tests', {'group': 'file'}, 'group=file'),               # dropped in silence before
@@ -47,6 +71,7 @@ def test_a_typed_keyword_answers_as_its_uri_spelling(proj, uri, keywords, query)
     assert keyword != _answer(uri), 'the control must change this answer, or the comparison proves nothing'
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri,keywords,control', [
     ('patches://tests', {'min_patches': 2}, 'where'),  # the legacy word is where's term (BACK-2625)
 ])
@@ -55,11 +80,13 @@ def test_a_typed_keyword_meets_the_applicability_check(proj, uri, keywords, cont
         api.query(uri, **keywords)
 
 
+@pytest.mark.until_cut
 def test_a_second_view_is_a_conflict_not_an_unread_control(proj):
     with pytest.raises(ValueError, match='view: conflicting spellings'):
         api.query('patches://.', view='pressure', group='file')
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri', ['deps://.', 'patches://tests', 'pack://.', 'testability://.'])
 def test_an_undeclared_keyword_is_still_the_unsupported_control_error(proj, uri):
     with pytest.raises((TypeError, ValueError), match="unsupported control 'bogus'"):
