@@ -1,6 +1,6 @@
 """BACK-422 Tier 1 cross-language conformance matrix.
 
-Runs the same set of generic, language-agnostic reveal paths (calls://,
+Runs the same set of generic, language-agnostic reveal paths (calls,
 imports, --varflow, effects, name/signature extraction, and the
 check/hotspots bounded-scan guard) against a hand-written fixture in each
 supported language and asserts against tests/fixtures/conformance/expected.yaml.
