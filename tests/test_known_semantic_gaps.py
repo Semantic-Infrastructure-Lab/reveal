@@ -57,7 +57,7 @@ def test_cpp_macro_hidden_return_is_an_exit():
     `returns` entries now include line 20) — kept here as a standalone,
     easy-to-find regression pin for this specific idiom.
     """
-    out = _run(_FIXTURES / "cpp" / "sample.cpp", "process_order", "--exits",
+    out = _run(_FIXTURES / "cpp" / "sample.cpp", "process_order", "--view", "exits",
                "--format", "json")
     exit_lines = {f["line"] for f in json.loads(out)["findings"]}
     assert 20 in exit_lines, (
@@ -98,7 +98,7 @@ def test_rust_implicit_exits_are_found():
     `returns` entries now include lines 14 and 19) — kept here as a
     standalone, easy-to-find regression pin for these two idioms.
     """
-    out = _run(_FIXTURES / "rust" / "sample.rs", "process_order", "--exits",
+    out = _run(_FIXTURES / "rust" / "sample.rs", "process_order", "--view", "exits",
                "--format", "json")
     exit_lines = {f["line"] for f in json.loads(out)["findings"]}
     assert {14, 16, 19} <= exit_lines, (

@@ -27,13 +27,13 @@ def _tree(root, files):
 
 
 def _callees(root, name):
-    run = _run_reveal_direct(f'calls://{root.as_posix()}?callees={name}&depth=2', '--format', 'json')
+    run = _run_reveal_direct('calls', root.as_posix(), '--callees', name, '--depth', '2', '--format', 'json')
     assert run.returncode == 0, run.stderr
     return {e['call_expr']: e for level in json.loads(run.stdout)['levels'] for e in level['callees']}
 
 
 def _callers(root, name):
-    run = _run_reveal_direct(f'calls://{root.as_posix()}?callers={name}', '--format', 'json')
+    run = _run_reveal_direct('calls', root.as_posix(), '--callers', name, '--format', 'json')
     assert run.returncode == 0, run.stderr
     return sorted((c['caller'], c['call_expr']) for level in json.loads(run.stdout)['levels']
                   for c in level['callers'])
