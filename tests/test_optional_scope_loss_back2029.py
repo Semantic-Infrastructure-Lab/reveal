@@ -7,7 +7,7 @@ import pytest
 
 from conftest import _run_reveal_direct as run
 from reveal.adapters import architecture, overview
-from reveal.mcp_server import reveal_query
+from reveal.mcp_server import reveal_run
 from reveal.utils.exclusions import exclusion_scope
 from reveal.utils.results import AnalysisCompleteness
 
@@ -26,16 +26,16 @@ def project(root, *, empty=False):
     return child
 
 
-def query(kind):
-    return 'top=0'
-
-
-def owner(kind, root):
-    return OWNERS[kind][1](str(root), query(kind))
+def owner(kind, root, query='limit=1'):
+    return OWNERS[kind][1](str(root), query)
 
 
 def uri(kind, root):
-    return f'{kind}://{root}?{query(kind)}'
+    return f'{kind}://{root}?top=0'
+
+
+def overview_argv(root):
+    return ['overview', str(root), '--limit', '1']
 
 
 def fault(monkeypatch, kind, paths, *, unknown=False, combined=False, exception=False):
@@ -88,14 +88,11 @@ def partial_census(kind, result):
     assert OWNERS[kind][1].execution_facts(result).completeness is AnalysisCompleteness.INCOMPLETE
 
 
-@pytest.mark.parametrize('kind', OWNERS)
-@pytest.mark.parametrize('empty', [False, True])
-@pytest.mark.parametrize('lost', ['root', 'child'])
-def test_actual_required_scope_loss_retains_counts_even_empty_and_top_zero(tmp_path, monkeypatch, kind, empty, lost):
+def _assert_scope_loss_retains_counts(tmp_path, monkeypatch, kind, empty, lost, query):
     root = tmp_path / 'affected'; child = project(root, empty=empty)
-    clean = owner(kind, root).get_structure()
+    clean = owner(kind, root, query).get_structure()
     state = fault(monkeypatch, kind, {root if lost == 'root' else child})
-    result = owner(kind, root).get_structure()
+    result = owner(kind, root, query).get_structure()
     assert state['events'] and all(stage == 'scope' for stage, _ in state['events'])
     assert state['calls'] == 1
     assert result['map'] == clean['map']
@@ -104,6 +101,21 @@ def test_actual_required_scope_loss_retains_counts_even_empty_and_top_zero(tmp_p
     warning, = directory_warnings(result)
     assert warning['count'] == 1 and 'PermissionError' in warning['message']
     assert 'missing file population is unknown' in warning['message']
+
+
+@pytest.mark.parametrize('kind', OWNERS)
+@pytest.mark.parametrize('empty', [False, True])
+@pytest.mark.parametrize('lost', ['root', 'child'])
+def test_actual_required_scope_loss_retains_counts_even_empty_and_capped(tmp_path, monkeypatch, kind, empty, lost):
+    _assert_scope_loss_retains_counts(tmp_path, monkeypatch, kind, empty, lost, 'limit=1')
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('kind', OWNERS)
+@pytest.mark.parametrize('empty', [False, True])
+@pytest.mark.parametrize('lost', ['root', 'child'])
+def test_actual_required_scope_loss_retains_counts_even_empty_and_top_zero(tmp_path, monkeypatch, kind, empty, lost):
+    _assert_scope_loss_retains_counts(tmp_path, monkeypatch, kind, empty, lost, 'top=0')
 
 
 @pytest.mark.parametrize('kind', OWNERS)
@@ -131,9 +143,7 @@ def test_unknown_events_survive_without_invented_named_population(tmp_path, monk
     assert warning['count'] == 0 and warning['unknown_directory_events'] == 7
 
 
-@pytest.mark.parametrize('kind', OWNERS)
-@pytest.mark.parametrize('view', ['text', 'projection', 'artifact'])
-def test_public_views_retain_required_census_loss_and_attributed_disclosure(tmp_path, monkeypatch, kind, view):
+def _assert_public_view_retains_loss(tmp_path, monkeypatch, kind, view, argv_of, sink):
     root = tmp_path / 'affected'; project(root)
     state = fault(monkeypatch, kind, {root})
     artifact = tmp_path / 'answer.json'
@@ -143,8 +153,8 @@ def test_public_views_retain_required_census_loss_and_attributed_disclosure(tmp_
     else:
         flags += ['--format', 'text']
         if view == 'artifact':
-            flags += ['--also-json', str(artifact)]
-    response = run(uri(kind, root), *flags)
+            flags += sink(artifact)
+    response = run(*argv_of(root), *flags)
     assert state['events']
     assert response.returncode == 3
     if view in {'projection', 'artifact'}:
@@ -156,26 +166,68 @@ def test_public_views_retain_required_census_loss_and_attributed_disclosure(tmp_
         assert 'missing file population is unknown' in response.stdout + response.stderr
 
 
+VIEWS = ['text', 'projection', 'artifact']
+
+
+@pytest.mark.parametrize('view', VIEWS)
+def test_public_views_retain_required_census_loss_and_attributed_disclosure(tmp_path, monkeypatch, view):
+    _assert_public_view_retains_loss(tmp_path, monkeypatch, 'overview', view, overview_argv,
+                                     lambda path: ['--output', f'json={path}'])
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('kind', OWNERS)
-def test_reused_owner_and_decorated_host_repair_without_manual_clears(tmp_path, monkeypatch, kind):
+@pytest.mark.parametrize('view', VIEWS)
+def test_retiring_uri_views_retain_required_census_loss(tmp_path, monkeypatch, kind, view):
+    _assert_public_view_retains_loss(tmp_path, monkeypatch, kind, view, lambda root: [uri(kind, root)],
+                                     lambda path: ['--also-json', str(path)])
+
+
+def _assert_owner_and_host_repair(tmp_path, monkeypatch, kind, query, ask_host):
+    """*ask_host(root)* is the decorated MCP tool's JSON answer for the same map."""
     root = tmp_path / 'affected'; project(root)
     sibling = tmp_path / 'sibling'; project(sibling)
-    adapter = owner(kind, root)
+    adapter = owner(kind, root, query)
     baseline = adapter.get_structure()
-    sibling_clean = owner(kind, sibling).get_structure()
+    sibling_clean = owner(kind, sibling, query).get_structure()
     state = fault(monkeypatch, kind, {root})
     result = adapter.get_structure()
     assert state['events']
     partial_census(kind, result)
-    wire = reveal_query(uri(kind, root), provenance=True)
+    wire = ask_host(root)
     assert isinstance(wire, str)
     partial_census(kind, json.loads(wire))
-    assert owner(kind, sibling).get_structure() == sibling_clean
+    assert owner(kind, sibling, query).get_structure() == sibling_clean
     state['enabled'] = False
     assert adapter.get_structure() == baseline
-    repaired = json.loads(reveal_query(uri(kind, root), provenance=True))
+    repaired = json.loads(ask_host(root))
     assert repaired['scope'] == baseline['scope']
     assert not directory_warnings(repaired)
+
+
+def test_reused_owner_and_decorated_host_repair_without_manual_clears(tmp_path, monkeypatch):
+    _assert_owner_and_host_repair(
+        tmp_path, monkeypatch, 'overview', 'limit=1',
+        lambda root: reveal_run([*overview_argv(root), '--format', 'json', '--provenance']))
+
+
+def test_reused_architecture_owner_repairs_without_manual_clears(tmp_path, monkeypatch):
+    root = tmp_path / 'affected'; project(root)
+    adapter = owner('architecture', root)
+    baseline = adapter.get_structure()
+    state = fault(monkeypatch, 'architecture', {root})
+    partial_census('architecture', adapter.get_structure())
+    assert state['events']
+    state['enabled'] = False
+    assert adapter.get_structure() == baseline
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('kind', OWNERS)
+def test_reused_owner_and_retiring_uri_tool_repair_without_manual_clears(tmp_path, monkeypatch, kind):
+    from reveal.mcp_server import reveal_query
+    _assert_owner_and_host_repair(tmp_path, monkeypatch, kind, 'top=0',
+                                  lambda root: reveal_query(uri(kind, root), provenance=True))
 
 
 @pytest.mark.parametrize('kind', OWNERS)
