@@ -10,6 +10,14 @@ from reveal.errors import RequestValidationError
 from test_claude_source_evidence_back2617 import transcript
 
 
+def test_session_predicate_matches_the_name_substring_in_any_case(transcript):
+    canonical = query('claude://sessions', where='session~=HOME-USER-PROJ')
+    assert canonical['session_count'] == 2
+    assert canonical['scope']['where'] == ['session~=HOME-USER-PROJ']
+    assert query('claude://sessions', where='session~=my-session')['session_count'] == 0
+
+
+@pytest.mark.until_cut
 def test_session_predicate_retains_legacy_name_filter_population(transcript):
     canonical = query('claude://sessions', where='session~=HOME-USER-PROJ')
     original = query('claude://sessions', filter='HOME-USER-PROJ')
@@ -19,6 +27,15 @@ def test_session_predicate_retains_legacy_name_filter_population(transcript):
     assert query('claude://sessions', where='session~=my-session')['session_count'] == 0
 
 
+def test_repeated_predicates_intersect(transcript):
+    assert query('claude://sessions', where=['session~=home', 'session~=proj'])['session_count'] == 2
+    result = _run_reveal_in(transcript.parent, 'claude://sessions', '--where', 'session~=home',
+                            '--where', 'session~=proj', '--format', 'json')
+    assert result.returncode == 0
+    assert json.loads(result.stdout)['session_count'] == 2
+
+
+@pytest.mark.until_cut
 def test_repeated_predicates_and_legacy_filter_intersect(transcript):
     answer = query('claude://sessions', where=['session~=home', 'session~=proj'], filter='HOME-')
     assert answer['session_count'] == 2
@@ -28,14 +45,21 @@ def test_repeated_predicates_and_legacy_filter_intersect(transcript):
     assert json.loads(result.stdout)['session_count'] == 2
 
 
-@pytest.mark.parametrize('resource,where', [('settings', 'session~=my'), ('search/auth', 'session~=my'),
-                                         ('sessions?match=auth', 'session~=my'),
-                                         ('sessions', 'title~=auth'), ('sessions', 'session>my')])
-def test_where_rejects_unsupported_scope_or_predicate(transcript, resource, where):
+@pytest.mark.parametrize('resource,controls', [
+    ('settings', {'where': 'session~=my'}), ('search/auth', {'where': 'session~=my'}),
+    ('sessions', {'match': 'auth', 'where': 'session~=my'}),
+    ('sessions', {'where': 'title~=auth'}), ('sessions', {'where': 'session>my'})])
+def test_where_rejects_unsupported_scope_or_predicate(transcript, resource, controls):
     with pytest.raises(RequestValidationError):
-        query('claude://' + resource, where=where)
+        query('claude://' + resource, **controls)
 
 
+def test_empty_predicates_narrow_nothing(transcript):
+    assert query('claude://sessions', where=[])['session_count'] == 3
+    assert query('claude://sessions', where=None)['session_count'] == 3
+
+
+@pytest.mark.until_cut
 def test_empty_predicates_and_none_override_are_distinct_from_invalid_original(transcript):
     assert query('claude://sessions', where=[])['session_count'] == 3
     assert query('claude://sessions?where=session~=absent', where=None)['session_count'] == 3
@@ -49,18 +73,33 @@ def test_presentation_cannot_erase_requested_predicate_scope(transcript, monkeyp
         result['scope'].pop(field)
         return result
     monkeypatch.setattr(ClaudeAdapter, 'post_process', post_process)
-    result = _run_reveal_in(transcript.parent, 'claude://sessions?where=session~=my', '--format', 'json')
+    result = _run_reveal_in(transcript.parent, 'claude://sessions', '--where', 'session~=my', '--format', 'json')
     assert result.returncode == 3
     assert any(e['code'] == 'invalid_adapter_answer' for e in json.loads(result.stdout)['meta']['errors'])
 
 
-def test_where_values_remain_literal_across_api_and_uri(transcript):
-    from urllib.parse import quote
+def _literal_predicate(transcript):
     name = 'a&errors=%26+雪'
     directory = transcript.parent.parent / ('project-sessions-' + name)
     directory.mkdir()
     (directory / 'record.jsonl').write_bytes(transcript.read_bytes())
-    expression = 'session~=' + name
+    return 'session~=' + name
+
+
+def test_where_values_remain_literal_across_api_and_flag(transcript):
+    expression = _literal_predicate(transcript)
+    api = query('claude://sessions', where=expression)
+    assert api['session_count'] == 1
+    result = _run_reveal_in(transcript.parent, 'claude://sessions', '--where', expression, '--format', 'json')
+    assert result.returncode == 0
+    answer = json.loads(result.stdout)
+    assert answer['session_count'] == 1 and answer['scope']['where'] == [expression]
+
+
+@pytest.mark.until_cut
+def test_where_values_remain_literal_across_api_and_uri(transcript):
+    from urllib.parse import quote
+    expression = _literal_predicate(transcript)
     api = query('claude://sessions', where=expression)
     assert api['session_count'] == 1
     result = _run_reveal_in(transcript.parent, 'claude://sessions?where=' + quote(expression, safe=''), '--format', 'json')
@@ -77,7 +116,7 @@ def test_where_cannot_hide_catalog_acquisition_loss(transcript, monkeypatch):
             raise PermissionError('injected catalog entry denial')
         return original(path, *args, **kwargs)
     monkeypatch.setattr(Path, 'stat', stat)
-    result = _run_reveal_in(transcript.parent, 'claude://sessions?where=session~=totally-absent', '--format', 'json')
+    result = _run_reveal_in(transcript.parent, 'claude://sessions', '--where', 'session~=totally-absent', '--format', 'json')
     assert result.returncode == 3
     answer = json.loads(result.stdout)
     assert answer['session_count'] == 0 and answer['meta']['session_catalog']['failed_entries'] == 1

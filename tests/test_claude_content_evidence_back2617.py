@@ -7,25 +7,36 @@ from conftest import _run_reveal_in
 from reveal.api import query
 from test_claude_source_evidence_back2617 import transcript
 
+FILES = 'claude://files//home/user/proj/auth.py'
 
-@pytest.mark.parametrize('uri', ['claude://sessions?search=auth',
-                                'claude://files//home/user/proj/auth.py'])
-def test_malformed_prefix_preserves_matches_with_content_loss(transcript, uri):
+
+def _search(term):
+    """(argv, API call) of a content search of the session listing."""
+    return (('claude://sessions', '--match', term), lambda: query('claude://sessions', match=term))
+
+
+def _resource(uri):
+    return ((uri,), lambda: query(uri))
+
+
+@pytest.mark.parametrize('request_', [_search('auth'), _resource(FILES)], ids=['match', 'files'])
+def test_malformed_prefix_preserves_matches_with_content_loss(transcript, request_):
+    argv, ask = request_
     transcript.write_bytes(b'broken\n' + transcript.read_bytes())
-    answer = query(uri)
+    answer = ask()
     assert answer['match_count'] > 0
     proof = answer['meta']['session_content']
     assert proof['candidate_sessions'] == proof['scanned_sessions'] == 3
     assert proof['degraded_sessions'] == 1
     assert any(s['failed_records'] == 1 for s in proof['sources'])
-    result = _run_reveal_in(transcript.parent, uri, '--format', 'json')
+    result = _run_reveal_in(transcript.parent, *argv, '--format', 'json')
     assert result.returncode == 3
 
 
 def test_search_does_not_claim_to_scan_after_decisive_match(transcript):
     with transcript.open('a', encoding='utf-8') as handle:
         handle.write('broken\n')
-    result = _run_reveal_in(transcript.parent, 'claude://sessions?search=auth', '--format', 'json',
+    result = _run_reveal_in(transcript.parent, 'claude://sessions', '--match', 'auth', '--format', 'json',
                             '--detail', 'full')  # every receipt, not only degraded ones (BACK-2927)
     assert result.returncode == 0
     proof = json.loads(result.stdout)['meta']['session_content']
@@ -34,23 +45,24 @@ def test_search_does_not_claim_to_scan_after_decisive_match(transcript):
     assert source['candidate_records'] < 9 and source['failed_records'] == 0
 
 
-@pytest.mark.parametrize('uri', ['claude://sessions?search=unfindable',
-                                'claude://files//unfindable.py'])
-def test_failed_content_cannot_look_like_healthy_absence(transcript, uri):
+UNFINDABLE = [_search('unfindable')[0], ('claude://files//unfindable.py',)]
+
+
+@pytest.mark.parametrize('argv', UNFINDABLE, ids=['match', 'files'])
+def test_failed_content_cannot_look_like_healthy_absence(transcript, argv):
     """A failed record that could hold the term (its bytes do) leaves absence unproven."""
     transcript.write_text('broken unfindable.py\n', encoding='utf-8')
-    result = _run_reveal_in(transcript.parent, uri, '--format', 'json')
+    result = _run_reveal_in(transcript.parent, *argv, '--format', 'json')
     assert result.returncode == 3
     assert json.loads(result.stdout)['meta']['session_content']['degraded_sessions'] == 1
 
 
-@pytest.mark.parametrize('uri', ['claude://sessions?search=unfindable',
-                                'claude://files//unfindable.py'])
-def test_damage_in_a_file_whose_bytes_lack_the_term_is_not_required(transcript, uri):
+@pytest.mark.parametrize('argv', UNFINDABLE, ids=['match', 'files'])
+def test_damage_in_a_file_whose_bytes_lack_the_term_is_not_required(transcript, argv):
     """BACK-2918: no record of a file whose bytes lack the term can match, so the byte scan decides it
     (source-absent) without reading the damaged record, as a decisive match does (matched-prefix)."""
     transcript.write_text('broken\n', encoding='utf-8')
-    result = _run_reveal_in(transcript.parent, uri, '--format', 'json', '--detail', 'full')  # BACK-2927
+    result = _run_reveal_in(transcript.parent, *argv, '--format', 'json', '--detail', 'full')  # BACK-2927
     assert result.returncode == 0
     proof = json.loads(result.stdout)['meta']['session_content']
     source = next(s for s in proof['sources'] if s['source'] == transcript.as_posix())
@@ -59,16 +71,16 @@ def test_damage_in_a_file_whose_bytes_lack_the_term_is_not_required(transcript, 
 
 def test_replaced_decode_in_search_prefix_is_disclosed(transcript):
     transcript.write_bytes(b'{"type":"user","message":{"content":"auth \xff"}}\n')
-    result = _run_reveal_in(transcript.parent, 'claude://sessions?search=auth', '--format', 'json')
+    result = _run_reveal_in(transcript.parent, *_search('auth')[0], '--format', 'json')
     assert result.returncode == 3
     proof = json.loads(result.stdout)['meta']['session_content']
     assert any(s['recovered_records'] == 1 for s in proof['sources'])
 
 
-@pytest.mark.parametrize('uri,field', [('claude://sessions?search=auth', 'matches'),
-                                     ('claude://files//home/user/proj/auth.py', 'sessions')])
+@pytest.mark.parametrize('argv,field', [(_search('auth')[0], 'matches'), ((FILES,), 'sessions')],
+                         ids=['match', 'files'])
 @pytest.mark.parametrize('erase', ['proof', 'rows'])
-def test_content_presentation_cannot_erase_acquisition(transcript, monkeypatch, uri, field, erase):
+def test_content_presentation_cannot_erase_acquisition(transcript, monkeypatch, argv, field, erase):
     from reveal.adapters.claude.adapter import ClaudeAdapter
     def post_process(self, result, args):
         if erase == 'proof':
@@ -77,14 +89,13 @@ def test_content_presentation_cannot_erase_acquisition(transcript, monkeypatch, 
             result[field] = []
         return result
     monkeypatch.setattr(ClaudeAdapter, 'post_process', post_process)
-    result = _run_reveal_in(transcript.parent, uri, '--format', 'json')
+    result = _run_reveal_in(transcript.parent, *argv, '--format', 'json')
     assert result.returncode == 3
     assert any(e['code'] == 'invalid_adapter_answer' for e in json.loads(result.stdout)['meta']['errors'])
 
 
 def test_search_cut_keeps_source_and_match_counts(transcript):
-    uri = 'claude://sessions?search=auth'
-    result = _run_reveal_in(transcript.parent, uri, '--head', '1', '--format', 'json')
+    result = _run_reveal_in(transcript.parent, *_search('auth')[0], '--limit', '1', '--format', 'json')
     assert result.returncode == 0
     answer = json.loads(result.stdout)
     assert len(answer['matches']) == 1 and answer['match_count'] > 1
@@ -108,9 +119,8 @@ def test_legacy_empty_search_is_refused_before_any_content_read(transcript):
     assert 'session_content' not in json.loads(result.stdout).get('meta', {})
 
 
-@pytest.mark.parametrize('uri', ['claude://sessions?search=auth',
-                                'claude://files//home/user/proj/auth.py'])
-def test_content_read_failure_is_measured_without_hiding_healthy_sessions(transcript, monkeypatch, uri):
+@pytest.mark.parametrize('argv', [_search('auth')[0], (FILES,)], ids=['match', 'files'])
+def test_content_read_failure_is_measured_without_hiding_healthy_sessions(transcript, monkeypatch, argv):
     import builtins
     original = builtins.open
     def denied(path, *args, **kwargs):
@@ -118,7 +128,7 @@ def test_content_read_failure_is_measured_without_hiding_healthy_sessions(transc
             raise PermissionError('injected content read failure')
         return original(path, *args, **kwargs)
     monkeypatch.setattr(builtins, 'open', denied)
-    result = _run_reveal_in(transcript.parent, uri, '--format', 'json')
+    result = _run_reveal_in(transcript.parent, *argv, '--format', 'json')
     assert result.returncode == 3
     answer = json.loads(result.stdout)
     assert answer['match_count'] > 0
