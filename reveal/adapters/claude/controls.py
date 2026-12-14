@@ -48,7 +48,9 @@ def _validate_view_selectors(params, view):
 
 _FULL_TYPES = frozenset(('claude_messages', 'claude_message', 'claude_message_range',
                          'claude_exchanges', 'claude_workflow', 'claude_tool_calls',
-                         'claude_assistant_messages'))
+                         'claude_assistant_messages',
+                         # full lists every session's read receipt, not only the degraded ones (BACK-2927)
+                         'claude_cross_session_search', 'claude_file_sessions'))
 _RAW_TYPES = frozenset(('claude_messages', 'claude_user_prompts', 'claude_user_messages',
                         'claude_assistant_messages'))
 _SUMMARY_TYPES = frozenset(('claude_session_overview', 'claude_analytics'))

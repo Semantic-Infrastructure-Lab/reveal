@@ -96,7 +96,10 @@ def operation_type(resource, params):
     noun, _, name = resource.partition('/')
     if resource in ('', '.') or noun == 'sessions':
         values = dict(peek_query_items(params))
-        return 'claude_cross_session_search' if values.get('search') else 'claude_session_list'
+        # A term selects the search, spelled `search` or, before controls.apply_match moves it there, `match`:
+        # the detail level is judged before that move (BACK-2927).
+        term = values.get('search') or values.get('match')
+        return 'claude_cross_session_search' if term else 'claude_session_list'
     if noun in ('plans', 'agents'):
         return 'claude_' + (noun[:-1] if name.strip() else noun)
     kind = {'memory': 'claude_memory', 'hooks': 'claude_hooks', 'files': 'claude_file_sessions',

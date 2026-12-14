@@ -186,7 +186,7 @@ def test_search_receipts_keep_a_complete_valid_proof(tmp_path):
     result = handlers.search_sessions(tmp_path, {'search': 'needle'})
     proof = result['meta']['session_content']
     assert result['match_count'] == 1 and claude_content._content_proof_error(proof) is None
-    assert [s['decision'] for s in proof['sources']].count(SOURCE_ABSENT) == 9
+    assert proof['decisions'][SOURCE_ABSENT] == 9  # counted, not listed: none is degraded (BACK-2927)
     assert proof['degraded_sessions'] == 0 and not result['meta']['warnings']
     facts = claude_content.content_execution_facts(result)
     assert facts.completeness == AnalysisCompleteness.COMPLETE
@@ -222,8 +222,7 @@ def test_file_tracking_scan_answers_equal_reading_every_session(tmp_path, monkey
     monkeypatch.setattr(handlers, 'scan_transcripts', lambda *a, **k: None)  # noqa: V036 parent-side: decides which files are read; no worker reads the patch
     read_all = handlers.track_file_sessions(tmp_path, 'files/src/needle.py', {})
     assert scanned['sessions'] == read_all['sessions'] and scanned['match_count'] == 2
-    decisions = [s['decision'] for s in scanned['meta']['session_content']['sources']]
-    assert decisions.count(SOURCE_ABSENT) == 8
+    assert scanned['meta']['session_content']['decisions'][SOURCE_ABSENT] == 8  # counted, not listed (BACK-2927)
 
 
 def test_a_dead_scan_worker_is_disclosed_not_a_silent_miss(tmp_path, monkeypatch):

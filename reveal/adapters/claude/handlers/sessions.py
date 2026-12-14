@@ -317,6 +317,11 @@ def list_sessions(conversation_base: Path, query_params: Dict[str, Any]) -> Dict
     return attach_catalog_evidence(base, catalog)
 
 
+def _every_source(query_params: Dict[str, Any]) -> bool:
+    """`--detail full` lists every session's read receipt, not only the degraded ones (BACK-2927)."""
+    return bool(query_params.get('full'))
+
+
 def search_sessions(conversation_base: Path, query_params: Dict[str, Any]) -> Dict[str, Any]:
     """Cross-session content search using ``?search=term``.
 
@@ -343,7 +348,7 @@ def search_sessions(conversation_base: Path, query_params: Dict[str, Any]) -> Di
     snippet_window = int(query_params.get('snippet') or 120)
     skipped: List[Tuple[Path, BaseException]] = []
     lost: List[Path] = []
-    scans = ContentScans(len(all_sessions) if term else 0)
+    scans = ContentScans(len(all_sessions) if term else 0, every_source=_every_source(query_params))
     matches = search_sessions_for_term(all_sessions, term, whole_word=whole_word, window_chars=snippet_window,
                                        lost_out=lost, errors_out=skipped, reads_out=scans.reads)
 
@@ -419,7 +424,7 @@ def track_file_sessions(conversation_base: Path, resource: str, query_params: Di
     results = []
     skipped: List[Tuple[Path, BaseException]] = []
     lost: List[Path] = []
-    scans = ContentScans(len(all_sessions))
+    scans = ContentScans(len(all_sessions), every_source=_every_source(query_params))
     # The match is a substring of one decoded path string (case-sensitive), so the byte scan's rules hold.
     scan = scan_transcripts([Path(s['path']) for s in all_sessions], [file_path])
     for session in all_sessions:

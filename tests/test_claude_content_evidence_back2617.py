@@ -25,7 +25,8 @@ def test_malformed_prefix_preserves_matches_with_content_loss(transcript, uri):
 def test_search_does_not_claim_to_scan_after_decisive_match(transcript):
     with transcript.open('a', encoding='utf-8') as handle:
         handle.write('broken\n')
-    result = _run_reveal_in(transcript.parent, 'claude://sessions?search=auth', '--format', 'json')
+    result = _run_reveal_in(transcript.parent, 'claude://sessions?search=auth', '--format', 'json',
+                            '--detail', 'full')  # every receipt, not only degraded ones (BACK-2927)
     assert result.returncode == 0
     proof = json.loads(result.stdout)['meta']['session_content']
     source = next(s for s in proof['sources'] if s['source'] == transcript.as_posix())
@@ -49,7 +50,7 @@ def test_damage_in_a_file_whose_bytes_lack_the_term_is_not_required(transcript, 
     """BACK-2918: no record of a file whose bytes lack the term can match, so the byte scan decides it
     (source-absent) without reading the damaged record, as a decisive match does (matched-prefix)."""
     transcript.write_text('broken\n', encoding='utf-8')
-    result = _run_reveal_in(transcript.parent, uri, '--format', 'json')
+    result = _run_reveal_in(transcript.parent, uri, '--format', 'json', '--detail', 'full')  # BACK-2927
     assert result.returncode == 0
     proof = json.loads(result.stdout)['meta']['session_content']
     source = next(s for s in proof['sources'] if s['source'] == transcript.as_posix())
