@@ -13,6 +13,8 @@ import pytest
 from conftest import _run_reveal_direct
 from reveal.cli import invocation
 
+pytestmark = pytest.mark.expects_refusal  # every test here is about the refusal
+
 REFUSALS = ('is deprecated; use', 'was removed; use')
 ROWS = dict(invocation.RETIREMENTS)
 

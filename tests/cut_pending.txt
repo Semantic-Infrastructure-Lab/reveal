@@ -4,6 +4,7 @@ tests/test_agent_workflow.py
 tests/test_all_lifts_the_selected_cap_back2656.py
 tests/test_analyzers_broad_except_back1059.py
 tests/test_answer_lifetime_back2674.py
+tests/test_answer_retired_spelling_back2627.py
 tests/test_api.py
 tests/test_api_analyze_search_note_back2325.py
 tests/test_api_declared_legacy_element_back2813.py
@@ -15,6 +16,7 @@ tests/test_api_noun_form_back2717.py
 tests/test_api_noun_unread_control_back2720.py
 tests/test_api_noun_unused_input_back2742.py
 tests/test_api_removed_control_back2752.py
+tests/test_api_removed_spellings_back2803.py
 tests/test_api_resource_codec_back2385.py
 tests/test_api_retired_error_stage_back2803.py
 tests/test_api_typed_keywords_back2656.py
@@ -50,6 +52,7 @@ tests/test_ast_uri_preparation_back2382.py
 tests/test_ast_vocabulary_back2613.py
 tests/test_back_1182_no_snippets.py
 tests/test_back_1504_silent_noops.py
+tests/test_bare_path_exit_codes_back2492.py
 tests/test_bare_path_flag_matrix.py
 tests/test_batch_entry_exit_back2660.py
 tests/test_binder_equal_repeat_back2727.py
@@ -272,6 +275,7 @@ tests/test_git_same_second_order_back1426.py
 tests/test_git_stdout_paths_back1731.py
 tests/test_git_vocabulary_back2616.py
 tests/test_git_windows_decode_back2635.py
+tests/test_gitignore_emptied_walk_back2848.py
 tests/test_go_file_effects_back2259.py
 tests/test_go_generic_receiver_back1682.py
 tests/test_go_package_model_back2557.py
@@ -285,6 +289,7 @@ tests/test_help_also_json_back2094.py
 tests/test_help_discovery_topics_back1055.py
 tests/test_help_first_screen_commands.py
 tests/test_help_front_door_back2587.py
+tests/test_help_has_no_internal_text_back1894.py
 tests/test_help_match_back2773.py
 tests/test_help_one_spelling_back2755.py
 tests/test_help_registry.py
@@ -295,6 +300,7 @@ tests/test_i002_discovery_loss_back2016.py
 tests/test_i002_language_gate_back2156.py
 tests/test_i002_python_parse_loss_back2497.py
 tests/test_i007_discovery_consumer_back2039.py
+tests/test_ignore_emptied_walk_back2851.py
 tests/test_import_classification_back2550.py
 tests/test_import_edge_scope_back2076.py
 tests/test_import_failure_scope_back2441.py
@@ -361,6 +367,7 @@ tests/test_jvm_nested_member_imports_back2512.py
 tests/test_known_semantic_gaps.py
 tests/test_language_info_fallback_back1650.py
 tests/test_layer_allow_semantics_back2267.py
+tests/test_layer_config_failures_back2681.py
 tests/test_layer_config_unknown_keys_back2258.py
 tests/test_lazy_flag_spelling_back2852.py
 tests/test_lazy_import_edges_back2077.py
@@ -498,6 +505,7 @@ tests/test_recall_gate.py
 tests/test_registry_extension_caches_back2120.py
 tests/test_rejected_request_text_back2538.py
 tests/test_removed_help_topic_back2771.py
+tests/test_removed_subcommand_back2771.py
 tests/test_renderer_probe_context_back2381.py
 tests/test_rendering_help.py
 tests/test_rendering_pack.py
@@ -511,6 +519,8 @@ tests/test_result_outcome.py
 tests/test_result_truncation.py
 tests/test_retired_call_spellings_back2066.py
 tests/test_retired_error_document_back2627.py
+tests/test_retired_scheme_label_back2802.py
+tests/test_retired_spelling_in_adapter_call_back2773.py
 tests/test_retirements_back2066.py
 tests/test_returns_gates_back1896.py
 tests/test_reveal_adapter.py
@@ -596,6 +606,7 @@ tests/test_unknown_scheme_exit_back2532.py
 tests/test_unknown_sort_field_back1644.py
 tests/test_unreadable_source_exit_back2527.py
 tests/test_unused_failure_metadata_back2441.py
+tests/test_update_notice_stderr_back2738.py
 tests/test_uri_all_flag.py
 tests/test_uri_exclude.py
 tests/test_uri_missing_path.py
