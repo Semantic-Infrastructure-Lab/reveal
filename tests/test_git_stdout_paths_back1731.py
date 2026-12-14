@@ -81,7 +81,7 @@ def test_pack_since_marks_the_odd_file_changed(tmp_path, sep):
     _git(repo, 'add', '--all')
     _git(repo, 'commit', '-q', '-m', 'odd')
 
-    result = _run_reveal_direct('pack', str(repo), '--since', 'HEAD~1', '--format', 'json')
+    result = _run_reveal_direct('pack', str(repo), '--against', 'HEAD~1', '--format', 'json')
     data = json.loads(result.stdout)
     flags = {Path(f['path']).name: f['changed'] for f in data['files']}
     assert flags == {odd.name: True, 'base.py': False}
@@ -107,7 +107,7 @@ def test_content_search_finds_a_pattern_after_a_splitlines_boundary(tmp_path, se
     _git(repo, 'add', 'code.py')
     _git(repo, 'commit', '-q', '-m', 'adds needle')
 
-    result = _run_reveal_direct(f'git://{repo.as_posix()}?type=history&content~=needle', '--format', 'json')
+    result = _run_reveal_direct('git', repo.as_posix(), '--view', 'history', '--where', 'content~=needle', '--format', 'json')
     data = json.loads(result.stdout)
     assert [c['message'] for c in data['history']] == ['adds needle']
 
@@ -119,5 +119,5 @@ def test_content_search_negative_control(tmp_path):
     _git(repo, 'add', 'code.py')
     _git(repo, 'commit', '-q', '-m', 'adds needle')
 
-    result = _run_reveal_direct(f'git://{repo.as_posix()}?type=history&content~=needle', '--format', 'json')
+    result = _run_reveal_direct('git', repo.as_posix(), '--view', 'history', '--where', 'content~=needle', '--format', 'json')
     assert [c['message'] for c in json.loads(result.stdout)['history']] == ['adds needle']

@@ -38,8 +38,8 @@ def repo(tmp_path_factory):
 EXPECTED = [f"c{i}" for i in range(N, 0, -1)]
 
 
-def messages(repo, uri):
-    proc = subprocess.run([sys.executable, '-m', 'reveal.main', uri, '--format', 'json'],
+def messages(repo, target):
+    proc = subprocess.run([sys.executable, '-m', 'reveal.main', 'git', target, '--view', 'history', '--format', 'json'],
                           cwd=repo, capture_output=True, text=True, encoding='utf-8')
     assert proc.returncode == 0, proc.stderr
     data = json.loads(proc.stdout)
@@ -47,10 +47,9 @@ def messages(repo, uri):
     return [c['message'].strip() for c in commits]
 
 
-@pytest.mark.parametrize('uri', ['git://.?type=history', 'git://sub/f.txt?type=history',
-                                 'git://sub?type=history'])
-def test_history_lists_same_second_commits_newest_first(repo, uri):
-    assert messages(repo, uri)[:N] == EXPECTED
+@pytest.mark.parametrize('target', ['.', 'sub/f.txt', 'sub'])
+def test_history_lists_same_second_commits_newest_first(repo, target):
+    assert messages(repo, target)[:N] == EXPECTED
 
 
 def test_matches_git_log(repo):
