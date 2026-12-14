@@ -41,17 +41,20 @@ def source(tmp_path):
 
 @pytest.mark.parametrize('output_format', ['text', 'json'])
 def test_cli_echoes_numeric_predicate_without_changing_matches(source, output_format):
-    result = run(f'ast://{source}?type=function&complexity>0', '--format', output_format)
+    result = run('ast', str(source), '--kind', 'function', '--where', 'complexity>0', '--format', output_format)
     assert result.returncode == 0, result.stderr
-    assert 'complexity>0' in result.stdout
     assert 'complexity>False' not in result.stdout
-    if output_format == 'json':
+    if output_format == 'text':
+        assert 'complexity>0' in result.stdout
+    else:
         answer = json.loads(result.stdout)
+        value = answer['query']['complexity']['value']
+        assert answer['query']['complexity']['op'] == '>' and value == 0 and not isinstance(value, bool)
         assert {row['name'] for row in answer['results']} == {'authenticate', 'typed'}
 
 
 def test_combined_predicate_zero_does_not_claim_existing_name_is_absent(source):
-    result = run(f'ast://{source}?name~=authenticate&type=function&complexity>10')
+    result = run('ast', str(source), '--where', 'name~=authenticate', '--kind', 'function', '--where', 'complexity>10')
     assert result.returncode == 0, result.stderr
     assert 'No matches found.' in result.stdout
     assert 'not a named code element' not in result.stdout
@@ -59,7 +62,7 @@ def test_combined_predicate_zero_does_not_claim_existing_name_is_absent(source):
 
 
 def test_sole_name_query_keeps_variable_hint(source):
-    result = run(f'ast://{source}?name=VALUE')
+    result = run('ast', str(source), '--where', 'name=VALUE')
     assert result.returncode == 0, result.stderr
     assert 'not a named code element' in result.stdout
     assert '--reveal-type VALUE' in result.stdout  # the subcommand, not ?reveal_type= (BACK-2613)

@@ -31,8 +31,8 @@ PRES = (
 )
 
 
-def _text(tmp_path, query):
-    result = _run_reveal_direct('calls://' + str(tmp_path) + '?' + query)
+def _text(tmp_path, flag, name):
+    result = _run_reveal_direct('calls', str(tmp_path), flag, name)
     assert result.returncode == 0, result.stderr
     return result.stdout
 
@@ -47,7 +47,7 @@ def _pres(tmp_path):
 
 def test_callers_text_names_the_call_line_and_the_jsx_line(tmp_path):
     _pres(tmp_path)
-    text = _text(tmp_path, 'target=Btn')
+    text = _text(tmp_path, '--callers', 'Btn')
     assert _row(text, 'App').endswith('(calls and JSX reference to Btn) [call line 3, JSX line 4]')
     assert _row(text, '<module>').endswith('(calls and JSX reference to Btn) [call line 13, JSX line 12]')
 
@@ -61,7 +61,7 @@ def test_callers_json_carries_the_call_line_of_a_function_that_also_renders(tmp_
 
 def test_a_single_jsx_line_is_singular(tmp_path):
     _pres(tmp_path)
-    text = _text(tmp_path, 'target=Btn')
+    text = _text(tmp_path, '--callers', 'Btn')
     assert _row(text, 'One').endswith('(JSX reference to Btn) [JSX line 6]')
     assert _row(text, 'Two').endswith('(JSX reference to Btn) [JSX line 9]')
 
@@ -73,7 +73,7 @@ def test_plain_call_locations_keep_their_format(tmp_path):
         'def once(): return helper()\n'       # 2
         'helper()\n'                          # 3
         'helper()\n', encoding='utf-8')       # 4
-    text = _text(tmp_path, 'target=helper')
+    text = _text(tmp_path, '--callers', 'helper')
     assert _row(text, 'once').endswith('(calls helper)')
     assert _row(text, '<module>').endswith('(calls helper) [lines 3, 4]')
 
@@ -87,7 +87,7 @@ def test_callees_text_labels_reference_only_and_mixed_callees(tmp_path):
         '  Both(); plain();\n'
         '  return <div><Both/><Only/></div>;\n'
         '}\n', encoding='utf-8')
-    text = _text(tmp_path, 'callees=App')
+    text = _text(tmp_path, '--callees', 'App')
     # Each row names its sites (BACK-2781): call lines, JSX lines, or both.
     assert '→ Only (JSX reference) [JSX line 6]' in text
     assert '→ Both (includes JSX reference) [call line 5, JSX line 6]' in text
@@ -142,7 +142,7 @@ EFFECT_CHILD = (
 def _transitive(tmp_path, element, *extra):
     path = tmp_path / 'd.tsx'
     path.write_text(EFFECT_CHILD, encoding='utf-8')
-    return _run_reveal_direct(str(path), element, '--sideeffects', '--transitive', *extra)
+    return _run_reveal_direct(str(path), element, '--view', 'effects', '--transitive', *extra)
 
 
 def test_transitive_labels_a_render_hop(tmp_path):

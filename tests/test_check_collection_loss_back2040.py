@@ -111,7 +111,7 @@ def test_human_grep_and_sidecar_disclose_even_before_no_survivor_branch(
     root = project
     collection_fault['denied'] = {root if all_lost else root / 'included'}
     artifact = tmp_path / 'answer.json'
-    response = check(root, '--format', fmt, '--also-json', str(artifact))
+    response = check(root, '--format', fmt, '--output', f'json={artifact}')
     assert len(collection_fault['events']) == 1
     assert response.returncode == 3, (response.stdout, response.stderr)
     assert artifact.exists()

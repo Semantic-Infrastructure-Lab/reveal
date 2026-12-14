@@ -553,12 +553,14 @@ def _trace_with_malformed(tmp_path, monkeypatch, field, value):
     return result.returncode, [e['message'] for e in answer['meta']['errors']], [f['name'] for f in answer.get('frames', [])]
 
 
+@pytest.mark.until_cut
 def test_trace_reports_a_malformed_call_line_table_as_call_evidence(tmp_path, monkeypatch):
     code, errors, frames = _trace_with_malformed(tmp_path, monkeypatch, 'function_call_lines', ['not', 'a', 'table'])
     assert code == 3 and frames == ['Two', 'Btn'], (code, errors, frames)
     assert any('Trace function_call_lines contains malformed call evidence' in e for e in errors), errors
 
 
+@pytest.mark.until_cut
 def test_trace_reports_a_malformed_module_site_as_call_evidence(tmp_path, monkeypatch):
     """Sibling: the rule trace already applies to the other call fields."""
     code, errors, frames = _trace_with_malformed(tmp_path, monkeypatch, 'module_call_sites', ['bad'])
