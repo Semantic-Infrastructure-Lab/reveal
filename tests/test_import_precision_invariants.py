@@ -158,7 +158,7 @@ def test_middle_damage_retains_known_claims_and_discloses_at_result_boundary(tmp
     assert result['metadata']['files_failed_count'] == 1
     assert result['metadata']['extraction_diagnostics'][path.name]['parse']['status'] == 'partial'
     for fmt in ('json', 'text'):
-        output = _run_reveal_direct(f'imports://{path}', '--format', fmt)
+        output = _run_reveal_direct('imports', str(path), '--format', fmt)
         if fmt == 'json':
             answer = json.loads(output.stdout)
             assert answer['metadata']['files_failed_count'] == 1

@@ -39,7 +39,7 @@ PY_FILES = {
 
 
 def _classifications(cwd: Path, target: str):
-    result = _run_reveal_in(cwd, f'imports://{target}', '--format', 'json')
+    result = _run_reveal_in(cwd, 'imports', target, '--format', 'json')
     assert result.returncode == 0, result.stderr
     return {(s['file'], s['module']): s['classification']
             for stmts in json.loads(result.stdout)['files'].values() for s in stmts}

@@ -7,7 +7,7 @@ tree holds an ERROR node (``has_parse_errors``). ``def f(:`` recovers as a well-
 ``(MISSING ")")`` and no ERROR node, and so do ``const x = (1;`` in JavaScript/TypeScript/TSX,
 ``$x = (1;`` in PHP and ``local x = (1`` in Lua. ``check`` already counts each such file as
 "did not parse cleanly" (``_has_errors``), but the import graph took it as complete: I002 on the
-clean file beside it exited 0 with no disclosure, and ``imports://?circular`` listed no failed file.
+clean file beside it exited 0 with no disclosure, and ``imports --circular`` listed no failed file.
 BACK-1826 makes a project-wide rule's unparsed index file exit 3 for every sibling.
 """
 
@@ -66,7 +66,7 @@ def _dir_check(root):
 
 
 def _circular(root):
-    run = _run_reveal_direct(f'imports://{root}?circular', '--format', 'json')
+    run = _run_reveal_direct('imports', str(root), '--circular', '--format', 'json')
     return run.returncode, json.loads(run.stdout)['metadata']
 
 

@@ -13,7 +13,7 @@ def test_summary_names_scanned_files_and_files_with_imports(tmp_path, monkeypatc
     (pkg / 'a.py').write_text('X = 1\n', encoding='utf-8')  # scanned, no import
     (pkg / 'b.py').write_text('import os\n', encoding='utf-8')
     (pkg / 'c.py').write_text('from pkg import a\n', encoding='utf-8')
-    result = _run_reveal_direct('imports://pkg', '--no-gitignore')
+    result = _run_reveal_direct('imports', 'pkg', '--respect-gitignore', 'off')
     assert result.returncode == 0, result.stderr
     assert 'Files:         3 scanned, 2 with imports' in result.stdout, result.stdout
     assert 'Total Files:' not in result.stdout
