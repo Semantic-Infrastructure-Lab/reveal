@@ -50,6 +50,16 @@ def _uri(noun, extra):
     return uri + ('&' if '?' in uri else '?') + extra
 
 
+def _typed(noun, *flags):
+    return _cli(*CASES[noun][1], *flags)
+
+
+def _api(noun, **kwargs):
+    from reveal import api
+    name, path, *flags = CASES[noun][1]
+    return api.query(name, path, **{key[2:]: value for key, value in zip(flags[::2], flags[1::2])}, **kwargs)
+
+
 def _rows(result, noun):
     rows = result.get(CASES[noun][2])
     assert isinstance(rows, list), result
@@ -62,17 +72,40 @@ def _cli(*argv):
     return json.loads(answer.stdout)
 
 
+# noun -> the resource URI that stays a URI after the cut (ast:// and markdown:// retire whole)
+RESOURCE_URIS = {'git': 'git://proj/repo', 'json': 'json://proj/rows.json'}
+
+
 @pytest.mark.parametrize('noun', sorted(CASES))
-def test_limit_zero_is_every_row_on_both_forms(tree, noun):
+def test_limit_zero_is_every_row(tree, noun):
+    assert _rows(_typed(noun, '--limit', '0'), noun) == TOTALS[noun]
+
+
+@pytest.mark.parametrize('noun', sorted(RESOURCE_URIS))
+def test_limit_zero_flag_is_every_row_on_the_resource_uri(tree, noun):
+    _name, _path, *flags = CASES[noun][1]
+    assert _rows(_cli(RESOURCE_URIS[noun], *flags, '--limit', '0'), noun) == TOTALS[noun]
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('noun', sorted(CASES))
+def test_limit_zero_is_every_row_on_the_uri_forms(tree, noun):
     uri_zero = _rows(_cli(_uri(noun, 'limit=0')), noun)
     flag_zero = _rows(_cli(CASES[noun][0], '--limit', '0'), noun)
-    typed_zero = _rows(_cli(*CASES[noun][1], '--limit', '0'), noun)
-    assert uri_zero == flag_zero == typed_zero == TOTALS[noun]
+    assert uri_zero == flag_zero == TOTALS[noun]
 
 
 @pytest.mark.parametrize('noun', sorted(CASES))
 def test_the_cap_binds_on_the_fixture(tree, noun):
     """Control: without limit=0 the default cap (or limit=1) cuts this fixture."""
+    if noun in DEFAULT_CAPPED:
+        assert _rows(_typed(noun), noun) == DEFAULT_CAPPED[noun]
+    assert _rows(_typed(noun, '--limit', '1'), noun) == 1
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('noun', sorted(CASES))
+def test_the_cap_binds_on_the_uri(tree, noun):
     if noun in DEFAULT_CAPPED:
         assert _rows(_cli(CASES[noun][0]), noun) == DEFAULT_CAPPED[noun]
     assert _rows(_cli(_uri(noun, 'limit=1')), noun) == 1
@@ -80,11 +113,23 @@ def test_the_cap_binds_on_the_fixture(tree, noun):
 
 @pytest.mark.parametrize('noun', sorted(CASES))
 def test_offset_pages_the_uncapped_answer(tree, noun):
+    assert _rows(_typed(noun, '--limit', '0', '--offset', '2'), noun) == TOTALS[noun] - 2
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('noun', sorted(CASES))
+def test_offset_pages_the_uncapped_uri_answer(tree, noun):
     assert _rows(_cli(_uri(noun, 'limit=0&offset=2')), noun) == TOTALS[noun] - 2
 
 
 @pytest.mark.parametrize('noun', sorted(CASES))
 def test_api_query_limit_zero_is_every_row(tree, noun):
+    assert _rows(_api(noun, limit=0), noun) == TOTALS[noun]
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('noun', sorted(CASES))
+def test_api_query_uri_limit_zero_is_every_row(tree, noun):
     from reveal import api
     assert _rows(api.query(_uri(noun, 'limit=0')), noun) == TOTALS[noun]
     assert _rows(api.query(CASES[noun][0], limit=0), noun) == TOTALS[noun]
@@ -92,6 +137,6 @@ def test_api_query_limit_zero_is_every_row(tree, noun):
 
 def test_max_items_zero_stays_an_empty_output_budget(tree):
     """--max-items is a separate output budget whose zero is an empty page (Caps row); limit=0 does not change it."""
-    answer = run('ast://proj', '--max-items', '0', '--format', 'json')
+    answer = run('ast', 'proj', '--max-items', '0', '--format', 'json')
     assert answer.returncode == 0, answer.stderr
     assert json.loads(answer.stdout)['results'] == []

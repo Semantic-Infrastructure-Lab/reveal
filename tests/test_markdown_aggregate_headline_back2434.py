@@ -14,8 +14,12 @@ def _docs(tmp_path):
     return tmp_path
 
 
+def _aggregate(root):
+    return _run_reveal_direct('markdown', root.as_posix(), '--view', 'aggregate', '--field', 'type')
+
+
 def test_headline_separates_matched_from_has_field(tmp_path):
-    response = _run_reveal_direct(f'markdown://{_docs(tmp_path).as_posix()}/?aggregate=type')
+    response = _aggregate(_docs(tmp_path))
     assert response.returncode == 0
     assert "Files: 3 of 3 matched; 1 has 'type', 2 do not" in response.stdout
     assert 'Missing field:' not in response.stdout
@@ -23,6 +27,6 @@ def test_headline_separates_matched_from_has_field(tmp_path):
 
 def test_headline_with_every_file_having_the_field(tmp_path):
     (tmp_path / 'a.md').write_text('---\ntype: guide\n---\n# A\n', encoding='utf-8')
-    response = _run_reveal_direct(f'markdown://{tmp_path.as_posix()}/?aggregate=type')
+    response = _aggregate(tmp_path)
     assert "Files: 1 of 1 matched; 1 has 'type'" in response.stdout
     assert 'do not' not in response.stdout

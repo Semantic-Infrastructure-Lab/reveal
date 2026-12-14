@@ -2,7 +2,7 @@
 
 ``get_code_extensions`` and ``get_markdown_extensions`` were ``lru_cache``d with no key, so the
 first call froze the answer. Plugin discovery is lazy (the first ``get_analyzer`` call runs it),
-and ``ast://`` asks for the code extensions before it analyses any file, so an analyzer a
+and ``reveal ast`` asks for the code extensions before it analyses any file, so an analyzer a
 plugin registered afterwards was missing from the set: ``reveal ast://.`` skipped a plugin's
 files, in a fresh process too.
 """
@@ -134,7 +134,7 @@ def test_ast_directory_query_reaches_a_plugin_file(registry_restored, tmp_path, 
     get_code_extensions()  # a warm cache, as in a process that has already answered once
     monkeypatch.chdir(project)
     _reset_plugin_discovery()
-    files = {row['file'] for row in api.query('ast://.')['results']}
+    files = {row['file'] for row in api.query('ast', '.')['results']}
     assert 'a.food' in files
 
 
@@ -144,4 +144,4 @@ def test_ast_directory_query_still_reaches_a_builtin_file(registry_restored, tmp
     monkeypatch.chdir(tmp_path)
     get_code_extensions()
     _reset_plugin_discovery()
-    assert {row['file'] for row in api.query('ast://.')['results']} == {'b.py'}
+    assert {row['file'] for row in api.query('ast', '.')['results']} == {'b.py'}

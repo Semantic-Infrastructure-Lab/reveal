@@ -42,6 +42,9 @@ def test_no_match_prints_no_rows(tree):
     assert result.returncode == 0 and result.stdout == ''
 
 
+# --format typed is the one format of the path read that --grep does not render, and it retires: no current spelling reaches
+# this refusal.
+@pytest.mark.until_cut
 @pytest.mark.parametrize('target', ['a.py', '.'])
 def test_unrendered_format_exits_2_naming_the_supported_ones(tree, target):
     result = _run_reveal_direct(str(tree / target), '--grep', 'alpha', '--format', 'typed')

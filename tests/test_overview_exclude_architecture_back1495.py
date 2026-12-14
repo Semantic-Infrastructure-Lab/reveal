@@ -1,4 +1,4 @@
-"""Overview map and census share explicit exclusions in both spellings."""
+"""Overview map and census share explicit exclusions."""
 import json
 
 import pytest
@@ -14,17 +14,24 @@ def tree(tmp_path):
     return tmp_path
 
 
-@pytest.mark.parametrize('form', ['subcommand', 'uri_flag', 'uri_query'])
-def test_excluded_file_leaves_census_and_component_population(tree, form):
-    args = {'subcommand': ['overview', str(tree), '--exclude', 'c.py'],
-            'uri_flag': [f'overview://{tree}', '--exclude', 'c.py'],
-            'uri_query': [f'overview://{tree}?exclude=c.py']}[form]
+def _assert_excluded_file_left_out(*args):
     result = run(*args, '--format', 'json')
     assert result.returncode == 0, result.stderr
     body = json.loads(result.stdout)
     assert body['scope']['total_code_files'] == 3
     assert sum(row['files'] for row in body['map']['components']['rows']) == 3
     assert body['map']['metadata']['scanned_files'] == 3
+
+
+def test_excluded_file_leaves_census_and_component_population(tree):
+    _assert_excluded_file_left_out('overview', str(tree), '--exclude', 'c.py')
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('form', ['uri_flag', 'uri_query'])
+def test_excluded_file_leaves_the_uri_answer_too(tree, form):
+    _assert_excluded_file_left_out(*{'uri_flag': [f'overview://{tree}', '--exclude', 'c.py'],
+                                     'uri_query': [f'overview://{tree}?exclude=c.py']}[form])
 
 
 @pytest.mark.parametrize('pattern', ['a,b.py', '*.min.js'])

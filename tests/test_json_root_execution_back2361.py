@@ -69,8 +69,9 @@ def test_bare_root_is_directory_misuse_not_source_failure(tmp_path, monkeypatch)
 
 def test_actual_required_open_loss_repairs_and_keeps_sibling_and_api(files, monkeypatch):
     source = files / 'good.json'
-    sibling_uri = uri(files / 'object.json') + '?keys'
-    sibling = run(sibling_uri, '--format', 'json')
+    sibling_request = (uri(files / 'object.json'), '--view', 'keys', '--format', 'json')
+    sibling = run(*sibling_request)
+    assert sibling.returncode == 0 and json.loads(sibling.stdout)['type'] == 'json_keys'
     clean = api.query(uri(source))
     original = builtins.open
     reached = []
@@ -90,7 +91,7 @@ def test_actual_required_open_loss_repairs_and_keeps_sibling_and_api(files, monk
         assert 'JSON_ROOT_REQUIRED_READ_DENIED' in answer['error']
         with pytest.raises(PermissionError, match='JSON_ROOT_REQUIRED_READ_DENIED'):
             api.query(uri(source))
-        other = run(sibling_uri, '--format', 'json')
+        other = run(*sibling_request)
         assert (other.returncode, other.stdout, other.stderr) == (sibling.returncode, sibling.stdout, sibling.stderr)
     assert api.query(uri(source)) == clean
     source.write_text('[{"name":"fresh","score":3}]\n', encoding='utf-8')
@@ -113,13 +114,31 @@ def test_api_exceptions_and_canonical_errors(files):
 
 
 @pytest.mark.parametrize('suffix,code,result_type', [
-    ('?limit=-1', 2, 'json_value'), ('?limit=1', 0, 'json_value'),
-    ('?keys', 0, 'json_keys'), ('/absent', 2, 'json_value'),
+    ('?limit=-1', 2, 'json_value'), ('/absent', 2, 'json_value'),
     ('/items[0:1]', 0, 'json_value'), ('?', 0, 'json_value'),
 ])
 def test_ordinary_and_inspection_queries_qualify(files, suffix, code, result_type):
     result = run(uri(files / 'object.json') + suffix, '--format', 'json')
     assert result.returncode == code
+    assert json.loads(result.stdout)['type'] == result_type
+    facts = resolve_uri(uri(files / 'object.json') + suffix, _default_args(format='json')).execution_facts
+    assert facts is not None
+
+
+@pytest.mark.parametrize('flags,result_type', [
+    (('--limit', '1'), 'json_value'), (('--view', 'keys'), 'json_keys'),
+])
+def test_ordinary_and_inspection_flags_qualify(files, flags, result_type):
+    result = run(uri(files / 'object.json'), *flags, '--format', 'json')
+    assert result.returncode == 0
+    assert json.loads(result.stdout)['type'] == result_type
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('suffix,result_type', [('?limit=1', 'json_value'), ('?keys', 'json_keys')])
+def test_ordinary_and_inspection_query_strings_qualify(files, suffix, result_type):
+    result = run(uri(files / 'object.json') + suffix, '--format', 'json')
+    assert result.returncode == 0
     assert json.loads(result.stdout)['type'] == result_type
     facts = resolve_uri(uri(files / 'object.json') + suffix, _default_args(format='json')).execution_facts
     assert facts is not None
@@ -133,7 +152,7 @@ def test_queries_keep_source_before_control_validation(files):
 
 
 def test_missing_legacy_resource_has_only_the_accepted_diagnostic_delta(files):
-    result = run(uri(files / 'missing.json') + '?keys', '--format', 'json')
+    result = run(uri(files / 'missing.json'), '--view', 'keys', '--format', 'json')
     answer = json.loads(result.stdout)
     assert result.returncode == 2 and answer['type'] == 'json_keys'  # selected view identity survives a missing path
     assert answer['error'] == 'Path not found: ' + (files / 'missing.json').as_posix()
