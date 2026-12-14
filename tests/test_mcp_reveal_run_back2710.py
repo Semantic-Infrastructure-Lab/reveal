@@ -17,8 +17,13 @@ pytest.importorskip('mcp')
 from conftest import _run_reveal_direct, without_mcp_tool_note  # noqa: E402
 from test_declared_parity_back2053 import NOUNS, argv_for, project  # noqa: E402,F401  (project is a fixture)
 from reveal import mcp_server  # noqa: E402
+from reveal.cli.invocation import RETIREMENTS  # noqa: E402
 from reveal.cli.routing.declared import declared_adapter_class  # noqa: E402
 from reveal.mcp_server import _ToolFailure, reveal_query, reveal_run  # noqa: E402
+
+
+RETIRING_NOUNS = [noun for noun in NOUNS if f'subcommand:{noun}' in RETIREMENTS]
+CURRENT_NOUNS = [noun for noun in NOUNS if noun not in RETIRING_NOUNS]
 
 
 def _cli_argv(noun, spelling):
@@ -53,8 +58,18 @@ def test_reveal_run_is_one_registered_tool_taking_a_list_of_strings():
     assert tools['reveal_run'].annotations.read_only_hint is True
 
 
-@pytest.mark.parametrize('noun', NOUNS)
+@pytest.mark.parametrize('noun', CURRENT_NOUNS)
 def test_json_answer_is_the_clis_json_exactly_on_every_declared_noun(project, noun):  # noqa: F811
+    _assert_json_is_the_clis(noun)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('noun', RETIRING_NOUNS)
+def test_json_answer_is_the_clis_json_exactly_on_a_retiring_noun(project, noun):  # noqa: F811
+    _assert_json_is_the_clis(noun)
+
+
+def _assert_json_is_the_clis(noun):
     argv = [*_cli_argv(noun, 'cli'), '--format', 'json']
     cli = _run_reveal_direct(*argv)
     assert cli.returncode == 0, cli.stderr
@@ -65,6 +80,7 @@ def test_json_answer_is_the_clis_json_exactly_on_every_declared_noun(project, no
     assert json.loads(result) == expected
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('noun', NOUNS)
 def test_a_uri_through_reveal_run_answers_as_reveal_query_does(project, noun):  # noqa: F811
     uri = argv_for(noun, 'uri')[0]
@@ -117,13 +133,22 @@ def test_findings_are_a_result_not_an_error(app):
 
 @pytest.mark.parametrize('argv,cause', [
     (['calls', '.', '--callers', 'main', '--output', 'json=out.json'], '--output FORMAT=PATH'),
-    (['app.py', '--also-json', 'out.json'], '--output FORMAT=PATH'),
     (['app.py', '--copy'], '--copy'),
     (['--stdin'], "--stdin reads this server's own input"),
     (['dev', 'new-rule', 'C999', 'my_rule'], 'reveal dev'),
     (['offline'], 'reveal offline'),
 ])
 def test_writing_requests_are_refused_before_anything_runs(app, argv, cause):
+    _assert_refused_without_writing(app, argv, cause)
+
+
+@pytest.mark.until_cut
+def test_also_json_is_refused_by_reveal_runs_admission(app):
+    """At the cut the retirement table refuses --also-json first, naming --output json=PATH."""
+    _assert_refused_without_writing(app, ['app.py', '--also-json', 'out.json'], '--output FORMAT=PATH')
+
+
+def _assert_refused_without_writing(app, argv, cause):
     """Refused by reveal_run's own admission (its message names the tool), not by a parser error, and nothing
     in the working directory changes."""
     before = sorted(p.name for p in app.iterdir())
