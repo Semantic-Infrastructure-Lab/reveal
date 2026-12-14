@@ -48,7 +48,7 @@ class TestGrepMarkdown(unittest.TestCase):
         self.assertIn('Configuration', r.stdout)
 
     def test_term_in_table_not_found_by_search_gets_grep_hint(self):
-        r = run_reveal(self.f.name, '--search', 'bar')
+        r = run_reveal(self.f.name, '--name', 'bar')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('--grep', r.stdout)
 
@@ -200,7 +200,7 @@ class TestGrepDirectoryBinaryDetection(unittest.TestCase):
 
 
 class TestGrepSearchHintHyphen(unittest.TestCase):
-    """BACK-308: --search on terms with hyphens that exist in file should show --grep hint."""
+    """BACK-308: --name on terms with hyphens that exist in file should show --grep hint."""
 
     def setUp(self):
         self.f = tempfile.NamedTemporaryFile(mode='w', suffix='.md', delete=False)
@@ -211,7 +211,7 @@ class TestGrepSearchHintHyphen(unittest.TestCase):
         os.unlink(self.f.name)
 
     def test_hyphen_term_gets_grep_hint(self):
-        r = run_reveal(self.f.name, '--search', 'BACK-308')
+        r = run_reveal(self.f.name, '--name', 'BACK-308')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('--grep', r.stdout)
         self.assertIn('BACK-308', r.stdout)

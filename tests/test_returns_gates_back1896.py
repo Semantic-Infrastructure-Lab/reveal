@@ -38,7 +38,7 @@ def test_branch_polarity_json_and_repeated_calls(language):
     assert collect_gate_chains(root, 1, 999, text) == cold
     fresh_tree, fresh_root, fresh_text = _collect(language, source)
     assert collect_gate_chains(fresh_root, 1, 999, fresh_text) == cold
-    result = _run_reveal_direct(path, '--returns', '--format', 'json')
+    result = _run_reveal_direct(path, '--view', 'exits', '--format', 'json')
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)['findings'] == cold
 
@@ -87,7 +87,7 @@ def test_sibling_exits_and_positive_branch_controls(language):
     findings = collect_gate_chains(root, 1, 999, text)
     assert findings[0]['gates'] == expected['gates'][0]
     assert findings[-1]['gates'] == []
-    result = _run_reveal_direct(path, '--exits', '--format', 'json')
+    result = _run_reveal_direct(path, '--view', 'exits', '--format', 'json')
     assert result.returncode == 0, result.stderr
     answer = json.loads(result.stdout)['findings']
     assert answer == findings
@@ -99,7 +99,7 @@ def test_sibling_exits_and_positive_branch_controls(language):
 def test_shared_elif_taxonomy_outline_and_condition_reads(language, variable):
     expected = EXPECTED[language]
     path = FIXTURES / expected['file']
-    outline = _run_reveal_direct(path, '--ifmap', '--format', 'json')
+    outline = _run_reveal_direct(path, '--view', 'flow', '--kind', 'if', '--format', 'json')
     assert outline.returncode == 0, outline.stderr
     assert [(f['keyword'], f['line_start']) for f in json.loads(outline.stdout)['findings']] == [
         ('IF', expected['gates'][0][0]['line']),

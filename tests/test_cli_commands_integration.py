@@ -32,16 +32,16 @@ class TestCLICommandsIntegration(unittest.TestCase):
         return result
 
     def test_rules_command_works(self):
-        """Test `reveal --rules` command doesn't crash.
+        """Test `reveal help://rules` (was --rules) doesn't crash.
 
         This is the specific bug we fixed: TypeError when file_patterns=None.
         """
-        result = self.run_reveal_command("--rules")
+        result = self.run_reveal_command("help://rules")
 
         # Should exit successfully
         self.assertEqual(
             result.returncode, 0,
-            f"reveal --rules failed:\nstdout: {result.stdout}\nstderr: {result.stderr}"
+            f"reveal help://rules failed:\nstdout: {result.stdout}\nstderr: {result.stderr}"
         )
 
         # Should show rule codes
@@ -54,59 +54,61 @@ class TestCLICommandsIntegration(unittest.TestCase):
         self.assertNotIn('can only join an iterable', result.stderr)
 
     def test_rules_command_shows_categories(self):
-        """Test `reveal --rules` shows organized categories."""
-        result = self.run_reveal_command("--rules")
+        """Test `reveal help://rules` shows organized categories."""
+        result = self.run_reveal_command("help://rules")
 
         self.assertEqual(result.returncode, 0)
 
         # Should show category headers
-        self.assertIn('B Rules', result.stdout)  # Bugs
-        self.assertIn('I Rules', result.stdout)  # Imports
-        self.assertIn('C Rules', result.stdout)  # Complexity
+        self.assertIn('## B (', result.stdout)  # Bugs
+        self.assertIn('## I (', result.stdout)  # Imports
+        self.assertIn('## C (', result.stdout)  # Complexity
 
     def test_explain_rule_command_works(self):
-        """Test `reveal --explain` command works."""
-        result = self.run_reveal_command("--explain", "B001")
+        """Test `reveal help://rules/CODE` works."""
+        result = self.run_reveal_command("help://rules/B001")
 
         self.assertEqual(
             result.returncode, 0,
-            f"reveal --explain B001 failed:\nstdout: {result.stdout}\nstderr: {result.stderr}"
+            f"reveal help://rules/B001 failed:\nstdout: {result.stdout}\nstderr: {result.stderr}"
         )
 
         # Should explain the rule
         self.assertIn('B001', result.stdout)
 
     def test_explain_nonexistent_rule_fails_gracefully(self):
-        """Test `reveal --explain` with invalid code."""
-        result = self.run_reveal_command("--explain", "X999")
+        """Test `reveal help://rules/CODE` with invalid code."""
+        result = self.run_reveal_command("help://rules/X999")
 
-        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.returncode, 2)  # an invalid request (D6)
         # Error message goes to stderr
         self.assertIn('not found', result.stderr.lower())
 
     def test_languages_command_works(self):
-        """Test `reveal --languages` command works."""
-        result = self.run_reveal_command("--languages")
+        """Test `reveal help://languages` works."""
+        result = self.run_reveal_command("help://languages")
 
         self.assertEqual(
             result.returncode, 0,
-            f"reveal --languages failed:\nstdout: {result.stdout}\nstderr: {result.stderr}"
+            f"reveal help://languages failed:\nstdout: {result.stdout}\nstderr: {result.stderr}"
         )
 
         # Should list languages
         self.assertIn('python', result.stdout.lower())
 
     def test_list_schemas_command_works(self):
-        """Test `reveal --list-schemas` command works."""
-        result = self.run_reveal_command("--list-schemas")
+        """Test `reveal help://schema` lists the built-in schemas."""
+        result = self.run_reveal_command("help://schema")
 
         self.assertEqual(
             result.returncode, 0,
-            f"reveal --list-schemas failed:\nstdout: {result.stdout}\nstderr: {result.stderr}"
+            f"reveal help://schema failed:\nstdout: {result.stdout}\nstderr: {result.stderr}"
         )
 
         # Should list schemas
         self.assertIn('Built-in Schemas', result.stdout)
+        for name in ('hugo', 'jekyll', 'mkdocs', 'obsidian', 'session'):
+            self.assertIn(f'**{name}**', result.stdout)
 
     def test_version_command_works(self):
         """Test `reveal --version` command works."""
@@ -150,7 +152,7 @@ class TestCLIWithFilesIntegration(unittest.TestCase):
         return result
 
     def test_check_on_test_file_works(self):
-        """Test `reveal <file> --check` works and exits 0 or 1 without crashing."""
+        """Test `reveal check <file>` works and exits 0 or 1 without crashing."""
         import tempfile as _tmp, os as _os
         with _tmp.NamedTemporaryFile(suffix='.py', mode='w', delete=False) as f:
             f.write(
@@ -161,10 +163,10 @@ class TestCLIWithFilesIntegration(unittest.TestCase):
             )
             target = f.name
         try:
-            result = _run_reveal_direct(target, "--check")
+            result = _run_reveal_direct("check", target)
             self.assertIn(
                 result.returncode, [0, 1],
-                f"reveal --check failed with unexpected code {result.returncode}:\n"
+                f"reveal check failed with unexpected code {result.returncode}:\n"
                 f"stdout: {result.stdout}\nstderr: {result.stderr}"
             )
             self.assertNotIn('TypeError', result.stderr)
@@ -283,7 +285,7 @@ class TestCLIWithFilesIntegration(unittest.TestCase):
         self.assertIn('TestCLI', result.stdout)
 
     def test_outline_with_class_method_syntax(self):
-        """reveal file.py ClassName.method_name --outline should work."""
+        """reveal file.py ClassName.method_name --view flow should work."""
         import tempfile
         import os
         code = (
@@ -298,24 +300,24 @@ class TestCLIWithFilesIntegration(unittest.TestCase):
             f.write(code)
             temp_file = f.name
         try:
-            result = self.run_reveal_on_file(temp_file, 'MyProcessor.run', '--outline')
+            result = self.run_reveal_on_file(temp_file, 'MyProcessor.run', '--view', 'flow')
             self.assertEqual(
                 result.returncode, 0,
-                f'Class.method --outline failed:\nstdout: {result.stdout}\nstderr: {result.stderr}',
+                f'Class.method --view flow failed:\nstdout: {result.stdout}\nstderr: {result.stderr}',
             )
             self.assertIn('run', result.stdout)
         finally:
             os.unlink(temp_file)
 
     def test_outline_with_class_method_not_found_shows_hint(self):
-        """reveal file.py Class.bad_method --outline should show Class.method hint."""
+        """reveal file.py Class.bad_method --view flow should show Class.method hint."""
         import tempfile
         import os
         with tempfile.NamedTemporaryFile(mode='w', suffix='.py', delete=False) as f:
             f.write('class Foo:\n    def bar(self): pass\n')
             temp_file = f.name
         try:
-            result = self.run_reveal_on_file(temp_file, 'Foo.missing', '--outline')
+            result = self.run_reveal_on_file(temp_file, 'Foo.missing', '--view', 'flow')
             self.assertEqual(result.returncode, 2)
             self.assertIn('Class.method', result.stderr)
         finally:
@@ -360,7 +362,7 @@ class TestCLIWithFilesIntegration(unittest.TestCase):
             os.unlink(temp_file)
 
     def test_nav_dispatch_outline_with_element_is_control_flow(self):
-        """reveal file.py myfunc --outline should produce nav control-flow output, not file-level tree."""
+        """reveal file.py myfunc --view flow should produce nav control-flow output, not file-level tree."""
         import tempfile
         import os
         code = (
@@ -374,10 +376,10 @@ class TestCLIWithFilesIntegration(unittest.TestCase):
             f.write(code)
             temp_file = f.name
         try:
-            result = self.run_reveal_on_file(temp_file, 'process', '--outline')
+            result = self.run_reveal_on_file(temp_file, 'process', '--view', 'flow')
             self.assertEqual(
                 result.returncode, 0,
-                f'element --outline failed:\nstdout: {result.stdout}\nstderr: {result.stderr}',
+                f'element --view flow failed:\nstdout: {result.stdout}\nstderr: {result.stderr}',
             )
             # Nav outline renders branch/loop keywords in uppercase, not just the function name
             self.assertIn('FOR', result.stdout)

@@ -35,6 +35,7 @@ def test_retired_flag_lookup_is_exact_and_builds_no_parser(monkeypatch, option, 
     assert not observed
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('flag,expected_builds,canonical', [
     ('--exits', 0, 'exits'), ('--returns', 0, 'exits'),
     ('--flow', 0, 'flow'), ('--flow=if', 0, 'flow'),  # --flowt is an unknown option since BACK-2705

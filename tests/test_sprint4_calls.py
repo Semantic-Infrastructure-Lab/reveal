@@ -29,8 +29,10 @@ def records(value):
             yield from records(nested)
 
 
-@pytest.mark.parametrize('flags', [['--sideeffects'], ['--boundary'], ['--fanout'],
-                                   ['--statewrites'], ['--sideeffects', '--transitive']])
+@pytest.mark.parametrize('flags', [['--view', 'effects'], ['--view', 'boundary'],
+                                   ['--view', 'effects', '--in-loops'], ['--view', 'effects', '--state'],
+                                   ['--view', 'effects', '--transitive']],
+                         ids=['effects', 'boundary', 'in-loops', 'state', 'transitive'])
 def test_jsx_effect_consumers_keep_real_effects(tmp_path, flags):
     from conftest import _run_reveal_direct
     path = effect_file(tmp_path)
@@ -42,14 +44,14 @@ def test_jsx_effect_consumers_keep_real_effects(tmp_path, flags):
     assert not any((r.get('callee') or r.get('target')) in
                    {'Query', 'Fetch', 'Console.Log', 'Redirect', 'Sleep', 'Cache.Set'} for r in effects)
     assert any((r.get('callee') or r.get('target')) == 'cache.set' for r in effects)
-    if flags != ['--statewrites']:
+    if flags != ['--view', 'effects', '--state']:
         assert any(r.get('callee') == 'fetch' for r in effects)
 
 
 def test_mcp_navigation_uses_the_same_effect_policy(tmp_path):
     from reveal.mcp_server import reveal_nav
     path = effect_file(tmp_path)
-    answer = reveal_nav(str(path), 'App', 'sideeffects')
+    answer = reveal_nav(str(path), 'App', view='effects')
     assert 'Fetch()' not in answer and 'Cache.Set()' not in answer
     assert 'fetch(' in answer and 'cache.set(' in answer
 
@@ -103,9 +105,9 @@ def test_text_preserves_mixed_relationship_and_reference_locations(tmp_path):
     from conftest import _run_reveal_direct
     (tmp_path / 'App.tsx').write_text('function Button(){return null;}\n'
                                     'function App(){\n Button();\n return <Button/>;\n}\n', encoding='utf-8')
-    callers = _run_reveal_direct('calls://' + str(tmp_path) + '?target=Button')
+    callers = _run_reveal_direct('calls', str(tmp_path), '--callers', 'Button')
     assert 'calls and JSX reference to' in callers.stdout and '[call line 3, JSX line 4]' in callers.stdout
-    callees = _run_reveal_direct('calls://' + str(tmp_path) + '?callees=App')
+    callees = _run_reveal_direct('calls', str(tmp_path), '--callees', 'App')
     assert 'Button (includes JSX reference)' in callees.stdout
 
 
@@ -124,10 +126,10 @@ def test_private_reference_fields_do_not_leak_into_ast(tmp_path):
     from conftest import _run_reveal_direct
     (tmp_path / 'App.tsx').write_text('function Button(){return null;}\nfunction App(){Button(); return <Button/>;}\n'
                                     'function Lone(){return <Button/>;}\nButton();\n<Button/>;\n', encoding='utf-8')
-    ast_result = _run_reveal_direct('ast://' + str(tmp_path), '--format', 'json')
+    ast_result = _run_reveal_direct('ast', str(tmp_path), '--format', 'json')
     assert ast_result.returncode == 0
     assert leaked_keys(json.loads(ast_result.stdout)) == set()
-    text = _run_reveal_direct('ast://' + str(tmp_path)).stdout
+    text = _run_reveal_direct('ast', str(tmp_path)).stdout
     assert 'App' in text and not any(re.search(rf'\b{key}\b', text) for key in INTERNAL_CALL_KEYS)
 
 
