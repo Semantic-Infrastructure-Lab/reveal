@@ -7,6 +7,11 @@ from test_mcp_expected_errors_back1992 import _run, _text
 
 pytestmark = [pytest.mark.mcp, pytest.mark.component]
 
+
+def _run_tool(session, noun, target, provenance=False):
+    manifest = ['--format', 'json', '--provenance'] if provenance else []
+    return session.call_tool('reveal_run', {'args': [noun, str(target), *manifest]})
+
 _SERVER = '''
 from pathlib import Path
 from reveal import mcp_server
@@ -95,8 +100,7 @@ def test_declared_failures_are_errors_regardless_of_rendered_body(tmp_path, prov
 
     async def scenario(session):
         for case, public, private in _FAILURE_CASES:
-            answer = await session.call_tool(
-                'reveal_query', {'uri': f'surface://{tmp_path / case}', 'provenance': provenance})
+            answer = await _run_tool(session, 'surface', tmp_path / case, provenance)
             assert answer.is_error, case
             assert _text(answer).strip(), case
             serialized = json.dumps(answer.model_dump(mode='json'))
@@ -118,7 +122,7 @@ def test_partial_analysis_remains_usable_and_explicit(tmp_path, provenance):
     (root / 'demo.py').write_text('import os\nTOKEN = os.getenv("APP_TOKEN")\n', encoding='utf-8')
 
     async def scenario(session):
-        answer = await session.call_tool('reveal_query', {'uri': f'surface://{root}', 'provenance': provenance})
+        answer = await _run_tool(session, 'surface', root, provenance)
         assert not answer.is_error
         assert 'APP_TOKEN' in _text(answer)
         assert 'incomplete' in _text(answer).lower()
@@ -132,9 +136,27 @@ def test_partial_analysis_remains_usable_and_explicit(tmp_path, provenance):
 
 
 def test_all_declared_consumers_keep_analysis_origin_across_repeated_calls(tmp_path):
+    classes = ('contracts.ContractsAdapter', 'overview.OverviewAdapter', 'surface.SurfaceAdapter')
+
+    def call(session, scheme, target, provenance):
+        return _run_tool(session, scheme, target, provenance)
+
+    _check_analysis_origin(tmp_path, classes, call)
+
+
+@pytest.mark.until_cut
+def test_the_retiring_consumers_keep_analysis_origin_through_the_query_tool(tmp_path):
     classes = ('architecture.ArchitectureAdapter', 'contracts.ContractsAdapter',
                'deps.DepsAdapter',
                'overview.OverviewAdapter', 'surface.SurfaceAdapter')
+
+    def call(session, scheme, target, provenance):
+        return session.call_tool('reveal_query', {'uri': f'{scheme}://{target}', 'provenance': provenance})
+
+    _check_analysis_origin(tmp_path, classes, call)
+
+
+def _check_analysis_origin(tmp_path, classes, call):
     code = """
 from pathlib import Path
 from importlib import import_module
@@ -157,8 +179,7 @@ def analyze(self, **kwargs):
             scheme = target.partition('.')[0]
             for case in ('permission', 'crash'):
                 for provenance in (False, True):
-                    answer = await session.call_tool('reveal_query', {
-                        'uri': f'{scheme}://{tmp_path / case}', 'provenance': provenance})
+                    answer = await call(session, scheme, tmp_path / case, provenance)
                     assert answer.is_error, (scheme, case, provenance)
                     serialized = json.dumps(answer.model_dump(mode='json'))
                     assert 'PRIVATE_ANALYSIS_DETAIL' not in serialized
@@ -175,17 +196,28 @@ def test_declared_validation_freshness_and_legacy_siblings(tmp_path):
     path.write_text('import os\nTOKEN = os.getenv("BEFORE_TOKEN")\n', encoding='utf-8')
 
     async def scenario(session):
-        invalid = await session.call_tool('reveal_query', {'uri': f'surface://{tmp_path / "missing"}'})
+        invalid = await _run_tool(session, 'surface', tmp_path / 'missing')
         assert invalid.is_error
         assert 'Path not found' in _text(invalid)
-        before = await session.call_tool('reveal_query', {'uri': f'surface://{root}', 'provenance': True})
+        before = await _run_tool(session, 'surface', root, True)
         assert not before.is_error
         assert 'BEFORE_TOKEN' in json.dumps(json.loads(_text(before)))
         path.write_text('import os\nTOKEN = os.getenv("AFTER_TOKEN")\n', encoding='utf-8')
-        after = await session.call_tool('reveal_query', {'uri': f'surface://{root}', 'provenance': True})
+        after = await _run_tool(session, 'surface', root, True)
         assert not after.is_error
         assert 'AFTER_TOKEN' in json.dumps(json.loads(_text(after)))
         assert 'BEFORE_TOKEN' not in _text(after)
+
+    _run(tmp_path, scenario)
+
+
+@pytest.mark.until_cut
+def test_the_replaced_tools_keep_their_legacy_non_error_answers(tmp_path):
+    root = tmp_path / 'project'
+    root.mkdir()
+    (root / 'demo.py').write_text('VALUE = 1\n', encoding='utf-8')
+
+    async def scenario(session):
         legacy = await session.call_tool('reveal_query', {'uri': 'no-such-adapter://x'})
         assert not legacy.is_error
         assert 'Unsupported URI scheme' in _text(legacy)

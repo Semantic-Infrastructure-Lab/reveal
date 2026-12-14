@@ -5,8 +5,6 @@ from urllib.parse import quote
 
 import pytest
 
-from conftest import without_mcp_request_note
-
 pytest.importorskip('mcp')
 
 from test_mcp_expected_errors_back1992 import _run, _text  # noqa: E402
@@ -15,6 +13,11 @@ from test_overview_comparison_back2376 import (  # noqa: E402
 )
 
 pytestmark = [pytest.mark.mcp, pytest.mark.component]
+
+
+def args_for(root, *flags, noun='overview', provenance=False):
+    manifest = ['--format', 'json', '--provenance'] if provenance else []
+    return {'args': [noun, root.as_posix(), *flags, *manifest]}
 
 
 def uri(root, noun='overview', query='against=HEAD'):
@@ -26,9 +29,9 @@ def test_registered_overview_comparison_matches_cli_and_live_edits(tmp_path, pro
     root = make_repository(tmp_path / 'project space & percent%')
 
     async def scenario(session):
-        async def query(parameters='against=HEAD'):
-            return await session.call_tool('reveal_query', {
-                'uri': uri(root, query=parameters), 'provenance': provenance})
+        async def query(*flags):
+            return await session.call_tool('reveal_run', args_for(root, *flags or ('--against', 'HEAD'),
+                                                                  provenance=provenance))
 
         identical = await query()
         assert not identical.is_error, _text(identical)
@@ -53,29 +56,29 @@ def test_registered_overview_comparison_matches_cli_and_live_edits(tmp_path, pro
             assert body['head_ref'] == 'working tree'
             assert body['deltas']['complexity_centroid'] == {
                 'base': 13.0, 'head': 23.0, 'change': 10.0, 'top_n': 20}
-            zero = await query('against=HEAD&top=0')
+            # Still the retired spelling: ``--limit 0`` answers top_n 1000000000 here where ``?top=0`` answers 4.
+            zero = await session.call_tool('reveal_query', {
+                'uri': uri(root, query='against=HEAD&top=0'), 'provenance': True})
             assert not zero.is_error
             assert json.loads(_text(zero))['deltas']['complexity_centroid']['top_n'] == 4
-            encoded = await query('against=' + quote('base+%26=é', safe=''))
+            encoded = await query('--against', 'base+%26=é')
             assert not encoded.is_error
             assert json.loads(_text(encoded))['base_ref'] == 'base+%26=é'
         else:
-            text = without_mcp_request_note(_text(changed))  # the request note's own block aside (BACK-2716)
+            text = _text(changed)
             assert text == cli.stdout.rstrip('\n') or text == cli.stdout
 
-        for query_text in ('against=missing-ref', 'against=', 'against',
-                           'against=HEAD&no_imports=false', 'against=HEAD&all=true',
-                           'against=HEAD&verbose=true'):  # verbose=false is the default (BACK-2701)
-            rejected = await query(query_text)
-            assert rejected.is_error and _text(rejected).strip(), query_text
+        for flags in (('--against', 'missing-ref'), ('--against', ''), ('--against',),
+                      ('--against', 'HEAD', '--imports', 'off'), ('--against', 'HEAD', '--detail', 'full')):
+            rejected = await query(*flags)
+            assert rejected.is_error and _text(rejected).strip(), flags
         (root / 'app.py').write_text('def broken(\n', encoding='utf-8')
         lost = await query()
         assert lost.is_error and _text(lost).strip()
         (root / 'app.py').write_text(source(23), encoding='utf-8')
         repaired = await query()
         assert not repaired.is_error, _text(repaired)
-        ordinary = await session.call_tool('reveal_query', {
-            'uri': 'overview://' + quote(root.as_posix(), safe='/.:'), 'provenance': True})
+        ordinary = await session.call_tool('reveal_run', args_for(root, provenance=True))
         assert not ordinary.is_error
         assert json.loads(_text(ordinary))['type'] == 'overview'
 
@@ -111,9 +114,44 @@ mcp_server.main()
 '''
 
 
+@pytest.mark.until_cut
+def test_the_query_tool_refuses_query_string_comparison_controls(tmp_path):
+    root = make_repository(tmp_path / 'project space & percent%')
+    (root / 'app.py').write_text(source(23), encoding='utf-8')
+
+    async def scenario(session):
+        for query_text in ('against=missing-ref', 'against=', 'against',
+                           'against=HEAD&no_imports=false', 'against=HEAD&all=true',
+                           'against=HEAD&verbose=true'):  # verbose=false is the default (BACK-2701)
+            rejected = await session.call_tool('reveal_query', {'uri': uri(root, query=query_text)})
+            assert rejected.is_error and _text(rejected).strip(), query_text
+        encoded = await session.call_tool('reveal_query', {
+            'uri': uri(root, query='against=' + quote('base+%26=é', safe='')), 'provenance': True})
+        assert not encoded.is_error
+        assert json.loads(_text(encoded))['base_ref'] == 'base+%26=é'
+
+    _run(tmp_path, scenario)
+
+
+@pytest.mark.parametrize('provenance', [False, True])
+def test_registered_comparison_proof_corruption_is_tool_error(tmp_path, provenance):
+    def call(session, root):
+        return session.call_tool('reveal_run', args_for(root, '--against', 'HEAD', provenance=provenance))
+
+    _check_proof_corruption(tmp_path, call)
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('provenance', [False, True])
 @pytest.mark.parametrize('noun', ['architecture', 'overview'])
-def test_registered_comparison_proof_corruption_is_tool_error(tmp_path, provenance, noun):
+def test_the_query_tool_reports_comparison_proof_corruption(tmp_path, provenance, noun):
+    def call(session, root):
+        return session.call_tool('reveal_query', {'uri': uri(root, noun), 'provenance': provenance})
+
+    _check_proof_corruption(tmp_path, call)
+
+
+def _check_proof_corruption(tmp_path, call):
     roots = {}
     for kind in ('healthy', 'drop-basis', 'drop-side', 'contradictory'):
         roots[kind] = make_repository(tmp_path / kind)
@@ -121,13 +159,11 @@ def test_registered_comparison_proof_corruption_is_tool_error(tmp_path, provenan
 
     async def scenario(session):
         for kind, root in roots.items():
-            answer = await session.call_tool('reveal_query', {
-                'uri': uri(root, noun), 'provenance': provenance})
+            answer = await call(session, root)
             assert answer.is_error is (kind != 'healthy'), (kind, _text(answer))
             assert _text(answer).strip()
         # Failure in one target must not poison the ordinary-map sibling.
-        healthy = await session.call_tool('reveal_query', {
-            'uri': 'overview://' + roots['healthy'].as_posix(), 'provenance': True})
+        healthy = await session.call_tool('reveal_run', args_for(roots['healthy'], provenance=True))
         assert not healthy.is_error, _text(healthy)
         assert json.loads(_text(healthy))['type'] == 'overview'
 
