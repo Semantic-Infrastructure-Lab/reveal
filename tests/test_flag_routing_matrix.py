@@ -32,7 +32,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from conftest import write_gitignore_probe_files
+from conftest import _run_reveal_direct, write_gitignore_probe_files
 
 MATRIX_PATH = Path(__file__).parent / 'flag_routing_matrix.yaml'
 REVEAL_PKG = Path(__file__).resolve().parent.parent / 'reveal'
@@ -371,14 +371,67 @@ def churn_tree(tmp_path_factory):
     return root
 
 
-@pytest.mark.parametrize('scheme,flag', sorted(PROBES))
+# Probes whose URI is a current request (a git or diff resource); every other URI in PROBES is a retiring one.
+_CURRENT_URI_PROBES = {('git', 'since'), ('git', 'until'), ('diff', 'respect_gitignore')}
+_OFF = ['--respect-gitignore', 'off']
+# The same channels on the current spellings: (argv, the words that add the control).
+NOUN_PROBES = {
+    ('overview', 'all'): (['overview', '{pkg}'], ['--all']),
+    ('overview', 'respect_gitignore'): (['overview', '{tree}'], _OFF),
+    ('metrics', 'respect_gitignore'): (['metrics', '{tree}'], _OFF),
+    ('metrics', 'all'): (['metrics', '{pkg}', '--view', 'hotspots'], ['--all']),
+    ('metrics', 'since'): (['metrics', '{churn_tree}', '--view', 'hotspots'], ['--since', '2099-01-01']),
+    ('metrics', 'hotspots'): (['metrics', '{pkg}'], ['--view', 'hotspots']),
+    ('ast', 'all'): (['ast', '{pkg}'], ['--all']),
+    ('ast', 'respect_gitignore'): (['ast', '{tree}'], _OFF),
+    ('calls', 'all'): (['calls', '{pkg}', '--sort=-callers'], ['--all']),
+    ('calls', 'respect_gitignore'): (['calls', '{tree}', '--sort=-callers'], _OFF),
+    ('patches', 'all'): (['patches', '{tests}'], ['--all']),
+    ('patches', 'respect_gitignore'): (['patches', '{tree}'], _OFF),
+    ('git', 'all'): (['git://{tree}', '--view', 'history'], ['--all']),
+    ('git', 'verbose'): (['git://{tree}/a.py', '--view', 'blame'], ['--detail', 'full']),
+    ('pack', 'verbose'): (['pack', '{pkg}'], ['--detail', 'full']),
+    ('pack', 'respect_gitignore'): (['pack', '{tree}'], _OFF),
+    ('contracts', 'respect_gitignore'): (['contracts', '{tree}'], _OFF),
+    ('imports', 'respect_gitignore'): (['imports', '{tree}'], _OFF),
+    ('markdown', 'respect_gitignore'): (['markdown', '{tree}'], _OFF),
+    ('surface', 'respect_gitignore'): (['surface', '{tree}'], _OFF),
+}
+
+
+def _filled(word, probe_tree, churn_tree):
+    return (word.replace('{tree}', str(probe_tree)).replace('{churn_tree}', str(churn_tree))
+            .replace('{pkg}', 'pkg').replace('{tests}', 'tests'))
+
+
+@pytest.mark.parametrize('scheme,flag', sorted(NOUN_PROBES))
+def test_honored_control_changes_output(scheme, flag, probe_tree, churn_tree, flag_probe_corpus, monkeypatch):
+    argv, extra = NOUN_PROBES[scheme, flag]
+    monkeypatch.chdir(flag_probe_corpus)
+    argv = [_filled(word, probe_tree, churn_tree) for word in argv]
+    baseline, changed = _run_reveal_direct(*argv), _run_reveal_direct(*argv, *extra)
+    assert baseline.returncode == changed.returncode == 0, (baseline.stderr, changed.stderr)
+    assert baseline.stdout != changed.stdout, f'{argv}: the output is identical with {extra}'
+
+
+@pytest.mark.parametrize('scheme,flag', sorted(_CURRENT_URI_PROBES))
 def test_honored_cell_changes_output(scheme, flag, probe_tree, churn_tree, flag_probe_corpus,
                                      monkeypatch):
+    _assert_uri_flag_changes_output(scheme, flag, probe_tree, churn_tree, flag_probe_corpus, monkeypatch)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('scheme,flag', sorted(set(PROBES) - _CURRENT_URI_PROBES))
+def test_honored_cell_changes_output_on_a_retiring_uri(scheme, flag, probe_tree, churn_tree, flag_probe_corpus,
+                                                       monkeypatch):
+    _assert_uri_flag_changes_output(scheme, flag, probe_tree, churn_tree, flag_probe_corpus, monkeypatch)
+
+
+def _assert_uri_flag_changes_output(scheme, flag, probe_tree, churn_tree, flag_probe_corpus, monkeypatch):
     uri, value = PROBES[scheme, flag]
     # Relative {pkg}/{tests}, as the reveal/ probes were: no drive-letter paths in URIs.
     monkeypatch.chdir(flag_probe_corpus)
-    uri = (uri.replace('{tree}', str(probe_tree)).replace('{churn_tree}', str(churn_tree))
-           .replace('{pkg}', 'pkg').replace('{tests}', 'tests'))
+    uri = _filled(uri, probe_tree, churn_tree)
     assert _render(uri) != _render(uri, **{flag: value}), (
         f'{scheme}:// claims a channel for --{flag} but the output is identical on {uri}')
 
