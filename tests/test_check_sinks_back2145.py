@@ -53,7 +53,7 @@ VARIANTS = [
     pytest.param(['--select', 'B,S001', '--severity', 'medium'], id='dd-maintainability'),
     pytest.param(['--select', 'C,D,I,U', '--severity', 'medium'], id='dd-risk'),
     pytest.param(['--select', 'B', '--max-items', '1'], id='max-items'),
-    pytest.param(['--select', 'B', '--limit', '1', '--no-snippets'], id='limit-no-snippets'),
+    pytest.param(['--select', 'B', '--limit', '1', '--snippets', 'off'], id='limit-no-snippets'),
 ]
 
 
@@ -161,24 +161,33 @@ def test_a_json_sink_beside_a_json_stdout_writes_the_primary_document(tree, tmp_
 
 
 def test_an_unsupported_sink_format_exits_2_before_the_scan(tree, tmp_path, scans):
-    result = run('check', str(tree), '--output', f'typed={tmp_path / "o.typed"}')
+    result = run('check', str(tree), '--output', f'dot={tmp_path / "o.dot"}')
     assert result.returncode == 2, result.stderr
     assert scans == []
-    assert not (tmp_path / 'o.typed').exists()
+    assert "unknown format 'dot'" in result.stderr
+    assert not (tmp_path / 'o.dot').exists()
+
+
+def _assert_the_single_file_sink(tree, out, argv):
+    result = run(*argv(tree, out))
+    assert result.returncode == run('check', str(tree / 'a.py')).returncode, result.stderr
+    fmt = 'grep' if 'grep=' in ' '.join(argv(tree, out)) else 'text'
+    assert out.read_text(encoding='utf-8') == run('check', str(tree / 'a.py'), '--format', fmt).stdout
 
 
 @pytest.mark.parametrize('argv', [
     lambda tree, out: ['check', str(tree / 'a.py'), '--output', f'text={out}'],
     lambda tree, out: ['check', str(tree / 'a.py'), '--output', f'grep={out}'],
-    lambda tree, out: [str(tree / 'a.py'), '--check', '--output', f'text={out}'],
-], ids=['check-file-text', 'check-file-grep', 'file-check-flag'])
+], ids=['check-file-text', 'check-file-grep'])
 def test_a_single_file_check_honors_text_and_grep_sinks(tree, tmp_path, argv):
     """The sibling file path now honors the same requested views (BACK-2446)."""
-    out = tmp_path / 'o.out'
-    result = run(*argv(tree, out))
-    assert result.returncode == run('check', str(tree / 'a.py')).returncode, result.stderr
-    fmt = 'grep' if 'grep=' in ' '.join(argv(tree, out)) else 'text'
-    assert out.read_text(encoding='utf-8') == run('check', str(tree / 'a.py'), '--format', fmt).stdout
+    _assert_the_single_file_sink(tree, tmp_path / 'o.out', argv)
+
+
+@pytest.mark.until_cut
+def test_the_file_check_flag_honors_a_text_sink(tree, tmp_path):
+    _assert_the_single_file_sink(tree, tmp_path / 'o.out',
+                                 lambda tree, out: [str(tree / 'a.py'), '--check', '--output', f'text={out}'])
 
 
 def test_a_single_file_check_keeps_its_json_sink(tree, tmp_path):

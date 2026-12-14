@@ -113,15 +113,15 @@ def test_sdk_chain_partial_failed_and_fresh_followup(transcript, chain_store, mo
     head = readme(chain_store, 'my-session', 'continuing_from: previous')
     readme(chain_store, 'previous', 'continuing_from: [\n')
     async def scenario(session):
-        request = {'uri': 'claude://session/my-session/chain', 'provenance': True}
-        partial = await session.call_tool('reveal_query', request)
+        request = {'args': ['claude://session/my-session/chain', '--format', 'json', '--provenance']}
+        partial = await session.call_tool('reveal_run', request)
         assert not partial.is_error, _text(partial)
         assert json.loads(_text(partial))['meta']['chain_analysis']['parsed_readmes'] == 1
         head.write_text('---\ncontinuing_from: [\n---\n', encoding='utf-8')
-        failed = await session.call_tool('reveal_query', request)
+        failed = await session.call_tool('reveal_run', request)
         assert failed.is_error
         head.write_text('---\nbadge: repaired\n---\n', encoding='utf-8')
-        healthy = await session.call_tool('reveal_query', request)
+        healthy = await session.call_tool('reveal_run', request)
         assert not healthy.is_error, _text(healthy)
         assert json.loads(_text(healthy))['meta']['chain_analysis']['failed_operations'] == 0
     _run(transcript.parent, scenario)

@@ -15,12 +15,18 @@ from test_claude_source_evidence_back2617 import transcript  # noqa: F401  (fixt
     (('claude://sessions', '--match', 'payments', '--snippet', '5'), 'snippet must be 60..500, got 5'),
     (('claude://sessions', '--match', 'payments', '--snippet', '501'), 'snippet must be 60..500, got 501'),
     (('claude://sessions', '--match', 'payments', '--snippet', '1.5'), "snippet must be a whole number, got '1.5'"),
-    (('claude://sessions/?search=payments&snippet=abc',), "snippet must be a whole number, got 'abc'"),
-], ids=['word', 'below', 'above', 'fraction', 'uri'])
+], ids=['word', 'below', 'above', 'fraction'])
 def test_invalid_snippet_exits_2_naming_the_domain(transcript, args, message):  # noqa: F811
     result = _run_reveal_in(transcript.parent, *args)
     assert result.returncode == 2, (result.returncode, result.stderr)
     assert message in result.stderr
+
+
+@pytest.mark.until_cut
+def test_invalid_snippet_in_the_query_string_exits_2_naming_the_domain(transcript):  # noqa: F811
+    result = _run_reveal_in(transcript.parent, 'claude://sessions/?search=payments&snippet=abc')
+    assert result.returncode == 2, (result.returncode, result.stderr)
+    assert "snippet must be a whole number, got 'abc'" in result.stderr
 
 
 @pytest.mark.parametrize('value', ['60', '300', '500', '300.0'])

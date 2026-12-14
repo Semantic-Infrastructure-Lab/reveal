@@ -58,8 +58,6 @@ def test_exit_code_owner_rejects_unknown_policy():
     (['check', 'findings/bad.py', '--fail-on', 'findings'], 1),
     (['check', 'findings/bad.py', '--fail-on', 'none'], 0),
     (['--fail-on', 'none', 'check', 'findings/bad.py'], 0),
-    (['findings/bad.py', '--check', '--fail-on', 'none'], 0),
-    (['findings/bad.py', '--check', '--fail-on', 'findings'], 1),
     (['check', 'findings/ok.py', '--fail-on', 'findings'], 0),
     (['check', 'findings', '--fail-on', 'none'], 0),
     (['check', 'findings', '--fail-on', 'findings'], 1),
@@ -67,6 +65,12 @@ def test_exit_code_owner_rejects_unknown_policy():
 ])
 def test_fail_on_gates_findings_on_both_spellings(tree, argv, expected):
     assert _reveal(tree, *argv).returncode == expected
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('policy, expected', [('none', 0), ('findings', 1)])
+def test_fail_on_gates_findings_on_the_file_check_flag(tree, policy, expected):
+    assert _reveal(tree, 'findings/bad.py', '--check', '--fail-on', policy).returncode == expected
 
 
 def test_json_summary_exit_code_matches_the_gate(tree):
@@ -100,6 +104,7 @@ def test_stdin_and_uri_checks_still_reject_fail_on(tree, argv, stdin):
     assert 'not supported' in run.stderr
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('argv, expected', [
     (['review', 'findings'], 1),
     (['review', 'findings', '--fail-on', 'findings'], 1),
@@ -113,6 +118,7 @@ def test_review_fail_on_gates_findings(tree, argv, expected):
     assert json.loads(run.stdout)['exit_code'] == expected
 
 
+@pytest.mark.until_cut
 def test_review_fail_on_none_keeps_the_finding_visible(tree):
     report = json.loads(_reveal(tree, 'review', 'findings', '--fail-on', 'none', '--format', 'json').stdout)
     assert report['overall_status'] in ('warn', 'fail') and report['sections']['violations']

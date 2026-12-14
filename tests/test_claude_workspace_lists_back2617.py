@@ -50,8 +50,8 @@ def test_workspace_read_loss_precedes_content_filter(transcript, workspace_home,
             raise PermissionError('injected workspace read denial')
         return original(path, *args, **kwargs)
     monkeypatch.setattr(Path, 'read_text', read)
-    uri = 'claude://' + resource + ('?search=unfindable' if filtered else '')
-    result = _run_reveal_in(transcript.parent, uri, '--format', 'json')
+    match = ['--match', 'unfindable'] if filtered else []
+    result = _run_reveal_in(transcript.parent, 'claude://' + resource, *match, '--format', 'json')
     assert result.returncode == 3
     proof = json.loads(result.stdout)['meta']['workspace_analysis']
     assert proof['failed_entries'] == 1
@@ -118,19 +118,19 @@ def test_sdk_workspace_partial_failed_and_fresh_source(transcript, workspace_hom
     repaired.write_bytes(b'# repaired \xff\n')
     originals = {path: path.read_bytes() for path in directory.glob('*.md')}
     async def scenario(session):
-        request = {'uri': 'claude://' + resource, 'provenance': True}
-        partial = await session.call_tool('reveal_query', request)
+        request = {'args': ['claude://' + resource, '--format', 'json', '--provenance']}
+        partial = await session.call_tool('reveal_run', request)
         assert not partial.is_error, _text(partial)
         assert json.loads(_text(partial))['meta']['workspace_analysis']['recovered_entries'] == 1
         for path in originals:
             path.unlink()
             path.mkdir()  # named candidates remain, but none can be read as text
-        failed = await session.call_tool('reveal_query', request)
+        failed = await session.call_tool('reveal_run', request)
         assert failed.is_error
         for path, data in originals.items():
             path.rmdir()
             path.write_bytes(data.replace(b'\xff', b'recovered'))
-        healthy = await session.call_tool('reveal_query', request)
+        healthy = await session.call_tool('reveal_run', request)
         assert not healthy.is_error, _text(healthy)
         assert json.loads(_text(healthy))['meta']['workspace_analysis']['recovered_entries'] == 0
     _run(transcript.parent, scenario)

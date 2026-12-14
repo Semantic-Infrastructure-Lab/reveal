@@ -30,10 +30,10 @@ def root(tmp_path):
     return tmp_path.as_posix()
 
 
-@pytest.mark.parametrize('query', ['callees=a&format=dot', 'callees=a&depth=1&format=dot',
-                                   'callees=m.py:a&format=dot'])
-def test_dot_on_a_view_without_a_graph_exits_2_and_says_why(root, query):
-    result = run(f'calls://{root}?{query}')
+@pytest.mark.parametrize('flags', [['--callees', 'a'], ['--callees', 'a', '--depth', '1'], ['--callees', 'm.py:a']],
+                         ids=' '.join)
+def test_dot_on_a_view_without_a_graph_exits_2_and_says_why(root, flags):
+    result = run('calls', root, *flags, '--format', 'dot')
     assert result.returncode == 2, (result.stdout, result.stderr)
     assert 'format=dot' in result.stderr
     assert 'digraph' not in result.stdout
@@ -43,35 +43,50 @@ def test_dot_on_a_view_without_a_graph_exits_2_and_says_why(root, query):
 
 
 def test_rejection_names_the_views_that_draw_a_graph(root):
-    stderr = run(f'calls://{root}?callees=a&format=dot').stderr
+    stderr = run('calls', root, '--callees', 'a', '--format', 'dot').stderr
     assert 'depth=2' in stderr and 'detail' in stderr
 
 
 # Negative controls: the dot views and the depth-1 text/json views are unchanged.
 
 def test_depth_2_walk_dot_is_byte_identical(root):
-    result = run(f'calls://{root}?callees=a&depth=2&format=dot')
+    result = run('calls', root, '--callees', 'a', '--depth', '2', '--format', 'dot')
     assert result.returncode == 0 and result.stdout == DEPTH_2_DOT
 
 
-@pytest.mark.parametrize('query', ['callees=a&detail&format=dot', 'callers=c&format=dot', 'root=a&format=dot',
-                                   'modules&format=dot'])
-def test_graph_views_still_render_dot(root, query):
+@pytest.mark.parametrize('flags', [['--callees', 'a', '--detail', 'full'], ['--callers', 'c']], ids=' '.join)
+def test_graph_views_still_render_dot(root, flags):
+    result = run('calls', root, *flags, '--format', 'dot')
+    assert result.returncode == 0, (result.stdout, result.stderr)
+    assert result.stdout.startswith('digraph ')
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('query', ['root=a&format=dot', 'modules&format=dot'])
+def test_retiring_graph_views_still_render_dot(root, query):
     result = run(f'calls://{root}?{query}')
     assert result.returncode == 0, (result.stdout, result.stderr)
     assert result.stdout.startswith('digraph ')
 
 
-@pytest.mark.parametrize('query', ['rank=callers&format=dot', 'rank=callers&format=json'])
-def test_the_ranking_does_not_read_format(root, query):
-    # The ranking never read format (format=json answered as if unset): it is refused there (BACK-2656).
-    result = run(f'calls://{root}?{query}')
+def _assert_ranking_refuses_format(result):
     assert result.returncode == 2, (result.stdout, result.stderr)
     assert "control 'format' is not read by this answer (calls_ranking" in result.stderr
     assert 'Most-called functions:' not in result.stdout
 
 
-@pytest.mark.parametrize('query', ['callees=a', 'callees=a&format=json', 'callees=a&format=text'])
-def test_depth_1_text_and_json_still_answer(root, query):
-    result = run(f'calls://{root}?{query}')
+def test_the_ranking_does_not_read_format_dot(root):
+    _assert_ranking_refuses_format(run('calls', root, '--sort=-callers', '--format', 'dot'))
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('query', ['rank=callers&format=dot', 'rank=callers&format=json'])
+def test_the_ranking_does_not_read_format(root, query):
+    # The ranking never read format (format=json answered as if unset): it is refused there (BACK-2656).
+    _assert_ranking_refuses_format(run(f'calls://{root}?{query}'))
+
+
+@pytest.mark.parametrize('flags', [[], ['--format', 'json'], ['--format', 'text']], ids=['plain', 'json', 'text'])
+def test_depth_1_text_and_json_still_answer(root, flags):
+    result = run('calls', root, '--callees', 'a', *flags)
     assert result.returncode == 0, (result.stdout, result.stderr)
