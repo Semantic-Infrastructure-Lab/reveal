@@ -1,4 +1,4 @@
-"""--sideeffects / --boundary --transitive follow call sites to definitions, not bare names (BACK-2098).
+"""--view effects / --view boundary --transitive follow call sites to definitions, not bare names (BACK-2098).
 
 collect_effects_transitive kept its own name-keyed forward index, followed the first
 candidate of a name and marked the name visited, so with two `helper`s it classified the
@@ -32,35 +32,36 @@ def twins(tmp_path):
     return tmp_path
 
 
-def _kinds(tmp_path, root_file, function, flag):
-    out = _run_reveal_direct(str(tmp_path / root_file), function, flag, '--transitive', '--format', 'json').stdout
+def _kinds(tmp_path, root_file, function, view):
+    out = _run_reveal_direct(str(tmp_path / root_file), function, '--view', view, '--transitive',
+                             '--format', 'json').stdout
     findings = json.loads(out)['findings']
     return sorted(f['kind'] for f in findings if f.get('hop') == 1)
 
 
-@pytest.mark.parametrize('flag', ['--sideeffects', '--boundary'])
+@pytest.mark.parametrize('view', ['effects', 'boundary'])
 @pytest.mark.parametrize('root_file, function, expected', [
     ('root_a.py', 'run_a', ['file']),
     ('root_b.py', 'run_b', ['http']),
 ])
-def test_a_helper_named_by_import_is_the_one_classified(twins, flag, root_file, function, expected):
-    assert _kinds(twins, root_file, function, flag) == expected
+def test_a_helper_named_by_import_is_the_one_classified(twins, view, root_file, function, expected):
+    assert _kinds(twins, root_file, function, view) == expected
 
 
-@pytest.mark.parametrize('flag', ['--sideeffects', '--boundary'])
-def test_a_root_calling_both_same_named_helpers_gets_both_effects(twins, flag):
-    assert _kinds(twins, 'root_both.py', 'run_both', flag) == ['file', 'http']
+@pytest.mark.parametrize('view', ['effects', 'boundary'])
+def test_a_root_calling_both_same_named_helpers_gets_both_effects(twins, view):
+    assert _kinds(twins, 'root_both.py', 'run_both', view) == ['file', 'http']
 
 
-@pytest.mark.parametrize('flag', ['--sideeffects', '--boundary'])
-def test_an_ambiguous_hop_is_declined_with_a_note_not_guessed(twins, flag):
-    kinds = _kinds(twins, 'root_amb.py', 'run_amb', flag)
+@pytest.mark.parametrize('view', ['effects', 'boundary'])
+def test_an_ambiguous_hop_is_declined_with_a_note_not_guessed(twins, view):
+    kinds = _kinds(twins, 'root_amb.py', 'run_amb', view)
     assert kinds == []
-    text = _run_reveal_direct(str(twins / 'root_amb.py'), 'run_amb', flag, '--transitive').stdout
+    text = _run_reveal_direct(str(twins / 'root_amb.py'), 'run_amb', '--view', view, '--transitive').stdout
     assert 'ambiguous' in text and 'helper' in text
     assert 'analysis is incomplete' in text and 'none in' not in text and 'No classified side effects found' not in text
     assert 'wa.py' in text and 'wb.py' in text
-    data = json.loads(_run_reveal_direct(str(twins / 'root_amb.py'), 'run_amb', flag, '--transitive',
+    data = json.loads(_run_reveal_direct(str(twins / 'root_amb.py'), 'run_amb', '--view', view, '--transitive',
                                          '--format', 'json').stdout)
     assert any('ambiguous' in w and 'helper' in w for w in data['warnings'])
 
@@ -103,14 +104,14 @@ def _located_unique(unique):
             .replace('open("o.txt"...)', f'open("o.txt"...) [{to_posix(unique / "leaf.py")}:2]'))
 
 
-def test_unique_names_keep_the_sideeffects_text_and_source_order(unique):
-    out = _run_reveal_direct(str(unique / 'top.py'), 'entry', '--sideeffects', '--transitive').stdout
+def test_unique_names_keep_the_effects_text_and_source_order(unique):
+    out = _run_reveal_direct(str(unique / 'top.py'), 'entry', '--view', 'effects', '--transitive').stdout
     expected = _located_unique(unique)
     assert _normalised(out).rstrip('\n') == expected
 
 
 def test_unique_names_keep_the_boundary_effects_section(unique):
-    out = _normalised(_run_reveal_direct(str(unique / 'top.py'), 'entry', '--boundary', '--transitive').stdout)
+    out = _normalised(_run_reveal_direct(str(unique / 'top.py'), 'entry', '--view', 'boundary', '--transitive').stdout)
     assert _located_unique(unique).replace('\n', '\n  ').join(['EFFECTS (--transitive, depth=2):\n  ', '']) in out
 
 

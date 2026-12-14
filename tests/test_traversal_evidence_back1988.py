@@ -96,13 +96,13 @@ def test_evidence_stamp_cannot_validate_an_incomplete_walk(tree, monkeypatch):
     assert _tree_stamp(root) is None
 
 
-@pytest.mark.parametrize('form', ['uri', 'command'])
+@pytest.mark.parametrize('form', ['calls', pytest.param('uri', marks=pytest.mark.until_cut), pytest.param('command', marks=pytest.mark.until_cut)])
 @pytest.mark.parametrize('entry', ['visible', 'hidden'])
 def test_actual_trace_cli_exits_analysis_failure_for_loss(tree, monkeypatch, form, entry):
     root, child = tree
     deny(monkeypatch, child)
-    args = ([f'trace://{root}?from={entry}'] if form == 'uri'
-            else ['trace', str(root), '--from', entry])
+    args = {'calls': ['calls', str(root), '--callees', entry], 'uri': [f'trace://{root}?from={entry}'],
+            'command': ['trace', str(root), '--from', entry]}[form]
     result = _run_reveal_direct(*args, '--format', 'json')
     assert result.returncode == 3
     assert 'controlled included child enumeration failure' in result.stdout + result.stderr
@@ -218,11 +218,12 @@ def test_ast_outline_and_overview_keep_required_warning(tree, monkeypatch):
     assert facts.completeness.value == 'incomplete'
 
 
+@pytest.mark.parametrize('command', ['calls', pytest.param('trace', marks=pytest.mark.until_cut)])
 @pytest.mark.parametrize('entry', ['visible', 'hidden'])
-def test_text_trace_discloses_directory_failure_once(tree, monkeypatch, entry):
+def test_text_walk_discloses_directory_failure_once(tree, monkeypatch, entry, command):
     root, child = tree
     deny(monkeypatch, child)
-    result = _run_reveal_direct('trace', str(root), '--from', entry)
+    result = _run_reveal_direct(command, str(root), '--callees' if command == 'calls' else '--from', entry)
     assert result.returncode == 3
     assert (result.stdout + result.stderr).count('directory enumeration(s) failed') == 1
 
@@ -230,7 +231,7 @@ def test_text_trace_discloses_directory_failure_once(tree, monkeypatch, entry):
 def test_empty_patches_text_qualifies_directory_loss(tree, monkeypatch):
     root, child = tree
     deny(monkeypatch, child)
-    result = _run_reveal_direct(f'patches://{root}')
+    result = _run_reveal_direct('patches', str(root))
     assert result.returncode == 3  # an unwalkable directory is a lost observation (D6)
     assert 'No patch pressure groups in the available observations.' in result.stdout
     assert 'No patch pressure groups found.' not in result.stdout
