@@ -34,7 +34,7 @@ def test_invalid_raw_message_index_is_a_usage_error(transcript, index):
 
 def test_conversation_range_cut_preserves_raw_indices_and_receipts(transcript):
     result = _run_reveal_in(transcript.parent, 'claude://session/my-session/message',
-                            '--range', '2-3', '--format', 'json')
+                            '--offset', '1', '--limit', '2', '--format', 'json')
     assert result.returncode == 0
     answer = json.loads(result.stdout)
     assert [m['turn'] for m in answer['messages']] == [2, 3]
@@ -73,15 +73,15 @@ def test_sdk_indexed_partial_failed_and_fresh_followup(transcript, monkeypatch, 
     original = transcript.read_bytes()
     transcript.write_bytes(original + b'broken\n')
     async def scenario(session):
-        request = {'uri': 'claude://session/my-session' + suffix, 'provenance': True}
-        partial = await session.call_tool('reveal_query', request)
+        request = {'args': ['claude://session/my-session' + suffix, '--format', 'json', '--provenance']}
+        partial = await session.call_tool('reveal_run', request)
         assert not partial.is_error, _text(partial)
         assert json.loads(_text(partial))['meta']['transcript_analysis']['failed_records'] == 1
         transcript.write_text('broken\n', encoding='utf-8')
-        failed = await session.call_tool('reveal_query', request)
+        failed = await session.call_tool('reveal_run', request)
         assert failed.is_error
         transcript.write_bytes(original)
-        healthy = await session.call_tool('reveal_query', request)
+        healthy = await session.call_tool('reveal_run', request)
         assert not healthy.is_error, _text(healthy)
         assert json.loads(_text(healthy))['meta']['transcript_analysis']['failed_records'] == 0
     _run(transcript.parent, scenario)

@@ -34,7 +34,7 @@ def session(root, text, escaped=True, block=None):
 def test_cross_session_search_uses_decoded_owner(tmp_path, text, term, whole, escaped):
     session(tmp_path, text, escaped)
     with patch.object(ClaudeAdapter, 'CONVERSATION_BASE', tmp_path):
-        result = api.query('claude://?search=' + term + ('&word' if whole else ''))
+        result = api.query('claude://sessions', match=term, **({'word': True} if whole else {}))
     expected = 0 if text in ('Straße', 'cafe\u0301') else 1
     assert result['match_count'] == expected
     if expected:
@@ -89,7 +89,7 @@ def test_nonmatching_foreign_metadata_does_not_break_decoded_search(tmp_path):
     leading = {'type': 'user', 'timestamp': 42, 'message': {'content': 'unrelated'}}
     path.write_text(json.dumps(leading) + '\n' + path.read_text(encoding='utf-8'), encoding='utf-8')
     with patch.object(ClaudeAdapter, 'CONVERSATION_BASE', tmp_path):
-        result = api.query('claude://?search=needle')
+        result = api.query('claude://sessions', match='needle')
     assert result['match_count'] == 1
     assert result['matches'][0]['message_index'] == 1
 
@@ -107,12 +107,12 @@ def test_decoded_read_failure_is_disclosed_and_repair_is_fresh(tmp_path, monkeyp
             raise PermissionError(13, 'READ_DENIED', str(bad))
         return original(file, *args, **kwargs)
 
-    request = 'claude://files/needle.py' if tracking else 'claude://?search=needle'
+    request = ('claude://files/needle.py', {}) if tracking else ('claude://sessions', {'match': 'needle'})
     with patch.object(ClaudeAdapter, 'CONVERSATION_BASE', tmp_path):
         with monkeypatch.context() as context:
             context.setattr(builtins, 'open', denied)
-            result = api.query(request)
+            result = api.query(request[0], **request[1])
             assert result['match_count'] == 1
             warning, = [w for w in result['meta']['warnings'] if w['type'] == 'entries_skipped']
             assert warning['count'] == 1 and warning['files'] == ['denied.jsonl']
-        assert api.query(request)['match_count'] == 2
+        assert api.query(request[0], **request[1])['match_count'] == 2

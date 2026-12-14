@@ -1,4 +1,4 @@
-"""ast:// discloses a file tree-sitter could only partly parse (BACK-1847).
+"""reveal ast discloses a file tree-sitter could only partly parse (BACK-1847).
 
 analyze_file dropped the structure's ``_has_errors`` flag, so a directory query listed what
 survived the recovery with confidence 1.0 and no warning, while the file view of the same
@@ -17,7 +17,7 @@ CLEAN = 'def fine():\n    return 2\n'
 
 
 def _query(tmp_path, *extra):
-    return _run_reveal_direct(f'ast://{tmp_path}', '--format', 'json', *extra)
+    return _run_reveal_direct('ast', str(tmp_path), '--format', 'json', *extra)
 
 
 def test_directory_query_warns_about_the_recovered_file(tmp_path):
@@ -31,7 +31,7 @@ def test_directory_query_warns_about_the_recovered_file(tmp_path):
 
 def test_text_output_shows_the_warning(tmp_path):
     (tmp_path / 'bad.py').write_text(BROKEN, encoding='utf-8')
-    out = _run_reveal_direct(f'ast://{tmp_path}').stdout
+    out = _run_reveal_direct('ast', str(tmp_path)).stdout
     assert 'could not read' in out and 'bad.py' in out
 
 

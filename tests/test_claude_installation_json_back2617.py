@@ -36,9 +36,9 @@ def test_missing_install_json_is_a_request_error_but_malformed_source_is_analysi
 
 
 def test_settings_and_config_keep_distinct_missing_key_semantics(transcript, installation):
-    settings = _run_reveal_in(transcript.parent, 'claude://settings?key=absent', '--format', 'json')
+    settings = _run_reveal_in(transcript.parent, 'claude://settings', '--key', 'absent', '--format', 'json')
     assert settings.returncode == 2
-    config = _run_reveal_in(transcript.parent, 'claude://config?key=absent', '--format', 'json')
+    config = _run_reveal_in(transcript.parent, 'claude://config', '--key', 'absent', '--format', 'json')
     assert config.returncode == 0 and json.loads(config.stdout)['value'] is None
     with pytest.raises(RequestValidationError) as refused:  # the CLI's exit 2 (BACK-2788)
         query('claude://settings', key='absent')
@@ -68,7 +68,7 @@ def test_valid_empty_document_is_measured_success(transcript, installation, reso
 @pytest.mark.parametrize('value', [None, False, 0])
 def test_scalar_key_values_are_present_successes(transcript, installation, resource, value):
     installation[resource].write_text(json.dumps({'value': value}), encoding='utf-8')
-    result = _run_reveal_in(transcript.parent, 'claude://' + resource + '?key=value', '--format', 'json')
+    result = _run_reveal_in(transcript.parent, 'claude://' + resource, '--key', 'value', '--format', 'json')
     assert result.returncode == 0
     answer = json.loads(result.stdout)
     assert 'value' in answer and answer['value'] == value and type(answer['value']) is type(value)
@@ -120,7 +120,7 @@ def test_scalar_presentation_preserves_false_and_zero_distinction(transcript, in
         result['value'] = 0
         return result
     monkeypatch.setattr(ClaudeAdapter, 'post_process', change)
-    result = _run_reveal_in(transcript.parent, 'claude://' + resource + '?key=value', '--format', 'json')
+    result = _run_reveal_in(transcript.parent, 'claude://' + resource, '--key', 'value', '--format', 'json')
     assert result.returncode == 3
     assert any(e['code'] == 'invalid_adapter_answer' for e in json.loads(result.stdout)['meta']['errors'])
 
@@ -157,21 +157,21 @@ def test_sdk_installation_partial_failed_fresh_and_public_request_errors(transcr
     config = installation['config']
     config.write_bytes(b'{"autoUpdates":"repaired \xff"}')
     async def scenario(session):
-        request = {'uri': 'claude://config', 'provenance': True}
-        partial = await session.call_tool('reveal_query', request)
+        request = {'args': ['claude://config', '--format', 'json', '--provenance']}
+        partial = await session.call_tool('reveal_run', request)
         assert not partial.is_error, _text(partial)
         assert json.loads(_text(partial))['meta']['installation_analysis']['recovered_operations'] == 1
         config.write_text('{"truncated":', encoding='utf-8')
-        failed = await session.call_tool('reveal_query', request)
+        failed = await session.call_tool('reveal_run', request)
         assert failed.is_error
         config.write_text('{"autoUpdates":false}', encoding='utf-8')
-        healthy = await session.call_tool('reveal_query', request)
+        healthy = await session.call_tool('reveal_run', request)
         assert not healthy.is_error, _text(healthy)
         assert json.loads(_text(healthy))['flags']['autoUpdates'] is False
-        missing_key = await session.call_tool('reveal_query', {'uri': 'claude://settings?key=absent'})
+        missing_key = await session.call_tool('reveal_run', {'args': ['claude://settings', '--key', 'absent']})
         assert missing_key.is_error and 'Key not found' in _text(missing_key)
         config.unlink()
-        absent = await session.call_tool('reveal_query', request)
+        absent = await session.call_tool('reveal_run', request)
         assert absent.is_error and 'Config not found' in _text(absent)
     _run(transcript.parent, scenario)
 
@@ -193,6 +193,6 @@ ClaudeAdapter.post_process = erase
 mcp_server.main()
 '''
     async def scenario(session):
-        answer = await session.call_tool('reveal_query', {'uri': 'claude://config', 'provenance': True})
+        answer = await session.call_tool('reveal_run', {'args': ['claude://config', '--format', 'json', '--provenance']})
         assert answer.is_error, _text(answer)
     _run(transcript.parent, scenario, code=server)
