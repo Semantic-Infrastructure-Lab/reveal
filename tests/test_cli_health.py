@@ -404,6 +404,10 @@ class TestPrintUsageAndExit(unittest.TestCase):
 # run_health integration
 # ---------------------------------------------------------------------------
 
+# A target health keeps: a code path retires to ``check``. _check_target is mocked, so nothing is contacted.
+SERVICE = 'ssl://example.invalid'
+
+
 class TestRunHealth(unittest.TestCase):
 
     def _args(self, targets, fmt='text', health_all=False, select=None):
@@ -418,37 +422,34 @@ class TestRunHealth(unittest.TestCase):
 
     @patch('reveal.cli.commands.health._check_target', return_value=HealthResult(0, 'code: healthy'))
     def test_single_target_exits_0(self, mock_check):
-        with tempfile.TemporaryDirectory() as d:
-            args = self._args([d])
-            buf = io.StringIO()
-            with redirect_stdout(buf):
-                with self.assertRaises(SystemExit) as ctx:
-                    run_health(args)
-            self.assertEqual(ctx.exception.code, 0)
+        args = self._args([SERVICE])
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            with self.assertRaises(SystemExit) as ctx:
+                run_health(args)
+        self.assertEqual(ctx.exception.code, 0)
 
     @patch('reveal.cli.commands.health._check_target', return_value=HealthResult(2, 'code: critical'))
     def test_critical_finding_exits_1(self, mock_check):
         # A severe finding is still a finding: exit 2 is usage rejection (BACK-2051, D6).
-        with tempfile.TemporaryDirectory() as d:
-            args = self._args([d])
-            with redirect_stdout(io.StringIO()):
-                with self.assertRaises(SystemExit) as ctx:
-                    run_health(args)
-            self.assertEqual(ctx.exception.code, 1)
+        args = self._args([SERVICE])
+        with redirect_stdout(io.StringIO()):
+            with self.assertRaises(SystemExit) as ctx:
+                run_health(args)
+        self.assertEqual(ctx.exception.code, 1)
 
     @patch('reveal.cli.commands.health._check_target', return_value=HealthResult(0, 'code: healthy'))
     def test_json_format(self, mock_check):
-        with tempfile.TemporaryDirectory() as d:
-            args = self._args([d], fmt='json')
-            buf = io.StringIO()
-            with redirect_stdout(buf):
-                with self.assertRaises(SystemExit):
-                    run_health(args)
-            data = json.loads(buf.getvalue())
-            self.assertIn('results', data)
-            self.assertIn('overall_exit', data)
+        args = self._args([SERVICE], fmt='json')
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            with self.assertRaises(SystemExit):
+                run_health(args)
+        data = json.loads(buf.getvalue())
+        self.assertIn('results', data)
+        self.assertIn('overall_exit', data)
 
-    @patch('reveal.cli.commands.health._detect_targets', return_value=['.'])
+    @patch('reveal.cli.commands.health._detect_targets', return_value=[SERVICE])
     @patch('reveal.cli.commands.health._check_target', return_value=HealthResult(0, 'code: healthy'))
     def test_health_all_flag_uses_detected_targets(self, mock_check, mock_detect):
         args = self._args([], health_all=True)

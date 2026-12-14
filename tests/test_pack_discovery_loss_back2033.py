@@ -7,7 +7,7 @@ import pytest
 
 from conftest import _run_reveal_direct as run
 from reveal.adapters import pack
-from reveal.mcp_server import reveal_pack, reveal_query
+from reveal.mcp_server import reveal_pack, reveal_run
 from reveal.utils.results import outcome_of
 
 pytestmark = pytest.mark.component
@@ -102,7 +102,7 @@ def test_full_event_sequence_keeps_named_cap_and_unknown_multiplicity(tmp_path, 
 def test_empty_selection_discloses_budget_vs_unavailable_candidate_population(tmp_path, monkeypatch, budget, lost):
     root = tmp_path / 'affected'; child = project(root)
     state = fault(monkeypatch, {root if lost == 'root' else child})
-    response = run(f'pack://{root}?budget={budget}', '--format', 'text')
+    response = run('pack', str(root), '--budget', budget, '--format', 'text')
     assert state['events'] and response.returncode == 3
     assert response.stdout.count('missing file population is unknown') == 1
     text = response.stdout.lower()
@@ -113,9 +113,18 @@ def test_empty_selection_discloses_budget_vs_unavailable_candidate_population(tm
         assert 'observed' in text and 'budget' in text
 
 
-@pytest.mark.parametrize('route', ['uri', 'subcommand'])
 @pytest.mark.parametrize('format', ['text', 'json'])
-def test_native_public_routes_preserve_legacy_zero_with_real_disclosure(tmp_path, monkeypatch, route, format):
+def test_the_command_exits_3_with_real_disclosure(tmp_path, monkeypatch, format):
+    _assert_route_discloses(tmp_path, monkeypatch, 'subcommand', format)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('format', ['text', 'json'])
+def test_the_uri_route_exits_3_with_real_disclosure(tmp_path, monkeypatch, format):
+    _assert_route_discloses(tmp_path, monkeypatch, 'uri', format)
+
+
+def _assert_route_discloses(tmp_path, monkeypatch, route, format):
     root = tmp_path / 'affected'; project(root)
     state = fault(monkeypatch, {root})
     argv = [f'pack://{root}?budget=8000&content=true'] if route == 'uri' else [
@@ -141,8 +150,8 @@ def test_projection_and_artifact_keep_discovery_evidence(tmp_path, monkeypatch, 
     if view == 'projection':
         flags += ['--format', 'json', '--fields', 'files', '--max-items', '0']
     else:
-        flags += ['--format', 'text', '--also-json', str(artifact)]
-    response = run(f'pack://{root}?budget=8000', *flags)
+        flags += ['--format', 'text', '--output', f'json={artifact}']
+    response = run('pack', str(root), '--budget', '8000', *flags)
     assert state['events'] and response.returncode == 3
     result = json.loads(response.stdout if view == 'projection' else artifact.read_text(encoding='utf-8'))
     assert result['execution']
@@ -156,7 +165,7 @@ def test_both_decorated_mcp_entrypoints_fail_with_the_directory_cause_when_nothi
     root = tmp_path / 'affected'; project(root)
     state = fault(monkeypatch, {root})
     if tool == 'generic':
-        wire = reveal_query(f'pack://{root}?budget=8000', provenance=True)
+        wire = reveal_run(['pack', root.as_posix(), '--budget', '8000', '--format', 'json', '--provenance'])
     else:
         wire = reveal_pack(str(root), budget=8000, content=True)
     assert state['events'] and state['walks'] == 1

@@ -5,6 +5,8 @@ through stats' failure channel (a ``meta.warnings`` entry of type ``analysis_fai
 and is left out of the ranking. overview:// and hotspots:// surface that warning; the
 review command read only the hotspot list, so the file dropped out of it silently
 (before BACK-1718 the same death printed "hotspot analysis failed").
+
+``review`` retires whole (``check`` ranks no hotspots), so every test here goes with it at the cut.
 """
 import json
 
@@ -46,6 +48,7 @@ def stats_loses_one_file(monkeypatch):
     monkeypatch.setattr(stats_adapter, '_analyze_file_worker', worker)
 
 
+@pytest.mark.until_cut
 def test_review_json_names_the_file_hotspots_lost(tmp_path, stats_loses_one_file):
     code, out = _review(_tree(tmp_path), 'json')
     report = json.loads(out)
@@ -55,12 +58,14 @@ def test_review_json_names_the_file_hotspots_lost(tmp_path, stats_loses_one_file
     assert LOST not in {h.get('file') for h in report['sections']['hotspots']}
 
 
+@pytest.mark.until_cut
 def test_review_text_names_the_file_hotspots_lost(tmp_path, stats_loses_one_file):
     _, out = _review(_tree(tmp_path), 'text')
     assert 'Caveats:' in out
     assert f'hotspots: 1 file(s) could not be analyzed completely (BrokenProcessPool) -- they are not counted: {LOST}' in out
 
 
+@pytest.mark.until_cut
 def test_review_negative_control_no_failure_no_caveat(tmp_path):
     root = _tree(tmp_path)
     code, out = _review(root, 'json')
@@ -71,6 +76,7 @@ def test_review_negative_control_no_failure_no_caveat(tmp_path):
     assert 'Caveats:' not in text and 'failed analysis' not in text
 
 
+@pytest.mark.until_cut
 def test_review_is_incomplete_when_hotspots_lost_a_file(tmp_path, stats_loses_one_file):
     """A review that could not rank every file did not cover everything: incomplete/3,
     like a quality pass that could not check every file (Scott, 2026-10-07), so a CI
@@ -83,11 +89,13 @@ def test_review_is_incomplete_when_hotspots_lost_a_file(tmp_path, stats_loses_on
     assert 'Recommendation: Review incomplete' in text and 'hotspot' in text.split('Recommendation:')[1]
 
 
+@pytest.mark.until_cut
 def test_review_negative_control_clean_tree_is_not_incomplete(tmp_path):
     code, out = _review(_tree(tmp_path), 'json')
     assert json.loads(out)['overall_status'] != 'incomplete' and code != 3
 
 
+@pytest.mark.until_cut
 def test_review_lost_hotspot_file_outranks_a_blocking_issue(
         tmp_path, stats_loses_one_file, monkeypatch):
     """incomplete/3 outranks a blocking finding: lost evidence beats the findings gate (BACK-2051, D6)."""
@@ -98,6 +106,7 @@ def test_review_lost_hotspot_file_outranks_a_blocking_issue(
     assert (code, json.loads(out)['overall_status']) == (3, 'incomplete')
 
 
+@pytest.mark.until_cut
 def test_single_file_review_names_a_file_hotspots_could_not_analyze(tmp_path, monkeypatch):
     """A file target (and each file of a diff-scoped review) is ranked on its own;
     stats:// answers a single file whose analysis failed with an error, which the
@@ -113,6 +122,7 @@ def test_single_file_review_names_a_file_hotspots_could_not_analyze(tmp_path, mo
     assert report['sections']['hotspots'] == []
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('method', METHODS)
 def test_review_names_the_file_a_dead_stats_worker_lost(work, method):  # noqa: F811
     """The real thing: a pool worker dies on one file. review still runs to the end, and
