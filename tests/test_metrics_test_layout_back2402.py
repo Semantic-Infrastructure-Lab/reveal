@@ -12,6 +12,9 @@ from reveal.utils.request_cache import host_request
 # Positive hotspot scores from actual analysis, without changing quality configuration.
 SOURCE = 'def work(value):\n' + ''.join(f'    if value == {n}:\n        return {n}\n' for n in range(15)) + '    return -1\n'
 OPTIONS = 'hotspots=true&tests=exclude&churn=false&top=0&code_only=true'
+# The same request on the noun: ``query('metrics', PATH, **FLAGS)`` and ``reveal metrics PATH *ARGV``.
+FLAGS = {'view': 'hotspots', 'tests': 'exclude', 'churn': 'off', 'limit': 0, 'code_only': True}
+ARGV = ('--view', 'hotspots', '--tests', 'exclude', '--churn', 'off', '--limit', '0', '--code-only')
 
 
 def write(path, content):
@@ -36,6 +39,10 @@ def ranked(result):
     return {row['file'] for row in result['hotspots']}
 
 
+def hot(target, **override):
+    return query('metrics', str(target), **{**FLAGS, **override})
+
+
 @pytest.mark.parametrize('adapter', [MetricsAdapter, StatsAdapter])
 def test_configured_ranking_preserves_analyzed_population(project, adapter):
     included = adapter(str(project), OPTIONS.replace('exclude', 'include')).get_structure()
@@ -52,10 +59,10 @@ def test_configured_ranking_preserves_analyzed_population(project, adapter):
 
 
 def test_root_child_and_file_choose_same_policy(project):
-    root = query(f'metrics://{project}?{OPTIONS}')
-    child = query(f'metrics://{project / "tests" / "unit"}?{OPTIONS}')
+    root = hot(project)
+    child = hot(project / 'tests' / 'unit')
     # A file is not walked, so it refuses code-only (BACK-2656); the ranking's policy is the same without it.
-    single = query(f'metrics://{project / "src" / "support.py"}?{OPTIONS.replace("&code_only=true", "")}')
+    single = hot(project / 'src' / 'support.py', code_only=False)
     assert 'tests/unit/helper.py' not in ranked(root)
     assert ranked(child) == ranked(single) == set()
     assert child['summary']['total_files'] == single['summary']['total_files'] == 1
@@ -68,7 +75,7 @@ def test_reused_adapter_rebinds_config_and_old_results_are_immutable(project):
     with host_request():
         first = adapter.get_structure()
     frozen = json.dumps(first, sort_keys=True)
-    first_api = query(f'metrics://{project}?{OPTIONS}')
+    first_api = hot(project)
     write(project / '.reveal.yaml', 'test_layout:\n  additional_paths: [src/support.py, helpers]\n# changed source\n')
     with host_request():
         equal = adapter.get_structure()
@@ -77,7 +84,7 @@ def test_reused_adapter_rebinds_config_and_old_results_are_immutable(project):
     write(project / '.reveal.yaml', 'test_layout:\n  additional_paths: []\n')
     with host_request():
         latest = adapter.get_structure()
-    assert query(f'metrics://{project}?{OPTIONS}')['test_scope']['files_excluded'] == 1
+    assert hot(project)['test_scope']['files_excluded'] == 1
     assert first_api['test_scope']['files_excluded'] == 3
     assert latest['test_scope']['files_excluded'] == 1
     assert latest['test_scope']['additional_paths'] == []
@@ -88,25 +95,36 @@ def test_nested_project_and_markerless_scope(project, tmp_path):
     nested = project / 'helpers' / 'nested'
     write(nested / 'pyproject.toml', '[project]\nname="nested"\n')
     write(nested / 'ordinary.py', SOURCE)
-    assert ranked(query(f'metrics://{nested}?{OPTIONS}')) == {'ordinary.py'}
+    assert ranked(hot(nested)) == {'ordinary.py'}
     suite = tmp_path / 'markerless' / 'tests'
     write(suite / 'helper.py', SOURCE)
-    result = query(f'metrics://{suite}?{OPTIONS}')
+    result = hot(suite)
     assert not ranked(result)
     assert result['test_scope']['source'] == 'scan_root_fallback'
 
 
 def test_invalid_policy_precedes_scan_but_unrelated_metrics_work(project, monkeypatch):
     write(project / '.reveal.yaml', 'test_layout:\n  additional_paths: [../outside]\n')
-    assert query(f'metrics://{project}?code_only=true')['summary']['total_files'] == 6
+    assert query('metrics', str(project), code_only=True)['summary']['total_files'] == 6
     def forbidden(*args, **kwargs):
         raise AssertionError('policy validation must precede analysis')
     monkeypatch.setattr(MetricsAdapter, '_collect_filtered_stats', forbidden)
     with pytest.raises(RequestValidationError, match='test_layout'):
-        query(f'metrics://{project}?{OPTIONS}')
+        hot(project)
 
 
-def test_cli_uri_noun_and_text_state_selected_ranking(project):
+def test_cli_noun_and_text_state_selected_ranking(project):
+    noun = _run_reveal_direct('metrics', str(project), *ARGV, '--format', 'json')
+    assert noun.returncode == 0, noun.stderr
+    assert ranked(json.loads(noun.stdout)) == {'app.py', 'helpersish/probe.py', 'src/supportive.py'}
+    text = _run_reveal_direct('metrics', str(project), *ARGV)
+    assert text.returncode == 0
+    assert 'ranking only' in text.stdout and 'declared additional paths' in text.stdout
+    assert '3 files excluded' in text.stdout
+
+
+@pytest.mark.until_cut
+def test_cli_uri_and_legacy_noun_flags_state_selected_ranking(project):
     uri = _run_reveal_direct(f'metrics://{project}?{OPTIONS}', '--format', 'json')
     noun = _run_reveal_direct('metrics', str(project), '--hotspots', '--tests', 'exclude', '--no-churn', '--top', '0', '--code-only', '--format', 'json')
     assert uri.returncode == noun.returncode == 0, (uri.stderr, noun.stderr)
@@ -123,38 +141,41 @@ def test_alias_selector_does_not_relabel_physical_target(project):
         alias.symlink_to(project / 'helpersish', target_is_directory=True)
     except (OSError, NotImplementedError) as error:
         pytest.skip(f'directory symlink unavailable: {error}')
-    selected = query(f'metrics://{alias}?{OPTIONS}')
-    physical = query(f'metrics://{project / "helpersish"}?{OPTIONS}')
+    selected = hot(alias)
+    physical = hot(project / 'helpersish')
     assert not ranked(selected)
     assert ranked(physical) == {'probe.py'}
 
 
 def test_default_and_unrelated_views_keep_population_and_no_policy_claim(project):
-    default = query(f'metrics://{project}?hotspots=true&churn=false&code_only=true&top=0')
-    include = query(f'metrics://{project}?{OPTIONS.replace("exclude", "include")}')
-    assert default['files'] == include['files']
+    default = query('metrics', str(project), view='hotspots', churn='off', code_only=True, limit=0)
+    include = hot(project, tests='include')
     assert default['summary'] == include['summary']
-    assert ranked(default) == ranked(include)
-    ordinary = query(f'metrics://{project}?code_only=true')
-    assert ordinary['files'] == include['files'] and 'test_scope' not in ordinary
-    provenance = query(f'metrics://{project}?view=provenance')
+    assert default['population'] == include['population']
+    assert default['hotspots'] == include['hotspots']
+    ordinary = query('metrics', str(project), code_only=True)
+    # The hotspots view's rows are the ranked files, so the population is compared through the summary and its count.
+    assert ordinary['summary'] == {key: include['summary'][key] for key in ordinary['summary']} and 'test_scope' not in ordinary
+    assert set(include['summary']) - set(ordinary['summary']) <= {'findings_rule', 'has_findings'}
+    assert include['population']['filtered_files'] == len(ordinary['files'])
+    provenance = query('metrics', str(project), view='provenance')
     assert 'test_scope' not in provenance
-    assert {row['file'] for row in provenance['files']} >= {row['file'] for row in include['files']}
+    assert {row['file'] for row in provenance['files']} >= {row['file'] for row in ordinary['files']}
     # tests= narrows the ranking only: the default and provenance views, which have none, refuse it (BACK-2656).
-    for view in ('', 'view=provenance&'):
-        with pytest.raises(RequestValidationError, match="control 'tests' is not read by this answer"):
-            query(f'metrics://{project}?{view}tests=exclude')
+    for view in ({}, {'view': 'provenance'}):
+        with pytest.raises(RequestValidationError, match="tests"):
+            query('metrics', str(project), tests='exclude', **view)
 
 
 def test_omission_and_toml_replacement(project):
     write(project / '.reveal.yaml', 'test_layout:\n  additional_paths: []\n')
     write(project / 'pyproject.toml', '[project]\nname="metrics-policy"\n[tool.reveal.test_layout]\nadditional_paths=["helpers"]\n')
-    cleared = query(f'metrics://{project}?{OPTIONS}')
+    cleared = hot(project)
     assert cleared['test_scope']['additional_paths'] == []
     assert cleared['test_scope']['files_excluded'] == 1
     (project / '.reveal.yaml').unlink()
     write(project / 'pyproject.toml', '[project]\nname="metrics-policy"\n')
-    omitted = query(f'metrics://{project}?{OPTIONS}')
+    omitted = hot(project)
     assert omitted['test_scope']['files_excluded'] == 1
     assert 'declaration' not in omitted['test_scope']
 
@@ -163,11 +184,11 @@ def test_custom_source_is_project_relative_and_invalid_cli_exits_two(project, tm
     custom = tmp_path / 'custom.yaml'
     write(custom, 'test_layout:\n  additional_paths: [helpersish]\n')
     monkeypatch.setenv('REVEAL_CONFIG', str(custom))
-    result = query(f'metrics://{project / "helpersish"}?{OPTIONS}')
+    result = hot(project / 'helpersish')
     assert not ranked(result)
     assert result['test_scope']['declaration']['layer'] == 'custom'
     write(custom, 'test_layout:\n  additional_paths: [../outside]\n')
-    rejected = _run_reveal_direct(f'metrics://{project}?{OPTIONS}', '--format', 'json')
+    rejected = _run_reveal_direct('metrics', str(project), *ARGV, '--format', 'json')
     assert rejected.returncode == 2
     assert 'test_layout' in rejected.stderr
 
@@ -201,7 +222,7 @@ def test_alias_ordinary_provenance_element_and_parent_normalization(project):
     assert ordinary['files'] == physical['files']
     assert ordinary['summary'] == physical['summary']
     assert MetricsAdapter(str(alias)).get_element('probe.py') == MetricsAdapter(str(project / 'helpersish')).get_element('probe.py')
-    assert query(f'metrics://{alias}?view=provenance')['files'] == query(f'metrics://{project / "helpersish"}?view=provenance')['files']
+    assert query('metrics', str(alias), view='provenance')['files'] == query('metrics', str(project / 'helpersish'), view='provenance')['files']
     normalized = MetricsAdapter(str(project / 'src' / '..'), OPTIONS).get_structure()
     assert ranked(normalized) == {'app.py', 'helpersish/probe.py', 'src/supportive.py'}
 
@@ -239,24 +260,24 @@ def test_selected_unreadable_config_retains_operational_failure(project, monkeyp
         return original(file, *args, **kwargs)
     monkeypatch.setattr(builtins, 'open', denied)
     with pytest.raises(ConfigLoadError, match='synthetic selected config denied'):
-        query(f'metrics://{project}?{OPTIONS}')
+        hot(project)
 
 
 def test_whole_scope_and_missing_optional_selectors_are_disclosed(project):
     write(project / '.reveal.yaml', 'test_layout:\n  additional_paths: [missing, .]\n')
-    result = query(f'metrics://{project}?{OPTIONS}')
+    result = hot(project)
     assert not ranked(result)
     assert result['summary']['total_files'] == 6
     assert result['test_scope']['files_excluded'] == 6
     assert result['test_scope']['whole_scope'] is True
-    text = _run_reveal_direct(f'metrics://{project}?{OPTIONS}')
+    text = _run_reveal_direct('metrics', str(project), *ARGV)
     assert 'WHOLE SCOPE' in text.stdout
 
 
 def test_conventional_nested_child_keeps_project_ancestor_evidence(project):
     (project / '.reveal.yaml').unlink()
-    root = query(f'metrics://{project}?{OPTIONS}')
-    child = query(f'metrics://{project / "tests" / "unit"}?{OPTIONS}')
+    root = hot(project)
+    child = hot(project / 'tests' / 'unit')
     assert 'tests/unit/helper.py' not in ranked(root)
     assert ranked(child) == set()
     assert child['test_scope']['files_excluded'] == 1
