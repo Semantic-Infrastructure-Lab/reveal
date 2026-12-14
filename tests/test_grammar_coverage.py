@@ -422,7 +422,7 @@ NOT_LOCAL_SCOPE: Dict[str, Dict[str, str]] = {
     },
     'kotlin': {kind: _FILE_LEVEL for kind in (
         'annotated_lambda', 'anonymous_initializer', 'getter',
-        'lambda_literal', 'secondary_constructor', 'setter')} | {
+        'lambda_literal', 'setter')} | {
         'function_body': _FN_PART, 'function_modifier': _FN_PART,
         'function_value_parameters': _FN_PART, 'lambda_parameters': _FN_PART,
         'primary_constructor': _FN_PART,

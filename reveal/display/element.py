@@ -688,10 +688,11 @@ def _element_nodes(analyzer):
     seen = set()
     for node_type in ALL_ELEMENT_NODE_TYPES:
         for node in analyzer._find_definitions(node_type):
-            # An unnamed node is not an element a line can name: an anonymous class or function
-            # expression, or a kind that also wraps non-functions (Zig imports/variables). A line
-            # inside one reads its enclosing named unit; a function bound to a name comes below.
-            if not analyzer._get_node_name(node):
+            # An unnamed node is not an element a line can name: a function expression, or a kind
+            # that also wraps non-functions (Zig imports/variables). A line inside one reads its
+            # enclosing named unit; a function bound to a name comes below. A PHP anonymous class is
+            # the exception: it is anonymous by kind and reads as element@N (BACK-1945).
+            if node_type != 'anonymous_class' and not analyzer._get_node_name(node):
                 continue
             seen.add(_node_key(node))
             yield node

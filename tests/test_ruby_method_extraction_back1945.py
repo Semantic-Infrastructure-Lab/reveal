@@ -99,8 +99,12 @@ def test_class_nondefinition_and_anonymous_siblings_are_unchanged(tmp_path, line
     analyzer = _analyzer(tmp_path,
         '# Header\nvalue = 1\ncallback = ->(item) { item }\nvalue.to_s\n'
         'class Empty\n  MARKER = 1\nend\n')
-    assert _extract_element_at_line(analyzer, line) is None
-    assert _extract_by_name(analyzer, 'Empty') == {
+    empty = {
         'name': 'Empty', 'line_start': 5, 'decl_line': 5, 'line_end': 7,
         'source': 'class Empty\n  MARKER = 1\nend',
     }
+    # A line inside the class reads the class, as its name does (BACK-2933: the line read's kind
+    # list lacked Ruby's `class` until it was derived from the taxonomy); the lambda and the
+    # top-level statements above it are no element.
+    assert _extract_element_at_line(analyzer, line) == (empty if line >= 5 else None)
+    assert _extract_by_name(analyzer, 'Empty') == empty
