@@ -4,6 +4,7 @@ This module provides common fixtures for test isolation, temporary files,
 and adapter registry management to prevent test pollution and reduce duplication.
 """
 
+import dataclasses
 import multiprocessing
 import os
 import pytest
@@ -641,6 +642,41 @@ def _reset_provenance_state():
     set_provenance_enabled(False)
     yield
     set_provenance_enabled(False)
+
+
+# Test files that still type a retiring spelling (BACK-2938), one path per line. Every other file, a new one included,
+# runs with the retirement table as the cut leaves it, so a retiring spelling there is refused. The list only shrinks
+# (tests/test_cut_pending_ratchet_back2938.py). In-process only: a `reveal` subprocess keeps the shipped stages.
+CUT_PENDING_FILE = Path(__file__).parent / 'cut_pending.txt'
+CUT_PENDING = frozenset(CUT_PENDING_FILE.read_text(encoding='utf-8').split())
+
+
+@pytest.fixture(scope='session')
+def _cut_table():
+    """The rows as shipped, the same rows at the error stage, and the generated-row hook at the error stage."""
+    from reveal.cli import invocation
+    shipped = dict(invocation.RETIREMENTS)
+    errored = {key: dataclasses.replace(row, stage='error') for key, row in shipped.items()}
+    generated = invocation._shared_name_retirement
+
+    def generated_at_error(key):
+        row = generated(key)
+        return row and dataclasses.replace(row, stage='error')
+    return shipped, errored, generated_at_error
+
+
+@pytest.fixture(autouse=True)
+def _cut_stage(request, monkeypatch, _cut_table):
+    if request.path.relative_to(request.config.rootpath).as_posix() in CUT_PENDING:
+        yield
+        return
+    from reveal.cli import invocation
+    shipped, errored, generated_at_error = _cut_table
+    invocation.RETIREMENTS.update(errored)  # in place: other modules hold the dict itself
+    monkeypatch.setattr(invocation, 'REQUEST_STAGE', 'error')
+    monkeypatch.setattr(invocation, '_shared_name_retirement', generated_at_error)
+    yield
+    invocation.RETIREMENTS.update(shipped)
 
 
 # The one note of a retiring URI request (BACK-2716): only the URI spelling carries it, so a parity check between a URI
