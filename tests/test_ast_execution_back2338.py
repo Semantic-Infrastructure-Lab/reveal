@@ -53,6 +53,29 @@ def test_python_api_keeps_validation_exception(root):
         api.query('ast', str(root), where='name~=[')
 
 
+def _query_uri(root, query):
+    return _run_reveal_direct(f'ast://{root}?{query}', '--format', 'json')
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('query', ['name~=[', 'decorator~=(', 'name!~(', 'name~=' + 'a' * 300,
+                                   'show=dict-heatmap&name~=[', 'show=dict-schemas&name~=['])
+def test_invalid_query_string_is_usage_with_useful_diagnostic(root, query):
+    result = _query_uri(root, query)
+    assert result.returncode == 2
+    assert 'regex' in result.stderr.lower() or 'regular expression' in result.stderr.lower()
+    assert json.loads(result.stdout)['meta']['errors'][0]['code'] == 'invalid_request'
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('query', ['name=absent', 'name=a*&limit=1', 'typo_key=unused', 'show=dict-heatmap',
+                                   'show=dict-schemas'])
+def test_completed_query_strings_stay_successful(root, query):
+    result = _query_uri(root, query)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)['results'] is not None
+
+
 @pytest.mark.parametrize('options', [[], ['--fields', 'results'], ['--limit', '0']])
 def test_required_parse_loss_survives_projection(root, options):
     (root / 'broken.py').write_text('def broken(:\n', encoding='utf-8')
