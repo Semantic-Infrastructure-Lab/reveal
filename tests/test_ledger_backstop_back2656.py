@@ -14,13 +14,18 @@ Nor the global presentation flags ``--max-items``, ``--max-snippet-chars`` and `
 control, and Applicability exempts them in writing (Scott 2026-11-22, BACK-2744), so the ledger's unused note for them is
 expected, exit 0 (``APPLICABILITY_EXEMPT_GLOBALS`` and its guard in the conformance test).
 """
+import json
+
 import pytest
 
 from reveal.adapters.factory import answer_reads_control
+from reveal.cli.invocation import COMMANDS, RETIREMENTS
+from reveal.cli.routing.canonical import typed_options, typed_words
+from reveal.cli.routing.declared import create_declared_parser
 from reveal.utils.query_parser import query_key
 from test_vocabulary_conformance_back2654 import (ANSWER_TARGETS, APPLICABILITY_VALUES, NOUNS, TARGETS,  # noqa: F401
-                                                  _NOT_PROBED, _adapter, _answers, _applicability_value, _run, _specs,
-                                                  _unread, workspace)
+                                                  _NOT_PROBED, _adapter, _answers, _applicability_value, _run,
+                                                  _spec_for, _specs, _spellings, _unread, workspace)
 
 # (noun, target, answer label, control) whose declared read the ledger reports unread: each names its task. The list
 # only falls; an entry that stops failing must be removed.
@@ -50,24 +55,75 @@ def _other_than_default(noun, spec):
     return _applicability_value(noun, spec)
 
 
-def backstop_cases(noun):
+# Controls with no retirement row that are still query keys only: `format=` is the output flag's, and overview's `all=`
+# is not the `--all` flag, which binds `--limit 0`.
+QUERY_ONLY = {('calls', 'format'), ('imports', 'format'), ('xlsx', 'format'), ('overview', 'all')}
+
+
+def _has_no_current_flag(noun, name):
+    return f'param:{noun}.{name}' in RETIREMENTS or (noun, name) in QUERY_ONLY
+
+
+def _uri_request(noun, target, terms):
+    """``noun://target?a=1&b``: the retiring query-string spelling of a request."""
+    return [f'{noun}://{target}' + (f'?{"&".join(terms)}' if terms else '')]
+
+
+def _flag_request(noun, target, terms):
+    """The same request as ``reveal NOUN TARGET --flags``, each term rendered by the noun's own keyword-to-flag mapping
+    (``typed_words``, as ``api.query``); a noun with no subcommand keeps its resource URI and takes flags after it."""
+    adapter = _adapter(noun)
+    if noun not in COMMANDS:
+        return [f'{noun}://{target}', *_flag_terms(noun, adapter, terms)]
+    return [noun, *_flag_terms(noun, adapter, terms), *([target] if target else [])]
+
+
+def _flag_terms(noun, adapter, terms):
+    parser = create_declared_parser(noun)
+    options = typed_options(parser, adapter)
+    words = []
+    for term in terms:
+        key, _, value = term.partition('=')
+        spec = _spec_for(noun, key)
+        flags = spec.cli.flags if spec.cli else ()
+        keyword = next((flag for flag in flags if flag.startswith('--')), f'--{spec.name}')[2:].replace('-', '_')
+        action = options[keyword][1]
+        given = value in ('', 'true', '1') if action.nargs == 0 else value
+        words += typed_words(parser, adapter, {keyword: given})
+    return words
+
+
+def _reported_unread(run, noun, name):
+    """``_unread``, for a flag too: the ledger names a flag as it was spelled."""
+    names = _spellings(noun)
+    doc = json.loads(run.out) if run.out.strip().startswith('{') else {}
+    fields = [names.get(field, field) for warning in (doc.get('meta') or {}).get('warnings') or []
+              if warning.get('code') == 'unused_flag' for field in warning.get('fields') or []]
+    return name in fields or _unread(run, name)
+
+
+def backstop_cases(noun, request=_flag_request):
     """(key, ok, detail) for every declared control on every answer of *noun* that answers on the fixture."""
     adapter = _adapter(noun)
     cases = []
     for target in (*ANSWER_TARGETS.get(noun, (TARGETS.get(noun, 'proj'),)), *DECLINED_TARGETS.get(noun, ())):
         for label, parts in _answers(noun):
-            def uri(*extra):
-                query = '&'.join([*parts, *extra])
-                return f'{noun}://{target}' + (f'?{query}' if query else '')
-            if _run(uri(), '--format', 'json').rc not in (0, 1, 3):
+            flags_only = request is _flag_request
+            if flags_only and _has_no_current_flag(noun, label.partition('=')[0]):
+                continue  # a retiring selection: the query-string matrix judges it
+            def spelled(*extra):
+                return request(noun, target, [*parts, *extra])
+            if _run(*spelled(), '--format', 'json').rc not in (0, 1, 3):
                 continue  # not an answer on this resource
             given = {query_key(part) for part in parts}
             for spec in _specs(noun):
                 if spec.role == 'operation' or spec.name in _NOT_PROBED or spec.name in given:
                     continue
+                if flags_only and _has_no_current_flag(noun, spec.name):
+                    continue
                 term = f'{spec.name}={_other_than_default(noun, spec)}'
                 reads = answer_reads_control(adapter, spec.name, '&'.join([*parts, term]), target)
-                run = _run(uri(term), '--format', 'json')
+                run = _run(*spelled(term), '--format', 'json')
                 key = (noun, target, label, spec.name)
                 refused = run.rc == 2 and 'is not read by this answer' in run.err
                 if refused and reads:
@@ -75,16 +131,30 @@ def backstop_cases(noun):
                 elif not reads:  # refused, or an invalid request for an earlier reason (a value rule): never answered
                     cases.append((key, run.rc == 2, f'declared unread but {run.brief()}'))
                 elif run.rc in (0, 1, 3):
-                    cases.append((key, not _unread(run, spec.name),
+                    cases.append((key, not _reported_unread(run, noun, spec.name),
                                   f'{run.brief()}: declared read, and the ledger reports it unread'))
     return cases
 
 
-@pytest.mark.parametrize('noun', sorted(NOUNS))
+# A noun whose own name is retired answers only its query-string spelling, until the cut.
+RETIRED_NOUNS = sorted(noun for noun in NOUNS if {f'scheme:{noun}', f'subcommand:{noun}'} & set(RETIREMENTS))
+
+
+@pytest.mark.parametrize('noun', sorted(set(NOUNS) - set(RETIRED_NOUNS)))
 def test_a_declared_read_is_never_reported_unread(workspace, noun):  # noqa: F811
+    _check_backstop(noun, _flag_request)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('noun', sorted(NOUNS))
+def test_a_declared_query_read_is_never_reported_unread(workspace, noun):  # noqa: F811
+    _check_backstop(noun, _uri_request)
+
+
+def _check_backstop(noun, request):
     if not [spec for spec in _specs(noun) if spec.role != 'operation' and spec.name not in _NOT_PROBED]:
         pytest.skip(f'{noun} declares no control besides its answer selector: no declared read for the ledger to back')
-    cases = backstop_cases(noun)
+    cases = backstop_cases(noun, request)
     assert any(ok for _key, ok, _detail in cases), f'{noun}: no answer took a declared control'  # it measured something
     failing = {key: detail for key, ok, detail in cases if not ok}
     unexpected = {key: detail for key, detail in failing.items() if key not in NOT_YET}
