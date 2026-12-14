@@ -89,13 +89,9 @@ def fault(monkeypatch):
     return state
 
 
-def _cli(root, spelling, query='', extra=(), fmt='json'):
-    args = ['surface', str(root)] if spelling == 'command' else ['surface://' + str(root) + query]
-    if spelling == 'command' and query:
-        for part in query.lstrip('?').split('&'):
-            key, value = part.split('=')
-            args += ['--' + key.replace('_', '-')] + ([] if value == 'true' else [value])
-    result = _run_reveal_direct(*args, *extra, '--format', fmt, '--no-gitignore')
+def _cli(root, spelling, extra=(), fmt='json'):
+    args = ['surface', str(root)] if spelling == 'command' else ['surface://' + str(root)]
+    result = _run_reveal_direct(*args, *extra, '--format', fmt, '--respect-gitignore', 'off')
     return result, json.loads(result.stdout) if fmt == 'json' else result.stdout
 
 
@@ -104,10 +100,22 @@ def _directory_warnings(answer):
             if warning.get('type') == 'analysis_incomplete' and warning.get('unit') == 'directories']
 
 
-@pytest.mark.parametrize('spelling', ['command', 'uri'])
-@pytest.mark.parametrize('case', ['source-positive', 'source-zero', 'source-root', 'source-unknown',
-                                 'census-positive', 'census-zero', 'go-source'])
-def test_required_population_loss_classifies_actual_requested_observations(tmp_path, fault, spelling, case):
+LOSS_CASES = ['source-positive', 'source-zero', 'source-root', 'source-unknown', 'census-positive', 'census-zero',
+              'go-source']
+
+
+@pytest.mark.parametrize('case', LOSS_CASES)
+def test_required_population_loss_classifies_actual_requested_observations(tmp_path, fault, case):
+    _check_population_loss(tmp_path, fault, 'command', case)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('case', LOSS_CASES)
+def test_the_uri_form_classifies_required_population_loss(tmp_path, fault, case):
+    _check_population_loss(tmp_path, fault, 'uri', case)
+
+
+def _check_population_loss(tmp_path, fault, spelling, case):
     root = tmp_path / 'project'
     useful = case not in ('source-zero', 'census-zero')
     child = _project(root, useful=useful, hidden=case != 'census-zero', native=case == 'go-source')
@@ -149,8 +157,16 @@ def test_required_population_loss_classifies_actual_requested_observations(tmp_p
     assert repair_run.returncode == clean_run.returncode and repaired == clean
 
 
-@pytest.mark.parametrize('spelling', ['command', 'uri'])
-def test_census_loss_cannot_hide_unsupported_majority(tmp_path, fault, spelling):
+def test_census_loss_cannot_hide_unsupported_majority(tmp_path, fault):
+    _check_census_majority(tmp_path, fault, 'command')
+
+
+@pytest.mark.until_cut
+def test_the_uri_form_cannot_hide_unsupported_majority(tmp_path, fault):
+    _check_census_majority(tmp_path, fault, 'uri')
+
+
+def _check_census_majority(tmp_path, fault, spelling):
     _write(tmp_path / 'app.py', 'import os\nx=os.getenv("APP")\n')
     child = tmp_path / 'lua'
     for index in range(3):
@@ -166,8 +182,16 @@ def test_census_loss_cannot_hide_unsupported_majority(tmp_path, fault, spelling)
     assert run.returncode == 3 and not answer.get('error')
 
 
-@pytest.mark.parametrize('spelling', ['command', 'uri'])
-def test_both_independent_populations_disclose_their_own_actual_failure(tmp_path, fault, spelling):
+def test_both_independent_populations_disclose_their_own_actual_failure(tmp_path, fault):
+    _check_both_populations(tmp_path, fault, 'command')
+
+
+@pytest.mark.until_cut
+def test_the_uri_form_discloses_both_populations(tmp_path, fault):
+    _check_both_populations(tmp_path, fault, 'uri')
+
+
+def _check_both_populations(tmp_path, fault, spelling):
     child = _project(tmp_path)
     fault['denied'] = {('source', child.resolve()), ('census', child.resolve())}
     run, answer = _cli(tmp_path, spelling)
@@ -181,8 +205,17 @@ def test_both_independent_populations_disclose_their_own_actual_failure(tmp_path
 
 
 @pytest.mark.parametrize('shape', ['row', 'group'])
-@pytest.mark.parametrize('spelling', ['command', 'uri'])
-def test_actual_malformed_required_scanner_payload_cannot_override_discovery_failure(tmp_path, fault, spelling, shape):
+def test_actual_malformed_required_scanner_payload_cannot_override_discovery_failure(tmp_path, fault, shape):
+    _check_malformed_payload(tmp_path, fault, 'command', shape)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('shape', ['row', 'group'])
+def test_the_uri_form_keeps_discovery_failure_over_a_malformed_payload(tmp_path, fault, shape):
+    _check_malformed_payload(tmp_path, fault, 'uri', shape)
+
+
+def _check_malformed_payload(tmp_path, fault, spelling, shape):
     child = _project(tmp_path)
     fault['denied'].add(('source', child.resolve()))
     fault['mutate'] = shape
@@ -197,11 +230,11 @@ def test_actual_malformed_required_scanner_payload_cannot_override_discovery_fai
 @pytest.mark.parametrize('useful', [False, True])
 def test_decorated_generic_mcp_retains_existing_partial_vs_private_failure(tmp_path, fault, useful):
     pytest.importorskip('mcp')
-    from reveal.mcp_server import _ToolFailure, reveal_query
+    from reveal.mcp_server import _ToolFailure, reveal_run
     child = _project(tmp_path, useful=useful)
     fault['denied'].add(('source', child.resolve()))
     fault['unknown'] = True
-    result = reveal_query('surface://' + str(tmp_path), provenance=True)
+    result = reveal_run(['surface', str(tmp_path), '--format', 'json', '--provenance'])
     assert fault['attempts']
     assert isinstance(result, _ToolFailure) is (not useful)
     if useful:
@@ -217,7 +250,7 @@ def test_decorated_generic_mcp_retains_existing_partial_vs_private_failure(tmp_p
 def test_clean_and_intentional_scope_controls_stay_complete_or_existing_parse_partial(tmp_path, fault, case):
     root = tmp_path / 'project'
     child = _project(root, useful=case != 'zero', hidden=case != 'zero')
-    query, extra = '', ()
+    extra = ()
     if case == 'parse-only':
         _write(root / 'broken.py', 'def broken(:\n')
     elif case == 'unsupported':
@@ -226,7 +259,7 @@ def test_clean_and_intentional_scope_controls_stay_complete_or_existing_parse_pa
     elif case == 'source-only':
         child.rename(root / 'tests')
         child = root / 'tests'
-        query = '?source_only=true'
+        extra = ('--tests', 'exclude')
     elif case == 'noise':
         child.rename(root / 'node_modules')
         child = root / 'node_modules'
@@ -237,11 +270,11 @@ def test_clean_and_intentional_scope_controls_stay_complete_or_existing_parse_pa
         _project(root)
     elif case == 'file':
         root = root / 'visible.py'
-    clean_run, clean = _cli(root, 'command', query, extra)
+    clean_run, clean = _cli(root, 'command', extra)
     if case in ('zero', 'parse-only'):
         child = tmp_path / 'unconsulted'
     fault['denied'].add(('source', child.resolve()))
-    run, answer = _cli(root, 'command', query, extra)
+    run, answer = _cli(root, 'command', extra)
     assert not fault['attempts']
     assert (run.returncode, answer) == (clean_run.returncode, clean)
     assert not _directory_warnings(answer)
