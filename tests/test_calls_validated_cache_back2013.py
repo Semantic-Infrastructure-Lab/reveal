@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from reveal.adapters.calls import index
-from reveal.mcp_server import reveal_query
+from reveal.mcp_server import reveal_run
 from reveal.utils import request_cache
 
 
@@ -19,8 +19,15 @@ def write(path, source, *, age=60):
     os.utime(path, ns=(timestamp, timestamp))
 
 
-def query(root, selector):
-    return json.loads(reveal_query(f'calls://{root.as_posix()}?{selector}', provenance=True))
+def callers_of(root, target):
+    return reveal_run(['calls', root.as_posix(), '--callers', target, '--format', 'json'])
+
+
+def query(root, target):
+    answer = reveal_run(['calls', root.as_posix(), '--callers', target, '--format', 'json', '--provenance'])
+    # A callers answer for a name no file calls exits 2, which reveal_run states around the same document.
+    text = answer.removeprefix('[reveal error: ')
+    return json.JSONDecoder().raw_decode(text)[0]
 
 
 def callers(result):
@@ -35,8 +42,8 @@ def test_decorated_host_callers_follow_deep_edit_and_membership(tmp_path, change
     write(source, 'def original():\n    return target()\n')
     sibling = tmp_path / 'sibling'
     write(sibling / 'stable.py', 'def stable():\n    return target()\n')
-    baseline = reveal_query(f'calls://{sibling.as_posix()}?target=target')
-    assert callers(query(root, 'target=target')) == {'original'}
+    baseline = callers_of(sibling, 'target')
+    assert callers(query(root, 'target')) == {'original'}
     cheap_key = index._dir_cache_key(root)
     if change == 'overwrite':
         write(source, 'def replacement():\n    return target()\n', age=30)
@@ -48,8 +55,8 @@ def test_decorated_host_callers_follow_deep_edit_and_membership(tmp_path, change
         source.unlink()
         expected = set()
     assert index._dir_cache_key(root) == cheap_key
-    assert callers(query(root, 'target=target')) == expected
-    assert reveal_query(f'calls://{sibling.as_posix()}?target=target') == baseline
+    assert callers(query(root, 'target')) == expected
+    assert callers_of(sibling, 'target') == baseline
 
 
 def test_existing_path_key_validated_owner_still_keeps_then_evicts_raw_path(tmp_path, monkeypatch):
@@ -76,9 +83,9 @@ def test_existing_path_key_validated_owner_still_keeps_then_evicts_raw_path(tmp_
 
 def test_unchanged_host_requests_keep_calls_lru_object(tmp_path):
     write(tmp_path / 'definitions.py', 'def kept():\n    return 1\n\ndef caller():\n    return kept()\n')
-    before = query(tmp_path, 'target=kept')
+    before = query(tmp_path, 'kept')
     callers_object = index._INDEX_CACHE[str(tmp_path)][1]
-    after = query(tmp_path, 'target=kept')
+    after = query(tmp_path, 'kept')
     assert before['levels'] == after['levels']
     assert before['meta'] == after['meta']
     assert index._INDEX_CACHE[str(tmp_path)][1] is callers_object
@@ -136,7 +143,7 @@ def test_raw_string_and_path_owners_share_one_stamp_including_none(tmp_path, mon
 
 def test_actual_calls_eviction_rebuilds_and_restamps(tmp_path, monkeypatch):
     write(tmp_path / 'source.py', 'def visible():\n    return 1\n\ndef caller():\n    return visible()\n')
-    query(tmp_path, 'target=visible')
+    query(tmp_path, 'visible')
     callers_before = index._INDEX_CACHE[str(tmp_path)][1]
     names = [name for name, (cache, _) in request_cache._VALIDATED.items()
              if cache is index._INDEX_CACHE]
@@ -144,7 +151,7 @@ def test_actual_calls_eviction_rebuilds_and_restamps(tmp_path, monkeypatch):
     callers_name = names[0]
     request_cache._STAMPS.pop((callers_name, str(tmp_path)))
     monkeypatch.setattr(request_cache, '_VALIDATED', {callers_name: request_cache._VALIDATED[callers_name]})
-    query(tmp_path, 'target=visible')
+    query(tmp_path, 'visible')
     assert index._INDEX_CACHE[str(tmp_path)][1] is not callers_before
     assert (callers_name, str(tmp_path)) in request_cache._STAMPS
 
@@ -153,10 +160,10 @@ def test_externally_built_calls_entries_are_never_stored_for_host_reuse(tmp_path
     from reveal.adapters.calls import CallsAdapter
 
     write(tmp_path / 'source.py', 'def visible():\n    return 1\n\ndef caller():\n    return visible()\n')
-    result = CallsAdapter(str(tmp_path), 'target=visible').get_structure()
+    result = CallsAdapter(str(tmp_path), 'callers=visible').get_structure()
     # BACK-2474: outside a host request nothing would revalidate an entry, so none is stored.
     assert str(tmp_path) not in index._INDEX_CACHE
-    actual = query(tmp_path, 'target=visible')
+    actual = query(tmp_path, 'visible')
     assert actual['levels'] == result['levels']
     assert str(tmp_path) in index._INDEX_CACHE
 
