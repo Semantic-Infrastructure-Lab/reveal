@@ -14,12 +14,15 @@ from reveal.adapters.architecture import ArchitectureAdapter
 from reveal.adapters.deps import DepsAdapter
 from reveal.adapters.overview import OverviewAdapter
 from reveal.analyzers.imports import file_index
-from reveal.mcp_server import _ToolFailure, reveal_query
+from reveal.mcp_server import _ToolFailure, reveal_query, reveal_run
 from reveal.utils.request_cache import reset_request_caches
 from reveal.utils.results import AnalysisCompleteness
 
 
 OWNERS = {'deps':DepsAdapter, 'architecture':ArchitectureAdapter, 'overview':OverviewAdapter}
+# deps and architecture are retiring spellings in every transport; overview answers as a command after the cut.
+NAMES = [pytest.param('deps', marks=pytest.mark.until_cut), pytest.param('architecture', marks=pytest.mark.until_cut),
+         'overview']
 
 
 def write(path, source):
@@ -74,13 +77,21 @@ def uri(name, root, query=''):
     return f'{name}://{root.as_posix()}' + ('?' + query if query else '')
 
 
-def invoke(name, root, transport='uri', *extra):
+def invoke(name, root, transport=None, *extra):
+    transport = transport or ('command' if name == 'overview' else 'uri')
     command = [uri(name, root)] if transport == 'uri' else [name, str(root)]
     return _run_reveal_direct(*command, '--format', 'json', *extra)
 
 
-@pytest.mark.parametrize('name', OWNERS)
-@pytest.mark.parametrize('transport', ['command', 'uri'])
+def mcp(name, root):
+    if name == 'overview':
+        return reveal_run([name, str(root), '--format', 'json', '--provenance'])
+    return reveal_query(uri(name, root), provenance=True)
+
+
+@pytest.mark.parametrize('name,transport', [
+    pytest.param(name, transport, marks=() if (name, transport) == ('overview', 'command') else pytest.mark.until_cut)
+    for name in OWNERS for transport in ('command', 'uri')])
 def test_actual_total_required_loss_is_failed_in_both_public_spellings(tmp_path, monkeypatch, name, transport):
     root = tmp_path / 'affected'
     tree(root, 'lost')
@@ -93,17 +104,17 @@ def test_actual_total_required_loss_is_failed_in_both_public_spellings(tmp_path,
     assert any(warning.get('type') == 'analysis_incomplete' for warning in result['meta']['warnings'])
 
 
-@pytest.mark.parametrize('name', OWNERS)
+@pytest.mark.parametrize('name', NAMES)
 def test_actual_total_required_loss_is_mcp_failure_not_successful_string(tmp_path, monkeypatch, name):
     root = tmp_path / 'affected'
     tree(root, 'lost')
     attempts = fail_child(monkeypatch, root)
-    result = reveal_query(uri(name, root), provenance=True)
+    result = mcp(name, root)
     assert attempts
     assert isinstance(result, _ToolFailure)
 
 
-@pytest.mark.parametrize('name', OWNERS)
+@pytest.mark.parametrize('name', NAMES)
 def test_valid_surviving_relationships_are_incomplete_and_repair_restores_exact_output(tmp_path, monkeypatch, name):
     root = tmp_path / 'affected'
     tree(root, 'edges')
@@ -114,7 +125,7 @@ def test_valid_surviving_relationships_are_incomplete_and_repair_restores_exact_
         result = json.loads(response.stdout)
         assert attempts and response.returncode == 3
         assert OWNERS[name].execution_facts(result).completeness is AnalysisCompleteness.INCOMPLETE
-        assert not isinstance(reveal_query(uri(name, root), provenance=True), _ToolFailure)
+        assert not isinstance(mcp(name, root), _ToolFailure)
     reset_request_caches()  # the repair is a new request; only the MCP host resets, not in-process main()
     repaired = invoke(name, root)
     assert (repaired.returncode, repaired.stdout, repaired.stderr) == (
@@ -133,6 +144,7 @@ def test_relative_import_with_empty_module_is_a_real_uncapped_deps_observation(t
     assert DepsAdapter.execution_facts(result).completeness is AnalysisCompleteness.INCOMPLETE
 
 
+@pytest.mark.until_cut
 def test_actual_top_zero_keeps_required_census_proof(tmp_path, monkeypatch):
     root = tmp_path / 'affected'
     tree(root, 'ast')
@@ -145,7 +157,7 @@ def test_actual_top_zero_keeps_required_census_proof(tmp_path, monkeypatch):
     assert result['map']['components']['rows'] == []
 
 
-@pytest.mark.parametrize('name', OWNERS)
+@pytest.mark.parametrize('name', NAMES)
 def test_preprojection_failed_facts_survive_manufactured_healthy_postprocessing(tmp_path, monkeypatch, name):
     root, sibling = tmp_path / 'affected', tmp_path / 'sibling'
     tree(root, 'lost')
@@ -161,36 +173,38 @@ def test_preprojection_failed_facts_survive_manufactured_healthy_postprocessing(
     monkeypatch.setattr(OWNERS[name], 'post_process', manufacture, raising=False)
     response = invoke(name, root)
     assert response.returncode == 3
-    assert isinstance(reveal_query(uri(name, root), provenance=True), _ToolFailure)
+    assert isinstance(mcp(name, root), _ToolFailure)
 
 
-@pytest.mark.parametrize('name', OWNERS)
+@pytest.mark.parametrize('name', NAMES)
 def test_required_loss_survives_fields_artifact_and_provenance(tmp_path, monkeypatch, name):
     root = tmp_path / 'affected'
     tree(root, 'lost')
     fail_child(monkeypatch, root)
     artifact = tmp_path / 'answer.json'
-    text = _run_reveal_direct(uri(name, root), '--also-json', str(artifact))
+    target = [name, str(root)] if name == 'overview' else [uri(name, root)]
+    text = _run_reveal_direct(*target, *(['--output', f'json={artifact}'] if name == 'overview'
+                                         else ['--also-json', str(artifact)]))
     assert text.returncode == 3
     saved = json.loads(artifact.read_text(encoding='utf-8'))
     assert OWNERS[name].execution_facts(saved).completeness is AnalysisCompleteness.FAILED
-    machine = invoke(name, root, 'uri', '--fields', 'type', '--provenance')
+    machine = invoke(name, root, None, '--fields', 'type', '--provenance')
     assert machine.returncode == 3
     selected = json.loads(machine.stdout)
     assert selected['type'] == saved['type'] and selected['execution']['command']
     assert selected['meta']['warnings']
 
 
-@pytest.mark.parametrize('name', OWNERS)
+@pytest.mark.parametrize('name', NAMES)
 def test_exact_healthy_and_explicitly_excluded_siblings_stay_unchanged(tmp_path, monkeypatch, name):
     root, sibling = tmp_path / 'affected', tmp_path / 'sibling'
     tree(root, 'edges')
     tree(sibling, 'edges')
     baseline = invoke(name, sibling)
-    excluded = invoke(name, root, 'uri', '--exclude', 'included_child')
+    excluded = invoke(name, root, None, '--exclude', 'included_child')
     attempts = fail_child(monkeypatch, root)
     after = invoke(name, sibling)
-    after_excluded = invoke(name, root, 'uri', '--exclude', 'included_child')
+    after_excluded = invoke(name, root, None, '--exclude', 'included_child')
     assert (baseline.returncode, baseline.stdout, baseline.stderr) == (after.returncode, after.stdout, after.stderr)
     assert (excluded.returncode, excluded.stdout, excluded.stderr) == (
         after_excluded.returncode, after_excluded.stdout, after_excluded.stderr)
