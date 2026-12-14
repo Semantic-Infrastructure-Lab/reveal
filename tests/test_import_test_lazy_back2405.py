@@ -173,9 +173,9 @@ def test_combined_target_filter_loss_is_detected(combined, monkeypatch):
 
 def test_required_loss_in_combined_request_cannot_be_scored(combined, monkeypatch):
     real = gate._cli_json
-    def lost(uri, label, *, incomplete_ok=False):
-        result = real(uri, label, incomplete_ok=incomplete_ok)
-        if 'lazy=only' in uri and 'tests=exclude' in uri:
+    def lost(argv, label, *, incomplete_ok=False):
+        result = real(argv, label, incomplete_ok=incomplete_ok)
+        if {'--lazy=only', '--tests=exclude'} <= set(argv):
             result['metadata'].update(files_lost_count=1, files_failed_count=1)
         return result
     monkeypatch.setattr(gate, '_cli_json', lost)

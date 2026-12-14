@@ -168,11 +168,11 @@ def smoke_commands(cli: Path, root: Path, env: dict[str, str]) -> None:
     validate_first_screen(cli, root, env)
     overview = run(prefix + ['overview', '.', '--format', 'json'], root, env)
     validate_overview(overview)
-    calls = json.loads(run(prefix + ['calls://src/?callers=validate_token', '--format', 'json'],
+    calls = json.loads(run(prefix + ['calls', 'src/', '--callers', 'validate_token', '--format', 'json'],
                            root, env).stdout)
-    ast = json.loads(run(prefix + ['ast://src/?complexity>10', '--format', 'json'], root, env).stdout)
+    ast = json.loads(run(prefix + ['ast', 'src/', '--where', 'complexity>10', '--format', 'json'], root, env).stdout)
     validate_queries(calls, ast)
-    packed = json.loads(run(prefix + ['pack', 'src/', '--since', 'main', '--budget', '8000',
+    packed = json.loads(run(prefix + ['pack', 'src/', '--against', 'main', '--budget', '8000',
                                      '--format', 'json'], root, env).stdout)
     require(packed['since'] == 'main' and packed['meta']['changed_files_count'] == 1,
             'pack: changed-file selection did not use main history')

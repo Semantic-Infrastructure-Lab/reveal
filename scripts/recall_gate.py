@@ -24,7 +24,6 @@ import re
 import subprocess
 import sys
 import time
-import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -181,47 +180,48 @@ def _test_policy_config(path: Path):
         reset_request_caches()
 
 
-def _cli_answer(uri: str, label: str) -> tuple[int, dict[str, Any], str]:
+def _cli_answer(argv: list[str], label: str) -> tuple[int, dict[str, Any], str]:
     """One request through ``reveal.main.main`` with the argv a user would type: its exit code, its JSON
     answer and its stderr. Flag routing, the project-root choice, the rendered path spelling and the
     disclosures are the CLI's own; no adapter internals are read."""
-    scheme = uri.split('://', 1)[0]
+    noun = argv[0]
     out, err = io.StringIO(), io.StringIO()
     code = 0
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         try:
-            reveal_main(['reveal', uri, '--format', 'json'])
+            reveal_main(['reveal', *argv, '--format', 'json'])
         except SystemExit as exc:
             code = exc.code if isinstance(exc.code, int) else 0
     try:
         result = json.loads(out.getvalue())
     except json.JSONDecodeError as exc:
-        raise RuntimeError(f'{scheme}:// printed no JSON for {label} (exit {code}): {err.getvalue()[:200]}') from exc
+        raise RuntimeError(f'{noun} printed no JSON for {label} (exit {code}): {err.getvalue()[:200]}') from exc
     return code, result, err.getvalue()
 
 
-def _cli_json(uri: str, label: str, *, incomplete_ok: bool = False) -> dict[str, Any]:
-    """The CLI's JSON answer for *uri* (``_cli_answer``). A failed answer raises instead of becoming a smaller
+def _cli_json(argv: list[str], label: str, *, incomplete_ok: bool = False) -> dict[str, Any]:
+    """The CLI's JSON answer for *argv* (``_cli_answer``). A failed answer raises instead of becoming a smaller
     truth (BACK-2062)."""
-    code, result, err = _cli_answer(uri, label)
+    code, result, err = _cli_answer(argv, label)
     # Exit 3 is 'complete answer, incomplete analysis' (a file parsed with errors): the caller qualifies it.
     if (code and not (incomplete_ok and code == 3)) or result.get('error'):
-        raise RuntimeError(f'{uri.split("://", 1)[0]}:// failed for {label} (exit {code}): '
+        raise RuntimeError(f'{argv[0]} failed for {label} (exit {code}): '
                            f'{result.get("error") or err[:200]}')
     return result
 
 
 def _importers_request(target: Path, scan: Path, cap: int | None, lazy: str = 'include',
                        tests: str = 'include', *, policy: dict | None = None) -> dict[str, Any]:
-    """One ``imports://<target>?importers`` request at the scan root; a capped scan raises like any
+    """One ``reveal imports <target> --importers`` request at the scan root; a capped scan raises like any
     other failed answer. ``cap`` is the corpus's own ``scan_file_cap``, else the engine's default."""
-    query = f'importers&root={urllib.parse.quote(scan.as_posix(), safe="/:")}' + (f'&max_files={cap}' if cap else '')
+    argv = ['imports', target.as_posix(), f'--root={scan.as_posix()}', *([f'--scan-limit={cap}'] if cap else [])]
     if lazy != 'include':
-        query += f'&lazy={lazy}'
+        argv.append(f'--lazy={lazy}')
     if tests != 'include':
-        query += f'&tests={tests}'
+        argv.append(f'--tests={tests}')
+    argv.append('--importers')  # last: its value is optional
     with _engine_uncached():
-        result = _cli_json(f'imports://{target.as_posix()}?{query}', target.name, incomplete_ok=True)
+        result = _cli_json(argv, target.name, incomplete_ok=True)
     if (result.get('metadata', {}).get('scan_budget') or {}).get('capped'):
         raise RuntimeError('Reveal scan was capped; measurement unavailable')
     rule = result.get('edge_rule') or {}
@@ -291,9 +291,9 @@ def package_files(graph: dict[str, Any], files: list[Path]) -> dict[str, Any]:
 
 def rendered_reverse_graph(scan: Path, cap: int | None, lazy: str = 'include',
                            tests: str = 'include', *, policy: dict | None = None) -> dict[str, Any]:
-    """Every module's importers from ONE ``imports://<scan dir>?importers`` request (the importer summary).
+    """Every module's importers from ONE ``reveal imports <scan dir> --importers`` request (the importer summary).
 
-    ``imports://<file>?importers`` rebuilds the full import graph per request (4837 files, 10-28 s each
+    ``reveal imports <file> --importers`` rebuilds the full import graph per request (4837 files, 10-28 s each
     on the Java corpus), so a per-target gate would take hours; the directory summary lists every
     module with at least one importer, sorted, in a single answer.
     """
@@ -519,9 +519,9 @@ def _calls_partial_files(result: dict[str, Any], code: int, label: str) -> int:
 
 
 def rendered_callers(scan: Path, target: str) -> tuple[list[dict[str, Any]], int]:
-    """Callers of one name as ``calls://<scan>?callers=<name>`` prints them, and the count of files read only
+    """Callers of one name as ``reveal calls <scan> --callers <name>`` prints them, and the count of files read only
     through error recovery; a cut answer raises, and so does exit 3 for any other reason."""
-    code, result, err = _cli_answer(f'calls://{scan.as_posix()}?callers={urllib.parse.quote(target, safe="")}', target)
+    code, result, err = _cli_answer(['calls', scan.as_posix(), f'--callers={target}'], target)
     if code not in (0, 3) or result.get('error'):
         raise RuntimeError(f'calls:// failed for {target} (exit {code}): {result.get("error") or err[:200]}')
     if result.get('meta', {}).get('errors'):
@@ -534,7 +534,7 @@ def rendered_callers(scan: Path, target: str) -> tuple[list[dict[str, Any]], int
 
 
 def measure_calls(entry: dict, root: Path) -> dict[str, Any]:
-    """Measure the public callers answer (``calls://?callers=``) against independent Python AST."""
+    """Measure the public callers answer (``reveal calls --callers``) against independent Python AST."""
     head = subprocess.run(['git', '-C', str(root), 'rev-parse', 'HEAD'], check=True,
                           capture_output=True, text=True, encoding='utf-8', timeout=30).stdout.strip()
     if head != entry['sha']:
