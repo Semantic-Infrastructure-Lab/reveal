@@ -570,7 +570,7 @@ failure and exclusion diagnostics qualify what the scan could analyze.
         "complexity": 4.87,
         "commit_count": 52
       },
-      "provenance": null  // path-only tag under the scan root: "test", "vendor", "minified", or null (first party)
+      "provenance": "first_party"  // path-only tag under the scan root: "test", "vendor", "minified" or "first_party"
     }
   ],
   "meta": {
@@ -751,10 +751,10 @@ Starting hotspot score: **0**
 ### Hotspot Ranking
 
 Hotspots are sorted by **hotspot score** (descending) and limited to **10** (`limit=N` for more, `0` for all). Each entry carries
-`provenance`, the path-only tag of its file under the scan root: `"test"`, `"vendor"`, `"minified"`, or
-`null` for first party (text output appends `[test]`, `[vendor]` or `[minified]`). It is the tag
-retired `reveal hotspots` put on its file entries; `view=provenance` answers for every file, adds banner and
-locale heuristics and spells first party `first_party`. The tag reads only the path under the target,
+`provenance`, the path-only tag of its file under the scan root: `"test"`, `"vendor"`, `"minified"` or
+`"first_party"` (text output appends `[test]`, `[vendor]` or `[minified]`). It is the tag
+retired `reveal hotspots` put on its file entries; `view=provenance` answers for every file and adds banner and
+locale heuristics. The tag reads only the path under the target,
 so `tests/proj`, `./tests/proj`, `.` from inside it and the absolute path give the same tags.
 
 ### Findings gate

@@ -126,7 +126,7 @@ class TestPathClassificationOnWindowsParts:
 
     def test_first_party_control(self):
         w = W(r'src\core\a.py')
-        assert classify_path_provenance(w.parts[:-1], w.name) is None
+        assert classify_path_provenance(w.parts[:-1], w.name) == 'first_party'
 
 
 class _WinPath(PureWindowsPath):

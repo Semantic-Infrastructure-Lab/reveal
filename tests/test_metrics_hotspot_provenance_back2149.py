@@ -1,8 +1,8 @@
 """BACK-2149 S3: each metrics `hotspots[]` entry carries the path-only provenance tag.
 
 The tag is ``provenance_for_display_path`` over the entry's file relative to the scan target: ``'test'``,
-``'vendor'``, ``'minified'`` or ``None`` for first party, the vocabulary the hotspots noun's
-``file_hotspots[].provenance`` used (not ``?view=provenance``'s ``'first_party'``). It must not depend on
+``'vendor'``, ``'minified'`` or ``'first_party'``, spelled as ``--view provenance`` spells it (BACK-1776; it
+was ``None`` for first party, the retired hotspots noun's spelling). It must not depend on
 how the target is spelled: the project below sits under an ancestor directory named ``tests``, which a
 classification of the spelled path instead of the path under the scan root would tag ``'test'``.
 """
@@ -21,7 +21,7 @@ HOTSPOT = {
     '.js': 'function long0() {\n' + ''.join(f'  var v{i} = {i};\n' for i in range(130)) + '  return v0;\n}\n',
 }
 FILES = {
-    'src/core.py': None,
+    'src/core.py': 'first_party',
     'tests/test_core.py': 'test',
     'vendor/lib.py': 'vendor',
     'static/app.min.js': 'minified',
@@ -66,7 +66,7 @@ def test_the_tag_does_not_depend_on_how_the_target_is_spelled(project, monkeypat
 
 def test_a_single_file_target_is_tagged_from_its_own_name(project):
     """The display path of a file target is its name, so an ancestor `tests/` does not make it a test."""
-    assert _tags('metrics', os.path.join('tests', 'proj', 'src', 'core.py'), '--hotspots') == {'core.py': None}
+    assert _tags('metrics', os.path.join('tests', 'proj', 'src', 'core.py'), '--hotspots') == {'core.py': 'first_party'}
     assert _tags('metrics', os.path.join('tests', 'proj', 'tests', 'test_core.py'), '--hotspots') == {
         'test_core.py': 'test'}
 

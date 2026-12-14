@@ -953,7 +953,7 @@ class TestToRelativeDisplay:
             (tmp_path / "tests" / "proj" / sub).mkdir(parents=True)
         monkeypatch.chdir(tmp_path)
         base = Path("tests/proj")
-        assert provenance_for_display_path("tests/proj/app/core.py", base) is None
+        assert provenance_for_display_path("tests/proj/app/core.py", base) == 'first_party'
         assert provenance_for_display_path("tests/proj/vendor/lib.py", base) == "vendor"
         assert provenance_for_display_path("tests/proj/tests/test_lib.py", base) == "test"
 
@@ -1171,8 +1171,8 @@ class TestClassifyPathProvenance:
     path-only signals, no file content read. Priority order matters when a
     file matches more than one signal."""
 
-    def test_first_party_file_is_none(self):
-        assert classify_path_provenance(('src',), 'app.py') is None
+    def test_first_party_file_is_first_party(self):
+        assert classify_path_provenance(('src',), 'app.py') == 'first_party'
 
     def test_top_level_vendor_dir(self):
         assert classify_path_provenance(('vendor',), 'thing.rb') == 'vendor'

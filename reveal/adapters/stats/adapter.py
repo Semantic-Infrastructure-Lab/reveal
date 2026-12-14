@@ -284,8 +284,8 @@ _SCHEMA_OUTPUT_TYPES = [
             'hotspots': {'type': 'array', 'items': {'type': 'object', 'properties': {
                 'file': {'type': 'string'}, 'quality_score': {'type': 'number'},
                 'hotspot_score': {'type': 'number'}, 'issues': {'type': 'array', 'items': {'type': 'string'}},
-                'provenance': {'type': ['string', 'null'], 'enum': ['test', 'vendor', 'minified', None],
-                               'description': 'Path-only tag of the file under the scan root; null is first party (view=provenance spells it first_party)'},
+                'provenance': {'type': 'string', 'enum': ['test', 'vendor', 'minified', 'first_party'],
+                               'description': 'Path-only tag of the file under the scan root, spelled as view=provenance spells it'},
             }}},
             'test_scope': {'type': 'object', 'description': 'Present when ?tests= was given with hotspots=true: the selected project policy, the mode and how many analyzed files the ranking left out',
                            'properties': {'rule': {'type': 'string', 'const': 'is_test_path'},

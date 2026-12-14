@@ -233,7 +233,7 @@ class TestPreservation:
         assert not warnings_of(expected, 'truncated')
         for entry in expected['hotspots']:
             assert set(entry) >= {'file', 'hotspot_score', 'quality_score', 'issues', 'details', 'provenance'}
-        assert [e['provenance'] for e in expected['hotspots']] == [None, None, None, 'test', None]
+        assert [e['provenance'] for e in expected['hotspots']] == ['first_party', 'first_party', 'first_party', 'test', 'first_party']
         for args in (('metrics', str(project), '--hotspots'), (uri(project, 'hotspots=true'),),
                      (uri(project), '--hotspots')):
             result, answer = cli_json(*args)

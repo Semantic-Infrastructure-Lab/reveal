@@ -110,11 +110,11 @@ def classify_directory(directory: Path, respect_gitignore: Optional[bool] = None
             on_error=on_error):
         rel = Path(get_file_display_path(file_path, directory))
         provenance = classify_path_provenance(rel.parts[:-1], rel.name)
-        if provenance is None and looks_vendored_by_banner(file_path):
+        if provenance == 'first_party' and looks_vendored_by_banner(file_path):
             provenance = 'vendor'
         rows.append({
             'file': rel.as_posix(),
-            'provenance': provenance or 'first_party',
+            'provenance': provenance,
         })
     apply_locale_fanout(rows)
     return rows, excluded_by_extension

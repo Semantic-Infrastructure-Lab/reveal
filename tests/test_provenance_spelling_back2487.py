@@ -16,7 +16,7 @@ _BRANCHY = "def {name}(x):\n" + "".join(
     f"    {'if' if i == 1 else 'elif'} x == {i}: return {i}\n" for i in range(1, 14)
 ) + "    return 0\n"
 
-_EXPECTED = {'mainline': None, 'vendored': 'vendor', 'test_thing': 'test'}
+_EXPECTED = {'mainline': 'first_party', 'vendored': 'vendor', 'test_thing': 'test'}
 
 
 @pytest.fixture

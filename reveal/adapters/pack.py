@@ -1045,8 +1045,8 @@ class PackAdapter(ResourceAdapter):
                 'Priority ranking: changed files (--against) > entry points > focus/graph relevance > fan-in > recency',
                 'Token or line budget enforcement',
                 'Tiered content emission: changed=full content, key files=structure, low-priority=names only',
-                "Each candidate is tagged files[].provenance: 'test'/'vendor'/'minified'/null "
-                '(first-party) — BACK-1195, cheap path-only classification, no ranking-order '
+                "Each candidate is tagged files[].provenance: 'test'/'vendor'/'minified'/'first_party' "
+                '— BACK-1195, cheap path-only classification, no ranking-order '
                 'change (yet).',
             ],
             'notes': [

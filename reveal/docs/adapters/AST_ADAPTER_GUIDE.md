@@ -445,7 +445,7 @@ reveal ast ./src --where 'complexity>10' --format=json
       "depth": 3,
       "calls": ["decode", "self.lookup"],
       "called_by": ["login"],
-      "provenance": null
+      "provenance": "first_party"
     }
   ],
   "meta": {

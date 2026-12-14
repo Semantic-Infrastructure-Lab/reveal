@@ -1423,7 +1423,7 @@ reveal ast . --where 'complexity>=15' --sort=-complexity --limit 10 --format jso
 
 **Output:** `metrics --view hotspots` ranks files by hotspot score (low quality, high average complexity,
 long or deeply nested functions, churn), each with its quality score, issues and a path-only
-`provenance` tag (`test`/`vendor`/`minified`, `null` = first party). `summary.has_findings` is true when
+`provenance` tag (`test`, `vendor`, `minified` or `first_party`). `summary.has_findings` is true when
 any analysed file has quality below 70 or a function with complexity above 20, taken over every analysed
 file before filters and cuts; `--fail-on findings` exits 1 on it, the default `--fail-on none` reports it.
 The `reveal ast` query ranks functions by cyclomatic complexity across the tree (text keeps that global order

@@ -158,9 +158,9 @@ class TestSpecDirIsAmbiguousForDocuments:
 
     @pytest.mark.parametrize('parts,filename,expected', [
         # Specification documents — not tests.
-        (('openspec', 'changes', 'x', 'specs', 'cap'), 'spec.md', None),
-        (('openspec', 'specs'), 'spec.md', None),
-        (('docs', 'specs'), 'api.md', None),
+        (('openspec', 'changes', 'x', 'specs', 'cap'), 'spec.md', 'first_party'),
+        (('openspec', 'specs'), 'spec.md', 'first_party'),
+        (('docs', 'specs'), 'api.md', 'first_party'),
         # Real test trees — still tests, including their support documents.
         (('spec', 'support', 'fixtures'), 'plan.md', 'test'),
         (('specs', 'feature-x'), 'spec.md', 'test'),

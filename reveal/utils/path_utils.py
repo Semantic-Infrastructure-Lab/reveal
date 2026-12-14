@@ -449,9 +449,9 @@ def _has_test_ancestor(parts: List[str], suffix: str) -> bool:
     return False
 
 
-def classify_path_provenance(parts: Iterable[str], filename: str) -> Optional[str]:
-    """Classify a file as ``'test'`` / ``'vendor'`` / ``'minified'`` / ``None``
-    (first-party) from cheap, reliable path-only signals (BACK-1195) — no
+def classify_path_provenance(parts: Iterable[str], filename: str) -> str:
+    """Classify a file as ``'test'`` / ``'vendor'`` / ``'minified'`` / ``'first_party'``
+    from cheap, reliable path-only signals (BACK-1195) — no
     file content is read.
 
     *parts* is every directory component of the file's path relative to the
@@ -480,7 +480,9 @@ def classify_path_provenance(parts: Iterable[str], filename: str) -> Optional[st
         return 'vendor'
     if is_minified_filename(filename):
         return 'minified'
-    return None
+    # Spelled out, never null: null would read as "not classified", and the provenance view, its
+    # summary keys and every other answer must spell one tag one way (BACK-1776).
+    return 'first_party'
 
 
 # BACK-1238: content-marker vendoring signal, deliberately kept separate from

@@ -538,10 +538,10 @@ class TestCollectCandidatesProvenance(unittest.TestCase):
     def _provenance_for(self, candidates, needle):
         return next(c for c in candidates if needle in c['relative'])['provenance']
 
-    def test_first_party_file_is_none(self):
+    def test_first_party_file_is_first_party(self):
         self._make("src/app.py", "x\n")
         candidates = _collect_candidates(self.base, focus=None)
-        self.assertIsNone(self._provenance_for(candidates, "src/app.py"))
+        self.assertEqual(self._provenance_for(candidates, "src/app.py"), "first_party")
 
     def test_vendor_file_tagged(self):
         self._make("vendor/lib/thing.rb", "x\n")
