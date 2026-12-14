@@ -47,6 +47,21 @@ def warning(result):
     return [entry for entry in entries if entry.get('type') == 'analysis_incomplete']
 
 
+def walk(root, entry):
+    """The callee walk that replaces trace."""
+    return ['calls', str(root), '--callees', entry, '--depth', '3', '--detail', 'full']
+
+
+@pytest.mark.parametrize('name', ['build', 'dist'])
+@pytest.mark.parametrize('entry', ['visible', 'hidden'])
+@pytest.mark.parametrize('output', ['text', 'json'])
+def test_actual_callee_walk_preserves_persistent_noise_inspection_loss(tmp_path, monkeypatch, name, entry, output):
+    child = tree(tmp_path, name)
+    # calls spells the lost directory relative to the scanned root, trace by the path it was given.
+    _check_persistent_loss(monkeypatch, child, walk(tmp_path, entry), name, "Function 'hidden' not found", output)
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('name', ['build', 'dist'])
 @pytest.mark.parametrize('entry', ['visible', 'hidden'])
 @pytest.mark.parametrize('form', ['uri', 'command'])
@@ -55,17 +70,21 @@ def test_actual_trace_preserves_persistent_noise_inspection_loss(tmp_path, monke
     child = tree(tmp_path, name)
     argv = ([f'trace://{tmp_path}?from={entry}'] if form == 'uri'
             else ['trace', str(tmp_path), '--from', entry])
+    _check_persistent_loss(monkeypatch, child, argv, child.as_posix(), "Entry point 'hidden' not found", output)
+
+
+def _check_persistent_loss(monkeypatch, child, argv, directory, not_found, output):
     clean = run(*argv, '--format', output)
     assert clean.returncode == 0
     denial(monkeypatch, child)
     failed = run(*argv, '--format', output)
     assert failed.returncode == 3
-    assert "Entry point 'hidden' not found" not in failed.stdout + failed.stderr
+    assert not_found not in failed.stdout + failed.stderr
     if output == 'json':
         payload = json.loads(failed.stdout)
         diagnostic, = warning(payload)
         assert diagnostic['count'] == 1 and diagnostic['unit'] == 'directories'
-        assert diagnostic['directories'] == [child.as_posix()]
+        assert diagnostic['directories'] == [directory]
         assert 'files' not in diagnostic
     else:
         assert (failed.stdout + failed.stderr).count('identified directory enumeration(s) failed') == 1
@@ -152,14 +171,15 @@ def test_unknown_directory_error_is_not_counted_as_known_missing_files(tmp_path,
 
 
 def test_single_file_and_explicit_exclusion_siblings_are_exactly_unchanged(tmp_path, monkeypatch):
+    # Still trace: ``calls FILE --callees`` walks the whole project, so it exits 3 here where ``trace FILE`` exits 0.
     child = tree(tmp_path)
-    single = f'trace://{tmp_path / "visible.py"}?from=visible'
-    scoped = f'trace://{tmp_path}?from=hidden'
-    before_single = run(single, '--format', 'json')
-    before_excluded = run(scoped, '--exclude', 'build', '--format', 'json')
+    single = [f'trace://{tmp_path / "visible.py"}?from=visible']
+    scoped = [f'trace://{tmp_path}?from=hidden']
+    before_single = run(*single, '--format', 'json')
+    before_excluded = run(*scoped, '--exclude', 'build', '--format', 'json')
     denial(monkeypatch, child)
-    after_single = run(single, '--format', 'json')
-    after_excluded = run(scoped, '--exclude', 'build', '--format', 'json')
+    after_single = run(*single, '--format', 'json')
+    after_excluded = run(*scoped, '--exclude', 'build', '--format', 'json')
     for before, after in [(before_single, after_single), (before_excluded, after_excluded)]:
         assert (before.returncode, before.stdout, before.stderr) == (after.returncode, after.stdout, after.stderr)
 

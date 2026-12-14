@@ -3,8 +3,8 @@
 A due-diligence playbook is a pipe composition of ~10 Reveal commands.
 Every one is covered *in isolation* by some other suite, and `pack` has its own
 battery (BACK-435, `test_pack_validation.py`) — but nothing asserts the DD
-surface *as a set*: that `overview` / `architecture` / `surface` / `ast://` /
-`imports://` / `calls://` / `check` / `git://?type=ownership` / `stats://` /
+surface *as a set*: that `overview` / `surface` / `ast` /
+`imports` / `calls` / `check` / `git --view ownership` / `metrics` /
 `pack` all still exit 0 and emit valid, shaped JSON together on one repo.
 
 A silent regression — a schema field renamed, a category dropped, a `--format
@@ -101,6 +101,7 @@ def test_overview_maps_the_fixture_before_deeper_assessment():
 # Step 2 — Map what the system is / touches
 # --------------------------------------------------------------------------- #
 
+@pytest.mark.until_cut
 def test_architecture_alias_emits_canonical_map_shape():
     d = _json("architecture", "architecture", REPO_STR, "--format", "json")
     _assert_keys(d, ("path", "map"), "architecture alias")
@@ -127,8 +128,8 @@ def test_surface_emits_surfaces_taxonomy():
 
 def test_ast_complexity_query_emits_ranked_results():
     d = _json(
-        "ast://complexity",
-        f"ast://{REPO_STR}?complexity>0&sort=-complexity",
+        "ast complexity",
+        "ast", REPO_STR, "--where", "complexity>0", "--sort=-complexity",
         "--format",
         "json",
     )
@@ -141,8 +142,8 @@ def test_ast_complexity_query_emits_ranked_results():
 
 def test_imports_circular_query_emits_cycle_shape():
     d = _json(
-        "imports://circular",
-        f"imports://{REPO_STR}?circular&scope=path",
+        "imports --circular",
+        "imports", REPO_STR, "--circular", "--scope", "path",
         "--format",
         "json",
     )
@@ -168,8 +169,8 @@ def test_check_selected_rules_emit_summary():
 
 def test_git_ownership_emits_attribution_shape():
     d = _json(
-        "git://ownership",
-        f"git://{REPO_STR}?type=ownership",
+        "git --view ownership",
+        "git", REPO_STR, "--view", "ownership",
         "--format",
         "json",
     )
@@ -191,7 +192,7 @@ def test_git_ownership_emits_attribution_shape():
 # --------------------------------------------------------------------------- #
 
 def test_stats_emits_summary_shape():
-    d = _json("stats://", f"stats://{REPO_STR}", "--format", "json")
+    d = _json("metrics", "metrics", REPO_STR, "--format", "json")
     _assert_keys(d, ("type", "summary", "files"), "stats://")
     assert d["type"] == "stats_summary", (
         f"stats:// wrong contract type: {d['type']!r}"
@@ -219,14 +220,13 @@ def test_pack_emits_budgeted_index_shape():
 # diff here, and so the "as a set" test can prove the whole pipe survives one run.
 DD_SURFACE = [
     ("overview", ("overview", REPO_STR, "--format", "json")),
-    ("architecture", ("architecture", REPO_STR, "--format", "json")),
     ("surface", ("surface", REPO_STR, "--format", "json")),
-    ("ast://", (f"ast://{REPO_STR}?complexity>0&sort=-complexity", "--format", "json")),
-    ("imports://", (f"imports://{REPO_STR}?circular&scope=path", "--format", "json")),
-    ("calls://", (f"calls://{REPO_STR}?callees=process_order", "--format", "json")),
+    ("ast", ("ast", REPO_STR, "--where", "complexity>0", "--sort=-complexity", "--format", "json")),
+    ("imports", ("imports", REPO_STR, "--circular", "--scope", "path", "--format", "json")),
+    ("calls", ("calls", REPO_STR, "--callees", "process_order", "--format", "json")),
     ("check", ("check", REPO_STR, "--select", "B,S", "--format", "json")),
-    ("git://ownership", (f"git://{REPO_STR}?type=ownership", "--format", "json")),
-    ("stats://", (f"stats://{REPO_STR}", "--format", "json")),
+    ("git ownership", ("git", REPO_STR, "--view", "ownership", "--format", "json")),
+    ("metrics", ("metrics", REPO_STR, "--format", "json")),
     ("pack", ("pack", REPO_STR, "--format", "json", "--budget", "8000")),
 ]
 
@@ -240,13 +240,13 @@ def test_every_dd_surface_command_exits_clean_and_emits_json(desc, argv):
     _json(desc, *argv)
 
 
-def test_dd_surface_is_ten_commands():
+def test_dd_surface_is_nine_commands():
     """A tripwire on the contract itself: the DD-critical source-tree surface is
-    exactly the 10 commands the readiness doc enumerates. If someone adds or
+    exactly the 10 commands the readiness doc enumerates, less `architecture`, which is now `overview` itself. If someone adds or
     removes a DD command, they must update the DD readiness contract and this
     count together — the guard should never silently cover a different set than
     the contract it claims to protect."""
-    assert len(DD_SURFACE) == 10, (
-        f"DD surface set is {len(DD_SURFACE)} commands, contract says 10 — "
+    assert len(DD_SURFACE) == 9, (
+        f"DD surface set is {len(DD_SURFACE)} commands, contract says 9 — "
         "reconcile with the DD readiness contract"
     )
