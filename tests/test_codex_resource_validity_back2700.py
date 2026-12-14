@@ -78,7 +78,7 @@ def test_the_predictor_names_the_catalog_for_a_catalog_suffix(codex):
     there meets the resource's own refusal, not "search is not read by codex_session_overview"."""
     assert CodexAdapter.result_type_at({}, 'sessions/foo') == 'codex_session_list'
     assert CodexAdapter.result_type_at({'search': 'auth'}, 'sessions/foo') == 'codex_content_search'
-    run, _ = _json('codex://sessions/foo?search=auth')
+    run, _ = _json('codex://sessions/foo', '--match', 'auth')
     assert run.returncode == 2
     assert 'codex://sessions does not support a resource suffix: foo' in run.stderr, run.stderr
     assert 'not read by this answer' not in run.stderr, run.stderr
@@ -96,9 +96,9 @@ def test_the_typed_api_raises_the_invalid_request(codex, resource, message):
 def test_mcp_reports_the_invalid_request_as_the_missing_session_does(codex, resource, message):
     pytest.importorskip('mcp')
     from reveal import mcp_server
-    missing = mcp_server.reveal_query('codex://deadbeef00')
+    missing = mcp_server.reveal_run(['codex://deadbeef00'])
     assert missing.startswith('[reveal error: Session not found: deadbeef00')  # the outcome form an invalid request has
-    answer = mcp_server.reveal_query(f'codex://{resource}')
+    answer = mcp_server.reveal_run([f'codex://{resource}'])
     assert answer.startswith('[reveal error: ') and message in answer, answer
     assert 'exited with code 1' not in answer
     run = mcp_server.reveal_run([f'codex://{resource}', '--format', 'json'])

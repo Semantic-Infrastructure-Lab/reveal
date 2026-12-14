@@ -94,12 +94,20 @@ def test_required_owner_facts_retain_stats_loss_with_clean_ast(tmp_path, monkeyp
     assert not warnings(adapter.get_structure())
 
 
-@pytest.mark.parametrize('form', ['command', 'uri'])
 @pytest.mark.parametrize('provenance', [False, True])
-def test_metrics_hotspots_actual_cli_has_required_stats_loss_before_projection(tmp_path, monkeypatch, form, provenance):
+def test_metrics_hotspots_actual_cli_has_required_stats_loss_before_projection(tmp_path, monkeypatch, provenance):
+    _assert_hotspots_loss_before_projection(tmp_path, monkeypatch,
+                                            ['metrics', str(tmp_path), '--view', 'hotspots'], provenance)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('provenance', [False, True])
+def test_metrics_hotspots_uri_has_required_stats_loss_before_projection(tmp_path, monkeypatch, provenance):
+    _assert_hotspots_loss_before_projection(tmp_path, monkeypatch, [f'metrics://{tmp_path}?view=hotspots'], provenance)
+
+
+def _assert_hotspots_loss_before_projection(tmp_path, monkeypatch, argv, provenance):
     child = tree(tmp_path)
-    argv = (['metrics', str(tmp_path), '--view', 'hotspots'] if form == 'command'
-            else [f'metrics://{tmp_path}?view=hotspots'])
     flags = ['--format', 'json', '--fields', 'path'] + (['--provenance'] if provenance else [])
     deny_stats(monkeypatch, {child})
     result = run(*argv, *flags)
@@ -110,29 +118,47 @@ def test_metrics_hotspots_actual_cli_has_required_stats_loss_before_projection(t
         assert payload['execution']['command'] == ' '.join(['reveal', *argv, *flags])
 
 
-@pytest.mark.parametrize('form', ['command', 'uri'])
 @pytest.mark.parametrize('survivor', [True, False])
-def test_actual_text_and_json_artifact_preserve_stats_diagnostic(tmp_path, monkeypatch, form, survivor):
+def test_actual_text_and_json_artifact_preserve_stats_diagnostic(tmp_path, monkeypatch, survivor):
+    _assert_artifact_preserves_diagnostic(tmp_path, monkeypatch,
+                                          ['metrics', str(tmp_path), '--view', 'hotspots'], survivor)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('survivor', [True, False])
+def test_uri_text_and_json_artifact_preserve_stats_diagnostic(tmp_path, monkeypatch, survivor):
+    _assert_artifact_preserves_diagnostic(tmp_path, monkeypatch, [f'metrics://{tmp_path}?view=hotspots'], survivor)
+
+
+def _assert_artifact_preserves_diagnostic(tmp_path, monkeypatch, argv, survivor):
     child = tree(tmp_path, survivor=survivor)
-    argv = (['metrics', str(tmp_path), '--view', 'hotspots'] if form == 'command'
-            else [f'metrics://{tmp_path}?view=hotspots'])
     artifact = tmp_path / 'answer.json'
     deny_stats(monkeypatch, {child})
-    result = run(*argv, '--also-json', str(artifact))
+    result = run(*argv, '--output', f'json={artifact}')
     assert result.returncode == 3
     assert (result.stdout + result.stderr).count('identified directory enumeration(s) failed') == 1
     diagnostic, = warnings(json.loads(artifact.read_text(encoding='utf-8')))
     assert diagnostic['count'] == 1
 
 
-# stats:// stays on the legacy URI route until the cut and keeps exit 0; metrics is a declared noun
-# (BACK-2146), so the same directory loss is an incomplete answer: exit 3 on the D6 outcome policy.
+# metrics is a declared noun (BACK-2146), so a directory loss is an incomplete answer: exit 3 on the D6 outcome policy.
+# stats:// stays on the legacy URI route until the cut and keeps exit 0.
+@pytest.mark.parametrize('output', ['text', 'json'])
+def test_direct_metrics_discloses_and_exits_incomplete(tmp_path, monkeypatch, output):
+    _assert_discloses_and_exits(tmp_path, monkeypatch, ['metrics', str(tmp_path)], output, 3)
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('scheme,exit_code', [('stats', 0), ('metrics', 3)])
 @pytest.mark.parametrize('output', ['text', 'json'])
 def test_direct_stats_discloses_and_exits_by_its_route(tmp_path, monkeypatch, output, scheme, exit_code):
+    _assert_discloses_and_exits(tmp_path, monkeypatch, [f'{scheme}://{tmp_path}'], output, exit_code)
+
+
+def _assert_discloses_and_exits(tmp_path, monkeypatch, argv, output, exit_code):
     child = tree(tmp_path)
     deny_stats(monkeypatch, {child})
-    result = run(f'{scheme}://{tmp_path}', '--format', output)
+    result = run(*argv, '--format', output)
     assert result.returncode == exit_code
     if output == 'json':
         assert json.loads(result.stdout)['summary']['total_files'] == 1
@@ -183,16 +209,27 @@ def test_unknown_directory_and_capped_known_directory_counts_are_separate(tmp_pa
     assert 'files' not in unknown
 
 
+@pytest.mark.until_cut
+def test_stats_uri_clean_siblings_are_exactly_unchanged(tmp_path, monkeypatch):
+    child = tree(tmp_path)
+    _assert_unchanged_by_denial(monkeypatch, child, [
+        (f'stats://{tmp_path / "visible.py"}',), (f'stats://{tmp_path}?exclude=included_child',)])
+
+
+def _assert_unchanged_by_denial(monkeypatch, child, requests):
+    befores = [run(*argv, '--format', 'json') for argv in requests]
+    deny_stats(monkeypatch, {child})
+    for argv, before in zip(requests, befores):
+        assert before.returncode == 0, before.stderr
+        after = run(*argv, '--format', 'json')
+        assert (after.returncode, after.stdout, after.stderr) == (before.returncode, before.stdout, before.stderr)
+
+
 def test_clean_zero_and_excluded_single_file_siblings_are_exactly_unchanged(tmp_path, monkeypatch):
     child = tree(tmp_path)
     file = tmp_path / 'visible.py'
-    before_file = run(f'stats://{file}', '--format', 'json')
-    before_excluded = run(f'stats://{tmp_path}?exclude=included_child', '--format', 'json')
-    deny_stats(monkeypatch, {child})
-    for uri, before in [(f'stats://{file}', before_file),
-                        (f'stats://{tmp_path}?exclude=included_child', before_excluded)]:
-        after = run(uri, '--format', 'json')
-        assert (after.returncode, after.stdout, after.stderr) == (before.returncode, before.stdout, before.stderr)
+    _assert_unchanged_by_denial(monkeypatch, child, [
+        ('metrics', str(file)), ('metrics', str(tmp_path), '--exclude', 'included_child')])
     empty = tmp_path / 'empty'
     empty.mkdir()
     result = StatsAdapter(str(empty)).get_structure()
