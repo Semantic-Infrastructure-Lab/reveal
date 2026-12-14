@@ -25,20 +25,42 @@ def encoded_repo(tmp_path):
 
 
 def answer_for(root, query, entry):
-    if entry == 'cli':
-        result = run(f'git://{root}?type=history&{query}', '--format', 'json')
-        assert result.returncode == 0, result.stderr
-        return json.loads(result.stdout)
-    if entry == 'api':
+    """*query*'s ``&``-separated filters through one entry: each a ``--where`` value, or the retiring URI query."""
+    if entry == 'adapter':
+        return GitAdapter(str(root), f'type=history&{query}').get_structure()
+    if entry == 'uri-api':
         return api.query(f'git://{root}?type=history&{query}')
-    return GitAdapter(str(root), f'type=history&{query}').get_structure()
+    if entry == 'api':
+        return api.query(f'git://{root}', view='history', where=query.split('&'))
+    if entry == 'uri-cli':
+        result = run(f'git://{root}?type=history&{query}', '--format', 'json')
+    else:
+        terms = [word for term in query.split('&') for word in ('--where', term)]
+        result = run('git', root, '--view', 'history', *terms, '--format', 'json')
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
 
 
-@pytest.mark.parametrize('message', [message for message in MESSAGES if message != 'regex [x].'])
+EXACT = [message for message in MESSAGES if message != 'regex [x].']
+GLOB_QUERY = 'message=%2A%26%2A&message~=%3Dc'
+RANGE_QUERY = 'timestamp=1700000000%2E%2E1700000001'
+
+
+@pytest.mark.parametrize('message', EXACT)
 @pytest.mark.parametrize('entry', ['adapter', 'api', 'cli'])
 def test_encoded_exact_values_match_source_messages(encoded_repo, message, entry):
     answer = answer_for(encoded_repo, 'message=' + quote(message, safe=''), entry)
     assert [row['message'] for row in answer['history']] == [message]
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('query,messages', [
+    *(('message=' + quote(message, safe=''), [message]) for message in EXACT),
+    (GLOB_QUERY, ['a&b=c']), ('message=a+b', ['a+b']), (RANGE_QUERY, ['a&b=c', 'hello world'])])
+@pytest.mark.parametrize('entry', ['uri-api', 'uri-cli'])
+def test_encoded_query_string_values_match_source_messages(encoded_repo, query, messages, entry):
+    answer = answer_for(encoded_repo, query, entry)
+    assert [row['message'] for row in answer['history']] == messages
 
 
 def test_regex_decodes_after_operators_and_validates_pattern(encoded_repo):
@@ -49,7 +71,7 @@ def test_regex_decodes_after_operators_and_validates_pattern(encoded_repo):
 
 
 def test_encoded_glob_and_repeated_filters_use_decoded_values(encoded_repo):
-    answer = answer_for(encoded_repo, 'message=%2A%26%2A&message~=%3Dc', 'cli')
+    answer = answer_for(encoded_repo, GLOB_QUERY, 'cli')
     assert [row['message'] for row in answer['history']] == ['a&b=c']
 
 
@@ -71,7 +93,7 @@ def test_literal_plus_is_not_form_decoded_and_unencoded_sibling_keeps_meaning(en
 
 
 def test_decoded_numeric_range_keeps_range_semantics(encoded_repo):
-    answer = answer_for(encoded_repo, 'timestamp=1700000000%2E%2E1700000001', 'cli')
+    answer = answer_for(encoded_repo, RANGE_QUERY, 'cli')
     assert [row['message'] for row in answer['history']] == ['a&b=c', 'hello world']
 
 

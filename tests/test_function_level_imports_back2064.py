@@ -1,8 +1,8 @@
 """BACK-2064: a function-level (lazy, conditional) import is an importer edge.
 
 Each fixture has one module ``a``, one importer ``b`` that imports it at file scope and
-one importer ``c`` that imports it inside a function body. ``depends://`` (the reverse
-graph) and ``imports://?rank=fan-in`` must both name ``b`` and ``c`` as importers of ``a``.
+one importer ``c`` that imports it inside a function body. ``imports --importers`` (the reverse
+graph) and ``imports --sort=-fan-in`` must both name ``b`` and ``c`` as importers of ``a``.
 
 Measured on 93600af3: ``depends://`` finds the function-level importer in every language
 below; ``imports://`` finds it in every language except Python, where
@@ -119,6 +119,12 @@ def _json(*args):
     return json.loads(out.stdout)
 
 
+def _listed_importers(root, target):
+    """Files ``imports --importers`` lists as importing ``target``; the scan root is pinned to the fixture."""
+    data = _json('imports', to_posix(root), '--importers', target, '--root', to_posix(root))
+    return sorted(to_posix(d['file']) for d in data['importers'])
+
+
 def _depends_importers(root, target):
     """Files depends:// lists as importing ``target``; the scan root is pinned to the fixture."""
     r = to_posix(root)
@@ -127,13 +133,13 @@ def _depends_importers(root, target):
 
 
 def _fan_in(root):
-    """{file: (fan_in, fan_out)} from imports://?rank=fan-in."""
-    data = _json(f'imports://{to_posix(root)}?rank=fan-in')
+    """{file: (fan_in, fan_out)} from imports --sort=-fan-in."""
+    data = _json('imports', to_posix(root), '--sort=-fan-in')
     return {to_posix(e['file']): (e['fan_in'], e['fan_out']) for e in data['entries']}
 
 
 def _imports_importers(root, target):
-    """Files imports:// counts as importing ``target``.
+    """Files the imports ranking counts as importing ``target``.
 
     Every importer in a fixture imports only the target, so an importer is a file with
     fan-out; the target's fan-in must agree with that count.
@@ -144,7 +150,7 @@ def _imports_importers(root, target):
     return importers
 
 
-ENGINES = {'depends': _depends_importers, 'imports': _imports_importers}
+ENGINES = {'importers': _listed_importers, 'imports': _imports_importers}
 
 
 def _param(scope, lang, engine):
@@ -175,6 +181,22 @@ def test_function_level_importer_is_found(tmp_path, lang, engine):
     assert ENGINES[engine](root, target) == sorted(top + lazy)
 
 
+@pytest.mark.until_cut
+@pytest.mark.parametrize('lang', list(CASES))
+def test_depends_finds_the_file_scope_importer(tmp_path, lang):
+    root, target, top, _lazy = _project(tmp_path, lang)
+    found = _depends_importers(root, target)
+    assert set(top) <= set(found), found
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('lang', [lang for lang in CASES if lang not in NO_FUNCTION_SCOPE_IMPORT])
+def test_depends_finds_the_function_level_importer(tmp_path, lang):
+    root, target, top, lazy = _project(tmp_path, lang)
+    assert lazy, 'positive control: the fixture has a function-level importer'
+    assert _depends_importers(root, target) == sorted(top + lazy)
+
+
 # BACK-445: `a` imports `b` at module level; `b` imports `a` back inside a function. The
 # back-edge runs only after both modules finished importing, so it is no import cycle.
 LAZY_BACK_EDGE = {'a.py': 'import b\nX = 1\n', 'b.py': 'def f():\n    import a\n    return a.X\n'}
@@ -191,14 +213,14 @@ def _python_tree(root, files):
 
 def _cycles(root):
     r = to_posix(root)
-    circular = _json(f'imports://{r}?circular')
-    ranked = _json(f'imports://{r}?rank=fan-in')
+    circular = _json('imports', r, '--circular')
+    ranked = _json('imports', r, '--sort=-fan-in')
     return circular['count'], circular['metadata']['has_cycles'], ranked['metadata']['has_cycles']
 
 
 def test_lazy_back_edge_is_not_a_cycle(tmp_path):
     root = _python_tree(tmp_path / 'lazy', LAZY_BACK_EDGE)
-    assert _depends_importers(root, 'a.py') == ['b.py'], (
+    assert _listed_importers(root, 'a.py') == ['b.py'], (
         'positive control: the lazy back-edge is real')
     assert _cycles(root) == (0, False, False)
 

@@ -68,7 +68,7 @@ def test_go_sideeffects_reports_os_writefile(tmp_path):
         \tos.Stat("x")
         }
     '''), encoding='utf-8')
-    result = _run_reveal_direct(str(src), 'writer', '--sideeffects', '--format', 'json')
+    result = _run_reveal_direct(str(src), 'writer', '--view', 'effects', '--format', 'json')
     assert result.returncode == 0, result.stderr
     findings = json.loads(result.stdout)['findings']
     assert [(f['line'], f['kind'], f['callee']) for f in findings] == [
