@@ -59,24 +59,23 @@ def test_a_command_word_is_a_command_or_a_removed_subcommand_row(monkeypatch):
     assert is_command_word('deps')
 
 
-def test_a_removed_noun_row_is_a_removed_scheme_or_subcommand_row_scheme_first(monkeypatch):
-    """BACK-2771 ruling 3: the row a removed noun's help topic answers with. Only a row marked removed counts: a
-    retired noun whose code still answers (note or error stage) has none, nor an unknown word or a removed row of
-    another kind (``param:env.show_secrets``)."""
+def test_a_refused_noun_row_is_an_error_stage_scheme_or_subcommand_row_scheme_first(monkeypatch):
+    """BACK-2771 ruling 3, BACK-2937: the row a refused noun's help topic answers with. Only an error-stage row counts
+    (a deleted noun's, or any retired noun's from the cut); a note-stage noun still answers, and neither an unknown word
+    nor a row of another kind (``param:env.show_secrets``) has one."""
     from dataclasses import replace
 
-    from reveal.cli.invocation import RETIREMENTS, removed_noun_row
-    assert removed_noun_row('python') == 'scheme:python'  # shipped: removed outright
-    assert removed_noun_row('stats') is None and removed_noun_row('review') is None  # retired, still answering
-    assert removed_noun_row('nosuchnoun') is None and removed_noun_row('env') is None
+    from reveal.cli.invocation import RETIREMENTS, refused_noun_row
+    for key in ('scheme:stats', 'subcommand:review'):
+        monkeypatch.setitem(RETIREMENTS, key, replace(RETIREMENTS[key], stage='note'))
+    assert refused_noun_row('python') == 'scheme:python'  # shipped: removed outright
+    assert refused_noun_row('stats') is None and refused_noun_row('review') is None  # note stage: still answering
+    assert refused_noun_row('nosuchnoun') is None and refused_noun_row('env') is None
     monkeypatch.setitem(RETIREMENTS, 'subcommand:review', replace(RETIREMENTS['subcommand:review'], stage='error'))
-    assert removed_noun_row('review') is None  # the error stage alone is not removed
-    monkeypatch.setitem(RETIREMENTS, 'subcommand:review', replace(RETIREMENTS['subcommand:review'], removed=True,
-                                                                  stage='error'))
-    assert removed_noun_row('review') == 'subcommand:review'
+    assert refused_noun_row('review') == 'subcommand:review'
     for key in ('subcommand:hotspots', 'scheme:hotspots'):
         monkeypatch.setitem(RETIREMENTS, key, replace(RETIREMENTS[key], stage='error', removed=True))
-    assert removed_noun_row('hotspots') == 'scheme:hotspots'  # both rows removed: the scheme's, what help:// names
+    assert refused_noun_row('hotspots') == 'scheme:hotspots'  # both rows at error: the scheme's, what help:// names
 
 
 def test_a_removed_command_word_is_still_the_command_and_dot_slash_still_the_path(monkeypatch):

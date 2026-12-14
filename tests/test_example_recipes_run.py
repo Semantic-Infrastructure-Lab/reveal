@@ -36,7 +36,7 @@ from pathlib import Path
 import pytest
 
 from reveal.adapters.help import _EXAMPLE_RECIPES
-from reveal.cli.invocation import COMMANDS
+from reveal.cli.invocation import COMMANDS, refused_noun_row
 from claude_session_fixture import build_claude_home
 from codex_session_fixture import build_codex_home
 from test_output_contract_compliance import _Harness, _build_tree
@@ -462,6 +462,8 @@ def _schema_examples():
     from reveal.adapters.base import get_adapter_class, list_supported_schemes
     params = []
     for scheme in sorted(list_supported_schemes()):
+        if refused_noun_row(scheme) is not None:
+            continue  # help refuses the scheme's pages, so it publishes no example (BACK-2937)
         schema = get_adapter_class(scheme).get_schema() or {}
         for example in schema.get('example_queries', []):
             uri = _example_command(example)

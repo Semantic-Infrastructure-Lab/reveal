@@ -24,6 +24,7 @@ from .utils import copy_to_clipboard, check_for_updates
 from .cli.global_flags import apply_global_flags
 from .cli.routing.formats import OutputSinkError, apply_output_sinks, drop_file_sinks, exit_on_sink_error
 from .cli.invocation import (COMMANDS, Invocation, RetiredSpellingError, invocation_scope, note_discovery_flags,
+                             refused_noun_row,
                              note_path_read_flags, record_typed_spellings, retirement_note)
 from .config import disable_breadcrumbs_permanently
 
@@ -450,7 +451,15 @@ def _prepare_declared_uri(invocation: Invocation, noun: str, parser: Any, argv: 
     request's second source, joined with the typed flags by the runner. Dispatched as the subcommand is."""
     from .cli.routing.declared import parse_declared_uri_args, run_declared_uri_command
     from .cli.routing.subcommand import dispatch_subcommand
-    args, element = _parse_answering_retired(parser, argv, lambda: parse_declared_uri_args(parser, argv))
+
+    def parse():
+        # A retired scheme's row is read before its parser, as a retired subcommand's is: the parser's own required
+        # options (trace --from) must not answer for a spelling that is refused (BACK-2937).
+        if refused_noun_row(noun) is not None:
+            retirement_note(f'scheme:{noun}')
+        return parse_declared_uri_args(parser, argv)
+
+    args, element = _parse_answering_retired(parser, argv, parse)
     record_typed_spellings(parser, argv)
     _apply_output_sinks(parser, args, invocation)
 

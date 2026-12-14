@@ -1209,14 +1209,14 @@ def is_command_word(word: str) -> bool:
     return entry is not None and entry.removed
 
 
-def removed_noun_row(word: str) -> Optional[str]:
-    """The key of *word*'s ``scheme:`` or ``subcommand:`` row when that row is marked removed (the scheme's first), or
-    None: a noun the cut deleted. Every address of it, ``help://NOUN`` and ``help://schemas/NOUN`` included, is refused
-    with that row's text through ``retirement_note`` (BACK-2771, ruling 3), whether or not a page of that name is left.
-    A row that is only retired (note or error stage, its code still answering) is not this: its pages still answer."""
+def refused_noun_row(word: str) -> Optional[str]:
+    """The key of *word*'s ``scheme:`` or ``subcommand:`` row when that row is at the error stage (the scheme's first), or
+    None. Every address of such a noun, ``help://NOUN`` and ``help://schemas/NOUN`` included, is refused with that row's
+    text through ``retirement_note``, whether or not a page of that name is left: a deleted noun (BACK-2771, ruling 3)
+    and, from the cut, a retired one whose pages would teach spellings that no longer run (BACK-2937)."""
     for key in (f'scheme:{word}', f'subcommand:{word}'):
         entry = RETIREMENTS.get(key)
-        if entry is not None and entry.removed:
+        if entry is not None and entry.stage == 'error':
             return key
     return None
 
