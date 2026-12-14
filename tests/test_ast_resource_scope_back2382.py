@@ -98,7 +98,7 @@ def test_resolve_uri_returns_qualified_invalid_answer_before_analysis(tmp_path, 
     (PermissionError('unreadable resource'), FailureCause.ANALYSIS),
 ])
 def test_preparation_classifies_only_explicit_validation(error, expected):
-    answer = _preparation_answer('ast://missing?show=dict-schemas', None,
+    answer = _preparation_answer('ast://missing?view=dict-schemas', None,
                                   Namespace(format='json'), error)
     assert answer.result['type'] == 'ast_dict_schemas'
     assert answer.execution_facts.failures == frozenset({expected})
