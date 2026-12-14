@@ -75,15 +75,30 @@ def manifest_fault(root, *, unknown=False, combined=False, denied_path=None):
         yield events, discoveries
 
 
-def warning(result):
+def warning_entry(result):
     entries = [entry for entry in result.get('meta', {}).get('warnings', [])
                if entry.get('type') == 'analysis_incomplete']
     assert len(entries) == 1, 'required manifest loss must reach the existing directory-warning owner'
     entry = entries[0]
     assert entry['unit'] == 'directories'
     assert 'missing file population is unknown' in entry['message']
+    return entry
+
+
+def warning(result):
+    """The depends:// answer also carries the message in its own ``warning`` text, once."""
+    entry = warning_entry(result)
     assert result['warning'].count(entry['message']) == 1
     return entry
+
+
+def assert_importers_source_population(result, discoveries, expected=2):
+    """The ``imports --importers`` spelling of the population: same census, under the imports scan cap."""
+    assert discoveries and all(not files.traversal_failures for files in discoveries)
+    assert all(len(files.candidates) == expected for files in discoveries)
+    accounting = result['metadata']['scan_budget']
+    assert accounting['total'] == accounting['returned'] == expected
+    assert accounting['exact'] is True and accounting['capped'] is False
 
 
 def assert_manifest_only_source_population(result, discoveries, expected=2):
@@ -118,6 +133,22 @@ def test_actual_manifest_loss_is_attributed_without_falsifying_healthy_source_ce
 
 
 @pytest.mark.parametrize('output_format', ['text', 'json'])
+def test_importers_command_discloses_missing_manifest_population(tmp_path, output_format):
+    target, _, _ = tree(tmp_path)
+    with manifest_fault(tmp_path) as (events, discoveries):
+        response = run('imports', target, '--importers', '--format', output_format, '--provenance')
+    assert events and response.returncode == 3
+    if output_format == 'json':
+        result = json.loads(response.stdout)
+        assert warning_entry(result)['count'] == 1 and result['count'] == 0
+        assert_importers_source_population(result, discoveries)
+    else:
+        assert response.stdout.count('missing file population is unknown') == 1
+        assert 'nothing imports this module' not in response.stdout
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('output_format', ['text', 'json'])
 def test_public_cli_preserves_legacy_exit_and_discloses_missing_manifest_population(tmp_path, output_format):
     target, _, _ = tree(tmp_path)
     with manifest_fault(tmp_path) as (events, discoveries):
@@ -134,6 +165,24 @@ def test_public_cli_preserves_legacy_exit_and_discloses_missing_manifest_populat
 
 
 @pytest.mark.parametrize('provenance', [False, True])
+def test_mcp_importers_run_discloses_missing_manifest_population(tmp_path, provenance):
+    from reveal.mcp_server import reveal_run
+    target, _, _ = tree(tmp_path)
+    extra = ['--format', 'json', '--provenance'] if provenance else []
+    with manifest_fault(tmp_path) as (events, discoveries):
+        answer = reveal_run(['imports', target.as_posix(), '--importers', *extra])
+    assert events
+    assert answer.count('missing file population is unknown') >= 1
+    if provenance:
+        result = json.loads(answer[answer.index('{'):answer.rindex('}') + 1])
+        warning_entry(result)
+        assert_importers_source_population(result, discoveries)
+    else:
+        assert answer.count('missing file population is unknown') == 1
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('provenance', [False, True])
 def test_decorated_mcp_retains_normal_legacy_result_with_manifest_disclosure(tmp_path, provenance):
     from reveal.mcp_server import _ToolFailure, reveal_query
     target, _, _ = tree(tmp_path)
@@ -148,6 +197,28 @@ def test_decorated_mcp_retains_normal_legacy_result_with_manifest_disclosure(tmp
         assert answer.count('missing file population is unknown') == 1
 
 
+@pytest.mark.parametrize('dot', [False, True])
+def test_importer_summary_dot_and_sidecar_keep_surviving_edges_and_single_warning(tmp_path, dot):
+    root = tmp_path / 'project'
+    tree(root, positive_other=True)
+    sidecar = tmp_path / 'answer.json'
+    view = ['--format', 'dot'] if dot else []
+    with manifest_fault(root) as (events, discoveries):
+        response = run('imports', root, '--importers', *view, '--provenance', '--output', f'json={sidecar}')
+    assert response.returncode == 3 and events
+    result = json.loads(sidecar.read_text(encoding='utf-8'))
+    warning_entry(result)
+    assert_importers_source_population(result, discoveries, 3)
+    assert [(row['file'], row['fan_in']) for row in result['entries']] == [('api/spec/local.rb', 1)]
+    # imports keeps stdout pure Graphviz and warns on stderr (BACK-2524); depends:// wrote a // comment.
+    said, silent = (response.stderr, response.stdout) if dot else (response.stdout, response.stderr)
+    assert said.count('missing file population is unknown') == 1
+    assert 'missing file population is unknown' not in silent
+    if dot:
+        assert '"api/spec/consumer.rb" -> "api/spec/local.rb";' in response.stdout
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('dot', [False, True])
 def test_summary_dot_and_sidecar_keep_surviving_edges_and_single_warning(tmp_path, dot):
     root = tmp_path / 'project'

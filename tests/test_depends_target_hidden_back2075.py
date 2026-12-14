@@ -1,4 +1,4 @@
-"""BACK-2075: depends:// on an ignored target inside a project that has other files.
+"""BACK-2075: an importers request (depends://, now ``imports --importers``) on an ignored target inside a project that has other files.
 
 BACK-2065 made the walker's ``scope_hidden`` warning appear when a walk kept nothing to
 analyze. ``depends://`` walks from the project root, so a project with ordinary source
@@ -46,19 +46,23 @@ def repo(tmp_path, monkeypatch):
     return root
 
 
+def _importers(target, *flags):
+    """``reveal imports TARGET --importers``, the current spelling of ``depends://TARGET``."""
+    return _run_reveal_direct('imports', target.as_posix(), '--importers', *flags)
+
+
 def _scope_hidden(data):
     return [w for w in (data.get('meta') or {}).get('warnings', []) if w.get('type') == 'scope_hidden']
 
 
 @pytest.mark.parametrize('target', ['gen/pkg', 'gen/pkg/a.py'])
 def test_ignored_target_inside_a_live_project_says_so(repo, target):
-    uri = f'depends://{(repo / target).as_posix()}'
-    text = _run_reveal_direct(uri)
+    text = _importers(repo / target)
     assert text.returncode == 0, text.stderr
     assert f'1 {HINT}' in text.stdout
     assert text.stdout.count(HINT) == 1  # once, not once per renderer layer
 
-    out = _run_reveal_direct(uri, '--format', 'json')
+    out = _importers(repo / target, '--format', 'json')
     assert out.returncode == 0, out.stderr
     [warning] = _scope_hidden(json.loads(out.stdout))
     assert (warning['count'], warning['unit'], warning['hidden'], warning['causes'], warning['suggestion']) == (
@@ -68,33 +72,32 @@ def test_ignored_target_inside_a_live_project_says_so(repo, target):
 
 def test_no_gitignore_drops_the_warning(repo):
     """Positive control: with nothing hidden the target is analyzed and nothing is flagged."""
-    uri = f'depends://{(repo / "gen" / "pkg").as_posix()}'
-    text = _run_reveal_direct(uri, '--respect-gitignore=off')
+    target = repo / 'gen' / 'pkg'
+    text = _importers(target, '--respect-gitignore=off')
     assert HINT not in text.stdout
-    data = json.loads(_run_reveal_direct(uri, '--respect-gitignore=off', '--format', 'json').stdout)
+    data = json.loads(_importers(target, '--respect-gitignore=off', '--format', 'json').stdout)
     assert _scope_hidden(data) == []
 
 
 @pytest.mark.parametrize('target', ['src/app', 'src/app/util.py'])
 def test_visible_target_next_to_an_ignored_tree_stays_quiet(repo, target):
     """Negative control: gen/ is hidden in the same walk, but the target is not under it."""
-    uri = f'depends://{(repo / target).as_posix()}'
-    assert HINT not in _run_reveal_direct(uri).stdout
-    data = json.loads(_run_reveal_direct(uri, '--format', 'json').stdout)
+    assert HINT not in _importers(repo / target).stdout
+    data = json.loads(_importers(repo / target, '--format', 'json').stdout)
     assert _scope_hidden(data) == []
 
 
 def test_visible_target_without_code_next_to_an_ignored_tree_stays_quiet(repo):
     """Negative control: nothing to analyze under docs/ either, but .gitignore is not why."""
     _write(repo, 'docs/readme.md', '# notes\n')
-    data = json.loads(_run_reveal_direct(f'depends://{(repo / "docs").as_posix()}', '--format', 'json').stdout)
+    data = json.loads(_importers(repo / 'docs', '--format', 'json').stdout)
     assert _scope_hidden(data) == []
 
 
 def test_ignored_subdirectory_of_the_target_with_code_left_stays_quiet(repo):
     """Negative control: the ordinary case (ignored build output inside analyzed source)."""
     _write(repo, 'src/app/gen/c.py', B_PY)
-    data = json.loads(_run_reveal_direct(f'depends://{(repo / "src" / "app").as_posix()}', '--format', 'json').stdout)
+    data = json.loads(_importers(repo / 'src' / 'app', '--format', 'json').stdout)
     assert _scope_hidden(data) == []
 
 
@@ -103,8 +106,8 @@ def test_sibling_engines_already_warn_for_the_same_target(repo, engine):
     """Sibling-path control: these walk the target itself, so the same ignored target
     was never silent; the shared seam change must keep it that way."""
     t = (repo / 'gen' / 'pkg').as_posix()
-    uri = {'imports': f'imports://{t}', 'calls_target': f'calls://{t}?target=helper',
-           'surface': f'surface://{t}'}[engine]
-    data = json.loads(_run_reveal_direct(uri, '--format', 'json').stdout)
+    argv = {'imports': ('imports', t), 'calls_target': ('calls', t, '--callers', 'helper'),
+            'surface': ('surface', t)}[engine]
+    data = json.loads(_run_reveal_direct(*argv, '--format', 'json').stdout)
     [warning] = _scope_hidden(data)
     assert warning['suggestion'] == '--respect-gitignore off'
