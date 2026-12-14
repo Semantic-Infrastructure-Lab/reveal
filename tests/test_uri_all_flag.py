@@ -120,6 +120,31 @@ def test_all_lifts_the_cap_of_the_answer_the_request_selects():
     assert inject_query_flags('src', 'testability', _args(all=True)) == 'src?limit=0'
 
 
+def _fourteen_complex_files(root):
+    body = '\n'.join(f'    if x == {i}:\n        return {i}' for i in range(12))
+    for n in range(14):
+        (root / f'm{n}.py').write_text(f'def f{n}(x):\n{body}\n    return -1\n', encoding='utf-8')
+
+
+def test_end_to_end_metrics_all_lifts_the_view_cap_and_notes_nothing_elsewhere(tmp_path):
+    import json
+    from conftest import _run_reveal_direct
+
+    _fourteen_complex_files(tmp_path)
+
+    def answer(*flags):
+        run = _run_reveal_direct('metrics', tmp_path.as_posix(), *flags, '--format', 'json')
+        assert run.returncode == 0, run.stderr
+        return json.loads(run.stdout)
+
+    assert len(answer('--view', 'hotspots')['hotspots']) == 10
+    assert len(answer('--view', 'hotspots', '--all')['hotspots']) == 14
+    plain = answer('--all')
+    codes = [warning.get('code') for warning in plain.get('meta', {}).get('warnings', [])]
+    assert len(plain['files']) == 14 and 'unused_flag' not in codes, codes
+
+
+@pytest.mark.until_cut
 def test_end_to_end_metrics_all_keeps_the_legacy_ranking_and_notes_nothing_elsewhere(tmp_path):
     import json
     from contextlib import redirect_stderr, redirect_stdout
@@ -127,9 +152,7 @@ def test_end_to_end_metrics_all_keeps_the_legacy_ranking_and_notes_nothing_elsew
     from reveal.cli.defaults import _default_args
     from reveal.cli.routing.uri import handle_uri
 
-    body = '\n'.join(f'    if x == {i}:\n        return {i}' for i in range(12))
-    for n in range(14):
-        (tmp_path / f'm{n}.py').write_text(f'def f{n}(x):\n{body}\n    return -1\n', encoding='utf-8')
+    _fourteen_complex_files(tmp_path)
 
     def answer(query, **flags):
         out = StringIO()
