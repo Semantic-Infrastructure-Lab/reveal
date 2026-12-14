@@ -69,11 +69,11 @@ def test_python_dict_key_variable_inside_keyword_value_is_still_a_read(tmp_path)
     assert 'x' not in all_var_flow(scope, 1, 100, text)
 
 
-@pytest.mark.parametrize('flag, kind', [('--deps', 'dep'), ('--boundary', 'input')])
-def test_cli_deps_and_boundary_omit_keyword_labels(tmp_path, flag, kind):
+@pytest.mark.parametrize('flag, kind', [(('--inputs',), 'dep'), (('--view', 'boundary'), 'input')])
+def test_cli_inputs_and_boundary_omit_keyword_labels(tmp_path, flag, kind):
     path = tmp_path / 'app.py'
     path.write_text(PYTHON, encoding='utf-8')
-    result = _run_reveal_direct(str(path), 'target', flag, '--format', 'json')
+    result = _run_reveal_direct(str(path), 'target', *flag, '--format', 'json')
     assert result.returncode == 0, result.stderr
     found = {f['var'] for f in json.loads(result.stdout)['findings'] if f['kind'] == kind}
     assert not found & {'json', 'timeout', 'data'}, found
@@ -155,7 +155,7 @@ def test_named_argument_label_is_not_a_read(tmp_path, ext):
     # Through the CLI: Dart's resolved function node is its signature, so the walker
     # alone would not see the body.
     source, call_line, collide_line = {**LABELLED, **UNLABELLED}[ext]
-    deps = {f['var'] for f in _nav(tmp_path, ext, source, '--deps')}
+    deps = {f['var'] for f in _nav(tmp_path, ext, source, '--inputs')}
     assert 'json' not in deps, (ext, deps)
     assert {'order', 'url'} <= deps, (ext, deps)
     # The value is still read on the call line, once.

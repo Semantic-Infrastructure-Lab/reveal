@@ -51,14 +51,14 @@ MATRIX_PATH = Path(__file__).parent / 'bare_path_flag_matrix.yaml'
 
 FLAGS = ('verbose', 'all', 'since', 'until', 'respect_gitignore')
 
+# flag -> the argv that sets it, the flag first. For respect_gitignore, value=False means "turn it off".
 _FLAG_TO_CLI = {
-    'verbose': '--verbose',
-    'all': '--all',
-    'since': '--since',
-    'until': '--until',
-    'respect_gitignore': '--no-gitignore',  # value=False means "pass --no-gitignore"
+    'verbose': ('--verbose',),
+    'all': ('--all',),
+    'since': ('--since',),
+    'until': ('--until',),
+    'respect_gitignore': ('--respect-gitignore', 'off'),
 }
-_CANONICAL_SPELLING = {'respect_gitignore': ('--respect-gitignore',)}
 
 # (shape, flag) -> (extra argv after {tree}, value). Proves the cell is genuinely honored.
 PROBES = {
@@ -132,8 +132,8 @@ def test_honored_cell_changes_output(shape, flag, probe_tree):
     extra, value = PROBES[shape, flag]
     baseline = _run_bare([str(probe_tree), *extra])
     cli_flag = _FLAG_TO_CLI[flag]
-    changed_argv = [str(probe_tree), *extra, cli_flag] if isinstance(value, bool) else \
-        [str(probe_tree), *extra, cli_flag, str(value)]
+    changed_argv = [str(probe_tree), *extra, *cli_flag] if isinstance(value, bool) else \
+        [str(probe_tree), *extra, *cli_flag, str(value)]
     changed = _run_bare(changed_argv)
     assert baseline != changed, (
         f'bare-path {shape} claims --{flag} is honored but output is identical with/without it')
@@ -175,8 +175,8 @@ def test_not_applicable_cell_output_is_identical(shape, flag, probe_tree):
 
     baseline = _run_bare(base_argv)
     cli_flag = _FLAG_TO_CLI[flag]
-    changed_argv = [*base_argv, cli_flag] if flag != 'since' and flag != 'until' else \
-        [*base_argv, cli_flag, '2099-01-01']
+    changed_argv = [*base_argv, *cli_flag] if flag != 'since' and flag != 'until' else \
+        [*base_argv, *cli_flag, '2099-01-01']
     changed = _run_bare(changed_argv)
     assert baseline == changed, (
         f'bare-path {shape} marks --{flag} not-applicable but output changed -- '
@@ -199,12 +199,11 @@ def test_not_applicable_cell_is_named_on_stderr(shape, flag, probe_tree):
         argv = [str(probe_tree), *template]
     else:
         argv = [a.replace('{file}', str(probe_tree / 'a.py')) for a in template]
-    argv += [_FLAG_TO_CLI[flag]] if flag not in ('since', 'until') else \
-        [_FLAG_TO_CLI[flag], '2099-01-01']
+    argv += [*_FLAG_TO_CLI[flag]] if flag not in ('since', 'until') else \
+        [*_FLAG_TO_CLI[flag], '2099-01-01']
     _, err = _run_bare_streams(argv)
     # Outside main no typed spelling is recorded, so a switch is named by its canonical flag (BACK-2721).
-    named = (_FLAG_TO_CLI[flag], *_CANONICAL_SPELLING.get(flag, ()))
-    assert any(f'{spelling} has no effect on' in err for spelling in named), (
+    assert f'{_FLAG_TO_CLI[flag][0]} has no effect on' in err, (
         f'bare-path {shape} ignores --{flag} without saying so (BACK-1634)')
 
 

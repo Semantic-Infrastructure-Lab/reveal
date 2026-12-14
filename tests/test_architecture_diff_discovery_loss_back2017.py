@@ -11,7 +11,7 @@ pygit2 = pytest.importorskip('pygit2')
 from conftest import _run_reveal_direct  # noqa: E402
 from reveal.analyzers.imports import file_index  # noqa: E402
 from reveal.diff import architecture_diff as diff  # noqa: E402
-from reveal.mcp_server import _ToolFailure, reveal_query  # noqa: E402
+from reveal.mcp_server import _ToolFailure, reveal_run  # noqa: E402
 
 
 def _measured_empty_deltas():
@@ -80,7 +80,7 @@ def selective_loss(monkeypatch, root, *, side='head', unknown=False):
 
 def invoke(root, base, transport='command', *extra):
     if transport == 'command':
-        arguments = ['architecture', str(root), '--against', base]
+        arguments = ['overview', str(root), '--against', base]
     else:
         query = f'against={base}'
         if '--top' in extra:
@@ -91,16 +91,14 @@ def invoke(root, base, transport='command', *extra):
     return _run_reveal_direct(*arguments, '--format', 'json', *extra)
 
 
-@pytest.mark.parametrize('survivors', [False, True])
-@pytest.mark.parametrize('transport', ['command', 'uri', 'mcp'])
-def test_head_resolution_loss_rejects_deltas_with_healthy_base_and_structures(tmp_path, monkeypatch, survivors, transport):
+def _assert_head_loss_rejects_deltas(tmp_path, monkeypatch, survivors, transport):
     root = tmp_path / 'affected'
     base = make_repo(root, survivors=survivors)
     clean = json.loads(invoke(root, base).stdout)
     assert clean['analysis']['complete'] and clean['deltas'] == _measured_empty_deltas()
     attempts = selective_loss(monkeypatch, root)
     if transport == 'mcp':
-        answer = reveal_query(f'architecture://{root.as_posix()}?against={base}', provenance=True)
+        answer = reveal_run(['overview', root.as_posix(), '--against', base, '--format', 'json', '--provenance'])
         assert attempts and all(snapshot.resolve() == root.resolve() for snapshot, _ in attempts)
         assert isinstance(answer, _ToolFailure)
         assert 'Architecture comparison unavailable' in answer
@@ -119,6 +117,18 @@ def test_head_resolution_loss_rejects_deltas_with_healthy_base_and_structures(tm
     assert warning['unit'] == 'directories' and warning['count'] == 1
     assert warning['directories'] == ['included_child']
     assert 'missing file population is unknown' in warning['message']
+
+
+@pytest.mark.parametrize('survivors', [False, True])
+@pytest.mark.parametrize('transport', ['command', 'mcp'])
+def test_head_resolution_loss_rejects_deltas_with_healthy_base_and_structures(tmp_path, monkeypatch, survivors, transport):
+    _assert_head_loss_rejects_deltas(tmp_path, monkeypatch, survivors, transport)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('survivors', [False, True])
+def test_head_resolution_loss_rejects_deltas_from_the_uri(tmp_path, monkeypatch, survivors):
+    _assert_head_loss_rejects_deltas(tmp_path, monkeypatch, survivors, 'uri')
 
 
 def test_actual_base_resolution_warning_does_not_leak_materialization_path(tmp_path, monkeypatch):
@@ -198,15 +208,12 @@ def test_unknown_directory_event_rejects_comparison_and_repair_restores_clean_ou
     assert (repaired.returncode, repaired.stdout, repaired.stderr) == (clean.returncode, clean.stdout, clean.stderr)
 
 
-# --head left the list (BACK-2673): after the URI it is the subcommand's flag, which Architecture does not take (exit 2).
-@pytest.mark.parametrize('extra', [(), ('--fields','analysis'), ('--top','0')])
-def test_failed_comparison_survives_text_json_provenance_projections_and_artifact(tmp_path, monkeypatch, extra):
+def _assert_failed_comparison_survives(tmp_path, monkeypatch, command, artifact_flags, machine_transport, extra):
     root = tmp_path / 'affected'
     base = make_repo(root)
     selective_loss(monkeypatch, root)
     artifact = tmp_path / 'comparison.json'
-    command = ['architecture', str(root), '--against', base]
-    output = _run_reveal_direct(*command, '--also-json', str(artifact), *extra)
+    output = _run_reveal_direct(command, str(root), '--against', base, *artifact_flags(artifact), *extra)
     assert output.returncode == 3
     assert 'comparison unavailable' in (output.stdout + output.stderr).lower()
     # Exactly one authored directory warning qualifies the body; the error boundary
@@ -215,10 +222,24 @@ def test_failed_comparison_survives_text_json_provenance_projections_and_artifac
     saved = json.loads(artifact.read_text(encoding='utf-8'))
     assert saved['type'] == 'overview_diff'
     assert not saved['analysis']['complete']
-    machine = invoke(root, base, 'uri', '--provenance', *extra)
+    machine = invoke(root, base, machine_transport, '--provenance', *extra)
     assert machine.returncode == 3
     result = json.loads(machine.stdout)
     assert result['execution']['command']
     assert any(warning.get('type') == 'analysis_incomplete' for warning in result['meta']['warnings'])
     if extra != ('--fields','analysis'):
         assert result['deltas'] is None
+
+
+# --head left the list (BACK-2673): after the URI it is the subcommand's flag, which Architecture does not take (exit 2).
+@pytest.mark.parametrize('extra', [(), ('--fields','analysis'), ('--limit','0')])
+def test_failed_comparison_survives_text_json_provenance_projections_and_artifact(tmp_path, monkeypatch, extra):
+    _assert_failed_comparison_survives(
+        tmp_path, monkeypatch, 'overview', lambda path: ('--output', f'json={path}'), 'command', extra)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('extra', [(), ('--fields','analysis'), ('--top','0')])
+def test_failed_comparison_survives_the_retiring_spellings(tmp_path, monkeypatch, extra):
+    _assert_failed_comparison_survives(
+        tmp_path, monkeypatch, 'architecture', lambda path: ('--also-json', str(path)), 'uri', extra)

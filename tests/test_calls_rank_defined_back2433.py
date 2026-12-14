@@ -77,10 +77,10 @@ def test_builtins_true_keeps_every_index_key_for_the_graph_invariants(tmp_path):
 
 def test_text_output_states_the_rule(tmp_path):
     (tmp_path / 'app.py').write_text(SOURCE, encoding='utf-8')
-    response = _run_reveal_direct(f'calls://{tmp_path.as_posix()}/?rank=callers')
+    response = _run_reveal_direct('calls', tmp_path.as_posix(), '--sort=-callers')
     assert response.returncode == 0
     assert 'Rules: --format json (rule, meta.warnings)' in response.stdout
-    answer = json.loads(_run_reveal_direct(f'calls://{tmp_path.as_posix()}/?rank=callers', '--format', 'json').stdout)
+    answer = json.loads(_run_reveal_direct('calls', tmp_path.as_posix(), '--sort=-callers', '--format', 'json').stdout)
     assert 'defined under the path' in answer['rule']
     assert 'Not ranked:' in response.stdout and 'defined elsewhere' in response.stdout
     assert '  get  (' not in response.stdout
@@ -88,7 +88,7 @@ def test_text_output_states_the_rule(tmp_path):
 
 def test_json_output_carries_the_rule(tmp_path):
     (tmp_path / 'app.py').write_text(SOURCE, encoding='utf-8')
-    response = _run_reveal_direct(f'calls://{tmp_path.as_posix()}/?rank=callers', '--format', 'json')
+    response = _run_reveal_direct('calls', tmp_path.as_posix(), '--sort=-callers', '--format', 'json')
     result = json.loads(response.stdout)
     assert [entry['name'] for entry in result['entries']] == ['helper', 'Widget', 'render']
     assert result['undefined_callees'] >= 4

@@ -56,7 +56,8 @@ def project(tmp_path):
 
 
 def _callees(src, name):
-    run = _run_reveal_direct(f'calls://{src.as_posix()}?callees={name}&depth=2&builtins=true', '--format', 'json')
+    run = _run_reveal_direct('calls', src.as_posix(), '--callees', name, '--depth', '2', '--builtins',
+                             '--format', 'json')
     assert run.returncode == 0, run.stderr
     return {e['call_expr']: e for level in json.loads(run.stdout)['levels'] for e in level['callees']}
 
@@ -75,7 +76,7 @@ def test_function_holding_fields_stay_call_targets(project):
 
 def test_callers_of_a_project_max_exclude_the_global_call(project):
     (project / 'range.ts').write_text(RANGE, encoding='utf-8')
-    run = _run_reveal_direct(f'calls://{project.as_posix()}?callers=max', '--format', 'json')
+    run = _run_reveal_direct('calls', project.as_posix(), '--callers', 'max', '--format', 'json')
     assert run.returncode == 0, run.stderr
     callers = [c['call_expr'] for level in json.loads(run.stdout)['levels'] for c in level['callers']]
     assert callers == ['Range.max']
@@ -102,5 +103,5 @@ def test_a_local_named_like_a_global_is_the_local(tmp_path):
         '    window.webContents.send("x");\n}\n', encoding='utf-8')
     edges = _callees(src, 'connect')
     assert edges['window.webContents.send']['resolved'] is True
-    run = _run_reveal_direct(f'calls://{src.as_posix()}?callers=send', '--format', 'json')
+    run = _run_reveal_direct('calls', src.as_posix(), '--callers', 'send', '--format', 'json')
     assert [c['caller'] for level in json.loads(run.stdout)['levels'] for c in level['callers']] == ['connect']

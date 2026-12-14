@@ -161,8 +161,8 @@ def test_builtin_classification_reaches_text_and_json(tmp_path):
     assert [line.split()[0] for line in render_deps(deps, 1, end).split('\n')] == ['INPUT', 'BUILTIN', 'BUILTIN']
     path = tmp_path / 'binders.py'
     path.write_text(code, encoding='utf-8')
-    for flag, kind in [('--deps', 'dep'), ('--boundary', 'input')]:
-        proc = _run_reveal_direct(str(path), 'target', flag, '--format', 'json')
+    for flag, kind in [(('--inputs',), 'dep'), (('--view', 'boundary'), 'input')]:
+        proc = _run_reveal_direct(str(path), 'target', *flag, '--format', 'json')
         assert proc.returncode == 0, proc.stderr
         result = json.loads(proc.stdout)
         assert [(item['kind'], item['var']) for item in result['findings']] == [

@@ -70,11 +70,12 @@ def test_gitignored_corpus_withholds_and_keeps_scope_hidden(tmp_path):
 
 def test_json_and_text_both_disclose(tmp_path):
     root = empty_census_scopes(tmp_path)['empty']
-    as_json = run(f'calls://{root.as_posix()}?rank=callers&top=1', '--format', 'json')
+    argv = ('calls', root.as_posix(), '--sort=-callers', '--limit', '1')
+    as_json = run(*argv, '--format', 'json')
     data = json.loads(as_json.stdout)
     assert 'confidence' not in data['meta']
     assert 'W-CALLS-12' in codes(data['meta'])
-    as_text = run(f'calls://{root.as_posix()}?rank=callers&top=1')
+    as_text = run(*argv)
     assert 'Confidence withheld' in as_text.stdout + as_text.stderr
 
 
