@@ -5,11 +5,11 @@ No compiler, no recall oracle: each invariant compares two public views of one g
 disagreement proves one of them wrong without knowing which. For the import languages no
 recall oracle gates (kotlin, scala, csharp, swift, php, dart, lua, gdscript, zig, ruby) this
 is the only regression signal. Every answer comes through the public request path
-(``python -m reveal <uri> --format json``, one process per request, serial), with cwd = the
-corpus root and the scan directory pinned as the project root (``&root=<scan>``). Counted
+(``python -m reveal <noun> <scan> <flags> --format json``, one process per request, serial), with
+cwd = the corpus root and the scan directory pinned as the project root (``--root <scan>``). Counted
 edges stay under that scan; the default view also retains resolved outside-scan facts.
 
-  fan_in_total        imports ?rank=fan-in and ?importers (directory view): the sum of fan-in
+  fan_in_total        imports --sort=-fan-in and --importers (directory view): the sum of fan-in
                       equals the sum of fan-out, the edge count the answer's rule reports
                       (edge_rule.via) and the number of importer rows; every module's fan-in
                       is the same in both views and equals its importer list's length
@@ -84,10 +84,10 @@ import json
 import os
 import platform
 import re
+import shlex
 import subprocess
 import sys
 import time
-import urllib.parse
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -568,8 +568,6 @@ def no_match_requests(scan: str, specs: Iterable[Dict[str, Any]]) -> List[Tuple[
     for spec in specs:
         value = NO_MATCH_VALUES[spec['names']]
         label = f"{spec['noun']}:{spec['name']}"
-        spelled = _quoted(value) if spec.get('uri_codec') == 'percent' else value
-        out.append((label, 'uri', value, [f"{spec['noun']}://{scan}?{spec['name']}={spelled}", '--format', 'json']))
         for flag in spec.get('flags') or ():
             out.append((label, 'cli', value, [spec['noun'], scan, flag, value, '--format', 'json']))
     return out
@@ -587,17 +585,6 @@ def check_no_match(results: List[Tuple[str, str, str, Dict[str, Any]]]) -> Dict[
 
 
 # ── requests ──────────────────────────────────────────────────────────────────
-
-def _quoted(text: str) -> str:
-    """A calls name for a parameter that percent-decodes its value (uri_codec 'percent')."""
-    return urllib.parse.quote(text, safe='/')
-
-
-def _raw(text: str) -> Optional[str]:
-    """A value for a parameter read raw (uri_codec 'raw': imports ?importers= and ?root=): as
-    spelled, or None when it holds a character that would end the value (``&``, ``#``)."""
-    return None if set(text) & {'&', '#'} else text
-
 
 def partial_reason(answer: Optional[Dict[str, Any]]) -> Optional[str]:
     """Why an exit-3 answer is partial, from what it discloses."""
@@ -925,17 +912,17 @@ def _partial_label(log: List[Dict[str, Any]]) -> Optional[str]:
 
 
 def run_imports(req: Requests, scan: str, scan_dir: Path, only: Tuple[str, ...], citations: int) -> List[Dict[str, Any]]:
-    pinned = f'root={scan}'
+    imports = ['imports', scan, '--root', scan]
     wanted = [inv for inv in IMPORT_INVARIANTS if inv in only]
     if not wanted:
         return []
     start = len(req.log)
-    importers, err1 = req.answer([f'imports://{scan}?importers&{pinned}', '--format', 'json'])
-    fan_in, err2 = req.answer([f'imports://{scan}?rank=fan-in&{pinned}', '--format', 'json'])
+    importers, err1 = req.answer([*imports, '--importers', '--format', 'json'])
+    fan_in, err2 = req.answer([*imports, '--sort=-fan-in', '--format', 'json'])
     default_view: Optional[Dict[str, Any]] = None
     err3 = None
     if {'importers_resolved', 'importer_citations', 'local_units_resolved', 'package_wildcards'} & set(wanted):
-        default_view, err3 = req.answer([f'imports://{scan}?{pinned}', '--format', 'json'])
+        default_view, err3 = req.answer([*imports, '--format', 'json'])
     rows: List[Dict[str, Any]] = []
     if 'fan_in_total' in wanted:
         rows.append(error_row('fan_in_total', err1 or err2 or '') if err1 or err2 or importers is None or fan_in is None
@@ -986,15 +973,11 @@ def per_file_spelling(scan_dir: Path, module: str, importers: List[str]) -> str:
 
 def run_citations(req: Requests, scan: str, scan_dir: Path, importers: Dict[str, Any],
                   default_view: Dict[str, Any], citations: int) -> Dict[str, Any]:
-    pinned = f'root={scan}'
     per_target: Dict[str, Dict[str, Any]] = {}
     failed = []
     for target in citation_targets(importers, default_view, citations):
-        spelled = _raw(per_file_spelling(scan_dir, target, importer_lists(importers).get(target, [])))
-        if spelled is None:
-            failed.append(f'{target}: a raw ?importers= value cannot spell it')
-            continue
-        answer, err = req.answer([f'imports://{scan}?importers={spelled}&{pinned}', '--format', 'json'])
+        spelled = per_file_spelling(scan_dir, target, importer_lists(importers).get(target, []))
+        answer, err = req.answer(['imports', scan, '--root', scan, f'--importers={spelled}', '--format', 'json'])
         if answer is None:
             failed.append(err or '')
         else:
@@ -1008,8 +991,8 @@ def run_call_targets(req: Requests, scan: str, callers: List[Caller]) -> Dict[st
     root calls resolves from) in one batch, then the outline of every file an edge involves."""
     if not callers:
         return make_row('call_targets', 0, [])
-    walk_lines = [f'calls://{scan}?callees={_quoted(f + ":" + c)}&depth=2&builtins=true' for f, c in callers]
-    answers, why = req.batch([f'imports://{scan}', *walk_lines])
+    walk_lines = [shlex.join(['calls', scan, f'--callees={f}:{c}', '--depth', '2', '--builtins']) for f, c in callers]
+    answers, why = req.batch([shlex.join(['imports', scan]), *walk_lines])
     default_view = next((a for a in answers if a.get('type') == 'imports'), None)
     walks = [a for a in answers if a.get('type') == 'calls_callees' and a.get('levels')]
     if why or default_view is None:
@@ -1041,7 +1024,7 @@ def run_calls(req: Requests, scan: str, only: Tuple[str, ...], n_callers: int, n
     if not wanted:
         return []
     start = len(req.log)
-    rank, err = req.answer([f'calls://{scan}?rank=callers&top=0&builtins=true&test-framework=true', '--format', 'json'])
+    rank, err = req.answer(['calls', scan, '--sort=-callers', '--limit', '0', '--builtins', '--test-framework', '--format', 'json'])
     if rank is None:
         return [error_row(inv, err or '') for inv in wanted]
     names = sample_names(rank, n_names)
@@ -1049,7 +1032,7 @@ def run_calls(req: Requests, scan: str, only: Tuple[str, ...], n_callers: int, n
     failed: List[str] = []
     if 'callers_view' in wanted or 'calls_inverse' in wanted:
         for name in names:
-            answer, why = req.answer([f'calls://{scan}?callers={_quoted(name)}', '--format', 'json'])
+            answer, why = req.answer(['calls', scan, f'--callers={name}', '--format', 'json'])
             if answer is None:
                 failed.append(why or '')
             else:
@@ -1065,8 +1048,7 @@ def run_calls(req: Requests, scan: str, only: Tuple[str, ...], n_callers: int, n
         callees: Dict[Caller, Dict[str, Any]] = {}
         inverse_failed: List[str] = []
         for caller in sampled:
-            answer, why = req.answer([f'calls://{scan}?callees={_quoted(caller[0] + ":" + caller[1])}&builtins=true',
-                                      '--format', 'json'])
+            answer, why = req.answer(['calls', scan, f'--callees={caller[0]}:{caller[1]}', '--builtins', '--format', 'json'])
             if answer is None:
                 inverse_failed.append(why or '')
             else:
@@ -1092,7 +1074,7 @@ def declared_target_specs(env: Dict[str, str], cwd: Path) -> List[Dict[str, Any]
              'for noun in ("imports", "calls"):\n'
              '    for s in getattr(declared_adapter_class(noun), "PARAM_SPECS", ()):\n'
              '        if s.names:\n'
-             '            out.append({"noun": noun, "name": s.name, "names": s.names, "uri_codec": s.uri_codec,\n'
+             '            out.append({"noun": noun, "name": s.name, "names": s.names,\n'
              '                        "flags": list(s.cli.flags) if s.cli else []})\n'
              'print(json.dumps(out))\n')
     out = subprocess.run([sys.executable, '-c', probe], env=env, cwd=str(cwd), capture_output=True,

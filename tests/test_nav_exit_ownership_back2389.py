@@ -102,19 +102,17 @@ CASES = [('python', 'def outer(a):\n def inner():\n  return 1\n f = lambda: exit
  ('typescript', 'function outer():number{\n const f=()=>{return 1;};\n return 2;\n}', [3]),
  ('tsx', 'function outer():number{\n const f=()=>{return 1;};\n return 2;\n}', [3])]
 
-def _answer(tmp_path, language, source, flag='--returns', element='outer'):
+def _answer(tmp_path, language, source, element='outer'):
     path = tmp_path / ('sample.' + EXTENSIONS[language])
     path.write_text(source, encoding='utf-8')
-    flags = (flag,) if isinstance(flag, str) else flag
-    response = _run_reveal_direct(path, element, *flags, '--format', 'json')
+    response = _run_reveal_direct(path, element, '--view', 'exits', '--format', 'json')
     assert response.returncode == 0, (response.stdout, response.stderr)
     return json.loads(response.stdout)
 
 
 @pytest.mark.parametrize('language,source,lines', CASES, ids=[c[0] for c in CASES])
-@pytest.mark.parametrize('flag', ['--exits', '--returns', '--flowto'])
-def test_named_callable_excludes_independent_nested_bodies(tmp_path, language, source, lines, flag):
-    answer = _answer(tmp_path, language, source, flag)
+def test_named_callable_excludes_independent_nested_bodies(tmp_path, language, source, lines):
+    answer = _answer(tmp_path, language, source)
     assert [row['line'] for row in answer['findings']] == lines
 
 
@@ -129,10 +127,9 @@ def test_nested_python_definition_evaluation_is_retained(tmp_path):
     ]
 
 
-@pytest.mark.parametrize('flag', ['--exits', '--returns'])
-def test_literal_source_region_keeps_multiple_callable_inventory(tmp_path, flag):
+def test_literal_source_region_keeps_multiple_callable_inventory(tmp_path):
     source = 'def outer(a):\n def inner():\n  return 1\n if a:\n  return 2\n return 3\n'
-    answer = _answer(tmp_path, 'python', source, flag, ':1-6')
+    answer = _answer(tmp_path, 'python', source, ':1-6')
     assert [r['line'] for r in answer['findings']] == [3, 5, 6]
 
 
@@ -255,7 +252,7 @@ def test_rust_async_block_candidates_do_not_claim_enclosing_execution(tmp_path, 
 
 
 def test_dart_resolved_body_is_not_unqualified_header_execution(tmp_path):
-    answer = _answer(tmp_path, 'dart', 'int outer(){\n return 1;\n}', flag=('--view', 'exits'))
+    answer = _answer(tmp_path, 'dart', 'int outer(){\n return 1;\n}')
     assert answer['meta']['exit_scope']['mode'] == 'selected_callable'
     assert answer['meta']['exit_scope'].get('unresolved_sites', []) == []
     warnings = answer['meta'].get('warnings', [])

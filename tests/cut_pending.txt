@@ -292,7 +292,6 @@ tests/test_git_windows_decode_back2635.py
 tests/test_go_file_effects_back2259.py
 tests/test_go_generic_receiver_back1682.py
 tests/test_go_package_model_back2557.py
-tests/test_graph_invariants_back1096.py
 tests/test_grep_format_rows_back2530.py
 tests/test_grep_handler.py
 tests/test_health_metrics_input_back2379.py
@@ -444,7 +443,6 @@ tests/test_native_limit_and_head_back1496_1497.py
 tests/test_nav_contextual_retirement_back2364.py
 tests/test_nav_deep_nesting_back2529.py
 tests/test_nav_depth_back2388.py
-tests/test_nav_exit_ownership_back2389.py
 tests/test_nav_failure_mcp_back2464.py
 tests/test_nav_flow_activation_back2364.py
 tests/test_nav_flow_contract_back2364.py

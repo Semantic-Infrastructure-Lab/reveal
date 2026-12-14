@@ -41,23 +41,23 @@ def root(tmp_path):
     return tmp_path / 'corpora'
 
 
-def _answer(root, uri, expect=(0,)):
-    result = _run_reveal_in(root, uri, '--format', 'json')
-    assert result.returncode in expect, (uri, result.stdout, result.stderr)
+def _answer(root, *argv, expect=(0,)):
+    result = _run_reveal_in(root, *argv, '--format', 'json')
+    assert result.returncode in expect, (argv, result.stdout, result.stderr)
     return json.loads(result.stdout)
 
 
 def _imports(root):
-    return {view: _answer(root, f'imports://proj?{query}root=proj')
-            for view, query in (('importers', 'importers&'), ('fan_in', 'rank=fan-in&'), ('default', ''))}
+    return {view: _answer(root, 'imports', 'proj', '--root', 'proj', *flags)
+            for view, flags in (('importers', ['--importers']), ('fan_in', ['--sort=-fan-in']), ('default', []))}
 
 
 def _rank(root):
-    return _answer(root, 'calls://proj?rank=callers&top=0&builtins=true&test-framework=true')
+    return _answer(root, 'calls', 'proj', '--sort=-callers', '--limit', '0', '--builtins', '--test-framework')
 
 
 def _callees(root, rank, count=50):
-    return {caller: _answer(root, f'calls://proj?callees={caller[0]}:{caller[1]}&builtins=true')
+    return {caller: _answer(root, 'calls', 'proj', f'--callees={caller[0]}:{caller[1]}', '--builtins')
             for caller in inv.sample_callers(rank, count)}
 
 
@@ -149,24 +149,20 @@ def test_pinned_runner_distinguishes_all_facts_from_counted_edges(outside_projec
     assert row['outside_root_resolved_edges'] == outside
 
 
-def _outside_views(proj, form='uri', scope='root'):
+def _outside_views(proj, scope='root'):
     path = 'proj/src'
     views = {}
-    for view, query, flags in [('default', '', []), ('importers', 'importers&', ['--importers']),
-                               ('fan_in', 'rank=fan-in&', ['--rank', 'fan-in'])]:
-        control = f'root={path}' if scope == 'root' else 'scope=path'
-        argv = ([f'imports://{path}?{query}{control}'] if form == 'uri' else
-                ['imports', path, *flags, f'--{scope}', path if scope == 'root' else 'path'])
+    for view, flags in [('default', []), ('importers', ['--importers']), ('fan_in', ['--sort=-fan-in'])]:
+        argv = ['imports', path, *flags, f'--{scope}', path if scope == 'root' else 'path']
         result = _run_reveal_in(proj.parent, *argv, '--format', 'json')
         assert result.returncode == 0, (argv, result.stderr)
         views[view] = json.loads(result.stdout)
     return views
 
 
-@pytest.mark.parametrize('form', ['uri', 'command'])
 @pytest.mark.parametrize('scope', ['root', 'scope'])
-def test_scoped_public_answers_keep_outside_facts_and_detect_inside_loss(outside_project, form, scope):
-    views = _outside_views(outside_project, form, scope)
+def test_scoped_public_answers_keep_outside_facts_and_detect_inside_loss(outside_project, scope):
+    views = _outside_views(outside_project, scope)
     facts, statements = inv.resolved_edges(views['default'])
     assert statements == len(facts) == 2
     assert ('a.ts', 'b.ts') in facts
@@ -252,7 +248,7 @@ def test_type_checking_import_is_no_edge_in_either_view(root):
 
 def _per_target(root, views):
     targets = inv.citation_targets(views['importers'], views['default'], 3)
-    return {t: _answer(root, f'imports://proj?importers={t}&root=proj') for t in targets}
+    return {t: _answer(root, 'imports', 'proj', '--root', 'proj', f'--importers={t}') for t in targets}
 
 
 def test_importer_citations_hold_on_the_fixture(root):
@@ -396,7 +392,7 @@ def jvm_default(tmp_path):
     for name, text in JVM_TREE.items():
         (scan / name).parent.mkdir(parents=True, exist_ok=True)
         (scan / name).write_text(text, encoding='utf-8')
-    return scan, _answer(tmp_path, 'imports://jvm?root=jvm', expect=(0, 3))
+    return scan, _answer(tmp_path, 'imports', 'jvm', '--root', 'jvm', expect=(0, 3))
 
 
 def test_declared_packages_nest_chained_clauses_and_package_objects():
@@ -442,14 +438,14 @@ def cargo_workspace(tmp_path):
 
 
 def test_local_units_resolved_holds_on_the_real_answer(cargo_workspace):
-    view = _answer(cargo_workspace.parent, 'imports://ws?root=ws')
+    view = _answer(cargo_workspace.parent, 'imports', 'ws', '--root', 'ws')
     row = inv.check_local_units_resolved(view, inv.scan_crate_scopes(cargo_workspace), cargo_workspace)
     # matcher x3 (workspace-inherited twice, own library once), search (renamed), inner (inherited)
     assert (row['status'], row['population'], row['packages']) == ('green', 5, 4)
 
 
 def test_local_units_resolved_red_when_a_local_crate_name_has_no_target(cargo_workspace):
-    view = _answer(cargo_workspace.parent, 'imports://ws?root=ws')
+    view = _answer(cargo_workspace.parent, 'imports', 'ws', '--root', 'ws')
     damaged = copy.deepcopy(view)
     for stmt in damaged['files']['crates/search/src/lib.rs']:
         stmt['resolved'] = None
@@ -475,7 +471,7 @@ def go_workspace(tmp_path):
 
 
 def test_local_units_resolved_holds_on_the_real_go_answer(go_workspace):
-    view = _answer(go_workspace.parent, 'imports://ws?root=ws')
+    view = _answer(go_workspace.parent, 'imports', 'ws', '--root', 'ws')
     row = inv.check_local_units_resolved(view, inv.scan_crate_scopes(go_workspace), go_workspace,
                                          inv.scan_go_module_scopes(go_workspace))
     # main.go x4 (go.work api and client, own pkg/util, replaced vendored/lib), rest.go, auth.go, sample.go;
@@ -485,7 +481,7 @@ def test_local_units_resolved_holds_on_the_real_go_answer(go_workspace):
 
 @pytest.mark.parametrize('damage', ['unresolved', 'decoy'])
 def test_local_units_resolved_red_when_a_go_module_import_misses_or_lands_elsewhere(go_workspace, damage):
-    view = copy.deepcopy(_answer(go_workspace.parent, 'imports://ws?root=ws'))
+    view = copy.deepcopy(_answer(go_workspace.parent, 'imports', 'ws', '--root', 'ws'))
     for stmt in view['files']['pkg/app/main.go']:
         if stmt['module'] == 'example.com/app/vendored/lib':
             # an engine without go.work/replace (or the longest-path rule) answers one of these
@@ -513,7 +509,7 @@ def test_package_wildcards_empty_when_no_wildcard_names_a_scanned_package(tmp_pa
     scan = tmp_path / 'p'
     scan.mkdir()
     (scan / 'A.java').write_text('package a;\nimport java.util.*;\npublic class A {}\n', encoding='utf-8')
-    view = _answer(tmp_path, 'imports://p?root=p', expect=(0, 3))
+    view = _answer(tmp_path, 'imports', 'p', '--root', 'p', expect=(0, 3))
     assert inv.check_package_wildcards(view, inv.scan_declared_packages(scan))['status'] == 'empty'
 
 
@@ -564,7 +560,7 @@ def test_calls_inverse_counts_a_call_the_ranking_deduplicated_away_but_does_not_
 
 def test_callers_view_holds_and_goes_red_on_a_dropped_caller(root):
     rank = _rank(root)
-    callers = {name: _answer(root, f'calls://proj?callers={name}') for name in inv.sample_names(rank, 4)}
+    callers = {name: _answer(root, 'calls', 'proj', f'--callers={name}') for name in inv.sample_names(rank, 4)}
     assert 'helper' in callers  # the most-called plain name is always sampled
     assert inv.check_callers_view(rank, callers)['status'] == 'green'
     callers['helper']['levels'][0]['callers'].pop()
@@ -605,7 +601,7 @@ class _InProcess:
 
 
 def _call_targets(root, scan='proj', count=50):
-    rank = _answer(root, f'calls://{scan}?rank=callers&top=0&builtins=true&test-framework=true')
+    rank = _answer(root, 'calls', scan, '--sort=-callers', '--limit', '0', '--builtins', '--test-framework')
     return inv.run_call_targets(_InProcess(root), scan, inv.sample_callers(rank, count))
 
 
@@ -702,8 +698,7 @@ def _no_match_results(root, specs=SPECS):
 
 def test_no_match_holds_for_every_declared_spelling(root):
     results = _no_match_results(root)
-    assert [(r[0], r[1]) for r in results] == [('imports:importers', 'uri'), ('imports:importers', 'cli'),
-                                               ('calls:callers', 'uri'), ('calls:callers', 'cli')]
+    assert [(r[0], r[1]) for r in results] == [('imports:importers', 'cli'), ('calls:callers', 'cli')]
     row = inv.check_no_match(results)
     assert row['status'] == 'green', row
 
@@ -747,7 +742,7 @@ def test_the_runner_end_to_end_on_the_fixture(root, tmp_path):
     assert {name: row['status'] for name, row in rows.items()} == {
         'fan_in_total': 'green', 'importers_resolved': 'green', 'no_match': 'green'}
     assert rows['fan_in_total']['population'] == 6
-    assert rows['no_match']['population'] == 2 * len(report['target_specs'])
+    assert rows['no_match']['population'] == sum(len(s['flags']) for s in report['target_specs'])
 
 
 UNPLACED_TREE = {
@@ -797,7 +792,7 @@ def test_call_targets_matches_outlines_spelled_with_backslashes(tmp_path):
     # Windows CI (a87a4c8e): every resolved edge read as a target_defines violation, because the
     # outlines were keyed by the answer's OS spelling and looked up by the walk's POSIX one.
     root = _tree(tmp_path, EXTERNAL_TREE)
-    rank = _answer(root, 'calls://ext?rank=callers&top=0&builtins=true&test-framework=true')
+    rank = _answer(root, 'calls', 'ext', '--sort=-callers', '--limit', '0', '--builtins', '--test-framework')
     row = inv.run_call_targets(_WindowsSpelling(root), 'ext', inv.sample_callers(rank, 50))
     assert row['status'] == 'green', row
     assert row['edges_checked']['target_defines'] >= 1

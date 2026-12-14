@@ -4,7 +4,7 @@ from conftest import CUT_PENDING, CUT_PENDING_FILE
 from reveal.cli import invocation
 
 # Lower this with every batch that takes files off the list. It never goes up.
-CEILING = 651
+CEILING = 649
 
 
 def test_the_pending_list_only_shrinks():
