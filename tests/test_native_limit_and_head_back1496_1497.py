@@ -135,18 +135,18 @@ class TestLimitLive:
     def test_imports_refuses_limit_on_the_default_view(self, tree, output_format):
         # BACK-2620: limit is a declared Imports control (it caps ?sort=-fan-in); BACK-2656: the default view
         # does not read it, so the request is refused (it was an unused-input note, exit 0).
-        proc = run_reveal(f'imports://{tree}', '--limit', '2', '--format', output_format)
+        proc = run_reveal('imports', str(tree), '--limit', '2', '--format', output_format)
         assert proc.returncode == 2, proc.stderr
         assert "Unknown query param 'limit'" not in proc.stderr
         assert "control 'limit' is not read by this answer (imports, default)" in proc.stderr
 
     def test_calls_target_mode_refuses_limit(self, imported):
-        proc = run_reveal(f'calls://{imported}?target=helper', '--limit', '1', '--format', 'json')
+        proc = run_reveal('calls', str(imported), '--callers', 'helper', '--limit', '1', '--format', 'json')
         assert proc.returncode == 2, proc.stderr
         assert "control 'limit' is not read by this answer (calls_query" in proc.stderr
 
     def test_calls_target_mode_all_is_quiet(self, imported):
-        proc = run_reveal(f'calls://{imported}?target=helper', '--all', '--format', 'json')
+        proc = run_reveal('calls', str(imported), '--callers', 'helper', '--all', '--format', 'json')
         assert proc.returncode == 0, proc.stderr
         assert "Query param 'top'" not in proc.stderr
 
@@ -163,6 +163,13 @@ class TestLimitLive:
         text = run_reveal(f'depends://{imported}', '--limit', '1').stdout
         assert 'Top 1 of 2 module(s) imported internally' in text
 
+    def test_a_negative_limit_is_rejected(self, tree):
+        # A declared control's value (the cap since BACK-2673): the binder refuses it as an invalid request, exit 2.
+        proc = run_reveal('metrics', str(tree), '--view', 'hotspots', '--limit', '-1')
+        assert proc.returncode == 2
+        assert 'limit must be >= 0' in proc.stderr
+
+    @pytest.mark.until_cut
     @pytest.mark.parametrize('flag,said', [('--limit', 'limit must be >= 0'), ('--head', 'head must be >= 0'),
                                            ('--tail', 'tail must be >= 0')])
     def test_negative_counts_are_rejected(self, tree, flag, said):
@@ -250,11 +257,22 @@ class TestHeadTailRangeOnSeveralLists:
         assert _lists(proc.stdout)['results'] == 1
         assert 'has no effect' not in proc.stderr
 
+    def test_live_ast_limit(self, tree):
+        proc = run_reveal('ast', str(tree), '--limit', '1', '--format', 'json')
+        assert proc.returncode == 0, proc.stderr
+        assert _lists(proc.stdout)['results'] == 1
+
+    @pytest.mark.until_cut
     def test_live_ast_head(self, tree):
         proc = run_reveal('ast', str(tree), '--head', '1', '--format', 'json')
         assert proc.returncode == 0, proc.stderr
         assert _lists(proc.stdout)['results'] == 1
 
+    def test_live_calls_ranking_header_counts_what_a_limit_shows(self, imported):
+        text = run_reveal('calls', str(imported), '--sort=-callers', '--limit', '1').stdout
+        assert 'Showing:               1 of ' in text
+
+    @pytest.mark.until_cut
     def test_live_calls_ranking_header_counts_what_it_shows(self, imported):
         text = run_reveal(f'calls://{imported}?rank=callers', '--head', '1').stdout
         assert 'Showing:               1 of ' in text

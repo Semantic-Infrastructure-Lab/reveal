@@ -20,15 +20,27 @@ def outside(tmp_path, monkeypatch):
     return tmp_path
 
 
-@pytest.mark.parametrize('scheme', ['git', 'markdown'])
-def test_a_missing_path_exits_2(outside, scheme):
-    missing = (outside / 'no_such_zz_2533').as_posix()
-    result = _run_reveal_direct(f'{scheme}://{missing}')
+def _assert_missing_exits_2(argv, prefix):
+    result = _run_reveal_direct(*argv)
     assert result.returncode == 2, (result.stdout, result.stderr)
-    assert f'Error ({scheme}://): Path not found:' in result.stderr
+    assert f'Error ({prefix}): Path not found:' in result.stderr
     assert result.stdout == ''
-    payload = json.loads(_run_reveal_direct(f'{scheme}://{missing}', '--format', 'json').stdout)
+    payload = json.loads(_run_reveal_direct(*argv, '--format', 'json').stdout)
     assert payload['meta']['errors'][0]['code'] == 'invalid_request'
+
+
+@pytest.mark.parametrize('noun', ['git', 'markdown'])
+def test_a_missing_path_exits_2(outside, noun):
+    missing = (outside / 'no_such_zz_2533').as_posix()
+    if noun == 'git':  # a resource: its URI stays
+        _assert_missing_exits_2([f'git://{missing}'], 'git://')
+    else:
+        _assert_missing_exits_2(['markdown', missing], 'reveal markdown')
+
+
+@pytest.mark.until_cut
+def test_a_missing_path_exits_2_from_the_markdown_uri(outside):
+    _assert_missing_exits_2([f"markdown://{(outside / 'no_such_zz_2533').as_posix()}"], 'markdown://')
 
 
 def test_an_existing_directory_outside_a_repository_still_declines(outside):
@@ -51,7 +63,7 @@ def test_a_deleted_file_inside_a_repository_still_reads_its_history(outside):
     git('commit', '-q', '-m', 'add')
     git('rm', '-q', 'gone.txt')
     git('commit', '-q', '-m', 'remove')
-    result = _run_reveal_direct(f"git://{(repo / 'gone.txt').as_posix()}?type=history")
+    result = _run_reveal_direct(f"git://{(repo / 'gone.txt').as_posix()}", '--view', 'history')
     assert result.returncode == 0, result.stderr
     assert 'File History' in result.stdout
 
