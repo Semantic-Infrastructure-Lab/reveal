@@ -126,8 +126,8 @@ def test_sdk_hook_event_partial_failed_and_fresh(transcript, workspace_home, mon
         (event / 'good.sh').write_text('echo good', encoding='utf-8')
         (event / 'lost.sh').symlink_to(event / 'nonexistent')
     async def scenario(session):
-        request = {'uri': 'claude://hooks/' + event.name, 'provenance': True}
-        partial = await session.call_tool('reveal_query', request)
+        request = {'args': ['claude://hooks/' + event.name, '--format', 'json', '--provenance']}
+        partial = await session.call_tool('reveal_run', request)
         assert not partial.is_error, _text(partial)
         proof = json.loads(_text(partial))['meta']['workspace_analysis']
         assert proof['recovered_entries'] == 1 if kind == 'file' else proof['failed_entries'] == 1
@@ -135,14 +135,14 @@ def test_sdk_hook_event_partial_failed_and_fresh(transcript, workspace_home, mon
             event.unlink()
         else:
             (event / 'good.sh').unlink()
-        failed = await session.call_tool('reveal_query', request)
+        failed = await session.call_tool('reveal_run', request)
         assert failed.is_error
         if kind == 'file':
             event.write_text('echo fresh', encoding='utf-8')
         else:
             (event / 'lost.sh').unlink()
             (event / 'fresh.sh').write_text('echo fresh', encoding='utf-8')
-        healthy = await session.call_tool('reveal_query', request)
+        healthy = await session.call_tool('reveal_run', request)
         assert not healthy.is_error, _text(healthy)
         answer = json.loads(_text(healthy))
         assert answer['meta']['workspace_analysis']['failed_operations'] == 0
