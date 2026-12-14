@@ -20,7 +20,7 @@ statement-modifier grammars, the exact shape that already broke Rust
 --varflow was blind (identifiers parse as `simple_identifier`, never
 matched); Kotlin and Scala declarations (`property_declaration` /
 `val_definition`) were tracked but mislabeled WRITE-as-READ; Scala's `throw`
-(`throw_expression`) was invisible to --exits/--returns. See
+(`throw_expression`) was invisible to --view exits. See
 node_taxonomy.py and nav_varflow.py for the fixes.
 
 Tier B — Dart, Lua, Zig, GDScript, TSX — popular or strategically relevant
@@ -141,20 +141,14 @@ def test_varflow_non_empty(lang):
 
 
 def test_exits_non_crash(lang):
-    result = _run(str(_sample_path(lang)), "validate", "--exits")
-    _assert_sane(result, f"{lang} --exits")
-    assert result.stdout.strip()
-
-
-def test_returns_non_crash(lang):
-    result = _run(str(_sample_path(lang)), "validate", "--returns")
-    _assert_sane(result, f"{lang} --returns")
+    result = _run(str(_sample_path(lang)), "validate", "--view", "exits")
+    _assert_sane(result, f"{lang} --view exits")
     assert result.stdout.strip()
 
 
 def test_ifmap_non_crash(lang):
-    result = _run(str(_sample_path(lang)), "validate", "--ifmap")
-    _assert_sane(result, f"{lang} --ifmap")
+    result = _run(str(_sample_path(lang)), "validate", "--view", "flow", "--kind", "if")
+    _assert_sane(result, f"{lang} --view flow --kind if")
     assert result.stdout.strip()
 
 
@@ -167,9 +161,9 @@ def test_cross_calls_non_crash(lang):
     assert result.stdout.strip()
 
 
-def test_calls_uri_non_crash(lang):
-    result = _run(f"calls://{_sample_path(lang)}?target=validate", "--format", "json")
-    _assert_sane(result, f"{lang} calls://")
+def test_calls_non_crash(lang):
+    result = _run("calls", str(_sample_path(lang)), "--callers", "validate", "--format", "json")
+    _assert_sane(result, f"{lang} calls")
     json.loads(result.stdout)  # must be valid JSON, not a crash dump
 
 
@@ -180,6 +174,6 @@ def test_check_and_hotspots_non_crash(lang):
     # The hotspot ranking is `reveal metrics PATH --view hotspots` (BACK-2621); `PATH --hotspots` was a usage
     # error that never ranked anything. --churn off: the fixture sits in the checkout, whose history is not its own.
     directory = str(_sample_path(lang).parent)
-    for argv in ((directory, "--check"), ("metrics", directory, "--view", "hotspots", "--churn", "off")):
+    for argv in (("check", directory), ("metrics", directory, "--view", "hotspots", "--churn", "off")):
         result = _run(*argv)
-        _assert_sane(result, f"{lang} {' '.join(argv[2:]) or argv[-1]}")
+        _assert_sane(result, f"{lang} {argv[0]}")
