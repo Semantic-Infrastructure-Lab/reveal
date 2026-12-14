@@ -25,6 +25,7 @@ a separate, larger scope than this relative/alias-only slice.
 """
 
 import ast
+import os
 from pathlib import Path
 from typing import List, Dict, Any, Optional
 from importlib.util import find_spec
@@ -251,6 +252,7 @@ class B005(BaseRule, ASTParsingMixin):
             elif i == len(parts) - 1 and (target / f"{part}.py").exists():
                 return True  # final component is a module file
             else:
+                self._prove_absent(target / f"{part}.py")
                 return False  # component missing → same-project dead import
         return True
 
@@ -280,6 +282,15 @@ class B005(BaseRule, ASTParsingMixin):
             pass
         return 'unknown'
 
+    @staticmethod
+    def _prove_absent(path: Path) -> None:
+        """Raise when *path* could not be looked at, so it is not reported as missing: from 3.14
+        ``exists``/``is_file`` answer False for an unreadable target, where earlier versions raise."""
+        try:
+            os.stat(path)
+        except (FileNotFoundError, NotADirectoryError):
+            pass
+
     def _relative_import_exists(self, node: ast.ImportFrom, file_path: str) -> bool:
         """Check if a relative import can be resolved."""
         file_dir = Path(file_path).parent
@@ -298,11 +309,15 @@ class B005(BaseRule, ASTParsingMixin):
                 if (target_dir / part).is_dir():
                     target_dir = target_dir / part
                 else:
+                    self._prove_absent(target_dir / f"{part}.py")
                     return False
             return True
         else:
             # from . import foo -> check __init__.py exists
-            return (target_dir / "__init__.py").exists()
+            if (target_dir / "__init__.py").exists():
+                return True
+            self._prove_absent(target_dir / "__init__.py")
+            return False
 
     # ── JavaScript / TypeScript (BACK-1011) ──────────────────────────────────
 
@@ -332,6 +347,8 @@ class B005(BaseRule, ASTParsingMixin):
                 continue
             if extractor.resolve_import(stmt, base_path) is not None:
                 continue
+            if stmt.module_name.startswith('.'):
+                self._prove_absent(base_path / stmt.module_name)
 
             detections.append(self.create_detection(
                 file_path=file_path,
