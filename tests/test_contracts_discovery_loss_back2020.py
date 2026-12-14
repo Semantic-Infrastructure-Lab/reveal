@@ -9,7 +9,7 @@ import pytest
 from conftest import _run_reveal_direct
 from reveal.adapters import contracts
 from reveal.adapters.ast import analysis
-from reveal.mcp_server import _ToolFailure, reveal_query
+from reveal.mcp_server import _ToolFailure, reveal_query, reveal_run
 from reveal.utils.results import AnalysisCompleteness
 
 
@@ -118,13 +118,25 @@ def test_actual_owned_loss_classifies_domain_rows_and_same_owner_repairs(tmp_pat
         assert lost['dataclasses'][0]['name'] == 'Visible'
 
 
-@pytest.mark.parametrize('transport', ['command', 'uri'])
 @pytest.mark.parametrize('survives', [False, True])
-def test_public_text_json_and_mcp_share_required_loss_policy(tmp_path, monkeypatch, transport, survives):
+def test_public_text_json_and_mcp_share_required_loss_policy(tmp_path, monkeypatch, survives):
+    root = tmp_path / 'root'
+    _check_public_loss_policy(tmp_path, monkeypatch, ['contracts', str(root)],
+                              lambda: reveal_run(['contracts', root.as_posix()]), survives)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('survives', [False, True])
+def test_the_uri_form_and_query_tool_share_required_loss_policy(tmp_path, monkeypatch, survives):
+    root = tmp_path / 'root'
+    _check_public_loss_policy(tmp_path, monkeypatch, [f'contracts://{root.as_posix()}'],
+                              lambda: reveal_query(f'contracts://{root.as_posix()}'), survives)
+
+
+def _check_public_loss_policy(tmp_path, monkeypatch, argv, call_tool, survives):
     root = tmp_path / 'root'
     make_tree(root, 'go', survives)
     attempts = lose_child(monkeypatch, root, 'native')
-    argv = ['contracts', str(root)] if transport == 'command' else [f'contracts://{root.as_posix()}']
     machine = _run_reveal_direct(*argv, '--format', 'json', '--provenance')
     result = json.loads(machine.stdout)
     assert machine.returncode == 3
@@ -136,7 +148,7 @@ def test_public_text_json_and_mcp_share_required_loss_policy(tmp_path, monkeypat
     assert combined.count('missing file population is unknown') == 1
     assert 'included_child' in combined
     assert 'No contracts or seams found.' not in combined
-    response = reveal_query(f'contracts://{root.as_posix()}')
+    response = call_tool()
     assert isinstance(response, str if survives else _ToolFailure)
     if survives:
         assert 'Visible' in response

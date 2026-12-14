@@ -63,9 +63,9 @@ def _messages(repo, query):
     return sorted(c['message'].strip() for c in history)
 
 
-def _router(repo, monkeypatch, uri, *args):
+def _router(repo, monkeypatch, *request):
     monkeypatch.chdir(repo)
-    result = _run_reveal_direct(uri, *args)
+    result = _run_reveal_direct(*request)
     assert result.returncode == 0, result.stderr
     return result
 
@@ -99,13 +99,13 @@ def test_an_unknown_field_with_an_operator_warns(repo, query):
 
 def test_the_repository_overview_warns(repo, monkeypatch):
     monkeypatch.chdir(repo)
-    result = _run_reveal_direct('git://.?authr~=T', '--format', 'json')
+    result = _run_reveal_direct('git', '.', '--where', 'authr~=T', '--format', 'json')
     assert result.returncode == 2 and "unsupported control 'authr'" in result.stderr and 'author' in result.stderr
 
 
 def test_file_history_warns(repo, monkeypatch):
     monkeypatch.chdir(repo)
-    result = _run_reveal_direct('git://b?type=history&authr~=T', '--format', 'json')
+    result = _run_reveal_direct('git', 'b', '--view', 'history', '--where', 'authr~=T', '--format', 'json')
     assert result.returncode == 2 and "unsupported control 'authr'" in result.stderr
 
 
@@ -116,7 +116,7 @@ def test_only_the_unknown_field_is_named(repo):
 
 def test_the_text_output_shows_the_warning_once(repo, monkeypatch):
     monkeypatch.chdir(repo)
-    result = _run_reveal_direct('git://.?authr~=T')
+    result = _run_reveal_direct('git', '.', '--where', 'authr~=T')
     assert result.returncode == 2 and result.stderr.count("'authr'") == 1
 
 
@@ -186,7 +186,7 @@ def test_timestamp_and_regex_controls(repo, query, expected):
 
 
 def test_a_year_through_the_router(repo, monkeypatch):
-    result = _router(repo, monkeypatch, 'git://.?date=2025', '--format', 'json')
+    result = _router(repo, monkeypatch, 'git', '.', '--where', 'date=2025', '--format', 'json')
     assert [c['message'].strip() for c in json.loads(result.stdout)['commits']['recent']] == ['a']
 
 
@@ -222,7 +222,7 @@ def test_zoned_equality_and_ranges(utc_repo, query, expected):
 @pytest.mark.parametrize('bound', ['2026-01-15T14:30:00+02:00', '2026-01-15T12:30:00Z'])
 def test_a_zoned_bound_through_the_router(utc_repo, monkeypatch, bound):
     # Percent decoding keeps literal '+' unchanged; this is not form decoding.
-    result = _router(utc_repo, monkeypatch, f'git://.?date>{bound}', '--format', 'json')
+    result = _router(utc_repo, monkeypatch, 'git', '.', '--where', f'date>{bound}', '--format', 'json')
     assert [c['message'].strip() for c in json.loads(result.stdout)['commits']['recent']] == ['z']
 
 
