@@ -54,15 +54,21 @@ def _file(tmp_path, source=SOURCE):
     return p
 
 
-def _run_json(path, flag='--outline', *extra):
-    result = _run_reveal_direct(path, 'work', flag, '--depth', '1', '--format', 'json', *extra)
+FLOW = ('--view', 'flow')
+PROJECTIONS = [FLOW, (*FLOW, '--kind', 'if'), (*FLOW, '--kind', 'try'), (*FLOW, '--kind', 'loop'),
+               ('--view', 'effects', '--in-loops')]
+IDS = ['flow', 'if', 'try', 'loop', 'in-loops']
+
+
+def _run_json(path, view=FLOW, *extra):
+    result = _run_reveal_direct(path, 'work', *view, '--nesting-depth', '1', '--format', 'json', *extra)
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
 
 
-@pytest.mark.parametrize('flag', ['--outline', '--ifmap', '--catchmap', '--loopmap', '--fanout'])
-def test_depth_budget_is_visible_even_when_projection_is_empty(tmp_path, flag):
-    answer = _run_json(_file(tmp_path), flag)
+@pytest.mark.parametrize('view', PROJECTIONS, ids=IDS)
+def test_depth_budget_is_visible_even_when_projection_is_empty(tmp_path, view):
+    answer = _run_json(_file(tmp_path), view)
     assert answer['meta']['depth'] == 1
     assert answer['meta']['depth_limited'] is True
     warnings = [w for w in answer['meta']['warnings'] if w['type'] == 'depth_limited']
@@ -72,16 +78,16 @@ def test_depth_budget_is_visible_even_when_projection_is_empty(tmp_path, flag):
 
 
 def test_text_shows_requested_depth_and_one_pruning_note(tmp_path):
-    result = _run_reveal_direct(_file(tmp_path), 'work', '--outline', '--depth', '1')
+    result = _run_reveal_direct(_file(tmp_path), 'work', *FLOW, '--nesting-depth', '1')
     assert result.returncode == 0, result.stderr
     assert 'depth 1' in result.stdout.lower()
     assert 'EXCEPT' in result.stdout
     assert result.stdout.lower().count('limited by depth') == 1
 
 
-@pytest.mark.parametrize('flag', ['--outline', '--ifmap', '--catchmap', '--loopmap', '--fanout'])
-def test_range_filtering_alone_does_not_claim_depth_pruning(tmp_path, flag):
-    answer = _run_json(_file(tmp_path), flag, '--range', '7-7')
+@pytest.mark.parametrize('view', PROJECTIONS, ids=IDS)
+def test_range_filtering_alone_does_not_claim_depth_pruning(tmp_path, view):
+    answer = _run_json(_file(tmp_path), view, '--range', '7-7')
     assert answer['meta']['depth'] == 1
     assert answer['meta']['depth_limited'] is False
     assert not any(w.get('type') == 'depth_limited' for w in answer['meta'].get('warnings', []))
@@ -100,7 +106,7 @@ def test_complete_shallow_skeleton_has_no_pruning_warning(tmp_path, source):
 def test_depth_cut_evidence_does_not_leak_to_next_call(tmp_path):
     p = _file(tmp_path)
     assert _run_json(p)['meta']['depth_limited'] is True
-    complete = _run_reveal_direct(p, 'work', '--outline', '--depth', '8', '--format', 'json')
+    complete = _run_reveal_direct(p, 'work', *FLOW, '--nesting-depth', '8', '--format', 'json')
     assert complete.returncode == 0, complete.stderr
     answer = json.loads(complete.stdout)
     assert answer['meta']['depth'] == 8
@@ -108,7 +114,7 @@ def test_depth_cut_evidence_does_not_leak_to_next_call(tmp_path):
 
 
 def test_pruned_parent_overlap_does_not_invent_hidden_selector_findings(tmp_path):
-    answer = _run_json(_file(tmp_path), '--loopmap', '--range', '4-4')
+    answer = _run_json(_file(tmp_path), (*FLOW, '--kind', 'loop'), '--range', '4-4')
     assert answer['findings'] == []
     assert answer['meta']['depth_limited'] is True
     message = answer['meta']['warnings'][0]['message']

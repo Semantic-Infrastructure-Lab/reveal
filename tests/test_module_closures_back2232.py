@@ -46,7 +46,7 @@ def project(tmp_path):
 
 
 def callers_by_file(root):
-    out = _run_reveal_direct(f'calls://{root}?callers=helper', '--no-gitignore', '--format', 'json')
+    out = _run_reveal_direct('calls', str(root), '--callers', 'helper', '--respect-gitignore', 'off', '--format', 'json')
     assert out.returncode == 0, out.stderr
     found = {}
     for level in json.loads(out.stdout)['levels']:
