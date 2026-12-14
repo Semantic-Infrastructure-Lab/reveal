@@ -27,8 +27,8 @@ def test_partial_ruby_coverage_rule_matches_unknown_edge_behavior(tmp_path, mode
                      "def example\n require_relative 'target'\n require_relative 'local_target'\nend\n"
                      "require_relative 'module_target'\n",
     })
-    uri = f'imports://{to_posix(root)}?importers&scope=path&lazy={mode}'
-    out = _run_reveal_direct(uri, '--format', 'json')
+    argv = ('imports', to_posix(root), '--importers', '--scope', 'path', '--lazy', mode)
+    out = _run_reveal_direct(*argv, '--format', 'json')
     assert out.returncode == 0, out.stderr
     answer = json.loads(out.stdout)
     assert answer['total'] == count
@@ -39,21 +39,20 @@ def test_partial_ruby_coverage_rule_matches_unknown_edge_behavior(tmp_path, mode
     assert 'retained by --lazy include and --lazy exclude' in rule['text']
     assert 'omitted by --lazy only' in rule['text']
     assert 'under every &lazy value' not in rule['text']
-    text = _run_reveal_direct(uri)
+    text = _run_reveal_direct(*argv)
     assert text.returncode == 0
     # The text points at the counting rule and keeps this scan's partial Ruby coverage visible (BACK-2685);
     # the full rule sentence is the JSON's and --detail full's.
     assert 'Rules: --format json (edge_rule.text); --detail full for full text' in text.stdout
     assert 'Import scope is unknown for 1 edge(s) in ruby' in text.stdout
     assert rule['text'] not in text.stdout
-    full = _run_reveal_direct(uri + '&detail=full')
+    full = _run_reveal_direct(*argv, '--detail', 'full')
     assert full.returncode == 0 and rule['text'] in full.stdout
 
 
 def test_fully_classified_sibling_has_no_unknown_scope_warning(tmp_path):
     root = _tree(tmp_path / 'project', {'target.py': 'VALUE = 1\n', 'source.py': 'import target\n'})
-    uri = f'imports://{to_posix(root)}?importers&scope=path'
-    out = _run_reveal_direct(uri, '--format', 'json')
+    out = _run_reveal_direct('imports', to_posix(root), '--importers', '--scope', 'path', '--format', 'json')
     assert out.returncode == 0, out.stderr
     answer = json.loads(out.stdout)
     assert answer['total'] == 1
@@ -63,8 +62,7 @@ def test_fully_classified_sibling_has_no_unknown_scope_warning(tmp_path):
 
 def test_ungated_rule_distinguishes_default_coverage_from_opt_in_pilots(tmp_path):
     root = _tree(tmp_path / 'project', {'target.rb': '# target\n', 'source.rb': "require_relative 'target'\n"})
-    uri = f'imports://{to_posix(root)}?importers&scope=path'
-    out = _run_reveal_direct(uri, '--format', 'json')
+    out = _run_reveal_direct('imports', to_posix(root), '--importers', '--scope', 'path', '--format', 'json')
     assert out.returncode == 0, out.stderr
     rule = json.loads(out.stdout)['edge_rule']
     assert rule['unclassified_edges'] == 0

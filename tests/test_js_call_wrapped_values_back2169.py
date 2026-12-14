@@ -41,7 +41,7 @@ def project(tmp_path):
 
 
 def run(*argv):
-    out = _run_reveal_direct(*argv, '--no-gitignore', '--format', 'json')
+    out = _run_reveal_direct(*argv, '--respect-gitignore', 'off', '--format', 'json')
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
 
@@ -53,6 +53,6 @@ def test_the_outline_lists_function_values_and_not_member_call_results(project):
 
 
 def test_callers_name_the_real_function_and_not_the_value_it_assigns(project):
-    callers = {c['caller'] for level in run(f'calls://{project}?callers=helper')['levels'] for c in level['callers']}
+    callers = {c['caller'] for level in run('calls', str(project), '--callers', 'helper')['levels'] for c in level['callers']}
     assert 'outer' in callers
     assert not PHANTOMS & callers

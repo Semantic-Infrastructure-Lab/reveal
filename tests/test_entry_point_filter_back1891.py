@@ -66,21 +66,23 @@ EXPECTED = {'fan_in_zero': 4, 'active': 1, 'rule': RULE}
 
 
 def test_the_fixture_has_four_fan_in_zero_files_and_one_active(project):
-    rows = _json(f'imports://{project}?entrypoints')['entries']
+    rows = _json('imports', str(project), '--entrypoints')['entries']
     assert sorted(PurePath(r['file']).name for r in rows) == [
         '__init__.py', 'app.py', 'orphan.py', 'test_app.py']
     assert [PurePath(r['file']).name for r in active_entry_points(rows)] == ['app.py']
 
 
+@pytest.mark.until_cut
 def test_architecture_json_counts_fan_in_zero_and_active_and_states_the_rule(project):
     assert _json(f'architecture://{project}')['map']['entry_point_filter'] == {**EXPECTED, 'path_basis': 'producer paths before target-relative display'}
 
 
 def test_overview_json_counts_fan_in_zero_and_active_and_states_the_rule(project):
-    arch = _json(f'overview://{project}')['map']
+    arch = _json('overview', str(project))['map']
     assert arch['entry_point_filter'] == {**EXPECTED, 'path_basis': 'producer paths before target-relative display'}
 
 
+@pytest.mark.until_cut
 def test_architecture_text_states_both_numbers_and_the_rule(project):
     text = _run(f'architecture://{project}')
     assert '4 raw candidates; 1 active' in text
@@ -88,14 +90,14 @@ def test_architecture_text_states_both_numbers_and_the_rule(project):
 
 
 def test_overview_text_states_both_numbers_and_the_rule(project):
-    text = _run(f'overview://{project}?')
+    text = _run('overview', str(project))
     assert '4 raw candidates; 1 active' in text
     assert RULE in text
 
 
-def test_no_imports_architecture_claims_no_entry_point_counts(project):
+def test_no_imports_overview_claims_no_entry_point_counts(project):
     # Negative control: without the import graph there are no entry points to count.
-    assert _json(f'architecture://{project}?no_imports=true')['map'] is None
+    assert _json('overview', str(project), '--imports', 'off')['map'] is None
 
 
 def test_the_filter_counts_by_rule_on_rows():

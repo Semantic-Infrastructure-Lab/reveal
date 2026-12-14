@@ -76,10 +76,10 @@ def _json(*args):
     return json.loads(_run(*args, '--format', 'json'))
 
 
-def _imports_rule(root, query):
-    """The rule imports:// prints for the same view: the consumer must carry this object. The
-    consumers resolve at the requested path, which imports:// spells &scope=path (BACK-1054)."""
-    return _json(f'imports://{to_posix(root)}?{query}&scope=path')['edge_rule']
+def _imports_rule(root, *view):
+    """The rule imports prints for the same view: the consumer must carry this object. The
+    consumers resolve at the requested path, which imports spells --scope path (BACK-1054)."""
+    return _json('imports', to_posix(root), *view, '--scope', 'path')['edge_rule']
 
 
 def _assert_rule(rule, expected):
@@ -105,12 +105,12 @@ def _same_rule(rule, imports_rule, noun):
 
 def _assert_rules(owner, root, noun='overview'):
     """Headline = fan-in view; entry points and cycles carry their own; all equal imports://'s."""
-    _same_rule(owner['edge_rule'], _imports_rule(root, 'rank=fan-in'), noun)
+    _same_rule(owner['edge_rule'], _imports_rule(root, '--sort=-fan-in'), noun)
     _assert_rule(owner['edge_rule'], HEADLINE)
     sections = owner['edge_rule_sections']
     assert sorted(sections) == ['cycles', 'entry_points']
-    _same_rule(sections['entry_points'], _imports_rule(root, 'entrypoints'), noun)
-    _same_rule(sections['cycles'], _imports_rule(root, 'circular'), noun)
+    _same_rule(sections['entry_points'], _imports_rule(root, '--entrypoints'), noun)
+    _same_rule(sections['cycles'], _imports_rule(root, '--circular'), noun)
     _assert_rule(sections['entry_points'], ENTRY_POINTS)
     _assert_rule(sections['cycles'], CYCLES)
 
@@ -128,10 +128,10 @@ def _assert_rule_text(text, data):
     assert head not in text and sections['cycles']['text'] not in text
 
 
-def _assert_rule_lines(uri):
+def _assert_rule_lines(*argv):
     """The text names the JSON parent of the headline rule and each section's, map.rules (BACK-2685; parents since
     BACK-2599); the JSON states them."""
-    text, data = _run(uri), _json(uri)
+    text, data = _run(*argv), _json(*argv)
     assert 'Rules: --format json (scope.counting_rule, reading_note, map.rules, map.entry_point_filter, ' \
         'diagnostic_budget)' in text.splitlines()
     rules = data['map']['rules']
@@ -145,6 +145,7 @@ def _assert_rule_lines(uri):
 
 # ------------------------------------------------------------------ architecture://
 
+@pytest.mark.until_cut
 def test_architecture_states_its_rule_in_json(project):
     data = _json(f'architecture://{to_posix(project)}')
     facts = data['map']
@@ -155,10 +156,12 @@ def test_architecture_states_its_rule_in_json(project):
     _assert_rules(data['map']['rules'], project, 'overview')
 
 
+@pytest.mark.until_cut
 def test_architecture_states_its_rule_in_text(project):
     _assert_rule_lines(f'architecture://{to_posix(project)}')
 
 
+@pytest.mark.until_cut
 def test_architecture_without_imports_states_no_rule(project):
     """Negative control: no edge was counted, so no rule is claimed."""
     data = _json(f'architecture://{to_posix(project)}?no_imports=true')
@@ -166,19 +169,19 @@ def test_architecture_without_imports_states_no_rule(project):
     assert 'edge_rule' not in _run(f'architecture://{to_posix(project)}?no_imports=true')  # its pointer names none
 
 
-def test_architecture_names_a_language_whose_scope_is_not_recorded(tmp_path):
+def test_overview_names_a_language_whose_scope_is_not_recorded(tmp_path):
     root = _tree(tmp_path / 'mixed', MIXED)
-    data = _json(f'architecture://{to_posix(root)}')
+    data = _json('overview', to_posix(root))
     assert [e['fan_in'] for e in data['map']['fan_in']['rows']] == [1]
     assert data['map']['rules']['edge_rule']['unclassified_edges'] == 1
     assert data['map']['rules']['edge_rule']['unclassified_languages'] == ['ruby']
-    assert 'Import scope is unknown for 1 edge(s) in ruby' in _run(f'architecture://{to_posix(root)}')
+    assert 'Import scope is unknown for 1 edge(s) in ruby' in _run('overview', to_posix(root))
 
 
 # ------------------------------------------------------------------ overview://
 
 def test_overview_states_its_rule_in_json(project):
-    data = _json(f'overview://{to_posix(project)}')
+    data = _json('overview', to_posix(project))
     arch = data['map']
     fan_in = {to_posix(e['file']).rsplit('/', 1)[-1]: e['fan_in'] for e in arch['fan_in']['rows'] if e['fan_in']}
     assert fan_in == {'core.py': 3, 'late.py': 1, 'ring_a.py': 1, 'ring_b.py': 1}
@@ -187,13 +190,13 @@ def test_overview_states_its_rule_in_json(project):
 
 
 def test_overview_states_its_rule_in_text(project):
-    _assert_rule_lines(f'overview://{to_posix(project)}')
+    _assert_rule_lines('overview', to_posix(project))
 
 
 def test_overview_without_imports_states_no_rule(project):
-    data = _json(f'overview://{to_posix(project)}?no_imports=true')
+    data = _json('overview', to_posix(project), '--imports', 'off')
     assert data['map'] is None and data['map_status'] == 'not_requested'
-    assert 'edge_rule' not in _run(f'overview://{to_posix(project)}?no_imports=true')  # its pointer names none
+    assert 'edge_rule' not in _run('overview', to_posix(project), '--imports', 'off')  # its pointer names none
 
 
 # ------------------------------------------------------------------ pack
@@ -204,7 +207,7 @@ def test_pack_architecture_states_its_rule(project):
     assert fan_in == {'core.py': 3, 'late.py': 1, 'ring_a.py': 1, 'ring_b.py': 1}
     # imports://'s object for the same view; pack names its own subject and cannot take &lazy.
     # pack builds its rule from the graph alone (_pack_edge_rule): the keys it carries are imports://'s.
-    imports_rule = _imports_rule(project, 'rank=fan-in')
+    imports_rule = _imports_rule(project, '--sort=-fan-in')
     assert {k: v for k, v in data['edge_rule'].items() if k not in ('text', 'subject')} == {
         k: imports_rule[k] for k in data['edge_rule'] if k not in ('text', 'subject')}
     _assert_rule(data['edge_rule'], HEADLINE)
@@ -243,10 +246,11 @@ def test_pack_over_mcp_states_its_rule(project):
 
 # ------------------------------------------------------------------ deps
 
+@pytest.mark.until_cut
 def test_deps_text_states_the_cycle_rule(project):
     """deps:// reports 'no circular deps' from the load-time view; its JSON said so, its text did not."""
     data = _json(f'deps://{to_posix(project)}')
-    _same_rule(data['circular']['edge_rule'], _imports_rule(project, 'circular'), 'deps://')
+    _same_rule(data['circular']['edge_rule'], _imports_rule(project, '--circular'), 'deps://')
     text = _run(f'deps://{to_posix(project)}')
     assert 'no circular deps' in text
     assert 'Rule: ' in text and 'function-level (lazy) imports excluded (default)' in text
@@ -259,23 +263,22 @@ def _git(root, *args):
     subprocess.run(['git', *args], cwd=str(root), check=True, timeout=60, capture_output=True)
 
 
-def test_architecture_against_states_its_rule(tmp_path):
+def test_overview_against_states_its_rule(tmp_path):
     root = _tree(tmp_path / 'repo', {k: v for k, v in FILES.items() if k != 'tests/test_core.py'})
     (root / 'lazy.py').write_text('def f():\n    import core\n    return core.X\n', encoding='utf-8')
     _git(root, 'init', '-q')
     _git(root, 'add', '.')
     _git(root, '-c', 'commit.gpgsign=false', '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'base')
     (root / 'lazy.py').write_text(FILES['lazy.py'], encoding='utf-8')  # the function-level edge to late
-    data = _json(f'architecture://{to_posix(root)}?against=HEAD')
+    data = _json('overview', to_posix(root), '--against', 'HEAD')
     assert data['type'] == 'overview_diff'
     late = [d for d in data['deltas']['fan_in'] if d['file'].endswith('late.py')]
     assert [(d['base'], d['head']) for d in late] == [(0, 1)]  # the delta is the lazy edge
-    # The comparison is 'overview --against' now; the retired architecture:// spelling notes and
-    # reaches it, and the rule names the live noun (BACK-2554).
+    # The rule names the live noun (BACK-2554).
     _assert_rules(data, root, noun='overview')
 
 
-def test_architecture_against_states_its_rule_in_text(tmp_path):
+def test_overview_against_states_its_rule_in_text(tmp_path):
     root = _tree(tmp_path / 'repo', {k: v for k, v in FILES.items() if k != 'tests/test_core.py'})
     (root / 'lazy.py').write_text('def f():\n    import core\n    return core.X\n', encoding='utf-8')
     _git(root, 'init', '-q')
@@ -283,9 +286,9 @@ def test_architecture_against_states_its_rule_in_text(tmp_path):
     _git(root, '-c', 'commit.gpgsign=false', '-c', 'user.name=t', '-c', 'user.email=t@example.com',
          'commit', '-q', '-m', 'base')
     (root / 'lazy.py').write_text(FILES['lazy.py'], encoding='utf-8')
-    text = _run(f'architecture://{to_posix(root)}?against=HEAD')
+    text = _run('overview', to_posix(root), '--against', 'HEAD')
     assert 'late.py' in text and 'Fan-in changes' in text
-    _assert_rule_text(text, _json(f'architecture://{to_posix(root)}?against=HEAD'))
+    _assert_rule_text(text, _json('overview', to_posix(root), '--against', 'HEAD'))
 
 
 def test_overview_against_text_names_live_noun_and_new_files(tmp_path):

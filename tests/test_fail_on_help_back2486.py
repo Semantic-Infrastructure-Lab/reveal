@@ -12,9 +12,11 @@ import pytest
 
 from conftest import _run_reveal_direct
 from reveal.cli.routing.declared import create_declared_parser, declared_adapter_class
-from reveal.cli.invocation import COMMANDS
+from reveal.cli.invocation import COMMANDS, RETIREMENTS
 
 NOUNS = sorted(name for name in COMMANDS if declared_adapter_class(name) is not None)
+RETIRING = [name for name in NOUNS if f'subcommand:{name}' in RETIREMENTS]
+CURRENT = [name for name in NOUNS if name not in RETIRING]
 
 
 def _advertised(help_text):
@@ -40,8 +42,18 @@ def test_help_lists_exactly_the_nouns_policies(noun):
         assert 'no findings gate' in ' '.join(help_text.split())
 
 
-@pytest.mark.parametrize('noun', NOUNS)
+@pytest.mark.parametrize('noun', CURRENT)
 def test_cli_help_advertises_only_accepted_values(noun):
+    _assert_cli_help_advertises_accepted_values(noun)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('noun', RETIRING)
+def test_a_retiring_nouns_cli_help_advertises_only_accepted_values(noun):
+    _assert_cli_help_advertises_accepted_values(noun)
+
+
+def _assert_cli_help_advertises_accepted_values(noun):
     result = _run_reveal_direct(noun, '--help')
     assert result.returncode == 0
     action = create_declared_parser(noun)._option_string_actions['--fail-on']
