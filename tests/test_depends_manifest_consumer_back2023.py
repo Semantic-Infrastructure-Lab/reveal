@@ -104,6 +104,7 @@ def test_real_manifest_loss_keeps_census_exact_and_qualifies_observed_results(tm
     assert owner.get_structure() == clean
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('view', ['file', 'summary', 'top', 'dot', 'json', 'artifact'])
 @pytest.mark.parametrize('positive', [False, True])
 def test_public_uri_manifest_diagnostics_survive_existing_views(tmp_path, monkeypatch, view, positive):
@@ -138,6 +139,25 @@ def test_public_uri_manifest_diagnostics_survive_existing_views(tmp_path, monkey
             assert 'observed' in result.stdout.lower()
 
 
+@pytest.mark.parametrize('fmt', ['text', 'json'])
+@pytest.mark.parametrize('positive', [False, True])
+def test_importers_view_discloses_manifest_loss(tmp_path, monkeypatch, positive, fmt):
+    """``imports --importers`` is what ``depends://`` retires to; it reports the same lost manifest directory."""
+    root = tmp_path / 'affected'; target = ruby(root, positive=positive)
+    state = fault(monkeypatch, root)
+    result = run('imports', str(root), '--importers', str(target), '--format', fmt)
+    assert result.returncode == 3, result.stderr
+    healthy_census(state, 2 + int(positive))
+    if fmt == 'json':
+        payload = json.loads(result.stdout)
+        assert payload['count'] == int(positive)
+        assert directory_warning(payload)['directories'] == ['core']
+    else:
+        assert result.stdout.count('identified directory enumeration(s) failed') == 1
+        assert 'PermissionError' in result.stdout
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('provenance', [False, True])
 def test_decorated_mcp_manifest_loss_retains_legacy_result_with_attribution(tmp_path, monkeypatch, provenance):
     pytest.importorskip('mcp')

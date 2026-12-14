@@ -33,6 +33,14 @@ def test_the_subcommand_labels_its_error_as_the_subcommand(tmp_path, noun):
     assert len(lines) == 1 and lines[0].startswith(f'Error (reveal {noun}): Path not found'), lines
 
 
+def test_a_resource_uri_that_stays_keeps_its_scheme_label(tmp_path):
+    run = _run_reveal_direct(f'git://{_missing(tmp_path)}')
+    assert run.returncode == 2
+    lines = _error_lines(run)
+    assert len(lines) == 1 and lines[0].startswith('Error (git://): Path not found'), lines
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('noun', MISSING_PATH_NOUNS)
 def test_the_uri_form_keeps_its_scheme_label(tmp_path, noun):
     query = '?callers=x' if noun == 'calls' else ''
@@ -42,6 +50,7 @@ def test_the_uri_form_keeps_its_scheme_label(tmp_path, noun):
     assert len(lines) == 1 and lines[0].startswith(f'Error ({noun}://): Path not found'), lines
 
 
+@pytest.mark.until_cut
 def test_a_uri_followed_by_flags_is_the_uri_spelling(tmp_path):
     run = _run_reveal_direct(f'metrics://{_missing(tmp_path)}', '--limit', '3')
     assert run.returncode == 2
