@@ -15,12 +15,12 @@ def project(tmp_path):
     return tmp_path
 
 
-@pytest.mark.parametrize('view', ['', 'unused&', 'circular&'])
+@pytest.mark.parametrize('view', [[], ['--unused'], ['--circular']], ids=['default', 'unused', 'circular'])
 @pytest.mark.parametrize('output_format', ['text', 'json'])
 def test_unapplied_top_is_refused(project, view, output_format):
-    # top is limit's legacy word; limit caps the fan-in ranking only, so another view refuses it (BACK-2656; it was
+    # limit (legacy word: top) caps the fan-in ranking only, so another view refuses it (BACK-2656; it was
     # an unused-input warning, exit 0). The refusal names the control.
-    response = _run_reveal_direct(f'imports://{project}?{view}top=1', '--format', output_format)
+    response = _run_reveal_direct('imports', str(project), *view, '--limit', '1', '--format', output_format)
     assert response.returncode == 2, response.stderr
     assert "control 'limit' is not read by this answer" in response.stderr
     assert 'limit is read by: fan_in_ranking' in response.stderr
@@ -31,11 +31,11 @@ def test_unapplied_top_is_refused(project, view, output_format):
 
 
 def test_fan_in_top_changes_rows_without_unread_diagnostic(project):
-    response = _run_reveal_direct(f'imports://{project}?rank=fan-in&top=1', '--format', 'json')
+    response = _run_reveal_direct('imports', str(project), '--sort=-fan-in', '--limit', '1', '--format', 'json')
     assert response.returncode == 0, response.stderr
     answer = json.loads(response.stdout)
     assert len(answer['entries']) == 1 and answer['total'] == 2
     assert answer['entries'][0]['file'] == 'bb.py'
     assert not [w for w in answer.get('meta', {}).get('warnings', [])
-                if w['type'] == 'unused_query_param' and 'top' in w['fields']]
+                if w['type'] == 'unused_query_param']
     assert 'has no effect' not in response.stderr

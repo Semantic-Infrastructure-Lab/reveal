@@ -12,9 +12,20 @@ from test_codex_declared_api_back2618 import codex
 
 @pytest.mark.parametrize('character', list('<>:"|?*'))
 @pytest.mark.parametrize('noun', ['json', 'markdown'])
-@pytest.mark.parametrize('transport', ['typed', 'uri'])
 @pytest.mark.parametrize('winerror,exit_code', [(123, 2), (5, 3), (None, 3)])
-def test_windows_rejected_literal_is_reported_without_prefix_fallback(tmp_path, monkeypatch, noun, character, transport, winerror, exit_code):
+def test_windows_rejected_literal_is_reported_without_prefix_fallback(tmp_path, monkeypatch, noun, character, winerror, exit_code):
+    _check_rejected_literal(tmp_path, monkeypatch, noun, character, 'typed', winerror, exit_code)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('character', list('<>:"|?*'))
+@pytest.mark.parametrize('noun', ['json', 'markdown'])
+@pytest.mark.parametrize('winerror,exit_code', [(123, 2), (5, 3), (None, 3)])
+def test_a_percent_encoded_uri_literal_is_reported_without_prefix_fallback(tmp_path, monkeypatch, noun, character, winerror, exit_code):
+    _check_rejected_literal(tmp_path, monkeypatch, noun, character, 'uri', winerror, exit_code)
+
+
+def _check_rejected_literal(tmp_path, monkeypatch, noun, character, transport, winerror, exit_code):
     # Run the Windows metadata failure on Linux too, without changing os.name.
     target = tmp_path / ('invalid' + character + 'name.json')
     (tmp_path / 'invalid').mkdir()
