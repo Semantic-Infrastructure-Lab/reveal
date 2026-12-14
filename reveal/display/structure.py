@@ -951,7 +951,7 @@ def show_structure(analyzer: FileAnalyzer, output_format: str, args=None, config
         print(
             "Note: --frontmatter needs --format json to show parsed YAML data "
             "(text mode shows structure only). Querying across files? Use "
-            "markdown://<dir>/?fields=... or ?aggregate=... instead.",
+            "reveal markdown <dir> --columns FIELDS or --aggregate FIELD instead.",
             file=sys.stderr,
         )
 

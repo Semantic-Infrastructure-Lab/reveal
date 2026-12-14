@@ -95,7 +95,7 @@ bound filters, including API overlays; it is not an executable URI.
 Existing `/digest` and `/exchanges` paths remain available as `--view digest`
 and `--view exchanges`.
 
-**Session Analysis** (`claude://<session-name>[/element][?params]`):
+**Session Analysis** (`claude://<session-name>[/element] [flags]`):
 - Post-session review and analysis
 - Debugging failed or problematic sessions
 - Understanding tool usage patterns and success rates
@@ -122,7 +122,7 @@ and `--view exchanges`.
 - Chronological workflow visualization
 - Error detection with full context
 - Thinking block extraction and token estimates
-- Token breakdown by turn (`?tokens`)
+- Token breakdown by turn (`--tokens`)
 - Agent tool call tracking (`/agents` sub-route)
 - Context change tracking (directory, branch changes)
 - Composite query support (filter by tool, errors, and tool-result text)

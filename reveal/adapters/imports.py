@@ -145,7 +145,7 @@ def _lazy_value(value: Any) -> str:
 _LAZY = ParamSpec(
     'lazy', 'string',
     'Function-level (lazy) import edges: include them, exclude them (load-time edges only: '
-    'the architecture view) or show only them. Default: ?circular and has_cycles exclude, '
+    'the architecture view) or show only them. Default: --circular and has_cycles exclude, '
     'every other view includes. Python, PHP, JavaScript, TypeScript, TSX and Rust record import scope '
     '(a Rust use in a fn body, or a closure inside one, is local; a closure outside every fn stays unclassified). '
     'Ruby qualifies implicit require/require_relative/load with one plain ASCII path literal '
@@ -240,7 +240,7 @@ _IMPORTERS = ParamSpec(
 # its flag form, as on calls (BACK-2722); it draws the edges ?importers lists for a directory.
 _FORMAT = ParamSpec(
     'format', 'string',
-    'Output format for ?importers on a directory: dot (--format dot) draws one importer -> module edge per '
+    'Output format for --importers on a directory: dot (--format dot) draws one importer -> module edge per '
     'listed importer as Graphviz (pipe to dot -Tsvg); text and json follow --format. Any other view refuses it',
     None, _choice_value, examples=('reveal imports src --importers --scope path --format dot',),
     choices=('text', 'json', 'dot'), role='presentation', answers=('importer_summary',),
@@ -316,7 +316,7 @@ _COMPONENTS = _flag('components', 'Score each directory as a component: cohesion
                     'coupling (incoming), top bridge file')
 _EXTERNAL = ParamSpec(
     'external', 'boolean',
-    'Package table (the deps:// dashboard\'s, as JSON): every import of the files under the path classified on '
+    'Package table (the dependency dashboard\'s, as JSON): every import of the files under the path classified on '
     'resolution truth first -- resolved in the tree (internal), stdlib (a language rule or marker, never Python\'s '
     'list for another language) or unresolved (third-party or an unresolved local) -- with uses per package, the '
     'languages importing each unresolved package, and import statements per file. --tests exclude drops test files',
@@ -586,7 +586,7 @@ _SUMMARY_ROWS = 'rows are modules under the requested path, their importers from
 _SCHEMA_OUTPUT_TYPES += [
     {
         'type': 'module_importers',
-        'description': 'The files that import one file (?importers on a file, or ?importers=FILE)',
+        'description': 'The files that import one file (--importers on a file, or --importers FILE)',
         'schema': {
             'type': 'object',
             'properties': {
@@ -617,7 +617,7 @@ _SCHEMA_OUTPUT_TYPES += [
     },
     {
         'type': 'importer_summary',
-        'description': 'Every module under the path with its sorted importers (?importers on a directory)',
+        'description': 'Every module under the path with its sorted importers (--importers on a directory)',
         'schema': {
             'type': 'object',
             'properties': {
@@ -645,7 +645,7 @@ _SCHEMA_OUTPUT_TYPES += [
 _SCHEMA_OUTPUT_TYPES += [
     {
         'type': 'external_packages',
-        'description': 'Unresolved and stdlib packages by use (?external; deps:// printed it in text only)',
+        'description': 'Unresolved and stdlib packages by use (--external)',
         'schema': {
             'type': 'object',
             'properties': {

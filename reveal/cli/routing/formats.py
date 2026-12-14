@@ -202,8 +202,8 @@ def reject_unhonored_also_json(args: Any, label: str) -> None:
         return
     spelling = '--also-json' if _also_json_typed() else f'--output {sinks[0][0]}=PATH'
     print(
-        f"Error: {spelling} is not supported by {label}; it works with scheme:// URIs and "
-        "`reveal check`. Use --format json for this command's JSON.",
+        f"Error: {spelling} is not supported by {label}; it works with analysis "
+        "commands, resource URIs and `reveal check`. Use --format json for this command's JSON.",
         file=sys.stderr,
     )
     sys.exit(2)

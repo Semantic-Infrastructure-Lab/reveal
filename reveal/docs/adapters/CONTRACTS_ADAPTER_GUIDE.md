@@ -37,7 +37,7 @@ reveal contracts . --implementations off
 
 Both spellings use the same declarations. `--abstract-only` sets
 `abstract_only=true`; `--implementations off` sets `implementations=off`.
-`--implementations-limit N` matches `?implementations_limit=N`, including `3.0` as the whole number 3.
+`--implementations-limit N` accepts `3.0` as the whole number 3.
 Negative values, fractions, scientific notation and boolean values for `implementations_limit`
 are rejected. The earlier spellings of both still answer until 1.0 and print a replaced-by note;
 one that disagrees with its canonical spelling exits 2. Boolean query controls accept `true`/`false`, `yes`/`no` and
@@ -61,7 +61,7 @@ report = api.query("contracts", "./src", abstract_only=True, implementations=Fal
 
 Explicit keywords override validated URI values, including `False` and zero.
 `None` selects the declared default; omission leaves the URI value intact. The URI
-validates first, so `?implementations_limit=-1` still rejects when a typed override supplies `implementations_limit=0`.
+validates first, so a URI value of `implementations_limit=-1` still rejects when a typed override supplies `implementations_limit=0`.
 Invalid typed values raise `ValueError` before scanning, and unsupported API keywords
 raise `TypeError`. Unknown URI keys keep their warning behavior. API resource strings
 keep their existing literal-path and `?` splitting behavior.

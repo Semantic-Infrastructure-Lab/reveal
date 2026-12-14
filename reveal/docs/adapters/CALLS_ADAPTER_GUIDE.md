@@ -88,9 +88,9 @@ reveal calls <path> --sort=-callers [--limit N]
 | `callers` | Function name to find **callers of** (reverse lookup); `target` is its older name |
 | `callees` | Function name, or `FILE:NAME`, to find **callees of** (forward lookup) |
 | `rank` | Set to `callers` to rank the functions and classes the path defines by in-degree (coupling metrics) |
-| `top` | Max results for `?sort=-callers` (default: 10; `0` = all) |
-| `depth` | Levels for `?callers` and `?callees` (default: 1, max: 5) |
-| `detail` | `?callees` only: `full` adds each reached definition's params and effects |
+| `top` | Max results for `--sort=-callers` (default: 10; `0` = all) |
+| `depth` | Levels for `--callers` and `--callees` (default: 1, max: 5) |
+| `detail` | `--callees` only: `full` adds each reached definition's params and effects |
 | `format` | Output format: `text` (default), `json`, or `dot` (Graphviz) |
 
 ### Colon Shorthand
@@ -866,17 +866,17 @@ The `call_expr` field in results preserves the original form (`self.validate_ite
 
 A: A few possibilities:
 - The function is never called (genuine dead code)
-- It's called only from outside the indexed path — try `calls://.?callers=fn`
+- It's called only from outside the indexed path — try `reveal calls . --callers fn`
 - It's called via dynamic dispatch (not statically resolvable)
 - The caller is in a file type not indexed (e.g., `.yaml` or `.sh`)
 
 **Q: How do I find functions that are never called (dead code)?**
 
-A: For one function, ask who calls it: `reveal 'calls://src/?callers=NAME'`. For a whole-project list, use the language's own tool (vulture, knip, staticcheck/deadcode, rustc `dead_code`, Roslyn IDE0051, Periphery, Psalm). `?uncalled` was removed, having measured low on precision; see [Retired spellings](#retired-spellings).
+A: For one function, ask who calls it: `reveal calls src --callers NAME`. For a whole-project list, use the language's own tool (vulture, knip, staticcheck/deadcode, rustc `dead_code`, Roslyn IDE0051, Periphery, Psalm). `?uncalled` was removed, having measured low on precision; see [Retired spellings](#retired-spellings).
 
 **Q: How do I audit code for dangerous builtins like `eval` or `open`?**
 
-A: Use `?builtins=true` on a `?callees=` query to include builtins in the output, then grep:
+A: Use `--builtins` on a `--callees` query to include builtins in the output, then grep:
 
 ```bash
 # Find every function that calls eval
@@ -886,7 +886,7 @@ reveal calls src/ --callees process_input --builtins | grep 'eval'
 reveal calls src/ --callers eval
 ```
 
-The `?callers=` direction (reverse lookup) always returns results regardless of `?builtins` — builtins filtering only applies to the forward `?callees=` direction.
+The `--callers` direction (reverse lookup) always returns results regardless of `--builtins` — builtins filtering only applies to the forward `--callees` direction.
 
 **Q: Is `calls://` the same as a full call graph tool like pycallgraph or pyCallGraph?**
 
@@ -901,12 +901,12 @@ result). At the cut the same text becomes an exit-2 error.
 
 | Retired | Use instead |
 |---------|-------------|
-| `calls://<path>?target=NAME`, `reveal calls --target NAME` | `?callers=NAME`, `--callers NAME` (the same answer) |
-| `calls://<path>?root=NAME[&depth=N]`, `reveal calls --root NAME` | `?callees=NAME&depth=N`, `--callees NAME --depth N` (the same walk; `?root` defaulted to depth 2) |
-| `reveal trace PATH --from FUNC`, `trace://PATH?from=FUNC` | `reveal calls PATH --callees FUNC --depth N --detail full`, `calls://PATH?callees=FUNC&depth=N&detail=full` (the same walk; trace keeps its frames output until the cut; see [TRACE_ADAPTER_GUIDE.md](TRACE_ADAPTER_GUIDE.md)) |
-| `ast://<path>?calls=NAME` | `calls://<path>?callers=NAME`; a pattern (`calls=*send*`) is a `reveal <path> --grep 'send'` text search |
-| `ast://<path>?callee_of=NAME` | `calls://<path>?callees=NAME` |
-| `ast://<path>?show=calls` | `calls://<path>?callers=NAME` or `?callees=NAME` |
+| `calls://<path>?target=NAME`, `reveal calls --target NAME` | `--callers NAME` (the same answer) |
+| `calls://<path>?root=NAME[&depth=N]`, `reveal calls --root NAME` | `--callees NAME --depth N` (the same walk; `?root` defaulted to depth 2) |
+| `reveal trace PATH --from FUNC`, `trace://PATH?from=FUNC` | `reveal calls PATH --callees FUNC --depth N --detail full` (the same walk; trace keeps its frames output until the cut; see [TRACE_ADAPTER_GUIDE.md](TRACE_ADAPTER_GUIDE.md)) |
+| `ast://<path>?calls=NAME` | `reveal calls <path> --callers NAME`; a pattern (`calls=*send*`) is a `reveal <path> --grep 'send'` text search |
+| `ast://<path>?callee_of=NAME` | `reveal calls <path> --callees NAME` |
+| `ast://<path>?show=calls` | `reveal calls <path> --callers NAME` or `--callees NAME` |
 | `calls://<path>?uncalled`, `reveal calls --uncalled`, `?type=`/`--type` | Removed: exit 2. Use `--callers NAME` for one function, or the language's own tool (vulture, knip, staticcheck/deadcode, rustc `dead_code`, Roslyn IDE0051, Periphery, Psalm) |
 | `calls://<path>?modules`, `reveal calls --modules` | `imports://<path>?importers&scope=path`, `reveal imports <path> --importers --scope path`. The old spelling already answers from it: one edge per import with both ends under the path, so an import used without a call is an edge too (on the celery corpus the call-resolved graph had 79 of its 1,453 import edges), and edges have no `call_count`. An import that resolves outside the path (an `import '../package.json'`) is counted in `outside_path_edges`, not listed. Its `calls_module_graph` shape is kept, with the imports `edge_rule`; a file parsed only through error recovery (`parse_recovered`), an unreadable file or directory exits 3. `&format=dot` is `imports://<path>?importers&scope=path&format=dot` |
 | `calls://<path>?modules&external`, `--external` | `imports://<path>?importers` (`scope=root`, the default): importers from the whole project root, spelled from the path. The old flag named no external module: on the 24 measured corpora every edge it added was a file under the path that the default had dropped for being spelled as a host path |

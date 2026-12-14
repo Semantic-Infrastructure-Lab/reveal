@@ -101,7 +101,7 @@ def _i002_not_applicable_disclosures(files, select, ignore) -> List[str]:
     return [
         f"{W_CAP_RULE_NOT_APPLICABLE}: I002 judges import cycles only where a load-time cycle breaks "
         f"the program ({languages}); {sum(n for _, n in ranked)} file(s) in other languages were "
-        f"not checked by it: {listing}{more}. Their cycles: reveal 'imports://<path>?circular'."
+        f"not checked by it: {listing}{more}. Their cycles: reveal imports <path> --circular."
     ]
 
 

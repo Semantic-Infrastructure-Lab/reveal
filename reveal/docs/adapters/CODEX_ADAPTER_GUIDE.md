@@ -15,7 +15,7 @@ The **codex://** adapter navigates and analyzes [OpenAI Codex CLI](https://githu
 
 **Key capabilities:**
 - Session listing and metadata filtering via SQLite (fast — no JSONL scanning)
-- Full-text content search across all session JSONL files, scoped by `?since`/`?until`
+- Full-text content search across all session JSONL files, scoped by `--since`/`--until`
 - Composed digest view (overview + prompts + agent narrative) and prompt/reply exchange pairs
 - Single raw-record access by index (`/message/<n>`, negative indexing supported)
 - Chronological workflow view — tool calls + shell commands interleaved by timestamp

@@ -4,11 +4,11 @@ _SCHEMA_QUERY_PARAMS = {
     'summary': {'type': 'flag', 'description': 'Session overview plus per-tool success rates, message sizes and thinking-block count'},
     'errors': {'type': 'flag', 'description': 'Filter for messages containing errors', 'examples': ['--errors']},
     'tools': {'type': 'string', 'description': 'Filter for specific tool usage (comma-separated for multiple)', 'examples': ['--tools Bash', '--tools Edit', '--tools Bash,Read']},
-    'contains': {'type': 'string', 'description': 'Modifier, not a view: on /messages it keeps the narrative turns containing the text; with ?tools= or ?errors it keeps the tool results containing the text. Refused on any other answer (use ?search= at the session root)', 'examples': ['/messages?contains=reveal', '?tools=Bash&contains=error']},
+    'contains': {'type': 'string', 'description': 'Modifier, not a view: on /messages it keeps the narrative turns containing the text; with --tools or --errors, --match keeps the tool results containing the text. Refused on any other answer (use --match at the session root)', 'examples': ['/messages --match reveal', '--tools Bash --match error']},
     'search': {
         'type': 'string',
         'description': 'Search all message content (text, thinking, tool inputs, tool results) for a term (case-insensitive). On claude://sessions/ performs cross-session search.',
-        'examples': ['?search=path traversal', '?search=FileNotFoundError', '?search=validate_token']
+        'examples': ["--match 'path traversal'", '--match FileNotFoundError', '--match validate_token']
     },
     'since': {
         'type': 'string',
@@ -43,7 +43,7 @@ _SCHEMA_QUERY_PARAMS = {
     'tail': {
         'type': 'integer',
         'description': 'Show last N assistant turns — fast session recovery ("where did it stop?")',
-        'examples': ['?tail=3', '?tail=1']
+        'examples': ['/messages --sort=-message_index --limit 3', '/messages --sort=-message_index --limit 1']
     },
     'tokens': {
         'type': 'flag',
@@ -63,7 +63,7 @@ _SCHEMA_QUERY_PARAMS = {
     'full': {
         'type': 'flag',
         'description': 'Disable per-message 600-char truncation on /messages?detail=raw, /message --range and /exchanges. Refused on any other answer, plain /messages and /message/<n> included (use --detail full there)',
-        'examples': ['/exchanges?full', '/message?full']
+        'examples': ['/exchanges --detail full', '/message --range 1-5 --detail full']
     },
     'raw': {
         'type': 'flag',
@@ -102,17 +102,17 @@ _SCHEMA_ELEMENTS = {
     'files': 'All files read, written, or edited',
     'tools': 'All tool usage with success rates',
     'thinking': 'All thinking blocks with content previews and token estimates',
-    'errors': 'All errors and exceptions (path alias for ?errors)',
-    'timeline': 'Chronological message timeline (path alias for ?timeline)',
-    'summary': 'Session overview plus per-tool success rates, message sizes and thinking-block count (path alias for ?summary)',
-    'tokens': 'Token usage breakdown (path alias for ?tokens)',
+    'errors': 'All errors and exceptions (same as --errors)',
+    'timeline': 'Chronological message timeline (same as --timeline)',
+    'summary': 'Session overview plus per-tool success rates, message sizes and thinking-block count (same as --detail summary)',
+    'tokens': 'Token usage breakdown (same as --tokens)',
     'context': 'Working-directory and git-branch changes over the session (from the cwd and gitBranch fields of each record)',
     'agents': 'Every Agent tool call with agent_id, agent_type, status and prompt; finished foreground agents add duration, token and tool counts and usage (background launches carry none)',
     'chain': 'Session continuation chain, following README continuing_from: links (needs REVEAL_SESSIONS_DIR)',
-    'messages': 'All assistant narrative turns (text only, no tool calls) — best for reading what was said. Add ?raw for every role=assistant record unfiltered (text, thinking, tool_use, tool_result all included) — bulk forensic scanning, not narrative reading.',
-    'prompts': 'Human-typed prompts only — excludes tool-result wrapper turns and harness-injected text (task-notifications, bash-mode wrappers). Add ?raw for every role=user record unfiltered, tool-result wrapper turns included — bulk forensic scanning, not narrative reading.',
+    'messages': 'All assistant narrative turns (text only, no tool calls) — best for reading what was said. Add --detail raw for every role=assistant record unfiltered (text, thinking, tool_use, tool_result all included) — bulk forensic scanning, not narrative reading.',
+    'prompts': 'Human-typed prompts only — excludes tool-result wrapper turns and harness-injected text (task-notifications, bash-mode wrappers). Add --detail raw for every role=user record unfiltered, tool-result wrapper turns included — bulk forensic scanning, not narrative reading.',
     'message/<n>': 'Single message by zero-based index over raw JSONL records (negative counts from the end: message/-1 = the last raw record, which can be a metadata record rather than a conversation message). NOTE: this is a different counting scheme than /message --range, which is 1-based over conversation turns — the response includes a `turn` field to cross-reference.',
-    'digest': 'Composed readable view: overview + human prompts + assistant narrative in one call (path alias for ?digest) — removes the need for 3 separate calls to get a readable picture of a session.',
+    'digest': 'Composed readable view: overview + human prompts + assistant narrative in one call (same as --digest) — removes the need for 3 separate calls to get a readable picture of a session.',
     'exchanges': 'Each real human prompt paired with the assistant\'s final text answer to it (skips thinking/tool-only turns in between) — for "what did I ask, what did it finally say back," one pair at a time. Distinct from /digest, which composes whole-session sections rather than joining prompt to answer.',
 }
 
@@ -145,10 +145,10 @@ _SCHEMA_OUTPUT_TYPES = [
     _make_output_type('claude_tool_summary', 'Tool usage statistics', {
         'tools': {'type': 'array'}, 'success_rate': {'type': 'number'}
     }),
-    _make_output_type('claude_tool_calls', 'Every call of one tool (?tools=NAME)', {
+    _make_output_type('claude_tool_calls', 'Every call of one tool (--tools NAME)', {
         'tool_name': {'type': 'string'}, 'call_count': {'type': 'integer'}, 'calls': {'type': 'array'}
     }),
-    _make_output_type('claude_analytics', 'Session analytics summary (?summary)', {
+    _make_output_type('claude_analytics', 'Session analytics summary (--detail summary)', {
         'message_count': {'type': 'integer'}, 'tools_used': {'type': 'object'},
         'tool_success_rate': {'type': 'object'}, 'files_touched': {'type': 'array'}
     }),
@@ -173,8 +173,8 @@ _SCHEMA_OUTPUT_TYPES = [
         'turn': {'type': 'integer', 'description': '1-based conversation turn number, for cross-referencing with /message --range (present only for user/assistant messages)'},
         'hint': {'type': 'string'},
     }),
-    _make_output_type('claude_messages', 'Assistant narrative turns (text only, no tool calls) — used by /messages, ?tail=N, ?last', {'messages': {'type': 'array'}, 'total_turns': {'type': 'integer'}}),
-    _make_output_type('claude_digest', 'Composed readable view: overview + human prompts + assistant narrative in one call (path alias /digest, or ?digest)', {
+    _make_output_type('claude_messages', 'Assistant narrative turns (text only, no tool calls) — used by /messages', {'messages': {'type': 'array'}, 'total_turns': {'type': 'integer'}}),
+    _make_output_type('claude_digest', 'Composed readable view: overview + human prompts + assistant narrative in one call (path alias /digest, or --digest)', {
         'title': {'type': 'string'}, 'duration': {'type': 'string'},
         'message_count': {'type': 'integer'}, 'files_touched_count': {'type': 'integer'},
         'prompt_count': {'type': 'integer'}, 'prompts': {'type': 'array'},
@@ -195,11 +195,11 @@ _SCHEMA_OUTPUT_TYPES = [
         'total_agents': {'type': 'integer'}, 'total_agent_tokens': {'type': 'integer'},
         'total_agent_duration_ms': {'type': 'integer'}, 'agents': {'type': 'array'},
     }),
-    _make_output_type('claude_filtered_results', 'Tool results matching a composite query (?tools=, ?errors, ?contains= combined)', {
+    _make_output_type('claude_filtered_results', 'Tool results matching a composite query (--tools, --errors, --match combined)', {
         'query': {'type': 'object', 'description': 'Canonical JSON receipt of applied bound filters, not an executable URI'}, 'filters_applied': {'type': 'array'},
         'result_count': {'type': 'integer'}, 'results': {'type': 'array'},
     }),
-    _make_output_type('claude_token_breakdown', 'Token usage per API message with running input total and session totals (?tokens)', {
+    _make_output_type('claude_token_breakdown', 'Token usage per API message with running input total and session totals (--tokens)', {
         'messages': {'type': 'array'}, 'totals': {'type': 'object'},
     }),
     _make_output_type('claude_message_range', 'User and assistant messages sliced by turn number (/message --range)', {
@@ -289,7 +289,7 @@ _SCHEMA_EXAMPLE_QUERIES = [
     },
     {'uri': 'claude://session/infernal-earth-0118/messages --limit 1 --sort=-message_index', 'description': 'Last assistant turn — fast recovery ("where did it stop?")', 'query_param': '/messages --sort=-message_index --limit 1', 'output_type': 'claude_messages'},
     {'uri': 'claude://session/infernal-earth-0118/messages --limit 3 --sort=-message_index', 'description': 'Last 3 assistant turns', 'query_param': '/messages --sort=-message_index --limit N', 'output_type': 'claude_messages'},
-    {'uri': 'claude://session/infernal-earth-0118/message/-1', 'description': 'Last raw record (negative index; may be a metadata record, use ?last for the last assistant turn)', 'element': 'message/<n>', 'output_type': 'claude_message'},
+    {'uri': 'claude://session/infernal-earth-0118/message/-1', 'description': 'Last raw record (negative index; may be a metadata record, use /messages --sort=-message_index --limit 1 for the last assistant turn)', 'element': 'message/<n>', 'output_type': 'claude_message'},
     {'uri': "claude://sessions/ --match validate_token", 'description': 'Cross-session content search — sessions mentioning a term (20 results by default)', 'query_param': '--match <term>', 'output_type': 'claude_cross_session_search'},
     {'uri': "claude://sessions/ --since 2026-03-01 --match auth", 'description': 'Cross-session search scoped to recent sessions', 'query_param': '--match <term> --since <date>', 'output_type': 'claude_cross_session_search'},
     {'uri': "claude://search/validate_token", 'description': 'Path-based alias for cross-session search', 'output_type': 'claude_cross_session_search'},
@@ -316,11 +316,11 @@ _SCHEMA_EXAMPLE_QUERIES = [
 
 _SCHEMA_NOTES = [
     'Reads Claude Code conversation JSONL files from ~/.claude/projects/',
-    'Supports composite queries (e.g., ?tools=Bash&errors)',
+    'Supports composite queries (e.g., --tools Bash --errors)',
     'Workflow tracking shows tool operation sequences',
     'File tracking shows all Read/Write/Edit operations',
     'Tool success rates calculated from result vs error status',
-    'Cross-session search: claude://sessions/ --match term byte-scans every JSONL file in parallel (REVEAL_MAX_WORKERS), then decodes only the sessions that scan could not rule out (meta.session_content marks the rest source-absent) and extracts one snippet. Default 20 displayed results; limit=0 removes the display cap without lifting source/input budgets. ?since=DATE narrows corpus.',
+    'Cross-session search: claude://sessions/ --match term byte-scans every JSONL file in parallel (REVEAL_MAX_WORKERS), then decodes only the sessions that scan could not rule out (meta.session_content marks the rest source-absent) and extracts one snippet. Default 20 displayed results; limit=0 removes the display cap without lifting source/input budgets. --since DATE narrows corpus.',
     'Two message-indexing schemes coexist by design: /message/<n> is 0-based over raw JSONL records (Python-style negative indexing supported, e.g. -1 = last); /message --range is 1-based over conversation turns (matches reveal\'s system-wide --range/--head/--tail convention). /message/<n> responses include a `turn` field and /message --range responses include a `message_index` field so either number can be converted to the other without a second call.',
-    'The standalone /user and /assistant elements and the ?role=user|assistant query param were removed (consolidation): 8 overlapping message-reading resources (/user, /prompts, /assistant, /messages, /digest, /exchanges, /thinking, /message/<n>) collapsed to 6 by folding raw/unfiltered access into ?detail=raw on /prompts and /messages rather than keeping it as separate freestanding elements. No capability was removed — /prompts?detail=raw and /messages?detail=raw reach full parity with the old /user and /assistant scope respectively.',
+    'The standalone /user and /assistant elements and the role=user|assistant query param were removed (consolidation): 8 overlapping message-reading resources (/user, /prompts, /assistant, /messages, /digest, /exchanges, /thinking, /message/<n>) collapsed to 6 by folding raw/unfiltered access into ?detail=raw on /prompts and /messages rather than keeping it as separate freestanding elements. No capability was removed — /prompts?detail=raw and /messages?detail=raw reach full parity with the old /user and /assistant scope respectively.',
 ]

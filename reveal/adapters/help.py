@@ -201,7 +201,7 @@ _EXAMPLE_RECIPES: Dict[str, Dict[str, Any]] = {
             {'goal': 'Get an overall quality score', 'query': 'reveal metrics src', 'description': 'Codebase-wide metrics — lines, functions, quality score — the raw numbers the hotspot ranking scores', 'output_type': 'stats_summary'},
             {'goal': 'Check code complexity', 'query': "reveal ast src --where 'complexity>10'", 'description': 'High complexity functions', 'output_type': 'ast_query'},
             {'goal': 'Find long functions lacking simplicity', 'query': "reveal ast src --where 'lines>50' --kind function --sort=-lines", 'description': 'Large functions sorted by size — prime documentation/refactor targets', 'output_type': 'ast_query'},
-            {'goal': 'Which third-party and stdlib packages the code uses', 'query': 'reveal imports src --external', 'description': 'Unresolved (third-party or unresolved-local) and stdlib packages by use, with the languages importing each — pair with ?circular and ?unused for the rest of a dependency health check', 'output_type': 'external_packages'},
+            {'goal': 'Which third-party and stdlib packages the code uses', 'query': 'reveal imports src --external', 'description': 'Unresolved (third-party or unresolved-local) and stdlib packages by use, with the languages importing each — pair with --circular and --unused for the rest of a dependency health check', 'output_type': 'external_packages'},
             {'goal': 'Where test mocking hides real coupling', 'query': 'reveal patches src --view pressure', 'description': 'Joins test patch/mock pressure with production boundary fan-out — over-mocked boundaries are untested boundaries', 'output_type': 'testability_report'},
         ]
     },
@@ -1854,7 +1854,7 @@ class HelpAdapter(ResourceAdapter):
                 {
                     'adapters': ['claude', 'git'],
                     'description': 'Session archaeology: history + code changes',
-                    'example': "reveal 'claude://sessions/?search=auth'  &&  reveal git . --view history --where 'message~=auth'",
+                    'example': "reveal claude://sessions/ --match auth  &&  reveal git . --view history --where 'message~=auth'",
                 },
             ],
         }

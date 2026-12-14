@@ -458,16 +458,16 @@ _SCHEMA: Dict[str, Any] = {
         'Static analysis only — dynamic dispatch, callbacks, and metaclasses are not resolved.',
         'Callers indexes use directory-mtime and scope keys; these do not detect every file change.',
         'Callee names are normalised: "self.foo" → "foo" for lookup; full dotted form also indexed.',
-        '?callers depth=N expands callers transitively up to N levels (capped at 5).',
+        '--callers NAME --depth N expands callers transitively up to N levels (capped at 5).',
         'Every callers and callees answer carries walk_rule (its counting rule; text is the Rule: line); '
         'callers measure levels 1 and 2, callees level 1.',
-        '?callees=X scans all definitions of X — useful when the name appears in multiple files.',
+        '--callees X scans all definitions of X — useful when the name appears in multiple files.',
         '--callees hides Python builtins by default (len, str, sorted, ValueError, etc.); --builtins includes them.',
         '?root (retired; ?callees=X&depth=N is the same walk): every call site of an expanded definition is an '
         'edge with call_expr; expanded is false when its '
         'target was already reached at a shallower or earlier level. total_edges = total_resolved + total_unresolved; '
         'total_ambiguous counts the resolved edges with several candidate definitions.',
-        '?callees depth=2-5 and detail=full: the callee walk under calls_callees, every call site of an expanded '
+        '--callees X --depth 2-5 and --detail full: the callee walk under calls_callees, every call site of an expanded '
         'definition an edge; not measured in any language (W-CALLS-9 in meta.warnings, walk_rule.measured).',
         'A call-source language with no recall snapshot in scope: no meta.confidence, W-CALLS-10 names it (languages). '
         'No source file counted in scope: no meta.confidence, W-CALLS-12. '

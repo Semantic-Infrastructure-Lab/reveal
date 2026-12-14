@@ -119,7 +119,7 @@ def _render_claude_plans(result: dict) -> None:
         print(f'  {name:<42} {mod:<17} {kb:>4}kb  {title}')
     print()
     print("  reveal 'claude://plans/<name>'        # read a specific plan")
-    print("  reveal 'claude://plans?search=<term>' # search plan content")
+    print("  reveal claude://plans --match <term>   # search plan content")
 
 
 def _render_claude_plan(result: dict) -> None:
@@ -186,7 +186,7 @@ def _render_claude_config(result: dict) -> None:
             servers = ', '.join(p.get('mcp_servers', []))
             print(f'  {path:<55}  {servers}')
     print()
-    print("  reveal 'claude://config?key=<dotpath>'  # extract a specific value")
+    print("  reveal claude://config --key <dotpath>   # extract a specific value")
 
 
 def _render_claude_memory(result: dict) -> None:
@@ -228,7 +228,7 @@ def _render_claude_memory(result: dict) -> None:
             print(line)
     print()
     print("  reveal 'claude://memory/<project>'        # filter to one project")
-    print("  reveal 'claude://memory?search=<term>'   # search content")
+    print("  reveal claude://memory --match <term>      # search content")
 
 
 def _render_claude_agents(result: dict) -> None:

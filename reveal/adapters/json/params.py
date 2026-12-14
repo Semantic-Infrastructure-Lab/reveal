@@ -56,7 +56,7 @@ OFFSET = ParamSpec('offset', 'integer', 'Array rows skipped after sorting', 0, l
 # no canonical form and says only its own param:json.data-only note (COMMAND_MODEL "Legacy operations", BACK-2725).
 DATA_ONLY = ParamSpec('data-only', 'boolean', 'Deprecated compatibility control: with the flatten view, the lines as a '
                       'bare JSON array and no text header (--view flatten --detail raw answers them in the envelope)',
-                      False, boolean_value, ('?view=flatten&data-only=true',), answers=_FLATTEN)
+                      False, boolean_value, ('--view flatten --detail raw',), answers=_FLATTEN)
 ARRAY_CONTROLS = (WHERE, SORT, LIMIT, OFFSET)
 PARAM_SPECS: Tuple[ParamSpec, ...] = (VIEW, WHERE, DETAIL, SORT, LIMIT, OFFSET, DATA_ONLY)
 # --head/--tail/--range slice this noun's rows today: flag-only legacy modifiers until the cut, read by the answers named

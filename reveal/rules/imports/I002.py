@@ -261,7 +261,7 @@ class I002(BaseRule):
                 column=1,
                 message=(f"Circular dependency detected: in import cycle group {number} of {total} "
                          f"({len(group)} files; one finding per file per group, "
-                         "the groups imports://?circular counts)"),
+                         "the groups reveal imports --circular counts)"),
                 suggestion=self._suggest_break_point(witness, target_path),
                 context=f"Import cycle: {self._format_cycle(witness)}",
             ))

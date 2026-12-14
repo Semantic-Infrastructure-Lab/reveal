@@ -218,7 +218,7 @@ def _guard_hotspots_flag(args: 'Namespace', path_str: str) -> None:
     # A usage error (exit 2, D6) that names the command answering it (BACK-2621, B8).
     _refuse(path_str, args, [
         "❌ Error: --hotspots is not a path option: the hotspot ranking is the metrics noun's view", '',
-        f"  reveal metrics {path_str} --view hotspots", f"  reveal 'metrics://{path_str}?view=hotspots'", '',
+        f"  reveal metrics {path_str} --view hotspots", '',
         "Learn more: reveal help://metrics"])
 
 

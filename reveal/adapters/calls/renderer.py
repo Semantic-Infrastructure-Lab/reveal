@@ -439,7 +439,7 @@ def _render_module_graph_text(data: Dict[str, Any]) -> None:
 
     if not edges:
         print("  No cross-module dependencies found.")
-        print("  Tip: an edge is an import that resolves under this directory; ?external=true also counts "
+        print("  Tip: an edge is an import that resolves under this directory; reveal imports <path> --importers also counts "
               "importers from the rest of the project root")
         return
 

@@ -584,7 +584,7 @@ def get_help() -> Dict[str, Any]:
         'output_formats': ['text', 'json', 'grep'],
         'see_also': [
             'reveal help://tricks - Power user workflows',
-            'reveal file.py --check - Code quality checks',
+            'reveal check file.py - Code quality checks',
         ]
     }
 

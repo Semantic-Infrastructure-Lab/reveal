@@ -305,10 +305,10 @@ def list_sessions(conversation_base: Path, query_params: Dict[str, Any]) -> Dict
             'workflow': 'reveal claude://session/<name>/workflow',
             'files': 'reveal claude://session/<name>/files',
             'tools': 'reveal claude://session/<name>/tools',
-            'errors': 'reveal claude://session/<name>?errors',
+            'errors': 'reveal claude://session/<name> --errors',
             'context': 'reveal claude://session/<name>/context',
-            'specific_tool': 'reveal claude://session/<name>?tools=Bash',
-            'composite': 'reveal claude://session/<name>?tools=Bash&errors',
+            'specific_tool': 'reveal claude://session/<name> --tools Bash',
+            'composite': 'reveal claude://session/<name> --tools Bash --errors',
             'thinking': 'reveal claude://session/<name>/thinking',
             'message': 'reveal claude://session/<name>/message/42',
         }
