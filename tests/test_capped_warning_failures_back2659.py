@@ -187,14 +187,14 @@ def _bom_files(root, count):
 def test_ast_json_answer_names_every_failed_file_and_its_full_reason(tmp_path):
     """Seven failed files: the JSON names all seven and the full reason the text answer's lines print."""
     root = _bom_files(tmp_path / 'proj', 7)
-    result = _cli(tmp_path, f'ast://{root.as_posix()}', '--format', 'json')
+    result = _cli(tmp_path, 'ast', root.as_posix(), '--format', 'json')
     assert result.stderr == ''
     (warning,) = [w for w in json.loads(result.stdout)['meta']['warnings'] if w['type'] == 'analysis_failed']
     spelled = [(root / f'b{n}.py').as_posix() for n in range(7)]
     _assert_capped_and_complete(warning, 7, spelled)
     assert {record['reason'] for record in warning['failures']} == {REASON}
     assert {record['cause'] for record in warning['failures']} == {'invalid Python source'}
-    text = _cli(tmp_path, f'ast://{root.as_posix()}')
+    text = _cli(tmp_path, 'ast', root.as_posix())
     for path in spelled:  # every file and reason the text answer prints is in the JSON
         assert f'Failed to analyze {Path(path)}: {REASON}' in text.stderr
 
@@ -205,7 +205,7 @@ def test_a_clean_answer_has_no_failures_field(tmp_path):
     root = tmp_path / 'proj'
     root.mkdir()
     (root / 'a.py').write_text('def a():\n    return 1\n', encoding='utf-8')
-    result = _cli(tmp_path, f'ast://{root.as_posix()}', '--format', 'json')
+    result = _cli(tmp_path, 'ast', root.as_posix(), '--format', 'json')
     assert result.returncode == 0 and result.stderr == ''
     assert '"failures"' not in result.stdout
 
@@ -247,7 +247,7 @@ def test_a_real_unreadable_file_is_listed_with_its_reason_and_no_absolute_path(t
     locked.write_text('x = 1\n', encoding='utf-8')
     locked.chmod(0)
     try:
-        result = _cli(tmp_path, f'{noun}://{root.as_posix()}', '--format', 'json')
+        result = _cli(tmp_path, noun, root.as_posix(), '--format', 'json')
     finally:
         locked.chmod(0o644)
     assert result.stderr == ''
@@ -297,11 +297,11 @@ def test_a_broken_python_file_carries_pythons_parse_message_and_line(tmp_path, n
     root.mkdir()
     (root / 'b.py').write_text(BROKEN_PY, encoding='utf-8')
     (root / 'ok.py').write_text('def a():\n    return 1\n', encoding='utf-8')
-    result = _cli(tmp_path, f'{noun}://{root.as_posix()}', '--format', 'json')
+    result = _cli(tmp_path, noun, root.as_posix(), '--format', 'json')
     assert result.stderr == ''
     (warning,) = [w for w in json.loads(result.stdout)['meta']['warnings'] if w['type'] == 'parse_recovered']
     assert warning['failures'] == [{'path': 'b.py', 'cause': 'parse_recovered', 'reason': _python_reason(BROKEN_PY)}]
-    text = _cli(tmp_path, f'{noun}://{root.as_posix()}')
+    text = _cli(tmp_path, noun, root.as_posix())
     assert _python_reason(BROKEN_PY).split(' (line')[0] in text.stderr  # the line the JSON now carries
 
 
@@ -313,7 +313,7 @@ def test_a_file_only_python_rejects_carries_the_message_on_its_row_and_keeps_its
     root.mkdir()
     (root / 'w.py').write_text(WALRUS_PY, encoding='utf-8')
     (root / 'ok.py').write_text('def a():\n    return 1\n', encoding='utf-8')
-    result = _cli(tmp_path, f'metrics://{root.as_posix()}', '--format', 'json')
+    result = _cli(tmp_path, 'metrics', root.as_posix(), '--format', 'json')
     assert result.returncode == 0 and result.stderr == ''
     rows = {row['file']: row for row in json.loads(result.stdout)['files']}
     assert rows['w.py']['parse_error'] == _python_reason(WALRUS_PY)
@@ -341,7 +341,7 @@ def test_architecture_diff_names_an_unreadable_directory_relative_to_its_snapsho
     (src / 'a.py').write_text('import os\n# dirty\n', encoding='utf-8')
     (src / 'locked').chmod(0)
     try:
-        result = _cli(tmp_path / 'repo', f'architecture://{src.as_posix()}?against=HEAD', '--format', 'json')
+        result = _cli(tmp_path / 'repo', 'overview', src.as_posix(), '--against', 'HEAD', '--format', 'json')
     finally:
         (src / 'locked').chmod(0o755)
     incomplete = [w for w in json.loads(result.stdout)['meta']['warnings'] if w['type'] == 'analysis_incomplete']
