@@ -54,7 +54,7 @@ def deny(monkeypatch, child, active=None, unknown=False):
 
 
 def check(path):
-    return run(str(path), '--check', '--select', 'I002', '--format', 'json')
+    return run('check', str(path), '--select', 'I002', '--format', 'json')
 
 
 def test_real_source_loss_qualifies_check_and_keeps_surviving_graph(tmp_path, monkeypatch):

@@ -78,7 +78,7 @@ def builds(monkeypatch):
 
 
 def _fan_in(root):
-    result = _run_reveal_direct(f'imports://{root}?rank=fan-in', '--format', 'json')
+    result = _run_reveal_direct('imports', str(root), '--sort=-fan-in', '--format', 'json')
     data = json.loads(result.stdout)
     # D6 (BACK-1054): a file whose imports may be incomplete makes the answer incomplete: exit 3.
     assert result.returncode == (3 if data['metadata']['files_failed_count'] else 0), result.stderr

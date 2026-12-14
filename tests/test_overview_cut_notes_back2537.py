@@ -28,7 +28,7 @@ def broken_tree(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize('top', ['5', '10'])
 def test_text_footer_says_it_once_in_reader_terms(broken_tree, top):
-    result = _run_reveal_direct('overview', '.', '--no-gitignore', '--top', top)
+    result = _run_reveal_direct('overview', '.', '--respect-gitignore', 'off', '--limit', top)
     assert result.returncode == 3, result.stderr  # files parsed with errors: incomplete
     cuts = [line for line in result.stdout.splitlines() if line.startswith('⚠ Truncated')]
     assert cuts == ['⚠ Truncated files named in diagnostics: showing 5 of 13 — '
@@ -37,7 +37,7 @@ def test_text_footer_says_it_once_in_reader_terms(broken_tree, top):
 
 
 def test_json_keeps_one_entry_per_cut_field(broken_tree):
-    result = _run_reveal_direct('overview', '.', '--no-gitignore', '--format', 'json')
+    result = _run_reveal_direct('overview', '.', '--respect-gitignore', 'off', '--format', 'json')
     fields = {w['field']: (w['shown'], w['total'], w['label']) for w in json.loads(result.stdout)['meta']['warnings']
               if w['type'] == 'truncated'}
     label = 'files named in diagnostics'
@@ -47,7 +47,7 @@ def test_json_keeps_one_entry_per_cut_field(broken_tree):
 
 
 def test_the_hint_is_true_imports_json_names_every_file(broken_tree):
-    result = _run_reveal_direct('imports://.', '--no-gitignore', '--format', 'json')
+    result = _run_reveal_direct('imports', '.', '--respect-gitignore', 'off', '--format', 'json')
     assert len(json.loads(result.stdout)['metadata']['files_failed']) == 13
 
 

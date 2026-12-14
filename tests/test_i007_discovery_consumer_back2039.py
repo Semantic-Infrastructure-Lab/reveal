@@ -138,7 +138,7 @@ def test_legacy_manifest_cli_qualifies_false_unused_evidence(project, monkeypatc
     from reveal.main import main
     manifest = project[language]
     fault = Denial(monkeypatch, manifest.parent, language)
-    monkeypatch.setattr(sys, 'argv', ['reveal', str(manifest), '--check', '--select', 'I007', '--format', fmt])
+    monkeypatch.setattr(sys, 'argv', ['reveal', 'check', str(manifest), '--select', 'I007', '--format', fmt])
     try:
         code = main()
     except SystemExit as error:
