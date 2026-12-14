@@ -20,6 +20,8 @@ from conftest import _run_reveal_direct
 
 # path-reading early-exit modes that main._SPECIAL_MODES dispatches before --stdin
 PATH_MODES = ['--decorator-stats', '--explain-file', '--capabilities', '--show-ast']
+RETIRING_PATH_MODES = ['--explain-file', '--capabilities']  # reveal help://capabilities/PATH after the cut
+STAYING_PATH_MODES = [mode for mode in PATH_MODES if mode not in RETIRING_PATH_MODES]
 
 
 def _reveal(args, stdin=None):
@@ -39,8 +41,7 @@ def files(tmp_path):
     return a, b, md
 
 
-@pytest.mark.parametrize('flag', PATH_MODES)
-def test_second_path_hint_does_not_name_stdin(files, flag):
+def _assert_the_hint_does_not_name_stdin(files, flag):
     a, b, _ = files
     r = _run_reveal_direct(str(a), str(b), flag)
     assert r.returncode == 2
@@ -48,13 +49,34 @@ def test_second_path_hint_does_not_name_stdin(files, flag):
     assert f'reveal {flag}' in r.stderr, r.stderr  # names the per-path form
 
 
-@pytest.mark.parametrize('flag', PATH_MODES)
-def test_stdin_with_a_path_mode_is_refused(files, flag):
+def _assert_stdin_is_refused(files, flag):
     a, b, _ = files
     r = _reveal(['--stdin', flag], stdin=f'{a}\n{b}\n')
     assert r.returncode == 2, (r.returncode, r.stdout, r.stderr)
     assert r.stdout == ''
     assert flag in r.stderr and 'one path' in r.stderr, r.stderr
+
+
+@pytest.mark.parametrize('flag', STAYING_PATH_MODES)
+def test_second_path_hint_does_not_name_stdin(files, flag):
+    _assert_the_hint_does_not_name_stdin(files, flag)
+
+
+@pytest.mark.parametrize('flag', STAYING_PATH_MODES)
+def test_stdin_with_a_path_mode_is_refused(files, flag):
+    _assert_stdin_is_refused(files, flag)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('flag', RETIRING_PATH_MODES)
+def test_second_path_hint_of_a_retiring_mode_does_not_name_stdin(files, flag):
+    _assert_the_hint_does_not_name_stdin(files, flag)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('flag', RETIRING_PATH_MODES)
+def test_stdin_with_a_retiring_path_mode_is_refused(files, flag):
+    _assert_stdin_is_refused(files, flag)
 
 
 def test_the_hinted_per_path_form_answers_each_path(files):
@@ -96,9 +118,7 @@ def test_stdin_without_section_and_section_on_one_file_unchanged(files):
     assert one.returncode == 0 and 'body' in one.stdout
 
 
-@pytest.mark.skipif(sys.platform == 'win32', reason='POSIX pipe semantics')
-@pytest.mark.parametrize('mode', ['--rules', '--discover'])
-def test_special_mode_into_a_closed_pipe_is_quiet(mode):
+def _assert_a_closed_pipe_is_quiet(mode):
     proc = subprocess.run(
         f'"{sys.executable}" -m reveal {mode} | head -c 1 >/dev/null',
         shell=True, capture_output=True, text=True, encoding='utf-8',
@@ -108,6 +128,25 @@ def test_special_mode_into_a_closed_pipe_is_quiet(mode):
     assert 'Exception ignored' not in proc.stderr, proc.stderr
 
 
+@pytest.mark.skipif(sys.platform == 'win32', reason='POSIX pipe semantics')
+@pytest.mark.parametrize('mode', ['--agent-help', 'help://rules'])
+def test_special_mode_into_a_closed_pipe_is_quiet(mode):
+    _assert_a_closed_pipe_is_quiet(mode)
+
+
+@pytest.mark.until_cut
+@pytest.mark.skipif(sys.platform == 'win32', reason='POSIX pipe semantics')
+@pytest.mark.parametrize('mode', ['--rules', '--discover'])
+def test_retiring_special_mode_into_a_closed_pipe_is_quiet(mode):
+    _assert_a_closed_pipe_is_quiet(mode)
+
+
+def test_the_rules_list_and_its_exit_when_read_fully():
+    r = _run_reveal_direct('help://rules')
+    assert r.returncode == 0 and 'Total:' in r.stdout, r.stdout[:500]
+
+
+@pytest.mark.until_cut
 def test_special_mode_output_and_exit_unchanged_when_read_fully():
     r = _run_reveal_direct('--rules')
     assert r.returncode == 0 and 'Total:' in r.stdout

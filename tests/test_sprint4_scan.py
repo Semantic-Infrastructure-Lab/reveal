@@ -177,6 +177,7 @@ def _review(tmp_path, *args):
     return _run_reveal_direct('review', str(tmp_path), '--select', 'I002', *args)
 
 
+@pytest.mark.until_cut
 def test_capped_review_is_incomplete_in_text_and_json(tmp_path, monkeypatch):
     projects(tmp_path)
     monkeypatch.setenv('REVEAL_I002_MAX_FILES', '7')
@@ -196,6 +197,7 @@ def test_capped_review_is_incomplete_in_text_and_json(tmp_path, monkeypatch):
     assert 'Review incomplete' not in control.stdout
 
 
+@pytest.mark.until_cut
 def test_capped_mcp_review_is_not_ready(tmp_path, monkeypatch):
     pytest.importorskip('mcp')
     from reveal.mcp_server import reveal_review
