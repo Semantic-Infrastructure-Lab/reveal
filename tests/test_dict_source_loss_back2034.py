@@ -122,12 +122,12 @@ def test_native_source_loss_disclosed_despite_healthy_independent_hint(tmp_path,
 def test_empty_text_scopes_absence_and_grep_keeps_stdout_clean(tmp_path, fault, mode):
     children = _project(tmp_path, visible=False)
     fault['denied'] = set(children)
-    uri = f'ast://{tmp_path.as_posix()}?show={mode}'
-    text = run(uri)
+    request = ('ast', tmp_path.as_posix(), '--view', mode)
+    text = run(*request)
     assert text.returncode == 3
     assert 'analyzed portion' in text.stdout and 'incomplete' in text.stdout
     assert (text.stdout + text.stderr).count('identified directory enumeration(s) failed') == 1
-    grep = run(uri, '--format', 'grep')
+    grep = run(*request, '--format', 'grep')
     assert grep.returncode == 3 and grep.stdout == ''
     assert grep.stderr.count('identified directory enumeration(s) failed') == 1
 
@@ -136,15 +136,15 @@ def test_source_facts_survive_json_projection_provenance_and_text_artifact(tmp_p
     root = tmp_path / 'project'
     children = _project(root)
     fault['denied'] = set(children)
-    uri = f'ast://{root.as_posix()}?show=dict-heatmap'
-    response = run(uri, '--format', 'json', '--fields', 'total_results', '--max-items', '0', '--provenance')
+    request = ('ast', root.as_posix(), '--view', 'dict-heatmap')
+    response = run(*request, '--format', 'json', '--fields', 'total_results', '--max-items', '0', '--provenance')
     assert response.returncode == 3
     data = json.loads(response.stdout)
     assert data['total_results'] == 1
     _warning(data)
-    assert data['execution']['command'].startswith('reveal ast://')
+    assert data['execution']['command'].startswith('reveal ast ')
     artifact = tmp_path / 'answer.json'
-    text = run(uri, '--also-json', str(artifact))
+    text = run(*request, '--output', f'json={artifact}')
     assert text.returncode == 3 and artifact.exists()
     saved = json.loads(artifact.read_text(encoding='utf-8'))
     assert saved['total_results'] == 1
@@ -171,10 +171,10 @@ def test_seven_actual_source_events_preserve_unknown_population_and_display_cap(
 @pytest.mark.parametrize('mode', MODES)
 def test_decorated_mcp_remains_ordinary_with_attributed_source_loss(tmp_path, fault, mode):
     pytest.importorskip('mcp')
-    from reveal.mcp_server import _ToolFailure, reveal_query
+    from reveal.mcp_server import _ToolFailure, reveal_run
     children = _project(tmp_path)
     fault['denied'] = set(children)
-    raw = reveal_query(f'ast://{tmp_path.as_posix()}?show={mode}', provenance=True)
+    raw = reveal_run(['ast', tmp_path.as_posix(), '--view', mode, '--format', 'json', '--provenance'])
     assert type(raw) is str and not isinstance(raw, _ToolFailure)
     result = json.loads(raw)
     _warning(result)
@@ -183,14 +183,14 @@ def test_decorated_mcp_remains_ordinary_with_attributed_source_loss(tmp_path, fa
 
 def test_hint_only_loss_retains_prior_and_existing_empty_text(tmp_path, fault):
     children = _project(tmp_path, visible=False, hidden=False)
-    uri = f'ast://{tmp_path.as_posix()}?show=dict-heatmap'
-    clean = run(uri)
+    request = ('ast', tmp_path.as_posix(), '--view', 'dict-heatmap')
+    clean = run(*request)
     fault.update(stage='hint', denied=set(children))
     result = AstAdapter(str(tmp_path), 'show=dict-heatmap').get_structure()
     assert fault['events'] and result['total_results'] == 0
     assert result['meta']['confidence'] == 1.0
     assert len(result['meta']['warnings']) == 1 and 'hint census' in result['meta']['warnings'][0]['message']
-    text = run(uri)
+    text = run(*request)
     assert text.returncode == 0 and text.stdout.startswith(clean.stdout.rstrip())
     assert 'analyzed portion' not in text.stdout
 
@@ -229,10 +229,10 @@ def test_explicit_exclusion_noise_single_file_sibling_and_regular_ast_stay_exact
     sibling_clean = sibling_owner.get_structure()
     regular = AstAdapter(str(root), 'type=function').get_structure()
     single = AstAdapter(str(root / 'visible.py'), 'show=dict-heatmap').get_structure()
-    uri = f'ast://{root.as_posix()}?show=dict-heatmap'
-    clean = run(uri, '--exclude', 'included_0', '--format', 'json')
+    request = ('ast', root.as_posix(), '--view', 'dict-heatmap')
+    clean = run(*request, '--exclude', 'included_0', '--format', 'json')
     fault['denied'] = {*children, (root / 'node_modules').resolve()}
-    excluded = run(uri, '--exclude', 'included_0', '--format', 'json')
+    excluded = run(*request, '--exclude', 'included_0', '--format', 'json')
     assert excluded.stdout == clean.stdout and excluded.returncode == clean.returncode == 0
     assert not fault['events']
     assert sibling_owner.get_structure() == sibling_clean

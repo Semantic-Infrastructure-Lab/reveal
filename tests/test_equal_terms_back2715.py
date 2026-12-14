@@ -22,6 +22,18 @@ def _answer(*argv):
 
 
 ONCE_AND_TWICE = [
+    ('ast where', ['ast', 'proj', '--where', 'lines>1'],
+     [['ast', 'proj', '--where', 'lines>1', '--where', 'lines>1']]),
+    ('markdown match', ['markdown', 'proj', '--match', 'a'],
+     [['markdown', 'proj', '--match', 'a', '--match', 'a']]),
+    ('markdown where', ['markdown', 'proj', '--where', 'title~=a'],
+     [['markdown', 'proj', '--where', 'title~=a', '--where', 'title~=a']]),
+    ('metrics exclude', ['metrics', 'proj', '--exclude', 'docs'],
+     [['metrics', 'proj', '--exclude', 'docs', '--exclude', 'docs']]),
+]
+
+# The same term given by the URI and a flag, or by one URI key twice.
+URI_ONCE_AND_TWICE = [
     ('ast where', ['ast://proj?where=lines>1'],
      [['ast://proj?where=lines>1', '--where', 'lines>1'], ['ast', 'proj', '--where', 'lines>1', '--where', 'lines>1'],
       ['ast://proj?where=lines>1&where=lines>1']]),
@@ -36,11 +48,21 @@ ONCE_AND_TWICE = [
 ]
 
 
-@pytest.mark.parametrize('label,once,twice', ONCE_AND_TWICE, ids=[case[0] for case in ONCE_AND_TWICE])
-def test_an_equal_repeated_term_answers_as_the_term_once(workspace, label, once, twice):  # noqa: F811
+def _assert_twice_is_once(label, once, twice):
     expected = _answer(*once)
     for argv in twice:
         assert _answer(*argv) == expected, (label, argv)
+
+
+@pytest.mark.parametrize('label,once,twice', ONCE_AND_TWICE, ids=[case[0] for case in ONCE_AND_TWICE])
+def test_an_equal_repeated_term_answers_as_the_term_once(workspace, label, once, twice):  # noqa: F811
+    _assert_twice_is_once(label, once, twice)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('label,once,twice', URI_ONCE_AND_TWICE, ids=[case[0] for case in URI_ONCE_AND_TWICE])
+def test_an_equal_term_repeated_through_the_uri_answers_as_the_term_once(workspace, label, once, twice):  # noqa: F811
+    _assert_twice_is_once(label, once, twice)
 
 
 def test_different_terms_still_combine(workspace):  # noqa: F811  (negative control)
@@ -49,4 +71,4 @@ def test_different_terms_still_combine(workspace):  # noqa: F811  (negative cont
         'op': 'all',
         'value': [{'op': '>', 'value': 1}, {'op': '<', 'value': 1000}],
     }
-    assert both != _answer('ast://proj?where=lines>1')
+    assert both != _answer('ast', 'proj', '--where', 'lines>1')
