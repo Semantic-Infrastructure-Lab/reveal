@@ -84,7 +84,7 @@ def _assert_navigation_answer(query, answer):
         assert answer['type'] == 'imports'
         assert answer['files']['main.go'][0]['resolved'] == 'helper'
         assert answer['files']['app.py'][0]['classification'] == 'stdlib'
-    elif '?aggregate=' in query:
+    elif '--view aggregate' in query:
         assert answer['type'] == 'markdown_aggregate'
         assert answer['matched_files'] == answer['total_files'] == 3
         assert answer['files_missing_field'] == 1
@@ -156,8 +156,8 @@ def test_neutral_go_edit_preserves_advertised_comparison(navigation_harness):
 
 
 def test_answer_guard_rejects_successful_but_wrong_aggregate(navigation_harness):
-    query = "reveal 'markdown://docs/?aggregate=type'"
-    code, out, _, _ = navigation_harness.run_subcommand('markdown://docs/?aggregate=type', '--format', 'json')
+    query = 'reveal markdown docs/ --view aggregate --field type'
+    code, out, _, _ = navigation_harness.run_subcommand(*query.split()[1:], '--format', 'json')
     assert code == 0
     answer = json.loads(out)
     _assert_navigation_answer(query, answer)
@@ -176,7 +176,8 @@ def test_incomplete_markdown_keeps_partial_answer_and_failure(navigation_harness
         return read_text(path, *args, **kwargs)
 
     monkeypatch.setattr(Path, 'read_text', denied)
-    code, out, _, _ = navigation_harness.run_subcommand('markdown://docs/?aggregate=type', '--format', 'json')
+    code, out, _, _ = navigation_harness.run_subcommand(
+        'markdown', 'docs/', '--view', 'aggregate', '--field', 'type', '--format', 'json')
     answer = json.loads(out)
     assert code == 3
     assert answer['analysis']['failed_files'] == 1

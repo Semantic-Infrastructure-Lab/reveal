@@ -101,7 +101,7 @@ def _module(tmp_path):
 class TestCli:
     def test_guide_ast_example_returns_the_named_fields(self, tmp_path):
         src = _module(tmp_path)
-        r = _run_reveal_direct(f'ast://{src.as_posix()}?type=function',
+        r = _run_reveal_direct('ast', src.as_posix(), '--kind', 'function',
                                '--fields=type,total_results,results', '--format', 'json')
         assert r.returncode == 0, r.stderr
         data = json.loads(r.stdout)
@@ -111,14 +111,14 @@ class TestCli:
 
     def test_item_fields_on_ast(self, tmp_path):
         src = _module(tmp_path)
-        r = _run_reveal_direct(f'ast://{src.as_posix()}?type=function',
+        r = _run_reveal_direct('ast', src.as_posix(), '--kind', 'function',
                                '--fields=name,line', '--format', 'json')
         data = json.loads(r.stdout)
         assert data['results'] == [{'name': 'alpha', 'line': 1}, {'name': 'beta', 'line': 5}]
 
     def test_unmatched_name_is_disclosed_in_result_and_on_stderr(self, tmp_path):
         src = _module(tmp_path)
-        r = _run_reveal_direct(f'metrics://{src.as_posix()}',
+        r = _run_reveal_direct('metrics', src.as_posix(),
                                '--fields=file,quality_score', '--format', 'json')
         assert r.returncode == 0, r.stderr
         data = json.loads(r.stdout)
@@ -131,7 +131,7 @@ class TestCli:
         # A text renderer needs the whole result: given a selection it printed nothing
         # (metrics://) or zeros (ast://), and git:// file history crashed.
         src = _module(tmp_path)
-        r = _run_reveal_direct(f'ast://{src.as_posix()}?type=function', '--fields=name')
+        r = _run_reveal_direct('ast', src.as_posix(), '--kind', 'function', '--fields=name')
         assert r.returncode == 0, r.stderr
         assert 'alpha' in r.stdout and 'beta' in r.stdout
         assert '--fields selects fields of the JSON result' in r.stderr

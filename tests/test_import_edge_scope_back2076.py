@@ -369,8 +369,8 @@ def test_javascript_dynamic_flag(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def _fan_out(root, extra=''):
-    out = _run_reveal_direct(f'imports://{to_posix(root)}?rank=fan-in{extra}', '--format', 'json')
+def _fan_out(root, *flags):
+    out = _run_reveal_direct('imports', to_posix(root), '--sort=-fan-in', *flags, '--format', 'json')
     assert out.returncode == 0, out.stderr
     return {to_posix(e['file']): e['fan_out'] for e in json.loads(out.stdout)['entries']}
 
@@ -398,4 +398,4 @@ def test_function_body_import_is_a_lazy_edge(tmp_path):
     """A function-body import is an edge (BACK-2077); only &lazy=exclude leaves it out."""
     root = _tree(tmp_path, 'def f():\n    import b\n')
     assert _fan_out(root)['a.py'] == 1
-    assert _fan_out(root, '&lazy=exclude')['a.py'] == 0
+    assert _fan_out(root, '--lazy', 'exclude')['a.py'] == 0

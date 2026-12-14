@@ -25,16 +25,22 @@ def message_repo(tmp_path):
     return tmp_path
 
 
+FLAGS = {'': [], 'type=history&': ['--view', 'history'],
+         'type=history&bucket=month&': ['--view', 'history', '--bucket', 'month']}
+
+
 @pytest.mark.parametrize('target,view', [('repo', ''), ('repo', 'type=history&'),
                                        ('file', 'type=history&'), ('repo', 'type=history&bucket=month&'),
                                        ('file', 'type=history&bucket=month&')])
 @pytest.mark.parametrize('needle', ['LATE_SUBJECT', 'BODY_TOKEN'])
-@pytest.mark.parametrize('entry', ['api', 'cli'])
+@pytest.mark.parametrize('entry', ['api', 'cli', pytest.param('uri', marks=pytest.mark.until_cut)])
 def test_message_matches_beyond_display_subject(message_repo, target, view, needle, entry):
     path = message_repo / 'sample.py' if target == 'file' else message_repo
     query = view + f'message~={needle}'
-    if entry == 'cli':
-        result = run(f'git://{path}?{query}', '--format', 'json')
+    if entry != 'api':
+        argv = [f'git://{path}?{query}'] if entry == 'uri' else ['git', str(path), *FLAGS[view], '--where',
+                                                                 f'message~={needle}']
+        result = run(*argv, '--format', 'json')
         assert result.returncode == 0, result.stderr
         answer = json.loads(result.stdout)
     else:

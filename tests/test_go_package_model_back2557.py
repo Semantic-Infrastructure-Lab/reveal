@@ -110,7 +110,7 @@ def ws(tmp_path):
 
 
 def _default_view(cwd: Path, target: str = '.'):
-    result = _run_reveal_in(cwd, f'imports://{target}', '--format', 'json')
+    result = _run_reveal_in(cwd, 'imports', str(target), '--format', 'json')
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)['files']
 
@@ -126,7 +126,7 @@ def test_workspace_replace_and_own_module_paths_resolve_through_the_public_view(
 
 
 def test_importers_of_a_staged_package_include_the_root_module_and_its_siblings(ws):
-    result = _run_reveal_in(ws, f'imports://.?importers={STAGING}/api/core/v1/types.go', '--format', 'json')
+    result = _run_reveal_in(ws, 'imports', '.', '--importers', f'{STAGING}/api/core/v1/types.go', '--format', 'json')
     assert result.returncode == 0, result.stderr
     importers = {row['file'] for row in json.loads(result.stdout)['importers']}
     assert importers == {'pkg/app/main.go', f'{STAGING}/client/rest/rest.go', f'{STAGING}/sampler/sample.go'}
