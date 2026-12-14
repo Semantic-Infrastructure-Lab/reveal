@@ -1,4 +1,4 @@
-"""imports:// answers the same cold, warm and after an edit, cache on and off (BACK-2081, step 5).
+"""imports answers the same cold, warm and after an edit, cache on and off (BACK-2081, step 5).
 
 A cache that returns a stale answer is a wrong answer (a removed import still reported as a cycle).
 The disk cache (and the host-request memo behind it) must never change what a request returns, so
@@ -23,7 +23,7 @@ VIEWS = {
     'default': [],
     'circular': ['--circular'],
     'unused': ['--unused'],
-    'fan-in': ['--rank', 'fan-in'],
+    'fan-in': ['--sort=-fan-in'],
     'entrypoints': ['--entrypoints'],
     'importers': ['--importers'],
 }

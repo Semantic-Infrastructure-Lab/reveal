@@ -17,7 +17,7 @@ from reveal.utils.exclusions import exclusion_scope
 
 pytestmark = pytest.mark.component
 
-QUERIES = ['', 'unused', 'circular', 'violations', 'rank=fan-in', 'entrypoints', 'components']
+VIEWS = [(), ('--unused',), ('--circular',), ('--violations',), ('--sort=-fan-in',), ('--entrypoints',), ('--components',)]
 
 
 def write(path, text):
@@ -92,18 +92,18 @@ def test_resolution_only_target_loss_reaches_private_and_public_consumers(tmp_pa
             traversal_warning(result)
 
 
-@pytest.mark.parametrize('query', QUERIES)
+@pytest.mark.parametrize('view', VIEWS, ids=lambda view: view[0].lstrip('-') if view else 'default')
 @pytest.mark.parametrize('survivors', [True, False])
-def test_all_imports_text_modes_disclose_loss_without_clean_claim(tmp_path, monkeypatch, query, survivors):
+def test_all_imports_text_modes_disclose_loss_without_clean_claim(tmp_path, monkeypatch, view, survivors):
     root = tmp_path / 'project'; child = python_tree(root, survivors)
     deny(monkeypatch, child)
-    uri = f'imports://{root}' + (f'?{query}' if query else '')
-    machine = run(uri, '--format', 'json')
+    argv = ('imports', str(root), *view)
+    machine = run(*argv, '--format', 'json')
     assert machine.returncode == 3, machine.stderr  # D6: a lost directory is incomplete analysis (BACK-1054)
     result = json.loads(machine.stdout)
     assert result['metadata']['scanned_files'] == (2 if survivors else 0)
     traversal_warning(result)
-    human = run(uri)
+    human = run(*argv)
     assert human.returncode == 3, human.stderr
     assert human.stdout.count('missing file population is unknown') == 1
     assert '✅ No' not in human.stdout
@@ -113,11 +113,11 @@ def test_all_imports_text_modes_disclose_loss_without_clean_claim(tmp_path, monk
 def test_unknown_loss_survives_json_projection_and_text_sidecar(tmp_path, monkeypatch):
     root = tmp_path / 'project'; child = python_tree(root)
     deny(monkeypatch, child, unknown=True)
-    result = run(f'imports://{root}', '--format', 'json', '--fields', 'metadata')
+    result = run('imports', str(root), '--format', 'json', '--fields', 'metadata')
     assert result.returncode == 3, result.stderr  # D6 (BACK-1054)
     traversal_warning(json.loads(result.stdout), unknown=True)
     artifact = tmp_path / 'imports.json'
-    text = run(f'imports://{root}?rank=fan-in&top=1', '--also-json', str(artifact))
+    text = run('imports', str(root), '--sort=-fan-in', '--limit', '1', '--output', f'json={artifact}')
     assert text.returncode == 3, text.stderr
     assert text.stdout.count('missing file population is unknown') == 1
     traversal_warning(json.loads(artifact.read_text(encoding='utf-8')), unknown=True)

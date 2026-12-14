@@ -45,7 +45,7 @@ def builds(monkeypatch):
 
 
 def _fan_in(target):
-    result = _run_reveal_direct(f'imports://{target}?rank=fan-in', '--format', 'json')
+    result = _run_reveal_direct('imports', str(target), '--sort=-fan-in', '--format', 'json')
     assert result.returncode == 0, result.stderr
     return {e['file']: e['fan_in'] for e in json.loads(result.stdout)['entries']}
 

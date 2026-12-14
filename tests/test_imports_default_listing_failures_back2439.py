@@ -29,8 +29,8 @@ def project(tmp_path):
     return sub
 
 
-def _query(sub, view=''):
-    response = _run_reveal_direct(f'imports://{sub}{view}', '--format', 'json')
+def _query(sub, *flags):
+    response = _run_reveal_direct('imports', str(sub), *flags, '--format', 'json')
     return response.returncode, json.loads(response.stdout)
 
 
@@ -71,7 +71,7 @@ def test_listing_still_exits_3_for_a_failure_inside_the_path(project):
     assert result['metadata']['has_cycles'] is None
 
 
-@pytest.mark.parametrize('view', ['?importers', '?circular'])
+@pytest.mark.parametrize('view', ['--importers', '--circular'])
 def test_whole_graph_views_keep_outside_failures_as_incomplete(project, view):
     code, result = _query(project, view)
     assert code == 3, result['metadata']
@@ -79,12 +79,12 @@ def test_whole_graph_views_keep_outside_failures_as_incomplete(project, view):
 
 
 def test_external_view_cycles_claim_is_unknown_too(project):
-    _, result = _query(project, '?external')
+    _, result = _query(project, '--external')
     assert result['metadata']['has_cycles'] is None
 
 
 def test_text_says_cycles_are_not_determined_and_why(project):
-    response = _run_reveal_direct(f'imports://{project}')
+    response = _run_reveal_direct('imports', str(project))
     assert response.returncode == 0
     assert 'Cycles Found:  Unknown' in response.stdout
     assert '1 file(s) outside this path could not be fully analyzed' in response.stdout
@@ -94,5 +94,5 @@ def test_text_says_cycles_are_not_determined_and_why(project):
 
 def test_text_for_a_cycle_free_clean_project_still_says_no(project):
     (project.parent / 'broken.ts').unlink()
-    response = _run_reveal_direct(f'imports://{project}')
+    response = _run_reveal_direct('imports', str(project))
     assert 'Cycles Found:  ✅ No' in response.stdout
