@@ -40,9 +40,12 @@ def tree(tmp_path):
     return tmp_path
 
 
-def _query(tree, uri, *flags, key):
+AST = ('ast', '.', '--where', 'complexity>3')
+
+
+def _query(tree, request, *flags, key):
     proc = subprocess.run(
-        [sys.executable, '-m', 'reveal', uri, *flags, '--format', 'json'],
+        [sys.executable, '-m', 'reveal', *request, *flags, '--format', 'json'],
         capture_output=True, text=True, encoding='utf-8', cwd=str(tree), timeout=600,
     )
     assert proc.returncode == 0, proc.stderr
@@ -51,8 +54,8 @@ def _query(tree, uri, *flags, key):
 
 def test_ast_honors_exclude(tree):
     """Their row 1: ast:// total_results was 19/19/19 regardless of the flag."""
-    baseline = _query(tree, 'ast://.?complexity>3', key='total_results')
-    filtered = _query(tree, 'ast://.?complexity>3', '--exclude', 'app/assets/*',
+    baseline = _query(tree, AST, key='total_results')
+    filtered = _query(tree, AST, '--exclude', 'app/assets/*',
                       key='total_results')
     assert baseline > filtered > 0, (
         f'--exclude did not reduce ast:// results ({baseline} -> {filtered})'
@@ -61,8 +64,8 @@ def test_ast_honors_exclude(tree):
 
 def test_ast_honors_bare_trailing_slash_directory_pattern(tree):
     """BACK-1249's pattern form must work on the URI path too."""
-    baseline = _query(tree, 'ast://.?complexity>3', key='total_results')
-    filtered = _query(tree, 'ast://.?complexity>3', '--exclude', 'app/assets/',
+    baseline = _query(tree, AST, key='total_results')
+    filtered = _query(tree, AST, '--exclude', 'app/assets/',
                       key='total_results')
     assert filtered < baseline
 
@@ -70,8 +73,8 @@ def test_ast_honors_bare_trailing_slash_directory_pattern(tree):
 def test_ast_honors_file_shaped_pattern(tree):
     """Directory pruning alone can't do this one -- it needs the yield-site
     check in is_code_file, not just is_skippable_dir."""
-    baseline = _query(tree, 'ast://.?complexity>3', key='total_results')
-    filtered = _query(tree, 'ast://.?complexity>3', '--exclude', '*.min.js',
+    baseline = _query(tree, AST, key='total_results')
+    filtered = _query(tree, AST, '--exclude', '*.min.js',
                       key='total_results')
     assert filtered < baseline
 
@@ -82,8 +85,8 @@ def test_pack_honors_file_shaped_exclude(tree):
     check (BACK-1196) -- it just never received the CLI --exclude flag,
     since 'pack' predated BACK-1196 and was never added to
     _EXCLUDE_AWARE_SCHEMES."""
-    baseline = _query(tree, 'pack://.', key='files')
-    filtered = _query(tree, 'pack://.', '--exclude', '*.min.js', key='files')
+    baseline = _query(tree, ('pack', '.'), key='files')
+    filtered = _query(tree, ('pack', '.'), '--exclude', '*.min.js', key='files')
     assert len(filtered) < len(baseline)
 
 
@@ -98,10 +101,25 @@ def test_contracts_honors_file_shaped_exclude(tmp_path):
     (tmp_path / 'generated.pb.go').write_text(
         'package main\n\ntype Generated interface {\n\tDo() string\n}\n'
     )
-    baseline = _query(tmp_path, 'contracts://.', key='total_contracts')
-    filtered = _query(tmp_path, 'contracts://.', '--exclude', '*.pb.go',
+    baseline = _query(tmp_path, ('contracts', '.'), key='total_contracts')
+    filtered = _query(tmp_path, ('contracts', '.'), '--exclude', '*.pb.go',
                        key='total_contracts')
     assert filtered < baseline
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('uri,pattern,key', [
+    ('ast://.?complexity>3', 'app/assets/*', 'total_results'),
+    ('pack://.', '*.min.js', 'files'),
+    ('contracts://.', '*.pb.go', 'total_contracts'),
+], ids=['ast', 'pack', 'contracts'])
+def test_the_uri_form_honors_exclude(tree, uri, pattern, key):
+    for name in ('main.go', 'generated.pb.go'):
+        (tree / name).write_text('package main\n\ntype Named interface {\n\tName() string\n}\n', encoding='utf-8')
+    baseline = _query(tree, (uri,), key=key)
+    filtered = _query(tree, (uri,), '--exclude', pattern, key=key)
+    size = len if key == 'files' else int
+    assert size(filtered) < size(baseline)
 
 
 def test_check_subcommand_still_honors_exclude(tree):
@@ -128,7 +146,7 @@ def test_ast_honors_reveal_ignore_env_var(tree):
     def total(env_extra):
         env = {**os.environ, **env_extra}
         proc = subprocess.run(
-            [sys.executable, '-m', 'reveal', 'ast://.?complexity>3', '--format', 'json'],
+            [sys.executable, '-m', 'reveal', *AST, '--format', 'json'],
             capture_output=True, text=True, encoding='utf-8', cwd=str(tree), timeout=600, env=env,
         )
         assert proc.returncode == 0, proc.stderr
@@ -149,7 +167,7 @@ def test_reveal_ignore_and_cli_exclude_combine(tree):
     def total(env_extra, *flags):
         env = {**os.environ, **env_extra}
         proc = subprocess.run(
-            [sys.executable, '-m', 'reveal', 'ast://.?complexity>3', *flags, '--format', 'json'],
+            [sys.executable, '-m', 'reveal', *AST, *flags, '--format', 'json'],
             capture_output=True, text=True, encoding='utf-8', cwd=str(tree), timeout=600, env=env,
         )
         assert proc.returncode == 0, proc.stderr
