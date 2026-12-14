@@ -5,7 +5,7 @@ import pytest
 
 from conftest import _run_reveal_direct
 from reveal.adapters.contracts import ContractsAdapter
-from reveal.mcp_server import reveal_query
+from reveal.mcp_server import reveal_run
 from reveal.rendering.adapters.contracts import ContractsRenderer
 
 
@@ -23,9 +23,7 @@ def rust_group(result):
     return result.get('by_language', {}).get('rust', result)
 
 
-@pytest.mark.parametrize('entrypoint', ['adapter', 'command', 'uri', 'mcp'])
-def test_real_external_trait_implementations_are_visible_without_changing_contract_count(implementation_tree, entrypoint):
-    root = implementation_tree
+def _assert_implementations_visible(root, entrypoint):
     result = ContractsAdapter(str(root)).get_structure()
     assert result['total_contracts'] == 0
     assert rust_group(result)['protocols'] == []
@@ -35,7 +33,7 @@ def test_real_external_trait_implementations_are_visible_without_changing_contra
     if entrypoint == 'adapter':
         text = ContractsRenderer.render_structure(result, 'text')
     elif entrypoint == 'mcp':
-        text = reveal_query(f'contracts://{root.as_posix()}')
+        text = reveal_run(['contracts', str(root)])
         assert type(text) is str
     else:
         args = ['contracts', str(root)] if entrypoint == 'command' else [f'contracts://{root.as_posix()}']
@@ -48,15 +46,35 @@ def test_real_external_trait_implementations_are_visible_without_changing_contra
     assert 'No contracts or seams found.' not in text
 
 
-@pytest.mark.parametrize('query', ['abstract_only=true', 'implementations=false'])
-def test_requested_filters_retain_genuinely_empty_result(implementation_tree, query):
-    result = ContractsAdapter(str(implementation_tree), query).get_structure()
-    assert result['total_contracts'] == 0
-    assert rust_group(result)['dataclasses'] == []
-    response = _run_reveal_direct(f'contracts://{implementation_tree.as_posix()}?{query}')
+@pytest.mark.parametrize('entrypoint', ['adapter', 'command', 'mcp'])
+def test_real_external_trait_implementations_are_visible_without_changing_contract_count(implementation_tree, entrypoint):
+    _assert_implementations_visible(implementation_tree, entrypoint)
+
+
+@pytest.mark.until_cut
+def test_the_uri_spelling_shows_external_trait_implementations(implementation_tree):
+    _assert_implementations_visible(implementation_tree, 'uri')
+
+
+def _assert_filtered_text_is_empty(response):
     assert response.returncode == 0, response.stderr
     assert 'No contracts or seams found.' in response.stdout
     assert 'Implementing Types' not in response.stdout
+
+
+@pytest.mark.parametrize('query,flags', [('abstract_only=true', ['--abstract-only']),
+                                         ('implementations=false', ['--implementations', 'off'])])
+def test_requested_filters_retain_genuinely_empty_result(implementation_tree, query, flags):
+    result = ContractsAdapter(str(implementation_tree), query).get_structure()
+    assert result['total_contracts'] == 0
+    assert rust_group(result)['dataclasses'] == []
+    _assert_filtered_text_is_empty(_run_reveal_direct('contracts', str(implementation_tree), *flags))
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('query', ['abstract_only=true', 'implementations=false'])
+def test_uri_query_filters_retain_genuinely_empty_result(implementation_tree, query):
+    _assert_filtered_text_is_empty(_run_reveal_direct(f'contracts://{implementation_tree.as_posix()}?{query}'))
 
 
 @pytest.mark.parametrize('language,source', [('python', 'VALUE = 1\n'), ('lua', 'local value = 1\n')])
