@@ -139,13 +139,13 @@ def test_actual_unknown_line_cost_never_fits_as_zero_or_becomes_exact_subtotal(m
             assert 'unavailable' in text.lower() or 'unknown' in text.lower()
 
 
-@pytest.mark.parametrize('spelling', ['command', 'uri'])
+@pytest.mark.parametrize('spelling', ['command', pytest.param('uri', marks=pytest.mark.until_cut)])
 @pytest.mark.parametrize('format', ['text', 'json'])
 def test_real_read_loss_is_visible_in_both_public_forms_with_legacy_zero(measured, spelling, format):
     root, core, healthy, state = measured
     state['read'] = {core}
     args = ['pack', root, '--budget', '1-lines'] if spelling == 'command' else [f'pack://{root}?budget=1-lines']
-    response = run(*args, '--format', format, '--verbose')
+    response = run(*args, '--format', format, *(['--detail', 'full'] if spelling == 'command' else ['--verbose']))
     assert state['events'] and all(op == 'line_count' for op, _ in state['events'])
     assert response.returncode == 3
     if format == 'json':
@@ -162,7 +162,7 @@ def test_real_read_loss_is_visible_in_both_public_forms_with_legacy_zero(measure
 def test_all_stat_loss_public_answer_explains_measurement_unavailability(measured, format):
     root, core, healthy, state = measured
     state['stat'] = {core, healthy}
-    response = run(f'pack://{root}', '--format', format)
+    response = run('pack', root, '--format', format)
     assert state['events'] and all(op == 'stat' for op, _ in state['events'])
     assert response.returncode == 3, 'lost FILE measurement is incomplete work (D6, BACK-2045)'
     if format == 'json':
@@ -178,7 +178,7 @@ def test_supported_uri_artifact_and_global_cut_retain_pre_cut_file_disclosure(me
     root, core, healthy, state = measured
     state['read'] = {core}
     destination = tmp_path / 'pack.json'
-    response = run(f'pack://{root}?budget=1000', '--max-items', '0', '--also-json', destination)
+    response = run('pack', root, '--budget', '1000', '--max-items', '0', '--output', f'json={destination}')
     assert state['events'] and destination.exists()
     assert response.returncode == 3
     result = json.loads(destination.read_text(encoding='utf-8'))
@@ -219,7 +219,7 @@ def test_file_and_directory_measurement_failures_remain_distinct(measured):
     file_note(result)
     directory = [n for n in result['meta']['warnings'] if n.get('unit') == 'directories']
     assert len(directory) == 1 and directory[0]['directories'] == ['included']
-    text = run(f'pack://{root}').stdout
+    text = run('pack', root).stdout
     assert text.count('PermissionError') >= 2 and 'fit within budget' not in text.lower()
 
 

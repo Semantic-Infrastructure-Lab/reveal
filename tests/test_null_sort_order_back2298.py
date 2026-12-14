@@ -29,7 +29,8 @@ def docs(tmp_path):
 
 def _markdown_order(docs, monkeypatch, query):
     monkeypatch.chdir(docs)
-    result = _run_reveal_direct(f'markdown://.?{query}', '--format', 'json')
+    flags = [f'--{part}' for part in query.split('&')]  # --sort=-status keeps the leading '-'
+    result = _run_reveal_direct('markdown', '.', *flags, '--format', 'json')
     assert result.returncode == 0, result.stderr
     return [r['title'] for r in json.loads(result.stdout)['results']]
 

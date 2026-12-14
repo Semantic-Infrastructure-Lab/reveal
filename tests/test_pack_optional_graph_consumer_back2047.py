@@ -146,7 +146,7 @@ def test_two_requested_signals_keep_primary_rows_and_deduplicate_native_causes(
     assert relevance['helper.py'] > 0
 
 
-@pytest.mark.parametrize('route', ['native-text', 'native-json', 'uri-json'])
+@pytest.mark.parametrize('route', ['native-text', 'native-json', pytest.param('uri-json', marks=pytest.mark.until_cut)])
 def test_public_legacy_success_reports_optional_fallback_with_healthy_candidates(
         tmp_path, native_fault, route):
     _project(tmp_path)
@@ -201,11 +201,13 @@ def test_existing_raised_failure_stays_typed_optional_pair(tmp_path, native_faul
     assert failures == ['RuntimeError: actual optional construction boundary failure']
 
 
-def test_uri_text_visibility_is_existing_binding_residual(tmp_path, native_fault):
+@pytest.mark.parametrize('spelling', ['command', pytest.param('uri', marks=pytest.mark.until_cut)])
+def test_text_visibility_of_the_optional_graph_loss(tmp_path, native_fault, spelling):
     _project(tmp_path)
     _loss(tmp_path, native_fault, 'source')
-    result = _run_reveal_direct('pack://' + tmp_path.as_posix() +
-                                '?budget=8000&architecture=true&focus=focus')
+    args = (['pack', str(tmp_path), '--budget', '8000', '--architecture', '--focus', 'focus'] if spelling == 'command'
+            else ['pack://' + tmp_path.as_posix() + '?budget=8000&architecture=true&focus=focus'])
+    result = _run_reveal_direct(*args)
     # BACK-2666: the kept graph's directory loss is a named loss, so the answer is incomplete (exit 3).
     assert result.returncode == 3 and 'focus.py' in result.stdout
     _assert_native_loss(native_fault, 'source')
