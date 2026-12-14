@@ -93,8 +93,11 @@ class TestDeclaredSchemesRefuseTheKeys:
         assert named in proc.stderr and 'supported controls' in proc.stderr
         assert json.loads(proc.stdout)['meta']['errors'][0]['code'] == 'invalid_request'
 
-    def test_the_declared_keys_still_answer(self):
-        proc = run_reveal('help://search?search=ast&top=2')
+    @pytest.mark.parametrize('argv', [
+        ['help://search', '--match', 'ast', '--limit', '2'],
+        pytest.param(['help://search?search=ast&top=2'], marks=pytest.mark.until_cut)], ids=['flags', 'uri'])
+    def test_the_declared_keys_still_answer(self, argv):
+        proc = run_reveal(*argv)
         assert proc.returncode == 0, proc.stderr
         assert "Help Search: 'ast'" in proc.stdout
 
@@ -140,14 +143,17 @@ class TestHonoringAdaptersUnchanged:
             (tmp_path / f'{name}.py').write_text("def f():\n    return 1\n", encoding='utf-8')
         return tmp_path
 
+    @pytest.mark.until_cut
     def test_typed_limit_still_applies(self, tree):
         proc = run_reveal(f'ast://{tree}?limit=1', '--format', 'json')
         assert proc.returncode == 0, proc.stderr
         assert 'does not support' not in proc.stderr
         assert len(json.loads(proc.stdout).get('results', [])) == 1
 
-    def test_cli_limit_still_injected(self, tree):
-        proc = run_reveal(f'ast://{tree}', '--limit', '2', '--format', 'json')
+    @pytest.mark.parametrize('form', ['noun', pytest.param('uri', marks=pytest.mark.until_cut)])
+    def test_cli_limit_still_injected(self, tree, form):
+        target = ['ast', str(tree)] if form == 'noun' else [f'ast://{tree}']
+        proc = run_reveal(*target, '--limit', '2', '--format', 'json')
         assert proc.returncode == 0, proc.stderr
         assert len(json.loads(proc.stdout).get('results', [])) == 2
         assert 'has no effect' not in proc.stderr

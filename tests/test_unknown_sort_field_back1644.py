@@ -50,31 +50,44 @@ def project(tmp_path):
     return tmp_path
 
 
-# (uri with an unknown sort field, the same uri with a real one)
+# (command line with an unknown sort field, the same with a real one)
 _SORTING = [
-    ('stats://.?sort=-nosuch', 'stats://.?sort=-complexity'),
-    ('git://.?sort=-nosuch', 'git://.?sort=date'),
-    ('markdown://docs?sort=-nosuch', 'markdown://docs?sort=-title'),
-    ('json://arr.json?sort=-nosuch', 'json://arr.json?sort=a'),
-    ('ast://.?sort=-nosuch', 'ast://.?sort=-complexity'),
+    (('metrics', '.', '--sort=-nosuch'), ('metrics', '.', '--sort=-complexity')),
+    (('git', '.', '--sort=-nosuch'), ('git', '.', '--sort=date')),
+    (('markdown', 'docs', '--sort=-nosuch'), ('markdown', 'docs', '--sort=-title')),
+    (('json://arr.json', '--sort=-nosuch'), ('json://arr.json', '--sort=a')),
+    (('ast', '.', '--sort=-nosuch'), ('ast', '.', '--sort=-complexity')),
 ]
+_IDS = ['metrics', 'git', 'markdown', 'json', 'ast']
+# The same requests as URI query strings, deleted at the cut.
+_URI_SORTING = [
+    pytest.param((unknown,), (known,), id=unknown.split(':')[0] + '-uri', marks=pytest.mark.until_cut)
+    for unknown, known in [
+        ('stats://.?sort=-nosuch', 'stats://.?sort=-complexity'),
+        ('git://.?sort=-nosuch', 'git://.?sort=date'),
+        ('markdown://docs?sort=-nosuch', 'markdown://docs?sort=-title'),
+        ('json://arr.json?sort=-nosuch', 'json://arr.json?sort=a'),
+        ('ast://.?sort=-nosuch', 'ast://.?sort=-complexity'),
+    ]
+]
+_CASES = [pytest.param(unknown, known, id=name) for name, (unknown, known) in zip(_IDS, _SORTING)] + _URI_SORTING
 
 
-@pytest.mark.parametrize('unknown, known', _SORTING, ids=[u.split(':')[0] for u, _ in _SORTING])
+@pytest.mark.parametrize('unknown, known', _CASES)
 def test_unknown_sort_field_is_said_once_in_text(project, unknown, known):
-    run = _cli(unknown, cwd=project)
+    run = _cli(*unknown, cwd=project)
     assert run.returncode == 0, run.stderr
     assert run.stdout.count(_MESSAGE) == 1, run.stdout
     assert "'nosuch'" in run.stdout
 
-    run = _cli(known, cwd=project)
+    run = _cli(*known, cwd=project)
     assert run.returncode == 0, run.stderr
     assert _MESSAGE not in run.stdout + run.stderr
 
 
-@pytest.mark.parametrize('unknown, _known', _SORTING, ids=[u.split(':')[0] for u, _ in _SORTING])
+@pytest.mark.parametrize('unknown, _known', _CASES)
 def test_unknown_sort_field_is_in_the_json_result(project, unknown, _known):
-    run = _cli(unknown, '--format', 'json', cwd=project)
+    run = _cli(*unknown, '--format', 'json', cwd=project)
     assert run.returncode == 0, run.stderr
     result = json.loads(run.stdout)
     # Every sorting adapter, json:// included since BACK-2297, records it in meta.warnings.
@@ -96,6 +109,7 @@ def test_helper_reads_fields_the_way_the_sort_does():
     assert unknown_sort_field_warning(None, rows) is None
 
 
+@pytest.mark.until_cut
 def test_file_check_rejects_typed_like_the_subcommand(project):
     run = _cli('a.py', '--check', '--format', 'typed', cwd=project)
     assert run.returncode == 2

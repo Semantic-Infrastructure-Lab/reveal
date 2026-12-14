@@ -59,6 +59,18 @@ class TestCLIFlags(unittest.TestCase):
         expected_dir = str(Path(__file__).resolve().parent.parent / "reveal")
         self.assertIn(expected_dir, result.stdout)
 
+    def test_the_languages_page_lists_supported_types(self):
+        """help://languages is the list of supported file types."""
+        result = self.run_reveal("help://languages")
+
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("Supported Languages", result.stdout)
+        self.assertIn("Total:", result.stdout)
+        for file_type in ["Python", "Rust", "Go", "GDScript", "Jupyter", "Markdown", "JSON", "YAML",
+                          ".py", ".rs", ".gd"]:
+            self.assertIn(file_type, result.stdout)
+
+    @pytest.mark.until_cut
     def test_list_supported_flag(self):
         """Should list supported file types with --list-supported."""
         result = self.run_reveal("--list-supported")
@@ -70,6 +82,7 @@ class TestCLIFlags(unittest.TestCase):
         self.assertIn("GDScript", result.stdout)
         self.assertIn(".gd", result.stdout)
 
+    @pytest.mark.until_cut
     def test_list_supported_short_flag(self):
         """Should work with -l short form."""
         result = self.run_reveal("-l")
@@ -78,6 +91,7 @@ class TestCLIFlags(unittest.TestCase):
         self.assertIn("Supported File Types", result.stdout)
         self.assertIn("Total:", result.stdout)
 
+    @pytest.mark.until_cut
     def test_list_supported_shows_all_types(self):
         """Should show all 10+ supported file types."""
         result = self.run_reveal("--list-supported")
@@ -182,6 +196,7 @@ class TestOutputFormats(unittest.TestCase):
         )
         return result
 
+    @pytest.mark.until_cut
     def test_list_supported_json_like_output(self):
         """List supported should have clean, readable output."""
         result = self.run_reveal("--list-supported")
