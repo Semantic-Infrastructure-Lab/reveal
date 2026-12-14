@@ -140,14 +140,37 @@ def test_prebudget_population_is_preserved_on_same_owner_without_retaining_failu
 @pytest.mark.parametrize('root_loss', [False, True])
 def test_both_decorated_tools_keep_ordinary_strings_with_one_attributed_diagnostic(tmp_path, fault, tool, root_loss):
     pytest.importorskip('mcp')
-    from reveal.mcp_server import reveal_pack, reveal_query
+    from reveal.mcp_server import reveal_run
+
+    def generic():
+        manifest = ['--format', 'json', '--provenance'] if tool == 'generic-json' else []
+        return reveal_run(['pack', tmp_path.as_posix(), '--budget', '8000', '--content', *manifest])
+
+    _check_decorated_tool(tmp_path, fault, tool, root_loss, generic)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('tool', ['generic-text', 'generic-json'])
+@pytest.mark.parametrize('root_loss', [False, True])
+def test_the_query_tool_keeps_ordinary_strings_with_one_attributed_diagnostic(tmp_path, fault, tool, root_loss):
+    pytest.importorskip('mcp')
+    from reveal.mcp_server import reveal_query
+
+    def generic():
+        return reveal_query('pack://' + tmp_path.as_posix() + '?budget=8000&content=true',
+                            provenance=tool == 'generic-json')
+
+    _check_decorated_tool(tmp_path, fault, tool, root_loss, generic)
+
+
+def _check_decorated_tool(tmp_path, fault, tool, root_loss, generic):
+    from reveal.mcp_server import reveal_pack
     child, = _project(tmp_path)
     fault['denied'] = {tmp_path.resolve() if root_loss else child}
     def invoke():
         if tool == 'specialized':
             return reveal_pack(str(tmp_path), budget=8000, content=True)
-        return reveal_query('pack://' + tmp_path.as_posix() + '?budget=8000&content=true',
-                            provenance=tool == 'generic-json')
+        return generic()
     answer = _once(fault, invoke)
     assert fault['events']
     if root_loss:
@@ -170,9 +193,18 @@ def test_both_decorated_tools_keep_ordinary_strings_with_one_attributed_diagnost
             assert 'main.py' in answer and 'package.json' in answer
 
 
-@pytest.mark.parametrize('spelling', ['command', 'uri'])
 @pytest.mark.parametrize('root_loss', [False, True])
-def test_cli_projection_and_text_artifact_keep_legacy_zero_and_population_uncertainty(tmp_path, fault, spelling, root_loss):
+def test_cli_projection_and_text_artifact_keep_legacy_zero_and_population_uncertainty(tmp_path, fault, root_loss):
+    _check_projection_and_artifact(tmp_path, fault, 'command', root_loss)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('root_loss', [False, True])
+def test_the_uri_form_keeps_legacy_zero_and_population_uncertainty(tmp_path, fault, root_loss):
+    _check_projection_and_artifact(tmp_path, fault, 'uri', root_loss)
+
+
+def _check_projection_and_artifact(tmp_path, fault, spelling, root_loss):
     root = tmp_path / 'project'
     child, = _project(root)
     budget = 8000 if root_loss else 0
@@ -187,14 +219,13 @@ def test_cli_projection_and_text_artifact_keep_legacy_zero_and_population_uncert
     assert result['meta']['total_candidates'] == (0 if root_loss else 3)
     assert result['meta']['budget_tokens'] == budget
     _warning(result)
-    # Native Pack supports text/JSON/provenance; JSON sidecars use the URI route.
     if spelling == 'command':
         native_text = _once(fault, lambda: _run_reveal_direct(*args))
         assert native_text.returncode == 3 and fault['events']
         assert (native_text.stdout + native_text.stderr).count('identified directory enumeration(s) failed') == 1
     artifact = tmp_path / 'answer.json'
-    artifact_args = ['pack://' + root.as_posix() + f'?budget={budget}&content=true']
-    text = _once(fault, lambda: _run_reveal_direct(*artifact_args, '--also-json', str(artifact)))
+    sidecar = ['--output', f'json={artifact}'] if spelling == 'command' else ['--also-json', str(artifact)]
+    text = _once(fault, lambda: _run_reveal_direct(*args, *sidecar))
     assert text.returncode == 3 and artifact.exists()
     saved = json.loads(artifact.read_text(encoding='utf-8'))
     _warning(saved)
@@ -206,12 +237,20 @@ def test_cli_projection_and_text_artifact_keep_legacy_zero_and_population_uncert
         assert 'budget' in text.stdout.lower() and 'unavailable' not in text.stdout.lower()
 
 
+def test_presentation_cap_zero_cannot_erase_positive_observed_population_warning(tmp_path, fault):
+    _check_cap_zero(tmp_path, fault, ['pack', tmp_path.as_posix(), '--budget', '8000', '--content'])
+
+
+@pytest.mark.until_cut
 def test_uri_presentation_cap_zero_cannot_erase_positive_observed_population_warning(tmp_path, fault):
+    _check_cap_zero(tmp_path, fault, ['pack://' + tmp_path.as_posix() + '?budget=8000&content=true'])
+
+
+def _check_cap_zero(tmp_path, fault, request):
     child, = _project(tmp_path)
     fault['denied'] = {child}
     response = _once(fault, lambda: _run_reveal_direct(
-        'pack://' + tmp_path.as_posix() + '?budget=8000&content=true',
-        '--fields', 'files', '--max-items', '0', '--format', 'json'))
+        *request, '--fields', 'files', '--max-items', '0', '--format', 'json'))
     assert response.returncode == 3 and fault['events']
     result = json.loads(response.stdout)
     assert result['files'] == []
