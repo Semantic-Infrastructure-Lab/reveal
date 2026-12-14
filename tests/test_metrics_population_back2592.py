@@ -18,24 +18,38 @@ def project(tmp_path):
 
 
 def ask(project, controls):
+    """``limit=1&sort=-lines&lines>=3`` as the metrics noun's keywords; a comparison is a ``where`` term."""
+    words, where = {}, []
+    for part in controls.split('&'):
+        name, has_value, value = part.partition('=')
+        if name in ('limit', 'offset', 'sort', 'detail'):
+            words[name] = value
+        else:
+            where.append(part)
+    if where:
+        words['where'] = where
+    return query('metrics', project.as_posix(), **words)
+
+
+def ask_uri(project, controls):
     return query(f'metrics://{project.as_posix()}?{controls}')
 
 
 @pytest.mark.parametrize('controls', ['limit=1', 'limit=2', 'limit=2&offset=1', 'limit=0&offset=2',
-                                     'limit=1&sort=-lines', 'limit=1&summary_only=true'])
+                                     'limit=1&sort=-lines', 'limit=1&detail=summary'])
 def test_paging_preserves_whole_summary(project, controls):
     whole = ask(project, 'limit=0')
     page = ask(project, controls)
     assert whole['summary']['total_files'] == 4
     assert whole['summary']['total_functions'] == 4
     assert page['summary'] == whole['summary']
-    if 'summary_only' in controls:
+    if 'detail=summary' in controls:
         assert 'files' not in page
     else:
         assert len(page['files']) < 4
 
 
-@pytest.mark.parametrize('filter_', ['min_lines=3', 'lines>2'])
+@pytest.mark.parametrize('filter_', ['lines>=3', 'lines>2'])
 def test_filters_change_population_before_aggregation(project, filter_):
     whole = ask(project, filter_ + '&limit=0')
     page = ask(project, filter_ + '&limit=1&offset=1&sort=-lines')
@@ -47,31 +61,41 @@ def test_filters_change_population_before_aggregation(project, filter_):
     assert page['total_matches'] == 3 and page['displayed_results'] == 1
 
 
-def test_uri_generated_cli_and_mcp_have_same_aggregates(project):
+def test_cli_and_mcp_have_same_aggregates(project):
     expected = ask(project, 'limit=0')['summary']
-    for argv in [('metrics', str(project), '--limit', '1'),
-                 (f'metrics://{project.as_posix()}?limit=1',)]:
-        result = _run_reveal_direct(*argv, '--format', 'json')
-        assert result.returncode == 0, result.stderr
-        assert json.loads(result.stdout)['summary'] == expected
+    argv = ['metrics', str(project), '--limit', '1', '--format', 'json']
+    result = _run_reveal_direct(*argv)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)['summary'] == expected
+    result = json.loads(mcp_server.reveal_run([*argv, '--provenance']))
+    assert result['summary'] == expected
+
+
+@pytest.mark.until_cut
+def test_uri_generated_cli_and_mcp_have_same_aggregates(project):
+    expected = ask_uri(project, 'limit=0')['summary']
+    result = _run_reveal_direct(f'metrics://{project.as_posix()}?limit=1', '--format', 'json')
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)['summary'] == expected
     result = json.loads(mcp_server.reveal_query(f'metrics://{project.as_posix()}?limit=1', provenance=True))
     assert result['summary'] == expected
 
 
+@pytest.mark.until_cut
 def test_legacy_api_mixed_control_is_not_an_extra_file_filter(project):
-    expected = ask(project, 'min_lines=3&limit=0')['summary']
-    assert ask(project, 'code-only=false&lines>2&limit=1')['summary'] == expected
+    expected = ask_uri(project, 'min_lines=3&limit=0')['summary']
+    assert ask_uri(project, 'code-only=false&lines>2&limit=1')['summary'] == expected
 
 
 def test_summary_only_does_not_claim_to_display_a_file_page(project):
-    answer = ask(project, 'limit=1&offset=1&summary_only=true')
+    answer = ask(project, 'limit=1&offset=1&detail=summary')
     assert answer['population']['displayed_files'] == 0 and 'files' not in answer
     assert 'displayed_results' not in answer
     assert not [w for w in answer.get('meta', {}).get('warnings', []) if w.get('field') == 'files']
 
 
 @pytest.mark.parametrize('flags', [[], ['--limit', '2', '--offset', '1', '--sort=-lines'],
-                                  ['--min-lines', '999'], ['--summary-only']])
+                                  ['--where', 'lines>=999'], ['--detail', 'summary']])
 def test_text_display_claim_matches_rendered_file_rows(project, flags):
     """BACK-2628: a JSON page is not proof that its rows reached the text sink."""
     argv = ('metrics', str(project), *flags)
