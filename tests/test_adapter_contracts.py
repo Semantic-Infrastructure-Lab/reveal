@@ -35,6 +35,7 @@ from reveal.adapters.domain.adapter import DomainAdapter  # noqa: F401
 from reveal.adapters.nginx.adapter import NginxUriAdapter  # noqa: F401
 from reveal.adapters.ssl.adapter import SSLAdapter  # noqa: F401
 from reveal.adapters.xlsx import XlsxAdapter  # noqa: F401
+from reveal.cli.invocation import RETIREMENTS
 
 
 class TestAdapterContracts(unittest.TestCase):
@@ -400,7 +401,7 @@ class TestHelpSystemContracts(unittest.TestCase):
         defined = set()
         schema_exempt = {'demo'}  # demo is internal; help has a schema since BACK-1643
         for scheme in _ADAPTER_REGISTRY:
-            if scheme in schema_exempt:
+            if scheme in schema_exempt or f'scheme:{scheme}' in RETIREMENTS:  # a recipe names current answers
                 continue
             result = h.get_element(f'schemas/{scheme}')
             if result and 'output_types' in result:
@@ -455,6 +456,13 @@ class TestHelpSystemContracts(unittest.TestCase):
 
     def test_all_adapter_schemas_render_without_error(self):
         """Every help://schemas/<adapter> must render to text without raising."""
+        self._assert_schemas_render(retiring=False)
+
+    @pytest.mark.until_cut
+    def test_retiring_adapter_schemas_render_without_error(self):
+        self._assert_schemas_render(retiring=True)
+
+    def _assert_schemas_render(self, retiring):
         import io
         from contextlib import redirect_stdout
         from reveal.adapters.help import HelpAdapter
@@ -463,7 +471,7 @@ class TestHelpSystemContracts(unittest.TestCase):
         h = HelpAdapter()
         schema_exempt = {'demo'}  # demo is internal; help has a schema since BACK-1643
         for scheme in sorted(_ADAPTER_REGISTRY):
-            if scheme in schema_exempt:
+            if scheme in schema_exempt or (f'scheme:{scheme}' in RETIREMENTS) != retiring:
                 continue
             with self.subTest(scheme=scheme):
                 result = h.get_element(f'schemas/{scheme}')
