@@ -62,7 +62,7 @@ def test_ast_text_discloses_the_unfiltered_ranking_warning(tmp_path):
         'if(a){if(b){if(c){if(d){if(e){return f}}}}}return 0}\n'
     )
     as_json = json.loads(
-        _run(tmp_path, 'ast://.?complexity>1', '--format', 'json').stdout
+        _run(tmp_path, 'ast', '.', '--where', 'complexity>1', '--format', 'json').stdout
     )
     warned = [
         w for w in as_json.get('meta', {}).get('warnings', [])
@@ -71,7 +71,7 @@ def test_ast_text_discloses_the_unfiltered_ranking_warning(tmp_path):
     if not warned:
         pytest.skip('fixture did not trigger the unfiltered_ranking warning')
 
-    text = _run(tmp_path, 'ast://.?complexity>1').stdout
+    text = _run(tmp_path, 'ast', '.', '--where', 'complexity>1').stdout
     assert warned[0]['message'] in text
 
 
@@ -85,19 +85,19 @@ def test_ast_complexity_query_discloses_unweighted_metric(tmp_path):
         'def f(x):\n' + '\n'.join(f'    if x == {i}: return {i}' for i in range(6)) + '\n'
     )
     as_json = json.loads(
-        _run(tmp_path, 'ast://.?complexity>1', '--format', 'json').stdout
+        _run(tmp_path, 'ast', '.', '--where', 'complexity>1', '--format', 'json').stdout
     )
     codes = [w.get('type') for w in as_json.get('meta', {}).get('warnings', [])]
     assert 'complexity_is_unweighted' in codes, as_json.get('meta')
 
     # A standing caveat: text points to its JSON home in one line (BACK-2599, BACK-2613 Q9).
-    text = _run(tmp_path, 'ast://.?complexity>1').stdout
+    text = _run(tmp_path, 'ast', '.', '--where', 'complexity>1').stdout
     assert 'Rules: --format json (meta.warnings)' in text.splitlines()
     assert 'nesting depth' not in text
     assert any('nesting depth' in w.get('message', '') for w in as_json['meta']['warnings'])
 
     unfiltered = json.loads(
-        _run(tmp_path, 'ast://.?type=function', '--format', 'json').stdout
+        _run(tmp_path, 'ast', '.', '--kind', 'function', '--format', 'json').stdout
     )
     unfiltered_codes = [w.get('type') for w in unfiltered.get('meta', {}).get('warnings', [])]
     assert 'complexity_is_unweighted' not in unfiltered_codes
@@ -109,14 +109,14 @@ def test_patches_says_not_measured_rather_than_clean(tmp_path):
     empty scanned suite keeps the not-measured caveat for the languages it does not cover."""
     (tmp_path / 'tests').mkdir()
     (tmp_path / 'tests' / 'app_test.rb').write_text("class FooTest\n  def test_bar\n    1\n  end\nend\n", encoding='utf-8')
-    declined = _run(tmp_path, 'patches://.')
+    declined = _run(tmp_path, 'patches', '.')
     assert 'No patch pressure groups found' not in declined.stdout
     assert 'not scanned' in declined.stdout + declined.stderr and 'Ruby' in declined.stdout + declined.stderr
 
     scanned = tmp_path / 'py'
     (scanned / 'tests').mkdir(parents=True)
     (scanned / 'tests' / 'test_a.py').write_text("def test_a():\n    assert 1\n", encoding='utf-8')
-    text = _run(scanned, 'patches://.').stdout
+    text = _run(scanned, 'patches', '.').stdout
     assert 'No patch pressure groups found' in text
     assert 'not measured' in text
 
@@ -125,11 +125,11 @@ def test_patches_prints_its_own_advisory_warning(tmp_path):
     """W-PATCHES-1 was in the JSON from the start and never rendered."""
     (tmp_path / 'tests').mkdir()
     (tmp_path / 'tests' / 'test_a.py').write_text("def test_a():\n    assert 1\n", encoding='utf-8')
-    as_json = json.loads(_run(tmp_path, 'patches://.', '--format', 'json').stdout)
+    as_json = json.loads(_run(tmp_path, 'patches', '.', '--format', 'json').stdout)
     codes = [w.get('code') for w in as_json.get('meta', {}).get('warnings', [])]
     assert 'W-PATCHES-1' in codes, as_json.get('meta')
     # Rendered as the one Rules pointer to meta.warnings since BACK-2599 (a standing caveat of every answer).
-    assert 'Rules: --format json (test_scope.basis, meta.warnings)' in _run(tmp_path, 'patches://.').stdout
+    assert 'Rules: --format json (test_scope.basis, meta.warnings)' in _run(tmp_path, 'patches', '.').stdout
 
 
 def test_deps_text_carries_the_autoload_disclosure(tmp_path):
@@ -163,10 +163,10 @@ def test_deps_labels_ecosystem_only_on_a_mixed_stack(tmp_path):
         "import { Button } from '@mui/material';\n"
         "export const A = () => <Button/>;\n"
     )
-    mixed = _text(tmp_path, 'deps://.')
+    mixed = _text(tmp_path, 'imports', '.', '--external')
     assert '[python]' in mixed and '[tsx]' in mixed, mixed
 
-    single = _text(tmp_path, 'deps://api')
+    single = _text(tmp_path, 'imports', 'api', '--external')
     assert '[python]' not in single, single
 
 
@@ -195,7 +195,7 @@ class TestEntrypointsTestFanIn:
         return tmp_path
 
     def _entries(self, tree):
-        out = _run(tree, 'imports://.?entrypoints', '--format', 'json')
+        out = _run(tree, 'imports', '.', '--entrypoints', '--format', 'json')
         assert out.returncode == 0, out.stderr
         return json.loads(out.stdout)['entries']
 
@@ -213,7 +213,7 @@ class TestEntrypointsTestFanIn:
             assert max(non_test) < min(test), entries
 
     def test_test_share_is_disclosed(self, tree):
-        out = _run(tree, 'imports://.?entrypoints', '--format', 'json')
+        out = _run(tree, 'imports', '.', '--entrypoints', '--format', 'json')
         meta = json.loads(out.stdout).get('metadata', {})
         types = {w.get('type') for w in meta.get('warnings', [])}
         assert 'test_files_in_entrypoints' in types, meta
@@ -224,7 +224,7 @@ def test_overview_text_discloses_its_bounded_components(wide_tree):
         directory = wide_tree / f'component{n}'
         directory.mkdir()
         (directory / 'a.py').write_text('VALUE=1\n', encoding='utf-8')
-    body = json.loads(_run(wide_tree, 'overview://.', '--format', 'json').stdout)
+    body = json.loads(_run(wide_tree, 'overview', '.', '--format', 'json').stdout)
     page = body['map']['components']
     assert page == {**page, 'total': 9, 'returned': 5, 'omitted': 4}
-    assert 'showing 5 of 9 observed' in _text(wide_tree, 'overview://.')
+    assert 'showing 5 of 9 observed' in _text(wide_tree, 'overview', '.')
