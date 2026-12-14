@@ -45,18 +45,32 @@ def tree(tmp_path):
 
 
 MODES = [
-    ['a.py', '--show-ast'], ['a.py', '--capabilities'], ['a.py', '--explain-file'],
+    ['a.py', '--show-ast'], ['help://capabilities/a.py'],
     ['.', '--decorator-stats'], ['a.py'], ['a.py', '--format', 'json'], ['a.py', '--outline'],
-    ['a.md', '--section', 'B'], ['.'], ['--rules'], ['--discover'], ['--agent-help'],
-    ['--list-supported'],
+    ['a.md', '--section', 'B'], ['.'], ['help://rules'], ['help://schemas/all'], ['--agent-help'],
+    ['help://languages'],
 ]
+
+# The flags the help:// modes above replace; they go at the cut.
+RETIRING_MODES = [['a.py', '--capabilities'], ['a.py', '--explain-file'], ['--rules'], ['--discover'],
+                  ['--list-supported']]
+
+
+def _assert_quiet(tree, argv):
+    code, err = _closed_pipe_run([sys.executable, '-m', 'reveal', *argv], tree)
+    assert 'BrokenPipeError' not in err and 'Exception ignored' not in err, err
+    assert code == 0, (code, err)
 
 
 @pytest.mark.parametrize('argv', MODES, ids=[' '.join(m) for m in MODES])
 def test_a_closed_pipe_is_quiet(tree, argv):
-    code, err = _closed_pipe_run([sys.executable, '-m', 'reveal', *argv], tree)
-    assert 'BrokenPipeError' not in err and 'Exception ignored' not in err, err
-    assert code == 0, (code, err)
+    _assert_quiet(tree, argv)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('argv', RETIRING_MODES, ids=[' '.join(m) for m in RETIRING_MODES])
+def test_a_closed_pipe_is_quiet_for_a_retiring_flag(tree, argv):
+    _assert_quiet(tree, argv)
 
 
 def test_the_harness_detects_the_noise_it_guards_against():

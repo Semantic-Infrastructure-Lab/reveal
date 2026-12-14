@@ -753,12 +753,32 @@ class TestReviewAgainstRealRepo(unittest.TestCase):
         return subprocess.run([sys.executable, '-m', 'reveal', 'review', *args],
                               cwd=self.repo, capture_output=True, text=True, env=env, timeout=120, check=False, encoding='utf-8')
 
+    def _check_changed(self, rev_range, cwd, env=None):
+        env = {**os.environ, 'REVEAL_DISK_CACHE': '0', **(env or {})}
+        return subprocess.run([sys.executable, '-m', 'reveal', 'check', '--changed', rev_range],
+                              cwd=cwd, capture_output=True, text=True, env=env, timeout=120, check=False, encoding='utf-8')
+
+    def test_check_changed_unknown_revision_is_a_usage_error(self):
+        r = self._check_changed('main..nonexistentbranch', self.repo)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("unknown revision: 'nonexistentbranch'", r.stderr)
+        self.assertNotIn("Ready for review", r.stdout)
+
+    def test_check_changed_outside_a_repository_is_a_usage_error(self):
+        with tempfile.TemporaryDirectory() as not_a_repo:
+            r = self._check_changed('HEAD~1..HEAD', not_a_repo,
+                                    {'GIT_CEILING_DIRECTORIES': str(Path(not_a_repo).parent)})
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("not inside a git repository", r.stderr)
+
+    @pytest.mark.until_cut
     def test_unknown_revision_is_a_usage_error(self):
         r = self._review('main..nonexistentbranch')
         self.assertEqual(r.returncode, 2, r.stdout)
         self.assertIn("unknown revision: 'nonexistentbranch'", r.stderr)
         self.assertNotIn("Ready for review", r.stdout)
 
+    @pytest.mark.until_cut
     def test_outside_a_repository_is_a_usage_error(self):
         with tempfile.TemporaryDirectory() as not_a_repo:
             env = {**os.environ, 'GIT_CEILING_DIRECTORIES': str(Path(not_a_repo).parent)}
@@ -767,6 +787,7 @@ class TestReviewAgainstRealRepo(unittest.TestCase):
         self.assertEqual(r.returncode, 2, r.stdout)
         self.assertIn("not inside a git repository", r.stderr)
 
+    @pytest.mark.until_cut
     def test_text_headline_reports_the_real_structural_change(self):
         self._commit('branchy.py', _MEDIUM_ONLY)
         r = self._review('HEAD~1..HEAD')
@@ -774,6 +795,7 @@ class TestReviewAgainstRealRepo(unittest.TestCase):
         self.assertIn("quality: ", r.stdout)
         self.assertNotIn("{'score'", r.stdout)
 
+    @pytest.mark.until_cut
     def test_severity_decides_status_and_exit_code(self):
         self._commit('branchy.py', _MEDIUM_ONLY)
         warn = self._review('HEAD~1..HEAD', '--format', 'json')
