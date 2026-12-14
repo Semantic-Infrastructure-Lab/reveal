@@ -930,7 +930,7 @@ def _cargo_units(
     for manifest, doc in docs.items():
         package = doc.get('package')
         if isinstance(package, dict) and isinstance(package.get('name'), str):
-            units.append(_cargo_unit(manifest, doc, package, docs, main_dirs, resolved_files, extractor))
+            units.append(_cargo_unit(manifest, doc, package, docs, main_dirs, resolved_files, on_error, extractor))
     return units
 
 
@@ -1007,6 +1007,7 @@ def _cargo_unit(
     docs: Dict[Path, dict],
     main_dirs: Set[Path],
     resolved_files: List[Path],
+    on_error: Callable[[OSError], None],
     extractor: Optional[RustExtractor] = None,
 ) -> PackageUnit:
     package_dir = manifest.parent
@@ -1022,16 +1023,14 @@ def _cargo_unit(
     if extractor is not None:
         root_files = _cargo_crate_root_files(package_dir, doc, package, library_root, resolved_files)
         is_2015 = _cargo_edition_is_2015(package_dir, package, docs)
-        trees = tuple(
-            build_crate_tree(
-                root_file,
-                is_2015,
-                extractor._get_tree_analyzer,
-                extractor._parse_use_declaration,
-            )
-            for root_file in root_files
-        )
-        module_index = RustPackageTrees(trees)
+        trees = []
+        for root_file in root_files:
+            try:
+                trees.append(build_crate_tree(root_file, is_2015, extractor._get_tree_analyzer,
+                                              extractor._parse_use_declaration))
+            except OSError as error:  # a `mod` file behind an unreadable directory (BACK-2946)
+                on_error(error)
+        module_index = RustPackageTrees(tuple(trees))
     return PackageUnit(manifest, name.replace('-', '_'), library_root,
                        _cargo_target_roots(package_dir, doc, package, library_root, main_dirs),
                        tuple(sorted(set(_cargo_local_dependencies(package_dir, doc, docs)))),

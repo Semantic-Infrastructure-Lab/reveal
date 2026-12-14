@@ -9,6 +9,7 @@ member, module), adds the Zeitwerk convention edges, and counts what it could no
 (the honest-decline counters). The answer is a :class:`ProjectResolution` record; the scan
 root, the scan cap and everything a caller prints from the record stay with the caller.
 """
+import os
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Dict, List, NamedTuple, Optional, Set, Tuple, cast
@@ -26,6 +27,7 @@ from ...utils.path_utils import (
     resolve_project_root,
     search_parents,
     failure_of,
+    to_posix,
 )
 from ...utils.query_control import BudgetAccounting, ScanBudget
 from ...reveal_types import PathFailure
@@ -54,6 +56,14 @@ VIAS = (VIA_DIRECT, VIA_CONSTANT, VIA_NAMESPACE, VIA_MEMBER, VIA_MODULE, VIA_CON
 # Kotlin and Scala joined with their declaration-based oracles (BACK-2507); their gated figure scores
 # explicit imports, not wildcards or Scala selector lists (VALIDATION.md states the population).
 from ...capabilities import IMPORT_RECALL_GATED  # single source of truth (BACK-1900)
+
+
+def _can_stat(path: Path) -> bool:
+    try:
+        os.stat(path)
+    except OSError:
+        return False
+    return True
 
 
 @dataclass(frozen=True)
@@ -380,8 +390,8 @@ class ProjectResolver:
             constants_ambiguous=len(constant_ambiguous),
             manifest_dirs=self._build_manifest_module_dirs(files),
             manifest_target_names=self._build_manifest_target_names(files),
-            load_path_roots=self._build_load_path_roots(files, scan_root, on_error=self._record_manifest_failure),
-            packages=self._build_package_model(files, root=scan_root, on_error=self._record_manifest_failure),
+            load_path_roots=self._build_load_path_roots(files, scan_root, on_error=self._record_probe_failure),
+            packages=self._build_package_model(files, root=scan_root, on_error=self._record_probe_failure),
         )
 
     def resolve_entries(self, scan_root: Path, files: List[Path], file_index: Dict[str, List[Path]],
@@ -458,10 +468,18 @@ class ProjectResolver:
                 self.result.files_failed.append(str(file_path))  # BACK-1598
         return indices
 
-    def _record_manifest_failure(self, error: OSError) -> None:
-        """Resolution loss joins graph diagnostics without changing the source census."""
+    def _record_probe_failure(self, error: OSError) -> None:
+        """A path resolution could not read (a manifest, a candidate target) joins the graph
+        diagnostics without changing the source census. It is named once, by what refused: the
+        unreadable directory above a candidate (which the walk may have recorded already)."""
         failure = failure_of(error)
-        self.result.traversal_failures += (failure,)
+        if error.filename is not None:
+            blocked = Path(os.fsdecode(error.filename))
+            while blocked.parent != blocked and not _can_stat(blocked):
+                blocked = blocked.parent
+            failure = PathFailure(to_posix(blocked), failure.cause)
+        if failure not in self.result.traversal_failures:
+            self.result.traversal_failures += (failure,)
 
     @staticmethod
     def _build_package_model(files: List[Path], *, on_error: Callable[[OSError], None],
@@ -706,9 +724,13 @@ class ProjectResolver:
         (``spec.check_declared_package``, Kotlin and Scala, BACK-2505) a path match stands only when the
         file declares the import's package; otherwise it is another package's same-named class and the
         later stages, which read declarations, decide."""
-        targets = analysis_inputs.resolve_targets(
-            stmt, extractor,
-            analysis_inputs.ResolutionContext(base_path, tuple(extra_paths), file_index, indices.packages))
+        try:
+            targets = analysis_inputs.resolve_targets(
+                stmt, extractor,
+                analysis_inputs.ResolutionContext(base_path, tuple(extra_paths), file_index, indices.packages))
+        except OSError as error:  # before 3.14 Path.is_file raises on an unreadable candidate (BACK-2946)
+            self._record_probe_failure(error)
+            return False
         if getattr(getattr(extractor, 'spec', None), 'check_declared_package', False):
             targets = [t for t in targets if t is None or _declares_import_package(stmt, extractor, t, indices)]
         added = False
@@ -834,7 +856,11 @@ class ProjectResolver:
         intra-project. External (stdlib/dep) imports correctly have no
         in-tree edge; None means the extractor can't tell, and we
         conservatively don't count it (never cry wolf)."""
-        verdict = self._record_intra_verdict(stmt, extractor, base_path, extra_paths, indices)
+        try:
+            verdict = self._record_intra_verdict(stmt, extractor, base_path, extra_paths, indices)
+        except OSError as error:  # the project inventory probes the same directories (BACK-2946)
+            self._record_probe_failure(error)
+            return
         if verdict is True:
             self.result.unresolved_intra += 1
             if len(self.result.unresolved_examples) < 5:
