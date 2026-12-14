@@ -30,6 +30,7 @@ def fx(tmp_path, monkeypatch):
     return tmp_path
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri, message', REFUSED)
 def test_the_uri_form_raises_the_clis_invalid_request(fx, uri, message):
     with pytest.raises(RequestValidationError, match=message) as raised:
@@ -37,6 +38,7 @@ def test_the_uri_form_raises_the_clis_invalid_request(fx, uri, message):
     assert not isinstance(raised.value, NotApplicableError)
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri, message', REFUSED)
 def test_sibling_the_cli_exits_2_with_that_message(fx, uri, message):
     run = _run_reveal_direct(uri, '--format', 'json')
@@ -46,14 +48,25 @@ def test_sibling_the_cli_exits_2_with_that_message(fx, uri, message):
 
 def test_sibling_the_noun_form_already_raised_it(fx):
     with pytest.raises(RequestValidationError, match='Test path not found: nope'):
-        api.query('patches', 'proj', view='pressure', tests='nope')
+        api.query('patches', 'proj', view='pressure', test_paths='nope')
 
 
 def test_control_an_existing_test_root_answers(fx):
+    assert api.query('patches', 'proj', view='pressure', test_paths='proj/tests')['type'] == 'testability_report'
+
+
+@pytest.mark.until_cut
+def test_control_an_existing_test_root_answers_in_the_uri_form(fx):
     assert api.query('patches://proj?view=pressure&tests=proj/tests')['type'] == 'testability_report'
 
 
 def test_a_plain_value_error_of_validation_is_the_request_error(fx):
     """calls' validation raises a plain ValueError; the CLI answers it as an invalid request, so does the API."""
+    with pytest.raises(RequestValidationError, match='callers takes a bare NAME'):
+        api.query('calls', 'proj', callers='m.py:f')
+
+
+@pytest.mark.until_cut
+def test_a_plain_value_error_of_the_uri_form_is_the_request_error(fx):
     with pytest.raises(RequestValidationError, match='callers takes a bare NAME'):
         api.query('calls://proj?callers=m.py:f')

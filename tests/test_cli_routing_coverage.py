@@ -176,7 +176,7 @@ class TestHandleUriExclude:
                 with patch('reveal.cli.routing.uri.handle_adapter') as mock_handler:
                     from reveal.cli.routing import handle_uri
                     args = _args(sort=None, exclude=['a*', 'b*'], base_path=None)
-                    handle_uri('stats://src', None, args)
+                    handle_uri('stub://src', None, args)
         resource_arg = mock_handler.call_args[0][2]
         assert 'exclude=a*,b*' in resource_arg or 'exclude=a%2A%2Cb%2A' in resource_arg
 
@@ -322,11 +322,11 @@ class TestHandleUriStructuralFlagsWarning:
         with patch('reveal.adapters.base.get_adapter_class', return_value=adapter_cls):
             with patch('reveal.adapters.base.get_renderer_class', return_value=MagicMock(**{'exit_code.return_value': 0})):
                 from reveal.cli.routing import handle_uri
-                handle_uri('stats://.', None, args)
+                handle_uri('stub://.', None, args)
 
     def test_depth_warns_when_adapter_has_no_matching_param(self, capsys):
         self._dispatch(_StubAdapterNoStructuralParams, depth=1)
-        assert '--depth has no effect on stats://' in capsys.readouterr().err
+        assert '--depth has no effect on stub://' in capsys.readouterr().err
 
     def test_no_warning_when_adapter_declares_matching_param(self, capsys):
         self._dispatch(_StubAdapterWithDepthParam, depth=1)
@@ -348,13 +348,13 @@ class TestHandleUriStructuralFlagsWarning:
     def test_no_warning_when_flag_value_already_in_uri_query(self, capsys):
         """'reveal file.py --type function' routes as ast://file.py?type=function;
         the flag is honored through the query, so the note must not fire."""
-        self._run_ast('ast://x.py?type=function', 'function')
+        self._run_ast('stub://x.py?type=function', 'function')
         assert 'has no effect' not in capsys.readouterr().err
 
     def test_warns_when_uri_query_sets_a_different_value(self, capsys):
         """The URI value wins over the flag, so a conflicting --type is still ignored."""
-        self._run_ast('ast://x.py?type=class', 'function')
-        assert '--type has no effect on ast://' in capsys.readouterr().err
+        self._run_ast('stub://x.py?type=class', 'function')
+        assert '--type has no effect on stub://' in capsys.readouterr().err
 
     def test_bare_file_type_flag_prints_no_false_note(self, tmp_path):
         import subprocess

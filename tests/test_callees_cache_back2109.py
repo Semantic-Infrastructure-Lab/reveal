@@ -81,7 +81,19 @@ def counts(monkeypatch):
 def query(root, suffix):
     """The answer, or the document of the failed answer api.query raises (the CLI's exit 3, BACK-2788)."""
     from failed_answers import answered
-    return answered(f'calls://{root.as_posix()}?{suffix}')[0]
+    return answered('calls', root.as_posix(), **controls(suffix))[0]
+
+
+def controls(suffix):
+    """``callees=run&depth=2&respect_gitignore=false`` as the calls noun's keywords."""
+    words = dict(part.partition('=')[::2] for part in suffix.split('&'))
+    if 'detail' in words:
+        words['detail'] = 'full'
+    if 'depth' in words:
+        words['depth'] = int(words['depth'])
+    if 'respect_gitignore' in words:
+        words['respect_gitignore'] = 'off'
+    return words
 
 
 def dump(result):
@@ -89,7 +101,7 @@ def dump(result):
 
 
 CALLEE_QUERIES = ('callees=run', 'callees=run&depth=2', 'callees=run&detail', 'callees=app.py:run',
-                  'root=run&depth=3')
+                  'callees=run&depth=3')
 
 
 def test_repeated_callees_query_collects_once(tmp_path, counts):
@@ -104,13 +116,22 @@ def test_repeated_callees_query_collects_once(tmp_path, counts):
 
 
 def test_depth_detail_file_filter_and_root_walk_share_one_collection(tmp_path, counts):
-    """find_callees, walk_callees (depth >= 2, ?root=) and --detail read one stored artifact."""
+    """find_callees, walk_callees (depth >= 2) and --detail read one stored artifact."""
     root = make_tree(tmp_path / 'shared')
     answers = [dump(query(root, suffix)) for suffix in CALLEE_QUERIES]
     assert counts.collections == ['shared'], counts.collections
     assert counts.analyses == 3
     assert [dump(query(root, suffix)) for suffix in CALLEE_QUERIES] == answers
     assert counts.collections == ['shared'], counts.collections
+
+
+@pytest.mark.until_cut
+def test_the_root_walk_shares_the_callees_collection(tmp_path, counts):
+    """The older ``?root=`` spelling of the walk reads the same stored artifact."""
+    root = make_tree(tmp_path / 'root')
+    api.query(f'calls://{root.as_posix()}?callees=run')
+    api.query(f'calls://{root.as_posix()}?root=run&depth=3')
+    assert counts.collections == ['root'], counts.collections
 
 
 # ------------------------------------------------------------- controls
@@ -317,10 +338,10 @@ def test_a_relative_root_follows_the_working_directory(tmp_path, monkeypatch, ca
     seen = []
     for side in ('a', 'b', 'a'):
         monkeypatch.chdir(tmp_path / side)
-        answer = dump(api.query('calls://proj?callees=run'))
+        answer = dump(api.query('calls', 'proj', callees='run'))
         with monkeypatch.context() as patch:
             patch.setattr(index, 'in_host_request', lambda: False)
-            assert answer == dump(api.query('calls://proj?callees=run'))
+            assert answer == dump(api.query('calls', 'proj', callees='run'))
         seen.append(json.loads(answer)['matches'][0]['calls'])
     assert seen == [['aaa'], ['bbb'], ['aaa']]
 
@@ -328,6 +349,8 @@ def test_a_relative_root_follows_the_working_directory(tmp_path, monkeypatch, ca
 def test_mcp_repeats_read_the_stored_source(tmp_path, counts):
     """Sibling host: MCP tools run as host requests too."""
     root = make_tree(tmp_path / 'mcp')
-    first = mcp_server.reveal_query(f'calls://{root.as_posix()}?callees=run&depth=2')
-    assert mcp_server.reveal_query(f'calls://{root.as_posix()}?callees=run&depth=2') == first
+    argv = ['calls', root.as_posix(), '--callees', 'run', '--depth', '2']
+    first = mcp_server.reveal_run(argv)
+    assert 'other_deep' in first
+    assert mcp_server.reveal_run(argv) == first
     assert counts.collections == ['mcp']

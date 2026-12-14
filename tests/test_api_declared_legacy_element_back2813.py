@@ -40,6 +40,7 @@ def pair(tmp_path, monkeypatch):
     return tmp_path
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('topic', ['quick', 'ast'])
 def test_help_element_equals_the_cli(topic):
     code, cli = _cli('help://', topic)
@@ -47,6 +48,7 @@ def test_help_element_equals_the_cli(topic):
     assert api.query('help://', topic) == cli
 
 
+@pytest.mark.until_cut
 def test_help_element_miss_raises_the_clis_invalid_request():
     code, cli = _cli('help://', 'no-such-topic')
     assert code == 2 and cli['error'] == "Element 'no-such-topic' not found", cli
@@ -54,6 +56,7 @@ def test_help_element_miss_raises_the_clis_invalid_request():
         api.query('help://', 'no-such-topic')
 
 
+@pytest.mark.until_cut
 def test_diff_element_beside_a_uri_query_answers_and_notes_in_the_clis_order(pair):
     """The element's row, then the request note, as the CLI says them; the request note's replacement is each
     transport's own spelling (``reveal ...`` / ``api.query(...)``), so the notes compare by field."""
@@ -65,14 +68,17 @@ def test_diff_element_beside_a_uri_query_answers_and_notes_in_the_clis_order(pai
     assert {k: v for k, v in answer.items() if k != 'meta'} == {k: v for k, v in cli.items() if k != 'meta'}
 
 
-def test_diff_file_left_directory_right_element_is_refused_alike(pair):
+@pytest.mark.parametrize('request_', [('diff://a.py:dB/h',),
+                                      pytest.param(('diff://a.py:dB', 'h'), marks=pytest.mark.until_cut)])
+def test_diff_file_left_directory_right_element_is_refused_alike(pair, request_):
     """The accepted cost of ruling A2: with a file left, ``dB/h`` names a file, which is not there (CLI exit 2)."""
-    code, cli = _cli('diff://a.py:dB', 'h')
+    code, cli = _cli(*request_)
     assert code == 2 and cli['error'] == 'File not found: dB/h', cli
     with pytest.raises(DiffTargetNotFoundError, match='^File not found: dB/h$'):
-        api.query('diff://a.py:dB', 'h')
+        api.query(*request_)
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('scheme,uri,element,joined', [
     ('help', 'help://', 'quick', 'help://quick'),
     ('diff', 'diff://dA:dB', 'h', 'diff://dA:dB/h'),
@@ -90,6 +96,7 @@ def test_the_join_is_the_clis(scheme, uri, element, joined):
 
 # --- control: green before and after ---------------------------------------------------------------------------------
 
+@pytest.mark.until_cut
 def test_reveal_element_still_answers_through_get_element_alike():
     code, cli = _cli('reveal://adapters/env.py', 'EnvAdapter')
     assert code == 0 and cli['type'] == 'code_element', cli

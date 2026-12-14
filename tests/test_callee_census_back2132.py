@@ -67,9 +67,21 @@ def walks(monkeypatch):
     return seen
 
 
+def controls(suffix):
+    """``callees=run&depth=2&detail`` as the calls noun's keywords."""
+    words = dict(part.partition('=')[::2] for part in suffix.split('&'))
+    if 'detail' in words:
+        words['detail'] = 'full'
+    if 'depth' in words:
+        words['depth'] = int(words['depth'])
+    if 'builtins' in words:
+        words['builtins'] = words['builtins'] == 'true'
+    return words
+
+
 def query(root, suffix):
     try:
-        return api.query(f'calls://{root.as_posix()}?{suffix}')
+        return api.query('calls', root.as_posix(), **controls(suffix))
     except RequestValidationError as refused:  # a root without the function: the CLI's exit 2, raised (BACK-2788)
         return {'refused': str(refused)}
 

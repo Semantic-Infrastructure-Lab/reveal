@@ -29,11 +29,20 @@ def _unused(document):
     return [w for w in document['meta']['warnings'] if w.get('code') == 'unused_flag']
 
 
-@pytest.mark.parametrize('noun', ['surface', 'deps'])
+@pytest.mark.parametrize('noun', [pytest.param('surface', marks=pytest.mark.until_cut),
+                                  pytest.param('deps', marks=pytest.mark.until_cut)])
 def test_the_api_returns_the_fact_and_prints_nothing(project, capsys, noun):
     document = api.query(noun, '.', top=3)
     assert capsys.readouterr().err == ''
     assert _unused(document) == FACT
+
+
+def test_the_api_returns_a_current_controls_fact_and_prints_nothing(project, capsys):
+    """One named file is never skipped by the walk policy, so ``respect_gitignore`` has nothing to do."""
+    document = api.query('ast', 'm.py', respect_gitignore='off')
+    assert capsys.readouterr().err == ''
+    assert _unused(document) == [{**FACT[0], 'fields': ['--respect-gitignore'],
+                                  'message': 'Input --respect-gitignore has no effect for this operation.'}]
 
 
 def test_control_a_read_control_draws_no_fact(project, capsys):
@@ -43,6 +52,7 @@ def test_control_a_read_control_draws_no_fact(project, capsys):
     assert len(document['surfaces']['env']) == 1  # limit is read: it capped two variables to one
 
 
+@pytest.mark.until_cut
 def test_control_the_cli_text_still_reads_top(project):
     capped, whole = _run_reveal_direct('surface', '.', '--top', '1'), _run_reveal_direct('surface', '.')
     assert capped.returncode == whole.returncode == 0
@@ -51,6 +61,7 @@ def test_control_the_cli_text_still_reads_top(project):
     assert ('FIRST_DIR' in capped.stdout) != ('SECOND_DIR' in capped.stdout)  # the text view shows one of the two
 
 
+@pytest.mark.until_cut
 @pytest.mark.xfail(strict=True, reason='BACK-2742, BACK-2908: the CLI JSON route reads ?top for its text renderer even in JSON mode '
                                        '(cli/routing/uri.py _render_structure_top_kwargs), so the CLI ledger counts '
                                        '--top as used although the JSON is uncapped; the API judges it unused')

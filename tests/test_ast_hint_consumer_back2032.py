@@ -20,6 +20,12 @@ def _write(path, source):
     path.write_text(source, encoding='utf-8')
 
 
+def _argv(root, query):
+    """The command line of the adapter query ``query``."""
+    name, value = query.split('=')
+    return ['ast', root.as_posix(), {'show': '--view', 'reveal_type': '--reveal-type'}[name], value]
+
+
 def _project(root, children=7):
     _write(root / 'visible.py', PYTHON)
     _write(root / 'visible.js', 'function visible() { return 1; }\n')
@@ -82,11 +88,11 @@ def _warning(data):
 @pytest.mark.parametrize('query', QUERIES)
 def test_named_seven_hint_errors_keep_observed_capability_warning_and_grep_channel(tmp_path, fault, query):
     children = _project(tmp_path)
-    uri = f'ast://{tmp_path.as_posix()}?{query}'
+    argv = _argv(tmp_path, query)
     owner = AstAdapter(str(tmp_path), query)
     clean = owner.get_structure()
     assert clean['total_results'] > 0
-    grep_clean = run(uri, '--format', 'grep')
+    grep_clean = run(*argv, '--format', 'grep')
     assert grep_clean.returncode == 0 and 'W-CAP-1' not in grep_clean.stdout + grep_clean.stderr
     fault['denied'] = set(children)
     result = owner.get_structure()
@@ -99,11 +105,11 @@ def test_named_seven_hint_errors_keep_observed_capability_warning_and_grep_chann
     assert 'hint' in warning['message'].lower() and 'observed' in warning['message'].lower()
     cap, = [entry for entry in result['meta']['warnings'] if entry.get('code') == 'W-CAP-1']
     assert 'javascript (1)' in cap['message'] and 'lua (7)' not in cap['message']
-    grep_lost = run(uri, '--format', 'grep')
+    grep_lost = run(*argv, '--format', 'grep')
     assert grep_lost.returncode == 0 and grep_lost.stdout == grep_clean.stdout
     assert grep_lost.stderr.count('identified directory enumeration(s) failed') == 1
     assert 'W-CAP-1' not in grep_lost.stdout + grep_lost.stderr
-    text = run(uri)
+    text = run(*argv)
     assert text.returncode == 0
     assert (text.stdout + text.stderr).count('W-CAP-1') == 1
     assert (text.stdout + text.stderr).count('identified directory enumeration(s) failed') == 1
@@ -135,24 +141,24 @@ def test_hint_disclosure_survives_fields_provenance_artifact_and_sibling_repair(
     children = _project(root)
     sibling = tmp_path / 'sibling'
     _project(sibling)
-    uri = f'ast://{root.as_posix()}?show=dict-schemas'
-    sibling_uri = f'ast://{sibling.as_posix()}?show=dict-schemas'
-    sibling_clean = run(sibling_uri, '--format', 'json')
+    argv = _argv(root, 'show=dict-schemas')
+    sibling_argv = _argv(sibling, 'show=dict-schemas')
+    sibling_clean = run(*sibling_argv, '--format', 'json')
     fault['denied'] = set(children)
-    response = run(uri, '--format', 'json', '--fields', 'total_results', '--max-items', '0', '--provenance')
+    response = run(*argv, '--format', 'json', '--fields', 'total_results', '--max-items', '0', '--provenance')
     assert response.returncode == 0
     data = json.loads(response.stdout)
     assert data['total_results'] == 1
     _warning(data)
-    assert data['execution']['command'].startswith('reveal ast://')
+    assert data['execution']['command'].startswith('reveal ast ')
     artifact = tmp_path / 'answer.json'
-    text = run(uri, '--also-json', str(artifact))
+    text = run(*argv, '--output', f'json={artifact}')
     assert text.returncode == 0 and artifact.exists()
     saved = json.loads(artifact.read_text(encoding='utf-8'))
     assert saved['total_results'] == 1
     _warning(saved)
     assert (text.stdout + text.stderr).count('identified directory enumeration(s) failed') == 1
-    sibling_after = run(sibling_uri, '--format', 'json')
+    sibling_after = run(*sibling_argv, '--format', 'json')
     assert sibling_after.returncode == sibling_clean.returncode
     assert sibling_after.stdout == sibling_clean.stdout and sibling_after.stderr == sibling_clean.stderr
 
@@ -180,7 +186,7 @@ def test_existing_default_two_arguments_missing_and_all_python_empty_prior(tmp_p
 
 def test_clean_mixed_grep_keeps_existing_silent_capability_warning(tmp_path):
     _project(tmp_path, children=1)
-    result = run(f'ast://{tmp_path.as_posix()}?show=dict-heatmap', '--format', 'grep')
+    result = run(*_argv(tmp_path, 'show=dict-heatmap'), '--format', 'grep')
     assert result.returncode == 0 and result.stdout.strip()
     assert 'W-CAP-1' not in result.stdout + result.stderr
     assert 'directory enumeration' not in result.stdout + result.stderr

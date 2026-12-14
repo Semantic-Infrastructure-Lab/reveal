@@ -8,12 +8,14 @@ from reveal.api import query
 from test_claude_source_evidence_back2617 import transcript, deny_scan
 
 
-@pytest.mark.parametrize('resource', ['sessions', 'sessions?search=auth', 'files//home/user/proj/auth.py'])
-def test_project_enumeration_loss_survives_catalog_consumers(transcript, monkeypatch, resource):
+@pytest.mark.parametrize('resource,controls', [
+    ('sessions', {}), ('sessions', {'match': 'auth'}), ('files//home/user/proj/auth.py', {}),
+    pytest.param('sessions?search=auth', {}, marks=pytest.mark.until_cut)])
+def test_project_enumeration_loss_survives_catalog_consumers(transcript, monkeypatch, resource, controls):
     blocked = transcript.parent.parent / 'blocked-project'
     blocked.mkdir()
     deny_scan(monkeypatch, blocked)
-    answer = query('claude://' + resource)
+    answer = query('claude://' + resource, **controls)
     proof = answer['meta']['session_catalog']
     assert proof['candidate_entries'] == proof['analyzed_entries'] == 3
     assert proof['failed_entries'] == 0 and proof['discovery_failures'] == 1
@@ -51,13 +53,15 @@ def test_root_enumeration_loss_is_not_an_empty_catalog(transcript, monkeypatch):
     assert any(w['code'] == 'analysis_incomplete' for w in answer['meta']['warnings'])
 
 
-@pytest.mark.parametrize('suffix', ['', '?filter=definitely-absent'])
-def test_listing_outcome_uses_catalog_before_name_filter(transcript, monkeypatch, suffix):
+@pytest.mark.parametrize('argv', [
+    ('claude://sessions',), ('claude://sessions', '--where', 'session~=definitely-absent'),
+    pytest.param(('claude://sessions?filter=definitely-absent',), marks=pytest.mark.until_cut)])
+def test_listing_outcome_uses_catalog_before_name_filter(transcript, monkeypatch, argv):
     from conftest import _run_reveal_in
     blocked = transcript.parent.parent / 'blocked-project'
     blocked.mkdir()
     deny_scan(monkeypatch, blocked)
-    result = _run_reveal_in(transcript.parent, 'claude://sessions' + suffix, '--format', 'json')
+    result = _run_reveal_in(transcript.parent, *argv, '--format', 'json')
     assert result.returncode == 3
 
 
@@ -88,10 +92,11 @@ def test_listing_presentation_cannot_erase_acquired_evidence(transcript, monkeyp
     assert any(e['code'] == 'invalid_adapter_answer' for e in json.loads(result.stdout)['meta']['errors'])
 
 
-def test_listing_display_cut_retains_acquisition_receipt(transcript):
+@pytest.mark.parametrize('cut', ['--limit', pytest.param('--head', marks=pytest.mark.until_cut)])
+def test_listing_display_cut_retains_acquisition_receipt(transcript, cut):
     import json
     from conftest import _run_reveal_in
-    result = _run_reveal_in(transcript.parent, 'claude://sessions', '--head', '1', '--format', 'json')
+    result = _run_reveal_in(transcript.parent, 'claude://sessions', cut, '1', '--format', 'json')
     assert result.returncode == 0
     answer = json.loads(result.stdout)
     assert len(answer['recent_sessions']) == 1
@@ -112,13 +117,13 @@ def test_sdk_listing_reports_failed_metadata_and_fresh_followup(transcript, monk
     broken = transcript.parent / 'unreadable.jsonl'
     broken.mkdir()
     async def scenario(session):
-        request = {'uri': 'claude://sessions', 'provenance': True}
-        partial = await session.call_tool('reveal_query', request)
+        request = {'args': ['claude://sessions', '--format', 'json', '--provenance']}
+        partial = await session.call_tool('reveal_run', request)
         assert not partial.is_error, _text(partial)
         proof = json.loads(_text(partial))['meta']['session_catalog']
         assert proof['analyzed_entries'] == 3 and proof['failed_entries'] == 1
         broken.rmdir()
-        healthy = await session.call_tool('reveal_query', request)
+        healthy = await session.call_tool('reveal_run', request)
         assert not healthy.is_error, _text(healthy)
         assert json.loads(_text(healthy))['meta']['session_catalog']['failed_entries'] == 0
     _run(transcript.parent, scenario)
