@@ -18,37 +18,50 @@ def tree(tmp_path):
     return tmp_path
 
 
-def _run(tree, monkeypatch, query):
+def _where(tree, monkeypatch, *terms):
+    return _run(tree, monkeypatch, 'metrics', '.', *(word for term in terms for word in ('--where', term)))
+
+
+def _run(tree, monkeypatch, *argv):
     monkeypatch.chdir(tree)
-    result = _run_reveal_direct(f'metrics://.?{query}', '--format', 'json')
+    result = _run_reveal_direct(*argv, '--format', 'json')
     assert result.returncode == 0, result.stderr
     names = sorted(f['file'].replace('\\', '/').rsplit('/', 1)[-1] for f in json.loads(result.stdout)['files'])
     return names, result.stderr, json.loads(result.stdout).get('meta', {}).get('warnings', [])
 
 
 def test_range_filter_is_applied_without_an_ignored_warning(tree, monkeypatch):
-    names, stderr, warnings = _run(tree, monkeypatch, 'lines=1..5')
+    names, stderr, warnings = _where(tree, monkeypatch, 'lines=1..5')
     assert names == ['small.py']
     assert 'Unknown query param' not in stderr
     assert not [w for w in warnings if w['type'] == 'unknown_query_param']
 
 
 def test_range_matches_the_bound_pair(tree, monkeypatch):
-    assert _run(tree, monkeypatch, 'lines=10..30')[0] == _run(tree, monkeypatch, 'lines>=10&lines<=30')[0] == ['big.py']
+    assert _where(tree, monkeypatch, 'lines=10..30')[0] == _where(tree, monkeypatch, 'lines>=10', 'lines<=30')[0] == ['big.py']
 
 
 def test_equality_filter_applied_beside_an_operator_does_not_warn(tree, monkeypatch):
-    # `lines=1` alone is not a filter (no operator in the query), but next to one it is parsed and applied.
-    names, stderr, warnings = _run(tree, monkeypatch, 'lines=1&functions>=0')
+    names, stderr, warnings = _where(tree, monkeypatch, 'lines=1', 'functions>=0')
     assert names == ['small.py']
     assert 'Unknown query param' not in stderr
     assert not [w for w in warnings if w['type'] == 'unknown_query_param']
 
 
+@pytest.mark.until_cut
+def test_a_range_in_the_query_string_is_applied_without_an_ignored_warning(tree, monkeypatch):
+    # The reported bug: the range keeps its operator in the value, and the query string named it "ignored".
+    names, stderr, warnings = _run(tree, monkeypatch, 'metrics://.?lines=1..5')
+    assert names == ['small.py']
+    assert 'Unknown query param' not in stderr
+    assert not [w for w in warnings if w['type'] == 'unknown_query_param']
+
+
+@pytest.mark.until_cut
 def test_a_bare_declared_field_alone_is_the_where_filter(tree, monkeypatch):
     # BACK-2654 rule 8: lines=1 alone is the where filter lines=1 (it was warned "unknown" and ignored).
-    names, stderr, warnings = _run(tree, monkeypatch, 'lines=1')
-    assert names == ['small.py'] == _run(tree, monkeypatch, 'where=lines=1')[0]
+    names, stderr, warnings = _run(tree, monkeypatch, 'metrics://.?lines=1')
+    assert names == ['small.py'] == _run(tree, monkeypatch, 'metrics://.?where=lines=1')[0]
     assert not [w for w in warnings if w['type'] == 'unknown_query_param']
     assert 'Unknown query param' not in stderr
     # bogus is no declared field: exit 2 naming the supported fields (BACK-2654 rule 3, note #15; it was warned).

@@ -149,11 +149,17 @@ def read_fails(monkeypatch):
     return shot
 
 
-def _depends(root):
-    """(modules, edges, warning) of one depends:// run in this process."""
-    result = _run_reveal_direct(f'depends://{root}', '--format', 'json')
-    data = json.loads(result.stdout)
-    return data['total_modules'], data['metadata']['total_import_edges'], data.get('warning', '')
+def _answer_counts(data):
+    """(modules with an importer, edges, lost-file warning) of one ``imports --importers`` answer."""
+    warning = ' '.join(w['message'] for w in data['meta']['warnings']
+                       if w['type'] in ('analysis_failed', 'parse_recovered'))
+    return data['total'], sum(entry['fan_in'] for entry in data['entries']), warning
+
+
+def _importers(root):
+    """One ``imports --importers`` run in this process."""
+    result = _run_reveal_direct('imports', str(root), '--importers', '--format', 'json')
+    return _answer_counts(json.loads(result.stdout))
 
 
 def _next_run(cache):
@@ -176,19 +182,19 @@ def _age(root):
         os.utime(path, ns=(aged, aged))
 
 
-# ------------------------------------------------------------- depends://, per-file layers
+# ------------------------------------------------------------- imports --importers, per-file layers
 
 @pytest.mark.parametrize('failure', ['lookup_fails', 'grammar_fails'])
 def test_a_transient_failure_is_disclosed_then_read_again(proj, cache, extractions, failure, request):
     shot = request.getfixturevalue(failure)
     shot.armed.add(proj / 'b.py')
-    *first, warning = _depends(proj)
+    *first, warning = _importers(proj)
     assert shot.fired == ['b.py'], 'fixture: the failure should hit b.py once'
-    assert tuple(first) == ONE_FILE_LOST and '1 file(s) parsed with errors' in warning, (
+    assert tuple(first) == ONE_FILE_LOST and '1 file(s) could not be analyzed completely' in warning, (
         'the request that hit the failure must disclose the lost file, not read as a clean answer')
     _next_run(cache)
-    *second, warning = _depends(proj)
-    assert tuple(second) == HEALTHY and 'parsed with errors' not in warning, (
+    *second, warning = _importers(proj)
+    assert tuple(second) == HEALTHY and not warning, (
         f'{failure}: the failure was stored as b.py\'s answer and served again ({cache})')
     assert extractions == {'a.py': 1, 'b.py': 2, 'c.py': 1}, 'only the failed file is read again'
 
@@ -196,7 +202,7 @@ def test_a_transient_failure_is_disclosed_then_read_again(proj, cache, extractio
 # ------------------------------------------------------------- whole-graph layers alone
 
 def _fan_in(root):
-    data = json.loads(_run_reveal_direct(f'imports://{root}?rank=fan-in', '--format', 'json').stdout)
+    data = json.loads(_run_reveal_direct('imports', str(root), '--sort=-fan-in', '--format', 'json').stdout)
     return data['metadata']['files_failed_count'], sum(entry['fan_in'] for entry in data['entries'])
 
 
@@ -250,12 +256,12 @@ def test_host_requests_from_two_threads_read_the_file_again(proj, monkeypatch, l
 
 
 @pytest.mark.disk_cache
-def test_host_depends_from_two_threads_reads_the_file_again(proj, disk_on, grammar_fails):
+def test_host_importers_from_two_threads_reads_the_file_again(proj, disk_on, grammar_fails):
     grammar_fails.armed.add(proj / 'b.py')
-    first = _in_thread(lambda: api.query(f'depends://{proj}'))
-    assert (first['total_modules'], first['metadata']['total_import_edges']) == ONE_FILE_LOST
-    second = _in_thread(lambda: api.query(f'depends://{proj}'))
-    assert (second['total_modules'], second['metadata']['total_import_edges']) == HEALTHY, (
+    first = _in_thread(lambda: api.query('imports', str(proj), importers=True))
+    assert _answer_counts(first)[:2] == ONE_FILE_LOST
+    second = _in_thread(lambda: api.query('imports', str(proj), importers=True))
+    assert _answer_counts(second)[:2] == HEALTHY, (
         'request 2 read the grammar failure back from the disk cache')
 
 
@@ -265,11 +271,11 @@ def test_syntax_error_stays_a_cached_disclosed_parse_failure(proj, cache, extrac
     """Content decides a syntax error: the same bytes fail the same way, so it is still
     served from the cache, and still disclosed on every request."""
     (proj / 'c.py').write_text('import a\nx = (\n', encoding='utf-8')
-    first = _depends(proj)
+    first = _importers(proj)
     assert first[:2] == HEALTHY and '1 file(s) parsed with errors' in first[2], (
         f'fixture: c.py should parse partially, keeping its import: {first}')
     _next_run(cache)
-    assert _depends(proj) == first
+    assert _importers(proj) == first
     assert extractions['c.py'] == 1, 'a genuine parse failure should still be cached'
 
 
@@ -277,26 +283,26 @@ def test_an_analyzer_refusing_the_content_stays_cached(proj, cache, extractions,
     """Constructing the analyzer reads the content; what it raises there (a file over the size
     limit) is the content's own failure, so only the lookup and the tree build are transient."""
     monkeypatch.setattr(reveal_base.FileAnalyzer, 'MAX_INPUT_SIZE', 8)  # each file is 9 bytes (10 with CRLF)
-    first = _depends(proj)
-    assert first[:2] == (0, 0) and '3 file(s) parsed with errors' in first[2], f'fixture: {first}'
+    first = _importers(proj)
+    assert first[:2] == (0, 0) and '3 file(s) could not be analyzed completely' in first[2], f'fixture: {first}'
     _next_run(cache)
-    assert _depends(proj) == first
+    assert _importers(proj) == first
     assert extractions == {'a.py': 1, 'b.py': 1, 'c.py': 1}, 'a content failure should still be cached'
 
 
 def test_unreadable_file_is_read_again(proj, cache, extractions, read_fails):
     """BACK-2083's case keeps working: an OSError is never stored either."""
     read_fails.armed.add(proj / 'b.py')
-    assert _depends(proj)[:2] == ONE_FILE_LOST
+    assert _importers(proj)[:2] == ONE_FILE_LOST
     _next_run(cache)
-    assert _depends(proj)[:2] == HEALTHY
+    assert _importers(proj)[:2] == HEALTHY
     assert extractions['b.py'] == 2
 
 
 @pytest.mark.disk_cache
 def test_healthy_tree_answers_the_same_cold_warm_and_after_an_edit(proj, disk_on, monkeypatch):
     def run():
-        return _run_reveal_direct(f'depends://{proj}', '--format', 'json').stdout
+        return _run_reveal_direct('imports', str(proj), '--importers', '--format', 'json').stdout
 
     def uncached():
         _clear_module_caches()

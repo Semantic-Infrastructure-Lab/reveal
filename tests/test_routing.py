@@ -1035,6 +1035,7 @@ class TestHandleFileOrDirectory(unittest.TestCase):
             assert '--max-items' in stderr.getvalue()
             assert '--max-entries' in stderr.getvalue()
 
+    @pytest.mark.until_cut
     def test_directory_recursive_check(self):
         """Verify directory with --check delegates to run_check (canonical implementation)."""
         import tempfile
@@ -1091,6 +1092,7 @@ class TestHandleFileOrDirectory(unittest.TestCase):
         finally:
             os.unlink(temp_path)
 
+    @pytest.mark.until_cut
     def test_recursive_check_json_format(self):
         """Verify --format=json is passed through when --check delegates to run_check."""
         import tempfile
@@ -1871,7 +1873,7 @@ def test_declared_ast_limit_spellings_answer_a_valid_resource(tmp_path, flags):
     import json
     from conftest import _run_reveal_direct
     (tmp_path / 'app.py').write_text('def a(): pass\ndef b(): pass\ndef c(): pass\n', encoding='utf-8')
-    result = _run_reveal_direct(f'ast://{tmp_path}', *flags, '--format', 'json')
+    result = _run_reveal_direct('ast', str(tmp_path), *flags, '--format', 'json')
     assert result.returncode == 0, result.stderr
     answer = json.loads(result.stdout)
     assert len(answer['results']) == 2

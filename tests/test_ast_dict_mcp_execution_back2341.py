@@ -11,6 +11,12 @@ SOURCE = ('def first(cfg):\n    return cfg["a"] + cfg["b"] + cfg["c"]\n'
           'def second(cfg):\n    return cfg["a"] + cfg["b"] + cfg["c"]\n')
 
 
+async def _ast(session, path, provenance, *flags):
+    """``reveal ast PATH FLAGS`` over MCP, as JSON with its provenance block when asked."""
+    extra = ['--format', 'json', '--provenance'] if provenance else []
+    return await session.call_tool('reveal_run', {'args': ['ast', path.as_posix(), *flags, *extra]})
+
+
 @pytest.mark.parametrize('provenance', [False, True])
 def test_real_parse_loss_survivors_and_repair_through_stdio(tmp_path, provenance):
     broken = tmp_path / 'broken.py'
@@ -18,8 +24,7 @@ def test_real_parse_loss_survivors_and_repair_through_stdio(tmp_path, provenance
 
     async def scenario(session):
         async def query(mode):
-            return await session.call_tool('reveal_query', {
-                'uri': f'ast://{tmp_path.as_posix()}?show={mode}', 'provenance': provenance})
+            return await _ast(session, tmp_path, provenance, '--view', mode)
 
         for mode in MODES:
             failed = await query(mode)
@@ -52,14 +57,12 @@ def test_real_parse_loss_survivors_and_repair_through_stdio(tmp_path, provenance
             assert not fresh.is_error and 'fresh' in _text(fresh)
             assert 'first' not in _text(fresh)
         healthy.write_text('VALUE = 1\n', encoding='utf-8')
-        for query_string in ('show=dict-heatmap', 'show=dict-schemas', 'name=absent'):
-            empty = await session.call_tool('reveal_query', {
-                'uri': f'ast://{tmp_path.as_posix()}?{query_string}', 'provenance': provenance})
+        for flags in (['--view', 'dict-heatmap'], ['--view', 'dict-schemas'], ['--where', 'name=absent']):
+            empty = await _ast(session, tmp_path, provenance, *flags)
             assert not empty.is_error
             assert 'incomplete' not in _text(empty).lower()
         # a variable a complete search finds nowhere is a target that matches nothing (plan rule 9, BACK-2613 Q6)
-        absent = await session.call_tool('reveal_query', {
-            'uri': f'ast://{tmp_path.as_posix()}?reveal_type=absent', 'provenance': provenance})
+        absent = await _ast(session, tmp_path, provenance, '--reveal-type', 'absent')
         assert absent.is_error and "'absent' has no occurrence" in _text(absent)
         assert 'incomplete' not in _text(absent).lower()
         healthy.unlink()
@@ -70,10 +73,8 @@ def test_real_parse_loss_survivors_and_repair_through_stdio(tmp_path, provenance
             assert 'incomplete' not in _text(advisory).lower()
 
         for mode in MODES:
-            for uri in (f'ast://{tmp_path.as_posix()}/missing?show={mode}',
-                        f'ast://{tmp_path.as_posix()}?show={mode}&name~=['):
-                invalid = await session.call_tool('reveal_query', {
-                    'uri': uri, 'provenance': provenance})
+            for path, flags in ((tmp_path / 'missing', []), (tmp_path, ['--where', 'name~=['])):
+                invalid = await _ast(session, path, provenance, '--view', mode, *flags)
                 assert invalid.is_error and _text(invalid).strip()
 
     _run(tmp_path, scenario)
@@ -106,22 +107,19 @@ mcp_server.main()
 
     async def scenario(session):
         for mode in MODES:
-            failed = await session.call_tool('reveal_query', {
-                'uri': f'ast://{tmp_path.as_posix()}?show={mode}', 'provenance': provenance})
+            failed = await _ast(session, tmp_path, provenance, '--view', mode)
             assert (tmp_path / 'reader-denied').exists()
             assert failed.is_error, _text(failed)
         healthy = tmp_path / 'healthy.py'
         healthy.write_text('VALUE = 1\n', encoding='utf-8')
         for mode in MODES:
-            partial = await session.call_tool('reveal_query', {
-                'uri': f'ast://{tmp_path.as_posix()}?show={mode}', 'provenance': provenance})
+            partial = await _ast(session, tmp_path, provenance, '--view', mode)
             assert not partial.is_error and 'incomplete' in _text(partial).lower()
             if provenance:
                 assert json.loads(_text(partial))['results'] == []
         marker.unlink()
         for mode in MODES:
-            restored = await session.call_tool('reveal_query', {
-                'uri': f'ast://{tmp_path.as_posix()}?show={mode}', 'provenance': provenance})
+            restored = await _ast(session, tmp_path, provenance, '--view', mode)
             assert not restored.is_error and 'first' in _text(restored)
             assert 'incomplete' not in _text(restored).lower()
 

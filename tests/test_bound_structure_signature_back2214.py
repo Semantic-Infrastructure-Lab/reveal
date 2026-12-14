@@ -74,13 +74,13 @@ def test_a_direct_structure_keyword_is_refused(project, scheme, resource):
 def test_diff_does_not_hand_its_keywords_to_a_side():
     # A side that takes no keyword crashed with a raw TypeError; it declines as it does without the keyword (the
     # declined document, as the CLI's exit 0, since the element form takes the CLI's join: BACK-2813).
-    assert api.query('diff://env://:env://', 'PATH')['applicable'] is False
-    assert api.query('diff://env://:env://', 'PATH', exclude='x')['applicable'] is False
+    assert api.query('diff://env://:env:///PATH')['applicable'] is False
+    assert api.query('diff://env://:env:///PATH', exclude='x')['applicable'] is False
 
 
 def test_diff_element_answers_with_an_api_keyword(project):
-    plain = api.query('diff://a.py:b.py', 'f')
-    assert api.query('diff://a.py:b.py', 'f', exclude='zz')['name'] == plain['name'] == 'f'
+    plain = api.query('diff://a.py:b.py/f')
+    assert api.query('diff://a.py:b.py/f', exclude='zz')['name'] == plain['name'] == 'f'
 
 
 @pytest.mark.parametrize('scheme', ['overview', 'architecture'])
@@ -101,13 +101,19 @@ def test_ast_takes_no_precollected_structures(project):
 
 
 @pytest.mark.parametrize('uri', [
-    'ast://a.py', 'deps://.', 'diff://a.py:b.py', 'git://.', 'help://', 'json://d.json', 'markdown://docs',
+    'ast://a.py', 'diff://a.py:b.py', 'git://.', 'help://', 'json://d.json', 'markdown://docs',
     'overview://.', 'patches://tests', 'reveal://', 'env://',
 ])
 def test_an_unknown_api_keyword_stays_refused(project, uri):
     # Already true before the signature cleanup: the binding refuses before any structure call.
     with pytest.raises(UnsupportedOverrideError):
         api.query(uri, bogus_kw=1)
+
+
+@pytest.mark.until_cut
+def test_an_unknown_api_keyword_stays_refused_by_deps(project):
+    with pytest.raises(UnsupportedOverrideError):
+        api.query('deps://.', bogus_kw=1)
 
 
 def _counted_files():

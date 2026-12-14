@@ -115,7 +115,7 @@ def test_a_second_path_without_a_flag_is_still_an_element_lookup(files):
 
 @pytest.mark.parametrize('argv', [
     ['a.md', 'S', '--head', '1'],
-    ['a.py', 'f', '--boundary'],
+    ['a.py', 'f', '--view', 'boundary'],
     ['a.py', 'f', '--format', 'json'],
 ])
 def test_flags_that_read_the_element_still_work_with_one(files, argv):

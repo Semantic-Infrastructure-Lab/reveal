@@ -41,10 +41,10 @@ def test_a_file_of_an_imported_package_is_not_an_entry_point(go_tree):
 
 
 def test_the_cli_agrees_with_the_importers_of_the_same_file(go_tree):
-    importers = run('imports://' + str(go_tree) + '?importers=pkg/b/b.go', '--format', 'json')
+    importers = run('imports', str(go_tree), '--importers', 'pkg/b/b.go', '--format', 'json')
     assert importers.returncode == 0, importers.stderr
     assert 'cmd/main.go' in importers.stdout
-    result = run('imports://' + str(go_tree) + '?entrypoints', '--format', 'json')
+    result = run('imports', str(go_tree), '--entrypoints', '--format', 'json')
     assert result.returncode == 0, result.stderr
     files = [e['file'] for e in json.loads(result.stdout)['entries']]
     assert 'pkg/b/b.go' not in files and 'cmd/main.go' in files

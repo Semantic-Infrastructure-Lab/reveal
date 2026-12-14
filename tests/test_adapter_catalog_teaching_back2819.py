@@ -16,7 +16,7 @@ from teaching_patterns import retiring_lines
 
 SURFACES = {
     'help://adapters': (('help://adapters',), '## {scheme}://'),
-    '--adapters': (('--adapters',), '  {scheme}://'),
+    '--adapters': (('--adapters',), '  {scheme}://'),  # its own renderer; retiring, so only marked tests run it
 }
 
 
@@ -38,20 +38,38 @@ def _taught(surface, scheme):
     return taught
 
 
-@pytest.mark.parametrize('surface', sorted(SURFACES))
-@pytest.mark.parametrize('scheme', ['imports', 'metrics'])
-def test_the_catalogs_teach_the_subcommand(surface, scheme):
+def _assert_teaches_the_subcommand(surface, scheme):
     taught = _taught(surface, scheme)
     assert not [line for line in taught if retiring_lines(line)], taught
     assert any(f'reveal {scheme} ' in line for line in taught), taught
 
 
-@pytest.mark.parametrize('surface', sorted(SURFACES))
-@pytest.mark.parametrize('scheme', ['ast', 'calls'])
-def test_sibling_nouns_already_teach_the_subcommand(surface, scheme):
-    """Negative control: nouns whose help data was migrated before keep their lines."""
+def _assert_teaches_no_retiring_line(surface, scheme):
     taught = _taught(surface, scheme)
     assert not [line for line in taught if retiring_lines(line)], taught
+
+
+@pytest.mark.parametrize('scheme', ['imports', 'metrics'])
+def test_the_catalogs_teach_the_subcommand(scheme):
+    _assert_teaches_the_subcommand('help://adapters', scheme)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('scheme', ['imports', 'metrics'])
+def test_the_adapters_flag_teaches_the_subcommand(scheme):
+    _assert_teaches_the_subcommand('--adapters', scheme)
+
+
+@pytest.mark.parametrize('scheme', ['ast', 'calls'])
+def test_sibling_nouns_already_teach_the_subcommand(scheme):
+    """Negative control: nouns whose help data was migrated before keep their lines."""
+    _assert_teaches_no_retiring_line('help://adapters', scheme)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('scheme', ['ast', 'calls'])
+def test_sibling_nouns_under_the_adapters_flag(scheme):
+    _assert_teaches_no_retiring_line('--adapters', scheme)
 
 
 def test_the_help_adapters_json_example_is_the_subcommand():

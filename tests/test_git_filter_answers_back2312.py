@@ -28,7 +28,8 @@ def history_repo(tmp_path):
 def test_repeated_message_filters_and_in_both_orders(history_repo, conditions, entry):
     query = f'type=history&{conditions}'
     if entry == 'cli':
-        result = run(f'git://{history_repo}?{query}', '--format', 'json')
+        flags = [word for condition in conditions.split('&') for word in ('--where', condition)]
+        result = run('git', str(history_repo), '--view', 'history', *flags, '--format', 'json')
         assert result.returncode == 0, result.stderr
         answer = json.loads(result.stdout)
     elif entry == 'query':
@@ -71,6 +72,7 @@ def test_repeated_since_aliases_and_date_conditions(history_repo):
 
 def test_repeated_unknown_filter_is_reported_once(history_repo):
     # BACK-2654 rule 3 (note #15): an undeclared field exits 2, named once (it was one warning on an answer).
-    result = run(f'git://{history_repo}?type=history&authr~=a&authr~=b', '--format', 'json')
+    result = run('git', str(history_repo), '--view', 'history', '--where', 'authr~=a', '--where', 'authr~=b',
+                 '--format', 'json')
     assert result.returncode == 2 and result.stderr.count("'authr'") == 1
     assert 'has no effect' not in result.stderr

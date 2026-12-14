@@ -33,21 +33,31 @@ def test_defaults_are_not_submitted_controls(tmp_path):
     assert request['params'] == {} and request['kwargs'] == {}
 
 
-# --verbose is the legacy word of all (BACK-2654 note #17): it binds as all.
-@pytest.mark.parametrize('flag', ['--all', '--verbose'])
-def test_expansion_is_a_declared_control(tmp_path, flag):
-    request = bound_request(tmp_path, flag)
+def test_expansion_is_a_declared_control(tmp_path):
+    request = bound_request(tmp_path, '--all')
     assert request['params'] == {'all': True}
     assert request['kwargs'] == {}
 
 
-def test_top_zero_and_scope_only_are_bound(tmp_path):
+@pytest.mark.until_cut
+def test_verbose_binds_as_all(tmp_path):
+    # --verbose is the legacy word of all (BACK-2654 note #17).
+    request = bound_request(tmp_path, '--verbose')
+    assert request['params'] == {'all': True}
+    assert request['kwargs'] == {}
+
+
+@pytest.mark.until_cut
+def test_the_legacy_words_of_limit_and_imports_bind(tmp_path):
     params = bound_request(tmp_path, '--top', '0', '--no-imports')['params']
     assert params == {'top': 0, 'imports': False}  # the legacy words bind: top stays its own, no_imports is imports off
+
+
+def test_limit_zero_and_scope_only_are_bound(tmp_path):
     assert bound_request(tmp_path, '--limit', '0', '--imports', 'off')['params'] == {'limit': 0, 'imports': False}
 
 
 def test_no_gitignore_and_exclude_keep_existing_walk_scope(tmp_path):
-    request = bound_request(tmp_path, '--no-gitignore', '--exclude', 'dist/*', '--exclude', '*.min.js')
+    request = bound_request(tmp_path, '--respect-gitignore', 'off', '--exclude', 'dist/*', '--exclude', '*.min.js')
     assert request['respect'] is False
     assert request['excludes'] == ['dist/*', '*.min.js']

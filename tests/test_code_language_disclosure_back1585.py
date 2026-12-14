@@ -53,8 +53,8 @@ def test_language_detection_does_not_swallow_discovery_failure(tmp_path, monkeyp
 def test_actual_cli_docs_only_scan_agrees_with_no_code_disclosure(tmp_path, adapter):
     (tmp_path / 'notes.md').write_text('# Notes\n', encoding='utf-8')
     (tmp_path / 'config.json').write_text('{}\n', encoding='utf-8')
-    query = '?show=dict-schemas' if adapter == 'ast' else ''
-    result = run(f'{adapter}://{tmp_path}{query}', '--format', 'json')
+    view = ['--view', 'dict-schemas'] if adapter == 'ast' else []
+    result = run(adapter, str(tmp_path), *view, '--format', 'json')
     assert result.returncode == 0, result.stderr
     answer = json.loads(result.stdout)
     assert answer['unsupported_language'] == ''

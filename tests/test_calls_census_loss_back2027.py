@@ -125,14 +125,12 @@ def test_query_and_census_directory_events_share_formatter_without_dropping_eith
 def test_actual_public_output_discloses_census_loss_once(tmp_path, monkeypatch, view):
     root = tmp_path / 'affected'; project(root)
     fault(monkeypatch, {root})
-    uri = 'calls://' + str(root) + '?target=leaf'
-    if view == 'dot':
-        uri += '&format=dot'
+    argv = ['calls', str(root), '--callers', 'leaf']
     artifact = tmp_path / 'calls.json'
-    flags = ['--format', 'json'] if view == 'json' else []
+    flags = ['--format', view] if view in {'json', 'dot'} else []
     if view == 'artifact':
-        flags += ['--also-json', str(artifact)]
-    response = run(uri, *flags)
+        flags += ['--output', f'json={artifact}']
+    response = run(*argv, *flags)
     assert response.returncode == 3  # D6 since calls is declared (BACK-2066): known loss is incomplete analysis, 3
     if view in {'json', 'artifact'}:
         data = json.loads(response.stdout if view == 'json' else artifact.read_text(encoding='utf-8'))
@@ -148,29 +146,28 @@ def test_actual_public_output_discloses_census_loss_once(tmp_path, monkeypatch, 
 @pytest.mark.parametrize('provenance', [False, True])
 def test_normal_decorated_requests_repair_census_score_and_keep_sibling_exact(tmp_path, monkeypatch, provenance):
     pytest.importorskip('mcp')
-    from reveal.mcp_server import _ToolFailure, reveal_query
+    from reveal.mcp_server import _ToolFailure, reveal_run
     root = tmp_path / 'affected'; project(root)
     sibling = tmp_path / 'sibling'; project(sibling)
-    uri = 'calls://' + str(root) + '?target=leaf'
-    sibling_uri = 'calls://' + str(sibling) + '?target=leaf'
+    extra = ['--format', 'json', '--provenance'] if provenance else []
     def query(target):
-        result = reveal_query(target, provenance=provenance)
+        result = reveal_run(['calls', str(target), '--callers', 'leaf', *extra])
         assert type(result) is str and not isinstance(result, _ToolFailure)
         return result
     def stable(text):
         # execution.git.dirty reads the process checkout, which other workers write to (BACK-2059)
         return {k: v for k, v in json.loads(text).items() if k != 'execution'} if provenance else text
-    clean = query(uri); sibling_clean = query(sibling_uri)
+    clean = query(root); sibling_clean = query(sibling)
     with monkeypatch.context() as context:
         fault(context, {root})
-        lost = query(uri)
+        lost = query(root)
         assert 'missing file population is unknown' in lost
-        assert stable(query(sibling_uri)) == stable(sibling_clean)
+        assert stable(query(sibling)) == stable(sibling_clean)
         if provenance:
             data = json.loads(lost)
             assert data['total_callers'] == 2 and 'confidence' not in data['meta']
-            assert data['execution']['command'].startswith('reveal calls://')
-    assert stable(query(uri)) == stable(clean)
+            assert data['execution']['command'].startswith('reveal calls ')
+    assert stable(query(root)) == stable(clean)
 
 
 def test_clean_empty_single_file_and_default_census_shapes_remain_compatible(tmp_path):

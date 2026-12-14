@@ -40,8 +40,8 @@ def project(tmp_path):
 
 
 @pytest.mark.cli
-@pytest.mark.parametrize('argv', [('ast://{root}',), ('metrics://{root}',), ('calls://{root}?callers=ok',),
-                                  ('imports://{root}',), ('check', '{root}')],
+@pytest.mark.parametrize('argv', [('ast', '{root}'), ('metrics', '{root}'), ('calls', '{root}', '--callers', 'ok'),
+                                  ('imports', '{root}'), ('check', '{root}')],
                          ids=['ast', 'metrics', 'calls', 'imports', 'check'])
 def test_schema_invalid_ignore_is_an_invalid_request_naming_file_and_key(project, argv):
     (project / '.reveal.yaml').write_text('root: true\nignore: 5\n', encoding='utf-8')
@@ -60,7 +60,7 @@ def test_schema_invalid_ignore_is_an_invalid_request_naming_file_and_key(project
 def test_valid_ignore_still_applies(project):
     """Control: a list of patterns is used as before (the generated file is left out)."""
     (project / '.reveal.yaml').write_text('root: true\nignore:\n  - "*.gen.py"\n', encoding='utf-8')
-    result = _cli(project.parent / 'xdg', f'ast://{project.as_posix()}', '--format', 'json', cwd=project.parent)
+    result = _cli(project.parent / 'xdg', 'ast', project.as_posix(), '--format', 'json', cwd=project.parent)
     assert result.returncode == 0 and 'skip.gen.py' not in result.stdout and 'ok.py' in result.stdout
     assert not [w for w in json.loads(result.stdout)['meta']['warnings'] if w.get('type') == 'config_warning']
 
@@ -96,7 +96,7 @@ def test_an_override_with_an_invalid_files_pattern_fails_only_the_nouns_that_rea
     config raised ``KeyError: 'files'`` on every noun; the whole override is still dropped. Metrics reads
     the rule settings and fails naming the key; ast reads none and answers as without the override."""
     (project / '.reveal.yaml').write_text('root: true\noverrides:\n  - files: 5\n    rules: {}\n', encoding='utf-8')
-    result = _cli(project.parent / 'xdg', f'{noun}://{project.as_posix()}', '--format', 'json', cwd=project.parent)
+    result = _cli(project.parent / 'xdg', noun, project.as_posix(), '--format', 'json', cwd=project.parent)
     assert 'Traceback' not in result.stderr, result.stderr
     assert result.returncode == code, result.stderr
     if code == 2:
@@ -120,7 +120,7 @@ def test_pyproject_tool_reveal_is_validated_like_a_reveal_yaml(project, pyprojec
     value is an invalid request (2) naming the key; a section that cannot be read leaves every setting in
     it unknown (3)."""
     (project / 'pyproject.toml').write_text(pyproject, encoding='utf-8')
-    result = _cli(project.parent / 'xdg', f'ast://{project.as_posix()}', '--format', 'json', cwd=project.parent)
+    result = _cli(project.parent / 'xdg', 'ast', project.as_posix(), '--format', 'json', cwd=project.parent)
     assert 'Traceback' not in result.stderr, result.stderr
     assert result.returncode == (2 if key else 3), result.stderr
     error = json.loads(result.stdout)['error']
@@ -132,6 +132,6 @@ def test_pyproject_tool_reveal_is_validated_like_a_reveal_yaml(project, pyprojec
 def test_a_valid_pyproject_tool_reveal_still_applies(project):
     """Control: a valid ``[tool.reveal]`` ignore list is used and says nothing."""
     (project / 'pyproject.toml').write_text('[tool.reveal]\nroot = true\nignore = ["*.gen.py"]\n', encoding='utf-8')
-    result = _cli(project.parent / 'xdg', f'ast://{project.as_posix()}', '--format', 'json', cwd=project.parent)
+    result = _cli(project.parent / 'xdg', 'ast', project.as_posix(), '--format', 'json', cwd=project.parent)
     assert result.returncode == 0 and 'skip.gen.py' not in result.stdout and 'ok.py' in result.stdout
     assert not [w for w in json.loads(result.stdout)['meta']['warnings'] if w.get('type') == 'config_warning']

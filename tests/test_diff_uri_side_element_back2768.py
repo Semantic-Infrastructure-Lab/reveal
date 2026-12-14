@@ -68,10 +68,17 @@ def _json(*argv):
 @pytest.mark.parametrize('form', sorted(FORMS))
 def test_cli_embedded_element_on_a_git_side_answers_the_element(repo, form):
     embedded, element = FORMS[form]
+    answer = _json(f'diff://{embedded}')
+    assert _element_facts(answer) == ('diff_element', element, 'modified', ['body']), answer.get('error')
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('form', sorted(FORMS))
+def test_cli_positional_element_answers_as_the_embedded_one(repo, form):
+    embedded, element = FORMS[form]
     positional = _json(f'diff://{embedded.rpartition("/")[0]}', element)
     answer = _json(f'diff://{embedded}')
     assert _element_facts(answer) == _element_facts(positional), (answer.get('error'), positional.get('error'))
-    assert _element_facts(answer)[:3] == ('diff_element', element, 'modified')
 
 
 @pytest.mark.parametrize('form', sorted(FORMS))
@@ -82,8 +89,8 @@ def test_api_embedded_element_on_a_git_side_answers_the_element(repo, form):
 
 
 def test_mcp_embedded_element_on_a_git_side_answers_the_element(repo):
-    from reveal.mcp_server import reveal_query, _ToolFailure
-    answer = reveal_query(f"diff://{FORMS['path-at-ref'][0]}")
+    from reveal.mcp_server import reveal_run, _ToolFailure
+    answer = reveal_run([f"diff://{FORMS['path-at-ref'][0]}"])
     assert not isinstance(answer, _ToolFailure), str(answer)[:400]
     assert 'Element Diff: ok' in str(answer), str(answer)[:400]
 

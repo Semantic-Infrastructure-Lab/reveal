@@ -33,11 +33,11 @@ def test_default_scope_on_an_in_repo_fixture_resolves_at_the_checkout(tmp_path, 
     (fixture / 'sample.py').write_text('import sys\n', encoding='utf-8')
     (checkout / 'outside.py').write_text('import os\n', encoding='utf-8')
     monkeypatch.setattr(conftest, '_CHECKOUT', checkout)
-    result = _run_reveal_direct(f"imports://{fixture}", "--format", "json")
+    result = _run_reveal_direct("imports", str(fixture), "--format", "json")
     assert result.returncode == 0
     assert (fixture / json.loads(result.stdout)['edge_rule']['root']).resolve() == checkout
 
 
 def test_scope_path_keeps_the_scan_inside_the_fixture():
     """Unmarked: the guard would fail this test at teardown if the scan climbed to the repo."""
-    assert _run_reveal_direct(f"imports://{FIXTURE}?scope=path", "--format", "json").returncode == 0
+    assert _run_reveal_direct("imports", str(FIXTURE), "--scope", "path", "--format", "json").returncode == 0

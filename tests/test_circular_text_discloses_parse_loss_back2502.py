@@ -18,7 +18,7 @@ def names_bad_once(stdout):
 
 
 def circular(root):
-    return _run_reveal_direct(f'imports://{root.as_posix()}?circular')
+    return _run_reveal_direct('imports', root.as_posix(), '--circular')
 
 
 def test_no_cycles_beside_a_broken_file_is_not_a_green_verdict(tmp_path):
@@ -52,5 +52,5 @@ def test_a_clean_acyclic_directory_keeps_its_green_line(tmp_path):
 
 def test_the_base_view_still_lists_the_failed_file(tmp_path):
     write(tmp_path, {'a.ts': 'export const a = 1;\n', 'bad.ts': 'export const = ;\nimport {\n'})
-    result = _run_reveal_direct(f'imports://{tmp_path.as_posix()}')
+    result = _run_reveal_direct('imports', tmp_path.as_posix())
     assert names_bad_once(result.stdout), result.stdout

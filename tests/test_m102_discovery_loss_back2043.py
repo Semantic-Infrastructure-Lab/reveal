@@ -141,8 +141,8 @@ def test_uncertain_importer_inventory_is_not_hidden_by_existing_output_views(tmp
     root, _, hidden = _project(tmp_path / 'project')
     observed['denied'] = {hidden}
     artifact = tmp_path / 'answer.json'
-    flags = {'text-artifact': ['--also-json', str(artifact)],
-             'grep-artifact': ['--format', 'grep', '--also-json', str(artifact)],
+    flags = {'text-artifact': ['--output', f'json={artifact}'],
+             'grep-artifact': ['--format', 'grep', '--output', f'json={artifact}'],
              'cap0': ['--format', 'json', '--max-items', '0'],
              'severity': ['--format', 'json', '--severity', 'critical'],
              'exit-zero': ['--format', 'json', '--exit-zero']}[view]

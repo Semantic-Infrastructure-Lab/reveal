@@ -258,7 +258,7 @@ def test_surface_uri_reports_the_handle_path(tmp_path):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(text)
     '''), encoding='utf-8')
-    result = _run_reveal_direct(f'surface://{tmp_path.as_posix()}', '--format', 'json')
+    result = _run_reveal_direct('surface', tmp_path.as_posix(), '--format', 'json')
     assert result.returncode == 0, result.stderr
     fs = json.loads(result.stdout)['surfaces']['fs']
     assert [(e['line'], e['name'], e['target']) for e in fs] == [(2, 'open', 'path'), (3, 'f.write', 'path')]

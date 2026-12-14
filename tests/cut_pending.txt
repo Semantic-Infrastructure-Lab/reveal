@@ -1,4 +1,3 @@
-tests/test_adapter_catalog_teaching_back2819.py
 tests/test_adapter_contracts.py
 tests/test_adapter_integration.py
 tests/test_agent_workflow.py
@@ -34,7 +33,6 @@ tests/test_architecture_centroid_back2373.py
 tests/test_architecture_diff_discovery_loss_back2017.py
 tests/test_architecture_go_package_edges_back2289.py
 tests/test_ast_dict_execution_back2341.py
-tests/test_ast_dict_mcp_execution_back2341.py
 tests/test_ast_execution_back2338.py
 tests/test_ast_filter_values_back2531.py
 tests/test_ast_hint_census_loss_back2032.py
@@ -45,7 +43,6 @@ tests/test_ast_query_disclosure_back2273.py
 tests/test_ast_resource_codec_back2382.py
 tests/test_ast_resource_navigation_back2382.py
 tests/test_ast_resource_scope_back2382.py
-tests/test_ast_row_address_back2719.py
 tests/test_ast_text_rules_order_back2613.py
 tests/test_ast_type_execution_back2342.py
 tests/test_ast_type_mcp_execution_back2342.py
@@ -58,7 +55,6 @@ tests/test_batch_entry_exit_back2660.py
 tests/test_binder_equal_repeat_back2727.py
 tests/test_binders_back1897.py
 tests/test_bom_source_back1729.py
-tests/test_bound_structure_signature_back2214.py
 tests/test_boundary_shared_writes_back1898.py
 tests/test_budget_cut_counts_back2653.py
 tests/test_budget_reach_back2667.py
@@ -75,7 +71,6 @@ tests/test_calls_api_overlay_back2608.py
 tests/test_calls_call_lines_back2714.py
 tests/test_calls_callee_lines_back2781.py
 tests/test_calls_census_consumer_back2027.py
-tests/test_calls_census_loss_back2027.py
 tests/test_calls_detail_level_back2774.py
 tests/test_calls_differential_back2081.py
 tests/test_calls_dot_view_back2108.py
@@ -103,11 +98,8 @@ tests/test_check_collection_loss_back2040.py
 tests/test_check_config_retirement_back2885.py
 tests/test_check_discovery_retirements_back2874.py
 tests/test_check_fail_on_back2051.py
-tests/test_check_file_stdin_sinks_back2446.py
 tests/test_check_sinks_back2145.py
 tests/test_check_usage_exit_back2051.py
-tests/test_checkout_scan_guard_back2159.py
-tests/test_circular_text_discloses_parse_loss_back2502.py
 tests/test_classify_discovery_loss_back2009.py
 tests/test_classify_loss_consumers_back2009.py
 tests/test_claude_applicability_back2656.py
@@ -139,7 +131,6 @@ tests/test_claude_source_evidence_back2617.py
 tests/test_claude_unicode_search_back2411.py
 tests/test_claude_workflow_selection_back2617.py
 tests/test_claude_workspace_lists_back2617.py
-tests/test_claude_workspace_lookup_back2617.py
 tests/test_cli_commands_integration.py
 tests/test_cli_health.py
 tests/test_cli_messages_back1488.py
@@ -147,9 +138,7 @@ tests/test_cli_review.py
 tests/test_cli_routing_coverage.py
 tests/test_cli_workflow_smoke.py
 tests/test_closed_pipe_modes_back1774.py
-tests/test_code_language_disclosure_back1585.py
 tests/test_codex_applicability_back2656.py
-tests/test_codex_catalog_outcomes_back2618.py
 tests/test_codex_config_outcomes_back2618.py
 tests/test_codex_declared_api_back2618.py
 tests/test_codex_declared_reads_back2597.py
@@ -171,7 +160,6 @@ tests/test_component_cohesion_back1428.py
 tests/test_composite_matrix.py
 tests/test_config_fallback_readers_back2659.py
 tests/test_config_resolve_cache_back1568.py
-tests/test_config_schema_fallback_back2663.py
 tests/test_config_warnings_back2659.py
 tests/test_conformance_conventions.py
 tests/test_conformance_matrix.py
@@ -229,7 +217,6 @@ tests/test_diff_element_exclude_back2813.py
 tests/test_diff_embedded_element.py
 tests/test_diff_meta_warnings_back2768.py
 tests/test_diff_nested_scheme_element_back2817.py
-tests/test_diff_uri_side_element_back2768.py
 tests/test_diff_vocabulary_back2214.py
 tests/test_discovery_flag_retirements_back1055.py
 tests/test_display_limit_seam_back1839.py
@@ -239,7 +226,6 @@ tests/test_effects_activation_back2461.py
 tests/test_effects_mcp_back2461.py
 tests/test_element_envelope_back1591.py
 tests/test_element_less_flags_back1715.py
-tests/test_element_less_flags_back1773.py
 tests/test_element_names_back2363.py
 tests/test_element_retirement_back2764.py
 tests/test_element_view_meta_flag_back2796.py
@@ -247,7 +233,6 @@ tests/test_element_view_spelling_back2627.py
 tests/test_element_views_back2627.py
 tests/test_empty_match_term_back2736.py
 tests/test_entry_point_filter_back1891.py
-tests/test_entrypoints_go_package_importers_back2498.py
 tests/test_equal_terms_back2715.py
 tests/test_error_label_spelling_back2749.py
 tests/test_example_recipes_run.py
@@ -270,11 +255,9 @@ tests/test_function_level_imports_back2064.py
 tests/test_git_abs_subdir_back1690.py
 tests/test_git_adapter.py
 tests/test_git_applicability_back2656.py
-tests/test_git_commit_time_zone_back2643.py
 tests/test_git_date_bound_back2277.py
 tests/test_git_declared_api_back2616.py
 tests/test_git_declared_consumers_back2616.py
-tests/test_git_filter_answers_back2312.py
 tests/test_git_filter_fields_and_periods_back2309.py
 tests/test_git_fractional_dates_back2317.py
 tests/test_git_full_message_back2313.py
@@ -391,7 +374,6 @@ tests/test_limit_zero_uncapped_back2654.py
 tests/test_link_graph_orphans_back2519.py
 tests/test_local_shadows_import_back2580.py
 tests/test_lone_cr_blob_back1736.py
-tests/test_m102_discovery_loss_back2043.py
 tests/test_main_cli.py
 tests/test_main_global_flags.py
 tests/test_markdown_adapter.py
@@ -430,7 +412,6 @@ tests/test_metrics_hotspots_population_back2146.py
 tests/test_metrics_middle_path_back2621.py
 tests/test_metrics_patches_applicability_back2656.py
 tests/test_metrics_population_back2592.py
-tests/test_metrics_range_warning_back2278.py
 tests/test_metrics_shared_seams_back2621.py
 tests/test_metrics_single_file_filters_back2308.py
 tests/test_metrics_subcommand_back2146.py
@@ -441,7 +422,6 @@ tests/test_missing_resource_exit_back2533.py
 tests/test_module_closures_back2232.py
 tests/test_native_limit_and_head_back1496_1497.py
 tests/test_nav_contextual_retirement_back2364.py
-tests/test_nav_deep_nesting_back2529.py
 tests/test_nav_depth_back2388.py
 tests/test_nav_failure_mcp_back2464.py
 tests/test_nav_flow_activation_back2364.py
@@ -472,7 +452,6 @@ tests/test_overview_comparison_exclude_back2693.py
 tests/test_overview_comparison_mcp_back2376.py
 tests/test_overview_cut_notes_back2537.py
 tests/test_overview_exclude_architecture_back1495.py
-tests/test_overview_query_flags.py
 tests/test_overview_single_file_back2384.py
 tests/test_overview_vocabulary_back2622.py
 tests/test_pack_against_back2871.py
@@ -495,7 +474,6 @@ tests/test_patches_no_tests_back2696.py
 tests/test_patches_policy_consumers_back2418.py
 tests/test_patches_pressure_back2160.py
 tests/test_patches_test_paths_back2774.py
-tests/test_patches_unscanned_languages_back2224.py
 tests/test_patches_vocabulary_back2625.py
 tests/test_path_envelope_back2601.py
 tests/test_pathless_flags_back1751.py
@@ -540,7 +518,6 @@ tests/test_reveal_unknown_section_back2761.py
 tests/test_reverse_definition_identity_back2607.py
 tests/test_review_hints_back2488.py
 tests/test_review_hotspot_failures_back1738.py
-tests/test_routing.py
 tests/test_ruby_import_oracle_back2471.py
 tests/test_ruby_import_scope_back2470.py
 tests/test_ruby_inventory_consumer_back2024.py
@@ -557,7 +534,6 @@ tests/test_scope_hidden_back2065.py
 tests/test_self_consistency_back2654.py
 tests/test_smoke_tier.py
 tests/test_special_mode_gaps_back1764.py
-tests/test_sprint3_health.py
 tests/test_sprint3_rendering.py
 tests/test_sprint4_calls.py
 tests/test_sprint4_health.py
@@ -567,7 +543,6 @@ tests/test_sprint4_scan.py
 tests/test_sqlite_adapter.py
 tests/test_sqlite_env_vocabulary_back2626.py
 tests/test_stats_element_refusal_back2694.py
-tests/test_stats_rule_consumer_independent_back2042.py
 tests/test_stats_rule_disclosures_back2042.py
 tests/test_stats_traversal_back2006.py
 tests/test_stdin_batch_host_request_back2474.py
@@ -581,8 +556,6 @@ tests/test_surface_api_overlay_back2345.py
 tests/test_surface_bound_call_back2344.py
 tests/test_surface_confidence_api_back2358.py
 tests/test_surface_confidence_mcp_back2358.py
-tests/test_surface_file_cache_back2151.py
-tests/test_surface_handle_write_target_back2268.py
 tests/test_surface_overlay_mcp_back2345.py
 tests/test_surface_python_fs_back1697.py
 tests/test_surface_test_layout_back2403.py
@@ -608,8 +581,6 @@ tests/test_trace_api_overlay_back2349.py
 tests/test_trace_bound_call_back2348.py
 tests/test_trace_evidence_back1986.py
 tests/test_trace_overlay_mcp_back2349.py
-tests/test_transient_extraction_cache_back2136.py
-tests/test_transitive_effect_sources_back2458.py
 tests/test_transitive_walk_back2098.py
 tests/test_transport_one_answer_back2650.py
 tests/test_traversal_evidence_back1988.py

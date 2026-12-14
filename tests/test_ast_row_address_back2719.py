@@ -87,7 +87,7 @@ def test_every_member_row_names_the_address_that_reads_it(tmp_path, monkeypatch,
         assert not read.get('candidates'), (row['qualified_name'], read['candidates'])
 
 
-def test_the_text_grep_and_call_graph_rows_print_it(tmp_path, monkeypatch):
+def test_the_text_and_grep_rows_print_it(tmp_path, monkeypatch):
     name, source, _ = SAMPLES['python']
     _write(tmp_path, monkeypatch, name, source)
     text = _run_reveal_direct('ast', name)
@@ -97,6 +97,12 @@ def test_the_text_grep_and_call_graph_rows_print_it(tmp_path, monkeypatch):
     assert ':   1  Outer [7 lines]' in text.stdout  # a top-level class keeps its name
     grep = _run_reveal_direct('ast', name, '--format', 'grep')
     assert 'n.py:6:Outer.Inner.deep' in grep.stdout.splitlines()
+
+
+@pytest.mark.until_cut
+def test_the_call_graph_rows_print_it(tmp_path, monkeypatch):
+    name, source, _ = SAMPLES['python']
+    _write(tmp_path, monkeypatch, name, source)
     graph = _run_reveal_direct('ast', name, '--view', 'calls')
     assert 'Outer.Inner.deep' in graph.stdout.splitlines()
 

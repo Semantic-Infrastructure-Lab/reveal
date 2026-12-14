@@ -48,15 +48,15 @@ def _reveal(repo, zone, *argv):
     ('UTC', '2026-01-03 12:00:00 +0000'),
 ])
 def test_history_text_and_json_carry_the_offset(repo, zone, shown):
-    text = _reveal(repo, zone, 'git://.?type=history&limit=1')
+    text = _reveal(repo, zone, 'git', '.', '--view', 'history', '--limit', '1')
     assert text.returncode == 0, text.stderr
     assert f'Date:   {shown}\n' in text.stdout
-    answer = _reveal(repo, zone, 'git://.?type=history', '--format', 'json')
+    answer = _reveal(repo, zone, 'git', '.', '--view', 'history', '--format', 'json')
     assert [commit['date'] for commit in json.loads(answer.stdout)['history']] == [shown]
 
 
 def test_blame_dates_carry_the_offset(repo):
-    answer = _reveal(repo, 'America/Los_Angeles', 'git://a.py?type=blame', '--format', 'json')
+    answer = _reveal(repo, 'America/Los_Angeles', 'git', 'a.py', '--view', 'blame', '--format', 'json')
     assert answer.returncode == 0, answer.stderr
     assert '2026-01-03 04:00:00 -0800' in answer.stdout
 
@@ -68,6 +68,6 @@ def test_blame_dates_carry_the_offset(repo):
     ('date=2026-01-03', 1),
 ])
 def test_date_filters_still_read_the_clock(repo, query, count):
-    answer = _reveal(repo, 'America/Los_Angeles', f'git://.?type=history&{query}', '--format', 'json')
+    answer = _reveal(repo, 'America/Los_Angeles', 'git', '.', '--view', 'history', '--where', query, '--format', 'json')
     assert answer.returncode == 0, answer.stderr
     assert len(json.loads(answer.stdout)['history']) == count

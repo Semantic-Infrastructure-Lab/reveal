@@ -40,7 +40,7 @@ def go_tree(tmp_path):
 
 
 def test_patches_declines_a_go_tree_instead_of_reporting_zero(go_tree):
-    proc, doc = _json(f'patches://{go_tree}')
+    proc, doc = _json('patches', str(go_tree))
     assert proc.returncode == 0  # not_applicable never fails the run (EXIT_CODE_CONTRACT)
     assert doc.get('applicable') is False, doc.get('total_uses')
     assert 'total_uses' not in doc  # no zero that reads as an answer
@@ -48,19 +48,27 @@ def test_patches_declines_a_go_tree_instead_of_reporting_zero(go_tree):
 
 
 def test_patches_text_says_plainly_the_language_is_not_scanned(go_tree):
-    proc = run(f'patches://{go_tree}')
+    proc = run('patches', str(go_tree))
     assert proc.returncode == 0
     out = proc.stdout + proc.stderr
     assert 'Go' in out and 'not scanned' in out
     assert 'Patch uses: 0' not in out
 
 
-def test_the_pressure_view_and_testability_name_the_same_language(go_tree):
-    for uri in (f'patches://{go_tree}?view=pressure', f'testability://{go_tree}'):
-        proc, doc = _json(uri)
-        assert proc.returncode == 0
-        assert doc.get('applicable') is False
-        assert 'Go' in doc['reason'] and 'not scanned' in doc['reason'], uri
+def _assert_declines_naming_go(*argv):
+    proc, doc = _json(*argv)
+    assert proc.returncode == 0
+    assert doc.get('applicable') is False
+    assert 'Go' in doc['reason'] and 'not scanned' in doc['reason'], argv
+
+
+def test_the_pressure_view_names_the_same_language(go_tree):
+    _assert_declines_naming_go('patches', str(go_tree), '--view', 'pressure')
+
+
+@pytest.mark.until_cut
+def test_testability_names_the_same_language(go_tree):
+    _assert_declines_naming_go(f'testability://{go_tree}')
 
 
 def test_a_mixed_tree_scans_the_python_and_discloses_the_go(tmp_path):
@@ -68,14 +76,14 @@ def test_a_mixed_tree_scans_the_python_and_discloses_the_go(tmp_path):
     _w(root / 'tests' / 'test_a.py', PATCH)
     _w(root / 'tests' / 'a_test.go', GO_TEST)
     _w(root / 'tests' / 'b_test.go', GO_TEST)
-    proc, doc = _json(f'patches://{root}')
+    proc, doc = _json('patches', str(root))
     assert proc.returncode == 0
     assert doc['total_uses'] == 1
     assert doc['test_scope']['files_scanned'] == 1
     assert doc['test_scope']['unscanned'] == {'Go': 2}
     warning = [w for w in doc['meta']['warnings'] if w.get('code') == 'language_not_scanned']
     assert len(warning) == 1 and 'Go' in warning[0]['message']
-    text = run(f'patches://{root}')
+    text = run('patches', str(root))
     assert 'not scanned' in text.stdout + text.stderr
 
 
@@ -86,7 +94,7 @@ def test_a_stray_script_beside_a_scanned_suite_is_not_disclosed(tmp_path):
     for name in ('test_a.py', 'test_b.py', 'test_c.py'):
         _w(root / 'tests' / name, PATCH)
     _w(root / 'tests' / 'test_cluster.sh', 'echo ok\n')
-    proc, doc = _json(f'patches://{root}')
+    proc, doc = _json('patches', str(root))
     assert proc.returncode == 0 and doc['total_uses'] == 3
     assert doc['test_scope'] == {
         'rule': 'is_test_path', 'files_scanned': 3, 'anchor': '.',
@@ -98,7 +106,7 @@ def test_a_stray_script_beside_a_scanned_suite_is_not_disclosed(tmp_path):
 def test_a_scanned_js_suite_with_no_mocks_is_a_real_zero(tmp_path):
     root = tmp_path / 'jsproj'
     _w(root / 'tests' / 'a.test.js', "test('x', () => { expect(1).toBe(1); });\n")
-    proc, doc = _json(f'patches://{root}')
+    proc, doc = _json('patches', str(root))
     assert proc.returncode == 0
     assert doc.get('applicable') is not False
     assert doc['total_uses'] == 0 and doc['test_scope']['files_scanned'] == 1
@@ -111,7 +119,7 @@ def test_a_python_tree_with_data_files_discloses_nothing(tmp_path):
     _w(root / 'tests' / 'test_a.py', PATCH)
     _w(root / 'tests' / 'data.json', '{}\n')
     _w(root / 'tests' / 'notes.md', '# notes\n')
-    proc, doc = _json(f'patches://{root}')
+    proc, doc = _json('patches', str(root))
     assert proc.returncode == 0
     assert doc['total_uses'] == 1
     assert 'unscanned' not in doc['test_scope']

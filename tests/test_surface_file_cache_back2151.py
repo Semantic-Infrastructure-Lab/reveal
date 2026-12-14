@@ -464,7 +464,7 @@ def test_untyped_cold_warm_and_cache_off_agree(tree, monkeypatch):
 @pytest.mark.parametrize('fmt', ['text', 'json'])
 @pytest.mark.parametrize('category', ['', 'env', 'http'])
 def test_command_output_is_byte_equal_cold_warm_and_off(tree, monkeypatch, fmt, category):
-    args = ['surface', str(tree), '--format', fmt] + (['--type', category] if category else [])
+    args = ['surface', str(tree), '--format', fmt] + (['--kind', category] if category else [])
     cold = _run_reveal_direct(*args)
     warm = _run_reveal_direct(*args)
     monkeypatch.setenv('REVEAL_DISK_CACHE', '0')

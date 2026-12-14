@@ -132,20 +132,20 @@ def test_sdk_lookup_ambiguity_failed_partial_and_fresh(transcript, workspace_hom
     one.write_text('One', encoding='utf-8')
     two.write_text('Two', encoding='utf-8')
     async def scenario(session):
-        request = {'uri': f'claude://{noun}/choice', 'provenance': True}
-        ambiguous = await session.call_tool('reveal_query', request)
+        request = {'args': [f'claude://{noun}/choice', '--format', 'json', '--provenance']}
+        ambiguous = await session.call_tool('reveal_run', request)
         assert not ambiguous.is_error, _text(ambiguous)
         assert json.loads(_text(ambiguous))['matches'] == ['choice-one', 'choice-two']
         two.unlink()
         one.write_bytes(b'One \xff')
-        partial = await session.call_tool('reveal_query', request)
+        partial = await session.call_tool('reveal_run', request)
         assert not partial.is_error, _text(partial)
         assert json.loads(_text(partial))['meta']['workspace_analysis']['recovered_entries'] == 1
         one.unlink()
-        failed = await session.call_tool('reveal_query', request)
+        failed = await session.call_tool('reveal_run', request)
         assert failed.is_error
         one.write_text('Fresh body', encoding='utf-8')
-        healthy = await session.call_tool('reveal_query', request)
+        healthy = await session.call_tool('reveal_run', request)
         assert not healthy.is_error, _text(healthy)
         assert json.loads(_text(healthy))['content'] == 'Fresh body'
     _run(transcript.parent, scenario)

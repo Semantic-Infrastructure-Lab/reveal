@@ -54,6 +54,7 @@ def test_real_check_violation_is_not_reported_healthy(tmp_path):
     assert 'healthy' not in result.summary
 
 
+@pytest.mark.until_cut  # health on a code path retires (to reveal check)
 def test_directory_budget_is_numeric_in_real_json_and_text(tmp_path):
     from conftest import _run_reveal_direct
     (tmp_path / 'demo.py').write_text('value = 1\n', encoding='utf-8')

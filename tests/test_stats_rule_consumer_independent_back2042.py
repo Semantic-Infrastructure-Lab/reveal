@@ -141,8 +141,8 @@ def test_two_root_owner_loss_changes_no_measured_row_in_any_view(tmp_path, actua
 @pytest.mark.parametrize('view', ['json', 'text', 'projected', 'artifact'])
 def test_declared_composites_exit_zero_after_a_real_owner_loss(tmp_path, actual, scheme, view):
     checked, hidden = project(tmp_path)
-    query = 'files_only=true' if scheme == 'hotspots' else 'no_imports=true'
-    uri = f'{scheme}://{tmp_path}?{query}'
+    query = ['--view', 'files'] if scheme == 'hotspots' else ['--imports', 'off']
+    argv = [scheme, str(tmp_path), *query]
     artifact = tmp_path.parent / (tmp_path.name + '.json')
     flags = ['--format', 'text' if view in {'text', 'artifact'} else 'json']
     if view == 'projected':
@@ -150,13 +150,13 @@ def test_declared_composites_exit_zero_after_a_real_owner_loss(tmp_path, actual,
         if scheme == 'hotspots':
             flags += ['--max-items', '0']
     if view == 'artifact':
-        flags += ['--also-json', str(artifact)]
-    clean = run(uri, *flags)
+        flags += ['--output', f'json={artifact}']
+    clean = run(*argv, *flags)
     assert clean.returncode == 0, clean.stderr
     assert 'missing file population is unknown' not in clean.stdout
     owner._evict_root(tmp_path)
     actual.update(enabled=True, denied={hidden})
-    lost = run(uri, *flags)
+    lost = run(*argv, *flags)
     nothing_ran_for_the_owner(actual)
     measured = [row for path, row in actual['measured'] if path.suffix == '.py']
     assert len(measured) == (6 if scheme == 'hotspots' else 0)

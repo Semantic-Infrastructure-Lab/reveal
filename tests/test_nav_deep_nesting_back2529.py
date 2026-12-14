@@ -15,7 +15,7 @@ from reveal.utils.threadsafe import main_thread_gc
 pytestmark = pytest.mark.component
 
 DEEP = 500
-FLAGS = ['--boundary', '--inputs', '--outputs', '--varflow=x', '--mutations', '--flow']
+FLAGS = ['--view boundary', '--inputs', '--outputs', '--varflow=x', '--view flow']
 
 
 def _nested_python(path, depth):
@@ -45,7 +45,7 @@ def _nested_js(path, depth):
 def test_deep_nesting_is_an_analysis_failure_not_a_traceback(tmp_path, flag, lang):
     make = _nested_python if lang == 'py' else _nested_js
     source = make(tmp_path / f'deep.{lang}', DEEP)
-    result = _run_deep(str(source), 'f', flag)
+    result = _run_deep(str(source), 'f', *flag.split())
     assert result.returncode == 3, (result.returncode, result.stderr[-500:])
     assert 'Traceback' not in result.stderr and 'RecursionError' not in result.stderr
     assert flag.split('=')[0] in result.stderr and "'f'" in result.stderr
@@ -96,14 +96,14 @@ def test_foreign_finalizer_at_depth_does_not_reach_stderr(tmp_path, lang):
 @pytest.mark.parametrize('flag', FLAGS)
 def test_shallow_nesting_still_answers(tmp_path, flag):
     source = _nested_python(tmp_path / 'shallow.py', 20)
-    result = _run_reveal_direct(str(source), 'f', flag)
+    result = _run_reveal_direct(str(source), 'f', *flag.split())
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip()
 
 
 def test_json_format_emits_no_partial_document(tmp_path):
     source = _nested_python(tmp_path / 'deep.py', DEEP)
-    result = _run_deep(str(source), 'f', '--boundary', '--format', 'json')
+    result = _run_deep(str(source), 'f', '--view', 'boundary', '--format', 'json')
     assert result.returncode == 3
     assert result.stdout == ''
 
@@ -114,6 +114,6 @@ def test_mcp_nav_reports_a_public_failure(tmp_path):
 
     source = _nested_python(tmp_path / 'deep.py', DEEP)
     with main_thread_gc():
-        answer = reveal_nav(path=str(source), element='f', flag='boundary')
+        answer = reveal_nav(path=str(source), element='f', view='boundary')
     assert isinstance(answer, _ToolFailure) and answer.public, answer
     assert 'nested' in str(answer) and 'Traceback' not in str(answer)
