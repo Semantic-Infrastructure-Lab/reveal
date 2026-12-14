@@ -307,7 +307,7 @@ class TestRevealRunResourceRequests(unittest.TestCase):
 
     def test_calls_callers_query(self):
         with tempfile.TemporaryDirectory() as d:
-            (Path(d) / 'app.py').write_text("def helper():\n    pass\n\ndef main():\n    helper()\n")
+            (Path(d) / 'app.py').write_text("def helper():\n    pass\n\ndef main():\n    helper()\n", encoding='utf-8')
             result = self.reveal_run(['calls', d, '--callers', 'helper'])
         self.assertNotIn('[reveal error', result)
         self.assertIn('Callers of', result)
@@ -567,7 +567,8 @@ class TestRevealRunReplacesReviewAndTrace(unittest.TestCase):
                 "                if d:\n"
                 "                    if e:\n"
                 "                        return 1\n"
-                "    return 0\n"
+                "    return 0\n",
+                encoding='utf-8'
             )
             result = self.reveal_run(['check', d, '--select', 'C'])
             self.assertNotIn('[reveal exited with code', result)
@@ -579,7 +580,7 @@ class TestRevealRunReplacesReviewAndTrace(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as d:
             repo = pygit2.init_repository(d)
-            (Path(d) / 'app.py').write_text("def run():\n    pass\n")
+            (Path(d) / 'app.py').write_text("def run():\n    pass\n", encoding='utf-8')
             author = pygit2.Signature("Test", "test@example.com")
             index = repo.index
             index.add_all()
@@ -596,7 +597,7 @@ class TestRevealRunReplacesReviewAndTrace(unittest.TestCase):
 
     def test_callees_from_an_entry_point(self):
         with tempfile.TemporaryDirectory() as d:
-            (Path(d) / 'app.py').write_text("def helper():\n    pass\n\ndef main():\n    helper()\n")
+            (Path(d) / 'app.py').write_text("def helper():\n    pass\n\ndef main():\n    helper()\n", encoding='utf-8')
             result = self.reveal_run(['calls', d, '--callees', 'main', '--depth', '2', '--detail', 'full'])
             self.assertNotIn('[reveal error', result)
             self.assertIn('main', result)
@@ -604,7 +605,7 @@ class TestRevealRunReplacesReviewAndTrace(unittest.TestCase):
 
     def test_unresolved_entry_point_is_an_error_string(self):
         with tempfile.TemporaryDirectory() as d:
-            (Path(d) / 'app.py').write_text("def main():\n    pass\n")
+            (Path(d) / 'app.py').write_text("def main():\n    pass\n", encoding='utf-8')
             result = self.reveal_run(['calls', d, '--callees', 'does_not_exist_xyz'])
             self.assertIsInstance(result, str)
             self.assertIn('not found', result)

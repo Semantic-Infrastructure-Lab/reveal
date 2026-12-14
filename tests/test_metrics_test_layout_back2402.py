@@ -163,7 +163,7 @@ def test_default_and_unrelated_views_keep_population_and_no_policy_claim(project
     assert {row['file'] for row in provenance['files']} >= {row['file'] for row in ordinary['files']}
     # tests= narrows the ranking only: the default and provenance views, which have none, refuse it (BACK-2656).
     for view in ({}, {'view': 'provenance'}):
-        with pytest.raises(RequestValidationError, match="tests"):
+        with pytest.raises(RequestValidationError, match="control 'tests' is not read by this answer"):
             query('metrics', str(project), tests='exclude', **view)
 
 
