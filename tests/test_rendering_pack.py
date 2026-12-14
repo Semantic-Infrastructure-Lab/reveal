@@ -5,6 +5,7 @@ import json
 
 import pytest
 
+from conftest import _run_reveal_direct
 from reveal.adapters.pack import PackAdapter
 from reveal.cli.routing.subcommand import emit_subcommand_result
 from reveal.cli.routing.uri import resolve_uri
@@ -49,6 +50,25 @@ def test_partial_errors_and_warnings_survive_once(tmp_path, capsys, seam):
 
 
 @pytest.mark.parametrize('fmt', ['text', 'json'])
+def test_missing_path_is_one_failed_command_answer(tmp_path, fmt):
+    missing = tmp_path / 'missing'
+    run = _run_reveal_direct('pack', str(missing), '--format', fmt)
+    assert run.returncode == 2  # a missing path is an invalid resource (BACK-2533)
+    assert run.stderr.count('Error (reveal pack)') == 1
+    if fmt == 'text':
+        assert not run.stdout
+    else:
+        assert json.loads(run.stdout)['error'].startswith('Path not found')
+
+
+def test_content_and_architecture_flags_reach_text(tmp_path):
+    (tmp_path / 'main.py').write_text('def run():\n    return 42\n', encoding='utf-8')
+    body = _run_reveal_direct('pack', str(tmp_path), '--content', '--architecture').stdout
+    assert 'Architecture Hint' in body and 'CONTENT' in body and 'run' in body
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('fmt', ['text', 'json'])
 def test_real_missing_path_is_one_failed_answer(tmp_path, capsys, fmt):
     answer = resolve_uri(f'pack://{tmp_path / "missing"}', Namespace(format=fmt))
     assert answer.result.get('error')
@@ -83,6 +103,7 @@ def test_architecture_hints_disclose_exact_remainders(core, limit):
     assert f'file{limit}.py' not in body
 
 
+@pytest.mark.until_cut
 def test_uri_content_and_architecture_options_reach_text(tmp_path, capsys):
     (tmp_path / 'main.py').write_text('def run():\n    return 42\n', encoding='utf-8')
     answer = resolve_uri(f'pack://{tmp_path}?content=true&architecture=true', Namespace(format='text'))

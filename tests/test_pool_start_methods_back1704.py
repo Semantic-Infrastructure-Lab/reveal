@@ -161,12 +161,12 @@ def test_check_json_counts_every_file_when_a_worker_dies(work, method):
 
 
 @pytest.mark.parametrize('method', METHODS)
-def test_check_also_json_matches_format_json_when_a_worker_dies(work, method):
-    """BACK-1717: text's --also-json artifact lists the same files, errored one included,
+def test_check_json_sink_matches_format_json_when_a_worker_dies(work, method):
+    """BACK-1717: text's --output json=PATH artifact lists the same files, errored one included,
     as --format json."""
     _need(method)
     out = work / 'also.json'
-    text, _ = _run(work, method, 2, *CHECK, '--also-json', str(out), die=True, log='text-calls')
+    text, _ = _run(work, method, 2, *CHECK, '--output', f'json={out}', die=True, log='text-calls')
     as_json, _ = _run(work, method, 2, *CHECK, '--format', 'json', die=True)
     assert text.returncode == as_json.returncode == 3, (text.stderr, as_json.stderr)
     also = json.loads(out.read_text(encoding='utf-8'))
@@ -205,9 +205,9 @@ def test_check_pool_matches_the_serial_run(work, method, fmt):
 
 @pytest.mark.parametrize('method', METHODS)
 def test_stats_pool_matches_the_serial_run(work, method):
-    """metrics://'s pool: every file analysed, JSON identical to the serial run, exit 0."""
+    """metrics' pool: every file analysed, JSON identical to the serial run, exit 0."""
     _need(method)
-    argv = ('metrics://tree', '--format', 'json')
+    argv = ('metrics', 'tree', '--format', 'json')
     serial, _ = _run(work, method, 1, *argv, log='serial-calls')
     pooled, calls = _run(work, method, 2, *argv)
     _ran_in_pool(calls, method)
@@ -216,17 +216,13 @@ def test_stats_pool_matches_the_serial_run(work, method):
     assert f'"total_files": {N_FILES}' in pooled.stdout
 
 
-# metrics is a declared noun (BACK-2146): a file lost to a dead worker makes the answer incomplete, which is
-# exit 3 on the D6 outcome policy. The retired stats:// spelling stays on the legacy URI route and keeps exit 0.
-@pytest.mark.parametrize('scheme,exit_code', [('metrics', 3), ('stats', 0)])
-@pytest.mark.parametrize('method', METHODS)
-def test_stats_worker_death_reports_the_lost_file_and_continues(work, method, scheme, exit_code):
+def _check_stats_worker_death(work, method, argv, exit_code):
     """BACK-1718: a dead worker no longer fails the whole run. The file lost with it goes
     through BACK-1614's failure channel (a named warning, not in the totals) and the files
     that did finish are still reported. Which collateral files the broken pool takes with
     it varies, so the count is a bound; every file is either counted or named once."""
     _need(method)
-    proc, calls = _run(work, method, 2, f'{scheme}://tree', '--format', 'json', die=True)
+    proc, calls = _run(work, method, 2, *argv, '--format', 'json', die=True)
     _ran_in_pool(calls, method)
     assert proc.returncode == exit_code, (proc.returncode, proc.stdout, proc.stderr)
     result = json.loads(proc.stdout)
@@ -235,3 +231,17 @@ def test_stats_worker_death_reports_the_lost_file_and_continues(work, method, sc
     assert 1 <= warning['count'] <= N_FILES
     assert result['summary']['total_files'] + warning['count'] == N_FILES, (result['summary'], warning)
     assert 'terminated abruptly' not in proc.stderr
+
+
+# metrics is a declared noun (BACK-2146): a file lost to a dead worker makes the answer incomplete, which is
+# exit 3 on the D6 outcome policy.
+@pytest.mark.parametrize('method', METHODS)
+def test_stats_worker_death_reports_the_lost_file_and_continues(work, method):
+    _check_stats_worker_death(work, method, ('metrics', 'tree'), 3)
+
+
+# The retired stats:// spelling stays on the legacy URI route and keeps exit 0.
+@pytest.mark.until_cut
+@pytest.mark.parametrize('method', METHODS)
+def test_retired_stats_spelling_keeps_exit_0_on_a_worker_death(work, method):
+    _check_stats_worker_death(work, method, ('stats://tree',), 0)

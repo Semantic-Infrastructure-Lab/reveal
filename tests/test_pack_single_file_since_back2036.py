@@ -63,12 +63,7 @@ def test_adapter_keeps_exact_one_file_candidate_population_and_existing_content_
     assert 'outside_scope_marker' not in json.dumps(result)
 
 
-@pytest.mark.parametrize('spelling', ['command', 'uri'])
-@pytest.mark.parametrize('fmt', ['text', 'json'])
-def test_public_file_since_uses_shared_helper_and_returns_legacy_success(repo, spelling, fmt):
-    source = repo / 'module.py'
-    args = (['pack', str(source), '--budget', '8000', '--since', 'HEAD~1', '--content'] if spelling == 'command' else
-            ['pack://' + source.as_posix() + '?budget=8000&since=HEAD~1&content=true'])
+def _assert_file_since_answer(args, fmt):
     result = run(*args, '--format', fmt)
     assert result.returncode == 0, result.stderr
     if fmt == 'json':
@@ -81,23 +76,55 @@ def test_public_file_since_uses_shared_helper_and_returns_legacy_success(repo, s
     assert 'outside_scope_marker' not in result.stdout
 
 
-@pytest.mark.parametrize('tool', ['specialized', 'generic-text', 'generic-json'])
-def test_decorated_tools_accept_existing_file_since_and_keep_other_changed_file_out(repo, tool):
-    pytest.importorskip('mcp')
-    from reveal.mcp_server import reveal_pack, reveal_query
+def _command(source, ref_flag):
+    return ['pack', str(source), '--budget', '8000', ref_flag, 'HEAD~1', '--content']
+
+
+@pytest.mark.parametrize('fmt', ['text', 'json'])
+def test_public_file_since_uses_shared_helper_and_returns_legacy_success(repo, fmt):
+    _assert_file_since_answer(_command(repo / 'module.py', '--against'), fmt)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('spelling', ['command', 'uri'])
+@pytest.mark.parametrize('fmt', ['text', 'json'])
+def test_the_since_spellings_answer_the_same_file(repo, spelling, fmt):
     source = repo / 'module.py'
-    if tool == 'specialized':
-        result = reveal_pack(str(source), budget=8000, since='HEAD~1', content=True)
-    else:
-        result = reveal_query('pack://' + source.as_posix() + '?budget=8000&since=HEAD~1&content=true',
-                              provenance=tool == 'generic-json')
+    args = (_command(source, '--since') if spelling == 'command' else
+            ['pack://' + source.as_posix() + '?budget=8000&since=HEAD~1&content=true'])
+    _assert_file_since_answer(args, fmt)
+
+
+def _assert_tool_answer(result, *, as_json):
     assert type(result) is str and 'selected_file_marker' in result
     assert 'outside_scope_marker' not in result
-    if tool == 'generic-json':
+    if as_json:
         data = json.loads(result)
         assert data['meta']['total_candidates'] == 1 and data['files'][0]['changed'] is True
     else:
         assert 'Changed files:  1' in result
+
+
+@pytest.mark.parametrize('tool', ['specialized', 'generic-text', 'generic-json'])
+def test_decorated_tools_accept_existing_file_since_and_keep_other_changed_file_out(repo, tool):
+    pytest.importorskip('mcp')
+    from reveal.mcp_server import reveal_pack, reveal_run
+    source = repo / 'module.py'
+    if tool == 'specialized':
+        result = reveal_pack(str(source), budget=8000, since='HEAD~1', content=True)
+    else:
+        extra = ['--format', 'json', '--provenance'] if tool == 'generic-json' else []
+        result = reveal_run(['pack', source.as_posix(), '--budget', '8000', '--against', 'HEAD~1', '--content', *extra])
+    _assert_tool_answer(result, as_json=tool == 'generic-json')
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('as_json', [False, True])
+def test_the_retiring_query_tool_accepts_file_since_too(repo, as_json):
+    pytest.importorskip('mcp')
+    from reveal.mcp_server import reveal_query
+    uri = 'pack://' + (repo / 'module.py').as_posix() + '?budget=8000&since=HEAD~1&content=true'
+    _assert_tool_answer(reveal_query(uri, provenance=as_json), as_json=as_json)
 
 
 def test_directory_and_no_since_file_controls_preserve_existing_scope(repo):
