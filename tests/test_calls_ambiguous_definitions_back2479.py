@@ -1,4 +1,4 @@
-"""BACK-2479: ``calls ?callers=NAME`` matches by name, so a name defined in several places merges the
+"""BACK-2479: ``calls --callers NAME`` matches by name, so a name defined in several places merges the
 callers of every definition. It said nothing about that. The answer now names each definition, once,
 and only when there is more than one (a single definition or a library name needs no note).
 """
@@ -12,14 +12,15 @@ import pytest
 
 
 def _callers(root, name):
-    proc = subprocess.run([sys.executable, '-m', 'reveal', f'calls://{root}?callers={name}', '--format', 'json',
-                           '--no-breadcrumbs'], capture_output=True, text=True, encoding='utf-8', timeout=120)
+    proc = subprocess.run([sys.executable, '-m', 'reveal', 'calls', str(root), '--callers', name, '--format', 'json',
+                           '--breadcrumbs', 'off'], capture_output=True, text=True, encoding='utf-8', timeout=120)
     assert proc.returncode == 0, proc.stderr
     return json.loads(proc.stdout)
 
 
 def _text(root, name):
-    proc = subprocess.run([sys.executable, '-m', 'reveal', f'calls://{root}?callers={name}', '--no-breadcrumbs'],
+    proc = subprocess.run([sys.executable, '-m', 'reveal', 'calls', str(root), '--callers', name,
+                           '--breadcrumbs', 'off'],
                           capture_output=True, text=True, encoding='utf-8', timeout=120)
     assert proc.returncode == 0, proc.stderr
     return proc.stdout

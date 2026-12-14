@@ -118,7 +118,7 @@ def test_unknown_empty_collection_retains_warning_and_requested_artifact(project
     root, _ = project
     observed.update(denied={root}, unknown=True)
     artifact = tmp_path / 'answer.json'
-    flags = ['--format', output_format, '--also-json', str(artifact)] + (['--exit-zero'] if exit_zero else [])
+    flags = ['--format', output_format, '--output', f'json={artifact}'] + (['--exit-zero'] if exit_zero else [])
     response = _run(root, *flags)
     assert observed['events'] == [root] and observed['collections'][0]['files'] == []
     assert observed['checks'] == []

@@ -10,8 +10,10 @@ import json
 import pytest
 
 from conftest import _run_reveal_direct
+from reveal.cli.invocation import COMMANDS, RETIREMENTS
+from reveal.utils.query_parser import query_key
 from test_vocabulary_conformance_back2654 import (ANSWER_TARGETS, BASE, NOUNS, TARGETS, _answers, _run,  # noqa: F401
-                                                  workspace)
+                                                  _spec_for, workspace)
 
 _ALL_NOTES = ('unused_flag', 'unused_query_param', 'control_unread_by_data')
 
@@ -44,17 +46,44 @@ def _cases():
                 yield pytest.param(noun, target, parts, id=f'{noun}-{target or "root"}-{label}')
 
 
-@pytest.mark.parametrize('noun,target,parts', list(_cases()))
+def _argv(noun, target, parts):
+    """The answer in current spellings, flags read from the declarations; None where only a retiring spelling asks it
+    (a retired twin, a legacy operation such as Claude search or Calls root)."""
+    if f'scheme:{noun}' in RETIREMENTS or any(f'param:{noun}.{query_key(part)}' in RETIREMENTS for part in parts):
+        return None
+    if noun not in COMMANDS:  # a resource with no subcommand: its URI, which spells no query, is current
+        assert not parts, (noun, parts)
+        return (f'{noun}://{target}',)
+    argv = [noun, target] if target else [noun]
+    for part in parts:
+        key, _, value = part.partition('=')
+        spec = _spec_for(noun, key)
+        flag = spec.cli.flags[0]
+        argv += [flag] if spec.type == 'boolean' and value == 'true' else [f'{flag}={value}']
+    return tuple(argv)
+
+
+def _assert_all_is_quiet(*argv):
+    plain = _run(*argv, '--format', 'json')
+    if plain.rc not in (0, 1, 3):
+        pytest.skip(f'not an answer on this resource: {plain.brief()}')
+    lifted = _run(*argv, '--all', '--format', 'json')
+    assert lifted.rc == plain.rc, (lifted.brief(), plain.brief())
+    assert not _all_noted(lifted), lifted.brief()
+
+
+@pytest.mark.parametrize('noun,target,parts', [case for case in _cases() if _argv(*case.values) is not None])
 def test_all_never_refuses_or_notes_an_answer(workspace, noun, target, parts):  # noqa: F811
     """Every answer of every declared noun: --all answers (no exit 2) and says nothing about itself; where the answer
     has no cap it is the same answer as without --all."""
-    uri = f'{noun}://{target}' + (f"?{'&'.join(parts)}" if parts else '')
-    plain = _run(uri, '--format', 'json')
-    if plain.rc not in (0, 1, 3):
-        pytest.skip(f'not an answer on this resource: {plain.brief()}')
-    lifted = _run(uri, '--all', '--format', 'json')
-    assert lifted.rc == plain.rc, (lifted.brief(), plain.brief())
-    assert not _all_noted(lifted), lifted.brief()
+    _assert_all_is_quiet(*_argv(noun, target, parts))
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('noun,target,parts', list(_cases()))
+def test_all_never_refuses_or_notes_a_query_string_answer(workspace, noun, target, parts):  # noqa: F811
+    """The same on the retiring URI request, which is also the one spelling of the retiring answers."""
+    _assert_all_is_quiet(f'{noun}://{target}' + (f"?{'&'.join(parts)}" if parts else ''))
 
 
 # --- positive controls: a capped answer has its cap lifted ------------------------------------------------------
@@ -81,22 +110,37 @@ def _rows(*argv):
     return doc
 
 
-@pytest.mark.parametrize('form', [('calls://.?sort=-callers',), ('calls', '.', '--sort=-callers')])
-def test_all_lifts_the_calls_ranking_cap(many, form):
+def _assert_lifts_the_ranking_cap(*form):
     capped, lifted = _rows(*form), _rows(*form, '--all')
     assert len(capped['entries']) == 10 < len(lifted['entries'])  # the ranking's default cap is 10
 
 
-@pytest.mark.parametrize('form', [('calls://.?callers=f01',), ('calls', '.', '--callers', 'f01'),
-                                  ('calls://.?callees=main',), ('calls://.?modules',)])
-def test_all_is_quiet_on_a_calls_answer_with_no_cap(many, form):
+def _assert_same_answer_with_all(*form):
     plain, lifted = _rows(*form), _rows(*form, '--all')
     assert _without_volatile(lifted) == _without_volatile(plain)
 
 
-@pytest.mark.parametrize('form', [('imports://.?sort=-fan-in',), ('imports', '.', '--sort=-fan-in'),
-                                  ('imports://.',), ('imports', '.', '--circular')])
-def test_all_on_imports_answers_every_row_quietly(many, form):
+def test_all_lifts_the_calls_ranking_cap(many):
+    _assert_lifts_the_ranking_cap('calls', '.', '--sort=-callers')
+
+
+@pytest.mark.until_cut
+def test_all_lifts_the_calls_ranking_cap_of_the_query_string(many):
+    _assert_lifts_the_ranking_cap('calls://.?sort=-callers')
+
+
+@pytest.mark.parametrize('form', [('calls', '.', '--callers', 'f01'), ('calls', '.', '--callees', 'main')])
+def test_all_is_quiet_on_a_calls_answer_with_no_cap(many, form):
+    _assert_same_answer_with_all(*form)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('form', [('calls://.?callers=f01',), ('calls://.?callees=main',), ('calls://.?modules',)])
+def test_all_is_quiet_on_a_query_string_calls_answer_with_no_cap(many, form):
+    _assert_same_answer_with_all(*form)
+
+
+def _assert_all_on_imports(*form):
     """The fan-in ranking shows every row unless limit caps it: --all answers that, with no note (it was noted
     unused); the other views have no row cap."""
     plain, lifted = _rows(*form), _rows(*form, '--all')
@@ -105,14 +149,33 @@ def test_all_on_imports_answers_every_row_quietly(many, form):
         assert len(lifted['entries']) == lifted['total'] > 10
 
 
-@pytest.mark.parametrize('form', [('json', 'data.json'), ('json://data.json',), ('json://rows.json',),
-                                  ('json://rows.json?view=keys',)])
-def test_all_is_quiet_on_json(tmp_path, monkeypatch, form):
+@pytest.mark.parametrize('form', [('imports', '.', '--sort=-fan-in'), ('imports', '.'), ('imports', '.', '--circular')])
+def test_all_on_imports_answers_every_row_quietly(many, form):
+    _assert_all_on_imports(*form)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('form', [('imports://.?sort=-fan-in',), ('imports://.',)])
+def test_all_on_a_query_string_imports_answers_every_row_quietly(many, form):
+    _assert_all_on_imports(*form)
+
+
+@pytest.fixture
+def json_files(tmp_path, monkeypatch):
     (tmp_path / 'data.json').write_text('{"a": 1}', encoding='utf-8')
     (tmp_path / 'rows.json').write_text('[{"n": 1}, {"n": 2}]', encoding='utf-8')
     monkeypatch.chdir(tmp_path)
-    plain, lifted = _rows(*form), _rows(*form, '--all')
-    assert _without_volatile(lifted) == _without_volatile(plain)
+
+
+@pytest.mark.parametrize('form', [('json', 'data.json'), ('json://data.json',), ('json://rows.json',),
+                                  ('json', 'rows.json', '--view', 'keys')])
+def test_all_is_quiet_on_json(json_files, form):
+    _assert_same_answer_with_all(*form)
+
+
+@pytest.mark.until_cut
+def test_all_is_quiet_on_a_query_string_json_answer(json_files):
+    _assert_same_answer_with_all('json://rows.json?view=keys')
 
 
 def test_all_beside_a_different_cap_still_conflicts(many):

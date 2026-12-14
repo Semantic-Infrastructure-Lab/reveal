@@ -23,11 +23,25 @@ def project(tmp_path):
     return root
 
 
-@pytest.mark.parametrize('policy', ['flag', 'config'])
-def test_encoded_resource_uses_actual_exclusion_scope(project, policy):
-    flags = ['--exclude', 'omit.py'] if policy == 'flag' else []
+def _exclusion_flags(project, policy):
     if policy == 'config':
         (project / '.reveal.yaml').write_text('ignore:\n  - omit.py\n', encoding='utf-8')
+        return []
+    return ['--exclude', 'omit.py']
+
+
+@pytest.mark.parametrize('policy', ['flag', 'config'])
+def test_resource_with_a_space_uses_actual_exclusion_scope(project, policy):
+    response = run('ast', project.as_posix(), '--kind', 'function', *_exclusion_flags(project, policy),
+                   '--format', 'json')
+    assert response.returncode == 0, (response.stdout, response.stderr)
+    assert {row['name'] for row in json.loads(response.stdout)['results']} == {'keep'}
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('policy', ['flag', 'config'])
+def test_encoded_resource_uses_actual_exclusion_scope(project, policy):
+    flags = _exclusion_flags(project, policy)
     answers = []
     for path in (project.as_posix(), quote(project.as_posix(), safe='/:' )):
         response = run('ast://' + path + '?type=function', *flags, '--format', 'json')
@@ -67,6 +81,7 @@ def test_undeclared_raw_and_bound_typed_resources_remain_literal(project):
     assert typed.path == literal and typed.params == {'top': 0}
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('encoding', ['%FF', '%00'])
 def test_resolve_uri_returns_qualified_invalid_answer_before_analysis(tmp_path, encoding):
     answer = resolve_uri('ast://' + tmp_path.as_posix() + '/' + encoding,

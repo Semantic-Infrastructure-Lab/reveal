@@ -15,7 +15,7 @@ def test_overview_ast_hint_quotes_the_path_and_preserves_scope(tmp_path, name):
     root.mkdir()
     for function in ('keep', 'omit'):
         (root / (function + '.py')).write_text(f'def {function}():\n    return 1\n', encoding='utf-8')
-    overview = run('overview', str(root), '--top', '0', '--exclude', 'omit.py', '--format', 'json')
+    overview = run('overview', str(root), '--limit', '0', '--exclude', 'omit.py', '--format', 'json')
     assert overview.returncode == 0, (overview.stdout, overview.stderr)
     answer = json.loads(overview.stdout)
     steps = [shlex.split(step['command']) for step in answer['drill_down']

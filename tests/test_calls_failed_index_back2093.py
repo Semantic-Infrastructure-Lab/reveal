@@ -1,6 +1,6 @@
 """BACK-2093 R7: a long-lived host never keeps a callers index built while a file was unreadable.
 
-``chmod 000 other.py``, an MCP ``calls://...?callers=helper`` request ("1 file(s) could not
+``chmod 000 other.py``, an MCP ``calls ... --callers helper`` request ("1 file(s) could not
 be analyzed completely (PermissionError)"), ``chmod 644``, a second request: it still said
 so, because the validated callers index survives a request while the tree stamp (path,
 mtime, size) is unchanged and ``chmod`` moves only ctime. An index whose skipped files
@@ -63,7 +63,7 @@ def builds(monkeypatch):
 
 
 def request(root):
-    return mcp_server.reveal_query(f'calls://{root.as_posix()}?callers=helper')
+    return mcp_server.reveal_run(['calls', root.as_posix(), '--callers', 'helper'])
 
 
 def fail_one(monkeypatch, name, cause):
@@ -100,7 +100,7 @@ def test_recovered_read_is_seen_by_the_next_request(tree, builds, monkeypatch):
         return real(self)
 
     with monkeypatch.context() as denied:
-        # calls:// collects structures serially in this process.
+        # calls collects structures serially in this process.
         denied.setattr(reveal_base.FileAnalyzer, '_read_file', read)  # noqa: V036 reviewed: serial
         assert SKIPPED in request(tree)
     second = request(tree)
