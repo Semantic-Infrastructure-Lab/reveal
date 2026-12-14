@@ -121,10 +121,10 @@ def test_an_unreadable_memory_directory_is_a_discovery_failure(codex):
 
 
 def test_a_display_cut_keeps_the_receipt(codex):
-    """Positive control: --head is a presentation cut, disclosed, not lost input."""
+    """Positive control: --limit is a presentation cut, disclosed, not lost input."""
     _write(codex / 'memories' / 'a.md')
     _write(codex / 'memories' / 'b.md')
-    run, doc = _json('codex://memories', '--head', '1')
+    run, doc = _json('codex://memories', '--limit', '1')
     assert run.returncode == 0, run.stderr
     assert len(doc['memories']) == 1 and _proof(doc)['analyzed_entries'] == 2
     assert any(w['type'] == 'truncated' for w in doc['meta']['warnings'])
