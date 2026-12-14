@@ -93,7 +93,7 @@ def fault(monkeypatch):
     return state
 
 
-def _cli(root, spelling='uri', query='', extra=(), fmt='json'):
+def _cli(root, spelling='command', query='', extra=(), fmt='json'):
     args = ['contracts', str(root)] if spelling == 'command' else ['contracts://' + root.as_posix() + query]
     if spelling == 'command' and query:
         if query == '?abstract_only=true':
@@ -102,7 +102,7 @@ def _cli(root, spelling='uri', query='', extra=(), fmt='json'):
             args += ['--implementations', 'off']
         else:
             raise AssertionError(query)
-    run = _run_reveal_direct(*args, *extra, '--format', fmt, '--no-gitignore')
+    run = _run_reveal_direct(*args, *extra, '--format', fmt, '--respect-gitignore', 'off')
     return run, json.loads(run.stdout) if fmt == 'json' else run.stdout
 
 
@@ -114,7 +114,7 @@ def _domain(answer):
     return {key: value for key, value in answer.items() if key not in ('meta', 'coverage', 'error')}
 
 
-@pytest.mark.parametrize('spelling', ['command', 'uri'])
+@pytest.mark.parametrize('spelling', ['command', pytest.param('uri', marks=pytest.mark.until_cut)])
 @pytest.mark.parametrize('case', ['child', 'root', 'unknown', 'go', 'rust', 'constant', 'empty', 'unsupported'])
 def test_actual_coverage_loss_classifies_requested_rows_without_losing_healthy_source(tmp_path, fault, spelling, case):
     root = tmp_path / 'project'
@@ -217,10 +217,10 @@ def test_source_error_precedence_and_source_diagnostic_stay_exact_with_coverage_
 @pytest.mark.parametrize('useful', [False, True])
 def test_generic_decorated_mcp_keeps_partial_answer_or_existing_private_failure(tmp_path, fault, useful):
     pytest.importorskip('mcp')
-    from reveal.mcp_server import _ToolFailure, reveal_query
+    from reveal.mcp_server import _ToolFailure, reveal_run
     _project(tmp_path, ABC if useful else 'value=1\n')
     fault.update(denied={tmp_path.resolve()}, unknown=True)
-    response = reveal_query('contracts://' + tmp_path.as_posix(), provenance=True)
+    response = reveal_run(['contracts', tmp_path.as_posix(), '--format', 'json', '--provenance'])
     assert fault['events']
     assert isinstance(response, _ToolFailure) is (not useful)
     if useful:

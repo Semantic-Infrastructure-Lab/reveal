@@ -93,7 +93,7 @@ def directory_warning(result):
     return warnings[0]
 
 
-@pytest.mark.parametrize('transport', ['command', 'uri'])
+@pytest.mark.parametrize('transport', ['command', pytest.param('uri', marks=pytest.mark.until_cut)])
 @pytest.mark.parametrize('family,mode', [('py', 'activation'), ('py', 'shared'), ('go', 'native'), ('py', 'all')])
 @pytest.mark.parametrize('useful', [False, True])
 def test_actual_loss_public_json_and_text_keep_domain_outcome(tmp_path, monkeypatch, transport, family, mode, useful):
@@ -123,7 +123,7 @@ def test_actual_loss_public_json_and_text_keep_domain_outcome(tmp_path, monkeypa
 
 
 @pytest.mark.parametrize('useful', [False, True])
-@pytest.mark.parametrize('transport', ['command', 'uri'])
+@pytest.mark.parametrize('transport', ['command', pytest.param('uri', marks=pytest.mark.until_cut)])
 def test_facts_survive_projection_and_json_artifact(tmp_path, monkeypatch, useful, transport):
     root = tmp_path / 'affected'; child = fixture(root, useful=useful)
     fault(monkeypatch, child)
@@ -131,7 +131,7 @@ def test_facts_survive_projection_and_json_artifact(tmp_path, monkeypatch, usefu
     assert projected.returncode == 3
     assert json.loads(projected.stdout)['path'] == str(root)
     artifact = tmp_path / (transport + '.json')
-    text = run(*request(root, transport), '--also-json', str(artifact), '--fail-on', 'none')
+    text = run(*request(root, transport), '--output', f'json={artifact}', '--fail-on', 'none')
     assert text.returncode == 3 and artifact.exists()
     result = json.loads(artifact.read_text(encoding='utf-8'))
     directory_warning(result)
@@ -143,16 +143,16 @@ def test_facts_survive_projection_and_json_artifact(tmp_path, monkeypatch, usefu
 @pytest.mark.parametrize('useful', [False, True])
 def test_decorated_generic_query_distinguishes_useful_partial_and_failed(tmp_path, monkeypatch, provenance, useful):
     pytest.importorskip('mcp')
-    from reveal.mcp_server import _ToolFailure, reveal_query
+    from reveal.mcp_server import _ToolFailure, reveal_run
     root = tmp_path / 'affected'; child = fixture(root, useful=useful)
     fault(monkeypatch, child, unknown=True)
-    result = reveal_query('contracts://' + str(root), provenance=provenance)
+    result = reveal_run(['contracts', str(root), *(['--format', 'json', '--provenance'] if provenance else [])])
     assert isinstance(result, _ToolFailure) is (not useful)
     if useful:
         assert 'unknown directory' in result
     if useful and provenance:
         data = json.loads(result)
-        assert data['execution']['command'].startswith('reveal contracts://')
+        assert data['execution']['command'].startswith('reveal contracts ')
         assert directory_warning(data)['count'] == 0
         assert 'confidence' not in data['meta']
     elif useful:
@@ -161,11 +161,13 @@ def test_decorated_generic_query_distinguishes_useful_partial_and_failed(tmp_pat
         assert 'reveal error:' in result
 
 
-@pytest.mark.parametrize('query,expected', [('', AnalysisCompleteness.INCOMPLETE),
-                                           ('impls=0', AnalysisCompleteness.INCOMPLETE),
-                                           ('abstract_only=true', AnalysisCompleteness.FAILED),
-                                           ('implementations=false', AnalysisCompleteness.FAILED)])
-def test_zero_total_external_rust_implementer_is_requested_domain_evidence(tmp_path, monkeypatch, query, expected):
+@pytest.mark.parametrize('query,flags,expected', [
+    ('', (), AnalysisCompleteness.INCOMPLETE),
+    ('impls=0', ('--implementations-limit', '0'), AnalysisCompleteness.INCOMPLETE),
+    ('abstract_only=true', ('--abstract-only',), AnalysisCompleteness.FAILED),
+    ('implementations=false', ('--implementations', 'off'), AnalysisCompleteness.FAILED)])
+def test_zero_total_external_rust_implementer_is_requested_domain_evidence(tmp_path, monkeypatch, query, flags,
+                                                                           expected):
     root = tmp_path / 'affected'
     child = root / 'included_child'
     write(child / 'hidden.py', PYTHON)
@@ -175,7 +177,7 @@ def test_zero_total_external_rust_implementer_is_requested_domain_evidence(tmp_p
     result = owner.get_structure()
     assert result['total_contracts'] == 0
     assert owner.execution_facts(result).completeness is expected
-    response = run('contracts://' + str(root) + ('?' + query if query else ''))
+    response = run('contracts', str(root), *flags)
     assert response.returncode == 3
     assert 'No contracts or seams found.' not in response.stdout + response.stderr
     if expected is AnalysisCompleteness.INCOMPLETE:
@@ -213,7 +215,7 @@ def test_malformed_actual_scanner_row_dominates_valid_row_without_output_failure
     assert result.get('error')
     assert contracts.ContractsAdapter.execution_facts(result).completeness is AnalysisCompleteness.FAILED
     assert any(entry.get('code') == 'E_CONTRACTS_DISCOVERY' for entry in result['meta']['errors'])
-    response = run('contracts://' + str(root))
+    response = run('contracts', str(root))
     assert response.returncode == 3
     assert 'Requested output failed' not in response.stderr
     assert (response.stdout + response.stderr).count('identified directory enumeration(s) failed') == 1

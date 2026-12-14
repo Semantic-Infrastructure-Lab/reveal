@@ -50,25 +50,39 @@ def declared_reads(monkeypatch):
 # The declaration each legacy word is read through (its canonical control).
 CANONICAL = {'filter': 'where', 'full': 'detail', 'last': 'view', 'tokens': 'view', 'goal': 'view'}
 
+def _old(*values):
+    """A case in a legacy word, deleted at the cut."""
+    return pytest.param(*values, marks=pytest.mark.until_cut)
+
+
 # (resource, typed controls, the answer's type)
 APPLIED = [
     ('sessions/', {'match': 'auth'}, 'codex_content_search'),
+    ('sessions/', {'match': 'auth', 'matches': 1, 'since': '2020-01-01', 'until': 'today'}, 'codex_content_search'),
     ('sessions/', {'where': 'session~=auth', 'since': '2020-01-01'}, 'codex_session_list'),
+    ('sessions/', {'where': 'session~=auth', 'since': '2020-01-01', 'until': 'today'}, 'codex_session_list'),
     (S, {'view': 'tokens'}, 'codex_tokens'),
+    (S, {'view': 'last'}, 'codex_messages'),
+    (S, {'view': 'goal'}, 'codex_goal'),
     (f'{S}/exchanges', {'detail': 'full'}, 'codex_exchanges'),
-    ('sessions/', {'search': 'auth'}, 'codex_content_search'),
-    ('sessions/', {'search': 'auth', 'matches': 1, 'since': '2020-01-01', 'until': 'today'}, 'codex_content_search'),
-    ('sessions/', {'filter': 'auth'}, 'codex_session_list'),
-    ('sessions/', {'filter': 'auth', 'since': '2020-01-01', 'until': 'today'}, 'codex_session_list'),
-    (S, {'last': True}, 'codex_messages'),
-    (S, {'tokens': True}, 'codex_tokens'),
-    (S, {'goal': True}, 'codex_goal'),
     ('config', {'key': 'model'}, 'codex_config'),
-    (f'{S}/exchanges', {'full': True}, 'codex_exchanges'),     # control: already a declared read
+    _old('sessions/', {'search': 'auth'}, 'codex_content_search'),
+    _old('sessions/', {'search': 'auth', 'matches': 1, 'since': '2020-01-01', 'until': 'today'}, 'codex_content_search'),
+    _old('sessions/', {'filter': 'auth'}, 'codex_session_list'),
+    _old('sessions/', {'filter': 'auth', 'since': '2020-01-01', 'until': 'today'}, 'codex_session_list'),
+    _old(S, {'last': True}, 'codex_messages'),
+    _old(S, {'tokens': True}, 'codex_tokens'),
+    _old(S, {'goal': True}, 'codex_goal'),
+    _old(f'{S}/exchanges', {'full': True}, 'codex_exchanges'),     # control: already a declared read
 ]
 
 
-@pytest.mark.parametrize('resource,controls,kind', APPLIED, ids=[f'{row[0]}:{",".join(row[1])}' for row in APPLIED])
+def _id(row):
+    resource, controls = (row.values if hasattr(row, 'values') else row)[:2]
+    return f'{resource}:{",".join(controls)}:{len(controls)}'
+
+
+@pytest.mark.parametrize('resource,controls,kind', APPLIED, ids=[_id(row) for row in APPLIED])
 def test_every_applied_control_is_read_through_its_declaration(codex, declared_reads, resource, controls, kind):
     result = api.query(f'codex://{resource}', **controls)
     assert result['type'] == kind, result.get('error')
@@ -76,6 +90,7 @@ def test_every_applied_control_is_read_through_its_declaration(codex, declared_r
     assert names <= declared_reads, f'read outside their declarations: {sorted(names - declared_reads)}'
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('query,kind', [('last', 'codex_messages'), ('tokens', 'codex_tokens'), ('goal', 'codex_goal')])
 def test_a_uri_presence_flag_is_read_through_its_declaration(codex, declared_reads, query, kind):
     assert api.query(f'codex://{S}?{query}')['type'] == kind

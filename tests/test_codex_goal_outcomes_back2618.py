@@ -30,7 +30,7 @@ def test_goal_source_decisions(codex, state, exit_code):
                 conn.execute('DELETE FROM thread_goals')
         elif state == 'corrupt':
             path.write_bytes(b'broken')
-    result = _run_reveal_in(codex.parent, 'codex://' + DOC_SESSION_ID + '?goal', '--format', 'json')
+    result = _run_reveal_in(codex.parent, 'codex://' + DOC_SESSION_ID, '--view', 'goal', '--format', 'json')
     assert result.returncode == exit_code
     answer = json.loads(result.stdout)
     proof = answer['meta']['goal_lookup']
@@ -48,7 +48,7 @@ def test_goal_metadata_denial_is_not_optional_absence(codex, monkeypatch):
             raise PermissionError('goal metadata denied')
         return original(self, *args, **kwargs)
     monkeypatch.setattr(Path, 'stat', stat)
-    answer = failed_query('codex://' + DOC_SESSION_ID + '?goal')
+    answer = failed_query('codex://' + DOC_SESSION_ID, view='goal')
     assert answer['meta']['goal_lookup']['failures'][0]['phase'] == 'metadata'
     assert answer['error'] == 'goal metadata denied'
 
@@ -58,7 +58,7 @@ def test_goal_does_not_acquire_unrelated_rollout(codex, monkeypatch):
     def unexpected(*args):
         pytest.fail('goal read reached rollout reader')
     monkeypatch.setattr(CodexAdapter, '_load_records', unexpected)
-    assert query('codex://' + DOC_SESSION_ID + '?goal')['goal'] is None
+    assert query('codex://' + DOC_SESSION_ID, view='goal')['goal'] is None
 
 
 @pytest.mark.parametrize('field', ['goal', 'receipt', 'source', 'thread_id', 'error'])
@@ -76,7 +76,7 @@ def test_goal_observations_and_decisions_survive_presentation(codex, monkeypatch
             result[field] = 'changed'
         return result
     monkeypatch.setattr(CodexAdapter, 'post_process', corrupt)
-    result = _run_reveal_in(codex.parent, 'codex://' + DOC_SESSION_ID + '?goal', '--format', 'json')
+    result = _run_reveal_in(codex.parent, 'codex://' + DOC_SESSION_ID, '--view', 'goal', '--format', 'json')
     assert result.returncode == 3
     assert any(e['code'] == 'invalid_adapter_answer' for e in json.loads(result.stdout)['meta']['errors'])
 
@@ -88,7 +88,7 @@ def test_goal_preserves_required_primary_index_outcomes(codex, state, exit_code)
         path.unlink()
     else:
         path.write_bytes(b'broken')
-    result = _run_reveal_in(codex.parent, 'codex://' + DOC_SESSION_ID + '?goal', '--format', 'json')
+    result = _run_reveal_in(codex.parent, 'codex://' + DOC_SESSION_ID, '--view', 'goal', '--format', 'json')
     assert result.returncode == exit_code
 
 
@@ -101,12 +101,12 @@ def test_sdk_goal_failure_and_fresh_repair(codex, monkeypatch):
     monkeypatch.setenv('REVEAL_CODEX_HOME', str(codex))
     monkeypatch.setenv('REVEAL_CODEX_DB', str(codex / 'state_5.sqlite'))
     async def scenario(session):
-        request = {'uri': 'codex://' + DOC_SESSION_ID + '?goal', 'provenance': True}
-        assert not (await session.call_tool('reveal_query', request)).is_error
+        request = {'args': ['codex://' + DOC_SESSION_ID, '--view', 'goal', '--format', 'json', '--provenance']}
+        assert not (await session.call_tool('reveal_run', request)).is_error
         path.write_bytes(b'broken')
-        assert (await session.call_tool('reveal_query', request)).is_error
+        assert (await session.call_tool('reveal_run', request)).is_error
         path.write_bytes(original)
-        repaired = await session.call_tool('reveal_query', request)
+        repaired = await session.call_tool('reveal_run', request)
         assert not repaired.is_error, _text(repaired)
         assert json.loads(_text(repaired))['goal']['objective'] == 'Keep the acquired goal'
     _run(codex.parent, scenario)
@@ -120,7 +120,7 @@ def test_goal_open_race_cannot_create_database(codex, monkeypatch):
         path.unlink()
         return original(database)
     monkeypatch.setattr(module, 'connect_readonly', connect)
-    answer = failed_query('codex://' + DOC_SESSION_ID + '?goal')
+    answer = failed_query('codex://' + DOC_SESSION_ID, view='goal')
     assert not path.exists()
     assert answer['meta']['goal_lookup']['failures'][0]['phase'] == 'open'
     assert answer['error'] and answer['goal'] is None
@@ -137,7 +137,7 @@ def test_goal_close_loss_keeps_acquired_row_and_exit_three(codex, monkeypatch):
             self.real.close()
             raise sqlite3.OperationalError('goal close interrupted')
     monkeypatch.setattr(module, 'connect_readonly', Connection)
-    result = _run_reveal_in(codex.parent, 'codex://' + DOC_SESSION_ID + '?goal', '--format', 'json')
+    result = _run_reveal_in(codex.parent, 'codex://' + DOC_SESSION_ID, '--view', 'goal', '--format', 'json')
     assert result.returncode == 3
     answer = json.loads(result.stdout)
     assert answer['goal']['objective'] == 'Keep the acquired goal'
@@ -174,11 +174,22 @@ def test_goal_metadata_cannot_hide_transcript_source_loss(codex, monkeypatch):
 
 
 def test_goal_selector_has_no_false_unused_warning_and_conflicts_with_last(codex):
-    selected = _run_reveal_in(codex.parent, 'codex://' + DOC_SESSION_ID + '?goal', '--format', 'json')
+    selected = _run_reveal_in(codex.parent, 'codex://' + DOC_SESSION_ID, '--view', 'goal', '--format', 'json')
     assert selected.returncode == 0
     assert 'has no effect' not in selected.stderr
+    # Different views exit 2 naming both.
+    overridden = _run_reveal_in(codex.parent, 'codex://' + DOC_SESSION_ID, '--view', 'last', '--view', 'goal',
+                                '--format', 'json')
+    assert overridden.returncode == 2
+    assert 'last' in overridden.stderr and 'goal' in overridden.stderr
+
+
+@pytest.mark.until_cut
+def test_the_goal_words_of_the_uri_conflict(codex):
     # last and goal are two spellings of one view (BACK-2618, ruling Q4): different views exit 2 naming both (last
     # selected the messages over goal before, and goal was then a control that answer did not read, BACK-2656).
+    selected = _run_reveal_in(codex.parent, 'codex://' + DOC_SESSION_ID + '?goal', '--format', 'json')
+    assert selected.returncode == 0 and json.loads(selected.stdout)['type'] == 'codex_goal'
     overridden = _run_reveal_in(codex.parent, 'codex://' + DOC_SESSION_ID + '?last&goal', '--format', 'json')
     assert overridden.returncode == 2
     assert 'last' in overridden.stderr and 'goal' in overridden.stderr

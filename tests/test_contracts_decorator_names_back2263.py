@@ -12,7 +12,7 @@ pytestmark = pytest.mark.component
 
 def _decorators(tmp_path, name, source, cls):
     (tmp_path / name).write_text(source, encoding='utf-8')
-    data = json.loads(_run_reveal_direct(f'contracts://{tmp_path}', '--format', 'json').stdout)
+    data = json.loads(_run_reveal_direct('contracts', str(tmp_path), '--format', 'json').stdout)
     rows = [row for key in ('abcs', 'protocols', 'typeddicts', 'dataclasses', 'basemodels', 'path_heuristic')
             for row in data.get(key, []) if row['name'] == cls]
     assert rows, data
@@ -28,7 +28,7 @@ def test_csharp_attribute_list(tmp_path):
 def test_python_dataclass_still_classified(tmp_path):
     source = 'import dataclasses\n\n@dataclasses.dataclass(frozen=True)\nclass P:\n    x: int\n'
     (tmp_path / 'p.py').write_text(source, encoding='utf-8')
-    data = json.loads(_run_reveal_direct(f'contracts://{tmp_path}', '--format', 'json').stdout)
+    data = json.loads(_run_reveal_direct('contracts', str(tmp_path), '--format', 'json').stdout)
     assert [row['decorators'] for row in data['dataclasses'] if row['name'] == 'P'] == [['dataclasses.dataclass']]
 
 

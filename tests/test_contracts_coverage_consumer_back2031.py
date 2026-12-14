@@ -73,25 +73,29 @@ def _domain(data):
     return {key: value for key, value in data.items() if key not in ('coverage', 'meta')}
 
 
-@pytest.mark.parametrize('query,useful', [('', True), ('implementations=false', False), ('abstract_only=true', False)])
-def test_actual_rust_header_zero_requested_rows_control_outcome_before_caps_and_artifact(tmp_path, fault, query, useful):
+@pytest.mark.parametrize('controls,useful', [((), True), (('--implementations', 'off'), False),
+                                             (('--abstract-only',), False)], ids=['all', 'noimpl', 'abstract'])
+def test_actual_rust_header_zero_requested_rows_control_outcome_before_caps_and_artifact(tmp_path, fault, controls,
+                                                                                          useful):
     root = tmp_path / 'project'
     _write(root / 'visible.rs', RUST)
     unfiltered = contracts.ContractsAdapter(str(root)).get_structure()
     assert unfiltered['total_contracts'] == 0 and contracts._contract_observations(unfiltered)
+    query = {(): '', ('--implementations', 'off'): 'implementations=false',
+             ('--abstract-only',): 'abstract_only=true'}[controls]
     clean = contracts.ContractsAdapter(str(root), query).get_structure()
     assert contracts._contract_observations(clean) is useful
     fault['denied'] = {root.resolve()}
-    uri = f'contracts://{root.as_posix()}' + ('?' + query if query else '')
-    result = run(uri, '--format', 'json', '--fields', 'total_contracts', '--max-items', '0', '--provenance')
+    argv = ['contracts', root.as_posix(), *controls]
+    result = run(*argv, '--format', 'json', '--fields', 'total_contracts', '--max-items', '0', '--provenance')
     assert result.returncode == 3
     data = json.loads(result.stdout)
     assert data['total_contracts'] == 0
     _warning(data)
     assert bool(data.get('error')) is (not useful)
-    assert data['execution']['command'].startswith('reveal contracts://')
+    assert data['execution']['command'].startswith('reveal contracts ')
     artifact = tmp_path / 'mirror.json'
-    text = run(uri, '--also-json', str(artifact))
+    text = run(*argv, '--output', f'json={artifact}')
     assert text.returncode == 3 and artifact.exists()
     saved = json.loads(artifact.read_text(encoding='utf-8'))
     _warning(saved)
@@ -158,13 +162,13 @@ def test_malformed_required_native_group_cannot_be_rescued_by_healthy_python_sib
     assert result.get('error')
     assert contracts.ContractsAdapter.execution_facts(result).completeness is AnalysisCompleteness.FAILED
     assert result['by_language']['python']['abcs']
-    text = run(f'contracts://{tmp_path.as_posix()}')
+    text = run('contracts', tmp_path.as_posix())
     assert text.returncode == 3
     assert 'Requested output failed' not in text.stderr
     assert (text.stdout + text.stderr).count('identified directory enumeration(s) failed') == 1
 
 
-@pytest.mark.parametrize('transport', ['command', 'uri'])
+@pytest.mark.parametrize('transport', ['command', pytest.param('uri', marks=pytest.mark.until_cut)])
 def test_presentation_cannot_manufacture_availability_after_real_coverage_zero_failure(tmp_path, monkeypatch, fault, transport):
     root = tmp_path / 'empty'
     root.mkdir()
