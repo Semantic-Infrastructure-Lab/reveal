@@ -145,13 +145,14 @@ def test_output_owners_join_exact_failure_and_recovery_counts(tmp_path, owner):
     assert any(w.get('code') == ('W-TESTABILITY-2' if owner == 'testability' else 'W-PATCHES-1') for w in result['meta']['warnings'])
 
 
-@pytest.mark.parametrize('owner', ['testability', 'patches'])
-@pytest.mark.parametrize('output_format', ['text', 'json'])
-def test_actual_output_discloses_failure_once_and_exits_incomplete(tmp_path, owner, output_format):
+def _lost_test_file(tmp_path):
     src = _write(tmp_path / 'src' / 'ok.py', 'VALUE=1\n')
     target = _write(tmp_path / 'tests' / 'test_bad.py', 'def broken(:\n')
-    uri = f'testability://{src.parent}?test-paths={target.parent}' if owner == 'testability' else f'patches://{target.parent}'
-    result = _run_reveal_direct(uri, '--format', output_format)
+    return src, target
+
+
+def _assert_lost_file_disclosed_once(output_format, *request):
+    result = _run_reveal_direct(*request, '--format', output_format)
     # patches adopted the declared D6 path with ?view=pressure (BACK-2160): a lost test file is exit 3 in both owners.
     assert result.returncode == 3
     if output_format == 'json':
@@ -161,6 +162,24 @@ def test_actual_output_discloses_failure_once_and_exits_incomplete(tmp_path, own
     else:
         assert (result.stdout + result.stderr).count('could not be analyzed') == 1
         assert 'test_bad.py' in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize('owner', ['testability', 'patches'])
+@pytest.mark.parametrize('output_format', ['text', 'json'])
+def test_actual_output_discloses_failure_once_and_exits_incomplete(tmp_path, owner, output_format):
+    src, target = _lost_test_file(tmp_path)
+    request = (['patches', str(src.parent), '--view', 'pressure', '--test-paths', str(target.parent)]
+               if owner == 'testability' else ['patches', str(target.parent)])
+    _assert_lost_file_disclosed_once(output_format, *request)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('owner', ['testability', 'patches'])
+@pytest.mark.parametrize('output_format', ['text', 'json'])
+def test_uri_output_discloses_failure_once_and_exits_incomplete(tmp_path, owner, output_format):
+    src, target = _lost_test_file(tmp_path)
+    uri = f'testability://{src.parent}?test-paths={target.parent}' if owner == 'testability' else f'patches://{target.parent}'
+    _assert_lost_file_disclosed_once(output_format, uri)
 
 
 def test_supported_ts_zero_does_not_claim_python_only(tmp_path):
@@ -191,7 +210,7 @@ def test_policy_exclusions_stay_outside_patch_failure_evidence(tmp_path):
 ])
 def test_patches_empty_text_describes_available_observations(tmp_path, filename, source):
     target = _write(tmp_path / filename, source)
-    result = _run_reveal_direct(f'patches://{target}', '--format', 'text')
+    result = _run_reveal_direct('patches', str(target), '--format', 'text')
     assert result.returncode == (3 if target.suffix == '.py' else 0)  # the unparsable file is a lost observation
     if target.suffix == '.py':
         assert 'No patch pressure groups in the available observations.' in result.stdout
