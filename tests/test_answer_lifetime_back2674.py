@@ -73,8 +73,7 @@ REQUESTS = {'structure, undeclared noun': 'diff://proj/app.py:proj/old.py',
             'declared invalid request': 'metrics://proj?limit=-1'}
 
 
-@pytest.mark.parametrize('uri', list(REQUESTS.values()), ids=list(REQUESTS))
-def test_an_answer_is_freed_when_the_request_ends(project, uri):
+def _assert_a_uri_answer_is_freed(uri):
     answers = []
 
     def consume(answer):
@@ -90,6 +89,16 @@ def test_an_answer_is_freed_when_the_request_ends(project, uri):
         assert out.getvalue().strip().startswith('{'), out.getvalue()[:200]  # control: it answered
         assert len(answers) == 1
         assert answers[0]() is None, f'{uri}: the Answer outlived its request (a reference cycle keeps it)'
+
+
+@pytest.mark.parametrize('uri', list(REQUESTS.values()), ids=list(REQUESTS))
+def test_an_answer_is_freed_when_the_request_ends(project, uri):
+    _assert_a_uri_answer_is_freed(uri)
+
+
+@pytest.mark.until_cut
+def test_a_declared_noun_uri_answer_is_freed_when_the_request_ends(project):
+    _assert_a_uri_answer_is_freed('ast://proj')
 
 
 def test_a_noun_answer_is_freed_when_the_request_ends(project, monkeypatch):

@@ -168,6 +168,14 @@ def test_an_unsupported_sink_format_exits_2_before_the_scan(tree, tmp_path, scan
     assert not (tmp_path / 'o.dot').exists()
 
 
+@pytest.mark.until_cut
+def test_the_typed_sink_exits_2_before_the_scan(tree, tmp_path, scans):
+    result = run('check', str(tree), '--output', f'typed={tmp_path / "o.typed"}')
+    assert result.returncode == 2, result.stderr
+    assert scans == []
+    assert not (tmp_path / 'o.typed').exists()
+
+
 def _assert_the_single_file_sink(tree, out, argv):
     result = run(*argv(tree, out))
     assert result.returncode == run('check', str(tree / 'a.py')).returncode, result.stderr
