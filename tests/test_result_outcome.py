@@ -62,8 +62,8 @@ def _json(result):
 
 @pytest.mark.parametrize('fmt', FORMATS)
 def test_calls_without_a_query_exits_nonzero(proj, fmt):
-    """BACK-1526: calls://DIR with no target/callees/root/rank is a usage error (D6: 2, BACK-2066)."""
-    r = _run_reveal_direct('calls://.', '--format', fmt)
+    """BACK-1526: calls DIR with no --callers/--callees/--sort is a usage error (D6: 2, BACK-2066)."""
+    r = _run_reveal_direct('calls', '.', '--format', fmt)
     assert r.returncode == 2
     assert 'calls needs a question' in r.stdout + r.stderr  # current flags, not retired keys (BACK-2896)
 
@@ -134,7 +134,6 @@ def test_bare_help_schemas_is_an_index_not_an_error(proj, fmt):
 
 
 @pytest.mark.parametrize('uri, scheme', [
-    ('calls://.', 'calls'),
     ('json://data.json/nokey', 'json'),
     ('codex://nonexistent_zz_1059', 'codex'),
     ('help://schemas/nonexistent_zz_1059', 'help'),
@@ -149,9 +148,23 @@ def test_the_error_is_reported_once_and_first(proj, uri, scheme):
     assert (r.stdout + r.stderr).count('Error') == 1, r.stdout + r.stderr
 
 
-@pytest.mark.parametrize('uri', ['calls://.?target=main', 'json://data.json/a', 'ast://.'])
+@pytest.mark.until_cut
+def test_a_calls_uri_error_is_reported_once_and_first(proj):
+    test_the_error_is_reported_once_and_first(proj, 'calls://.', 'calls')
+
+
+@pytest.mark.parametrize('argv', [('calls', '.', '--callers', 'main'), ('json://data.json/a',), ('ast', '.')],
+                         ids=['calls', 'json', 'ast'])
 @pytest.mark.parametrize('fmt', FORMATS)
-def test_a_real_answer_still_exits_zero(proj, fmt, uri):
+def test_a_real_answer_still_exits_zero(proj, fmt, argv):
     """Positive control: the seam only fires on a failed outcome."""
+    r = _run_reveal_direct(*argv, '--format', fmt)
+    assert r.returncode == 0, r.stderr
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('uri', ['calls://.?target=main', 'ast://.'])
+@pytest.mark.parametrize('fmt', FORMATS)
+def test_a_real_uri_answer_still_exits_zero(proj, fmt, uri):
     r = _run_reveal_direct(uri, '--format', fmt)
     assert r.returncode == 0, r.stderr

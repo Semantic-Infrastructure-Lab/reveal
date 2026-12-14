@@ -36,16 +36,16 @@ def test_configuration_source_outcomes(codex, state, exit_code):
 @pytest.mark.parametrize('key,value,exit_code', [('enabled', False, 0), ('budget', 0, 0), ('empty', '', 0), ('absent', None, 2)])
 def test_key_presence_is_distinct_from_falsy_value(codex, key, value, exit_code):
     (codex / 'config.toml').write_text('enabled = false\nbudget = 0\nempty = ""\n', encoding='utf-8')
-    result = _run_reveal_in(codex.parent, 'codex://config?key=' + key, '--format', 'json')
+    result = _run_reveal_in(codex.parent, 'codex://config', '--key', key, '--format', 'json')
     assert result.returncode == exit_code
     answer = json.loads(result.stdout)
     assert answer['value'] == value and type(answer['value']) is type(value)
     if key == 'absent':  # the CLI's exit 2: the API raises its message (BACK-2788)
         with pytest.raises(RequestValidationError) as refused:
-            query('codex://config?key=' + key)
+            query('codex://config', key=key)
         assert str(refused.value) == answer['error'] and 'absent' in answer['error']
     else:
-        native = query('codex://config?key=' + key)
+        native = query('codex://config', key=key)
         assert native['value'] == value and 'error' not in native
         assert 'error' not in answer
     assert answer['meta']['installation_analysis']['request_rejected'] == (key == 'absent')
@@ -76,7 +76,7 @@ def test_masked_configuration_observations_survive_presentation(codex, monkeypat
             result[field] = 'changed'
         return result
     monkeypatch.setattr(CodexAdapter, 'post_process', corrupt)
-    result = _run_reveal_in(codex.parent, 'codex://config?key=enabled', '--format', 'json')
+    result = _run_reveal_in(codex.parent, 'codex://config', '--key', 'enabled', '--format', 'json')
     assert result.returncode == 3
     assert any(e['code'] == 'invalid_adapter_answer' for e in json.loads(result.stdout)['meta']['errors'])
 
@@ -84,7 +84,7 @@ def test_masked_configuration_observations_survive_presentation(codex, monkeypat
 def test_masking_precedes_key_observation_and_receipts_do_not_copy_secrets(codex):
     marker = 'sk-FAKE-CONFIG-SECRET-UNIQUE'
     (codex / 'config.toml').write_text('api_key = "' + marker + '"\n', encoding='utf-8')
-    answer = query('codex://config?key=api_key')
+    answer = query('codex://config', key='api_key')
     assert marker not in json.dumps(answer)
     assert answer['value'] and answer['value'] != marker
     assert answer['meta']['installation_analysis']['usable']
@@ -99,22 +99,24 @@ def test_sdk_configuration_missing_key_failed_source_and_repaired_value(codex, m
     monkeypatch.setenv('REVEAL_CODEX_HOME', str(codex))
     monkeypatch.setenv('REVEAL_CODEX_DB', str(codex / 'state_5.sqlite'))
     async def scenario(session):
-        request = {'uri': 'codex://config?key=enabled', 'provenance': True}
-        first = await session.call_tool('reveal_query', request)
+        def read(key):
+            return {'args': ['codex://config', '--key', key, '--format', 'json', '--provenance']}
+        request = read('enabled')
+        first = await session.call_tool('reveal_run', request)
         assert not first.is_error, _text(first)
         assert json.loads(_text(first))['value'] is False
-        missing = await session.call_tool('reveal_query', {'uri': 'codex://config?key=absent', 'provenance': True})
+        missing = await session.call_tool('reveal_run', read('absent'))
         assert missing.is_error and 'absent' in _text(missing)
         path.write_bytes(b'broken = =\n')
-        assert (await session.call_tool('reveal_query', request)).is_error
+        assert (await session.call_tool('reveal_run', request)).is_error
         path.write_text('enabled = false\n', encoding='utf-8')
-        repaired = await session.call_tool('reveal_query', request)
+        repaired = await session.call_tool('reveal_run', request)
         assert not repaired.is_error, _text(repaired)
         assert json.loads(_text(repaired))['value'] is False
     _run(codex.parent, scenario)
 
 
-@pytest.mark.parametrize('key', ['', '?key=enabled', '?key=absent'])
+@pytest.mark.parametrize('key', ['', 'enabled', 'absent'])
 def test_parsed_config_survives_close_loss_after_masking(codex, monkeypatch, key):
     import io
     import reveal.adapters.codex.handlers.system as module
@@ -122,7 +124,7 @@ def test_parsed_config_survives_close_loss_after_masking(codex, monkeypatch, key
         def __enter__(self): return io.BytesIO(b'enabled = false\napi_key = "sk-FAKE-CLOSE-SECRET"\n')
         def __exit__(self, *args): raise OSError('config close interrupted')
     monkeypatch.setattr(module, 'open', lambda *args, **kwargs: Stream(), raising=False)
-    result = _run_reveal_in(codex.parent, 'codex://config' + key, '--format', 'json')
+    result = _run_reveal_in(codex.parent, 'codex://config', *(['--key', key] if key else []), '--format', 'json')
     assert result.returncode == 3
     answer = json.loads(result.stdout)
     assert 'FAKE-CLOSE-SECRET' not in result.stdout
@@ -130,7 +132,7 @@ def test_parsed_config_survives_close_loss_after_masking(codex, monkeypatch, key
     assert proof['parsed'] and proof['usable'] and proof['failed_operations'] == 1
     assert proof['operations'][1]['phase'] == 'load'
     if key:
-        assert answer['value'] is (None if 'absent' in key else False)
+        assert answer['value'] is (None if key == 'absent' else False)
     else:
         assert answer['config']['enabled'] is False
 
@@ -148,6 +150,16 @@ def test_repeated_config_read_refreshes_source_and_key_decisions(codex):
     assert not result['meta']['installation_analysis']['request_rejected']
 
 
+def test_api_key_stays_literal_and_none_reads_the_whole_config(codex):
+    key = 'a&b=%26+雪'
+    (codex / 'config.toml').write_text(json.dumps(key, ensure_ascii=False) + ' = false\n', encoding='utf-8')
+    assert query('codex://config', key=key)['value'] is False
+    whole = query('codex://config', key=None)
+    assert whole['config'][key] is False and 'key' not in whole
+    assert not whole['meta']['installation_analysis']['request_rejected']
+
+
+@pytest.mark.until_cut
 def test_api_key_overrides_stay_literal_and_none_restores_whole_config(codex):
     key = 'a&b=%26+雪'
     (codex / 'config.toml').write_text(json.dumps(key, ensure_ascii=False) + ' = false\n', encoding='utf-8')
@@ -169,17 +181,17 @@ def test_nested_boolean_cannot_be_replaced_by_equal_integer(codex, monkeypatch):
     assert any(e['code'] == 'invalid_adapter_answer' for e in json.loads(result.stdout)['meta']['errors'])
 
 
-@pytest.mark.parametrize('key', ['', '?key=unknown_number', '?key=when'])
+@pytest.mark.parametrize('key', ['', 'unknown_number', 'when'])
 def test_valid_toml_nan_and_datetime_keep_native_observations(codex, key):
     import datetime
     import math
     (codex / 'config.toml').write_text('unknown_number = nan\nwhen = 2026-11-12T12:00:00Z\n', encoding='utf-8')
-    native = query('codex://config' + key)
-    if key == '?key=unknown_number':
+    native = query('codex://config', key=key or None)
+    if key == 'unknown_number':
         assert math.isnan(native['value'])
-    elif key == '?key=when':
+    elif key == 'when':
         assert isinstance(native['value'], datetime.datetime)
-    result = _run_reveal_in(codex.parent, 'codex://config' + key, '--format', 'json')
+    result = _run_reveal_in(codex.parent, 'codex://config', *(['--key', key] if key else []), '--format', 'json')
     assert result.returncode == 0
 
 

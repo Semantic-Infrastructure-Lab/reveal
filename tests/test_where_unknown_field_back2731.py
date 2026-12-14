@@ -46,15 +46,24 @@ def _cli(repo, *argv):
 @pytest.mark.parametrize('noun,unknown,known,args', NOUNS, ids=[n[0] for n in NOUNS])
 def test_an_unknown_where_field_exits_2_naming_it_on_every_cli_form(repo, noun, unknown, known, args):
     field = unknown.split('=')[0].split('>')[0]
-    forms = [(noun, '.', *args, '--where', unknown),
-             (f'{noun}://.{_uri_view(args)}', '--where', unknown),
-             (f'{noun}://.{_uri_view(args)}{"&" if args else "?"}where={unknown}',)]  # the control: exits 2 already
-    for argv in forms:
-        code, stderr = _cli(repo, *argv)
-        assert code == 2 and f"unsupported control '{field}'" in stderr, (argv, code, stderr)
-    for argv in [(noun, '.', *args, '--where', known), (f'{noun}://.{_uri_view(args)}', '--where', known)]:
-        code, stderr = _cli(repo, *argv)
-        assert code == 0, (argv, stderr)
+    _assert_where_field(repo, field, (noun, '.', *args, '--where', unknown), (noun, '.', *args, '--where', known))
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('noun,unknown,known,args', NOUNS, ids=[n[0] for n in NOUNS])
+def test_an_unknown_where_field_exits_2_naming_it_on_every_uri_form(repo, noun, unknown, known, args):
+    field = unknown.split('=')[0].split('>')[0]
+    uri = f'{noun}://.{_uri_view(args)}'
+    _assert_where_field(repo, field, (uri, '--where', unknown), (uri, '--where', known))
+    code, stderr = _cli(repo, f'{uri}{"&" if args else "?"}where={unknown}')  # the control: exits 2 already
+    assert code == 2 and f"unsupported control '{field}'" in stderr, (code, stderr)
+
+
+def _assert_where_field(repo, field, refused, answered):
+    code, stderr = _cli(repo, *refused)
+    assert code == 2 and f"unsupported control '{field}'" in stderr, (refused, code, stderr)
+    code, stderr = _cli(repo, *answered)
+    assert code == 0, (answered, stderr)
 
 
 @pytest.mark.parametrize('noun,unknown,known,args', NOUNS, ids=[n[0] for n in NOUNS])
@@ -63,11 +72,20 @@ def test_an_unknown_where_field_is_refused_by_the_typed_api(repo, monkeypatch, n
     from reveal.errors import RequestValidationError
     monkeypatch.chdir(repo)
     controls = {'view': args[1]} if args else {}
-    for call in (lambda where: query(noun, '.', where=where, **controls),
-                 lambda where: query(f'{noun}://.{_uri_view(args)}', where=where)):
-        with pytest.raises(RequestValidationError, match='unsupported control'):
-            call(unknown)
-        call(known)
+    with pytest.raises(RequestValidationError, match='unsupported control'):
+        query(noun, '.', where=unknown, **controls)
+    query(noun, '.', where=known, **controls)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('noun,unknown,known,args', NOUNS, ids=[n[0] for n in NOUNS])
+def test_an_unknown_where_field_is_refused_by_the_typed_uri_api(repo, monkeypatch, noun, unknown, known, args):
+    from reveal.api import query
+    from reveal.errors import RequestValidationError
+    monkeypatch.chdir(repo)
+    with pytest.raises(RequestValidationError, match='unsupported control'):
+        query(f'{noun}://.{_uri_view(args)}', where=unknown)
+    query(f'{noun}://.{_uri_view(args)}', where=known)
 
 
 def test_an_open_field_noun_still_answers_an_unknown_field_with_its_warning(repo):

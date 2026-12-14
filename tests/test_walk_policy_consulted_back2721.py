@@ -47,25 +47,37 @@ def _files(answer):
 
 @pytest.mark.parametrize('noun', ['ast', 'markdown', 'imports', 'metrics'])
 def test_a_walk_that_read_the_policy_says_nothing_about_it(ignored_project, noun):
-    uri = _answer(f'{noun}://proj?{FIELD}=off')
-    typed = _answer(noun, 'proj', '--respect-gitignore', 'off')
-    assert _unused(uri) == [] and _unused(typed) == []
+    assert _unused(_answer(noun, 'proj', '--respect-gitignore', 'off')) == []
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('noun', ['ast', 'markdown', 'imports', 'metrics'])
+def test_a_uri_walk_that_read_the_policy_says_nothing_about_it(ignored_project, noun):
+    assert _unused(_answer(f'{noun}://proj?{FIELD}=off')) == []
 
 
 def test_the_positive_control_the_policy_changed_the_answer(ignored_project):
     """Without this the no-warning assertion above could pass on an answer the policy never reached."""
-    assert 'proj/ignored.py' in _files(_answer(f'ast://proj?{FIELD}=off'))
     assert 'proj/ignored.py' in _files(_answer('ast', 'proj', '--respect-gitignore', 'off'))
     assert 'proj/ignored.py' not in _files(_answer('ast', 'proj'))
+
+
+@pytest.mark.until_cut
+def test_the_uri_positive_control_the_policy_changed_the_answer(ignored_project):
+    assert 'proj/ignored.py' in _files(_answer(f'ast://proj?{FIELD}=off'))
 
 
 def test_an_answer_that_reads_no_walk_policy_says_so_in_both_spellings(ignored_project):
     """A file read never reads the walk policy. The URI said so and the flag, exempt as process-global, did not: now
     both name the control, each as the caller spelled it (rule 24 compares them by the control they name)."""
-    uri = _unused(_answer(f'metrics://proj/app.py?{FIELD}=off'))
     typed = _unused(_answer('metrics', 'proj/app.py', '--respect-gitignore', 'off'))
-    assert [w['fields'] for w in uri] == [[FIELD]]
     assert [w['fields'] for w in typed] == [['--respect-gitignore']]
+
+
+@pytest.mark.until_cut
+def test_a_uri_answer_that_reads_no_walk_policy_says_so(ignored_project):
+    uri = _unused(_answer(f'metrics://proj/app.py?{FIELD}=off'))
+    assert [w['fields'] for w in uri] == [[FIELD]]
 
 
 def test_the_policy_left_at_its_default_is_not_named(project):  # noqa: F811

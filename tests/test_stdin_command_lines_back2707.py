@@ -33,9 +33,17 @@ def _direct(proj, *argv):
     'calls . --callers process_order',
     'ast . --kind function --sort=-lines --limit 1',
     "ast . --where 'lines>2'",
-    'ast://. --limit 1',
 ])
 def test_a_command_line_answers_as_its_direct_request(proj, line):
+    _assert_batch_answers_as_direct(proj, line)
+
+
+@pytest.mark.until_cut
+def test_a_uri_line_with_a_flag_answers_as_its_direct_request(proj):
+    _assert_batch_answers_as_direct(proj, 'ast://. --limit 1')
+
+
+def _assert_batch_answers_as_direct(proj, line):
     import shlex
     direct = _direct(proj, *shlex.split(line))
     assert direct.returncode == 0 and direct.stdout.strip(), direct.stderr
@@ -95,10 +103,10 @@ def test_a_batch_line_cannot_read_stdin_itself(proj):
 
 
 def test_batch_mode_keeps_one_uri_per_line_and_names_a_command_line_as_an_error_row(proj):
-    batch = _batch(proj, ['ast://.', 'calls . --callers process_order'], '--batch', '--format', 'json')
+    batch = _batch(proj, ['env://PATH', 'calls . --callers process_order'], '--batch', '--format', 'json')
     document = json.loads(batch.stdout)
     rows = {row['uri']: row for row in document['results']}
-    assert rows['ast://.']['status'] != 'error'
+    assert rows['env://PATH']['status'] != 'error'
     assert rows['calls . --callers process_order']['status'] == 'error'
     assert 'one URI per line' in rows['calls . --callers process_order']['error']
 
