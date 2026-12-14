@@ -652,6 +652,7 @@ def _reset_provenance_state():
 # `@pytest.mark.expects_refusal`. In-process only: a `reveal` subprocess keeps the shipped stages.
 CUT_PENDING_FILE = Path(__file__).parent / 'cut_pending.txt'
 CUT_PENDING = frozenset(CUT_PENDING_FILE.read_text(encoding='utf-8').split())
+_CUT_REFUSED = pytest.StashKey[list]()  # the spellings an unlisted test was refused without meaning to be
 
 
 @pytest.fixture(scope='session')
@@ -687,10 +688,27 @@ def _cut_stage(request, monkeypatch, _cut_table):
             refused.append(key)
         build_error(error, key, entry)
     monkeypatch.setattr(invocation.RetiredSpellingError, '__init__', record)
+    if not request.node.get_closest_marker('expects_refusal'):
+        request.node.stash[_CUT_REFUSED] = refused
     yield
     invocation.RETIREMENTS.update(shipped)
     if refused and not request.node.get_closest_marker('expects_refusal'):
-        pytest.fail(f'retiring spelling refused during this test: {sorted(set(refused))}', pytrace=False)
+        pytest.fail(_refusal_message(refused), pytrace=False)
+
+
+def _refusal_message(refused):
+    return f'retiring spelling refused during this test: {sorted(set(refused))}'
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item, call):
+    """An `xfail` mark absorbs the teardown failure above, so the refusal is put back as an error."""
+    report = yield
+    refused = item.stash.get(_CUT_REFUSED, None)
+    if refused and report.when == 'teardown' and hasattr(report, 'wasxfail'):
+        del report.wasxfail
+        report.outcome, report.longrepr = 'failed', _refusal_message(refused)
+    return report
 
 
 # The one note of a retiring URI request (BACK-2716): only the URI spelling carries it, so a parity check between a URI
