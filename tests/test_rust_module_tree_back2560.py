@@ -32,7 +32,7 @@ def _write_files(root: Path, files: dict[str, str]) -> Path:
 
 
 def _resolved_by_importer(root: Path) -> dict[str, set[str]]:
-    result = _run_reveal_in(root, 'imports://.', '--format', 'json')
+    result = _run_reveal_in(root, 'imports', '.', '--format', 'json')
     assert result.returncode == 0, result.stderr
     data = json.loads(result.stdout)['files']
     return {

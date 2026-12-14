@@ -11,7 +11,7 @@ def tree(root, name='run'):
 
 
 def reverse(root, target='sink', depth=2):
-    return query(f'calls://{root.as_posix()}?callers={target}&depth={depth}')
+    return query('calls', root.as_posix(), callers=target, depth=depth)
 
 
 def names(answer, *, qualified=False):
@@ -36,7 +36,7 @@ def test_real_import_chain_agrees_with_forward_target(tmp_path):
     (tmp_path / 'top.py').write_text('from a import run as entry\ndef top(): return entry()\n', encoding='utf-8')
     answer = reverse(tmp_path)
     assert names(answer) == [(1, 'a.py', 'run'), (2, 'top.py', 'top')]
-    forward = query(f'calls://{tmp_path.as_posix()}?callees=top&depth=2')
+    forward = query('calls', tmp_path.as_posix(), callees='top', depth=2)
     target = forward['levels'][0]['callees'][0]
     record = answer['levels'][1]['callers'][0]
     assert record['target_resolution'] == 'resolved'
