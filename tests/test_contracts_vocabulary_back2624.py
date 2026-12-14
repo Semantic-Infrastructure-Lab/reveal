@@ -46,6 +46,7 @@ def test_implementations_off_removes_the_edges_and_on_keeps_them(project):
     assert code == 0 and len(_impls(on)) == 8
 
 
+@pytest.mark.until_cut
 def test_no_implementations_is_the_same_answer_with_a_note(project):
     _, new, _ = _cli('contracts', str(project), '--implementations', 'off')
     code, old, _ = _cli('contracts', str(project), '--no-implementations')
@@ -55,17 +56,22 @@ def test_no_implementations_is_the_same_answer_with_a_note(project):
     assert old == new
 
 
-def test_implementations_limit_caps_the_text_only_and_impls_is_the_same_cap_with_a_note(project):
+def test_implementations_limit_caps_the_text_only(project):
     code, new, _ = _cli('contracts', str(project), '--implementations-limit', '2')
     assert code == 0 and new['impls_cap'] == 2 and len(_impls(new)) == 8  # JSON keeps every implementer
-    code, old, _ = _cli('contracts', str(project), '--impls', '2')
-    assert code == 0 and old['impls_cap'] == 2
-    assert [w['replacement'] for w in _noted(old, 'param:contracts.impls')] == ['--implementations-limit N']
     assert _noted(new, 'param:contracts.impls') == []
     text = run('contracts', str(project), '--implementations-limit', '2').stdout
     assert 'and 6 more' in text and '--implementations-limit 0 lists all' in text
 
 
+@pytest.mark.until_cut
+def test_impls_is_the_same_cap_with_a_note(project):
+    code, old, _ = _cli('contracts', str(project), '--impls', '2')
+    assert code == 0 and old['impls_cap'] == 2 and len(_impls(old)) == 8
+    assert [w['replacement'] for w in _noted(old, 'param:contracts.impls')] == ['--implementations-limit N']
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('argv,message', [
     (['--impls', '3', '--implementations-limit', '4'], 'conflict'),
     (['--no-implementations', '--implementations', 'on'], 'conflict'),
@@ -75,6 +81,15 @@ def test_two_spellings_that_disagree_exit_2(project, argv, message):
     assert response.returncode == 2 and message in response.stderr, response.stderr
 
 
+def test_the_noun_form_takes_the_canonical_words_without_a_note(project):
+    answer = api.query('contracts', str(project), implementations=False, implementations_limit=1)
+    assert _impls(answer) == [] and answer['impls_cap'] == 1
+    assert answer['meta']['warnings'] == []
+    with pytest.raises(RequestValidationError, match='implementations.limit'):
+        api.query('contracts', str(project), implementations_limit=-1)
+
+
+@pytest.mark.until_cut
 def test_the_uri_form_takes_the_canonical_words_without_a_word_note(project):
     answer = api.query(f'contracts://{project}?implementations=off&implementations_limit=1')
     assert _impls(answer) == [] and answer['impls_cap'] == 1

@@ -58,11 +58,11 @@ def invoke(root, scheme, transport, *flags):
     return run(*args, '--format', 'json', *flags)
 
 
-@pytest.mark.parametrize('scheme', ['architecture', 'overview'])
-@pytest.mark.parametrize('transport', ['command', 'uri'])
-@pytest.mark.parametrize('side', ['base', 'head'])
-@pytest.mark.parametrize('evidence', ['both', 'metadata', 'files'])
-def test_real_capped_snapshot_rejects_comparison(project, monkeypatch, scheme, transport, side, evidence):
+# ``overview PATH --against REF`` is the current spelling; architecture and both URI forms retire at the cut.
+RETIRING = [('architecture', 'command'), ('architecture', 'uri'), ('overview', 'uri')]
+
+
+def assert_capped_comparison_is_rejected(project, monkeypatch, scheme, transport, side, evidence):
     dirty(project)
     observed = cap_snapshot(monkeypatch, project, side, evidence)
     response = invoke(project, scheme, transport)
@@ -78,35 +78,78 @@ def test_real_capped_snapshot_rejects_comparison(project, monkeypatch, scheme, t
     assert warnings[0]['snapshot'] == side and warnings[0]['component'] == 'imports'
 
 
-@pytest.mark.parametrize('scheme', ['architecture', 'overview'])
 @pytest.mark.parametrize('side', ['base', 'head'])
-def test_cap_remains_failed_through_fields_provenance_and_mcp(project, monkeypatch, scheme, side):
-    pytest.importorskip('mcp')
-    from reveal.mcp_server import _ToolFailure, reveal_query
+@pytest.mark.parametrize('evidence', ['both', 'metadata', 'files'])
+def test_real_capped_snapshot_rejects_comparison(project, monkeypatch, side, evidence):
+    assert_capped_comparison_is_rejected(project, monkeypatch, 'overview', 'command', side, evidence)
 
-    dirty(project)
-    cap_snapshot(monkeypatch, project, side)
-    response = invoke(project, scheme, 'uri', '--fields', 'analysis', '--provenance')
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('scheme,transport', RETIRING)
+@pytest.mark.parametrize('side', ['base', 'head'])
+@pytest.mark.parametrize('evidence', ['both', 'metadata', 'files'])
+def test_real_capped_snapshot_rejects_comparison_on_retiring_forms(project, monkeypatch, scheme, transport, side,
+                                                                   evidence):
+    assert_capped_comparison_is_rejected(project, monkeypatch, scheme, transport, side, evidence)
+
+
+def assert_cap_stays_failed(response, answer):
+    from reveal.mcp_server import _ToolFailure
     result = json.loads(response.stdout)
     assert response.returncode == 3
     assert result['analysis']['complete'] is False
     assert result['execution']['command']
     assert any(w['type'] == 'scan_capped' for w in result['meta']['warnings'])
-    answer = reveal_query(f'{scheme}://{project.as_posix()}?against=HEAD', provenance=True)
     assert isinstance(answer, _ToolFailure)
     assert 'comparison unavailable' in answer.lower()
 
 
-@pytest.mark.parametrize('scheme', ['architecture', 'overview'])
-@pytest.mark.parametrize('top', [0, 5])
-def test_uncapped_exact_population_keeps_measured_comparison(project, monkeypatch, scheme, top):
+@pytest.mark.parametrize('side', ['base', 'head'])
+def test_cap_remains_failed_through_fields_provenance_and_mcp(project, monkeypatch, side):
+    pytest.importorskip('mcp')
+    from reveal.mcp_server import reveal_run
+
     dirty(project)
-    before = invoke(project, scheme, 'command', '--top', str(top))
+    cap_snapshot(monkeypatch, project, side)
+    response = invoke(project, 'overview', 'command', '--fields', 'analysis', '--provenance')
+    answer = reveal_run(['overview', project.as_posix(), '--against', 'HEAD', '--format', 'json', '--provenance'])
+    assert_cap_stays_failed(response, answer)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('scheme', ['architecture', 'overview'])
+@pytest.mark.parametrize('side', ['base', 'head'])
+def test_cap_remains_failed_through_the_retiring_uri_forms(project, monkeypatch, scheme, side):
+    pytest.importorskip('mcp')
+    from reveal.mcp_server import reveal_query
+
+    dirty(project)
+    cap_snapshot(monkeypatch, project, side)
+    response = invoke(project, scheme, 'uri', '--fields', 'analysis', '--provenance')
+    answer = reveal_query(f'{scheme}://{project.as_posix()}?against=HEAD', provenance=True)
+    assert_cap_stays_failed(response, answer)
+
+
+def assert_uncapped_population_is_measured(project, monkeypatch, scheme, *flags):
+    dirty(project)
+    before = invoke(project, scheme, 'command', *flags)
     observed = cap_snapshot(monkeypatch, project, 'head', limit=2)
-    after = invoke(project, scheme, 'command', '--top', str(top))
+    after = invoke(project, scheme, 'command', *flags)
     assert observed == [(2, False)]
     assert before.returncode == after.returncode == 0
     assert json.loads(before.stdout) == json.loads(after.stdout)
+
+
+@pytest.mark.parametrize('limit', [0, 5])
+def test_uncapped_exact_population_keeps_measured_comparison(project, monkeypatch, limit):
+    assert_uncapped_population_is_measured(project, monkeypatch, 'overview', '--limit', str(limit))
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('scheme', ['architecture', 'overview'])
+@pytest.mark.parametrize('top', [0, 5])
+def test_uncapped_exact_population_keeps_measured_comparison_with_top(project, monkeypatch, scheme, top):
+    assert_uncapped_population_is_measured(project, monkeypatch, scheme, '--top', str(top))
 
 
 def test_identical_tree_needs_no_import_scan_even_with_tiny_cap(project, monkeypatch):

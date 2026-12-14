@@ -1,6 +1,6 @@
 """BACK-1278 conformance for the language-convention axes (BACK-1272).
 
-Runs calls://?uncalled, imports:// and hotspots:// over the tiny per-language
+Runs calls://?uncalled, imports and hotspots:// over the tiny per-language
 projects in tests/fixtures/conventions/ and asserts against expected.yaml. See
 that file's header for the row format and the xfail / not_supported policy.
 """
@@ -41,7 +41,7 @@ def _row(request, lang: str, key: str):
 
 def test_stdlib_import_classification(lang, request):
     expected = _row(request, lang, 'imports')
-    result = _json(f"imports://{FIXTURES_DIR / lang}?scope=path")
+    result = _json('imports', str(FIXTURES_DIR / lang), '--scope', 'path')
     got = {}
 
     def walk(node):
