@@ -3,7 +3,7 @@
 CPython runs a BOM-prefixed .py file, and Windows editors write one. reveal decoded it
 as 'utf-8', so U+FEFF stayed at the front of the text and the stdlib-ast parse failed
 ("invalid non-printable character U+FEFF"): `check` saw no tree and reported a file with
-a bare `except:` as clean (exit 0), stats:// scored it 100 instead of 95, and
+a bare `except:` as clean (exit 0), stats:// (now `reveal metrics`) scored it 100 instead of 95, and
 `reveal surface` listed the file as unparsed and lost its CLI command. The outline was
 right only because tree-sitter skips the BOM.
 
@@ -71,11 +71,11 @@ def test_check_finds_the_bare_except_in_a_bom_file(tmp_path, prefix):
     assert lines == [BARE_EXCEPT_LINE], 'the BOM is not a line: B001 cites the same line'
 
 
-def test_stats_scores_a_bom_file_like_the_same_file_without_one(tmp_path):
+def test_metrics_scores_a_bom_file_like_the_same_file_without_one(tmp_path):
     answers = {}
     for label, prefix in (('plain', b''), ('bom', BOM)):
         _write(tmp_path / label, 'load.py', prefix, SOURCE)
-        proc = _reveal(tmp_path / label, 'stats://load.py', '--format', 'json')
+        proc = _reveal(tmp_path / label, 'metrics', 'load.py', '--format', 'json')
         assert proc.returncode == 0, proc.stderr
         assert PARSE_FAILED not in proc.stderr, label
         answers[label] = json.loads(proc.stdout)
@@ -139,9 +139,9 @@ def test_a_broken_file_still_reports_its_parse_failure(tmp_path, prefix):
     _write(tmp_path, 'broken.py', prefix, BROKEN)
     # A JSON answer names the file and prints nothing beside it (BACK-2659); the text answer prints the
     # parse failure's own line.
-    document = json.loads(_reveal(tmp_path, 'stats://broken.py', '--format', 'json').stdout)
+    document = json.loads(_reveal(tmp_path, 'metrics', 'broken.py', '--format', 'json').stdout)
     assert [w['files'] for w in document['meta']['warnings'] if w['type'] == 'parse_recovered'] == [['broken.py']]
-    proc = _reveal(tmp_path, 'stats://broken.py')
+    proc = _reveal(tmp_path, 'metrics', 'broken.py')
     assert PARSE_FAILED in proc.stderr
     assert 'U+FEFF' not in proc.stderr, 'the failure is the real syntax error, not the BOM'
 

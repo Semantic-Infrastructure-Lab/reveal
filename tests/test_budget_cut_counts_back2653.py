@@ -40,41 +40,59 @@ def _json(*args):
 
 
 def _testability(proj, min_patches=1):
-    return (f'testability://{(proj / "pkg").as_posix()}?test-paths={(proj / "tests").as_posix()}'
-            f'&min_patches={min_patches}&min_categories=1&include_unresolved=true')
+    return ('patches', (proj / 'pkg').as_posix(), '--view', 'pressure', '--test-paths', (proj / 'tests').as_posix(),
+            '--where', f'patches>={min_patches}', '--where', 'categories>=1', '--include-unresolved')
 
 
-@pytest.mark.parametrize('cut', [['--max-items', '1'], ['--head', '1'], ['--max-items', '0']])
-def test_metrics_displayed_files_follows_the_router_cut(proj, cut):
-    answer = _json(f'metrics://{(proj / "pkg").as_posix()}?limit=4', *cut)
+def _check_metrics_cut(proj, cut):
+    answer = _json('metrics', (proj / 'pkg').as_posix(), '--limit', '4', *cut)
     shown = len(answer['files'])
     assert shown == int(cut[1])
     assert answer['population']['displayed_files'] == shown
     assert answer['population']['analyzed_files'] == answer['population']['filtered_files'] == 7
 
 
+@pytest.mark.parametrize('cut', [['--max-items', '1'], ['--max-items', '0']])
+def test_metrics_displayed_files_follows_the_router_cut(proj, cut):
+    _check_metrics_cut(proj, cut)
+
+
+@pytest.mark.until_cut
+def test_metrics_displayed_files_follows_a_head_cut(proj):
+    _check_metrics_cut(proj, ['--head', '1'])
+
+
 def test_metrics_without_a_limit_too(proj):
-    answer = _json(f'metrics://{(proj / "pkg").as_posix()}', '--max-items', '2')
+    answer = _json('metrics', (proj / 'pkg').as_posix(), '--max-items', '2')
     assert len(answer['files']) == answer['population']['displayed_files'] == 2
 
 
-@pytest.mark.parametrize('cut', [['--max-items', '1'], ['--max-items', '0'], ['--tail', '2']])
-def test_patches_displayed_groups_follows_the_router_cut(proj, cut):
-    answer = _json(f'patches://{proj.as_posix()}', *cut)
+def _check_patches_cut(proj, cut):
+    answer = _json('patches', proj.as_posix(), *cut)
     assert answer['displayed_groups'] == len(answer['groups']) == int(cut[1])
     assert answer['total_targets'] == 6
 
 
+@pytest.mark.parametrize('cut', [['--max-items', '1'], ['--max-items', '0']])
+def test_patches_displayed_groups_follows_the_router_cut(proj, cut):
+    _check_patches_cut(proj, cut)
+
+
+@pytest.mark.until_cut
+def test_patches_displayed_groups_follows_a_tail_cut(proj):
+    _check_patches_cut(proj, ['--tail', '2'])
+
+
 def test_calls_rank_top_follows_the_router_cut(proj):
-    answer = _json(f'calls://{(proj / "pkg").as_posix()}?rank=callers&limit=4', '--max-items', '1')
+    answer = _json('calls', (proj / 'pkg').as_posix(), '--sort=-callers', '--limit', '4', '--max-items', '1')
     assert answer['top'] == len(answer['entries']) == 1
     assert answer['total_unique_callees'] == 6
 
 
 def test_testability_reported_counts_follow_each_cut_list(proj):
-    uncut = _json(_testability(proj))
+    uncut = _json(*_testability(proj))
     assert len(uncut['patch_hotspots']) == uncut['summary']['patch_groups_reported'] == 6
-    answer = _json(_testability(proj), '--max-items', '1')
+    answer = _json(*_testability(proj), '--max-items', '1')
     summary = answer['summary']
     assert summary['patch_groups_reported'] == len(answer['patch_hotspots']) == 1
     assert summary['boundary_profiles_reported'] == len(answer['boundary_hotspots'])
@@ -83,10 +101,10 @@ def test_testability_reported_counts_follow_each_cut_list(proj):
 
 def test_population_only_nouns_keep_their_totals(proj):
     """Control: imports' ``total`` and ast's ``total_results``/``total_files`` count the population, not the rows."""
-    imports = _json(f'imports://{(proj / "pkg").as_posix()}?sort=-fan-in', '--max-items', '1')
+    imports = _json('imports', (proj / 'pkg').as_posix(), '--sort=-fan-in', '--max-items', '1')
     assert len(imports['entries']) == 1 and imports['total'] == 7
-    uncut = _json(f'ast://{(proj / "pkg").as_posix()}')
-    ast = _json(f'ast://{(proj / "pkg").as_posix()}', '--max-items', '1')
+    uncut = _json('ast', (proj / 'pkg').as_posix())
+    ast = _json('ast', (proj / 'pkg').as_posix(), '--max-items', '1')
     assert len(ast['results']) == ast['displayed_results'] == 1
     assert (ast['total_results'], ast['total_files']) == (uncut['total_results'], uncut['total_files'])
 
@@ -94,11 +112,11 @@ def test_population_only_nouns_keep_their_totals(proj):
 # A count that follows the rows the noun shows when the noun's own knob changes them is a display count:
 # the router's cut must restate it, so the noun declares it. (field, request at two sizes.)
 _PAGE_CASES = {
-    'metrics': ('files', lambda p, n: f'metrics://{(p / "pkg").as_posix()}?limit={n}'),
-    'ast': ('results', lambda p, n: f'ast://{(p / "pkg").as_posix()}?limit={n}'),
-    'imports': ('entries', lambda p, n: f'imports://{(p / "pkg").as_posix()}?sort=-fan-in&limit={n}'),
-    'calls': ('entries', lambda p, n: f'calls://{(p / "pkg").as_posix()}?rank=callers&limit={n}'),
-    'patches': ('groups', lambda p, n: f'patches://{p.as_posix()}?limit={n}'),
+    'metrics': ('files', lambda p, n: ('metrics', (p / 'pkg').as_posix(), '--limit', str(n))),
+    'ast': ('results', lambda p, n: ('ast', (p / 'pkg').as_posix(), '--limit', str(n))),
+    'imports': ('entries', lambda p, n: ('imports', (p / 'pkg').as_posix(), '--sort=-fan-in', '--limit', str(n))),
+    'calls': ('entries', lambda p, n: ('calls', (p / 'pkg').as_posix(), '--sort=-callers', '--limit', str(n))),
+    'patches': ('groups', lambda p, n: ('patches', p.as_posix(), '--limit', str(n))),
     # Testability does not page its patch groups; its threshold changes how many it reports.
     'testability': ('patch_hotspots', lambda p, n: _testability(p, min_patches=4 if n == 2 else 1)),
 }
@@ -116,7 +134,7 @@ def _counts(answer):
 def test_every_count_that_follows_the_rows_is_declared(proj, noun):
     from reveal.adapters.registry import get_adapter_class
     field, request = _PAGE_CASES[noun]
-    small, large = _json(request(proj, 2)), _json(request(proj, 5))
+    small, large = _json(*request(proj, 2)), _json(*request(proj, 5))
     assert len(small[field]) != len(large[field]), 'the fixture must page'
     following = sorted(key for key, value in _counts(small).items()
                        if value == len(small[field]) and _counts(large).get(key) == len(large[field]))

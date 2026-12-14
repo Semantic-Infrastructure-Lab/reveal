@@ -119,17 +119,15 @@ def test_existing_cli_cuts_and_formats_cannot_hide_census_only_loss(tmp_path, fa
     root = tmp_path / 'project'
     _project(root)
     fault['denied'] = {root.resolve()}
-    uri = f'calls://{root.as_posix()}?target=target'
+    request = ['calls', root.as_posix(), '--callers', 'target']
     artifact = tmp_path / 'answer.json'
     if view == 'projection':
         flags = ['--format', 'json', '--fields', 'levels,total_callers', '--max-items', '0', '--provenance']
     elif view == 'sidecar':
-        uri += '&format=json'
-        flags = ['--format', 'text', '--also-json', str(artifact), '--provenance']
+        flags = ['--format', 'json', '--output', f'json={artifact}', '--provenance']
     else:
-        uri += '&format=dot'
-        flags = ['--format', 'text']
-    result = run(uri, *flags)
+        flags = ['--format', 'dot']
+    result = run(*request, *flags)
     assert result.returncode == 3, result.stderr  # D6 since calls is declared (BACK-2066): known loss is incomplete analysis, 3
     assert fault['events'] and fault['censuses'][-1] == {}
     if view == 'query_dot':
@@ -140,7 +138,7 @@ def test_existing_cli_cuts_and_formats_cannot_hide_census_only_loss(tmp_path, fa
         data = json.loads(result.stdout)
         assert data['total_callers'] == 1
         _warning(data)
-        assert data['execution']['command'].startswith('reveal calls://')
+        assert data['execution']['command'].startswith('reveal calls ')
         if view == 'sidecar':
             assert json.loads(artifact.read_text(encoding='utf-8')) == data
         else:
@@ -150,16 +148,16 @@ def test_existing_cli_cuts_and_formats_cannot_hide_census_only_loss(tmp_path, fa
 @pytest.mark.parametrize('provenance', [False, True])
 def test_warm_healthy_index_still_requires_fresh_census_on_normal_host_requests(tmp_path, fault, provenance):
     pytest.importorskip('mcp')
-    from reveal.mcp_server import _ToolFailure, reveal_query
+    from reveal.mcp_server import _ToolFailure, reveal_run
     root = tmp_path / 'project'
     children = _project(root)
     sibling = tmp_path / 'sibling'
     _project(sibling)
-    uri = f'calls://{root.as_posix()}?target=target'
-    sibling_uri = f'calls://{sibling.as_posix()}?target=target'
+    uri, sibling_uri = root.as_posix(), sibling.as_posix()
 
     def query(value):
-        response = reveal_query(value, provenance=provenance)
+        response = reveal_run(['calls', value, '--callers', 'target', '--format', 'json',
+                               *(['--provenance'] if provenance else [])])
         assert type(response) is str and not isinstance(response, _ToolFailure)
         return response
 
@@ -218,6 +216,6 @@ def test_intentional_exclusion_and_sibling_omit_no_required_census_events(tmp_pa
 
 
 def test_public_missing_path_retains_resource_guard(tmp_path):
-    result = run(f'calls://{(tmp_path / "missing").as_posix()}?target=target', '--format', 'json')
+    result = run('calls', (tmp_path / 'missing').as_posix(), '--callers', 'target', '--format', 'json')
     assert result.returncode != 0
     assert 'Path not found' in result.stderr + result.stdout
