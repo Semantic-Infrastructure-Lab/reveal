@@ -6,6 +6,7 @@ from urllib.parse import quote
 import pytest
 
 from conftest import _run_reveal_direct as run
+from reveal.adapters.patches import PatchesAdapter
 from reveal.adapters.testability import TestabilityAdapter as Adapter
 from reveal.testability import report
 
@@ -20,6 +21,10 @@ def project(tmp_path):
     (src / 'service.py').write_text('def work(x):\n    return x\n', encoding='utf-8')
     (tests / 'test_service.py').write_text('from unittest.mock import patch\npatch("service.work")\n', encoding='utf-8')
     return src, tests
+
+
+def pressure(src, tests):
+    return ('patches', src, '--view', 'pressure', '--test-paths', tests, '--where', 'patches>=1', '--include-unresolved')
 
 
 def uri(src, tests):
@@ -45,7 +50,7 @@ def test_constructed_carrier_protocol_failure_dominates_real_profile(project, mo
             rows.traversal_failures = [(42, 'unknown directory')]
         return rows
     monkeypatch.setattr(report, 'scan_patches', malformed)
-    response = run(uri(src, tests), '--format', 'json')
+    response = run(*pressure(src, tests), '--format', 'json')
     data = json.loads(response.stdout)
     assert reached == [1] and response.returncode == 3
     assert data.get('error') or data.get('meta', {}).get('errors')
@@ -72,7 +77,7 @@ def test_constructed_report_envelope_is_required_even_with_positive_other_popula
             data['summary']['patch_groups_reported'] += 1
         return data
     monkeypatch.setattr(report, 'build_testability_report', malformed)
-    response = run(uri(src, tests), '--format', 'json')
+    response = run(*pressure(src, tests), '--format', 'json')
     data = json.loads(response.stdout)
     assert response.returncode == 3 and (data.get('error') or data.get('meta', {}).get('errors'))
 
@@ -105,7 +110,7 @@ def test_exact_large_decimal_and_fraction_rejection_use_actual_bound_values(proj
 def test_artifact_write_failure_preserves_primary_text_and_failure_exit(project, tmp_path):
     src, tests = project
     # A directory is a genuine output write error, independent of analysis.
-    response = run(uri(src, tests), '--format', 'text', '--also-json', str(tmp_path))
+    response = run(*pressure(src, tests), '--format', 'text', '--output', f'json={tmp_path}')
     assert response.returncode == 3
     # The header names patches, not the retiring noun (BACK-2599).
     assert 'Patch Pressure:' in response.stdout and 'Patch uses: 1' in response.stdout
@@ -115,7 +120,7 @@ def test_postprocess_cannot_launder_prior_required_failure(project, monkeypatch)
     src, tests = project
     (src / 'service.py').write_text('VALUE=1\n', encoding='utf-8')
     (tests / 'test_service.py').write_text('def broken(:\n', encoding='utf-8')
-    real = Adapter.post_process
+    real = PatchesAdapter.post_process  # patches --view pressure answers through this adapter
     called = []
     def launder(self, result, args):
         result = real(self, result, args)
@@ -124,6 +129,6 @@ def test_postprocess_cannot_launder_prior_required_failure(project, monkeypatch)
         result['meta'] = {'warnings': [], 'errors': [], 'confidence': 0.75}
         result['summary']['total_boundary_profiles'] = 1
         return result
-    monkeypatch.setattr(Adapter, 'post_process', launder)
-    response = run(uri(src, tests), '--max-items', '0', '--format', 'json')
+    monkeypatch.setattr(PatchesAdapter, 'post_process', launder)
+    response = run(*pressure(src, tests), '--max-items', '0', '--format', 'json')
     assert called == [1] and response.returncode == 3

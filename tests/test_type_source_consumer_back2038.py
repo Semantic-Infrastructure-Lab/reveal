@@ -136,12 +136,12 @@ def test_actual_source_loss_public_outputs_qualify_display_and_preserve_data_cha
     if view in {'text_cap0', 'artifact'}:
         flags += ['--format', 'text', '--max-items', '0']
         if view == 'artifact':
-            flags += ['--also-json', str(artifact)]
+            flags += ['--output', f'json={artifact}']
     elif view == 'grep':
         flags += ['--format', 'grep']
     else:
         flags += ['--format', 'json', '--fields', 'results,total_results', '--max-items', '0']
-    response = run(f'ast://{root}?reveal_type=target', *flags)
+    response = run('ast', str(root), '--reveal-type', 'target', *flags)
     assert fault['events'] and response.returncode == 3
     assert fault['censuses'] == [{'python': 2}] and fault['trees'] == 1
     if view == 'grep':
@@ -188,7 +188,7 @@ def test_advisory_hint_only_zero_results_keep_domain_prior_and_existing_empty_cl
     assert 'capability-language hint' in result['meta']['warnings'][0]['message'].lower()
     # The Python search was complete, so the advisory loss keeps the claim: a variable found nowhere is a target that
     # matches nothing, exit 2 naming it (plan rule 9, BACK-2613 Q6; it answered an empty list, exit 0), never exit 3.
-    response = run(f'ast://{root}?reveal_type=absent')
+    response = run('ast', str(root), '--reveal-type', 'absent')
     assert response.returncode == 2 and "'absent' has no occurrence" in response.stderr
     assert 'analyzed portion' not in response.stdout + response.stderr
 

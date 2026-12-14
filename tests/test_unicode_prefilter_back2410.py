@@ -37,23 +37,24 @@ def test_prefilter_agrees_with_body_reader_on_universal_newlines(tmp_path, newli
     found = parallel.grep_files(paths, 'line\nbreak', workers=2)
     assert found == paths
     assert found.lost == [] and found.unreadable == []
-    request = f'markdown://{tmp_path.as_posix()}?body-contains=line\nbreak'
-    for suffix in ('', '&aggregate=kind'):
-        assert api.query(request + suffix)['matched_files'] == len(paths)
+    for view in ({}, {'view': 'aggregate', 'field': 'kind'}):
+        assert api.query('markdown', str(tmp_path), match='line\nbreak', **view)['matched_files'] == len(paths)
 
 
 @pytest.mark.parametrize('aggregate', [False, True])
 def test_markdown_modes_match_decoded_unicode_and_retain_loss(tmp_path, aggregate):
     (tmp_path / 'good.md').write_text('---\ntitle: guide\n---\nCAFÉ\n', encoding='utf-8')
-    request = f'markdown://{tmp_path.as_posix()}?body-contains=café'
-    if aggregate:
-        request += '&aggregate=title'
-    answer = api.query(request)
+    view = {'view': 'aggregate', 'field': 'title'} if aggregate else {}
+
+    def query():
+        return api.query('markdown', str(tmp_path), match='café', **view)
+
+    answer = query()
     assert answer['matched_files'] == 1
     if aggregate:
         assert answer['aggregate'] == [{'value': 'guide', 'count': 1}]
     (tmp_path / 'bad.md').write_bytes(b'caf\xe9')
-    failed = api.query(request)
+    failed = query()
     assert failed['matched_files'] == 1
     assert any(w['type'] == 'unreadable_files' for w in failed['meta']['warnings'])
 

@@ -24,7 +24,7 @@ SOURCE = (
 def decorators(tmp_path):
     path = tmp_path / 'w.ts'
     path.write_text(SOURCE, encoding='utf-8')
-    data = json.loads(_run_reveal_direct(f'ast://{path}', '--format', 'json').stdout)
+    data = json.loads(_run_reveal_direct('ast', str(path), '--format', 'json').stdout)
     return {r['name']: r.get('decorators') for r in data['results']}
 
 
@@ -43,5 +43,5 @@ def test_controls(decorators):
 def test_decorator_filter_finds_the_exported_class(tmp_path):
     path = tmp_path / 'w.ts'
     path.write_text(SOURCE, encoding='utf-8')
-    data = json.loads(_run_reveal_direct(f'ast://{path}?decorator=Component', '--format', 'json').stdout)
+    data = json.loads(_run_reveal_direct('ast', str(path), '--where', 'decorator=Component', '--format', 'json').stdout)
     assert [r['name'] for r in data['results']] == ['Widget']
