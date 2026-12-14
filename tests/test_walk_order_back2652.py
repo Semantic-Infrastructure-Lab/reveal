@@ -56,7 +56,7 @@ def test_walk_tree_and_code_files_are_sorted_walk_order(tree, monkeypatch, listi
     assert _rel(list(_walk_code_files(tree)), tree) == EXPECTED
 
 
-def test_capped_imports_scan_keeps_the_same_files_whatever_the_listing(tree, monkeypatch):
+def _assert_capped_scan_ignores_listing_order(tree, monkeypatch, *request):
     from tests.conftest import _run_reveal_in
     import json
 
@@ -64,7 +64,7 @@ def test_capped_imports_scan_keeps_the_same_files_whatever_the_listing(tree, mon
         path.write_text('import os\n', encoding='utf-8')  # every scanned file then appears in `files`
 
     def files_kept():
-        result = _run_reveal_in(tree, f'imports://{tree.as_posix()}?scan-limit=3', '--format', 'json')
+        result = _run_reveal_in(tree, *request, '--format', 'json')
         assert result.returncode == 3, result.stderr  # a capped scan is incomplete
         return sorted(json.loads(result.stdout)['files'])
 
@@ -72,3 +72,12 @@ def test_capped_imports_scan_keeps_the_same_files_whatever_the_listing(tree, mon
     assert len(native) == 3  # positive control: the cap kept three of the six files
     monkeypatch.setattr(path_utils.os, 'walk', _reversed_walk)
     assert files_kept() == native
+
+
+def test_capped_imports_scan_keeps_the_same_files_whatever_the_listing(tree, monkeypatch):
+    _assert_capped_scan_ignores_listing_order(tree, monkeypatch, 'imports', tree.as_posix(), '--scan-limit', '3')
+
+
+@pytest.mark.until_cut
+def test_query_string_capped_scan_keeps_the_same_files_whatever_the_listing(tree, monkeypatch):
+    _assert_capped_scan_ignores_listing_order(tree, monkeypatch, f'imports://{tree.as_posix()}?scan-limit=3')

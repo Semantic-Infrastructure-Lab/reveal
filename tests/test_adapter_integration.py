@@ -199,11 +199,11 @@ class TestClass:
 """)
 
             # Query the temporary directory
-            result = self.run_reveal_command(f"ast://{tmpdir}")
+            result = self.run_reveal_command("ast", tmpdir)
 
             self.assertEqual(
                 result.returncode, 0,
-                f"ast://{tmpdir} failed:\nstdout: {result.stdout}\nstderr: {result.stderr}"
+                f"ast {tmpdir} failed:\nstdout: {result.stdout}\nstderr: {result.stderr}"
             )
 
             # Should show function or class names
@@ -227,11 +227,11 @@ def goodbye():
 """)
 
             # Query for functions only
-            result = self.run_reveal_command(f"ast://{tmpdir}?type=function")
+            result = self.run_reveal_command("ast", tmpdir, "--kind", "function")
 
             self.assertEqual(
                 result.returncode, 0,
-                f"ast://{tmpdir}?type=function failed:\nstdout: {result.stdout}\nstderr: {result.stderr}"
+                f"ast {tmpdir} --kind function failed:\nstdout: {result.stdout}\nstderr: {result.stderr}"
             )
 
             # Should show function information
@@ -248,7 +248,7 @@ def goodbye():
             test_file = Path(tmpdir) / "invalid.py"
             test_file.write_text("def incomplete_function(")
 
-            result = self.run_reveal_command(f"ast://{tmpdir}")
+            result = self.run_reveal_command("ast", tmpdir)
 
             # Should fail gracefully (non-zero exit code or helpful error)
             # Or it might just skip the invalid file
@@ -518,11 +518,11 @@ author: Another Author
 """)
 
             # Query for markdown files in the directory
-            result = self.run_reveal_command(f"markdown://{tmpdir}")
+            result = self.run_reveal_command("markdown", tmpdir)
 
             self.assertEqual(
                 result.returncode, 0,
-                f"markdown://{tmpdir} failed:\nstdout: {result.stdout}\nstderr: {result.stderr}"
+                f"markdown {tmpdir} failed:\nstdout: {result.stdout}\nstderr: {result.stderr}"
             )
 
             # Should show matched markdown files
@@ -569,11 +569,11 @@ class TestStatsAdapterIntegration(unittest.TestCase):
 
     def test_stats_adapter_shows_codebase_metrics(self):
         """Test stats:// adapter shows codebase statistics."""
-        result = self.run_reveal_command(f"stats://{self._td}")
+        result = self.run_reveal_command("metrics", self._td)
 
         self.assertEqual(
             result.returncode, 0,
-            f"stats://<fixture> failed:\nstdout: {result.stdout}\nstderr: {result.stderr}"
+            f"metrics <fixture> failed:\nstdout: {result.stdout}\nstderr: {result.stderr}"
         )
 
         # Should show statistics
@@ -585,7 +585,7 @@ class TestStatsAdapterIntegration(unittest.TestCase):
 
     def test_stats_adapter_on_nonexistent_path_fails_gracefully(self):
         """Test stats:// adapter handles nonexistent path gracefully."""
-        result = self.run_reveal_command("stats://nonexistent_path_xyz")
+        result = self.run_reveal_command("metrics", "nonexistent_path_xyz")
 
         # Should fail with non-zero exit code or error message
         self.assertTrue(
@@ -601,7 +601,7 @@ class TestImportsAdapterIntegration(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # Both tests run the same command — run it once in-process and cache.
-        cls._imports_result = _run_reveal_direct("imports://reveal?scope=path")
+        cls._imports_result = _run_reveal_direct("imports", "reveal", "--scope", "path")
 
     def test_imports_adapter_shows_import_graph(self):
         """Test imports:// adapter shows import analysis."""
@@ -609,7 +609,7 @@ class TestImportsAdapterIntegration(unittest.TestCase):
 
         self.assertEqual(
             result.returncode, 0,
-            f"imports://reveal failed:\nstdout: {result.stdout}\nstderr: {result.stderr}"
+            f"imports reveal failed:\nstdout: {result.stdout}\nstderr: {result.stderr}"
         )
 
         # Should show import-related information
@@ -626,7 +626,7 @@ class TestImportsAdapterIntegration(unittest.TestCase):
         # Should complete successfully (exit 0 means no critical issues)
         self.assertEqual(
             result.returncode, 0,
-            f"imports://reveal returned non-zero:\nstderr: {result.stderr}"
+            f"imports reveal returned non-zero:\nstderr: {result.stderr}"
         )
 
     def test_imports_adapter_on_nonexistent_path_handles_gracefully(self):
@@ -635,7 +635,7 @@ class TestImportsAdapterIntegration(unittest.TestCase):
         Note: The imports adapter falls back to current directory for invalid paths.
         This is acceptable behavior - the adapter doesn't crash.
         """
-        result = _run_reveal_direct("imports://nonexistent_path_xyz_abc")
+        result = _run_reveal_direct("imports", "nonexistent_path_xyz_abc")
 
         # Should either fail gracefully or fall back to current directory
         # The key is it shouldn't crash
@@ -643,6 +643,17 @@ class TestImportsAdapterIntegration(unittest.TestCase):
             result.returncode, [2],  # D6 (BACK-1054): a missing path is a usage error
             f"Unexpected exit code:\nstdout: {result.stdout}\nstderr: {result.stderr}"
         )
+
+
+@pytest.mark.until_cut
+def test_ast_and_imports_query_strings_answer(tmp_path):
+    (tmp_path / 'test.py').write_text('def hello():\n    return "world"\n', encoding='utf-8')
+    functions = _run_reveal_direct(f"ast://{tmp_path}?type=function")
+    assert functions.returncode == 0, functions.stderr
+    assert 'hello' in functions.stdout
+    scoped = _run_reveal_direct("imports://reveal?scope=path")
+    assert scoped.returncode == 0, scoped.stderr
+    assert 'import' in scoped.stdout.lower()
 
 
 @pytest.mark.integration
