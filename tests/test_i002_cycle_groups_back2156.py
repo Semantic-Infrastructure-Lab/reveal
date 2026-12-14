@@ -87,8 +87,8 @@ def _check(root):
     return out.returncode, found
 
 
-def _circular(root, query='circular'):
-    out = _run_reveal_direct(f'imports://{to_posix(root)}?{query}', '--format', 'json')
+def _circular(root, *flags):
+    out = _run_reveal_direct('imports', to_posix(root), '--circular', *flags, '--format', 'json')
     assert out.returncode in (0, 1), out.stderr
     data = json.loads(out.stdout)
     groups = sorted(sorted(to_posix(p).rsplit('/', 1)[-1] for p in group) for group in data['cycles'])
@@ -161,7 +161,7 @@ def test_a_lazy_only_cycle_follows_the_circular_default(tmp_path):
     data, groups = _circular(root)
     assert (code, found) == (0, {})
     assert groups == [] and data['edge_rule']['lazy'] == 'exclude'
-    _data, included = _circular(root, 'circular&lazy=include')
+    _data, included = _circular(root, '--lazy', 'include')
     assert included == [['lazy_a.py', 'lazy_b.py']]
 
 

@@ -30,10 +30,10 @@ def locked(tmp_path):
     (proj / 'src' / 'locked').chmod(0o755)
 
 
-def _run(tmp_path, uri, *flags):
-    result = _run_reveal_in(tmp_path, uri, *flags)
-    assert str(tmp_path) not in result.stdout + result.stderr, (uri, result.stdout, result.stderr)
-    assert tmp_path.as_posix() not in result.stdout + result.stderr, (uri, result.stdout, result.stderr)
+def _run(tmp_path, *argv):
+    result = _run_reveal_in(tmp_path, *argv)
+    assert str(tmp_path) not in result.stdout + result.stderr, (argv, result.stdout, result.stderr)
+    assert tmp_path.as_posix() not in result.stdout + result.stderr, (argv, result.stdout, result.stderr)
     return result
 
 
@@ -45,7 +45,7 @@ def _warning(data):
 
 
 def test_imports_json_cause_and_message_name_the_directory_relative(locked):
-    data = json.loads(_run(locked, 'imports://proj/src', '--format', 'json').stdout)
+    data = json.loads(_run(locked, 'imports', 'proj/src', '--format', 'json').stdout)
     warning = _warning(data)
     assert warning['directories'] == ['locked']
     assert warning['causes'] == ['PermissionError: Permission denied']
@@ -53,13 +53,13 @@ def test_imports_json_cause_and_message_name_the_directory_relative(locked):
 
 
 def test_imports_text_names_the_directory_relative(locked):
-    out = _run(locked, 'imports://proj/src').stdout
+    out = _run(locked, 'imports', 'proj/src').stdout
     assert 'locked (PermissionError: Permission denied)' in out
 
 
 def test_importers_name_error_does_not_name_the_root(locked):
     """The unlocated-name usage error carried both leaks: the scan root and the failed directory."""
-    result = _run(locked, 'imports://proj?importers=nosuchname')
+    result = _run(locked, 'imports', 'proj', '--importers', 'nosuchname')
     assert result.returncode == 2
     assert 'matched no file under' in result.stdout + result.stderr
 

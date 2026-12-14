@@ -31,20 +31,20 @@ def _project(tmp_path):
     return proj
 
 
-def _run(tmp_path, uri, *args, code=3):
-    result = _run_reveal_in(tmp_path, uri, *args)
-    assert result.returncode == code, (uri, result.stderr)  # 3: a partial answer, files parsed with errors
-    assert str(tmp_path) not in result.stdout and tmp_path.as_posix() not in result.stdout, (uri, result.stdout)
+def _run(tmp_path, path, *args, code=3):
+    result = _run_reveal_in(tmp_path, 'imports', path, *args)
+    assert result.returncode == code, (path, result.stderr)  # 3: a partial answer, files parsed with errors
+    assert str(tmp_path) not in result.stdout and tmp_path.as_posix() not in result.stdout, (path, result.stdout)
     return result.stdout
 
 
-def _metadata(tmp_path, uri, code=3):
-    return json.loads(_run(tmp_path, uri, '--format', 'json', code=code))['metadata']
+def _metadata(tmp_path, path, *flags, code=3):
+    return json.loads(_run(tmp_path, path, *flags, '--format', 'json', code=code))['metadata']
 
 
 def test_files_failed_and_diagnostics_are_spelled_from_the_requested_directory(tmp_path):
     _project(tmp_path)
-    metadata = _metadata(tmp_path, 'imports://proj/src?circular')
+    metadata = _metadata(tmp_path, 'proj/src', '--circular')
     assert metadata['files_failed_count'] == 2
     assert metadata['files_failed'] == ['../other/bad.js', 'bad.js']
     assert sorted(metadata['extraction_diagnostics']) == ['../other/bad.js', 'bad.js']
@@ -52,7 +52,7 @@ def test_files_failed_and_diagnostics_are_spelled_from_the_requested_directory(t
 
 def test_the_default_listing_counts_only_failures_under_the_path(tmp_path):
     _project(tmp_path)
-    metadata = _metadata(tmp_path, 'imports://proj/src')
+    metadata = _metadata(tmp_path, 'proj/src')
     assert metadata['files_failed_count'] == 1
     assert metadata['files_failed'] == ['bad.js']
     assert metadata['files_failed_outside_target_count'] == 1
@@ -61,14 +61,14 @@ def test_the_default_listing_counts_only_failures_under_the_path(tmp_path):
 
 def test_a_file_target_spells_failed_files_from_its_directory(tmp_path):
     _project(tmp_path)
-    metadata = _metadata(tmp_path, 'imports://proj/src/a.js?circular')
+    metadata = _metadata(tmp_path, 'proj/src/a.js', '--circular')
     assert metadata['files_failed'] == ['../other/bad.js', 'bad.js']
     assert sorted(metadata['extraction_diagnostics']) == ['../other/bad.js', 'bad.js']
 
 
 def test_the_text_summary_lists_the_same_spelling(tmp_path):
     _project(tmp_path)
-    stdout = _run(tmp_path, 'imports://proj/src')
+    stdout = _run(tmp_path, 'proj/src')
     # The meta warning (BACK-2524) names the file as the JSON does.
     assert 'under-report: bad.js' in stdout and '../other/bad.js' not in stdout
     assert '1 file(s) outside this path could not be fully analyzed' in stdout
@@ -89,7 +89,7 @@ def test_files_lost_and_a_windows_spelling_reach_the_answer_with_forward_slashes
         return metadata
 
     monkeypatch.setattr(ImportsAdapter, 'get_metadata', with_lost)
-    metadata = _metadata(tmp_path, 'imports://proj/src?circular')
+    metadata = _metadata(tmp_path, 'proj/src', '--circular')
     assert metadata['files_lost'] == ['../other/lost.js']
     assert sorted(metadata['files_failed']) == ['../other/bad.js', '../other/lost.js', 'bad.js', 'deep/win.js']
 
@@ -108,7 +108,7 @@ def test_a_failed_directory_outside_the_path_is_spelled_relative(tmp_path, monke
         return real(directory)
 
     monkeypatch.setattr(os, 'scandir', scandir)
-    result = _run_reveal_in(tmp_path, 'imports://proj/src', '--format', 'json')
+    result = _run_reveal_in(tmp_path, 'imports', 'proj/src', '--format', 'json')
     assert result.returncode == 3, result.stderr
     warnings = [w for w in json.loads(result.stdout)['meta']['warnings'] if w.get('type') == 'analysis_incomplete']
     assert [w['directories'] for w in warnings] == [['../other']]

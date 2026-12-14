@@ -73,7 +73,7 @@ def test_a_rust_module_cycle_is_not_an_i002_finding(tmp_path):
 
 def test_the_rust_cycle_is_still_reported_by_imports_circular(tmp_path):
     root = _tree(tmp_path / 'r', RUST_CYCLE)
-    run = _run_reveal_direct(f'imports://{root}?circular', '--format', 'json')
+    run = _run_reveal_direct('imports', str(root), '--circular', '--format', 'json')
     assert json.loads(run.stdout)['count'] == 1
 
 

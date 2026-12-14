@@ -27,10 +27,10 @@ def _project(tmp_path):
     return proj
 
 
-def _json(tmp_path, uri):
-    result = _run_reveal_in(tmp_path, uri, '--format', 'json')
-    assert result.returncode == 0, (uri, result.stderr)
-    assert str(tmp_path) not in result.stdout and tmp_path.as_posix() not in result.stdout, (uri, result.stdout)
+def _json(tmp_path, *flags):
+    result = _run_reveal_in(tmp_path, 'imports', 'proj/src', *flags, '--format', 'json')
+    assert result.returncode == 0, (flags, result.stderr)
+    assert str(tmp_path) not in result.stdout and tmp_path.as_posix() not in result.stdout, (flags, result.stdout)
     return json.loads(result.stdout)
 
 
@@ -41,20 +41,20 @@ def test_scope_path_importers_list_no_target_outside_the_path(tmp_path):
     """BACK-2251: the targets above the scan root are not rows (the spelling of those paths is the
     statement view's, below); the host path still never appears."""
     _project(tmp_path)
-    data = _json(tmp_path, 'imports://proj/src?importers&scope=path')
+    data = _json(tmp_path, '--importers', '--scope', 'path')
     assert {e['file']: e['importers'] for e in data['entries']} == {'b.ts': ['test/fixtureUtils.ts']}
 
 
 def test_scope_path_fan_in_lists_no_target_outside_the_path(tmp_path):
     _project(tmp_path)
-    data = _json(tmp_path, 'imports://proj/src?rank=fan-in&scope=path')
+    data = _json(tmp_path, '--sort=-fan-in', '--scope', 'path')
     assert sorted(e['file'] for e in data['entries']) == ['b.ts', 'test/fixtureUtils.ts']
     assert data['edge_rule']['outside_root_edges'] == 2
 
 
 def test_scope_path_default_view_resolves_targets_outside_the_path_relative(tmp_path):
     _project(tmp_path)
-    data = _json(tmp_path, 'imports://proj/src?scope=path')
+    data = _json(tmp_path, '--scope', 'path')
     resolved = {s['line']: s['resolved'] for s in data['files']['test/fixtureUtils.ts']}
     assert resolved == {1: OUTSIDE[0], 2: OUTSIDE[1], 3: 'b.ts'}
 
@@ -63,5 +63,5 @@ def test_scope_root_keeps_its_rows(tmp_path):
     """Negative control: the default scope=root answer has no row above the requested path (the rows are
     the requested path's files) and spells the in-path target as before."""
     _project(tmp_path)
-    data = _json(tmp_path, 'imports://proj/src?importers')
+    data = _json(tmp_path, '--importers')
     assert {e['file']: e['importers'] for e in data['entries']} == {'b.ts': ['test/fixtureUtils.ts']}

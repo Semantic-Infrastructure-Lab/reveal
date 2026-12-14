@@ -8,7 +8,6 @@ that is not a declared package is never peeled, a package wildcard stays a packa
 """
 import json
 import os
-import urllib.parse
 from pathlib import Path
 
 import pytest
@@ -24,10 +23,10 @@ def _scan(root: Path, files: dict, suffix: str) -> set:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding='utf-8')
     scan = root.resolve()
-    quoted = urllib.parse.quote(scan.as_posix(), safe='/:')
     rows = set()
     for target in sorted(scan.rglob(f'*{suffix}')):
-        response = _run_reveal_direct(f'imports://{target.as_posix()}?importers&root={quoted}', '--format', 'json')
+        response = _run_reveal_direct('imports', target.as_posix(), '--importers', '--root', scan.as_posix(),
+                                      '--format', 'json')
         assert response.returncode == 0, response.stderr
         for row in json.loads(response.stdout)['importers']:
             importer = Path(os.path.normpath(target.parent / row['file']))
