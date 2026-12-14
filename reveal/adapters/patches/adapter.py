@@ -36,14 +36,18 @@ def _text(value: Any) -> str:
     return str(value)
 
 
+# Digits with an optional all-zero fraction; '.0' is zero (BACK-2003).
+_WHOLE_TEXT = re.compile(r'\s*([+-]?)(?=\d|\.0)(\d*)(?:\.0*)?\s*')
+
+
 def _whole(value: Any) -> int:
-    """whole_number for a URI value: '2' and '2.0' are accepted, '1.5' is not (the legacy query parser
-    turned numeric strings into numbers first)."""
+    """whole_number for a URI value: '2' and '2.0' are accepted, '1.5' is not. Read as digits, not through
+    float, which rounds '1.0000000000000000001' to 1 and a large integer to its neighbour (BACK-2942)."""
     if isinstance(value, str):
-        try:
-            value = float(value)
-        except ValueError:
-            pass
+        match = _WHOLE_TEXT.fullmatch(value)
+        if match is None:
+            raise ValueError(f'{value!r} is not a whole number')
+        value = int(match[1] + (match[2] or '0'))
     return whole_number(value)
 
 
