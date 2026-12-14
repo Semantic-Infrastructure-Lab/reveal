@@ -51,6 +51,7 @@ def test_equality_filter_applied_beside_an_operator_does_not_warn(tree, monkeypa
 @pytest.mark.until_cut
 def test_a_range_in_the_query_string_is_applied_without_an_ignored_warning(tree, monkeypatch):
     # The reported bug: the range keeps its operator in the value, and the query string named it "ignored".
+    assert _run(tree, monkeypatch, 'metrics://.?lines=1&functions>=0')[0] == ['small.py']
     names, stderr, warnings = _run(tree, monkeypatch, 'metrics://.?lines=1..5')
     assert names == ['small.py']
     assert 'Unknown query param' not in stderr
