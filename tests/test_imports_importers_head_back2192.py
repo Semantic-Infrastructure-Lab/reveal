@@ -1,4 +1,4 @@
-"""``--head``/``--tail`` cut the module rows of ``imports://DIR?importers`` and disclose the cut (BACK-2192).
+"""``--max-items`` (and, until the cut, ``--head``/``--tail``) cut the module rows of ``imports://DIR?importers`` and disclose the cut (BACK-2192).
 
 ``calls ?modules`` printed every edge (swift: 660,716 edges, 150 MB of JSON) and the retired
 spelling gets no cap of its own; the bound on ``?importers`` is the generic row control. Before
@@ -30,10 +30,22 @@ def _json(result):
 
 
 def test_unbounded_importers_lists_every_module(mesh):
-    doc = _json(_run_reveal_direct(f'imports://{mesh}?importers&scope=path', '--format', 'json'))
+    doc = _json(_run_reveal_direct('imports', str(mesh), '--importers', '--scope', 'path', '--format', 'json'))
     assert len(doc['entries']) == doc['total'] == 5
 
 
+def test_max_items_cuts_the_rows_and_says_so(mesh):
+    result = _run_reveal_direct('imports', str(mesh), '--importers', '--scope', 'path', '--max-items', '2',
+                                '--format', 'json')
+    assert result.returncode == 0, result.stderr
+    doc = _json(result)
+    assert [e['file'] for e in doc['entries']] == ['m1.py', 'm2.py']
+    assert doc['total'] == 5
+    assert any(w['type'] == 'truncated' for w in doc['meta']['warnings'])
+    assert 'no effect' not in result.stderr
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('flag,expected', [(('--head', '2'), ['m1.py', 'm2.py']), (('--tail', '1'), ['m5.py'])])
 def test_head_and_tail_cut_the_rows_and_say_so(mesh, flag, expected):
     result = _run_reveal_direct(f'imports://{mesh}?importers&scope=path', *flag, '--format', 'json')

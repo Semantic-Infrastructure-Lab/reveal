@@ -50,23 +50,40 @@ def _same_outcome(uri_args, flag_args):
 
 # Calls: the views that draw a graph (callers, a callees walk, modules) and the ones that do not.
 CALLS_GRAPHS = [
-    ('callers=sink', ('--callers', 'sink')),
-    ('callees=top&depth=2', ('--callees', 'top', '--depth', '2')),
-    ('modules', ('--modules',)),
+    ('callers=sink', ('--callers', 'sink'), '"middle" -> "sink"'),
+    ('callees=top&depth=2', ('--callees', 'top', '--depth', '2'), '"top" -> "middle"'),
 ]
+# calls --modules retires into imports --importers (its dot graph is the imports test below).
+RETIRING_CALLS_GRAPHS = [*CALLS_GRAPHS, ('modules', ('--modules',), '"b.py" -> "app.py"')]
 CALLS_REFUSALS = [
     ('callees=top', ('--callees', 'top'), 'callees at depth 1 has none'),
     ('rank=callers', ('--sort=-callers',), "control 'format' is not read by this answer"),
 ]
 
 
-@pytest.mark.parametrize('controls, flags', CALLS_GRAPHS, ids=[c for c, _ in CALLS_GRAPHS])
-def test_calls_format_dot_flag_draws_the_uri_graph(calls_project, controls, flags):
+@pytest.mark.parametrize('controls, flags, edge', CALLS_GRAPHS, ids=[c for c, _, _ in CALLS_GRAPHS])
+def test_calls_format_dot_flag_draws_the_graph(calls_project, controls, flags, edge):
+    result = run('calls', str(calls_project), *flags, '--format', 'dot')
+    assert result.returncode == 0 and result.stdout.startswith('digraph'), result.stderr
+    assert edge in result.stdout, result.stdout
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('controls, flags, edge', RETIRING_CALLS_GRAPHS, ids=[c for c, _, _ in RETIRING_CALLS_GRAPHS])
+def test_calls_format_dot_flag_draws_the_uri_graph(calls_project, controls, flags, edge):
     old, new = _same_outcome([_uri('calls', calls_project, f'{controls}&format=dot')],
                              ['calls', str(calls_project), *flags, '--format', 'dot'])
     assert new.returncode == 0 and new.stdout.startswith('digraph'), new.stderr
+    assert edge in new.stdout, new.stdout
 
 
+@pytest.mark.parametrize('controls, flags, reason', CALLS_REFUSALS, ids=[c for c, _, _ in CALLS_REFUSALS])
+def test_calls_format_dot_flag_refuses_a_view_with_no_graph(calls_project, controls, flags, reason):
+    result = run('calls', str(calls_project), *flags, '--format', 'dot')
+    assert result.returncode == 2 and reason in result.stderr, result.stderr
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('controls, flags, reason', CALLS_REFUSALS, ids=[c for c, _, _ in CALLS_REFUSALS])
 def test_calls_format_dot_flag_refuses_where_the_uri_refuses(calls_project, controls, flags, reason):
     old, new = _same_outcome([_uri('calls', calls_project, f'{controls}&format=dot')],
@@ -74,12 +91,14 @@ def test_calls_format_dot_flag_refuses_where_the_uri_refuses(calls_project, cont
     assert new.returncode == 2 and reason in old.stderr and reason in new.stderr, new.stderr
 
 
+@pytest.mark.until_cut
 def test_calls_format_dot_flag_after_the_uri_is_the_same_request(calls_project):
     """A flag after a URI is the subcommand's flag (BACK-2673)."""
     _same_outcome([_uri('calls', calls_project, 'callers=sink&format=dot')],
                   [_uri('calls', calls_project, 'callers=sink'), '--format', 'dot'])
 
 
+@pytest.mark.until_cut
 def test_calls_dot_uri_request_notes_its_flag_form(calls_project):
     """The request note recommends the canonical command, which now exists (it said none before)."""
     result = run(_uri('calls', calls_project, 'callers=sink&format=dot'))
@@ -93,19 +112,35 @@ def test_calls_help_lists_dot():
     assert '--format {text,json,dot}' in result.stdout
 
 
+def test_imports_format_dot_flag_draws_the_graph(imports_project):
+    result = run('imports', str(imports_project), '--importers', '--format', 'dot')
+    assert result.returncode == 0 and result.stdout.startswith('digraph modules'), result.stderr
+    assert '"main.py" -> "pkg/a.py"' in result.stdout, result.stdout
+
+
+@pytest.mark.until_cut
 def test_imports_format_dot_flag_draws_the_uri_graph(imports_project):
     old, new = _same_outcome([_uri('imports', imports_project, 'importers&format=dot')],
                              ['imports', str(imports_project), '--importers', '--format', 'dot'])
     assert new.returncode == 0 and new.stdout.startswith('digraph modules'), new.stderr
 
 
+IMPORTS_REFUSAL = "control 'format' is not read by this answer (fan_in_ranking"
+
+
+def test_imports_format_dot_flag_refuses_a_view_with_no_graph(imports_project):
+    result = run('imports', str(imports_project), '--sort=-fan-in', '--format', 'dot')
+    assert result.returncode == 2 and IMPORTS_REFUSAL in result.stderr, result.stderr
+
+
+@pytest.mark.until_cut
 def test_imports_format_dot_flag_refuses_where_the_uri_refuses(imports_project):
     old, new = _same_outcome([_uri('imports', imports_project, 'rank=fan-in&format=dot')],
                              ['imports', str(imports_project), '--sort=-fan-in', '--format', 'dot'])
-    reason = "control 'format' is not read by this answer (fan_in_ranking"
-    assert new.returncode == 2 and reason in old.stderr and reason in new.stderr, new.stderr
+    assert new.returncode == 2 and IMPORTS_REFUSAL in old.stderr and IMPORTS_REFUSAL in new.stderr, new.stderr
 
 
+@pytest.mark.until_cut
 def test_imports_dot_uri_request_notes_its_flag_form(imports_project):
     result = run(_uri('imports', imports_project, 'importers&format=dot'))
     assert result.returncode == 0 and result.stdout.startswith('digraph modules')

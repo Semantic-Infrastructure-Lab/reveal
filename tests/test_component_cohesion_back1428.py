@@ -114,11 +114,12 @@ def test_overview_json_carries_null_cohesion_and_the_rule(go_tree):
 
 
 def test_imports_components_text_shows_n_a_not_zero_percent(go_tree):
-    out = run(f'imports://{go_tree}?components').stdout
+    out = run('imports', str(go_tree), '--components').stdout
     assert '0%' not in out
     assert 'n/a' in out
 
 
+@pytest.mark.until_cut
 def test_architecture_brief_declines_too(go_tree):
     out = run('architecture', str(go_tree)).stdout
     section = out.split('Major components', 1)[1]
