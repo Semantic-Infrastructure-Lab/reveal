@@ -1067,13 +1067,14 @@ def run_calls(req: Requests, scan: str, only: Tuple[str, ...], n_callers: int, n
 
 
 def declared_target_specs(env: Dict[str, str], cwd: Path) -> List[Dict[str, Any]]:
-    """Every imports/calls ParamSpec that names a target, read from the checkout under test."""
+    """Every imports/calls ParamSpec that names a target and is not retiring, read from the checkout under test."""
     probe = ('import json\n'
+             'from reveal.cli.invocation import RETIREMENTS\n'
              'from reveal.cli.routing.declared import declared_adapter_class\n'
              'out = []\n'
              'for noun in ("imports", "calls"):\n'
              '    for s in getattr(declared_adapter_class(noun), "PARAM_SPECS", ()):\n'
-             '        if s.names:\n'
+             '        if s.names and f"param:{noun}.{s.name}" not in RETIREMENTS:\n'
              '            out.append({"noun": noun, "name": s.name, "names": s.names,\n'
              '                        "flags": list(s.cli.flags) if s.cli else []})\n'
              'print(json.dumps(out))\n')
