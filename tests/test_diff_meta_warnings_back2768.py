@@ -50,10 +50,19 @@ def _warnings(document, code):
 @pytest.mark.cli
 @pytest.mark.parametrize('argv,answer_type', [
     (('diff://a.py:b.py/ok',), 'diff_element'),
-    (('diff://a.py:b.py', 'ok'), 'diff_element'),
     (('diff://a.py:b.py',), 'diff_comparison'),  # control: the comparison's JSON already carried it
-], ids=['embedded-element', 'positional-element', 'comparison'])
+], ids=['embedded-element', 'comparison'])
 def test_a_config_warning_is_in_the_json_and_not_on_stderr(project, argv, answer_type):
+    _assert_config_warning_in_json(project, argv, answer_type)
+
+
+@pytest.mark.cli
+@pytest.mark.until_cut
+def test_the_positional_element_carries_the_warning(project):
+    _assert_config_warning_in_json(project, ('diff://a.py:b.py', 'ok'), 'diff_element')
+
+
+def _assert_config_warning_in_json(project, argv, answer_type):
     (project / '.reveal.yaml').write_text('root: true\nbogus_top: 3\n', encoding='utf-8')
     result = _cli(project, *argv, '--format', 'json')
     assert result.returncode == 0, result.stderr
@@ -87,7 +96,7 @@ def test_api_refuses_a_query_key_and_never_reads_it_as_the_right_side(project):
 
 
 def test_mcp_refuses_an_unknown_query_key(project):
-    from reveal.mcp_server import reveal_query, _ToolFailure
-    answer = reveal_query('diff://a.py:b.py?bogus=1')
+    from reveal.mcp_server import reveal_run, _ToolFailure
+    answer = reveal_run(['diff://a.py:b.py?bogus=1'])
     assert isinstance(answer, _ToolFailure), str(answer)[:400]
     assert "unsupported control 'bogus'" in str(answer), str(answer)[-400:]

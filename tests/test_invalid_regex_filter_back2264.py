@@ -21,9 +21,9 @@ def root(tmp_path_factory):
     return directory
 
 
-def _run(root, query):
+def _run(root, where):
     return subprocess.run(
-        [sys.executable, '-m', 'reveal', f'ast://{root}?{query}'],
+        [sys.executable, '-m', 'reveal', 'ast', str(root), '--where', where],
         capture_output=True, text=True, encoding='utf-8', timeout=30,
     )
 

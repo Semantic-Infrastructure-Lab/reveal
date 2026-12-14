@@ -18,7 +18,7 @@ import pytest
 pytestmark = [pytest.mark.cli]
 
 GOOD = 'def ok():\n    return 1\n'
-NOUNS = [('ast', ''), ('metrics', ''), ('calls', '?callers=ok'), ('imports', '')]
+NOUNS = [('ast', ()), ('metrics', ()), ('calls', ('--callers', 'ok')), ('imports', ())]
 # A top-level key the schema does not know: nothing reads it, so it stays a warning over a complete answer.
 UNKNOWN_KEY = 'root: true\nbogus_setting: 1\n'
 
@@ -51,8 +51,8 @@ def _config_warnings(document):
     return [w for w in document['meta']['warnings'] if w.get('type') == 'config_warning']
 
 
-def _uri(noun, query, root):
-    return f'{noun}://{root.as_posix()}{query}'
+def _noun(noun, flags, root):
+    return (noun, root.as_posix(), *flags)
 
 
 def _error(result):
@@ -64,11 +64,11 @@ def _error(result):
 
 # --- a setting that cannot be used fails the request (BACK-2677) ---------------------------------------------
 
-@pytest.mark.parametrize('noun,query', NOUNS)
-def test_missing_reveal_config_is_an_invalid_request_naming_the_file(tmp_path, home, noun, query):
+@pytest.mark.parametrize('noun,flags', NOUNS)
+def test_missing_reveal_config_is_an_invalid_request_naming_the_file(tmp_path, home, noun, flags):
     root = _project(tmp_path / 'proj', reveal_yaml=None)
     missing = tmp_path / 'nope.yaml'
-    result = _cli(home, _uri(noun, query, root), '--format', 'json', cwd=tmp_path, REVEAL_CONFIG=str(missing))
+    result = _cli(home, *_noun(noun, flags, root), '--format', 'json', cwd=tmp_path, REVEAL_CONFIG=str(missing))
     assert result.returncode == 2, result.stderr
     assert f'REVEAL_CONFIG names {missing.as_posix()}' in _error(result)
 
@@ -84,17 +84,17 @@ def test_missing_reveal_config_fails_check_as_an_invalid_request(tmp_path, home)
 
 def test_missing_reveal_config_text_answer_prints_one_error_and_no_answer(tmp_path, home):
     root = _project(tmp_path / 'proj', reveal_yaml=None)
-    result = _cli(home, _uri('metrics', '', root), cwd=tmp_path, REVEAL_CONFIG=str(tmp_path / 'nope.yaml'))
+    result = _cli(home, *_noun('metrics', (), root), cwd=tmp_path, REVEAL_CONFIG=str(tmp_path / 'nope.yaml'))
     assert result.returncode == 2
     lines = [line for line in result.stderr.splitlines() if 'nope.yaml' in line]
     assert len(lines) == 1 and 'REVEAL_CONFIG names' in lines[0], result.stderr
     assert result.stdout.strip() == ''
 
 
-@pytest.mark.parametrize('noun,query', NOUNS)
-def test_unloadable_project_config_leaves_the_answer_incomplete(tmp_path, home, noun, query):
+@pytest.mark.parametrize('noun,flags', NOUNS)
+def test_unloadable_project_config_leaves_the_answer_incomplete(tmp_path, home, noun, flags):
     root = _project(tmp_path / 'proj', reveal_yaml='root: true\nrules: [unclosed\n')
-    result = _cli(home, _uri(noun, query, root), '--format', 'json', cwd=tmp_path)
+    result = _cli(home, *_noun(noun, flags, root), '--format', 'json', cwd=tmp_path)
     assert result.returncode == 3, result.stderr
     message = _error(result)
     assert (root / '.reveal.yaml').as_posix() in message and 'ParserError' in message
@@ -113,11 +113,11 @@ def test_check_fails_on_an_unloadable_user_config(tmp_path, home):
 
 def test_non_integer_threshold_variable_fails_the_nouns_that_read_rules(tmp_path, home):
     root = _project(tmp_path / 'proj')
-    result = _cli(home, _uri('metrics', '', root), '--format', 'json', cwd=tmp_path, REVEAL_C901_THRESHOLD='abc')
+    result = _cli(home, *_noun('metrics', (), root), '--format', 'json', cwd=tmp_path, REVEAL_C901_THRESHOLD='abc')
     assert result.returncode == 2, result.stderr
     assert "REVEAL_C901_THRESHOLD='abc' is not an integer" in _error(result)
     # ast reads no rule setting: its answer is unaffected.
-    unaffected = _cli(home, _uri('ast', '', root), '--format', 'json', cwd=tmp_path, REVEAL_C901_THRESHOLD='abc')
+    unaffected = _cli(home, *_noun('ast', (), root), '--format', 'json', cwd=tmp_path, REVEAL_C901_THRESHOLD='abc')
     assert unaffected.returncode == 0 and _config_warnings(json.loads(unaffected.stdout)) == []
 
 
@@ -130,7 +130,7 @@ def test_a_pool_worker_meeting_an_unloadable_nested_config_makes_the_answer_inco
     for i in range(12):
         (root / f'm{i}.py').write_text(GOOD, encoding='utf-8')
         (root / 'sub' / f's{i}.py').write_text(GOOD, encoding='utf-8')
-    result = _cli(home, _uri('metrics', '', root), '--format', 'json', cwd=tmp_path, REVEAL_MAX_WORKERS='4')
+    result = _cli(home, *_noun('metrics', (), root), '--format', 'json', cwd=tmp_path, REVEAL_MAX_WORKERS='4')
     assert result.returncode == 3, result.stderr
     document = json.loads(result.stdout)
     (failed,) = [w for w in document['meta']['warnings'] if w.get('type') == 'analysis_failed']
@@ -147,7 +147,7 @@ def test_library_query_raises_the_invalid_request(tmp_path, monkeypatch):
     monkeypatch.setenv('REVEAL_CONFIG', str(tmp_path / 'nope.yaml'))
     RevealConfig._cache.clear()
     with pytest.raises(ConfigValidationError, match='REVEAL_CONFIG names'):
-        api.query(_uri('ast', '', root))
+        api.query('ast', root.as_posix())
 
 
 @pytest.mark.mcp
@@ -156,16 +156,24 @@ def test_mcp_answers_the_failure_naming_the_file(tmp_path, monkeypatch, provenan
     from reveal import mcp_server
     root = _project(tmp_path / 'proj', reveal_yaml=None)
     monkeypatch.setenv('REVEAL_CONFIG', str(tmp_path / 'nope.yaml'))
-    text = mcp_server.reveal_query(_uri('ast', '', root), provenance=provenance)
-    assert text.startswith('[reveal error: REVEAL_CONFIG names ') and text.count('nope.yaml') == 1
+    text = mcp_server.reveal_run(['ast', root.as_posix()] + (['--format', 'json', '--provenance'] if provenance else []))
+    assert text.startswith('[reveal error: '), text
+    if not provenance:
+        assert text.startswith('[reveal error: REVEAL_CONFIG names ') and text.count('nope.yaml') == 1
+        return
+    # reveal_run answers a JSON request with the CLI's invalid-request document, not a bare message.
+    document = json.loads(text[len('[reveal error: '):-1])
+    (error,) = document['meta']['errors']
+    assert error['code'] == 'invalid_request' and error['message'] == document['error']
+    assert document['error'].startswith('REVEAL_CONFIG names ') and document['error'].count('nope.yaml') == 1
 
 
 # --- a problem that leaves the settings known stays a warning, said once (BACK-2659) --------------------------
 
-@pytest.mark.parametrize('noun,query', NOUNS)
-def test_unknown_key_is_in_the_json_once_and_not_on_stderr(tmp_path, home, noun, query):
+@pytest.mark.parametrize('noun,flags', NOUNS)
+def test_unknown_key_is_in_the_json_once_and_not_on_stderr(tmp_path, home, noun, flags):
     root = _project(tmp_path / 'proj', reveal_yaml=UNKNOWN_KEY)
-    result = _cli(home, _uri(noun, query, root), '--format', 'json', cwd=tmp_path)
+    result = _cli(home, *_noun(noun, flags, root), '--format', 'json', cwd=tmp_path)
     assert result.returncode == 0, result.stderr
     (entry,) = _config_warnings(json.loads(result.stdout))
     assert entry['code'] == 'config_schema_invalid' and entry['path'] == (root / '.reveal.yaml').as_posix()
@@ -175,14 +183,14 @@ def test_unknown_key_is_in_the_json_once_and_not_on_stderr(tmp_path, home, noun,
 
 def test_unknown_key_text_answer_says_it_once_after_the_answer(tmp_path, home):
     root = _project(tmp_path / 'proj', reveal_yaml=UNKNOWN_KEY)
-    result = _cli(home, _uri('metrics', '', root), cwd=tmp_path)
+    result = _cli(home, *_noun('metrics', (), root), cwd=tmp_path)
     assert result.returncode == 0
     lines = [line for line in result.stderr.splitlines() if 'bogus_setting' in line]
     assert len(lines) == 1 and lines[0].startswith('warning: '), result.stderr
     assert 'bogus_setting' not in result.stdout
 
 
-@pytest.mark.parametrize('argv', [('metrics://{root}',), ('check', '{root}')], ids=['metrics', 'check'])
+@pytest.mark.parametrize('argv', [('metrics', '{root}'), ('check', '{root}')], ids=['metrics', 'check'])
 def test_unknown_rule_setting_is_in_the_json_once(tmp_path, home, argv):
     root = _project(tmp_path / 'proj', reveal_yaml='root: true\nrules:\n  C901:\n    bogus_key: 3\n')
     result = _cli(home, *[a.format(root=root.as_posix()) for a in argv], '--format', 'json', cwd=tmp_path)
@@ -192,11 +200,11 @@ def test_unknown_rule_setting_is_in_the_json_once(tmp_path, home, argv):
     assert 'bogus_key' not in result.stderr, result.stderr
 
 
-@pytest.mark.parametrize('noun,query', NOUNS + [('check', None)])
-def test_valid_config_has_no_config_warning(tmp_path, home, noun, query):
+@pytest.mark.parametrize('noun,flags', NOUNS + [('check', None)])
+def test_valid_config_has_no_config_warning(tmp_path, home, noun, flags):
     """The unaffected sibling: a project whose config loads answers exactly as before."""
     root = _project(tmp_path / 'proj', reveal_yaml='root: true\nignore:\n  - "*.gen.py"\n')
-    argv = ('check', root.as_posix()) if query is None else (_uri(noun, query, root),)
+    argv = ('check', root.as_posix()) if flags is None else _noun(noun, flags, root)
     result = _cli(home, *argv, '--format', 'json', cwd=tmp_path)
     assert result.returncode == 0, result.stderr
     assert _config_warnings(json.loads(result.stdout)) == []
@@ -208,7 +216,7 @@ def test_library_query_carries_the_warning(tmp_path):
     from reveal.config import RevealConfig
     root = _project(tmp_path / 'proj', reveal_yaml=UNKNOWN_KEY)
     RevealConfig._cache.clear()
-    result = api.query(_uri('ast', '', root))
+    result = api.query('ast', root.as_posix())
     assert [w['code'] for w in _config_warnings(result)] == ['config_schema_invalid']
 
 
@@ -216,7 +224,7 @@ def test_library_query_carries_the_warning(tmp_path):
 def test_mcp_json_carries_the_warning_and_no_stderr_beside_it(tmp_path):
     from reveal import mcp_server
     root = _project(tmp_path / 'proj', reveal_yaml=UNKNOWN_KEY)
-    text = mcp_server.reveal_query(_uri('ast', '', root), provenance=True)
+    text = mcp_server.reveal_run(['ast', root.as_posix(), '--format', 'json', '--provenance'])
     assert getattr(text, 'stderr', '') == ''
     assert [w['code'] for w in _config_warnings(json.loads(text))] == ['config_schema_invalid']
 
@@ -225,6 +233,6 @@ def test_mcp_json_carries_the_warning_and_no_stderr_beside_it(tmp_path):
 def test_mcp_text_answer_ends_with_the_warning(tmp_path):
     from reveal import mcp_server
     root = _project(tmp_path / 'proj', reveal_yaml=UNKNOWN_KEY)
-    text = mcp_server.reveal_query(_uri('ast', '', root))
+    text = mcp_server.reveal_run(['ast', root.as_posix()])
     assert text.rstrip('\n').splitlines()[-1].startswith('[warning: config ')
     assert text.count('bogus_setting') == 1 and '[stderr:' not in text

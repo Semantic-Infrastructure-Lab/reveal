@@ -37,20 +37,20 @@ def _reveal(cwd, *args):
 
 
 def test_text_lists_each_violation_instead_of_crashing(project):
-    r = _reveal(project, 'imports://src?violations')
+    r = _reveal(project, 'imports', 'src', '--violations')
     assert r.returncode == 0, (r.stdout, r.stderr)
     assert 'Requested output failed' not in r.stdout + r.stderr
     assert 'models/user.py -> db/session.py  [domain] domain layer cannot import from db' in r.stdout
 
 
 def test_json_rows_use_the_documented_schema_fields(project):
-    data = json.loads(_reveal(project, 'imports://src?violations', '--format=json').stdout)
+    data = json.loads(_reveal(project, 'imports', 'src', '--violations', '--format=json').stdout)
     assert data['count'] >= 1
     assert set(data['violations'][0]) == {'from_file', 'to_file', 'layer', 'reason'}
 
 
 def test_fail_on_findings_exits_1_when_there_are_violations(project):
-    r = _reveal(project, 'imports://src?violations', '--fail-on', 'findings')
+    r = _reveal(project, 'imports', 'src', '--violations', '--fail-on', 'findings')
     assert r.returncode == 1, (r.stdout, r.stderr)
 
 

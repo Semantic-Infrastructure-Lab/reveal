@@ -52,7 +52,7 @@ def _write(path, text):
 @pytest.mark.cli
 def test_documented_health_targets_draw_no_config_warning(project):
     _write(project / '.reveal.yaml', 'root: true\nhealth:\n  targets:\n    - src\n')
-    result = _cli(project, f'ast://{project.as_posix()}', '--format', 'json')
+    result = _cli(project, 'ast', project.as_posix(), '--format', 'json')
     assert result.returncode == 0, result.stderr
     assert _config_warnings(json.loads(result.stdout)) == []
     assert result.stderr == ''
@@ -90,7 +90,7 @@ def test_unloadable_quality_file_is_in_the_json_and_not_on_stderr(project):
     # BACK-2681: an unloadable .reveal/stats-quality.yaml fails closed with exit 3 naming the file.
     quality = project / '.reveal' / 'stats-quality.yaml'
     _write(quality, 'thresholds: [unclosed\n')
-    result = _cli(project, f'metrics://{project.as_posix()}', '--format', 'json')
+    result = _cli(project, 'metrics', project.as_posix(), '--format', 'json')
     assert result.returncode == 3, result.stderr
     doc = json.loads(result.stdout)
     assert quality.as_posix() in doc['error']
@@ -101,7 +101,7 @@ def test_unloadable_quality_file_is_in_the_json_and_not_on_stderr(project):
 def test_valid_quality_file_draws_no_config_warning(project):
     """Control: a quality file that loads says nothing."""
     _write(project / '.reveal' / 'stats-quality.yaml', 'thresholds:\n  function_length: 40\n')
-    result = _cli(project, f'metrics://{project.as_posix()}', '--format', 'json')
+    result = _cli(project, 'metrics', project.as_posix(), '--format', 'json')
     assert result.returncode == 0, result.stderr
     assert _config_warnings(json.loads(result.stdout)) == []
     assert result.stderr == ''
@@ -111,7 +111,7 @@ def test_valid_quality_file_draws_no_config_warning(project):
 def test_mcp_json_carries_the_quality_file_warning_and_no_stderr(project):
     from reveal import mcp_server
     _write(project / '.reveal' / 'stats-quality.yaml', 'thresholds: [unclosed\n')
-    text = mcp_server.reveal_query(f'metrics://{project.as_posix()}', provenance=True)
+    text = mcp_server.reveal_run(['metrics', project.as_posix(), '--format', 'json', '--provenance'])
     assert getattr(text, 'stderr', '') == ''
     assert 'stats-quality.yaml' in text and 'could not be loaded' in text
 
