@@ -67,10 +67,19 @@ ghr api "$API/runs/$run_id/jobs?per_page=50" \
 
 failed_jobs="$(ghr api "$API/runs/$run_id/jobs?per_page=50" --jq '.jobs[] | select(.conclusion == "failure") | "\(.id)\t\(.name)"')"
 if [[ -n "$failed_jobs" ]]; then
+    escapes=()
+    if gh api --help 2>/dev/null | grep -q -- --allow-escape-sequences; then escapes=(--allow-escape-sequences); fi
     while IFS=$'\t' read -r job_id name; do
         printf '\n== %s (job %s)\n' "$name" "$job_id"
         # Strip the timestamp column; keep pytest's FAILED/ERROR lines and its summary line.
-        gh api "$API/jobs/$job_id/logs" 2>/dev/null | sed -E 's/^[0-9TZ:.-]+ //' \
+        # A log with colour codes is refused without the flag (BACK-2468); strip them, and every other
+        # control byte, so the job's text cannot drive the terminal.
+        if ! log="$(gh api ${escapes[@]+"${escapes[@]}"} "$API/jobs/$job_id/logs")"; then
+            echo "(log not read: gh api $API/jobs/$job_id/logs failed)"
+            continue
+        fi
+        printf '%s\n' "$log" | LC_ALL=C sed -E $'s/\x1b\\[[0-9;]*[A-Za-z]//g' | LC_ALL=C tr -d '\000-\010\013-\037' \
+            | sed -E 's/^[^0-9]{0,3}[0-9]{4}-[0-9TZ:.-]+ //' \
             | grep -E '^(FAILED|ERROR) |^=+ .*(failed|error).* in [0-9.]+s|^##\[error\]' | sort -u | head -40 || true
     done <<< "$failed_jobs"
 fi
