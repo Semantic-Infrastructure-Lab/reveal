@@ -7,7 +7,7 @@ anyway: every request resets the owner-registered caches under its request lock,
 validated index survives only while the tree stamp (path, mtime, size of every walked
 file) is unchanged. ``reveal.api.query`` took no such reset, so a library host calling it
 twice in one process got the first answer back. The same sequence through
-``mcp_server.reveal_query`` is the sibling control.
+``mcp_server.reveal_run`` is the sibling control.
 """
 
 import os
@@ -36,7 +36,7 @@ def append(path, text):
 
 
 def api_callers(root):
-    result = api.query(f'calls://{root.as_posix()}?target=helper')
+    result = api.query('calls', root.as_posix(), callers='helper')
     return sorted((os.path.basename(c['file']), c['caller']) for level in result['levels'] for c in level['callers'])
 
 
@@ -94,16 +94,16 @@ def test_new_file_two_levels_down_is_seen_by_the_next_query(tmp_path):
 
 def test_mcp_sees_the_same_in_place_edit(r5):
     """Sibling path: the MCP request reset already makes this sequence fresh."""
-    assert ' one' in mcp_server.reveal_query(f'calls://{r5.as_posix()}?target=helper')
+    assert ' one' in mcp_server.reveal_run(['calls', r5.as_posix(), '--callers', 'helper'])
     append(r5 / 'pkg' / 'sub' / 'use.py', '\ndef added():\n    helper()\n')
-    assert ' added' in mcp_server.reveal_query(f'calls://{r5.as_posix()}?target=helper')
+    assert ' added' in mcp_server.reveal_run(['calls', r5.as_posix(), '--callers', 'helper'])
 
 
 def test_unchanged_tree_reuses_the_index_across_queries(r5, builds):
     """Negative control: no edit, no rebuild (counted builds, not timing)."""
     first = api_callers(r5)
     assert api_callers(r5) == first == [('use.py', 'one')]
-    ranked = api.query(f'calls://{r5.as_posix()}?rank=callers')
+    ranked = api.query('calls', r5.as_posix(), sort='-callers')
     assert [entry['name'] for entry in ranked['entries']] == ['helper']
     assert len(builds) == 1, builds
 

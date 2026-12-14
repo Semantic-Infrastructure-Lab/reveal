@@ -16,10 +16,12 @@ from io import StringIO
 
 import pytest
 
+from conftest import _run_reveal_direct
 from reveal import mcp_server
 from reveal.adapters.sqlite.adapter import SQLiteAdapter
 from reveal.cli.defaults import _default_args
 from reveal.cli.routing import handle_uri
+from reveal.cli.routing.uri import Answer
 
 pytestmark = pytest.mark.component
 
@@ -63,10 +65,9 @@ def sqlite_adapters(monkeypatch):
 
 
 # One request per Answer builder that printed through a closure: the structure answer (diff://, an undeclared
-# noun, and ast:// and sqlite://, declared ones; sqlite since BACK-2626), the router's answer for a failed read, and the
-# declared invalid-request answer.
+# noun, and sqlite://, a declared one since BACK-2626; the ast noun has its own test below), the router's answer for a
+# failed read, and the declared invalid-request answer.
 REQUESTS = {'structure, undeclared noun': 'diff://proj/app.py:proj/old.py',
-            'structure, declared noun': 'ast://proj',
             'structure, declared noun with a connection': 'sqlite://data.db',
             'router failure': 'sqlite://data.db/no_such_table',
             'declared invalid request': 'metrics://proj?limit=-1'}
@@ -91,11 +92,27 @@ def test_an_answer_is_freed_when_the_request_ends(project, uri):
         assert answers[0]() is None, f'{uri}: the Answer outlived its request (a reference cycle keeps it)'
 
 
+def test_a_noun_answer_is_freed_when_the_request_ends(project, monkeypatch):
+    answers = []
+    emit = Answer.emit
+
+    def recording(answer, **options):
+        answers.append(weakref.ref(answer))
+        emit(answer, **options)
+
+    monkeypatch.setattr(Answer, 'emit', recording)
+    with _no_cyclic_collection():
+        result = _run_reveal_direct('ast', 'proj', '--format', 'json')
+        assert result.stdout.strip().startswith('{'), result.stderr  # control: it answered
+        assert len(answers) == 1
+        assert answers[0]() is None, 'the ast noun Answer outlived its request (a reference cycle keeps it)'
+
+
 def test_the_sqlite_adapter_is_freed_on_the_thread_that_used_it(project, sqlite_adapters):
     uri = f'sqlite://{project / "data.db"}'  # declared (BACK-2626): ?bogus=1 is refused before an adapter exists
     replies = []
     with _no_cyclic_collection():
-        worker = threading.Thread(target=lambda: replies.append(mcp_server.reveal_query(uri, provenance=True)))
+        worker = threading.Thread(target=lambda: replies.append(mcp_server.reveal_run([uri, '--format', 'json', '--provenance'])))
         worker.start()
         worker.join(timeout=120)
         assert replies and str(replies[0]).lstrip().startswith('{'), replies  # control: it answered
@@ -110,7 +127,7 @@ def test_a_later_tool_call_keeps_no_stderr_from_an_earlier_request(project, monk
     monkeypatch.setattr(sys, 'unraisablehook', sys.__unraisablehook__)
     uri = f'sqlite://{project / "data.db"}'  # declared (BACK-2626): ?bogus=1 is refused before an adapter exists
     with _no_cyclic_collection():
-        worker = threading.Thread(target=lambda: mcp_server.reveal_query(uri, provenance=True))
+        worker = threading.Thread(target=lambda: mcp_server.reveal_run([uri, '--format', 'json', '--provenance']))
         worker.start()
         worker.join(timeout=120)
 

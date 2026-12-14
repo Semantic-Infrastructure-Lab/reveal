@@ -37,6 +37,6 @@ def test_a_walk_of_dot_uses_the_config_of_the_cwd_it_runs_in(tmp_path, monkeypat
     (docs / 'build' / 'c.md').write_text('# T\n', encoding='utf-8')
     monkeypatch.chdir(docs)
     RevealConfig._cache.clear()
-    result = _run_reveal_direct('markdown://.', '--format', 'json')
+    result = _run_reveal_direct('markdown', '.', '--format', 'json')
     assert result.returncode == 0, result.stderr
     assert [r['relative_path'] for r in json.loads(result.stdout)['results']] == ['build/c.md']

@@ -47,9 +47,8 @@ def potential_count(hint):
 
 
 def mcp_text(path):
-    from reveal.mcp_server import _ToolFailure, reveal_query
-    # provenance=True is the tool's JSON form: it forces --format json (the tool has no format argument).
-    text = reveal_query(f'calls://{path.as_posix()}?callers=target', provenance=True)
+    from reveal.mcp_server import _ToolFailure, reveal_run
+    text = reveal_run(['calls', path.as_posix(), '--callers', 'target', '--format', 'json', '--provenance'])
     assert not isinstance(text, _ToolFailure), f'MCP unexpectedly failed: {text}'
     return text
 
@@ -70,7 +69,7 @@ class TestPreservation:
         assert warning_lines(result.stderr, INSIDE), f'in-scope warning lost: {result.stderr!r}'
 
     def test_sibling_collect_structures_consumer_still_warns(self, root):
-        result = run(f'ast://{root.as_posix()}')
+        result = run('ast', root.as_posix())
         assert warning_lines(result.stderr, OUTSIDE), f'ast:// warning lost: {result.stderr!r}'
 
     def test_non_empty_answer_prints_no_hint_and_never_scans_the_parent(self, root):
@@ -100,12 +99,12 @@ class TestOutOfScopeWarningLeak:
         leaked = warning_lines(result.stderr, OUTSIDE)
         assert leaked == [], f'the parent-hint scan warned about a file outside {root / "pkg"}: {leaked}'
 
-    def test_mcp_reveal_query_json_is_one_document(self, root):
+    def test_mcp_reveal_run_json_is_one_document(self, root):
         text = mcp_text(root / 'pkg')
         try:
             answer = json.loads(text)
         except json.JSONDecodeError as error:
-            pytest.fail(f'reveal_query text is not one JSON document ({error}); after the JSON: {text[error.pos:]!r}')
+            pytest.fail(f'reveal_run text is not one JSON document ({error}); after the JSON: {text[error.pos:]!r}')
         assert potential_count(answer.get('hint')) == 1, answer.get('hint')
 
     def test_in_scope_unparseable_file_warns_exactly_once(self, root):

@@ -37,6 +37,26 @@ def _raised(call):
     return raised.value
 
 
+# The noun form beside the CLI's flags for the same request (the retiring URI spellings are compared below).
+CLI_CASES = [
+    ('metrics', {'since': '2020-01-01'}, ['--since', '2020-01-01']),
+    ('imports', {'limit': 2}, ['--limit', '2']),
+    ('calls', {'callers': 'x', 'limit': 2}, ['--callers', 'x', '--limit', '2']),
+    ('metrics', {'view': 'hotspots', 'churn': 'off', 'since': '2020-01-01'},
+     ['--view', 'hotspots', '--churn', 'off', '--since', '2020-01-01']),
+    ('imports', {'scope': 'path', 'root': '.'}, ['--scope', 'path', '--root', '.']),
+]
+
+
+@pytest.mark.parametrize('noun,controls,flags', CLI_CASES)
+def test_the_noun_form_raises_the_unread_control_class_with_the_clis_message(proj, noun, controls, flags):
+    by_noun = _raised(lambda: api.query(noun, 'pkg', **controls))
+    assert type(by_noun) is UnreadControlError, (type(by_noun), str(by_noun))
+    cli = _run_reveal_direct(noun, 'pkg', *flags)
+    assert cli.returncode == 2 and str(by_noun) in cli.stderr, (str(by_noun), cli.stderr)
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('noun,controls,uri', CASES)
 def test_the_noun_form_raises_the_uri_forms_class_and_message(proj, noun, controls, uri):
     by_uri = _raised(lambda: api.query(uri))
@@ -47,7 +67,14 @@ def test_the_noun_form_raises_the_uri_forms_class_and_message(proj, noun, contro
 
 
 def test_another_invalid_request_keeps_its_own_class(proj):
-    # Control: a value outside a control's choices is a RequestValidationError, not an unread control, on both forms.
+    # Control: a value outside a control's choices is a RequestValidationError, not an unread control.
+    by_noun = _raised(lambda: api.query('imports', 'pkg', scope='both'))
+    assert type(by_noun) is RequestValidationError
+    assert str(by_noun) == "scope must be one of root, path, got 'both'"
+
+
+@pytest.mark.until_cut
+def test_another_invalid_request_keeps_its_own_class_on_the_uri_form(proj):
     by_noun = _raised(lambda: api.query('imports', 'pkg', scope='both'))
     by_uri = _raised(lambda: api.query('imports://pkg?scope=both'))
     assert type(by_noun) is type(by_uri) is RequestValidationError
@@ -56,10 +83,10 @@ def test_another_invalid_request_keeps_its_own_class(proj):
 def test_the_cli_and_mcp_answers_are_unchanged(proj):
     pytest.importorskip('mcp')
     from reveal.mcp_server import _ToolFailure, reveal_run
-    message = str(_raised(lambda: api.query('metrics', 'pkg', top=1)))
-    cli = _run_reveal_direct('metrics', 'pkg', '--top', '1')
+    message = str(_raised(lambda: api.query('metrics', 'pkg', since='2020-01-01')))
+    cli = _run_reveal_direct('metrics', 'pkg', '--since', '2020-01-01')
     assert cli.returncode == 2 and message in cli.stderr, cli.stderr
-    result = reveal_run(['metrics', 'pkg', '--top', '1'])
+    result = reveal_run(['metrics', 'pkg', '--since', '2020-01-01'])
     assert isinstance(result, _ToolFailure) and result.public, str(result)
     assert message in str(result) and 'Internal error' not in str(result)
 
