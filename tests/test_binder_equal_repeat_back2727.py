@@ -110,12 +110,12 @@ def codex(tmp_path, monkeypatch):
 def test_the_typed_api_refuses_a_boolean_snippet_count(codex, value):
     from reveal import api
     with pytest.raises(RequestValidationError, match=f'matches must be a whole number, got {value}'):
-        api.query('codex://sessions/', search='auth', matches=value)
+        api.query('codex://sessions/', match='auth', matches=value)
 
 
 def test_the_typed_api_keeps_an_integer_snippet_count(codex):
     from reveal import api
-    assert api.query('codex://sessions/', search='auth', matches=1)['type'] == 'codex_content_search'
+    assert api.query('codex://sessions/', match='auth', matches=1)['type'] == 'codex_content_search'
 
 
 def _json(*argv):
@@ -142,6 +142,14 @@ def claude(tmp_path, monkeypatch):
     return home
 
 
+def test_claude_tokens_flag_given_twice_answers_as_tokens(claude):
+    once, once_doc = _json('claude://session/my-session', '--tokens')
+    twice, twice_doc = _json('claude://session/my-session', '--tokens', '--tokens')
+    assert once.returncode == 0, once.stderr
+    assert (twice.returncode, _answer(twice_doc)) == (0, _answer(once_doc)), twice.stderr
+
+
+@pytest.mark.until_cut
 def test_claude_tokens_given_bare_and_true_answers_as_tokens(claude):
     once, once_doc = _json('claude://session/my-session?tokens')
     twice, twice_doc = _json('claude://session/my-session?tokens&tokens=true')
@@ -162,6 +170,14 @@ def project(tmp_path, monkeypatch):
     return root
 
 
+def test_imports_circular_flag_given_twice_answers_as_circular(project):
+    once, once_doc = _json('imports', project.as_posix(), '--circular')
+    twice, twice_doc = _json('imports', project.as_posix(), '--circular', '--circular')
+    assert once.returncode == 0, once.stderr
+    assert (twice.returncode, _answer(twice_doc)) == (0, _answer(once_doc)), twice.stderr
+
+
+@pytest.mark.until_cut
 def test_imports_circular_given_bare_and_true_answers_as_circular(project):
     base = f'imports://{project.as_posix()}'
     once, once_doc = _json(f'{base}?circular')
@@ -170,6 +186,8 @@ def test_imports_circular_given_bare_and_true_answers_as_circular(project):
     assert (twice.returncode, _answer(twice_doc)) == (0, _answer(once_doc)), twice.stderr
 
 
+@pytest.mark.until_cut
 def test_imports_circular_true_and_false_still_exit_2(project):
     run, _ = _json(f'imports://{project.as_posix()}?circular=true&circular=false')
     assert run.returncode == 2
+    assert 'circular is given twice with different values' in run.stdout + run.stderr

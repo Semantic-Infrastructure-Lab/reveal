@@ -78,6 +78,16 @@ def test_subcommand_path_calls_the_hook(monkeypatch, tree):
     assert len(seen) == 1 and seen[0].provenance is True
 
 
+def test_mcp_run_calls_the_hook(monkeypatch, tree):
+    from reveal import mcp_server
+
+    seen = []
+    monkeypatch.setattr(reveal_main, 'apply_global_flags', lambda a: seen.append(a.provenance))
+    mcp_server.reveal_run(['overview', str(tree), '--provenance'])
+    assert seen == [True]
+
+
+@pytest.mark.until_cut
 def test_mcp_query_calls_the_hook(monkeypatch, tree):
     from reveal import mcp_server
 
@@ -95,7 +105,7 @@ def test_copy_works_on_the_bare_path(monkeypatch, tree, clipboard):
 
 
 def test_copy_works_on_a_uri(monkeypatch, tree, clipboard):
-    _run(monkeypatch, f'stats://{tree}', '--copy')
+    _run(monkeypatch, 'help://quick', '--copy')
     assert clipboard and clipboard[0].strip()
 
 
@@ -161,7 +171,7 @@ def test_reveal_format_env_var_sets_default_on_bare_path(monkeypatch, tree, caps
 
 def test_reveal_format_env_var_sets_default_on_a_uri(monkeypatch, tree, capsys):
     monkeypatch.setenv('REVEAL_FORMAT', 'json')
-    _run(monkeypatch, f'stats://{tree}')
+    _run(monkeypatch, 'help://quick')
     assert capsys.readouterr().out.lstrip().startswith('{')
 
 

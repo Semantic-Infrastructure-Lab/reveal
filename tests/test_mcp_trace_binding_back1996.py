@@ -49,6 +49,7 @@ mcp_server.main()
 '''
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('tool', ['reveal_trace', 'reveal_query'])
 @pytest.mark.parametrize('case,public,private', [
     ('permission', 'PUBLIC_TRACE_PERMISSION', ''),
@@ -81,6 +82,7 @@ def test_failed_trace_is_error_even_after_rendered_text(tmp_path, tool, case, pu
         assert private in (tmp_path / 'server-stderr.txt').read_text(encoding='utf-8')
 
 
+@pytest.mark.until_cut
 def test_partial_absent_root_siblings_and_freshness(tmp_path):
     root = tmp_path / 'partial'
     root.mkdir()
@@ -109,6 +111,7 @@ def test_partial_absent_root_siblings_and_freshness(tmp_path):
     _run(tmp_path, scenario, _SERVER)
 
 
+@pytest.mark.until_cut
 def test_compatible_absence_provenance_is_parseable_json(tmp_path):
     (tmp_path / 'app.py').write_text('def main():\n    return 1\n', encoding='utf-8')
 
@@ -124,6 +127,7 @@ def test_compatible_absence_provenance_is_parseable_json(tmp_path):
     _run(tmp_path, scenario)
 
 
+@pytest.mark.until_cut
 def test_applied_trace_depth_has_no_false_unused_flag_warning(tmp_path):
     (tmp_path / 'app.py').write_text('def main():\n    helper()\n\ndef helper():\n    third()\n', encoding='utf-8')
 
@@ -136,6 +140,7 @@ def test_applied_trace_depth_has_no_false_unused_flag_warning(tmp_path):
     _run(tmp_path, scenario)
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('tool', ['reveal_trace', 'reveal_query'])
 def test_all_required_inputs_lost_is_failure_not_usable_partial(tmp_path, tool):
     (tmp_path / 'app.py').write_text('def main():\n    return 1\n', encoding='utf-8')
@@ -165,6 +170,7 @@ mcp_server.main()
     _run(tmp_path, scenario, code)
 
 
+@pytest.mark.until_cut
 def test_qualified_json_does_not_silence_ignored_query_warning(tmp_path):
     (tmp_path / 'app.py').write_text('def main():\n    return 1\n', encoding='utf-8')
 

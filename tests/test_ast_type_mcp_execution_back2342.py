@@ -9,6 +9,12 @@ pytestmark = [pytest.mark.mcp, pytest.mark.component]
 SOURCE = 'def first(target: dict):\n    return target["key"]\n'
 
 
+def _ast(session, path, flags, provenance):
+    """``reveal ast PATH FLAGS`` through reveal_run; with provenance, its JSON answer and manifest."""
+    extra = ['--format', 'json', '--provenance'] if provenance else []
+    return session.call_tool('reveal_run', {'args': ['ast', path.as_posix(), *flags, *extra]})
+
+
 @pytest.mark.parametrize('provenance', [False, True])
 def test_real_recovered_tree_absence_and_repair_through_stdio(tmp_path, provenance):
     path = tmp_path / 'app.py'
@@ -16,9 +22,7 @@ def test_real_recovered_tree_absence_and_repair_through_stdio(tmp_path, provenan
 
     async def scenario(session):
         async def query(variable='target'):
-            return await session.call_tool('reveal_query', {
-                'uri': f'ast://{tmp_path.as_posix()}?reveal_type={variable}',
-                'provenance': provenance})
+            return await _ast(session, tmp_path, ['--reveal-type', variable], provenance)
 
         for variable in ('target', 'absent'):
             recovered = await query(variable)
@@ -42,20 +46,17 @@ def test_real_recovered_tree_absence_and_repair_through_stdio(tmp_path, provenan
         absent = await query('absent')  # no occurrence on a complete search: rule 9's usage error (BACK-2613 Q6)
         assert absent.is_error and "'absent' has no occurrence" in _text(absent)
         assert 'incomplete' not in _text(absent).lower()
-        for control in ('name=absent', 'show=dict-heatmap', 'show=dict-schemas'):
-            sibling = await session.call_tool('reveal_query', {
-                'uri': f'ast://{tmp_path.as_posix()}?{control}', 'provenance': provenance})
+        for control in (['--where', 'name=absent'], ['--view', 'dict-heatmap'], ['--view', 'dict-schemas']):
+            sibling = await _ast(session, tmp_path, control, provenance)
             assert not sibling.is_error and 'incomplete' not in _text(sibling).lower()
         foreign = tmp_path / 'foreign.js'
         foreign.write_text('function foreign(target) { return target; }\n', encoding='utf-8')
-        advisory = await session.call_tool('reveal_query', {
-            'uri': f'ast://{foreign.as_posix()}?reveal_type=target', 'provenance': provenance})
+        advisory = await _ast(session, foreign, ['--reveal-type', 'target'], provenance)
         assert not advisory.is_error and 'incomplete' not in _text(advisory).lower()
         if provenance:
             assert json.loads(_text(advisory))['meta']['confidence'] == 1.0
-        for uri in (f'ast://{tmp_path.as_posix()}/missing?reveal_type=target',
-                    f'ast://{tmp_path.as_posix()}?reveal_type=target&name~=['):
-            invalid = await session.call_tool('reveal_query', {'uri': uri, 'provenance': provenance})
+        for target, flags in ((tmp_path / 'missing', []), (tmp_path, ['--where', 'name~=['])):
+            invalid = await _ast(session, target, ['--reveal-type', 'target', *flags], provenance)
             assert invalid.is_error and _text(invalid).strip()
 
     _run(tmp_path, scenario)
@@ -85,9 +86,7 @@ mcp_server.main()
 
     async def scenario(session):
         async def query():
-            return await session.call_tool('reveal_query', {
-                'uri': f'ast://{tmp_path.as_posix()}?reveal_type=target',
-                'provenance': provenance})
+            return await _ast(session, tmp_path, ['--reveal-type', 'target'], provenance)
 
         failed = await query()
         assert (tmp_path / 'reader-denied').exists()
