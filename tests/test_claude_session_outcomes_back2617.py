@@ -8,33 +8,49 @@ from test_claude_source_evidence_back2617 import transcript, deny_scan
 from reveal.adapters.claude.adapter import ClaudeAdapter
 
 VIEWS = [
-    ('', 'claude_session_overview'), ('?summary', 'claude_analytics'),
-    ('/messages', 'claude_messages'), ('/messages?raw', 'claude_assistant_messages'),
-    ('/prompts', 'claude_user_prompts'), ('/prompts?raw', 'claude_user_messages'),
-    ('/thinking', 'claude_thinking'), ('/tools', 'claude_tool_summary'),
-    ('?tools=Bash', 'claude_tool_calls'), ('/files', 'claude_files'),
-    ('/workflow', 'claude_workflow'), ('/agents', 'claude_session_agents'),
-    ('/context', 'claude_context'), ('?tokens', 'claude_token_breakdown'),
-    ('/timeline', 'claude_timeline'), ('?errors', 'claude_errors'),
-    ('/digest', 'claude_digest'), ('/exchanges', 'claude_exchanges'),
-    ('?search=auth', 'claude_search_results'),
-    ('?tools=Bash&errors', 'claude_filtered_results'),
+    ('', [], 'claude_session_overview'), ('', ['--detail', 'summary'], 'claude_analytics'),
+    ('/messages', [], 'claude_messages'), ('/messages', ['--detail', 'raw'], 'claude_assistant_messages'),
+    ('/prompts', [], 'claude_user_prompts'), ('/prompts', ['--detail', 'raw'], 'claude_user_messages'),
+    ('/thinking', [], 'claude_thinking'), ('/tools', [], 'claude_tool_summary'),
+    ('', ['--tools', 'Bash'], 'claude_tool_calls'), ('/files', [], 'claude_files'),
+    ('/workflow', [], 'claude_workflow'), ('/agents', [], 'claude_session_agents'),
+    ('/context', [], 'claude_context'), ('', ['--tokens'], 'claude_token_breakdown'),
+    ('/timeline', [], 'claude_timeline'), ('', ['--errors'], 'claude_errors'),
+    ('/digest', [], 'claude_digest'), ('/exchanges', [], 'claude_exchanges'),
+    ('', ['--match', 'auth'], 'claude_search_results'),
+    ('', ['--tools', 'Bash', '--errors'], 'claude_filtered_results'),
+]
+
+QUERY_VIEWS = [
+    ('?summary', 'claude_analytics'), ('/messages?raw', 'claude_assistant_messages'),
+    ('/prompts?raw', 'claude_user_messages'), ('?tools=Bash', 'claude_tool_calls'),
+    ('?tokens', 'claude_token_breakdown'), ('?errors', 'claude_errors'),
+    ('?search=auth', 'claude_search_results'), ('?tools=Bash&errors', 'claude_filtered_results'),
 ]
 
 
-@pytest.mark.parametrize('suffix,kind', VIEWS)
-def test_direct_transcript_view_identity_and_source_loss(transcript, suffix, kind):
-    uri = 'claude://session/my-session' + suffix
-    healthy = _run_reveal_in(transcript.parent, uri, '--format', 'json')
+def _assert_view_identity_and_source_loss(transcript, kind, *request):
+    healthy = _run_reveal_in(transcript.parent, *request, '--format', 'json')
     assert healthy.returncode == 0
     assert json.loads(healthy.stdout)['type'] == kind
     with transcript.open('a', encoding='utf-8') as handle:
         handle.write('broken\n')
-    partial = _run_reveal_in(transcript.parent, uri, '--format', 'json')
+    partial = _run_reveal_in(transcript.parent, *request, '--format', 'json')
     assert partial.returncode == 3
     result = json.loads(partial.stdout)
     assert result['type'] == kind and result['meta']['transcript_analysis']['failed_records'] == 1
     assert any(w['code'] == 'analysis_incomplete' for w in result['meta']['warnings'])
+
+
+@pytest.mark.parametrize('suffix,flags,kind', VIEWS)
+def test_direct_transcript_view_identity_and_source_loss(transcript, suffix, flags, kind):
+    _assert_view_identity_and_source_loss(transcript, kind, 'claude://session/my-session' + suffix, *flags)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('suffix,kind', QUERY_VIEWS)
+def test_query_string_view_identity_and_source_loss(transcript, suffix, kind):
+    _assert_view_identity_and_source_loss(transcript, kind, 'claude://session/my-session' + suffix)
 
 
 def test_empty_source_request_and_output_failures_are_distinct(transcript):
@@ -81,7 +97,7 @@ def test_unreceipted_row_erasure_is_analysis_failure(transcript, monkeypatch, su
 
 @pytest.mark.parametrize('suffix,field', [('/messages', 'messages'), ('/workflow', 'workflow')])
 def test_display_cut_is_complete_with_a_source_receipt(transcript, suffix, field):
-    result = _run_reveal_in(transcript.parent, 'claude://session/my-session' + suffix, '--head', '1', '--format', 'json')
+    result = _run_reveal_in(transcript.parent, 'claude://session/my-session' + suffix, '--limit', '1', '--format', 'json')
     assert result.returncode == 0
     answer = json.loads(result.stdout)
     assert len(answer[field]) == 1
@@ -113,24 +129,25 @@ def test_sdk_partial_failed_and_fresh_followup(transcript, monkeypatch):
     original = transcript.read_bytes()
     transcript.write_bytes(original + b'broken\n')
     async def scenario(session):
-        request = {'uri': 'claude://session/my-session', 'provenance': True}
-        partial = await session.call_tool('reveal_query', request)
+        request = {'args': ['claude://session/my-session', '--format', 'json', '--provenance']}
+        partial = await session.call_tool('reveal_run', request)
         assert not partial.is_error, _text(partial)
         answer = json.loads(_text(partial))
         assert answer['message_count'] == 8
         assert any(w.get('code') == 'analysis_incomplete' for w in answer['meta']['warnings'])
         transcript.write_text('broken\n', encoding='utf-8')
-        failed = await session.call_tool('reveal_query', request)
+        failed = await session.call_tool('reveal_run', request)
         assert failed.is_error
         transcript.write_bytes(original)
-        healthy = await session.call_tool('reveal_query', request)
+        healthy = await session.call_tool('reveal_run', request)
         assert not healthy.is_error, _text(healthy)
         assert not any(w.get('code') == 'analysis_incomplete' for w in json.loads(_text(healthy))['meta']['warnings'])
     _run(transcript.parent, scenario)
 
 
-def test_overview_range_rejection_is_a_usage_error(transcript):
-    result = _run_reveal_in(transcript.parent, 'claude://session/my-session', '--range', '1-2', '--format', 'json')
+def test_overview_slice_rejection_is_a_usage_error(transcript):
+    result = _run_reveal_in(transcript.parent, 'claude://session/my-session', '--offset', '0', '--limit', '2',
+                            '--format', 'json')
     assert result.returncode == 2
     assert json.loads(result.stdout)['meta']['errors'][0]['code'] == 'invalid_request'
 

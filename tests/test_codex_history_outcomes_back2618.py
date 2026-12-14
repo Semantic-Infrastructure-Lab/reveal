@@ -95,15 +95,15 @@ def test_sdk_history_partial_failed_and_fresh_repair(codex, monkeypatch):
     monkeypatch.setenv('REVEAL_CODEX_HOME', str(codex))
     monkeypatch.setenv('REVEAL_CODEX_DB', str(codex / 'state_5.sqlite'))
     async def scenario(session):
-        request = {'uri': 'codex://history', 'provenance': True}
+        request = {'args': ['codex://history', '--format', 'json', '--provenance']}
         path.write_bytes(b'null\n{broken\n')
-        partial = await session.call_tool('reveal_query', request)
+        partial = await session.call_tool('reveal_run', request)
         assert not partial.is_error, _text(partial)
         assert json.loads(_text(partial))['entries'] == [None, {'raw': '{broken'}]
         path.write_bytes(b'{broken\n')
-        assert (await session.call_tool('reveal_query', request)).is_error
+        assert (await session.call_tool('reveal_run', request)).is_error
         path.write_bytes(b'null\n')
-        healthy = await session.call_tool('reveal_query', request)
+        healthy = await session.call_tool('reveal_run', request)
         assert not healthy.is_error, _text(healthy)
         assert json.loads(_text(healthy))['entries'] == [None]
     _run(codex.parent, scenario)

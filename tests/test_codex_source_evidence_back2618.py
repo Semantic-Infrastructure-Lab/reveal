@@ -16,14 +16,26 @@ def rollout(home):
     return next((home / 'sessions').rglob('*.jsonl'))
 
 
-@pytest.mark.parametrize('suffix', ['', '/messages', '/tools', '/errors', '/workflow', '/timeline',
-                                    '/digest', '/exchanges', '?last', '?tokens', '/message/0'])
-def test_session_views_retain_object_record_decisions(codex, suffix):
+@pytest.mark.parametrize('suffix,params', [
+    ('', {}), ('/messages', {}), ('/tools', {}), ('/errors', {}), ('/workflow', {}), ('/timeline', {}),
+    ('/digest', {}), ('/exchanges', {}), ('', {'view': 'last'}), ('', {'view': 'tokens'}), ('/message/0', {}),
+])
+def test_session_views_retain_object_record_decisions(codex, suffix, params):
+    _assert_object_record_decisions(codex, suffix, **params)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('suffix', ['?last', '?tokens'])
+def test_query_string_views_retain_object_record_decisions(codex, suffix):
+    _assert_object_record_decisions(codex, suffix)
+
+
+def _assert_object_record_decisions(codex, suffix, **params):
     path = rollout(codex)
     count = len(path.read_text(encoding='utf-8').splitlines())
     with path.open('a', encoding='utf-8') as handle:
         handle.write('{broken\n')
-    answer = query('codex://' + DOC_SESSION_ID + suffix)
+    answer = query('codex://' + DOC_SESSION_ID + suffix, **params)
     proof = answer['meta']['rollout_analysis']
     assert proof['candidate_records'] == count + 1
     assert proof['analyzed_records'] == count and proof['failed_records'] == 1
@@ -58,7 +70,7 @@ def test_legacy_utf8_replacement_is_measured(codex):
     path = rollout(codex)
     with path.open('ab') as handle:
         handle.write(b'{"type":"event_msg","payload":{"type":"agent_message","message":"repaired:\xff"}}\n')
-    answer = query('codex://' + DOC_SESSION_ID + '?last')
+    answer = query('codex://' + DOC_SESSION_ID, view='last')
     assert answer['messages'][0]['message'] == 'repaired:�'
     assert answer['meta']['rollout_analysis']['recovered_records'] == 1
     assert answer['meta']['rollout_analysis']['failed_records'] == 0
