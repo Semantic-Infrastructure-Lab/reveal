@@ -1,7 +1,7 @@
 """BACK-422 Tier 1 cross-language conformance matrix.
 
 Runs the same set of generic, language-agnostic reveal paths (calls://,
-imports://, --varflow, --sideeffects, name/signature extraction, and the
+imports, --varflow, effects, name/signature extraction, and the
 check/hotspots bounded-scan guard) against a hand-written fixture in each
 supported language and asserts against tests/fixtures/conformance/expected.yaml.
 
@@ -95,23 +95,23 @@ def test_outline_lists_all_functions(lang):
     )
 
 
-# ─────────────────────────────────── calls:// ─────────────────────────────────
+# ─────────────────────────────────── calls ────────────────────────────────────
 
 def _validate_callers(lang):
     target = EXPECTED[lang].get("validate_function", "validate")
-    out = _run(f"calls://{_lang_dir(lang)}/?target={target}", "--format", "json")
+    out = _run("calls", str(_lang_dir(lang)), "--callers", target, "--format", "json")
     return [c for level in json.loads(out)["levels"] for c in level["callers"]]
 
 
 def test_calls_finds_cross_function_callers(lang):
-    """calls://?target=validate must find the in-file caller, for every language: the caller's
+    """calls --callers validate must find the in-file caller, for every language: the caller's
     definition line and the line of its call (BACK-2714)."""
     callers = [
         {"caller_def_line": c.get("caller_def_line"), "call_lines": c.get("call_lines"), "function": c["caller"]}
         for c in _validate_callers(lang)
     ]
     assert callers == EXPECTED[lang]["calls_validate_callers"], (
-        f"{lang}: calls:// caller mismatch"
+        f"{lang}: calls caller mismatch"
     )
 
 
@@ -121,14 +121,14 @@ def test_calls_finds_the_cross_function_caller_names(lang):
         [row["function"] for row in EXPECTED[lang]["calls_validate_callers"]]
 
 
-# ────────────────────────────────── imports:// ────────────────────────────────
+# ────────────────────────────────── imports ───────────────────────────────────
 
 def test_imports_unused_detection(lang):
-    """imports://?unused must flag the deliberately-unused import — or, where the
+    """imports --unused must flag the deliberately-unused import — or, where the
     language genuinely lacks unused-import support, must not silently claim a
     false clean pass (BACK-398 precedent: silent 0 read as "clean" is worse
     than an honest gap)."""
-    out = _run(f"imports://{_lang_dir(lang)}/?unused&scope=path", "--format", "json")
+    out = _run("imports", str(_lang_dir(lang)), "--unused", "--scope", "path", "--format", "json")
     data = json.loads(out)
     unused_names = [entry["module"] for entry in data["unused"]]
     expected = EXPECTED[lang]["imports_unused"]
@@ -143,17 +143,17 @@ def test_imports_unused_detection(lang):
 
 
 def _ast_record(lang, name, category):
-    """Fetch a single ast:// record by name+category from the fixture file."""
-    out = _run(f"ast://{_sample_path(lang)}?limit=500", "--format", "json")
+    """Fetch a single ast record by name+category from the fixture file."""
+    out = _run("ast", str(_sample_path(lang)), "--limit", "500", "--format", "json")
     data = json.loads(out)
     for record in data["results"]:
         if record["name"] == name and record["category"] == category:
             return record
-    raise AssertionError(f"{lang}: no {category} record named {name!r} in ast:// output")
+    raise AssertionError(f"{lang}: no {category} record named {name!r} in ast output")
 
 
 def test_decorators_extracted_for_annotated_construct(lang):
-    """ast://'s `decorators` field must reflect real source annotations for
+    """ast's `decorators` field must reflect real source annotations for
     every language that has annotation syntax, not just Python's -- or, where
     the language genuinely has no such construct, assert the documented
     not-supported shape (empty) rather than silently passing for the wrong
@@ -184,7 +184,7 @@ def test_decorators_extracted_for_annotated_construct(lang):
 
 
 def test_typescript_method_decorator_is_extracted():
-    """ast://'s `decorators` field must also cover TypeScript method-level
+    """ast's `decorators` field must also cover TypeScript method-level
     decorators (`class Foo { @Input() bar() {} }`), not just class-level ones.
 
     BACK-1087 Phase-2b remainder: tree-sitter emits a method decorator as a
@@ -201,7 +201,7 @@ def test_typescript_method_decorator_is_extracted():
 
 
 def test_bases_reflects_real_inheritance(lang):
-    """ast://'s `bases` field must reflect real inheritance/mixins for every
+    """ast's `bases` field must reflect real inheritance/mixins for every
     language, not just the `class X extends/inherits Y` forms that happen to
     already work -- or, where the language genuinely has no such construct,
     assert the documented not-supported shape.
@@ -228,7 +228,7 @@ def test_bases_reflects_real_inheritance(lang):
     assert record["bases"] == spec["expected"], f"{lang}: bases mismatch"
 
 
-# ──────────────────────── reveal architecture (fan-in/out) ─────────────────────
+# ──────────────────────── reveal overview (fan-in/out) ─────────────────────────
 #
 # BACK-487/488: the retired architecture spelling shares Overview's map of
 # file-level import→file edges. Before, only Python/JS/TS/Go/Rust produced a
@@ -275,14 +275,14 @@ EDGE_LANGUAGES = sorted(_EDGE_PROJECTS)
 
 @pytest.mark.parametrize("edge_lang", EDGE_LANGUAGES)
 def test_architecture_resolves_same_project_edge(edge_lang, tmp_path):
-    """The alias must preserve importer fan-out and target fan-in across languages."""
+    """Overview's map must preserve importer fan-out and target fan-in across languages."""
     importer_rel, importer_src, imported_rel, imported_src = _EDGE_PROJECTS[edge_lang]
     for rel, src in ((importer_rel, importer_src), (imported_rel, imported_src)):
         p = tmp_path / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(src, encoding="utf-8")
 
-    response = _run_reveal_direct("architecture", str(tmp_path), "--format", "json")
+    response = _run_reveal_direct("overview", str(tmp_path), "--format", "json")
     assert response.returncode == 0, (response.stdout, response.stderr)
     out = response.stdout
     answer = json.loads(out)
@@ -692,7 +692,7 @@ def test_rust_outline_recognizes_expression_oriented_control_flow():
     showed nothing but its own signature). Uses a dedicated `count_down`
     function in the rust fixture rather than process_order, so the line
     numbers backing every other rust assertion in this file don't shift."""
-    out = _run(str(_sample_path("rust")), "count_down", "--outline", "--format", "json")
+    out = _run(str(_sample_path("rust")), "count_down", "--view", "flow", "--format", "json")
     data = json.loads(out)
     keywords = [f["keyword"] for f in data["findings"]]
     assert keywords == ["WHILE", "FOR", "MATCH", "CASE", "CASE"], (
@@ -746,8 +746,8 @@ def test_check_and_hotspots_complete_quickly(lang, tmp_path):
     env["PYTHONPATH"] = str(Path(__file__).parents[1])
     # The hotspot ranking is `reveal metrics PATH --view hotspots` (BACK-2621); `PATH --hotspots` is a usage
     # error that never ranked anything.
-    for argv in ([str(target), "--check"], ["metrics", str(target), "--view", "hotspots"]):
-        flag = argv[-1]
+    for argv in (["check", str(target)], ["metrics", str(target), "--view", "hotspots"]):
+        flag = argv[-1] if argv[0] == "metrics" else argv[0]
         result = subprocess.run(
             [sys.executable, "-m", "reveal.main", *argv],
             capture_output=True, text=True, encoding='utf-8', timeout=30, env=env,
