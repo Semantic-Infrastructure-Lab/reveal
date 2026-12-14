@@ -4,9 +4,9 @@ The analyzer reads a file in text mode, where universal newlines turn a lone ``\
 break. A git blob is decoded raw and split at ``\\n`` only (BACK-1722), so with a lone ``\\r`` above
 an element the slice ``[line-1:line_end]`` was one line late:
 
-- ``reveal 'diff://git://m.py@HEAD:m.py' target`` called an unchanged function MODIFIED (the git
+- ``reveal 'diff://git://m.py@HEAD:m.py/target'`` called an unchanged function MODIFIED (the git
   side's body lost its ``def`` line);
-- ``reveal 'git://m.py?type=history&element=target'`` missed a commit that changed only the
+- ``reveal git m.py --view history --element target`` missed a commit that changed only the
   ``def`` line (both slices skipped it).
 
 Negative controls: the same files with LF and with CRLF line ends behave as before.
@@ -51,13 +51,13 @@ def _repo(path, *versions):
 
 
 def _element_diff(repo_dir):
-    proc = _reveal(repo_dir, 'diff://git://m.py@HEAD:m.py', 'target', '--format', 'json')
+    proc = _reveal(repo_dir, 'diff://git://m.py@HEAD:m.py/target', '--format', 'json')
     assert proc.returncode == 0, proc.stderr
     return json.loads(proc.stdout)
 
 
 def _history(repo_dir):
-    proc = _reveal(repo_dir, 'git://m.py?type=history&element=target', '--format', 'json')
+    proc = _reveal(repo_dir, 'git', 'm.py', '--view', 'history', '--element', 'target', '--format', 'json')
     assert proc.returncode == 0, proc.stderr
     return json.loads(proc.stdout)
 

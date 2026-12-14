@@ -95,16 +95,16 @@ class TestRankingAdaptersCarryProvenance:
         (core / 'model.py').write_text(f'def corefn(x):\n{body}\n    return None\n')
         return tmp_path
 
-    def _run(self, tree, uri):
+    def _run(self, tree, *argv):
         proc = subprocess.run(
-            [sys.executable, '-m', 'reveal', uri, '--format', 'json'],
+            [sys.executable, '-m', 'reveal', *argv, '--format', 'json'],
             capture_output=True, text=True, encoding='utf-8', cwd=str(tree), timeout=600,
         )
         assert proc.returncode == 0, proc.stderr
         return json.loads(proc.stdout)
 
     def test_ast_results_carry_provenance(self, tree):
-        result = self._run(tree, 'ast://.?complexity>3')
+        result = self._run(tree, 'ast', '.', '--where', 'complexity>3')
         assert result['results'], 'fixture produced no results'
         assert all('provenance' in r for r in result['results'])
         assert 'minified' in {r['provenance'] for r in result['results']}
@@ -112,7 +112,7 @@ class TestRankingAdaptersCarryProvenance:
     def test_ast_discloses_that_ranking_is_unfiltered(self, tree):
         """Their fallback ask: if the tag isn't consulted for ranking, at
         least say so, with a count."""
-        result = self._run(tree, 'ast://.?complexity>3')
+        result = self._run(tree, 'ast', '.', '--where', 'complexity>3')
         types = {w['type'] for w in result.get('meta', {}).get('warnings', [])}
         assert 'unfiltered_ranking' in types
 
