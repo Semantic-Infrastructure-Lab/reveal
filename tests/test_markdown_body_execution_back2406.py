@@ -11,7 +11,8 @@ from reveal import api
 from reveal.adapters.markdown import MarkdownQueryAdapter
 from reveal.adapters.markdown import operations
 from reveal.cli.defaults import _default_args
-from reveal.cli.routing.uri import _uri_execution_facts, resolve_uri
+from reveal.cli.routing.declared import create_declared_parser, run_declared_command
+from reveal.cli.routing.uri import _uri_execution_facts
 from reveal.errors import RequestValidationError
 from reveal.utils.parallel import GrepResult
 from reveal.utils.results import AnalysisCompleteness, FailureCause
@@ -24,8 +25,33 @@ def test_invalid_constructor_types_do_not_escape_as_attribute_errors():
         MarkdownQueryAdapter(123, 456)
 
 
-def uri(root, query='body-contains=needle'):
+def uri(root, query='match=needle'):
     return 'markdown://' + root.as_posix() + '?' + query
+
+
+def controls(query):
+    """``match=needle&title=wanted&explain`` as the markdown noun's keywords; a field expression is a ``where``."""
+    found = {}
+    for part in query.split('&'):
+        name, has_value, value = part.partition('=')
+        if name in ('match', 'view', 'backlinks', 'limit', 'offset'):
+            found[name] = value
+        elif part == 'explain':
+            found['explain'] = True
+        else:
+            found['where'] = part
+    return found
+
+
+def argv(root, query='match=needle'):
+    words = ['markdown', root.as_posix()]
+    for name, value in controls(query).items():
+        words += [f'--{name}'] if value is True else [f'--{name}', value]
+    return words
+
+
+def ask(root, query='match=needle'):
+    return api.query('markdown', root.as_posix(), **controls(query))
 
 
 def document(root, name, content=b'needle\n'):
@@ -34,8 +60,13 @@ def document(root, name, content=b'needle\n'):
     return path
 
 
-def resolved(root, query='body-contains=needle'):
-    return resolve_uri(uri(root, query), _default_args(format='json'))
+def resolved(root, query='match=needle'):
+    """The declared noun's answer with its execution facts, captured instead of printed."""
+    parser = create_declared_parser('markdown')
+    answers = []
+    run_declared_command('markdown', parser.parse_args([*argv(root, query)[1:], '--format=json']),
+                         answer_consumer=answers.append)
+    return answers[-1]
 
 
 def assert_analysis(answer, state, candidates, analyzed, failed, discovery=0):
@@ -48,10 +79,10 @@ def assert_analysis(answer, state, candidates, analyzed, failed, discovery=0):
 
 
 @pytest.mark.parametrize('healthy,query,expected', [
-    (b'needle\n', 'body-contains=needle', ['good.md']),
-    (b'other\n', 'body-contains=needle', []),
-    (b'---\ntitle: other\n---\nneedle\n', 'body-contains=needle&title=wanted', []),
-    (b'needle\n', 'body-contains=needle&limit=0', ['good.md']),  # limit=0 is no cap (Caps row, BACK-2654)
+    (b'needle\n', 'match=needle', ['good.md']),
+    (b'other\n', 'match=needle', []),
+    (b'---\ntitle: other\n---\nneedle\n', 'match=needle&title=wanted', []),
+    (b'needle\n', 'match=needle&limit=0', ['good.md']),  # limit=0 is no cap (Caps row, BACK-2654)
 ])
 def test_successful_source_survives_selection_with_decode_loss(tmp_path, healthy, query, expected):
     document(tmp_path, 'good.md', healthy)
@@ -59,7 +90,7 @@ def test_successful_source_survives_selection_with_decode_loss(tmp_path, healthy
     answer = resolved(tmp_path, query)
     assert_analysis(answer, AnalysisCompleteness.INCOMPLETE, 2, 1, 1)
     assert [Path(row['path']).name for row in answer.result['results']] == expected
-    response = run(uri(tmp_path, query), '--format', 'json')
+    response = run(*argv(tmp_path, query), '--format', 'json')
     assert response.returncode == 3
     assert json.loads(response.stdout)['analysis'] == answer.result['analysis']
     assert any(w['type'] == 'unreadable_files' for w in answer.result['meta']['warnings'])
@@ -76,14 +107,14 @@ def test_total_loss_and_healthy_zero_have_distinct_facts(tmp_path, content, stat
         document(tmp_path, 'only.md', content)
     answer = resolved(tmp_path)
     assert_analysis(answer, state, *counts)
-    assert run(uri(tmp_path), '--format', 'json').returncode == code
+    assert run(*argv(tmp_path), '--format', 'json').returncode == code
 
 
 @pytest.mark.parametrize('failure_site', ['prefilter', 'read', 'stat'])
 def test_required_file_loss_keeps_sibling_and_repairs(tmp_path, monkeypatch, failure_site):
     good = document(tmp_path, 'good.md')
     denied = document(tmp_path, 'denied.md')
-    before = api.query(uri(tmp_path))
+    before = ask(tmp_path)
     original_open, original_read, original_stat = builtins.open, Path.read_text, Path.stat
     reached = []
 
@@ -116,10 +147,10 @@ def test_required_file_loss_keeps_sibling_and_repairs(tmp_path, monkeypatch, fai
         assert reached
         assert_analysis(answer, AnalysisCompleteness.INCOMPLETE, 2, 1, 1)
         assert [row['path'] for row in answer.result['results']] == [good.as_posix()]
-        assert api.query(uri(tmp_path))['analysis'] == answer.result['analysis']
-    assert api.query(uri(tmp_path)) == before
+        assert ask(tmp_path)['analysis'] == answer.result['analysis']
+    assert ask(tmp_path) == before
     denied.write_bytes(b'other\n')
-    assert api.query(uri(tmp_path))['matched_files'] == 1
+    assert ask(tmp_path)['matched_files'] == 1
 
 
 @pytest.mark.parametrize('survivor', [False, True])
@@ -165,52 +196,50 @@ def test_source_is_read_once_for_frontmatter_body_and_relevance(tmp_path, monkey
         return original(source, *args, **kwargs)
 
     monkeypatch.setattr(Path, 'read_text', read)
-    answer = resolved(tmp_path, 'body-contains=needle&title=guide&explain')
+    answer = resolved(tmp_path, 'match=needle&title=guide&explain')
     assert_analysis(answer, AnalysisCompleteness.COMPLETE, 1, 1, 0)
     assert reads == [path]
     assert answer.result['results'][0]['relevance_score'] == 5
     assert answer.result['results'][0]['relevance_explain']['term_counts'] == {'needle': 2}
 
 
-@pytest.mark.parametrize('query', ['body-contains=needle&limit=-1', 'body-contains=needle&offset=bad',
-                                  'body-contains=needle&title~=['])
+@pytest.mark.parametrize('query', ['match=needle&limit=-1', 'match=needle&offset=bad', 'match=needle&title~=['])
 def test_authored_validation_is_invalid_and_api_remains_valueerror(tmp_path, query):
     document(tmp_path, 'good.md')
-    response = run(uri(tmp_path, query), '--format', 'json')
+    response = run(*argv(tmp_path, query), '--format', 'json')
     assert response.returncode == 2
     assert json.loads(response.stdout)['type'] == 'markdown_query'
     with pytest.raises(RequestValidationError):
-        api.query(uri(tmp_path, query))
+        ask(tmp_path, query)
 
 
 def test_resource_validation_precedes_controls_and_preserves_api_missing_exception(tmp_path):
     missing = tmp_path / 'missing'
-    response = run(uri(missing, 'body-contains=needle&limit=-1'), '--format', 'json')
+    response = run(*argv(missing, 'match=needle&limit=-1'), '--format', 'json')
     assert response.returncode == 2
     assert json.loads(response.stdout)['type'] == 'markdown_query'
-    assert 'non-negative' not in response.stderr
+    assert 'Path not found' in response.stderr and 'limit must be' not in response.stderr
     with pytest.raises(FileNotFoundError):
-        api.query(uri(missing))
+        ask(missing)
     file = document(tmp_path, 'single.md')
-    assert run(uri(file), '--format', 'json').returncode == 2
+    assert run(*argv(file), '--format', 'json').returncode == 2
 
 
 # The sibling views read no body terms: given one they refuse it (BACK-2656), so they are asked without it.
-@pytest.mark.parametrize('query', ['body-contains=', 'body-contains', 'title=guide', 'link-graph', 'link_graph',
-                                   'lint', 'backlinks=good.md'])
+@pytest.mark.parametrize('query', ['match=', 'title=guide', 'view=links', 'view=lint', 'backlinks=good.md'])
 def test_sibling_views_now_record_source_completeness(tmp_path, query):
     document(tmp_path, 'good.md', b'---\ntitle: guide\n---\nneedle\n')
-    if query in ('body-contains', 'body-contains='):  # no term: an invalid request (an empty one since BACK-2736)
-        assert run(uri(tmp_path, query), '--format', 'json').returncode == 2
+    if query == 'match=':  # an empty term: an invalid request (BACK-2736)
+        assert run(*argv(tmp_path, query), '--format', 'json').returncode == 2
         with pytest.raises(RequestValidationError):
-            api.query(uri(tmp_path, query))
+            ask(tmp_path, query)
         return
     assert callable(_uri_execution_facts(MarkdownQueryAdapter, uri(tmp_path, query).split('://', 1)[1],
                                         None, _default_args()))
     answer = resolved(tmp_path, query)
     assert answer.execution_facts.completeness is AnalysisCompleteness.COMPLETE
     assert answer.result['analysis']['failed_files'] == 0
-    if 'link-graph' in query or 'link_graph' in query:
+    if query == 'view=links':
         assert answer.result['type'] == 'markdown_link_graph'
         assert len(answer.result['nodes']) == 1 and answer.result['total_edges'] == 0
 
@@ -220,7 +249,7 @@ def test_malformed_frontmatter_is_completed_content_and_lint_keeps_its_verdict(t
     answer = resolved(tmp_path)
     assert_analysis(answer, AnalysisCompleteness.COMPLETE, 1, 1, 0)
     assert answer.result['matched_files'] == 1
-    lint = resolved(tmp_path, 'lint')
+    lint = resolved(tmp_path, 'view=lint')
     assert lint.execution_facts.completeness is AnalysisCompleteness.COMPLETE
     assert lint.result['issues_found'] == 1
     assert lint.result['issues'][0]['issue'] == 'malformed_yaml'
@@ -285,13 +314,13 @@ def test_returned_producer_error_cannot_classify_itself_as_request_validation(tm
     answer = resolved(tmp_path)
     assert answer.execution_facts.completeness is AnalysisCompleteness.FAILED
     assert answer.execution_facts.failures == frozenset({FailureCause.ANALYSIS})
-    assert run(uri(tmp_path), '--format', 'json').returncode == 3
+    assert run(*argv(tmp_path), '--format', 'json').returncode == 3
 
 
 def test_root_disappearing_after_construction_is_discovery_failure(tmp_path):
     root = tmp_path / 'docs'
     root.mkdir()
-    adapter = MarkdownQueryAdapter(root.as_posix(), 'body-contains=needle')
+    adapter = MarkdownQueryAdapter(root.as_posix(), 'match=needle')
     root.rmdir()
     result = adapter.get_structure()
     assert result['analysis'] == {'candidate_files': 0, 'analyzed_files': 0,
@@ -312,7 +341,7 @@ def test_unusable_observation_is_required_output_failure(tmp_path, monkeypatch, 
         return result
 
     monkeypatch.setattr(MarkdownQueryAdapter, 'post_process', post_process)
-    response = run(uri(tmp_path), '--format', 'json')
+    response = run(*argv(tmp_path), '--format', 'json')
     assert response.returncode == 3
     answer = json.loads(response.stdout)
     assert any(error['code'] == 'invalid_adapter_answer' for error in answer['meta']['errors'])
@@ -324,7 +353,7 @@ def test_required_loss_diagnostic_is_visible_exactly_once(tmp_path, format, surv
     if survivor:
         document(tmp_path, 'good.md')
     document(tmp_path, 'bad.md', b'needle caf\xe9\n')
-    response = run(uri(tmp_path), '--format', format)
+    response = run(*argv(tmp_path), '--format', format)
     assert response.returncode == 3
     if format == 'json':
         warnings = json.loads(response.stdout)['meta']['warnings']
@@ -336,3 +365,25 @@ def test_required_loss_diagnostic_is_visible_exactly_once(tmp_path, format, surv
         if format == 'grep':
             assert 'required document evidence is missing' in response.stderr
             assert 'bad.md' not in response.stdout
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('query', ['body-contains=', 'body-contains'])
+def test_the_older_body_term_without_a_value_is_an_invalid_request(tmp_path, query):
+    document(tmp_path, 'good.md')
+    assert run(uri(tmp_path, query), '--format', 'json').returncode == 2
+    with pytest.raises(RequestValidationError):
+        api.query(uri(tmp_path, query))
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('query', ['body-contains=needle', 'body-contains=needle&limit=0', 'link-graph', 'link_graph',
+                                   'lint'])
+def test_the_older_uri_words_answer_with_the_same_source_analysis(tmp_path, query):
+    document(tmp_path, 'good.md')
+    document(tmp_path, 'bad.md', b'needle caf\xe9\n')
+    response = run(uri(tmp_path, query), '--format', 'json')
+    assert response.returncode == 3
+    answer = json.loads(response.stdout)
+    assert answer['analysis']['failed_files'] == 1 and answer['analysis']['analyzed_files'] == 1
+    assert api.query(uri(tmp_path, query))['analysis'] == answer['analysis']
