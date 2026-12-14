@@ -20,7 +20,9 @@ NGINX_FLAGS = [
     ['--check-acl'], ['--diagnose'], ['--global-audit'], ['--validate-nginx-acme'],
     ['--extract', 'domains'], ['--check-conflicts'], ['--cpanel-certs'],
 ]
-PY_FLAGS = [['--check'], ['--meta'], ['--explain-file'], ['--capabilities'], ['--show-ast']]
+PY_FLAGS = [['--meta'], ['--show-ast']]
+# Flags that retire at the cut: refusing a second path is checked while they still answer.
+RETIRING_PY_FLAGS = [['--check'], ['--explain-file'], ['--capabilities']]
 
 
 def _reveal(cwd, *args, stdin=None):
@@ -49,12 +51,22 @@ def test_nginx_flag_refuses_a_second_path(files, flag):
     assert '--stdin' in proc.stderr
 
 
-@pytest.mark.parametrize('flag', PY_FLAGS, ids=_ids(PY_FLAGS))
-def test_generic_flag_refuses_a_second_path(files, flag):
+def _assert_refuses_a_second_path(files, flag):
     proc = _reveal(files, 'a.py', 'b.py', *flag)
     assert proc.returncode == 2, proc.stdout + proc.stderr
     assert 'b.py' in proc.stderr
     assert flag[0] in proc.stderr
+
+
+@pytest.mark.parametrize('flag', PY_FLAGS, ids=_ids(PY_FLAGS))
+def test_generic_flag_refuses_a_second_path(files, flag):
+    _assert_refuses_a_second_path(files, flag)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('flag', RETIRING_PY_FLAGS, ids=_ids(RETIRING_PY_FLAGS))
+def test_retiring_flag_refuses_a_second_path(files, flag):
+    _assert_refuses_a_second_path(files, flag)
 
 
 def test_line_suffix_form_is_refused_too(files):
@@ -72,11 +84,21 @@ def test_nginx_flag_on_one_path_still_runs(files, flag):
     assert 'usage' not in proc.stderr.lower()
 
 
-@pytest.mark.parametrize('flag', PY_FLAGS, ids=_ids(PY_FLAGS))
-def test_generic_flag_on_one_path_still_runs(files, flag):
+def _assert_runs_on_one_path(files, flag):
     proc = _reveal(files, 'a.py', *flag)
     assert 'reads no element' not in proc.stderr
     assert proc.returncode == 0, proc.stderr
+
+
+@pytest.mark.parametrize('flag', PY_FLAGS, ids=_ids(PY_FLAGS))
+def test_generic_flag_on_one_path_still_runs(files, flag):
+    _assert_runs_on_one_path(files, flag)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('flag', RETIRING_PY_FLAGS, ids=_ids(RETIRING_PY_FLAGS))
+def test_retiring_flag_on_one_path_still_runs(files, flag):
+    _assert_runs_on_one_path(files, flag)
 
 
 @pytest.mark.parametrize('flag', [['--meta'], ['--check']], ids=['--meta', '--check'])
@@ -98,12 +120,21 @@ def test_file_and_element_still_work(files):
     assert 'return 1' in proc.stdout
 
 
-@pytest.mark.parametrize('flag', [['--boundary'], ['--head', '1'], ['--format', 'json']],
-                         ids=_ids([['--boundary'], ['--head', '1'], ['--format', 'json']]))
-def test_flags_that_take_an_element_still_take_one(files, flag):
+def _assert_takes_an_element(files, flag):
     proc = _reveal(files, 'a.py', 'f', *flag)
     assert proc.returncode == 0, proc.stderr
     assert 'reads no element' not in proc.stderr
+
+
+@pytest.mark.parametrize('flag', [['--view', 'boundary'], ['--head', '1'], ['--format', 'json']],
+                         ids=_ids([['--view', 'boundary'], ['--head', '1'], ['--format', 'json']]))
+def test_flags_that_take_an_element_still_take_one(files, flag):
+    _assert_takes_an_element(files, flag)
+
+
+@pytest.mark.until_cut
+def test_the_boundary_flag_still_takes_an_element(files):
+    _assert_takes_an_element(files, ['--boundary'])
 
 
 def test_every_declared_flag_is_a_real_parser_option():

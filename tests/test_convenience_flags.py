@@ -1,4 +1,4 @@
-"""Integration tests for convenience flags (--name/--search, --sort, --type).
+"""Integration tests for convenience flags (--name, --sort, --type).
 
 Tests that convenience flags work correctly for within-file search and filtering,
 and that they properly translate to AST queries under the hood.
@@ -78,9 +78,9 @@ def another_simple_function():
         """Clean up test file."""
         os.unlink(self.test_file.name)
 
-    def test_search_flag_basic(self):
-        """--search should find functions matching pattern."""
-        result = self.run_reveal(self.test_file.name, "--search", "simple")
+    def test_name_flag_basic(self):
+        """--name should find functions matching pattern."""
+        result = self.run_reveal(self.test_file.name, "--name", "simple")
 
         self.assertEqual(result.returncode, 0,
                        f"Failed with: {result.stderr}")
@@ -88,9 +88,9 @@ def another_simple_function():
         self.assertIn("another_simple_function", result.stdout)
         self.assertNotIn("complex_function", result.stdout)
 
-    def test_search_flag_no_matches(self):
-        """--search with no matches should return empty results."""
-        result = self.run_reveal(self.test_file.name, "--search", "nonexistent")
+    def test_name_flag_no_matches(self):
+        """--name with no matches should return empty results."""
+        result = self.run_reveal(self.test_file.name, "--name", "nonexistent")
 
         self.assertEqual(result.returncode, 0,
                        f"Failed with: {result.stderr}")
@@ -161,9 +161,9 @@ def another_simple_function():
         self.assertLess(complex_pos, simple_pos,
                        "complex_function should appear before simple_function when sorted by -line_count")
 
-    def test_combined_search_and_type(self):
-        """--search and --type should work together."""
-        result = self.run_reveal(self.test_file.name, "--search", "method", "--type", "function")
+    def test_combined_name_and_type(self):
+        """--name and --type should work together."""
+        result = self.run_reveal(self.test_file.name, "--name", "method", "--type", "function")
 
         self.assertEqual(result.returncode, 0,
                        f"Failed with: {result.stderr}")
@@ -176,7 +176,7 @@ def another_simple_function():
         """All three flags should work together."""
         result = self.run_reveal(
             self.test_file.name,
-            "--search", "function",
+            "--name", "function",
             "--type", "function",
             "--sort", "line_count"
         )
@@ -190,7 +190,7 @@ def another_simple_function():
         """Convenience flags should work with --format=json."""
         result = self.run_reveal(
             self.test_file.name,
-            "--search", "simple",
+            "--name", "simple",
             "--type", "function",
             "--format", "json"
         )
@@ -213,9 +213,9 @@ def another_simple_function():
         except json.JSONDecodeError as e:
             self.fail(f"Invalid JSON output: {e}\n{result.stdout}")
 
-    def test_search_with_regex_pattern(self):
-        """--search should support regex patterns."""
-        result = self.run_reveal(self.test_file.name, "--search", "^simple")
+    def test_name_with_regex_pattern(self):
+        """--name should support regex patterns."""
+        result = self.run_reveal(self.test_file.name, "--name", "^simple")
 
         self.assertEqual(result.returncode, 0,
                        f"Failed with: {result.stderr}")
@@ -238,9 +238,9 @@ class TestConvenienceFlagsErrorHandling(unittest.TestCase):
         )
         return result
 
-    def test_search_on_nonexistent_file(self):
-        """--search on nonexistent file should error gracefully."""
-        result = self.run_reveal("/nonexistent/file.py", "--search", "test")
+    def test_name_on_nonexistent_file(self):
+        """--name on nonexistent file should error gracefully."""
+        result = self.run_reveal("/nonexistent/file.py", "--name", "test")
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("not found", result.stderr.lower())
@@ -260,13 +260,13 @@ class TestConvenienceFlagsErrorHandling(unittest.TestCase):
             os.unlink(temp_file)
 
 
-    def test_search_hints_reveal_type_for_variable(self):
-        """--search on a file where the term is a module-level variable should hint at reveal_type."""
+    def test_name_hints_reveal_type_for_variable(self):
+        """--name on a file where the term is a module-level variable should hint at reveal_type."""
         with tempfile.NamedTemporaryFile(mode='w', suffix='.py', delete=False) as f:
             f.write('LIVE_SIGNALS = [1, 2, 3]\n\ndef process(): pass\n')
             temp_file = f.name
         try:
-            result = self.run_reveal(temp_file, '--search', 'LIVE_SIGNALS')
+            result = self.run_reveal(temp_file, '--name', 'LIVE_SIGNALS')
             self.assertEqual(result.returncode, 0, f"Failed with: {result.stderr}")
             self.assertIn('Results: 0', result.stdout)
             self.assertIn('--reveal-type LIVE_SIGNALS', result.stdout)  # the subcommand (BACK-2613)
@@ -274,25 +274,25 @@ class TestConvenienceFlagsErrorHandling(unittest.TestCase):
         finally:
             os.unlink(temp_file)
 
-    def test_search_no_hint_when_term_absent(self):
-        """--search with a term not in the file at all should not emit a reveal_type hint."""
+    def test_name_no_hint_when_term_absent(self):
+        """--name with a term not in the file at all should not emit a reveal_type hint."""
         with tempfile.NamedTemporaryFile(mode='w', suffix='.py', delete=False) as f:
             f.write('def process(): pass\n')
             temp_file = f.name
         try:
-            result = self.run_reveal(temp_file, '--search', 'NONEXISTENT_XYZ')
+            result = self.run_reveal(temp_file, '--name', 'NONEXISTENT_XYZ')
             self.assertEqual(result.returncode, 0, f"Failed with: {result.stderr}")
             self.assertNotIn('reveal_type', result.stdout)
         finally:
             os.unlink(temp_file)
 
-    def test_search_no_hint_for_complex_regex(self):
-        """--search with a complex regex pattern should not emit a reveal_type hint."""
+    def test_name_no_hint_for_complex_regex(self):
+        """--name with a complex regex pattern should not emit a reveal_type hint."""
         with tempfile.NamedTemporaryFile(mode='w', suffix='.py', delete=False) as f:
             f.write('MY_VAR = 1\n\ndef process(): pass\n')
             temp_file = f.name
         try:
-            result = self.run_reveal(temp_file, '--search', '^MY.*VAR$')
+            result = self.run_reveal(temp_file, '--name', '^MY.*VAR$')
             self.assertEqual(result.returncode, 0, f"Failed with: {result.stderr}")
             # Complex regex patterns should not trigger the hint
             self.assertNotIn('reveal_type', result.stdout)
@@ -318,9 +318,9 @@ class TestConvenienceFlagsOnDirectory(unittest.TestCase):
         import shutil
         shutil.rmtree(self.tmpdir)
 
-    def test_search_on_directory_routes_to_ast(self):
-        """--search on a directory should search across files, not silently show tree."""
-        result = self.run_reveal(self.tmpdir, '--search', 'alpha')
+    def test_name_on_directory_routes_to_ast(self):
+        """--name on a directory should search across files, not silently show tree."""
+        result = self.run_reveal(self.tmpdir, '--name', 'alpha')
         self.assertEqual(result.returncode, 0, f"Failed with: {result.stderr}")
         self.assertIn('alpha_func', result.stdout)
         self.assertNotIn('beta_func', result.stdout)
@@ -373,6 +373,7 @@ class TestNameFlagAlias(unittest.TestCase):
         self.assertIn('alpha_function', result.stdout)
         self.assertNotIn('beta_function', result.stdout)
 
+    @pytest.mark.until_cut
     def test_name_and_search_produce_identical_output(self):
         """--name and --search (alias) must produce byte-identical output."""
         r_name = self.run_reveal(self.tmpfile.name, '--name', 'alpha')
@@ -395,6 +396,7 @@ class TestNameFlagAlias(unittest.TestCase):
         self.assertIn('alpha_function', result.stdout)
         self.assertNotIn('beta_function', result.stdout)
 
+    @pytest.mark.until_cut
     def test_name_and_search_regex_identical(self):
         """--name and --search with regex must produce identical output."""
         r_name = self.run_reveal(self.tmpfile.name, '--name', '^alpha')
