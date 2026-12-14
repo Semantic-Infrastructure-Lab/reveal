@@ -19,6 +19,7 @@ from ..utils.results import (AnalysisCompleteness, FailureCause, ResultBuilder, 
 from reveal.reveal_types import CONTRACT_VERSION
 from reveal.utils.lines import split_lines
 from ..utils.path_utils import failure_of
+from ..utils.causes import failure_cause
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +33,7 @@ def _adapter_help_failed(field: str, method: str,
     """
     if not failures:
         return None
-    named = ', '.join(f'{scheme}:// ({type(e).__name__}: {e})' for scheme, e in failures)
+    named = ', '.join(f'{scheme}:// ({failure_cause(e)})' for scheme, e in failures)
     return {
         'type': 'adapter_help_failed',
         'field': field,
@@ -1419,7 +1420,7 @@ class HelpAdapter(ResourceAdapter):
         try:
             help_data = adapter_class.get_help()
         except Exception as e:  # boundary-ok: broad-except -- get_help() is adapter code of unknown shape, including user plugins loaded from .reveal/adapters; one broken adapter must not take down the listing, and its entry names the failure
-            return f"(help unavailable: {type(e).__name__}: {e})"
+            return f"(help unavailable: {failure_cause(e)})"
         return str(help_data.get('description', '')) if help_data else ''
 
     def _list_adapters(self) -> List[Dict[str, Any]]:

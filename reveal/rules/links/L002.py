@@ -15,6 +15,7 @@ import socket
 
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from ...utils.threadsafe import main_thread_gc
+from ...utils.causes import failure_cause
 
 logger = logging.getLogger(__name__)
 
@@ -94,7 +95,7 @@ class L002(BaseRule):
                     logger.warning("Link validation worker failed for %s: %s", url, exc)
                     self.unavailable(
                         f"link {url} (line {line_num}) could not be validated: "
-                        f"{type(exc).__name__}: {exc}", file_path)
+                        f"{failure_cause(exc)}", file_path)
                     continue
 
                 if is_broken:

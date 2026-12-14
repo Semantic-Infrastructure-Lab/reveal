@@ -68,7 +68,8 @@ Rules (home = where the concern is allowed to live):
     which records an exception as a ``PathFailure`` (path field apart, cause = class and ``strerror``).
     A logging call is not output (the log is a debugging sink), and ``reveal/rules/validation/`` holds
     reveal's own source self-checks, which run on a maintainer's checkout and have no path argument to
-    carry the file apart, so both are out of scope. A failure record (a dict literal holding ``type(X).__name__``)
+    carry the file apart, so both are out of scope. An f-string holding both ``{type(X).__name__}`` and
+    ``{X}`` is checked whatever bound ``X`` (BACK-2948). A failure record (a dict literal holding ``type(X).__name__``)
     is checked whatever bound ``X``: its ``str(X)``, ``repr(X)`` or ``f'{X}'`` is flagged, and its message is
     ``reveal/utils/causes.py::failure_message(X)`` (BACK-2925). A site whose error has no filename to leak (a network socket, a DNS lookup) takes
     ``# boundary-ok: oserror-cause -- <why>``.
@@ -512,6 +513,17 @@ class _Scanner(ast.NodeVisitor):
             operands = node.right.elts if isinstance(node.right, ast.Tuple) else [node.right]
             if any(self._names_bound_oserror(operand) for operand in operands):
                 self._add('oserror-cause', node)
+        self.generic_visit(node)
+
+    def visit_JoinedStr(self, node: ast.JoinedStr) -> None:
+        # f'{type(e).__name__}: {e}' is the failure-record spelling in one string: the pair says ``e`` is an
+        # exception whatever bound it, so ``except Exception as e`` no longer hides it (BACK-2948).
+        if not self.logging_calls:
+            values = [part.value for part in node.values if isinstance(part, ast.FormattedValue)]
+            typed = {name for name in map(_type_name_operand, values) if name}
+            for value in values:
+                if isinstance(value, ast.Name) and value.id in typed and value.id not in self.oserror_names:
+                    self._add('oserror-cause', value)
         self.generic_visit(node)
 
     def visit_Dict(self, node: ast.Dict) -> None:

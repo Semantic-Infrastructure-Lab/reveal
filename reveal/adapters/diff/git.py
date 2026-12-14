@@ -12,6 +12,7 @@ from ...registry import get_analyzer
 from ...utils.invocation_log import json_answer_running
 from ...utils.lines import normalize_newlines
 from .analysis import file_structure
+from ...utils.causes import failure_cause
 
 logger = logging.getLogger(__name__)
 
@@ -355,7 +356,7 @@ def resolve_git_directory(git_ref: str, dir_path: str) -> Dict[str, Any]:
             # JSON answer the line would only repeat it (BACK-2659).
             logger.log(logging.DEBUG if json_answer_running() else logging.WARNING,
                        "Skipping %s@%s in directory scan: %s", file_path, git_ref, e)
-            skipped[file_path] = f"{type(e).__name__}: {e}"
+            skipped[file_path] = f"{failure_cause(e)}"
             continue
         if failure is not None:
             skipped[file_path] = failure

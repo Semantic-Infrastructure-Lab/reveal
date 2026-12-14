@@ -10,6 +10,7 @@ from typing import List, Dict, Any, Optional
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from ...analyzers.imports.base import get_extractor, get_all_extensions
 from ...analyzers.imports.unused import bound_name, is_named_import, unused_entries
+from ...utils.causes import failure_cause
 
 logger = logging.getLogger(__name__)
 
@@ -103,7 +104,7 @@ class I001(BaseRule):
                 exports = extractor.extract_exports(path)
         except Exception as e:  # boundary-ok: broad-except -- the extractors walk tree-sitter nodes of arbitrary user source in several languages (native binding, no enumerable error set); one file must not end the run, and it is recorded as this rule's unavailable outcome with the file as subject
             logger.warning(f"I001: failed to analyze {file_path}: {e}")
-            return self.unavailable(f"import extraction failed: {type(e).__name__}: {e}", file_path)
+            return self.unavailable(f"import extraction failed: {failure_cause(e)}", file_path)
 
         # BACK-982: a parse failure makes extract_symbols() return an empty
         # set indistinguishable from "genuinely uses nothing" -- comparing

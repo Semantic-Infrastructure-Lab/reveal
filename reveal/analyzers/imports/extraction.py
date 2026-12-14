@@ -8,6 +8,7 @@ from ...utils.parallel import pool_worker_count, submit_each
 from . import resolution
 from .base import get_extractor
 from .types import ImportExtraction
+from ...utils.causes import failure_cause
 
 logger = logging.getLogger(__name__)
 
@@ -97,7 +98,7 @@ def lost_extraction(error: BaseException) -> ImportExtraction:
     """The extraction record of a file a dead pool worker lost: failed, with the
     cause, like a file its extractor could not parse (BACK-1726)."""
     return ImportExtraction(parse_failed=True, worker_lost=True, diagnostics={
-        'parse': {'status': 'unavailable', 'reason': f"{type(error).__name__}: {error}"}})
+        'parse': {'status': 'unavailable', 'reason': f"{failure_cause(error)}"}})
 
 
 def extract_files(candidates: List[Path], structure_reader: Optional[StructureReader],

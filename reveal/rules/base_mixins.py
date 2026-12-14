@@ -14,6 +14,7 @@ from ..core import get_tree, iter_tree, tree_root
 from ..core.treesitter_parse import _ThreadLocalMemo
 from ..utils.invocation_log import json_answer_running
 from ..utils.pyparse import parse_python
+from ..utils.causes import failure_cause
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +67,7 @@ def _cached_ast_outcome(content: str, file_path: str) -> Tuple[Optional[ast.AST]
         # Anything else is a bug in parse_python and escapes to RuleRegistry.check_file,
         # which records the rule as failed instead of clean.
         logger.log(level, "AST parse failed for %s: %s", _SpelledPath(file_path), e)
-        return None, f"{type(e).__name__}: {e}"
+        return None, f"{failure_cause(e)}"
 
 
 def _cached_ast_parse(content: str, file_path: str) -> Optional[ast.AST]:

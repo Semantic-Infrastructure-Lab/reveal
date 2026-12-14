@@ -27,6 +27,7 @@ from ...utils.path_utils import (
     scan_roots,
     traversal_failed_warning,
 )
+from ...utils.causes import failure_cause
 
 logger = logging.getLogger(__name__)
 
@@ -269,7 +270,7 @@ class I002(BaseRule):
         except Exception as e:  # boundary-ok: broad-except -- graph building runs the extractors over arbitrary user source (native tree-sitter, no enumerable error set); one file must not end the run, and it is recorded as this rule's unavailable outcome with the file as subject
             logger.warning(f"I002: failed to analyze {file_path}: {e}")
             return self.unavailable(
-                f"circular-dependency analysis failed: {type(e).__name__}: {e}", file_path)
+                f"circular-dependency analysis failed: {failure_cause(e)}", file_path)
 
         return detections
 
@@ -303,7 +304,7 @@ class I002(BaseRule):
                 try:
                     built = import_analysis.analyze(scope)
                 except Exception as e:  # boundary-ok: broad-except -- the service runs every extractor over arbitrary user source in this process and lets an extractor's error propagate (native tree-sitter, no enumerable error set); the graph is recorded as skipped with the error, a scan disclosure that makes the run incomplete (exit 3), once per root rather than once per checked file
-                    skipped_reason = (f"I002: import-graph build of {directory} failed ({type(e).__name__}: {e}); "
+                    skipped_reason = (f"I002: import-graph build of {directory} failed ({failure_cause(e)}); "
                                       "skipping circular-dependency analysis")
                     logger.warning(skipped_reason)
                     self._scan_budget_metadata = {**self._scan_budget_metadata, 'analyzed_files': 0,

@@ -31,6 +31,7 @@ from ..utils.warning_render import render_meta_warnings
 from reveal.reveal_types import CONTRACT_VERSION, WarningEntry
 from reveal.utils.lines import split_lines
 from reveal.utils.match_terms import term_label
+from ..utils.causes import failure_cause
 
 logger = logging.getLogger(__name__)
 
@@ -1257,7 +1258,7 @@ class XlsxAdapter(ResourceAdapter):
         self.fold_meta({'warnings': [{
             'type': 'part_unreadable',
             'file': part,
-            'message': f"{part} could not be read ({type(exc).__name__}: {exc}); skipped",
+            'message': f"{part} could not be read ({failure_cause(exc)}); skipped",
         }]})
 
     def _detect_powerpivot(self, zf: zipfile.ZipFile) -> Optional[str]:
@@ -1942,7 +1943,7 @@ class XlsxAdapter(ResourceAdapter):
                         if mode in ('measures', 'dax'):
                             data['message'] = (
                                 'DAX measures not available — XMLA schema absent and pbixray could not '
-                                f'read the model ({type(pbixray_error).__name__}: {pbixray_error}).'
+                                f'read the model ({failure_cause(pbixray_error)}).'
                                 if pbixray_error else
                                 'DAX measures not available — XMLA schema absent (modern Power BI export). '
                                 'Install pbixray (pip install "reveal-cli[powerpivot]") for full extraction.'

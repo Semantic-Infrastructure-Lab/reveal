@@ -9,6 +9,7 @@ import sys
 from typing import TYPE_CHECKING, Optional, Dict, List, Any
 
 from ...utils.formatting import shell_command
+from ...utils.causes import failure_cause
 
 if TYPE_CHECKING:
     from ..invocation import Retirement
@@ -389,7 +390,7 @@ def build_discover_payload(show_all: bool = False) -> dict:
             try:
                 help_data = adapter_class.get_help() or {}  # type: ignore[attr-defined]
             except Exception as exc:  # boundary-ok: broad-except -- get_help() is adapter code; the failure is shown in the help text as 'Help unavailable'
-                help_data = {'description': f'Help unavailable: {type(exc).__name__}: {exc}'}
+                help_data = {'description': f'Help unavailable: {failure_cause(exc)}'}
             entry['description'] = help_data.get('description', '') or 'Schema not available'
             entry['uri_syntax'] = help_data.get('syntax', f'{scheme}://<target>')
             entry['output_types'] = []

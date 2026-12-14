@@ -41,6 +41,7 @@ from .core.node_taxonomy import (
 suppress_treesitter_warnings()
 
 from .core.treesitter_parse import get_tree  # noqa: E402
+from .utils.causes import failure_cause
 
 logger = logging.getLogger(__name__)
 
@@ -945,7 +946,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
             statements = extractor.extract_imports(path)
         except Exception as e:  # boundary-ok: broad-except -- an extractor is arbitrary per-language code and must not hide the rest of the outline; the failure is kept in _imports_failure, which _get_or_build_structure publishes as structure['_imports_failed'] so the outline says its imports are missing (BACK-1852)
             logger.debug("imports extractor failed for %s: %s", path, e)
-            self._imports_failure = f"{type(e).__name__}: {e}"
+            self._imports_failure = f"{failure_cause(e)}"
             return []
         analysis = extractor.analysis
         if not analysis.cacheable:

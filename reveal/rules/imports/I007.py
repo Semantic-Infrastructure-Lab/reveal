@@ -38,6 +38,7 @@ from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from ._dep_reconciliation import (
     _TraversalFailure, _directory_disclosure, python_declared_unused, rust_declared_unused,
 )
+from ...utils.causes import failure_cause
 
 logger = logging.getLogger(__name__)
 
@@ -73,7 +74,7 @@ class I007(BaseRule):
             return self._check_python(path)
         except Exception as e:  # boundary-ok: broad-except -- manifest parsing and the project-wide import scan read arbitrary user files and call tree-sitter extractors (no enumerable error set); one manifest must not end the run, and it is recorded as this rule's unavailable outcome with the manifest as subject
             logger.warning(f"I007: failed to analyze {file_path}: {e}")
-            return self.unavailable(f"dependency analysis failed: {type(e).__name__}: {e}", str(path))
+            return self.unavailable(f"dependency analysis failed: {failure_cause(e)}", str(path))
 
     def _note_skipped_sources(self, result, manifest_path: Path) -> None:
         """Source files whose imports could not be extracted may be the ones that use a

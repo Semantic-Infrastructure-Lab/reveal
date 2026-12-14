@@ -44,6 +44,7 @@ from ...analyzers.imports.base import get_extractor
 from ...utils.path_utils import is_test_dir, resolve_project_root
 from . import STDLIB_MODULES
 from ._dep_reconciliation import PY_IMPORT_TO_DIST_ALIASES
+from ...utils.causes import failure_cause
 
 logger = logging.getLogger(__name__)
 
@@ -74,8 +75,8 @@ class I008(BaseRule):
             if ext == '.rs':
                 return self._check_rust(path)
         except Exception as e:  # boundary-ok: broad-except -- the extractors and manifest inventories read arbitrary user files and call tree-sitter (no enumerable error set); one file must not end the run, and it is recorded as this rule's unavailable outcome with the file as subject
-            logger.warning(f"I008: failed to analyze {file_path}: {e}")
-            return self.unavailable(f"import analysis failed: {type(e).__name__}: {e}", file_path)
+            logger.warning(f"I008: failed to analyze {file_path}: {failure_cause(e)}")
+            return self.unavailable(f"import analysis failed: {failure_cause(e)}", file_path)
         return []
 
     def _extractor_imports(self, path: Path):

@@ -20,6 +20,7 @@ from typing import Dict, List, Optional
 from . import RuleRegistry, _file_config, _as_checked
 from ..utils.path_utils import scan_roots, TestLayout
 from ..utils.request_cache import register_request_cache
+from ..utils.causes import failure_cause
 
 # Rule code -> why its shared-index preload failed in this process. A failed preload falls
 # back to every worker building the index itself, and a scan cap a worker hits never
@@ -37,7 +38,7 @@ register_request_cache(__name__, _clear_preload_failures)
 
 def _record_preload_failure(code: str, error: BaseException) -> None:
     """Warn, and remember for get_scan_disclosures, that *code*'s preload failed."""
-    _preload_failures[code] = f"{type(error).__name__}: {error}"
+    _preload_failures[code] = f"{failure_cause(error)}"
     logging.warning("shared-index preload failed; workers will build it "
                     "themselves", exc_info=True)
 

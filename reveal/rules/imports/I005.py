@@ -11,6 +11,7 @@ from typing import List, Dict, Any, Optional, Tuple
 
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from ...analyzers.imports.base import get_all_extensions, get_extractor
+from ...utils.causes import failure_cause
 
 logger = logging.getLogger(__name__)
 
@@ -93,7 +94,7 @@ class I005(BaseRule):
             # the same import twice).
             logger.warning(f"I005: import extractor failed for {file_path}: {e}")
             self.unavailable(
-                f"import extractor failed ({type(e).__name__}: {e}); "
+                f"import extractor failed ({failure_cause(e)}); "
                 f"checked from the structure's import list instead", file_path)
             return None
         per_line = Counter(s.line_number for s in statements)

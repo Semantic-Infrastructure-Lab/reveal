@@ -38,6 +38,7 @@ from ...utils.invocation_log import json_answer_running
 from ...utils.path_utils import failure_of, to_posix
 from ...config import NO_CONFIG_ENV
 from ...errors import ConfigLoadError
+from ...utils.causes import failure_cause
 
 logger = logging.getLogger(__name__)
 
@@ -128,7 +129,7 @@ class I003(BaseRule):
             imports = extract_python_imports(path)
         except Exception as e:  # boundary-ok: broad-except -- the extractor walks tree-sitter nodes of arbitrary user source (native binding, no enumerable error set); one file must not end the run, and it is recorded as this rule's unavailable outcome with the file as subject
             logger.log(_beside_answer(), "I003: failed to extract imports from %s: %s", file_path, e)
-            return self.unavailable(f"import extraction failed: {type(e).__name__}: {e}", file_path)
+            return self.unavailable(f"import extraction failed: {failure_cause(e)}", file_path)
 
         # Check each import against layer rules
         for import_stmt in imports:
@@ -217,7 +218,7 @@ class I003(BaseRule):
         except Exception as e:  # boundary-ok: broad-except -- the resolver runs over arbitrary import strings and layer matching runs user-authored globs (no enumerable error set); one import must not end the file, and it is recorded as this rule's unavailable outcome with file:line as subject
             logger.warning(f"I003: error checking import {import_stmt.module_name} in {file_path}: {e}")
             self.unavailable(
-                f"import {import_stmt.module_name} could not be checked: {type(e).__name__}: {e}",
+                f"import {import_stmt.module_name} could not be checked: {failure_cause(e)}",
                 f"{file_path}:{import_stmt.line_number}")
             return None
 

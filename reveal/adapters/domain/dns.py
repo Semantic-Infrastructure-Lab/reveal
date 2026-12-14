@@ -3,6 +3,7 @@
 import logging
 import socket
 from typing import Dict, List, Any
+from ...utils.causes import failure_cause
 
 try:
     import dns.resolver
@@ -62,7 +63,7 @@ def get_dns_records(domain: str) -> DnsRecords:
         except dns.exception.DNSException as e:
             # Timeout / NoNameservers / bad name: not the absence of a record (BACK-1862)
             records[record_type.lower()] = []
-            records.failed[record_type.lower()] = f'{type(e).__name__}: {e}'.rstrip(': ')
+            records.failed[record_type.lower()] = f'{failure_cause(e)}'.rstrip(': ')
 
     return records
 
@@ -262,7 +263,7 @@ def check_mx_records(domain: str) -> Dict[str, Any]:
             'status': 'warning',
             'value': 'Check failed',
             'threshold': 'MX configured',
-            'message': f'MX check failed: lookup error ({type(e).__name__}: {e}), so the record is neither confirmed present nor absent',
+            'message': f'MX check failed: lookup error ({failure_cause(e)}), so the record is neither confirmed present nor absent',
             'severity': 'medium',
         }
 
@@ -338,7 +339,7 @@ def check_spf_record(domain: str) -> Dict[str, Any]:
             'status': 'warning',
             'value': 'Check failed',
             'threshold': 'SPF present',
-            'message': f'SPF check failed: lookup error ({type(e).__name__}: {e}), so the record is neither confirmed present nor absent',
+            'message': f'SPF check failed: lookup error ({failure_cause(e)}), so the record is neither confirmed present nor absent',
             'severity': 'medium',
         }
 
@@ -423,7 +424,7 @@ def check_dmarc_record(domain: str) -> Dict[str, Any]:
             'status': 'warning',
             'value': 'Check failed',
             'threshold': 'DMARC present',
-            'message': f'DMARC check failed: lookup error ({type(e).__name__}: {e}), so the record is neither confirmed present nor absent',
+            'message': f'DMARC check failed: lookup error ({failure_cause(e)}), so the record is neither confirmed present nor absent',
             'severity': 'medium',
         }
 

@@ -15,6 +15,7 @@ from ..routing.subcommand import emit_subcommand_result
 from ...utils.git_range import changed_files as _changed_files, git_range_error as _git_range_error
 from ...utils.results import RESULT_CONTROL_WARNINGS, lost_evidence, note_truncation, requested_fail_on
 from ...utils.warning_render import collect_meta_warnings, render_meta_warnings
+from ...utils.causes import failure_cause
 
 # Hotspots and complex functions each list their top this-many (BACK-1543 records the rest).
 _SECTION_TOP = 10
@@ -218,7 +219,7 @@ def _run_diff(git_range: str) -> Dict[str, Any]:
         data = adapter.get_structure()
         return {'status': 'ok', 'data': data}
     except Exception as e:  # boundary-ok: broad-except -- any structural-diff failure falls back to the changed-file list and the error text is reported in structural_diff_error
-        structural_error = f'{type(e).__name__}: {e}'
+        structural_error = f'{failure_cause(e)}'
 
     # Fallback: git for changed file list
     try:
@@ -375,7 +376,7 @@ def _analysis_failed(step: str, target: Optional[Path], error: BaseException) ->
     whole step when None): its results are missing, which the report must say (BACK-1852)."""
     where = f"{step}: {target}" if target is not None else step
     return {'type': 'analysis_failed', 'count': 1,
-            'message': f"{where}: {type(error).__name__}: {error}"}
+            'message': f"{where}: {failure_cause(error)}"}
 
 
 def _run_complexity(path: Optional[Path],

@@ -22,6 +22,7 @@ from ...utils.path_utils import (
 )
 from ...utils.invocation_log import json_answer_running
 from ...utils.results import PARSE_RECOVERED, outcome_of
+from ...utils.causes import failure_cause
 
 logger = logging.getLogger(__name__)
 
@@ -831,4 +832,4 @@ def analyze_file_outcome(file_path: str, outline: bool = False,
             _release_buffers(analyzer)
 
     except Exception as e:  # boundary-ok: broad-except -- any analyzer, any file: one file that cannot be analyzed must not end a directory scan; the failure is returned to the caller, which records the file (StructureList.skipped, ImportAnalysis.structure_failures) so its result can disclose the omission (BACK-1856)
-        return None, f"{type(e).__name__}: {e}"
+        return None, f"{failure_cause(e)}"

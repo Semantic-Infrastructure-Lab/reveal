@@ -25,6 +25,7 @@ from ...core import disk_cache
 from ...registry import get_analyzer
 from ...utils.path_utils import search_parents_within_ceiling
 from ...utils.request_cache import register_request_cache
+from ...utils.causes import failure_cause
 
 logger = logging.getLogger(__name__)
 
@@ -412,7 +413,7 @@ class LanguageExtractor(ABC):
                 # Unreadable now, not unparseable: never cached as the file's answer (BACK-2083).
                 self.analysis.read_error = type(e).__name__
             elif not content_stage:
-                self.analysis.transient_error = f'{type(e).__name__}: {e}'
+                self.analysis.transient_error = f'{failure_cause(e)}'
             logger.debug(
                 "Parse failed for %s: %s -- imports/symbols for this file "
                 "are incomplete, not confirmed empty",

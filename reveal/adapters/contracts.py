@@ -35,6 +35,7 @@ from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, Resourc
 from ..utils.results import PARSE_RECOVERED, ResultBuilder
 from ..rendering.adapters.contracts import ContractsRenderer
 from ..reveal_types import PathFailure
+from ..utils.causes import failure_cause
 
 _CONTRACT_PATH_HINTS: frozenset = frozenset({
     'base', 'schema', 'contract', 'protocol', 'interface',
@@ -150,7 +151,7 @@ def _discovery_warnings(scope_hidden: Optional[WarningEntry], traversal_failures
 
 
 def _record_scan_error(skipped: List[Tuple[str, str]], file: str, exc: Exception) -> None:
-    skipped.append((to_posix(file), f'{type(exc).__name__}: {exc}'))
+    skipped.append((to_posix(file), f'{failure_cause(exc)}'))
 
 
 def _with_analysis_skipped(report: Dict[str, Any], skipped: List[Tuple[str, str]], *,

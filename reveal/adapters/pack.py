@@ -41,6 +41,7 @@ from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamVa
                                   legacy_slices, param_schema, required_value, split_exclude_param)
 from ..utils.results import LOST_EVIDENCE, PARSE_RECOVERED, AnalysisCompleteness, ResultBuilder, result_execution_facts
 from reveal.utils.lines import split_lines
+from ..utils.causes import failure_cause
 
 logger = logging.getLogger(__name__)
 
@@ -172,7 +173,7 @@ def _build_pack_import_graph(
     except Exception as e:  # boundary-ok: broad-except -- the import graph is an optional ranking signal built by the whole imports walk (tree-sitter parsing of every file, resolution; failure set not bounded) and a pack is still useful without it; the failure is returned in `failures` and shown as meta.relevance_warning
         logger.warning('pack: import graph for %s failed: %s', path, e)
         if failures is not None:
-            failures.append(f'{type(e).__name__}: {e}')
+            failures.append(f'{failure_cause(e)}')
         return None, set()
 
 
@@ -364,7 +365,7 @@ def _tiered_content(file_info: Dict[str, Any],
             return 'structure', _get_file_structure(path, recovered), None
         except Exception as e:  # boundary-ok: broad-except -- the analyzer runs on an arbitrary user file in any of reveal's languages (tree-sitter, custom parsers; failure set not bounded) and one file must not abort the pack; the entry carries `error` and a warning is logged
             logger.warning('Structure analysis failed for %s: %s', path, e)
-            return 'structure', '', f'structure analysis failed: {type(e).__name__}: {e}'
+            return 'structure', '', f'structure analysis failed: {failure_cause(e)}'
     return 'name_only', '', None
 
 

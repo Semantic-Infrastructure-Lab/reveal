@@ -18,6 +18,7 @@ from ...utils.query import parse_query_params
 from ...utils.results import ResultBuilder
 from ...utils.severity import filter_by_severity
 from reveal.reveal_types import CONTRACT_VERSION
+from ...utils.causes import failure_cause
 
 _SCHEMA_ELEMENTS = {
     'san': 'Subject Alternative Names (all domain names)',
@@ -794,7 +795,7 @@ class SSLAdapter(ResourceAdapter):
             try:
                 scanned.append((path, extract(NginxAnalyzer(path))))
             except Exception as e:  # boundary-ok: broad-except -- NginxAnalyzer parses arbitrary user nginx configs and its failure set is not bounded; one bad file must not hide the others' results, and each failure is returned in `skipped` as {file, error} (BACK-1614)
-                skipped.append({'file': path, 'error': f'{type(e).__name__}: {e}'})
+                skipped.append({'file': path, 'error': f'{failure_cause(e)}'})
         return scanned, skipped
 
     def _collect_cert_entries(self) -> Tuple[List[Dict[str, Any]], List[Dict[str, str]]]:

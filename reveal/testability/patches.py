@@ -19,6 +19,7 @@ from ..core.treesitter_compat import suppress_treesitter_warnings, tree_root
 from ..core.treesitter_parse import GrammarUnavailable, get_tree
 from ..registry import JS_TS_LANGUAGES, extensions_for_languages, js_ts_grammar
 from ..reveal_types import PathFailure
+from ..utils.causes import failure_cause
 
 suppress_treesitter_warnings()
 
@@ -417,7 +418,7 @@ def _scan_file_ts(file_path: Path) -> PatchUses:
         root = tree_root(get_tree(js_ts_grammar(file_path.suffix), source, filename=file_path))
     except GrammarUnavailable as exc:
         logger.warning('tree-sitter parse failed for %s: %s', file_path, exc)
-        uses.skipped.append((to_posix(file_path), f'{type(exc).__name__}: {exc}'))
+        uses.skipped.append((to_posix(file_path), f'{failure_cause(exc)}'))
         return uses
 
     if root.has_error:

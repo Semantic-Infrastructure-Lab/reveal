@@ -48,6 +48,7 @@ from .aggregation import FINDINGS_RULE, aggregate_stats, has_findings, identify_
 from .provenance import PROVENANCE_RESULT_TYPE, provenance_report
 from ...reveal_types import PathFailure
 from ...errors import RequestValidationError
+from ...utils.causes import failure_cause
 
 
 def _pool_results(executor, args: list) -> list:
@@ -62,7 +63,7 @@ def _pool_results(executor, args: list) -> list:
         try:
             results.append(future.result())
         except Exception as e:  # boundary-ok: broad-except -- future.result() re-raises whatever the worker raised (arbitrary analyzer and rule code) or BrokenProcessPool; the failure record below goes to _analysis_failures and the run's analysis_failed warning
-            results.append({'analysis_failed': f"{type(e).__name__}: {e}", 'path': a[0]})
+            results.append({'analysis_failed': f"{failure_cause(e)}", 'path': a[0]})
     return results
 
 

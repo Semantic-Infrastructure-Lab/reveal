@@ -12,6 +12,7 @@ from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from reveal.utils.github_anchors import heading_anchors, html_anchor_ids
 from reveal.utils.lines import split_lines
 from reveal.utils.request_cache import register_request_cache
+from ...utils.causes import failure_cause
 
 logger = logging.getLogger(__name__)
 
@@ -178,7 +179,7 @@ class L001(BaseRule):
         except Exception as e:  # boundary-ok: broad-except -- the markdown analyzer reads and tree-sitter-parses an arbitrary linked file (native binding, no enumerable error set); one unreadable target must not end the run, and it is recorded as this rule's unavailable outcome with the target as subject
             logger.warning(f"Failed to extract headings from {file_path}: {e}")
             self.unavailable(
-                f"headings could not be read, anchors unchecked: {type(e).__name__}: {e}",
+                f"headings could not be read, anchors unchecked: {failure_cause(e)}",
                 str(file_path))
             return None
 

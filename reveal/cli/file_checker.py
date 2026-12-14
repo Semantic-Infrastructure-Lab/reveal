@@ -69,6 +69,7 @@ from reveal.rules.scan_caches import (  # noqa: E402
 # the single-file and directory renderers cannot drift apart (BACK-857).
 from reveal.rules.base import SEVERITY_MARKERS  # noqa: E402
 from ..reveal_types import PathFailure
+from ..utils.causes import failure_cause
 
 
 def _parallel_worker(packed_args: tuple) -> tuple:
@@ -152,7 +153,7 @@ def _run_parallel_streaming(files: List[Path], directory: Path, select, ignore,
                 # it stays in the report, counts in files_errored and exits 3
                 # (BACK-1681). The report line is the one disclosure.
                 yield (futures[future], 0, [],
-                       {"status": "error", "detail": f"{type(e).__name__}: {e}"})
+                       {"status": "error", "detail": f"{failure_cause(e)}"})
 
 
 def _print_grouped_detections(
@@ -523,7 +524,7 @@ def check_and_collect_file(
         raise  # not this file's failure: the request cannot be answered (BACK-2681)
     except Exception as e:  # boundary-ok: broad-except -- one file's analyzer or rule failure becomes that file's error status (exit 3), reported in the check output
         logging.warning("check: skipped %s — %s: %s", file_path, type(e).__name__, e)
-        return 0, [], {"status": "error", "detail": f"{type(e).__name__}: {e}"}
+        return 0, [], {"status": "error", "detail": f"{failure_cause(e)}"}
 
 
 def _build_cli_overrides(args: 'Namespace') -> dict:
