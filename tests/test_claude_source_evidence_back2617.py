@@ -16,17 +16,27 @@ def transcript(tmp_path, monkeypatch):
     return next((home / 'projects').rglob('my-session.jsonl'))
 
 
-@pytest.mark.parametrize('suffix', ['', '/messages', '?summary', '/workflow'])
-def test_malformed_record_keeps_observations_with_source_evidence(transcript, suffix):
+def _check_malformed_record(transcript, suffix, **controls):
     with transcript.open('a', encoding='utf-8') as handle:
         handle.write('{"truncated\n')
-    answer = query('claude://session/my-session' + suffix)
+    answer = query('claude://session/my-session' + suffix, **controls)
     proof = answer['meta']['transcript_analysis']
     assert proof['candidate_records'] == 9
     assert proof['analyzed_records'] == 8 and proof['failed_records'] == 1
     assert proof['first_failed_line'] == 9
     assert any(w['code'] == 'analysis_incomplete' for w in answer['meta']['warnings'])
     assert answer.get('message_count', len(answer.get('messages', answer.get('workflow', [])))) > 0
+
+
+@pytest.mark.parametrize('suffix,controls', [('', {}), ('/messages', {}), ('', {'detail': 'summary'}),
+                                             ('/workflow', {})], ids=['overview', 'messages', 'summary', 'workflow'])
+def test_malformed_record_keeps_observations_with_source_evidence(transcript, suffix, controls):
+    _check_malformed_record(transcript, suffix, **controls)
+
+
+@pytest.mark.until_cut
+def test_malformed_record_is_disclosed_by_the_legacy_summary(transcript):
+    _check_malformed_record(transcript, '?summary')
 
 
 def test_nonmapping_record_is_disclosed_without_erasing_valid_records(transcript):

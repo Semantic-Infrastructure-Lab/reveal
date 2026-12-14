@@ -48,6 +48,29 @@ def _unread(doc):
 
 
 @pytest.mark.parametrize('argv,control,answer', [
+    (('codex', '--key', 'model'), 'key', 'codex_session_list, default'),
+    (('codex', '--match', 'auth', '--where', 'session~=auth'), 'where', 'codex_content_search, default'),
+    (('codex', '--where', 'session~=auth', '--matches', '1'), 'matches', 'codex_session_list, default'),
+    (('codex', f'{S}/messages', '--detail', 'full'), 'detail', 'codex_messages, default'),
+    (('codex', S, '--view', 'last', '--detail', 'full'), 'detail', 'codex_messages, view'),
+    (('codex', S, '--view', 'tokens', '--match', 'x'), 'match', 'codex_tokens, view'),
+    (('codex', f'{S}/tools', '--until', '2030-01-01'), 'until', 'codex_tools, default'),
+    (('codex', 'config', '--since', '2020-01-01'), 'since', 'codex_config, default'),
+    (('codex', 'info', '--key', 'model'), 'key', 'codex_info, default'),
+])
+def test_codex_refuses_a_control_its_answer_does_not_read(codex, argv, control, answer):
+    _assert_refused_as_unread(argv, control, answer)
+
+
+def _assert_refused_as_unread(argv, control, answer):
+    run, _doc = _run(*argv)
+    assert run.returncode == 2, (run.returncode, run.stdout[:300], run.stderr)
+    assert f"control '{control}' is not read by this answer ({answer}" in run.stderr, run.stderr
+    assert f'{control} is read by: ' in run.stderr, run.stderr
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('argv,control,answer', [
     (('codex://?key=model',), 'key', 'codex_session_list, default'),                  # the ledger's note before
     (('codex://?search=auth&filter=auth',), 'where', 'codex_content_search, search'),  # silent before
     (('codex://?filter=auth&matches=1',), 'matches', 'codex_session_list, default'),
@@ -59,23 +82,50 @@ def _unread(doc):
     (('codex://info?key=model',), 'key', 'codex_info, default'),
     ((f'codex://{S}/messages', '--since', '2020-01-01'), 'since', 'codex_messages, default'),  # URI and a flag
 ])
-def test_codex_refuses_a_control_its_answer_does_not_read(codex, argv, control, answer):
-    run, _doc = _run(*argv)
-    assert run.returncode == 2, (run.returncode, run.stdout[:300], run.stderr)
-    assert f"control '{control}' is not read by this answer ({answer}" in run.stderr, run.stderr
-    assert f'{control} is read by: ' in run.stderr, run.stderr
+def test_a_query_string_control_the_answer_does_not_read_is_refused(codex, argv, control, answer):
+    _assert_refused_as_unread(argv, control, answer)
 
 
-@pytest.mark.parametrize('argv', [('codex://?since=2020-01-01',), ('codex://?until=2030-01-01',),
-                                  ('codex://sessions', '--since', '2020-01-01')])
-def test_codex_catalog_bounds_require_a_filter_or_a_search(codex, argv):
-    """The bare session list lists every session; its date bounds apply only to a filter or a search (they answered
-    the whole list before, with the ledger's note)."""
+def _assert_bounds_need_a_filter_or_a_search(argv):
     run, _doc = _run(*argv)
     assert run.returncode == 2, (run.returncode, run.stderr)
     assert 'requires where or search or match' in run.stderr, run.stderr
 
 
+@pytest.mark.parametrize('argv', [('codex', '--since', '2020-01-01'), ('codex', '--until', '2030-01-01'),
+                                  ('codex', 'sessions', '--since', '2020-01-01')])
+def test_codex_catalog_bounds_require_a_filter_or_a_search(codex, argv):
+    """The bare session list lists every session; its date bounds apply only to a filter or a search (they answered
+    the whole list before, with the ledger's note)."""
+    _assert_bounds_need_a_filter_or_a_search(argv)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('argv', [('codex://?since=2020-01-01',), ('codex://?until=2030-01-01',),
+                                  ('codex://sessions', '--since', '2020-01-01')])
+def test_query_string_catalog_bounds_require_a_filter_or_a_search(codex, argv):
+    _assert_bounds_need_a_filter_or_a_search(argv)
+
+
+def _assert_two_selections_refused(argv, names):
+    run, _doc = _run(*argv)
+    assert run.returncode == 2, (run.returncode, run.stderr)
+    assert all(name in run.stderr for name in names), run.stderr
+
+
+@pytest.mark.parametrize('argv,names', [
+    (('codex', '--view', 'last'), ('view', 'codex://)')),
+    ((f'codex://{S}/exchanges', '--view', 'last'), ('view', 'exchanges')),
+    (('codex', 'info', '--view', 'last'), ('view', 'codex://info')),
+    *((('codex', resource, '--view', 'last'), ('view', f'codex://{resource}'))
+      for resource in ('memories', 'memories/pipeline', 'rules', 'skills', 'plugins')),
+])
+def test_codex_refuses_a_view_beside_a_path_that_answers(codex, argv, names):
+    """A view beside a path that picks another answer (ruling Q3): exit 2 naming both."""
+    _assert_two_selections_refused(argv, names)
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('argv,names', [
     (('codex://?last',), ('last', 'codex://)')),
     ((f'codex://{S}?search=auth',), ('search', f'codex://{S}')),
@@ -90,17 +140,43 @@ def test_codex_refuses_two_answer_selections(codex, argv, names):
     """A selector beside a path, or another selector, that picks another answer (ruling Q3): exit 2 naming both. A
     named resource answers itself, so last there selected nothing before but was unread with the ledger's note (exit 0);
     these resources have no execution facts on the generic route, yet the refusal is an invalid request, exit 2."""
-    run, _doc = _run(*argv)
-    assert run.returncode == 2, (run.returncode, run.stderr)
-    assert all(name in run.stderr for name in names), run.stderr
+    _assert_two_selections_refused(argv, names)
 
 
 def test_codex_api_refuses_the_same_request(codex):
     from reveal import api
     with pytest.raises(RequestValidationError, match=r"control 'detail' is not read by this answer \(codex_messages"):
-        api.query(f'codex://{S}/messages', full=True)
+        api.query(f'codex://{S}/messages', detail='full')
 
 
+def _assert_answers_quietly(*argv):
+    run, doc = _run(*argv)
+    assert run.returncode in (0, 3), (run.returncode, run.stderr)
+    assert not _unread(doc), doc.get('meta')
+    assert 'ignored' not in run.stderr and 'no effect' not in run.stderr, run.stderr
+
+
+@pytest.mark.parametrize('argv', [
+    ('codex', '--where', 'session~=auth', '--since', '2020-01-01', '--until', '2030-01-01'),
+    ('codex', '--match', 'auth', '--since', '2020-01-01', '--matches', '1'),
+    ('codex://',),
+    (f'codex://{S}',),
+    ('codex', f'{S}/exchanges', '--detail', 'full'),
+    ('codex', S, '--view', 'last'),
+    ('codex', S, '--view', 'tokens'),
+    ('codex', S, '--view', 'goal'),
+    ('codex', S, '--view', 'tools'),
+    ('codex', f'{S}/tools', '--view', 'tools'),  # the path's view named again is one selection
+    ('codex', 'sessions', '--match', 'auth', '--since', '2020-01-01'),
+    ('codex', 'sessions', '--where', 'session~=auth'),
+    ('codex', 'config', '--key', 'model'),
+    ('json', 'rows.json', '--limit', '1'),  # a sibling noun's reading answer, unchanged
+])
+def test_codex_answers_where_its_controls_are_read(codex, argv):
+    _assert_answers_quietly(*argv)
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri', [
     'codex://?filter=auth&since=2020-01-01&until=2030-01-01',
     'codex://?search=auth&since=2020-01-01&matches=1',
@@ -117,28 +193,38 @@ def test_codex_api_refuses_the_same_request(codex):
     'codex://config?key=model',
     'json://rows.json?limit=1',  # a sibling noun's reading answer, unchanged
 ])
-def test_codex_answers_where_its_controls_are_read(codex, uri):
-    run, doc = _run(uri)
-    assert run.returncode in (0, 3), (run.returncode, run.stderr)
-    assert not _unread(doc), doc.get('meta')
-    assert 'ignored' not in run.stderr and 'no effect' not in run.stderr, run.stderr
+def test_codex_answers_where_its_query_controls_are_read(codex, uri):
+    _assert_answers_quietly(uri)
 
 
-@pytest.mark.parametrize('resource,query,expected', [
-    ('.', '', 'codex_session_list'), ('sessions', 'search=auth', 'codex_content_search'),
-    (S, '', 'codex_session_overview'), (f'{S}/tools', '', 'codex_tools'), (f'{S}/exchanges', '', 'codex_exchanges'),
-    (f'{S}/message/0', '', 'codex_message'), (S, 'last', 'codex_messages'), (S, 'tokens', 'codex_tokens'),
-    (f'{S}/tools', 'tokens', 'codex_tools'),  # two selections: refused at construction, the path names the prediction
-    (S, 'view=tools', 'codex_tools'), ('sessions', 'match=auth', 'codex_content_search'),
-    (S, 'goal', 'codex_goal'), ('config', '', 'codex_config'), ('info', '', 'codex_info'),
-    ('memories', '', 'codex_memories'), ('memories/pipeline', '', 'codex_memories_pipeline'),
-    ('rules', '', 'codex_rules'), ('skills', '', 'codex_skills'), ('plugins', '', 'codex_plugins'),
-    ('memories', 'last', 'codex_memories'),
-])
-def test_the_predictor_names_the_answer_the_path_selects(resource, query, expected):
-    """The shared predictor (adapters/factory.predicted_result_type) asks Codex's own selection for each resource."""
+def _assert_predicts(resource, query, expected):
     from reveal.adapters.factory import predicted_result_type
     from reveal.adapters.codex.params import PARAM_SPECS
     from reveal.utils.query_binding import bind_declared_params
     params = bind_declared_params(PARAM_SPECS, query, transport='uri')
     assert predicted_result_type(CodexAdapter, params, resource) == expected
+
+
+@pytest.mark.parametrize('resource,query,expected', [
+    ('.', '', 'codex_session_list'),
+    (S, '', 'codex_session_overview'), (f'{S}/tools', '', 'codex_tools'), (f'{S}/exchanges', '', 'codex_exchanges'),
+    (f'{S}/message/0', '', 'codex_message'), (S, 'view=last', 'codex_messages'), (S, 'view=tokens', 'codex_tokens'),
+    (f'{S}/tools', 'view=tokens', 'codex_tools'),  # two selections: refused at construction, the path names the prediction
+    (S, 'view=tools', 'codex_tools'), ('sessions', 'match=auth', 'codex_content_search'),
+    (S, 'view=goal', 'codex_goal'), ('config', '', 'codex_config'), ('info', '', 'codex_info'),
+    ('memories', '', 'codex_memories'), ('memories/pipeline', '', 'codex_memories_pipeline'),
+    ('rules', '', 'codex_rules'), ('skills', '', 'codex_skills'), ('plugins', '', 'codex_plugins'),
+    ('memories', 'view=last', 'codex_memories'),
+])
+def test_the_predictor_names_the_answer_the_path_selects(resource, query, expected):
+    """The shared predictor (adapters/factory.predicted_result_type) asks Codex's own selection for each resource."""
+    _assert_predicts(resource, query, expected)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('resource,query,expected', [
+    ('sessions', 'search=auth', 'codex_content_search'), (S, 'last', 'codex_messages'), (S, 'tokens', 'codex_tokens'),
+    (f'{S}/tools', 'tokens', 'codex_tools'), (S, 'goal', 'codex_goal'), ('memories', 'last', 'codex_memories'),
+])
+def test_the_predictor_reads_the_legacy_selectors(resource, query, expected):
+    _assert_predicts(resource, query, expected)

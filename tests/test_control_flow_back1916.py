@@ -83,10 +83,22 @@ def test_handler_branch_context_and_sibling_exits(tmp_path, language, source, ex
     assert collect_gate_chains(fresh_root, 1, 999, fresh_text) == findings
     path = tmp_path / f'control.{language}'
     path.write_text(source, encoding='utf-8')
-    for flag in ('--returns', '--exits'):
-        result = _run_reveal_direct(path, flag, '--format', 'json')
+    result = _run_reveal_direct(path, '--view', 'exits', '--format', 'json')
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)['findings'] == findings
+
+
+@pytest.mark.until_cut
+def test_legacy_exit_flags_answer_the_exits_view(tmp_path):
+    source = 'fn f(a: bool) i32 {\n  if (a) { return 1; }\n  return 2;\n}\n'
+    path = tmp_path / 'control.zig'
+    path.write_text(source, encoding='utf-8')
+    answers = []
+    for flags in (['--view', 'exits'], ['--returns'], ['--exits']):
+        result = _run_reveal_direct(path, *flags, '--format', 'json')
         assert result.returncode == 0, result.stderr
-        assert json.loads(result.stdout)['findings'] == findings
+        answers.append(json.loads(result.stdout)['findings'])
+    assert [f['line'] for f in answers[0]] == [2, 3] and answers[1] == answers[2] == answers[0]
 
 
 def test_zig_loop_taxonomy_fanout_and_ordinary_binary_control():

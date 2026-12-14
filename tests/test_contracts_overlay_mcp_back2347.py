@@ -88,27 +88,29 @@ def test_contracts_budgets_losses_repair_and_siblings_through_stdio(tmp_path, pr
     (implementation_only / 'visible.rs').write_text(RUST_SOURCE, encoding='utf-8')
 
     async def scenario(session):
-        async def query(query_string='', path=root):
-            return await session.call_tool('reveal_query', {
-                'uri': f'contracts://{path.as_posix()}' + ('?' + query_string if query_string else ''),
-                'provenance': provenance})
-        useful_zero = await query('impls=1', implementation_only)
+        async def run(noun, path, *flags):
+            extra = ['--format', 'json', '--provenance'] if provenance else []
+            return await session.call_tool('reveal_run', {'args': [noun, path.as_posix(), *flags, *extra]})
+
+        async def query(*flags, path=root):
+            return await run('contracts', path, *flags)
+        useful_zero = await query('--implementations-limit', '1', path=implementation_only)
         assert not useful_zero.is_error and 'First' in _text(useful_zero) and 'Second' in _text(useful_zero)
         if provenance:
             answer = json.loads(_text(useful_zero))
             assert answer['total_contracts'] == 0 and answer['impls_cap'] == 1
             assert [row['name'] for row in answer['dataclasses']] == ['First', 'Second']
-        for control in ('abstract_only=true', 'implementations=false'):
-            empty = await query(control, implementation_only)
+        for flags in (['--abstract-only'], ['--implementations', 'off']):
+            empty = await query(*flags, path=implementation_only)
             assert not empty.is_error and 'incomplete' not in _text(empty).lower()
             if provenance:
                 assert json.loads(_text(empty))['dataclasses'] == []
         for cap in (1, 0):
-            budget = await query(f'impls={cap}&abstract_only=true')
+            budget = await query('--implementations-limit', str(cap), '--abstract-only')
             assert not budget.is_error and 'Contract' in _text(budget)
             if provenance:
                 answer = json.loads(_text(budget))
-                expected = api.query(f'contracts://{root.as_posix()}?impls={cap}&abstract_only=true')
+                expected = api.query('contracts', root.as_posix(), implementations_limit=cap, abstract_only=True)
                 assert answer['type'] == 'contracts' and answer['abcs'] == expected['abcs']
                 base = next(row for row in answer['abcs'] if row['name'] == 'Contract')
                 assert len(base['implementations']) == 8 and answer['impls_cap'] == cap
@@ -143,17 +145,15 @@ def test_contracts_budgets_losses_repair_and_siblings_through_stdio(tmp_path, pr
         fresh = await query()
         assert not fresh.is_error and 'FreshContract' in _text(fresh)
         assert 'incomplete' not in _text(fresh).lower()
-        for path, query_string in ((root / 'missing', ''), (root, 'impls=-1'), (output, '')):
-            failure = await query(query_string, path)
+        for path, flags in ((root / 'missing', []), (root, ['--implementations-limit=-1']), (output, [])):
+            failure = await query(*flags, path=path)
             assert failure.is_error and _text(failure).strip()
-        for scheme, query_string in (('surface', 'type=env&top=0'), ('ast', 'name=absent'),
-                                     ('ast', 'show=dict-heatmap'), ('ast', 'show=dict-schemas')):
-            sibling = await session.call_tool('reveal_query', {
-                'uri': f'{scheme}://{root.as_posix()}?{query_string}', 'provenance': provenance})
+        for noun, flags in (('surface', ['--kind', 'env', '--limit', '0']), ('ast', ['--where', 'name=absent']),
+                            ('ast', ['--view', 'dict-heatmap']), ('ast', ['--view', 'dict-schemas'])):
+            sibling = await run(noun, root, *flags)
             assert not sibling.is_error and 'incomplete' not in _text(sibling).lower()
         # a variable a complete search finds nowhere is rule 9's usage error, never lost evidence (BACK-2613 Q6)
-        absent = await session.call_tool('reveal_query', {
-            'uri': f'ast://{root.as_posix()}?reveal_type=absent', 'provenance': provenance})
+        absent = await run('ast', root, '--reveal-type', 'absent')
         assert absent.is_error and 'incomplete' not in _text(absent).lower()
 
     _run(tmp_path, scenario, _SERVER)

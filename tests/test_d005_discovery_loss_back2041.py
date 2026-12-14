@@ -157,7 +157,7 @@ def test_public_cuts_filters_artifact_and_grep_cannot_hide_source_loss(tmp_path,
     artifact = tmp_path.parent / (tmp_path.name + '-artifact.json')
     flags = ['--format', 'grep' if view == 'grep' else ('text' if view in {'text', 'artifact'} else 'json')]
     if view == 'cap-zero': flags += ['--max-items', '0']
-    if view == 'artifact': flags += ['--also-json', str(artifact)]
+    if view == 'artifact': flags += ['--output', f'json={artifact}']
     if view == 'severity': flags += ['--severity', 'high']
     if view == 'exit-zero': flags += ['--exit-zero']
     # First establish the exact existing flag route reaches a valid clean result.
