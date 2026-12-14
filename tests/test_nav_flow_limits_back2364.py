@@ -13,7 +13,7 @@ pytestmark = pytest.mark.component
 def test_recognized_skeleton_discloses_nonexhaustive_exit_forms(language):
     path = _sample_path(language)
     element = EXPECTED[language]['entry_function']
-    result = _run_reveal_direct(path, element, '--outline', '--format', 'json')
+    result = _run_reveal_direct(path, element, '--view', 'flow', '--format', 'json')
     assert result.returncode == 0, result.stderr
     answer = json.loads(result.stdout)
     assert answer['meta']['depth_limited'] is False
@@ -25,8 +25,8 @@ def test_recognized_skeleton_discloses_nonexhaustive_exit_forms(language):
 
 def test_literal_region_discloses_resolved_scope_only_implicit_tails():
     path = _sample_path('rust')
-    named = _run_reveal_direct(path, 'process_order', '--returns', '--format', 'json')
-    region = _run_reveal_direct(path, ':13-20', '--returns', '--format', 'json')
+    named = _run_reveal_direct(path, 'process_order', '--view', 'exits', '--format', 'json')
+    region = _run_reveal_direct(path, ':13-20', '--view', 'exits', '--format', 'json')
     named_answer, region_answer = json.loads(named.stdout), json.loads(region.stdout)
     # These independently expected source populations remain deliberately distinct.
     assert [row['line'] for row in named_answer['findings']] == [14, 16, 19]
@@ -41,8 +41,8 @@ def test_literal_region_discloses_resolved_scope_only_implicit_tails():
 def test_text_discloses_recognition_and_literal_tail_limits():
     # The standing limits are one Rules pointer to the JSON fields that keep their text (BACK-2627, BACK-2599).
     path = _sample_path('rust')
-    skeleton = _run_reveal_direct(path, 'process_order', '--outline')
-    region = _run_reveal_direct(path, ':13-20', '--returns')
+    skeleton = _run_reveal_direct(path, 'process_order', '--view', 'flow')
+    region = _run_reveal_direct(path, ':13-20', '--view', 'exits')
     assert 'Rules: --format json (meta.structure_scope.rule, meta.structure_scope.exit_sites)' in skeleton.stdout
     assert 'Rules: --format json (meta.exit_scope.rule, meta.exit_scope.implicit_tail_rule)' in region.stdout
     assert 'Exit scope: source inventory; may include multiple callable owners' in region.stdout

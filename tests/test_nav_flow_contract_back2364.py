@@ -225,7 +225,7 @@ def test_range_selects_start_lines_without_clipping_spans(language, offset):
 def test_cli_named_skeleton_uses_same_source_expectations(language):
     ctx = _context(language, 3)
     result = _run_reveal_direct(
-        ctx.analyzer.path, ctx.element, '--outline', '--depth', '3', '--format', 'json',
+        ctx.analyzer.path, ctx.element, '--view', 'flow', '--nesting-depth', '3', '--format', 'json',
     )
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)['findings'] == _expected(language)

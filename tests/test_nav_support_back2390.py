@@ -11,7 +11,10 @@ from test_conformance_matrix import EXPECTED, LANGUAGES, _sample_path
 pytestmark = pytest.mark.component
 
 SQL = Path(__file__).parent / 'fixtures' / 'formats' / 'sql' / 'sample.sql'
-STRUCTURAL_FLAGS = ('--outline', '--ifmap', '--catchmap', '--loopmap', '--fanout')
+STRUCTURAL_VIEWS = {'flow': ('--view', 'flow'), 'if': ('--view', 'flow', '--kind', 'if'),
+                    'try': ('--view', 'flow', '--kind', 'try'), 'loop': ('--view', 'flow', '--kind', 'loop'),
+                    'in-loops': ('--view', 'effects', '--in-loops')}
+SUPPORT_VIEWS = {'exits': ('--view', 'exits'), 'if': STRUCTURAL_VIEWS['if'], 'loop': STRUCTURAL_VIEWS['loop']}
 
 
 @pytest.fixture
@@ -21,10 +24,10 @@ def python_file(tmp_path):
     return path
 
 
-@pytest.mark.parametrize('flag', ('--returns', '--exits', '--ifmap', '--loopmap'))
+@pytest.mark.parametrize('view', SUPPORT_VIEWS)
 @pytest.mark.parametrize('fmt', ('text', 'json'))
-def test_structure_only_analysis_is_rejected_instead_of_empty_success(flag, fmt):
-    result = _run_reveal_direct(SQL, ':1-30', flag, '--format', fmt)
+def test_structure_only_analysis_is_rejected_instead_of_empty_success(view, fmt):
+    result = _run_reveal_direct(SQL, ':1-30', *SUPPORT_VIEWS[view], '--format', fmt)
     assert result.returncode == 2, (result.stdout, result.stderr)
     assert refused_without_answer(result, fmt)  # JSON: the refusal's document (BACK-2756)
     assert 'structure-only' in result.stderr
@@ -32,11 +35,12 @@ def test_structure_only_analysis_is_rejected_instead_of_empty_success(flag, fmt)
     assert 'reveal' in result.stderr
 
 
-@pytest.mark.parametrize('flag', STRUCTURAL_FLAGS)
+@pytest.mark.parametrize('view', STRUCTURAL_VIEWS)
 @pytest.mark.parametrize('depth', ('0', '-1'))
 @pytest.mark.parametrize('fmt', ('text', 'json'))
-def test_explicit_nonpositive_structural_depth_is_rejected(python_file, flag, depth, fmt):
-    result = _run_reveal_direct(python_file, 'work', flag, '--depth', depth, '--format', fmt)
+def test_explicit_nonpositive_structural_depth_is_rejected(python_file, view, depth, fmt):
+    result = _run_reveal_direct(python_file, 'work', *STRUCTURAL_VIEWS[view], '--nesting-depth', depth,
+                                '--format', fmt)
     assert result.returncode == 2, (result.stdout, result.stderr)
     assert refused_without_answer(result, fmt)  # JSON: the refusal's document (BACK-2756)
     assert 'nesting-depth' in result.stderr
@@ -50,15 +54,15 @@ def test_conformance_navigation_remains_supported(language):
     entry = EXPECTED[language]['entry_function'] if language != 'tsx' else 'processOrder'
     expected = EXPECTED[language]['exits'] if language != 'tsx' else [
         {'kind': 'RETURN', 'line': 16}, {'kind': 'RETURN', 'line': 18}]
-    result = _run_reveal_direct(path, entry, '--exits', '--format', 'json')
+    result = _run_reveal_direct(path, entry, '--view', 'exits', '--format', 'json')
     assert result.returncode == 0, result.stderr
     assert [{'kind': row['kind'], 'line': row['line']}
             for row in json.loads(result.stdout)['findings']] == expected
 
 
-@pytest.mark.parametrize('flag', ('--returns', '--exits', '--ifmap', '--loopmap'))
-def test_supported_empty_analysis_stays_successful(python_file, flag):
-    result = _run_reveal_direct(python_file, 'work', flag, '--format', 'json')
+@pytest.mark.parametrize('view', SUPPORT_VIEWS)
+def test_supported_empty_analysis_stays_successful(python_file, view):
+    result = _run_reveal_direct(python_file, 'work', *SUPPORT_VIEWS[view], '--format', 'json')
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)['findings'] == []
 
@@ -72,17 +76,27 @@ def test_unknown_measurement_is_not_a_structure_only_denial(python_file, monkeyp
         original = capabilities.CAPABILITIES['PythonAnalyzer']
         monkeypatch.setitem(capabilities.CAPABILITIES, 'PythonAnalyzer',
                             replace(original, conformance_level=capabilities.CONFORMANCE_UNTESTED))
-    result = _run_reveal_direct(python_file, 'work', '--exits', '--format', 'json')
+    result = _run_reveal_direct(python_file, 'work', '--view', 'exits', '--format', 'json')
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)['findings'] == []
 
 
 def test_depth_on_an_analysis_that_does_not_read_it_is_refused(python_file):
-    """BACK-2627 E7: --exits reads no depth, so --depth beside it is an invalid request naming it (it was ignored)."""
-    result = _run_reveal_direct(python_file, 'work', '--exits', '--depth', '2', '--format', 'json')
+    """BACK-2627 E7: the exits view reads no depth, so a depth beside it is an invalid request naming it (it was
+    ignored)."""
+    result = _run_reveal_direct(python_file, 'work', '--view', 'exits', '--nesting-depth', '2', '--format', 'json')
     assert result.returncode == 2 and 'depth' in result.stderr and 'not read by this answer' in result.stderr
 
 
+def test_two_view_values_are_refused_naming_both(python_file):
+    result = _run_reveal_direct(python_file, 'work', '--view', 'exits', '--view', 'flow', '--nesting-depth', '0',
+                                '--format', 'json')
+    assert result.returncode == 2
+    assert 'given twice with different values' in result.stderr
+    assert '--view exits' in result.stderr and '--view flow' in result.stderr
+
+
+@pytest.mark.until_cut
 def test_two_views_are_refused_naming_both(python_file):
     """BACK-2627 E6/D2: --exits and --loopmap are two values of the one view control (exits won by dispatch order)."""
     result = _run_reveal_direct(python_file, 'work', '--exits', '--loopmap', '--depth', '0', '--format', 'json')
@@ -91,7 +105,7 @@ def test_two_views_are_refused_naming_both(python_file):
 
 
 def test_default_structural_depth_is_still_three(python_file):
-    result = _run_reveal_direct(python_file, 'work', '--outline', '--format', 'json')
+    result = _run_reveal_direct(python_file, 'work', '--view', 'flow', '--format', 'json')
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)['meta']['depth'] == 3
 
@@ -116,7 +130,7 @@ def test_file_and_markdown_outline_keep_their_depth_policy(tmp_path, python_file
 
 def test_mcp_navigation_reports_unsupported_analysis():
     from reveal.mcp_server import reveal_nav
-    result = reveal_nav(str(SQL), ':1-30', 'returns')
+    result = reveal_nav(str(SQL), ':1-30', view='exits')
     assert 'structure-only' in result
     assert 'No return/exit paths' not in result
 
@@ -127,12 +141,12 @@ def test_registered_mcp_marks_unsupported_analysis_as_error(tmp_path, python_fil
 
     async def scenario(session):
         rejected = await session.call_tool('reveal_nav', {
-            'path': str(SQL.resolve()), 'element': ':1-30', 'flag': 'returns',
+            'path': str(SQL.resolve()), 'element': ':1-30', 'view': 'exits',
         })
         assert rejected.is_error
         assert 'structure-only' in _text(rejected)
         empty = await session.call_tool('reveal_nav', {
-            'path': str(python_file), 'element': 'work', 'flag': 'returns',
+            'path': str(python_file), 'element': 'work', 'view': 'exits',
         })
         assert not empty.is_error
         assert 'No exits recorded in this selection.' in _text(empty)
@@ -143,7 +157,7 @@ def test_registered_mcp_marks_unsupported_analysis_as_error(tmp_path, python_fil
 def test_other_explicit_structure_only_profile_rejects_analysis(tmp_path):
     path = tmp_path / 'page.html'
     path.write_text('<html><body><p>Example</p></body></html>\n', encoding='utf-8')
-    result = _run_reveal_direct(path, ':1-1', '--exits', '--format', 'json')
+    result = _run_reveal_direct(path, ':1-1', '--view', 'exits', '--format', 'json')
     assert result.returncode == 2, (result.stdout, result.stderr)
     assert invalid_request_document(result) is not None  # the refusal's document, no answer (BACK-2756)
     assert 'structure-only' in result.stderr
