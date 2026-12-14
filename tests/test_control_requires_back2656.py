@@ -25,21 +25,46 @@ def _run(*argv):
     return run, (json.loads(run.stdout) if run.stdout.strip().startswith('{') else {})
 
 
-@pytest.mark.parametrize('argv,control,given', [
-    (('metrics://.?view=hotspots&churn=off&since=2020-01-01',), 'since', 'churn=off'),
-    (('metrics://.?view=hotspots&churn=off&merges=off',), 'merges', 'churn=off'),
-    (('metrics://.?hotspots&no_churn=true&since=2020-01-01',), 'since', 'churn=off'),   # the legacy spelling
-    (('metrics', '.', '--view', 'hotspots', '--churn', 'off', '--since', '2020-01-01'), 'since', 'churn=off'),
-    (('metrics', '.', '--view', 'hotspots', '--no-churn', '--merges', 'on'), 'merges', 'churn=off'),
-    (('metrics://.?view=hotspots&churn=off', '--since', '2020-01-01'), 'since', 'churn=off'),
-])
-def test_since_and_merges_with_churn_off_conflict(proj, argv, control, given):
+def _assert_conflict(proj, argv, control, given):
     run, _doc = _run(*argv)
     assert run.returncode == 2, (run.returncode, run.stdout[:300], run.stderr)
     assert f"control '{control}' requires churn=on" in run.stderr and given in run.stderr, run.stderr
 
 
+HOTSPOTS = ('metrics', '.', '--view', 'hotspots')
+
+
+@pytest.mark.parametrize('argv,control,given', [
+    ((*HOTSPOTS, '--churn', 'off', '--since', '2020-01-01'), 'since', 'churn=off'),
+    ((*HOTSPOTS, '--churn', 'off', '--merges', 'off'), 'merges', 'churn=off'),
+    ((*HOTSPOTS, '--churn', 'off', '--merges', 'on'), 'merges', 'churn=off'),
+])
+def test_since_and_merges_with_churn_off_conflict(proj, argv, control, given):
+    _assert_conflict(proj, argv, control, given)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('argv,control,given', [
+    (('metrics://.?view=hotspots&churn=off&since=2020-01-01',), 'since', 'churn=off'),
+    (('metrics://.?view=hotspots&churn=off&merges=off',), 'merges', 'churn=off'),
+    (('metrics://.?hotspots&no_churn=true&since=2020-01-01',), 'since', 'churn=off'),   # the legacy spelling
+    ((*HOTSPOTS, '--no-churn', '--merges', 'on'), 'merges', 'churn=off'),
+    (('metrics://.?view=hotspots&churn=off', '--since', '2020-01-01'), 'since', 'churn=off'),
+])
+def test_retiring_spellings_of_the_same_conflict(proj, argv, control, given):
+    _assert_conflict(proj, argv, control, given)
+
+
 def test_the_api_refuses_the_same_request(proj):
+    from reveal import api
+    with pytest.raises(RequestValidationError, match=r"control 'since' requires churn=on"):
+        api.query('metrics', '.', view='hotspots', churn=False, since='2020-01-01')
+    with pytest.raises(RequestValidationError, match=r"control 'merges' requires churn=on"):
+        api.query('metrics', '.', view='hotspots', churn=False, merges=False)
+
+
+@pytest.mark.until_cut
+def test_the_api_refuses_the_uri_spelling_of_the_same_request(proj):
     from reveal import api
     with pytest.raises(RequestValidationError, match=r"control 'since' requires churn=on"):
         api.query('metrics://.?view=hotspots&churn=off&since=2020-01-01')
@@ -47,14 +72,26 @@ def test_the_api_refuses_the_same_request(proj):
         api.query('metrics://.?view=hotspots', churn=False, merges=False)
 
 
-@pytest.mark.parametrize('uri', ['metrics://.?view=hotspots&since=2020-01-01',           # churn on by default
-                                 'metrics://.?view=hotspots&churn=on&since=2020-01-01&merges=off',
-                                 'metrics://.?view=hotspots&churn=off',                    # churn off alone
-                                 'metrics://.?hotspots&no_churn=true'])
-def test_churn_on_with_its_bounds_and_churn_off_alone_answer(proj, uri):
-    run, doc = _run(uri)
+def _assert_answers(proj, argv):
+    run, doc = _run(*argv)
     assert run.returncode == 0, run.stderr
     assert doc['type'] == 'stats_summary'
+
+
+@pytest.mark.parametrize('argv', [(*HOTSPOTS, '--since', '2020-01-01'),           # churn on by default
+                                  (*HOTSPOTS, '--churn', 'on', '--since', '2020-01-01', '--merges', 'off'),
+                                  (*HOTSPOTS, '--churn', 'off')])                 # churn off alone
+def test_churn_on_with_its_bounds_and_churn_off_alone_answer(proj, argv):
+    _assert_answers(proj, argv)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('uri', ['metrics://.?view=hotspots&since=2020-01-01',
+                                 'metrics://.?view=hotspots&churn=on&since=2020-01-01&merges=off',
+                                 'metrics://.?view=hotspots&churn=off',
+                                 'metrics://.?hotspots&no_churn=true'])
+def test_retiring_spellings_of_the_answering_requests(proj, uri):
+    _assert_answers(proj, (uri,))
 
 
 # --- the shared declaration (unit) ---------------------------------------------------------------------------------

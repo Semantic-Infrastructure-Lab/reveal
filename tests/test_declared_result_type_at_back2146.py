@@ -22,8 +22,7 @@ def project(tmp_path, monkeypatch):
     return tmp_path / 'proj'
 
 
-@pytest.mark.parametrize('argv', [['surface', 'proj'], ['surface://proj']])
-def test_the_runner_asks_for_the_type_with_the_bound_path_and_qualifies_against_it(project, monkeypatch, argv):
+def _check_hook_is_asked(monkeypatch, argv):
     asked = []
 
     def at(params, path):
@@ -37,18 +36,35 @@ def test_the_runner_asks_for_the_type_with_the_bound_path_and_qualifies_against_
     assert json.loads(result.stdout)['type'] == 'surface_elsewhere'
 
 
-@pytest.mark.parametrize('argv', [['surface', 'proj'], ['surface://proj']])
-def test_an_adapter_without_the_hook_is_unchanged(project, argv):
-    """Negative control: no hook, the declared RESULT_TYPE qualifies the answer as before."""
+def test_the_runner_asks_for_the_type_with_the_bound_path_and_qualifies_against_it(project, monkeypatch):
+    _check_hook_is_asked(monkeypatch, ['surface', 'proj'])
+
+
+@pytest.mark.until_cut
+def test_the_runner_asks_for_the_type_from_the_uri_spelling(project, monkeypatch):
+    _check_hook_is_asked(monkeypatch, ['surface://proj'])
+
+
+def _check_no_hook(argv):
     assert not hasattr(SurfaceAdapter, 'result_type_at')
     result = run(*argv, '--format', 'json')
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)['type'] == 'surface_scan'
 
 
+def test_an_adapter_without_the_hook_is_unchanged(project):
+    """Negative control: no hook, the declared RESULT_TYPE qualifies the answer as before."""
+    _check_no_hook(['surface', 'proj'])
+
+
+@pytest.mark.until_cut
+def test_the_uri_spelling_without_the_hook_is_unchanged(project):
+    _check_no_hook(['surface://proj'])
+
+
 def test_a_hook_on_one_adapter_leaves_a_sibling_alone(project, monkeypatch):
     monkeypatch.setattr(SurfaceAdapter, 'result_type_at', staticmethod(lambda params, path: 'surface_elsewhere'),
                         raising=False)
-    result = run('deps', 'proj', '--format', 'json')
+    result = run('imports', 'proj', '--external', '--format', 'json')
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)['type'] == 'deps_scan'
+    assert json.loads(result.stdout)['type'] == 'external_packages'
