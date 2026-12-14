@@ -27,16 +27,28 @@ def query(project, controls='type=env', **kwargs):
     return api.query(f'surface://{project}?{controls}', **kwargs)
 
 
+def noun(project, **controls):
+    return api.query('surface', str(project), **{'kind': 'env', **controls})
+
+
 def directories(result):
     return {row['dir'] for row in result['by_dir']}
 
 
-def test_actual_source_only_api_override_applies(project):
-    result = query(project, source_only=True)
+def test_actual_tests_exclude_keyword_applies(project):
+    result = noun(project, tests='exclude')
     assert result['total'] == 1
     assert result['surfaces']['env'][0]['file'] == 'src/deep/code.py'
 
 
+def test_omitted_and_none_keywords_take_the_default(project):
+    assert noun(project)['total'] == noun(project, tests=None)['total'] == 2
+    assert noun(project, tests='include')['total'] == 2
+    assert directories(noun(project, view='dir', dir_depth=0)) == {'src/deep', 'tests'}
+    assert directories(noun(project, view='dir', dir_depth=1)) == {'src', 'tests'}
+
+
+@pytest.mark.until_cut
 def test_false_zero_none_and_omission_preserve_precedence(project):
     assert query(project, 'type=env&source_only=true', source_only=False)['total'] == 2
     assert query(project, 'type=env&source_only=true')['total'] == 1
@@ -45,18 +57,32 @@ def test_false_zero_none_and_omission_preserve_precedence(project):
     assert directories(query(project, 'type=env&by=dir&depth=1')) == {'src', 'tests'}
 
 
-def test_typed_grouping_depth_and_type_change_real_records(project):
-    result = query(project, by='dir', depth=1, source_only=True)
+def test_typed_grouping_depth_and_kind_change_real_records(project):
+    result = noun(project, view='dir', dir_depth=1, tests='exclude')
     assert directories(result) == {'src'} and result['total'] == 1
-    assert query(project, type='fs')['total'] == 0
+    assert noun(project, kind='fs')['total'] == 0
 
 
+@pytest.mark.parametrize('kwargs,named', [({'dir_depth': -1}, 'dir-depth'), ({'dir_depth': True}, 'dir-depth'),
+                                          ({'limit': False}, 'limit'), ({'kind': 'unknown'}, 'kind')])
+def test_noun_invalid_values_reject_before_scan(project, kwargs, named):
+    with pytest.raises(ValueError, match=named):
+        noun(project, **kwargs)
+
+
+def test_unknown_noun_keywords_reject(project):
+    with pytest.raises(TypeError, match='nonsense'):
+        noun(project, nonsense=True)
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('kwargs', [{'depth': -1}, {'depth': True}, {'top': False}, {'type': 'unknown'}])
 def test_typed_invalid_values_reject_before_scan(project, kwargs):
     with pytest.raises(ValueError):
         query(project, **kwargs)
 
 
+@pytest.mark.until_cut
 def test_unknown_api_keys_reject_and_invalid_uri_cannot_be_shadowed(project):
     with pytest.raises(TypeError, match='nonsense'):
         query(project, nonsense=True)
@@ -72,6 +98,13 @@ def test_direct_method_kwargs_reject_constructor_controls_work(project):
     assert adapter.get_structure()['total'] == 1
 
 
+def test_limit_zero_remains_presentation_only(project):
+    result = noun(project, limit=0)
+    assert result['total'] == 2 and len(result['surfaces']['env']) == 2
+    assert noun(project)['surfaces'] == result['surfaces']
+
+
+@pytest.mark.until_cut
 def test_top_zero_remains_presentation_only(project):
     result = query(project, top=0)
     assert result['total'] == 2 and len(result['surfaces']['env']) == 2
@@ -81,7 +114,7 @@ def test_top_zero_remains_presentation_only(project):
 def test_existing_uri_constructor_and_legacy_siblings(project, monkeypatch):
     native = SurfaceAdapter(str(project), 'type=env&source_only=true').get_structure()
     assert native['total'] == 1
-    response = _run_reveal_direct(f'surface://{project}?type=env&source_only=true', '--format', 'json')
+    response = _run_reveal_direct('surface', str(project), '--kind', 'env', '--tests', 'exclude', '--format', 'json')
     assert response.returncode == 0 and json.loads(response.stdout)['surfaces'] == native['surfaces']
     class Plugin(ResourceAdapter):
         @classmethod
@@ -93,6 +126,13 @@ def test_existing_uri_constructor_and_legacy_siblings(project, monkeypatch):
     monkeypatch.setattr('reveal.adapters.base.get_adapter_class', lambda scheme: Plugin)
     assert api.query('plugin://resource', custom=0) == {'legacy': {'custom': 0}}
     assert api.query('plugin://resource', 'item', custom=False) == {'element': 'item', 'legacy': {'custom': False}}
+
+
+@pytest.mark.until_cut
+def test_the_surface_uri_answers_as_the_constructor(project):
+    native = SurfaceAdapter(str(project), 'type=env&source_only=true').get_structure()
+    response = _run_reveal_direct(f'surface://{project}?type=env&source_only=true', '--format', 'json')
+    assert response.returncode == 0 and json.loads(response.stdout)['surfaces'] == native['surfaces']
 
 
 def test_surface_subclass_custom_from_uri_is_not_inherited_adoption(project, monkeypatch):
@@ -123,13 +163,34 @@ def test_factory_overlay_preserves_existing_resource_codec_and_single_constructi
 
 
 @pytest.mark.parametrize('spelling', ['plus+path', 'percent%26path'])
+def test_api_keeps_literal_target_spelling(project, spelling):
+    assert noun(_literal_dir(project, spelling), tests='exclude')['total'] == 1
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('spelling', ['plus+path', 'percent%26path'])
 def test_api_keeps_literal_resource_spelling(project, spelling):
+    assert query(_literal_dir(project, spelling), source_only=True)['total'] == 1
+
+
+def _literal_dir(project, spelling):
     path = project / spelling
     path.mkdir()
     (path / 'code.py').write_text('import os\nVALUE = os.getenv("LITERAL")\n', encoding='utf-8')
-    assert query(path, source_only=True)['total'] == 1
+    return path
 
 
+def test_noun_calls_do_not_mutate_reused_adapter_or_consume_top(project):
+    original = SurfaceAdapter(str(project), 'type=env&source_only=true')
+    before = original.get_structure()
+    assert noun(project, tests='include')['total'] == 2
+    assert original.get_structure() == before
+    with collect_query_keys() as keys:
+        assert noun(project, tests='exclude', limit=0)['total'] == 1
+        assert 'tests' in keys.used and 'top' not in keys.used
+
+
+@pytest.mark.until_cut
 def test_typed_calls_do_not_mutate_reused_adapter_or_consume_top(project):
     original = SurfaceAdapter(str(project), 'type=env&source_only=true')
     before = original.get_structure()
@@ -166,22 +227,36 @@ def test_adopter_callable_and_class_local_capability():
     assert not uses_bound_query_call(Child)
 
 
+def test_declared_calls_bypass_legacy_kwargs_builder(project, monkeypatch):
+    _assert_bypasses_legacy_builder(monkeypatch, ('surface', str(project), '--kind', 'env', '--tests', 'exclude'))
+
+
+@pytest.mark.until_cut
 def test_bound_uri_and_declared_calls_bypass_legacy_kwargs_builder(project, monkeypatch):
+    _assert_bypasses_legacy_builder(monkeypatch, (f'surface://{project}?type=env&source_only=true',),
+                                    ('surface', str(project), '--type', 'env', '--source-only'))
+
+
+def _assert_bypasses_legacy_builder(monkeypatch, *requests):
     def forbidden(*args, **kwargs):
         raise AssertionError('bound operation reached legacy keyword forwarding')
     monkeypatch.setattr('reveal.cli.routing.uri._build_adapter_kwargs', forbidden)
-    for argv in [(f'surface://{project}?type=env&source_only=true',),
-                 ('surface', str(project), '--type', 'env', '--source-only')]:
+    for argv in requests:
         response = _run_reveal_direct(*argv, '--format', 'json')
         assert response.returncode == 0 and json.loads(response.stdout)['total'] == 1
 
 
-def test_uri_unknowns_remain_disclosed_and_api_question_split_stays_legacy(project, capsys):
+@pytest.mark.until_cut
+def test_uri_unknowns_remain_disclosed(project, capsys):
     # BACK-2654 rule 3: an unknown key exits 2 naming the supported controls (it was disclosed and ignored).
     from reveal.errors import RequestValidationError
     with pytest.raises(RequestValidationError, match="unsupported control 'unrecognized'; supported controls: "):
         query(project, 'type=env&unrecognized=example', source_only=True)
     assert query(project, 'type=env', source_only=True)['total'] == 1
+
+
+def test_the_api_question_split_stays_legacy():
+    from reveal.errors import RequestValidationError
     calls = []
     class Target:
         CANONICAL_EMPTY_RESOURCE = '.'
