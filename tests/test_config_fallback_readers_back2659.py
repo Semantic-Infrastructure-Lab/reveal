@@ -70,6 +70,7 @@ def test_health_targets_of_the_wrong_shape_fall_back_in_the_json(project, sectio
 
 
 @pytest.mark.cli
+@pytest.mark.until_cut
 def test_a_config_warning_does_not_make_health_report_an_incomplete_check(project):
     """A config warning is informational (exit and completeness unchanged). health judged any
     warning in its child check's JSON as lost evidence: once config problems reached that JSON,

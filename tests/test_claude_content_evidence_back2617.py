@@ -141,26 +141,25 @@ def test_content_read_failure_is_measured_without_hiding_healthy_sessions(transc
 
 @pytest.mark.mcp
 @pytest.mark.component
-@pytest.mark.parametrize('uri', ['claude://sessions?search=auth',
-                                'claude://files//home/user/proj/auth.py'])
-def test_sdk_content_partial_failed_and_repaired(transcript, monkeypatch, uri):
+@pytest.mark.parametrize('argv', [_search('auth')[0], (FILES,)], ids=['match', 'files'])
+def test_sdk_content_partial_failed_and_repaired(transcript, monkeypatch, argv):
     from test_mcp_expected_errors_back1992 import _run, _text
     monkeypatch.setenv('REVEAL_CLAUDE_HOME', str(transcript.parent.parent.parent))
     monkeypatch.setenv('REVEAL_CLAUDE_DIR', str(transcript.parent.parent))
     originals = {path: path.read_bytes() for path in transcript.parent.glob('*.jsonl')}
     transcript.write_bytes(b'broken\n' + originals[transcript])
     async def scenario(session):
-        request = {'uri': uri, 'provenance': True}
-        partial = await session.call_tool('reveal_query', request)
+        request = {'args': [*argv, '--format', 'json', '--provenance']}
+        partial = await session.call_tool('reveal_run', request)
         assert not partial.is_error, _text(partial)
         assert json.loads(_text(partial))['meta']['session_content']['degraded_sessions'] == 1
         for path in originals:  # the term stays in the bytes, so every session must be read (BACK-2918)
             path.write_text('broken /home/user/proj/auth.py\n', encoding='utf-8')
-        failed = await session.call_tool('reveal_query', request)
+        failed = await session.call_tool('reveal_run', request)
         assert failed.is_error
         for path, data in originals.items():
             path.write_bytes(data)
-        healthy = await session.call_tool('reveal_query', request)
+        healthy = await session.call_tool('reveal_run', request)
         assert not healthy.is_error, _text(healthy)
         assert json.loads(_text(healthy))['meta']['session_content']['degraded_sessions'] == 0
     _run(transcript.parent, scenario)

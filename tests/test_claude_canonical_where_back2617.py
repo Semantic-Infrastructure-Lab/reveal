@@ -131,19 +131,19 @@ def test_sdk_where_keeps_scope_and_source_outcomes(transcript, monkeypatch):
     broken = transcript.parent / 'damaged.jsonl'
     broken.mkdir()
     async def scenario(session):
-        request = {'uri': 'claude://sessions?where=session~=home-user-proj', 'provenance': True}
-        partial = await session.call_tool('reveal_query', request)
+        request = {'args': ['claude://sessions', '--where', 'session~=home-user-proj', '--format', 'json', '--provenance']}
+        partial = await session.call_tool('reveal_run', request)
         assert not partial.is_error, _text(partial)
         answer = json.loads(_text(partial))
         assert answer['session_count'] == 2 and answer['meta']['session_catalog']['failed_entries'] == 1
         assert answer['scope']['where'] == ['session~=home-user-proj']
         for path in originals:
             path.unlink()
-        assert (await session.call_tool('reveal_query', request)).is_error
+        assert (await session.call_tool('reveal_run', request)).is_error
         broken.rmdir()
         for path, data in originals.items():
             path.write_bytes(data)
-        healthy = await session.call_tool('reveal_query', request)
+        healthy = await session.call_tool('reveal_run', request)
         assert not healthy.is_error, _text(healthy)
         assert json.loads(_text(healthy))['meta']['session_catalog']['failed_entries'] == 0
     _run(transcript.parent, scenario)
