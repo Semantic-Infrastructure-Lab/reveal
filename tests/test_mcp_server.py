@@ -172,21 +172,21 @@ class TestRevealNavTool(unittest.TestCase):
         os.chdir(self._orig_dir)
 
     def test_returns_string(self):
-        result = self.reveal_nav('reveal/adapters/ast/nav_effects.py', 'collect_effects', 'deps')
+        result = self.reveal_nav('reveal/adapters/ast/nav_effects.py', 'collect_effects', 'inputs')
         self.assertIsInstance(result, str)
 
     def test_deps_flag_produces_output(self):
-        result = self.reveal_nav('reveal/adapters/ast/nav_effects.py', 'collect_effects', 'deps')
+        result = self.reveal_nav('reveal/adapters/ast/nav_effects.py', 'collect_effects', 'inputs')
         self.assertNotIn('[reveal error', result)
         self.assertGreater(len(result), 0)
 
     def test_boundary_flag_produces_sections(self):
-        result = self.reveal_nav('reveal/adapters/ast/nav_effects.py', 'collect_effects', 'boundary')
+        result = self.reveal_nav('reveal/adapters/ast/nav_effects.py', 'collect_effects', view='boundary')
         self.assertIn('INPUTS', result)
         self.assertIn('EFFECTS', result)
 
     def test_sideeffects_flag(self):
-        result = self.reveal_nav('reveal/adapters/ast/nav_effects.py', 'collect_effects', 'sideeffects')
+        result = self.reveal_nav('reveal/adapters/ast/nav_effects.py', 'collect_effects', view='effects')
         self.assertIsInstance(result, str)
         self.assertNotIn('[reveal error', result)
 
@@ -202,17 +202,17 @@ class TestRevealNavTool(unittest.TestCase):
         self.assertNotIn('[reveal error', result)
 
     def test_loopmap_flag(self):
-        result = self.reveal_nav('reveal/adapters/ast/nav_exits.py', 'collect_gate_chains', 'loopmap')
+        result = self.reveal_nav('reveal/adapters/ast/nav_exits.py', 'collect_gate_chains', view='flow', kind=['loop'])
         self.assertIsInstance(result, str)
         self.assertNotIn('[reveal error', result)
 
     def test_fanout_flag(self):
-        result = self.reveal_nav('reveal/adapters/ast/nav_exits.py', 'collect_gate_chains', 'fanout')
+        result = self.reveal_nav('reveal/adapters/ast/nav_exits.py', 'collect_gate_chains', view='effects', mode='loops')
         self.assertIsInstance(result, str)
         self.assertNotIn('[reveal error', result)
 
     def test_statewrites_flag(self):
-        result = self.reveal_nav('reveal/adapters/ast/nav_exits.py', 'collect_gate_chains', 'statewrites')
+        result = self.reveal_nav('reveal/adapters/ast/nav_exits.py', 'collect_gate_chains', view='effects', mode='state')
         self.assertIsInstance(result, str)
         self.assertNotIn('[reveal error', result)
 
@@ -237,10 +237,11 @@ class TestRevealNavTool(unittest.TestCase):
         self.assertIn('[reveal error', result)
 
     def test_flat_file_line_range(self):
-        result = self.reveal_nav('reveal/adapters/ast/nav_effects.py', ':68-87', 'sideeffects')
+        result = self.reveal_nav('reveal/adapters/ast/nav_effects.py', ':68-87', view='effects')
         self.assertIsInstance(result, str)
         self.assertNotIn('[reveal error', result)
 
+    @pytest.mark.until_cut
     def test_every_dispatch_boolean_flag_is_reachable(self):
         # BACK-457 regression: every no-value element flag declared in nav_params
         # must actually work through reveal_nav, not just appear in a
@@ -261,6 +262,24 @@ class TestRevealNavTool(unittest.TestCase):
                 f"flag '{flag}' from nav_params declarations is not dispatched by reveal_nav",
             )
 
+    def test_every_current_view_and_boolean_operation_is_reachable(self):
+        from reveal.cli.invocation import RETIREMENTS
+        from reveal.nav_params import ELEMENT_VIEW_SPECS, VIEW
+        operations = {spec.name for spec in ELEMENT_VIEW_SPECS
+                      if spec.role == 'operation' and spec.type == 'boolean'
+                      and f'flag:--{spec.name}' not in RETIREMENTS} - {'scope'}
+        self.assertEqual(operations, {'inputs', 'outputs'})
+        requests = [{'flag': name} for name in sorted(operations)] + [{'view': view} for view in VIEW.choices]
+        for request in requests:
+            result = self.reveal_nav('reveal/adapters/ast/nav_exits.py', 'collect_gate_chains', **request)
+            self.assertNotIn('[reveal error', result, request)
+
+    def test_outputs_reachable_via_mcp(self):
+        result = self.reveal_nav('reveal/adapters/ast/nav_exits.py', 'collect_gate_chains', 'outputs')
+        self.assertIsInstance(result, str)
+        self.assertNotIn('[reveal error', result)
+
+    @pytest.mark.until_cut
     def test_writes_alias_reachable_via_mcp(self):
         # 'writes' is the CLI's documented alias for 'mutations' but was missing
         # from the old hand-maintained MCP boolean-flag set entirely.
@@ -269,6 +288,64 @@ class TestRevealNavTool(unittest.TestCase):
         self.assertNotIn('[reveal error', result)
 
 
+class TestRevealRunResourceRequests(unittest.TestCase):
+    """What reveal_query answered, through reveal_run."""
+
+    def setUp(self):
+        from reveal.mcp_server import reveal_run
+        self.reveal_run = reveal_run
+        self._orig_dir = os.getcwd()
+        os.chdir(Path(__file__).parent.parent)
+
+    def tearDown(self):
+        os.chdir(self._orig_dir)
+
+    def test_ast_query_returns_functions(self):
+        result = self.reveal_run(['ast', 'reveal/utils/query.py'])
+        self.assertIsInstance(result, str)
+        self.assertIn('parse_query_params', result)
+
+    def test_calls_callers_query(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'app.py').write_text("def helper():\n    pass\n\ndef main():\n    helper()\n")
+            result = self.reveal_run(['calls', d, '--callers', 'helper'])
+        self.assertNotIn('[reveal error', result)
+        self.assertIn('Callers of', result)
+        self.assertIn('main', result)
+
+    def test_invalid_scheme_returns_error(self):
+        result = self.reveal_run(['notascheme://something'])
+        self.assertIsInstance(result, str)
+        self.assertIn('[reveal error', result)
+
+    def test_help_quick_uri(self):
+        result = self.reveal_run(['help://quick'])
+        self.assertNotIn('[reveal error', result)
+        self.assertGreater(len(result), 0)
+
+    def test_imports_unused_query(self):
+        result = self.reveal_run(['imports', 'reveal/utils/query.py', '--unused', '--scope', 'path'])
+        self.assertIsInstance(result, str)
+        self.assertNotIn('[reveal error', result)
+
+    def test_provenance_attaches_execution_block(self):
+        result = self.reveal_run(['ast', 'reveal/utils/query.py', '--format', 'json', '--provenance'])
+        self.assertIsInstance(result, str)
+        self.assertIn('"execution"', result)
+
+    def test_provenance_default_omits_execution_block(self):
+        result = self.reveal_run(['ast', 'reveal/utils/query.py', '--format', 'json'])
+        self.assertIsInstance(result, str)
+        self.assertNotIn('[reveal error', result)
+        self.assertNotIn('"execution"', result)
+
+    def test_provenance_flag_does_not_leak_to_next_call(self):
+        self.reveal_run(['ast', 'reveal/utils/query.py', '--format', 'json', '--provenance'])
+        result = self.reveal_run(['ast', 'reveal/utils/query.py', '--format', 'json'])
+        self.assertNotIn('"execution"', result)
+
+
+@pytest.mark.until_cut
 class TestRevealQueryTool(unittest.TestCase):
 
     def setUp(self):
@@ -447,6 +524,7 @@ class TestRevealHealthTool(unittest.TestCase):
         from reveal.mcp_server import reveal_health
         self.reveal_health = reveal_health
 
+    @pytest.mark.until_cut
     def test_healthy_code_target_passes(self):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / 'app.py').write_text("x = 1\n")
@@ -454,6 +532,7 @@ class TestRevealHealthTool(unittest.TestCase):
             self.assertIsInstance(result, str)
             self.assertIn('PASS', result)
 
+    @pytest.mark.until_cut
     def test_select_filter_accepted(self):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / 'app.py').write_text("x = 1\n")
@@ -471,6 +550,67 @@ class TestRevealHealthTool(unittest.TestCase):
         self.assertIsInstance(result, str)
 
 
+class TestRevealRunReplacesReviewAndTrace(unittest.TestCase):
+    """The reveal_run requests that replaced reveal_review and reveal_trace."""
+
+    def setUp(self):
+        from reveal.mcp_server import reveal_run
+        self.reveal_run = reveal_run
+
+    def test_check_with_findings_returns_the_report_not_an_exit_code_sentinel(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'app.py').write_text(
+                "def f(a,b,c,d,e,f,g,h):\n"
+                "    if a:\n"
+                "        if b:\n"
+                "            if c:\n"
+                "                if d:\n"
+                "                    if e:\n"
+                "                        return 1\n"
+                "    return 0\n"
+            )
+            result = self.reveal_run(['check', d, '--select', 'C'])
+            self.assertNotIn('[reveal exited with code', result)
+            self.assertNotIn('[reveal error', result)
+            self.assertIn('app.py', result)
+
+    def test_check_changed_range_does_not_crash(self):
+        import pygit2
+
+        with tempfile.TemporaryDirectory() as d:
+            repo = pygit2.init_repository(d)
+            (Path(d) / 'app.py').write_text("def run():\n    pass\n")
+            author = pygit2.Signature("Test", "test@example.com")
+            index = repo.index
+            index.add_all()
+            index.write()
+            repo.create_commit("HEAD", author, author, "initial", index.write_tree(), [])
+            orig_dir = os.getcwd()
+            os.chdir(d)
+            try:
+                result = self.reveal_run(['check', '--changed', 'HEAD..HEAD'])
+            finally:
+                os.chdir(orig_dir)
+        self.assertIsInstance(result, str)
+        self.assertNotIn('[reveal error', result)
+
+    def test_callees_from_an_entry_point(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'app.py').write_text("def helper():\n    pass\n\ndef main():\n    helper()\n")
+            result = self.reveal_run(['calls', d, '--callees', 'main', '--depth', '2', '--detail', 'full'])
+            self.assertNotIn('[reveal error', result)
+            self.assertIn('main', result)
+            self.assertIn('helper', result)
+
+    def test_unresolved_entry_point_is_an_error_string(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'app.py').write_text("def main():\n    pass\n")
+            result = self.reveal_run(['calls', d, '--callees', 'does_not_exist_xyz'])
+            self.assertIsInstance(result, str)
+            self.assertIn('not found', result)
+
+
+@pytest.mark.until_cut
 class TestRevealReviewTool(unittest.TestCase):
 
     def setUp(self):
@@ -618,6 +758,7 @@ class TestRevealGrepTool(unittest.TestCase):
         self.assertIn('not found', result)
 
 
+@pytest.mark.until_cut
 class TestRevealTraceTool(unittest.TestCase):
 
     def setUp(self):
