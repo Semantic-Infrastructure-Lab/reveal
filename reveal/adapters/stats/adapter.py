@@ -1097,6 +1097,6 @@ class StatsAdapter(MetricsAdapter):
         # string: the retired stats:// route takes no flags (metrics' examples teach them, BACK-2713).
         examples = [{**ex, 'uri': _stats_spelling(ex['uri'])} for ex in schema['example_queries']]
         schema.update(adapter='stats', uri_syntax='stats://<path>?<filter1>&<filter2>&...', example_queries=examples,
-                      notes=['Retired spelling of metrics:// (the same answer); stats:// prints a '
+                      notes=['Retired spelling of metrics:// (the same figures; metrics exits 3 on a partial scan); stats:// prints a '
                              'replaced-by note until the cut release.', *schema['notes']])
         return schema

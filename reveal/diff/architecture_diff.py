@@ -53,6 +53,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Set, Tuple, cast
 
+from ..defaults import UNLIMITED_TOP
 from ..defaults import (
     AMBIGUOUS_SKIP_DIRECTORIES, SKIP_DIRECTORIES, VENV_DIR_NAMES, VENV_MARKERS,
 )
@@ -355,6 +356,11 @@ def _run_complex_functions(adapter: 'ResourceAdapter', path: Path, limit: int, *
                             cut_as=('complex_functions', 'raise --limit N'))
     _capture_ast_observations(data, observations)
     return cast(List[Dict[str, Any]], data.get('results', data.get('elements', [])))
+
+def _reported_population(top_n: int) -> int:
+    """The centroid population as an answer states it: 0 = every function, as --limit 0 spells it."""
+    return 0 if top_n >= UNLIMITED_TOP else top_n
+
 
 def _snapshot(root: Path, top_n: int, *, test_layout: Optional[TestLayout] = None) -> Dict[str, Any]:
     """Run the import-graph + complexity analysis against `root` exactly once,
@@ -719,7 +725,7 @@ def diff_snapshots(base: Dict[str, Any], head: Dict[str, Any], top_n: int) -> Di
             'base': base_centroid,
             'head': head_centroid,
             'change': round(head_centroid - base_centroid, 2),
-            'top_n': top_n,
+            'top_n': _reported_population(top_n),
         },
         'entry_points': _diff_entry_points(base['entry_points'], head['entry_points']),
     }
@@ -732,7 +738,7 @@ def _empty_deltas(top_n: int) -> Dict[str, Any]:
         'fan_out': [],
         'circular_groups': {'introduced': [], 'resolved': []},
         'component_coupling': [],
-        'complexity_centroid': {'base': None, 'head': None, 'change': 0.0, 'top_n': top_n},
+        'complexity_centroid': {'base': None, 'head': None, 'change': 0.0, 'top_n': _reported_population(top_n)},
         'entry_points': {'added': [], 'removed': []},
     }
 

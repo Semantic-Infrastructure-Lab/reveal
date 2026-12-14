@@ -609,7 +609,7 @@ class OverviewAdapter(ResourceAdapter):
                           'Graph totals describe the observed graph; scan accounting and losses qualify its coverage.',
                           'Data, markup and unknown extensions are not counted by the code census.',
                           'no_git and tests are obsolete; use Git, metrics and AST queries for those questions.',
-                          'against selects overview_diff before map collection; the comparison does not read imports, all or verbose (exit 2).',
+                          'against selects overview_diff before map collection; the comparison does not read imports or verbose (exit 2), and all changes nothing there.',
                           'Comparison centroid population is 4 x limit (the whole population at limit=0); identical trees have unmeasured null centroids and proved zero change.'],
                 'output_formats': ['text', 'json']}
 

@@ -542,7 +542,8 @@ def architecture_diff_text(report: Dict[str, Any], *, title: str = 'Architecture
     lines += _coupling_lines(deltas['component_coupling'])
 
     centroid = deltas['complexity_centroid']
-    lines.append(f"Complexity centroid (top {centroid['top_n']}): {centroid['base']} -> {centroid['head']}  ({_signed(centroid['change'])})")
+    population = f"top {centroid['top_n']}" if centroid['top_n'] else 'all functions'
+    lines.append(f"Complexity centroid ({population}): {centroid['base']} -> {centroid['head']}  ({_signed(centroid['change'])})")
 
     lines.extend(_diff_entry_point_lines(deltas['entry_points']))
     return '\n'.join(lines) + '\n'

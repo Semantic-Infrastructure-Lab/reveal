@@ -82,7 +82,7 @@ def test_retired_scheme_note_keeps_the_options(project, uri, kept):
 def test_retired_scheme_note_without_options_is_unchanged(project):
     result = _reveal(project, 'stats://pkg')
     assert [line for line in result.stderr.splitlines() if line.startswith('note:')] == [
-        'note: stats:// is deprecated and works until 1.0; use reveal metrics <path> (the same answer).']
+        'note: stats:// is deprecated and works until 1.0; use reveal metrics <path> (the same figures; exits 3 on a partial scan).']
 
 
 # BACK-2675: pack's structure tier reads markdown and HTML.

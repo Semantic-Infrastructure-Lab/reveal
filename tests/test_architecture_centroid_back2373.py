@@ -24,7 +24,6 @@ def _repo(root, source):
     repo.create_commit('HEAD', signature, signature, 'centroid fixture', repo.index.write_tree(), [])
 
 
-UNCAPPED = 10 ** 9
 
 
 def _invoke(root, transport, *, provenance=False, limit=5, ref='HEAD', format='json'):
@@ -53,7 +52,7 @@ def _assert_identical_tree_is_unmeasured(tmp_path, transport, provenance, limit,
 
 
 @pytest.mark.parametrize('provenance', [False, True])
-@pytest.mark.parametrize('limit,population', [(1, 4), (5, 20), (0, UNCAPPED)])
+@pytest.mark.parametrize('limit,population', [(1, 4), (5, 20), (0, 0)])  # 0 = every function, BACK-2944
 def test_identical_tree_centroids_are_unmeasured(tmp_path, provenance, limit, population):
     _assert_identical_tree_is_unmeasured(tmp_path, 'command', provenance, limit, population)
 

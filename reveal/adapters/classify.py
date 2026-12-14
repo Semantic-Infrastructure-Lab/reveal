@@ -77,7 +77,7 @@ class ClassifyAdapter(ResourceAdapter):
                 'Inclusion rule (BACK-1241): a file is in the counted population iff registry.get_analyzer() recognizes its extension -- the same rule metrics and pack:// use for their own totals, which is why those numbers agree with classify:// by construction, not because either is a full-disk count. Template/markup formats without a registered analyzer (.erb, .vue, .scss, .css) are invisible to all of them; check summary.excluded_by_extension before treating summary.total as "the codebase".',
             ],
             'see_also': [
-                'reveal metrics://<dir>?view=provenance - the replacement (the same answer)',
+                'reveal metrics://<dir>?view=provenance - the replacement (the same figures; exits 3 on a partial scan)',
                 'reveal metrics <dir> --view hotspots - ranked complexity hotspots, each tagged with provenance',
                 'reveal overview://<dir> - directory summary, ranked sections tagged with provenance',
             ],

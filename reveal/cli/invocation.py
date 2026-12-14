@@ -524,8 +524,8 @@ RETIREMENTS: Dict[str, Retirement] = {
     'target:diff.element': Retirement('diff://LEFT:RIGHT ELEMENT', 'diff://LEFT:RIGHT/ELEMENT'),
     # trace merged into calls (BACK-2066): both spellings keep trace's frames shape until the cut
     # (decision c); the MCP tool reveal_trace keeps its name until Phase 7 (decision g).
-    'subcommand:trace': Retirement('reveal trace', 'reveal calls <path> --callees FUNC --depth N --detail full'),
-    'scheme:trace': Retirement('trace://', 'reveal calls <path> --callees FUNC --depth N --detail full'),
+    'subcommand:trace': Retirement('reveal trace', 'reveal calls <path> --callees FUNC --depth N --detail full (resolves across the project)'),
+    'scheme:trace': Retirement('trace://', 'reveal calls <path> --callees FUNC --depth N --detail full (resolves across the project)'),
     'param:calls.root': Retirement('calls ?root= (--root)',
                                    '--callees FUNC --depth N, the same walk', standalone=True),
     # Decision (a): an alias that answers identically until the cut.
@@ -720,7 +720,7 @@ RETIREMENTS: Dict[str, Retirement] = {
                                        standalone=True),
     # stats became metrics and absorbed classify (D2, BACK-2069): both old schemes answer from the
     # metrics owner, unchanged, until the cut. File hotspots are metrics' --view hotspots ranking.
-    'scheme:stats': Retirement('stats://', 'reveal metrics <path> (the same answer)'),
+    'scheme:stats': Retirement('stats://', 'reveal metrics <path> (the same figures; exits 3 on a partial scan)'),
     # hotspots retired into two commands (BACK-2149, Scott 2026-11-06): files and the --fail-on findings gate are
     # metrics' hotspots ranking, functions are ast's complexity sort. Both spellings answer as before until the
     # cut, which waits on the due-diligence script moving off hotspots:// (BACK-2770). has_test_hint is retired
@@ -739,10 +739,10 @@ RETIREMENTS: Dict[str, Retirement] = {
     # unchanged, until the cut.
     'subcommand:testability': Retirement('reveal testability', 'reveal patches <path> --view pressure (the same answer)'),
     'scheme:testability': Retirement('testability://', 'reveal patches <path> --view pressure (the same answer)'),
-    'scheme:classify': Retirement('classify://', 'reveal metrics <path> --view provenance (the same answer)'),
+    'scheme:classify': Retirement('classify://', 'reveal metrics <path> --view provenance (the same figures; exits 3 on a partial scan)'),
     # depends folded into imports (BACK-1054 slice S6, Q8): it answers from the imports:// engine's build with its old
     # shapes and exit code (0 on a partial answer, BACK-2181) until the cut, which waits on BACK-2153.
-    'scheme:depends': Retirement('depends://', 'reveal imports <path> --importers (one file: --importers FILE)'),
+    'scheme:depends': Retirement('depends://', 'reveal imports <path> --importers (one file: --importers FILE; exits 3 on a partial scan)'),
     # deps folded into imports (BACK-1054 slice S4, Q5/Q8): both spellings answer from one imports:// build with deps'
     # old shapes and exit codes until the cut, which waits on a due-diligence consumer moving first (BACK-2153).
     'subcommand:deps': Retirement('reveal deps', 'reveal imports <path> --external, --circular or --unused'),

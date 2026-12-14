@@ -145,9 +145,9 @@ class TestPreservation:
             assert result.returncode == 2, result.stderr
             assert needle in answer['error']
 
-    @pytest.mark.parametrize('view', ['entrypoints', 'importers', 'components'])
+    @pytest.mark.parametrize('view', ['entrypoints', 'components'])
     def test_row_cap_on_unranked_views_is_refused_on_both_forms(self, project, view):
-        # The row cap is the ranking's: another view refuses it (BACK-2656; it answered with an unread warning).
+        # A view with no capped list refuses the row cap (BACK-2656); the importers views take it (BACK-2944).
         for result, answer in (cli_json('imports', str(project), f'--{view}', '--top', '1'),
                                cli_json(uri(project, f'{view}&top=1'))):
             assert result.returncode == 2, result.stderr

@@ -334,11 +334,11 @@ _SORT = ParamSpec('sort', 'string', 'Rank files by fan-in, most imported first: 
                   None, _sort_value, ('reveal imports src --sort=-fan-in', 'reveal imports src --sort=-fan-in --limit 20'),
                   choices=_SORT_FIELDS, role='operation', legacy=(LegacySpelling('rank', codec=_rank_value, flag='--rank'),),
                   cli=CliBinding(('--sort',), dest='sort', metavar='-fan-in'))
-_LIMIT = ParamSpec('limit', 'integer', 'Ranking rows to show (default: all; 0 = all); the total is kept and other '
-                   'views refuse it. Legacy top is the same cap', None, _limit_value,
+_LIMIT = ParamSpec('limit', 'integer', 'Ranking or importer rows to show (default: all; 0 = all); the total is kept '
+                   'and other views refuse it. Legacy top is the same cap', None, _limit_value,
                    ('reveal imports src --sort=-fan-in --limit 20',), minimum=0, zero_policy='all', role='analysis',
                    legacy=(LegacySpelling('top', flag='--top'),), cli=CliBinding(('--limit',), dest='top', metavar='N'),
-                   answers=('fan_in_ranking',))
+                   answers=('fan_in_ranking', 'module_importers', 'importer_summary'))
 
 # The declaration the `reveal imports` subcommand and the declared URI route bind (BACK-1054, D6):
 # every parameter imports:// reads. A view flag selects its view when its value is on (_selects):
@@ -1066,7 +1066,7 @@ class ImportsRenderer:
             # 'No module under this path has an importer' under it contradicted the error (BACK-2538).
             return
         entries = result.get('entries', [])
-        shown = entries if verbose else entries[:20]
+        shown = entries if verbose or 'limit' in result else entries[:20]
         print(f"\nImporters: {result.get('source', resource)}")
         print(f"Modules with importers: {result.get('total', len(entries))}")
         print()
@@ -2053,10 +2053,24 @@ class ImportsAdapter(ResourceAdapter):
             and (target == self._target_path or resolution.path_is_under(f, target))
         ]
         entries.sort(key=lambda e: (-cast(int, e['fan_in']), str(e['file'])))
-        return self._build_response(
-            'importer_summary', entries=entries, total=len(entries),
+        return self._capped_importers(
+            'importer_summary', 'entries', entries, total=len(entries),
             edge_rule=view._edge_rule(LAZY_INCLUDE, 'importers are files whose static imports resolve here, among',
                                       rows=_SUMMARY_ROWS))
+
+    def _capped_importers(self, response_type: str, key: str, rows: List[Dict[str, Any]],
+                          **data: Any) -> Dict[str, Any]:
+        """An importers answer with --limit applied to its rows (COMMAND_MODEL "Caps", BACK-2944):
+        the counts in ``data`` are of every row. ``limit`` is carried when the request gave one, so the
+        text renderer's default display cap yields to it."""
+        limit = _LIMIT.read(self._query_params)
+        shown = rows[:int(limit)] if limit else rows
+        if limit is not None:
+            data['limit'] = int(limit)
+        data[key] = shown
+        response = self._build_response(response_type, **data)
+        note_truncation(response, key, len(shown), len(rows), 'limit', hint='raise --limit N (0 = all)')
+        return response
 
     def _named_importers_target(self, name: str) -> Tuple[Optional[Path], str]:
         """The file or directory ``?importers=NAME`` names, or ``(None, why)``: a name that matches
@@ -2097,8 +2111,8 @@ class ImportsAdapter(ResourceAdapter):
             row['scope'] = sorted(s for s in graph.edge_scopes.get(key, ()) if s) or None
             row['via'] = sorted(graph.edge_via.get(key, ())) or None
             rows.append(row)
-        return self._build_response(
-            'module_importers', target=str(target), importers=rows, count=len(rows),
+        return self._capped_importers(
+            'module_importers', 'importers', rows, target=str(target), count=len(rows),
             count_under_path=under, count_outside_path=len(rows) - under,
             edge_rule=self._edge_rule(LAZY_INCLUDE, 'importers are files whose static imports resolve here, among',
                                       rows=_IMPORTER_ROWS))

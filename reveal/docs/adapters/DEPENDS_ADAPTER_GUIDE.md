@@ -27,6 +27,10 @@ on stderr. At the cut the same text becomes an exit-2 error. It exits 0 also on 
 answer, where `imports://` exits 3. The graph uses depends' own scan root, 5,000-file cap and,
 for a file target, its own extension family.
 
+Moving to `imports <path> --importers`: `top` is `--limit`. There is no `_meta.confidence` or
+`undercount_possible`; read `meta.warnings` (see the imports guide, "Limitations") and the exit
+code, 3 on a partial answer. With `--format dot`, warnings go to stderr so stdout stays a graph.
+
 - **Parameters:** `top` (caps the module or dependent list), `root` (override the scan root),
   `verbose` (directory targets: list each module's importers under its row; a file target
   already lists each importing file) and `format`. Only `?format=dot` changes the
