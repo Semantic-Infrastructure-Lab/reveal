@@ -1,12 +1,14 @@
 """The list of test files still to move to current spellings only shrinks (BACK-2938)."""
 
 import re
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from conftest import _CUT_REFUSED, CUT_PENDING, CUT_PENDING_FILE, pytest_runtest_makereport
+from conftest import (_CUT_REFUSED, _CUT_SHIPPED, CUT_PENDING, CUT_PENDING_FILE, pytest_runtest_makereport,
+                      pytest_runtest_teardown)
 from reveal.cli import invocation
 
 # Lower this with every batch that takes files off the list. It goes up only when the check itself gets stricter.
@@ -46,6 +48,17 @@ def test_an_xfail_mark_does_not_absorb_a_refusal(refused, outcome):
         hook.send(report)
     assert report.outcome == outcome
     assert hasattr(report, 'wasxfail') == (outcome == 'skipped')
+
+
+def test_the_rows_are_restored_after_the_tests_own_undo():
+    before = dict(invocation.RETIREMENTS)
+    key = next(iter(before))
+    hook = pytest_runtest_teardown(SimpleNamespace(stash={_CUT_SHIPPED: before}))
+    next(hook)
+    invocation.RETIREMENTS[key] = replace(before[key], stage='note')  # what a fixture finalizer puts back
+    with pytest.raises(StopIteration):
+        hook.send(None)
+    assert invocation.RETIREMENTS[key] == before[key]
 
 
 @pytest.mark.until_cut

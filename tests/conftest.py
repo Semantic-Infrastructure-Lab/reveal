@@ -653,6 +653,7 @@ def _reset_provenance_state():
 CUT_PENDING_FILE = Path(__file__).parent / 'cut_pending.txt'
 CUT_PENDING = frozenset(CUT_PENDING_FILE.read_text(encoding='utf-8').split())
 _CUT_REFUSED = pytest.StashKey[list]()  # the spellings an unlisted test was refused without meaning to be
+_CUT_SHIPPED = pytest.StashKey[dict]()  # the retirement rows to put back after an unlisted test
 
 
 @pytest.fixture(scope='session')
@@ -677,6 +678,7 @@ def _cut_stage(request, monkeypatch, _cut_table):
         return
     from reveal.cli import invocation
     shipped, errored, generated_at_error = _cut_table
+    request.node.stash[_CUT_SHIPPED] = shipped
     invocation.RETIREMENTS.update(errored)  # in place: other modules hold the dict itself
     monkeypatch.setattr(invocation, 'REQUEST_STAGE', 'error')
     monkeypatch.setattr(invocation, '_shared_name_retirement', generated_at_error)
@@ -691,13 +693,25 @@ def _cut_stage(request, monkeypatch, _cut_table):
     if not request.node.get_closest_marker('expects_refusal'):
         request.node.stash[_CUT_REFUSED] = refused
     yield
-    invocation.RETIREMENTS.update(shipped)
     if refused and not request.node.get_closest_marker('expects_refusal'):
         pytest.fail(_refusal_message(refused), pytrace=False)
 
 
 def _refusal_message(refused):
     return f'retiring spelling refused during this test: {sorted(set(refused))}'
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_teardown(item):
+    """Restore the rows after every fixture has finished: a test's own `monkeypatch.setitem` on the table saves
+    an errored row and puts it back when it is undone, which leaked into later tests on the same worker."""
+    try:
+        return (yield)
+    finally:
+        shipped = item.stash.get(_CUT_SHIPPED, None)
+        if shipped is not None:
+            from reveal.cli import invocation
+            invocation.RETIREMENTS.update(shipped)
 
 
 @pytest.hookimpl(wrapper=True)
