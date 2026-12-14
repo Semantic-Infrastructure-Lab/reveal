@@ -98,7 +98,7 @@ def test_mixed_pair_and_mode_counts_are_rendered_honestly(tmp_path, mode, expect
         'local.php': "<?php $f = function() { require __DIR__.'/target.php'; };",
         'mixed.php': "<?php require __DIR__.'/target.php'; function f(){require __DIR__.'/target.php';}",
     })
-    result = _run_reveal_direct(f'imports://{to_posix(root)}?rank=fan-in&lazy={mode}', '--format', 'json')
+    result = _run_reveal_direct('imports', to_posix(root), '--sort=-fan-in', '--lazy', mode, '--format', 'json')
     assert result.returncode == 0, result.stderr
     answer = json.loads(result.stdout)
     assert answer['edge_rule'].get('unclassified_edges', 0) == 0
@@ -111,9 +111,9 @@ def test_local_back_edge_does_not_create_a_load_time_cycle(tmp_path):
         'a.php': "<?php require __DIR__.'/b.php';",
         'b.php': "<?php $f = function() { require __DIR__.'/a.php'; };",
     })
-    base = f'imports://{to_posix(root)}?circular'
-    default = _run_reveal_direct(base, '--format', 'json')
-    all_edges = _run_reveal_direct(base + '&lazy=include', '--format', 'json')
+    base = ('imports', to_posix(root), '--circular')
+    default = _run_reveal_direct(*base, '--format', 'json')
+    all_edges = _run_reveal_direct(*base, '--lazy', 'include', '--format', 'json')
     assert default.returncode == all_edges.returncode == 0
     assert json.loads(default.stdout)['count'] == 0
     assert json.loads(all_edges.stdout)['count'] == 1
@@ -126,11 +126,12 @@ def test_partial_input_stays_incomplete_and_no_match_stays_invalid(tmp_path, mod
         'use.php': "<?php function f() { require __DIR__.'/target.php'; }",
         'broken.php': '<?php function broken( {{{',
     })
-    result = _run_reveal_direct(f'imports://{to_posix(root)}?rank=fan-in&lazy={mode}', '--format', 'json')
+    result = _run_reveal_direct('imports', to_posix(root), '--sort=-fan-in', '--lazy', mode, '--format', 'json')
     assert result.returncode == 3, result.stderr
     answer = json.loads(result.stdout)
     assert answer['metadata']['files_failed_count'] == 1
-    missing = _run_reveal_direct(f'imports://{to_posix(root)}?importers=missing.php&lazy={mode}', '--format', 'json')
+    missing = _run_reveal_direct('imports', to_posix(root), '--importers', 'missing.php', '--lazy', mode,
+                                 '--format', 'json')
     assert missing.returncode == 2
 
 

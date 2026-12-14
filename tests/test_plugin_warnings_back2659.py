@@ -103,7 +103,7 @@ def test_check_json_carries_every_plugin_problem_and_stderr_is_empty(tmp_path):
 @pytest.mark.cli
 def test_ast_json_carries_the_plugin_load_failures(tmp_path):
     root = _project(tmp_path / 'proj')
-    result = _cli(root, 'ast://.', '--format', 'json')
+    result = _cli(root, 'ast', '.', '--format', 'json')
     assert result.returncode == 0, result.stderr
     kinds = sorted(w['kind'] for w in _plugin_warnings(json.loads(result.stdout), root)
                    if w['code'] == 'plugin_load_failed')
@@ -147,7 +147,7 @@ def test_mcp_reports_the_plugin_on_every_request_not_only_the_first(tmp_path, mo
     root = _project(tmp_path / 'proj')
     monkeypatch.chdir(root)
     for _ in range(2):
-        text = mcp_server.reveal_query(f'ast://{root.as_posix()}', provenance=True)
+        text = mcp_server.reveal_run(['ast', root.as_posix(), '--format', 'json', '--provenance'])
         assert getattr(text, 'stderr', '') == ''
         kinds = sorted(w['kind'] for w in _plugin_warnings(json.loads(text), root)
                        if w['code'] == 'plugin_load_failed')

@@ -1,4 +1,4 @@
-"""imports:// discloses in-tree package wildcards instead of printing a clean zero (BACK-2506).
+"""reveal imports discloses in-tree package wildcards instead of printing a clean zero (BACK-2506).
 
 ``import a.b.*`` (Kotlin, Java) or ``import a.b._`` (Scala) depends on package ``a.b``, not on one file,
 and Reveal records no edge for it (BACK-1711: wildcards are excluded, never expanded). A file of ``a.b``
@@ -10,7 +10,6 @@ and, for a requested file, whether its own package is one of them. The edge coun
 (``java.util.*``) and type-member wildcards (``a.b.Obj._``, an edge since BACK-1237) are not counted.
 """
 import json
-import urllib.parse
 from pathlib import Path
 
 import pytest
@@ -28,9 +27,8 @@ def _write(root: Path, files: dict) -> Path:
     return root.resolve()
 
 
-def _answer(scan: Path, target: str, query: str, fmt: str = 'json'):
-    quoted_root = urllib.parse.quote(scan.as_posix(), safe='/:')
-    response = _run_reveal_direct(f'imports://{(scan / target).as_posix()}?{query}&root={quoted_root}',
+def _answer(scan: Path, target: str, *view: str, fmt: str = 'json'):
+    response = _run_reveal_direct('imports', (scan / target).as_posix(), *view, '--root', scan.as_posix(),
                                   '--format', fmt)
     assert response.returncode == 0, response.stderr
     return json.loads(response.stdout) if fmt == 'json' else response.stdout
@@ -47,7 +45,7 @@ KOTLIN = {
 
 def test_importers_of_a_wildcard_only_file_say_what_was_left_out(tmp_path):
     scan = _write(tmp_path, KOTLIN)
-    answer = _answer(scan, 'src/a/b/Foo.kt', 'importers')
+    answer = _answer(scan, 'src/a/b/Foo.kt', '--importers')
     assert answer['importers'] == []  # no edge is invented
     disclosed = answer['edge_rule']['package_wildcards']
     assert disclosed == {'statements': 2, 'importers': 2, 'packages': {'a.b': 2}, 'requested_file': {'a.b': 2},
@@ -60,14 +58,14 @@ def test_importers_of_a_wildcard_only_file_say_what_was_left_out(tmp_path):
 
 def test_text_output_carries_the_same_sentence(tmp_path):
     scan = _write(tmp_path, KOTLIN)
-    text = _answer(scan, 'src/a/b/Foo.kt', 'importers', fmt='text')
+    text = _answer(scan, 'src/a/b/Foo.kt', '--importers', fmt='text')
     assert 'No importers found' in text
     assert "package a.b is wildcard-imported by 2 file(s)" in ' '.join(text.split())
 
 
 def test_a_file_outside_the_wildcarded_packages_gets_the_tree_note_only(tmp_path):
     scan = _write(tmp_path, KOTLIN)
-    answer = _answer(scan, 'src/a/c/Baz.kt', 'importers')
+    answer = _answer(scan, 'src/a/c/Baz.kt', '--importers')
     assert [row['file'] for row in answer['importers']] == ['../../u/V.kt']
     disclosed = answer['edge_rule']['package_wildcards']
     assert disclosed['packages'] == {'a.b': 2} and disclosed['requested_file'] == {}
@@ -76,14 +74,14 @@ def test_a_file_outside_the_wildcarded_packages_gets_the_tree_note_only(tmp_path
 
 def test_directory_views_carry_the_disclosure(tmp_path):
     scan = _write(tmp_path, KOTLIN)
-    for query in ('rank=fan-in', 'circular', 'entrypoints'):
+    for query in ('--sort=-fan-in', '--circular', '--entrypoints'):
         answer = _answer(scan, 'src', query)
         assert answer['edge_rule']['package_wildcards']['statements'] == 2, query
 
 
 def test_a_file_wildcard_importing_two_packages_is_one_file(tmp_path):
     scan = _write(tmp_path, {**KOTLIN, 'src/u/W.kt': 'package u\nimport a.b.*\nimport a.c.*\nclass W\n'})
-    disclosed = _answer(scan, 'src/a/b/Foo.kt', 'importers')['edge_rule']['package_wildcards']
+    disclosed = _answer(scan, 'src/a/b/Foo.kt', '--importers')['edge_rule']['package_wildcards']
     assert disclosed['statements'] == 4 and disclosed['importers'] == 3
     assert disclosed['packages'] == {'a.b': 3, 'a.c': 1}
 
@@ -93,7 +91,7 @@ def test_external_and_type_member_wildcards_are_not_counted(tmp_path):
         'src/a/b/Obj.kt': 'package a.b\nobject Obj {\n    val x = 1\n}\n',
         'src/u/U.kt': 'package u\nimport java.util.*\nimport kotlinx.coroutines.*\nimport a.b.Obj.*\nclass U\n',
     })
-    answer = _answer(scan, 'src/a/b/Obj.kt', 'importers')
+    answer = _answer(scan, 'src/a/b/Obj.kt', '--importers')
     assert [row['file'] for row in answer['importers']] == ['../../u/U.kt']  # the type-member wildcard is an edge
     assert 'package_wildcards' not in answer['edge_rule']
     assert 'wildcard' not in answer['edge_rule']['text']
@@ -107,14 +105,14 @@ def test_scala_and_java_package_wildcards_are_counted_alike(tmp_path):
         'src/j/a/b/J.java': 'package a.b;\npublic class J {}\n',
         'src/j/u/K.java': 'package u;\nimport a.b.*;\npublic class K {}\n',
     })
-    disclosed = _answer(scan, 'src/a/b/X.scala', 'importers')['edge_rule']['package_wildcards']
+    disclosed = _answer(scan, 'src/a/b/X.scala', '--importers')['edge_rule']['package_wildcards']
     assert disclosed['statements'] == 3 and disclosed['packages'] == {'a.b': 3}
 
 
 def test_tests_exclude_drops_wildcard_importers_under_tests(tmp_path):
     scan = _write(tmp_path, {**KOTLIN, 'src/test/u/T.kt': 'package u\nimport a.b.*\nclass T\n'})
-    assert _answer(scan, 'src/a/b/Foo.kt', 'importers')['edge_rule']['package_wildcards']['importers'] == 3
-    excluded = _answer(scan, 'src/a/b/Foo.kt', 'importers&tests=exclude')['edge_rule']['package_wildcards']
+    assert _answer(scan, 'src/a/b/Foo.kt', '--importers')['edge_rule']['package_wildcards']['importers'] == 3
+    excluded = _answer(scan, 'src/a/b/Foo.kt', '--importers', '--tests', 'exclude')['edge_rule']['package_wildcards']
     assert excluded['importers'] == 2 and excluded['statements'] == 2
 
 
@@ -127,6 +125,6 @@ def test_tests_exclude_drops_wildcard_importers_under_tests(tmp_path):
 ])
 def test_languages_without_package_wildcards_get_no_disclosure(tmp_path, files, target):
     """Control: Go, Rust (a glob is an edge to the module) and Python (``from m import *`` is an edge)."""
-    answer = _answer(_write(tmp_path, files), target, 'importers')
+    answer = _answer(_write(tmp_path, files), target, '--importers')
     assert 'package_wildcards' not in answer['edge_rule']
     assert 'wildcard' not in answer['edge_rule']['text']
