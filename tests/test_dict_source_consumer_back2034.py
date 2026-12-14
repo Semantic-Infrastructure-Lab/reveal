@@ -113,14 +113,14 @@ def test_same_directory_actual_source_and_hint_events_have_distinct_attribution(
 @pytest.mark.parametrize('mode', MODES)
 def test_hint_only_empty_keeps_original_text_and_confidence(tmp_path, fault, mode):
     children = _project(tmp_path, empty=True)
-    uri = f'ast://{tmp_path.as_posix()}?show={mode}'
-    clean = run(uri)
+    argv = ('ast', tmp_path.as_posix(), '--view', mode)
+    clean = run(*argv)
     fault.update(stages={'hint'}, denied=set(children))
     answer = AstAdapter(str(tmp_path), 'show=' + mode).get_structure()
     assert answer['total_results'] == 0 and answer['meta']['confidence'] == 1.0
     warning, = _warnings(answer)
     assert 'hint census' in warning['message']
-    text = run(uri)
+    text = run(*argv)
     assert text.returncode == 0 and text.stdout.startswith(clean.stdout.rstrip())
     assert 'analyzed portion' not in text.stdout
 
@@ -137,7 +137,7 @@ def test_root_unknown_source_loss_is_not_repaired_by_healthy_hint_population(tmp
     warning = warnings[0]
     assert warning['count'] == 0 and warning['unknown_directory_events'] == 1
     assert 'confidence' not in result['meta']
-    text = run(f'ast://{tmp_path.as_posix()}?show={mode}')
+    text = run('ast', tmp_path.as_posix(), '--view', mode)
     assert text.returncode == 3 and 'analyzed portion' in text.stdout
 
 
@@ -146,7 +146,7 @@ def test_derived_zero_schema_qualifies_analysis_with_healthy_surviving_usage(tmp
     fault.update(stages={'source'}, denied=set(children))
     heatmap = AstAdapter(str(tmp_path), 'show=dict-heatmap').get_structure()
     assert heatmap['total_results'] == 1 and heatmap['results'][0]['function'] == 'visible'
-    response = run(f'ast://{tmp_path.as_posix()}?show=dict-schemas')
+    response = run('ast', tmp_path.as_posix(), '--view', 'dict-schemas')
     assert response.returncode == 3 and 'analyzed portion' in response.stdout
     assert 'incomplete' in response.stdout
     assert (response.stdout + response.stderr).count('identified directory enumeration(s) failed') == 1
@@ -159,7 +159,7 @@ def test_source_empty_precedes_unsupported_language_claim(tmp_path, fault, mode)
     result = AstAdapter(str(tmp_path), 'show=' + mode).get_structure()
     assert result['total_results'] == 0 and result['unsupported_language']
     assert fault['events'] and fault['hints'] == [{'lua': 1}]
-    response = run(f'ast://{tmp_path.as_posix()}?show={mode}')
+    response = run('ast', tmp_path.as_posix(), '--view', mode)
     assert response.returncode == 3 and 'analyzed portion' in response.stdout
     assert 'no .py/.pyi files found' not in response.stdout
 
@@ -168,8 +168,8 @@ def test_both_population_warnings_survive_cuts_artifact_and_grep_stdio(tmp_path,
     root = tmp_path / 'project'
     children = _project(root, children=7)
     fault.update(stages={'source', 'hint'}, denied=set(children), unknown=True)
-    uri = f'ast://{root.as_posix()}?show=dict-heatmap'
-    response = run(uri, '--format', 'json', '--fields', 'results', '--max-items', '0', '--provenance')
+    argv = ('ast', root.as_posix(), '--view', 'dict-heatmap')
+    response = run(*argv, '--format', 'json', '--fields', 'results', '--max-items', '0', '--provenance')
     assert response.returncode == 3
     result = json.loads(response.stdout)
     assert result['results'] == []
@@ -178,10 +178,10 @@ def test_both_population_warnings_survive_cuts_artifact_and_grep_stdio(tmp_path,
     assert all(entry['count'] == 0 and entry['unknown_directory_events'] == 7 for entry in warnings)
     assert 'confidence' not in result['meta']
     artifact = tmp_path / 'answer.json'
-    text = run(uri, '--also-json', str(artifact))
+    text = run(*argv, '--output', f'json={artifact}')
     assert text.returncode == 3 and len(_warnings(json.loads(artifact.read_text(encoding='utf-8')))) == 2
     assert (text.stdout + text.stderr).count('identified directory enumeration(s) failed') == 2
-    grep = run(uri, '--format', 'grep')
+    grep = run(*argv, '--format', 'grep')
     assert grep.returncode == 3 and 'visible' in grep.stdout
     assert 'directory' not in grep.stdout and 'PermissionError' not in grep.stdout
     assert grep.stderr.count('identified directory enumeration(s) failed') == 2
@@ -212,7 +212,7 @@ def test_positive_uncapped_observations_hidden_by_cap_are_display_absence_only(t
     assert uncapped['total_results'] == (2 if mode == 'dict-heatmap' else 1)
     assert uncapped['results'] and fault['parsed'][-1] == ('visible.py', True)
     artifact = tmp_path / 'capped.json'
-    response = run(f'ast://{root.as_posix()}?show={mode}', '--max-items', '0', '--also-json', str(artifact))
+    response = run('ast', root.as_posix(), '--view', mode, '--max-items', '0', '--output', f'json={artifact}')
     assert response.returncode == 3 and artifact.exists()
     saved = json.loads(artifact.read_text(encoding='utf-8'))
     assert saved['results'] == [] and saved['total_results'] == uncapped['total_results']

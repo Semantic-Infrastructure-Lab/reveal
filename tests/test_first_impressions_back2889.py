@@ -31,7 +31,7 @@ def test_readme_links_work_off_github():
 
 
 def _column_warnings(directory, columns):
-    result = query(f'markdown://{directory.as_posix()}', columns=columns)
+    result = query('markdown', directory.as_posix(), columns=','.join(columns))
     return [w for w in result.get('meta', {}).get('warnings', []) if w['type'] == 'unknown_column']
 
 
@@ -51,7 +51,7 @@ def test_markdown_known_columns_do_not_warn(tmp_path):
 def test_ts_and_tsx_are_listed_under_different_names(tmp_path):
     (tmp_path / 'a.ts').write_text('export function f(): number { return 1 }\n', encoding='utf-8')
     (tmp_path / 'b.tsx').write_text('export const C = () => <div/>\n', encoding='utf-8')
-    names = [row['language'] for row in query(f'overview://{tmp_path.as_posix()}')['scope']['languages']]
+    names = [row['language'] for row in query('overview', tmp_path.as_posix())['scope']['languages']]
     assert sorted(names) == ['TSX', 'TypeScript']
 
 

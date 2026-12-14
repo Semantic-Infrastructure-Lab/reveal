@@ -112,19 +112,30 @@ def test_no_module_builds_a_parser_outside_the_owner():
     assert not found, f'build parsers with reveal.cli.argparsing.RevealArgumentParser: {found}'
 
 
-@pytest.mark.parametrize('argv,abbreviation', [(('check', 'proj', '--sel', 'B001'), '--sel'),
-                                               (('review', 'proj', '--fail', 'none'), '--fail')])
+@pytest.mark.parametrize('argv,abbreviation', [(('check', 'proj', '--sel', 'B001'), '--sel')])
 def test_an_abbreviation_on_a_plain_command_is_an_unknown_option(workspace, argv, abbreviation):  # noqa: F811
+    _assert_abbreviation_unknown(argv, abbreviation)
+
+
+@pytest.mark.until_cut
+def test_an_abbreviation_on_review_is_an_unknown_option(workspace):  # noqa: F811
+    _assert_abbreviation_unknown(('review', 'proj', '--fail', 'none'), '--fail')
+
+
+def _assert_abbreviation_unknown(argv, abbreviation):
     run = _run(*argv)
     assert run.rc == 2, f'{run.brief()}: {abbreviation} was expanded to a full flag'
     assert abbreviation in run.err
 
 
 # Negative controls: full spellings, the attached-value form and short options answer as before.
-FULL = [('ast://proj', '--limit', '1'), ('ast', 'proj', '--limit', '1'), ('ast', 'proj', '--limit=1'),
-        ('metrics://proj', '--no-gitignore'), ('metrics', 'proj', '--no-gitignore'),
-        ('metrics', 'proj', '--code-only'), ('ast://proj', '-q'), ('proj/app.py', 'serve', '--flow'),
+FULL = [('ast', 'proj', '--limit', '1'), ('ast', 'proj', '--limit=1'),
+        ('metrics', 'proj', '--respect-gitignore', 'off'),
+        ('metrics', 'proj', '--code-only'), ('ast', 'proj', '-q'), ('proj/app.py', 'serve', '--view', 'flow'),
         ('check', 'proj', '--select', 'B001')]
+# The retiring spellings of the same controls, while they still answer.
+FULL_RETIRING = [('ast://proj', '--limit', '1'), ('metrics://proj', '--no-gitignore'),
+                 ('metrics', 'proj', '--no-gitignore'), ('ast://proj', '-q'), ('proj/app.py', 'serve', '--flow')]
 
 
 @pytest.mark.parametrize('argv', FULL, ids=[' '.join(a) for a in FULL])
@@ -133,9 +144,16 @@ def test_a_full_spelling_still_answers(workspace, argv):  # noqa: F811
     assert run.rc == 0, run.brief()
 
 
+@pytest.mark.until_cut
+@pytest.mark.parametrize('argv', FULL_RETIRING, ids=[' '.join(a) for a in FULL_RETIRING])
+def test_a_full_retiring_spelling_still_answers(workspace, argv):  # noqa: F811
+    run = _run(*argv)
+    assert run.rc == 0, run.brief()
+
+
 @pytest.mark.parametrize('extra,flag', [(('--output', 'text', '--inputs'), '--inputs'),
-                                        (('--state', '--effects'), '--effects')],
-                         ids=['--output before --inputs', '--state before --effects'])
+                                        (('--state', '--view', 'effects'), '--view effects')],
+                         ids=['--output before --inputs', '--state before --view effects'])
 def test_the_depth_diagnostic_names_the_navigation_flag_typed_not_a_prefix_of_one(tmp_path, extra, flag):
     """The recursion-limit diagnostic (BACK-2529) names the element flag as typed. It matched every token that is a
     prefix of a navigation flag's name, a leftover of abbreviation support, so a full --output (outputs) or --state
@@ -145,3 +163,13 @@ def test_the_depth_diagnostic_names_the_navigation_flag_typed_not_a_prefix_of_on
     result = _run_deep(str(source), 'f', *extra)
     assert result.returncode == 3, result.stderr[-300:]
     assert result.stderr.startswith(f'Error: {flag} could not analyze'), result.stderr[:160]
+
+
+@pytest.mark.until_cut
+def test_the_depth_diagnostic_names_the_retiring_flag_typed_not_a_prefix_of_one(tmp_path):
+    """Sibling of the above while ``--effects`` still answers."""
+    from test_nav_deep_nesting_back2529 import DEEP, _nested_python, _run_deep
+    source = _nested_python(tmp_path / 'deep.py', DEEP)
+    result = _run_deep(str(source), 'f', '--state', '--effects')
+    assert result.returncode == 3, result.stderr[-300:]
+    assert result.stderr.startswith('Error: --effects could not analyze'), result.stderr[:160]
