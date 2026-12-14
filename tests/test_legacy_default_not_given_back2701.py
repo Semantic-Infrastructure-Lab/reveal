@@ -28,11 +28,13 @@ def _cli(*argv):
     return response.returncode, response.stdout
 
 
+@pytest.mark.until_cut
 def test_uri_verbose_false_is_not_given_on_the_comparison(repo):
     code, out = _cli(f'overview://{repo}?against=HEAD&verbose=false')
     assert code == 0 and json.loads(out)['type'] == 'overview_diff'
 
 
+@pytest.mark.until_cut
 def test_uri_verbose_false_answers_as_typed_false_and_as_omitted(repo):
     uri = f'overview://{repo}?against=HEAD'
     omitted = api.query(uri)
@@ -40,6 +42,7 @@ def test_uri_verbose_false_answers_as_typed_false_and_as_omitted(repo):
     assert api.query(uri, verbose=False)['type'] == 'overview_diff'
 
 
+@pytest.mark.until_cut
 def test_verbose_true_and_all_false_still_exit_2_on_the_comparison(repo):
     for query in ('verbose=true', 'all=false', 'all=true'):
         code, out = _cli(f'overview://{repo}?against=HEAD&{query}')

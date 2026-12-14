@@ -3,6 +3,8 @@ instead of returning source order as if sorted."""
 
 import json
 
+import pytest
+
 from conftest import _run_reveal_in
 from reveal.adapters.json.adapter import JsonAdapter
 
@@ -15,6 +17,14 @@ def test_incomparable_sort_is_disclosed(tmp_path):
     warning, = result['meta']['warnings']  # meta.warnings since BACK-2297
     assert warning['type'] == 'sort_failed' and "Not sorted by 'a'" in warning['message']
     # The output seam prints it after the render, like an unknown sort field (BACK-2297).
+    run = _run_reveal_in(tmp_path, 'json://mixed.json', '--sort', 'a')
+    assert "⚠ Not sorted by 'a'" in run.stdout
+
+
+@pytest.mark.until_cut
+def test_incomparable_sort_in_a_query_string_is_disclosed(tmp_path):
+    data = tmp_path / 'mixed.json'
+    data.write_text(json.dumps([{'a': 1}, {'a': 'x'}, {'a': 3}]), encoding='utf-8')
     run = _run_reveal_in(tmp_path, 'json://mixed.json?sort=a')
     assert "⚠ Not sorted by 'a'" in run.stdout
 
