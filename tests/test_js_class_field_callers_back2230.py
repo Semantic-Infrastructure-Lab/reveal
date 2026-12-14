@@ -27,15 +27,15 @@ class K {
 EXPECTED = {'handler', 'plain', 'arrow', 'shared', '#secret', 'run'}
 
 
-def query(root, expression):
-    out = _run_reveal_direct(f'calls://{root}?{expression}', '--no-gitignore', '--format', 'json')
+def query(root, *flags):
+    out = _run_reveal_direct('calls', str(root), *flags, '--respect-gitignore', 'off', '--format', 'json')
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
 
 
 def callers_by_file(root, name='helper'):
     found = {}
-    for level in query(root, f'callers={name}')['levels']:
+    for level in query(root, '--callers', name)['levels']:
         for c in level['callers']:
             found.setdefault(os.path.basename(c['file']), []).append(c['caller'])
     return found
@@ -63,7 +63,7 @@ def test_a_field_is_a_caller_of_its_own_wrapper_too(project):
 
 
 def test_callees_of_a_field_lists_what_its_initializer_calls(project):
-    result = query(project, 'callees=handler')
+    result = query(project, '--callees', 'handler')
     names = json.dumps(result)
     assert 'helper' in names and 'throttle' in names
 
@@ -81,7 +81,7 @@ def test_a_stale_cached_layer_without_the_field_key_is_rebuilt():
 
 
 def test_a_field_record_names_its_own_line_and_the_call_lines_inside_it(project):
-    records = [c for level in query(project, 'callers=helper')['levels'] for c in level['callers']
+    records = [c for level in query(project, '--callers', 'helper')['levels'] for c in level['callers']
                if c['caller'] == 'handler']
     (record,) = records
     assert record['caller_kind'] == 'class_field' and record['caller_def_line'] == 2 and record['call_lines'] == [2]

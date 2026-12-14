@@ -37,7 +37,9 @@ export const plain = (q) => helper(q);
 '''
 PYTHON = 'def helper():\n    return 1\n\ndef run():\n    return helper()\n'
 DROPPED = {'imported', 'timer', 'store'}
-MODES = ['callers=helper', 'callees=helper', 'rank=callers&top=3', 'target=helper']
+MODES = [['--callers', 'helper'], ['--callees', 'helper'], ['--sort=-callers', '--limit', '3']]
+# The same questions in the query string, and ``?target=``, an alias of ``?callers=`` that retires with it.
+RETIRING_MODES = ['callers=helper', 'callees=helper', 'rank=callers&top=3', 'target=helper']
 
 
 @pytest.fixture
@@ -48,10 +50,14 @@ def project(tmp_path):
     return root
 
 
-def run(uri):
-    out = _run_reveal_direct(uri, '--no-gitignore', '--format', 'json')
+def run(*request):
+    out = _run_reveal_direct(*request, '--respect-gitignore', 'off', '--format', 'json')
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
+
+
+def calls(target, *flags):
+    return run('calls', str(target), *flags)
 
 
 def dropped_warnings(result):
@@ -75,9 +81,7 @@ def test_a_kept_declarator_is_not_recorded(tmp_path):
     assert '_dropped_function_values' not in get_analyzer(path)(path).get_structure()
 
 
-@pytest.mark.parametrize('query', MODES)
-def test_every_calls_mode_discloses_the_drops_once(project, query):
-    result = run(f'calls://{project}?{query}')
+def _assert_the_drops_are_disclosed_once(project, result):
     (warning,) = dropped_warnings(result)
     assert warning['count'] == 3
     assert warning['files'] == ['a.js'] or warning['files'] == [(project / 'a.js').as_posix()]
@@ -86,8 +90,19 @@ def test_every_calls_mode_discloses_the_drops_once(project, query):
     assert 'Fn' in warning['message'] and '3' in warning['message']
 
 
+@pytest.mark.parametrize('flags', MODES, ids=' '.join)
+def test_every_calls_mode_discloses_the_drops_once(project, flags):
+    _assert_the_drops_are_disclosed_once(project, calls(project, *flags))
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('query', RETIRING_MODES)
+def test_every_calls_query_string_discloses_the_drops_once(project, query):
+    _assert_the_drops_are_disclosed_once(project, run(f'calls://{project}?{query}'))
+
+
 def test_the_disclosure_is_not_a_loss(project):
-    result = run(f'calls://{project}?callers=helper')
+    result = calls(project, '--callers', 'helper')
     meta = result['meta']
     assert meta['parse_mode'] == 'tree_sitter_full'
     assert meta.get('confidence') is not None
@@ -97,35 +112,36 @@ def test_the_disclosure_is_not_a_loss(project):
 def test_no_drops_no_warning(tmp_path):
     (tmp_path / 'b.js').write_text(CLEAN, encoding='utf-8')
     (tmp_path / 'p.py').write_text(PYTHON, encoding='utf-8')
-    for query in MODES:
-        assert not dropped_warnings(run(f'calls://{tmp_path}?{query}')), query
+    for flags in MODES:
+        assert not dropped_warnings(calls(tmp_path, *flags)), flags
 
 
 def test_a_python_only_tree_has_no_warning(tmp_path):
     (tmp_path / 'p.py').write_text(PYTHON, encoding='utf-8')
-    assert not dropped_warnings(run(f'calls://{tmp_path}?callers=helper'))
+    assert not dropped_warnings(calls(tmp_path, '--callers', 'helper'))
 
 
 def test_the_text_view_prints_it_once(project):
-    out = _run_reveal_direct(f'calls://{project}?callers=helper', '--no-gitignore')
+    out = _run_reveal_direct('calls', str(project), '--callers', 'helper', '--respect-gitignore', 'off')
     assert out.returncode == 0, out.stderr
     assert out.stdout.count('not treated as functions') == 1
 
 
 @pytest.mark.disk_cache
 def test_cold_warm_and_cache_off_agree(project, monkeypatch):
-    uri = f'calls://{project}?callers=helper'
+    request = ('calls', str(project), '--callers', 'helper')
     monkeypatch.setenv('REVEAL_DISK_CACHE', '1')
-    cold = dropped_warnings(run(uri))
-    warm = dropped_warnings(run(uri))
+    cold = dropped_warnings(run(*request))
+    warm = dropped_warnings(run(*request))
     monkeypatch.setenv('REVEAL_DISK_CACHE', '0')
-    off = dropped_warnings(run(uri))
+    off = dropped_warnings(run(*request))
     assert cold == warm == off and len(cold) == 1
 
 
 def test_a_dropped_name_is_not_declared_absent(project):
     """`imported` is a declaration the rule left out: "not found" (exit 2) would be a claim the tool cannot make."""
-    out = _run_reveal_direct(f'calls://{project}?callees=imported', '--no-gitignore', '--format', 'json')
+    out = _run_reveal_direct('calls', str(project), '--callees', 'imported', '--respect-gitignore', 'off',
+                             '--format', 'json')
     result = json.loads(out.stdout)
     assert out.returncode == 0, out.stderr
     assert 'error' not in result
@@ -134,7 +150,8 @@ def test_a_dropped_name_is_not_declared_absent(project):
 
 def test_a_name_that_is_not_dropped_is_still_absent(project):
     """Control: the same tree, a name nothing declares, keeps the canonical absence error."""
-    out = _run_reveal_direct(f'calls://{project}?callees=nosuchname', '--no-gitignore', '--format', 'json')
+    out = _run_reveal_direct('calls', str(project), '--callees', 'nosuchname', '--respect-gitignore', 'off',
+                             '--format', 'json')
     assert out.returncode == 2
     assert len(dropped_warnings(json.loads(out.stdout))) == 1
 

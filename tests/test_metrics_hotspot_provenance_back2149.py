@@ -40,49 +40,69 @@ def project(tmp_path, monkeypatch):
 
 
 def _tags(*argv):
-    result = run(*argv, '--format', 'json', '--no-gitignore')
+    result = run(*argv, '--format', 'json', '--respect-gitignore', 'off')
     assert result.returncode == 0, result.stderr
     doc = json.loads(result.stdout)
     return {entry['file']: entry['provenance'] for entry in doc['hotspots']}
 
 
 def test_every_hotspot_entry_carries_its_path_only_tag(project):
-    assert _tags('metrics', 'tests/proj', '--hotspots', '--top', '0') == FILES
+    assert _tags('metrics', 'tests/proj', '--view', 'hotspots', '--limit', '0') == FILES
 
 
-@pytest.mark.parametrize('spelling', ['relative-from-root', 'inside', 'dot-slash', 'absolute'])
-@pytest.mark.parametrize('transport', ['cli', 'uri'])
-def test_the_tag_does_not_depend_on_how_the_target_is_spelled(project, monkeypatch, spelling, transport):
-    target = {'relative-from-root': 'tests/proj', 'inside': '.', 'dot-slash': './tests/proj',
-              'absolute': str(project)}[spelling]
+SPELLINGS = ['relative-from-root', 'inside', 'dot-slash', 'absolute']
+
+
+def _spelled_target(project, monkeypatch, spelling):
     if spelling == 'inside':
         monkeypatch.chdir(project)
-    if transport == 'uri' and spelling == 'absolute':
+    return {'relative-from-root': 'tests/proj', 'inside': '.', 'dot-slash': './tests/proj',
+            'absolute': str(project)}[spelling]
+
+
+@pytest.mark.parametrize('spelling', SPELLINGS)
+def test_the_tag_does_not_depend_on_how_the_target_is_spelled(project, monkeypatch, spelling):
+    target = _spelled_target(project, monkeypatch, spelling)
+    assert _tags('metrics', target, '--view', 'hotspots', '--limit', '0') == FILES
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('spelling', SPELLINGS)
+def test_the_tag_does_not_depend_on_how_the_uri_target_is_spelled(project, monkeypatch, spelling):
+    target = _spelled_target(project, monkeypatch, spelling)
+    if spelling == 'absolute':
         target = project.as_posix()
-    argv = (['metrics', target, '--hotspots', '--top', '0'] if transport == 'cli'
-            else [f'metrics://{target}?hotspots=true&top=0'])
-    assert _tags(*argv) == FILES
+    assert _tags(f'metrics://{target}?hotspots=true&top=0') == FILES
 
 
 def test_a_single_file_target_is_tagged_from_its_own_name(project):
     """The display path of a file target is its name, so an ancestor `tests/` does not make it a test."""
-    assert _tags('metrics', os.path.join('tests', 'proj', 'src', 'core.py'), '--hotspots') == {'core.py': 'first_party'}
-    assert _tags('metrics', os.path.join('tests', 'proj', 'tests', 'test_core.py'), '--hotspots') == {
+    assert _tags('metrics', os.path.join('tests', 'proj', 'src', 'core.py'), '--view', 'hotspots') == {'core.py': 'first_party'}
+    assert _tags('metrics', os.path.join('tests', 'proj', 'tests', 'test_core.py'), '--view', 'hotspots') == {
         'test_core.py': 'test'}
+
+
+def _view(*argv):
+    result = run('metrics', 'tests/proj', *argv, '--format', 'json', '--respect-gitignore', 'off')
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
 
 
 def test_the_page_and_the_view_keep_their_own_shapes(project):
     """Only hotspots[] entries gain the tag: files[] rows and the provenance view are unchanged."""
-    result = run('metrics', 'tests/proj', '--hotspots', '--format', 'json', '--no-gitignore')
-    doc = json.loads(result.stdout)
-    assert all('provenance' not in row for row in doc['files'])
-    view = json.loads(run('metrics', 'tests/proj', '--view', 'provenance', '--format', 'json',
-                          '--no-gitignore').stdout)
-    assert {row['file']: row['provenance'] for row in view['files']}['src/core.py'] == 'first_party'
+    rows = _view()['files']
+    assert len(rows) == len(FILES) and all('provenance' not in row for row in rows)
+    assert {row['file']: row['provenance'] for row in _view('--view', 'provenance')['files']}['src/core.py'] == 'first_party'
+
+
+@pytest.mark.until_cut
+def test_the_hotspots_flag_page_keeps_untagged_file_rows(project):
+    doc = _view('--hotspots')
+    assert doc['hotspots'] and doc['files'] and all('provenance' not in row for row in doc['files'])
 
 
 def test_text_appends_the_tag_to_tagged_files_only(project):
-    out = run('metrics', 'tests/proj', '--hotspots', '--top', '0', '--no-gitignore').stdout
+    out = run('metrics', 'tests/proj', '--view', 'hotspots', '--limit', '0', '--respect-gitignore', 'off').stdout
     lines = {line.split('. ', 1)[1] for line in out.splitlines() if line[:1].isdigit() and '. ' in line}
     assert lines == {'src/core.py', 'tests/test_core.py  [test]', 'vendor/lib.py  [vendor]',
                      'static/app.min.js  [minified]'}
