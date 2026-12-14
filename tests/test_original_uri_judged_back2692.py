@@ -11,6 +11,7 @@ def src(tmp_path):
     return tmp_path
 
 
+@pytest.mark.until_cut
 def test_override_none_does_not_hide_an_unread_uri_control(src):
     uri = f'metrics://{src / "app.py"}?top=3'
     with pytest.raises(RequestValidationError):
@@ -19,14 +20,17 @@ def test_override_none_does_not_hide_an_unread_uri_control(src):
         api.query(uri, top=None)  # the override must not launder it
 
 
+@pytest.mark.until_cut
 def test_an_applicable_original_with_an_override_still_answers(src):
     assert api.query(f'metrics://{src}', limit=1)['type']
 
 
+@pytest.mark.until_cut
 def test_an_override_that_selects_an_answer_reading_the_control_does_not_make_the_original_valid(src):
     with pytest.raises(RequestValidationError):
         api.query(f'metrics://{src}?top=3', view='hotspots')  # the URI alone is invalid; give both as overrides
 
 
+@pytest.mark.until_cut
 def test_a_valid_uri_an_override_changes_is_an_ordinary_override(src):
     assert api.query(f'metrics://{src}?view=hotspots&top=3', top=None)['type']

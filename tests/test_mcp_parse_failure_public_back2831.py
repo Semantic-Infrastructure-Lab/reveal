@@ -76,9 +76,16 @@ def _public(text):
 
 # --- json:// of a malformed file ----------------------------------------------------------------------------------
 
-@pytest.mark.parametrize('tool, arguments', [('reveal_run', {'args': ['json://broken.json']}),
-                                             ('reveal_query', {'uri': 'json://broken.json'})], ids=['run', 'query'])
-def test_json_parse_failure_is_reveals_sentence_on_mcp(fx, tool, arguments):
+def test_json_parse_failure_is_reveals_sentence_on_mcp(fx):
+    _assert_json_parse_failure_is_reveals_sentence('reveal_run', {'args': ['json://broken.json']})
+
+
+@pytest.mark.until_cut
+def test_json_parse_failure_is_reveals_sentence_on_the_replaced_tool(fx):
+    _assert_json_parse_failure_is_reveals_sentence('reveal_query', {'uri': 'json://broken.json'})
+
+
+def _assert_json_parse_failure_is_reveals_sentence(tool, arguments):
     cli = _cli('json://broken.json')
     assert cli.returncode == 3
     text = _public(_tool_error(tool, **arguments))
@@ -97,9 +104,16 @@ def test_json_parse_failure_in_json_mode_is_the_clis_document(fx):
 
 # --- metrics of one file ------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize('tool, arguments', [('reveal_run', {'args': ['metrics', 'bad.xml']}),
-                                             ('reveal_query', {'uri': 'metrics://bad.xml'})], ids=['run', 'query'])
-def test_metrics_parse_failure_is_the_authored_analysis_failed_sentence(fx, tool, arguments):
+def test_metrics_parse_failure_is_the_authored_analysis_failed_sentence(fx):
+    _assert_metrics_parse_failure_is_authored('reveal_run', {'args': ['metrics', 'bad.xml']})
+
+
+@pytest.mark.until_cut
+def test_metrics_parse_failure_is_authored_on_the_replaced_tool(fx):
+    _assert_metrics_parse_failure_is_authored('reveal_query', {'uri': 'metrics://bad.xml'})
+
+
+def _assert_metrics_parse_failure_is_authored(tool, arguments):
     code, document = _cli_json('metrics', 'bad.xml')
     assert code == 3
     authored = analysis_failure_text(document)
@@ -133,7 +147,7 @@ def test_unreadable_file_names_the_path_as_typed_on_cli_api_and_mcp(fx, locked):
     from reveal import api
     from reveal.errors import AnalysisFailedError
     with pytest.raises(AnalysisFailedError) as raised:
-        api.query('metrics://locked.py')
+        api.query('metrics', 'locked.py')
     assert absolute not in str(raised.value) and 'locked.py' in str(raised.value)
 
     text = _public(_tool_error('reveal_run', args=['metrics', 'locked.py']))
@@ -149,10 +163,10 @@ def test_control_a_bare_value_error_from_an_adapter_stays_masked(fx, monkeypatch
     def crash(self, *args, **kwargs):
         raise ValueError('PRIVATE_VALUE_ERROR')
     monkeypatch.setattr(JsonAdapter, 'get_structure', crash)
-    text = _tool_error('reveal_query', uri='json://good.json')
-    assert text.endswith('Internal error executing tool reveal_query'), text
+    text = _tool_error('reveal_run', args=['json://good.json'])
+    assert text.endswith('Internal error executing tool reveal_run'), text
     assert 'PRIVATE_VALUE_ERROR' not in text
 
 
 def test_control_a_clean_request_answers(fx):
-    assert '42' in _registered('reveal_query')(uri='json://good.json')
+    assert '42' in _registered('reveal_run')(args=['json://good.json'])

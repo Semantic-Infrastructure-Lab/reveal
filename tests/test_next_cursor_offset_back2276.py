@@ -18,8 +18,8 @@ from reveal.utils.query_control import apply_budget_limits
 pytestmark = pytest.mark.component
 
 
-def _budget(uri, max_items):
-    proc = _run_reveal_direct(uri, f'--max-items={max_items}', '--format=json')
+def _budget(max_items, *request):
+    proc = _run_reveal_direct(*request, f'--max-items={max_items}', '--format=json')
     assert proc.returncode == 0, proc.stderr
     return json.loads(proc.stdout)['meta']['budget']
 
@@ -43,22 +43,22 @@ def md_tree(tmp_path):
 
 
 def test_ast_cursor_adds_the_request_offset(py_tree):
-    budget = _budget(f'ast://{py_tree.as_posix()}?type=function&offset=3', 2)
+    budget = _budget(2, 'ast', str(py_tree), '--kind', 'function', '--offset', '3')
     assert budget['returned'] == 2
     assert budget['next_cursor'] == 'offset=5'
 
 
 def test_markdown_cursor_adds_the_request_offset(md_tree):
-    assert _budget(f'markdown://{md_tree.as_posix()}?offset=2', 2)['next_cursor'] == 'offset=4'
+    assert _budget(2, 'markdown', str(md_tree), '--offset', '2')['next_cursor'] == 'offset=4'
 
 
 def test_metrics_cursor_adds_the_request_offset(py_tree):
     for i in range(6):
         (py_tree / f'extra{i}.py').write_text(f'X = {i}\n', encoding='utf-8')
-    assert _budget(f'metrics://{py_tree.as_posix()}?offset=1', 3)['next_cursor'] == 'offset=4'
+    assert _budget(3, 'metrics', str(py_tree), '--offset', '1')['next_cursor'] == 'offset=4'
 
 
-def test_git_log_cursor_adds_the_request_offset(tmp_path):
+def _log_repo(tmp_path):
     pygit2 = pytest.importorskip('pygit2')
     root = tmp_path / 'repo'
     root.mkdir()
@@ -71,36 +71,69 @@ def test_git_log_cursor_adds_the_request_offset(tmp_path):
         repo.index.write()
         tree = repo.index.write_tree()
         parents = [repo.create_commit('HEAD', author, author, f'c{i}', tree, parents)]
-    budget = _budget(f'git://{root.as_posix()}?type=log&offset=2', 3)
+    return root
+
+
+def test_git_log_cursor_adds_the_request_offset(tmp_path):
+    root = _log_repo(tmp_path)
+    budget = _budget(3, f'git://{root.as_posix()}', '--view', 'history', '--offset', '2')
     assert budget['next_cursor'] == 'offset=5'
+
+
+def _assert_cursor_reaches_the_next_page(listing, page_at):
+    """``listing`` is the sorted request, ``page_at(cursor)`` the same request from a cursor."""
+    proc = _run_reveal_direct(*listing, '--format=json')
+    names = [r['name'] for r in json.loads(proc.stdout)['results']]
+    page2 = _run_reveal_direct(*page_at('offset=2'), '--max-items=2', '--format=json')
+    payload = json.loads(page2.stdout)
+    assert [r['name'] for r in payload['results']] == names[2:4]
+    cursor = payload['meta']['budget']['next_cursor']
+    page3 = _run_reveal_direct(*page_at(cursor), '--max-items=2', '--format=json')
+    assert [r['name'] for r in json.loads(page3.stdout)['results']] == names[4:6]
 
 
 def test_following_the_cursor_reaches_the_next_page(py_tree):
     """The cursor's page is the one after the current page, never a repeat of it."""
-    uri = f'ast://{py_tree.as_posix()}?type=function'
-    proc = _run_reveal_direct(f'{uri}&sort=name', '--format=json')
-    names = [r['name'] for r in json.loads(proc.stdout)['results']]
-    page2 = _run_reveal_direct(f'{uri}&sort=name&offset=2', '--max-items=2', '--format=json')
-    payload = json.loads(page2.stdout)
-    assert [r['name'] for r in payload['results']] == names[2:4]
-    cursor = payload['meta']['budget']['next_cursor']
-    page3 = _run_reveal_direct(f'{uri}&sort=name&{cursor}', '--max-items=2', '--format=json')
-    assert [r['name'] for r in json.loads(page3.stdout)['results']] == names[4:6]
+    listing = ['ast', str(py_tree), '--kind', 'function', '--sort', 'name']
+
+    def page_at(cursor):
+        key, value = cursor.split('=')
+        return [*listing, f'--{key}', value]
+
+    _assert_cursor_reaches_the_next_page(listing, page_at)
 
 
 # Negative controls: what must not change.
 
 def test_no_offset_cursor_is_the_returned_count(py_tree):
-    assert _budget(f'ast://{py_tree.as_posix()}?type=function', 2)['next_cursor'] == 'offset=2'
+    assert _budget(2, 'ast', str(py_tree), '--kind', 'function')['next_cursor'] == 'offset=2'
 
 
 def test_adapter_without_offset_keeps_the_returned_count(py_tree):
     """A supported Calls request still reports the unshifted returned count."""
-    proc = _run_reveal_direct(f'calls://{py_tree.as_posix()}?sort=-callers',
-                              '--max-items=1', '--format=json')
+    proc = _run_reveal_direct('calls', str(py_tree), '--sort=-callers', '--max-items=1', '--format=json')
     assert proc.returncode == 0, proc.stderr
     payload = json.loads(proc.stdout)
     assert payload['meta']['budget']['next_cursor'] == 'offset=1'
+
+
+# The query-string spellings of the same requests: the offset is read from the URI.
+
+@pytest.mark.until_cut
+def test_query_string_offsets_are_added_to_the_cursor(py_tree, md_tree, tmp_path):
+    assert _budget(2, f'ast://{py_tree.as_posix()}?type=function&offset=3')['next_cursor'] == 'offset=5'
+    assert _budget(2, f'markdown://{md_tree.as_posix()}?offset=2')['next_cursor'] == 'offset=4'
+    for i in range(6):
+        (py_tree / f'extra{i}.py').write_text(f'X = {i}\n', encoding='utf-8')
+    assert _budget(3, f'metrics://{py_tree.as_posix()}?offset=1')['next_cursor'] == 'offset=4'
+    root = _log_repo(tmp_path)
+    assert _budget(3, f'git://{root.as_posix()}?type=log&offset=2')['next_cursor'] == 'offset=5'
+
+
+@pytest.mark.until_cut
+def test_appending_the_cursor_to_a_query_string_reaches_the_next_page(py_tree):
+    uri = f'ast://{py_tree.as_posix()}?type=function&sort=name'
+    _assert_cursor_reaches_the_next_page([uri], lambda cursor: [f'{uri}&{cursor}'])
 
 
 def test_budget_limits_offset_unit():
