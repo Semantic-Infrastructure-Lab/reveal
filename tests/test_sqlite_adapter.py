@@ -919,10 +919,19 @@ def test_check_reports_a_foreign_key_violation_as_a_warning(tmp_path):
     assert 'references a missing row in p' in result['detections'][0]['message']
 
 
-def test_check_cli_exit_code_and_flag_is_not_dropped(tmp_path):
+def _assert_health_findings_exit_one(tmp_path, *flags):
     import subprocess
     run = subprocess.run([sys.executable, '-m', 'reveal', f'sqlite://{_db(tmp_path, True)}',
-                          '--check'], capture_output=True, text=True, encoding='utf-8', timeout=60)
+                          *flags], capture_output=True, text=True, encoding='utf-8', timeout=60)
     assert run.returncode == 1, run.stderr
     assert 'no effect' not in run.stderr
     assert 'foreign_key_check' in run.stdout
+
+
+def test_health_view_cli_exit_code_and_findings(tmp_path):
+    _assert_health_findings_exit_one(tmp_path, '--view', 'health')
+
+
+@pytest.mark.until_cut
+def test_check_cli_exit_code_and_flag_is_not_dropped(tmp_path):
+    _assert_health_findings_exit_one(tmp_path, '--check')

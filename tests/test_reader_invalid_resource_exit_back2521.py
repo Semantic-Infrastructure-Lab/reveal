@@ -74,7 +74,13 @@ def test_sqlite_present_database_and_table_still_exit_0(dbs):
 
 
 def test_sqlite_check_keeps_its_own_exit_convention(dbs):
-    """--check is a gate with its own 0/1/2 (integrity) codes; a missing table there is unchanged."""
+    """The health view is a gate with its own 0/1/2 (integrity) codes; a missing table there is unchanged."""
+    result = _run_reveal_in(dbs, f'sqlite://{(dbs / "real.db").as_posix()}', '--view', 'health')
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.until_cut
+def test_sqlite_check_flag_keeps_the_health_exit(dbs):
     result = _run_reveal_in(dbs, f'sqlite://{(dbs / "real.db").as_posix()}', '--check')
     assert result.returncode == 0, result.stderr
 
@@ -105,8 +111,18 @@ def test_help_unknown_topic_exits_2_and_keeps_its_way_back(tmp_path):
 
 def test_mcp_reports_the_miss_with_its_message(dbs):
     from reveal import mcp_server
+    _assert_mcp_reports_the_miss(dbs, lambda uri: mcp_server.reveal_run([uri]))
+
+
+@pytest.mark.until_cut
+def test_the_replaced_mcp_tool_reports_the_miss_with_its_message(dbs):
+    from reveal import mcp_server
+    _assert_mcp_reports_the_miss(dbs, mcp_server.reveal_query)
+
+
+def _assert_mcp_reports_the_miss(dbs, call):
     for uri, message in [('env://NO_SUCH_VAR_BACK2521', "Element 'NO_SUCH_VAR_BACK2521' not found"),
                          (f'sqlite://{(dbs / "real.db/nosuch").as_posix()}', 'Table not found: nosuch')]:
-        answer = mcp_server.reveal_query(uri)
+        answer = call(uri)
         assert getattr(answer, 'public', None) is True, answer
         assert message in str(answer)

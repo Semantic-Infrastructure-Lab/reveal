@@ -1,8 +1,11 @@
 """Pure text bodies leave format, warnings and failure emission to one seam."""
+import json
 from argparse import Namespace
 
 import pytest
 from dataclasses import FrozenInstanceError
+
+from conftest import _run_reveal_direct
 
 from reveal.adapters.patches import PatchesAdapter, PatchesRenderer
 from reveal.cli.routing.uri import _emit_result, resolve_uri
@@ -32,6 +35,27 @@ def test_body_is_pure_and_seam_discloses_once(tmp_path, capsys):
     assert text.count('recorded partial scan') == 1
 
 
+def _failed_document(noun, target):
+    response = _run_reveal_direct(noun, str(target), '--format', 'json')
+    assert response.returncode == 2, response.stderr
+    return json.loads(response.stdout)
+
+
+def _assert_missing_path_is_one_error_line(noun, target):
+    response = _run_reveal_direct(noun, str(target))
+    assert response.returncode == 2 and not response.stdout
+    assert response.stderr.count(f'Error (reveal {noun})') == 1
+
+
+def test_real_failed_noun_answer_emits_no_domain_body(tmp_path, capsys):
+    result = _failed_document('patches', tmp_path / 'missing')
+    assert result.get('error')
+    assert PatchesRenderer.render_structure(result) is None
+    assert not capsys.readouterr().out
+    _assert_missing_path_is_one_error_line('patches', tmp_path / 'missing')
+
+
+@pytest.mark.until_cut
 def test_real_failed_answer_emits_no_domain_body(tmp_path, capsys):
     # Router catches this adapter's actual missing-path exception.
     answer = resolve_uri(f'patches://{tmp_path / "missing"}', Namespace(format='text'))
@@ -84,6 +108,7 @@ def test_deps_body_and_seam_preserve_errors_and_cuts(tmp_path, capsys):
     assert '... and 2 more' in zero and 'requests ' not in zero
 
 
+@pytest.mark.until_cut
 def test_deps_real_missing_path_is_one_failed_answer(tmp_path, capsys):
     from reveal.adapters.deps import DepsRenderer
     answer = resolve_uri(f'deps://{tmp_path / "missing"}', Namespace(format='text'))
@@ -132,8 +157,28 @@ def test_contracts_returned_body_and_partial_diagnostics(tmp_path, capsys):
     assert output.count('Contracts:') == 1
 
 
-def test_contracts_missing_path_keeps_failure_details(tmp_path, capsys):
+def _assert_contracts_failure_details(result, capsys):
     from reveal.adapters.contracts import ContractsRenderer
+    result['message'] = 'recorded contracts detail'
+    result['next_steps'] = ['check the source path']
+    with pytest.raises(SystemExit):
+        _emit_result(result, Namespace(format='text', also_json=None),
+                     'contracts', ContractsRenderer.render_structure)
+    detail = capsys.readouterr()
+    assert not detail.out
+    assert detail.err.count('recorded contracts detail') == 1
+    assert 'check the source path' in detail.err
+
+
+def test_contracts_missing_path_noun_keeps_failure_details(tmp_path, capsys):
+    result = _failed_document('contracts', tmp_path / 'missing')
+    _assert_missing_path_is_one_error_line('contracts', tmp_path / 'missing')
+    capsys.readouterr()
+    _assert_contracts_failure_details(result, capsys)
+
+
+@pytest.mark.until_cut
+def test_contracts_missing_path_keeps_failure_details(tmp_path, capsys):
     answer = resolve_uri(f'contracts://{tmp_path / "missing"}', Namespace(format='text'))
     answer.result['message'] = 'recorded contracts detail'
     answer.result['next_steps'] = ['check the source path']
@@ -142,13 +187,7 @@ def test_contracts_missing_path_keeps_failure_details(tmp_path, capsys):
     output = capsys.readouterr()
     assert exc.value.code == 2 and not output.out  # BACK-2533
     assert output.err.count('Error (contracts://)') == 1
-    with pytest.raises(SystemExit):
-        _emit_result(answer.result, Namespace(format='text', also_json=None),
-                     'contracts', ContractsRenderer.render_structure)
-    detail = capsys.readouterr()
-    assert not detail.out
-    assert detail.err.count('recorded contracts detail') == 1
-    assert 'check the source path' in detail.err
+    _assert_contracts_failure_details(answer.result, capsys)
 
 
 def test_contracts_inline_notices_and_shared_errors_each_appear_once(tmp_path, capsys):

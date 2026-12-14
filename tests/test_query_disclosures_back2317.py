@@ -20,16 +20,13 @@ def warnings(answer, kind):
     return [item for item in answer.get('meta', {}).get('warnings', []) if item['type'] == kind]
 
 
-@pytest.mark.parametrize('entry', ['native', 'api', 'cli'])
-def test_single_file_unknown_sort_warns_without_changing_answer(source, entry):
-    if entry == 'native':
-        answer = MetricsAdapter(str(source), 'sort=typo').get_structure()
-    elif entry == 'api':
-        answer = api.query(f'metrics://{source}?sort=typo')
-    else:
-        result = run(f'metrics://{source}?sort=typo', '--format', 'json')
-        assert result.returncode == 0, result.stderr
-        answer = json.loads(result.stdout)
+def _cli_document(*request):
+    result = run(*request, '--format', 'json')
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+def _assert_unknown_sort_warned(answer):
     [warning] = warnings(answer, 'unknown_sort_field')
     assert warning['field'] == 'typo'
     assert warnings(answer, 'sort_failed') == []
@@ -37,10 +34,37 @@ def test_single_file_unknown_sort_warns_without_changing_answer(source, entry):
     assert len(answer['files']) == 1
 
 
-def test_single_file_unknown_sort_text_warns_once(source):
-    result = run(f'metrics://{source}?sort=typo')
+@pytest.mark.parametrize('entry', ['native', 'api', 'cli'])
+def test_single_file_unknown_sort_warns_without_changing_answer(source, entry):
+    if entry == 'native':
+        answer = MetricsAdapter(str(source), 'sort=typo').get_structure()
+    elif entry == 'api':
+        answer = api.query('metrics', str(source), sort='typo')
+    else:
+        answer = _cli_document('metrics', str(source), '--sort', 'typo')
+    _assert_unknown_sort_warned(answer)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('entry', ['api', 'cli'])
+def test_query_string_unknown_sort_warns_without_changing_answer(source, entry):
+    uri = f'metrics://{source}?sort=typo'
+    _assert_unknown_sort_warned(api.query(uri) if entry == 'api' else _cli_document(uri))
+
+
+def _assert_text_warns_once(*request):
+    result = run(*request)
     assert result.returncode == 0, result.stderr
     assert result.stdout.count("sort field 'typo'") == 1
+
+
+def test_single_file_unknown_sort_text_warns_once(source):
+    _assert_text_warns_once('metrics', str(source), '--sort', 'typo')
+
+
+@pytest.mark.until_cut
+def test_query_string_unknown_sort_text_warns_once(source):
+    _assert_text_warns_once(f'metrics://{source}?sort=typo')
 
 
 def test_single_file_summary_retains_warning(source):
@@ -69,15 +93,33 @@ def test_plural_method_shorthand_and_unknown_field_hints_remain(capsys):
     assert "'methdo' is not a recognized filter key" in capsys.readouterr().out
 
 
-def test_actual_ast_zero_result_keeps_valid_method_field_hint_honest(tmp_path):
+def _rust_source(tmp_path):
     path = tmp_path / 'sample.rs'
     path.write_text('mod util { pub fn helper() {} }\nstruct Thing;\nimpl Thing { pub fn run(&self) {} }\n', encoding='utf-8')
-    data = api.query(f'ast://{path}?method=false')
-    assert [row['name'] for row in data['results']] == ['helper']
-    result = run(f'ast://{path}?method=false&name=absent')
-    assert result.returncode == 0, result.stderr
-    assert 'No matches found.' in result.stdout
-    assert "'method' is not a valid filter" not in result.stdout
-    assert "'method' is not a recognized filter" not in result.stdout
-    methods = api.query(f'ast://{path}?type=method')
+    return path
+
+
+def _assert_method_field_is_honest(non_methods, absent, methods):
+    assert [row['name'] for row in non_methods['results']] == ['helper']
+    assert absent.returncode == 0, absent.stderr
+    assert 'No matches found.' in absent.stdout
+    assert "'method' is not a valid filter" not in absent.stdout
+    assert "'method' is not a recognized filter" not in absent.stdout
     assert [row['name'] for row in methods['results']] == ['run']
+
+
+def test_actual_ast_zero_result_keeps_valid_method_field_hint_honest(tmp_path):
+    path = _rust_source(tmp_path)
+    _assert_method_field_is_honest(
+        api.query('ast', str(path), where='method=false'),
+        run('ast', str(path), '--where', 'method=false', '--where', 'name=absent'),
+        api.query('ast', str(path), kind='method'))
+
+
+@pytest.mark.until_cut
+def test_query_string_method_field_hint_is_honest(tmp_path):
+    path = _rust_source(tmp_path)
+    _assert_method_field_is_honest(
+        api.query(f'ast://{path}?method=false'),
+        run(f'ast://{path}?method=false&name=absent'),
+        api.query(f'ast://{path}?type=method'))
