@@ -155,8 +155,8 @@ def test_surviving_cluster_and_source_loss_are_not_hidden_by_consumer_views(tmp_
     artifact = tmp_path / 'answer.json'
     flags = {'cap0': ['--format', 'json', '--max-items', '0'],
              'severity': ['--format', 'json', '--severity', 'critical'],
-             'text-artifact': ['--also-json', str(artifact)],
-             'grep-artifact': ['--format', 'grep', '--also-json', str(artifact)],
+             'text-artifact': ['--output', f'json={artifact}'],
+             'grep-artifact': ['--format', 'grep', '--output', f'json={artifact}'],
              'exit-zero': ['--format', 'json', '--exit-zero']}[view]
     response = _check(root, *flags)
     assert observed['events'] == [hidden]

@@ -27,7 +27,7 @@ def source(tmp_path):
 
 
 def test_ast_owner_of_generic_receiver_methods(source):
-    data = json.loads(_run_reveal_direct(f'ast://{source}?type=function', '--format', 'json').stdout)
+    data = json.loads(_run_reveal_direct('ast', str(source), '--kind', 'function', '--format', 'json').stdout)
     owners = {r['name']: r.get('owner') for r in data['results']}
     assert owners['Len'] == 'St' and owners['Put'] == 'St'
     assert owners['Name'] == 'Plain'  # control: plain receiver

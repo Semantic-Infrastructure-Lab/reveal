@@ -10,8 +10,13 @@ ELEMENT_RESULT_TYPE, else `<scheme>_element`), and the directory/file-list views
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
+
+import reveal
+
+ADAPTER_SOURCE = str(Path(reveal.__file__).parent / 'adapters' / 'reveal' / 'adapter.py')
 
 
 def _json(*argv):
@@ -23,11 +28,18 @@ def _json(*argv):
 
 @pytest.mark.parametrize('argv, expected_type', [
     (('env://PATH',), 'env_variable'),
-    (('reveal://adapters/reveal/adapter.py', 'get_element'), 'code_element'),
+    ((ADAPTER_SOURCE, 'get_element'), 'code_element'),
 ])
 def test_element_results_carry_the_envelope(argv, expected_type):
     payload = _json(*argv)
     assert payload['type'] == expected_type
+    assert payload['contract_version']
+
+
+@pytest.mark.until_cut
+def test_a_reveal_uri_element_carries_the_envelope():
+    payload = _json('reveal://adapters/reveal/adapter.py', 'get_element')
+    assert payload['type'] == 'code_element'
     assert payload['contract_version']
 
 
