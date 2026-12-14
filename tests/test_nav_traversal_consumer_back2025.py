@@ -43,7 +43,7 @@ def discovery_fault(monkeypatch):
 
 
 def _cli(entry, flag, fmt='json', *extra):
-    result = _run_reveal_direct(str(entry), 'entry', flag, '--transitive', '--format', fmt, *extra)
+    result = _run_reveal_direct(str(entry), 'entry', '--view', flag, '--transitive', '--format', fmt, *extra)
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout) if fmt == 'json' else result.stdout
 
@@ -55,7 +55,7 @@ def _directory_note(value, fmt):
     return matching[0]
 
 
-@pytest.mark.parametrize('flag', ['--sideeffects', '--boundary'])
+@pytest.mark.parametrize('flag', ['effects', 'boundary'])
 @pytest.mark.parametrize('fmt', ['json', 'text'])
 def test_actual_events_deduplicate_identified_paths_but_preserve_unknown_population(tmp_path, discovery_fault, flag, fmt):
     entry = tmp_path / 'entry.py'
@@ -84,7 +84,7 @@ def test_actual_events_deduplicate_identified_paths_but_preserve_unknown_populat
     assert _cli(entry, flag, fmt) == clean
 
 
-@pytest.mark.parametrize('flag', ['--sideeffects', '--boundary'])
+@pytest.mark.parametrize('flag', ['effects', 'boundary'])
 @pytest.mark.parametrize('own_effect', [False, True])
 def test_javascript_real_callee_loss_and_unclassified_calls(tmp_path, discovery_fault, flag, own_effect):
     child = tmp_path / 'child'
@@ -109,7 +109,7 @@ def test_javascript_real_callee_loss_and_unclassified_calls(tmp_path, discovery_
     assert _cli(entry, flag) == clean
 
 
-@pytest.mark.parametrize('flag', ['--sideeffects', '--boundary'])
+@pytest.mark.parametrize('flag', ['effects', 'boundary'])
 def test_range_and_depth_do_not_suppress_discovery_warning(tmp_path, discovery_fault, flag):
     entry = tmp_path / 'entry.py'
     entry.write_text('import os\ndef entry():\n    mystery()\n    os.remove("outside range")\n', encoding='utf-8')
@@ -139,12 +139,12 @@ def test_plain_list_renderer_empty_and_unclassified_compatibility():
     assert 'mystery' in rendered and 'Warning:' not in rendered
 
 
-@pytest.mark.parametrize('flag', ['--sideeffects', '--boundary'])
+@pytest.mark.parametrize('flag', ['effects', 'boundary'])
 def test_flat_cli_never_attempts_transitive_inventory(tmp_path, discovery_fault, flag):
     entry = tmp_path / 'entry.py'
     entry.write_text('import os\ndef entry():\n    os.remove("own")\n', encoding='utf-8')
     def flat():
-        response = _run_reveal_direct(str(entry), 'entry', flag, '--format', 'json')
+        response = _run_reveal_direct(str(entry), 'entry', '--view', flag, '--format', 'json')
         assert response.returncode == 0
         return response.stdout, response.stderr
     clean = flat()

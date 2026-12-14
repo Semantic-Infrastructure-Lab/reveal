@@ -63,7 +63,7 @@ def fault(monkeypatch):
 
 
 def _cli(entry, flag, fmt='text', transitive=True, depth=2):
-    args = [str(entry), 'entry', flag]
+    args = [str(entry), 'entry', '--view', flag]
     if transitive:
         args += ['--transitive', '--depth', str(depth)]
     response = _run_reveal_direct(*args, '--format', fmt)
@@ -90,7 +90,7 @@ def _directory_notes(warnings):
     return [warning for warning in warnings if 'directory enumeration(s) failed' in warning]
 
 
-@pytest.mark.parametrize('flag', ['--sideeffects', '--boundary'])
+@pytest.mark.parametrize('flag', ['effects', 'boundary'])
 @pytest.mark.parametrize('fmt', ['text', 'json'])
 @pytest.mark.parametrize('case', ['hidden', 'surviving', 'pure', 'root', 'unknown'])
 def test_actual_directory_loss_disclosed_and_empty_claim_scoped(tmp_path, fault, flag, fmt, case):
@@ -134,7 +134,7 @@ def test_direct_native_renderer_discloses_real_loss_and_carrier_retains_events(t
     assert list(events) == list(fault['records'][-1].traversal_failures)
 
 
-@pytest.mark.parametrize('flag', ['--sideeffects', '--boundary'])
+@pytest.mark.parametrize('flag', ['effects', 'boundary'])
 @pytest.mark.parametrize('fmt', ['text', 'json'])
 def test_real_file_read_note_preserved_once_with_independent_directory_loss(tmp_path, fault, flag, fmt):
     entry = _tree(tmp_path)
@@ -153,7 +153,7 @@ def test_real_file_read_note_preserved_once_with_independent_directory_loss(tmp_
     assert fault['records'][-1].skipped and fault['records'][-1].traversal_failures
 
 
-@pytest.mark.parametrize('flag', ['--sideeffects', '--boundary'])
+@pytest.mark.parametrize('flag', ['effects', 'boundary'])
 def test_clean_repair_sibling_flat_and_explicit_exclusion_are_exact(tmp_path, fault, flag):
     entry = _tree(tmp_path / 'project')
     sibling = _tree(tmp_path / 'sibling')
@@ -173,7 +173,7 @@ def test_clean_repair_sibling_flat_and_explicit_exclusion_are_exact(tmp_path, fa
     assert _cli(entry, flag, 'json') == clean
 
 
-@pytest.mark.parametrize('flag', ['--sideeffects', '--boundary'])
+@pytest.mark.parametrize('flag', ['effects', 'boundary'])
 def test_file_only_note_and_depth_one_stay_exact(tmp_path, fault, flag):
     entry = _tree(tmp_path)
     unreadable = tmp_path / 'unreadable.py'

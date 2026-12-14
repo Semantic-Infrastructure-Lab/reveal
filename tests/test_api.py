@@ -116,7 +116,7 @@ class TestQuery:
             class Bar:
                 pass
         """)
-        result = query(f"ast://{tmp_path}/")
+        result = query("ast", f"{tmp_path}/")
         assert isinstance(result, dict)
 
     def test_invalid_uri_raises(self):
@@ -212,7 +212,7 @@ class TestPublicApiExports:
         assert elem is not None
         assert "greet" in elem.get("content", "")
 
-        query_result = reveal.query(f"ast://{tmp_path}/")
+        query_result = reveal.query("ast", f"{tmp_path}/")
         assert isinstance(query_result, dict)
         assert len(query_result) > 0
 
