@@ -38,8 +38,12 @@ def _write(root, files=FILES):
     return root.resolve()
 
 
-def _cli(root, query):
-    result = _run_reveal_direct(f'imports://{root}?{query}', '--format', 'json')
+EXCLUDE = ('--importers', '--tests', 'exclude')
+EXCLUDE_PATH = (*EXCLUDE, '--scope', 'path')
+
+
+def _cli(root, *flags):
+    result = _run_reveal_direct('imports', str(root), *flags, '--format', 'json')
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
 
@@ -47,7 +51,7 @@ def _cli(root, query):
 @pytest.mark.parametrize('checkout', ['normal/repo', 'tests/repo', 'tests'])
 def test_public_exclusion_uses_project_paths_and_retains_test_targets(tmp_path, checkout):
     root = _write(tmp_path / checkout)
-    result = _cli(root, 'importers&tests=exclude')
+    result = _cli(root, *EXCLUDE)
     assert result['entries'] == [
         {'file': 'pkg/helper.py', 'fan_in': 1, 'importers': ['pkg/app.py']},
         {'file': 'tests/helper.py', 'fan_in': 1, 'importers': ['pkg/probe.py']},
@@ -57,7 +61,7 @@ def test_public_exclusion_uses_project_paths_and_retains_test_targets(tmp_path, 
 @pytest.mark.parametrize('checkout', ['normal/repo', 'tests/repo', 'tests'])
 def test_include_preserves_the_complete_importer_population(tmp_path, checkout):
     root = _write(tmp_path / checkout)
-    result = _cli(root, 'importers&tests=include')
+    result = _cli(root, '--importers', '--tests', 'include')
     assert result['entries'] == [
         {'file': 'pkg/helper.py', 'fan_in': 3,
          'importers': ['pkg/app.py', 'tests/runner.py', 'tests/test_app.py']},
@@ -67,7 +71,7 @@ def test_include_preserves_the_complete_importer_population(tmp_path, checkout):
 
 def test_external_packages_use_the_same_project_scope(tmp_path):
     root = _write(tmp_path / 'tests' / 'repo')
-    result = _cli(root, 'external&tests=exclude')
+    result = _cli(root, '--external', '--tests', 'exclude')
     assert {row['package'] for row in result['external_packages']} == {'requests'}
     # The package table counts import-bearing sources (app/probe), not every scanned file.
     assert result['total_files'] == 2
@@ -75,7 +79,7 @@ def test_external_packages_use_the_same_project_scope(tmp_path):
 
 def test_display_relative_test_labels_govern_the_active_filter(tmp_path):
     root = _write(tmp_path / 'repo')
-    result = _cli(root / 'tests', 'entrypoints')
+    result = _cli(root / 'tests', '--entrypoints')
     runner = next(row for row in result['entries'] if row['file'] == 'runner.py')
     assert runner['is_test'] is True
     assert runner['fan_out'] == 1
@@ -84,7 +88,7 @@ def test_display_relative_test_labels_govern_the_active_filter(tmp_path):
 
 def test_entrypoint_labels_ignore_checkout_ancestors(tmp_path):
     root = _write(tmp_path / 'tests' / 'repo')
-    result = _cli(root, 'entrypoints')
+    result = _cli(root, '--entrypoints')
     app = next(row for row in result['entries'] if row['file'] == 'pkg/app.py')
     assert app['is_test'] is False
     assert app['fan_out'] == 1
@@ -97,7 +101,7 @@ def test_narrow_scope_preserves_discovered_test_prefix(tmp_path):
         'tests/runner.py': 'import core\n',
         'tests/core.py': 'VALUE=1\n',
     })
-    result = _cli(root / 'tests', 'importers&tests=exclude&scope=path')
+    result = _cli(root / 'tests', *EXCLUDE_PATH)
     assert result['entries'] == []
 
 
@@ -107,13 +111,13 @@ def test_project_name_is_not_test_evidence_under_narrow_scope(tmp_path):
         'pkg/app.py': 'import core\n',
         'pkg/core.py': 'VALUE=1\n',
     })
-    result = _cli(root / 'pkg', 'importers&tests=exclude&scope=path')
+    result = _cli(root / 'pkg', *EXCLUDE_PATH)
     assert result['entries'] == [{'file': 'core.py', 'fan_in': 1, 'importers': ['app.py']}]
 
 
 def test_markerless_direct_suite_keeps_unnamed_helpers_as_tests(tmp_path):
     suite = _write(tmp_path / 'tests', {'runner.py': 'import core\n', 'core.py': 'VALUE=1\n'})
-    assert _cli(suite, 'importers&tests=exclude')['entries'] == []
+    assert _cli(suite, *EXCLUDE)['entries'] == []
 
 
 def test_scanned_population_and_diagnostics_do_not_depend_on_test_filter(tmp_path):
@@ -186,17 +190,17 @@ def test_explicit_boundary_overrides_nested_project_markers(tmp_path):
     assert discovered.is_test(inner / 'pkg' / 'app.py') is False
     assert selected.anchor == outer and selected.source == 'explicit_root'
     assert selected.is_test(inner / 'pkg' / 'app.py') is True
-    assert _cli(inner / 'pkg', f'importers&tests=exclude&root={outer}')['entries'] == []
-    path_scoped = _cli(inner / 'pkg', 'importers&tests=exclude&scope=path')
+    assert _cli(inner / 'pkg', *EXCLUDE, '--root', str(outer))['entries'] == []
+    path_scoped = _cli(inner / 'pkg', *EXCLUDE_PATH)
     assert path_scoped['entries'] == [{'file': 'core.py', 'fan_in': 1, 'importers': ['app.py']}]
     # root pins the climb, which scope=path never takes: the two conflict, exit 2 naming both (BACK-2697).
-    conflict = _run_reveal_direct(f'imports://{inner / "pkg"}?importers&tests=exclude&scope=path&root={outer}')
+    conflict = _run_reveal_direct('imports', str(inner / 'pkg'), *EXCLUDE_PATH, '--root', str(outer))
     assert conflict.returncode == 2 and "control 'root' requires scope=root" in conflict.stderr, conflict.stderr
 
 
 def test_explicit_test_named_boundary_does_not_classify_all_sources_as_tests(tmp_path):
     root = _write(tmp_path / 'tests')
-    assert _cli(root, f'importers&tests=exclude&root={root}')['entries'] == [
+    assert _cli(root, *EXCLUDE, '--root', str(root))['entries'] == [
         {'file': 'pkg/helper.py', 'fan_in': 1, 'importers': ['pkg/app.py']},
         {'file': 'tests/helper.py', 'fan_in': 1, 'importers': ['pkg/probe.py']},
     ]
@@ -215,20 +219,40 @@ def test_a_selected_project_basis_is_the_standing_rule_behind_the_pointer(tmp_pa
     # Control for the fallback disclosure (BACK-2685): with a project boundary the test-path basis is the rule's, which
     # the text points at; only the scan-root fallback (project boundary unknown) is this scan's own fact.
     root = _write(tmp_path / 'normal/repo')
-    assert _cli(root, 'importers&tests=exclude')['edge_rule']['test_scope']['include_anchor_name'] is False
-    rendered = _run_reveal_direct(f'imports://{root}?importers&tests=exclude')
+    assert _cli(root, *EXCLUDE)['edge_rule']['test_scope']['include_anchor_name'] is False
+    rendered = _run_reveal_direct('imports', str(root), *EXCLUDE)
     assert rendered.returncode == 0 and 'Rules: --format json (edge_rule.text)' in rendered.stdout
     assert 'Test paths:' not in rendered.stdout
+
+
+@pytest.mark.until_cut
+def test_query_string_spelling_applies_the_test_scope_and_path_scope(tmp_path):
+    outer = _write(tmp_path / 'repo', {'pyproject.toml': FILES['pyproject.toml']})
+    inner = _write(outer / 'tests', {
+        'pyproject.toml': FILES['pyproject.toml'], 'pkg/app.py': 'import core\n',
+        'pkg/core.py': 'VALUE=1\n',
+    })
+
+    def entries(query):
+        result = _run_reveal_direct(f'imports://{inner / "pkg"}?{query}', '--format', 'json')
+        assert result.returncode == 0, result.stderr
+        return json.loads(result.stdout)['entries']
+
+    assert entries(f'importers&tests=exclude&root={outer}') == []
+    assert entries('importers&tests=exclude&scope=path') == [
+        {'file': 'core.py', 'fan_in': 1, 'importers': ['app.py']}]
+    conflict = _run_reveal_direct(f'imports://{inner / "pkg"}?importers&tests=exclude&scope=path&root={outer}')
+    assert conflict.returncode == 2 and "control 'root' requires scope=root" in conflict.stderr, conflict.stderr
 
 
 @pytest.mark.parametrize('view', ['importers', 'external'])
 def test_fallback_basis_is_visible_in_both_text_and_json(tmp_path, view):
     root = _write(tmp_path / 'tests', {'runner.py': 'import core\n', 'core.py': 'VALUE=1\n'})
-    result = _cli(root, view + '&tests=exclude')
+    result = _cli(root, f'--{view}', '--tests', 'exclude')
     scope = (result['metadata'] if view == 'external' else result['edge_rule'])['test_scope']
     assert scope['anchor'] == '.' and scope['include_anchor_name'] is True
     assert scope['source'] == 'scan_root_fallback'
-    rendered = _run_reveal_direct(f'imports://{root}?{view}&tests=exclude')
+    rendered = _run_reveal_direct('imports', str(root), f'--{view}', '--tests', 'exclude')
     assert rendered.returncode == 0, rendered.stderr
     assert 'project boundary unknown' in rendered.stdout
     assert str(tmp_path) not in scope['anchor']

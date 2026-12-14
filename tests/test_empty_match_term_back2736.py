@@ -72,39 +72,26 @@ REFUSED = [
     (('claude', 'sessions', '--match', 'auth', '--match', ''), '--match'),
     (('claude://sessions/?match=',), 'match'),
     (('claude://sessions/?match=%20',), 'match'),  # a percent-encoded blank decodes to whitespace
-    (('claude://sessions/?search=',), 'search'),
-    (('claude://?search=',), 'search'),  # listed every session ("Empty root search historically selects ...")
-    (('claude://sessions/?filter=',), 'filter'),
     (('claude', 'sessions', '--where', ''), '--where'),
     (('claude', 'sessions', '--where', 'session~='), 'session~='),  # ?filter= is this term, so it refuses alike
     (('claude', 'history', '--match', ''), '--match'),
-    ((f'{SESSION}?search=',), 'search'),
     ((SESSION, '--match', ''), '--match'),
-    ((f'{SESSION}/messages?contains=',), 'contains'),
     ((f'{SESSION}/messages', '--match', ''), '--match'),
     (('claude://search',), 'search'),  # the address of a search with no term (ruling 2a)
     (('claude://search/',), 'search'),
     (('claude', 'search'), 'search'),
     ((SESSION, '--view', 'search'), 'view=search'),  # "view=search uses content search, with match supplying the text"
-    (('claude', 'sessions', '--name', ''), '--name'),
-    (('claude', 'sessions', '--search', ''), '--search'),
-    (('claude', 'history', '--name', ''), '--name'),
     (('codex', 'sessions', '--match', ''), '--match'),
     (('codex', 'sessions', '--match', ' '), '--match'),
     (('codex://sessions/?match=',), 'match'),
-    (('codex://sessions/?search=',), 'search'),
-    (('codex://sessions/?filter=',), 'filter'),
     (('codex', 'sessions', '--where', ''), '--where'),
     (('codex', 'sessions', '--where', 'session~='), 'session~='),
     (('markdown', 'docs', '--match', ''), '--match'),
     (('markdown', 'docs', '--match', ' '), '--match'),
     (('markdown://docs?match=',), 'match'),
-    (('markdown://docs?body-contains=',), 'body-contains'),
-    (('markdown', 'docs', '--body-contains', ''), '--body-contains'),
     (('markdown', 'docs', '--where', ''), '--where'),
     (('xlsx', 'book.xlsx', '--match', ''), '--match'),
     (('xlsx', 'book.xlsx', '--match', ' '), '--match'),
-    (('xlsx://book.xlsx?search=',), 'search'),
     (('ast', '.', '--where', ''), '--where'),
     (('ast', '.', '--where', ' '), '--where'),
     (('json', 'data.json', '--where', ''), '--where'),
@@ -112,8 +99,7 @@ REFUSED = [
 ]
 
 
-@pytest.mark.parametrize('argv,spelling', REFUSED, ids=[' '.join(argv) for argv, _ in REFUSED])
-def test_an_empty_term_is_an_invalid_request_naming_its_spelling(home, argv, spelling):
+def _assert_refused_naming_the_spelling(argv, spelling):
     run, doc = _json(*argv)
     message = _error(run, doc)
     assert run.returncode == 2 and f'{spelling} needs a term' in message, (run.returncode, message[:300])
@@ -121,29 +107,72 @@ def test_an_empty_term_is_an_invalid_request_naming_its_spelling(home, argv, spe
         assert misleading not in message
 
 
+@pytest.mark.parametrize('argv,spelling', REFUSED, ids=[' '.join(argv) for argv, _ in REFUSED])
+def test_an_empty_term_is_an_invalid_request_naming_its_spelling(home, argv, spelling):
+    _assert_refused_naming_the_spelling(argv, spelling)
+
+
+# The same refusal in the spellings that retire at the cut.
+RETIRING_REFUSED = [
+    (('claude://sessions/?search=',), 'search'),
+    (('claude://?search=',), 'search'),  # listed every session ("Empty root search historically selects ...")
+    (('claude://sessions/?filter=',), 'filter'),
+    ((f'{SESSION}?search=',), 'search'),
+    ((f'{SESSION}/messages?contains=',), 'contains'),
+    (('claude', 'sessions', '--name', ''), '--name'),
+    (('claude', 'sessions', '--search', ''), '--search'),
+    (('claude', 'history', '--name', ''), '--name'),
+    (('codex://sessions/?search=',), 'search'),
+    (('codex://sessions/?filter=',), 'filter'),
+    (('markdown://docs?body-contains=',), 'body-contains'),
+    (('markdown', 'docs', '--body-contains', ''), '--body-contains'),
+    (('xlsx://book.xlsx?search=',), 'search'),
+]
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('argv,spelling', RETIRING_REFUSED, ids=[' '.join(argv) for argv, _ in RETIRING_REFUSED])
+def test_an_empty_term_in_a_retiring_spelling_is_refused_naming_it(home, argv, spelling):
+    _assert_refused_naming_the_spelling(argv, spelling)
+
+
 # A nonblank term in the same spelling answers (exit 0) with rows: the positive siblings of REFUSED.
 ANSWERED = [
     (('claude', 'sessions', '--match', 'auth'), 'matches'),
-    (('claude://?search=auth',), 'matches'),
     (('claude', 'sessions', '--where', 'session~=2627'), 'recent_sessions'),
     (('claude', 'history', '--match', 'auth'), 'entries'),
     ((SESSION, '--match', 'auth'), 'matches'),
     ((SESSION, '--view', 'search', '--match', 'auth'), 'matches'),
     (('claude://search/auth',), 'matches'),
     (('codex', 'sessions', '--match', 'auth'), 'sessions'),
-    (('codex://sessions/?search=auth',), 'sessions'),
     (('codex', 'sessions', '--where', 'session~=auth'), 'sessions'),
     (('markdown', 'docs', '--match', 'Body'), 'results'),
     (('xlsx', 'book.xlsx', '--match', 'total'), 'matches'),
 ]
 
 
-@pytest.mark.parametrize('argv,rows', ANSWERED, ids=[' '.join(argv) for argv, _ in ANSWERED])
-def test_a_nonblank_term_still_answers(home, argv, rows):
+def _assert_answers_with_rows(argv, rows):
     run, doc = _json(*argv)
     assert run.returncode == 0, run.stderr
     found = doc.get(rows) or doc.get('total_matches')
     assert found, (rows, sorted(doc))
+
+
+@pytest.mark.parametrize('argv,rows', ANSWERED, ids=[' '.join(argv) for argv, _ in ANSWERED])
+def test_a_nonblank_term_still_answers(home, argv, rows):
+    _assert_answers_with_rows(argv, rows)
+
+
+RETIRING_ANSWERED = [
+    (('claude://?search=auth',), 'matches'),
+    (('codex://sessions/?search=auth',), 'sessions'),
+]
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('argv,rows', RETIRING_ANSWERED, ids=[' '.join(argv) for argv, _ in RETIRING_ANSWERED])
+def test_a_nonblank_term_in_a_retiring_spelling_still_answers(home, argv, rows):
+    _assert_answers_with_rows(argv, rows)
 
 
 def test_markdown_no_longer_drops_the_term_and_lists_every_document(home):
@@ -157,16 +186,27 @@ def test_markdown_no_longer_drops_the_term_and_lists_every_document(home):
 @pytest.mark.parametrize('call,spelling', [
     (('claude://sessions', {'match': ''}), 'match'),
     (('claude://history', {'match': ''}), 'match'),
-    (('claude://sessions?search=', {}), 'search'),
     (('codex://sessions', {'match': ''}), 'match'),
     (('codex://sessions', {'where': ['']}), 'where'),
-    (('codex://sessions?filter=', {}), 'filter'),
     (('markdown://docs', {'match': ''}), 'match'),
     (('markdown://docs', {'match': ['Body', ' ']}), 'match'),
     (('xlsx://book.xlsx', {'match': ''}), 'match'),
     (('ast://.', {'where': ''}), 'where'),
 ])
 def test_the_typed_api_raises_the_request_validation_error(home, call, spelling):
+    _assert_api_raises(call, spelling)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('call,spelling', [
+    (('claude://sessions?search=', {}), 'search'),
+    (('codex://sessions?filter=', {}), 'filter'),
+])
+def test_the_typed_api_names_a_retiring_query_spelling(home, call, spelling):
+    _assert_api_raises(call, spelling)
+
+
+def _assert_api_raises(call, spelling):
     from reveal import api
     from reveal.errors import RequestValidationError
     uri, keywords = call
@@ -176,10 +216,19 @@ def test_the_typed_api_raises_the_request_validation_error(home, call, spelling)
 
 @pytest.mark.parametrize('argv,spelling', [
     (['claude', 'sessions', '--match', ''], '--match'),
-    (['codex://sessions/?search='], 'search'),
+    (['codex', 'sessions', '--match', ''], '--match'),
     (['markdown', 'docs', '--match', ''], '--match'),
 ])
 def test_mcp_reports_the_refusal(home, argv, spelling):
+    _assert_mcp_reports_the_refusal(argv, spelling)
+
+
+@pytest.mark.until_cut
+def test_mcp_reports_the_refusal_of_a_retiring_query_spelling(home):
+    _assert_mcp_reports_the_refusal(['codex://sessions/?search='], 'search')
+
+
+def _assert_mcp_reports_the_refusal(argv, spelling):
     pytest.importorskip('mcp')
     from reveal.mcp_server import reveal_run
     try:

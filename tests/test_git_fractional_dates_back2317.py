@@ -38,22 +38,36 @@ def fractional_repo(tmp_path):
     return tmp_path
 
 
-@pytest.mark.parametrize('query,expected', [
-    ('date>2026-01-15T12:00:00.5Z', ['after']),
-    ('date<2026-01-15T12:00:00.5Z', ['before']),
-    ('since=2026-01-15T14:00:00.50+02:00', ['after']),
-    ('until=2026-01-15T00:00:00.1234-1200', ['before']),
-    ('date=2026-01-15T12:00:00.5Z..2026-01-15T12:00:01.5Z', ['after']),
-])
+BOUNDS = [  # (query-string term, the same bound as flags, commits it selects)
+    ('date>2026-01-15T12:00:00.5Z', ['--where', 'date>2026-01-15T12:00:00.5Z'], ['after']),
+    ('date<2026-01-15T12:00:00.5Z', ['--where', 'date<2026-01-15T12:00:00.5Z'], ['before']),
+    ('since=2026-01-15T14:00:00.50+02:00', ['--since', '2026-01-15T14:00:00.50+02:00'], ['after']),
+    ('until=2026-01-15T00:00:00.1234-1200', ['--until', '2026-01-15T00:00:00.1234-1200'], ['before']),
+    ('date=2026-01-15T12:00:00.5Z..2026-01-15T12:00:01.5Z',
+     ['--where', 'date=2026-01-15T12:00:00.5Z..2026-01-15T12:00:01.5Z'], ['after']),
+]
+
+
+def _history(*request):
+    result = run(*request, '--format', 'json')
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+@pytest.mark.parametrize('query,flags,expected', BOUNDS)
 @pytest.mark.parametrize('entry', ['adapter', 'cli'])
-def test_fractional_date_queries_select_expected_commits(fractional_repo, query, expected, entry):
-    query = 'type=history&' + query
+def test_fractional_date_queries_select_expected_commits(fractional_repo, query, flags, expected, entry):
     if entry == 'cli':
-        result = run(f'git://{fractional_repo}?{query}', '--format', 'json')
-        assert result.returncode == 0, result.stderr
-        answer = json.loads(result.stdout)
+        answer = _history(f'git://{fractional_repo}', '--view', 'history', *flags)
     else:
-        answer = GitAdapter(str(fractional_repo), query).get_structure()
+        answer = GitAdapter(str(fractional_repo), 'type=history&' + query).get_structure()
+    assert [row['message'] for row in answer['history']] == expected
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('query,flags,expected', BOUNDS)
+def test_fractional_date_query_strings_select_expected_commits(fractional_repo, query, flags, expected):
+    answer = _history(f'git://{fractional_repo}?type=history&{query}')
     assert [row['message'] for row in answer['history']] == expected
 
 
