@@ -48,6 +48,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **`reveal metrics --where` refuses a number field compared with a word** (`lines>x`, `quality=good`) with exit 2, as `ast` does; it answered "Files: 0" (BACK-2943).
+- **Help pages, hints and errors teach flags.** Query-string and `--check` forms that 1.0 refuses are gone from the help of the nouns that stay, from `claude` and `calls` next-step hints and from the `check` cycle note; `ast` names `nesting_depth` as typed and `help://rules` says how to list internal rules (BACK-2943).
 - **`reveal imports --importers` takes `--limit N`,** as `depends://?top=N` capped its lists; the total is kept and the cut is disclosed (BACK-2944).
 - **`reveal overview --against REF --limit 0` reports its centroid population as `top_n: 0`** ("all functions" in text), not `1000000000` (BACK-2944).
 - **Replacement notes no longer promise "the same answer" where exit codes differ.** `stats://`, `classify://` and `depends://` say the replacement exits 3 on a partial scan, and `trace` says `calls` resolves across the project (BACK-2944).

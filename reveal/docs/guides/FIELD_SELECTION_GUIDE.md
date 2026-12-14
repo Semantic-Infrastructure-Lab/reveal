@@ -154,7 +154,7 @@ Nested under `meta.budget`:
 - `reason`: Why truncation occurred (`max_items_exceeded`)
 - `total_available`: Total results available: the same total the `truncated` warning states, including what an adapter's own cap already cut (ast caps at 200, so `--max-items 5` on 247 matches says 247, not 200). `total_available_exact: false` is added when it is a lower bound (git history)
 - `returned`: Number of results returned
-- `next_cursor`: Pagination hint for next request: the `offset=` where the next page starts.
+- `next_cursor`: Pagination hint for next request: the `offset=` where the next page starts (pass the number as `--offset N`).
   It counts from the request's own offset, so a request with `?offset=M` gets
   `offset=M+returned`; add it to the query as it is
 
@@ -314,7 +314,7 @@ reveal ast src --where 'lines>50' --kind function --max-items=20 --fields=name,l
 # Check truncation in response
 if data['meta']['budget']['truncated']:
     next_cursor = data['meta']['budget']['next_cursor']  # e.g. "offset=20"
-    # Make follow-up query with &offset=20 added
+    # Make the follow-up request with --offset 20
 ```
 
 ---

@@ -15,6 +15,7 @@ from reveal.reveal_types import CONTRACT_VERSION
 
 from ..base import ResourceAdapter, register_adapter, register_renderer
 from ..help_data import load_help_data
+from ...utils.filter_values import check_filter_value
 from ...utils.query import (
     parse_query_filters,
     parse_result_control,
@@ -261,6 +262,18 @@ def _validate_request(params: Any) -> None:
         message = conflict(supplied)
         if message:
             raise RequestValidationError(message)
+    _check_where_values(list(_WHERE.read(params)))
+
+
+def _check_where_values(terms: List[str]) -> None:
+    """Every where field but the path is a number: a word compared with one matched no file and
+    answered "Files: 0" (BACK-2943). Read uncoerced, so ``0`` and ``1`` stay numbers."""
+    for term in parse_query_filters('&'.join(terms), coerce_numeric=False) if terms else []:
+        try:
+            check_filter_value(term.field, {'op': term.op, 'value': term.value},
+                               numeric=term.field != 'file', help_topic='metrics')
+        except ValueError as error:
+            raise RequestValidationError(str(error)) from error
 
 
 _SCHEMA_OUTPUT_TYPES = [

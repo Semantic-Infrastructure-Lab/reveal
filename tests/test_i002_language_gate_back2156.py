@@ -68,7 +68,7 @@ def test_a_rust_module_cycle_is_not_an_i002_finding(tmp_path):
     assert found == []
     assert code == 0
     note = [d for d in disclosures if d.startswith('W-CAP-3')]
-    assert len(note) == 1 and 'I002' in note[0] and 'rust' in note[0] and '?circular' in note[0]
+    assert len(note) == 1 and 'I002' in note[0] and 'rust' in note[0] and '--circular' in note[0]
 
 
 def test_the_rust_cycle_is_still_reported_by_imports_circular(tmp_path):

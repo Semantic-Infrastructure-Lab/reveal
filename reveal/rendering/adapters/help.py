@@ -878,6 +878,7 @@ def _render_help_rules(data: Dict[str, Any]) -> None:
         f"Total: {total} rules ({enabled} enabled, {total - enabled} opt-in — "
         f"enable via --select <code>)"
     )
+    print("Rules that check reveal's own source are listed by: reveal help://rules --where internal=true")
     print()
     _render_schema_next(data)
 

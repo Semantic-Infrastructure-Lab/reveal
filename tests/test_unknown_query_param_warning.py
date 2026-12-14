@@ -46,8 +46,8 @@ class TestStatsRepro:
     def test_a_bare_declared_field_is_the_where_filter(self, tmp_path):
         # BACK-2654 rule 8: a declared field written FIELD=VALUE is the where filter (it was warned and ignored).
         (tmp_path / 'a.py').write_text('def f():\n    pass\n')
-        result = _run_reveal_direct(f'stats://{tmp_path}?complexity=true')
-        where = _run_reveal_direct(f'stats://{tmp_path}?where=complexity=true')
+        result = _run_reveal_direct(f'stats://{tmp_path}?complexity=1')
+        where = _run_reveal_direct(f'stats://{tmp_path}?where=complexity=1')
         assert 'Unknown query param' not in result.stderr
         assert result.returncode == where.returncode == 0
         assert 'Statistics' in result.stdout or 'Files' in result.stdout

@@ -63,7 +63,7 @@ _SCHEMA_QUERY_PARAMS = {
     'full': {
         'type': 'flag',
         'description': 'Disable per-message 600-char truncation on /messages?detail=raw, /message --range and /exchanges. Refused on any other answer, plain /messages and /message/<n> included (use --detail full there)',
-        'examples': ['/exchanges --detail full', '/message --range 1-5 --detail full']
+        'examples': ['/exchanges --detail full', '/message --offset 0 --limit 5 --detail full']
     },
     'raw': {
         'type': 'flag',
