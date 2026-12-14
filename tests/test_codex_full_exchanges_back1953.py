@@ -236,7 +236,7 @@ def test_view_selection_refuses_detail(session, view):
     from reveal.errors import RequestValidationError
     with pytest.raises(RequestValidationError, match="control 'detail' is not read by this answer"):
         api.query(session.replace('/exchanges', ''), view=view, detail='full')
-    with pytest.raises(RequestValidationError, match=f"{view}.*exchanges|exchanges.*{view}"):
+    with pytest.raises(RequestValidationError, match=f"view={view} and the resource's view exchanges"):
         api.query(session, view=view, detail='full')
 
 
