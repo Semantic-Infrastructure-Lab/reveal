@@ -87,15 +87,17 @@ for step in plan['steps']:
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding='utf-8')
-    answers.append({view: query(uri) for view, uri in plan['views'].items()})
+    answers.append({view: query(asked) if isinstance(asked, str) else query(*asked[:2], **asked[2])
+                    for view, asked in plan['views'].items()})
 sys.stdout.write(json.dumps(answers, default=str, sort_keys=True))
 '''
 
 
-def run_host(root: Path, views: Dict[str, str], steps: List[List[Tuple[str, Optional[str]]]],
+def run_host(root: Path, views: Dict[str, Any], steps: List[List[Tuple[str, Optional[str]]]],
              cache_dir: Path, *, cache: bool) -> List[Dict[str, Any]]:
     """Run *steps* in ONE process with cwd *root*: apply a step's edits (relative path, new text or
-    None to delete), then answer every view through ``reveal.api.query``. One answer map per step."""
+    None to delete), then answer every view through ``reveal.api.query``. A view is a URI, or ``(noun, target,
+    keywords)``. One answer map per step."""
     plan = root.parent / f'{root.name}-plan.json'
     plan.write_text(json.dumps({'views': views, 'steps': steps}), encoding='utf-8')
     done = subprocess.run([sys.executable, '-c', HOST_DRIVER, str(plan)], cwd=root, capture_output=True,

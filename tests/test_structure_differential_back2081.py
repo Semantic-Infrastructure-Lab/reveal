@@ -38,19 +38,20 @@ VIEWS = {
     'element': (['pkg/a.py', 'run'], False, True),
     'element-json': (['pkg/a.py', 'run', '--format', 'json'], True, False),
     'grep': (['pkg', '--grep', 'return', '--format', 'json'], True, True),
-    'ast': (['ast://.', '--format', 'json'], True, True),
-    'ast-type': (['ast://.?type=function', '--format', 'json'], True, True),
-    'ast-glob': (['ast://.?name=*e*', '--format', 'json'], True, True),
-    'ast-exact': (['ast://.?name=run', '--format', 'json'], True, True),
-    'ast-name-type': (['ast://.?name=*&type=function', '--format', 'json'], True, True),
+    'ast': (['ast', '.', '--format', 'json'], True, True),
+    'ast-type': (['ast', '.', '--kind', 'function', '--format', 'json'], True, True),
+    'ast-glob': (['ast', '.', '--where', 'name=*e*', '--format', 'json'], True, True),
+    'ast-exact': (['ast', '.', '--where', 'name=run', '--format', 'json'], True, True),
+    'ast-name-type': (['ast', '.', '--where', 'name=*', '--kind', 'function', '--format', 'json'], True, True),
 }
 
+# The same ast views through ``reveal.api.query``: (noun, target, keywords).
 HOST_VIEWS = {
-    'ast': 'ast://.',
-    'ast-type': 'ast://.?type=function',
-    'ast-glob': 'ast://.?name=*e*',
-    'ast-exact': 'ast://.?name=run',
-    'ast-name-type': 'ast://.?name=*&type=function',
+    'ast': ('ast', '.', {}),
+    'ast-type': ('ast', '.', {'kind': 'function'}),
+    'ast-glob': ('ast', '.', {'where': 'name=*e*'}),
+    'ast-exact': ('ast', '.', {'where': 'name=run'}),
+    'ast-name-type': ('ast', '.', {'where': 'name=*', 'kind': 'function'}),
 }
 
 FILES = {
