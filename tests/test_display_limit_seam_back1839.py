@@ -1,6 +1,6 @@
 """One display-limit seam for overview, deps, architecture and surface (BACK-1839).
 
-``--top`` / ``?top=`` is validated at one point: the CLI argparse type and the URI
+``--limit`` caps overview and surface; ``--top`` / ``?top=``, its retiring spelling, is validated at one point: the CLI argparse type and the URI
 router both call ``nonnegative_display_limit``, and the URI router keys on the
 renderer's ``ACCEPTS_TOP`` declaration rather than a scheme-name list.
 """
@@ -35,11 +35,11 @@ def tree(tmp_path_factory):
     return root
 
 
-def _bad_value_message(result, value):
+def _bad_value_message(result, value, control='top'):
     assert result.returncode == 2, (result.returncode, result.stdout, result.stderr)
     err = result.stderr
-    assert ('top must be a non-negative integer' in err or
-            'top must be a whole number' in err), err
+    assert (f'{control} must be a non-negative integer' in err or
+            f'{control} must be a whole number' in err), err
     assert f"'{value}'" in err, err
     assert 'invalid literal' not in err
     assert 'nonnegative_display_limit' not in err
@@ -47,18 +47,21 @@ def _bad_value_message(result, value):
     assert 'failed' not in err and 'and 1 more' not in result.stdout
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('value', ['-1', 'abc', '1.5'])
 @pytest.mark.parametrize('command', COMMANDS)
 def test_cli_top_rejects_bad_value_with_one_message(tree, command, value):
     _bad_value_message(_run(command, tree, '--top', value), value)
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('value', ['-1', 'abc', '1.5'])
 @pytest.mark.parametrize('scheme', URI_FORMS)
 def test_uri_top_rejects_bad_value_with_one_message(tree, scheme, value):
     _bad_value_message(_run(f'{scheme}://{tree}?top={value}'), value)
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('scheme', ['deps', 'architecture', 'overview'])
 def test_uri_integral_float_top_is_accepted(tree, scheme):
     result = _run(f'{scheme}://{tree}?top=1.0')
@@ -66,6 +69,7 @@ def test_uri_integral_float_top_is_accepted(tree, scheme):
     assert 'invalid literal' not in result.stderr
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('command', ['deps', 'architecture', 'overview', 'surface'])
 def test_cli_integral_float_top_is_accepted(tree, command):
     result = _run(command, tree, '--top', '2.0')
@@ -73,17 +77,20 @@ def test_cli_integral_float_top_is_accepted(tree, command):
 
 
 # Negative controls: a valid top and a scheme that does not accept top keep working.
+@pytest.mark.until_cut
 @pytest.mark.parametrize('scheme', URI_FORMS)
 def test_valid_top_still_renders(tree, scheme):
     assert _run(f'{scheme}://{tree}?top=3').returncode == 0
     assert _run(scheme, tree, '--top', '3').returncode == 0
 
 
+@pytest.mark.until_cut
 def test_valid_zero_top_still_renders(tree):
     assert _run('deps', tree, '--top', '0').returncode == 0
     assert _run(f'deps://{tree}?top=0').returncode == 0
 
 
+@pytest.mark.until_cut
 def test_scheme_without_top_contract_keeps_ignoring_it(tree):
     # ast:// declares no top: an invalid value is not its to reject.
     assert _run(f'ast://{tree}?top=-1').returncode == 0
@@ -94,3 +101,17 @@ def test_scheme_without_top_contract_keeps_ignoring_it(tree):
     assert stats.returncode == 2 and 'top must be >= 0' in stats.stderr, stats.stderr
     # Surface now declares top; its earlier pilot rejects invalid values too.
     _bad_value_message(_run(f'surface://{tree}?top=-1'), '-1')
+
+
+@pytest.mark.parametrize('value', ['-1', 'abc', '1.5'])
+@pytest.mark.parametrize('command', ['overview', 'surface'])
+def test_cli_limit_rejects_bad_value_with_one_message(tree, command, value):
+    _bad_value_message(_run(command, tree, '--limit', value), value, control='limit')
+
+
+@pytest.mark.parametrize('value', ['2.0', '3', '0'])
+@pytest.mark.parametrize('command', ['overview', 'surface'])
+def test_cli_valid_limit_still_renders(tree, command, value):
+    result = _run(command, tree, '--limit', value)
+    assert result.returncode == 0, result.stderr
+    assert 'invalid literal' not in result.stderr
