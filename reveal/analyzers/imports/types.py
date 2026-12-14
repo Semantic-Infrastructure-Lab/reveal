@@ -6,7 +6,7 @@ Extracted to a separate module to avoid circular imports.
 
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Set, Tuple
 from collections import defaultdict, deque
 
 from .unused import unused_entries
@@ -336,6 +336,22 @@ class ImportGraph:
             view = replace(self, dependencies=dependencies, reverse_deps=reverse_deps)
             views[key] = view
         return view
+
+    def without_targets(self, hidden: Callable[[Path], bool]) -> 'ImportGraph':
+        """This graph without the edges into a file *hidden* accepts, the report view beside ``within_root``:
+        the statements still resolve, and no row or count includes the file (BACK-2704). Not cached: what
+        is hidden belongs to the request, not to the graph."""
+        dependencies: Dict[Path, Set[Path]] = defaultdict(set)
+        reverse_deps: Dict[Path, Set[Path]] = defaultdict(set)
+        dropped = False
+        for from_file, to_files in self.dependencies.items():
+            for to_file in to_files:
+                if hidden(to_file):
+                    dropped = True
+                    continue
+                dependencies[from_file].add(to_file)
+                reverse_deps[to_file].add(from_file)
+        return replace(self, dependencies=dependencies, reverse_deps=reverse_deps) if dropped else self
 
     def outside_root_edges(self, root: Path) -> int:
         """How many edges ``within_root(root)`` leaves out."""

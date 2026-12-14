@@ -1837,8 +1837,8 @@ class ImportsAdapter(ResourceAdapter):
     def _graph(self) -> ImportGraph:
         return self._analysis_view()._graph()
 
-    def _edges(self, default: str) -> ImportGraph:
-        return self._analysis_view()._edges(default)
+    def _edges(self, default: str, keep: Optional[Path] = None) -> ImportGraph:
+        return self._analysis_view()._edges(default, keep)
 
     def outside_root_edge_count(self) -> int:
         return self._analysis_view().outside_root_edge_count()
@@ -2092,7 +2092,7 @@ class ImportsAdapter(ResourceAdapter):
         return None, f'importers={name} matched no file under requested directory ({to_relative_display(self._base_dir(), Path.cwd())}){hint}'
 
     def _format_file_importers(self, target: Path) -> Dict[str, Any]:
-        graph = self._edges(LAZY_INCLUDE)
+        graph = self._edges(LAZY_INCLUDE, keep=target)
         record = self.analysis.resolution
         statements = record.edge_statements if record is not None else {}
         rows = []

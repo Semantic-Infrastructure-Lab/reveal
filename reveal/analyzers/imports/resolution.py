@@ -28,6 +28,7 @@ from ...utils.path_utils import (
     search_parents,
     failure_of,
     to_posix,
+    request_hidden_cause,
 )
 from ...utils.query_control import BudgetAccounting, ScanBudget
 from ...reveal_types import PathFailure
@@ -376,6 +377,7 @@ class ProjectResolver:
             focus_only and focus is not None) else None
         self.result = ProjectResolution()
         self._graph = ImportGraph()
+        self._hidden_cause: Optional[Callable[[Path], Optional[str]]] = None
         self._ruby_inventory_roots_seen: Set[Path] = set()
 
     def prepare(self, files: List[Path], scan_root: Path) -> 'ResolutionInputs':
@@ -413,6 +415,7 @@ class ProjectResolver:
         workers for imports://) through the cascade, and add the Zeitwerk edges."""
         indices = self._build_resolution_indices(files, entries, inputs)
         self._graph = ImportGraph.from_imports(indices.all_imports)
+        self._hidden_cause = request_hidden_cause(scan_root)
         self.result.graph = self._graph
         self._resolve_edges(scan_root, file_index, indices)
         self._build_zeitwerk_edges(files, indices.zeitwerk_index)
@@ -671,14 +674,18 @@ class ProjectResolver:
         only a file at the focus."""
         return self._resolved_at is None or self._resolved_at(file_path)
 
-    def _add_edge(self, stmt: ImportStatement, extractor: Any, file_path: Path, target: Path, via: str) -> None:
+    def _add_edge(self, stmt: ImportStatement, extractor: Any, file_path: Path, target: Path, via: str) -> bool:
         """One edge of ``stmt``, tagged with the cascade stage that found it (``via``) and, when the
         importing language calls it its module layout, marked structural (BACK-2129). The statement
-        records its first in-tree target (BACK-1193: any one proves it intra-project)."""
+        records its first in-tree target (BACK-1193: any one proves it intra-project). A target config
+        ``ignore`` hides is no target: no edge, False (BACK-2704)."""
+        if self._hidden_cause is not None and self._hidden_cause(target) == 'reveal_ignore':
+            return False
         self._graph.add_dependency(file_path, target, stmt.scope, via=via)
         analysis_inputs.mark_structural(self._graph, extractor, file_path, target)
         if stmt.resolved_path is None:
             stmt.resolved_path = target
+        return True
 
     def _resolve_statement_edges(
         self, stmt: ImportStatement, file_path: Path, extractor: Any,
@@ -747,7 +754,8 @@ class ProjectResolver:
         via = VIA_CONSTANT if stmt.through_constant else VIA_DIRECT
         for resolved in targets:
             if resolved and resolved != file_path:
-                self._add_edge(stmt, extractor, file_path, resolved, via)
+                if not self._add_edge(stmt, extractor, file_path, resolved, via):
+                    continue
                 self._graph.resolved_paths[stmt.module_name] = resolved
                 self.result.edge_statements[(file_path, resolved)] = stmt
                 added = True
@@ -765,7 +773,8 @@ class ProjectResolver:
         added = False
         for resolved in extractor.resolve_namespace_targets(stmt, indices.namespace_index):
             if resolved != file_path:
-                self._add_edge(stmt, extractor, file_path, resolved, VIA_NAMESPACE)
+                if not self._add_edge(stmt, extractor, file_path, resolved, VIA_NAMESPACE):
+                    continue
                 self.result.edge_statements[(file_path, resolved)] = stmt
                 added = True
         return added
@@ -810,7 +819,8 @@ class ProjectResolver:
         added = False
         for resolved in self._member_targets(stmt, file_path, extractor, indices):
             if resolved != file_path:
-                self._add_edge(stmt, extractor, file_path, resolved, VIA_MEMBER)
+                if not self._add_edge(stmt, extractor, file_path, resolved, VIA_MEMBER):
+                    continue
                 self.result.edge_statements[(file_path, resolved)] = stmt
                 added = True
         return added
@@ -832,7 +842,8 @@ class ProjectResolver:
         added = False
         for resolved in extractor.resolve_module_targets(stmt, indices.module_index):
             if resolved != file_path:
-                self._add_edge(stmt, extractor, file_path, resolved, VIA_MODULE)
+                if not self._add_edge(stmt, extractor, file_path, resolved, VIA_MODULE):
+                    continue
                 self.result.edge_statements.setdefault((file_path, resolved), stmt)
                 added = True
         return added

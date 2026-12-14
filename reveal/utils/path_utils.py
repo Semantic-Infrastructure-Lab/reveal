@@ -1224,6 +1224,35 @@ def walk_filter(
     return hidden
 
 
+def request_hidden_cause(root: Path) -> Callable[[Path], Optional[str]]:
+    """``'reveal_ignore'`` or ``'exclude'`` when this request hides the file at a path under *root*, else
+    None, as the walk decides it: the file or any directory above it. For a path something found without
+    walking to it (an import resolved on disk, BACK-2704)."""
+    hidden = walk_filter(root, RESOLUTION, respect_gitignore=False)
+    relative_to_root = relative_under(root)
+    seen: Dict[Tuple[Path, bool], Optional[str]] = {}
+
+    def judge(path: Path, is_dir: bool) -> Optional[str]:
+        key = (path, is_dir)
+        if key not in seen:
+            cause = hidden(path, is_dir)
+            seen[key] = cause if cause in ('reveal_ignore', 'exclude') else None
+        return seen[key]
+
+    def cause_of(path: Path) -> Optional[str]:
+        relative = relative_to_root(path)
+        if relative is None:
+            return None
+        parts = Path(relative).parts
+        for depth in range(1, len(parts)):
+            cause = judge(root.joinpath(*parts[:depth]), True)
+            if cause is not None:
+                return cause
+        return judge(path, False)
+
+    return cause_of
+
+
 def tally_files_by_language(files: Iterable[Path]) -> Dict[str, Dict[str, Any]]:
     """Bucket *files* by registry language key, counting only extensions in
     ``get_code_extensions()`` so markdown/JSON/YAML/config never dilute a

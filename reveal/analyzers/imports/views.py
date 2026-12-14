@@ -2,13 +2,14 @@
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import resolution, service
 from .base import extension_detects_unused, get_extractor
 from .types import ImportAnalysis, ImportGraph, LAZY_INCLUDE, LAZY_EXCLUDE
 from ...conventions import conventions_for_path, same_package_families
-from ...utils.path_utils import TestLayout, to_posix, to_relative_display
+from ...utils.exclusions import active_exclusions
+from ...utils.path_utils import TestLayout, request_hidden_cause, to_posix, to_relative_display
 
 _AUTOLOAD_REGIMES: Tuple[Tuple[str, str, str], ...] = (
     # (manifest filename, content substring to require (empty = presence-only), framework label)
@@ -200,15 +201,25 @@ class ImportView:
             raise ValueError('Import analysis requires a built graph before presentation')
         return self.analysis.graph
 
-    def _edges(self, default: str) -> ImportGraph:
+    def _edges(self, default: str, keep: Optional[Path] = None) -> ImportGraph:
         """The graph view an edge-derived answer counts: &lazy, else the view's default, then
         &scan-root containment (BACK-2251: an edge to a file outside the scan root is not counted), then
-        &tests=exclude (importers under a test path dropped, ``path_utils.is_test_path``)."""
+        &tests=exclude (importers under a test path dropped, ``path_utils.is_test_path``), then ``--exclude``:
+        an excluded file is listed nowhere (BACK-2704), except *keep*, the file the request names."""
         view = self._graph().edge_view(self._lazy_mode(default)[0])
         if self.scan is not None:
             view = view.within_root(self.scan.root)
+        excluded = self._excluded()
+        view = view.without_targets(lambda target: target != keep and excluded(target))
         assert self.test_layout is not None
         return view.without_test_importers(self.test_layout) if self._tests_excluded() else view
+
+    def _excluded(self) -> Callable[[Path], bool]:
+        """Whether ``--exclude`` hides a file from the report (BACK-2704)."""
+        if self.scan is None or not active_exclusions()[1]:
+            return lambda _path: False
+        cause = request_hidden_cause(self.scan.root)
+        return lambda path: cause(path) == 'exclude'
 
     def outside_root_edge_count(self) -> int:
         """The edges the answer left out because their target is outside the scan root (BACK-2251)."""
@@ -291,9 +302,10 @@ class ImportView:
     def _row_files(self, graph: ImportGraph) -> set:
         """The files an answer has rows for: every scanned file and every edge target (which may
         live outside the parse corpus), whichever view, so a row never vanishes with &lazy or
-        &tests; under scope=root only those under the requested path."""
+        &tests; under scope=root only those under the requested path. Never an excluded file (BACK-2704)."""
         files = self.analysis.scanned_files | set(graph.files.keys()) | set(self._graph().reverse_deps.keys())
-        return {f for f in files if self._in_scope(f)}
+        excluded = self._excluded()
+        return {f for f in files if self._in_scope(f) and not excluded(f)}
 
     def _cycle_groups(self, graph: ImportGraph) -> List[List[Path]]:
         """Cycle groups of ``graph`` that hold a row of this answer (all of each group is shown)."""
