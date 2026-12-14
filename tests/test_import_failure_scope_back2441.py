@@ -28,8 +28,8 @@ def _write(root, name, text):
     return path
 
 
-def _query(path, query='unused'):
-    response = _run_reveal_direct(f'imports://{path}?{query}', '--format', 'json')
+def _query(path, view='unused'):
+    response = _run_reveal_direct('imports', str(path), *([f'--{view}'] if view else []), '--format', 'json')
     return response.returncode, json.loads(response.stdout)
 
 

@@ -27,6 +27,7 @@ def _json(*args):
     return json.loads(_text(*args, '--format', 'json'))
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('flag, topic', [
     (['--explain', 'B001'], 'help://rules/B001'),
     (['--explain', 'C901'], 'help://rules/C901'),
@@ -54,6 +55,7 @@ def test_the_profiles_topic_carries_the_profiles_as_data():
     assert answer['profiles'] == list_profiles()
 
 
+@pytest.mark.until_cut
 def test_the_capabilities_topic_answers_both_inspection_flags():
     topic = f'help://capabilities/{_SOURCE}'
     flag = json.loads(_text(_SOURCE, '--capabilities'))

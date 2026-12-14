@@ -1,9 +1,8 @@
-"""``imports://<dir>?importers&format=dot``: the Graphviz module view (BACK-2194).
+"""``imports <dir> --importers --format dot``: the Graphviz module view (BACK-2194).
 
 ``calls ?modules &format=dot`` is the spelling this replaces at the BACK-1054 cut, so the view
-must draw the same edges the old one did: one ``importer -> module`` edge per importer ``?importers``
-lists, paths relative to the requested directory. Like ``calls://``, ``dot`` has no ``--format``
-spelling: it is a URI parameter, and the warnings go to stderr so stdout stays valid Graphviz.
+must draw the same edges the old one did: one ``importer -> module`` edge per importer ``--importers``
+lists, paths relative to the requested directory. The warnings go to stderr so stdout stays valid Graphviz.
 """
 import re
 from pathlib import Path
@@ -39,8 +38,12 @@ def _edges(stdout: str) -> set:
     return set(EDGE.findall(stdout))
 
 
+def _dot(root, *view):
+    return _run_reveal_direct('imports', str(root), *(view or ('--importers', '--scope', 'path')), '--format', 'dot')
+
+
 def test_dot_draws_one_edge_per_importer(pkg):
-    result = _run_reveal_direct(f'imports://{pkg}?importers&scope=path&format=dot')
+    result = _dot(pkg)
     assert result.returncode == 0, result.stderr
     assert result.stdout.startswith('digraph modules {')
     assert result.stdout.rstrip().endswith('}')
@@ -48,6 +51,7 @@ def test_dot_draws_one_edge_per_importer(pkg):
     assert _edges(result.stdout) == {('a.py', 'b.py'), ('a.py', 'c.py'), ('b.py', 'c.py'), ('sub/d.py', 'b.py')}
 
 
+@pytest.mark.until_cut
 def test_dot_edges_equal_the_calls_modules_dot_they_replace(pkg):
     old = _run_reveal_direct(f'calls://{pkg}?modules&format=dot')
     new = _run_reveal_direct(f'imports://{pkg}?importers&scope=path&format=dot')
@@ -58,7 +62,7 @@ def test_dot_edges_equal_the_calls_modules_dot_they_replace(pkg):
 
 def test_dot_escapes_a_quote_in_a_name(tmp_path):
     root = _write(tmp_path / 'q', {'a.py': 'import b\n', 'b.py': 'X = 1\n'})
-    adapter_out = _run_reveal_direct(f'imports://{root}?importers&scope=path&format=dot')
+    adapter_out = _dot(root)
     assert '"a.py" -> "b.py";' in adapter_out.stdout
     from reveal.adapters.imports import ImportsRenderer
     import io
@@ -76,7 +80,7 @@ def test_dot_keeps_warnings_off_stdout(tmp_path):
         'src/b.js': 'export const b = 1;\n',
         'src/bad.js': "import { a } from './a';\nfunction broken( {\n  return a;\n",
     })
-    result = _run_reveal_direct(f'imports://{root}/src?importers&scope=path&format=dot')
+    result = _dot(f'{root}/src')
     assert result.returncode == 3, result.stderr  # D6: a file parsed with errors
     assert result.stdout.startswith('digraph modules {')
     assert all(line.startswith(('digraph', '  ', '}')) for line in result.stdout.splitlines())
@@ -93,12 +97,19 @@ def test_dot_prints_meta_warnings_on_stderr(capsys):
 
 def test_dot_on_another_view_is_refused(pkg):
     # format is read by the directory ?importers answer only (BACK-2656; it was a no-op note, exit 0).
-    result = _run_reveal_direct(f'imports://{pkg}?circular&format=dot')
+    result = _dot(pkg, '--circular')
     assert result.returncode == 2
     assert 'digraph' not in result.stdout
     assert "control 'format' is not read by this answer (circular_dependencies" in result.stderr
 
 
+def test_unknown_format_flag_value_is_a_usage_error(pkg):
+    result = _run_reveal_direct('imports', str(pkg), '--importers', '--format', 'svg')
+    assert result.returncode == 2
+    assert "invalid choice: 'svg'" in result.stdout + result.stderr
+
+
+@pytest.mark.until_cut
 def test_unknown_format_value_is_a_usage_error(pkg):
     result = _run_reveal_direct(f'imports://{pkg}?importers&format=svg')
     assert result.returncode == 2

@@ -30,12 +30,12 @@ def _run(*argv):
 
 
 @pytest.mark.parametrize('argv', [
-    ('imports://pkg?scope=path&root=.',),
-    ('imports://pkg?importers&scope=path&root=.',),
+    pytest.param(('imports://pkg?scope=path&root=.',), marks=pytest.mark.until_cut),
+    pytest.param(('imports://pkg?importers&scope=path&root=.',), marks=pytest.mark.until_cut),
     ('imports', 'pkg', '--scope', 'path', '--root', '.'),
     ('imports', 'pkg', '--importers', '--scope', 'path', '--root', '.'),
-    ('imports://pkg?scope=path', '--root', '.'),
-    ('imports://pkg?root=.', '--scope', 'path'),
+    pytest.param(('imports://pkg?scope=path', '--root', '.'), marks=pytest.mark.until_cut),
+    pytest.param(('imports://pkg?root=.', '--scope', 'path'), marks=pytest.mark.until_cut),
 ])
 def test_root_with_scope_path_is_an_invalid_request_naming_both(proj, argv):
     run, doc = _run(*argv)
@@ -44,22 +44,28 @@ def test_root_with_scope_path_is_an_invalid_request_naming_both(proj, argv):
     assert 'is ignored under scope=path' not in run.stdout + run.stderr
 
 
-def test_the_api_refuses_the_same_request_on_both_forms(proj):
+def test_the_api_refuses_the_same_request(proj):
+    from reveal import api
+    with pytest.raises(RequestValidationError, match=CONFLICT):
+        api.query('imports', 'pkg', scope='path', root='.')
+
+
+@pytest.mark.until_cut
+def test_the_api_refuses_the_same_request_on_the_uri_forms(proj):
     from reveal import api
     with pytest.raises(RequestValidationError, match=CONFLICT):
         api.query('imports://pkg?scope=path&root=.')
     with pytest.raises(RequestValidationError, match=CONFLICT):
         api.query('imports://pkg?scope=path', root='.')
-    with pytest.raises(RequestValidationError, match=CONFLICT):
-        api.query('imports', 'pkg', scope='path', root='.')
 
 
 @pytest.mark.parametrize('argv', [
-    ('imports://pkg?root=.',),                      # scope=root is the default
-    ('imports://pkg?scope=root&root=.',),
-    ('imports://pkg?scope=path',),                  # scope=path alone
-    ('imports', 'pkg', '--scope', 'path'),
-    ('imports', 'pkg', '--root', '.'),
+    pytest.param(('imports://pkg?root=.',), marks=pytest.mark.until_cut),
+    pytest.param(('imports://pkg?scope=root&root=.',), marks=pytest.mark.until_cut),
+    pytest.param(('imports://pkg?scope=path',), marks=pytest.mark.until_cut),
+    ('imports', 'pkg', '--scope', 'path'),          # scope=path alone
+    ('imports', 'pkg', '--root', '.'),              # scope=root is the default
+    ('imports', 'pkg', '--scope', 'root', '--root', '.'),
 ])
 def test_root_under_scope_root_and_scope_path_alone_answer(proj, argv):
     run, doc = _run(*argv)
