@@ -7,13 +7,16 @@ from conftest import _run_reveal_in
 from codex_session_fixture import DOC_SESSION_ID
 from test_codex_declared_api_back2618 import codex
 
-VIEWS = ['', '/messages', '/tools', '/errors', '/shell', '/workflow', '/timeline',
-         '/digest', '/exchanges', '?last', '?tokens', '/message/0']
+# (path suffix, flags)
+VIEWS = [('', []), ('/messages', []), ('/tools', []), ('/errors', []), ('/shell', []), ('/workflow', []),
+         ('/timeline', []), ('/digest', []), ('/exchanges', []), ('', ['--view', 'last']),
+         ('', ['--view', 'tokens']), ('/message/0', [])]
 
 
-@pytest.mark.parametrize('suffix', VIEWS)
+@pytest.mark.parametrize('suffix,flags', VIEWS,
+                         ids=[suffix or ''.join(flags[1:]) or 'overview' for suffix, flags in VIEWS])
 @pytest.mark.parametrize('state', ['healthy', 'empty', 'partial', 'failed'])
-def test_transcript_views_share_source_outcome_policy(codex, suffix, state):
+def test_transcript_views_share_source_outcome_policy(codex, suffix, flags, state):
     path = next((codex / 'sessions').rglob('*.jsonl'))
     if state == 'empty':
         path.write_text('\n', encoding='utf-8')
@@ -21,7 +24,7 @@ def test_transcript_views_share_source_outcome_policy(codex, suffix, state):
         path.write_bytes(path.read_bytes() + b'{broken\n')
     elif state == 'failed':
         path.write_text('{broken\n', encoding='utf-8')
-    result = _run_reveal_in(codex.parent, 'codex://' + DOC_SESSION_ID + suffix, '--format', 'json')
+    result = _run_reveal_in(codex.parent, 'codex://' + DOC_SESSION_ID + suffix, *flags, '--format', 'json')
     expected = 3 if state in ('partial', 'failed') else (2 if state == 'empty' and suffix == '/message/0' else 0)
     assert result.returncode == expected, result.stderr
     answer = json.loads(result.stdout)
@@ -102,7 +105,7 @@ def test_token_grand_total_cannot_change_in_presentation(codex, monkeypatch):
         result['grand_total'] = 0
         return result
     monkeypatch.setattr(CodexAdapter, 'post_process', corrupt)
-    result = _run_reveal_in(codex.parent, 'codex://' + DOC_SESSION_ID + '?tokens', '--format', 'json')
+    result = _run_reveal_in(codex.parent, 'codex://' + DOC_SESSION_ID, '--view', 'tokens', '--format', 'json')
     assert result.returncode == 3
 
 
@@ -116,15 +119,15 @@ def test_sdk_partial_failed_and_repaired_transcripts_keep_source_policy(codex, m
     monkeypatch.setenv('REVEAL_CODEX_HOME', str(codex))
     monkeypatch.setenv('REVEAL_CODEX_DB', str(codex / 'state_5.sqlite'))
     async def scenario(session):
-        request = {'uri': 'codex://' + DOC_SESSION_ID + '/messages', 'provenance': True}
-        partial = await session.call_tool('reveal_query', request)
+        request = {'args': ['codex://' + DOC_SESSION_ID + '/messages', '--format', 'json', '--provenance']}
+        partial = await session.call_tool('reveal_run', request)
         assert not partial.is_error, _text(partial)
         answer = json.loads(_text(partial))
         assert answer['messages'] and answer['meta']['rollout_analysis']['failed_records'] == 1
         path.write_bytes(b'{broken\n')
-        assert (await session.call_tool('reveal_query', request)).is_error
+        assert (await session.call_tool('reveal_run', request)).is_error
         path.write_bytes(original)
-        healthy = await session.call_tool('reveal_query', request)
+        healthy = await session.call_tool('reveal_run', request)
         assert not healthy.is_error, _text(healthy)
         assert json.loads(_text(healthy))['meta']['rollout_analysis']['failed_records'] == 0
     _run(codex.parent, scenario)
