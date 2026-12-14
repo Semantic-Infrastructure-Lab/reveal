@@ -84,6 +84,18 @@ This validates:
 
 Fix any errors before proceeding.
 
+Replay what the previous release taught (Linux; about 15 minutes):
+
+```bash
+python scripts/release_replay.py v<previous> HEAD --out ~/.cache/reveal-replay/<previous>-head
+```
+
+It runs every `reveal ...` line of the previous tag's shipped docs and help on that tag and on HEAD, in the
+tag's own doc fixture, and exits 1 when a command that worked on the tag now fails, changes its 0/1 exit or
+prints nothing (2 when its built-in control does not register). Every such row is a regression or an intended
+change the CHANGELOG's Behavior changes section must name; read the `lost` output of the remaining rows the
+same way (BACK-2856).
+
 `./scripts/pre-release-check.sh` runs the full gate set (its last step, CI parity, runs
 `scripts/ci-local.sh --matrix`: a CI-equivalent venv per Python 3.11/3.12/3.14, the 3.12 @ language-pack 1.8.1 floor, plus the CI-only
 steps -- see CONTRIBUTING.md "Testing". It skips that run when a GitHub Tests run is already
