@@ -69,8 +69,8 @@ def family_lookups(monkeypatch):
     return seen
 
 
-def query(root, suffix):
-    return api.query(f'calls://{root.as_posix()}?{suffix}')
+def query(root, callees, **controls):
+    return api.query('calls', root.as_posix(), callees=callees, **controls)
 
 
 def dump(result):
@@ -83,7 +83,7 @@ def test_family_lookups_do_not_scale_with_calls_times_candidates(tmp_path, famil
     at most one lookup per file, whatever the number of call sites or candidates."""
     root = make_tree(tmp_path / 'fan')
     files = FILES + 2
-    answer = query(root, 'callees=run&depth=3')
+    answer = query(root, 'run', depth=3)
     assert answer['total_edges'] >= 20, 'the tree must make many call sites'
     assert len(family_lookups) <= 2 * files, len(family_lookups)
 
@@ -92,9 +92,9 @@ def test_a_repeated_query_asks_for_families_of_callers_only(tmp_path, family_loo
     """The second query reads the stored source: candidate families are already on it. Old code
     paid the whole call-sites x candidates cost again on every repeat."""
     root = make_tree(tmp_path / 'again')
-    query(root, 'callees=run&depth=3')
+    query(root, 'run', depth=3)
     family_lookups.clear()
-    query(root, 'callees=run&depth=3')
+    query(root, 'run', depth=3)
     assert len(family_lookups) <= FILES + 2, len(family_lookups)
 
 
@@ -102,8 +102,8 @@ def test_family_filter_still_drops_other_languages(tmp_path, family_lookups):
     """Negative control: counting must not have removed the filter. run() in mod0.py reaches
     helper in a python file, never other.js's helper, and a JS caller never reaches python."""
     root = make_tree(tmp_path / 'filter')
-    walked = query(root, 'callees=run&depth=2')
-    entry = query(root, 'callees=entry&depth=2')['levels'][0]['callees']
+    walked = query(root, 'run', depth=2)
+    entry = query(root, 'entry', depth=2)['levels'][0]['callees']
     assert [len(e['candidates']) for e in entry] == [FILES], 'app.py has no run(): python files only, never other.js'
     edges = [e for level in walked['levels'] for e in level['callees']]
     py_edges = [e for e in edges if e['caller_file'].endswith('.py') and e['callee'] == 'leaf'
@@ -126,13 +126,13 @@ def test_answers_equal_the_cache_off_answer(tmp_path, monkeypatch):
     """Positive control for any change to what the stored source carries: cache-off (no host
     request, so always collected), cold and warm answers are byte-equal, for every query shape."""
     root = make_tree(tmp_path / 'eq')
-    shapes = ('callees=run', 'callees=run&depth=2', 'callees=run&depth=3&detail', 'callees=leaf&depth=2',
-              'callees=run&builtins=true&depth=2')
+    shapes = (('run', {}), ('run', {'depth': 2}), ('run', {'depth': 3, 'detail': 'full'}), ('leaf', {'depth': 2}),
+              ('run', {'builtins': True, 'depth': 2}))
     with monkeypatch.context() as patch:
         patch.setattr(index, 'in_host_request', lambda: False)
-        off = [dump(query(root, shape)) for shape in shapes]
-    cold = [dump(query(root, shape)) for shape in shapes]
-    warm = [dump(query(root, shape)) for shape in shapes]
+        off = [dump(query(root, name, **controls)) for name, controls in shapes]
+    cold = [dump(query(root, name, **controls)) for name, controls in shapes]
+    warm = [dump(query(root, name, **controls)) for name, controls in shapes]
     assert cold == off and warm == off
 
 
@@ -140,18 +140,18 @@ def test_edit_and_new_file_of_another_family_match_the_cache_off_answer(tmp_path
     """The family travels with the stored source, so it must follow the tree stamp: an in-place
     edit and a new file of a third language (rust, same names) are seen, equal to cache-off."""
     root = make_tree(tmp_path / 'edit')
-    shapes = ('callees=run&depth=3', 'callees=helper&depth=2&detail')
+    shapes = (('run', {'depth': 3}), ('helper', {'depth': 2, 'detail': 'full'}))
 
     def off():
         with monkeypatch.context() as patch:
             patch.setattr(index, 'in_host_request', lambda: False)
-            return [dump(query(root, shape)) for shape in shapes]
+            return [dump(query(root, name, **controls)) for name, controls in shapes]
 
-    first = [dump(query(root, shape)) for shape in shapes]
+    first = [dump(query(root, name, **controls)) for name, controls in shapes]
     assert first == off()
     with open(root / 'mod0.py', 'a', encoding='utf-8') as handle:
         handle.write('\ndef extra():\n    run()\n    leaf()\n')
     write(root / 'deep' / 'lib.rs', 'fn run() { helper(); }\nfn helper() { leaf(); }\nfn leaf() {}\n')
-    after = [dump(query(root, shape)) for shape in shapes]
+    after = [dump(query(root, name, **controls)) for name, controls in shapes]
     assert after == off() and after != first
     assert 'lib.rs' in after[0]

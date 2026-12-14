@@ -85,16 +85,16 @@ def pkg(tmp_path):
 
 @pytest.mark.parametrize('scheme,field', [('ast', 'results'), ('metrics', 'files')])
 def test_limit_then_max_items_on_the_cli(pkg, scheme, field):
-    result = _run_reveal_direct(f'{scheme}://{pkg.as_posix()}?limit=4', '--max-items', '1', '--format', 'json')
+    result = _run_reveal_direct(scheme, pkg.as_posix(), '--limit', '4', '--max-items', '1', '--format', 'json')
     assert result.returncode == 0, result.stderr[-500:]
     (entry,) = [w for w in truncations_of(json.loads(result.stdout)) if w['field'] == field]
     assert entry['shown'] == 1 and entry['cause'] == 'max_items' and entry['causes'] == ['max_items', 'limit']
-    text = _run_reveal_direct(f'{scheme}://{pkg.as_posix()}?limit=4', '--max-items', '1')
+    text = _run_reveal_direct(scheme, pkg.as_posix(), '--limit', '4', '--max-items', '1')
     assert f'raise --max-items; {LIMIT_HINT}' in text.stdout + text.stderr
 
 
 def test_max_items_alone_has_no_causes_key(pkg):
     """Control: one cut, one cause, as before."""
-    result = _run_reveal_direct(f'ast://{pkg.as_posix()}', '--max-items', '1', '--format', 'json')
+    result = _run_reveal_direct('ast', pkg.as_posix(), '--max-items', '1', '--format', 'json')
     (entry,) = truncations_of(json.loads(result.stdout))
     assert entry['cause'] == 'max_items' and 'causes' not in entry

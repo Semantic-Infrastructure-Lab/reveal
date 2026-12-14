@@ -41,24 +41,26 @@ def _batch(*lines, argv=()):
     return code, json.loads(out.getvalue())['results']
 
 
-def _direct(uri, *argv):
-    return _run_reveal_direct(uri, '--format', 'json', *argv).returncode
+def _direct(*request):
+    return _run_reveal_direct(*request, '--format', 'json').returncode
 
 
 # (URI, the exit its direct request has): legacy failed answers exit 1 alone, not the batch's old 2.
-LEGACY_FAILED = [
-    ('stats://proj/nosuch', 1),
-    ('nginx://nosuch.example', 1),
-]
-
-
-@pytest.mark.parametrize('uri,code', LEGACY_FAILED, ids=['stats', 'nginx'])
-def test_a_legacy_failed_entry_exits_as_its_uri_form(uri, code):
+def _assert_legacy_failed_entry_exits_as_its_uri_form(uri, code):
     assert _direct(uri) == code
     batch_code, (entry,) = _batch(uri)
     assert entry['status'] == 'error', entry
     assert entry.get('exit_code') == code, entry
     assert batch_code == code
+
+
+def test_a_legacy_failed_entry_exits_as_its_uri_form():
+    _assert_legacy_failed_entry_exits_as_its_uri_form('nginx://nosuch.example', 1)
+
+
+@pytest.mark.until_cut
+def test_a_retired_stats_failed_entry_exits_as_its_uri_form():
+    _assert_legacy_failed_entry_exits_as_its_uri_form('stats://proj/nosuch', 1)
 
 
 def test_a_reveal_section_entry_exits_as_its_uri_form():
@@ -78,18 +80,18 @@ def test_a_usage_error_entry_keeps_2():
 
 
 def test_the_batch_exits_with_the_highest_entry_exit():
-    batch_code, entries = _batch('stats://proj/nosuch', f'env://{_VAR}')
+    batch_code, entries = _batch('nginx://nosuch.example', f'env://{_VAR}')
     assert [e.get('exit_code') for e in entries] == [1, 0], entries
     assert batch_code == 1
-    batch_code, entries = _batch('stats://proj/nosuch', 'nope://x', f'env://{_VAR}')
+    batch_code, entries = _batch('nginx://nosuch.example', 'nope://x', f'env://{_VAR}')
     assert [e.get('exit_code') for e in entries] == [1, 2, 0], entries
     assert batch_code == 2
 
 
 def test_a_successful_legacy_entry_exits_0():
     """Negative control: a legacy answer that succeeds exits 0 in both forms and the batch passes."""
-    assert _direct('stats://proj') == 0
-    batch_code, (entry,) = _batch('stats://proj')
+    assert _direct('reveal://') == 0
+    batch_code, (entry,) = _batch('reveal://')
     assert entry['status'] == 'success' and entry.get('exit_code') == 0, entry
     assert batch_code == 0
 
@@ -116,8 +118,8 @@ def test_a_legacy_check_entry_exits_with_its_verdict(result, code):
 
 def test_a_declared_entry_keeps_its_execution_exit():
     """Negative control: declared entries already carried the direct exit (BACK-2325)."""
-    assert _direct('ast://proj/nosuch') == 2
-    batch_code, (entry,) = _batch('ast://proj/nosuch')
+    assert _direct('git://proj/nosuch') == 2
+    batch_code, (entry,) = _batch('git://proj/nosuch')
     assert entry.get('exit_code') == 2 and batch_code == 2, entry
 
 

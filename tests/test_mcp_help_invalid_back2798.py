@@ -33,16 +33,24 @@ def _cli_message(uri):
     return json.loads(run.stdout)['message']
 
 
-@pytest.mark.parametrize('uri', PAGES)
-@pytest.mark.parametrize('tool', ['reveal_run', 'reveal_query'])
-def test_a_page_that_names_nothing_is_a_tool_error_with_the_clis_sentence(uri, tool):
+def _assert_tool_error_with_the_clis_sentence(uri, tool, arguments):
     message = _cli_message(uri)
-    arguments = {'args': [uri]} if tool == 'reveal_run' else {'uri': uri}
     with pytest.raises(ToolError) as raised:
         _registered(tool)(**arguments)
     text = str(raised.value)
     assert 'Internal error' not in text
     assert message in text
+
+
+@pytest.mark.parametrize('uri', PAGES)
+def test_a_page_that_names_nothing_is_a_tool_error_with_the_clis_sentence(uri):
+    _assert_tool_error_with_the_clis_sentence(uri, 'reveal_run', {'args': [uri]})
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('uri', PAGES)
+def test_the_replaced_query_tool_says_the_same_sentence(uri):
+    _assert_tool_error_with_the_clis_sentence(uri, 'reveal_query', {'uri': uri})
 
 
 def test_a_page_that_exists_answers():

@@ -23,9 +23,7 @@ def bad(tmp_path, monkeypatch):
     return tmp_path
 
 
-@pytest.mark.parametrize('call', [lambda: api.query('ast://bad.xml'), lambda: api.query('ast', 'bad.xml')],
-                         ids=['uri', 'noun'])
-def test_a_failed_analysis_raises_and_prints_nothing(bad, capfd, call):
+def _assert_raises_and_prints_nothing(capfd, call):
     with pytest.raises(AnalysisFailedError) as caught:
         call()
     assert 'bad.xml' in str(caught.value)
@@ -33,8 +31,24 @@ def test_a_failed_analysis_raises_and_prints_nothing(bad, capfd, call):
     assert (out, err) == ('', '')
 
 
-@pytest.mark.parametrize('call', [lambda: api.query('ast://proj'), lambda: api.query('ast', 'proj')],
-                         ids=['uri', 'noun'])
-def test_a_clean_answer_prints_nothing(bad, capfd, call):
+def _assert_clean_and_prints_nothing(capfd, call):
     assert call()['type'] == 'ast_query'
     assert capfd.readouterr() == ('', '')
+
+
+def test_a_failed_analysis_raises_and_prints_nothing(bad, capfd):
+    _assert_raises_and_prints_nothing(capfd, lambda: api.query('ast', 'bad.xml'))
+
+
+@pytest.mark.until_cut
+def test_a_failed_uri_analysis_raises_and_prints_nothing(bad, capfd):
+    _assert_raises_and_prints_nothing(capfd, lambda: api.query('ast://bad.xml'))
+
+
+def test_a_clean_answer_prints_nothing(bad, capfd):
+    _assert_clean_and_prints_nothing(capfd, lambda: api.query('ast', 'proj'))
+
+
+@pytest.mark.until_cut
+def test_a_clean_uri_answer_prints_nothing(bad, capfd):
+    _assert_clean_and_prints_nothing(capfd, lambda: api.query('ast://proj'))

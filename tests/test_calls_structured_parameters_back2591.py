@@ -29,7 +29,7 @@ def test_native_names_survive_structure_and_calls_detail(tmp_path, extension):
     functions = structure.get('functions', [])
     sink = next(f for f in functions if f['name'].split('.')[-1] == 'sink')
     assert sink['parameters'] == expected
-    answer = query(f'calls://{tmp_path.as_posix()}?callees=sink&detail')
+    answer = query('calls', tmp_path.as_posix(), callees='sink', detail='full')
     assert answer['definitions'][0]['params'] == expected
 
 
@@ -63,7 +63,7 @@ def test_unqualified_legacy_structure_declines_instead_of_guessing():
 ])
 def test_receiver_variadic_and_pattern_names(tmp_path, extension, source, expected):
     (tmp_path / ('app.' + extension)).write_text(source, encoding='utf-8')
-    answer = query(f'calls://{tmp_path.as_posix()}?callees=sink&detail')
+    answer = query('calls', tmp_path.as_posix(), callees='sink', detail='full')
     assert answer['definitions'][0]['params'] == expected
 
 
@@ -71,7 +71,7 @@ def test_unqualified_language_and_binding_shape_are_explicitly_unavailable(tmp_p
     from reveal.core.parameters import parameter_names
     assert parameter_names(None, 'unknown', lambda n: '') is None
     (tmp_path / 'app.kt').write_text('fun sink(a: String) = a\n', encoding='utf-8')
-    answer = query(f'calls://{tmp_path.as_posix()}?callees=sink&detail')
+    answer = query('calls', tmp_path.as_posix(), callees='sink', detail='full')
     assert answer['definitions'][0]['params'] is None
     from reveal.adapters.calls.renderer import render_calls_structure
     render_calls_structure(answer, 'text')

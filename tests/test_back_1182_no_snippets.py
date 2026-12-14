@@ -76,7 +76,7 @@ class TestSingleFileNoSnippets:
 
     def test_text_no_snippets_hides_snippet(self, tmp_path):
         f = _write_py(tmp_path, "bad.py", _B006_CODE)
-        result = _run_reveal_direct("check", str(f), "--no-snippets")
+        result = _run_reveal_direct("check", str(f), "--snippets", "off")
         assert "📝" not in result.stdout
         assert "B006" in result.stdout
 
@@ -87,7 +87,7 @@ class TestSingleFileNoSnippets:
 
     def test_json_no_snippets_omits_context_key(self, tmp_path):
         f = _write_py(tmp_path, "bad.py", _B006_CODE)
-        result = _run_reveal_direct("check", str(f), "--format", "json", "--no-snippets")
+        result = _run_reveal_direct("check", str(f), "--format", "json", "--snippets", "off")
         assert '"context"' not in result.stdout
         assert '"B006"' in result.stdout
 
@@ -95,13 +95,13 @@ class TestSingleFileNoSnippets:
 class TestDirectoryNoSnippets:
     def test_text_no_snippets_hides_snippet(self, tmp_path):
         _write_py(tmp_path, "bad.py", _B006_CODE)
-        result = _run_reveal_direct("check", str(tmp_path), "--no-snippets")
+        result = _run_reveal_direct("check", str(tmp_path), "--snippets", "off")
         assert "📝" not in result.stdout
         assert "B006" in result.stdout
 
     def test_json_no_snippets_omits_context_key(self, tmp_path):
         _write_py(tmp_path, "bad.py", _B006_CODE)
-        result = _run_reveal_direct("check", str(tmp_path), "--format", "json", "--no-snippets")
+        result = _run_reveal_direct("check", str(tmp_path), "--format", "json", "--snippets", "off")
         assert '"context"' not in result.stdout
         assert '"B006"' in result.stdout
 

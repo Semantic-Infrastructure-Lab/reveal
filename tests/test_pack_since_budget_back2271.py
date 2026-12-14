@@ -58,7 +58,7 @@ def _over_budget(meta):
 
 
 def test_json_names_the_changed_file_that_did_not_fit(repo):
-    result = run('pack', str(repo / 'src'), '--since', 'HEAD~1', '--budget', '2000', '--format', 'json')
+    result = run('pack', str(repo / 'src'), '--against', 'HEAD~1', '--budget', '2000', '--format', 'json')
     assert result.returncode == 0, result.stderr
     data = json.loads(result.stdout)
     assert [f['relative'] for f in data['files'] if f['changed']] == ['small.py']
@@ -68,20 +68,20 @@ def test_json_names_the_changed_file_that_did_not_fit(repo):
 
 
 def test_text_names_the_changed_file_that_did_not_fit(repo):
-    result = run('pack', str(repo / 'src'), '--since', 'HEAD~1', '--budget', '2000')
+    result = run('pack', str(repo / 'src'), '--against', 'HEAD~1', '--budget', '2000')
     assert result.returncode == 0, result.stderr
     assert 'big.py' in result.stdout + result.stderr
     assert result.stdout.count('did not fit the budget') == 1
 
 
 def test_changed_count_is_scoped_to_path(repo):
-    data = pack.PackAdapter(str(repo / 'src'), 'budget=2000&since=HEAD~1').get_structure()
+    data = pack.PackAdapter(str(repo / 'src'), 'budget=2000&against=HEAD~1').get_structure()
     assert data['meta']['changed_files_count'] == 2   # small.py, big.py; not README.md, tests/
 
 
 def test_single_file_path_counts_only_itself(repo):
-    changed = pack.PackAdapter(str(repo / 'src' / 'small.py'), 'budget=8000&since=HEAD~1').get_structure()
-    stable = pack.PackAdapter(str(repo / 'src' / 'stable.py'), 'budget=8000&since=HEAD~1').get_structure()
+    changed = pack.PackAdapter(str(repo / 'src' / 'small.py'), 'budget=8000&against=HEAD~1').get_structure()
+    stable = pack.PackAdapter(str(repo / 'src' / 'stable.py'), 'budget=8000&against=HEAD~1').get_structure()
     assert changed['meta']['changed_files_count'] == 1
     assert stable['meta']['changed_files_count'] == 0
 
@@ -96,13 +96,13 @@ def test_mcp_pack_text_carries_the_warning(repo):
 # Controls: nothing changes when every changed file fits, or with no --since.
 
 def test_control_every_changed_file_fits(repo):
-    data = pack.PackAdapter(str(repo / 'src'), 'budget=100000&since=HEAD~1').get_structure()
+    data = pack.PackAdapter(str(repo / 'src'), 'budget=100000&against=HEAD~1').get_structure()
     assert sorted(f['relative'] for f in data['files'] if f['changed']) == ['big.py', 'small.py']
     assert not _over_budget(data['meta'])
 
 
 def test_control_repository_root_counts_every_change(repo):
-    data = pack.PackAdapter(str(repo), 'budget=100000&since=HEAD~1').get_structure()
+    data = pack.PackAdapter(str(repo), 'budget=100000&against=HEAD~1').get_structure()
     assert data['meta']['changed_files_count'] == 4
 
 

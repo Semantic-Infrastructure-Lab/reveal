@@ -37,11 +37,12 @@ def fx(tmp_path, monkeypatch):
     return tmp_path
 
 
-def _cli(uri):
-    run = _run_reveal_direct(uri, '--format', 'json')
+def _cli(*request):
+    run = _run_reveal_direct(*request, '--format', 'json')
     return run.returncode, json.loads(run.stdout)
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri, controls, message', INVALID)
 def test_an_invalid_request_raises_the_clis_message(fx, uri, controls, message):
     _code, document = _cli(uri if not controls else f'{uri}?view=value&where=a~~~')
@@ -50,6 +51,7 @@ def test_an_invalid_request_raises_the_clis_message(fx, uri, controls, message):
     assert str(raised.value) == (message or document['error'])
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri', ['json://d.json?view=value&where=a~~~', 'json://obj.json/absent'])
 def test_sibling_the_cli_exits_2(fx, uri):
     assert _cli(uri)[0] == 2
@@ -60,11 +62,11 @@ def test_sibling_the_noun_form_raises_it(fx):
         api.query('json', 'd.json', view='value', where='a~~~')
 
 
-def test_a_failed_analysis_raises_with_the_document(fx):
-    code, document = _cli('ast://bad.xml')
+def _assert_raises_with_the_document(cli, call):
+    code, document = _cli(*cli)
     assert code == 3
     with pytest.raises(AnalysisFailedError) as raised:
-        api.query('ast://bad.xml')
+        call()
     failed = raised.value.result
     assert failed is not None and failed['type'] == document['type'] == 'ast_query'
     assert failed['source'] == document['source'] == 'bad.xml'
@@ -72,25 +74,53 @@ def test_a_failed_analysis_raises_with_the_document(fx):
     assert 'XML parse error' in str(raised.value)
 
 
+@pytest.mark.until_cut
+def test_a_failed_analysis_raises_with_the_document(fx):
+    _assert_raises_with_the_document(('ast://bad.xml',), lambda: api.query('ast://bad.xml'))
+
+
+def test_a_failed_noun_analysis_raises_with_the_document(fx):
+    _assert_raises_with_the_document(('ast', 'bad.xml'), lambda: api.query('ast', 'bad.xml'))
+
+
 def test_sibling_the_noun_form_raises_the_failed_analysis(fx):
     with pytest.raises(AnalysisFailedError, match='XML parse error'):
         api.query('ast', 'bad.xml')
 
 
+@pytest.mark.parametrize('request_words', [('json', 'd.json', '--view', 'value'), ('json', 'obj.json/present'),
+                                           ('ast', 'd'), ('ast', 'mixed')])
+def test_control_a_noun_answer_the_cli_exits_0_on_returns(fx, request_words):
+    assert _cli(*request_words)[0] == 0
+    noun, target, *flags = request_words
+    assert isinstance(api.query(noun, target, **({'view': flags[1]} if flags else {})), dict)
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri', ['json://d.json?view=value', 'json://obj.json/present', 'ast://d', 'ast://mixed'])
 def test_control_an_answer_the_cli_exits_0_on_returns(fx, uri):
     assert _cli(uri)[0] == 0
     assert isinstance(api.query(uri), dict)
 
 
-def test_control_a_raised_cause_is_unchanged(fx):
+def _assert_raised_cause_is_unchanged(cli, call):
     """A source that cannot be parsed raises its own ValueError before any answer (the CLI's exit 3, its cause)."""
-    assert _cli('json://bad.json')[0] == 3
+    assert _cli(*cli)[0] == 3
     with pytest.raises(ValueError, match='not valid JSON') as raised:
-        api.query('json://bad.json')
+        call()
     assert not isinstance(raised.value, RequestValidationError)
 
 
+def test_control_a_raised_noun_cause_is_unchanged(fx):
+    _assert_raised_cause_is_unchanged(('json', 'bad.json'), lambda: api.query('json', 'bad.json'))
+
+
+@pytest.mark.until_cut
+def test_control_a_raised_cause_is_unchanged(fx):
+    _assert_raised_cause_is_unchanged(('json://bad.json',), lambda: api.query('json://bad.json'))
+
+
+@pytest.mark.until_cut
 def test_control_a_noun_the_cli_answers_by_its_legacy_route_keeps_returning(fx):
     """stats:// is no declared noun: the CLI answers it by the generic URI route, which reads no execution facts and
     exits 0 here; its own facts call the tree failed, so the URI form must not map them."""

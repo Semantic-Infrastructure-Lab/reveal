@@ -25,12 +25,12 @@ def _cut(data, field):
 def _functions(tmp_path, count):
     (tmp_path / 'm.py').write_text(
         ''.join(f"def f{i}():\n    return {i}\n\n" for i in range(count)), encoding='utf-8')
-    return f"ast://{tmp_path}?type=function"
+    return ('ast', str(tmp_path), '--kind', 'function')
 
 
 def test_budget_total_agrees_with_truncation_when_adapter_capped_first(tmp_path):
     """ast caps at 200 itself, then --max-items cuts that page: both say 250 matched."""
-    data, _ = _json(_functions(tmp_path, 250), '--max-items', '5')
+    data, _ = _json(*_functions(tmp_path, 250), '--max-items', '5')
     cut = _cut(data, 'results')
     assert (cut['shown'], cut['total']) == (5, 250)
     assert data['meta']['budget']['total_available'] == cut['total'] == 250
@@ -39,7 +39,7 @@ def test_budget_total_agrees_with_truncation_when_adapter_capped_first(tmp_path)
 
 def test_budget_total_unchanged_when_only_max_items_cuts(tmp_path):
     """Negative control: no adapter cap involved, the two numbers were already equal."""
-    data, _ = _json(_functions(tmp_path, 30), '--max-items', '5')
+    data, _ = _json(*_functions(tmp_path, 30), '--max-items', '5')
     assert data['meta']['budget']['total_available'] == _cut(data, 'results')['total'] == 30
 
 
@@ -58,8 +58,7 @@ def repo(tmp_path):
 
 @pytest.mark.parametrize('view, field', [('', 'history'), ('/f.txt', 'commits')])
 def test_git_history_list_is_sliced_by_max_items(repo, view, field):
-    uri = f"git://{repo}{view}?type=history&limit=8"
-    data, proc = _json(uri, '--max-items', '3')
+    data, proc = _json('git', f"{repo}{view}", '--view', 'history', '--limit', '8', '--max-items', '3')
     assert len(data[field]) == 3
     cut = _cut(data, field)
     assert (cut['shown'], cut['exact']) == (3, False)
@@ -69,6 +68,6 @@ def test_git_history_list_is_sliced_by_max_items(repo, view, field):
 
 def test_git_without_max_items_keeps_its_own_cut(repo):
     """Negative control: --max-items absent, the adapter's ?limit cut is untouched."""
-    data, _ = _json(f"git://{repo}?type=history&limit=8")
+    data, _ = _json('git', str(repo), '--view', 'history', '--limit', '8')
     assert len(data['history']) == 8
     assert _cut(data, 'history')['shown'] == 8

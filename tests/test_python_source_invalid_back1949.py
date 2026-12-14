@@ -193,10 +193,10 @@ def test_ast_failed_source_uses_omission_channel_and_releases_buffers(tmp_path, 
     assert released == [('', [], None)]
 
 
-@pytest.mark.parametrize('query', ['', '?name=café'])
-def test_ast_query_discloses_repeated_bom_as_failure_not_recovery(tmp_path, query):
+@pytest.mark.parametrize('where', [[], ['--where', 'name=café']], ids=['all', 'name'])
+def test_ast_query_discloses_repeated_bom_as_failure_not_recovery(tmp_path, where):
     path = _write(tmp_path)
-    result = _run_reveal_direct(f'ast://{tmp_path}{query}', '--format', 'json')
+    result = _run_reveal_direct('ast', str(tmp_path), *where, '--format', 'json')
     payload = json.loads(result.stdout)
     warnings = payload['meta']['warnings']
     (warning,) = [w for w in warnings if w['type'] == 'analysis_failed']
@@ -207,7 +207,7 @@ def test_ast_query_discloses_repeated_bom_as_failure_not_recovery(tmp_path, quer
     # answer prints it as a per-file line, which is not printed beside a JSON answer (BACK-2659).
     assert warning['failures'] == [{'path': path.as_posix(), 'cause': 'invalid Python source', 'reason': REASON}]
     assert REASON not in result.stderr
-    assert REASON in _run_reveal_direct(f'ast://{tmp_path}{query}').stderr
+    assert REASON in _run_reveal_direct('ast', str(tmp_path), *where).stderr
 
 
 def test_explicit_xml_failure_is_not_flattened_as_recovery(tmp_path):
