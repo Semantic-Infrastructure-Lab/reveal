@@ -54,6 +54,7 @@ def project(tmp_path, monkeypatch):
     return tmp_path
 
 
+@pytest.mark.until_cut
 def test_a_percent_encoded_spelling_of_the_same_value_is_one_setting(project):
     """Through an existing entry point: Calls' callers and its legacy word target (a percent-codec control)."""
     plain = run('calls://.?callers=helper', '--format', 'json')

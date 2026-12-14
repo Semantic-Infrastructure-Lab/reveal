@@ -16,6 +16,7 @@ from io import StringIO
 
 import pytest
 
+from conftest import _run_reveal_direct
 from reveal.adapters import base as adapters_base
 from reveal.cli.routing.flag_specs import inject_query_flags
 from undeclared_plugin import undeclared_plugin  # noqa: F401  (a fixture: the plugin that declares nothing)
@@ -40,11 +41,13 @@ def test_imports_declares_verbose():
     assert detail.canonical_value('verbose', 'true') == 'full'
 
 
+@pytest.mark.until_cut
 def test_verbose_injects_fragment():
     assert inject_query_flags('src?circular', 'imports', _args(verbose=True)) == 'src?circular&verbose=true'
     assert inject_query_flags('src', 'imports', _args(verbose=True)) == 'src?verbose=true'
 
 
+@pytest.mark.until_cut
 def test_an_equal_uri_detail_binds_once():
     from reveal.utils.query_binding import prepare_declared_params
     resource = inject_query_flags('src?circular&detail=full', 'imports', _args(verbose=True))
@@ -53,6 +56,7 @@ def test_an_equal_uri_detail_binds_once():
     assert prepare_declared_params(imports.PARAM_SPECS, resource.partition('?')[2], 'uri').get('detail') == 'full'
 
 
+@pytest.mark.until_cut
 def test_key_match_is_exact_not_substring():
     assert inject_query_flags('src?verbosex=1', 'imports', _args(verbose=True)) \
         == 'src?verbosex=1&verbose=true'
@@ -67,6 +71,7 @@ def test_adapters_without_declaration_untouched(scheme, undeclared_plugin):
     assert inject_query_flags('src', scheme, _args(verbose=True)) == 'src'
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('scheme,resource', [('claude', 'src?detail=full'),
                                              ('stats', 'src?detail=full')])
 def test_a_declared_noun_binds_verbose_from_its_declarations(scheme, resource):
@@ -79,6 +84,7 @@ def test_a_declared_noun_without_detail_rejects_verbose():
         inject_query_flags('src', 'surface', _args(verbose=True))
 
 
+@pytest.mark.until_cut
 def test_overview_verbose_uses_its_declared_map_expansion_control():
     assert inject_query_flags('src', 'overview', _args(verbose=True)) == 'src?verbose=true'
     from reveal.errors import RequestValidationError
@@ -116,6 +122,7 @@ def _render(uri, **flags):
     return out.getvalue()
 
 
+@pytest.mark.until_cut
 def test_end_to_end_verbose_flag_expands_the_cycle_report(tmp_path):
     pkg = _cycle_fixture(tmp_path)
     uri = f'imports://{pkg}?circular'
@@ -125,3 +132,17 @@ def test_end_to_end_verbose_flag_expands_the_cycle_report(tmp_path):
 
     for full in (_render(uri, verbose=True), _render(uri + '&verbose')):
         assert 'm5.py' in full and 'cycle:' in full and 'more files' not in full
+
+
+def test_detail_full_expands_the_cycle_report(tmp_path):
+    pkg = _cycle_fixture(tmp_path)
+
+    def report(*flags):
+        run = _run_reveal_direct('imports', str(pkg), '--circular', *flags)
+        assert run.returncode == 0, run.stderr
+        return run.stdout
+
+    terse = report()
+    assert '[+2 more files]' in terse and 'cycle:' not in terse
+    full = report('--detail', 'full')
+    assert 'm5.py' in full and 'cycle:' in full and 'more files' not in full

@@ -56,6 +56,7 @@ def test_high_is_not_counted_as_critical():
     assert '(1 high, 0 critical)' in result.summary
 
 
+@pytest.mark.until_cut
 def test_real_degraded_file_directory_and_stats_agree(tmp_path):
     from conftest import _run_reveal_direct
     bad = tmp_path / 'bad.py'

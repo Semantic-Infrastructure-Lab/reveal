@@ -6,7 +6,7 @@ edges on GitBucket and cats-effect (53.25% and 47.14% recall with selector lists
 resolves through the same cascade as an explicit ``import a.b.X``. A package wildcard (``a.b._``, or
 ``_``/``*`` inside braces) still names no file: that is the wildcard question (BACK-1711/2506), not this.
 
-Each answer is read through ``imports://<file>?importers`` and compared as the full set of
+Each answer is read through ``imports <file> --importers`` and compared as the full set of
 (importer, target, line) rows, so a lost right edge fails as loudly as a kept wrong one.
 """
 import json
@@ -32,9 +32,8 @@ def _write(root: Path, files: dict) -> Path:
 def _edges(scan: Path, suffix: str = '.scala') -> set:
     """Every (importer, target, line) row the public importers view reports under ``scan``."""
     rows = set()
-    quoted_root = urllib.parse.quote(scan.as_posix(), safe='/:')
     for target in sorted(scan.rglob(f'*{suffix}')):
-        response = _run_reveal_direct(f'imports://{target.as_posix()}?importers&root={quoted_root}',
+        response = _run_reveal_direct('imports', target.as_posix(), '--importers', '--root', scan.as_posix(),
                                       '--format', 'json')
         assert response.returncode == 0, response.stderr
         for row in json.loads(response.stdout)['importers']:

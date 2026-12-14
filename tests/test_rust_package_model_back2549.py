@@ -88,7 +88,7 @@ def ws(tmp_path):
 
 
 def _default_view(cwd: Path, target: str = '.'):
-    result = _run_reveal_in(cwd, f'imports://{target}', '--format', 'json')
+    result = _run_reveal_in(cwd, 'imports', target, '--format', 'json')
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)['files']
 
@@ -111,7 +111,7 @@ def test_a_registry_dependency_and_std_stay_unresolved(ws):
 
 
 def test_importers_of_a_library_name_every_crate_that_uses_it(ws):
-    result = _run_reveal_in(ws, 'imports://.?importers=crates/matcher/src/lib.rs', '--format', 'json')
+    result = _run_reveal_in(ws, 'imports', '.', '--importers', 'crates/matcher/src/lib.rs', '--format', 'json')
     assert result.returncode == 0, result.stderr
     importers = {row['file'] for row in json.loads(result.stdout)['importers']}
     assert importers == {'crates/core/main.rs', 'crates/matcher/tests/it.rs', 'crates/search/src/lib.rs'}
