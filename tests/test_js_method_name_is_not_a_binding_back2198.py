@@ -45,7 +45,7 @@ def module_level_names(tmp_path, source):
     a method called `normal` is not (it has an owner), so a same-named method cannot stand in for it."""
     path = tmp_path / 'a.js'
     path.write_text(source, encoding='utf-8')
-    out = _run_reveal_direct(str(path), '--no-gitignore', '--format', 'json')
+    out = _run_reveal_direct(str(path), '--respect-gitignore', 'off', '--format', 'json')
     assert out.returncode == 0, out.stderr
     return {f['name'] for f in json.loads(out.stdout)['structure']['functions'] if not f.get('owner')}
 

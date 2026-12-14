@@ -49,7 +49,7 @@ def project(tmp_path):
 
 
 def run(*argv):
-    out = _run_reveal_direct(*argv, '--no-gitignore', '--format', 'json')
+    out = _run_reveal_direct(*argv, '--respect-gitignore', 'off', '--format', 'json')
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
 
@@ -75,7 +75,7 @@ def test_a_locally_declared_callee_of_the_same_name_stays_a_value(project):
 
 
 def test_a_recovered_factory_is_not_reported_as_dropped_and_a_value_is(project):
-    meta = run(f'calls://{project}?callers=helper')['meta']
+    meta = run('calls', str(project), '--callers', 'helper')['meta']
     text = json.dumps(meta.get('warnings', []))
     assert 'function_values_dropped' in text
     assert '"lit"' not in text and 'aliased' not in text

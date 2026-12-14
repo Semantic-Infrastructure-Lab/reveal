@@ -65,7 +65,7 @@ def _project(tmp_path, config):
 
 def _violations(cwd):
     env = dict(os.environ, PYTHONIOENCODING='utf-8')
-    return subprocess.run([sys.executable, '-m', 'reveal', 'imports://src?violations'], cwd=cwd,
+    return subprocess.run([sys.executable, '-m', 'reveal', 'imports', 'src', '--violations'], cwd=cwd,
                           capture_output=True, text=True, encoding='utf-8', timeout=60, env=env)
 
 

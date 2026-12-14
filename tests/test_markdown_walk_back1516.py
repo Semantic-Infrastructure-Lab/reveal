@@ -20,7 +20,7 @@ def docs(tmp_path, monkeypatch):
 
 
 def _listed(*args):
-    result = _run_reveal_direct('markdown://.', '--format', 'json', *args)
+    result = _run_reveal_direct('markdown', '.', '--format', 'json', *args)
     assert result.returncode == 0, result.stderr
     return sorted(r['relative_path'] for r in json.loads(result.stdout)['results'])
 
