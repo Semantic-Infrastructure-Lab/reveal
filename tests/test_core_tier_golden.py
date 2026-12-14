@@ -463,6 +463,64 @@ def test_element_read_includes_leading_comment_block(runner, name):
 PATHS_DOC = "paths.md"
 
 
+# BACK-2933: a constructor is a whole unit too. Each ctor.* file holds class Box with a field, a
+# documented constructor over three lines, then a method; CTOR_NAMES is the name the outline gives the
+# constructor in that language. The outline lists it once under Box, and the `Box.NAME` read, both
+# line reads and `:N --scope` return the same unit. Line reads and `Owner.member` reads used
+# hand-typed kind lists that left out Java/C# constructor_declaration, Swift init_declaration and
+# Kotlin secondary_constructor, so a line on a constructor returned the whole class.
+CTOR_NAMES = {
+    "java": "Box", "cs": "Box", "cpp": "Box", "dart": "Box", "swift": "init", "kt": "constructor",
+    "ts": "constructor", "js": "constructor", "php": "__construct", "py": "__init__",
+    "rb": "initialize", "scala": "this",
+}
+CTOR_READ_FILES = sorted(p.name for p in DOC_READS_DIR.glob("ctor.*"))
+
+
+def _owned_line(structure: dict, owner: str, name: str) -> int:
+    """The line the outline lists `owner`'s member `name` at, wherever it nests."""
+    found = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("name") == f"{owner}.{name}" or (
+                    node.get("name") == name and node.get("owner") == owner):
+                found.append(node["line"])
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+    walk(structure)
+    assert len(found) == 1, f"outline lists {owner}.{name} {len(found)} times"
+    return found[0]
+
+
+def test_ctor_fixture_covers_every_constructor_language():
+    assert {name.split(".", 1)[1] for name in CTOR_READ_FILES} == set(CTOR_NAMES)
+
+
+@pytest.mark.parametrize("name", CTOR_READ_FILES)
+def test_constructor_read_is_the_constructor_on_every_route(runner, name):
+    lines = (DOC_READS_DIR / name).read_text(encoding="utf-8").split("\n")
+    first = _line_of(lines, "DOC1")
+    ctor = CTOR_NAMES[name.split(".", 1)[1]]
+    decl = _owned_line(runner.json(DOC_READS_DIR, [name])["structure"], "Box", ctor)
+    data = runner.json(DOC_READS_DIR, [name, f"Box.{ctor}"])
+    assert (data["line_start"], data["decl_line"]) == (first, decl)
+    body = data["content"].split("\n")
+    assert "DOC1" in body[0] and len(body) == data["line_end"] - data["line_start"] + 1
+    assert data["line_end"] - decl == 2, "the read ends with the constructor's three-line body"
+    assert "get" not in data["content"] and "HEADER" not in data["content"]
+    for route in (f":{first}", f":{decl}", f":{decl + 1}"):
+        routed = runner.json(DOC_READS_DIR, [name, route])
+        assert {k: routed[k] for k in ("line_start", "decl_line", "line_end", "content")} == {
+            k: data[k] for k in ("line_start", "decl_line", "line_end", "content")}, route
+    for line in (first, decl):
+        innermost = runner.json(DOC_READS_DIR, [name, f":{line}", "--scope"])["findings"][-1]
+        assert (innermost["line_start"], innermost["line_end"]) == (data["line_start"], data["line_end"]), line
+
+
 def _paths_line(needle: str, nth: int = 1) -> int:
     lines = (DOC_READS_DIR / PATHS_DOC).read_text(encoding="utf-8").split("\n")
     return [i for i, line in enumerate(lines, 1) if line == needle][nth - 1]

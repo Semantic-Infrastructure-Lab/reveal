@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional, overload
 
-from .treesitter_compat import node_children
+from .treesitter_compat import node_children, node_next_sibling, node_prev_sibling
 
 
 # ---------------------------------------------------------------------------
@@ -272,6 +272,10 @@ DEF_NODES: frozenset = frozenset({
     # SteamManager.gd `_init` (a real corpus `env` oracle positive) was
     # invisible to both --outline and direct lookup.
     'constructor_definition',  # GDScript `func _init(...)`
+    # Kotlin `constructor(...) { }` in a class body (a secondary constructor) parses to its own kind with
+    # no name child; it was missing from the outline, line reads and --scope, and calls in its body had no
+    # enclosing function (BACK-2933). Named `constructor`, as TS/JS name theirs.
+    'secondary_constructor',
     # Swift `init(...)`/`deinit` (BACK-730 tenth language pre-flight, found
     # before the Swift calls-recall-oracle measurement) parse to their OWN
     # distinct node kinds, not a variant of `function_declaration` — arguably
@@ -308,6 +312,51 @@ DEF_NODES: frozenset = frozenset({
     'setter_signature',                # Dart `set x(int value) { ... }`
     'constant_constructor_signature',  # Dart `const Foo({this.x = 1, ...})`
 })
+# Dart keeps a function's name and parameters in a signature node and its body in a SIBLING
+# `function_body` (BACK-463, BACK-760): the signature does not contain the body's lines, and the
+# body does not name its function. Element spans, calls and `--scope` pair them through
+# dart_body_of/dart_signature_of, the one owner of the two shapes (BACK-2933).
+DART_SIGNATURE_NODES: frozenset = frozenset({
+    'function_signature', 'constructor_signature', 'factory_constructor_signature',
+    'getter_signature', 'setter_signature', 'constant_constructor_signature',
+})
+# The wrappers a member's signature sits in; its body is the wrapper's next sibling. A constructor's
+# `initializers` sit inside the wrapper, between the signature and that body.
+_DART_SIGNATURE_WRAPPERS: frozenset = frozenset({'method_signature', 'declaration'})
+
+
+def dart_body_of(signature: Any) -> Optional[Any]:
+    """The `function_body` paired with a Dart signature node, or None (abstract, external,
+    a `const` constructor, or not a Dart signature).
+
+    Top level: `function_signature, function_body` are siblings. A member wraps its signature:
+    `method_signature(signature[, initializers]), function_body`."""
+    if signature.type not in DART_SIGNATURE_NODES:
+        return None
+    sibling = node_next_sibling(signature)
+    if sibling is None or sibling.type == 'initializers':
+        parent = signature.parent
+        sibling = (node_next_sibling(parent)
+                   if parent is not None and parent.type in _DART_SIGNATURE_WRAPPERS else None)
+    return sibling if sibling is not None and sibling.type == 'function_body' else None
+
+
+def dart_signature_of(body: Any) -> Optional[Any]:
+    """The signature node a Dart `function_body` belongs to, or None: dart_body_of's inverse."""
+    if body.type != 'function_body':
+        return None
+    prev = node_prev_sibling(body)
+    if prev is None:
+        return None
+    if prev.type in DART_SIGNATURE_NODES:
+        return prev
+    if prev.type in _DART_SIGNATURE_WRAPPERS:
+        for child in node_children(prev):
+            if child.type in DART_SIGNATURE_NODES:
+                return child
+    return None
+
+
 CLASS_NODES: frozenset = frozenset({
     'class_definition', 'class_declaration', 'class',
     # BACK-431 remaining scope (rose-tone-0704 finding #1): treesitter.py's
@@ -624,6 +673,7 @@ KEYWORD_LABEL: Dict[str, str] = {
     'operator_declaration': 'DEF',  # BACK-547 C# recall-oracle pre-flight
     'singleton_method': 'DEF',  # BACK-647: Ruby `def self.foo`/`def Class.foo`
     'generator_function_declaration': 'DEF',  # BACK-643: JS/TS `async function* name() {}`
+    'secondary_constructor': 'DEF',  # BACK-2933: Kotlin `constructor(...) { }`
     'constructor_definition': 'DEF',  # BACK-718/BACK-724: GDScript `func _init(...)`
     'init_declaration': 'DEF', 'deinit_declaration': 'DEF',  # Swift `init(...)`/`deinit`
     'constructor_signature': 'DEF', 'factory_constructor_signature': 'DEF',  # Dart constructors

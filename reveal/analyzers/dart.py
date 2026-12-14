@@ -5,6 +5,7 @@ from typing import Callable, Dict, List, Optional
 from ..core import node_children as _children
 from ..core import node_next_sibling as _next_sibling
 from ..core.callees.dart import cascade_sites, selector_sites, site_at
+from ..core.node_taxonomy import DART_SIGNATURE_NODES
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 
@@ -179,10 +180,7 @@ class DartAnalyzer(TreeSitterAnalyzer):
         included calls harmless, and the kind check up front makes this a
         no-op for every non-Dart-signature node.
         """
-        if node.type not in (
-            'function_signature', 'constructor_signature', 'factory_constructor_signature',
-            'getter_signature', 'setter_signature', 'constant_constructor_signature',
-        ):
+        if node.type not in DART_SIGNATURE_NODES:
             return calls
         extra: List[str] = []
         for child in _children(node):

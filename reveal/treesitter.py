@@ -34,6 +34,7 @@ from .core.node_taxonomy import (
     STRUCT_NODES as _STRUCT_NODES,
     IMPORT_NODES as _IMPORT_NODES,
     BODY_DEFINED_NODES as _BODY_DEFINED_NODES,
+    dart_body_of as _dart_body_of,
 )
 
 # Suppress tree-sitter deprecation warnings (centralized in core module)
@@ -337,27 +338,15 @@ CALLEE_ATTRIBUTE_TYPES = {
 # already drifted: no enums/traits/protocols, and its first-parent-wins order
 # made Rust `Foo.bar` stop at the fieldless `struct Foo` before `impl Foo`.
 
-# Child node types for hierarchical extraction (methods within classes)
-CHILD_NODE_TYPES = (
-    'function_definition', 'function_declaration',
-    'method_declaration', 'method_definition',
-    'function_item',         # Rust
-    'function_signature',    # Dart methods (wrapped in method_signature)
-    'method',                # Ruby instance method (`def foo`)
-    'singleton_method',      # Ruby class method (`def self.foo`) — BACK-451/477
-)
-
-# All element types for line-based extraction
-ALL_ELEMENT_NODE_TYPES = (
-    'function_definition', 'function_declaration', 'function_item',
-    'method_declaration', 'method_definition',
-    'class_definition', 'class_declaration',
-    'struct_item', 'struct_specifier', 'struct_declaration',
-    'anonymous_class',        # PHP anonymous class
-    'function_signature',    # Dart signature, paired body via element_span
-    'constructor_definition',  # GDScript _init
-    'method', 'singleton_method',  # Ruby instance/class methods
-)
+# Member kinds for hierarchical extraction (`Class.method`) and element kinds for line-based
+# extraction (`FILE :N`) are the taxonomy's own families, not hand-kept copies (BACK-2933): the
+# copies had drifted, leaving out Java/C# `constructor_declaration`, Swift `init_declaration`,
+# Kotlin `secondary_constructor`, operators, Dart accessors, TS abstract classes, C++
+# `class_specifier`, records and Go `struct_type`, so a line on a constructor returned the whole
+# class and `Box.Box` was "not found" although the outline listed it. Sorted: the line read breaks
+# span ties by this order, so it must not depend on the hash seed.
+CHILD_NODE_TYPES = tuple(sorted(FUNCTION_NODE_TYPES))
+ALL_ELEMENT_NODE_TYPES = CHILD_NODE_TYPES + tuple(sorted(CLASS_NODE_TYPES)) + tuple(sorted(STRUCT_NODE_TYPES))
 
 
 def _note_call(calls: List[str], lines_of: Dict[str, List[int]], name: str, line: int) -> None:
@@ -1777,54 +1766,12 @@ class TreeSitterAnalyzer(FileAnalyzer):
         references found" for a variable declared and read three lines into
         the body).
         """
-        if node.type in (
-            'function_signature', 'constructor_signature', 'factory_constructor_signature',
-            'getter_signature', 'setter_signature', 'constant_constructor_signature',
-        ):
-            sibling = _next_sibling(node)
-            # A constructor WITH an initializer list (`SpaceBloc(...) :
-            # super(...) { ... }` / `: x = y, assert(...)`) has an
-            # 'initializers' node wedged in as ANOTHER sibling of
-            # constructor_signature, inside the SAME method_signature
-            # wrapper, BEFORE the real function_body (which is still one
-            # level up, next to method_signature -- initializers is never
-            # itself the body). Without this check, `sibling` here is
-            # 'initializers' (not None), so the "sibling is None" fallback
-            # below never fired, and the final `_zero_arg(sibling, 'kind') ==
-            # 'function_body'` check failed -- silently returning `node`
-            # itself (bounds truncated to the bare signature, calls list
-            # empty) for EVERY constructor with an initializer list, a
-            # common, high-impact Dart/Flutter idiom (BLoC constructors
-            # almost universally use `: super(...)`). Found via the Dart
-            # calls-recall-oracle measurement (BACK-730, eighteenth and
-            # final language): AppFlowy's `SpaceBloc` constructor -- real
-            # calls to `super(...)`, `on<SpaceEvent>(...)`, and everything
-            # inside that handler -- reported ZERO calls before this fix.
-            if sibling is not None and sibling.type == 'initializers':
-                sibling = None
-            if sibling is None:
-                # Methods wrap function_signature in a method_signature node
-                # (`class_body: method_signature(function_signature), function_body`)
-                # — function_signature is method_signature's only child, so its
-                # own next-sibling is None; the real function_body sibling is
-                # one level up, next to method_signature (dogfood audit against
-                # AppFlowy: every class method showed "[1 lines]" in --outline
-                # even after the top-level-function fix above). Constructors
-                # (BACK-760) wrap the same way: `method_signature(constructor_
-                # signature)` / `method_signature(factory_constructor_signature)`,
-                # optionally followed by `initializers` (handled above).
-                parent = node.parent
-                # 'constant_constructor_signature' wraps in 'declaration',
-                # not 'method_signature' -- checked defensively even though
-                # a real `const` constructor can't carry an imperative body
-                # under Dart's own language rules (so this branch is not
-                # expected to ever actually find a function_body sibling
-                # for it in practice).
-                if parent is not None and parent.type in ('method_signature', 'declaration'):
-                    sibling = _next_sibling(parent)
-            if sibling is not None and sibling.type == 'function_body':
-                return sibling
-        return node
+        # The pairing (top-level sibling, member wrapper, a constructor's `initializers`
+        # in between) lives in core.node_taxonomy.dart_body_of, shared with `--scope` (BACK-2933).
+        # A constructor with an initializer list was once truncated to its signature here:
+        # AppFlowy's SpaceBloc reported zero calls (BACK-730).
+        body = _dart_body_of(node)
+        return body if body is not None else node
 
     def _dart_merge_signature_extra_calls(self, node, calls: List[str],
                                           call_lines: Dict[str, List[int]]) -> List[str]:
@@ -2077,6 +2024,8 @@ class TreeSitterAnalyzer(FileAnalyzer):
             return self._constructor_definition_name(node)
         if node.type == 'init_declaration':
             return 'init'
+        if node.type == 'secondary_constructor':
+            return 'constructor'  # Kotlin: the keyword is the only name it has (BACK-2933)
         if node.type in _NAMESPACE_KINDS:
             # The name is a qualified name node (PHP `App\Models`, C# `App.Models`), which
             # no strategy below reads whole; PHP's global `namespace { }` has none (BACK-1636).
@@ -2209,8 +2158,10 @@ class TreeSitterAnalyzer(FileAnalyzer):
         return None
 
     def _signature_head(self, node) -> str:
-        """The node's text up to the start of its body or initializer list (all of it if it has neither)."""
-        ends = [c for c in _children(node) if c.type in _SIGNATURE_END_KINDS]
+        """The node's text up to the start of its body or initializer list (all of it if it has neither).
+        A body with no node of its own starts at the definition's own `{` token (Kotlin's secondary
+        `constructor(...) { }`, BACK-2933)."""
+        ends = [c for c in _children(node) if c.type in _SIGNATURE_END_KINDS or (c.type == '{' and not c.is_named)]
         body = node.child_by_field_name('body') if hasattr(node, 'child_by_field_name') else None
         if body is not None:
             ends.append(body)
