@@ -52,6 +52,45 @@ def _unread(doc):
             in UNREAD_WARNINGS]
 
 
+def _uri(path):
+    return f'claude://{path}'
+
+
+# The current spellings: the same controls as flags.
+@pytest.mark.parametrize('argv,control,answer', [
+    ((_uri(f'{S}/chain'), '--errors'), 'errors', 'claude_chain, default'),
+    ((_uri(f'{S}/chain'), '--detail', 'summary'), 'detail', 'claude_chain, default'),
+    ((_uri('sessions'), '--detail', 'normal'), 'detail', 'claude_session_list, default'),
+    ((_uri(S), '--digest', '--detail', 'normal'), 'detail', 'claude_digest, default'),
+    ((_uri('sessions'), '--key', 'model'), 'key', 'claude_session_list, default'),
+    ((_uri('history'), '--word'), 'word', 'claude_history, default'),
+    ((_uri('sessions'), '--errors'), 'errors', 'claude_session_list, default'),
+    ((_uri(S), '--tokens', '--digest'), 'tokens', 'claude_digest, default'),
+    ((_uri(S), '--tokens', '--errors'), 'tokens', 'claude_errors, default'),
+    ((_uri(S), '--timeline', '--tokens'), 'tokens', 'claude_timeline, default'),
+    ((_uri(S), '--detail', 'summary', '--tokens'), 'detail', 'claude_token_breakdown, default'),
+    ((_uri(S), '--match', 'x', '--tokens'), 'match', 'claude_token_breakdown, default'),
+    ((_uri(f'{S}/tools'), '--patches', 'true'), 'patches', 'claude_tool_summary, default'),
+    ((_uri('info'), '--limit', '1'), 'limit', 'claude_info, default'),
+    ((_uri(f'{S}/thinking'), '--where', 'tool==Bash'), 'where', 'claude_thinking, default'),
+    ((_uri('sessions'), '--match', 'x', '--where', 'session~=my'), 'where', 'claude_cross_session_search, default'),
+    ((_uri(S), '--detail', 'summary', '--match', 'validate'), 'match', 'claude_analytics, default'),
+    ((_uri(f'{S}/messages'), '--detail', 'raw', '--match', 'validate'), 'match', 'claude_assistant_messages, default'),
+    ((_uri('settings'), '--match', 'x'), 'match', 'claude_settings, default'),
+    ((_uri(f'{S}/thinking'), '--detail', 'full'), 'detail', 'claude_thinking, default'),
+    ((_uri('settings'), '--detail', 'full'), 'detail', 'claude_settings, default'),
+    # the subcommand
+    (('claude', 'sessions', '--key', 'model'), 'key', 'claude_session_list, default'),
+    (('claude', S, '--tokens', '--digest'), 'tokens', 'claude_digest, default'),
+    (('claude', f'{S}/thinking', '--detail', 'full'), 'detail', 'claude_thinking, default'),
+    ((_uri(f'{S}/thinking'), '--since', '2020-01-01'), 'since', 'claude_thinking, default'),
+    ((_uri(f'{S}/tools'), '--until', '2030-01-01'), 'until', 'claude_tool_summary, default'),
+])
+def test_claude_refuses_a_flag_its_answer_does_not_read(claude, argv, control, answer):
+    _assert_refused(argv, control, answer)
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('argv,control,answer', [
     # answered unchanged with no word before
     ((f'claude://{S}?contains=validate',), 'contains', 'claude_session_overview, default'),
@@ -89,19 +128,28 @@ def _unread(doc):
     ((f'claude://{S}/thinking?detail=full',), 'detail', 'claude_thinking, default'),
     (('claude://settings?detail=full',), 'detail', 'claude_settings, default'),
     # the subcommand and the URI with a flag
-    (('claude', 'sessions', '--key', 'model'), 'key', 'claude_session_list, default'),
-    (('claude', S, '--tokens', '--digest'), 'tokens', 'claude_digest, default'),
-    (('claude', f'{S}/thinking', '--detail', 'full'), 'detail', 'claude_thinking, default'),
-    ((f'claude://{S}/thinking', '--since', '2020-01-01'), 'since', 'claude_thinking, default'),
-    ((f'claude://{S}/tools', '--until', '2030-01-01'), 'until', 'claude_tool_summary, default'),
 ])
 def test_claude_refuses_a_control_its_answer_does_not_read(claude, argv, control, answer):
+    _assert_refused(argv, control, answer)
+
+
+def _assert_refused(argv, control, answer):
     run, _doc = _run(*argv)
     assert run.returncode == 2, (run.returncode, run.stdout[:300], run.stderr)
     assert f"control '{control}' is not read by this answer ({answer})" in run.stderr, run.stderr
     assert f'{control} is read by: ' in run.stderr, run.stderr
 
 
+@pytest.mark.parametrize('uri,keywords,control', [
+    ('claude://sessions', {'key': 'model'}, 'key'),
+    (f'claude://{S}', {'tokens': True, 'digest': True}, 'tokens'),
+    (f'claude://{S}/thinking', {'detail': 'full'}, 'detail'),
+])
+def test_claude_api_refuses_a_keyword_its_answer_does_not_read(claude, uri, keywords, control):
+    _assert_api_refused(uri, keywords, control)
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri,keywords,control', [
     (f'claude://{S}?contains=validate', {}, 'contains'),
     (f'claude://{S}', {'raw': True}, 'raw'),
@@ -110,12 +158,37 @@ def test_claude_refuses_a_control_its_answer_does_not_read(claude, argv, control
     (f'claude://{S}', {'tokens': True, 'digest': True}, 'tokens'),
 ])
 def test_claude_api_refuses_the_same_request(claude, uri, keywords, control):
+    _assert_api_refused(uri, keywords, control)
+
+
+def _assert_api_refused(uri, keywords, control):
     from reveal import api
     from reveal.errors import RequestValidationError
     with pytest.raises(RequestValidationError, match=f"control '{control}' is not read by this answer"):
         api.query(uri, **keywords)
 
 
+@pytest.mark.parametrize('argv', [
+    (_uri(S), '--view', 'messages', '--match', 'validate'), (_uri(S), '--view', 'search', '--match', 'validate'),
+    (_uri(S), '--tools', 'Bash', '--match', 'validate'), (_uri(S), '--errors', '--match', 'error'),
+    (_uri(f'{S}/exchanges'), '--detail', 'full'), (_uri(f'{S}/message'), '--detail', 'full'),
+    (_uri(f'{S}/messages'), '--detail', 'raw'), (_uri(f'{S}/prompts'), '--detail', 'raw'),
+    (_uri(S), '--view', 'messages', '--detail', 'raw'), (_uri('sessions'), '--since', '2020-01-01'),
+    (_uri('history'), '--project', 'proj'), (_uri(f'{S}/files'), '--patches', 'true'),
+    (_uri(f'{S}/workflow'), '--where', 'tool==Bash'), (_uri('sessions'), '--where', 'session~=my'),
+    (_uri(S), '--tools', 'Bash', '--errors'), (_uri(f'{S}/errors'), '--errors'), (_uri(S), '--detail', 'normal'),
+    (_uri(S), '--detail', 'summary'), (_uri(S), '--match', 'validate'), (_uri(f'{S}/messages'), '--match', 'validate'),
+    (_uri(f'{S}/workflow'), '--match', 'edit'), (_uri('history'), '--match', 'fix'),
+    (_uri(f'{S}/errors'), '--match', 'error'), (_uri(f'{S}/messages'), '--limit', '1'),
+    (_uri(S), '--view', 'messages', '--limit', '1'), (_uri('config'), '--limit', '1'),
+    (_uri('sessions'), '--match', 'validate', '--word', '--snippet', '300'), (_uri('settings'), '--key', 'model'),
+    ('claude', 'sessions', '--since', '2020-01-01'),
+])
+def test_claude_answers_a_flag_its_answer_reads(claude, argv):
+    _assert_answered(argv)
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('argv', [
     (f'claude://{S}/messages?contains=validate',), (f'claude://{S}?tools=Bash&contains=validate',),
     (f'claude://{S}?errors&contains=error',), (f'claude://{S}/exchanges?full',), (f'claude://{S}/message?full',),
@@ -132,12 +205,31 @@ def test_claude_api_refuses_the_same_request(claude, uri, keywords, control):
     ('claude', 'sessions', '--since', '2020-01-01'), (f'claude://{S}/messages', '--limit', '1'),
 ])
 def test_claude_answers_a_control_its_answer_reads(claude, argv):
+    _assert_answered(argv)
+
+
+def _assert_answered(argv):
     run, doc = _run(*argv)
     assert run.returncode == 0, (run.returncode, run.stderr)
     assert 'is not read by this answer' not in run.stderr
     assert not _unread(doc), _unread(doc)
 
 
+_WHERE_TEXT = 'where supports session~=TEXT on catalog listings or tool==NAME'
+
+
+@pytest.mark.parametrize('argv,text', [
+    ((_uri('config'), '--key', 'model', '--limit', '1'), 'limit/offset/sort require a supported list answer'),
+    ((_uri(f'{S}/workflow'), '--detail', 'raw'), 'detail=raw is not supported by this session view'),
+    ((_uri(f'{S}/workflow'), '--where', 'session~=x'), _WHERE_TEXT),
+    ((_uri(f'{S}/messages'), '--limit', '1', '--sort', 'bogus'), 'Unsupported sort field for claude_messages: bogus'),
+    ((_uri(S), '--digest', '--view', 'messages'), 'view=messages conflicts with digest'),
+])
+def test_claude_flag_checks_that_are_not_applicability_keep_their_own_text(claude, argv, text):
+    _assert_own_text(argv, text)
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri,text', [
     ('claude://config?key=model&limit=1', 'limit/offset/sort require a supported list answer'),  # key: one value
     ('claude://sessions?summary', 'Session selectors require a session resource: summary'),  # an operation on a path
@@ -149,7 +241,11 @@ def test_claude_answers_a_control_its_answer_reads(claude, argv):
     (f'claude://{S}?search=x&match=y', 'match conflicts with search on this resource'),
 ])
 def test_claude_checks_that_are_not_applicability_keep_their_own_text(claude, uri, text):
-    run, _doc = _run(uri)
+    _assert_own_text((uri,), text)
+
+
+def _assert_own_text(argv, text):
+    run, _doc = _run(*argv)
     assert run.returncode == 2, (run.returncode, run.stderr)
     assert text in run.stderr, run.stderr
     assert 'is not read by this answer' not in run.stderr, run.stderr
@@ -157,5 +253,5 @@ def test_claude_checks_that_are_not_applicability_keep_their_own_text(claude, ur
 
 def test_a_sibling_noun_is_unchanged(claude, tmp_path):
     """Codex shares the seam: its refusal and its reading answer are what they were."""
-    run, _doc = _run('codex://info?key=model')
+    run, _doc = _run('codex://info', '--key', 'model')
     assert run.returncode == 2 and "control 'key' is not read by this answer (codex_info" in run.stderr, run.stderr
