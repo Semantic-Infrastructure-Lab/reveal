@@ -9,29 +9,30 @@ from test_mcp_expected_errors_back1992 import _run, _text
 pytestmark = [pytest.mark.mcp, pytest.mark.component]
 
 
+def _ast(session, target, *flags, provenance):
+    extra = ['--format', 'json', '--provenance'] if provenance else []
+    return session.call_tool('reveal_run', {'args': ['ast', str(target), *flags, *extra]})
+
+
 @pytest.mark.parametrize('provenance', [False, True])
 def test_ast_validation_partial_and_freshness_through_stdio(tmp_path, provenance):
     path = tmp_path / 'app.py'
     path.write_text('def alpha():\n    return 1\n', encoding='utf-8')
 
     async def scenario(session):
-        invalid = await session.call_tool('reveal_query', {
-            'uri': f'ast://{tmp_path}?name~=[', 'provenance': provenance})
+        invalid = await _ast(session, tmp_path, '--where', 'name~=[', provenance=provenance)
         assert invalid.is_error
         assert 'regular expression' in _text(invalid)
-        before = await session.call_tool('reveal_query', {
-            'uri': f'ast://{tmp_path}', 'provenance': provenance})
+        before = await _ast(session, tmp_path, provenance=provenance)
         assert not before.is_error
         assert 'alpha' in _text(before)
         path.write_text('def beta():\n    return 2\n', encoding='utf-8')
-        after = await session.call_tool('reveal_query', {
-            'uri': f'ast://{tmp_path}', 'provenance': provenance})
+        after = await _ast(session, tmp_path, provenance=provenance)
         assert not after.is_error
         assert 'beta' in _text(after)
         assert 'alpha' not in _text(after)
         (tmp_path / 'broken.py').write_text('def broken(:\n', encoding='utf-8')
-        partial = await session.call_tool('reveal_query', {
-            'uri': f'ast://{tmp_path}', 'provenance': provenance})
+        partial = await _ast(session, tmp_path, provenance=provenance)
         assert not partial.is_error
         assert 'beta' in _text(partial)
         assert 'incomplete' in _text(partial).lower()
@@ -60,18 +61,15 @@ mcp_server.main()
 '''
     async def scenario(session):
         for provenance in (False, True):
-            invalid = await session.call_tool('reveal_query', {
-                'uri': f'ast://{tmp_path}\x00invalid', 'provenance': provenance})
+            invalid = await _ast(session, f'{tmp_path}\x00invalid', provenance=provenance)
             assert invalid.is_error
             assert 'nul' in _text(invalid).lower()  # Explicit NUL validation or the legacy null-byte wording.
-            failed = await session.call_tool('reveal_query', {
-                'uri': f'ast://{tmp_path}', 'provenance': provenance})
+            failed = await _ast(session, tmp_path, provenance=provenance)
             assert failed.is_error
             assert _text(failed).strip()
         (tmp_path / 'healthy.py').write_text('def sibling(): pass\n', encoding='utf-8')
         for provenance in (False, True):
-            partial = await session.call_tool('reveal_query', {
-                'uri': f'ast://{tmp_path}', 'provenance': provenance})
+            partial = await _ast(session, tmp_path, provenance=provenance)
             assert not partial.is_error
             assert 'sibling' in _text(partial)
             assert 'incomplete' in _text(partial).lower()

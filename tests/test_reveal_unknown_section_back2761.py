@@ -70,11 +70,20 @@ def test_the_api_raises_the_invalid_request():
 def test_mcp_reports_the_invalid_request():
     pytest.importorskip('mcp')
     from reveal import mcp_server
-    answer = mcp_server.reveal_query('reveal://no-such')
+    answer = mcp_server.reveal_run(['reveal://no-such'])
     assert answer.startswith('[reveal error: ') and MESSAGE in answer, answer
     assert 'exited with code 1' not in answer
     run = mcp_server.reveal_run(['reveal://no-such', '--format', 'json'])
     assert run.startswith('[reveal error: ') and MESSAGE in run, run
+
+
+@pytest.mark.until_cut
+def test_mcp_reveal_query_reports_the_invalid_request():
+    pytest.importorskip('mcp')
+    from reveal import mcp_server
+    answer = mcp_server.reveal_query('reveal://no-such')
+    assert answer.startswith('[reveal error: ') and MESSAGE in answer, answer
+    assert 'exited with code 1' not in answer
 
 
 def test_a_batch_entry_exits_as_the_direct_request():

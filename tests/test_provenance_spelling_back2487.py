@@ -40,6 +40,6 @@ def _json(result):
 def test_ast_provenance_is_spelling_independent(nested_target, spelling):
     cwd, root = nested_target
     target = {'relative': 'tests/proj', 'dot-relative': './tests/proj', 'absolute': str(root)}[spelling]
-    data = _json(_run_reveal_in(cwd, f'ast://{target}?type=function', '--format', 'json'))
+    data = _json(_run_reveal_in(cwd, 'ast', target, '--kind', 'function', '--format', 'json'))
     got = {r['name']: r['provenance'] for r in data['results']}
     assert got == _EXPECTED

@@ -53,7 +53,7 @@ def test_an_unreadable_file_says_the_clis_line(denied, call):
 @POSIX_ONLY
 @NOT_ROOT
 def test_control_reveal_nav_says_the_same_line(denied):
-    assert mcp_server.reveal_nav('denied.py', 'x', 'boundary') == THE_CLIS_LINE
+    assert mcp_server.reveal_nav('denied.py', 'x', view='boundary') == THE_CLIS_LINE
 
 
 @POSIX_ONLY
