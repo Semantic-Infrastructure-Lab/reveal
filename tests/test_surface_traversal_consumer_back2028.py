@@ -88,7 +88,8 @@ def _args(root, transport, query=''):
     args = ['surface', str(root)]
     for field in filter(None, query.split('&')):
         name, value = field.split('=')
-        args += ['--' + name.replace('_', '-')] + ([] if value == 'true' else [value])
+        # The flag each query key retires into; --view dir takes no value for by=dir.
+        args += {'type': ['--kind', value], 'by': ['--view', value], 'top': ['--limit', value]}[name]
     return args
 
 
@@ -99,7 +100,7 @@ def test_actual_empty_key_name_is_valid_partial_domain_evidence(tmp_path, fault,
     clean = surface.SurfaceAdapter(str(tmp_path), 'type=env').get_structure()
     assert any(row['name'] == '' for row in clean['surfaces']['env'])
     fault.update(stage=stage, denied=set(children))
-    response = run(f'surface://{tmp_path.as_posix()}?type=env', '--format', 'json')
+    response = run(*_args(tmp_path, 'command', 'type=env'), '--format', 'json')
     result = json.loads(response.stdout)
     assert fault['events']
     assert any(row['name'] == '' for row in result['surfaces']['env'])
@@ -131,12 +132,12 @@ def test_required_malformed_row_dominates_real_healthy_row_before_rendering(tmp_
 
     monkeypatch.setattr(surface, '_load_scanner', load)
     fault['denied'] = set(children)
-    response = run(f'surface://{tmp_path.as_posix()}?type=env', '--format', 'json')
+    response = run(*_args(tmp_path, 'command', 'type=env'), '--format', 'json')
     assert response.returncode == 3
     result = json.loads(response.stdout)
     _loss(result, AnalysisCompleteness.FAILED)
     assert result.get('error')
-    text = run(f'surface://{tmp_path.as_posix()}?type=env')
+    text = run(*_args(tmp_path, 'command', 'type=env'))
     assert text.returncode == 3
     assert 'Requested output failed' not in text.stderr
     assert (text.stdout + text.stderr).count('identified directory enumeration(s) failed') == 1
@@ -181,15 +182,24 @@ def test_seven_actual_census_events_keep_bounded_named_or_unknown_evidence(tmp_p
     assert 'missing file population is unknown' in warning['message']
 
 
-@pytest.mark.parametrize('transport', ['command', 'uri'])
 @pytest.mark.parametrize('useful', [False, True])
-def test_domain_facts_survive_top_zero_fields_and_primary_json_artifact(tmp_path, fault, transport, useful):
+def test_domain_facts_survive_top_zero_fields_and_primary_json_artifact(tmp_path, fault, useful):
+    _check_domain_facts(tmp_path, fault, 'command', useful)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('useful', [False, True])
+def test_uri_domain_facts_survive_top_zero_fields_and_primary_json_artifact(tmp_path, fault, useful):
+    _check_domain_facts(tmp_path, fault, 'uri', useful)
+
+
+def _check_domain_facts(tmp_path, fault, transport, useful):
     root = tmp_path / 'project'
     children = _project(root)
     fault['denied'] = set(children)
     query = 'type=env&by=dir&top=0' if useful else 'type=fs&by=dir&top=0'
     artifact = tmp_path / 'mirror.json'
-    response = run(*_args(root, transport, query), '--format', 'json', '--also-json', str(artifact),
+    response = run(*_args(root, transport, query), '--format', 'json', '--output', f'json={artifact}',
                    '--fields', 'total', '--provenance')
     assert response.returncode == 3
     result = json.loads(response.stdout)
@@ -200,7 +210,7 @@ def test_domain_facts_survive_top_zero_fields_and_primary_json_artifact(tmp_path
     saved = json.loads(artifact.read_text(encoding='utf-8'))
     assert _warnings(saved) and bool(saved.get('error')) is (not useful)
     assert saved == result
-    text = run(*_args(root, transport, query), '--also-json', str(artifact))
+    text = run(*_args(root, transport, query), '--output', f'json={artifact}')
     assert text.returncode == 3 and artifact.exists()
     saved = json.loads(artifact.read_text(encoding='utf-8'))
     _loss(saved, AnalysisCompleteness.INCOMPLETE if useful else AnalysisCompleteness.FAILED)
@@ -235,8 +245,16 @@ def test_source_only_intentional_test_prune_preserves_broader_healthy_census(tmp
     assert not fault['events'] and not _warnings(clean)
 
 
-@pytest.mark.parametrize('transport', ['command', 'uri'])
-def test_postprocessing_cannot_turn_actual_failed_requested_analysis_into_success(tmp_path, monkeypatch, fault, transport):
+def test_postprocessing_cannot_turn_actual_failed_requested_analysis_into_success(tmp_path, monkeypatch, fault):
+    _check_postprocessing(tmp_path, monkeypatch, fault, 'command')
+
+
+@pytest.mark.until_cut
+def test_uri_postprocessing_cannot_turn_actual_failed_requested_analysis_into_success(tmp_path, monkeypatch, fault):
+    _check_postprocessing(tmp_path, monkeypatch, fault, 'uri')
+
+
+def _check_postprocessing(tmp_path, monkeypatch, fault, transport):
     root = tmp_path / 'project'
     _project(root)
     replacement = surface.SurfaceAdapter(str(root)).get_structure()

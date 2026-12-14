@@ -1,7 +1,7 @@
 """BACK-2474: a --stdin batch is one host request, so its lines share the request-owned caches.
 
 Outside a host request the calls callers index is never read or stored (a direct library call
-always builds). A batch therefore wraps itself in host_request(): two calls:// lines over the
+always builds). A batch therefore wraps itself in host_request(): two calls lines over the
 same tree build the index once and both answer, where an unwrapped batch would build per line.
 """
 import io
@@ -44,13 +44,13 @@ def _run_batch(monkeypatch, capsys, lines):
 
 
 def test_a_batch_builds_the_callers_index_once_for_two_lines(project, monkeypatch, capsys):
-    builds, out = _run_batch(monkeypatch, capsys, ['calls://pkg/?callers=helper', 'calls://pkg/?rank=callers'])
+    builds, out = _run_batch(monkeypatch, capsys, ['calls pkg --callers helper', 'calls pkg --sort=-callers'])
     assert builds == ['pkg'], builds
     assert '"run"' in out  # both lines answered; the first names run as helper's caller
 
 
 def test_the_shared_index_still_answers_each_line(project, monkeypatch, capsys):
-    builds, out = _run_batch(monkeypatch, capsys, ['calls://pkg/?callers=helper', 'calls://pkg/?callers=run'])
+    builds, out = _run_batch(monkeypatch, capsys, ['calls pkg --callers helper', 'calls pkg --callers run'])
     # run has no callers, so find_callers also indexes the parent for its widening hint: another root.
     assert builds.count('pkg') == 1, builds
     answers = _json_objects(out)

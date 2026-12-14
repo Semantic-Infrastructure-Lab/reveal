@@ -46,10 +46,11 @@ os.scandir = scandir
     server = _SERVER.replace('mcp_server.main()', injection + '\nmcp_server.main()')
 
     async def scenario(session):
-        async def request(case='healthy', query='type=env'):
-            return await session.call_tool('reveal_query', {
-                'uri': f'surface://{(tmp_path / case).as_posix()}?{query}',
-                'provenance': provenance})
+        flags = ['--format', 'json', *(['--provenance'] if provenance else [])]
+
+        async def request(case='healthy'):
+            return await session.call_tool('reveal_run', {
+                'args': ['surface', (tmp_path / case).as_posix(), '--kind', 'env', *flags]})
 
         def inspect(response, expected_total):
             body = _text(response)
@@ -95,8 +96,8 @@ os.scandir = scandir
         broken.unlink()
         failed = await request('render_permission')
         assert failed.is_error and 'PUBLIC_RENDER_PERMISSION' in _text(failed)
-        sibling = await session.call_tool('reveal_query', {
-            'uri': f'ast://{(tmp_path / "healthy").as_posix()}?name=absent', 'provenance': provenance})
+        sibling = await session.call_tool('reveal_run', {
+            'args': ['ast', (tmp_path / "healthy").as_posix(), '--where', 'name=absent', *flags]})
         assert not sibling.is_error
         if provenance:
             assert json.loads(_text(sibling))['meta']['confidence'] == 1.0

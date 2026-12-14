@@ -48,13 +48,23 @@ def repo(tmp_path, monkeypatch):
     return root
 
 
+def _requests(target: Path):
+    t = target.as_posix()
+    return {
+        'imports': ('imports', t),
+        'importers': ('imports', t, '--importers'),
+        'calls_target': ('calls', t, '--callers', 'helper'),
+        'surface': ('surface', t),
+    }
+
+
 def _uris(target: Path):
     t = target.as_posix()
     return {
-        'imports': f'imports://{t}',
-        'depends': f'depends://{t}',
-        'calls_target': f'calls://{t}?target=helper',
-        'surface': f'surface://{t}',
+        'imports': (f'imports://{t}',),
+        'depends': (f'depends://{t}',),
+        'calls_target': (f'calls://{t}?target=helper',),
+        'surface': (f'surface://{t}',),
     }
 
 
@@ -64,19 +74,17 @@ def _scope_hidden(data):
 
 # depends:// walks from the project root it finds (gen/, by its pyproject.toml): pkg/ and
 # pyproject.toml are the entries hidden there. The others walk gen/pkg: a.py and b.py.
-EXPECTED_HIDDEN = {'imports': 2, 'depends': 2, 'calls_target': 2, 'surface': 2}
+EXPECTED_HIDDEN = {'imports': 2, 'importers': 2, 'calls_target': 2, 'surface': 2}
+EXPECTED_HIDDEN_BY_URI = {'imports': 2, 'depends': 2, 'calls_target': 2, 'surface': 2}
 
 
-@pytest.mark.parametrize('engine', sorted(EXPECTED_HIDDEN))
-def test_every_engine_says_what_gitignore_hid(repo, engine):
-    uri = _uris(repo / 'gen' / 'pkg')[engine]
-    text = _run_reveal_direct(uri)
+def _assert_says_what_was_hidden(request, count):
+    text = _run_reveal_direct(*request)
     assert text.returncode == 0, text.stderr
-    count = EXPECTED_HIDDEN[engine]
     assert f'{count} {HINT}' in text.stdout
     assert text.stdout.count(HINT) == 1  # once, not once per renderer layer
 
-    out = _run_reveal_direct(uri, '--format', 'json')
+    out = _run_reveal_direct(*request, '--format', 'json')
     assert out.returncode == 0, out.stderr
     [warning] = _scope_hidden(json.loads(out.stdout))
     assert (warning['count'], warning['unit'], warning['hidden'], warning['causes'], warning['suggestion']) == (
@@ -84,19 +92,30 @@ def test_every_engine_says_what_gitignore_hid(repo, engine):
     assert f'{count} {HINT}' in warning['message']
 
 
+@pytest.mark.parametrize('engine', sorted(EXPECTED_HIDDEN))
+def test_every_engine_says_what_gitignore_hid(repo, engine):
+    _assert_says_what_was_hidden(_requests(repo / 'gen' / 'pkg')[engine], EXPECTED_HIDDEN[engine])
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('engine', sorted(EXPECTED_HIDDEN_BY_URI))
+def test_every_uri_says_what_gitignore_hid(repo, engine):
+    _assert_says_what_was_hidden(_uris(repo / 'gen' / 'pkg')[engine], EXPECTED_HIDDEN_BY_URI[engine])
+
+
 def test_no_gitignore_answers_and_drops_the_warning(repo):
     """Positive control: the fixture has real answers once nothing is hidden."""
-    uris = _uris(repo / 'gen' / 'pkg')
+    requests = _requests(repo / 'gen' / 'pkg')
     expected = {
         'imports': '2 with imports',
         'calls_target': 'Total:      1',
         'surface': 'import requests',
     }
     for engine, needle in expected.items():
-        text = _run_reveal_direct(uris[engine], '--respect-gitignore=off')
+        text = _run_reveal_direct(*requests[engine], '--respect-gitignore=off')
         assert needle in text.stdout, (engine, text.stdout)
         assert HINT not in text.stdout
-        data = json.loads(_run_reveal_direct(uris[engine], '--respect-gitignore=off', '--format', 'json').stdout)
+        data = json.loads(_run_reveal_direct(*requests[engine], '--respect-gitignore=off', '--format', 'json').stdout)
         assert _scope_hidden(data) == []
 
 
@@ -107,8 +126,8 @@ def test_a_tree_with_analyzable_files_left_has_no_warning(repo):
     _write(repo, 'src/pkg/b.py', B_PY)
     _write(repo, 'src/pkg/gen/c.py', B_PY)
     _write(repo, '.gitignore', 'gen/\n')
-    for engine, uri in _uris(repo / 'src').items():
-        out = _run_reveal_direct(uri, '--format', 'json')
+    for engine, request in _requests(repo / 'src').items():
+        out = _run_reveal_direct(*request, '--format', 'json')
         assert out.returncode == 0, (engine, out.stderr)
         assert _scope_hidden(json.loads(out.stdout)) == [], engine
 
