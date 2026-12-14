@@ -1784,6 +1784,20 @@ reveal imports src --violations
 
 ## Limitations
 
+An answer says when it may be short although the scan succeeded. These are lines in text and
+`meta.warnings` entries in JSON, and they do not change the exit code:
+
+| Warning `type` | Said on | When |
+|---|---|---|
+| `autoload_regime` | every view | a Rails, Django or Laravel project: most code loads by naming convention |
+| `convention_autoload` | graph views | a Ruby scan where few files declare a `require` (Zeitwerk suspected) |
+| `unresolved_imports` | an empty `--importers` list | an import inside the project resolved to no file |
+| `root_inferred` | `--importers` | no project marker was found, so only the target's directory was scanned |
+| `module_level_importers` | one Swift file's `--importers` | Swift imports name modules, not files |
+
+Under any of the first four, or a partial scan, an empty list reads `... observed; ... may be
+incomplete` instead of `... found`.
+
 Required directory-enumeration failures appear in JSON warning metadata and once
 in text across Imports query modes. Surviving imports remain available, but zero
 observed cycles, unused imports or entry points cannot establish a clean graph.

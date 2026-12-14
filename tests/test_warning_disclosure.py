@@ -147,7 +147,7 @@ def test_deps_text_carries_the_autoload_disclosure(tmp_path):
 
     text = _text(tmp_path, 'deps://.')
     assert regime['framework'] in text
-    assert 'naming convention' in text
+    assert text.count('naming convention') == 1  # deps composes imports, which states it too (BACK-2944)
 
 
 def test_deps_labels_ecosystem_only_on_a_mixed_stack(tmp_path):

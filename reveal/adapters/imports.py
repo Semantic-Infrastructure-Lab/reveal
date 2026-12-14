@@ -36,7 +36,8 @@ from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamVa
                                   exclude_param, param_schema, peek_query_items, whole_number, legacy_slices)
 from ..errors import RequestValidationError
 from ..utils.query_binding import bind_declared_params, bound_constructor_params, boolean_value, verbose_legacy
-from ..analyzers.imports.views import ImportView, _unused_not_checked  # noqa: F401 -- checks.py imports _unused_not_checked from here (BACK-2255)
+from ..analyzers.imports import caveats
+from ..analyzers.imports.views import ImportView, _unused_not_checked, detect_autoload_regime  # noqa: F401 -- checks.py imports _unused_not_checked from here (BACK-2255)
 from ..analyzers.imports import diagnostics as import_diagnostics
 from ..analyzers.imports.diagnostics import file_loss_warnings
 from ..analyzers.imports import service as import_analysis
@@ -53,6 +54,12 @@ from ..utils.path_utils import (TestLayout, hidden_entries_warning, to_posix, to
 from ..utils.query_control import ScanBudget
 from ..utils.results import ResultBuilder, lost_evidence, note_truncation
 from ..utils.warning_render import meta_warning_lines
+
+def _qualified(result: Dict[str, Any]) -> bool:
+    """Whether an empty list is only a lower bound: required input was lost, or a warning says edges may be missing."""
+    return (_discovery_incomplete(result) or _incomplete(result)
+            or any(w.get('type') in _UNDERCOUNT_WARNINGS for w in result.get('meta', {}).get('warnings', [])))
+
 
 def _discovery_incomplete(result: Dict[str, Any]) -> bool:
     """Whether the available import graph lost required directory enumeration."""
@@ -105,15 +112,21 @@ def autoload_regime_warning(regime: Optional[Dict[str, str]]) -> str:
     replace (BACK-1245: that caveat reads as a minor edge case even on a
     codebase where it describes almost the entire application).
     """
-    if not regime:
-        return ''
+    return f"⚠ {_autoload_regime_message(regime)}" if regime else ''
+
+
+def _autoload_regime_message(regime: Dict[str, str]) -> str:
     return (
-        f"⚠ {regime['framework']} detected ({regime['evidence']}) — this framework "
+        f"{regime['framework']} detected ({regime['evidence']}) — this framework "
         "loads most application code by naming convention, not require/import. "
         "fan-in/fan-out/circular/entry-point signals below reflect only the small "
         "explicit import graph, not real usage; treat them as unreliable for this "
         "codebase, not merely approximate."
     )
+
+
+# Warning types under which an empty importer list is not a clean zero (BACK-2944).
+_UNDERCOUNT_WARNINGS = frozenset({'autoload_regime', 'convention_autoload', 'unresolved_imports', 'root_inferred'})
 
 
 def _request_cli(name: str) -> CliBinding:
@@ -828,6 +841,14 @@ class ImportsRenderer:
             print(f"  ✅ No unused imports found{scope}!\n")
 
     @staticmethod
+    def _render_nothing(result: dict, what: str) -> None:
+        """An empty list, never stated flat over an incomplete scan or an unresolved import (BACK-2944)."""
+        if _qualified(result):
+            print(f"  {what} observed; see the ⚠ above: this may be incomplete.")
+        else:
+            print(f"  {what} found.")
+
+    @staticmethod
     def _render_no_cycles(result: dict) -> None:
         """Qualify zero observed cycles against the available resolution population."""
         regime = result.get('meta', {}).get('autoload_regime')
@@ -843,7 +864,6 @@ class ImportsRenderer:
                 f"  ✅ No circular dependencies found among {total_imports} explicit "
                 f"import(s) across {scanned_files} file(s).\n"
             )
-            print(f"  {autoload_regime_warning(regime)}\n")
         else:
             print("  ✅ No circular dependencies found!\n")
 
@@ -1001,7 +1021,7 @@ class ImportsRenderer:
         ImportsRenderer._render_edge_rule(result)
 
         if not entries:
-            print("  No import data found.")
+            ImportsRenderer._render_nothing(result, 'No import data')
             return
 
         shown = [_shown_path(e['file'], source) for e in entries]
@@ -1012,13 +1032,10 @@ class ImportsRenderer:
         for e, fpath in zip(entries, shown):
             print(f"  {fpath:<{col_w}}  {e['fan_in']:>7}  {e['fan_out']:>8}")
         print()
-        regime = result.get('meta', {}).get('autoload_regime')
-        if regime:
-            print(f"  {autoload_regime_warning(regime)}")
-        else:
+        if not result.get('meta', {}).get('autoload_regime'):
             print("  Note: static imports only — files loaded via dynamic dispatch")
             print("  (importlib, require(), Class.forName, autoload, etc.) show lower fan-in than actual.")
-        print()
+            print()
 
     @staticmethod
     def _render_file_importers(result: dict, resource: str) -> None:
@@ -1035,7 +1052,7 @@ class ImportsRenderer:
             module = f"  {row['module']}" if row.get('module') else ''
             print(f"  {row['file']}{where}{module}" + (f"  [{tags}]" if tags else ''))
         if not rows:
-            print('  No importers found.')
+            ImportsRenderer._render_nothing(result, 'No importers')
         print()
 
     @staticmethod
@@ -1063,7 +1080,10 @@ class ImportsRenderer:
         if len(entries) > len(shown):
             print(f"\n  ... and {len(entries) - len(shown)} more modules (--detail full or --format json lists all)")
         if not entries:
-            print('  No module under this path has an importer.')
+            if _qualified(result):
+                ImportsRenderer._render_nothing(result, 'No importers')
+            else:
+                print('  No module under this path has an importer.')
         print()
 
     @staticmethod
@@ -1108,7 +1128,8 @@ class ImportsRenderer:
             if len(entries) > len(shown):
                 print(f"  ... and {len(entries) - len(shown)} more (--detail full or --format json lists all)")
         if not external and not stdlib:
-            print('\n  No unresolved or stdlib imports found.')
+            print()
+            ImportsRenderer._render_nothing(result, 'No unresolved or stdlib imports')
         print()
 
     @staticmethod
@@ -1138,13 +1159,10 @@ class ImportsRenderer:
         for e, fpath in zip(entries, shown):
             print(f"  {fpath:<{col_w}}  {e['fan_out']:>8}")
         print()
-        regime = result.get('meta', {}).get('autoload_regime')
-        if regime:
-            print(f"  {autoload_regime_warning(regime)}")
-        else:
+        if not result.get('meta', {}).get('autoload_regime'):
             print("  Note: static imports only — files loaded via dynamic dispatch")
             print("  (importlib, require(), Class.forName, autoload, etc.) are false positives here.")
-        print()
+            print()
 
     @staticmethod
     def _render_components(result: dict, resource: str) -> None:
@@ -1158,7 +1176,7 @@ class ImportsRenderer:
         ImportsRenderer._render_edge_rule(result)
 
         if not components:
-            print("  No components found.")
+            ImportsRenderer._render_nothing(result, 'No components')
             return
 
         col_w = max(max(len(_shown_path(c['component'], source)) for c in components) + 2, 20)
@@ -1782,6 +1800,7 @@ class ImportsAdapter(ResourceAdapter):
         if self._scope_hidden:
             warnings.append(self._scope_hidden)
         warnings.extend(self._scan_warnings())
+        warnings.extend(self._coverage_caveats(response_type, data_fields))
         response: Dict[str, Any] = dict(ResultBuilder.create(
             result_type=response_type,
             source=str(self._target_path),
@@ -1976,6 +1995,38 @@ class ImportsAdapter(ResourceAdapter):
                             "files past the cap are neither importers nor rows, so counts can under-report; "
                             "raise --scan-limit N or narrow --root")}))
         return warnings
+
+    def _coverage_caveats(self, response_type: str, data: Dict[str, Any]) -> List[WarningEntry]:
+        """What a completed scan still cannot see (``analyzers/imports/caveats``), stated beside the
+        answer in every format. depends:// and deps:// printed these; imports replaces both (BACK-2944)."""
+        found: List[Tuple[str, str]] = []
+        regime = detect_autoload_regime(self._target_path) if self._target_path else None
+        record = self.analysis.resolution
+        if regime:
+            found.append(('autoload_regime', _autoload_regime_message(regime)))
+        elif record is not None and response_type not in ('unused_imports', 'external_packages'):
+            note = caveats.autoload_density(record)
+            if note:
+                found.append(('convention_autoload',
+                              f"{note} Importer and fan-in counts may be significantly undercounted."))
+        if response_type in ('module_importers', 'importer_summary') and not data.get('usage') and record is not None:
+            found.extend(self._importer_caveats(data))
+        return [cast(WarningEntry, {'type': kind, 'message': message}) for kind, message in found]
+
+    def _importer_caveats(self, data: Dict[str, Any]) -> List[Tuple[str, str]]:
+        """The caveats of an importer list alone: they qualify who is, or is not, listed."""
+        found: List[Tuple[str, str]] = []
+        if self._scan is not None and self._scan.inferred:
+            found.append(('root_inferred', caveats.inferred_root(self._display()(str(self._scan.root)))))
+        if not (data.get('importers') or data.get('entries')):
+            note = caveats.unresolved_imports(self.analysis.resolution)
+            if note:
+                found.append(('unresolved_imports', note))
+        if 'target' in data:
+            note = caveats.module_level_only(Path(data['target']))
+            if note:
+                found.append(('module_level_importers', note))
+        return found
 
     def _format_importers(self, importers: Any) -> Dict[str, Any]:
         """``?importers``: who imports what, from the edges every other view counts.

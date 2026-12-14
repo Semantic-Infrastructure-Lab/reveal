@@ -81,7 +81,9 @@ def _compose_component(adapter: 'DepsAdapter', name: str, path: Path, answer: Ca
         recorded = True
         return result
 
-    result = adapter.compose_answer(ImportsAdapter, str(path), project, default={})
+    # The deps renderer already states the autoload regime from the base metadata (BACK-1261).
+    result = adapter.compose_answer(ImportsAdapter, str(path), project, default={},
+                                    omit_warnings=lambda warning: warning.get('type') == 'autoload_regime')
     if not recorded:
         adapter._record_component(name, result)
     return result

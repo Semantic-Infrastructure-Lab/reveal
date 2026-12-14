@@ -59,7 +59,8 @@ def test_importers_of_a_wildcard_only_file_say_what_was_left_out(tmp_path):
 def test_text_output_carries_the_same_sentence(tmp_path):
     scan = _write(tmp_path, KOTLIN)
     text = _answer(scan, 'src/a/b/Foo.kt', '--importers', fmt='text')
-    assert 'No importers found' in text
+    # The wildcard imports are unresolved ones too, so this zero is a lower bound (BACK-2944).
+    assert 'No importers observed' in text and 'No importers found' not in text
     assert "package a.b is wildcard-imported by 2 file(s)" in ' '.join(text.split())
 
 

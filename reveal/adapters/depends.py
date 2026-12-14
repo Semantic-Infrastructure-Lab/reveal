@@ -22,6 +22,7 @@ from typing import Dict, Any, Optional
 from reveal.reveal_types import CONTRACT_VERSION
 
 from .base import ResourceAdapter, register_adapter, register_renderer
+from ..analyzers.imports import caveats
 from ..analyzers.imports.diagnostics import parse_failure_warning, worker_lost_warning
 from ..utils import print_json_result
 from ..analyzers.imports import ImportGraph, ImportStatement
@@ -431,18 +432,6 @@ class DependsAdapter(ResourceAdapter):
     # (what's actually expensive to parse), not every file os.walk visits.
     _SCAN_FILE_CAP = 5000
 
-    # BACK-557: convention-autoloading coverage caveat. When a
-    # `convention_autoloaded` language (Ruby/Rails-Zeitwerk) dominates the scan
-    # and the fraction of its files carrying ANY import/require statement falls
-    # below this threshold, statement-based analysis structurally undercounts
-    # (most intra-app edges are bare constant references with no statement).
-    # Threshold grounded in the real Discourse corpus: convention-loaded trees
-    # cluster ≤10% require-density (app/ 4.7%, db/ 1.8%, plugins/ 8.9%,
-    # spec/ 10.2%) while explicit-require Ruby sits far higher (config/ 32%,
-    # script/ 87%); 15% lands in the empirical gap. Min file count avoids
-    # firing on tiny toy trees where the ratio is noise.
-    _AUTOLOAD_DENSITY_THRESHOLD = 0.15
-    _AUTOLOAD_MIN_FILES = 20
     LEGACY_INIT = False  # canonical (resource, query) signature — BACK-907
     RESOURCE_IS_PATH = True  # a nonexistent path is an error, not an empty result (BACK-1321)
     # BACK-1379: render_structure() already has a real verbose branch (below) but
@@ -725,90 +714,27 @@ class DependsAdapter(ResourceAdapter):
         )
 
     def _root_inferred_warning(self) -> str:
-        """BACK-525 layer 3: one-line disclosure when no project marker was
-        found above the target before the scan-root ceiling, so the scan was
-        scoped to the target's own directory instead of climbing further."""
-        if not self._root_inferred:
-            return ''
-        root = self._scan_root
-        return (
-            f"⚠ Couldn't determine this file's project boundary — scanning only "
-            f"{root}. Pass an explicit root or cd into the project for full coverage."
-        )
+        """BACK-525 layer 3: disclose a scan scoped to the target's own directory."""
+        return f"⚠ {caveats.inferred_root(self._scan_root)}" if self._root_inferred else ''
 
     def _honest_decline_warning(self) -> str:
-        """BACK-547 honest-decline: one-line disclosure when the scan contained
-        intra-project imports that did not resolve to a file edge, so a
-        blast-radius negative here is a lower bound, not a proof of "nothing
-        imports this". Only intra-project misses count — external (stdlib/dep)
-        imports are correctly edge-less and never trigger this."""
-        n = self._resolution.unresolved_intra
-        if n <= 0:
-            return ''
-        eg = ''
-        if self._resolution.unresolved_examples:
-            _importer, stmt = self._resolution.unresolved_examples[0]
-            eg = f" (e.g. '{stmt.module_name}')"
-        return (
-            f"⚠ {n} intra-project import{'s' if n != 1 else ''} in this scan did not "
-            f"resolve to a file{eg} — dependents may be undercounted, or those targets "
-            "lie outside the scanned scope. Treat blast-radius negatives here as a lower bound."
-        )
+        """BACK-547 honest-decline: a blast-radius negative over unresolved intra-project imports."""
+        note = caveats.unresolved_imports(self._resolution)
+        return f"⚠ {note}" if note else ''
 
     def _same_module_note(self, target: Path) -> str:
-        """BACK-560/567: unconditional informational note framing what a Swift
-        file's dependent list does and doesn't mean. Two distinct truths:
-
-        1. **Same-module (same-target) references are invisible** (BACK-560) —
-           Swift compiles a target together, so a sibling file uses this file's
-           declarations with no `import` statement to extract. Not an
-           undercount from failed resolution; a class of edge that has no
-           syntax at all. Deliberately NOT the ⚠ honest-decline signal (keyed
-           on _unresolved_intra, which never increments here — nothing was
-           extracted to fail).
-
-        2. **Cross-module dependents shown are module-level** (BACK-567) — an
-           `import Foo` names the whole module Foo, so every file importing
-           this file's module is listed as a dependent, whether or not it uses
-           *this specific file*. The count is an honest ceiling at Swift's
-           import granularity (the module), not file-precise like Java's."""
-        extractor = get_extractor(target)
-        spec = getattr(extractor, 'spec', None)
-        if not getattr(spec, 'same_module_undetectable', False):
-            return ''
-        return (
-            "ℹ This is a Swift file. Swift's import granularity is the module/target, "
-            "not the file, so this list is module-level: (1) same-module siblings use "
-            "this file's declarations with NO `import` statement, so they can never "
-            "appear here (not a failed resolution — a class of edge with no syntax); "
-            "(2) any dependent shown imports this file's whole module, not necessarily "
-            "this specific file. Treat the count as an import-granularity ceiling, not "
-            "a file-precise dependent set."
-        )
+        """BACK-560/567: what a Swift file's dependent list does and doesn't mean."""
+        note = caveats.module_level_only(target)
+        return f"ℹ {note}" if note else ''
 
     def _convention_autoload_note(self) -> str:
-        """BACK-557: project-level coverage caveat for a convention-autoloaded
-        language (Ruby/Rails-Zeitwerk). Fires when that language dominates the
-        scan and require-statement density is below threshold — most intra-app
-        edges are bare constant references with no statement to extract, so
-        depends:// structurally undercounts. Unlike the ⚠ honest-decline (which
-        is keyed on failed *resolution* of an extracted import and only fires on
-        empty results), this fires on positive results too: a non-empty answer
-        is still a lower bound when 90%+ of edges were never expressible as a
-        require in the first place. Returns '' when the signal doesn't apply."""
-        total = self._resolution.autoload_total
-        if total < self._AUTOLOAD_MIN_FILES:
+        """BACK-557: project-level caveat for a convention-autoloaded language; fires on
+        positive results too, since a non-empty answer is still a lower bound."""
+        note = caveats.autoload_density(self._resolution)
+        if not note:
             return ''
-        density = self._resolution.autoload_with_imports / total
-        if density >= self._AUTOLOAD_DENSITY_THRESHOLD:
-            return ''
-        return (
-            f"ℹ Only {density:.0%} of the {total} Ruby files scanned declare any "
-            "require/require_relative — convention-based autoloading (Rails/Zeitwerk maps file "
-            "paths to constant names, resolving bare references like `Topic` with no statement) "
-            "is likely. depends:// only sees require-based edges, so intra-project dependents "
-            "here may be significantly undercounted regardless of the count shown."
-        )
+        return (f"ℹ {note} depends:// only sees require-based edges, so intra-project dependents "
+                "here may be significantly undercounted regardless of the count shown.")
 
     def _traversal_warning(self) -> Optional[Dict[str, Any]]:
         warning = traversal_failed_warning(self._resolution.traversal_failures, self._scan_root)
