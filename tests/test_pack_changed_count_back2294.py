@@ -30,13 +30,13 @@ def repo(tmp_path_factory):
 
 
 def test_json_counts_candidates_and_the_rest_separately(repo):
-    result = run('pack', str(repo), '--since', 'HEAD~1', '--format', 'json')
+    result = run('pack', str(repo), '--against', 'HEAD~1', '--format', 'json')
     assert result.returncode == 0, result.stderr
     meta = json.loads(result.stdout)['meta']
     assert (meta['changed_files_count'], meta['changed_files_not_candidates']) == (1, 2)
 
 
 def test_text_names_both_counts(repo):
-    result = run('pack', str(repo), '--since', 'HEAD~1')
+    result = run('pack', str(repo), '--against', 'HEAD~1')
     assert 'Changed files:  1 (boosted to top priority); 2 other changed paths cannot be packed '\
         '(deleted, excluded or not a packable file)' in result.stdout

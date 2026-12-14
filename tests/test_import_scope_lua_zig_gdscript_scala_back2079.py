@@ -127,15 +127,15 @@ def _truth(lang):
     }
 
 
-def _query(root, query):
-    out = _run_reveal_direct(f'imports://{to_posix(root)}?{query}&scope=path', '--format', 'json')
+def _query(root, *flags):
+    out = _run_reveal_direct('imports', to_posix(root), *flags, '--scope', 'path', '--format', 'json')
     return out, json.loads(out.stdout)
 
 
 def _views(root):
     pairs, rules = {}, {}
     for mode in ('include', 'exclude', 'only'):
-        out, answer = _query(root, f'importers&lazy={mode}')
+        out, answer = _query(root, '--importers', '--lazy', mode)
         assert out.returncode == 0, out.stderr
         pairs[mode] = {(importer, row['file']) for row in answer['entries'] for importer in row['importers']}
         rules[mode] = answer['edge_rule']
@@ -175,10 +175,10 @@ def test_public_modes_partition_the_same_union(tmp_path, lang):
 @pytest.mark.parametrize('lang', sorted(LANGS))
 def test_a_cycle_closed_only_by_a_local_import_leaves_the_default_cycle_view(tmp_path, lang):
     root = _project(tmp_path, lang)
-    out, default = _query(root, 'circular')
+    out, default = _query(root, '--circular')
     assert out.returncode == 0, out.stderr
     assert default['count'] == 0
-    out, union = _query(root, 'circular&lazy=include')
+    out, union = _query(root, '--circular', '--lazy', 'include')
     assert out.returncode == 0 and union['count'] == 1
 
 
@@ -200,7 +200,7 @@ def test_a_gdscript_preload_in_a_func_still_closes_a_load_time_cycle(tmp_path):
     """preload() resolves when the script is parsed, so its cycle stays in the default view."""
     root = _project(tmp_path, 'gdscript')
     (root / 't_preload_fn.gd').write_text('extends Node\nconst I = preload("res://imp.gd")\n', encoding='utf-8')
-    out, default = _query(root, 'circular')
+    out, default = _query(root, '--circular')
     assert out.returncode == 0, out.stderr
     assert default['count'] == 1
 
@@ -209,8 +209,8 @@ def test_a_gdscript_preload_in_a_func_still_closes_a_load_time_cycle(tmp_path):
 def test_missing_target_still_exits_2_in_each_mode(tmp_path, lang):
     root = _project(tmp_path, lang)
     for mode in ('include', 'exclude', 'only'):
-        out = _run_reveal_direct(f'imports://{to_posix(root)}?importers=no_such_file&scope=path&lazy={mode}',
-                                 '--format', 'json')
+        out = _run_reveal_direct('imports', to_posix(root), '--importers', 'no_such_file', '--scope', 'path',
+                                 '--lazy', mode, '--format', 'json')
         assert out.returncode == 2, (mode, out.stderr)
 
 

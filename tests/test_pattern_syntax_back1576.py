@@ -69,7 +69,7 @@ def repo(tmp_path, monkeypatch):
 
 
 def _ast_files(*args):
-    out = _run_reveal_direct('ast://.', '--format', 'json', *args).stdout
+    out = _run_reveal_direct('ast', '.', '--format', 'json', *args).stdout
     return sorted({r['file'] for r in json.loads(out)['results']})
 
 
