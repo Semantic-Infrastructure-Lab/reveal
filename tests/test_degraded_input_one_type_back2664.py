@@ -41,29 +41,47 @@ def _of_type(answer, kind):
     return [w for w in answer['meta']['warnings'] if w.get('type') == kind]
 
 
-@pytest.mark.parametrize('query', ['ast://{}', 'metrics://{}', 'imports://{}', 'calls://{}?rank=callers',
-                                   'calls://{}?modules', 'overview://{}', 'deps://{}',
-                                   'pack://{}?architecture=true'])
-def test_every_noun_names_the_recovered_file_once_under_one_type_and_exits_3(project, query):
-    code, answer = _json(query.format(project.as_posix()))
+def _assert_recovered_file_named_once(*argv):
+    code, answer = _json(*argv)
     assert code == 3, answer['meta']
     (recovered,) = _of_type(answer, 'parse_recovered')
     assert [Path(f).name for f in recovered['files']] == ['bad.c']
     assert not any(old in json.dumps(answer) for old in OLD_SPELLINGS)
 
 
+@pytest.mark.parametrize('noun,flags', [('ast', ()), ('metrics', ()), ('imports', ()), ('calls', ('--sort=-callers',)),
+                                        ('overview', ()), ('pack', ('--architecture',))],
+                         ids=['ast', 'metrics', 'imports', 'calls-rank', 'overview', 'pack-architecture'])
+def test_every_noun_names_the_recovered_file_once_under_one_type_and_exits_3(project, noun, flags):
+    _assert_recovered_file_named_once(noun, project.as_posix(), *flags)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('query', ['calls://{}?modules', 'deps://{}'])
+def test_the_retiring_composed_views_name_it_once_too(project, query):
+    _assert_recovered_file_named_once(query.format(project.as_posix()))
+
+
 def test_clean_tree_has_no_recovered_warning(project):
     """Control: the same nouns are clean once the file parses."""
     (project / 'bad.c').write_text('int broken(int x) { return x + 1; }\n', encoding='utf-8')
-    for query in ('metrics://{}', 'imports://{}', 'calls://{}?modules'):
-        code, answer = _json(query.format(project.as_posix()))
-        assert code == 0 and not _of_type(answer, 'parse_recovered'), (query, answer['meta'])
+    for noun in ('metrics', 'imports'):
+        code, answer = _json(noun, project.as_posix())
+        assert code == 0 and not _of_type(answer, 'parse_recovered'), (noun, answer['meta'])
+
+
+@pytest.mark.until_cut
+def test_clean_tree_has_no_recovered_warning_from_calls_modules(project):
+    """Control for the retiring view above."""
+    (project / 'bad.c').write_text('int broken(int x) { return x + 1; }\n', encoding='utf-8')
+    code, answer = _json(f'calls://{project.as_posix()}?modules')
+    assert code == 0 and not _of_type(answer, 'parse_recovered'), answer['meta']
 
 
 def test_metrics_calls_an_unreadable_notebook_failed_not_recovered(project):
     (project / 'bad.c').unlink()
     (project / 'nb.ipynb').write_text('{not json\n', encoding='utf-8')
-    code, answer = _json(f'metrics://{project.as_posix()}')
+    code, answer = _json('metrics', project.as_posix())
     assert code == 3
     assert not _of_type(answer, 'parse_recovered')
     (failed,) = _of_type(answer, 'analysis_failed')
@@ -71,6 +89,14 @@ def test_metrics_calls_an_unreadable_notebook_failed_not_recovered(project):
     assert 'Expecting property name' in failed['failures'][0]['reason']
 
 
+def test_check_exits_3_on_a_recovered_file(project):
+    result = _run_reveal_direct('check', project.as_posix(), '--format', 'json')
+    assert result.returncode == 3, result.stdout[-800:]
+    answer = json.loads(result.stdout)
+    assert [Path(f).name for f in _of_type(answer, 'parse_recovered')[0]['files']] == ['bad.c']
+
+
+@pytest.mark.until_cut
 def test_review_exits_3_on_a_recovered_file(project):
     result = _run_reveal_direct('review', project.as_posix(), '--format', 'json')
     assert result.returncode == 3, result.stdout[-800:]
