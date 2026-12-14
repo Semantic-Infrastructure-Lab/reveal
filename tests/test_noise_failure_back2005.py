@@ -177,6 +177,9 @@ def test_single_file_and_explicit_exclusion_siblings_are_exactly_unchanged(tmp_p
     scoped = [f'trace://{tmp_path}?from=hidden']
     before_single = run(*single, '--format', 'json')
     before_excluded = run(*scoped, '--exclude', 'build', '--format', 'json')
+    # Both comparisons would also hold between two refusals: the clean answers are pinned first.
+    assert before_single.returncode == 0, before_single.stderr
+    assert "Entry point 'hidden' not found" in before_excluded.stdout + before_excluded.stderr
     denial(monkeypatch, child)
     after_single = run(*single, '--format', 'json')
     after_excluded = run(*scoped, '--exclude', 'build', '--format', 'json')
