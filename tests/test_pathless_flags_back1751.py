@@ -19,9 +19,11 @@ import pytest
 from conftest import _run_reveal_direct
 
 # argv of every pathless mode exercised here (value flags carry a value)
-PATHLESS = [
+PATHLESS = [['--agent-help']]
+# The discovery flags, retired by the help:// pages: refused outright at the cut.
+RETIRING_PATHLESS = [
     ['--rules'], ['--adapters'], ['--languages'], ['--list-schemas'], ['--list-supported'],
-    ['--agent-help'], ['--profiles'], ['--schema'], ['--discover'],
+    ['--profiles'], ['--schema'], ['--discover'],
     ['--language-info', 'python'], ['--explain', 'B001'],
 ]
 
@@ -46,27 +48,61 @@ def _assert_refused(proc, flag, *ignored):
     assert proc.stdout == ''
 
 
-@pytest.mark.parametrize('flag', PATHLESS, ids=_ids(PATHLESS))
-def test_pathless_mode_refuses_one_path(files, flag):
+def _assert_refuses_one_path(files, flag):
     a = str(files / 'a.py')
     _assert_refused(_run_reveal_direct(a, *flag), flag[0], a)
 
 
-@pytest.mark.parametrize('flag', [['--rules'], ['--list-schemas'], ['--adapters']],
-                         ids=_ids([['--rules'], ['--list-schemas'], ['--adapters']]))
-def test_pathless_mode_refuses_two_paths_and_names_both(files, flag):
+def _assert_refuses_two_paths(files, flag):
     a, b = str(files / 'a.py'), str(files / 'b.py')
     _assert_refused(_run_reveal_direct(a, b, *flag), flag[0], a, b)
 
 
+def _assert_refuses_an_at_file_list(files, flag):
+    listing = files / 'list.txt'
+    listing.write_text(str(files / 'a.py') + '\n', encoding='utf-8')
+    _assert_refused(_run_reveal_direct(f'@{listing}', *flag), flag[0], f'@{listing}')
+
+
+@pytest.mark.parametrize('flag', PATHLESS, ids=_ids(PATHLESS))
+def test_pathless_mode_refuses_one_path(files, flag):
+    _assert_refuses_one_path(files, flag)
+
+
+@pytest.mark.parametrize('flag', PATHLESS, ids=_ids(PATHLESS))
+def test_pathless_mode_refuses_two_paths_and_names_both(files, flag):
+    _assert_refuses_two_paths(files, flag)
+
+
 def test_a_uri_is_refused_too(files):
-    _assert_refused(_run_reveal_direct('ast://.', '--rules'), '--rules', 'ast://.')
+    _assert_refused(_run_reveal_direct('help://quick', '--agent-help'), '--agent-help', 'help://quick')
 
 
 def test_an_at_file_list_is_refused_too(files):
-    listing = files / 'list.txt'
-    listing.write_text(str(files / 'a.py') + '\n', encoding='utf-8')
-    _assert_refused(_run_reveal_direct(f'@{listing}', '--languages'), '--languages', f'@{listing}')
+    _assert_refuses_an_at_file_list(files, ['--agent-help'])
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('flag', RETIRING_PATHLESS, ids=_ids(RETIRING_PATHLESS))
+def test_retiring_pathless_mode_refuses_one_path(files, flag):
+    _assert_refuses_one_path(files, flag)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('flag', [['--rules'], ['--list-schemas'], ['--adapters']],
+                         ids=_ids([['--rules'], ['--list-schemas'], ['--adapters']]))
+def test_retiring_pathless_mode_refuses_two_paths_and_names_both(files, flag):
+    _assert_refuses_two_paths(files, flag)
+
+
+@pytest.mark.until_cut
+def test_a_uri_is_refused_by_a_retiring_mode_too(files):
+    _assert_refused(_run_reveal_direct('ast://.', '--rules'), '--rules', 'ast://.')
+
+
+@pytest.mark.until_cut
+def test_an_at_file_list_is_refused_by_a_retiring_mode_too(files):
+    _assert_refuses_an_at_file_list(files, ['--languages'])
 
 
 def test_stdin_refuses_a_path_argument(files):
@@ -77,6 +113,7 @@ def test_stdin_refuses_a_path_argument(files):
     _assert_refused(proc, '--stdin', 'a.py')
 
 
+@pytest.mark.until_cut
 def test_hint_repeats_a_value_flag_with_its_value(files):
     proc = _run_reveal_direct(str(files / 'a.py'), '--explain', 'B001')
     assert 'reveal --explain B001' in proc.stderr
@@ -91,13 +128,23 @@ def test_every_declared_pathless_flag_is_a_real_parser_option():
         assert spelling in dests.get(dest, []), dest
 
 
-# Negative controls: what must not change.
-@pytest.mark.parametrize('flag', PATHLESS, ids=_ids(PATHLESS))
-def test_pathless_mode_without_a_path_still_runs(flag):
+def _assert_runs_without_a_path(flag):
     proc = _run_reveal_direct(*flag)
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout.strip()
     assert 'takes no path' not in proc.stderr
+
+
+# Negative controls: what must not change.
+@pytest.mark.parametrize('flag', PATHLESS, ids=_ids(PATHLESS))
+def test_pathless_mode_without_a_path_still_runs(flag):
+    _assert_runs_without_a_path(flag)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('flag', RETIRING_PATHLESS, ids=_ids(RETIRING_PATHLESS))
+def test_retiring_pathless_mode_without_a_path_still_runs(flag):
+    _assert_runs_without_a_path(flag)
 
 
 def test_a_mode_that_reads_the_path_still_takes_one(files):
@@ -106,6 +153,7 @@ def test_a_mode_that_reads_the_path_still_takes_one(files):
     assert 'takes no path' not in proc.stderr
 
 
+@pytest.mark.until_cut
 def test_refusal_follows_the_mode_that_runs(files):
     """--show-ast is dispatched before --rules, so the path is read: no refusal (--rules is noted)."""
     proc = _run_reveal_direct(str(files / 'a.py'), '--rules', '--show-ast')

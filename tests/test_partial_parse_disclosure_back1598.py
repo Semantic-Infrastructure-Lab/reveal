@@ -42,8 +42,7 @@ def _run(args, cache_dir):
     )
 
 
-@pytest.mark.parametrize('command', [['overview'], ['architecture']])
-def test_disclosed_once_in_the_result_cold_and_warm(tree, tmp_path, command):
+def _assert_disclosed_once_cold_and_warm(tree, tmp_path, command):
     cache = tmp_path / 'cache'
     for run in ('cold', 'warm'):
         text = _run([*command, str(tree)], cache)
@@ -58,10 +57,28 @@ def test_disclosed_once_in_the_result_cold_and_warm(tree, tmp_path, command):
         assert warnings[0]['files'] == ['broken_0.c', 'broken_1.c', 'broken_2.c']
 
 
-def test_depends_discloses_once(tree, tmp_path):
-    result = _run([f'depends://{tree}'], tmp_path / 'cache')
+def test_disclosed_once_in_the_result_cold_and_warm(tree, tmp_path):
+    _assert_disclosed_once_cold_and_warm(tree, tmp_path, ['overview'])
+
+
+@pytest.mark.until_cut
+def test_the_retiring_architecture_discloses_it_once_too(tree, tmp_path):
+    _assert_disclosed_once_cold_and_warm(tree, tmp_path, ['architecture'])
+
+
+def _assert_importers_disclose_once(tree, tmp_path, argv):
+    result = _run(argv, tmp_path / 'cache')
     assert 'Partial parse' not in result.stderr
     assert result.stdout.count('3 file(s) parsed with errors') == 1
+
+
+def test_importers_disclose_once(tree, tmp_path):
+    _assert_importers_disclose_once(tree, tmp_path, ['imports', str(tree), '--importers'])
+
+
+@pytest.mark.until_cut
+def test_depends_discloses_once(tree, tmp_path):
+    _assert_importers_disclose_once(tree, tmp_path, [f'depends://{tree}'])
 
 
 def test_clean_tree_says_nothing(tmp_path):

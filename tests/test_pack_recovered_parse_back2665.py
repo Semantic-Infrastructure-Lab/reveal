@@ -87,6 +87,7 @@ def test_clean_sibling_still_exits_0_without_the_warning(tmp_path, lang, mode):
     assert 'relevance_warning' not in answer['meta'] or mode == 'content'
 
 
+@pytest.mark.until_cut
 def test_uri_form_discloses_it_too(tmp_path):
     root = _tree(tmp_path, 'c', broken=True)
     code, answer, result = _pack(f'pack://{root.as_posix()}?architecture=true')
