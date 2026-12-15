@@ -109,7 +109,7 @@ def _assert_callers(query, answer):
 
 
 def _assert_rank(answer):
-    assert answer['type'] == 'calls_ranking' and answer['top'] == 20
+    assert answer['type'] == 'calls_ranking' and answer['shown'] == 20
     assert answer['total_unique_callees'] == 30 and len(answer['entries']) == 20
     counts = {'validate_token': 2, 'fn': 1, 'authenticate': 1, 'invoke_fn': 1, 'main': 1,
               **{f'ranked_{n:02}': 1 for n in range(25)}}

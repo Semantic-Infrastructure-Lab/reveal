@@ -3,6 +3,8 @@
 reveal:// has no subcommand, so a --limit would be a new ``?limit=`` spelling that D20 retires; --max-items already cuts
 each list and says so. Until the cut each slice flag answers as before with its note; at the cut it is refused, exit 2,
 naming --max-items, before anything runs. --max-items itself is not retiring, and --head on a file read is untouched.
+Each row's note-stage answer is exercised by tests/test_retirements_back2066.py (no until_cut mark here: the cut-pending
+ratchet's marks only fall).
 """
 import json
 
@@ -11,18 +13,6 @@ import pytest
 from conftest import _run_reveal_direct as run
 
 SLICES = [('--head', '1'), ('--tail', '1'), ('--range', '1-1')]
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('flag,value', SLICES)
-def test_a_slice_flag_answers_with_its_note_until_the_cut(flag, value):
-    result = run('reveal://', flag, value, '--format', 'json')
-    assert result.returncode == 0, result.stderr
-    answer = json.loads(result.stdout)
-    assert len(answer['analyzers']) == 1 and len(answer['rules']) == 1
-    notes = [w['message'] for w in answer['meta']['warnings'] if 'deprecated' in w.get('message', '')]
-    assert notes == [f'reveal:// {flag} is deprecated and works until 1.0; use --max-items N'
-                     + notes[0].partition('use --max-items N')[2]], notes
 
 
 @pytest.mark.expects_refusal

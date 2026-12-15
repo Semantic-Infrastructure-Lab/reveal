@@ -29,8 +29,8 @@ BASELINE = {'healthy': 'a53d0fd5c17924140cbaf6f7f480afe49dce59e9ec13dfabd92eb820
 
 def _without_estimates(answer):
     answer = copy.deepcopy(answer)
-    answer['meta'].pop('confidence', None)
-    answer['_meta'].pop('confidence', None)
+    for key in ('meta', '_meta'):  # _meta: the baseline's spelling, rebuilt by the test below (BACK-2991)
+        answer.get(key, {}).pop('confidence', None)
     return answer
 
 
@@ -43,10 +43,9 @@ def _digest(answer, root):
 
 def _absent(answer):
     assert 'confidence' not in answer['meta']
-    assert 'confidence' not in answer['_meta']
     assert answer['meta']['parse_mode'] == 'ast+tree_sitter'
-    assert answer['_meta']['analysis_kind'] == 'surface-scan'
-    assert answer['_meta']['known_limits']
+    assert answer['meta']['analysis_kind'] == 'surface-scan'
+    assert answer['meta']['known_limits']
 
 
 @pytest.mark.parametrize('case', CASES)
@@ -68,6 +67,8 @@ def test_complete_baseline_answer_survives_estimate_omission(tmp_path, case):
         'basis': 'scan-root name and relative paths; project boundary unknown',
     }
     assert legacy['meta'].pop('capability_tier')['capability'] == 'surface'  # additive field (BACK-1900)
+    # Moved, not changed: _meta's two keys live in meta since BACK-2991; put back, the baseline answer is identical.
+    legacy['_meta'] = {key: legacy['meta'].pop(key) for key in ('analysis_kind', 'known_limits')}
     assert _digest(legacy, tmp_path) == BASELINE[case]
     expected = AnalysisCompleteness.INCOMPLETE if case in ('parse', 'recovered') else AnalysisCompleteness.COMPLETE
     assert adapter.execution_facts(result).completeness is expected
@@ -150,10 +151,10 @@ def test_baseline_digest_normalizes_native_and_posix_windows_roots():
     windows = PureWindowsPath('C:/fixture/project')
     posix = PurePosixPath('/fixture/project')
     def answer(root):
-        return {'meta': {'warnings': []}, '_meta': {'known_limits': ['unchanged']},
+        return {'meta': {'warnings': [], 'known_limits': ['unchanged']},
                 'source': root.as_posix(), 'path': str(root),
                 'nested': [str(root)]}
     assert _digest(answer(windows), windows) == _digest(answer(posix), posix)
     changed = answer(windows)
-    changed['_meta']['known_limits'] = ['changed']
+    changed['meta']['known_limits'] = ['changed']
     assert _digest(changed, windows) != _digest(answer(posix), posix)

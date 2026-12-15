@@ -79,7 +79,7 @@ def _loss(result, expected):
     assert _warnings(result), result['meta']
     assert surface.SurfaceAdapter.execution_facts(result).completeness is expected
     assert 'confidence' not in result['meta']
-    assert 'confidence' not in result['_meta']
+    assert 'confidence' not in result['meta']
 
 
 def _args(root, transport, query=''):
@@ -232,7 +232,7 @@ def test_reused_adapter_repairs_exactly_and_sibling_and_source_only_omission_sta
     assert surface.SurfaceAdapter(str(sibling), 'type=env').get_structure() == sibling_clean
     fault['denied'] = set()
     assert adapter.get_structure() == clean
-    assert 'confidence' not in clean['meta'] and 'confidence' not in clean['_meta']
+    assert 'confidence' not in clean['meta']
 
 
 def test_source_only_intentional_test_prune_preserves_broader_healthy_census(tmp_path, fault):

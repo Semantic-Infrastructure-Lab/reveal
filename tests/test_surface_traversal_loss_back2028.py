@@ -141,7 +141,7 @@ def _check_population_loss(tmp_path, fault, spelling, case):
     assert note['count'] == (0 if fault['unknown'] else 1)
     if fault['unknown']:
         assert note['unknown_directory_events'] == 1
-    assert 'confidence' not in answer['meta'] and 'confidence' not in answer['_meta']
+    assert 'confidence' not in answer['meta']
     partial = useful and case != 'source-root'
     assert bool(answer.get('error')) is (not partial)
     expected = AnalysisCompleteness.INCOMPLETE if partial else AnalysisCompleteness.FAILED
@@ -278,7 +278,7 @@ def test_clean_and_intentional_scope_controls_stay_complete_or_existing_parse_pa
     assert not fault['attempts']
     assert (run.returncode, answer) == (clean_run.returncode, clean)
     assert not _directory_warnings(answer)
-    assert 'confidence' not in answer['meta'] and 'confidence' not in answer['_meta']
+    assert 'confidence' not in answer['meta']
     expected = AnalysisCompleteness.INCOMPLETE if case == 'parse-only' else AnalysisCompleteness.COMPLETE
     assert surface.SurfaceAdapter.execution_facts(answer).completeness is expected
     assert run.returncode == (3 if case == 'parse-only' else 0)

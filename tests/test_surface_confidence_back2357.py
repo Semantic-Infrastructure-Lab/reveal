@@ -14,13 +14,12 @@ pytestmark = pytest.mark.component
 
 def _without_estimates(answer):
     answer = copy.deepcopy(answer)
-    for key in ('meta', '_meta'):
-        answer.get(key, {}).pop('confidence', None)
+    answer.get('meta', {}).pop('confidence', None)
     return answer
 
 
 def _absent(answer):
-    assert all('confidence' not in answer[key] for key in ('meta', '_meta')), answer
+    assert 'confidence' not in answer['meta'], answer
 
 
 @pytest.mark.parametrize('case,filename,source,total,warning,state', [
@@ -39,8 +38,8 @@ def test_actual_scan_omits_unmeasured_estimates(tmp_path, case, filename, source
     assert answer['scope']['total_code_files'] == answer['coverage']['total_code_files'] == 1
     assert answer['coverage']['analyzed_files'] == (0 if case == 'unsupported' else 1)
     assert answer['meta']['parse_mode'] == 'ast+tree_sitter'
-    assert answer['_meta']['analysis_kind'] == 'surface-scan'
-    assert answer['_meta']['known_limits'] and answer['matrix'] is not None
+    assert answer['meta']['analysis_kind'] == 'surface-scan'
+    assert answer['meta']['known_limits'] and answer['matrix'] is not None
     assert surface.SurfaceAdapter.execution_facts(answer).completeness.value == state
     assert [w['code'] for w in answer['meta']['warnings']] == ([warning] if warning else [])
     assert answer['unparsed_files'] == ([filename] if case == 'unparsed' else [])
@@ -48,7 +47,7 @@ def test_actual_scan_omits_unmeasured_estimates(tmp_path, case, filename, source
     if total:
         assert answer['surfaces']['env'][0]['name'] == 'VISIBLE'
     assert surface_text(answer) == surface_text(_without_estimates(answer))
-    assert 'confidence' not in raw['_meta']
+    assert 'confidence' not in raw['meta']
     _absent(answer)
 
 
@@ -86,7 +85,7 @@ def test_filter_and_source_only_keep_real_counts_and_known_limits(tmp_path):
     assert answer['total'] == 2 and set(answer['surfaces']) == {'env'}
     assert answer['scope']['total_code_files'] == 3
     assert {row['name'] for row in answer['surfaces']['env']} == {'VISIBLE', 'HIDDEN'}
-    assert 'test files excluded (--tests exclude)' in answer['_meta']['known_limits']
+    assert 'test files excluded (--tests exclude)' in answer['meta']['known_limits']
     assert sum(row['total'] for row in answer['by_dir']) == 2
     _absent(answer)
 

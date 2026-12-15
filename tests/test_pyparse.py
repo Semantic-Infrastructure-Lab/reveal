@@ -96,4 +96,4 @@ class TestConsumers:
         (tmp_path / 'ok.py').write_text('import os\nx = os.environ["A"]\n', encoding='utf-8')
         report = _scan_surface(tmp_path)
         assert report['unparsed_files'] == ['old.py']
-        assert any('old.py' in limit for limit in report['_meta']['known_limits'])
+        assert any('old.py' in limit for limit in report['meta']['known_limits'])

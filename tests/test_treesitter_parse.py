@@ -236,7 +236,7 @@ class TestMissingGrammarIsDisclosed:
             report = _scan_surface(_go_tree(tmp_path))
         assert report['total'] == 0
         assert report['unparsed_files'] == ['main.go']
-        assert any('could not be parsed' in limit for limit in report['_meta']['known_limits'])
+        assert any('could not be parsed' in limit for limit in report['meta']['known_limits'])
 
 
 def _go_contracts_tree(root: Path) -> Path:

@@ -86,7 +86,7 @@ def test_scan_report_names_recovered_files_and_counts_tagged_entries(tmp_path):
 
     assert report['recovered_files'] == ['a.php']
     assert report['unparsed_files'] == []
-    note = next(n for n in report['_meta']['known_limits'] if 'error recovery' in n)
+    note = next(n for n in report['meta']['known_limits'] if 'error recovery' in n)
     assert note.startswith('1 file(s) parsed with error recovery; 1 entries lie in a recovered region')
     # The entries stay in the totals -- disclosed, not dropped (most in-region C++ hits are real).
     assert len(report['surfaces']['subprocess']) == 1
@@ -106,4 +106,4 @@ def test_clean_scan_reports_no_recovered_files(tmp_path):
     (tmp_path / 'ok.php').write_text(_CLEAN['php'][1], encoding='utf-8')
     report = _scan_surface(tmp_path)
     assert report['recovered_files'] == []
-    assert not any('error recovery' in n for n in report['_meta']['known_limits'])
+    assert not any('error recovery' in n for n in report['meta']['known_limits'])
