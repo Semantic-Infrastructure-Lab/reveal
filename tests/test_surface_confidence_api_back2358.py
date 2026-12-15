@@ -55,7 +55,7 @@ def test_complete_baseline_answer_survives_estimate_omission(tmp_path, case):
     (tmp_path / name).write_text(source, encoding='utf-8')
     adapter = SurfaceAdapter(str(tmp_path))
     native = adapter.get_structure()
-    result = without_request_notes(api.query(f'surface://{tmp_path}?respect_gitignore=false'))  # the URI request's own note (BACK-2716)
+    result = api.query('surface', str(tmp_path), respect_gitignore='off')
     # The API answer is the CLI's: the native answer plus the incomplete marker when it is incomplete (BACK-2650).
     expected_answer = copy.deepcopy(native)
     note_incomplete(expected_answer, adapter.execution_facts(native))
@@ -77,11 +77,11 @@ def test_complete_baseline_answer_survives_estimate_omission(tmp_path, case):
 @pytest.mark.parametrize('stage', ['source', 'census'])
 def test_loss_repair_reuse_and_siblings_keep_evidence(tmp_path, fault, stage):
     children = _project(tmp_path)
-    adapter = SurfaceAdapter(str(tmp_path), 'type=env')
+    adapter = SurfaceAdapter(str(tmp_path), 'kind=env')
     clean = adapter.get_structure()
     assert clean['total'] == 2
     fault.update(stage=stage, denied=set(children))
-    lost = without_request_notes(api.query(f'surface://{tmp_path}?respect_gitignore=false', type='env'))
+    lost = api.query('surface', str(tmp_path), respect_gitignore='off', kind='env')
     assert fault['events']
     assert adapter.execution_facts(lost).completeness is AnalysisCompleteness.INCOMPLETE
     assert lost['total'] == (1 if stage == 'source' else 2)
@@ -89,14 +89,43 @@ def test_loss_repair_reuse_and_siblings_keep_evidence(tmp_path, fault, stage):
     _absent(lost)
     fault['denied'] = set()
     assert adapter.get_structure() == clean
-    _assert_same_answer_source_spelling(clean, api.query(f'surface://{tmp_path}?respect_gitignore=false', kind='env', limit=0))  # D20 words (BACK-2623)
+    _assert_same_answer_source_spelling(clean, api.query('surface', str(tmp_path), respect_gitignore='off', kind='env',
+                                                         limit=0))  # D20 words (BACK-2623); 0 is uncapped
     _absent(clean)
-    sibling = api.query(f'ast://{tmp_path}?name=absent')
+    sibling = api.query('ast', str(tmp_path), where=['name=absent'])
     assert sibling['meta']['confidence'] == 1.0
 
 
+def test_cli_json_text_and_artifact_preserve_requested_rows(tmp_path):
+    _project(tmp_path)
+    args = ['surface', str(tmp_path), '--kind', 'env', '--respect-gitignore=off']
+    response = run(*args, '--format', 'json')
+    assert response.returncode == 0
+    result = json.loads(response.stdout)
+    _assert_same_answer_source_spelling(result, api.query('surface', str(tmp_path), respect_gitignore='off', kind='env'))
+    assert result['total'] == 2
+    _absent(result)
+    artifact = tmp_path / 'answer.json'
+    text = run(*args, '--output', f'json={artifact}')
+    assert text.returncode == 0
+    saved = json.loads(artifact.read_text(encoding='utf-8'))
+    assert saved['surfaces'] == result['surfaces']
+    _absent(saved)
+    # --limit caps each category in JSON and text alike (the param:surface.top row), so a capped artifact is the
+    # capped answer, which says what it cut; the old text-only --top kept every row in the artifact (test below).
+    text = run(*args, '--limit', '1', '--output', f'json={artifact}')
+    assert text.returncode == 0
+    assert 'showing 1 of 2' in text.stdout
+    capped = json.loads(artifact.read_text(encoding='utf-8'))
+    assert capped['surfaces'] == {'env': result['surfaces']['env'][:1]}
+    assert [(w['field'], w['shown'], w['total']) for w in capped['meta']['warnings'] if w['type'] == 'truncated'] == [
+        ('surfaces.env', 1, 2)]
+    _absent(capped)
+
+
+@pytest.mark.until_cut  # surface://, --top and --also-json all retire
 @pytest.mark.parametrize('spelling', ['noun', 'uri'])
-def test_cli_json_text_and_artifact_preserve_requested_rows(tmp_path, spelling):
+def test_the_retiring_spellings_preserve_requested_rows(tmp_path, spelling):
     _project(tmp_path)
     args = ['surface', str(tmp_path), '--kind', 'env'] if spelling == 'noun' else [f'surface://{tmp_path}?kind=env']
     response = run(*args, '--format', 'json', '--respect-gitignore=off')

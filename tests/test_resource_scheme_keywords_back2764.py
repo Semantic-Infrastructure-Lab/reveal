@@ -70,6 +70,12 @@ def test_cli_refuses_an_unknown_query_key(pair, scheme):
     assert "unsupported control 'bogus'" in run.stdout + run.stderr, (run.stdout[:400], run.stderr[:400])
 
 
+def test_api_refuses_an_unknown_keyword_beside_the_embedded_element(pair):
+    with pytest.raises(UnsupportedOverrideError, match='bogus_kw'):
+        api.query(f"diff://{pair['a']}:{pair['b']}/ok", bogus_kw=1)
+
+
+@pytest.mark.until_cut  # the positional element (target:diff.element)
 def test_api_refuses_an_unknown_keyword_beside_the_element_form(pair):
     with pytest.raises(UnsupportedOverrideError, match='bogus_kw'):
         api.query(f"diff://{pair['a']}:{pair['b']}", 'ok', bogus_kw=1)
@@ -77,14 +83,15 @@ def test_api_refuses_an_unknown_keyword_beside_the_element_form(pair):
 
 @pytest.mark.parametrize('scheme', ['help', 'diff', 'reveal'])
 def test_mcp_refuses_an_unknown_query_key(pair, scheme):
-    from reveal.mcp_server import reveal_query, _ToolFailure
-    answer = reveal_query(f'{_uris(pair)[scheme]}?bogus=1')
+    from reveal.mcp_server import reveal_run, _ToolFailure
+    answer = reveal_run([f'{_uris(pair)[scheme]}?bogus=1', '--format', 'json', '--provenance'])
     assert isinstance(answer, _ToolFailure), (scheme, str(answer)[:300])
     assert "unsupported control 'bogus'" in str(answer), (scheme, str(answer)[:300])
 
 
-# --- the element form: the same answer, plus one note naming the replacement ----------------------------------------
+# --- the element form: the same answer, plus one note naming the replacement (until the cut) --------------------------
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('key', sorted(ELEMENT_FORMS))
 def test_cli_element_form_answers_with_its_note(pair, key):
     words, answer_type, replacement = ELEMENT_FORMS[key]
@@ -97,6 +104,7 @@ def test_cli_element_form_answers_with_its_note(pair, key):
     assert replacement in notes[0]['message'], notes[0]['message']
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('key', sorted(ELEMENT_FORMS))
 def test_api_element_form_answers_with_its_note(pair, key):
     words, answer_type, replacement = ELEMENT_FORMS[key]
@@ -106,6 +114,7 @@ def test_api_element_form_answers_with_its_note(pair, key):
     assert [n['field'] for n in _notes(doc)] == [key], _notes(doc)
 
 
+@pytest.mark.until_cut
 def test_cli_element_form_text_prints_the_note_once(pair):
     run = _run_reveal_direct('help://', 'quick')
     assert run.returncode == 0
@@ -137,11 +146,24 @@ def test_controls_answer_without_a_note(pair):
         assert api.query(uri)['type'] == answer_type
 
 
+def test_help_search_binds_its_declared_flags_and_keywords(pair):
+    run = _run_reveal_direct('help://search', '--match', 'navigation', '--limit', '2', '--format', 'json')
+    assert run.returncode == 0, run.stderr
+    doc = json.loads(run.stdout)
+    assert doc['type'] == 'help_search' and doc['query'] == {'match': 'navigation'}
+    assert len(doc['hits']) == 2  # the cap read: "navigation" has more hits than 2
+    typed = api.query('help://search', match='navigation', limit=2)
+    assert typed['type'] == 'help_search' and typed['query'] == {'match': 'navigation'}, typed.get('error') or typed.get('message')
+    assert typed['hits'] == doc['hits']
+
+
+@pytest.mark.until_cut  # ?search= / search= (param:help.search), ?top= / top= (param:help.top), a help:// query string
 def test_help_search_binds_its_declared_keys(pair):
     run = _run_reveal_direct('help://search?search=navigation&top=2', '--format', 'json')
     assert run.returncode == 0, run.stderr
     doc = json.loads(run.stdout)
     assert doc['type'] == 'help_search' and doc['query'] == {'match': 'navigation'}
+    assert len(doc['hits']) == 2
     typed = api.query('help://search', search='navigation', top=2)
     assert typed['type'] == 'help_search' and typed['query'] == {'match': 'navigation'}, typed.get('error') or typed.get('message')
-    assert typed.get('results') == doc.get('results')
+    assert typed['hits'] == doc['hits']  # was typed.get('results') == doc.get('results'): no such key, None == None

@@ -52,8 +52,8 @@ def books(tmp_path, monkeypatch):
     return tmp_path
 
 
-def _json(uri):
-    response = _run_reveal_direct(uri, '--format', 'json')
+def _json(*words):
+    response = _run_reveal_direct(*words, '--format', 'json')
     return response.returncode, json.loads(response.stdout), response
 
 
@@ -61,17 +61,25 @@ def _codes(result):
     return [e.get('code') for e in result.get('meta', {}).get('errors', [])]
 
 
-@pytest.mark.parametrize('uri,says', [
-    ('xlsx://missing.xlsx', 'missing.xlsx'),
-    ('xlsx://book.csv', 'book.csv'),
-    ('xlsx://notzip.xlsx', 'not a zip archive'),
-    ('xlsx://nobook.xlsx', 'xl/workbook.xml'),
-    ('xlsx://book.xlsx?sheet=Nope', 'Sheet not found: Nope'),
-    ('xlsx://book.xlsx?sheet=Sale', 'ambiguous'),
-    ('xlsx://book.xlsx?sheet=Data&range=A1:', 'Invalid range'),
+def _until_cut(*words):
+    """An xlsx:// query string (request:xlsx, param:xlsx.range, param:xlsx.search) answers until the cut."""
+    return pytest.param(*words, marks=pytest.mark.until_cut)
+
+
+@pytest.mark.parametrize('words,says', [
+    (['xlsx://missing.xlsx'], 'missing.xlsx'),
+    (['xlsx://book.csv'], 'book.csv'),
+    (['xlsx://notzip.xlsx'], 'not a zip archive'),
+    (['xlsx://nobook.xlsx'], 'xl/workbook.xml'),
+    (['xlsx', 'book.xlsx', '--sheet', 'Nope'], 'Sheet not found: Nope'),
+    (['xlsx', 'book.xlsx', '--sheet', 'Sale'], 'ambiguous'),
+    (['xlsx', 'book.xlsx', '--sheet', 'Data', '--cells', 'A1:'], 'Invalid range'),
+    _until_cut(['xlsx://book.xlsx?sheet=Nope'], 'Sheet not found: Nope'),
+    _until_cut(['xlsx://book.xlsx?sheet=Sale'], 'ambiguous'),
+    _until_cut(['xlsx://book.xlsx?sheet=Data&range=A1:'], 'Invalid range'),
 ])
-def test_a_resource_that_is_not_there_exits_2(books, uri, says):
-    code, result, response = _json(uri)
+def test_a_resource_that_is_not_there_exits_2(books, words, says):
+    code, result, response = _json(*words)
     assert code == 2, result
     assert _codes(result) == ['invalid_request']
     assert says in result['error']
@@ -99,8 +107,9 @@ def test_an_unreadable_workbook_exits_3_and_says_so(books):
     assert 'Permission' in result['error'] or 'not readable' in result['error']
 
 
-def test_a_corrupt_requested_sheet_exits_3(books):
-    code, result, _ = _json('xlsx://corrupt.xlsx?sheet=S2')
+@pytest.mark.parametrize('words', [['xlsx', 'corrupt.xlsx', '--sheet', 'S2'], _until_cut(['xlsx://corrupt.xlsx?sheet=S2'])])
+def test_a_corrupt_requested_sheet_exits_3(books, words):
+    code, result, _ = _json(*words)
     assert code == 3, result
     assert 'could not be parsed' in result['error']
 
@@ -113,6 +122,14 @@ def test_an_overview_with_a_corrupt_sheet_is_incomplete(books):
 
 
 def test_a_search_that_skipped_a_sheet_is_incomplete(books):
+    code, result, _ = _json('xlsx', 'corrupt.xlsx', '--match', 'one')
+    assert code == 3, result
+    assert result['total_matches'] == 1
+    assert [w['type'] for w in result['meta']['warnings']] == ['sheets_unsearched', 'analysis_incomplete']
+
+
+@pytest.mark.until_cut
+def test_a_search_by_query_string_that_skipped_a_sheet_is_incomplete(books):
     code, result, _ = _json('xlsx://corrupt.xlsx?search=one')
     assert code == 3, result
     assert result['total_matches'] == 1
@@ -137,9 +154,11 @@ def _lzma_book(root):
     return path
 
 
-def test_a_model_view_missing_its_part_is_incomplete(books):
+@pytest.mark.parametrize('words', [['xlsx', 'pivot.xlsx', '--powerpivot', 'tables'],
+                                   _until_cut(['xlsx://pivot.xlsx?powerpivot=tables'])])
+def test_a_model_view_missing_its_part_is_incomplete(books, words):
     _lzma_book(books)
-    code, result, _ = _json('xlsx://pivot.xlsx?powerpivot=tables')
+    code, result, _ = _json(*words)
     assert code == 3, result
     assert 'part_unreadable' in [w['type'] for w in result['meta']['warnings']]
 
@@ -152,19 +171,37 @@ def test_the_overview_banner_part_is_disclosed_but_not_required(books):
     assert 'part_unreadable' in [w['type'] for w in result['meta']['warnings']]
 
 
-@pytest.mark.parametrize('query,result_type', [
-    ('', 'xlsx_workbook'),
-    ('?sheet=Data', 'xlsx_sheet'),
-    ('?sheet=1', 'xlsx_sheet'),
-    ('?sheet=Data&range=A1:B1', 'xlsx_sheet'),
-    ('?search=revenue', 'xlsx_search'),
-    ('?names', 'xlsx_names'),
-    ('?connections', 'xlsx_connections'),
-    ('?powerquery', 'xlsx_powerquery'),
-    ('?powerpivot=tables', 'xlsx_powerpivot'),
+@pytest.mark.parametrize('flags,result_type', [
+    ([], 'xlsx_workbook'),
+    (['--sheet', 'Data'], 'xlsx_sheet'),
+    (['--sheet', '1'], 'xlsx_sheet'),
+    (['--sheet', 'Data', '--cells', 'A1:B1'], 'xlsx_sheet'),
+    (['--match', 'revenue'], 'xlsx_search'),
+    (['--names', 'list'], 'xlsx_names'),
+    (['--connections', 'list'], 'xlsx_connections'),
+    (['--powerquery', 'list'], 'xlsx_powerquery'),
+    (['--powerpivot', 'tables'], 'xlsx_powerpivot'),
 ])
-def test_clean_answers_exit_0_with_their_type(books, query, result_type):
+def test_clean_answers_exit_0_with_their_type(books, flags, result_type):
     """Control: passes before and after the fix."""
+    code, result, _ = _json('xlsx', 'book.xlsx', *flags)
+    assert code == 0, result
+    assert result['type'] == result_type
+    assert not result.get('meta', {}).get('errors')
+
+
+@pytest.mark.parametrize('query,result_type', [
+    ('', 'xlsx_workbook'),  # a bare xlsx:// path is not a query string: it stays
+    _until_cut('?sheet=Data', 'xlsx_sheet'),
+    _until_cut('?sheet=1', 'xlsx_sheet'),
+    _until_cut('?sheet=Data&range=A1:B1', 'xlsx_sheet'),
+    _until_cut('?search=revenue', 'xlsx_search'),
+    _until_cut('?names', 'xlsx_names'),
+    _until_cut('?connections', 'xlsx_connections'),
+    _until_cut('?powerquery', 'xlsx_powerquery'),
+    _until_cut('?powerpivot=tables', 'xlsx_powerpivot'),
+])
+def test_clean_answers_by_uri_exit_0_with_their_type(books, query, result_type):
     code, result, _ = _json(f'xlsx://book.xlsx{query}')
     assert code == 0, result
     assert result['type'] == result_type
