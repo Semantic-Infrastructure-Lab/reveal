@@ -219,7 +219,7 @@ def test_every_pin_is_a_real_answer():
 
 def _inputs_and_boundary(path, positionals):
     inputs = json.loads(run(path, *positionals, '--inputs', '--format', 'json').stdout)
-    boundary = json.loads(run(path, *positionals, '--boundary', '--format', 'json').stdout)
+    boundary = json.loads(run(path, *positionals, '--view', 'boundary', '--format', 'json').stdout)
     return inputs, boundary
 
 
@@ -259,7 +259,7 @@ def test_inputs_and_boundary_differ_in_row_order_and_text_sections(copies):
     inputs, boundary = _inputs_and_boundary(path, [])
     assert [f['var'] for f in inputs['findings']] != [f['var'] for f in boundary['findings'][:18]]
     inputs_text = run(path, 'process_order', '--inputs').stdout
-    boundary_text = run(path, 'process_order', '--boundary').stdout
+    boundary_text = run(path, 'process_order', '--view', 'boundary').stdout
     assert inputs_text.splitlines()[0].split()[:2] == ['INPUT', 'order']
     assert [line for line in boundary_text.splitlines() if line and not line.startswith(' ')] == [
         'INPUTS (undefined reads):', 'BUILTINS:', 'EFFECTS:']
@@ -435,13 +435,13 @@ def test_sibling_present_variable_answers_on_mcp(copies):
 # -- E3, X14 (rule 9): a line range outside the file, or reversed, matches nothing ---------------------------------
 
 NOWHERE = [
-    pytest.param([':900-950', '--boundary'], ('900',), id='range-past-end'),
-    pytest.param([':30-10', '--boundary'], ('30', '10'), id='range-reversed'),
-    pytest.param(['{element}', '--boundary', '--range', '900-950'], ('900',), id='element-range-past-end'),
+    pytest.param([':900-950', '--view', 'boundary'], ('900',), id='range-past-end'),
+    pytest.param([':30-10', '--view', 'boundary'], ('30', '10'), id='range-reversed'),
+    pytest.param(['{element}', '--view', 'boundary', '--range', '900-950'], ('900',), id='element-range-past-end'),
     pytest.param(['{element}', '--callsites', '900-950'], ('900',), id='callsites-range-past-end'),
-    pytest.param([':900-950', '--exits'], ('900',), id='exits'),
-    pytest.param([':900-950', '--flow'], ('900',), id='flow'),
-    pytest.param([':900-950', '--effects'], ('900',), id='effects'),
+    pytest.param([':900-950', '--view', 'exits'], ('900',), id='exits'),
+    pytest.param([':900-950', '--view', 'flow'], ('900',), id='flow'),
+    pytest.param([':900-950', '--view', 'effects'], ('900',), id='effects'),
     pytest.param([':900-950', '--inputs'], ('900',), id='inputs'),
 ]
 
@@ -452,8 +452,8 @@ def test_lines_that_match_nothing_exit_2(copies, argv, names):
     _refused(run(path, *[word.replace('{element}', element) for word in argv], '--format', 'json'), *names)
 
 
-@pytest.mark.parametrize('argv', [[':13-13', '--boundary'], ['process_order', '--boundary', '--range', '13-14'],
-                                  ['process_order', '--callsites', '13-14'], [':40-49', '--exits']])
+@pytest.mark.parametrize('argv', [[':13-13', '--view', 'boundary'], ['process_order', '--view', 'boundary', '--range', '13-14'],
+                                  ['process_order', '--callsites', '13-14'], [':40-49', '--view', 'exits']])
 def test_sibling_lines_inside_the_file_answer(copies, argv):
     response = run(copies['python'], *argv, '--format', 'json')
     assert response.returncode == 0, response.stderr
@@ -464,9 +464,9 @@ def test_lines_that_match_nothing_are_a_tool_error_on_mcp(copies):
     pytest.importorskip('mcp')
     from reveal.mcp_server import reveal_nav, reveal_run
     path = copies['python']
-    _tool_error(reveal_nav(path, ':900-950', 'boundary'), '900')
-    _tool_error(reveal_run([path, ':900-950', '--boundary', '--format', 'json']), '900')
-    _tool_answer(reveal_nav(path, ':13-13', 'boundary'))  # sibling
+    _tool_error(reveal_nav(path, ':900-950', view='boundary'), '900')
+    _tool_error(reveal_run([path, ':900-950', '--view', 'boundary', '--format', 'json']), '900')
+    _tool_answer(reveal_nav(path, ':13-13', view='boundary'))  # sibling
 
 
 # -- E2, X14: narrow on an unannotated variable is a decline the JSON carries ---------------------------------------
@@ -549,22 +549,22 @@ def _depth_values(meta):
 def test_boundary_transitive_refuses_a_depth_outside_one_to_five(copies, given):
     """9 was clamped to 5 and 0 meant the default 2 on the legacy flag (BACK-2793): both exit 2 now."""
     path, element = _python(copies)
-    result = run(path, element, '--boundary', '--transitive', '--depth', given, '--format', 'json')
+    result = run(path, element, '--view', 'boundary', '--transitive', '--depth', given, '--format', 'json')
     assert result.returncode == 2 and json.loads(result.stdout)['error'] == f'depth must be 1..5, got {given}'
 
 
 def test_boundary_transitive_json_states_the_default_depth(copies):
     path, element = _python(copies)
-    answer = json.loads(run(path, element, '--boundary', '--transitive', '--format', 'json').stdout)
+    answer = json.loads(run(path, element, '--view', 'boundary', '--transitive', '--format', 'json').stdout)
     assert _depth_values(answer['meta']) == [2], answer['meta']
-    answer = json.loads(run(path, element, '--boundary', '--transitive', '--depth', '5', '--format', 'json').stdout)
+    answer = json.loads(run(path, element, '--view', 'boundary', '--transitive', '--depth', '5', '--format', 'json').stdout)
     assert _depth_values(answer['meta']) == [5], answer['meta']
 
 
 @pytest.mark.parametrize('given,stated', [('3', '3'), ('5', '5')])
 def test_sibling_boundary_transitive_text_states_depths_up_to_five(copies, given, stated):
     path, element = _python(copies)
-    assert f'depth={stated}' in run(path, element, '--boundary', '--transitive', '--depth', given).stdout
+    assert f'depth={stated}' in run(path, element, '--view', 'boundary', '--transitive', '--depth', given).stdout
 
 
 # -- E9, X15: invalid requests exit 2, not 1 (D6) -----------------------------------------------------------------
@@ -572,18 +572,18 @@ def test_sibling_boundary_transitive_text_states_depths_up_to_five(copies, given
 @pytest.mark.parametrize('fixture', ['formats/ini/sample.ini', 'formats/xml/pom.xml', 'formats/jsonl/sample.jsonl',
                                      'formats/nginx/nginx.conf', 'xlsx/dynamic_arrays.xlsx'])
 def test_files_without_tree_sitter_analysis_exit_2(fixture):
-    _refused(run(f'tests/fixtures/{fixture}', '--boundary', '--format', 'json'))
+    _refused(run(f'tests/fixtures/{fixture}', '--view', 'boundary', '--format', 'json'))
 
 
 @pytest.mark.parametrize('suffix', ['.csv', '.docx'])
 def test_csv_and_office_documents_exit_2(others, suffix):
-    _refused(run(others[suffix], '--boundary', '--format', 'json'))
+    _refused(run(others[suffix], '--view', 'boundary', '--format', 'json'))
 
 
 @pytest.mark.parametrize('argv,names', [
     pytest.param(['{element}', '--scope'], ('scope',), id='scope-named-element'),
     pytest.param(['--around', '3'], ('around',), id='around-without-line'),
-    pytest.param(['{element}', '--boundary', '--range', 'abc'], ('abc',), id='range-not-a-range'),
+    pytest.param(['{element}', '--view', 'boundary', '--range', 'abc'], ('abc',), id='range-not-a-range'),
 ])
 def test_requests_missing_or_malformed_lines_exit_2(copies, argv, names):
     path, element = _python(copies)
@@ -591,7 +591,7 @@ def test_requests_missing_or_malformed_lines_exit_2(copies, argv, names):
 
 
 def test_sibling_structure_only_language_and_line_views_answer_as_today(copies):
-    assert run('tests/fixtures/formats/sql/sample.sql', '--boundary').returncode == 2
+    assert run('tests/fixtures/formats/sql/sample.sql', '--view', 'boundary').returncode == 2
     for flags in (['--scope'], ['--around', '3']):
         response = run(copies['python'], ':13', *flags, '--format', 'json')
         assert response.returncode == 0 and json.loads(response.stdout)['findings']
@@ -621,7 +621,7 @@ DATA_FORMATS = ['formats/markdown/sample.md', 'formats/json/sample.json', 'forma
                 'formats/toml/pyproject.toml', 'formats/graphql/sample.graphql', 'formats/protobuf/sample.proto']
 
 
-@pytest.mark.parametrize('view', [['--boundary'], ['--flow'], ['--varflow', 'name']], ids=['boundary', 'flow', 'varflow'])
+@pytest.mark.parametrize('view', [['--view', 'boundary'], ['--view', 'flow'], ['--varflow', 'name']], ids=['boundary', 'flow', 'varflow'])
 @pytest.mark.parametrize('fixture', DATA_FORMATS, ids=lambda fixture: fixture.rsplit('.', 1)[1])
 def test_data_formats_decline_with_exit_2(fixture, view):
     _refused(run(f'tests/fixtures/{fixture}', *view, '--format', 'json'))
@@ -630,12 +630,12 @@ def test_data_formats_decline_with_exit_2(fixture, view):
 def test_data_format_decline_is_a_tool_error_on_mcp():
     pytest.importorskip('mcp')
     from reveal.mcp_server import reveal_nav, reveal_run
-    _tool_error(reveal_run(['tests/fixtures/formats/markdown/sample.md', '--boundary', '--format', 'json']))
-    _tool_error(reveal_nav('tests/fixtures/formats/markdown/sample.md', ':1-5', 'boundary'))
-    _tool_error(reveal_nav('tests/fixtures/formats/sql/sample.sql', ':1-5', 'boundary'))  # sibling: structure-only
+    _tool_error(reveal_run(['tests/fixtures/formats/markdown/sample.md', '--view', 'boundary', '--format', 'json']))
+    _tool_error(reveal_nav('tests/fixtures/formats/markdown/sample.md', ':1-5', view='boundary'))
+    _tool_error(reveal_nav('tests/fixtures/formats/sql/sample.sql', ':1-5', view='boundary'))  # sibling: structure-only
 
 
-TIER_VIEWS = [['--boundary'], ['--inputs'], ['--outputs'], ['--callsites'], ['--effects'], ['--flow'], ['--exits'],
+TIER_VIEWS = [['--view', 'boundary'], ['--inputs'], ['--outputs'], ['--callsites'], ['--view', 'effects'], ['--view', 'flow'], ['--view', 'exits'],
               ['--varflow', 'result']]
 
 
@@ -644,7 +644,7 @@ def _warnings(response):
     return [w for w in json.loads(response.stdout)['meta']['warnings'] if w.get('type') != 'retired_spelling']
 
 
-TIER_CASES = [pytest.param(suffix, view, id=f'{name}-{view[0][2:]}')
+TIER_CASES = [pytest.param(suffix, view, id=f'{name}-{view[-1].strip("-") if view[0] == "--view" else view[0][2:]}')
               for suffix, name in (('.ex', 'elixir-untested'), ('.r', 'r-fallback')) for view in TIER_VIEWS
               if (suffix, view[0]) != ('.ex', '--varflow')]  # Elixir varflow names its tier today: the sibling below
 
@@ -665,25 +665,31 @@ def test_sibling_elixir_varflow_names_its_tier_and_verified_languages_carry_none
 
 # -- E12: a format the view cannot render is not silently text -----------------------------------------------------
 
-UNRENDERED = [['--boundary'], ['--boundary', '--transitive'], ['--inputs'], ['--outputs'], ['--callsites'],
-              ['--effects'], ['--effects', '--in-loops'], ['--effects', '--state'], ['--varflow', 'result'],
+UNRENDERED = [['--view', 'boundary'], ['--view', 'boundary', '--transitive'], ['--inputs'], ['--outputs'], ['--callsites'],
+              ['--view', 'effects'], ['--view', 'effects', '--in-loops'], ['--view', 'effects', '--state'], ['--varflow', 'result'],
               ['--keys', 'result']]
 
 
-@pytest.mark.parametrize('form', ['grep', 'typed'])
+# Each output form an element view cannot give: grep, and typed (``--typed --format json``; ``--format typed`` until
+# the cut).
+FORMS = {'grep': ['--format', 'grep'], 'typed': ['--typed', '--format', 'json'], 'format-typed': ['--format', 'typed']}
+FORM_NAMES = ['grep', 'typed', pytest.param('format-typed', marks=pytest.mark.until_cut)]
+
+
+@pytest.mark.parametrize('form', FORM_NAMES)
 @pytest.mark.parametrize('view', UNRENDERED, ids=lambda view: '-'.join(word.strip('-') for word in view))
 def test_grep_and_typed_are_not_silently_text(copies, view, form):
     path, element = _python(copies)
     text = run(path, element, *view)
-    other = run(path, element, *view, '--format', form)
-    assert not (other.returncode == 0 and other.stdout == text.stdout), f'--format {form} printed the text answer'
+    other = run(path, element, *view, *FORMS[form])
+    assert not (other.returncode == 0 and other.stdout == text.stdout), f'{FORMS[form]} printed the text answer'
 
 
-@pytest.mark.parametrize('form', ['grep', 'typed'])
-@pytest.mark.parametrize('view', ['--flow', '--exits'])
+@pytest.mark.parametrize('form', FORM_NAMES)
+@pytest.mark.parametrize('view', [['--view', 'flow'], ['--view', 'exits']], ids=['flow', 'exits'])
 def test_sibling_flow_and_exits_refuse_grep_and_typed(copies, view, form):
     path, element = _python(copies)
-    _refused(run(path, element, view, '--format', form), form)
+    _refused(run(path, element, *view, *FORMS[form]), 'typed' if 'typed' in form else form)
 
 
 # -- E16: the inputs text labels a function and a module PARAM ------------------------------------------------------
