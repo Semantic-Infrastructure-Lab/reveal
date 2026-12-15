@@ -1,4 +1,8 @@
-"""Legacy spellings disclose their replacement without changing the answer."""
+"""Legacy spellings disclose their replacement without changing the answer.
+
+The legacy spellings (``--search``, a file's ``--check``) retire at the cut: their tests carry ``until_cut``. Their
+replacements answer with no retirement note, which the tests without the mark keep.
+"""
 
 import json
 from io import StringIO
@@ -27,6 +31,27 @@ def source(tmp_path):
     return path
 
 
+def test_name_answers_without_a_retirement_note(source):
+    current = _run_reveal_direct(source, '--name', 'auth', '--format', 'json')
+    assert current.returncode == 0, current.stderr
+    doc, retired = _answer(current.stdout)
+    assert retired == [] and 'deprecated' not in current.stderr
+    assert 'auth_gate' in current.stdout and 'error' not in doc
+
+
+@pytest.mark.parametrize('has_issue', [False, True])
+def test_check_subcommand_answers_without_a_retirement_note(source, has_issue):
+    if has_issue:
+        source.write_text('try:\n    work()\nexcept:\n    pass\n', encoding='utf-8')
+    current = _run_reveal_direct('check', source, '--select', 'B001', '--format', 'json')
+    assert current.returncode == int(has_issue), current.stderr
+    doc, retired = _answer(current.stdout)
+    assert doc['type'] == 'check' and retired == [] and 'deprecated' not in current.stderr
+    assert [d['rule_code'] for d in doc['detections']] == (['B001'] if has_issue else [])
+    assert doc['coverage']['rules'][0]['rule'] == 'B001' and doc['coverage']['rules'][0]['status'] == 'run'
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('spelling', ['--search', '--search=auth'])
 def test_search_alias_names_replacement_and_preserves_json(source, spelling):
     flags = [spelling, 'auth'] if spelling == '--search' else [spelling]
@@ -42,6 +67,7 @@ def test_search_alias_names_replacement_and_preserves_json(source, spelling):
     assert 'deprecated' not in current.stderr
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('has_issue', [False, True])
 def test_file_check_alias_names_replacement_and_preserves_findings(source, has_issue):
     if has_issue:

@@ -90,7 +90,8 @@ def test_real_session_resources_construct_once_without_legacy_warning(session_ad
             assert result._session_view() == 'messages'
 
 
-@pytest.mark.parametrize('kind', ['bare', 'query-only', 'session', 'session-query'])
+@pytest.mark.parametrize('kind', ['bare', pytest.param('query-only', marks=pytest.mark.until_cut), 'session',
+                                  pytest.param('session-query', marks=pytest.mark.until_cut)])
 def test_real_factory_answers_match_direct_construction(session_adapter, kind):
     from reveal.api import query
 
@@ -111,6 +112,41 @@ def test_real_factory_answers_match_direct_construction(session_adapter, kind):
             assert {s['session'] for s in actual['recent_sessions']} == {s['session'] for s in expected['recent_sessions']}
             return
     assert actual == expected
+
+
+# The requests as flags (D20): ?search is --match on the catalog; Claude's last=2 (a chronological tail, retiring) is
+# --sort=-message_index --limit 2 on the session's messages (latest first); Codex's view=messages is --view messages.
+_FLAG_CONTROLS = {'claude': {'catalog': {'match': 'auth'}, 'session': {'sort': '-message_index', 'limit': 2}},
+                  'codex': {'catalog': {'match': 'auth'}, 'session': {'view': 'messages'}}}
+
+
+@pytest.mark.parametrize('kind', ['catalog', 'session'])
+def test_real_factory_flag_answers_match_direct_construction(session_adapter, kind):
+    from reveal.api import query
+
+    scheme, adapter, session = session_adapter
+    controls = _FLAG_CONTROLS[scheme][kind]
+    resource = '' if kind == 'catalog' else session
+    expected = adapter(resource or '.', None, params=controls).get_structure()
+    assert expected['type'] == {('claude', 'catalog'): 'claude_cross_session_search', ('claude', 'session'): 'claude_messages',
+                                ('codex', 'catalog'): 'codex_content_search', ('codex', 'session'): 'codex_messages'}[
+        (scheme, kind)]
+    actual = query(f'{scheme}://{resource}', **controls)
+    assert not actual.get('error')
+    if scheme == 'claude':
+        # BACK-2921: api.query(URI) runs through the CLI declared route (including ClaudeAdapter.post_process), which
+        # consumes the display counters and notes the --limit cut a second time with the same cause: the merged
+        # entry gains causes == [cause], which says nothing new.
+        for answer in (actual, expected):
+            answer.pop('_display', None)
+            answer.pop('displayed_count', None)
+        for warning in actual['meta']['warnings']:
+            if warning.get('causes') == [warning.get('cause')]:
+                del warning['causes']
+    assert actual == expected
+    if kind == 'session' and scheme == 'claude':
+        assert [row['message_index'] for row in actual['messages']] == [7, 5]  # latest first, two of four
+        assert actual['meta']['pagination']['total'] == 4
 
 
 def test_from_uri_preserves_claude_base_path_override(tmp_path, monkeypatch):

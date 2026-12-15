@@ -9,6 +9,7 @@ import pytest
 from conftest import _run_reveal_direct as run
 from conftest import without_request_notes
 from reveal import api
+from reveal.errors import AnalysisFailedError
 from test_mcp_expected_errors_back1992 import _run, _text
 
 pytestmark = pytest.mark.component
@@ -78,8 +79,37 @@ def test_required_read_denial_is_reached_and_repair_and_output_keep_policy(tmp_p
     assert api.query(uri)['value'] == {'answer': 99}
 
 
-@pytest.mark.parametrize('suffix', ['?keys', '/answer', '?length'])
-def test_introspection_stays_legacy_while_navigation_qualifies(tmp_path, suffix):
+# BACK-2967 finding: api.query('json://F', view='keys') raises AnalysisFailedError ("Adapter returned an invalid
+# required answer envelope": a json_keys body typed json_value) where `reveal json://F --view keys` and
+# api.query('json://F?view=keys') answer json_keys; the same for view='length', 'schema' and 'type'.
+_API_VIEW_KEYWORD = pytest.mark.xfail(strict=True, raises=AnalysisFailedError,
+                                      reason='BACK-2967: api.query view= keyword on json:// fails its envelope check')
+
+
+@pytest.mark.parametrize('suffix,view,answer_type', [
+    pytest.param('', 'keys', 'json_keys', marks=_API_VIEW_KEYWORD, id='keys'),
+    pytest.param('/answer', None, 'json_value', id='answer'),
+    pytest.param('', 'length', 'json_length', marks=_API_VIEW_KEYWORD, id='length'),
+])
+def test_introspection_and_navigation_answer_alike_on_the_cli_and_the_api(tmp_path, suffix, view, answer_type):
+    path = tmp_path / 'legacy.json'
+    path.write_text('{"answer":42}', encoding='utf-8')
+    uri = f'json://{path.as_posix()}{suffix}'
+    flags, keywords = (('--view', view), {'view': view}) if view else ((), {})
+    response = run(uri, *flags, '--format', 'json')
+    assert response.returncode == 0, response.stderr
+    answer = json.loads(response.stdout)
+    assert answer['type'] == answer_type and not answer.get('error'), answer
+    path.unlink()
+    missing = run(uri, *flags, '--format', 'json')
+    assert missing.returncode == 2  # a missing path is an invalid resource in every mode (BACK-2533)
+    path.write_text('{"answer":42}', encoding='utf-8')
+    assert api.query(uri, **keywords) == answer
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('suffix', ['?keys', '?length'])
+def test_introspection_query_strings_stay_legacy(tmp_path, suffix):
     path = tmp_path / 'legacy.json'
     path.write_text('{"answer":42}', encoding='utf-8')
     uri = f'json://{path.as_posix()}{suffix}'
@@ -91,9 +121,17 @@ def test_introspection_stays_legacy_while_navigation_qualifies(tmp_path, suffix)
     assert missing.returncode == 2  # a missing path is an invalid resource in every mode (BACK-2533)
 
 
+def _tool_request(tool, uri, provenance):
+    """reveal_run takes the URI as its one word, and provenance as '--format json --provenance' (D20)."""
+    if tool == 'reveal_query':
+        return {'uri': uri, 'provenance': provenance}
+    return {'args': [uri, *(('--format', 'json', '--provenance') if provenance else ())]}
+
+
 @pytest.mark.mcp
+@pytest.mark.parametrize('tool', ['reveal_run', pytest.param('reveal_query', marks=pytest.mark.until_cut)])
 @pytest.mark.parametrize('provenance', [False, True])
-def test_actual_sdk_root_parse_read_refusal_privacy_and_repair(tmp_path, provenance):
+def test_actual_sdk_root_parse_read_refusal_privacy_and_repair(tmp_path, provenance, tool):
     path = tmp_path / 'root.json'
     path.write_text('{"answer":42}', encoding='utf-8')
     (tmp_path / 'output.json').write_text('{"answer":44}', encoding='utf-8')
@@ -135,8 +173,7 @@ mcp_server.main()
 
     async def scenario(session):
         async def request(uri=None):
-            return await session.call_tool('reveal_query', {
-                'uri': uri or f'json://{path.as_posix()}', 'provenance': provenance})
+            return await session.call_tool(tool, _tool_request(tool, uri or f'json://{path.as_posix()}', provenance))
         healthy = await request()
         assert not healthy.is_error and '42' in _text(healthy)
         if provenance:
@@ -169,7 +206,7 @@ mcp_server.main()
     _run(tmp_path, scenario, code)
 
 
-def test_element_and_check_keep_legacy_policy_and_stdin_answers_like_the_request(tmp_path):
+def test_element_and_stdin_answer_like_the_request(tmp_path):
     from conftest import _run_reveal_in
     path = tmp_path / 'excluded.json'
     path.write_text('{"answer":42}', encoding='utf-8')
@@ -177,6 +214,25 @@ def test_element_and_check_keep_legacy_policy_and_stdin_answers_like_the_request
     # The element is named in the URI; api.query's element_name is refused on a declared noun (BACK-2687).
     keyed = api.query(f'{uri}/answer')
     assert (keyed['type'], keyed['path'], keyed['value_type'], keyed['value']) == ('json_value', 'answer', 'int', 42)
+    path.write_text('{INVALID', encoding='utf-8')
+    # A positional element on json:// was never read; it is refused before the file is (BACK-2522).
+    assert run(uri, 'answer', '--format', 'json').returncode == 2
+    direct = run(uri, '--format', 'json')
+    batch = _run_reveal_in(tmp_path, '--stdin', '--format', 'json', stdin=uri + '\n')
+    assert batch.returncode == direct.returncode == 3  # a --stdin line is the direct request (BACK-2325)
+    assert json.loads(batch.stdout)['error']
+    path.unlink()
+    missing = run(uri, '--format', 'json')
+    assert missing.returncode == 2  # BACK-2533: a missing path exits 2
+    assert 'excluded.json' in missing.stdout + missing.stderr
+
+
+@pytest.mark.until_cut
+def test_element_and_check_keep_legacy_policy_and_stdin_answers_like_the_request(tmp_path):
+    from conftest import _run_reveal_in
+    path = tmp_path / 'excluded.json'
+    path.write_text('{"answer":42}', encoding='utf-8')
+    uri = f'json://{path.as_posix()}'
     # --check never changed a JSON answer: a note-stage legacy modifier since BACK-2673 (BACK-2708 ruling 2), noted
     # once instead of named unused, answering as without it.
     checked = run(uri, '--check', '--format', 'json')
