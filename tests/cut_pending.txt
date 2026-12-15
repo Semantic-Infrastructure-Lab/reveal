@@ -38,7 +38,6 @@ tests/test_codex_vocabulary_back2618.py
 tests/test_current_noun_examples_back2182.py
 tests/test_current_noun_examples_back2355.py
 tests/test_dd_call_exit_contract_back2181.py
-tests/test_declared_architecture_back1965.py
 tests/test_declared_ast_back2613.py
 tests/test_declared_calls_back2066.py
 tests/test_declared_contracts_back1970.py
