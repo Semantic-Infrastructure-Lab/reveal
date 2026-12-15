@@ -32,6 +32,26 @@ def _artifact(path):
     return doc
 
 
+SINK_COMMANDS = [
+    lambda p: ['check', str(p)],
+    lambda p: ['check', str(p / 'a.py')],
+    lambda p: ['metrics', str(p), '--view', 'hotspots'],  # hotspots retired (BACK-2149, BACK-2621)
+    lambda p: ['ast', str(p)],
+]
+SINK_IDS = ['check-dir', 'check-file', 'declared-noun', 'analysis-noun']
+
+
+@pytest.mark.parametrize('command', SINK_COMMANDS, ids=SINK_IDS)
+def test_a_json_file_sink_writes_what_the_json_format_prints(project, tmp_path_factory, command):
+    out = tmp_path_factory.mktemp('sink') / 'o.json'  # outside the project, which the second run reads again
+    sunk = run(*command(project), '--output', f'json={out}')
+    printed = run(*command(project), '--format', 'json')
+    assert sunk.returncode == printed.returncode == 0, sunk.stderr
+    assert 'deprecated' not in sunk.stderr, sunk.stderr
+    assert json.loads(out.read_text(encoding='utf-8')) == json.loads(printed.stdout)
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('argv', [
     lambda p, out: ['check', str(p), '--output', f'json={out}'],
     lambda p, out: ['check', str(p / 'a.py'), '--output', f'json={out}'],
@@ -48,6 +68,7 @@ def test_a_json_file_sink_writes_what_also_json_wrote(project, tmp_path_factory,
     assert _artifact(out_new) == _artifact(out_old)
 
 
+@pytest.mark.until_cut
 def test_also_json_alone_answers_with_one_note(project, tmp_path):
     out = tmp_path / 'o.json'
     result = run('check', str(project), '--also-json', str(out))
@@ -65,7 +86,8 @@ def test_a_bare_format_is_the_stdout_sink(project):
     (['--output', 'json='], 'names no PATH'),
     (['--output', 'text', '--output', 'json'], 'two stdout sinks'),
     (['--output', 'grep', '--format', 'text'], 'same sink'),
-    (['--output', 'json=@PATH@', '--also-json', '@PATH@2'], 'both name the artifact'),
+    pytest.param(['--output', 'json=@PATH@', '--also-json', '@PATH@2'], 'both name the artifact',
+                 marks=pytest.mark.until_cut),
 ])
 def test_a_bad_sink_exits_2_before_any_scan_and_writes_nothing(project, tmp_path, extra, needle):
     out = str(tmp_path / 'o.json')
@@ -119,15 +141,31 @@ def test_a_file_sink_does_not_change_the_stdout_answer(project, tmp_path, kind):
     assert strip(sunk.stdout) == strip(bare.stdout)
 
 
-def test_a_grep_file_sink_on_a_uri_holds_the_grep_render(project, tmp_path):
-    uri = f'ast://{project}?type=function'
-    plain = run(uri, '--format', 'grep')
+# The target of a URI-route test: ast's function listing on its noun, the same through its retiring URI, and a resource
+# URI that stays (env://, on a variable the test sets) for the URI route after the cut.
+GREP_TARGETS = {
+    'noun': (lambda p: ['ast', str(p), '--kind', 'function'], 'a.py:1:f'),
+    'resource-uri': (lambda p: ['env://REVEAL_SINK_PROBE'], 'env://REVEAL_SINK_PROBE:sink-value'),
+    'ast-uri': (lambda p: [f'ast://{p}?type=function'], 'a.py:1:f'),
+}
+URI_ROUTE = ['noun', 'resource-uri', pytest.param('ast-uri', marks=pytest.mark.until_cut)]
+
+
+@pytest.fixture
+def probe_variable(monkeypatch):
+    monkeypatch.setenv('REVEAL_SINK_PROBE', 'sink-value')
+
+
+@pytest.mark.parametrize('target', URI_ROUTE)
+def test_a_grep_file_sink_on_a_uri_holds_the_grep_render(project, tmp_path, probe_variable, target):
+    words, line = GREP_TARGETS[target]
+    plain = run(*words(project), '--format', 'grep')
     grep_out = tmp_path / 'o.grep'
-    both = run(uri, '--output', 'json', '--output', f'grep={grep_out}')
+    both = run(*words(project), '--output', 'json', '--output', f'grep={grep_out}')
     assert both.returncode == plain.returncode == 0, both.stderr
     assert json.loads(both.stdout)['type']
     assert grep_out.read_text(encoding='utf-8') == plain.stdout
-    assert 'a.py:1:f' in plain.stdout
+    assert line in plain.stdout
 
 
 def test_several_file_sinks_are_each_written_once(project, tmp_path):
@@ -170,19 +208,23 @@ def test_one_failing_sink_exits_3_and_the_other_sinks_and_the_answer_survive(pro
     assert 'no-such-dir' in result.stderr and bad.name in result.stderr
 
 
-def test_an_unwritable_sink_on_a_uri_exits_3_with_the_answer_not_a_traceback(project, tmp_path):
-    result = run(f'ast://{project}?type=function', '--output', f'json={tmp_path / "no-such-dir" / "o.json"}')
+@pytest.mark.parametrize('target', URI_ROUTE)
+def test_an_unwritable_sink_on_a_uri_exits_3_with_the_answer_not_a_traceback(project, tmp_path, probe_variable, target):
+    words, _line = GREP_TARGETS[target]
+    result = run(*words(project), '--output', f'json={tmp_path / "no-such-dir" / "o.json"}')
     assert result.returncode == 3, result.stderr
     assert 'Traceback' not in result.stderr
-    assert 'a.py' in result.stdout
+    assert ('sink-value' if target == 'resource-uri' else 'a.py') in result.stdout
 
 
 @pytest.mark.parametrize('argv', [
     lambda p, out: ['metrics', str(p), '--view', 'hotspots', '--output', f'json={out}'],
     lambda p, out: ['check', str(p), '--output', f'json={out}'],
-    lambda p, out: [f'ast://{p}?type=function', '--output', f'json={out}'],
-], ids=['declared-noun', 'check', 'uri'])
-def test_a_sink_that_was_honored_is_not_reported_as_having_no_effect(project, tmp_path, argv):
+    lambda p, out: ['ast', str(p), '--kind', 'function', '--output', f'json={out}'],
+    lambda p, out: ['env://REVEAL_SINK_PROBE', '--output', f'json={out}'],
+    pytest.param(lambda p, out: [f'ast://{p}?type=function', '--output', f'json={out}'], marks=pytest.mark.until_cut),
+], ids=['declared-noun', 'check', 'analysis-noun', 'resource-uri', 'uri'])
+def test_a_sink_that_was_honored_is_not_reported_as_having_no_effect(project, tmp_path, probe_variable, argv):
     result = run(*argv(project, tmp_path / 'o.json'))
     assert 'has no effect' not in result.stderr, result.stderr
     assert (tmp_path / 'o.json').exists()

@@ -50,6 +50,7 @@ def _mcp(call):
 
 # --- CLI -------------------------------------------------------------------------------------------------------------
 
+@pytest.mark.expects_refusal
 @pytest.mark.parametrize('noun', RETIRED_NOUNS)
 def test_a_removed_subcommand_exits_2_with_its_rows_text(proj, monkeypatch, noun):
     row = _remove(monkeypatch, noun)
@@ -61,6 +62,7 @@ def test_a_removed_subcommand_exits_2_with_its_rows_text(proj, monkeypatch, noun
     assert result.stdout == ''
 
 
+@pytest.mark.expects_refusal
 def test_the_dead_nouns_own_flags_do_not_reach_the_main_parser(proj, monkeypatch):
     """``trace --from`` is a flag only the deleted parser knew: the word is refused before any parser reads it."""
     row = _remove(monkeypatch, 'trace')
@@ -77,6 +79,7 @@ def test_global_options_before_a_removed_word_keep_it_a_command(proj, monkeypatc
     assert _error_lines(result.stderr) == [f'error: {row.text}'], result.stderr
 
 
+@pytest.mark.expects_refusal
 def test_json_mode_also_names_the_rows_text(proj, monkeypatch):
     """The JSON document of an error-stage retirement is step R3 (BACK-2627 item 3); here only the meaning."""
     row = _remove(monkeypatch, 'deps')
@@ -116,6 +119,7 @@ def test_a_dot_slash_spelling_still_reads_the_directory(proj, monkeypatch):
 
 # --- shadow hint (B3) ------------------------------------------------------------------------------------------------
 
+@pytest.mark.expects_refusal
 @pytest.mark.parametrize('removed', [False, True], ids=['error-stage', 'removed'])
 def test_the_shadow_hint_prints_before_a_retired_subcommands_error(proj, monkeypatch, removed):
     (proj / 'deps').mkdir()
@@ -136,6 +140,7 @@ def test_the_shadow_hint_prints_before_a_retired_subcommands_error(proj, monkeyp
 
 # --- MCP reveal_run --------------------------------------------------------------------------------------------------
 
+@pytest.mark.expects_refusal
 @pytest.mark.parametrize('noun', RETIRED_NOUNS)
 def test_mcp_reveal_run_refuses_a_removed_subcommand_with_its_rows_text(proj, monkeypatch, noun):
     pytest.importorskip('mcp')
@@ -158,6 +163,7 @@ def test_mcp_reveal_run_answers_a_live_noun_beside_a_removed_one(proj, monkeypat
 
 # --- --stdin ---------------------------------------------------------------------------------------------------------
 
+@pytest.mark.expects_refusal
 @pytest.mark.parametrize('noun', RETIRED_NOUNS)
 def test_a_stdin_line_naming_a_removed_subcommand_exits_2_with_its_text(proj, monkeypatch, noun):
     row = _remove(monkeypatch, noun)
