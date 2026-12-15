@@ -50,6 +50,7 @@ def _error_lines(stderr):
 
 # --- CLI -------------------------------------------------------------------------------------------------------------
 
+@pytest.mark.expects_refusal  # the test removes the noun's row itself
 @pytest.mark.parametrize('noun', NOUNS)
 def test_a_removed_nouns_help_topic_exits_2_with_its_rows_text(monkeypatch, noun):
     row = _remove(monkeypatch, noun)
@@ -60,6 +61,7 @@ def test_a_removed_nouns_help_topic_exits_2_with_its_rows_text(monkeypatch, noun
         assert _error_lines(result.stderr) == [f'error: {row.text}'], (uri, result.stderr)
 
 
+@pytest.mark.expects_refusal  # the test removes the noun's row itself
 @pytest.mark.parametrize('noun', NOUNS)
 def test_the_help_subcommand_says_the_same(monkeypatch, noun):
     row = _remove(monkeypatch, noun)
@@ -68,6 +70,7 @@ def test_the_help_subcommand_says_the_same(monkeypatch, noun):
     assert _error_lines(result.stderr) == [f'error: {row.text}'], result.stderr
 
 
+@pytest.mark.expects_refusal  # the test removes the noun's row itself
 @pytest.mark.parametrize('noun', NOUNS)
 def test_json_mode_answers_the_invalid_request_document(monkeypatch, noun):
     row = _remove(monkeypatch, noun)
@@ -81,6 +84,7 @@ def test_json_mode_answers_the_invalid_request_document(monkeypatch, noun):
 
 # --- Python API and MCP ----------------------------------------------------------------------------------------------
 
+@pytest.mark.expects_refusal  # the test removes the noun's row itself
 @pytest.mark.parametrize('noun', NOUNS)
 def test_api_query_raises_request_validation_error_with_the_rows_text(monkeypatch, noun):
     from reveal import api
@@ -102,13 +106,14 @@ def _mcp(call):
         return f'[reveal error: {exc}]'
 
 
+@pytest.mark.expects_refusal  # the test removes the noun's row itself
 @pytest.mark.parametrize('noun', NOUNS)
 def test_mcp_refuses_with_the_rows_text_as_a_public_error(monkeypatch, noun):
     pytest.importorskip('mcp')
-    from reveal.mcp_server import reveal_query, reveal_run
+    from reveal.mcp_server import reveal_run
     row = _remove(monkeypatch, noun)
     for shown in (_mcp(lambda: reveal_run([f'help://{noun}'])), _mcp(lambda: reveal_run(['help', noun])),
-                  _mcp(lambda: reveal_query(f'help://schemas/{noun}'))):
+                  _mcp(lambda: reveal_run([f'help://schemas/{noun}']))):
         assert shown == f'[reveal error: {row.text}]', shown[:300]
     shown = _mcp(lambda: reveal_run([f'help://{noun}', '--format', 'json']))
     document = json.loads(shown.removeprefix('[reveal error: ').removesuffix(']'))
@@ -135,6 +140,7 @@ def test_a_topic_that_names_nothing_keeps_its_own_miss(monkeypatch):
     assert "No adapter named 'nosuchtopic'" in result.stderr and 'was removed' not in result.stderr
 
 
+@pytest.mark.until_cut
 def test_a_retired_noun_that_is_not_removed_still_answers_its_guide():
     """The note stage: ``help://stats`` and ``help://schemas/stats`` answer as before, with no retirement note (help
     names the topic, it does not spell the scheme)."""

@@ -85,6 +85,10 @@ def test_present_element_still_exits_0(tmp_path):
 
 def test_missing_element_with_a_nav_flag_exits_2_like_without(tmp_path):
     _write(tmp_path, 'mod.py', 'def present():\n    return 1\n')
-    codes = {flag: _run_reveal_in(tmp_path, 'mod.py', 'absent', *flag).returncode
-             for flag in [(), ('--effects',), ('--boundary',), ('--exits',)]}
-    assert set(codes.values()) == {2}, codes
+    views = [(), ('--view', 'effects'), ('--view', 'boundary'), ('--view', 'exits')]
+    missing = {view: _run_reveal_in(tmp_path, 'mod.py', 'absent', *view) for view in views}
+    assert {view: result.returncode for view, result in missing.items()} == dict.fromkeys(views, 2)
+    # Exit 2 is also a refused request: each one must name the missing element, and the present one must answer.
+    assert all("'absent'" in result.stderr for result in missing.values()), missing
+    assert {view: _run_reveal_in(tmp_path, 'mod.py', 'present', *view).returncode
+            for view in views} == dict.fromkeys(views, 0)

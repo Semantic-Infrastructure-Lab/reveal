@@ -1,7 +1,10 @@
 """Hotspots and Testability take --limit as the cap (COMMAND_MODEL "Caps"; Scott 2026-11-19, BACK-2708 ruling 4):
 `--limit N` capped their lists only after a URI, while the subcommand and `?limit=N` exited 2. Now `limit` is the
 declared cap on every spelling, each list still capped separately, and `top` is its legacy word with a note. Patches'
-pressure view keeps `top` (BACK-2625 owns its --limit question)."""
+pressure view keeps `top` (BACK-2625 owns its --limit question).
+
+`reveal testability` and `testability://` retire into `reveal patches --view pressure` (the same answer), so the
+testability cases check retiring spellings until the cut; the pressure view carries the lasting assertions."""
 import json
 
 import pytest
@@ -33,6 +36,7 @@ def _top_notes(doc):
     return [message for message in _retired(doc) if '?top=N' in message]
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('noun', NOUNS)
 def test_limit_caps_each_list_on_every_spelling(rich, noun):  # noqa: F811
     flags, query, _ = CASES[noun]
@@ -50,6 +54,7 @@ def test_limit_caps_each_list_on_every_spelling(rich, noun):  # noqa: F811
     assert len({json.dumps(answer, sort_keys=True) for answer in answers.values()}) == 1
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('noun', NOUNS)
 def test_top_is_the_noted_legacy_word_of_limit(rich, noun):  # noqa: F811
     flags, query, _ = CASES[noun]
@@ -63,6 +68,7 @@ def test_top_is_the_noted_legacy_word_of_limit(rich, noun):  # noqa: F811
         assert C._answer(run, noun) == C._answer(canonical_run, noun)
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('noun', NOUNS)
 def test_limit_zero_is_uncapped(rich, noun):  # noqa: F811
     flags, query, fields = CASES[noun]
@@ -73,6 +79,7 @@ def test_limit_zero_is_uncapped(rich, noun):  # noqa: F811
     assert sum(len(rows) for rows in _lists(uncapped, noun).values()) >= sum(len(rows) for rows in _lists(capped, noun).values())
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('noun', NOUNS)
 @pytest.mark.parametrize('argv', [('--top', '1', '--limit', '2'), ('?top=1&limit=2',), ('?top=1', '--limit', '2')])
 def test_two_values_for_the_cap_exit_2_naming_both(rich, noun, argv):  # noqa: F811
@@ -82,8 +89,51 @@ def test_two_values_for_the_cap_exit_2_naming_both(rich, noun, argv):  # noqa: F
     assert 'top' in run.err and 'limit' in run.err
 
 
+PRESSURE = ['--view', 'pressure', '--where', 'patches>=1', '--where', 'categories>=1', '--include-unresolved']
+PRESSURE_LISTS = ('patch_hotspots', 'boundary_hotspots')
+
+
+def _pressure_lists(doc):
+    return {field: doc[field] for field in PRESSURE_LISTS}
+
+
+def test_limit_caps_each_pressure_list(rich):  # noqa: F811
+    _, base = _json('patches', 'proj', *PRESSURE, '--limit', '0')
+    assert {field: len(rows) for field, rows in _pressure_lists(base).items()} == {'patch_hotspots': 7,
+                                                                                 'boundary_hotspots': 4}
+    run, doc = _json('patches', 'proj', *PRESSURE, '--limit', '1')
+    assert run.rc == 0 and not _retired(doc)
+    assert _pressure_lists(doc) == {field: rows[:1] for field, rows in _pressure_lists(base).items()}
+
+
+def test_pressure_limit_zero_is_uncapped(rich):  # noqa: F811
+    _, capped = _json('patches', 'proj', *PRESSURE, '--limit', '1')
+    _, uncapped = _json('patches', 'proj', *PRESSURE, '--limit', '0')
+    _, every = _json('patches', 'proj', *PRESSURE, '--all')
+    assert _pressure_lists(uncapped) == _pressure_lists(every)
+    assert sum(map(len, _pressure_lists(uncapped).values())) > sum(map(len, _pressure_lists(capped).values()))
+
+
+def test_two_values_for_the_pressure_cap_exit_2_naming_both(rich):  # noqa: F811
+    run = C._run('patches', 'proj', *PRESSURE, '--limit', '1', '--limit', '2')
+    assert run.rc == 2, run.brief()
+    assert '--limit 1' in run.err and '--limit 2' in run.err
+
+
+def test_api_query_and_mcp_take_the_pressure_limit(rich):  # noqa: F811
+    from reveal import query
+    from reveal.mcp_server import reveal_run
+    _, cli = _json('patches', 'proj', *PRESSURE, '--limit', '1')
+    api = query('patches', 'proj', view='pressure', where=['patches>=1', 'categories>=1'], include_unresolved=True,
+                limit=1)
+    mcp = json.loads(reveal_run(['patches', 'proj', *PRESSURE, '--limit', '1', '--format', 'json', '--provenance']))
+    assert _pressure_lists(api) == _pressure_lists(cli) == _pressure_lists(mcp)
+    assert [len(rows) for rows in _pressure_lists(cli).values()] == [1, 1]
+
+
+@pytest.mark.until_cut
 def test_patches_pressure_caps_with_limit_and_top_is_its_noted_old_word(rich):  # noqa: F811
-    flags = ['--view', 'pressure', '--where', 'patches>=1', '--where', 'categories>=1', '--include-unresolved']
+    flags = PRESSURE
     run, doc = _json('patches', 'proj', *flags, '--limit', '1')
     assert run.rc == 0 and not _retired(doc)
     assert [len(doc[field]) for field in ('patch_hotspots', 'boundary_hotspots')] == [1, 1]
@@ -92,6 +142,7 @@ def test_patches_pressure_caps_with_limit_and_top_is_its_noted_old_word(rich):  
     assert [len(old[field]) for field in ('patch_hotspots', 'boundary_hotspots')] == [1, 1]
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('noun', NOUNS)
 def test_api_query_and_mcp_take_limit(rich, noun):  # noqa: F811
     from reveal import query

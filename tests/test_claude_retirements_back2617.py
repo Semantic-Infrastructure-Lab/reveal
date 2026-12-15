@@ -23,6 +23,7 @@ CASES = [
 ]
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('name,resource', CASES)
 def test_retirement_adds_exactly_one_notice_and_keeps_the_reader_answer(transcript, monkeypatch, name, resource):
     uri = 'claude://' + resource
@@ -73,6 +74,23 @@ def test_canonical_controls_emit_no_retirement_notice(transcript):
 
 @pytest.mark.mcp
 @pytest.mark.component
+def test_sdk_canonical_request_has_no_notice(transcript, monkeypatch):
+    from test_mcp_expected_errors_back1992 import _run, _text
+    monkeypatch.setenv('REVEAL_CLAUDE_DIR', str(transcript.parent.parent))
+    async def scenario(session):
+        canonical = await session.call_tool('reveal_run', {'args': [
+            'claude', 'session/my-session', '--view', 'messages', '--sort=-message_index', '--limit', '1',
+            '--format', 'json', '--provenance']})
+        assert not canonical.is_error, _text(canonical)
+        answer = json.loads(_text(canonical))
+        assert answer['type'] == 'claude_messages' and len(answer['messages']) == 1
+        assert not any(w.get('code') == 'retired_spelling' for w in answer['meta']['warnings'])
+    _run(transcript.parent, scenario)
+
+
+@pytest.mark.mcp
+@pytest.mark.component
+@pytest.mark.until_cut
 def test_sdk_notice_is_json_only_and_fresh_canonical_request_has_none(transcript, monkeypatch):
     from test_mcp_expected_errors_back1992 import _run, _text
     monkeypatch.setenv('REVEAL_CLAUDE_DIR', str(transcript.parent.parent))

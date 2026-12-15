@@ -11,7 +11,7 @@ from conftest import _run_reveal_direct as run
 from reveal.cli.commands.health import _check_uri
 
 
-@pytest.mark.parametrize('scheme', ['metrics', 'stats'])
+@pytest.mark.parametrize('scheme', ['metrics', pytest.param('stats', marks=pytest.mark.until_cut)])
 @pytest.mark.parametrize('format', ['text', 'json'])
 def test_clean_metrics_health_stays_complete(tmp_path, scheme, format):
     (tmp_path / 'clean.py').write_text('value = 1\n', encoding='utf-8')
@@ -28,11 +28,11 @@ def test_clean_metrics_health_stays_complete(tmp_path, scheme, format):
     assert response.stderr.count('note: stats:// is deprecated') == (scheme == 'stats' and format == 'text')
 
 
-@pytest.mark.parametrize('scheme', ['metrics', 'stats'])
+@pytest.mark.parametrize('scheme', ['metrics', pytest.param('stats', marks=pytest.mark.until_cut)])
 def test_degraded_metrics_health_stays_incomplete(tmp_path, scheme):
     (tmp_path / 'broken.py').write_text('def broken(\n', encoding='utf-8')
     uri = f'{scheme}://{tmp_path.as_posix()}'
-    child = run(uri, '--format', 'json')
+    child = run(*(('metrics', tmp_path.as_posix()) if scheme == 'metrics' else (uri,)), '--format', 'json')
     # stats:// retains its legacy process policy; health still reads its parse loss.
     assert child.returncode == (3 if scheme == 'metrics' else 0)
     assert any(warning['type'] == 'parse_recovered'
