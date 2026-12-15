@@ -11,6 +11,9 @@ under the requested directory, resolved there (``imports://<dir>?importers&scope
 default). Both spellings (``calls://P?modules``, ``reveal calls P --modules``) print the note naming
 the replacement, and keep calls ?modules' exit codes: 0 complete (a file parsed with errors is
 disclosed, not a loss, as before), 3 when a directory or file could not be read, 2 for a missing path.
+
+?modules is the retiring spelling itself (BACK-2938): every request that types it on the CLI, a URI or MCP is checked
+until the cut; the shim's engine is checked on the adapter directly.
 """
 import json
 import ntpath
@@ -208,6 +211,7 @@ def test_one_import_build_and_no_structure_walk(fx2, monkeypatch):
 
 # --- spellings, notes and exit codes ---------------------------------------------------------
 
+@pytest.mark.until_cut
 def test_both_spellings_answer_the_same_and_print_the_note(fx2):
     uri, uri_doc = _json(f'calls://{fx2.as_posix()}?modules')
     cli, cli_doc = _json('calls', str(fx2), '--modules')
@@ -223,6 +227,7 @@ def test_both_spellings_answer_the_same_and_print_the_note(fx2):
     assert len(uri_doc['edges']) == 3
 
 
+@pytest.mark.until_cut
 def test_external_prints_its_own_note(tmp_path):
     root = _write(tmp_path / 'proj', OUTSIDE)
     run, doc = _json(f'calls://{(root / "pkg").as_posix()}?modules&external')
@@ -234,11 +239,12 @@ def test_external_prints_its_own_note(tmp_path):
 
 def test_other_calls_modes_print_no_note_and_keep_their_answer(fx2):
     """Negative control on a sibling path through the same adapter."""
-    run, doc = _json(f'calls://{fx2.as_posix()}?callers=helper')
+    run, doc = _json('calls', str(fx2), '--callers', 'helper')
     assert run.returncode == 0 and 'deprecated' not in run.stderr and not _retired(doc)
     assert doc['type'] == 'calls_query' and doc['total_callers'] == 1
 
 
+@pytest.mark.until_cut
 def test_a_file_parsed_with_errors_is_disclosed_and_exits_3(tmp_path):
     """calls ?modules exited 0 here while imports exits 3 (D6); a recovered file is degraded input on every
     noun (BACK-2664), so the shim exits 3 too and names the file under the warning imports builds for it."""
@@ -252,6 +258,7 @@ def test_a_file_parsed_with_errors_is_disclosed_and_exits_3(tmp_path):
     assert imports.returncode == 3  # positive control: the fixture is partial for imports
 
 
+@pytest.mark.until_cut
 def test_an_unreadable_directory_exits_3_and_names_it(tmp_path, monkeypatch):
     root = _write(tmp_path / 'affected', {'entry.py': 'from leaf import leaf\n\nleaf()\n',
                                           'leaf.py': 'def leaf():\n    return 1\n',
@@ -272,6 +279,7 @@ def test_an_unreadable_directory_exits_3_and_names_it(tmp_path, monkeypatch):
     assert _edges(doc, root) == {('entry.py', 'leaf.py')}
 
 
+@pytest.mark.until_cut
 @pytest.mark.skipif(sys.platform == 'win32' or os.geteuid() == 0, reason='chmod 000 denies reads on POSIX, not as root')
 def test_an_unreadable_file_exits_3_as_before(tmp_path):
     """calls ?modules exited 3 for a file it could not read (analysis_failed); imports counts the file as
@@ -289,11 +297,13 @@ def test_an_unreadable_file_exits_3_as_before(tmp_path):
     assert _edges(doc, root) == {('entry.py', 'leaf.py')}
 
 
+@pytest.mark.until_cut
 def test_a_missing_path_exits_2(tmp_path):
     run = _run_reveal_direct(f'calls://{(tmp_path / "nope").as_posix()}?modules', '--format', 'json')
     assert run.returncode == 2
 
 
+@pytest.mark.until_cut
 def test_mcp_reveal_query_carries_the_note(fx2):
     pytest.importorskip('mcp')
     from reveal.mcp_server import reveal_query
