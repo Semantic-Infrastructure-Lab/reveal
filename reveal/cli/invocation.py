@@ -386,7 +386,7 @@ LEGACY_CLI_MODIFIERS: Dict[str, Dict[str, str]] = {
                 '--tail': 'a descending --sort with --limit N (the last N rows have no spelling of their own)',
                 '--range': '--limit N on a ranking (imports has no offset)'},
     'pack': {flag: '--budget N, which sizes the pack (it has no row slice)' for flag in ('--head', '--tail', '--range')},
-    'patches': {'--head': '--limit N for the groups, --top N in --view pressure',
+    'patches': {'--head': '--limit N',
                 '--tail': '--limit N, which keeps the first N groups (the groups are ranked)',
                 '--range': '--limit N, which caps the groups (patches has no offset)'},
     'testability': {'--head': 'reveal patches <path> --view pressure --limit N',

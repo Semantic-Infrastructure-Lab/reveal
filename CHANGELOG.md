@@ -50,6 +50,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **`api.query(NOUN, ...)` accepts a setting given twice with equal values** (`limit=[1, 1]`), as `--limit 1 --limit 1` already did; different values still raise (BACK-2975).
+- **Two suggested commands run as printed.** `patches --head`'s replacement note names `--limit N` (it also named `--top`, which itself retires), and the example `reveal calls PATH` prints without a question quotes a path with spaces (BACK-2973, BACK-2974).
 - **`reveal health metrics://PATH` prints the same replacement note as every other analysis URI** (`use reveal metrics PATH`); it said nothing, although the spelling retires at 1.0 (BACK-2955).
 - **MCP `reveal_nav` refuses a `flag_value` given without `flag`.** It was ignored and the view answered as if it had been read (BACK-2956).
 - **`reveal imports FILE --importers --exclude DIR` now honours `DIR` anywhere in the project.** The patterns were applied from the file's own directory, so an importer in a sibling tree stayed listed while `reveal imports . --importers FILE` left it out. A pattern that would hide the named file itself is still applied from its directory (BACK-2954).

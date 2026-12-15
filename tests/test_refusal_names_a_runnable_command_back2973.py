@@ -35,12 +35,20 @@ def _named(text):
                                     'patches', 'surface'])
 def test_the_refusal_of_an_encoded_path_names_a_command_that_answers(tree, monkeypatch, scheme):
     monkeypatch.setattr(invocation, 'REQUEST_STAGE', 'error')
-    refused = _run_reveal_in(tree, f'{scheme}://{ENCODED}')
+    question = '?callers=main' if scheme == 'calls' else ''  # calls answers nothing without one
+    refused = _run_reveal_in(tree, f'{scheme}://{ENCODED}{question}')
     assert refused.returncode == 2, refused.stderr
     argv = _named(refused.stderr)
-    assert argv == [scheme, DIRECTORY]
+    assert argv == [scheme, DIRECTORY, *(['--callers', 'main'] if question else [])]
     answer = _run_reveal_in(tree, *argv)
     assert answer.returncode == 0, (argv, answer.stderr)
+
+
+def test_the_calls_example_quotes_its_path(tree):
+    refused = _run_reveal_in(tree, 'calls', DIRECTORY)
+    assert refused.returncode == 2
+    example = next(line for line in refused.stderr.splitlines() if 'Example: ' in line).partition('reveal ')[2]
+    assert shlex.split(example) == ['calls', DIRECTORY, '--callers', 'my_function']
 
 
 @pytest.mark.expects_refusal

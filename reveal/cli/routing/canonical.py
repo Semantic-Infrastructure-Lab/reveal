@@ -77,7 +77,10 @@ def _flag_words(keyword: str, flag: str, action: argparse.Action, value: Any) ->
     if action.nargs == '+':  # one flag, then its words: --tests a b
         return [flag, *(_value_word(keyword, flag, action, item).partition('=')[2] for item in values)]
     if len(values) > 1 and not isinstance(action, argparse._AppendAction):
-        raise RequestValidationError(f'{keyword} takes one value, got {len(values)}')
+        # Equal values are one setting, as a flag given twice alike is (COMMAND_MODEL "Conflicting values", BACK-2975).
+        if any(type(item) is not type(values[0]) or item != values[0] for item in values):
+            raise RequestValidationError(f'{keyword} takes one value, got {len(values)}')
+        values = values[:1]
     return [_value_word(keyword, flag, action, item) for item in values]
 
 
@@ -353,6 +356,20 @@ def _subcommand_reads_back(parser: argparse.ArgumentParser, adapter: Any, resour
     return getattr(args, adapter.RESOURCE_SPEC.name, None) == (resource or None)
 
 
+def _named_resource(adapter: Any, resource: str) -> str:
+    """The resource a URI names, as a command types it: decoded as the answer's own binding decodes it (an existing
+    literal ``%20`` path stays). The note is rendered after that binding; a refusal at the cut is rendered before it, and
+    named ``project%20x``, which no command finds (BACK-2973). One that does not bind is named as typed."""
+    from ...utils.query_binding import bind_resource_path, expand_resource_user
+    if not resource:
+        return resource
+    try:
+        return bind_resource_path(adapter.RESOURCE_SPEC, expand_resource_user(resource), transport='uri',
+                                  resolve=getattr(adapter, 'resource_path', None), validate_kind=False)
+    except (ValueError, OSError):
+        return resource
+
+
 def render_uri_request(form: str, scheme: str, resource: str, params: Mapping[str, Any], *,
                        parser: argparse.ArgumentParser, adapter: Any, walk_policy: Optional[bool] = None,
                        presentation: bool = True) -> str:
@@ -363,6 +380,7 @@ def render_uri_request(form: str, scheme: str, resource: str, params: Mapping[st
     flags: ``reveal git://app.py@main --limit 5``; on MCP that is ``reveal_run(["git://app.py@main", ...])`` and in
     Python ``api.query("git://app.py@main", limit=5)``. *walk_policy*, *presentation*: ``render_request``."""
     keywords = dict(parser=parser, adapter=adapter, walk_policy=walk_policy, presentation=presentation)
+    resource = _named_resource(adapter, resource)
     if getattr(adapter, 'ANALYSIS_ONLY', False):
         return render_request(form, scheme, resource or None, params, **keywords)
     if plain_path(adapter, resource) and _subcommand_reads_back(

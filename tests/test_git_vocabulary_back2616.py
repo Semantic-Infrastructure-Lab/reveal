@@ -277,9 +277,6 @@ def test_typed_since_list_with_two_values_is_refused(repo, monkeypatch):
         query('git', '.', view='history', limit=0, since=['2023-11-15', '2023-11-18'])
 
 
-@pytest.mark.xfail(strict=True, raises=RequestValidationError, reason='the noun API refuses an equal list for a scalar '
-                   "keyword ('since takes one value, got 2') where the CLI and the URI-form API accept it once "
-                   '(COMMAND_MODEL "Conflicting values"; BACK-2967 finding)')
 def test_typed_since_list_of_one_equal_value_is_that_value(repo, monkeypatch):
     from reveal.api import query
     monkeypatch.chdir(repo)

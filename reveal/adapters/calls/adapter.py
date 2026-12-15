@@ -18,6 +18,7 @@ Limitations (static analysis):
   targets anyone queries for.
 """
 
+import shlex
 import os
 from pathlib import Path
 from dataclasses import replace
@@ -920,7 +921,7 @@ class CallsAdapter(ResourceAdapter):
             source=self.path,
             contract_version=CONTRACT_VERSION,
             data={'path': self.path, 'error': message,
-                  'example': f"reveal calls {self.path} --callers my_function"},
+                  'example': f"reveal calls {shlex.quote(str(self.path))} --callers my_function"},
             errors=[{'code': 'invalid_request', 'message': message}],
             **_call_graph_meta(self.path),
         )
