@@ -4,6 +4,10 @@ The fixture is one directory of six documents: front matter of three shapes (gui
 one with malformed YAML, internal links (one to a missing doc) and a subdirectory, so every view (list, links,
 backlinks, aggregate, lint) has something to answer. Every request runs from the fixture root with relative targets,
 so no path spelling differs by platform.
+
+The ``markdown://`` request and the legacy selectors (``--link-graph``, ``--lint``, ``--aggregate F``,
+``--body-contains``, ``?fields=``) note until the cut and are refused after it: their tests carry ``until_cut``, and the
+transport parity they pinned is held on the subcommand, the typed API and MCP.
 """
 import json
 import os
@@ -79,6 +83,7 @@ _IDS = [' '.join(flags) or 'list' for flags, _ in VIEWS]
 
 # --- preservation pins: these hold before and after the package --------------------------------------------------
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('flags,kind', VIEWS, ids=_IDS)
 def test_each_view_answers_alike_on_the_subcommand_and_the_uri_with_flags(root, flags, kind):
     cli, a = _json(root, 'markdown', 'docs', *flags)
@@ -90,7 +95,9 @@ def test_each_view_answers_alike_on_the_subcommand_and_the_uri_with_flags(root, 
 @pytest.mark.parametrize('flags,kind', VIEWS, ids=_IDS)
 def test_each_view_answers_alike_on_the_python_noun_form(root, flags, kind):
     from reveal import api
-    _, cli = _json(root, 'markdown', 'docs', *flags)
+    run, cli = _json(root, 'markdown', 'docs', *flags)
+    assert run.returncode == 0, run.stderr
+    assert cli['type'] == kind and not _notes(cli)
     assert api.query('markdown', 'docs', **_keywords(flags)) == cli
 
 
@@ -126,6 +133,7 @@ def test_the_views_answer_the_fixture(root):
     assert required['issues_found'] == 3
 
 
+@pytest.mark.until_cut
 def test_legacy_columns_and_body_words_answer_as_their_replacements_with_their_rows(root):
     _, columns = _json(root, 'markdown', 'docs', '--columns', 'priority')
     run, fields = _json(root, 'markdown://docs?fields=priority')
@@ -191,11 +199,15 @@ def test_where_terms_follow_the_shared_rules(root, terms, rows):
 
 
 @pytest.mark.parametrize('flags', [
-    ['--link-graph', '--lint'],
-    ['--lint', '--backlinks', 'alpha.md'],
-    ['--backlinks', 'alpha.md', '--aggregate', 'type'],
-    ['--link-graph', '--aggregate', 'type'],
-    ['--view', 'links', '--lint'],
+    ['--view', 'lint', '--backlinks', 'alpha.md'],
+    ['--backlinks', 'alpha.md', '--view', 'links'],
+    # the legacy selectors, until the cut
+    *(pytest.param(flags, marks=pytest.mark.until_cut, id=' '.join(flags)) for flags in (
+        ['--link-graph', '--lint'],
+        ['--lint', '--backlinks', 'alpha.md'],
+        ['--backlinks', 'alpha.md', '--aggregate', 'type'],
+        ['--link-graph', '--aggregate', 'type'],
+        ['--view', 'links', '--lint'])),
 ], ids=lambda flags: ' '.join(flags))
 def test_two_selections_are_one_answer_too_many(root, flags):
     """RED (B2): two selectors that pick different answers exit 2 naming both (COMMAND_MODEL "One answer per request");
@@ -206,12 +218,26 @@ def test_two_selections_are_one_answer_too_many(root, flags):
     assert 'unused_flag' not in run.stdout + run.stderr
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('flags', [['--link-graph'], ['--lint'], ['--backlinks', 'alpha.md'], ['--aggregate', 'type']])
 def test_one_selection_answers(root, flags):
     run, _ = _json(root, 'markdown', 'docs', *flags)
     assert run.returncode == 0, run.stderr
 
 
+@pytest.mark.parametrize('twice,once', [
+    (['--view', 'links', '--view', 'links'], ['--view', 'links']),
+    (['--backlinks', 'alpha.md', '--backlinks', 'alpha.md'], ['--backlinks', 'alpha.md']),
+], ids=lambda flags: ' '.join(flags))
+def test_an_equal_selection_given_twice_is_one_setting(root, twice, once):
+    """Equal meanings are one setting ("Spellings"): the answer of the selection given once."""
+    run, doc = _json(root, 'markdown', 'docs', *twice)
+    _, expected = _json(root, 'markdown', 'docs', *once)
+    assert run.returncode == 0, run.stderr
+    assert doc == expected
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('legacy,canonical', [
     (['--view', 'links', '--link-graph'], ['--view', 'links']),
     (['--view', 'lint', '--lint'], ['--view', 'lint']),
@@ -227,6 +253,7 @@ def test_an_agreeing_legacy_and_canonical_selection_is_one_setting(root, legacy,
     assert strip(doc) == strip(expected)
 
 
+@pytest.mark.until_cut
 def test_an_agreeing_selection_on_the_uri_is_one_setting(root):
     """RED (B3), the URI form of the same rule."""
     run, doc = _json(root, 'markdown://docs?view=links&link-graph=true')
@@ -236,6 +263,13 @@ def test_an_agreeing_selection_on_the_uri_is_one_setting(root):
 
 
 def test_two_different_aggregate_fields_exit_2_naming_both(root):
+    """The Conflicting-values error: one field given twice with different values exits 2 naming both."""
+    run, _ = _json(root, 'markdown', 'docs', '--view', 'aggregate', '--field', 'type', '--field', 'tags')
+    assert run.returncode == 2 and '--field type' in run.stderr and '--field tags' in run.stderr, run.stderr
+
+
+@pytest.mark.until_cut
+def test_the_aggregate_word_and_a_different_field_exit_2_naming_both(root):
     """RED (B3): --field and the legacy aggregate word set one field; different values exit 2 naming both spellings
     (the Conflicting-values error, ruling Q2-A); today --field wins silently."""
     run, _ = _json(root, 'markdown', 'docs', '--field', 'type', '--aggregate', 'tags')
@@ -247,6 +281,7 @@ def test_one_aggregate_field_given_twice_alike_is_the_sibling(root):
     assert run.returncode == 0, run.stderr
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('underscore,hyphen', [
     ('markdown://docs?body_contains=authentication', 'markdown://docs?body-contains=authentication'),
     ('markdown://docs?lint&lint_fields=priority', 'markdown://docs?lint&lint-fields=priority'),
@@ -260,12 +295,19 @@ def test_the_underscore_spelling_of_a_hyphenated_key_is_that_key(root, underscor
     assert {k: v for k, v in doc.items() if k != 'meta'} == {k: v for k, v in expected.items() if k != 'meta'}
 
 
+def test_the_python_noun_form_takes_the_match_keyword(root):
+    from reveal import api
+    assert api.query('markdown', 'docs', match='authentication')['matched_files'] == 2
+
+
+@pytest.mark.until_cut
 def test_the_underscore_spelling_is_accepted_by_the_python_uri_form(root):
     """RED (B5): api.query('markdown://docs', body_contains=...) raises UnsupportedOverrideError today."""
     from reveal import api
     assert api.query('markdown://docs', body_contains='authentication')['matched_files'] == 2
 
 
+@pytest.mark.until_cut
 def test_link_graph_underscore_is_the_sibling(root):
     run, doc = _json(root, 'markdown://docs?link_graph')
     assert run.returncode == 0 and doc['type'] == 'markdown_link_graph'
@@ -357,6 +399,7 @@ def test_an_empty_tree_stays_an_answer(root):
     assert run.returncode == 0 and doc['total_files'] == 0
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('legacy,row,replacement', [
     (['--link-graph'], 'param:markdown.link-graph', '--view links'),
     (['--lint'], 'param:markdown.lint', '--view lint'),
@@ -371,6 +414,7 @@ def test_the_legacy_selectors_note_their_rows(root, legacy, row, replacement):
     assert note is not None and replacement in note['replacement'], _notes(doc)
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri,canonical', [
     ('markdown://docs?link-graph', 'reveal markdown docs --view links'),
     ('markdown://docs?lint', 'reveal markdown docs --view lint'),
@@ -382,11 +426,13 @@ def test_a_legacy_selector_request_note_renders_the_view(root, uri, canonical):
     assert _notes(doc)['request:markdown']['replacement'] == canonical
 
 
+@pytest.mark.until_cut
 def test_a_view_request_note_is_the_sibling(root):
     _, doc = _json(root, 'markdown://docs?view=links')
     assert _notes(doc)['request:markdown']['replacement'] == 'reveal markdown docs --view links'
 
 
+@pytest.mark.until_cut
 def test_the_aggregate_word_request_note_renders_view_and_field(root):
     """Ruling Q2-A (re-ruled from Q2-C after M3): aggregate=F translates to two controls, so its request note renders the
     full canonical request, --view aggregate --field F, never the retiring --aggregate F."""
@@ -395,17 +441,30 @@ def test_the_aggregate_word_request_note_renders_view_and_field(root):
     assert _notes(doc)['request:markdown']['replacement'] == 'reveal markdown docs --view aggregate --field type'
 
 
+@pytest.mark.parametrize('form', [('markdown', 'docs'), pytest.param(('markdown://docs',), marks=pytest.mark.until_cut)],
+                         ids=['subcommand', 'uri'])
 @pytest.mark.parametrize('flag', ['--links', '--frontmatter'])
-def test_element_flags_on_the_directory_query_exit_2_naming_the_control(root, flag):
+def test_element_flags_on_the_directory_query_exit_2_naming_the_control(root, flag, form):
     """--links and --frontmatter read one document's text: on the directory query the declared controls refuse them
     (exit 2 naming the control). This replaced a 'has no effect' note in the URI router that the refusal made
     unreachable (BACK-357's note, deleted in BACK-2614)."""
-    run, _ = _json(root, 'markdown://docs', flag)
+    run, _ = _json(root, *form, flag)
     assert run.returncode == 2 and f"unsupported control '{flag}'" in run.stderr, run.stderr
 
 
 # --- acceptance (M6): every view and every refusal answers alike on every transport -------------------------------
 
+@pytest.mark.parametrize('flags,kind', VIEWS, ids=_IDS)
+def test_each_view_answers_alike_in_text_on_the_subcommand_and_mcp(root, flags, kind):
+    """The subcommand's text answer, exit 0 and nothing on stderr, is reveal_run's text."""
+    pytest.importorskip('mcp')
+    from reveal import mcp_server
+    cli = _run_reveal_in(root, 'markdown', 'docs', *flags)
+    assert cli.returncode == 0 and cli.stdout.strip() and cli.stderr == '', cli.stderr
+    assert mcp_server.reveal_run(['markdown', 'docs', *flags]) == cli.stdout
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('flags,kind', VIEWS, ids=_IDS)
 def test_each_view_answers_alike_in_text_on_the_subcommand_and_the_uri_with_flags(root, flags, kind):
     """D20: the URI with flags is the subcommand's request; its text and exit are equal (the request note aside)."""
@@ -416,6 +475,7 @@ def test_each_view_answers_alike_in_text_on_the_subcommand_and_the_uri_with_flag
     assert without_request_note_lines(cli.stderr) == without_request_note_lines(uri.stderr)
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('flags,kind', VIEWS, ids=_IDS)
 def test_each_view_answers_alike_on_the_python_uri_form(root, flags, kind):
     from reveal import api
@@ -425,15 +485,19 @@ def test_each_view_answers_alike_on_the_python_uri_form(root, flags, kind):
 
 REFUSALS = [
     # (flags, the typed API's keywords or None when a keyword cannot repeat, a word the refusal names)
-    (['--view', 'links', '--backlinks', 'alpha.md'], {'view': 'links', 'backlinks': 'alpha.md'}, 'backlinks'),
-    (['--view', 'links', '--view', 'lint'], None, 'lint'),
-    (['--backlinks', 'nosuch.md'], {'backlinks': 'nosuch.md'}, 'nosuch.md'),
-    (['--explain'], {'explain': True}, 'match'),
-    (['--view', 'aggregate'], {'view': 'aggregate'}, '--field'),
-    (['--view', 'aggregate', '--field', 'type', '--aggregate', 'tags'], None, '--aggregate'),
-    (['--limit', 'x'], {'limit': 'x'}, 'limit'),
+    pytest.param(['--view', 'links', '--backlinks', 'alpha.md'], {'view': 'links', 'backlinks': 'alpha.md'}, 'backlinks',
+                 id='--view links --backlinks alpha.md'),
+    pytest.param(['--view', 'links', '--view', 'lint'], None, 'lint', id='--view links --view lint'),
+    pytest.param(['--backlinks', 'nosuch.md'], {'backlinks': 'nosuch.md'}, 'nosuch.md', id='--backlinks nosuch.md'),
+    pytest.param(['--explain'], {'explain': True}, 'match', id='--explain'),
+    pytest.param(['--view', 'aggregate'], {'view': 'aggregate'}, '--field', id='--view aggregate'),
+    pytest.param(['--view', 'aggregate', '--field', 'type', '--field', 'tags'], None, '--field tags',
+                 id='--view aggregate --field type --field tags'),
+    # the legacy aggregate word is refused itself at the cut, which names it too: a refusal of its own until then
+    pytest.param(['--view', 'aggregate', '--field', 'type', '--aggregate', 'tags'], None, '--aggregate',
+                 id='--view aggregate --field type --aggregate tags', marks=pytest.mark.until_cut),
+    pytest.param(['--limit', 'x'], {'limit': 'x'}, 'limit', id='--limit x'),
 ]
-_REFUSAL_IDS = [' '.join(flags) for flags, _, _ in REFUSALS]
 
 
 def _without_usage(text):
@@ -447,7 +511,22 @@ def _without_usage(text):
     return ''.join(kept)
 
 
-@pytest.mark.parametrize('flags,keywords,named', REFUSALS, ids=_REFUSAL_IDS)
+@pytest.mark.parametrize('flags,keywords,named', REFUSALS)
+def test_each_refusal_exits_2_on_the_subcommand_and_the_api(root, flags, keywords, named):
+    """One refusal, one meaning: exit 2 naming the word in text and JSON, and the typed API raises the request error
+    naming the same word."""
+    from reveal import api
+    from reveal.errors import RequestValidationError
+    for fmt in ([], ['--format', 'json']):
+        cli = _run_reveal_in(root, 'markdown', 'docs', *flags, *fmt)
+        assert cli.returncode == 2 and named in cli.stderr, (fmt, cli.returncode, cli.stderr)
+    if keywords is not None:
+        with pytest.raises(RequestValidationError, match=re.escape(named)):
+            api.query('markdown', 'docs', **keywords)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('flags,keywords,named', REFUSALS)
 def test_each_refusal_exits_2_alike_on_the_subcommand_the_uri_and_the_api(root, flags, keywords, named):
     """One refusal, one meaning: exit 2 with the same error on the subcommand and the URI with flags, in text and JSON,
     and the typed API (noun and URI forms) raises the request error naming the same word."""
@@ -467,7 +546,7 @@ def test_each_refusal_exits_2_alike_on_the_subcommand_the_uri_and_the_api(root, 
                 api.query(*target, **keywords)
 
 
-@pytest.mark.parametrize('flags,keywords,named', REFUSALS, ids=_REFUSAL_IDS)
+@pytest.mark.parametrize('flags,keywords,named', REFUSALS)
 def test_each_refusal_is_an_error_outcome_through_mcp(root, flags, keywords, named):
     pytest.importorskip('mcp')
     from reveal import mcp_server
@@ -475,6 +554,17 @@ def test_each_refusal_is_an_error_outcome_through_mcp(root, flags, keywords, nam
     assert out.startswith('[reveal error:') and named in out, out[:300]
 
 
+@pytest.mark.parametrize('flags,kind', VIEWS, ids=_IDS)
+def test_partial_source_loss_answers_alike_on_the_subcommand_and_the_api(lossy, flags, kind):
+    """Exit 3 (required evidence lost) is the same answer on every form: the typed API returns the subcommand's JSON with
+    its unreadable_files and analysis_incomplete warnings."""
+    from reveal import api
+    run, cli = _json(lossy, 'markdown', 'docs', *flags)
+    assert run.returncode == 3 and cli['type'] == kind, run.stderr
+    assert api.query('markdown', 'docs', **_keywords(flags)) == cli
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('flags,kind', VIEWS, ids=_IDS)
 def test_partial_source_loss_answers_alike_on_the_uri_and_the_api(lossy, flags, kind):
     """Exit 3 (required evidence lost) is the same answer on every form: the URI with flags exits 3 with the subcommand's
