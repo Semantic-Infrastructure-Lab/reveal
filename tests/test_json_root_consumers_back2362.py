@@ -9,7 +9,7 @@ import pytest
 from conftest import _run_reveal_direct as run
 from conftest import without_request_notes
 from reveal import api
-from reveal.errors import AnalysisFailedError
+from reveal.errors import RequestValidationError
 from test_mcp_expected_errors_back1992 import _run, _text
 
 pytestmark = pytest.mark.component
@@ -79,17 +79,15 @@ def test_required_read_denial_is_reached_and_repair_and_output_keep_policy(tmp_p
     assert api.query(uri)['value'] == {'answer': 99}
 
 
-# BACK-2967 finding: api.query('json://F', view='keys') raises AnalysisFailedError ("Adapter returned an invalid
-# required answer envelope": a json_keys body typed json_value) where `reveal json://F --view keys` and
-# api.query('json://F?view=keys') answer json_keys; the same for view='length', 'schema' and 'type'.
-_API_VIEW_KEYWORD = pytest.mark.xfail(strict=True, raises=AnalysisFailedError,
-                                      reason='BACK-2967: api.query view= keyword on json:// fails its envelope check')
-
-
+# api.query('json://F', view='keys') raised AnalysisFailedError ("Adapter returned an invalid required answer envelope"):
+# the answer type was predicted without the keyword, so the json_keys body was judged as a json_value (BACK-2985).
 @pytest.mark.parametrize('suffix,view,answer_type', [
-    pytest.param('', 'keys', 'json_keys', marks=_API_VIEW_KEYWORD, id='keys'),
+    pytest.param('', 'keys', 'json_keys', id='keys'),
     pytest.param('/answer', None, 'json_value', id='answer'),
-    pytest.param('', 'length', 'json_length', marks=_API_VIEW_KEYWORD, id='length'),
+    pytest.param('', 'length', 'json_length', id='length'),
+    pytest.param('', 'schema', 'json_schema', id='schema'),
+    pytest.param('', 'type', 'json_type', id='type'),
+    pytest.param('', 'flatten', 'json_flatten', id='flatten'),
 ])
 def test_introspection_and_navigation_answer_alike_on_the_cli_and_the_api(tmp_path, suffix, view, answer_type):
     path = tmp_path / 'legacy.json'
@@ -105,6 +103,21 @@ def test_introspection_and_navigation_answer_alike_on_the_cli_and_the_api(tmp_pa
     assert missing.returncode == 2  # a missing path is an invalid resource in every mode (BACK-2533)
     path.write_text('{"answer":42}', encoding='utf-8')
     assert api.query(uri, **keywords) == answer
+
+
+def test_a_failed_api_request_keeps_the_error_of_the_view_it_asked_for(tmp_path):
+    """Controls: a bad view is still the request's fault, and a key that is not there is refused as without a view."""
+    path = tmp_path / 'legacy.json'
+    path.write_text('{"answer":42}', encoding='utf-8')
+    uri = f'json://{path.as_posix()}'
+    with pytest.raises(RequestValidationError, match='view'):
+        api.query(uri, view='nonsense')
+    missing = []
+    for keywords in ({}, {'view': 'keys'}):
+        with pytest.raises(Exception) as raised:
+            api.query(f'{uri}/absent', **keywords)
+        missing.append((type(raised.value), str(raised.value)))
+    assert missing[0] == missing[1] and 'invalid required answer envelope' not in missing[0][1]
 
 
 @pytest.mark.until_cut
