@@ -293,6 +293,7 @@ def _assert_no_tests_zero(tmp_path, args):
 
 
 # A negative cap is an invalid request, as on patches (ruling S4, BACK-2774): it read as uncapped (clamped to 0).
+@pytest.mark.until_cut
 @pytest.mark.parametrize('value', ['1.9', 'true', 'NaN', 'inf', '3e0', '9007199254740993.1', '-2.0', '-1'])
 def test_numeric_validation_uses_exact_whole_values_and_usage_error(project, observed, value):
     src, tests = project
@@ -301,7 +302,7 @@ def test_numeric_validation_uses_exact_whole_values_and_usage_error(project, obs
     assert observed['calls'] == [] and observed['builds'] == []
 
 
-@pytest.mark.parametrize('value', ['1.9', 'true', 'NaN', 'inf', '-2.0', '-1'])
+@pytest.mark.parametrize('value', ['1.9', 'true', 'NaN', 'inf', '3e0', '9007199254740993.1', '-2.0', '-1'])
 def test_noun_limit_rejects_values_that_are_not_whole_counts(project, observed, value):
     src, tests = project
     response = run(*_noun(src, [tests]), f'--limit={value}', '--format', 'json')
@@ -309,8 +310,8 @@ def test_noun_limit_rejects_values_that_are_not_whole_counts(project, observed, 
     assert observed['calls'] == [] and observed['builds'] == []
 
 
-# 9007199254740993.0 stays on the URI case below: patches --limit reads it as ...992 (float; BACK-2942).
-@pytest.mark.parametrize('value,expected', [('3.0', 3), ('0.0', 0)])
+# patches reads --limit from its digits, not through float (BACK-2942): ...993.0 is ...993.
+@pytest.mark.parametrize('value,expected', [('3.0', 3), ('0.0', 0), ('9007199254740993.0', 9007199254740993)])
 def test_accepted_whole_decimal_limit_normalization_is_exact(project, observed, value, expected):
     src, tests = project
     response = run(*_noun(src, [tests]), '--limit', value, '--format', 'json')
@@ -318,6 +319,7 @@ def test_accepted_whole_decimal_limit_normalization_is_exact(project, observed, 
     assert observed['builds'][0]['top'] == expected
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('value,expected', [('9007199254740993.0', 9007199254740993), ('0.0', 0)])
 def test_accepted_uri_whole_decimal_normalization_is_exact(project, observed, value, expected):
     src, tests = project
