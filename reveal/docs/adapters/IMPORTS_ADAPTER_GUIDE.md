@@ -1,10 +1,10 @@
 ---
-title: Imports Adapter Guide (imports://)
+title: Imports Adapter Guide
 category: guide
 ---
-# Imports Adapter Guide (imports://)
+# Imports Adapter Guide
 
-**Adapter**: `imports://`
+**Adapter**: `reveal imports PATH` (the retiring `imports://` URI takes the same declared controls until 1.0)
 **Purpose**: Import graph analysis for detecting unused imports, circular dependencies, and layer violations
 **Type**: Analysis adapter
 **Output Formats**: text, json
@@ -58,7 +58,7 @@ reveal imports src --unused --format=json
 
 ```
 
-**Why use imports://?**
+**Why use `reveal imports`?**
 - **Clean codebase**: Find and remove unused imports (dead code)
 - **Architecture health**: Detect circular dependencies (refactoring opportunities)
 - **Layer enforcement**: Check architectural boundaries (clean architecture)
@@ -1485,7 +1485,7 @@ from pathlib import Path
 def get_import_health(path='src'):
     """Get import health metrics using reveal."""
     result = subprocess.run(
-        ['reveal', 'imports://' + path, '--format=json'],
+        ['reveal', 'imports', path, '--format=json'],
         capture_output=True,
         text=True
     )

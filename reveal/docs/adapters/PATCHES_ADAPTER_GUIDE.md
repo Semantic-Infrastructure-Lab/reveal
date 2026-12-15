@@ -1,11 +1,11 @@
 ---
-title: patches:// Adapter Guide
+title: Patches Adapter Guide
 category: guide
 ---
 
-# patches:// Adapter Guide
+# Patches Adapter Guide
 
-`patches://` scans Python and recognized JavaScript/TypeScript tests for mock and
+`reveal patches` scans Python and recognized JavaScript/TypeScript tests for mock and
 monkeypatch pressure. It is a
 review tool for finding test setup that repeatedly replaces the same production
 target, reaches into private helpers, or concentrates many patches in one test.
@@ -115,7 +115,7 @@ target is read from an object, a dict or a dynamic expression).
 
 ## Combined Workflow
 
-Use `?view=pressure` (was `testability://`) when you want patch pressure joined with
+Use `--view pressure` (was `testability://`) when you want patch pressure joined with
 source boundary profiles. The path bounds source analysis; default test discovery
 also considers conventional sibling suites and declared project paths. Explicit
 `--test-paths` overrides this default selection:

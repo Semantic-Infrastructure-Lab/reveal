@@ -1,5 +1,5 @@
 ---
-title: Calls Adapter Guide (calls://)
+title: Calls Adapter Guide
 category: guide
 beth_topics:
   - reveal
@@ -8,9 +8,9 @@ beth_topics:
   - ast-adapter
   - static-analysis
 ---
-# Calls Adapter Guide (calls://)
+# Calls Adapter Guide
 
-**Adapter**: `calls://`
+**Adapter**: `reveal calls PATH` (the retiring `calls://` URI takes the same declared controls until 1.0)
 **Purpose**: Cross-file call graph queries — find callers of any function across your entire project
 **Type**: Analysis adapter (project-level index)
 **Output Formats**: text, json, dot (Graphviz)
@@ -23,7 +23,7 @@ beth_topics:
 4. [Query Parameters](#query-parameters)
 5. [Output Formats](#output-formats)
 6. [Workflows](#workflows)
-7. [Call Graph in ast://](#call-graph-in-ast)
+7. [Call Graph in `ast`](#call-graph-in-ast)
 8. [Limitations](#limitations)
 9. [Performance & Caching](#performance--caching)
 10. [FAQ](#faq)
@@ -57,7 +57,7 @@ reveal ast src/auth.py --kind function --format json
 `--target` and `--root` are retired spellings (see [Retired spellings](#retired-spellings)): they still
 answer, with a note naming `--callers` and `--callees NAME --depth N`.
 
-**Why use calls://?**
+**Why use `reveal calls`?**
 - **Impact analysis**: Before changing a function, find all callers across the codebase
 - **Understand behaviour**: Find what a function calls to trace its dependencies
 - **Trace execution paths**: Follow call chains to understand how a feature triggers
@@ -166,9 +166,9 @@ the JSON findings ends in `<Child/>`. Dynamic render scheduling, Angular/HTML st
 navigation remain outside this relationship model. Known limit: a scope is identified by its name and line, so two same-named functions
 on one line (minified or generated code) are one scope and share each other's JSX references.
 
-The `calls://` adapter builds a **project-level callers index** from all code files under the given path:
+`reveal calls` builds a **project-level callers index** from all code files under the given path:
 
-1. **Collect structures** — runs the same analysis as `ast://` on every code file in the directory
+1. **Collect structures** — runs the same analysis as `reveal ast` on every code file in the directory
 2. **Build inverted index** — maps each callee name → list of (file, caller, caller_def_line, call_lines) caller records
 3. **Cache by mtime** — the index is cached per directory; any file change triggers a rebuild
 4. **BFS traversal** — for `depth > 1`, performs a breadth-first walk up to `depth` levels of callers
@@ -687,7 +687,7 @@ This is faster than reading the full implementation when you just want to know t
 
 ---
 
-## Call Graph in ast://
+## Call Graph in `ast`
 
 For within-file analysis, `ast://` provides lighter-weight call graph features without building a project index:
 
@@ -711,7 +711,7 @@ For within-file analysis, `ast://` provides lighter-weight call graph features w
 - You want Graphviz output for documentation
 - You're doing impact analysis before changing a function
 
-### ast:// call graph examples
+### `ast` call graph examples
 
 The `calls=`, `callee_of=` and `show=calls` parameters are retired: each still answers with a
 replaced-by note (see [Retired spellings](#retired-spellings)).

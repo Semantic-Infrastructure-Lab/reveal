@@ -1,9 +1,9 @@
 ---
-title: overview:// Adapter Guide
+title: Overview Adapter Guide
 category: guide
 ---
 
-# overview:// Adapter Guide
+# Overview Adapter Guide
 
 Start with `overview` to learn a project's shape: recognized code files and
 languages, major components, import relationships, entrypoint candidates and

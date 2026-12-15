@@ -1,11 +1,11 @@
 ---
-title: contracts:// Adapter Guide
+title: Contracts Adapter Guide
 category: guide
 ---
 
-# contracts:// Adapter Guide
+# Contracts Adapter Guide
 
-`contracts://` finds contracts and architectural seams across a codebase: the
+`reveal contracts` finds contracts and architectural seams across a codebase: the
 places one part of the system agrees to a shape with another. It answers
 "what are the extension points and boundaries here?" across eleven languages,
 each with its own native contract mechanism.
@@ -140,7 +140,7 @@ it does not establish missing contract rows or failed parsing. If source and cen
 walks both fail, each population retains its warning and source-failure diagnostics
 keep their existing precedence.
 
-Direct `reveal contracts` and `contracts://` requests exit 0 for complete work,
+Direct `reveal contracts` requests exit 0 for complete work,
 2 for invalid parameters or missing resources, and 3 for required analysis or
 requested output that failed or remained incomplete. Recovery and failed
 supported inputs therefore exit 3 while retaining surviving contracts and
