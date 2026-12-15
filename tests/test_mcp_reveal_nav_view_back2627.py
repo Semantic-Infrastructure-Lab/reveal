@@ -76,7 +76,8 @@ def test_a_typed_view_answers_as_the_cli(fx, controls, flags):
 
 @pytest.mark.parametrize('controls, flags', [
     ({'view': 'flow', 'kind': ['if,try']}, ('--view', 'flow', '--kind', 'if,try')),  # one union syntax: repeat
-    ({'flag': 'boundary', 'view': 'flow'}, ('--boundary', '--view', 'flow')),  # two spellings of one control
+    pytest.param({'flag': 'boundary', 'view': 'flow'}, ('--boundary', '--view', 'flow'),  # two spellings of one control
+                 marks=pytest.mark.until_cut),
     ({'view': 'effects', 'transitive': True, 'depth': 9}, ('--view', 'effects', '--transitive', '--depth', '9')),
     ({'view': 'nope'}, ('--view', 'nope')),
     ({'view': 'boundary', 'depth': 1}, ('--view', 'boundary', '--depth', '1')),  # depth needs --transitive
@@ -87,6 +88,7 @@ def test_an_invalid_request_is_the_clis_refusal(fx, controls, flags):
     assert answer.is_error and refusal in _text(answer), _text(answer)
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('flag, flag_value, controls, flags', [
     ('flow', 'if,try', {}, ('--flow=if,try',)),  # the legacy comma union, noted as the CLI notes it
     ('boundary', '', {}, ('--boundary',)),  # a view word in flag is the CLI's legacy flag, with its row's note
@@ -101,7 +103,7 @@ def test_a_legacy_flag_is_the_clis_flag_with_its_note(fx, flag, flag_value, cont
 
 
 @pytest.mark.parametrize('flag, flag_value, flags', [
-    ('sideeffects', '', ('--sideeffects',)),
+    pytest.param('sideeffects', '', ('--sideeffects',), marks=pytest.mark.until_cut),
     ('varflow', 'total', ('--varflow=total',)),
 ])
 def test_sibling_a_positional_flag_still_answers_as_the_cli(fx, flag, flag_value, flags):
@@ -118,9 +120,9 @@ def test_sibling_an_unknown_flag_is_still_refused(fx):
 def test_a_missing_reveal_config_is_named_as_spelled(fx, monkeypatch):
     """B5: the CLI and reveal_element name the REVEAL_CONFIG value as given; reveal_nav named the absolute path."""
     monkeypatch.setenv('REVEAL_CONFIG', os.path.join('nosuch', 'reveal.yaml'))
-    expected = _cli('--boundary')
+    expected = _cli('--view', 'boundary')
     assert isinstance(expected, mcp_server._ToolFailure)
-    answer = _sdk({'path': 'a.py', 'element': 'f', 'flag': 'boundary'})
+    answer = _sdk({'path': 'a.py', 'element': 'f', 'view': 'boundary'})
     assert answer.is_error and _refusal(expected) in _text(answer), _text(answer)
     assert os.fspath(fx) not in _text(answer) and os.fspath(fx.resolve()) not in _text(answer)
 
