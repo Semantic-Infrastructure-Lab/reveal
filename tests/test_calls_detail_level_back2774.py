@@ -70,6 +70,14 @@ def mcp_json(address):
     return json.loads(result)
 
 
+def mcp_run_json(*words):
+    """reveal_run's answer to ``reveal WORDS --format json --provenance`` (reveal_query's provenance answer)."""
+    from reveal.mcp_server import _ToolFailure, reveal_run
+    result = reveal_run([*words, '--format', 'json', '--provenance'])
+    assert not isinstance(result, _ToolFailure), result
+    return json.loads(result)
+
+
 def canonical(level):
     result, answer = cli_json('calls', 'proj', '--callees', 'top', '--detail', level)
     assert result.returncode == 0, result.stderr
@@ -90,17 +98,26 @@ def test_detail_is_the_string_control_normal_or_full():
 
 # --- the canonical levels: one answer on every transport ------------------------------------------------------------
 
-@pytest.mark.parametrize('transport', ['cli', 'uri', 'api', 'mcp'])
+@pytest.mark.parametrize('transport', ['cli', 'api', 'mcp',
+                                       # the retiring URI request on each transport, which notes until the cut
+                                       *(pytest.param(t, marks=pytest.mark.until_cut)
+                                         for t in ('uri', 'api-uri', 'mcp-uri'))])
 @pytest.mark.parametrize('level', ['normal', 'full'])
 def test_a_level_answers_equally_on_every_transport(project, transport, level):
     expected = canonical(level)
     assert bool(expected.get('levels')) == (level == 'full')
     if transport == 'cli':
         actual = expected
+    elif transport == 'api':
+        actual = query('calls', 'proj', callees='top', detail=level)
+        assert not retired(actual)
+    elif transport == 'mcp':
+        actual = mcp_run_json('calls', 'proj', '--callees', 'top', '--detail', level)
+        assert not retired(actual) and actual['execution']
     elif transport == 'uri':
         result, actual = cli_json(uri(f'callees=top&detail={level}'))
         assert result.returncode == 0, result.stderr
-    elif transport == 'api':
+    elif transport == 'api-uri':
         actual = query(uri('callees=top'), detail=level)
     else:
         actual = mcp_json(uri(f'callees=top&detail={level}'))
@@ -124,6 +141,7 @@ def test_normal_text_prints_no_detail(project):
 
 # --- the retired spellings: the same answer with a replaced-by note -------------------------------------------------
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('flags,word', [(('--detail',), 'true'), (('--detail', 'true'), 'true'),
                                         (('--detail=true',), 'true'), (('--detail', 'false'), 'false'),
                                         (('--detail=false',), 'false')],
@@ -139,6 +157,7 @@ def test_a_retired_cli_spelling_answers_as_its_level_with_its_note(project, flag
     assert f'use --detail {LEVEL_OF[word]}' in text.stderr
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('controls,level', [('callees=top&detail', 'full'), ('callees=top&detail=true', 'full'),
                                             ('callees=top&detail=false', 'normal')],
                          ids=['bare', 'true', 'false'])
@@ -161,6 +180,7 @@ def test_a_retired_uri_spelling_answers_as_its_level_and_its_request_note_names_
             assert full in notes[0], notes[0]
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('typed,level', [(True, 'full'), (False, 'normal'), ('true', 'full'), ('false', 'normal')])
 def test_a_retired_python_keyword_answers_as_its_level(project, typed, level):
     actual = query(uri('callees=top'), detail=typed)
@@ -173,10 +193,19 @@ def test_a_retired_python_keyword_answers_as_its_level(project, typed, level):
 
 @pytest.mark.parametrize('value', ['bogus', 'yes', '1', 'summary', 'raw'])
 def test_a_value_outside_normal_and_full_exits_2_naming_them(project, value):
-    for argv in (('calls', 'proj', '--callees', 'top', '--detail', value), (uri(f'callees=top&detail={value}'),)):
-        result = run(*argv)
-        assert result.returncode == 2, (argv, result.returncode, result.stdout[:200])
-        assert 'normal' in result.stderr and 'full' in result.stderr, result.stderr
+    result = run('calls', 'proj', '--callees', 'top', '--detail', value)
+    assert result.returncode == 2, (result.returncode, result.stdout[:200])
+    assert 'normal' in result.stderr and 'full' in result.stderr, result.stderr
+    with pytest.raises(RequestValidationError, match='normal'):
+        query('calls', 'proj', callees='top', detail=value)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('value', ['bogus', 'yes', '1', 'summary', 'raw'])
+def test_a_uri_value_outside_normal_and_full_exits_2_naming_them(project, value):
+    result = run(uri(f'callees=top&detail={value}'))
+    assert result.returncode == 2, (result.returncode, result.stdout[:200])
+    assert 'normal' in result.stderr and 'full' in result.stderr, result.stderr
     with pytest.raises(RequestValidationError, match='normal'):
         query(uri('callees=top'), detail=value)
 
@@ -190,9 +219,9 @@ def test_detail_outside_callees_still_exits_2(project):
 # --- the readers read the level ----------------------------------------------------------------------------------------
 
 def test_detail_normal_with_dot_is_the_depth_1_list_which_draws_no_graph(project):
-    refused = run(uri('callees=top&format=dot'))
-    normal = run(uri('callees=top&detail=normal&format=dot'))
+    refused = run('calls', 'proj', '--callees', 'top', '--format', 'dot')
+    normal = run('calls', 'proj', '--callees', 'top', '--detail', 'normal', '--format', 'dot')
     assert refused.returncode == 2 and 'callees at depth 1 has none' in refused.stderr
     assert normal.returncode == 2 and 'callees at depth 1 has none' in normal.stderr, normal.stdout[:300]
-    drawn = run(uri('callees=top&detail=full&format=dot'))
+    drawn = run('calls', 'proj', '--callees', 'top', '--detail', 'full', '--format', 'dot')
     assert drawn.returncode == 0 and drawn.stdout.startswith('digraph'), drawn.stderr

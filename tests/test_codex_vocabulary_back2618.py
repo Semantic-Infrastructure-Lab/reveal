@@ -74,6 +74,7 @@ TRANSLATED = [
 _IDS = [row[0].split('://', 1)[1].replace(S, 'UUID') for row in TRANSLATED]
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('legacy,canonical,row', TRANSLATED, ids=_IDS)
 def test_a_legacy_word_answers_as_its_replacement_json_and_text(codex, legacy, canonical, row):
     old, old_doc = _json(legacy)
@@ -106,10 +107,17 @@ def test_the_old_words_are_not_codex_flags(codex, form, flag, value, resource):
     assert 'param:codex' not in json.dumps(doc)  # refused, not answered with a note
 
 
-def test_the_rows_are_note_stage_name_no_flag_and_only_search_is_standalone():
-    words = ('filter', 'search', 'full', 'last', 'tokens', 'goal')
-    rows = {word: RETIREMENTS.get(f'param:codex.{word}') for word in words}
-    assert all(row is not None and row.stage == 'note' for row in rows.values()), rows
+WORDS = ('filter', 'search', 'full', 'last', 'tokens', 'goal')
+
+
+@pytest.mark.until_cut
+def test_the_rows_are_note_stage():
+    assert all(RETIREMENTS[f'param:codex.{word}'].stage == 'note' for word in WORDS)
+
+
+def test_the_rows_name_no_flag_and_only_search_is_standalone():
+    rows = {word: RETIREMENTS.get(f'param:codex.{word}') for word in WORDS}
+    assert all(row is not None for row in rows.values()), rows
     assert [word for word, row in rows.items() if row.standalone] == ['search']
     assert '--match TEXT' in rows['search'].replacement
     assert [word for word, row in rows.items() if '--' in row.old] == []  # the old spelling is the URI word only
@@ -117,6 +125,7 @@ def test_the_rows_are_note_stage_name_no_flag_and_only_search_is_standalone():
     assert next(spec for spec in PARAM_SPECS if spec.name == 'search').cli is None
 
 
+@pytest.mark.until_cut
 def test_a_standalone_search_says_only_its_own_note(codex):
     """``?search=`` has no canonical form (its JSON query stays a string), so it says its row's note naming --match and
     no request note: with no --search flag the request has no command to recommend (the Claude precedent)."""
@@ -128,17 +137,28 @@ def test_a_standalone_search_says_only_its_own_note(codex):
     assert '--search' not in text.stderr + text.stdout
 
 
-def test_the_typed_api_takes_the_canonical_keywords_and_the_legacy_ones(codex):
+def test_the_typed_api_takes_the_canonical_keywords(codex):
     canonical = api.query('codex', 'sessions', where='session~=auth')
-    legacy = api.query('codex://sessions/?filter=auth')
-    assert _answer(legacy) == _answer(canonical) and canonical['total'] == 1
-    # The legacy keywords are URI spellings: the URI form takes them as overrides; the noun form takes the subcommand's
-    # flags, which they are not (as Claude's filter=).
-    assert _answer(api.query('codex', S, view='last')) == _answer(api.query(f'codex://{S}', last=True))
-    assert _answer(api.query('codex://sessions/', filter='auth')) == _answer(canonical)
+    assert canonical['total'] == 1 and _notes(canonical) == []
+    assert _answer(api.query('codex://sessions/', where='session~=auth')) == _answer(canonical)
+    last = api.query('codex', S, view='last')
+    assert last['type'] != 'codex_session_overview' and _notes(last) == []
+    assert _answer(api.query(f'codex://{S}', view='last')) == _answer(last)
+    # The legacy keywords are URI spellings: the noun form takes the subcommand's flags, which they are not (as
+    # Claude's filter=).
     for keywords in ({'last': True}, {'filter': 'auth'}, {'full': True}):
         with pytest.raises(UnsupportedOverrideError, match=next(iter(keywords))):
             api.query('codex', S, **keywords)
+
+
+@pytest.mark.until_cut
+def test_the_typed_api_takes_the_legacy_keywords_on_the_uri_form(codex):
+    canonical = api.query('codex', 'sessions', where='session~=auth')
+    legacy = api.query('codex://sessions/?filter=auth')
+    assert _answer(legacy) == _answer(canonical) and canonical['total'] == 1
+    # The legacy keywords are URI spellings: the URI form takes them as overrides.
+    assert _answer(api.query('codex', S, view='last')) == _answer(api.query(f'codex://{S}', last=True))
+    assert _answer(api.query('codex://sessions/', filter='auth')) == _answer(canonical)
     # a typed False restores omission, as it always did (BACK-2701): the overview
     assert api.query(f'codex://{S}', last=False)['type'] == 'codex_session_overview'
 
@@ -150,9 +170,14 @@ def test_where_terms_and_and_a_bare_session_key_is_the_same_filter(codex):
     _run, neither = _json('codex', 'sessions', '--where', 'session~=auth', '--where', 'session~=nomatch')
     assert (both['total'], neither['total']) == (1, 0)
     assert both['where'] == ['session~=auth', 'session~=module']
+
+
+@pytest.mark.until_cut
+def test_a_bare_session_query_key_is_the_same_filter(codex):
     bare, bare_doc = _json('codex://sessions/?session~=auth')
-    _run, where_doc = _json('codex://sessions/?where=session~=auth')
-    assert bare.returncode == 0 and _answer(bare_doc) == _answer(where_doc)
+    where, where_doc = _json('codex://sessions/?where=session~=auth')
+    _run, flag_doc = _json('codex', 'sessions', '--where', 'session~=auth')
+    assert bare.returncode == where.returncode == 0 and _answer(bare_doc) == _answer(where_doc) == _answer(flag_doc)
 
 
 def test_where_names_its_one_field(codex):
@@ -160,15 +185,23 @@ def test_where_names_its_one_field(codex):
     assert run.returncode == 2 and 'session~=TEXT' in run.stderr
 
 
+def test_an_empty_where_is_an_invalid_request(codex):
+    """The empty-term ruling (Scott 2026-11-22, BACK-2736): an empty term exits 2 naming the spelling."""
+    run, _empty = _json('codex', 'sessions', '--where', '')
+    assert run.returncode == 2 and '--where needs a term' in run.stderr
+
+
+@pytest.mark.until_cut
 def test_an_empty_filter_is_an_invalid_request(codex):
-    """The empty-term ruling (Scott 2026-11-22, BACK-2736): ``?filter=`` names no session, so it exits 2 naming the
-    spelling, where it answered the bare list while the decision was parked."""
+    """``?filter=`` names no session, so it exits 2 naming the spelling, where it answered the bare list while the
+    decision was parked."""
     run, _empty = _json('codex://sessions/?filter=')
     assert run.returncode == 2 and 'filter needs a term' in run.stderr
 
 
 # --- Q1: search and --match --------------------------------------------------------------------------------
 
+@pytest.mark.until_cut
 def test_search_answers_as_match_but_its_query_stays_a_string(codex):
     old, legacy = _json('codex://sessions/?search=auth')
     new, match = _json('codex', 'sessions', '--match', 'auth')
@@ -191,6 +224,7 @@ def test_repeated_match_terms_and_per_session(codex):
     assert both['query'] == {'match': ['auth', 'simplify']}
 
 
+@pytest.mark.until_cut
 def test_search_beside_match_is_refused(codex):
     run, _doc = _json('codex://sessions/?search=auth&match=auth')
     assert run.returncode == 2 and 'match' in run.stderr
@@ -216,11 +250,11 @@ def test_the_overview_view_is_the_default(codex):
 
 @pytest.mark.parametrize('argv,names', [
     ((f'codex://{S}/tools', '--view', 'messages'), ('view=messages', 'tools')),
-    ((f'codex://{S}/messages?last',), ('last', 'messages')),
-    ((f'codex://{S}/exchanges?tokens',), ('tokens', 'exchanges')),
+    pytest.param((f'codex://{S}/messages?last',), ('last', 'messages'), marks=pytest.mark.until_cut),
+    pytest.param((f'codex://{S}/exchanges?tokens',), ('tokens', 'exchanges'), marks=pytest.mark.until_cut),
     ((f'codex://{S}/message/0', '--view', 'messages'), ('view=messages', 'message/0')),
     (('codex://sessions', '--view', 'tools'), ('view=tools', 'codex://sessions')),
-    (('codex://config?goal',), ('goal', 'codex://config')),
+    pytest.param(('codex://config?goal',), ('goal', 'codex://config'), marks=pytest.mark.until_cut),
 ])
 def test_two_different_selections_exit_2_naming_both(codex, argv, names):
     run, doc = _json(*argv)
@@ -236,6 +270,7 @@ def test_two_selections_are_refused_on_the_api_too(codex):
 
 # --- Q4: last, tokens and goal ------------------------------------------------------------------------------
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('word', ['last', 'tokens', 'goal'])
 @pytest.mark.parametrize('value', ['false', '0', 'no', 'maybe'])
 def test_a_false_or_malformed_presence_exits_2_naming_the_view(codex, word, value):
@@ -243,6 +278,7 @@ def test_a_false_or_malformed_presence_exits_2_naming_the_view(codex, word, valu
     assert run.returncode == 2 and f'--view {word}' in run.stderr, run.stderr
 
 
+@pytest.mark.until_cut
 def test_two_legacy_views_conflict_and_an_equal_view_is_one(codex):
     run, _doc = _json(f'codex://{S}?last&tokens')
     assert run.returncode == 2 and 'last' in run.stderr and 'tokens' in run.stderr
@@ -255,6 +291,7 @@ def test_two_legacy_views_conflict_and_an_equal_view_is_one(codex):
 
 # --- full and detail -------------------------------------------------------------------------------------------
 
+@pytest.mark.until_cut
 def test_full_and_detail_conflict_or_agree(codex):
     run, _doc = _json(f'codex://{S}/exchanges?full&detail=normal')
     assert run.returncode == 2 and 'full' in run.stderr and 'detail' in run.stderr
@@ -263,6 +300,7 @@ def test_full_and_detail_conflict_or_agree(codex):
     assert _answer(once) == _answer(canonical) and canonical['full'] is True
 
 
+@pytest.mark.until_cut
 def test_verbose_is_detail_full_on_exchanges(codex):
     _run, verbose = _json('codex', f'{S}/exchanges', '--verbose')
     _run, canonical = _json('codex', f'{S}/exchanges', '--detail', 'full')
@@ -274,6 +312,14 @@ def test_verbose_is_detail_full_on_exchanges(codex):
 def test_the_catalog_and_matches_answer_as_before(codex):
     _run, bare = _json('codex://sessions/')
     assert bare['type'] == 'codex_session_list' and bare['total'] == 1 and _notes(bare) == []
+    run, capped = _json('codex', 'sessions', '--match', 'refactor', '--matches', '1')
+    assert run.returncode == 0 and _notes(capped) == []
+    assert capped['total'] == 1 and all(row['match_count'] <= 1 for row in capped['sessions'])
+    assert capped['query'] == {'match': ['refactor']}
+
+
+@pytest.mark.until_cut
+def test_the_legacy_search_keeps_its_search_key(codex):
     _run, capped = _json('codex://sessions/?search=refactor&matches=1')
     assert capped['total'] == 1 and all(row['match_count'] <= 1 for row in capped['sessions'])
     assert capped['query'] == {'search': 'refactor'}  # the legacy search keeps its search key

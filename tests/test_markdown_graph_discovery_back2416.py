@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 
 from conftest import _run_reveal_direct as run
-from conftest import is_request_note, is_tool_note, without_request_notes
 from failed_answers import answered
 from reveal import api
 from reveal.adapters.markdown import operations
@@ -40,14 +39,25 @@ def denied(monkeypatch):
     return paths
 
 
-def _uri(root, mode):
-    return 'markdown://' + root.as_posix() + '?' + mode
+# Each mode as Markdown's flags and as api.query's keywords (``?link-graph`` was ``--view links``).
+MODES = {'links': (('--view', 'links'), {'view': 'links'}),
+         'backlinks=target.md': (('--backlinks', 'target.md'), {'backlinks': 'target.md'}),
+         'backlinks=hidden/source.md': (('--backlinks', 'hidden/source.md'), {'backlinks': 'hidden/source.md'}),
+         'backlinks=absent.md': (('--backlinks', 'absent.md'), {'backlinks': 'absent.md'})}
+
+
+def _argv(root, mode):
+    """The request as the CLI's (and reveal_run's) words after ``reveal``."""
+    return ['markdown', root.as_posix(), *MODES[mode][0]]
+
+
+def _query(root, mode):
+    return api.query('markdown', root.as_posix(), **MODES[mode][1])
 
 
 def _warnings(answer):
-    """The answer's own warnings: the URI request's one note (BACK-2716) and the replaced MCP tool's (BACK-2872) are
-    not discovery facts."""
-    return [w for w in answer.get('meta', {}).get('warnings', []) if not (is_request_note(w) or is_tool_note(w))]
+    """The answer's warnings: discovery facts only, since a flag request carries no note."""
+    return answer.get('meta', {}).get('warnings', [])
 
 
 def _loss(answer, directory):
@@ -62,36 +72,36 @@ def _loss(answer, directory):
 
 
 @pytest.mark.parametrize('total', [False, True])
-@pytest.mark.parametrize('mode', ['link-graph', 'backlinks=target.md', 'backlinks=hidden/source.md'])
+@pytest.mark.parametrize('mode', ['links', 'backlinks=target.md', 'backlinks=hidden/source.md'])
 def test_api_loss_and_recovery_keep_observed_population(docs, denied, total, mode):
-    healthy = api.query(_uri(docs, mode))
+    healthy = _query(docs, mode)
     assert healthy['total_files'] == 2 and not _warnings(healthy)
     denied.add(docs if total else docs / 'hidden')
-    lost, failed = answered(_uri(docs, mode))
+    lost, failed = answered('markdown', docs.as_posix(), **MODES[mode][1])
     assert failed is total  # nothing discovered: a failed answer the API raises with its document (BACK-2788)
     assert lost['total_files'] == (0 if total else 1)
     _loss(lost, '.' if total else 'hidden')
-    if mode == 'link-graph':
+    if mode == 'links':
         assert lost['total_edges'] == 0
         assert [node['file'] for node in lost['nodes']] == ([] if total else ['target.md'])
     else:
         assert lost['linked_by'] == []
         assert lost['found'] is (not total and mode == 'backlinks=target.md')
-    assert str(docs) not in json.dumps(without_request_notes(lost)['meta'])  # the request note echoes the caller's own path (BACK-2716)
+    assert str(docs) not in json.dumps(lost['meta']) and docs.as_posix() not in json.dumps(lost['meta'])
     denied.clear()
-    assert api.query(_uri(docs, mode)) == healthy
+    assert _query(docs, mode) == healthy
     _loss(lost, '.' if total else 'hidden')  # later requests do not mutate old evidence
 
 
-@pytest.mark.parametrize('mode', ['link-graph', 'backlinks=target.md'])
+@pytest.mark.parametrize('mode', ['links', 'backlinks=target.md'])
 @pytest.mark.parametrize('output', ['text', 'grep', 'json'])
 def test_cli_discloses_loss_in_each_format(docs, denied, mode, output):
     denied.add(docs / 'hidden')
-    response = run(_uri(docs, mode), '--format', output)
+    response = run(*_argv(docs, mode), '--format', output)
     assert response.returncode == 3  # source loss is now qualified across Markdown views
     if output == 'json':
         _loss(json.loads(response.stdout), 'hidden')
-        assert without_request_notes(json.loads(response.stdout)) == without_request_notes(api.query(_uri(docs, mode)))
+        assert json.loads(response.stdout) == _query(docs, mode)
     else:
         visible = response.stderr if output == 'grep' else response.stdout
         assert 'missing file population is unknown' in visible
@@ -100,12 +110,12 @@ def test_cli_discloses_loss_in_each_format(docs, denied, mode, output):
 
 
 def test_healthy_empty_graph_and_missing_backlink_are_not_discovery_loss(tmp_path):
-    answer = api.query(_uri(tmp_path, 'link-graph'))
+    answer = _query(tmp_path, 'links')
     assert answer['total_files'] == 0 and not _warnings(answer)
-    assert run(_uri(tmp_path, 'link-graph'), '--format', 'json').returncode == 0
+    assert run(*_argv(tmp_path, 'links'), '--format', 'json').returncode == 0
     # A backlinks target no document in the tree is: an invalid resource, exit 2 naming it, not discovery loss (exit 3)
     # and not an answer (BACK-2614 ruling Q5).
-    missing = run(_uri(tmp_path, 'backlinks=absent.md'), '--format', 'json')
+    missing = run(*_argv(tmp_path, 'backlinks=absent.md'), '--format', 'json')
     assert missing.returncode == 2 and 'absent.md' in missing.stderr and 'analysis_incomplete' not in missing.stdout
 
 
@@ -149,11 +159,11 @@ def test_discovery_loss_bypasses_cache_even_for_same_observed_files(
 def test_existing_content_loss_and_discovery_loss_both_survive(docs, denied):
     (docs / 'bad.md').write_bytes(b'\xff\n')
     denied.add(docs / 'hidden')
-    for mode in ('link-graph', 'backlinks=target.md'):
-        answer = api.query(_uri(docs, mode))
+    for mode in ('links', 'backlinks=target.md'):
+        answer = _query(docs, mode)
         assert answer['total_files'] == 2
         assert {w['type'] for w in _warnings(answer)} == {'unreadable_files', 'analysis_incomplete'}
-        response = run(_uri(docs, mode))
+        response = run(*_argv(docs, mode))
         assert response.returncode == 3
         assert 'safe to rename' not in response.stdout
         assert 'could not be read' in response.stdout
@@ -193,10 +203,11 @@ mcp_server.main()
 '''.replace('MARKER', repr(str(marker))).replace('ROOT', repr(str(docs)))
 
     async def scenario(client):
-        for mode in ('link-graph', 'backlinks=target.md'):
+        for mode in ('links', 'backlinks=target.md'):
+            # reveal_query(uri, provenance=True) is reveal_run's command line with --format json --provenance
             async def request():
-                return await client.call_tool('reveal_query', {
-                    'uri': _uri(docs, mode), 'provenance': provenance})
+                return await client.call_tool('reveal_run', {
+                    'args': _argv(docs, mode) + (['--format', 'json', '--provenance'] if provenance else [])})
             healthy = await request()
             assert not healthy.is_error
             for value, directory in ((b'partial', 'hidden'), (b'all', '.')):
