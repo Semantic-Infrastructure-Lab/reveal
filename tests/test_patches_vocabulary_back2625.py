@@ -46,51 +46,84 @@ def _strip_notes(doc):
     return doc
 
 
-def test_the_grouping_is_a_view_and_group_is_its_noted_legacy_word(proj):
+def test_the_grouping_is_a_view(proj):
     code, new, _ = _cli('patches', 'tests', '--view', 'file')
     assert code == 0 and {g['group_by'] for g in new['groups']} == {'file'}
+    assert {g['group_by'] for g in _cli('patches', 'tests')[1]['groups']} == {'target'}  # omitted is the target grouping, as it was
+
+
+@pytest.mark.until_cut
+def test_group_is_the_views_noted_legacy_word(proj):
+    _, new, _ = _cli('patches', 'tests', '--view', 'file')
     code, old, _ = _cli('patches', 'tests', '--group', 'file')
     assert code == 0
     assert [w['replacement'] for w in _noted(old, 'param:patches.group')] == ['--view MODE']
     assert _strip_notes(old) == _strip_notes(new)
-    assert {g['group_by'] for g in _cli('patches', 'tests')[1]['groups']} == {'target'}  # omitted is the target grouping, as it was
 
 
-def test_suppress_is_a_switch_and_no_suppress_its_noted_legacy_flag(proj):
+def _io_noise(proj):
     (proj / 'tests' / 'test_io.py').write_text(
         'from unittest import mock\n\n\ndef test_io():\n    with mock.patch("sys.stdout"):\n        pass\n',
         encoding='utf-8')
-    _, on, _ = _cli('patches', 'tests', '--suppress', 'on')
-    _, off, _ = _cli('patches', 'tests', '--suppress', 'off')
+
+
+def test_suppress_is_a_switch(proj):
+    _io_noise(proj)
+    code, on, _ = _cli('patches', 'tests', '--suppress', 'on')
+    assert code == 0
+    code, off, _ = _cli('patches', 'tests', '--suppress', 'off')
+    assert code == 0
     assert on != off  # off shows the stdlib noise the default hides
+    assert _cli('patches', 'tests')[1] == on  # on is the default
+
+
+@pytest.mark.until_cut
+def test_no_suppress_is_the_switchs_noted_legacy_flag(proj):
+    _io_noise(proj)
+    _, off, _ = _cli('patches', 'tests', '--suppress', 'off')
     code, old, _ = _cli('patches', 'tests', '--no-suppress')
     assert code == 0 and [w['replacement'] for w in _noted(old, 'param:patches.no_suppress')] == ['--suppress off']
     assert _strip_notes(old) == _strip_notes(off)
 
 
-def test_limit_caps_each_pressure_list_and_top_is_its_noted_legacy_word(proj):
-    _, whole, _ = _cli('patches', '.', '--view', 'pressure', '--limit', '0')
-    _, two, _ = _cli('patches', '.', '--view', 'pressure', '--limit', '2')
+def test_limit_caps_each_pressure_list(proj):
+    code, whole, _ = _cli('patches', '.', '--view', 'pressure', '--limit', '0')
+    assert code == 0
+    code, two, _ = _cli('patches', '.', '--view', 'pressure', '--limit', '2')
+    assert code == 0
     assert len(whole['patch_hotspots']) > 2 and len(two['patch_hotspots']) == 2
+
+
+@pytest.mark.until_cut
+def test_top_is_the_limits_noted_legacy_word(proj):
+    _, two, _ = _cli('patches', '.', '--view', 'pressure', '--limit', '2')
     code, old, _ = _cli('patches', '.', '--view', 'pressure', '--top', '2')
     assert code == 0 and [w['replacement'] for w in _noted(old, 'param:patches.top')] == ['--limit N; 0 is uncapped']
     assert _strip_notes(old) == _strip_notes(two)
 
 
-def test_the_two_minimums_are_where_terms_and_the_old_words_are_noted(proj):
+def test_the_two_minimums_are_where_terms(proj):
     base = ('patches', '.', '--view', 'pressure')
-    _, default, _ = _cli(*base)
-    _, strict, _ = _cli(*base, '--where', 'patches>=4')
+    code, default, _ = _cli(*base)
+    assert code == 0
+    code, strict, _ = _cli(*base, '--where', 'patches>=4')
+    assert code == 0
     assert len(strict['patch_hotspots']) < len(default['patch_hotspots'])  # only f0 has 5 patches
+    # the strictest of repeated terms is the same term
+    code, repeated, _ = _cli(*base, '--where', 'patches>=2', '--where', 'patches>=4')
+    assert code == 0 and repeated == strict
+
+
+@pytest.mark.until_cut
+def test_the_minimums_old_words_and_the_bare_uri_key_are_the_same_terms(proj):
+    base = ('patches', '.', '--view', 'pressure')
+    _, strict, _ = _cli(*base, '--where', 'patches>=4')
     code, old, _ = _cli(*base, '--min-patches', '4')
     assert code == 0 and [w['replacement'] for w in _noted(old, 'param:patches.min_patches')] == ["--where 'patches>=N'"]
     assert _strip_notes(old) == _strip_notes(strict)
     _, categories, _ = _cli(*base, '--where', 'categories>=9')
     _, old_categories, _ = _cli(*base, '--min-categories', '9')
     assert _strip_notes(old_categories) == _strip_notes(categories)
-    # the strictest of repeated terms, and the bare URI key as the same term
-    _, repeated, _ = _cli(*base, '--where', 'patches>=2', '--where', 'patches>=4')
-    assert _strip_notes(repeated) == _strip_notes(strict)
     assert _cli('patches://.?view=pressure&patches>=4')[1]['patch_hotspots'] == strict['patch_hotspots']
 
 
@@ -104,6 +137,7 @@ def test_where_on_the_pressure_view_takes_only_a_minimum_of_its_two_counts(proj,
 @pytest.mark.parametrize('argv,pressure', [
     (['--view', 'pressure', '--group', 'file'], True), (['--view', 'test', '--group', 'file'], False),
     (['--view', 'pressure', '--top', '1', '--limit', '2'], True), (['--suppress', 'on', '--no-suppress'], False)])
+@pytest.mark.until_cut  # each conflict pairs a current word with its legacy word
 def test_two_spellings_that_disagree_exit_2(proj, argv, pressure):
     code, _, err = _cli('patches', '.' if pressure else 'tests', *argv)
     assert code == 2 and 'conflict' in err, err

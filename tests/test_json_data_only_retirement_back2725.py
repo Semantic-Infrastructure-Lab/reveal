@@ -28,12 +28,33 @@ def data(tmp_path, monkeypatch):
 LINES = ['json = {}', 'json.a = {}', 'json.a.b = []', 'json.a.b[0] = 1', 'json.a.b[1] = 2', 'json.c = "x"']
 
 
+def test_the_replacement_answers_the_flatten_lines_in_the_envelope(data):
+    """The row's replacement, on the CLI (text and JSON) and the API: the same lines, no note."""
+    run = _run_reveal_direct('json', 'd.json', '--view', 'flatten', '--detail', 'raw')
+    assert run.returncode == 0 and not run.stderr, run.stderr
+    assert run.stdout.splitlines() == LINES
+    run = _run_reveal_direct('json', 'd.json', '--view', 'flatten', '--detail', 'raw', '--format', 'json')
+    assert run.returncode == 0 and not run.stderr, run.stderr
+    document = json.loads(run.stdout)
+    assert (document['type'], document['lines'], document['meta']['warnings']) == ('json_flatten', LINES, [])
+    from reveal import api
+    assert api.query('json', 'd.json', view='flatten', detail='raw') == document
+
+
+def test_raw_detail_outside_the_flatten_answer_is_refused(data):
+    run = _run_reveal_direct('json', 'd.json', '--view', 'keys', '--detail', 'raw')
+    assert run.returncode == 2
+    assert "control 'detail' is not read by this answer" in run.stderr, run.stderr
+
+
+@pytest.mark.until_cut  # param:json.data-only and the json:// query string retire
 def test_the_row_is_a_standalone_note_naming_the_enveloped_replacement():
     assert ROW is not None and ROW.stage == 'note' and ROW.standalone and not ROW.removed
     assert '--view flatten --detail raw' in ROW.replacement
     assert not request_note_covers('param:json.data-only')
 
 
+@pytest.mark.until_cut  # param:json.data-only and the json:// query string retire
 @pytest.mark.parametrize('selector', ['gron', 'flatten', 'view=flatten'])
 def test_the_cli_notes_the_row_and_no_request_note(data, selector):
     for argv in (('json://d.json?%s&data-only' % selector,), ('json://d.json?%s&data-only' % selector, '--format', 'json')):
@@ -47,6 +68,7 @@ def test_the_cli_notes_the_row_and_no_request_note(data, selector):
             assert run.stdout.splitlines() == LINES
 
 
+@pytest.mark.until_cut  # param:json.data-only and the json:// query string retire
 def test_the_api_notes_the_row_and_never_teaches_a_where_term(data):
     from reveal import api
     result = api.query('json://d.json?gron&data-only')
@@ -58,6 +80,7 @@ def test_the_api_notes_the_row_and_never_teaches_a_where_term(data):
     assert 'data-only' not in json.dumps([w for w in warnings if w['field'] != 'param:json.data-only'])
 
 
+@pytest.mark.until_cut  # param:json.data-only and the json:// query string retire
 @pytest.mark.parametrize('uri,replacement', [
     ('json://d.json?gron', 'reveal json d.json --view flatten'),  # a plain path: the subcommand (BACK-2734)
     ('json://d.json?gron&detail=raw', 'reveal json d.json --view flatten --detail raw'),
@@ -69,6 +92,7 @@ def test_a_translatable_flatten_request_keeps_its_request_note(data, uri, replac
     assert 'data-only' not in run.stderr
 
 
+@pytest.mark.until_cut  # param:json.data-only and the json:// query string retire
 def test_data_only_outside_the_flatten_answer_is_refused(data):
     run = _run_reveal_direct('json://d.json?keys&data-only')
     assert run.returncode == 2
