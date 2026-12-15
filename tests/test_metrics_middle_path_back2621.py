@@ -13,6 +13,11 @@ is cut freely because every fixture score is distinct.
 ``source`` echoes the caller's spelling of the target (BACK-1366): the subcommand gets the
 native ``str(project)`` and the URI, API and MCP addresses ``project.as_posix()``, so
 comparisons normalize ``source`` with ``to_posix``.
+
+The metrics:// URI, MCP ``reveal_query`` and the legacy words (``hotspots``, ``top``, ``min_lines`` and the other
+thresholds, ``summary_only``, ``no_churn``, ``no_merges``, ``--verbose``) retire (BACK-2938). Each pin is held on the
+current spelling (``api.query('metrics', PATH, **keywords)``, ``reveal metrics PATH --flags``, MCP ``reveal_run``); a
+retiring spelling is checked until the cut, beside it.
 """
 import copy
 import json
@@ -174,6 +179,22 @@ def assert_usage(result, answer, replacement):
     assert replacement in result.stderr, f'stderr must name {replacement}: {result.stderr}'
 
 
+def api(project, **keywords):
+    """The typed API answer: ``api.query('metrics', PATH, **keywords)``."""
+    return query('metrics', project.as_posix(), **keywords)
+
+
+def mcp_run(project, *flags):
+    """The MCP JSON answer of ``reveal_run(['metrics', PATH, *flags])``, or the tool failure text."""
+    from reveal.mcp_server import _ToolFailure, reveal_run
+    result = reveal_run(['metrics', project.as_posix(), *flags, '--format', 'json', '--provenance'])
+    if isinstance(result, _ToolFailure):
+        return None, str(result)
+    answer = json.loads(result)
+    answer.pop('execution', None)
+    return answer, None
+
+
 def mcp_answer(address):
     """The MCP JSON answer, or the tool failure text (MCP has no exit code)."""
     from reveal.mcp_server import _ToolFailure, reveal_query
@@ -190,7 +211,7 @@ def mcp_answer(address):
 
 class TestPreservation:
     def test_default_view_answer_and_diagnostics(self, project):
-        expected = query(uri(project))
+        expected = api(project)
         assert expected['type'] == 'stats_summary'
         assert sorted(file_rows(expected)) == sorted(
             ['.reveal.yaml', 'config.yaml', 'data.json', 'pkg/a.py', 'pkg/b.py', 'pkg/c.py', 'pkg/d.py', 'pkg/e.py',
@@ -201,30 +222,51 @@ class TestPreservation:
         assert 'hotspots' not in expected
         excluded = warnings_of(expected, 'unsupported_extensions')
         assert len(excluded) == 1 and excluded[0]['excluded_by_extension'] == {'.xyz': 1}
-        for args in (('metrics', str(project)), (uri(project),)):
-            result, answer = cli_json(*args)
-            assert result.returncode == 0, result.stderr
-            assert_equal_answer(answer, expected)
+        result, answer = cli_json('metrics', str(project))
+        assert result.returncode == 0, result.stderr
+        assert_equal_answer(answer, expected)
+        answer, failure = mcp_run(project)
+        assert failure is None
+        assert_equal_answer(answer, expected)
+
+    @pytest.mark.until_cut
+    def test_default_view_on_the_uri_and_reveal_query(self, project):
+        expected = api(project)
+        assert_equal_answer(query(uri(project)), expected)
+        result, answer = cli_json(uri(project))
+        assert result.returncode == 0, result.stderr
+        assert_equal_answer(answer, expected)
         answer, failure = mcp_answer(uri(project))
         assert failure is None
         assert_equal_answer(answer, expected)
 
     def test_provenance_view_answer(self, project):
-        expected = query(uri(project, 'view=provenance'))
+        expected = api(project, view='provenance')
         assert expected['type'] == 'classify_report'
         assert expected['summary']['total'] == 12
         assert expected['summary']['by_provenance'] == {'first_party': 10, 'test': 2}
         assert expected['summary']['excluded_by_extension'] == {'.xyz': 1}
-        for args in (('metrics', str(project), '--view', 'provenance'), (uri(project, 'view=provenance'),)):
-            result, answer = cli_json(*args)
-            assert result.returncode == 0, result.stderr
-            assert_equal_answer(answer, expected)
+        result, answer = cli_json('metrics', str(project), '--view', 'provenance')
+        assert result.returncode == 0, result.stderr
+        assert_equal_answer(answer, expected)
 
-    def test_provenance_view_refuses_controls_it_does_not_read(self, project):
+    @pytest.mark.until_cut
+    def test_provenance_view_on_the_uri(self, project):
+        result, answer = cli_json(uri(project, 'view=provenance'))
+        assert result.returncode == 0, result.stderr
+        assert_equal_answer(answer, api(project, view='provenance'))
+
+    @pytest.mark.parametrize('spelling', ['cli', pytest.param('uri', marks=pytest.mark.until_cut)])
+    def test_provenance_view_refuses_controls_it_does_not_read(self, project, spelling):
         # An invalid request naming them (COMMAND_MODEL "Applicability", BACK-2656); it was an unused-input note.
-        result, answer = cli_json(uri(project, 'view=provenance&code_only=true&sort=-lines&limit=2'))
+        if spelling == 'uri':
+            result, answer = cli_json(uri(project, 'view=provenance&code_only=true&sort=-lines&limit=2'))
+        else:
+            result, answer = cli_json('metrics', str(project), '--view', 'provenance', '--code-only', '--sort=-lines',
+                                      '--limit', '2')
         assert_usage(result, answer, "controls 'code-only', 'sort', 'limit' are not read by this answer")
 
+    @pytest.mark.until_cut
     def test_legacy_hotspots_shape(self, project):
         expected = query(uri(project, 'hotspots=true'))
         assert expected['type'] == 'stats_summary'
@@ -240,6 +282,7 @@ class TestPreservation:
             assert result.returncode == 0, result.stderr
             assert_equal_answer(answer, expected)
 
+    @pytest.mark.until_cut
     def test_legacy_hotspots_top_caps_hotspots_and_limit_pages_files(self, project):
         expected = query(uri(project, 'hotspots=true&top=2&limit=3&sort=file'))
         assert hotspot_rows(expected) == HOTSPOTS[:2]
@@ -254,6 +297,7 @@ class TestPreservation:
             assert_equal_answer(answer, expected)
         assert hotspot_rows(query(uri(project, 'hotspots=true&top=0'))) == HOTSPOTS
 
+    @pytest.mark.until_cut
     @pytest.mark.parametrize('value', ['false', '0'])
     def test_false_hotspots_is_not_selected(self, project, value):
         expected = query(uri(project))
@@ -267,11 +311,19 @@ class TestPreservation:
         assert_equal_answer(mcp, expected)
 
     def test_filters_keep_the_analyzed_population(self, project):
-        expected = query(uri(project, 'lines>=15&sort=file'))
+        expected = api(project, where=['lines>=15'], sort='file')
         assert file_rows(expected) == ['pkg/c.py', 'pkg/e.py', 'pkg/f.py', 'pkg/g.py', 'tests/test_big.py']
         assert expected['population']['analyzed_files'] == 12
         assert expected['population']['filtered_files'] == 5
         assert expected['summary']['total_files'] == 5
+        result, answer = cli_json('metrics', str(project), '--where', 'lines>=15', '--sort', 'file')
+        assert result.returncode == 0
+        assert_equal_answer(answer, expected)
+
+    @pytest.mark.until_cut
+    def test_legacy_min_lines_keeps_the_analyzed_population(self, project):
+        expected = api(project, where=['lines>=15'], sort='file')
+        assert_equal_answer(query(uri(project, 'lines>=15&sort=file')), expected)
         legacy = query(uri(project, 'min_lines=15&sort=file'))
         assert_equal_answer(legacy, expected)
         result, answer = cli_json('metrics', str(project), '--min-lines', '15', '--sort', 'file')
@@ -279,6 +331,15 @@ class TestPreservation:
         assert_equal_answer(answer, expected)
 
     def test_caps_cut_the_answer_not_the_input(self, project):
+        for keywords in ({'limit': 2, 'sort': 'file'}, {'detail': 'summary'}, {'view': 'hotspots', 'limit': 1}):
+            answer = api(project, **keywords)
+            assert answer['population']['analyzed_files'] == 12, keywords
+            assert answer['summary']['total_files'] == 12, keywords
+        summary = api(project, detail='summary')
+        assert 'files' not in summary and summary['population']['displayed_files'] == 0
+
+    @pytest.mark.until_cut
+    def test_legacy_caps_cut_the_answer_not_the_input(self, project):
         for controls in ('limit=2&sort=file', 'summary_only=true', 'hotspots=true&top=1'):
             answer = query(uri(project, controls))
             assert answer['population']['analyzed_files'] == 12, controls
@@ -287,6 +348,18 @@ class TestPreservation:
         assert 'files' not in summary and summary['population']['displayed_files'] == 0
 
     def test_fail_on_findings_gates_only_the_hotspot_ranking(self, project):
+        result, answer = cli_json('metrics', str(project), '--view', 'hotspots', '--fail-on', 'findings')
+        assert result.returncode == 1 and answer['summary']['has_findings'] is True
+        for args in (('metrics', str(project), '--fail-on', 'findings'),
+                     ('metrics', str(project), '--view', 'provenance', '--fail-on', 'findings')):
+            result, answer = cli_json(*args)
+            assert result.returncode == 2, args
+            assert 'hotspots' in answer['error'] and '--fail-on' in answer['error']
+        result, answer = cli_json('metrics', str(project / 'pkg' / 'b.py'), '--view', 'hotspots', '--fail-on', 'findings')
+        assert result.returncode == 0 and answer['summary']['has_findings'] is False
+
+    @pytest.mark.until_cut
+    def test_fail_on_findings_gates_only_the_legacy_hotspot_ranking(self, project):
         result, answer = cli_json('metrics', str(project), '--hotspots', '--fail-on', 'findings')
         assert result.returncode == 1 and answer['summary']['has_findings'] is True
         for args in (('metrics', str(project), '--fail-on', 'findings'),
@@ -298,6 +371,14 @@ class TestPreservation:
         result, answer = cli_json('metrics', str(project / 'pkg' / 'b.py'), '--hotspots', '--fail-on', 'findings')
         assert result.returncode == 0 and answer['summary']['has_findings'] is False
 
+    def test_zero_limit_is_exact(self, project):
+        expected = api(project, sort='file')
+        for answer in (cli_json('metrics', str(project), '--sort', 'file', '--limit', '0')[1],
+                       api(project, sort='file', limit=0)):
+            assert_equal_answer(answer, expected)
+            assert len(file_rows(answer)) == 12 and not warnings_of(answer, 'truncated')
+
+    @pytest.mark.until_cut
     def test_uri_global_zero_limit_is_exact(self, project):
         expected = query(uri(project, 'sort=file'))
         for args in ((uri(project, 'sort=file'), '--limit', '0'), (uri(project, 'sort=file&limit=0'),),
@@ -308,30 +389,33 @@ class TestPreservation:
             assert len(file_rows(answer)) == 12 and not warnings_of(answer, 'truncated')
 
     def test_files_paging_and_sort(self, project):
-        expected = query(uri(project, 'sort=-lines&limit=2&offset=1'))
+        expected = api(project, sort='-lines', limit=2, offset=1)
         assert file_rows(expected) == ['pkg/f.py', 'pkg/e.py']
         assert expected['population']['displayed_files'] == 2
-        past = query(uri(project, 'sort=file&offset=20&limit=2'))
+        past = api(project, sort='file', offset=20, limit=2)
         assert file_rows(past) == [] and past['summary']['total_files'] == 12
-        unknown = query(uri(project, 'sort=bogus&limit=1'))
+        unknown = api(project, sort='bogus', limit=1)
         assert [w['type'] for w in warnings_of(unknown, 'unknown_sort_field')] == ['unknown_sort_field']
         result, answer = cli_json('metrics', str(project), '--sort', '-lines', '--limit', '2', '--offset', '1')
         assert result.returncode == 0
         assert_equal_answer(answer, expected)
 
     @pytest.mark.parametrize('args,needle', [
-        (('--min-lines', '2.5'), 'whole number'),
+        pytest.param(('--min-lines', '2.5'), 'whole number', marks=pytest.mark.until_cut),
         (('--limit', 'abc'), 'whole number'),
-        (('--min-complexity', 'abc'), 'number'),
+        pytest.param(('--min-complexity', 'abc'), 'number', marks=pytest.mark.until_cut),
         (('--view', 'other'), 'provenance'),
-        (('--hotspots', '--tests', 'only'), "one of include, exclude,"),
-        (('--hotspots', '--tests', 'EXCLUDE'), "one of include, exclude,"),
+        (('--view', 'hotspots', '--tests', 'only'), "one of include, exclude,"),
+        (('--view', 'hotspots', '--tests', 'EXCLUDE'), "one of include, exclude,"),
+        pytest.param(('--hotspots', '--tests', 'only'), "one of include, exclude,", marks=pytest.mark.until_cut),
+        pytest.param(('--hotspots', '--tests', 'EXCLUDE'), "one of include, exclude,", marks=pytest.mark.until_cut),
     ])
     def test_invalid_values_reject(self, project, args, needle):
         result, answer = cli_json('metrics', str(project), *args)
         assert result.returncode == 2, args
         assert needle in answer['error']
 
+    @pytest.mark.until_cut
     def test_test_scope_narrows_only_the_ranking(self, project):
         answer = query(uri(project, 'hotspots=true&tests=exclude'))
         assert hotspot_rows(answer) == [f for f in HOTSPOTS if not f.startswith('tests/')]
@@ -342,19 +426,33 @@ class TestPreservation:
         _git(project, 'init', '-q')
         (project / '.gitignore').write_bytes(b'ignored.py\n')
         (project / 'ignored.py').write_bytes(b'def z():\n    return 1\n')
-        assert query(uri(project))['summary']['total_files'] == 12
+        assert api(project)['summary']['total_files'] == 12
+        included = api(project, respect_gitignore='off')
+        assert included['summary']['total_files'] == 13
+        result, answer = cli_json('metrics', str(project), '--respect-gitignore', 'off')
+        assert result.returncode == 0
+        assert_equal_answer(answer, included)
+        for args in (('metrics', str(project), '--exclude', 'tests'),
+                     ('metrics', str(project), '--view', 'provenance', '--exclude', 'tests')):
+            result, answer = cli_json(*args)
+            assert result.returncode == 0
+            assert answer['summary'].get('total_files', answer['summary'].get('total')) == 10, args
+
+    @pytest.mark.until_cut
+    def test_scope_controls_reach_the_walk_on_the_uri_and_no_gitignore(self, project):
+        _git(project, 'init', '-q')
+        (project / '.gitignore').write_bytes(b'ignored.py\n')
+        (project / 'ignored.py').write_bytes(b'def z():\n    return 1\n')
         included = query(uri(project, 'respect_gitignore=false'))
         assert included['summary']['total_files'] == 13
         for args in (('metrics', str(project), '--no-gitignore'), (uri(project), '--no-gitignore')):
             result, answer = cli_json(*args)
             assert result.returncode == 0
             assert_equal_answer(answer, included)
-        for args in (('metrics', str(project), '--exclude', 'tests'), (uri(project), '--exclude', 'tests'),
-                     ('metrics', str(project), '--view', 'provenance', '--exclude', 'tests')):
-            result, answer = cli_json(*args)
-            assert result.returncode == 0
-            assert answer['summary'].get('total_files', answer['summary'].get('total')) == 10, args
+        result, answer = cli_json(uri(project), '--exclude', 'tests')
+        assert result.returncode == 0 and answer['summary']['total_files'] == 10
 
+    @pytest.mark.until_cut
     def test_global_switches_reach_the_uri_form(self, project):
         """The main parser's --hotspots and --code-only on metrics:// answer as the URI keys do."""
         for flag, controls in (('--hotspots', 'hotspots=true'), ('--code-only', 'code_only=true')):
@@ -364,6 +462,7 @@ class TestPreservation:
             assert_equal_answer(answer, query(uri(project, controls)))
         assert query(uri(project, 'code_only=true'))['summary']['total_files'] == 10
 
+    @pytest.mark.until_cut
     def test_global_verbose_is_detail_full_which_metrics_lacks(self, project):
         # BACK-2654 rule 4: --verbose is --detail full; metrics' levels are normal and summary, so it exits 2
         # naming them (it was an unused flag, exit 0).
@@ -372,10 +471,12 @@ class TestPreservation:
             assert result.returncode == 2 and 'detail' in result.stderr
             assert 'normal' in result.stderr and 'summary' in result.stderr
 
+    @pytest.mark.until_cut
     def test_top_without_ranking_is_refused(self, project):
         result, answer = cli_json(uri(project, 'top=3'))
         assert_usage(result, answer, 'top is read by: hotspots, view=hotspots')
 
+    @pytest.mark.until_cut
     def test_existing_retirement_notes(self, project):
         for old, new, expected_controls in (('stats', 'reveal metrics', ''), ('classify', '--view provenance', 'view=provenance')):
             address = f'{old}://{project.as_posix()}'
@@ -399,13 +500,35 @@ class TestPreservation:
         assert_equal_answer(answer, full)
 
     def test_edit_between_api_requests_is_seen(self, project):
-        before = query(uri(project, 'sort=-lines&limit=1'))
+        before = api(project, sort='-lines', limit=1)
         assert file_rows(before) == ['pkg/c.py']
         (project / 'pkg' / 'b.py').write_bytes(''.join(f'x{i} = {i}\n' for i in range(200)).encode('utf-8'))
-        after = query(uri(project, 'sort=-lines&limit=1'))
+        after = api(project, sort='-lines', limit=1)
         assert file_rows(after) == ['pkg/b.py']
 
     def test_churn_fields_on_and_off(self, git_project):
+        on = api(git_project, view='hotspots')
+        counts = {h['file']: h['details'].get('commit_count') for h in on['hotspots']}
+        assert counts == {'pkg/c.py': 2, 'pkg/f.py': 1, 'pkg/e.py': 3, 'tests/test_big.py': 1, 'pkg/g.py': 1}
+        off = api(git_project, view='hotspots', churn='off')
+        assert hotspot_rows(off) == HOTSPOTS
+        assert all('commit_count' not in h['details'] for h in off['hotspots'])
+        late = api(git_project, view='hotspots', since='2999-01-01')
+        assert {h['details']['commit_count'] for h in late['hotspots']} == {0}
+        result, answer = cli_json('metrics', str(git_project), '--view', 'hotspots', '--churn', 'off')
+        assert result.returncode == 0
+        assert_equal_answer(answer, off)
+        result, answer = cli_json('metrics', str(git_project), '--view', 'hotspots', '--since', '2999-01-01')
+        assert result.returncode == 0
+        assert_equal_answer(answer, late)
+        no_merges = api(git_project, view='hotspots', merges='off')
+        assert {h['file']: h['details']['commit_count'] for h in no_merges['hotspots']}['pkg/e.py'] == 2
+        result, answer = cli_json('metrics', str(git_project), '--view', 'hotspots', '--merges', 'off')
+        assert result.returncode == 0
+        assert_equal_answer(answer, no_merges)
+
+    @pytest.mark.until_cut
+    def test_legacy_churn_fields_on_and_off(self, git_project):
         on = query(uri(git_project, 'hotspots=true'))
         counts = {h['file']: h['details'].get('commit_count') for h in on['hotspots']}
         assert counts == {'pkg/c.py': 2, 'pkg/f.py': 1, 'pkg/e.py': 3, 'tests/test_big.py': 1, 'pkg/g.py': 1}
@@ -426,13 +549,14 @@ class TestPreservation:
         assert result.returncode == 0
         assert_equal_answer(answer, no_merges)
 
+    @pytest.mark.until_cut
     def test_api_keywords_that_work_today(self, project):
         for keywords, controls in (({'hotspots': True}, 'hotspots=true'), ({'code_only': True}, 'code_only=true'),
                                    ({'min_lines': 15}, 'min_lines=15'), ({'summary_only': True}, 'summary_only=true')):
             assert_equal_answer(query(uri(project), **keywords), query(uri(project, controls)))
 
     def test_answer_and_usage_guards_detect_wrong_results(self, project):
-        expected = query(uri(project, 'sort=file'))
+        expected = api(project, sort='file')
         wrong = copy.deepcopy(expected)
         wrong['files'] = wrong['files'][:1]
         with pytest.raises(AssertionError, match='canonical answer differs'):
@@ -446,9 +570,9 @@ class TestPreservation:
         posix['source'] = 'C:/work/other'
         with pytest.raises(AssertionError, match='canonical answer differs'):
             assert_equal_answer(native, posix)
-        bad, answer = cli_json(uri(project, 'view=other'))
+        bad, answer = cli_json('metrics', str(project), '--view', 'other')
         assert_usage(bad, answer, 'provenance')
-        good, successful = cli_json(uri(project))
+        good, successful = cli_json('metrics', str(project))
         with pytest.raises(AssertionError, match='expected usage exit 2'):
             assert_usage(good, successful, 'provenance')
 
@@ -465,8 +589,29 @@ class TestProposedChanges:
 
     # -- Decision 1: --view hotspots; --limit caps it (default 10), top is its retired alias --------------
 
-    @pytest.mark.parametrize('transport', ['cli', 'uri', 'api-uri', 'api-keyword', 'mcp'])
+    @pytest.mark.parametrize('transport', ['cli', 'api-keyword', 'mcp-run'])
     def test_hotspot_view_rows_are_the_ranking(self, project, transport):
+        if transport == 'cli':
+            result, answer = cli_json('metrics', str(project), '--view', 'hotspots')
+            assert result.returncode == 0, result.stderr[-300:]
+        elif transport == 'mcp-run':
+            answer, failure = mcp_run(project, '--view', 'hotspots')
+            assert failure is None, failure
+        else:
+            answer = api(project, view='hotspots')
+        assert hotspot_rows(answer) == HOTSPOTS, answer.get('error') or answer.get('type')
+        for entry in answer['hotspots']:
+            assert set(entry) >= {'file', 'hotspot_score', 'quality_score', 'issues', 'details', 'provenance'}
+        assert [e['provenance'] for e in answer['hotspots']] == ['first_party', 'first_party', 'first_party', 'test',
+                                                                 'first_party']
+        # The view keeps the summary block, its findings verdict included (established on this fixture).
+        assert (answer['summary']['total_files'], answer['summary']['has_findings']) == (12, True)
+        assert answer['population']['analyzed_files'] == 12
+        assert not notes(answer), notes(answer)
+
+    @pytest.mark.until_cut
+    @pytest.mark.parametrize('transport', ['cli', 'uri', 'api-uri', 'api-keyword', 'mcp'])
+    def test_hotspot_view_rows_are_the_legacy_ranking(self, project, transport):
         legacy = query(uri(project, 'hotspots=true&top=0'))
         if transport == 'cli':
             result, answer = cli_json('metrics', str(project), '--view', 'hotspots')
@@ -485,14 +630,14 @@ class TestProposedChanges:
         assert not notes(answer), notes(answer)
 
     def test_hotspot_view_has_no_per_file_rows(self, project):
-        result, answer = cli_json(uri(project, 'view=hotspots'))
+        result, answer = cli_json('metrics', str(project), '--view', 'hotspots')
         assert result.returncode == 0, result.stderr[-300:]
         assert 'files' not in answer, 'the ranked hotspot files are the rows of this view'
 
     def test_hotspot_view_default_cap_is_ten_and_disclosed(self, many):
         result, answer = cli_json('metrics', str(many), '--view', 'hotspots')
         assert result.returncode == 0, result.stderr[-300:]
-        full = hotspot_rows(query(uri(many, 'hotspots=true&top=0')))
+        full = hotspot_rows(api(many, view='hotspots', limit=0))
         assert len(full) == 12
         assert hotspot_rows(answer) == full[:10]
         cuts = [(w['field'], w['shown'], w['total']) for w in warnings_of(answer, 'truncated')]
@@ -501,23 +646,35 @@ class TestProposedChanges:
     @pytest.mark.parametrize('controls,slice_', [('limit=0', slice(None)), ('limit=3', slice(0, 3)),
                                                  ('limit=3&offset=2', slice(2, 5))])
     def test_limit_and_offset_page_the_hotspot_view(self, many, controls, slice_):
-        full = hotspot_rows(query(uri(many, 'hotspots=true&top=0')))
+        full = hotspot_rows(api(many, view='hotspots', limit=0))
         flags = [arg for part in controls.split('&') for arg in ('--' + part.split('=')[0], part.split('=')[1])]
-        expected = query(uri(many, f'view=hotspots&{controls}'))
+        keywords = {k: int(v) for k, v in (part.split('=') for part in controls.split('&'))}
+        expected = api(many, view='hotspots', **keywords)
         assert hotspot_rows(expected) == full[slice_]
         assert expected['summary']['total_files'] == 13, 'totals stay those of the filtered population'
         result, answer = cli_json('metrics', str(many), '--view', 'hotspots', *flags)
         assert result.returncode == 0, result.stderr[-300:]
         assert_equal_answer(answer, expected)
+        mcp, failure = mcp_run(many, '--view', 'hotspots', *flags)
+        assert failure is None, failure
+        assert_equal_answer(mcp, expected)
+
+    @pytest.mark.until_cut
+    @pytest.mark.parametrize('controls', ['limit=0', 'limit=3', 'limit=3&offset=2'])
+    def test_the_uri_and_reveal_query_page_the_hotspot_view(self, many, controls):
         keywords = {k: int(v) for k, v in (part.split('=') for part in controls.split('&'))}
+        expected = api(many, view='hotspots', **keywords)
+        assert hotspot_rows(query(uri(many, 'hotspots=true&top=0'))) == hotspot_rows(api(many, view='hotspots', limit=0))
+        assert_equal_answer(query(uri(many, f'view=hotspots&{controls}')), expected)
         assert_equal_answer(query(uri(many), view='hotspots', **keywords), expected)
         mcp, failure = mcp_answer(uri(many, f'view=hotspots&{controls}'))
         assert failure is None, failure
         assert_equal_answer(mcp, expected)
 
+    @pytest.mark.until_cut
     @pytest.mark.parametrize('transport', ['cli', 'uri', 'api-keyword'])
     def test_top_is_the_retired_alias_of_limit_in_the_hotspot_view(self, many, transport):
-        expected = query(uri(many, 'view=hotspots&limit=2'))
+        expected = api(many, view='hotspots', limit=2)
         assert len(hotspot_rows(expected)) == 2
         if transport == 'cli':
             result, answer = cli_json('metrics', str(many), '--view', 'hotspots', '--top', '2')
@@ -532,6 +689,7 @@ class TestProposedChanges:
         assert_equal_answer(answer, expected)
         assert _first_note_with(answer, 'top', 'limit'), notes(answer)
 
+    @pytest.mark.until_cut
     def test_top_and_limit_conflict_or_agree(self, many):
         result, answer = cli_json(uri(many, 'view=hotspots&top=2&limit=3'))
         assert_usage(result, answer, 'limit')
@@ -539,19 +697,23 @@ class TestProposedChanges:
         assert result.returncode == 0, result.stderr[-300:]
         assert_equal_answer(answer, query(uri(many, 'view=hotspots&limit=2')))
 
-    def test_hotspot_view_carries_the_findings_gate(self, project):
-        for args in (('metrics', str(project), '--view', 'hotspots'), (uri(project, 'view=hotspots'),)):
+    @pytest.mark.parametrize('spelling', ['cli', pytest.param('uri', marks=pytest.mark.until_cut)])
+    def test_hotspot_view_carries_the_findings_gate(self, project, spelling):
+        for args in ((('metrics', str(project), '--view', 'hotspots'),) if spelling == 'cli'
+                     else ((uri(project, 'view=hotspots'),),)):
             result, answer = cli_json(*args, '--fail-on', 'findings')
             assert result.returncode == 1, f'{args}: {result.returncode} {result.stderr[-200:]}'
             assert answer['summary']['has_findings'] is True
 
     def test_hotspot_view_test_scope(self, project):
-        answer = query(uri(project, 'view=hotspots&tests=exclude'))
+        answer = api(project, view='hotspots', tests='exclude')
         assert hotspot_rows(answer) == [f for f in HOTSPOTS if not f.startswith('tests/')]
-        assert answer['test_scope']['files_excluded'] == 2
+        assert answer['test_scope']['files_excluded'] == 2 and answer['test_scope']['tests'] == 'exclude'
+        assert answer['summary']['total_files'] == 12  # the scope narrows only the ranking
 
     # -- Decision 2 and B6: legacy --hotspots notes; conflicts exit 2 --------------------------------------
 
+    @pytest.mark.until_cut
     @pytest.mark.parametrize('args', [('--hotspots',), ()])
     def test_legacy_hotspots_names_the_view(self, project, args):
         expected = query(uri(project, 'hotspots=true'))
@@ -563,12 +725,14 @@ class TestProposedChanges:
         assert 'deprecated' not in result.stderr  # said once, in meta.warnings (BACK-2659)
         assert any('deprecated' in m for m in notes(answer)), notes(answer)
 
+    @pytest.mark.until_cut
     def test_the_view_and_the_legacy_flag_are_two_answers(self, project):
         """BACK-2654 rule 17 (Scott 2026-11-16): --hotspots answers files plus the ranking, --view hotspots the ranked
         files, so together they are two answers: exit 2 naming both (BACK-2621 accepted the pair once)."""
         result, answer = cli_json('metrics', str(project), '--view', 'hotspots', '--hotspots')
         assert result.returncode == 2 and 'view and hotspots select different answers' in answer['error']
 
+    @pytest.mark.until_cut
     def test_the_view_with_false_hotspots_is_the_view_and_its_note_names_what_was_typed(self, project):
         """BACK-2654 note #9 (Scott 2026-11-16): view=hotspots&hotspots=false is the view; its note named
         ?hotspots=true, a spelling the request did not use."""
@@ -580,6 +744,7 @@ class TestProposedChanges:
         assert any('deprecated' in m for m in notes(answer)), notes(answer)
         assert not [m for m in notes(answer) if 'hotspots=true' in m], notes(answer)
 
+    @pytest.mark.until_cut
     @pytest.mark.parametrize('args', [
         ('URI', 'hotspots=false', '--hotspots'),
         ('CLI', '--view', 'provenance', '--hotspots'),
@@ -600,9 +765,11 @@ class TestProposedChanges:
 
     # -- Decision 3 and B1: declared repeatable where -----------------------------------------------------
 
-    @pytest.mark.parametrize('transport', ['cli', 'uri-where', 'api-uri-where', 'api-keyword', 'api-list', 'mcp'])
+    @pytest.mark.parametrize('transport', ['cli', 'api-keyword', 'api-list', 'mcp-run',
+                                           *(pytest.param(t, marks=pytest.mark.until_cut)
+                                             for t in ('uri-where', 'api-uri-where', 'mcp'))])
     def test_where_is_declared_on_every_transport(self, project, transport):
-        expected = query(uri(project, 'lines>=15&sort=file'))
+        expected = api(project, where=['lines>=15'], sort='file')
         assert file_rows(expected) == ['pkg/c.py', 'pkg/e.py', 'pkg/f.py', 'pkg/g.py', 'tests/test_big.py']
         if transport == 'cli':
             result, answer = cli_json('metrics', str(project), '--where', 'lines>=15', '--sort', 'file')
@@ -615,35 +782,44 @@ class TestProposedChanges:
         elif transport == 'mcp':
             answer, failure = mcp_answer(uri(project, 'where=lines>=15&sort=file'))
             assert failure is None, failure
+        elif transport == 'mcp-run':
+            answer, failure = mcp_run(project, '--where', 'lines>=15', '--sort', 'file')
+            assert failure is None, failure
         else:
-            answer = query(uri(project, 'sort=file'), where='lines>=15' if transport == 'api-keyword' else ['lines>=15'])
+            answer = api(project, sort='file', where='lines>=15' if transport == 'api-keyword' else ['lines>=15'])
         assert file_rows(answer) == file_rows(expected), 'B1: where must filter, not match nothing'
         assert_equal_answer(answer, expected)
         assert not warnings_of(answer, 'unknown_query_param', 'unknown_filter_field')
 
     def test_repeated_where_is_anded(self, project):
-        expected = query(uri(project, 'lines>=15&complexity<20&sort=file'))
+        expected = api(project, where=['lines>=15', 'complexity<20'], sort='file')
         assert file_rows(expected) == ['pkg/e.py', 'pkg/f.py', 'pkg/g.py', 'tests/test_big.py']
         result, answer = cli_json('metrics', str(project), '--where', 'lines>=15', '--where', 'complexity<20',
                                   '--sort', 'file')
         assert result.returncode == 0, result.stderr[-300:]
         assert_equal_answer(answer, expected)
+
+    @pytest.mark.until_cut
+    def test_repeated_where_on_the_uri_is_anded(self, project):
+        expected = api(project, where=['lines>=15', 'complexity<20'], sort='file')
+        assert_equal_answer(query(uri(project, 'lines>=15&complexity<20&sort=file')), expected)
         assert_equal_answer(query(uri(project, 'where=lines>=15&where=complexity<20&sort=file')), expected)
 
     def test_avg_complexity_is_the_file_average(self, project):
-        expected = query(uri(project, 'complexity>15&sort=file'))
+        expected = api(project, where=['complexity>15'], sort='file')
         assert file_rows(expected) == ['pkg/c.py', 'pkg/e.py', 'pkg/f.py']
-        answer = query(uri(project, 'avg_complexity>15&sort=file'))
+        answer = api(project, where=['avg_complexity>15'], sort='file')
         assert not warnings_of(answer, 'unknown_filter_field'), warnings_of(answer, 'unknown_filter_field')
         assert_equal_answer(answer, expected)
 
+    @pytest.mark.until_cut
     @pytest.mark.parametrize('transport', ['cli', 'uri', 'api-keyword'])
     @pytest.mark.parametrize('legacy,value,canonical', [
         ('min_lines', 15, 'lines>='), ('max_lines', 10, 'lines<='), ('min_functions', 2, 'functions>='),
         ('min_complexity', 15, 'avg_complexity>='), ('max_complexity', 15, 'avg_complexity<='),
     ])
     def test_legacy_thresholds_are_where_codecs(self, project, transport, legacy, value, canonical):
-        expected = query(uri(project, f'where={canonical}{value}&sort=file'))
+        expected = api(project, where=[f'{canonical}{value}'], sort='file')
         assert_equal_answer(expected, query(uri(project, f'{legacy}={value}&sort=file')))
         if transport == 'cli':
             result, answer = cli_json('metrics', str(project), '--' + legacy.replace('_', '-'), str(value),
@@ -663,8 +839,26 @@ class TestProposedChanges:
 
     # -- Decision 4: --churn off and merges on/off ---------------------------------------------------------
 
-    @pytest.mark.parametrize('transport', ['cli', 'uri-off', 'api-off', 'api-false'])
+    @pytest.mark.parametrize('transport', ['cli', 'api-false', 'mcp-run'])
     def test_churn_off_is_the_switch(self, git_project, transport):
+        expected = api(git_project, view='hotspots', churn='off')
+        assert hotspot_rows(expected) == HOTSPOTS
+        assert all('commit_count' not in h['details'] for h in expected['hotspots'])
+        assert 'commit_count' in api(git_project, view='hotspots')['hotspots'][0]['details']  # control: on counts
+        if transport == 'cli':
+            result, answer = cli_json('metrics', str(git_project), '--view', 'hotspots', '--churn', 'off')
+            assert result.returncode == 0, result.stderr[-300:]
+        elif transport == 'mcp-run':
+            answer, failure = mcp_run(git_project, '--view', 'hotspots', '--churn', 'off')
+            assert failure is None, failure
+        else:
+            answer = api(git_project, view='hotspots', churn=False)
+        assert_equal_answer(answer, expected)
+        assert not _first_note_with(answer, 'churn'), notes(answer)
+
+    @pytest.mark.until_cut
+    @pytest.mark.parametrize('transport', ['cli', 'uri-off', 'api-off', 'api-false'])
+    def test_churn_off_is_the_switch_beside_legacy_hotspots(self, git_project, transport):
         expected = query(uri(git_project, 'hotspots=true&churn=false'))
         assert all('commit_count' not in h['details'] for h in expected['hotspots'])
         if transport == 'cli':
@@ -678,13 +872,32 @@ class TestProposedChanges:
         assert_equal_answer(answer, expected)
         assert not _first_note_with(answer, 'churn'), notes(answer)
 
+    @pytest.mark.until_cut
     def test_no_churn_names_churn_off(self, git_project):
         result, answer = cli_json('metrics', str(git_project), '--hotspots', '--no-churn')
         assert result.returncode == 0
         assert _first_note_with(answer, 'no-churn', 'churn off'), notes(answer)
 
-    @pytest.mark.parametrize('transport', ['cli', 'uri', 'api'])
+    @pytest.mark.parametrize('transport', ['cli', 'api-false', 'mcp-run'])
     def test_merges_off_excludes_merge_commits(self, git_project, transport):
+        expected = api(git_project, view='hotspots', merges='off')
+        assert {h['file']: h['details']['commit_count'] for h in expected['hotspots']}['pkg/e.py'] == 2
+        if transport == 'cli':
+            result, answer = cli_json('metrics', str(git_project), '--view', 'hotspots', '--merges', 'off')
+            assert result.returncode == 0, result.stderr[-300:]
+        elif transport == 'mcp-run':
+            answer, failure = mcp_run(git_project, '--view', 'hotspots', '--merges', 'off')
+            assert failure is None, failure
+        else:
+            answer = api(git_project, view='hotspots', merges=False)
+        assert_equal_answer(answer, expected)
+        assert not warnings_of(answer, 'unknown_query_param')
+        on = api(git_project, view='hotspots', merges='on')
+        assert {h['file']: h['details']['commit_count'] for h in on['hotspots']}['pkg/e.py'] == 3
+
+    @pytest.mark.until_cut
+    @pytest.mark.parametrize('transport', ['cli', 'uri', 'api'])
+    def test_merges_off_excludes_merge_commits_beside_legacy_hotspots(self, git_project, transport):
         expected = query(uri(git_project, 'hotspots=true&no_merges=true'))
         assert {h['file']: h['details']['commit_count'] for h in expected['hotspots']}['pkg/e.py'] == 2
         if transport == 'cli':
@@ -700,6 +913,7 @@ class TestProposedChanges:
         on = query(uri(git_project, 'hotspots=true&merges=on'))
         assert {h['file']: h['details']['commit_count'] for h in on['hotspots']}['pkg/e.py'] == 3
 
+    @pytest.mark.until_cut
     def test_no_merges_names_merges_and_conflicts_reject(self, git_project):
         answer = query(uri(git_project, 'hotspots=true&no_merges=true'))
         # ?hotspots=true has no canonical form, so the request says no note (BACK-2751) and no_merges says its own row
@@ -710,6 +924,20 @@ class TestProposedChanges:
 
     # -- Decision 5: --detail normal|summary ---------------------------------------------------------------
 
+    @pytest.mark.parametrize('transport', ['cli', 'mcp-run'])
+    def test_detail_summary_is_the_summary_answer(self, project, transport):
+        expected = api(project, detail='summary')
+        assert 'files' not in expected and expected['summary']['total_files'] == 12
+        if transport == 'cli':
+            result, answer = cli_json('metrics', str(project), '--detail', 'summary')
+            assert result.returncode == 0, result.stderr[-300:]
+        else:
+            answer, failure = mcp_run(project, '--detail', 'summary')
+            assert failure is None, failure
+        assert_equal_answer(answer, expected)
+        assert not notes(answer), notes(answer)
+
+    @pytest.mark.until_cut
     @pytest.mark.parametrize('transport', ['cli', 'uri', 'api'])
     def test_detail_summary_replaces_summary_only(self, project, transport):
         expected = query(uri(project, 'summary_only=true'))
@@ -725,6 +953,12 @@ class TestProposedChanges:
         assert_equal_answer(answer, expected)
         assert not notes(answer), notes(answer)
 
+    def test_detail_normal_is_the_default(self, project):
+        result, answer = cli_json('metrics', str(project), '--detail', 'normal')
+        assert result.returncode == 0, result.stderr[-300:]
+        assert_equal_answer(answer, api(project))
+
+    @pytest.mark.until_cut
     def test_detail_normal_is_the_default_and_summary_only_names_detail(self, project):
         result, answer = cli_json(uri(project, 'detail=normal'))
         assert result.returncode == 0, result.stderr[-300:]
@@ -733,7 +967,8 @@ class TestProposedChanges:
         assert result.returncode == 0
         assert _first_note_with(answer, 'summary', 'detail'), notes(answer)
 
-    @pytest.mark.parametrize('args', [('--detail', 'full'), ('URI', 'detail=full')])
+    @pytest.mark.parametrize('args', [('--detail', 'full'),
+                                      pytest.param(('URI', 'detail=full'), marks=pytest.mark.until_cut)])
     def test_detail_full_rejects_naming_the_levels(self, project, args):
         if args[0] == 'URI':
             result, answer = cli_json(uri(project, args[1]))
@@ -744,30 +979,36 @@ class TestProposedChanges:
 
     # -- Decision 6 and B5: since validated; churn disclosure in meta and text -----------------------------
 
-    @pytest.mark.parametrize('transport', ['cli', 'uri', 'api'])
+    @pytest.mark.parametrize('transport', ['cli', 'api', *(pytest.param(t, marks=pytest.mark.until_cut)
+                                                           for t in ('legacy-cli', 'uri', 'api-uri'))])
     def test_invalid_since_rejects(self, git_project, transport):
-        if transport == 'api':
+        if transport in ('api', 'api-uri'):
             with pytest.raises(ValueError, match='since'):
-                query(uri(git_project, 'hotspots=true&since=notadate'))
+                if transport == 'api':
+                    api(git_project, view='hotspots', since='notadate')
+                else:
+                    query(uri(git_project, 'hotspots=true&since=notadate'))
             return
-        args = (('metrics', str(git_project), '--hotspots', '--since', 'notadate') if transport == 'cli'
-                else (uri(git_project, 'hotspots=true&since=notadate'),))
+        args = {'cli': ('metrics', str(git_project), '--view', 'hotspots', '--since', 'notadate'),
+                'legacy-cli': ('metrics', str(git_project), '--hotspots', '--since', 'notadate'),
+                'uri': (uri(git_project, 'hotspots=true&since=notadate'),)}[transport]
         result, answer = cli_json(*args)
         assert_usage(result, answer, 'since')
 
     def test_churn_unavailable_is_disclosed_in_meta_and_text(self, git_project, monkeypatch):
         import sys
         monkeypatch.setitem(sys.modules, 'pygit2', None)  # import fails: the churn signal is unavailable
-        result, answer = cli_json('metrics', str(git_project), '--hotspots')
+        result, answer = cli_json('metrics', str(git_project), '--view', 'hotspots')
         assert result.returncode == 0
         disclosed = warnings_of(answer, 'churn_unavailable')
         assert len(disclosed) == 1, f"meta.warnings {[w['type'] for w in answer['meta']['warnings']]}"
         assert 'warnings' not in answer, 'the disclosure lives in the envelope only'
-        text = run('metrics', str(git_project), '--hotspots')
+        text = run('metrics', str(git_project), '--view', 'hotspots')
         assert 'churn scoring unavailable' in text.stdout + text.stderr
 
     # -- Decision 7, B2-B4: typed API, direct construction, disclosure, unsupported controls ---------------
 
+    @pytest.mark.until_cut
     @pytest.mark.parametrize('base,keywords,controls', [
         ('sort=file', {'limit': 2}, 'sort=file&limit=2'),
         ('sort=file&limit=1', {'limit': 2}, 'sort=file&limit=2'),
@@ -785,6 +1026,7 @@ class TestProposedChanges:
             'fixture must make the control observable'
         assert_equal_answer(query(uri(project, base), **keywords), expected)
 
+    @pytest.mark.until_cut
     def test_retired_stats_spelling_binds_typed_keywords_too(self, project):
         """stats:// is metrics' retired spelling and answers the same, typed keywords included."""
         expected = query(uri(project, 'hotspots=true&top=2&sort=file&limit=3'))
@@ -793,14 +1035,17 @@ class TestProposedChanges:
         assert_equal_answer(answer, expected)
 
     @pytest.mark.parametrize('keywords,name', [
-        ({'limit': -1}, 'limit'), ({'offset': -1}, 'offset'), ({'min_lines': 'abc'}, 'min_lines'),
+        ({'limit': -1}, 'limit'), ({'offset': -1}, 'offset'),
+        pytest.param({'min_lines': 'abc'}, 'min_lines', marks=pytest.mark.until_cut),
+        ({'where': 'lines>=abc'}, 'lines'),
         ({'view': 'other'}, 'view'), ({'tests': 'only'}, 'tests'), ({'detail': 'full'}, 'detail'),
         ({'bogus': 1}, 'bogus'),
     ])
     def test_typed_api_invalid_or_unknown_keyword_rejects(self, project, keywords, name):
         with pytest.raises((TypeError, ValueError), match=name):
-            query(uri(project), **keywords)
+            api(project, **keywords)
 
+    @pytest.mark.until_cut
     @pytest.mark.parametrize('controls,name', [
         ('hotspots=true&top=-1', 'top'), ('hotspots=true&top=2.5', 'top'), ('hotspots=true&top=abc', 'top'),
         ('hotspots=maybe', 'hotspots'), ('summary_only=maybe', 'summary_only'), ('tests=bad', 'tests'),
@@ -824,7 +1069,7 @@ class TestProposedChanges:
 
     @pytest.mark.parametrize('flags,control', [
         (('--code-only',), 'code-only'),
-        (('--min-lines', '5'), 'where'),  # --min-lines binds as --where 'lines>=5' (BACK-2654)
+        pytest.param(('--min-lines', '5'), 'where', marks=pytest.mark.until_cut),  # binds as --where 'lines>=5' (BACK-2654)
         (('--where', 'lines>=5'), 'where'),
         (('--detail', 'summary'), 'detail')])
     def test_subcommand_refuses_controls_the_provenance_view_does_not_read(self, project, flags, control):
@@ -838,7 +1083,7 @@ class TestProposedChanges:
         assert result.returncode == 2, f'{control} is not a Metrics control and must exit 2, got {result.returncode}'
         assert control in answer['error'] and 'where' in answer['error'], answer['error']
         with pytest.raises((TypeError, ValueError), match=control):
-            query(uri(project), **{control: '1'})
+            api(project, **{control: '1'})
 
     # BACK-2654 rule 7: metrics no longer declares these flags only to reject them, so the declared parser's shared
     # unknown-flag rejection answers (exit 2, the supported controls on stderr), as on every other noun; in --format
@@ -856,7 +1101,8 @@ class TestProposedChanges:
 
     # -- Decision 8, B7 and B8 ------------------------------------------------------------------------------
 
-    @pytest.mark.parametrize('args', [('--limit', '-1'), ('--offset', '-1'), ('--hotspots', '--top', '-1')])
+    @pytest.mark.parametrize('args', [('--limit', '-1'), ('--offset', '-1'), ('--view', 'hotspots', '--limit', '-1'),
+                                      pytest.param(('--hotspots', '--top', '-1'), marks=pytest.mark.until_cut)])
     def test_negative_values_say_at_least_zero(self, project, args):
         result, answer = cli_json('metrics', str(project), *args)
         assert result.returncode == 2
@@ -872,6 +1118,7 @@ class TestProposedChanges:
 class TestStep4Additions:
     """Behaviour Step 4 added beyond the Step 2 REDs (written after the change, not red first)."""
 
+    @pytest.mark.until_cut
     @pytest.mark.parametrize('controls,name', [
         ('detail=normal&summary_only=true', 'detail'), ('detail=summary&summary_only=false', 'detail'),
     ])
@@ -879,6 +1126,7 @@ class TestStep4Additions:
         result, answer = cli_json(uri(project, controls))
         assert_usage(result, answer, name)
 
+    @pytest.mark.until_cut
     def test_a_false_legacy_hotspots_selects_nothing_beside_the_view(self, project):
         """BACK-2654 rule 17: one answer per request is generated from role='operation', and a switch that is off
         selects no answer (the Imports ?mode=false rule), so ?view=hotspots&hotspots=false is the hotspots view
@@ -887,10 +1135,12 @@ class TestStep4Additions:
         assert result.returncode == 0, result.stderr
         assert_equal_answer(answer, query(uri(project, 'view=hotspots')))
 
+    @pytest.mark.until_cut
     def test_churn_on_beside_no_churn_rejects(self, project):
         result, answer = cli_json('metrics', str(project), '--view', 'hotspots', '--churn', 'on', '--no-churn')
         assert_usage(result, answer, 'churn')
 
+    @pytest.mark.until_cut
     def test_equal_detail_and_summary_only_are_accepted_once(self, project):
         result, answer = cli_json(uri(project, 'detail=summary&summary_only=true'))
         assert result.returncode == 0, result.stderr
@@ -913,13 +1163,19 @@ class TestCodeOnlySpelling:
     """The map's spelling code-only (Scott 2026-11-15), declared as Imports declares scan-limit: the
     underscore key is an alias that answers the same with no retirement note."""
 
-    @pytest.mark.parametrize('transport', ['cli', 'uri', 'api-keyword', 'mcp'])
+    @pytest.mark.parametrize('transport', ['cli', 'api-keyword', 'mcp-run', *(
+        pytest.param(t, marks=pytest.mark.until_cut) for t in ('uri', 'api-uri-keyword', 'mcp'))])
     def test_code_only_is_the_canonical_spelling(self, project, transport):
-        expected = query(uri(project, 'code_only=true'))
+        expected = cli_json('metrics', str(project), '--code-only')[1]
         assert expected['summary']['total_files'] == 10, 'the walk drops config.yaml and .reveal.yaml'
         if transport == 'cli':
             result, answer = cli_json('metrics', str(project), '--code-only')
             assert result.returncode == 0, result.stderr[-300:]
+        elif transport == 'api-keyword':  # the noun form's keywords are the flags with - as _ (every noun)
+            answer = api(project, code_only=True)
+        elif transport == 'mcp-run':
+            answer, failure = mcp_run(project, '--code-only')
+            assert failure is None, failure
         elif transport == 'uri':
             result, answer = cli_json(uri(project, 'code-only=true'))
             assert result.returncode == 0, result.stderr[-300:]
@@ -932,10 +1188,19 @@ class TestCodeOnlySpelling:
         assert not notes(answer) and not warnings_of(answer, 'unknown_query_param', *UNREAD_WARNINGS)
 
     def test_the_underscore_alias_answers_without_a_note(self, project):
+        # The noun form's keyword is code_only (a hyphen is no keyword); the hyphenated key is the URI's, below.
+        expected = cli_json('metrics', str(project), '--code-only')[1]
+        answer = api(project, code_only=True)
+        assert not notes(answer), notes(answer)
+        assert_equal_answer(answer, expected)
+        assert expected['summary']['total_files'] == 10
+        from reveal.adapters.stats import MetricsAdapter
+        params = MetricsAdapter.get_schema()['query_params']
+        assert 'code-only' in params and params['code-only'].get('aliases') == ['code_only']
+
+    @pytest.mark.until_cut
+    def test_the_underscore_alias_answers_without_a_note_on_the_uri(self, project):
         expected = query(uri(project, 'code-only=true'))
         for answer in (query(uri(project, 'code_only=true')), query(uri(project), code_only=True)):
             assert not notes(answer), notes(answer)
             assert_equal_answer(answer, expected)
-        from reveal.adapters.stats import MetricsAdapter
-        params = MetricsAdapter.get_schema()['query_params']
-        assert 'code-only' in params and params['code-only'].get('aliases') == ['code_only']
