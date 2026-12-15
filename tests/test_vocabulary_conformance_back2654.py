@@ -5,25 +5,31 @@ checks rules 1-4 of that table on every declared noun (a subcommand in ``COMMAND
 scheme). Each probe is generated from the declarations (``PARAM_SPECS``, ``CLI_QUERY_FLAGS``, ``FLAG_SPECS``,
 ``RETIREMENTS``) and run per noun; the probes hold no per-noun expectations, only the recorded matrix does.
 
-  1a  conflicting values, URI and global flag: ``noun://T?key=A --flag B`` exits 2 naming both; ``key=A --flag A``
-      answers as ``key=A`` alone.
-  1b  conflicting values, alias and name (URI, and subcommand flags where both have one): exit 2 naming both;
-      equal values answer as the name alone.
+  1a  conflicting values, a global carrier and the noun's own flag for one control (``--all`` beside ``--limit``):
+      exit 2 naming both; an equal value answers as the own flag alone; a value-carrying global flag twice exits 2
+      naming both values, twice equal is once. (Until the cut: ``noun://T?key=A --flag B``.)
+  1b  conflicting values, a name and its spelling variant (``scan-limit``, ``scan_limit``) as typed controls of a
+      resource URI on api.query: exit 2 naming both; equal values answer as the name alone. (Until the cut: the URI
+      alias pairs and legacy flags beside their control.)
   2   retirement notes: each supported legacy spelling (a ``note`` row of RETIREMENTS) answers with its note on
       CLI text, CLI JSON, ``api.query`` and the MCP query tool.
   3   unsupported controls: a shared control the noun does not declare exits 2 naming the noun's supported
-      controls, as a URI key, a subcommand flag and a global flag reaching the URI.
-  4   detail: global ``--verbose`` is ``--detail full`` with its note; where the request has no full level it exits 2
-      naming the levels (no detail at all: naming detail). A noun that declares ``verbose`` as a legacy word of the
-      cap it lifts (note #17) answers it as ``?verbose=true``, with that word's note.
+      controls, as a subcommand flag and a flag after the resource URI; a typed keyword it does not declare raises
+      the same message on api.query. (Until the cut: as a URI key, and a global flag reaching the URI.)
+  4   detail: ``--detail full`` answers, with no note, on every answer that reads detail where the noun's detail has a
+      full level, and exits 2 naming detail and the levels where it has none (no detail at all: rule 3 names it).
+      (Until the cut: global ``--verbose`` is ``--detail full`` with its note; a noun that declares ``verbose`` as a
+      legacy word of the cap it lifts, note #17, answers it as ``?verbose=true``, with that word's note.)
 
 Columns added with Scott's 2026-11-16 rulings (the table's rows "Conflicting values" through "Detail"):
 
   1c  the same scalar spelling given twice: different values exit 2 naming both, equal values answer once
-      (URI ``?k=a&k=b`` and subcommand ``--k=a --k=b``; no last-wins).
+      (``--k=a --k=b`` on each current form, on the answer that reads the control; until the cut also ``?k=a&k=b``;
+      no last-wins).
   1d  a repeatable control's aliases accumulate: ``?match=a&body-contains=b`` answers as ``?match=a&match=b``,
       on the URI and the subcommand.
-  3b  unknown keys: a key that is neither a declared control nor a field exits 2 naming the supported controls.
+  3b  unknown flags: a flag reveal does not have exits 2 naming the supported controls, on each current form (until
+      the cut also a query key that is neither a declared control nor a field).
   5   legacy spellings: each note-stage ``param:`` row of RETIREMENTS is declared once on the noun, as an alias or
       a ``legacy`` entry of the canonical control it replaces (rows whose replacement is another scheme are
       reported, not cells).
@@ -122,6 +128,13 @@ control whatever its value type; 1b, 1d and 6 read every spelling (aliases and n
       answers. Other depths (nesting, surface's directory depth, tree depth) are different quantities. A noun that
       declares no depth is exempt.
 
+Current forms and the cut (BACK-2965). A column in CURRENT_RULES measures each noun's current forms (FORMS: the
+subcommand, and ``NOUN://T --flags`` for a resource noun), built from the declarations by one flag renderer; its
+query-string probe as it stood is its legacy_* twin, run by test_legacy_cell (every parameter until_cut) and deleted with
+it at the cut. A refusal is never evidence for a current column: an equality's reference must answer, two refusals are
+never one request (``_same_request``; ``_same_refusal`` is a different claim), and a rule's "exit 2 naming X" is never a
+retirement refusal (``_named_refusal``). A noun with no current form (a retired twin) is exempt there, in writing.
+
 A cell is ``conforms`` (asserted), ``not_yet`` (recorded below with the behaviour observed; the count may only
 fall and must reach zero before the cut) or ``exempt`` (a written reason; the probe must find nothing to run).
 A cell that starts to conform fails until it is removed from NOT_YET and NOT_YET_BASELINE is lowered, the
@@ -210,11 +223,12 @@ SHARED_CONTROLS = {name: _PROBE_VALUES[name] for name in SHARED_CONTROL_NAMES if
 
 # --- the recorded matrix -----------------------------------------------------------------------------------
 
-# Cells with nothing to probe; the test proves the probe finds no case, so a new alias or retirement row
-# turns the exemption into a failure.
+# Cells with nothing to probe, as measured before the cut (the query-string probes): test_legacy_cell's exemptions, and
+# test_cell's for the rules not yet measured on the current forms (EXEMPT, below the probes, computes the others). The
+# test proves the probe finds no case, so a new alias or retirement row turns the exemption into a failure.
 _NO_ALIAS = 'declares no aliased control: there is no alias and name to give twice'
 _NO_LEGACY = 'no note-stage RETIREMENTS row spells this noun: there is no legacy spelling to note'
-EXEMPT = {
+LEGACY_EXEMPT = {
     **{(noun, '1b'): _NO_ALIAS for noun in ('architecture', 'deps', 'json',
                                             'overview', 'trace')},
     ('sqlite', '1a'): 'binds no global flag as a URI key (no CLI_QUERY_FLAGS, no walk policy): no key and flag to give '
@@ -376,9 +390,17 @@ RULED_EXEMPT_NOUNS = {'stats': 'rule 9: the retired stats:// scheme is deleted a
 # legacy flags are flag-only modifiers of the declarations (--head, --check, Claude --type, Claude --tail since
 # BACK-2709), and an equal repeated term is one term (BACK-2715), so rule 23 conforms on every declared noun.
 # Rule 24 (BACK-2716 step 4) at fbf7715a plus the step-4 renderer fixes:
-NOT_YET: dict = {}
+NOT_YET: dict = {
+    # BACK-2965 L1 (column 3 on the current forms, which first gives reveal:// flags after its URI): reveal:// has no
+    # subcommand, so the main parser reads them, and three shared controls it does not declare answer instead of exit 2
+    # naming the supported controls ((none)): `reveal reveal://analyzers --kind function` exits 0 with no note (the
+    # element views' --kind, silently dropped); --depth 1 and --exclude tests exit 0 with "has no effect" notes. --where,
+    # --match, --tests, --sort, --since and --limit are refused as the rule says.
+    ('reveal', '3'): 'reveal://analyzers --kind function exits 0 silently; --depth 1 and --exclude tests exit 0 noted '
+                     '"has no effect" (wants exit 2: unsupported control, supported controls: (none))',
+}
 
-NOT_YET_BASELINE = {'1a': 0, '1b': 0, '1c': 0, '1d': 0, '2': 0, '3': 0, '3b': 0, '4': 0, '5': 0, '6': 0,
+NOT_YET_BASELINE = {'1a': 0, '1b': 0, '1c': 0, '1d': 0, '2': 0, '3': 1, '3b': 0, '4': 0, '5': 0, '6': 0,
                     '8a': 0, '8b': 0, '10': 0, '12': 0, '16': 0, '17': 0, '18': 0, '20': 0, '14': 0, '21j': 0, '22': 0,
                     '23': 0, '24': 0, '28': 0, '25': 0, '27': 0, '26': 0, '29': 0, '30': 0,
                     '31': 0}
@@ -475,6 +497,189 @@ def _sub(noun, *extra, base=True, control=None):
     return None if cli is None else [noun, target, *(cli if base else ()), *extra]
 
 
+# --- the request vehicle: a noun's current forms (BACK-2965) -------------------------------------------------------
+# Derived as tests/test_declared_parity_back2053.py derives FORMS, never typed: ``subcommand`` (``reveal NOUN T --flags``)
+# for every noun with a COMMANDS entry, ``resource`` (``NOUN://T --flags``) for every noun that is not ANALYSIS_ONLY. A
+# noun with a ``subcommand:NOUN`` row (a retired twin) and a ruled-exempt scheme have no current form: they are measured
+# only by test_legacy_cell until the cut. Both forms are built from the declarations by one flag renderer (``_flags``,
+# the noun's keyword-to-flag mapping, ``typed_words``, as api.query renders a keyword); the query-string spelling
+# (``_uri``) is the legacy probes' only.
+
+def _form_names(noun):
+    if noun == ELEMENT or noun in RULED_EXEMPT_NOUNS or f'subcommand:{noun}' in RETIREMENTS:
+        return ()
+    forms = ('subcommand',) if noun in COMMANDS else ()
+    return forms + (() if getattr(_adapter(noun), 'ANALYSIS_ONLY', False) else ('resource',))
+
+
+FORMS = {noun: _form_names(noun) for noun in NOUNS}
+
+
+def _retiring_option(noun, option):
+    """Whether a RETIREMENTS row retires *option* on the noun's subcommand (note or, from the cut, error): the key
+    typing it notes (``_noted_key``, rule 28's), a legacy word's or a global flag's."""
+    return noun in COMMANDS and _retired_stage(_noted_key(noun, option, _adapter(noun).PARAM_SPECS))
+
+
+def _retiring_words(noun, words):
+    """The options among *words* (an argv after the target) that a RETIREMENTS row retires."""
+    return [word.partition('=')[0] for word in words
+            if str(word).startswith('--') and _retiring_option(noun, str(word).partition('=')[0])]
+
+
+def _keyword(noun, spec):
+    """The api.query keyword of *spec*: its first long flag, ``-`` written as ``_`` (``test_framework``)."""
+    flags = spec.cli.flags if spec.cli else ()
+    return next((flag for flag in flags if flag.startswith('--')), f'--{spec.name}')[2:].replace('-', '_')
+
+
+def _flags(noun, controls):
+    """*controls* ({control name or legacy-free spelling: value}) as the noun's flags, rendered by ``typed_words``: a
+    value of ``true`` on a flag that takes none is the bare flag. One call per occurrence, so a repeat is two calls."""
+    from reveal.cli.routing.canonical import typed_options, typed_words
+    if not controls:
+        return []
+    if noun not in COMMANDS:
+        raise NoFlag(f'{noun} has no declared parser: no flag spells {sorted(controls)}')
+    parser, adapter = create_declared_parser(noun), _adapter(noun)
+    options = typed_options(parser, adapter)
+    words = []
+    for name, value in controls.items():
+        spec = _spec_for(noun, name)
+        keyword = None if spec is None else _keyword(noun, spec)
+        if keyword not in options:
+            raise NoFlag(f'no flag of {noun} spells {name}')
+        if options[keyword][1].nargs == 0 and value in ('true', True, 'false', False):
+            value = value in ('true', True)  # a switch that takes no value: given, or left out
+        words += typed_words(parser, adapter, {keyword: value})
+    return words
+
+
+class NoFlag(ValueError):
+    """A control no current flag of the noun spells (a standalone legacy word, a query-only key)."""
+
+
+def _part_flags(noun, parts):
+    """Query parts (``view=blame``, ``unused=true``; ``_answers``' spelling of an answer) as the noun's flags."""
+    return _flags(noun, dict(part.partition('=')[::2] if '=' in part else (part, 'true') for part in parts))
+
+
+def _request(noun, form, *extra, base=True, control=None, target=None, selection=None, needs=()):
+    """The noun's request in *form* (``subcommand`` or ``resource``), on the answer that reads *control*
+    (CONTROL_BASES/CONTROL_TARGETS, as ``_sub`` reads them), then *extra*. *selection* (query parts, an answer of
+    ``_answers``) replaces the base request. None when the base request is a spelling that retires (Calls ``--modules``):
+    no current request reaches that answer."""
+    target = target if target is not None else CONTROL_TARGETS.get((noun, control), TARGETS.get(noun, 'proj'))
+    if selection is not None:
+        try:
+            words = _part_flags(noun, selection)
+        except NoFlag:
+            return None
+    else:
+        words = list(CONTROL_BASES.get((noun, control), BASE[noun])[0] or ()) if base else []
+    if _retiring_words(noun, words):
+        return None
+    head = [noun, target] if form == 'subcommand' else [f'{noun}://{target}']
+    return [*head, *words, *needs, *extra]
+
+
+def _requests(noun, *extra, **request):
+    """{form: argv} for each current form whose request exists (``_request``)."""
+    built = {form: _request(noun, form, *extra, **request) for form in FORMS[noun]}
+    return {form: argv for form, argv in built.items() if argv is not None}
+
+
+_UNREAD = 'is not read by this answer'
+
+
+# Values a control takes on the fixture where neither APPLICABILITY_VALUES nor the declaration names one (a variable the
+# project's code holds, a document under it): a probe value the request rejects for itself tests nothing.
+_VALUE_HINTS = {('ast', 'reveal-type'): 'key', ('markdown', 'backlinks'): 'proj/guide.md'}
+
+
+def _required_flags(noun, spec):
+    """The flags of the controls *spec* requires (``ParamSpec.requires``: ``name=value``, or ``name`` given; the first
+    alternative of ``a|b``; a ``!name`` forbids and adds nothing): Markdown ``--explain`` needs ``--match``."""
+    words = []
+    for requirement in spec.requires:
+        name, _, value = requirement.split('|')[0].partition('=')
+        other = None if name.startswith('!') else _spec_for(noun, name)
+        if other is None:
+            continue
+        value = value or APPLICABILITY_VALUES.get((noun, other.name)) or SHARED_CONTROLS.get(other.name) or \
+            _candidate_values(other)[0]
+        words += _flags(noun, {other.name: value})
+    return words
+
+
+def _example_flags(noun, spec):
+    """The other controls the declaration's first example gives beside *spec* (``--match auth --word``: ``--match
+    auth``), as flags: the request the example says reads it."""
+    own = {name.replace('_', '-') for name in spec.spellings}
+    pairs = [(key, value) for key, value in _example_pairs(spec) if key.replace('_', '-') not in own][:3]
+    try:
+        return [word for key, value in pairs for word in _flags(noun, {key: value or 'true'})]
+    except (NoFlag, ValueError):  # an example naming a legacy word or a value its flag no longer takes: no help
+        return []
+
+
+def _named_targets(spec):
+    """Resources named by the answers that read *spec* (``claude_history`` reads ``history``)."""
+    return [answer.partition('_')[2] for answer in spec.answers if '_' in answer]
+
+
+def _binding_values(noun, spec):
+    """Values of *spec* its own validation binds, the fixture's first (_VALUE_HINTS, APPLICABILITY_VALUES, the shared
+    probe value, then the declaration's candidates). Empty for a removed control that refuses every value with its
+    teaching message (Overview ``--no-git``, ``--tests``; deleted at the cut)."""
+    values = (_VALUE_HINTS.get((noun, spec.name)), APPLICABILITY_VALUES.get((noun, spec.name)),
+              SHARED_CONTROLS.get(spec.name), *_candidate_values(spec))
+    found = [value for value in dict.fromkeys(v for v in values if v is not None) if _validated(spec, value)[0] == 'binds']
+    flags = [flag for flag in (spec.cli.flags if spec.cli else ()) if flag.startswith('--')]
+    if noun in COMMANDS and flags and create_declared_parser(noun)._option_string_actions[flags[0]].nargs == 0:
+        return [value for value in found if value in ('true', True)][:1]  # a switch with no value is only given
+    return found
+
+
+def _answering(noun, form, spec):
+    """(``_request`` keywords, value): an answer that reads *spec* (``_reader``'s order) and a value with which the
+    request answers (exit 0, 1 or 3), or None when no current request of this form answers with it."""
+    values = _binding_values(noun, spec)[:3]
+    tries = [{'control': spec.name, 'base': spec.role != 'operation'}]
+    targets = dict.fromkeys((*ANSWER_TARGETS.get(noun, (TARGETS.get(noun, 'proj'),)), *_named_targets(spec)))
+    tries += [{'target': target, 'selection': parts} for target in targets
+              for _label, parts in _answers(noun) if spec.name not in {query_key(part) for part in parts}]
+    alternatives = dict.fromkeys(((), tuple(_required_flags(noun, spec)), tuple(_example_flags(noun, spec))))
+    for keywords in tries:
+        for needs in alternatives:  # the base request may already give what it requires
+            for value in values:
+                request = _request(noun, form, *_flags(noun, {spec.name: value}), needs=needs, **keywords)
+                if request is None:
+                    break
+                run = _run(*request, '--format', 'json')
+                if _UNREAD in run.err:
+                    break  # this answer does not read the control
+                if run.rc in (0, 1, 3):
+                    return {**keywords, 'needs': needs}, value
+    return None
+
+
+def _reader(noun, form, spec, value):
+    """``_request`` keywords for an answer that reads *spec* (given *value* in its own flag, the request is not refused
+    as unread, rule 20's message): the control's own base (CONTROL_BASES/CONTROL_TARGETS) first, then each answer of
+    ``_answers`` on each resource of ANSWER_TARGETS. None when no current request reaches one (Calls ``kind`` is read
+    by ``--uncalled``, a spelling that retires)."""
+    words = _flags(noun, {spec.name: value})
+    tries = [{'control': spec.name, 'base': spec.role != 'operation'}]
+    tries += [{'target': target, 'selection': parts} for target in ANSWER_TARGETS.get(noun, (TARGETS.get(noun, 'proj'),))
+              for _label, parts in _answers(noun) if spec.name not in {query_key(part) for part in parts}]
+    for keywords in tries:
+        request = _request(noun, form, *words, **keywords)
+        if request is not None and _UNREAD not in _run(*request, '--format', 'json').err:
+            return keywords
+    return None
+
+
 @dataclass(frozen=True)
 class Run:
     argv: tuple
@@ -499,6 +704,23 @@ def _run(*argv):
     except Exception as exc:  # an uncaught error is a measured outcome (a crash), not a broken probe
         return Run(tuple(argv), 'crash', '', f'{type(exc).__name__}: {exc}')
     return Run(tuple(argv), result.returncode, result.stdout, result.stderr)
+
+
+# A spelling refused because it retires (at the cut every retiring spelling is): its message names the replacement.
+# Never evidence that a rule holds (BACK-2965): the probe found the old spelling, not the rule.
+_RETIREMENT_REFUSAL = re.compile(r'(?:request|query string) is deprecated|:// is deprecated|is deprecated; use|'
+                                 r'was removed; use|retired spelling')
+
+
+def _refused_as_retiring(run):
+    """Exit 2 whose error (not a note beside it: a retired twin notes its scheme, then refuses for its own reason) is a
+    retirement refusal."""
+    return run.rc == 2 and bool(_RETIREMENT_REFUSAL.search(_error_message(run)))
+
+
+def _answered(run):
+    """The request answered (complete, findings or incomplete), with no retirement note: a current spelling's answer."""
+    return run.rc in (0, 1, 3) and 'deprecated' not in run.err
 
 
 def _spellings(noun):
@@ -580,9 +802,40 @@ def _conflict_case(label, conflict, names):
 
 
 def _equal_case(label, noun, pair, single):
-    """Rule 1, equal values: the same answer as the value given once."""
+    """Rule 1, equal values: the same answer as the value given once. The reference must answer (exit 0, 1 or 3):
+    two identical refusals are no evidence of one request (BACK-2965)."""
+    if single.rc not in (0, 1, 3):
+        return Case(f'{label} equal', False, f'the reference {single.brief()} did not answer (wants exit 0, 1 or 3)')
     return Case(f'{label} equal', _answer(pair, noun) == _answer(single, noun),
                 f'{pair.brief()} answers differently from {single.brief()}')
+
+
+def _legacy_equal_case(label, noun, pair, single):
+    """``_equal_case`` as it stood before BACK-2965 (no reference check), for the legacy_* probes only: deleted with them
+    at the cut. At the note stage it still passes cases whose two requests are both refused (test_legacy_cell)."""
+    return Case(f'{label} equal', _answer(pair, noun) == _answer(single, noun),
+                f'{pair.brief()} answers differently from {single.brief()}')
+
+
+def _named_refusal(run, *words):
+    """Exit 2 whose error names each of *words*, and is not a retirement refusal (that names the replacement's words,
+    "use --detail full", not the rule's: rules 4 and 8a measured nothing on it, BACK-2965)."""
+    message = _error_message(run)
+    return run.rc == 2 and not _refused_as_retiring(run) and all(word in message for word in words)
+
+
+def _api_case(label, noun, call, single=None, *, refuses=()):
+    """An api.query outcome: with *refuses*, a RequestValidationError naming each word; else the answer of *call* equal
+    to *single*'s, which must answer (``_api_outcome`` leaves notes and unused-input facts out)."""
+    outcome = _api_outcome(call)
+    if refuses:
+        ok = isinstance(outcome, str) and 'RequestValidationError' in outcome and all(w in outcome for w in refuses)
+        return Case(f'{label} conflict', ok, f'{outcome!r:.200} (wants RequestValidationError naming '
+                                             f'{" and ".join(refuses)})')
+    reference = _api_outcome(single)
+    if isinstance(reference, str):
+        return Case(f'{label} equal', False, f'the reference {reference[:160]} (wants an answer)')
+    return Case(f'{label} equal', outcome == reference, f'{str(outcome)[:160]} answers differently from the reference')
 
 
 # --- rule 1a: a URI value and a global flag for the same key ----------------------------------------------
@@ -641,7 +894,56 @@ def _after_uri(noun, option):
     return options is None or option in options
 
 
+def _carriers(noun):
+    """(global flag, the control it reaches, the fragment's value template) for each global flag (FLAG_SPECS' routing,
+    ``_received``) that reaches a control this noun spells by a current flag of its own, neither spelling retiring
+    (``--no-gitignore``, Metrics ``--hotspots`` and ``--verbose`` are refused at the cut: cut_retirements)."""
+    carriers = []
+    for flag in FLAG_SPECS:
+        fragment = _received(noun, flag)
+        if fragment is None or not FORMS[noun] or _retired_stage(f'flag:{flag.option}'):
+            continue
+        key, _, template = fragment.partition('=')
+        spec = _spec_for(noun, key)
+        own = [option for option in (spec.cli.flags if spec is not None and spec.cli else ()) if option.startswith('--')]
+        if own and not _retiring_option(noun, own[0]) and not _retiring_option(noun, flag.option):
+            carriers.append((flag, spec, template))
+    return carriers
+
+
 def probe_uri_and_flag(noun):
+    """Rule 1a on the current forms: a global carrier beside the noun's own flag for one control (``--all`` is
+    ``--limit 0``) exits 2 naming both, and an equal value answers as the own flag alone; a value-carrying global flag
+    (``--limit``, ``--sort``, ``--since``) given twice exits 2 naming both values, and twice equal is once. On the
+    subcommand and on the resource URI followed by flags."""
+    cases = []
+    for flag, spec, template in _carriers(noun):
+        base = spec.role != 'operation'
+        own = spec.cli.flags[0]
+        for form, request in _requests(noun, base=base, control=spec.name).items():
+            def run(*words, request=request):
+                return _run(*request, *words, '--format', 'json')
+            if '{value}' not in template:  # a switch that binds one value of the control (--all: --limit 0)
+                if flag.option in spec.cli.flags:
+                    continue  # the carrier is the control's own flag: nothing beside it
+                other = _other(spec, template)
+                label = f'{form} {own} vs {flag.option}'
+                cases.append(_conflict_case(label, run(*_flags(noun, {spec.name: other}), flag.option),
+                                            (own, flag.option)))
+                cases.append(_equal_case(label, noun, run(*_flags(noun, {spec.name: template}), flag.option),
+                                         run(*_flags(noun, {spec.name: template}))))
+                continue
+            flag_value, other_value = _value_pair(flag, spec)
+            label = f'{form} {flag.option} twice'
+            cases.append(_conflict_case(label, run(f'{flag.option}={other_value}', f'{flag.option}={flag_value}'),
+                                        (flag.option, other_value, flag_value)))
+            cases.append(_equal_case(label, noun, run(f'{flag.option}={flag_value}', f'{flag.option}={flag_value}'),
+                                     run(f'{flag.option}={flag_value}')))
+    return cases
+
+
+def legacy_uri_and_flag(noun):
+    """Rule 1a on the query string, until the cut: ``NOUN://T?key=A --flag B``."""
     cases = []
     for flag in FLAG_SPECS:
         fragment = _received(noun, flag)
@@ -659,7 +961,7 @@ def probe_uri_and_flag(noun):
         label = f'{flag.option} vs ?{key}='
         cases.append(_conflict_case(label, _run(_uri(noun, f'{key}={uri_value}', base=base, control=key), *flag_argv, '--format',
                                                 'json'), (flag.option, f'{key}={uri_value}')))
-        cases.append(_equal_case(label, noun,
+        cases.append(_legacy_equal_case(label, noun,
                                  _run(_uri(noun, f'{key}={flag_value}', base=base, control=key), *flag_argv, '--format', 'json'),
                                  _run(_uri(noun, f'{key}={flag_value}', base=base, control=key), '--format', 'json')))
         if '{value}' in template:  # the same global flag twice on a URI request (rule 12)
@@ -667,7 +969,7 @@ def probe_uri_and_flag(noun):
             twice = [f'{flag.option}={uri_value}', f'{flag.option}={flag_value}']
             cases.append(_conflict_case(label, _run(_uri(noun, base=base, control=key), *twice, '--format', 'json'),
                                         (flag.option, uri_value, flag_value)))
-            cases.append(_equal_case(label, noun,
+            cases.append(_legacy_equal_case(label, noun,
                                      _run(_uri(noun, base=base, control=key), *flag_argv, *flag_argv, '--format', 'json'),
                                      _run(_uri(noun, base=base, control=key), *flag_argv, '--format', 'json')))
     return cases
@@ -785,10 +1087,57 @@ def _alias_on_subcommand(noun, spec, alias, values):
     label = f'{names[0]} vs {names[1]}'
     cases = [_conflict_case(label, _run(*conflict, '--format', 'json'), names)] if conflict else []
     single = _sub(noun, f'{name_flag}={value}', *_implied_flags(entry, same), base=base)
-    return cases + [_equal_case(label, noun, _run(*pair, '--format', 'json'), _run(*single, '--format', 'json'))]
+    return cases + [_legacy_equal_case(label, noun, _run(*pair, '--format', 'json'), _run(*single, '--format', 'json'))]
+
+
+def _keywords(words):
+    """An argv of flags as api.query keywords: ``--view blame`` is ``view='blame'``, a bare flag True."""
+    words, keywords = list(words), {}
+    while words:
+        flag, _, value = words.pop(0)[2:].partition('=')
+        if not value:
+            value = words.pop(0) if words and not str(words[0]).startswith('--') else True
+        keywords[flag.replace('-', '_')] = value
+    return keywords
+
+
+def _variant_aliases(noun):
+    """(control, alias) for each spelling-variant alias (``scan_limit`` of ``scan-limit``) of a scalar control, on a
+    noun with a resource form: the one place a current request can give both spellings, as typed controls of
+    ``api.query(URI, ...)``. The noun form takes one keyword per flag (``-`` written ``_``), so there a name and its
+    variant are one keyword; a different word is a legacy entry, refused at the cut (cut_retirements)."""
+    if 'resource' not in FORMS[noun]:
+        return []
+    return [(spec, alias) for spec in _specs(noun) if not _repeatable(spec)
+            for alias in spec.aliases if _spelling_only(spec, alias)]
 
 
 def probe_alias_and_name(noun):
+    """Rule 1b on the current forms: a control's name and its spelling variant as typed controls of a resource URI:
+    different values raise naming both, equal values answer as the name alone."""
+    from reveal import api
+    cases = []
+    for spec, alias in _variant_aliases(noun):
+        values = _alias_values(spec, alias)
+        reader = values and _reader(noun, 'resource', spec, values[0])
+        if not reader:
+            cases.append(Case(f'{spec.name} has an answer that reads it', False,
+                              f'no current request of {noun} reads {spec.name} (every answer refuses it as unread)'))
+            continue
+        value, same, other = values
+        uri, *words = _request(noun, 'resource', **reader)
+        selection = _keywords(words)
+        label = f'api.query({uri!r}) {spec.name}= vs {alias}='
+        if other is not None:
+            cases.append(_api_case(label, noun, partial(api.query, uri, **selection, **{spec.name: other, alias: same}),
+                                   refuses=(spec.name, alias)))
+        cases.append(_api_case(label, noun, partial(api.query, uri, **selection, **{spec.name: value, alias: same}),
+                               partial(api.query, uri, **selection, **{spec.name: value})))
+    return cases
+
+
+def legacy_alias_and_name(noun):
+    """Rule 1b on the query string, until the cut: ``?NAME=A&ALIAS=B`` and the legacy flags beside their control."""
     cases = []
     for spec in _specs(noun):
         if _repeatable(spec):
@@ -806,7 +1155,7 @@ def probe_alias_and_name(noun):
             pair = _uri(noun, f'{spec.name}={value}', f'{alias}={same}', base=base, control=spec.name)
             single = _uri(noun, f'{spec.name}={value}', *_implied_pairs(_entry(spec, alias), same), base=base,
                           control=spec.name)
-            cases.append(_equal_case(label, noun, _run(pair, '--format', 'json'), _run(single, '--format', 'json')))
+            cases.append(_legacy_equal_case(label, noun, _run(pair, '--format', 'json'), _run(single, '--format', 'json')))
             cases += _alias_on_subcommand(noun, spec, alias, values)
     return cases
 
@@ -842,7 +1191,47 @@ def _takes_no_value(noun, flag):
     return create_declared_parser(noun)._option_string_actions[flag].nargs == 0
 
 
+def _scalar_flags(noun):
+    """(control, its flag) for each scalar control (rule 12) the noun spells by a current flag of its own; scope keys
+    are walk policy, and a removed control that refuses every value (``_binding_values``) takes none to give twice."""
+    if not FORMS[noun]:
+        return []
+    found = []
+    for spec in _specs(noun):
+        flags = [flag for flag in (spec.cli.flags if spec.cli else ()) if flag.startswith('--')]
+        if not (_repeatable(spec) or spec.role == 'scope' or not flags or _retiring_option(noun, flags[0])
+                or not _binding_values(noun, spec)):
+            found.append((spec, flags[0]))
+    return found
+
+
 def probe_repeated_spelling(noun):
+    """Rule 1c on the current forms: a scalar control's flag given twice, on the answer that reads it: different values
+    exit 2 naming both, equal values answer once (no last-wins)."""
+    cases = []
+    for spec, flag in _scalar_flags(noun):
+        for form in FORMS[noun]:
+            found = _answering(noun, form, spec)
+            if found is None:
+                cases.append(Case(f'{form} {flag}: an answer reads it', False, f'no current {form} request of {noun} '
+                                  f'answers with {flag} (each refuses it as unread, or refuses every value)'))
+                continue
+            reader, a = found
+            b = next((value for value in (*_binding_values(noun, spec), *_distinct_values(spec))
+                      if value is not None and value != a and _validated(spec, value)[0] == 'binds'), None)
+
+            def run(*words, reader=reader, form=form):
+                return _run(*_request(noun, form, *words, **reader), '--format', 'json')
+            label = f'{form} {flag} twice'
+            once = _flags(noun, {spec.name: a})
+            if b is not None and once != [flag]:
+                cases.append(_conflict_case(label, run(*once, *_flags(noun, {spec.name: b})), (flag, a, b)))
+            cases.append(_equal_case(label, noun, run(*once, *once), run(*once)))
+    return cases
+
+
+def legacy_repeated_spelling(noun):
+    """Rule 1c on the query string, until the cut: ``?k=a&k=b``, and the flag twice on the base request."""
     cases = []
     for spec in _specs(noun):
         if _repeatable(spec) or spec.role == 'scope':
@@ -856,7 +1245,7 @@ def probe_repeated_spelling(noun):
             cases.append(_conflict_case(label, _run(uri(f'{spec.name}={a}', f'{spec.name}={b}'), '--format', 'json'),
                                         (spec.name, a, b)))
         twice = uri(f'{spec.name}={a}', f'{spec.name}={a}')
-        cases.append(_equal_case(label, noun, _run(twice, '--format', 'json'),
+        cases.append(_legacy_equal_case(label, noun, _run(twice, '--format', 'json'),
                                  _run(uri(f'{spec.name}={a}'), '--format', 'json')))
         flag = spec.cli.flags[0] if spec.cli is not None else None
         if _sub(noun) is None or flag is None:
@@ -869,7 +1258,7 @@ def probe_repeated_spelling(noun):
                 cases.append(_conflict_case(label, _run(*_sub(noun, f'{flag}={a}', f'{flag}={b}', base=base),
                                                         '--format', 'json'), (flag, a, b)))
             pair, single = _sub(noun, f'{flag}={a}', f'{flag}={a}', base=base), _sub(noun, f'{flag}={a}', base=base)
-        cases.append(_equal_case(label, noun, _run(*pair, '--format', 'json'), _run(*single, '--format', 'json')))
+        cases.append(_legacy_equal_case(label, noun, _run(*pair, '--format', 'json'), _run(*single, '--format', 'json')))
     return cases
 
 
@@ -1034,10 +1423,61 @@ def _teaches(run, noun, control):
     argparse usage dump lists every flag but is the bare parser error the rule replaces."""
     supported = _taught_controls(noun)
     argparse_error = any(line.startswith('usage:') for line in run.err.splitlines())
-    return run.rc == 2 and not argparse_error and run.says(control, *supported)
+    return run.rc == 2 and not argparse_error and not _refused_as_retiring(run) and run.says(control, *supported)
+
+
+def _unsupported_shared(noun):
+    """The shared controls (SHARED_CONTROLS) no current flag of the noun spells: neither a control's own flag nor the
+    walk's ``--exclude`` a walking noun's parser carries (rule 26). A shared name the noun spells only by a retiring
+    legacy flag (Patches ``--tests``, Surface ``--depth``) is that flag's refusal at the cut, not this rule's."""
+    options = _subcommand_options(noun) or set()
+    walks = bool(getattr(_adapter(noun).RESOURCE_SPEC, 'walks', False))
+    return {control: value for control, value in SHARED_CONTROLS.items()
+            if f'--{control}' not in options and not (control == 'exclude' and walks)}
+
+
+def _typed_override_cases(noun):
+    """``api.query`` given a keyword the noun does not declare, in each current form (the noun form ``api.query(NOUN,
+    T, zz_unknown=...)``; a resource's ``api.query(URI, zz_unknown=...)``): the shared message, as a
+    RequestValidationError that is still the TypeError an unexpected keyword is to a library caller."""
+    from reveal import api
+    from reveal.errors import RequestValidationError
+    from reveal.utils.query_binding import unsupported_controls_message
+    wanted = {unsupported_controls_message(specs, ['zz_unknown']) for specs in (_specs(noun), _adapter(noun).PARAM_SPECS)}
+    cases = []
+    for form, request in _requests(noun).items():
+        if form == 'subcommand':
+            label, call = f'api.query({noun!r}, {request[1]!r}, zz_unknown=...)', partial(
+                api.query, noun, request[1], **_keywords(request[2:]), zz_unknown='1')
+        else:
+            label, call = f'api.query({request[0]!r}, zz_unknown=...)', partial(
+                api.query, request[0], **_keywords(request[1:]), zz_unknown='1')
+        try:
+            call()
+        except Exception as exc:  # the raised class and its message are the measured outcome
+            ok = isinstance(exc, RequestValidationError) and isinstance(exc, TypeError) and str(exc) in wanted
+            cases.append(Case(label, ok, f'raised {type(exc).__name__}: {str(exc)[:160]} (wants RequestValidationError and '
+                                         f'TypeError: {min(wanted)[:80]}...)'))
+            continue
+        cases.append(Case(label, False, f'answered (wants RequestValidationError: {min(wanted)[:80]}...)'))
+    return cases
 
 
 def probe_unsupported_controls(noun):
+    """Rule 3 on the current forms: a shared control the noun does not declare, given as a flag on the subcommand and
+    after the resource URI, exits 2 naming it and every current control by its flag, in reveal's own words; a typed
+    keyword the noun does not declare raises the same message on api.query."""
+    wants = 'wants exit 2 naming the control and the supported controls'
+    cases = []
+    for control, value in _unsupported_shared(noun).items():
+        for form, request in _requests(noun, f'--{control}', value, '--format', 'json').items():
+            run = _run(*request)
+            cases.append(Case(f'{form} --{control}', _teaches(run, noun, control), f'{run.brief()} ({wants})'))
+    return cases + _typed_override_cases(noun)
+
+
+def legacy_unsupported_controls(noun):
+    """Rule 3 on the query string, until the cut: ``?CONTROL=``, and the typed override on the query-string URI."""
     # a shared control name a noun declares as a legacy word (AST depth) is supported until the cut (rule 8), as a URI
     # key and as its old flag (patches --tests PATHS, surface --depth N: the legacy words of test-paths and dir-depth)
     keys = {name for spec in _specs(noun) for name in (spec.name, *spec.aliases, *spec.legacy_words)}
@@ -1165,7 +1605,42 @@ def _verbose_as_declared(noun, owner):
     return cases
 
 
-def probe_verbose_is_detail_full(noun):
+def probe_detail_levels(noun):
+    """Rule 4 on the current forms (``--verbose`` retires: its per-noun refusal is the cut-time teaching test's):
+    ``--detail full``, on every answer that reads detail (each operation selection, on each resource of ANSWER_TARGETS),
+    answers with no note where the noun's detail has a full level, or exits 2 naming detail and the levels where that
+    answer's view has none; where the noun has no full level it exits 2 naming its levels. Never a retirement refusal.
+    A noun that declares no detail is exempt: rule 3 refuses ``--detail`` naming it (column 3)."""
+    spec = _spec_for(noun, 'detail')
+    if spec is None or spec.cli is None or not FORMS[noun]:
+        return []
+    levels = _levels(noun)
+    cases = []
+    for form in FORMS[noun]:
+        read = 0
+        for target in ANSWER_TARGETS.get(noun, (TARGETS.get(noun, 'proj'),)):
+            for label, parts in _answers(noun):
+                request = _request(noun, form, '--format', 'json', target=target, selection=parts)
+                if request is None or _run(*request).rc not in (0, 1, 3):
+                    continue  # an answer only a retiring spelling selects, or none on this resource
+                run = _run(*request, '--detail', 'full')
+                if _UNREAD in run.err:
+                    continue  # this answer does not read detail: rule 20's refusal
+                read += 1
+                where = f"{form} {target or '(root)'} {label}"
+                if 'full' in levels and run.rc != 2:
+                    cases.append(Case(f'{where} --detail full answers', _answered(run),
+                                      f'{run.brief()} (wants an answer with no note)'))
+                else:  # no full level, on the noun or on this answer's view: the refusal names detail (and the levels)
+                    named = ('detail',) if 'full' in levels else ('detail', *levels)
+                    cases.append(Case(f'{where} --detail full names the levels', _named_refusal(run, *named),
+                                      f'{run.brief()} (wants exit 2 naming {" and ".join(named)})'))
+        cases.append(Case(f'{form}: an answer reads --detail', read > 0,
+                          f'{noun} declares detail and no current {form} request reads it'))
+    return cases
+
+
+def legacy_verbose_is_detail_full(noun):
     """Rule 4: global --verbose is --detail full with its replaced-by note; a level the request lacks exits 2 naming
     the levels, and a noun without detail exits 2 naming detail. Amended (note #17): a noun that declares the spelling
     ``verbose`` as a legacy word of another control (a cap it lifts) answers --verbose as that word."""
@@ -1200,7 +1675,18 @@ def probe_verbose_is_detail_full(noun):
 UNKNOWN = 'zz-unknown'
 
 
-def probe_unknown_keys(noun):
+def probe_unknown_flags(noun):
+    """Rule 3b on the current forms: a flag reveal does not have, on the subcommand and after the resource URI, exits 2
+    naming it and the supported controls (the query string's unknown key retires with it)."""
+    wants = 'wants exit 2 naming the flag and the supported controls'
+    cases = []
+    for form, request in _requests(noun, f'--{UNKNOWN}', '1', '--format', 'json').items():
+        run = _run(*request)
+        cases.append(Case(f'{form} --{UNKNOWN}', _teaches(run, noun, UNKNOWN), f'{run.brief()} ({wants})'))
+    return cases
+
+
+def legacy_unknown_keys(noun):
     """A noun whose where fields come from the data (open_fields; BACK-2654 notes #14, #15) reads every bare URI key
     as a field, so only its subcommand has an unknown key: the data's keys are the fields."""
     wants = 'wants exit 2 naming the key and the supported controls'
@@ -1513,6 +1999,20 @@ GLOBAL_REPEATS = {'--format': ('json', 'text'), '--max-items': ('3', '7')}
 
 
 def probe_repeated_global_flags(noun):
+    """Rule 18 on the current forms: a scalar global flag twice with different values exits 2 naming both; equal is
+    one."""
+    cases = []
+    for form, request in _requests(noun).items():
+        for flag, (a, b) in GLOBAL_REPEATS.items():
+            run = _run(*request, f'{flag}={a}', f'{flag}={b}')
+            cases.append(Case(f'{form} {flag} twice', _named_refusal(run, flag, a, b) and run.says(flag, a, b),
+                              f'{run.brief()} (wants exit 2 naming both values)'))
+            pair, single = _run(*request, f'{flag}={a}', f'{flag}={a}'), _run(*request, f'{flag}={a}')
+            cases.append(_equal_case(f'{form} {flag} twice', noun, pair, single))
+    return cases
+
+
+def legacy_repeated_global_flags(noun):
     cases = []
     forms = {'URI': [_uri(noun)]}
     if _sub(noun) is not None:
@@ -1523,7 +2023,7 @@ def probe_repeated_global_flags(noun):
             cases.append(Case(f'{form} {flag} twice', run.rc == 2 and run.says(flag, a, b),
                               f'{run.brief()} (wants exit 2 naming both values)'))
             pair, single = _run(*request, f'{flag}={a}', f'{flag}={a}'), _run(*request, f'{flag}={a}')
-            cases.append(_equal_case(f'{form} {flag} twice', noun, pair, single))
+            cases.append(_legacy_equal_case(f'{form} {flag} twice', noun, pair, single))
     return cases
 
 
@@ -1698,6 +2198,40 @@ def _excluded_answer(run, noun):
 
 
 def probe_defaults(noun):
+    """Rule 14 on the current forms: REVEAL_FORMAT=json is the default an explicit ``--format``/``--output`` overrides;
+    on a walking noun REVEAL_IGNORE combines with ``--exclude``, and an equal ``--exclude`` is one."""
+    return _default_cases(noun, _requests(noun))
+
+
+def _default_cases(noun, forms):
+    walks = bool(getattr(_adapter(noun).RESOURCE_SPEC, 'walks', False))
+    cases = []
+    for form, request in forms.items():
+        json_answer, text = _run(*request, '--format', 'json'), _run(*request)
+        with _env(REVEAL_FORMAT='json'):
+            default, explicit, sink = _run(*request), _run(*request, '--format', 'text'), _run(*request, '--output', 'text')
+        cases.append(_equal_case(f'{form} REVEAL_FORMAT=json is the default', noun, default, json_answer))
+        for label, run in (('--format text', explicit), ('--output text', sink)):
+            cases.append(Case(f'{form} {label} overrides REVEAL_FORMAT=json',
+                              text.rc in (0, 1, 3) and (run.rc, run.out) == (text.rc, text.out),
+                              f'{run.brief()} answers differently from no default ({text.brief()})'))
+        if not walks:
+            continue
+        both = _run(*request, '--exclude', _IGNORED, '--exclude', _EXCLUDED, '--format', 'json')
+        alone = _run(*request, '--exclude', _IGNORED, '--format', 'json')
+        with _env(REVEAL_IGNORE=_IGNORED):
+            combined = _run(*request, '--exclude', _EXCLUDED, '--format', 'json')
+            equal = _run(*request, '--exclude', _IGNORED, '--format', 'json')
+        cases.append(Case(f'{form} REVEAL_IGNORE combines with --exclude', both.rc in (0, 1, 3)
+                          and _excluded_answer(combined, noun) == _excluded_answer(both, noun),
+                          f'{combined.brief()} answers differently from {both.brief()}'))
+        cases.append(Case(f'{form} REVEAL_IGNORE and an equal --exclude are one', alone.rc in (0, 1, 3)
+                          and _excluded_answer(equal, noun) == _excluded_answer(alone, noun),
+                          f'{equal.brief()} answers differently from {alone.brief()}'))
+    return cases
+
+
+def legacy_defaults(noun):
     forms = {'URI': [_uri(noun)]}
     if _sub(noun) is not None:
         forms['subcommand'] = _sub(noun)
@@ -1763,12 +2297,24 @@ _INVALID_REQUESTS = {'unknown flag --zz-unknown': (('--zz-unknown', '1'), ('--zz
 
 
 def probe_invalid_requests_answer_json(noun):
+    """Rule 21j on the current forms: the subcommand (the noun's declared parser, its own value flag) and the resource
+    URI followed by flags (``--max-items`` missing its value)."""
+    forms = {form: (request, _value_flag(noun) if form == 'subcommand' else '--max-items')
+             for form, request in _requests(noun).items()}
+    return _invalid_request_cases(noun, forms)
+
+
+def legacy_invalid_requests_answer_json(noun):
     """Every form of an invalid request in JSON mode, on the URI (the main parser) and the subcommand (the noun's
     declared parser): the document on stdout; in text mode stdout stays empty."""
-    target = TARGETS.get(noun, 'proj')
     forms = {'URI': ([_uri(noun)], '--max-items')}
     if _sub(noun) is not None:
         forms['subcommand'] = (_sub(noun), _value_flag(noun))
+    return _invalid_request_cases(noun, forms)
+
+
+def _invalid_request_cases(noun, forms):
+    target = TARGETS.get(noun, 'proj')
     wants = 'wants exit 2 with the invalid-request JSON document naming it'
     cases = []
     for form, (request, value_flag) in forms.items():
@@ -1799,6 +2345,34 @@ _PROJECT_CONFIG = os.path.join('proj', '.reveal.yaml')
 
 
 def probe_config_failures(noun):
+    """Rule 22 on the current forms: the subcommand and the resource URI followed by flags."""
+    return [case for form, request in _requests(noun).items() for case in _config_cases(noun, form, request)]
+
+
+def _config_cases(noun, form, request):
+    from reveal.utils.request_cache import reset_request_caches
+    with _env(REVEAL_CONFIG=os.path.abspath(_MISSING_CONFIG)):
+        run = _run(*request, '--format', 'json')
+    cases = [Case(f'{form} REVEAL_CONFIG naming no file', _named_refusal(run) and _MISSING_CONFIG in run.out,
+                  f'{run.brief()}: expected exit 2 naming {_MISSING_CONFIG}')]
+    if not getattr(_adapter(noun).RESOURCE_SPEC, 'walks', False):
+        return cases
+    for content, code, label in (('ignore: [\n', 3, 'an unparseable project config'),
+                                 ('ignore: 5\n', 2, 'ignore: 5 in the project config')):
+        with open(_PROJECT_CONFIG, 'w', encoding='utf-8') as handle:
+            handle.write(content)
+        reset_request_caches()  # each CLI run is a fresh process; in-process runs share the config cache
+        try:
+            run = _run(*request, '--format', 'json')
+        finally:
+            os.remove(_PROJECT_CONFIG)
+            reset_request_caches()
+        cases.append(Case(f'{form} {label}', run.rc == code and not _refused_as_retiring(run) and '.reveal.yaml' in run.out,
+                          f'{run.brief()}: expected exit {code} naming .reveal.yaml'))
+    return cases
+
+
+def legacy_config_failures(noun):
     """A setting the answer reads that could not be used fails the request, naming the file: a missing selected
     file on every noun (2); on a noun that walks, which reads ``ignore``, an unparseable project config (3) and an
     invalid ``ignore`` value (2)."""
@@ -1901,6 +2475,22 @@ def _flag_answer(run, noun):
 
 
 def _same_request(left, right, noun):
+    """*left* is the same request as *right*, the reference: it answers (exit 0, 1 or 3) and *left* answers equally. Two
+    refusals never count as one request (BACK-2965): that is ``_same_refusal``'s claim, a different one."""
+    return right.rc in (0, 1, 3) and _flag_answer(left, noun) == _flag_answer(right, noun)
+
+
+def _same_refusal(left, right):
+    """Both refused (exit 2) with one error, the spelled label aside (``Error (reveal NAME)`` / ``Error (NAME://)``, outside
+    parity by ruling, BACK-2749), and neither a retirement refusal."""
+    from conftest import without_spelled_label
+    return (left.rc == right.rc == 2 and not _refused_as_retiring(left) and not _refused_as_retiring(right)
+            and without_spelled_label(_error_message(left)) == without_spelled_label(_error_message(right)))
+
+
+def _legacy_same_request(left, right, noun):
+    """Column 23's matcher as it stood before BACK-2965 (two exit 2s counted as one request); its legacy probes keep it
+    until L2 splits the column, then they are deleted with test_legacy_cell at the cut."""
     return (left.rc == right.rc == 2) or _flag_answer(left, noun) == _flag_answer(right, noun)
 
 
@@ -1916,7 +2506,7 @@ def _flag_cases(noun):
             if mode == 'text' and argv[0] in ('--format', '--output'):
                 continue
             left, right = _run(uri, *argv, *extra), _run(*sub, *argv, *extra)
-            cases.append(Case(f'{option} ({mode})', _same_request(left, right, noun),
+            cases.append(Case(f'{option} ({mode})', _legacy_same_request(left, right, noun),
                               f'{left.brief()} differs from {right.brief()}'))
     return cases
 
@@ -1947,7 +2537,7 @@ def _join_cases(noun):
         keyed_pairs = ([f'{k}={v}' for k, v in entry.translate(first).items() if v is not None] if entry is not None
                        else [f'{spec.name}={first}'])
         keyed = _uri(noun, *keyed_pairs, base=base, control=spec.name)
-        cases.append(Case(f'?{spec.name}=A {option} A', _same_request(
+        cases.append(Case(f'?{spec.name}=A {option} A', _legacy_same_request(
             _run(keyed, option, first, '--format', 'json'), _run(keyed, '--format', 'json'), noun),
             f'`{keyed} {option} {first}` answers differently from the key alone'))
         if len(values) < 2:
@@ -1976,7 +2566,7 @@ def _combine_cases(noun, spec, option, values):
             continue  # not an answer on this target
         both = _run(uri(f'{spec.name}={first}'), option, second, '--format', 'json')
         twice = _run(uri(f'{spec.name}={first}', f'{spec.name}={second}'), '--format', 'json')
-        cases.append(Case(f'{label} ?{spec.name}=A {option} B combines', _same_request(both, twice, noun),
+        cases.append(Case(f'{label} ?{spec.name}=A {option} B combines', _legacy_same_request(both, twice, noun),
                           f'{both.brief()} answers differently from ?{spec.name}=A&{spec.name}=B'))
     return cases
 
@@ -2765,8 +3355,8 @@ def probe_every_control_has_a_flag(noun):
 
 
 PROBES = {'1a': probe_uri_and_flag, '1b': probe_alias_and_name, '1c': probe_repeated_spelling,
-          '1d': probe_repeatable_aliases, '3': probe_unsupported_controls, '3b': probe_unknown_keys,
-          '4': probe_verbose_is_detail_full, '8a': probe_bare_shared_keys,
+          '1d': probe_repeatable_aliases, '3': probe_unsupported_controls, '3b': probe_unknown_flags,
+          '4': probe_detail_levels, '8a': probe_bare_shared_keys,
           '8b': probe_bare_field_filters, '10': probe_spellings_declared, '12': probe_repeatability_declared,
           '16': probe_legacy_operations, '17': probe_one_answer, '18': probe_repeated_global_flags,
           '20': probe_applicability, '14': probe_defaults, '21j': probe_invalid_requests_answer_json,
@@ -2774,6 +3364,44 @@ PROBES = {'1a': probe_uri_and_flag, '1b': probe_alias_and_name, '1c': probe_repe
           '28': probe_help_one_spelling, '25': probe_time_window, '27': probe_empty_match_term,
           '26': probe_walk_exclusion, '29': probe_one_value_domain, '30': probe_every_control_has_a_flag,
           '31': probe_walk_depth_range}
+# The columns test_cell measures on the current forms (BACK-2965: lane L1's; L2 and L3 add theirs). Each one's
+# query-string probe, as it stood, is its legacy_* twin, measured by test_legacy_cell until the cut: deleting
+# test_legacy_cell, LEGACY_PROBES and the legacy_* probes is the whole cut-time cleanup of these columns.
+CURRENT_RULES = ('1a', '1b', '1c', '3', '3b', '4', '14', '18', '21j', '22')
+LEGACY_PROBES = {'1a': legacy_uri_and_flag, '1b': legacy_alias_and_name, '1c': legacy_repeated_spelling,
+                 '3': legacy_unsupported_controls, '3b': legacy_unknown_keys, '4': legacy_verbose_is_detail_full,
+                 '14': legacy_defaults, '18': legacy_repeated_global_flags, '21j': legacy_invalid_requests_answer_json,
+                 '22': legacy_config_failures}
+
+_NO_FORM = ('a retired twin (its subcommand: row) has no current form: refused at the cut and deleted by BACK-2939; '
+            'its spellings are measured by test_legacy_cell until then')
+# A current column's written reasons, each computed from the declarations by the probe's own selection (a reason given
+# where the probe finds cases fails the cell, so the two cannot drift apart).
+_CURRENT_EXEMPTIONS = {
+    '1a': (lambda noun: not _carriers(noun),
+           'no global flag reaches a control this noun spells by a current flag of its own (FLAG_SPECS routing; '
+           '--no-gitignore, --hotspots and --verbose retire): no carrier to give beside the control\'s flag'),
+    '1b': (lambda noun: not _variant_aliases(noun),
+           'no spelling-variant alias of a scalar control on a resource form: the noun form takes one keyword per flag '
+           '(- as _), so a name and its variant are one keyword; a different word is a legacy entry, refused at the cut'),
+    '1c': (lambda noun: not _scalar_flags(noun),
+           'declares no scalar control spelled by a current flag of its own: nothing to give twice'),
+    '4': (lambda noun: _spec_for(noun, 'detail') is None or _spec_for(noun, 'detail').cli is None,
+          'declares no detail control with a flag: rule 3 refuses --detail naming it (column 3); --verbose retires'),
+}
+
+
+def _current_exemption(noun, rule):
+    if not FORMS[noun]:
+        return _NO_FORM
+    predicate, reason = _CURRENT_EXEMPTIONS.get(rule, (lambda _noun: False, ''))
+    return reason if predicate(noun) else None
+
+
+EXEMPT = {**{cell: reason for cell, reason in LEGACY_EXEMPT.items() if cell[1] not in CURRENT_RULES},
+          **{(noun, rule): reason for noun in NOUNS if noun not in RULED_EXEMPT_NOUNS for rule in CURRENT_RULES
+             if (reason := _current_exemption(noun, rule))}}
+
 # These call the MCP tools (the optional mcp extra) besides the CLI.
 MCP_PROBES = ('2', '5', '6', '24', '25', '27', '26', '31')
 # These also run the retirement cases' sample file.
@@ -3054,12 +3682,13 @@ def test_every_declared_noun_has_a_base_request():
 
 
 def test_the_recorded_cells_name_real_nouns_and_rules():
-    for noun, rule in [*EXEMPT, *NOT_YET, *OUT_OF_SCOPE, *STOPPED]:
+    for noun, rule in [*EXEMPT, *LEGACY_EXEMPT, *NOT_YET, *OUT_OF_SCOPE, *STOPPED]:
         assert noun in NOUNS and rule in RULES, (noun, rule)
         assert noun not in RULED_EXEMPT_NOUNS, (noun, rule)
     assert not [cell for cell in NOT_YET if cell[1] in DEFAULT_NOW], 'rules 1, 2, 5 and 6 have no not-yet cells'
     assert not set(EXEMPT) & set(NOT_YET) and not set(OUT_OF_SCOPE) & (set(EXEMPT) | set(NOT_YET))
-    assert all(reason.strip() for reason in [*EXEMPT.values(), *NOT_YET.values()])
+    assert all(reason.strip() for reason in [*EXEMPT.values(), *LEGACY_EXEMPT.values(), *NOT_YET.values()])
+    assert set(LEGACY_PROBES) == set(CURRENT_RULES) and all(PROBES[rule] is not LEGACY_PROBES[rule] for rule in CURRENT_RULES)
 
 
 def test_not_yet_count_only_falls():
@@ -3070,10 +3699,12 @@ def test_not_yet_count_only_falls():
 # A probe that could only fail would measure nothing: each rule's probe passes a conforming answer where one
 # exists today (1b, 4, 5, 6 and 8b also have whole conforming cells). 3b has none anywhere: its matcher is
 # proven by test_the_matchers_reject_the_answers_the_rules_replace.
-POSITIVE_CONTROLS = [('metrics', '1a', '--hotspots vs ?hotspots= conflict'),
+POSITIVE_CONTROLS = [('metrics', '1a', 'subcommand --limit vs --all conflict'), ('git', '1a', 'resource --limit twice equal'),
                      ('calls', '2', 'param:calls.root CLI JSON'), ('calls', '2', 'param:calls.root MCP'),
-                     ('imports', '3', '?match='), ('metrics', '3', 'subcommand --match'),
-                     ('imports', '1c', '?limit= twice equal'),
+                     ('imports', '3', 'subcommand --match'), ('metrics', '3', 'subcommand --match'),
+                     ('git', '3', 'resource --kind'), ('imports', '1c', 'subcommand --limit twice equal'),
+                     ('git', '1b', "api.query('git://proj') scan-limit= vs scan_limit= conflict"),
+                     ('metrics', '4', 'subcommand proj view=hotspots --detail full names the levels'),
                      ('markdown', '1d', '--match with --body-contains accumulates'),
                      ('metrics', '8a', '?match= is the control'),
                      ('ast', '23', '--limit (json)'), ('ast', '23', '?limit=A --limit A'),
@@ -3100,6 +3731,41 @@ def test_a_probe_passes_a_conforming_case(workspace, noun, rule, labels):
     _state, cases = measure(noun, rule, workspace)
     for label in labels:
         assert [case.ok for case in cases if case.label == label] == [True], [c for c in cases if c.label == label]
+
+
+def test_two_refusals_are_never_one_request():
+    """The matchers of the current columns (BACK-2965): an equality's reference must answer, two refusals are not one
+    request, and a retirement refusal names no rule's words (it names its replacement's: "use --detail full")."""
+    refused = Run(('ast',), 2, '', 'Error (reveal ast): bad value\n')
+    answered = Run(('ast',), 0, '{"type": "ast_query"}', '')
+    retiring = Run(('ast',), 2, '', 'Error (ast://): --verbose is deprecated; use --detail full\n')
+    assert not _equal_case('x', 'ast', refused, refused).ok and _equal_case('x', 'ast', answered, answered).ok
+    assert not _same_request(refused, refused, 'ast') and _same_request(answered, answered, 'ast')
+    assert _same_refusal(refused, Run(('ast',), 2, '', 'Error (ast://): bad value\n'))  # the spelled label aside
+    assert not _same_refusal(retiring, retiring) and not _same_refusal(refused, answered)
+    assert _named_refusal(refused, 'bad') and not _named_refusal(retiring, 'detail', 'full')
+    noted = Run(('ast',), 2, '', 'note: an ast:// request is deprecated; use reveal ast .\nError (ast://): bad value\n')
+    assert not _refused_as_retiring(noted) and _named_refusal(noted, 'bad')  # a note beside the error is no refusal
+    assert _answered(answered) and not _answered(Run(('ast',), 0, '{}', 'note: --verbose is deprecated; use x\n'))
+
+
+def test_the_current_forms_are_derived_from_the_declarations():
+    """FORMS as the parity gate derives it (BACK-2964): a subcommand for every noun in COMMANDS, a resource URI for
+    every noun that is not ANALYSIS_ONLY, none for a retired twin; the flag renderer spells a control by its flag."""
+    for noun in NOUNS:
+        retired = f'subcommand:{noun}' in RETIREMENTS or noun in RULED_EXEMPT_NOUNS
+        assert ('subcommand' in FORMS[noun]) == (noun in COMMANDS and not retired), noun
+        assert ('resource' in FORMS[noun]) == (not _adapter(noun).ANALYSIS_ONLY and not retired), noun
+    assert FORMS['ast'] == ('subcommand',) and FORMS['git'] == ('subcommand', 'resource') and FORMS['trace'] == ()
+    assert FORMS['reveal'] == ('resource',)
+    assert _request('ast', 'subcommand', '--format', 'json') == ['ast', 'proj', '--format', 'json']
+    assert _request('git', 'resource', control='detail') == ['git://proj/app.py', '--view', 'blame']
+    assert _flags('calls', {'callers': 'serve'}) == ['--callers=serve'] and _flags('ast', {'reveal-type': 'key'}) == \
+        ['--reveal-type=key']
+    assert _request('calls', 'subcommand', control='external') is None  # --modules retires: no current request
+    assert _retiring_words('claude', _flags('claude', {'tail': '2'})) == ['--tail']  # a legacy modifier's flag retires
+    with pytest.raises(NoFlag):
+        _flags('reveal', {'limit': '1'})  # reveal:// has no declared parser: no flag of its own
 
 
 def test_the_matchers_reject_the_answers_the_rules_replace():
@@ -3214,6 +3880,32 @@ def test_cell(workspace, noun, rule):
                                     f'NOT_YET_BASELINE[{rule!r}] (ratchets only fall)')
     else:
         assert state == 'conforms', f'{noun} x {rule} does not conform:\n  ' + '\n  '.join(failing or ['no cases'])
+
+
+# The query-string spellings of the current columns, until the cut (every parameter until_cut; never a test_cell one).
+_UNTIL_CUT = pytest.mark.until_cut
+LEGACY_CELLS = [pytest.param(noun, rule, marks=_UNTIL_CUT, id=f'{noun}-{rule}')
+                for rule in LEGACY_PROBES for noun in NOUNS if noun not in RULED_EXEMPT_NOUNS]
+
+
+@pytest.mark.parametrize('noun,rule', LEGACY_CELLS)
+def test_legacy_cell(workspace, noun, rule):
+    """A current column's query-string probe as it stood before BACK-2965, on the query-string URI and the legacy flags:
+    it conforms, or is LEGACY_EXEMPT with its written reason. Deleted at the cut with LEGACY_PROBES and the legacy_*
+    probes, in one commit."""
+    cases = LEGACY_PROBES[rule](noun)
+    state = 'exempt' if not cases else 'conforms' if all(case.ok for case in cases) else 'not_yet'
+    failing = [f'{case.label}: {case.evidence}' for case in cases if not case.ok]
+    report = os.environ.get('REVEAL_CONFORMANCE_REPORT')
+    if report:
+        with open(report, 'a', encoding='utf-8') as sink:
+            sink.write(json.dumps({'noun': noun, 'rule': rule, 'legacy': True, 'state': state, 'cases': len(cases),
+                                   'failing': failing}) + '\n')
+    if (noun, rule) in LEGACY_EXEMPT:
+        assert state == 'exempt', f'{noun} x {rule} (legacy) is recorded exempt but has cases: ' + \
+            '; '.join(case.label for case in cases)
+    else:
+        assert state == 'conforms', f'{noun} x {rule} (legacy) does not conform:\n  ' + '\n  '.join(failing or ['no cases'])
 
 
 # Rule 3 (Scott 2026-11-16; BACK-2654 note #14): unknown keys and unsupported controls are rejected by ONE shared check
@@ -3947,12 +4639,14 @@ def element_one_answer():
 
 
 def element_repeated_global_flags():
-    """18: a scalar global flag twice: different values exit 2 naming both, equal values answer once."""
+    """18: a scalar global flag twice: different values exit 2 naming both, equal values answer once. The equal half
+    keeps the pre-BACK-2965 matcher until lane L3 rewrites the element cells: the hardened one finds its reference
+    refused (``FILE ELEMENT --view boundary --max-items 3`` exits 2, unsupported control)."""
     cases = []
     for flag, (a, b) in GLOBAL_REPEATS.items():
         run = _run(*_sub(ELEMENT), f'{flag}={a}', f'{flag}={b}')
         cases.append(Case(f'{flag} twice', run.rc == 2 and run.says(flag, a, b), f'{run.brief()} (wants exit 2)'))
-        cases.append(_equal_case(f'{flag} twice', ELEMENT, _run(*_sub(ELEMENT), f'{flag}={a}', f'{flag}={a}'),
+        cases.append(_legacy_equal_case(f'{flag} twice', ELEMENT, _run(*_sub(ELEMENT), f'{flag}={a}', f'{flag}={a}'),
                                  _run(*_sub(ELEMENT), f'{flag}={a}')))
     return cases
 
