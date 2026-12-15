@@ -1,4 +1,9 @@
-"""Approved effects modes preserve existing source-based answers and controls."""
+"""Approved effects modes preserve existing source-based answers and controls.
+
+The legacy flags (--sideeffects, --fanout, --statewrites, --boundary) retire: each parity check against them (``_same``)
+runs until the cut. What the parity was the only check on (the rows a selection route, the empty element and the TSX
+smoke answer) is pinned on the current spelling, with the values the current spelling answers today.
+"""
 import json
 from pathlib import PurePosixPath
 
@@ -47,13 +52,33 @@ def _same(path, element, old, new, extra=(), old_extra=None):
         assert 'deprecated' not in after.stderr
 
 
+def _facts(path, element, new, extra=()):
+    """(from_line, to_line, rows) of the current spelling's JSON answer, after both formats exit 0."""
+    argv = ('--view', 'effects', *new, *extra)
+    assert _run(path, element, *argv).returncode == 0
+    result = _run(path, element, *argv, '--format', 'json')
+    assert result.returncode == 0, result.stderr
+    answer = json.loads(result.stdout)
+    rows = [(row['line_start'], [(e['kind'], e['line']) for e in row['effects']]) if 'effects' in row
+            else (row['kind'], row['line']) for row in answer['findings']]
+    return answer['meta']['from_line'], answer['meta']['to_line'], rows
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('language', LANGUAGES)
 @pytest.mark.parametrize('old,new', MODES)
-def test_conformance_modes_preserve_complete_answers_and_independent_truth(language, old, new):
+def test_conformance_modes_preserve_complete_answers(language, old, new):
+    expected = EXPECTED[language]
+    element = expected['entry_function'] if old == '--sideeffects' else expected['batch_element']
+    _same(_sample_path(language), element, old, new)
+
+
+@pytest.mark.parametrize('language', LANGUAGES)
+@pytest.mark.parametrize('old,new', MODES)
+def test_conformance_modes_answer_the_independent_truth(language, old, new):
     expected = EXPECTED[language]
     element = expected['entry_function'] if old == '--sideeffects' else expected['batch_element']
     path = _sample_path(language)
-    _same(path, element, old, new)
     result = _run(path, element, '--view', 'effects', *new, '--format', 'json')
     assert result.returncode == 0, result.stderr
     rows = json.loads(result.stdout)['findings']
@@ -78,17 +103,41 @@ def project(tmp_path):
     return tmp_path / 'root.py'
 
 
+SELECTIONS = [('entry', ()), ('entry', ('--range', '6-10')), (':6-10', ()), (None, ())]
+SELECTED_LINES = {('entry', ()): (5, 12), ('entry', ('--range', '6-10')): (6, 10), (':6-10', ()): (6, 10),
+                  (None, ()): (1, 14)}
+# The rows each mode answers on the project fixture, established by running the current spelling.
+MODE_ROWS = {'--sideeffects': [('log', 6), ('log', 10)], '--fanout': [(8, [('log', 10)]), (9, [('log', 10)])],
+             '--statewrites': [('global', 7)]}
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('old,new', MODES)
-@pytest.mark.parametrize('element,extra', [('entry', ()), ('entry', ('--range', '6-10')), (':6-10', ()), (None, ())])
+@pytest.mark.parametrize('element,extra', SELECTIONS)
 def test_selection_routes_keep_complete_answer(project, old, new, element, extra):
     _same(project, element, old, new, extra)
 
 
+@pytest.mark.parametrize('old,new', MODES)
+@pytest.mark.parametrize('element,extra', SELECTIONS)
+def test_selection_routes_answer_their_rows(project, old, new, element, extra):
+    rows = MODE_ROWS[old]
+    if old == '--statewrites' and element is None:
+        rows = [('global', 4), *rows]  # the whole file: the module-level state = {} too
+    assert _facts(project, element, new, extra) == (*SELECTED_LINES[element, extra], rows)
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('depth', [None, 1, 8])
-def test_loop_depth_keeps_nested_groups_and_pruning(project, depth):
+def test_legacy_loop_depth_keeps_nested_groups_and_pruning(project, depth):
     legacy = () if depth is None else ('--depth', str(depth))
     extra = () if depth is None else ('--nesting-depth', str(depth))
     _same(project, 'entry', '--fanout', ('--in-loops',), extra, old_extra=legacy)
+
+
+@pytest.mark.parametrize('depth', [None, 1, 8])
+def test_loop_depth_keeps_nested_groups_and_pruning(project, depth):
+    extra = () if depth is None else ('--nesting-depth', str(depth))
     result = _run(project, 'entry', '--view', 'effects', '--in-loops', *extra, '--format', 'json')
     data = json.loads(result.stdout)
     assert data['meta']['depth'] == (3 if depth is None else depth)
@@ -96,11 +145,16 @@ def test_loop_depth_keeps_nested_groups_and_pruning(project, depth):
     assert data['meta']['depth_limited'] == (depth == 1)
 
 
+@pytest.mark.until_cut
+@pytest.mark.parametrize('depth', [None, 1, 2, 5])
+def test_legacy_transitive_preserves_sources_and_breadth_order(project, depth):
+    _same(project, 'entry', '--sideeffects', (), ('--transitive',) + (() if depth is None else ('--depth', str(depth))))
+
+
 @pytest.mark.parametrize('depth', [None, 1, 2, 5])
 def test_transitive_preserves_sources_and_breadth_order(project, depth):
     extra = ('--transitive',) + (() if depth is None else ('--depth', str(depth)))
-    _same(project, 'entry', '--sideeffects', (), extra)
-    data = json.loads(_run(project, 'entry', '--effects', *extra, '--format', 'json').stdout)
+    data = json.loads(_run(project, 'entry', '--view', 'effects', *extra, '--format', 'json').stdout)
     children = [row for row in data['findings'] if row.get('hop', 0) > 0]
     assert [(PurePosixPath(row['file']).name, row['line'], row['hop']) for row in children] == [
         ('left.py', 3, 1), ('right.py', 3, 1)] + ([] if depth == 1 else [('left.py', 6, 2)])
@@ -128,6 +182,12 @@ def test_invalid_requests_are_usage_errors_before_analysis(project, flags, diagn
 
 
 @pytest.mark.parametrize('old,new', MODES)
+def test_empty_is_success(project, old, new):
+    assert _facts(project, 'empty', new) == (13, 14, [])
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('old,new', MODES)
 def test_empty_is_success_and_legacy_names_report_one_correction(project, old, new):
     _same(project, 'empty', old, new)
     result = _run(project, 'empty', old, '--format', 'json')
@@ -137,6 +197,15 @@ def test_empty_is_success_and_legacy_names_report_one_correction(project, old, n
     assert result.stderr.count('deprecated') == 0  # the JSON carries it (BACK-2659)
 
 
+def test_boundary_depth_reaches_the_hop_it_names(project):
+    result = _run(project, 'entry', '--view', 'boundary', '--transitive', '--depth', '2', '--format', 'json')
+    assert result.returncode == 0, result.stderr
+    assert any(row.get('hop') == 2 for row in json.loads(result.stdout)['findings'])
+    refused = _run(project, 'entry', '--view', 'boundary', '--transitive', '--depth', '0', '--format', 'json')
+    assert refused.returncode == 2 and json.loads(refused.stdout)['error'] == 'depth must be 1..5, got 0'
+
+
+@pytest.mark.until_cut  # --boundary (flag:--boundary)
 def test_legacy_boundary_depth_reaches_the_hop_it_names(project):
     # --depth 0 meant the default 2 on the legacy flag until BACK-2793; it exits 2 now, and 2 is spelled 2
     result = _run(project, 'entry', '--boundary', '--transitive', '--depth', '2', '--format', 'json')
@@ -151,22 +220,46 @@ def test_new_transitive_keeps_discovery_loss_warning(project, discovery_fault):
     blocked.mkdir()
     (blocked / 'hidden.py').write_text('def hidden():\n    return 1\n', encoding='utf-8')
     discovery_fault['denied'][blocked] = blocked
-    _same(project, 'entry', '--sideeffects', (), ('--transitive',))
-    result = _run(project, 'entry', '--effects', '--transitive', '--format', 'json')
+    result = _run(project, 'entry', '--view', 'effects', '--transitive', '--format', 'json')
     assert any('directory enumeration(s) failed' in note for note in json.loads(result.stdout)['warnings'])
 
 
-def test_tsx_is_only_a_mode_preservation_smoke(tmp_path):
+def _tsx(tmp_path):
     path = tmp_path / 'sample.tsx'
     path.write_text('function work(items) { for (const item of items) { console.log(item); } this.value = 1; }\n', encoding='utf-8')
+    return path
+
+
+@pytest.mark.until_cut
+def test_tsx_is_only_a_mode_preservation_smoke(tmp_path):
+    path = _tsx(tmp_path)
     for old, new in MODES:
         _same(path, 'work', old, new)
 
 
+def test_tsx_modes_answer_their_rows(tmp_path):
+    path = _tsx(tmp_path)
+    rows = {'--sideeffects': [('log', 1)], '--fanout': [(1, [('log', 1)])], '--statewrites': [('field', 1)]}
+    for old, new in MODES:
+        assert _facts(path, 'work', new) == (1, 1, rows[old]), old
+
+
+@pytest.mark.until_cut
+def test_legacy_transitive_matches_under_discovery_loss_ambiguity_and_file_loss(project, discovery_fault, fault, twins):
+    blocked = project.parent / 'blocked'
+    blocked.mkdir()
+    (blocked / 'hidden.py').write_text('def hidden():\n    return 1\n', encoding='utf-8')
+    discovery_fault['denied'][blocked] = blocked
+    unreadable = project.parent / 'unreadable.py'
+    unreadable.write_text('def unrelated():\n    return 1\n', encoding='utf-8')
+    fault['unreadable'] = unreadable.resolve()
+    _same(project, 'entry', '--sideeffects', (), ('--transitive',))
+    _same(twins / 'root_amb.py', 'run_amb', '--sideeffects', (), ('--transitive',))
+
+
 def test_new_transitive_keeps_ambiguity_with_no_guessed_effects(twins):
     path = twins / 'root_amb.py'
-    _same(path, 'run_amb', '--sideeffects', (), ('--transitive',))
-    data = json.loads(_run(path, 'run_amb', '--effects', '--transitive', '--format', 'json').stdout)
+    data = json.loads(_run(path, 'run_amb', '--view', 'effects', '--transitive', '--format', 'json').stdout)
     assert data['findings'] == []
     assert any('ambiguous' in note for note in data['warnings'])
 
@@ -175,8 +268,7 @@ def test_new_transitive_keeps_file_analysis_loss(project, fault):
     unreadable = project.parent / 'unreadable.py'
     unreadable.write_text('def unrelated():\n    return 1\n', encoding='utf-8')
     fault['unreadable'] = unreadable.resolve()
-    _same(project, 'entry', '--sideeffects', (), ('--transitive',))
-    data = json.loads(_run(project, 'entry', '--effects', '--transitive', '--format', 'json').stdout)
+    data = json.loads(_run(project, 'entry', '--view', 'effects', '--transitive', '--format', 'json').stdout)
     assert any('could not be analyzed' in note for note in data['warnings'])
 
 
@@ -227,7 +319,8 @@ def test_new_effects_reject_frontmatter_schema_view(tmp_path):
     assert invalid_request_document(result) is not None and '--validate-schema' in result.stderr  # BACK-2756
 
 
-@pytest.mark.parametrize('flag', ['--show-ast', '--capabilities', '--explain-file', '--decorator-stats'])
+@pytest.mark.parametrize('flag', ['--show-ast', pytest.param('--capabilities', marks=pytest.mark.until_cut),
+                                  pytest.param('--explain-file', marks=pytest.mark.until_cut), '--decorator-stats'])
 def test_new_effects_reject_early_special_modes(project, flag):
     result = _run(project, None, '--effects', flag)
     assert result.returncode == 2, (result.stdout, result.stderr)
@@ -255,11 +348,15 @@ def test_new_effects_require_a_file_target_instead_of_uri_or_batch(project, tmp_
     assert result.stdout == '' and '--effects' in result.stderr
 
 
-def test_new_effects_reject_pathless_discovery_and_stdin(project):
-    from conftest import _run_reveal_in
-
+@pytest.mark.until_cut  # --languages (flag:--languages); help://languages refuses --effects as help://quick does
+def test_new_effects_reject_pathless_discovery(project):
     discovery = _run_reveal_direct('--effects', '--languages', '--format', 'json')
     assert discovery.returncode == 2 and discovery.stdout == '' and '--effects' in discovery.stderr
+
+
+def test_new_effects_reject_stdin(project):
+    from conftest import _run_reveal_in
+
     batch = _run_reveal_in(project.parent, '--effects', '--stdin', stdin=str(project) + '\n')
     assert batch.returncode == 2 and batch.stdout == '' and '--effects' in batch.stderr
 
