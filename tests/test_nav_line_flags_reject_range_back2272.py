@@ -56,8 +56,8 @@ def test_single_line_still_answers(path, element):
 
 
 def test_other_nav_flags_still_take_a_range(path):
-    # Negative control on the sibling path: --deps reads the whole range.
-    result = _run_reveal_direct(path, ':2-4', '--deps', '--format', 'json')
+    # Negative control on the sibling path: --inputs reads the whole range.
+    result = _run_reveal_direct(path, ':2-4', '--inputs', '--format', 'json')
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)['meta']['to_line'] == 4
 

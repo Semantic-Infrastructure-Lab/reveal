@@ -150,6 +150,7 @@ def test_renderer_deduplicates_exact_messages_only_and_never_mutates_json(tree):
         assert report == before
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('transport', ['cli', 'uri'])
 def test_canonical_text_prints_typed_diagnostics_once_with_incomplete_exit(failed_tree, transport):
     request = ['trace', str(failed_tree), '--from', 'main'] if transport == 'cli' else ['trace://'+str(failed_tree)+'?from=main']
@@ -158,6 +159,7 @@ def test_canonical_text_prints_typed_diagnostics_once_with_incomplete_exit(faile
     assert result.stdout.count('7 file(s) could not be analyzed') == 1
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('transport,expected', [('cli', 2), ('uri', 2)])
 def test_unknown_root_uses_qualified_usage_policy(tree, transport, expected):
     request = ['trace', str(tree), '--from', 'absent'] if transport == 'cli' else ['trace://'+str(tree)+'?from=absent']

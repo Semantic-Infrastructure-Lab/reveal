@@ -42,8 +42,8 @@ def tree(tmp_path):
     [],
     ['f'],
     ['--outline'],
-    ['f', '--effects'],
-    ['f', '--exits', '--format', 'json'],
+    ['f', '--view', 'effects'],
+    ['f', '--view', 'exits', '--format', 'json'],
 ], ids=['structure', 'element', 'outline', 'effects', 'exits-json'])
 def test_unreadable_file_exits_3_and_names_it(tree, extra):
     run = _run_reveal_direct(str(tree / 'locked.py'), *extra)

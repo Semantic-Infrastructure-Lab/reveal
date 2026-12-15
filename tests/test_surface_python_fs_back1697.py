@@ -94,7 +94,7 @@ def test_controls_unchanged(tmp_path):
     assert rows == [(7, 'open', 'o.txt'), (8, 'fh.write', 'fh')]
 
 
-def test_surface_uri_reports_shutil_copy_and_write_text_target(tmp_path):
+def test_surface_command_reports_shutil_copy_and_write_text_target(tmp_path):
     (tmp_path / 'mod.py').write_text(textwrap.dedent('''\
         import shutil
         from pathlib import Path
@@ -103,7 +103,7 @@ def test_surface_uri_reports_shutil_copy_and_write_text_target(tmp_path):
             shutil.copy("src.txt", "dst.txt")
             Path("out.txt").write_text("x")
     '''), encoding='utf-8')
-    result = _run_reveal_direct(f'surface://{tmp_path.as_posix()}', '--format', 'json')
+    result = _run_reveal_direct('surface', tmp_path.as_posix(), '--format', 'json')
     assert result.returncode == 0, result.stderr
     fs = json.loads(result.stdout)['surfaces']['fs']
     assert [(e['line'], e['name'], e['target']) for e in fs] == [

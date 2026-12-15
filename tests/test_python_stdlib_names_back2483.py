@@ -58,8 +58,8 @@ def project(tmp_path):
     return tmp_path
 
 
-def test_imports_uri_classifies_shadowed_stdlib_names_as_stdlib(project):
-    result = _run_reveal_in(project, 'imports://.', '--format', 'json')
+def test_imports_classifies_shadowed_stdlib_names_as_stdlib(project):
+    result = _run_reveal_in(project, 'imports', '.', '--format', 'json')
     assert result.returncode == 0, result.stderr
     rows = json.loads(result.stdout)['files']['main.py']
     classes = {row['module']: row['classification'] for row in rows}

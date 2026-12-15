@@ -35,7 +35,7 @@ def _hidden(answer):
 
 
 def test_query_over_a_gitignored_tree_discloses_the_hiding(ignored_docs):
-    answer = api.query('markdown://' + ignored_docs.as_posix(), where='type=x')
+    answer = api.query('markdown', ignored_docs.as_posix(), where=['type=x'])
     warnings = _hidden(answer)
     assert answer['total_files'] == 0
     assert warnings and warnings[0]['causes'] == ['gitignore']

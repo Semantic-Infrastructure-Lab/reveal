@@ -115,6 +115,7 @@ def _take(root: Path, out: Path) -> dict:
 
 
 @pytest.mark.integration
+@pytest.mark.until_cut  # the script sends the retiring URIs it exists to compare; it goes at the cut
 def test_end_to_end_unchanged_tree_compares_empty_and_an_edit_differs(tmp_path, capsys):
     root = tmp_path / "corp"
     _fixture(root)

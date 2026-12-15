@@ -1,4 +1,4 @@
-"""BACK-2519: ?link-graph reports orphans (no inbound link), as its help says.
+"""BACK-2519: markdown --view links reports orphans (no inbound link), as its help says.
 
 The help promised "forward links + backlinks + orphans", but the answer listed only isolated
 docs (no link either way): a doc that links out while nothing links to it was named nowhere.
@@ -40,5 +40,5 @@ def test_text_names_an_orphan_that_links_out(tmp_path):
 
 def test_json_carries_orphans(tmp_path):
     root = _tree(tmp_path)
-    payload = json.loads(_run_reveal_direct(f'markdown://{root.as_posix()}/?link-graph', '--format', 'json').stdout)
+    payload = json.loads(_run_reveal_direct('markdown', root.as_posix(), '--view', 'links', '--format', 'json').stdout)
     assert payload['orphans'] == ['alone.md', 'index.md']

@@ -151,10 +151,10 @@ def test_an_equal_typed_list_is_one_bound_and_two_bounds_conflict(proj):
         query('metrics', 'proj', view='hotspots', since=['2023-01-01', '2024-01-01'])
 
 
-def test_packs_since_is_a_git_ref_and_not_a_time(proj):
-    """Negative control: Pack's ``since`` names a ref (its --against package), so the codec never reaches it."""
-    run, doc = _json('pack', 'proj', '--since', 'HEAD~1')
+def test_packs_against_is_a_git_ref_and_not_a_time(proj):
+    """Negative control: Pack's ``--against`` (answered as ``since``) names a ref, so the codec never reaches it."""
+    run, doc = _json('pack', 'proj', '--against', 'HEAD~1')
     assert run.returncode == 0, run.stderr
     assert doc['meta'].get('since') == 'HEAD~1', doc['meta']
-    run, _ = _json('pack', 'proj', '--since', 'bogus')
+    run, _ = _json('pack', 'proj', '--against', 'bogus')
     assert run.returncode == 2 and 'Cannot resolve ref: bogus' in run.stdout + run.stderr, run.stderr

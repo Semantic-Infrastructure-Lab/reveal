@@ -68,7 +68,7 @@ def test_a_field_ending_in_bang_names_the_operator_it_meant(repo, term):
 
 def test_the_same_refusal_on_markdown(tmp_path):
     (tmp_path / 'a.md').write_text('---\ntype: a\n---\n# x\n', encoding='utf-8')
-    result = run('markdown', str(tmp_path), '--where', 'type!~=a', '--no-gitignore')
+    result = run('markdown', str(tmp_path), '--where', 'type!~=a', '--respect-gitignore', 'off')
     assert result.returncode == 2, result.stdout[:300]
     assert '!~' in result.stderr, result.stderr
 

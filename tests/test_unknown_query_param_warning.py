@@ -43,6 +43,7 @@ def _warns(fn):
 # ── The reported repro ────────────────────────────────────────────────────────
 
 class TestStatsRepro:
+    @pytest.mark.until_cut
     def test_a_bare_declared_field_is_the_where_filter(self, tmp_path):
         # BACK-2654 rule 8: a declared field written FIELD=VALUE is the where filter (it was warned and ignored).
         (tmp_path / 'a.py').write_text('def f():\n    pass\n')
@@ -53,17 +54,20 @@ class TestStatsRepro:
         assert 'Statistics' in result.stdout or 'Files' in result.stdout
         assert result.stdout == where.stdout
 
+    @pytest.mark.until_cut
     def test_valid_stats_param_silent(self, tmp_path):
         (tmp_path / 'a.py').write_text('def f():\n    pass\n')
         result = _run_reveal_direct(f'stats://{tmp_path}?hotspots=true')
         assert 'Unknown query param' not in result.stderr
 
+    @pytest.mark.until_cut
     def test_stats_filter_expression_not_flagged(self, tmp_path):
         """A filter (min_complexity>0) is not a fixed param and must not warn."""
         (tmp_path / 'a.py').write_text('def f():\n    if x:\n        return 1\n')
         result = _run_reveal_direct(f'stats://{tmp_path}?min_complexity>0')
         assert 'Unknown query param' not in result.stderr
 
+    @pytest.mark.until_cut
     def test_stats_result_control_not_flagged(self, tmp_path):
         (tmp_path / 'a.py').write_text('def f():\n    pass\n')
         result = _run_reveal_direct(f'stats://{tmp_path}?hotspots=true&limit=5&sort=complexity')
