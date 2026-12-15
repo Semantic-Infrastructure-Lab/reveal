@@ -83,7 +83,7 @@ def _assert_json_is_the_clis(noun):
 @pytest.mark.until_cut
 @pytest.mark.parametrize('noun', NOUNS)
 def test_a_uri_through_reveal_run_answers_as_reveal_query_does(project, noun):  # noqa: F811
-    uri = argv_for(noun, 'uri')[0]
+    uri = argv_for(noun, 'query')[0]  # the URI with its query string: reveal_query takes no flags
     assert reveal_run([uri]).rstrip('\n') == without_mcp_tool_note(reveal_query(uri)).rstrip('\n')
 
 

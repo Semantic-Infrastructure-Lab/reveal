@@ -6,14 +6,14 @@ import pytest
 
 from conftest import _run_reveal_direct
 from reveal.utils.json_utils import write_also_json
-from test_declared_parity_back2053 import NOUNS, argv_for, project
+from test_declared_parity_back2053 import FORMS, NOUNS, RETIRED_NOUNS, argv_for, project
 
 pytestmark = pytest.mark.contract
 
-# Nouns that retire at the cut, under both spellings; every other noun's URI spelling retires too.
-RETIRING_NOUNS = ('architecture', 'deps', 'testability', 'trace')
-CURRENT_NOUNS = [noun for noun in NOUNS if noun not in RETIRING_NOUNS]
-RETIRING_REQUESTS = ([(noun, 'uri') for noun in NOUNS] + [(noun, 'cli') for noun in RETIRING_NOUNS])
+# Every current form of every current noun: the subcommand, and a resource noun's URI followed by flags (D20).
+CURRENT_REQUESTS = [(noun, form) for noun in NOUNS for form in FORMS[noun]]
+# Retiring until the cut: every noun's URI with its query string, and both spellings of a retired noun.
+RETIRING_REQUESTS = ([(noun, 'query') for noun in NOUNS] + [(noun, 'cli') for noun in RETIRED_NOUNS])
 
 
 def test_owner_writes_explicit_json_destination_beside_json_stdout(tmp_path):
@@ -38,10 +38,10 @@ def _assert_json_destination_mirrors(tmp_path, noun, spelling, provenance):
         assert primary['execution']
 
 
-@pytest.mark.parametrize('noun', CURRENT_NOUNS)
+@pytest.mark.parametrize('noun,spelling', CURRENT_REQUESTS)
 @pytest.mark.parametrize('provenance', [False, True])
-def test_declared_json_destination_equals_primary_document(project, tmp_path, noun, provenance):
-    _assert_json_destination_mirrors(tmp_path, noun, 'cli', provenance)
+def test_declared_json_destination_equals_primary_document(project, tmp_path, noun, spelling, provenance):
+    _assert_json_destination_mirrors(tmp_path, noun, spelling, provenance)
 
 
 @pytest.mark.until_cut
@@ -103,9 +103,9 @@ def _assert_text_destination_is_the_text_view(tmp_path, noun, spelling):
     assert destination.read_text(encoding='utf-8') == separate.stdout
 
 
-@pytest.mark.parametrize('noun', CURRENT_NOUNS)
-def test_declared_text_destination_is_the_existing_primary_text_view(project, tmp_path, noun):
-    _assert_text_destination_is_the_text_view(tmp_path, noun, 'cli')
+@pytest.mark.parametrize('noun,spelling', CURRENT_REQUESTS)
+def test_declared_text_destination_is_the_existing_primary_text_view(project, tmp_path, noun, spelling):
+    _assert_text_destination_is_the_text_view(tmp_path, noun, spelling)
 
 
 @pytest.mark.until_cut
