@@ -5,14 +5,21 @@ from pathlib import Path
 
 import pytest
 
-from conftest import _run_reveal_direct as run, without_request_notes
+from conftest import _run_reveal_direct as run
 from reveal import capabilities
 from reveal.adapters.ast.adapter import AstAdapter
-from reveal.mcp_server import reveal_query
+from reveal.mcp_server import reveal_run
 from reveal.utils import path_utils
 
 pytestmark = pytest.mark.component
 MODES = ['show=dict-heatmap', 'show=dict-schemas', 'reveal_type=cfg']
+# Each mode's current request spelling, for the CLI and reveal_run; AstAdapter keeps the mode as its query.
+FLAGS = {'show=dict-heatmap': ['--view', 'dict-heatmap'], 'show=dict-schemas': ['--view', 'dict-schemas'],
+         'reveal_type=cfg': ['--reveal-type', 'cfg']}
+
+
+def request(root, mode):
+    return ['ast', str(root), *FLAGS[mode]]
 PYTHON = ''.join(f'def consumer_{n}(cfg):\n    return cfg["a"] + cfg["b"] + cfg["c"]\n\n' for n in range(3))
 
 
@@ -119,10 +126,9 @@ def test_unknown_events_are_advisory_even_when_domain_rows_are_empty(tmp_path, m
 @pytest.mark.parametrize('format', ['text', 'grep'])
 def test_native_human_and_grep_channels_disclose_hint_loss_once(tmp_path, monkeypatch, mode, format):
     root = tmp_path / 'affected'; child = project(root)
-    uri = f'ast://{root}?{mode}'
-    clean = run(uri, '--format', format)
+    clean = run(*request(root, mode), '--format', format)
     state = fault(monkeypatch, {child})
-    response = run(uri, '--format', format)
+    response = run(*request(root, mode), '--format', format)
     assert state['events'] and response.returncode == clean.returncode == 0
     combined = response.stdout + response.stderr
     assert combined.count('missing file population is unknown') == 1
@@ -140,12 +146,12 @@ def test_json_projection_and_artifact_keep_disclosure_and_prior(tmp_path, monkey
     artifact = tmp_path / 'answer.json'
     flags = ['--provenance']
     if view == 'artifact':
-        flags += ['--format', 'text', '--also-json', str(artifact)]
+        flags += ['--format', 'text', '--output', f'json={artifact}']
     else:
         flags += ['--format', 'json']
         if view == 'projection':
             flags += ['--fields', 'results,total_results', '--max-items', '0']
-    response = run(f'ast://{root}?{mode}', *flags)
+    response = run(*request(root, mode), *flags)
     assert state['events'] and response.returncode == 0
     result = json.loads(artifact.read_text(encoding='utf-8') if view == 'artifact' else response.stdout)
     assert result['meta']['confidence'] == 1.0 and result['execution']
@@ -160,8 +166,9 @@ def test_same_adapter_and_decorated_requests_repair_and_sibling_without_clears(t
     sibling = tmp_path / 'sibling'; project(sibling)
     adapter = AstAdapter(str(root), mode)
     clean = adapter.get_structure()
-    sibling_uri = f'ast://{sibling}?{mode}'
-    sibling_clean = reveal_query(sibling_uri, provenance=True)
+    def wire(target):
+        return reveal_run([*request(target, mode), '--format', 'json', '--provenance'])
+    sibling_clean = wire(sibling)
     def stable(text):
         # execution.git.dirty reads the process checkout, which other workers write to (BACK-2059)
         return {key: value for key, value in json.loads(text).items() if key != 'execution'}
@@ -169,16 +176,16 @@ def test_same_adapter_and_decorated_requests_repair_and_sibling_without_clears(t
     lost = adapter.get_structure()
     assert state['events'] and body(lost) == body(clean)
     directory_warning(lost)
-    wire = reveal_query(f'ast://{root}?{mode}', provenance=True)
-    assert type(wire) is str
-    data = json.loads(wire)
+    answer = wire(root)
+    assert type(answer) is str
+    data = json.loads(answer)
     assert data['meta']['confidence'] == 1.0
     directory_warning(data)
-    assert stable(reveal_query(sibling_uri, provenance=True)) == stable(sibling_clean)
+    assert stable(wire(sibling)) == stable(sibling_clean)
     state['enabled'] = False
     assert adapter.get_structure() == clean
-    repaired = json.loads(reveal_query(f'ast://{root}?{mode}', provenance=True))
-    assert without_request_notes(repaired)['meta'] == clean['meta']  # the URI request's own note (BACK-2716)
+    repaired = json.loads(wire(root))
+    assert repaired['meta'] == clean['meta']
 
 
 def test_default_two_positional_helper_missing_and_all_python_remain_none(tmp_path):
@@ -203,7 +210,7 @@ def test_clean_python_result_has_no_new_diagnostics(tmp_path, format):
     root = tmp_path / 'python'; project(root, foreign=False)
     result = AstAdapter(str(root), MODES[0]).get_structure()
     assert result['meta']['warnings'] == []
-    response = run(f'ast://{root}?{MODES[0]}', '--format', format)
+    response = run(*request(root, MODES[0]), '--format', format)
     assert response.returncode == 0
     assert 'W-CAP' not in response.stdout + response.stderr
     assert 'directory' not in response.stdout + response.stderr
