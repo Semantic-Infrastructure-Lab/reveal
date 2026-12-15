@@ -61,27 +61,50 @@ def _answer(doc):
     return doc
 
 
-QUERY = ['', '&test-paths={repo}/t', '&top=1', '&min_patches=1', '&include_unresolved=true']
+# Each testability query key, and the flags the pressure view spells it with now.
+SPELLINGS = [
+    ('', []),
+    ('test-paths={repo}/t', ['--test-paths', '{repo}/t']),
+    ('top=1', ['--limit', '1']),
+    ('min_patches=1', ['--where', 'patches>=1']),
+    ('include_unresolved=true', ['--include-unresolved']),
+]
+IDS = ['default', 'test-paths', 'top', 'min_patches', 'include_unresolved']
 
 
-@pytest.mark.parametrize('extra', QUERY, ids=['default', 'test-paths', 'top', 'min_patches', 'include_unresolved'])
-def test_the_pressure_view_is_the_testability_report(repo, extra):
-    extra = extra.format(repo=repo)
-    old = run(f'testability://{repo}' + ('?' + extra.lstrip('&') if extra else ''), '--format', 'json')
-    new = run(f'patches://{repo}?view=pressure{extra}', '--format', 'json')
+def _pressure(root, flags=()):
+    return run('patches', str(root), '--view', 'pressure', *[flag.format(repo=root) for flag in flags],
+               '--format', 'json')
+
+
+@pytest.mark.parametrize('query,flags', SPELLINGS, ids=IDS)
+def test_the_pressure_view_answers_the_report(repo, query, flags):
+    done = _pressure(repo, flags)
+    assert done.returncode == 0, done.stderr
+    assert 'deprecated' not in done.stderr
+    doc = json.loads(done.stdout)
+    assert doc['type'] == 'patches_pressure'
+    assert doc['summary']['total_patch_uses'] == 3  # the fixture really has patch pressure
+    assert not [w for w in doc.get('meta', {}).get('warnings', []) if w['type'] == 'unused_query_param']
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('query,flags', SPELLINGS, ids=IDS)
+def test_the_pressure_view_is_the_testability_report(repo, query, flags):
+    query = query.format(repo=repo)
+    old = run(f'testability://{repo}' + (f'?{query}' if query else ''), '--format', 'json')
+    new = _pressure(repo, flags)
     assert old.returncode == new.returncode == 0, old.stderr + new.stderr
     old_doc, new_doc = json.loads(old.stdout), json.loads(new.stdout)
     assert new_doc['type'] == old_doc['type'] == 'patches_pressure'
-    assert new_doc['summary']['total_patch_uses'] == 3  # the fixture really has patch pressure
+    assert new_doc['summary']['total_patch_uses'] == 3
     assert _answer(old_doc) == _answer(new_doc)
-    if extra.startswith('&test-paths='):
-        assert not [w for w in new_doc.get('meta', {}).get('warnings', [])
-                    if w['type'] == 'unused_query_param' and 'test-paths' in w['fields']]
 
 
+@pytest.mark.until_cut
 def test_testability_prints_its_replacement_once_and_the_new_spelling_prints_none(repo):
     old = run(f'testability://{repo}', '--format', 'json')
-    new = run(f'patches://{repo}?view=pressure', '--format', 'json')
+    new = _pressure(repo)
     assert old.returncode == new.returncode == 0, old.stderr + new.stderr
     assert old.stderr.count(NOTE) == 0  # the JSON carries it, below (BACK-2659)
     assert 'deprecated' not in new.stderr
@@ -91,8 +114,10 @@ def test_testability_prints_its_replacement_once_and_the_new_spelling_prints_non
 
 
 def test_the_default_view_still_scans_a_test_root(repo):
-    """Negative control: adding a view did not move the default. patches://<tests> is the raw scan."""
-    doc = json.loads(run(f'patches://{repo}/t', '--format', 'json').stdout)
+    """Negative control: adding a view did not move the default. patches <tests> is the raw scan."""
+    done = run('patches', f'{repo}/t', '--format', 'json')
+    assert done.returncode == 0, done.stderr
+    doc = json.loads(done.stdout)
     assert doc['type'] == 'patches_scan' and doc['total_uses'] == 3
 
 
@@ -100,28 +125,42 @@ def test_the_default_view_still_scans_a_test_root(repo):
 def test_pressure_only_parameters_are_refused_by_the_default_view(repo, output_format):
     """test-paths means nothing to the patches scan (its path is the root): an invalid request naming where it is read
     (COMMAND_MODEL "Applicability", BACK-2656; it was an unused-input note, exit 0)."""
-    done = run(f'patches://{repo}/t?test-paths={repo}/t', '--format', output_format)
+    done = run('patches', f'{repo}/t', '--test-paths', f'{repo}/t', '--format', output_format)
     assert done.returncode == 2, done.stderr
     assert "control 'test-paths' is not read by this answer (patches_scan, default)" in done.stderr
     assert 'test-paths is read by: patches_pressure' in done.stderr
 
 
 def test_an_unknown_view_is_rejected(repo):
-    done = run(f'patches://{repo}?view=everything', '--format', 'json')
+    done = run('patches', str(repo), '--view', 'everything', '--format', 'json')
     assert done.returncode == 2, (done.returncode, done.stdout, done.stderr)
     assert "view must be one of target, test, file, pressure, got 'everything'" in done.stderr
     assert json.loads(done.stdout)['error']
 
 
+def test_a_missing_suite_is_not_applicable_and_names_the_test_paths_flag(tmp_path):
+    root = tmp_path / 'bare'
+    _w(root / 'pkg' / 'mod.py', BOUNDARY)  # production code, no tests anywhere
+    done = _pressure(root)
+    assert done.returncode == 0, done.stderr
+    doc = json.loads(done.stdout)
+    assert doc['type'] == 'patches_pressure' and doc['applicable'] is False
+    assert [w['code'] for w in doc['meta']['warnings']] == ['not_applicable']
+    assert doc['reason'].startswith('no test files found under ')
+    assert doc['reason'].endswith('name the suite\'s roots with --view pressure --test-paths <path>')
+
+
+@pytest.mark.until_cut
 def test_a_missing_suite_is_the_same_failure_in_both_spellings(tmp_path):
     root = tmp_path / 'bare'
     _w(root / 'pkg' / 'mod.py', BOUNDARY)  # production code, no tests anywhere
     old = run(f'testability://{root}', '--format', 'json')
-    new = run(f'patches://{root}?view=pressure', '--format', 'json')
+    new = _pressure(root)
     assert old.returncode == new.returncode
     assert _answer(json.loads(old.stdout)) == _answer(json.loads(new.stdout))
 
 
+@pytest.mark.until_cut
 def test_an_unknown_group_is_rejected_not_silently_target(repo):
     """patches used to answer any unknown group= as target; the grouping is a declared view now (a correction)."""
     done = run(f'patches://{repo}/t?group=everything', '--format', 'json')

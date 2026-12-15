@@ -71,18 +71,21 @@ def builds(monkeypatch):
 
 # ── one build ─────────────────────────────────────────────────────────────────────────────────
 
+@pytest.mark.until_cut
 def test_deps_builds_the_import_graph_once(proj, builds):
     result = DepsAdapter(str(proj)).get_structure()
     assert len(builds) == 1, builds  # was 3: the default view, ?circular and ?unused each built it
     assert result['analysis']['findings'] == {'circular': 1, 'unused': 2}
 
 
+@pytest.mark.until_cut
 def test_the_deps_command_builds_the_import_graph_once(proj, builds):
     result = _run_reveal_direct('deps', str(proj), '--format', 'json')
     assert result.returncode == 0, result.stderr
     assert len(builds) == 1, builds
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('flags', [('--no-circular',), ('--no-unused',), ('--no-circular', '--no-unused')])
 def test_a_skipped_component_does_not_change_the_one_build(proj, builds, flags):
     result = _run_reveal_direct('deps', str(proj), '--format', 'json', *flags)
@@ -94,6 +97,7 @@ def _names(paths) -> list:
     return sorted(Path(p).name for p in paths)
 
 
+@pytest.mark.until_cut
 def test_each_deps_component_is_the_imports_view_it_names(proj):
     """Negative control: one build answers what three did. Each component equals the imports://
     view it was composed from (scope=path), file for file."""
@@ -109,6 +113,7 @@ def test_each_deps_component_is_the_imports_view_it_names(proj):
     assert deps['base']['metadata']['total_imports'] == base['metadata']['total_imports'] == 7
 
 
+@pytest.mark.until_cut
 def test_get_view_answers_like_a_fresh_adapter(proj):
     built = ImportsAdapter(str(proj), 'scope=path')
     built.get_structure()
@@ -117,6 +122,7 @@ def test_get_view_answers_like_a_fresh_adapter(proj):
         assert built.get_view(f'{view}&scope=path') == fresh, view
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('query', ['circular', 'circular&scope=root', 'circular&scope=path&max_files=5',
                                    'circular&scope=path&root=.'])
 def test_get_view_refuses_a_parameter_that_changes_the_build(proj, query):
@@ -126,11 +132,13 @@ def test_get_view_refuses_a_parameter_that_changes_the_build(proj, query):
         built.get_view(query)
 
 
+@pytest.mark.until_cut
 def test_get_view_needs_a_build(proj):
     with pytest.raises(ValueError, match='none was built'):
         ImportsAdapter(str(proj), 'scope=path').get_view('circular&scope=path')
 
 
+@pytest.mark.until_cut
 def test_a_failed_build_fails_every_component_with_its_cause(proj, monkeypatch):
     def broken(self, target_path, *args, **kwargs):
         raise OSError('the tree went away')
@@ -150,7 +158,7 @@ def _packages(entries) -> dict:
 
 
 def test_imports_external_answers_the_package_table_as_json(proj):
-    result = _run_reveal_direct(f'imports://{proj}?external', '--format', 'json')
+    result = _run_reveal_direct('imports', str(proj), '--external', '--format', 'json')
     assert result.returncode == 0, result.stderr
     doc = json.loads(result.stdout)
     assert doc['type'] == 'external_packages'  # was 'imports': ?external was an unknown parameter
@@ -170,12 +178,15 @@ def test_the_imports_command_takes_external(proj):
 _PACKAGE_LINE = re.compile(r'^  (\S+)\s+(\d+) use\(s\)', re.M)
 
 
+@pytest.mark.until_cut
 def test_external_json_holds_the_numbers_the_deps_text_prints(proj):
-    """The deps dashboard printed its package table in text only; ?external at the same scan root
-    (scope=path, as deps reads) gives the same numbers as JSON."""
+    """The deps dashboard printed its package table in text only; --external at the same scan root
+    (scope path, as deps reads) gives the same numbers as JSON."""
     text = _run_reveal_direct('deps', str(proj)).stdout
     printed = {name: int(count) for name, count in _PACKAGE_LINE.findall(text)}
-    doc = json.loads(_run_reveal_direct(f'imports://{proj}?external&scope=path', '--format', 'json').stdout)
+    external = _run_reveal_direct('imports', str(proj), '--external', '--scope', 'path', '--format', 'json')
+    assert external.returncode == 0, external.stderr
+    doc = json.loads(external.stdout)
     assert printed == _packages(doc['external_packages']) == {'requests': 1, 'yaml': 1}
     summary = re.search(r'(\d+) unresolved packages · (\d+) stdlib packages', text)
     assert summary and (int(summary[1]), int(summary[2])) == (len(doc['external_packages']),
@@ -183,16 +194,17 @@ def test_external_json_holds_the_numbers_the_deps_text_prints(proj):
 
 
 def test_imports_external_tests_exclude_drops_test_files(proj):
+    from reveal.api import query
     _write(proj, {'tests/test_c.py': 'import pytest\nfrom pkg import c\n\n\ndef test_c():\n    assert c\n'})
-    every = ImportsAdapter(str(proj), 'external').get_structure()
-    no_tests = ImportsAdapter(str(proj), 'external&tests=exclude').get_structure()
+    every = query('imports', str(proj), external=True)
+    no_tests = query('imports', str(proj), external=True, tests='exclude')
     assert 'pytest' in _packages(every['external_packages'])
     assert _packages(no_tests['external_packages']) == {'requests': 1, 'yaml': 1}
     assert every['total_files'] == no_tests['total_files'] + 1
 
 
 def test_imports_external_text_lists_the_packages(proj):
-    result = _run_reveal_direct(f'imports://{proj}?external')
+    result = _run_reveal_direct('imports', str(proj), '--external')
     assert result.returncode == 0, result.stderr
     assert 'requests' in result.stdout and 'yaml' in result.stdout and 'os' in result.stdout
 
@@ -205,6 +217,14 @@ def test_imports_fail_on_findings_exits_1_on_a_view_with_findings(proj, view):
     assert result.returncode == 1, result.stderr  # was 2: --fail-on findings was not supported
 
 
+def test_imports_json_fail_on_findings_exits_1_with_the_findings(proj):
+    result = _run_reveal_direct('imports', str(proj), '--circular', '--scope', 'path', '--fail-on', 'findings',
+                                '--format', 'json')
+    assert result.returncode == 1, result.stderr
+    assert json.loads(result.stdout)['count'] == 1
+
+
+@pytest.mark.until_cut
 def test_imports_uri_takes_fail_on_findings(proj):
     result = _run_reveal_direct(f'imports://{proj}?circular&scope=path', '--fail-on', 'findings', '--format', 'json')
     assert result.returncode == 1, result.stderr
@@ -221,7 +241,7 @@ def test_imports_exits_0_when_no_gate_matches(proj, argv):
 
 
 @pytest.mark.parametrize('argv', [
-    ('--rank', 'fan-in', '--fail-on', 'findings'),  # a view with no findings to gate
+    ('--sort=-fan-in', '--fail-on', 'findings'),  # a view with no findings to gate
     ('--external', '--fail-on', 'findings'),
     ('--importers', 'pkg/a.py', '--fail-on', 'findings'),  # a counted answer that is not a finding
 ])
@@ -238,12 +258,21 @@ def test_imports_fail_on_findings_exits_0_without_findings(no_findings, view):
     assert result.returncode == 0, result.stderr
 
 
+def _partial(tmp_path):
+    return _write(tmp_path / 'partial', {**PROJECT, 'pkg/bad.py': 'from pkg import a\ndef broken(\n'})
+
+
 def test_an_incomplete_answer_exits_3_before_a_findings_gate(tmp_path):
     """D6: incomplete beats findings, as deps' gate always did (a file that does not parse)."""
-    proj = _write(tmp_path / 'partial', {**PROJECT, 'pkg/bad.py': 'from pkg import a\ndef broken(\n'})
-    for command in (['imports', str(proj), '--circular', '--scope', 'path'], ['deps', str(proj)]):
-        result = _run_reveal_direct(*command, '--fail-on', 'findings')
-        assert result.returncode == 3, (command, result.stderr)
+    result = _run_reveal_direct('imports', str(_partial(tmp_path)), '--circular', '--scope', 'path',
+                                '--fail-on', 'findings')
+    assert result.returncode == 3, result.stderr
+
+
+@pytest.mark.until_cut
+def test_deps_exits_3_on_an_incomplete_answer_before_its_findings_gate(tmp_path):
+    result = _run_reveal_direct('deps', str(_partial(tmp_path)), '--fail-on', 'findings')
+    assert result.returncode == 3, result.stderr
 
 
 # ── the old spellings: same shapes and exit codes, plus the note ─────────────────────────────
@@ -252,6 +281,7 @@ def _retired(doc: dict) -> list:
     return [w['field'] for w in (doc.get('meta') or {}).get('warnings', []) if w.get('code') == 'retired_spelling']
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('argv, key', [
     (lambda p: ['deps', str(p)], 'subcommand:deps'),
     (lambda p: [f'deps://{p}'], 'scheme:deps'),
