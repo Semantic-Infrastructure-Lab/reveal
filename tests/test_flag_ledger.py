@@ -38,7 +38,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from conftest import _run_reveal_direct, production_schemes, without_request_notes
+from conftest import _run_reveal_direct, _run_reveal_in, production_schemes, without_request_notes
 from undeclared_plugin import undeclared_plugin  # noqa: F401  (a fixture: the plugin that declares nothing)
 from reveal.cli.defaults import _default_args
 from reveal.cli.routing.ledger import FlagLedger, TrackedArgs, delegate, mark, peek
@@ -227,9 +227,9 @@ def test_mock_args_are_not_tracked():
 
 
 def _cli(*argv, cwd):
-    env = dict(os.environ, PYTHONIOENCODING='utf-8')
-    return subprocess.run([sys.executable, '-m', 'reveal', *argv], cwd=cwd, env=env,
-                          capture_output=True, text=True, encoding='utf-8')
+    """``reveal ARGV`` from *cwd*, in-process: the request is typed as a command line, so the cut's spelling checks
+    reach it, which a subprocess keeping the shipped stages does not (BACK-2966)."""
+    return _run_reveal_in(cwd, *argv)
 
 
 @pytest.fixture
@@ -253,7 +253,14 @@ def test_sqlite_limit_is_named_not_dropped(db, undeclared_plugin):
     assert proc.returncode == 0 and 'Note: --limit has no effect on undeclared://' in proc.stderr
 
 
+def test_an_unknown_control_is_named(db):
+    proc = _cli('sqlite://t.db', '--bogus', '1', cwd=db)  # declared (BACK-2626): an unknown control is an invalid request
+    assert proc.returncode == 2 and "unsupported control '--bogus'; supported controls: --view" in proc.stderr
+
+
+@pytest.mark.until_cut
 def test_unread_query_key_is_named(db):
+    """The query-string spelling of an unknown control, while query strings answer."""
     proc = _cli('sqlite://t.db?bogus=1', cwd=db)  # declared (BACK-2626): an unknown key is an invalid request
     assert proc.returncode == 2 and "unsupported control 'bogus'; supported controls: --view" in proc.stderr
 
@@ -273,27 +280,32 @@ def jsons(tmp_path):
     return tmp_path
 
 
-@pytest.mark.parametrize('uri', ['json://obj.json?keys', 'json://obj.json?schema',
-                                 'json://obj.json?flatten&data-only', 'json://arr.json?n=1',
-                                 'json://arr.json?limit=1'])
-def test_json_modes_and_applied_filters_get_no_note(jsons, uri):
-    """BACK-1542: the legacy modes are read from the raw query, so ?keys (which works) was
-    told 'this adapter does not read it'."""
-    proc = _cli(uri, '--format', 'json', cwd=jsons)
+@pytest.mark.parametrize('argv, answer', [
+    (('json://obj.json', '--view', 'keys'), 'json_keys'),
+    (('json://obj.json', '--view', 'schema'), 'json_schema'),
+    (('json://obj.json', '--view', 'flatten'), 'json_flatten'),
+    (('json://arr.json', '--where', 'n=1'), 'json_value'),
+    (('json://arr.json', '--limit', '1'), 'json_value'),
+])
+def test_json_modes_and_applied_filters_get_no_note(jsons, argv, answer):
+    """BACK-1542: the modes were read from the raw query, so ?keys (which works) was told 'this adapter does not
+    read it'. Each answers its view with no note (data-only, a setting with no flag, retired with the query string)."""
+    proc = _cli(*argv, '--format', 'json', cwd=jsons)
     assert proc.returncode == 0, proc.stderr
+    assert json.loads(proc.stdout)['type'] == answer
     assert 'has no effect' not in proc.stderr, proc.stderr
 
 
-@pytest.mark.parametrize('uri, control', [('json://obj.json?bogus=1', 'where'),
-                                          ('json://obj.json?limit=1', 'limit')])
-def test_json_filters_on_an_object_are_named(jsons, uri, control):
+@pytest.mark.parametrize('argv, control', [(('json://obj.json', '--where', 'bogus=1'), 'where'),
+                                           (('json://obj.json', '--limit', '1'), 'limit')])
+def test_json_filters_on_an_object_are_named(jsons, argv, control):
     """BACK-1542: filters and ?limit apply to arrays; on an object they were silently
     dropped (a filter counted as used when parsed, ?limit when validated). Only the data shows
     they are unread, so the answer names them in the one shared warning (BACK-2656, Q2), which
     counts as their read: the ledger does not name them again."""
-    proc = _cli(uri, '--format', 'json', cwd=jsons)
+    proc = _cli(*argv, '--format', 'json', cwd=jsons)
     assert proc.returncode == 0 and not proc.stderr
-    warnings = without_request_notes(json.loads(proc.stdout))['meta']['warnings']  # the URI's own request note (BACK-2716)
+    warnings = json.loads(proc.stdout)['meta']['warnings']
     assert [(warning['type'], warning['fields']) for warning in warnings] == [('control_unread_by_data', [control])]
     assert 'has no effect on this data' in warnings[0]['message']
 
@@ -304,44 +316,54 @@ def test_check_on_an_adapter_without_check_is_named(undeclared_plugin):
     assert f'Note: --check has no effect on {undeclared_plugin}://' in proc.stderr
 
 
-def test_a_used_flag_gets_no_note(db):
+@pytest.mark.parametrize('argv', [('ast', 'm.py', '--limit', '1'), ('m.py', '--type', 'function'),
+                                  ('ast', '.', '--exclude', 'x'), ('ast', 'm.py', '--format', 'json'),
+                                  ('m.py', '--name', 'a'), ('.', '--name', 'a'),  # BACK-1604
+                                  pytest.param(('m.py', '--search', 'a'), marks=pytest.mark.until_cut)])
+def test_a_used_flag_gets_no_note(db, argv):
     (db / 'm.py').write_text('def a():\n    pass\n\n\ndef b():\n    pass\n', encoding='utf-8')
-    for argv in (('ast://m.py', '--limit', '1'), ('m.py', '--type', 'function'),
-                 ('ast://.', '--exclude', 'x'), ('ast://m.py', '--format', 'json'),
-                 ('m.py', '--name', 'a'), ('.', '--name', 'a'), ('m.py', '--search', 'a')):  # BACK-1604
-        proc = _cli(*argv, cwd=db)
-        assert proc.returncode == 0, (argv, proc.stderr)
-        assert 'has no effect' not in proc.stderr, (argv, proc.stderr)
+    proc = _cli(*argv, cwd=db)
+    assert proc.returncode == 0 and proc.stdout, (argv, proc.stderr)
+    assert 'has no effect' not in proc.stderr, (argv, proc.stderr)
 
 
-@pytest.mark.parametrize('noun,mode', [
-    ('calls', ('--rank', 'callers')),
-    ('imports', ('--rank', 'fan-in')),
-    ('overview', ()),
-])
-def test_declared_native_cap_accepts_limit(db, noun, mode):
+def _cap_tree(db):
     for index in range(5):
         (db / f'm{index}.py').write_text(
             f'import m{(index + 1) % 5}\n\ndef f{index}():\n'
             f'    return m{(index + 1) % 5}.f{(index + 1) % 5}()\n', encoding='utf-8')
-    results = [_cli(noun, '.', *mode, flag, '2', '--format', 'json', cwd=db)
-               for flag in ('--top', '--limit')]
+
+
+_NATIVE_CAPS = [('calls', ('--sort=-callers',)), ('imports', ('--sort=-fan-in',)), ('overview', ())]
+
+
+@pytest.mark.parametrize('noun,mode', _NATIVE_CAPS)
+def test_declared_native_cap_accepts_limit(db, noun, mode):
+    """--limit caps a declared noun's own ranked list: it answers with no note, and a wider cap answers differently."""
+    _cap_tree(db)
+    capped, wider = (_cli(noun, '.', *mode, '--limit', n, '--format', 'json', cwd=db) for n in ('2', '4'))
+    assert [capped.returncode, wider.returncode] == [0, 0], [capped.stderr, wider.stderr]
+    assert 'has no effect' not in capped.stderr
+    assert json.loads(capped.stdout) != json.loads(wider.stdout)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('noun,mode', _NATIVE_CAPS)
+def test_declared_native_cap_top_is_limit(db, noun, mode):
+    """--top, the legacy word, answers as --limit with its one replaced-by note (BACK-2622)."""
+    _cap_tree(db)
+    results = [_cli(noun, '.', *mode, flag, '2', '--format', 'json', cwd=db) for flag in ('--top', '--limit')]
     assert [result.returncode for result in results] == [0, 0], [r.stderr for r in results]
     legacy, canonical = (json.loads(result.stdout) for result in results)
     replacement = {'calls': '--limit N; 0 is uncapped', 'imports': '--limit N; 0 is uncapped',
                    'overview': '--limit N, which caps each map section; 0 is uncapped'}  # BACK-2622
-    if noun in replacement:
-        notes = [w for w in legacy['meta']['warnings'] if w.get('field') == f'param:{noun}.top']
-        assert len(notes) == 1
-        assert notes[0]['replacement'] == replacement[noun]
-        legacy['meta']['warnings'].remove(notes[0])
-        if 'metadata' in legacy:  # imports' metadata is meta's alias (BACK-2601): the note is in it too
-            legacy['metadata']['warnings'].remove(notes[0])
+    notes = [w for w in legacy['meta']['warnings'] if w.get('field') == f'param:{noun}.top']
+    assert len(notes) == 1
+    assert notes[0]['replacement'] == replacement[noun]
+    legacy['meta']['warnings'].remove(notes[0])
+    if 'metadata' in legacy:  # imports' metadata is meta's alias (BACK-2601): the note is in it too
+        legacy['metadata']['warnings'].remove(notes[0])
     assert legacy == canonical
-    assert 'has no effect' not in results[1].stderr
-    full = _cli(noun, '.', *mode, '--top', '4', '--format', 'json', cwd=db)
-    assert full.returncode == 0, full.stderr
-    assert json.loads(full.stdout) != json.loads(results[1].stdout)
 
 
 # ---------------------------------------------------------------------------
@@ -587,17 +609,17 @@ create_surface_parser = partial(create_declared_parser, 'surface')
 
 
 def test_a_subcommand_ledger_judges_flags_against_its_own_parser():
-    """--top is surface's own flag and --verbose comes from the shared parent; neither is on
+    """--kind is surface's own flag and --perf comes from the shared parent; neither is on
     the main parser's defaults, which is what the URI ledger compares against."""
     parser = create_surface_parser()
-    ledger = FlagLedger(parser.parse_args(['.', '--top', '3', '--verbose']), parser=parser,
+    ledger = FlagLedger(parser.parse_args(['.', '--kind', 'env', '--perf']), parser=parser,
                         subcommand='surface')
-    assert set(ledger.set_flags) == {'top', 'verbose'}
+    assert set(ledger.set_flags) == {'kind', 'perf'}
     err = StringIO()
     ledger.report(stream=err)
     note = err.getvalue()
     assert "has no effect on 'reveal surface' -- this subcommand does not use it" in note
-    assert '--top' in note and '--verbose' in note
+    assert '--kind' in note and '--perf' in note
 
 
 def _dispatch(runner, *argv):
@@ -621,9 +643,9 @@ def test_a_findings_exit_still_reports_and_an_error_exit_does_not():
     def error(args):
         sys.exit(1)
 
-    assert '--verbose' in _dispatch(findings, '.', '--verbose')
-    assert _dispatch(error, '.', '--verbose') == ''
-    assert _dispatch(lambda args: args.verbose, '.', '--verbose') == ''  # read = used
+    assert '--perf' in _dispatch(findings, '.', '--perf')
+    assert _dispatch(error, '.', '--perf') == ''
+    assert _dispatch(lambda args: args.perf, '.', '--perf') == ''  # read = used
 
 
 def _walk_tree(root):
@@ -665,14 +687,13 @@ def _walk_tree(root):
     return proj
 
 
-# name -> argv after the subcommand, for every subcommand that walks a tree.
+# name -> argv after the subcommand, for every current subcommand that walks a tree. A subcommand a RETIREMENTS row
+# retires is left out; the view replacing it is a WALK_VIEWS row, so its walk scope is still checked.
 WALKERS = {
     'ast': ['proj'],
-    'architecture': ['proj'],
     'calls': ['proj', '--sort=-callers'],
     'check': ['proj'],
     'contracts': ['proj'],
-    'deps': ['proj'],
     # A directory pair walks both sides; the right side has no skipme/, so pruning it changes the comparison (BACK-2214).
     'diff': ['proj', 'proj/many'],
     'imports': ['proj'],
@@ -681,14 +702,18 @@ WALKERS = {
     'overview': ['proj'],
     'pack': ['proj'],
     'surface': ['proj'],
-    # The pressure view walks the production tree skipme/ lives in; the default view reads only test files.
+    # The pressure view (testability's replacement) walks the production tree skipme/ lives in; the default view reads
+    # only test files.
     'patches': ['proj', '--view', 'pressure', '--test-paths', 'proj/tests'],
-    'testability': ['proj', '--test-paths', 'proj/tests'],
-    'trace': ['proj', '--from', 'main'],
+}
+# label -> the whole command line of a walking view the retired subcommands moved to (overview took architecture's,
+# patches --view pressure testability's): deps -> imports --external, trace -> calls --callees.
+WALK_VIEWS = {
+    'imports-external': ['imports', 'proj', '--external'],
+    'calls-callees': ['calls', 'proj', '--callees', 'main', '--detail', 'full'],
 }
 # Subcommands that take --verbose, and what else each needs to run on the tree.
-VERBOSE_TAKERS = {**{n: a for n, a in WALKERS.items() if n != 'trace'},
-                  'health': ['proj'], 'review': ['proj']}
+VERBOSE_TAKERS = dict(WALKERS)
 
 # (subcommand, probe): the walk consulted the scope, but the fixture cannot show an effect.
 # BACK-2003's common binding now makes both testability scope effects visible.
@@ -701,12 +726,14 @@ class _SubcommandHarness:
         self._cache = {}
 
     def run(self, name, *extra, reveal_ignore=None, fmt='json'):
-        key = (name, extra, reveal_ignore, fmt)
+        """``reveal NAME ARGV EXTRA`` for a WALKERS name, or the WALK_VIEWS command line of a label."""
+        from reveal.cli import invocation
+        key = (invocation.REQUEST_STAGE, name, extra, reveal_ignore, fmt)
         if key not in self._cache:
             from conftest import _run_reveal_direct
             from reveal.config import RevealConfig
-            argv = [name, *WALKERS.get(name, VERBOSE_TAKERS.get(name, [])), *extra,
-                    '--format', fmt]
+            line = WALK_VIEWS.get(name) or [name, *WALKERS.get(name, VERBOSE_TAKERS.get(name, []))]
+            argv = [*line, *extra, '--format', fmt]
             saved_cwd, saved_env = os.getcwd(), os.environ.get('REVEAL_IGNORE')
             os.chdir(self.root)
             if reveal_ignore:
@@ -733,7 +760,7 @@ def subcommand_harness(tmp_path_factory):
 
 
 def _walk_cases():
-    for name in sorted(WALKERS):
+    for name in sorted({**WALKERS, **WALK_VIEWS}):
         for probe in ('exclude', 'reveal_ignore'):
             task = KNOWN_NOT_VISIBLE.get((name, probe))
             marks = [pytest.mark.xfail(strict=True, reason=f'{task}: not visible')] if task else []
@@ -741,9 +768,12 @@ def _walk_cases():
 
 
 def test_walkers_match_the_subcommand_table():
-    from reveal.cli.invocation import COMMANDS
+    from reveal.cli.invocation import COMMANDS, RETIREMENTS
     assert set(VERBOSE_TAKERS) <= set(COMMANDS)
+    assert {argv[0] for argv in WALK_VIEWS.values()} <= set(WALKERS)
     for name, spec in COMMANDS.items():
+        if f'subcommand:{name}' in RETIREMENTS:
+            continue  # retired: the cut deletes it; its replacement view is a WALK_VIEWS row
         parser, _runner = spec.load()
         declares = any('--exclude' in a.option_strings for a in parser._actions)
         assert declares == (name in WALKERS), (
@@ -756,6 +786,7 @@ def test_walk_scope_reaches_every_walking_subcommand(subcommand_harness, name, p
     """BACK-1517: REVEAL_IGNORE pruned surface:// but not `reveal surface`, and `reveal pack`
     rejected the --exclude pack:// accepted. Both now come from one seam."""
     base = subcommand_harness.run(name)
+    assert base[0] in (0, 1), f'reveal {name}: the base request did not answer (exit {base[0]}): {base[2][-300:]}'
     if probe == 'exclude':
         code, out, err = subcommand_harness.run(name, '--exclude', 'skipme/')
     else:
@@ -768,11 +799,13 @@ def test_walk_scope_reaches_every_walking_subcommand(subcommand_harness, name, p
         f'the shared walker (utils.path_utils.walk_filter) does not see it.')
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('name', sorted(VERBOSE_TAKERS))
 def test_verbose_is_honored_or_named_on_every_subcommand(subcommand_harness, name):
     """--verbose comes from the shared parent parser, so every subcommand accepts it. Where it
     has nothing to expand (surface, contracts, health, ...) it used to vanish in silence.
     Text output: where --verbose lifts --top, the cap is a display cap (JSON is uncapped)."""
     base = subcommand_harness.run(name, fmt='text')
+    assert base[0] in (0, 1), f'reveal {name}: the base request did not answer (exit {base[0]}): {base[2][-300:]}'
     code, out, err = subcommand_harness.run(name, '--verbose', fmt='text')
     assert (code, out) != base[:2] or f"--verbose has no effect on 'reveal {name}'" in err, err
