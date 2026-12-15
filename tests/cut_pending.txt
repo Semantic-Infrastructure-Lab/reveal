@@ -20,7 +20,6 @@ tests/test_example_recipes_run.py
 tests/test_flag_ledger.py
 tests/test_flags_after_uri_back2673.py
 tests/test_git_merges_scope_back2314.py
-tests/test_git_vocabulary_back2616.py
 tests/test_help_one_spelling_back2755.py
 tests/test_help_schemas_available_back2804.py
 tests/test_json_applicability_back2656.py
