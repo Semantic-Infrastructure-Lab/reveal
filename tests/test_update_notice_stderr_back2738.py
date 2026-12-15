@@ -49,11 +49,15 @@ def _forms(target):
     return {
         'path': [target, '--format', 'json'],
         'declared-uri': [f'ast://{target.as_posix()}', '--format', 'json'],
+        'resource-uri': ['env://PATH', '--format', 'json'],
         'check': ['check', target, '--format', 'json'],
+        'noun': ['ast', target, '--format', 'json'],
+        'overview': ['overview', target.parent, '--format', 'json'],
     }
 
 
-@pytest.mark.parametrize('form', ['path', 'declared-uri', 'check'])
+@pytest.mark.parametrize('form', ['path', pytest.param('declared-uri', marks=pytest.mark.until_cut),
+                                  'resource-uri', 'check', 'noun', 'overview'])
 def test_json_stdout_parses_and_the_notice_reaches_stderr(stale_install, form):
     target, calls = stale_install
     result = _run_reveal_direct(*_forms(target)[form])
@@ -61,6 +65,15 @@ def test_json_stdout_parses_and_the_notice_reaches_stderr(stale_install, form):
     json.loads(result.stdout)  # the whole of stdout is the answer
     assert NOTICE not in result.stdout
     assert result.stderr.count(NOTICE) == 1
+
+
+def test_library_noun_query_does_not_read_pypi(stale_install, capsys):
+    """The check is the command line's: ``reveal.api`` answers a noun through the same owner, silently (BACK-2951)."""
+    from reveal import api
+    target, calls = stale_install
+    assert api.query('ast', str(target))['results']
+    assert calls == []
+    assert 'Update available' not in capsys.readouterr().err
 
 
 def test_text_output_shows_the_notice_once(stale_install):

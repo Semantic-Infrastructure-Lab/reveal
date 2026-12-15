@@ -172,7 +172,6 @@ tests/test_trace_overlay_mcp_back2349.py
 tests/test_transport_one_answer_back2650.py
 tests/test_unknown_scheme_exit_back2532.py
 tests/test_unused_failure_metadata_back2441.py
-tests/test_update_notice_stderr_back2738.py
 tests/test_value_retirement_notes_back2616.py
 tests/test_verbose_detail_back2654.py
 tests/test_vocabulary_conformance_back2654.py
