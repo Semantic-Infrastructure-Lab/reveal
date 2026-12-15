@@ -1,4 +1,7 @@
-"""Git command adoption must respect the repository namespace and existing view owners."""
+"""Git command adoption must respect the repository namespace and existing view owners.
+
+A git:// query string retires at the cut (the resource URI stays and takes flags): requests are spelled
+``reveal git PATH --flags`` here, and the URI-query comparisons are checked until the cut (BACK-2938)."""
 import json
 
 import pytest
@@ -7,7 +10,12 @@ from conftest import _run_reveal_in, without_covered_notes, without_request_note
 from test_git_declared_api_back2616 import repo_path
 
 
-@pytest.mark.parametrize('suffix,controls,query,kind', [
+def git(repo_path, path, *flags):
+    """``reveal git PATH FLAGS --format json`` from the repository."""
+    return _run_reveal_in(repo_path, 'git', str(path), *flags, '--format', 'json')
+
+
+VIEW_IDENTITY = [
     ('', [], '', 'git_repository'),
     ('@HEAD~1', [], '', 'git_ref'),
     ('/code.py', [], '', 'git_file_structure'),
@@ -17,7 +25,20 @@ from test_git_declared_api_back2616 import repo_path
     ('/code.py', ['--view', 'diff'], '?view=diff', 'git_file_diff'),
     ('', ['--view', 'ownership'], '?view=ownership', 'git_ownership'),
     ('', ['--view', 'history', '--bucket', 'month'], '?view=history&bucket=month', 'git_timeline'),
-])
+]
+
+
+@pytest.mark.parametrize('suffix,controls,query,kind', VIEW_IDENTITY)
+def test_cli_answers_the_existing_view_identity(repo_path, suffix, controls, query, kind):
+    cli = git(repo_path, str(repo_path) + suffix, *controls)
+    assert cli.returncode == 0, cli.stderr
+    answer = json.loads(cli.stdout)
+    assert answer['type'] == kind and answer['meta']['errors'] == []
+    assert not [w for w in answer['meta']['warnings'] if w.get('code') == 'retired_spelling']
+
+
+@pytest.mark.parametrize('suffix,controls,query,kind', [
+    pytest.param(*case, marks=pytest.mark.until_cut) if case[2] else case for case in VIEW_IDENTITY])
 def test_cli_uri_share_existing_view_identity(repo_path, suffix, controls, query, kind):
     path = str(repo_path) + suffix
     cli = _run_reveal_in(repo_path, 'git', path, *controls, '--format', 'json')
@@ -43,7 +64,7 @@ def test_ref_request_error_and_output_failure_are_distinct(repo_path):
     answer = json.loads(result.stdout)
     assert answer['type'] == 'git_ref' and answer['meta']['errors'][0]['code'] == 'invalid_request'
     failed_output = _run_reveal_in(repo_path, 'git', path, '--format', 'json',
-                                   '--also-json', str(repo_path / 'missing-dir' / 'answer.json'))
+                                   '--output', f"json={repo_path / 'missing-dir' / 'answer.json'}")
     assert failed_output.returncode == 3
     assert json.loads(failed_output.stdout)['error'] == answer['error']
 
@@ -69,7 +90,7 @@ def test_recovered_structure_is_incomplete_instead_of_clean(repo_path):
 
 def test_replacement_decoding_keeps_text_but_discloses_required_loss(repo_path):
     commit_bytes(repo_path, b'def retained():\n    return 1\n# \xff\n')
-    result = _run_reveal_in(repo_path, f'git://{repo_path}/code.py?detail=raw', '--format', 'json')
+    result = git(repo_path, repo_path / 'code.py', '--detail', 'raw')
     assert result.returncode == 3
     data = json.loads(result.stdout)
     assert 'def retained' in data['content']
@@ -78,7 +99,7 @@ def test_replacement_decoding_keeps_text_but_discloses_required_loss(repo_path):
 
 def test_semantic_blame_uses_the_requested_revision_after_worktree_deletion(repo_path):
     (repo_path / 'code.py').unlink()
-    result = _run_reveal_in(repo_path, f'git://{repo_path}/code.py@HEAD~1?view=blame&element=answer', '--format', 'json')
+    result = git(repo_path, f'{repo_path / "code.py"}@HEAD~1', '--view', 'blame', '--element', 'answer')
     assert result.returncode == 0
     answer = json.loads(result.stdout)
     assert answer['element']['name'] == 'answer'
@@ -93,33 +114,33 @@ def test_element_history_cannot_count_parser_failure_as_absence(repo_path, monke
         def get_structure(self):
             raise ValueError('semantic source could not be analyzed')
     monkeypatch.setattr(reveal.registry, 'get_analyzer', lambda *a, **kw: FailedAnalyzer)
-    result = _run_reveal_in(repo_path, f'git://{repo_path}/code.py?view=history&element=answer', '--format', 'json')
+    result = git(repo_path, repo_path / 'code.py', '--view', 'history', '--element', 'answer')
     assert result.returncode == 3
     assert 'semantic source could not be analyzed' in json.loads(result.stdout)['error']
 
 
 def test_proven_absent_blame_element_is_a_request_error(repo_path):
-    result = _run_reveal_in(repo_path, f'git://{repo_path}/code.py?view=blame&element=absent', '--format', 'json')
+    result = git(repo_path, repo_path / 'code.py', '--view', 'blame', '--element', 'absent')
     assert result.returncode == 2
     assert 'Element not found' in json.loads(result.stdout)['error']
 
 
 @pytest.mark.parametrize('view', ['diff', 'blame', 'ownership'])
 def test_named_tree_path_missing_at_ref_is_usage(repo_path, view):
-    result = _run_reveal_in(repo_path, f'git://{repo_path}/absent.py?view={view}', '--format', 'json')
+    result = git(repo_path, repo_path / 'absent.py', '--view', view)
     assert result.returncode == 2
     assert json.loads(result.stdout)['meta']['errors'][0]['code'] == 'invalid_request'
 
 
 def test_content_search_decode_loss_keeps_known_matches_and_is_incomplete(repo_path):
     commit_bytes(repo_path, b'def answer():\n    return 2\n# \xff\n')
-    result = _run_reveal_in(repo_path, f'git://{repo_path}/code.py?view=history&where=content~%3Dreturn', '--format', 'json')
+    result = git(repo_path, repo_path / 'code.py', '--view', 'history', '--where', 'content~=return')
     assert result.returncode == 3
     data = json.loads(result.stdout)
     assert data['commits']
     assert any(w.get('code') == 'analysis_incomplete' for w in data['meta']['warnings'])
 
-    followup = _run_reveal_in(repo_path, f'git://{repo_path}?view=history&limit=1', '--format', 'json')
+    followup = git(repo_path, repo_path, '--view', 'history', '--limit', '1')
     assert followup.returncode == 0, followup.stdout
     assert not any(w.get('code') == 'analysis_incomplete' for w in json.loads(followup.stdout)['meta']['warnings'])
 
@@ -156,18 +177,19 @@ def test_native_ref_read_failure_is_analysis_instead_of_invalid_name(repo_path, 
     assert json.loads(result.stdout)['meta']['errors'][0]['code'] != 'invalid_request'
 
 
-@pytest.mark.parametrize('query', ['view=history&bucket=month&scan-limit=1', 'view=ownership&scan-limit=1'])
-def test_input_window_cut_is_incomplete_but_a_list_page_is_complete(repo_path, query):
-    limited = _run_reveal_in(repo_path, f'git://{repo_path}?{query}', '--format', 'json')
+@pytest.mark.parametrize('flags', [['--view', 'history', '--bucket', 'month', '--scan-limit', '1'],
+                                   ['--view', 'ownership', '--scan-limit', '1']], ids=' '.join)
+def test_input_window_cut_is_incomplete_but_a_list_page_is_complete(repo_path, flags):
+    limited = git(repo_path, repo_path, *flags)
     assert limited.returncode == 3
     assert any(w.get('code') == 'analysis_incomplete' for w in json.loads(limited.stdout)['meta']['warnings'])
-    page = _run_reveal_in(repo_path, f'git://{repo_path}?view=history&limit=1', '--format', 'json')
+    page = git(repo_path, repo_path, '--view', 'history', '--limit', '1')
     assert page.returncode == 0 and len(json.loads(page.stdout)['history']) == 1
 
 
 def test_content_match_keeps_literal_operator_semantics(repo_path):
     from reveal.api import query
-    result = query(f'git://{repo_path}/code.py?view=history', where=['content~=['])
+    result = query('git', str(repo_path / 'code.py'), view='history', where=['content~=['])
     assert result['commits'] == []
 
 
@@ -178,7 +200,7 @@ def test_postprocessing_cannot_erase_required_observations(repo_path, monkeypatc
         result.pop(field)
         return result
     monkeypatch.setattr(GitAdapter, 'post_process', erase, raising=False)
-    result = _run_reveal_in(repo_path, f'git://{repo_path}?view={kind}', '--format', 'json')
+    result = git(repo_path, repo_path, '--view', kind)
     assert result.returncode == 3
     assert any(e['code'] == 'invalid_adapter_answer' for e in json.loads(result.stdout)['meta']['errors'])
 
@@ -207,10 +229,11 @@ def test_measured_empty_structure_and_unsupported_analyzer_stay_distinct(repo_pa
     assert any(w['code'] == 'not_applicable' for w in data['meta']['warnings'])
 
 
-@pytest.mark.parametrize('view,field,extra', [('ownership', 'authors', ''), ('history', 'buckets', '&bucket=month')])
+@pytest.mark.parametrize('view,field,extra', [('ownership', 'authors', []),
+                                              ('history', 'buckets', ['--bucket', 'month'])])
 def test_canonical_aggregate_limit_is_a_display_cap_with_full_counts(repo_path, view, field, extra):
-    result = _run_reveal_in(repo_path, f'git://{repo_path}?view={view}{extra}&limit=0', '--format', 'json')
-    uncapped = _run_reveal_in(repo_path, f'git://{repo_path}?view={view}{extra}', '--format', 'json')
+    result = git(repo_path, repo_path, '--view', view, *extra, '--limit', '0')
+    uncapped = git(repo_path, repo_path, '--view', view, *extra)
     assert result.returncode == uncapped.returncode == 0
     data = json.loads(result.stdout)
     # Caps row (BACK-2654): limit=0 is every row, as when omitted; it used to be an empty page
@@ -218,13 +241,17 @@ def test_canonical_aggregate_limit_is_a_display_cap_with_full_counts(repo_path, 
     assert data['total_commits' if view == 'ownership' else 'commit_count'] == 3
 
 
-def test_scan_limit_is_distinct_from_rows_and_keeps_legacy_window(repo_path):
-    from reveal.api import query
-    limited = _run_reveal_in(repo_path, f'git://{repo_path}?view=ownership&scan-limit=1&limit=0', '--format', 'json')
+def test_scan_limit_is_distinct_from_rows(repo_path):
+    limited = git(repo_path, repo_path, '--view', 'ownership', '--scan-limit', '1', '--limit', '0')
     assert limited.returncode == 3
     data = json.loads(limited.stdout)
     assert len(data['authors']) == 1 and data['total_commits'] == 1  # limit=0: every author row (Caps row, BACK-2654)
     assert data['scope']['history_window']['complete'] is False
+
+
+@pytest.mark.until_cut
+def test_scan_limit_keeps_legacy_window(repo_path):
+    from reveal.api import query
     legacy = query(f'git://{repo_path}?type=ownership&limit=1')
     assert legacy['total_commits'] == 1 and len(legacy['authors']) == 1
     modern = query(f'git://{repo_path}?type=ownership&limit=1', limit=0)
@@ -232,7 +259,7 @@ def test_scan_limit_is_distinct_from_rows_and_keeps_legacy_window(repo_path):
 
 
 def test_scan_limit_rejects_a_view_without_an_input_budget(repo_path):
-    result = _run_reveal_in(repo_path, f'git://{repo_path}?view=history&scan-limit=1', '--format', 'json')
+    result = git(repo_path, repo_path, '--view', 'history', '--scan-limit', '1')
     assert result.returncode == 2
 
 
@@ -254,22 +281,22 @@ def test_typed_resource_keeps_literal_namespace_punctuation(repo_path, mark):
     assert json.loads(result.stdout)['history'][0]['message'] == 'literal source'
 
 
-@pytest.mark.parametrize('suffix', ['', '/code.py?view=blame'])
-def test_raw_detail_rejects_views_without_raw_content(repo_path, suffix):
-    join = '&' if '?' in suffix else '?'
-    result = _run_reveal_in(repo_path, f'git://{repo_path}{suffix}{join}detail=raw', '--format', 'json')
+@pytest.mark.parametrize('suffix,flags', [('', []), ('/code.py', ['--view', 'blame'])])
+def test_raw_detail_rejects_views_without_raw_content(repo_path, suffix, flags):
+    result = git(repo_path, str(repo_path) + suffix, *flags, '--detail', 'raw')
     assert result.returncode == 2
 
 
+@pytest.mark.until_cut
 def test_original_resource_control_scope_is_validated_before_overrides(repo_path):
     from reveal.api import query
     with pytest.raises(ValueError, match='raw'):
         query(f'git://{repo_path}?detail=raw', detail=None)
 
 
-@pytest.mark.parametrize('view,extra', [('ownership', ''), ('history', '&bucket=month'), ('blame', '')])
+@pytest.mark.parametrize('view,extra', [('ownership', []), ('history', ['--bucket', 'month']), ('blame', [])])
 def test_content_predicate_rejects_views_without_that_analysis(repo_path, view, extra):
-    result = _run_reveal_in(repo_path, f'git://{repo_path}/code.py?view={view}{extra}&where=content~%3Dreturn', '--format', 'json')
+    result = git(repo_path, repo_path / 'code.py', '--view', view, *extra, '--where', 'content~=return')
     assert result.returncode == 2
 
 
@@ -295,6 +322,21 @@ def test_row_sort_and_offset_apply_after_aggregation(repo_path):
     assert data['commit_count'] == 5 and data['distinct_author_count'] == 3
     assert [b['period'] for b in data['buckets']] == ['2023-12']
     from reveal.api import query
+    overlay = query('git', str(repo_path), view='ownership', limit=1, sort='name', offset=1)
+    assert overlay['total_commits'] == 5 and [a['name'] for a in overlay['authors']] == ['Scott']
+
+
+@pytest.mark.until_cut
+def test_legacy_type_limit_stays_its_scan_limit_under_overrides(repo_path):
+    import pygit2
+    repo = pygit2.Repository(str(repo_path))
+    for name, timestamp, value in [('Amy', 1702680000, 3), ('Zed', 1705358400, 4)]:
+        (repo_path / 'code.py').write_text(f'def answer():\n    return {value}\n', encoding='utf-8')
+        repo.index.add('code.py')
+        repo.index.write()
+        sig = pygit2.Signature(name, name.lower() + '@example.com', timestamp, 0)
+        repo.create_commit('HEAD', sig, sig, name, repo.index.write_tree(), [repo.head.target])
+    from reveal.api import query
     overlay = query(f'git://{repo_path}?view=ownership&limit=1', sort='name', offset=1)
     assert overlay['total_commits'] == 5 and [a['name'] for a in overlay['authors']] == ['Scott']
     # A legacy type= request's limit is its scan-limit whatever else is typed (ruling Q1 A; it flipped to a row cap
@@ -305,16 +347,14 @@ def test_row_sort_and_offset_apply_after_aggregation(repo_path):
 
 @pytest.mark.parametrize('expression', ['limit=0', 'type=history', 'ref=HEAD~1'])
 def test_where_cannot_change_controls_instead_of_filtering_data(repo_path, expression):
-    from urllib.parse import quote
-    result = _run_reveal_in(repo_path, f'git://{repo_path}?where={quote(expression, safe="")}', '--format', 'json')
-    assert result.returncode == 2
+    result = git(repo_path, repo_path, '--where', expression)
+    assert result.returncode == 2 and 'where cannot set query controls' in result.stderr
 
 
 @pytest.mark.parametrize('expression', ['content', 'content~', 'content~='])
 def test_changed_content_predicate_requires_literal_text(repo_path, expression):
-    from urllib.parse import quote
-    result = _run_reveal_in(repo_path, f'git://{repo_path}?where={quote(expression, safe="")}', '--format', 'json')
-    assert result.returncode == 2
+    result = git(repo_path, repo_path, '--where', expression)
+    assert result.returncode == 2 and 'content predicate requires nonempty literal text' in result.stderr
 
 
 def test_missing_object_behind_a_known_ref_is_required_source_loss(repo_path, monkeypatch):
@@ -327,7 +367,7 @@ def test_missing_object_behind_a_known_ref_is_required_source_loss(repo_path, mo
         def __getattr__(self, name):
             return getattr(real, name)
     monkeypatch.setattr(GitAdapter, '_open_repository', lambda self: MissingObjectRepo())
-    result = _run_reveal_in(repo_path, f'git://{repo_path}?view=history', '--format', 'json')
+    result = git(repo_path, repo_path, '--view', 'history')
     assert result.returncode == 3
 
 
@@ -343,8 +383,9 @@ def test_removed_rows_need_a_matching_truncation_receipt(repo_path, monkeypatch,
             result['branches']['recent'] = []
         return result
     monkeypatch.setattr(GitAdapter, 'post_process', erase_rows, raising=False)
-    query = {'ownership': '?view=ownership', 'timeline': '?view=history&bucket=month', 'repository': ''}[view]
-    result = _run_reveal_in(repo_path, f'git://{repo_path}{query}', '--format', 'json')
+    flags = {'ownership': ['--view', 'ownership'], 'timeline': ['--view', 'history', '--bucket', 'month'],
+             'repository': []}[view]
+    result = git(repo_path, repo_path, *flags)
     assert result.returncode == 3
     assert any(e['code'] == 'invalid_adapter_answer' for e in json.loads(result.stdout)['meta']['errors'])
 
@@ -358,20 +399,33 @@ def test_declared_presentation_cut_keeps_source_counts(repo_path, monkeypatch):
         note_truncation(result, 'authors', 0, total, 'presentation')
         return result
     monkeypatch.setattr(GitAdapter, 'post_process', cut, raising=False)
-    result = _run_reveal_in(repo_path, f'git://{repo_path}?view=ownership', '--format', 'json')
+    result = git(repo_path, repo_path, '--view', 'ownership')
     assert result.returncode == 0
     payload = json.loads(result.stdout)
     assert payload['authors'] == []
     assert payload['contributor_count'] > 0
 
 
-def test_global_all_reaches_the_same_declared_limit_as_the_uri(repo_path):
+def _more_commits(repo_path):
     import pygit2
     repo = pygit2.Repository(str(repo_path))
     tree = repo.index.write_tree()
     for i in range(25):
         sig = pygit2.Signature('Scott', 'scott@example.com', 1700000100 + i, 0)
         repo.create_commit('HEAD', sig, sig, f'more {i}', tree, [repo.head.target])
+
+
+def test_global_all_lifts_the_declared_limit(repo_path):
+    _more_commits(repo_path)
+    capped = git(repo_path, repo_path, '--view', 'history')
+    every = git(repo_path, repo_path, '--view', 'history', '--all')
+    assert capped.returncode == every.returncode == 0
+    assert len(json.loads(every.stdout)['history']) == 28 > len(json.loads(capped.stdout)['history'])
+
+
+@pytest.mark.until_cut
+def test_global_all_reaches_the_same_declared_limit_as_the_uri(repo_path):
+    _more_commits(repo_path)
     cli = _run_reveal_in(repo_path, 'git', str(repo_path), '--view', 'history', '--all', '--format', 'json')
     uri = _run_reveal_in(repo_path, f'git://{repo_path}?view=history', '--all', '--format', 'json')
     assert cli.returncode == uri.returncode == 0
@@ -380,6 +434,17 @@ def test_global_all_reaches_the_same_declared_limit_as_the_uri(repo_path):
     assert a == b
 
 
+@pytest.mark.parametrize('name,value', [('since', '2100-01-01'), ('until', '1900-01-01')])
+def test_date_flags_reach_the_history_owner(repo_path, name, value):
+    from reveal.api import query
+    assert len(query('git', str(repo_path), view='history')['history']) == 3
+    cli = git(repo_path, repo_path, '--view', 'history', '--' + name, value)
+    assert cli.returncode == 0, cli.stderr
+    assert json.loads(cli.stdout)['history'] == []
+    assert query('git', str(repo_path), view='history', **{name: value})['history'] == []
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('name,value', [('since', '2100-01-01'), ('until', '1900-01-01')])
 def test_declared_date_flags_reach_the_existing_history_owner(repo_path, name, value):
     from reveal.api import query
@@ -393,6 +458,15 @@ def test_declared_date_flags_reach_the_existing_history_owner(repo_path, name, v
     assert query(resource, **{name: value})['history'] == []
 
 
+def test_full_detail_reaches_full_blame(repo_path):
+    target = repo_path / 'code.py'
+    cli = git(repo_path, target, '--view', 'blame', '--detail', 'full')
+    assert cli.returncode == 0, cli.stderr
+    full, normal = json.loads(cli.stdout), json.loads(git(repo_path, target, '--view', 'blame').stdout)
+    assert full['detail'] is True and normal['detail'] is not True
+
+
+@pytest.mark.until_cut
 def test_declared_verbose_reaches_full_blame(repo_path):
     target = str(repo_path / 'code.py')
     cli = _run_reveal_in(repo_path, 'git', target, '--view', 'blame', '--verbose', '--format', 'json')
