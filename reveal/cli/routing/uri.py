@@ -1618,7 +1618,8 @@ def _emit_result(result: Any, args: 'Namespace', scheme: Optional[str], render,
                              default_fail_on=default_fail_on, json_document=json_document, **render_kwargs)
         return
     output_format = args.format
-    result = attach_provenance(result)
+    if json_document is None:  # else the document built from it carries the block (BACK-2976)
+        result = attach_provenance(result)
     outcome = announce_outcome(result, f"{scheme or 'unknown'}://")
     failure = write_requested_artifact(lambda: write_also_json(result, args, render, json_document=json_document, **render_kwargs), result)
     emit_rendered(render, result, output_format, **render_kwargs)

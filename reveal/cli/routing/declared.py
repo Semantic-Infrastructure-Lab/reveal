@@ -1482,7 +1482,8 @@ def emit_declared_result(result, args, scheme, render, facts, *, execution_answe
     policy = getattr(args, 'fail_on', None) or default_fail_on
     output_format = args.format
     note_incomplete(result, facts)
-    result = attach_provenance(result)
+    if json_document is None and not renderer_owns_json:  # else the document built from *result* carries it (BACK-2976)
+        result = attach_provenance(result)
     if announce_error:
         announce_outcome(result, request_label(scheme))
     failure = write_requested_artifact(lambda: write_also_json(result, args, render, json_document=json_document, **render_kwargs), result)

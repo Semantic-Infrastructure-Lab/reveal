@@ -559,7 +559,7 @@ class TestRenderTypedStructureOutput:
         typed = _make_typed_mock()
         with patch('reveal.structure.TypedStructure') as MockTS:
             MockTS.from_analyzer_output.return_value = typed
-            with patch('reveal.display.structure.safe_json_dumps', return_value='{}') as mock_json:
+            with patch('reveal.utils.json_utils.safe_json_dumps', return_value='{}') as mock_json:
                 out = _capture(_render_typed_structure_output, analyzer, structure, 'json')
         mock_json.assert_called_once()
 
@@ -632,7 +632,7 @@ class TestRenderJsonOutput:
         """Lines 419-425: normal list of dict items get file field added."""
         analyzer = self._make_analyzer()
         structure = {'functions': [{'name': 'foo', 'line': 1}]}
-        with patch('reveal.display.structure.safe_json_dumps', return_value='{}') as mock_j:
+        with patch('reveal.utils.json_utils.safe_json_dumps', return_value='{}') as mock_j:
             with patch('reveal.display.structure._build_extractable_meta', return_value={}):
                 _render_json_output(analyzer, structure)
         call_arg = mock_j.call_args[0][0]
@@ -642,7 +642,7 @@ class TestRenderJsonOutput:
         """Lines 400-404: frontmatter (dict, not list) gets file field."""
         analyzer = self._make_analyzer()
         structure = {'frontmatter': {'title': 'Test', 'data': {}}}
-        with patch('reveal.display.structure.safe_json_dumps', return_value='{}') as mock_j:
+        with patch('reveal.utils.json_utils.safe_json_dumps', return_value='{}') as mock_j:
             with patch('reveal.display.structure._build_extractable_meta', return_value={}):
                 _render_json_output(analyzer, structure)
         call_arg = mock_j.call_args[0][0]
@@ -652,7 +652,7 @@ class TestRenderJsonOutput:
         """Lines 410-411: non-list scalar (e.g. column_count) passed through."""
         analyzer = self._make_analyzer()
         structure = {'column_count': 5}
-        with patch('reveal.display.structure.safe_json_dumps', return_value='{}') as mock_j:
+        with patch('reveal.utils.json_utils.safe_json_dumps', return_value='{}') as mock_j:
             with patch('reveal.display.structure._build_extractable_meta', return_value={}):
                 _render_json_output(analyzer, structure)
         call_arg = mock_j.call_args[0][0]
@@ -662,7 +662,7 @@ class TestRenderJsonOutput:
         """Lines 415-416: list of strings (columns) passed through unchanged."""
         analyzer = self._make_analyzer()
         structure = {'columns': ['id', 'name', 'value']}
-        with patch('reveal.display.structure.safe_json_dumps', return_value='{}') as mock_j:
+        with patch('reveal.utils.json_utils.safe_json_dumps', return_value='{}') as mock_j:
             with patch('reveal.display.structure._build_extractable_meta', return_value={}):
                 _render_json_output(analyzer, structure)
         call_arg = mock_j.call_args[0][0]
@@ -673,7 +673,7 @@ class TestRenderJsonOutput:
         analyzer = self._make_analyzer()
         analyzer._extract_relationships.return_value = [{'from': 'a', 'to': 'b'}]
         structure = {'functions': [{'name': 'foo'}]}
-        with patch('reveal.display.structure.safe_json_dumps', return_value='{}') as mock_j:
+        with patch('reveal.utils.json_utils.safe_json_dumps', return_value='{}') as mock_j:
             with patch('reveal.display.structure._build_extractable_meta', return_value={}):
                 _render_json_output(analyzer, structure)
         call_arg = mock_j.call_args[0][0]
@@ -685,7 +685,7 @@ class TestRenderJsonOutput:
         analyzer = self._make_analyzer()
         analyzer.parse_error = 'Download error: no network'
         structure = {}
-        with patch('reveal.display.structure.safe_json_dumps', return_value='{}') as mock_j:
+        with patch('reveal.utils.json_utils.safe_json_dumps', return_value='{}') as mock_j:
             with patch('reveal.display.structure._build_extractable_meta', return_value={}):
                 _render_json_output(analyzer, structure)
         call_arg = mock_j.call_args[0][0]
@@ -698,7 +698,7 @@ class TestRenderJsonOutput:
         analyzer = self._make_analyzer()
         analyzer.parse_error = 'Download error: no network'
         structure = {'functions': [{'name': 'foo'}]}
-        with patch('reveal.display.structure.safe_json_dumps', return_value='{}') as mock_j:
+        with patch('reveal.utils.json_utils.safe_json_dumps', return_value='{}') as mock_j:
             with patch('reveal.display.structure._build_extractable_meta', return_value={}):
                 _render_json_output(analyzer, structure)
         call_arg = mock_j.call_args[0][0]
@@ -708,7 +708,7 @@ class TestRenderJsonOutput:
         """Lines 392-438: fallback analyzer sets type/language fields correctly."""
         analyzer = self._make_analyzer(is_fallback=True, fallback_lang='javascript')
         structure = {}
-        with patch('reveal.display.structure.safe_json_dumps', return_value='{}') as mock_j:
+        with patch('reveal.utils.json_utils.safe_json_dumps', return_value='{}') as mock_j:
             with patch('reveal.display.structure._build_extractable_meta', return_value={}):
                 _render_json_output(analyzer, structure)
         call_arg = mock_j.call_args[0][0]
@@ -719,7 +719,7 @@ class TestRenderJsonOutput:
         """Lines 400-407: stats category (dict, not list) handled correctly."""
         analyzer = self._make_analyzer()
         structure = {'stats': {'line_count': 100, 'function_count': 5}}
-        with patch('reveal.display.structure.safe_json_dumps', return_value='{}') as mock_j:
+        with patch('reveal.utils.json_utils.safe_json_dumps', return_value='{}') as mock_j:
             with patch('reveal.display.structure._build_extractable_meta', return_value={}):
                 _render_json_output(analyzer, structure)
         call_arg = mock_j.call_args[0][0]

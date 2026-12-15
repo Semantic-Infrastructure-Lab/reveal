@@ -15,7 +15,7 @@ from reveal.element_resolve import (
 from reveal.treesitter import ELEMENT_TYPE_MAP, ALL_ELEMENT_NODE_TYPES
 from reveal.utils import safe_json_dumps, get_file_type_from_analyzer, print_breadcrumbs
 from reveal.utils.invocation_log import json_answer_running, record_warning
-from reveal.utils.json_utils import json_answer
+from reveal.utils.json_utils import attach_provenance, json_answer
 from reveal.utils.formatting import lines_label
 from reveal.utils.path_utils import to_posix
 from reveal.utils.results import ResultBuilder, note_truncation, slice_items, truncations_of
@@ -649,7 +649,7 @@ def _output_section_outline(analyzer, result, element: str, output_format: str,
     from .formatting import _format_markdown_headings  # noqa: I006 — circular avoidance
 
     if output_format == 'json':
-        print(safe_json_dumps(element_document(analyzer, result)))
+        print(safe_json_dumps(attach_provenance(element_document(analyzer, result))))
         return
     spans = ', '.join(f"{s['line_start']}-{s['line_end']}" for s in result.get('sections', [result]))
     print(f"{to_posix(analyzer.path)}:{spans} | {element}\n")
@@ -1090,7 +1090,7 @@ def _output_result(analyzer, result, element: str, output_format: str, config=No
         config: Optional RevealConfig instance
     """
     if output_format == 'json':
-        print(safe_json_dumps(element_document(analyzer, result)))
+        print(safe_json_dumps(attach_provenance(element_document(analyzer, result))))
         return
 
     path = analyzer.path

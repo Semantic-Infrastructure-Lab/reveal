@@ -4,8 +4,8 @@ from pathlib import Path
 from typing import Optional
 
 from reveal.base import FileAnalyzer
-from reveal.utils import safe_json_dumps, print_breadcrumbs
-from reveal.utils.json_utils import json_answer
+from reveal.utils import print_breadcrumbs
+from reveal.utils.json_utils import print_json_result
 from reveal.utils.formatting import lines_label
 
 
@@ -23,9 +23,9 @@ def show_metadata(analyzer: FileAnalyzer, output_format: str, config=None):
     if output_format == 'json':
         from ..utils.results import ResultBuilder
         from ..reveal_types import CONTRACT_VERSION
-        print(safe_json_dumps(json_answer(ResultBuilder.create(
+        print_json_result(ResultBuilder.create(
             'file_metadata', analyzer.path, source_type='file', contract_version=CONTRACT_VERSION,
-            data=meta))))
+            data=meta))
     else:
         print(f"File: {meta['name']}\n")
         print(f"Path:     {meta['path']}")

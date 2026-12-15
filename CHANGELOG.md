@@ -50,6 +50,7 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **`--provenance` works on path reads.** With `--format json`, `reveal FILE` put the `execution` block inside `structure`, and an element read, a directory, `--files` and `--grep` left it out without saying so; it is now the answer's top-level `execution` on each (BACK-2976).
 - **`api.query(NOUN, ...)` accepts a setting given twice with equal values** (`limit=[1, 1]`), as `--limit 1 --limit 1` already did; different values still raise (BACK-2975).
 - **Two suggested commands run as printed.** `patches --head`'s replacement note names `--limit N` (it also named `--top`, which itself retires), and the example `reveal calls PATH` prints without a question quotes a path with spaces (BACK-2973, BACK-2974).
 - **`reveal health metrics://PATH` prints the same replacement note as every other analysis URI** (`use reveal metrics PATH`); it said nothing, although the spelling retires at 1.0 (BACK-2955).

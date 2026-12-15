@@ -26,7 +26,7 @@ from .grep import handle_grep, handle_grep_directory
 from .ledger import FlagLedger, ledger_of, mark, peek  # noqa: E402
 from ..defaults import _parser_defaults  # noqa: E402
 from ..invocation import internal_request, typed_spelling  # noqa: E402
-from ...utils.json_utils import json_answer  # noqa: E402
+from ...utils.json_utils import json_answer, print_json_result  # noqa: E402
 from ...utils.path_utils import to_posix  # noqa: E402
 from ...registry import get_markdown_extensions  # noqa: E402
 
@@ -157,7 +157,7 @@ def _show_directory_meta(path: Path, args: 'Namespace') -> None:
         args: Parsed arguments (uses args.format for JSON output)
     """
     import datetime
-    from ...utils import safe_json_dumps, format_size
+    from ...utils import format_size
 
     ext_counts, total_files, total_size, newest_mtime, oldest_mtime = _collect_dir_stats(
         path, respect_gitignore=getattr(args, 'respect_gitignore', True),
@@ -174,9 +174,9 @@ def _show_directory_meta(path: Path, args: 'Namespace') -> None:
     if output_format == 'json':
         from ...utils.results import ResultBuilder
         from ...reveal_types import CONTRACT_VERSION
-        print(safe_json_dumps(json_answer(ResultBuilder.create(
+        print_json_result(ResultBuilder.create(
             'directory_metadata', path, data=meta, source_type='directory',
-            contract_version=CONTRACT_VERSION))))
+            contract_version=CONTRACT_VERSION))
     else:
         _render_dir_meta_text(meta)
 
@@ -375,7 +375,6 @@ def _listing_answer(path: str, output_format: str, build, listing: dict, failure
     (BACK-2325: the Python API reads the document the CLI prints). *failures*: the files *build* could not read (the
     tree's line counts); a listing that lost one says so in itself and is incomplete, exit 3, as ``--grep`` on the same
     tree is (BACK-2520)."""
-    from ...utils import safe_json_dumps
     from ...utils.results import AnalysisCompleteness, ExecutionFacts, execution_exit_code, note_incomplete
     from .uri import Answer
     built = build(path, **listing)
@@ -386,7 +385,10 @@ def _listing_answer(path: str, output_format: str, build, listing: dict, failure
     code = execution_exit_code(facts)
 
     def printer(_answer, **_options):
-        print(safe_json_dumps(json_answer(result)) if output_format == 'json' else built)
+        if output_format == 'json':
+            print_json_result(result)
+        else:
+            print(built)
         if code:
             sys.exit(code)
     document = (lambda: json_answer(result)) if output_format == 'json' else None

@@ -1,7 +1,8 @@
 """``--provenance`` reaches every JSON answer, path reads included (BACK-2976).
 
 ``reveal FILE|DIR --format json --provenance`` answered exit 0 with no ``execution`` block and no word that the flag did
-nothing, where every noun had it. ``utils.json_utils.json_answer`` builds each answer's document, so it attaches it.
+nothing, where every noun had it: their printers bypassed ``print_json_result``, the one funnel for printed
+JSON, and a file's block was buried in ``structure``, as if ``execution`` were a kind of element.
 """
 import json
 
@@ -46,11 +47,18 @@ def test_the_flag_adds_the_execution_block_and_nothing_else(tree, request_):
     execution = cited.pop('execution')
     assert execution['reveal_version'] and '--provenance' in execution['command']
     assert execution['command'].startswith(f'reveal {request_[0]}')
+    for entry in cited.get('files') or []:  # check's single-file entry repeats the block
+        if isinstance(entry, dict):
+            entry.pop('execution', None)
     assert cited == plain
 
 
 def test_the_python_api_attaches_none(tree, monkeypatch):
-    """Control: the block is the command line's; a library answer has no command to cite."""
+    """Control: the block is the command line's; a library answer has no command to cite, even where a command in this
+    process left the flag on."""
     from reveal import api
+    from reveal.utils import json_utils
+    monkeypatch.setattr(json_utils, '_provenance_enabled', True)
     monkeypatch.chdir(tree)
-    assert 'execution' not in api.analyze('app.py') and 'execution' not in api.query('overview', '.')
+    for answer in (api.analyze('app.py'), api.element('app.py', 'main'), api.query('overview', '.')):
+        assert 'execution' not in answer
