@@ -16,7 +16,7 @@ def adapter():
     return HelpAdapter('help://')
 
 
-@pytest.mark.parametrize('topic', ['pack', 'health', 'review', 'dev'])
+@pytest.mark.parametrize('topic', ['pack', 'health', pytest.param('review', marks=pytest.mark.until_cut), 'dev'])
 def test_alias_opens_on_its_own_section(adapter, topic):
     content = adapter.get_element(topic)['content']
     assert content.lstrip().startswith(f'## reveal {topic} ')

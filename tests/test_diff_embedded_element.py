@@ -72,6 +72,7 @@ class TestCli:
         assert "Element Diff: foo" in r.stdout
         assert "No analyzer found" not in r.stderr
 
+    @pytest.mark.until_cut
     def test_positional_element_still_works(self, two_files):
         r = run_reveal(two_files, "diff://a.py:b.py", "foo")
         assert r.returncode == 0, r.stderr

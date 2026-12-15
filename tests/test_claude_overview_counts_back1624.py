@@ -1,6 +1,9 @@
 """BACK-1624: overview counts messages (not JSONL records) and omits readme_present where no README sits beside the transcript."""
+import json
+
 from claude_transcript_builder import (SESSION, assistant, install, prompt, run_json, run_text,
                                        tool_result, tool_use)
+from conftest import _run_reveal_direct
 
 
 def _session():
@@ -26,7 +29,9 @@ def test_overview_counts_messages_not_records(monkeypatch, tmp_path):
     # negative control: message_count is still the record count
     assert out['message_count'] == 8
     # the same fields on the summary view
-    assert run_json(f'claude://session/{SESSION}?summary')['assistant_messages'] == 3
+    summary = _run_reveal_direct(f'claude://session/{SESSION}', '--detail', 'summary', '--format', 'json')
+    assert summary.returncode == 0, summary.stderr
+    assert json.loads(summary.stdout)['assistant_messages'] == 3
 
 
 def test_overview_text_labels_the_counts(monkeypatch, tmp_path):

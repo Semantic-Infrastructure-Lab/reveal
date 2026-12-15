@@ -52,14 +52,14 @@ def test_a_package_import_is_outgoing_at_the_importer_and_incoming_at_the_packag
     assert _fan_in(go_tree)['pkg/b'] == comps['pkg/b']['incoming'] == 1
 
 
-def test_overview_and_architecture_components_agree_with_imports(go_tree):
+@pytest.mark.parametrize('command', ['overview', pytest.param('architecture', marks=pytest.mark.until_cut)])
+def test_overview_and_architecture_components_agree_with_imports(go_tree, command):
     expected = {name: _counts(row) for name, row in _components(go_tree).items()}
     assert expected == {'pkg/a': (1, 0, 1, 0), 'pkg/b': (1, 0, 0, 1)}
-    for command in ('overview', 'architecture'):
-        result = run(command, str(go_tree), '--format', 'json')
-        assert result.returncode == 0, (command, result.stderr)
-        rows = json.loads(result.stdout)['map']['components']['rows']
-        assert {r['component']: _counts(r) for r in rows} == expected, command
+    result = run(command, str(go_tree), '--format', 'json')
+    assert result.returncode == 0, result.stderr
+    rows = json.loads(result.stdout)['map']['components']['rows']
+    assert {r['component']: _counts(r) for r in rows} == expected
 
 
 def test_importers_outside_the_requested_package_count_as_incoming(go_tree):

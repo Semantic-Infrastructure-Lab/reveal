@@ -154,8 +154,12 @@ def test_all_and_verbose_stay_silent_on_adapters_without_a_declaration(undeclare
     assert _inject('.', undeclared_plugin, all=True, verbose=True) == ('.', '')  # a plugin (every core noun is declared)
 
 
-def test_all_and_verbose_inject_where_declared():
+def test_all_injects_where_declared():
     assert _inject('.', 'testability', all=True)[0] == '.?limit=0'  # testability's cap is limit (BACK-2673), --all its 0 (BACK-2729)
+
+
+@pytest.mark.until_cut
+def test_verbose_injects_where_declared():
     # BACK-2654 rule 4: --verbose binds from the noun's declarations, never CLI_QUERY_FLAGS: imports declares the
     # legacy word verbose (detail=full), claude only detail
     assert _inject('.', 'imports', verbose=True)[0] == '.?verbose=true'

@@ -20,7 +20,7 @@ VIEWS = [
     ('callers', {'callers': 'helper'}, 'calls_query'),
     ('callees', {'callees': 'main'}, 'calls_callees'),
     ('callee walk', {'callees': 'main', 'depth': 2}, 'calls_callees'),
-    ('ranking', {'rank': 'callers'}, 'calls_ranking'),
+    ('ranking', {'sort': '-callers'}, 'calls_ranking'),
 ]
 
 

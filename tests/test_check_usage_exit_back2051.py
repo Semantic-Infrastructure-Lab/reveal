@@ -24,7 +24,7 @@ def clean(tmp_path_factory):
     return root
 
 
-@pytest.mark.parametrize('spelling', ['subcommand', 'flag'])
+@pytest.mark.parametrize('spelling', ['subcommand', pytest.param('flag', marks=pytest.mark.until_cut)])
 def test_missing_path_is_usage(clean, spelling):
     argv = ['check', 'nope.py'] if spelling == 'subcommand' else ['nope.py', '--check']
     result = _reveal(clean, *argv)

@@ -510,7 +510,7 @@ def test_load_layer_config_valid_file_still_loads(tmp_path):
 def test_imports_violations_with_a_bad_layer_exits_2_and_names_the_config_file(tmp_path):
     config_file = _reveal_yaml(tmp_path, 'root: true\narchitecture:\n  layers:\n    - not-a-dict\n')
     (tmp_path / 'a.py').write_text('import os\n', encoding='utf-8')
-    result = _run_reveal_direct(f'imports://{tmp_path}?violations')
+    result = _run_reveal_direct('imports', str(tmp_path), '--violations')
     # An invalid value of a setting the answer reads is an invalid request (COMMAND_MODEL "Configuration
     # failures", BACK-2677, BACK-2681): exit 2 (it was 3 under D6, 1 before).
     assert result.returncode == 2, (result.stdout, result.stderr)

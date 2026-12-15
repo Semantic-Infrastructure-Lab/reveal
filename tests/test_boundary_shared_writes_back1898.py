@@ -87,14 +87,14 @@ def helper(key):
     import logging
     logging.info(key)
 ''', encoding='utf-8')
-    data = json.loads(_run_reveal_direct(str(path), 'root', '--boundary', '--transitive',
+    data = json.loads(_run_reveal_direct(str(path), 'root', '--view', 'boundary', '--transitive',
                                        '--format', 'json').stdout)
     assignments = [f for f in data['findings'] if f.get('via') == 'assignment']
     assert [(f['kind'], f['line'], f['callee'], f['hop'], f['chain']) for f in assignments] == [
         ('global', 3, 'state[key]', 0, ['root'])]
     assert any(f['kind'] == 'log' and f['hop'] == 1 for f in data['findings'])
     assert any('assignments only in the entry function' in w for w in data['warnings'])
-    rendered = _run_reveal_direct(str(path), 'root', '--boundary', '--transitive').stdout
+    rendered = _run_reveal_direct(str(path), 'root', '--view', 'boundary', '--transitive').stdout
     # Text points at the JSON field that keeps the standing coverage note (BACK-2627, BACK-2599).
     assert 'Rules: --format json (meta.warnings)' in rendered
     assert 'state[key]()' not in rendered
