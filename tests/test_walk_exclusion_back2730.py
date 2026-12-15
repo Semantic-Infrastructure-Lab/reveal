@@ -84,6 +84,14 @@ WALK_URIS = [
 ]
 
 
+@pytest.mark.parametrize('sub', [sub for _, sub in WALK_URIS], ids=[sub[0] for _, sub in WALK_URIS])
+def test_the_flag_is_the_walk_control(tree, sub):
+    flag_run, flag_doc = _json(*sub)
+    assert flag_run.returncode == 0, flag_run.stderr
+    assert not _unused(flag_doc, flag_run), flag_run.stderr
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri,sub', WALK_URIS)
 def test_the_uri_key_is_the_walk_control(tree, uri, sub):
     run, doc = _json(uri)
@@ -93,6 +101,7 @@ def test_the_uri_key_is_the_walk_control(tree, uri, sub):
     assert not _unused(doc, run), run.stderr
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri,sub', WALK_URIS)
 def test_the_uri_key_notes_its_flag(tree, uri, sub):
     """D-2730-3: the new key answers with its request note rendering ``--exclude P``, as ``metrics://.?exclude=`` did."""
@@ -101,6 +110,14 @@ def test_the_uri_key_notes_its_flag(tree, uri, sub):
     assert any('--exclude sub' in note for note in notes), (notes, run.stderr)
 
 
+def test_the_flag_excludes_on_imports(tree):
+    """The flag is applied, not only accepted: the excluded directory's file leaves the import graph."""
+    plain = json.dumps(_json('imports', '.')[1])
+    excluded = json.dumps(_json('imports', '.', '--exclude', 'sub')[1])
+    assert 'c.py' in plain and 'c.py' not in excluded
+
+
+@pytest.mark.until_cut
 def test_the_uri_key_excludes_on_imports(tree):
     """The key is applied, not only accepted: the excluded directory's file leaves the import graph."""
     plain = json.dumps(_json('imports://.')[1])
@@ -108,6 +125,15 @@ def test_the_uri_key_excludes_on_imports(tree):
     assert 'c.py' in plain and 'c.py' not in excluded
 
 
+def test_repeated_flags_combine_on_the_cli_and_the_api(tree):
+    from reveal import api
+    flag_run, flag_doc = _json('surface', '.', '--exclude', 'sub', '--exclude', 'b.py')
+    assert flag_run.returncode == 0, flag_run.stderr
+    assert _plain(flag_doc) == _plain(api.query('surface', '.', exclude=['sub', 'b.py']))
+    assert _plain(flag_doc) != _plain(_json('surface', '.', '--exclude', 'sub')[1])  # the second pattern is read
+
+
+@pytest.mark.until_cut
 def test_repeated_uri_keys_combine_as_repeated_flags(tree):
     run, doc = _json('surface://.?exclude=sub&exclude=b.py')
     flag_run, flag_doc = _json('surface', '.', '--exclude', 'sub', '--exclude', 'b.py')
@@ -115,6 +141,13 @@ def test_repeated_uri_keys_combine_as_repeated_flags(tree):
     assert _plain(doc) == _plain(flag_doc)
 
 
+@pytest.mark.parametrize('noun', ['imports', 'surface', 'contracts'])
+def test_the_typed_api_keyword_answers_as_the_flag(tree, noun):
+    from reveal import api
+    assert _plain(api.query(noun, '.', exclude='sub')) == _plain(_json(noun, '.', '--exclude', 'sub')[1])
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri,noun', [('imports://.?exclude=sub', 'imports'), ('surface://.?exclude=sub', 'surface'),
                                       ('contracts://.?exclude=sub', 'contracts')])
 def test_the_typed_api_answers_the_uri_key_as_the_keyword(tree, uri, noun):
@@ -122,6 +155,15 @@ def test_the_typed_api_answers_the_uri_key_as_the_keyword(tree, uri, noun):
     assert _plain(api.query(uri)) == _plain(api.query(noun, '.', exclude='sub'))
 
 
+def test_mcp_answers_the_flag(tree):
+    pytest.importorskip('mcp')
+    from reveal.mcp_server import reveal_run
+    shown = reveal_run(['imports', '.', '--exclude', 'sub', '--format', 'json'])
+    assert 'c.py' not in shown
+    assert _plain(json.loads(shown)) == _plain(_json('imports', '.', '--exclude', 'sub')[1])
+
+
+@pytest.mark.until_cut
 def test_mcp_answers_the_uri_key(tree):
     pytest.importorskip('mcp')
     from reveal.mcp_server import reveal_run
@@ -132,9 +174,11 @@ def test_mcp_answers_the_uri_key(tree):
 # D-2730-2 (a): a file target satisfies exclude quietly, so metrics answers alike on the flag and the URI.
 @pytest.mark.parametrize('excluded,plain', [
     (('metrics', 'a.py', '--exclude', 'sub'), ('metrics', 'a.py')),
-    (('metrics://a.py?exclude=sub',), ('metrics://a.py',)),
-    (('metrics://a.py', '--exclude', 'sub'), ('metrics://a.py',)),
-    (('metrics://a.py?view=hotspots&exclude=sub',), ('metrics://a.py?view=hotspots',)),
+    pytest.param(('metrics://a.py?exclude=sub',), ('metrics://a.py',), marks=pytest.mark.until_cut),
+    pytest.param(('metrics://a.py', '--exclude', 'sub'), ('metrics://a.py',), marks=pytest.mark.until_cut),
+    pytest.param(('metrics://a.py?view=hotspots&exclude=sub',), ('metrics://a.py?view=hotspots',),
+                 marks=pytest.mark.until_cut),
+    (('metrics', 'a.py', '--view', 'hotspots', '--exclude', 'sub'), ('metrics', 'a.py', '--view', 'hotspots')),
     (('overview', 'a.py', '--exclude', 'sub'), ('overview', 'a.py')),
     (('ast', 'a.py', '--exclude', 'sub'), ('ast', 'a.py')),
     (('surface', 'a.py', '--exclude', 'sub'), ('surface', 'a.py')),
@@ -147,6 +191,15 @@ def test_a_file_target_satisfies_exclude_quietly(tree, excluded, plain):
     assert _plain(doc) == _plain(base)
 
 
+def test_metrics_provenance_applies_the_flag(tree):
+    """The provenance walk applies ``--exclude``: sub/'s two files leave it."""
+    flag_run, flag_doc = _json('metrics', '.', '--view', 'provenance', '--exclude', 'sub')
+    assert flag_run.returncode == 0, flag_run.stderr
+    assert [row['file'] for row in flag_doc['files']] == ['README.md', 'a.py', 'b.py']
+    assert _json('metrics', '.', '--view', 'provenance')[1]['summary']['total'] == 5
+
+
+@pytest.mark.until_cut
 def test_metrics_provenance_reads_the_uri_key_as_the_flag(tree):
     """The provenance walk applied ``--exclude`` (7 -> 5 files) while ``?exclude=`` was refused as unread."""
     run, doc = _json('metrics://.?view=provenance&exclude=sub')
@@ -155,6 +208,12 @@ def test_metrics_provenance_reads_the_uri_key_as_the_flag(tree):
     assert _plain(doc) == _plain(flag_doc)
 
 
+def test_the_typed_api_keyword_satisfies_a_file_target_quietly(tree):
+    from reveal import api
+    assert _plain(api.query('metrics', 'a.py', exclude='sub')) == _plain(api.query('metrics', 'a.py'))
+
+
+@pytest.mark.until_cut
 def test_the_typed_api_satisfies_a_file_target_quietly(tree):
     from reveal import api
     assert _plain(api.query('metrics://a.py?exclude=sub')) == _plain(api.query('metrics://a.py'))
@@ -210,6 +269,7 @@ def test_mcp_refuses_an_empty_pattern(tree):
 
 # --- siblings that must not change ----------------------------------------------------------------------------------
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('bare,where,rows', [
     ('ast://.?exclude=sub', 'ast://.?where=exclude=sub', 0),
     ('markdown://.?exclude=yes', 'markdown://.?where=exclude=yes', 1),  # notes.md's front matter: the field filter
@@ -226,13 +286,20 @@ def test_a_where_nouns_bare_key_keeps_its_field_filter_answer(tree, bare, where,
 @pytest.mark.parametrize('argv,files', [
     (('ast', '.', '--exclude', 'sub'), 2),
     (('markdown', '.', '--exclude', 'sub'), 1),
-    (('ast://.', '--exclude', 'sub'), 2),
+    pytest.param(('ast://.', '--exclude', 'sub'), 2, marks=pytest.mark.until_cut),
 ])
 def test_the_flag_stays_the_walk_control_on_a_where_noun(tree, argv, files):
     run, doc = _json(*argv)
     assert run.returncode == 0 and doc.get('total_files') == files, (run.stderr, doc.get('total_files'))
 
 
+def test_metrics_directory_exclusion_by_the_flag(tree):
+    flag_run, flag_doc = _json('metrics', '.', '--exclude', 'sub')
+    assert flag_run.returncode == 0, flag_run.stderr
+    assert [row.get('file') for row in flag_doc['files']] == ['README.md', 'a.py', 'b.py']
+
+
+@pytest.mark.until_cut
 def test_metrics_directory_exclusion_is_unchanged(tree):
     run, doc = _json('metrics://.?exclude=sub')
     flag_run, flag_doc = _json('metrics', '.', '--exclude', 'sub')
@@ -241,6 +308,7 @@ def test_metrics_directory_exclusion_is_unchanged(tree):
     assert all('sub' not in (row.get('file') or '') for row in doc.get('files') or [])
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('argv', [
     ('json://data.json?exclude=yes',),  # JSON does not walk: its bare key is the legacy where term, noted
 ])
