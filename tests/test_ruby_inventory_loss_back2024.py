@@ -1,4 +1,4 @@
-"""Cached Ruby classification loss remains required Depends risk with healthy source discovery."""
+"""Cached Ruby classification loss remains a required importers risk with healthy source discovery."""
 import errno
 import json
 import os
@@ -16,7 +16,7 @@ from reveal.adapters import imports as imports_adapter
 from reveal.adapters.depends import DependsAdapter
 from reveal.analyzers.imports import generic, service
 from reveal.analyzers.imports.resolution import ProjectResolver
-from reveal.mcp_server import _ToolFailure, reveal_query
+from reveal.mcp_server import _ToolFailure, reveal_run
 
 
 @pytest.fixture(autouse=True)
@@ -96,7 +96,7 @@ def inventory_fault(root, mode, *, lib_error=PermissionError, denied=None):
 
 
 def request(target):
-    answer = reveal_query(f'depends://{target.as_posix()}', provenance=True)
+    answer = reveal_run(['imports', target.as_posix(), '--importers', '--format', 'json', '--provenance'])
     assert isinstance(answer, str) and not isinstance(answer, _ToolFailure)
     return json.loads(answer)
 
@@ -107,23 +107,26 @@ def without_execution(result):
 
 
 def assert_risk(result, discoveries, loads, root, positive=False):
-    assert result['_meta']['confidence'] == 'reduced'
-    assert result['undercount_possible'] is True
     warnings = [w for w in result.get('meta', {}).get('warnings', []) if w.get('type') == 'analysis_incomplete']
     assert len(warnings) == 1
     warning = warnings[0]
     assert warning['unit'] == 'directories' and warning['count'] == 1
     assert 'missing file population is unknown' in warning['message']
-    assert result['warning'].count(warning['message']) == 1
     assert discoveries and all(not files.traversal_failures for files in discoveries)
     expected = 2 + int(positive)
     assert all(len(files.candidates) == expected for files in discoveries)
     assert loads and all(root / 'core' / 'lib' in roots for roots in loads)
-    budget = result['metadata']['scan_budget']
+    budget = result['meta']['scan_budget']
     assert budget['total'] == budget['returned'] == expected and budget['exact'] is True
-    assert result['metadata']['scan_capped'] is False
-    assert result['metadata']['total_import_edges'] == int(positive)
+    assert budget['capped'] is False
+    assert [row['file'] for row in result['importers']] == (['consumer.rb'] if positive else [])
     return warning
+
+
+def lost_directory(warning, target):
+    """importers spells a lost directory from the target file's own directory: the directory it names."""
+    [spelled] = warning['directories']
+    return (target.parent / spelled).resolve()
 
 
 @pytest.mark.parametrize('mode', ['manifest', 'lib'])
@@ -138,7 +141,7 @@ def test_actual_cached_inventory_loss_is_required_risk_with_main_and_load_roots_
         lost = request(target)
     assert events and clean['count'] == lost['count'] == int(positive)
     warning = assert_risk(lost, discoveries, loads, tmp_path, positive)
-    assert warning['directories'] == ['core' if mode == 'manifest' else 'core/lib']
+    assert lost_directory(warning, target) == (tmp_path / ('core' if mode == 'manifest' else 'core/lib')).resolve()
     assert generic._ruby_gem_inventory.cache_info().misses == 1
     assert generic._ruby_gem_inventory.cache_info().hits >= 2
     assert without_execution(request(target)) == without_execution(clean)
@@ -175,16 +178,16 @@ def test_every_oserror_from_actual_existing_lib_iteration_is_known_loss(tmp_path
 
 
 @pytest.mark.parametrize('output_format', ['json', 'text'])
-def test_public_depends_keeps_legacy_exit_and_reports_inventory_risk(tmp_path, output_format):
+def test_public_importers_exits_incomplete_and_reports_inventory_risk(tmp_path, output_format):
     target = tree(tmp_path)
     with inventory_fault(tmp_path, 'manifest') as (events, discoveries, loads):
-        answer = run(f'depends://{target.as_posix()}', '--format', output_format, '--provenance')
-    assert answer.returncode == 0 and events
+        answer = run('imports', target.as_posix(), '--importers', '--format', output_format, '--provenance')
+    assert answer.returncode == 3 and events
     if output_format == 'json':
         assert_risk(json.loads(answer.stdout), discoveries, loads, tmp_path)
     else:
         assert answer.stdout.count('missing file population is unknown') == 1
-        assert 'nothing imports this module' not in answer.stdout
+        assert 'No importers found' not in answer.stdout and 'this may be incomplete' in answer.stdout
 
 
 @pytest.mark.parametrize('control', ['missing_lib', 'non_directory_lib', 'missing_lock', 'noise'])
@@ -226,7 +229,7 @@ def test_existing_import_annotations_remain_honest_and_repair_normally(tmp_path)
     tree(tmp_path, positive=True)
 
     def annotations():
-        answer = reveal_query(f'imports://{tmp_path.as_posix()}', provenance=True)
+        answer = reveal_run(['imports', tmp_path.as_posix(), '--format', 'json', '--provenance'])
         result = json.loads(answer)
         return {row['module']:row['classification'] for rows in result['files'].values() for row in rows}
 

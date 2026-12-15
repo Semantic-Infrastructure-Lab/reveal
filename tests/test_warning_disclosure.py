@@ -132,13 +132,32 @@ def test_patches_prints_its_own_advisory_warning(tmp_path):
     assert 'Rules: --format json (test_scope.basis, meta.warnings)' in _run(tmp_path, 'patches', '.').stdout
 
 
+def _rails_tree(root):
+    (root / 'Gemfile').write_text("source 'https://rubygems.org'\ngem 'rails'\n", encoding='utf-8')
+    app = root / 'app' / 'models'
+    app.mkdir(parents=True)
+    (app / 'user.rb').write_text("class User\n  def name\n    'x'\n  end\nend\n", encoding='utf-8')
+
+
+@pytest.mark.parametrize('view', [[], ['--external'], ['--circular'], ['--unused']],
+                         ids=['default', 'external', 'circular', 'unused'])
+def test_imports_text_carries_the_autoload_disclosure(tmp_path, view):
+    """deps:// gives way to these imports views, which keep its autoload disclosure (BACK-2944)."""
+    _rails_tree(tmp_path)
+
+    as_json = json.loads(_run(tmp_path, 'imports', '.', *view, '--format', 'json').stdout)
+    regime = as_json['metadata']['autoload_regime']
+
+    text = _text(tmp_path, 'imports', '.', *view)
+    assert regime['framework'] in text
+    assert text.count('naming convention') == 1
+
+
+@pytest.mark.until_cut
 def test_deps_text_carries_the_autoload_disclosure(tmp_path):
     """deps.json had autoload_regime from the start; all three sibling
     import-graph adapters printed it and deps:// alone did not."""
-    (tmp_path / 'Gemfile').write_text("source 'https://rubygems.org'\ngem 'rails'\n")
-    app = tmp_path / 'app' / 'models'
-    app.mkdir(parents=True)
-    (app / 'user.rb').write_text("class User\n  def name\n    'x'\n  end\nend\n")
+    _rails_tree(tmp_path)
 
     as_json = json.loads(_run(tmp_path, 'deps://.', '--format', 'json').stdout)
     regime = (as_json.get('base', {}).get('metadata', {}) or {}).get('autoload_regime')

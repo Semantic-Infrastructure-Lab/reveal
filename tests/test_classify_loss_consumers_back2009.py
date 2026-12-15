@@ -46,9 +46,9 @@ def loss_warning(payload):
 def test_classify_loss_survives_json_fields_and_item_budget(tmp_path, monkeypatch):
     root, child = project(tmp_path)
     deny_child(monkeypatch, child)
-    result = run(f'classify://{root}', '--format', 'json', '--fields', 'files,summary',
+    result = run('metrics', str(root), '--view', 'provenance', '--format', 'json', '--fields', 'files,summary',
                  '--max-items', '0')
-    assert result.returncode == 0, result.stderr
+    assert result.returncode == 3, result.stderr
     payload = json.loads(result.stdout)
     assert payload['summary']['total'] == 1
     assert payload['summary']['excluded'] == 0
@@ -60,8 +60,8 @@ def test_classify_human_and_json_artifact_disclose_loss_once(tmp_path, monkeypat
     root, child = project(tmp_path)
     artifact = tmp_path / 'classification.json'
     deny_child(monkeypatch, child)
-    result = run(f'classify://{root}', '--also-json', str(artifact))
-    assert result.returncode == 0, result.stderr
+    result = run('metrics', str(root), '--view', 'provenance', '--output', f'json={artifact}')
+    assert result.returncode == 3, result.stderr
     assert 'visible.py' in result.stdout and 'hidden.py' not in result.stdout
     assert result.stdout.count('identified directory enumeration(s) failed') == 1
     payload = json.loads(artifact.read_text(encoding='utf-8'))
@@ -69,19 +69,19 @@ def test_classify_human_and_json_artifact_disclose_loss_once(tmp_path, monkeypat
     loss_warning(payload)
 
 
-def test_classify_generic_mcp_query_discloses_loss_and_keeps_sibling(tmp_path, monkeypatch):
+def test_classify_generic_mcp_run_discloses_loss_and_keeps_sibling(tmp_path, monkeypatch):
     pytest.importorskip('mcp')
-    from reveal.mcp_server import reveal_query
+    from reveal.mcp_server import reveal_run
 
     root, child = project(tmp_path)
     sibling = tmp_path / 'sibling'
     sibling.mkdir()
     (sibling / 'clean.py').write_text('VALUE = 3\n', encoding='utf-8')
-    clean = reveal_query(f'classify://{sibling}')
+    clean = reveal_run(['metrics', str(sibling), '--view', 'provenance'])
     deny_child(monkeypatch, child)
-    answer = reveal_query(f'classify://{root}')
+    answer = reveal_run(['metrics', str(root), '--view', 'provenance'])
     assert isinstance(answer, str)
-    assert reveal_query(f'classify://{sibling}') == clean
+    assert reveal_run(['metrics', str(sibling), '--view', 'provenance']) == clean
     assert 'visible.py' in answer and 'hidden.py' not in answer
     assert answer.count('identified directory enumeration(s) failed') == 1
     assert 'PermissionError' in answer
