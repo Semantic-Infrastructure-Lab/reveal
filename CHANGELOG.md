@@ -49,6 +49,7 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **`reveal imports FILE --importers --exclude DIR` now honours `DIR` anywhere in the project.** The patterns were applied from the file's own directory, so an importer in a sibling tree stayed listed while `reveal imports . --importers FILE` left it out. A pattern that would hide the named file itself is still applied from its directory (BACK-2954).
 - **`reveal ast`, `reveal overview` and the other noun commands now check for updates.** Only the path, URI and `check` forms did, so someone using the noun commands was never told a newer version exists. The check is the same: at most once a day, on stderr, off with `REVEAL_NO_UPDATE_CHECK=1` or `reveal offline --disable-update-check` (BACK-2951).
 - **`reveal patches --limit`/`--min` refuse values that only round to a whole number.** `1.0000000000000000001` and `3e0` were accepted and large integers lost precision; they now exit 2, and `2.0` is still read (BACK-2942).
 - **One unreadable directory no longer costs the whole `imports` answer.** On Python 3.11 and 3.12, an import pointing into it made `imports`, `deps`, `overview` and `depends://` print a raw `[Errno 13]` with no results, in every language; they now answer from what could be read, name the directory and exit 3 (BACK-2946).

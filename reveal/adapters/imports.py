@@ -51,6 +51,7 @@ from ..analyzers.imports import resolution
 from ..registry import get_code_extensions
 from ..utils.path_utils import (TestLayout, hidden_entries_warning, to_posix, to_relative_display, unread_excluded_warning,
                                 named_path_candidates as _named_candidates)
+from ..utils.exclusions import reroot_exclusions
 from ..utils.query_control import ScanBudget
 from ..utils.results import ResultBuilder, lost_evidence, note_truncation
 from ..utils.warning_render import meta_warning_lines
@@ -1752,6 +1753,8 @@ class ImportsAdapter(ResourceAdapter):
         self._scan_budget = ScanBudget(_SCAN_LIMIT.read(self._query_params))
         supported = self._parse_extensions if self._parse_extensions is not None else frozenset(get_all_extensions())
         code = frozenset() if self._parse_extensions is not None else get_code_extensions()
+        if target_path.is_file():
+            reroot_exclusions(scan.root, keep=target_path.resolve())
         reader = None
         if collect_structures:
             from .ast.analysis import analyze_file_outcome

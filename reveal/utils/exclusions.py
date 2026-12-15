@@ -47,6 +47,19 @@ def clear_active_exclusions() -> None:
     _CONSULTED = False
 
 
+def reroot_exclusions(root: Path, keep: Path) -> None:
+    """Apply the active patterns from *root* for the rest of this dispatch: a file target whose answer is built
+    across its project means what the directory form means by them (BACK-2954). Unchanged when that would hide
+    *keep*, the file the request names."""
+    global _ACTIVE_ROOT
+    if not _ACTIVE_PATTERNS or not root.is_dir():
+        return
+    from .path_utils import request_hidden_cause  # deferred: path_utils reads this module
+    previous, _ACTIVE_ROOT = _ACTIVE_ROOT, root
+    if request_hidden_cause(root)(keep) == 'exclude':
+        _ACTIVE_ROOT = previous
+
+
 def exclusions_consulted() -> bool:
     """True once a walk has checked a path against the active scope since it was set."""
     return _CONSULTED
