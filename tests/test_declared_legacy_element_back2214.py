@@ -31,7 +31,8 @@ def db(tmp_path, monkeypatch):
 
 @pytest.fixture
 def row(monkeypatch):
-    monkeypatch.setitem(RETIREMENTS, 'target:sqlite.element', Retirement('sqlite://DB TABLE', 'sqlite://DB/TABLE'))
+    monkeypatch.setitem(RETIREMENTS, 'target:sqlite.element', Retirement('sqlite://DB TABLE', 'sqlite://DB/TABLE',
+                                                                             stage='note'))
     return 'target:sqlite.element'
 
 

@@ -30,6 +30,7 @@ def _notes(document):
     return [w for w in document['meta']['warnings'] if w.get('code') == 'retired_spelling']
 
 
+@pytest.mark.until_cut
 def test_the_typed_lookup_answers_as_before_and_notes_its_replacement(fx, capsys):
     document = api.element('ok.py', 'foo', element_type='function')
     assert document['name'] == 'foo' and document['content'] == 'def foo():\n    return 1'
@@ -40,6 +41,7 @@ def test_the_typed_lookup_answers_as_before_and_notes_its_replacement(fx, capsys
     assert capsys.readouterr().err == ''
 
 
+@pytest.mark.until_cut
 def test_a_miss_of_that_kind_is_still_none_and_the_hosts_log_keeps_the_note(fx, capsys):
     with log_scope(to_stderr=False) as log:
         assert api.element('ok.py', 'foo', element_type='class') is None
@@ -47,6 +49,7 @@ def test_a_miss_of_that_kind_is_still_none_and_the_hosts_log_keeps_the_note(fx, 
     assert capsys.readouterr().err == ''
 
 
+@pytest.mark.expects_refusal
 def test_at_the_cut_the_row_raises(fx, monkeypatch):
     monkeypatch.setitem(invocation.RETIREMENTS, KEY, Retirement(RETIREMENTS[KEY].old, RETIREMENTS[KEY].replacement,
                                                                 stage='error'))

@@ -38,6 +38,7 @@ def test_api_query_hint_lists_only_current_schemes():
     assert 'ast' in listed and not listed & set(RETIRED)
 
 
+@pytest.mark.until_cut
 def test_retired_scheme_still_answers_with_its_note(tmp_path):
     # Not part of the fix: a retired scheme keeps running with its note until the cut (D5).
     (tmp_path / 'a.py').write_text('def f():\n    return 1\n', encoding='utf-8')

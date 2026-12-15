@@ -35,7 +35,8 @@ class Demo:
 @pytest.fixture(autouse=True)
 def rows(monkeypatch):
     for key in ('max_files', 'scan_limit', 'verbose', 'all', 'scan-limit', 'detail', 'rows'):
-        monkeypatch.setitem(invocation.RETIREMENTS, f'param:demo.{key}', Retirement(f'demo {key}', 'its replacement'))
+        monkeypatch.setitem(invocation.RETIREMENTS, f'param:demo.{key}', Retirement(f'demo {key}', 'its replacement',
+                                                                                  stage='note'))
 
 
 def flags_noted(*argv):
