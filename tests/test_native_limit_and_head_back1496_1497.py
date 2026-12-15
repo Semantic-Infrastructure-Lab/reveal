@@ -150,6 +150,25 @@ class TestLimitLive:
         assert proc.returncode == 0, proc.stderr
         assert "Query param 'top'" not in proc.stderr
 
+    def test_importers_of_a_file_honor_limit_and_keep_the_total(self, imported):
+        # depends:// FILE's replacement (BACK-2938): the importers of one file.
+        argv = ('imports', str(imported), '--importers', str(imported / 'lib.py'), '--limit', '2')
+        proc = run_reveal(*argv, '--format', 'json')
+        assert proc.returncode == 0, proc.stderr
+        data = _json(proc.stdout)
+        assert len(data['importers']) == 2 and data['count'] == 5
+        text = run_reveal(*argv).stdout
+        assert 'Importers of lib.py: 5' in text and 'showing 2 of 5' in text
+
+    def test_importer_summary_says_n_of_total(self, imported):
+        (imported / 'm.py').write_text('import a\n', encoding='utf-8')
+        argv = ('imports', str(imported), '--importers', '--limit', '1')
+        data = _json(run_reveal(*argv, '--format', 'json').stdout)
+        assert data['total'] == 2 and [entry['file'] for entry in data['entries']] == ['lib.py']
+        text = run_reveal(*argv).stdout
+        assert 'Modules with importers: 2' in text and 'showing 1 of 2' in text
+
+    @pytest.mark.until_cut
     def test_depends_file_mode_honors_limit_and_keeps_the_total(self, imported):
         proc = run_reveal(f'depends://{imported}/lib.py', '--limit', '2', '--format', 'json')
         assert proc.returncode == 0, proc.stderr
@@ -158,6 +177,7 @@ class TestLimitLive:
         text = run_reveal(f'depends://{imported}/lib.py', '--limit', '2').stdout
         assert '5 file(s) import this module (showing 2)' in text
 
+    @pytest.mark.until_cut
     def test_depends_summary_says_top_n_of_total(self, imported):
         (imported / 'm.py').write_text('import a\n', encoding='utf-8')
         text = run_reveal(f'depends://{imported}', '--limit', '1').stdout

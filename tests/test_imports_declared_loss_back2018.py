@@ -17,6 +17,8 @@ from reveal.analyzers.imports import file_index
 
 
 OWNERS = {'deps': DepsAdapter, 'architecture': ArchitectureAdapter, 'overview': OverviewAdapter}
+# deps and architecture retire as nouns (into imports and overview) and every noun's URI request retires: tests that
+# spell them are checked until the cut (BACK-2938).
 
 
 def write(path, text):
@@ -147,6 +149,20 @@ def test_malformed_ast_cannot_rescue_directory_loss(tmp_path, kind, surviving_ed
     assert state == ('incomplete' if surviving_edge else 'failed')
 
 
+@pytest.mark.parametrize('argv', [('overview',), ('imports', '--external'), ('imports', '--circular')],
+                         ids=' '.join)
+def test_loss_on_the_subcommand_exits_3_and_says_so(tmp_path, argv):
+    child = tree(tmp_path, 'edge')
+    with denied(child):
+        cli = run(argv[0], tmp_path, *argv[1:], '--format', 'json', '--provenance')
+    assert cli.returncode == 3, cli.stderr
+    payload = json.loads(cli.stdout)
+    assert any(w.get('type') == 'analysis_incomplete' for w in payload['meta']['warnings'])
+    assert not any(w.get('code') == 'retired_spelling' for w in payload['meta']['warnings'])
+    assert payload['execution']['command'].startswith(f'reveal {argv[0]} ')
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('name', OWNERS)
 def test_loss_cli_uri_exit_and_provenance_agree(tmp_path, name):
     child = tree(tmp_path, 'edge')
@@ -167,6 +183,15 @@ def test_loss_cli_uri_exit_and_provenance_agree(tmp_path, name):
     assert left == right
 
 
+def test_all_lost_mcp_run_suppresses_failed_answer(tmp_path):
+    from reveal import mcp_server
+    child = tree(tmp_path, 'lost')
+    with denied(child):
+        answer = mcp_server.reveal_run(['overview', str(tmp_path), '--format', 'json', '--provenance'])
+    assert isinstance(answer, mcp_server._ToolFailure)
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('name', OWNERS)
 def test_all_lost_decorated_mcp_suppresses_failed_answer(tmp_path, name):
     from reveal import mcp_server
@@ -176,6 +201,7 @@ def test_all_lost_decorated_mcp_suppresses_failed_answer(tmp_path, name):
     assert isinstance(answer, mcp_server._ToolFailure)
 
 
+@pytest.mark.until_cut
 def test_deps_summary_projection_cannot_erase_or_manufacture_observations(tmp_path):
     child = tree(tmp_path, 'import')
     with denied(child):
