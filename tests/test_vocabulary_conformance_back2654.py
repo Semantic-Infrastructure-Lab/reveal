@@ -77,10 +77,12 @@ control whatever its value type; 1b, 1d and 6 read every spelling (aliases and n
       exits 2, each naming the file. Never an answer built from the defaults.
   23  flags after a URI (Scott 2026-11-17, BACK-2673): ``reveal NOUN://T --flag v`` is the same request as
       ``reveal NOUN T --flag v``, for every option of the main parser and of the noun's declared parser (the main
-      parser alone misses the noun's own control flags it lacks): the same exit and answer, JSON and text, both exit 2
-      counting as the same. A declared control's flag meets the URI's key under rule 1: ``?k=A --flag A`` answers as
-      ``?k=A``; a scalar ``?k=A --flag B`` exits 2 naming the flag and ``k=A``; a repeatable one answers as
-      ``?k=A&k=B``. stats is ruled exempt (rule 9); codex has no subcommand until BACK-2618.
+      parser alone misses the noun's own control flags it lacks) whose spelling lasts: the same exit and answer, JSON
+      and text, where the subcommand answers; the same refusal (its error, the spelled label aside) where it refuses.
+      Measured on the nouns with both current forms (the resource nouns; an analysis noun has no URI form after the
+      cut). (Until the cut, on every noun: two exit 2s counted as one request, and ``?k=A --flag A`` answers as
+      ``?k=A``, a scalar ``?k=A --flag B`` exits 2 naming the flag and ``k=A``, a repeatable one answers as
+      ``?k=A&k=B``.) stats is ruled exempt (rule 9).
   28  help shows the one spelling (Scott 2026-11-22, BACK-2755): a declared noun's usage and ``--help`` name no option
       that a note- or error-stage RETIREMENTS row spells (BACK-2801; the key typing it notes: a declared control's ``flag:NOUN.FLAG`` or
       ``param:NOUN.WORD``, a global flag's ``flag:FLAG``; a short option goes with its argument's long ones), and each
@@ -2527,6 +2529,12 @@ _NOT_A_REQUEST_FLAG = {'-h': 'a help page', '--help': 'a help page', '--help-all
                        '--copy': 'writes the system clipboard', '-c': 'writes the system clipboard'}
 # A value the argparse action cannot suggest: --output takes a sink spec.
 _FLAG_VALUES = {'--output': 'json'}
+# The current probe's values for main-parser options whose action suggests none the subcommand takes (a codec, a custom
+# int type): with one, the two forms are compared on an answer instead of on argparse's refusal of a placeholder.
+_ANSWERING_VALUES = {'--breadcrumbs': 'off', '--max-items': '1', '--max-snippet-chars': '5'}
+# Main-parser options that are commands of their own, not a request a flag after a URI could join: each refuses a target
+# (the URI form says it "takes no path"), as the subcommand refuses an option it does not have.
+_COMMAND_OPTIONS = {'--agent-help': 'a help page', '--disable-breadcrumbs': 'writes the user configuration'}
 
 
 def _flag_options(noun):
@@ -2613,7 +2621,7 @@ def _legacy_same_request(left, right, noun):
     return (left.rc == right.rc == 2) or _flag_answer(left, noun) == _flag_answer(right, noun)
 
 
-def _flag_cases(noun):
+def _legacy_flag_cases(noun):
     cases = []
     for option, main, own in _flag_options(noun):
         spec = _flag_control(noun, option, own)
@@ -2635,7 +2643,7 @@ def _flag_cases(noun):
 _JOIN_VALUES = {'exclude': ('tests', 'app.py')}
 
 
-def _join_cases(noun):
+def _legacy_join_cases(noun):
     """Rule 1 after a URI, for each declared control a value-taking flag of the noun's parser sets."""
     cases = []
     for action in create_declared_parser(noun)._actions:
@@ -2663,7 +2671,7 @@ def _join_cases(noun):
             continue
         both = _run(keyed, option, values[1], '--format', 'json')
         if spec.repeatable:
-            cases += _combine_cases(noun, spec, option, values)
+            cases += _legacy_combine_cases(noun, spec, option, values)
         else:
             second = dict(entry.translate(values[1])) if entry is not None else {}
             named = next((pair for pair in keyed_pairs if second.get(pair.partition('=')[0]) != pair.partition('=')[2]),
@@ -2672,7 +2680,7 @@ def _join_cases(noun):
     return cases
 
 
-def _combine_cases(noun, spec, option, values):
+def _legacy_combine_cases(noun, spec, option, values):
     """A repeatable control's ``?k=A --flag B`` answers as ``?k=A&k=B``, on every answer the noun's operation
     selections give (the overview comparison's ``against`` included: BACK-2673 note #5)."""
     cases = []
@@ -2690,11 +2698,52 @@ def _combine_cases(noun, spec, option, values):
     return cases
 
 
+def _retiring_action(noun, action):
+    """Whether a RETIREMENTS row retires the option's argument: any of its long spellings (``-v`` goes with
+    ``--verbose``; ``--also-json``, ``--no-breadcrumbs``), refused at the cut and taught by its own row."""
+    longs = [option for option in action.option_strings if option.startswith('--')]
+    return any(_retiring_option(noun, option) or _retired_stage(f'flag:{option}') for option in longs)
+
+
 def probe_flags_after_uri(noun):
-    """Rule 23: none for a noun with no subcommand to compare (codex until BACK-2618)."""
+    """Rule 23 on the current forms: ``NOUN://T --flag v`` answers as ``reveal NOUN T --flag v`` (JSON and text), for
+    every option of the main parser and of the noun's declared parser whose spelling lasts; where the subcommand refuses
+    the option, the URI form refuses it with the same error (the spelled label aside). "The same request" needs the
+    subcommand to answer: two refusals are never one request (BACK-2965), only the same refusal. A noun needs both forms:
+    an analysis noun has no URI form after the cut, and reveal:// no subcommand."""
+    if set(FORMS[noun]) != {'subcommand', 'resource'}:
+        return []
+    cases = []
+    for option, main, own in _flag_options(noun):
+        if option in _COMMAND_OPTIONS or _retiring_action(noun, own or main):
+            continue
+        spec = _flag_control(noun, option, own)
+        control = spec.name if spec is not None else None
+        sub, uri = _request(noun, 'subcommand', control=control), _request(noun, 'resource', control=control)
+        if sub is None or uri is None:
+            continue  # only a retiring spelling reaches the answer that reads this control
+        candidates = [[option, value] for value in (_ANSWERING_VALUES.get(option),) if value] + \
+            _flag_values(noun, option, own or main, spec)
+        argv = (_accepted(sub, candidates) or candidates)[0]
+        for mode, extra in (('json', _json_mode(argv)), ('text', [])):
+            if mode == 'text' and argv[0] in ('--format', '--output'):
+                continue
+            left, right = _run(*uri, *argv, *extra), _run(*sub, *argv, *extra)
+            if right.rc == 2:
+                cases.append(Case(f'{option} ({mode}) refused alike', _same_refusal(left, right),
+                                  f'{left.brief()} differs from {right.brief()} (wants the same refusal)'))
+            else:
+                cases.append(Case(f'{option} ({mode})', _same_request(left, right, noun),
+                                  f'{left.brief()} differs from {right.brief()}'))
+    return cases
+
+
+def legacy_flags_after_uri(noun):
+    """Rule 23 on the query string, until the cut: every noun's ``NOUN://T`` (an analysis URI included) and
+    ``?k=A --flag B`` (rule 1 after a URI)."""
     if _sub(noun) is None:
         return []
-    return [*_flag_cases(noun), *_join_cases(noun)]
+    return [*_legacy_flag_cases(noun), *_legacy_join_cases(noun)]
 
 
 # --- rule 24: the one request note of a retiring URI request (D20, BACK-2716) -------------------------------
@@ -3486,12 +3535,12 @@ PROBES = {'1a': probe_uri_and_flag, '1b': probe_alias_and_name, '1c': probe_repe
 # The columns test_cell measures on the current forms (BACK-2965: lane L1's; L2 and L3 add theirs). Each one's
 # query-string probe, as it stood, is its legacy_* twin, measured by test_legacy_cell until the cut: deleting
 # test_legacy_cell, LEGACY_PROBES and the legacy_* probes is the whole cut-time cleanup of these columns.
-CURRENT_RULES = ('1a', '1b', '1c', '3', '3b', '4', '14', '18', '21j', '22', '8a', '8b', '17', '20')
+CURRENT_RULES = ('1a', '1b', '1c', '3', '3b', '4', '14', '18', '21j', '22', '8a', '8b', '17', '20', '23')
 LEGACY_PROBES = {'1a': legacy_uri_and_flag, '1b': legacy_alias_and_name, '1c': legacy_repeated_spelling,
                  '3': legacy_unsupported_controls, '3b': legacy_unknown_keys, '4': legacy_verbose_is_detail_full,
                  '14': legacy_defaults, '18': legacy_repeated_global_flags, '21j': legacy_invalid_requests_answer_json,
                  '22': legacy_config_failures, '8a': legacy_bare_shared_keys, '8b': legacy_bare_field_filters,
-                 '17': legacy_one_answer, '20': legacy_applicability}
+                 '17': legacy_one_answer, '20': legacy_applicability, '23': legacy_flags_after_uri}
 
 _NO_FORM = ('a retired twin (its subcommand: row) has no current form: refused at the cut and deleted by BACK-2939; '
             'its spellings are measured by test_legacy_cell until then')
@@ -3514,6 +3563,9 @@ _CURRENT_EXEMPTIONS = {
     '17': (lambda noun: len(_current_selections(noun)) < 2 and not any(spec.name == 'view' for spec in _specs(noun)),
            'declares no view and at most one selection a current flag spells: no two selections to give (a standalone '
            'or retiring legacy operation is refused at the cut)'),
+    '23': (lambda noun: set(FORMS[noun]) != {'subcommand', 'resource'},
+           'one current form only: an analysis noun has no URI form after the cut (D20), reveal:// no subcommand; there is '
+           'no second spelling of a request to compare'),
     '20': (lambda noun: not _unread_candidates(noun),
            'declares no control a current flag spells besides its selections: nothing to give an answer'),
 }
@@ -3834,8 +3886,8 @@ POSITIVE_CONTROLS = [('metrics', '1a', 'subcommand --limit vs --all conflict'), 
                      ('git', '1b', "api.query('git://proj') scan-limit= vs scan_limit= conflict"),
                      ('metrics', '4', 'subcommand proj view=hotspots --detail full names the levels'),
                      ('markdown', '1d', '--match with --body-contains accumulates'),
-                     ('ast', '23', '--limit (json)'), ('ast', '23', '?limit=A --limit A'),
-                     ('ast', '23', '?limit=A --limit B conflict'),
+                     ('git', '23', '--limit (json)'), ('git', '23', '--limit (text)'),
+                     ('git', '23', '--meta (json) refused alike'),
                      ('calls', '24', 'proj default CLI round trip'), ('calls', '24', 'proj default MCP round trip'),
                      ('calls', '24', 'proj default api.query round trip'), ('calls', '24', 'proj default CLI error stage'),
                      ('calls', '24', 'proj default MCP error stage'), ('calls', '24', 'proj default api.query error stage'),
