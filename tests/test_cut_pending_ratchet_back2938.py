@@ -12,7 +12,7 @@ from conftest import (_CUT_REFUSED, _CUT_SHIPPED, CUT_PENDING, CUT_PENDING_FILE,
 from reveal.cli import invocation
 
 # Lower this with every batch that takes files off the list. It goes up only when the check itself gets stricter.
-CEILING = 82
+CEILING = 80
 # `until_cut` marks in the tests, decorators and `pytest.param(marks=...)` alike: change it with the batch that marks them, so each new one shows in the diff.
 # The cut deletes the marked tests.
 MARKS = 1268

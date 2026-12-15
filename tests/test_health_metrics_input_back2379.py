@@ -11,7 +11,8 @@ from conftest import _run_reveal_direct as run
 from reveal.cli.commands.health import _check_uri
 
 
-@pytest.mark.parametrize('scheme', ['metrics', pytest.param('stats', marks=pytest.mark.until_cut)])
+@pytest.mark.until_cut
+@pytest.mark.parametrize('scheme', ['metrics', 'stats'])
 @pytest.mark.parametrize('format', ['text', 'json'])
 def test_clean_metrics_health_stays_complete(tmp_path, scheme, format):
     (tmp_path / 'clean.py').write_text('value = 1\n', encoding='utf-8')
@@ -25,10 +26,16 @@ def test_clean_metrics_health_stays_complete(tmp_path, scheme, format):
     else:
         assert 'healthy' in response.stdout
     # Text prints the note once; a JSON answer carries it instead (BACK-2659).
-    assert response.stderr.count('note: stats:// is deprecated') == (scheme == 'stats' and format == 'text')
+    note = {'stats': 'note: stats:// is deprecated', 'metrics': 'note: a metrics:// request is deprecated'}[scheme]
+    assert response.stderr.count(note) == (format == 'text'), response.stderr
+    assert response.stderr.count('deprecated') == (format == 'text'), response.stderr
+    if format == 'json':
+        noted = [w['message'] for w in answer['meta']['warnings'] if w.get('code') == 'retired_spelling']
+        assert len(noted) == 1 and note.removeprefix('note: ') in noted[0], noted
 
 
-@pytest.mark.parametrize('scheme', ['metrics', pytest.param('stats', marks=pytest.mark.until_cut)])
+@pytest.mark.until_cut
+@pytest.mark.parametrize('scheme', ['metrics', 'stats'])
 def test_degraded_metrics_health_stays_incomplete(tmp_path, scheme):
     (tmp_path / 'broken.py').write_text('def broken(\n', encoding='utf-8')
     uri = f'{scheme}://{tmp_path.as_posix()}'
@@ -42,6 +49,36 @@ def test_degraded_metrics_health_stays_incomplete(tmp_path, scheme):
     answer = json.loads(response.stdout)
     assert answer['overall_exit'] == 3
     assert answer['results'][0]['verdict'] in ('incomplete', 'failed')
+
+
+@pytest.mark.expects_refusal
+@pytest.mark.parametrize('target,replacement', [
+    ('metrics://{}', 'reveal metrics {}'), ('ast://{}', 'reveal ast {}'),
+    ('metrics://{}?view=hotspots', 'reveal metrics {} --view hotspots')])
+def test_at_the_cut_an_analysis_uri_is_refused_naming_its_command(tmp_path, monkeypatch, target, replacement):
+    """health drives resource probes; an analysis-only URI is a retiring spelling wherever it is typed (D20). It ran a
+    child that was refused instead, so health called it a critical failure of the target, exit 3 (BACK-2955)."""
+    from reveal.cli import invocation
+    monkeypatch.setattr(invocation, 'REQUEST_STAGE', 'error')
+    (tmp_path / 'clean.py').write_text('value = 1\n', encoding='utf-8')
+    where = tmp_path.as_posix()
+    with patch('subprocess.run', side_effect=AssertionError('no child runs for a refused target')):
+        response = run('health', target.format(where))
+    assert response.returncode == 2, (response.stdout, response.stderr)
+    assert response.stdout == ''
+    assert response.stderr.strip().endswith(f'use {replacement.format(where)}.'), response.stderr
+
+
+def test_a_resource_uri_is_no_retiring_spelling(tmp_path):
+    """Control: a resource target keeps answering, with no note."""
+    import sqlite3
+    db = tmp_path / 'app.db'
+    with sqlite3.connect(db) as connection:
+        connection.execute('CREATE TABLE t (id INTEGER PRIMARY KEY)')
+    connection.close()
+    response = run('health', f'sqlite://{db.as_posix()}')
+    assert response.returncode == 0, (response.stdout, response.stderr)
+    assert 'deprecated' not in response.stderr
 
 
 @pytest.mark.parametrize('scheme,flags', [

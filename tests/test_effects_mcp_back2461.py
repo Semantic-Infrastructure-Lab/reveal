@@ -89,12 +89,11 @@ def test_invalid_typed_requests_are_authored_sdk_errors(project, controls, argum
 
 
 @pytest.mark.parametrize('arguments', [
-    pytest.param(_arguments, marks=pytest.mark.xfail(strict=True, reason=(
-        'BACK-2938 finding: with no flag, reveal_nav drops flag_value unread (_nav_words) and answers exit 0'))),
+    _arguments,
     pytest.param(_legacy_arguments, marks=pytest.mark.until_cut)])
 def test_a_flag_value_without_a_flag_that_reads_it_is_refused(project, arguments):
     answer = _sdk(arguments(project, FLAG_VALUE_ONLY))
-    assert answer.is_error, _text(answer)
+    assert answer.is_error and 'flag_value' in _text(answer), _text(answer)
     assert 'Traceback' not in _text(answer) and 'internal error' not in _text(answer).lower()
 
 
