@@ -59,7 +59,7 @@ def test_an_ambiguous_hop_is_declined_with_a_note_not_guessed(twins, view):
     assert kinds == []
     text = _run_reveal_direct(str(twins / 'root_amb.py'), 'run_amb', '--view', view, '--transitive').stdout
     assert 'ambiguous' in text and 'helper' in text
-    assert 'analysis is incomplete' in text and 'none in' not in text and 'No classified side effects found' not in text
+    assert 'analysis is incomplete' in text and 'in run_amb or its callees' not in text
     assert 'wa.py' in text and 'wb.py' in text
     data = json.loads(_run_reveal_direct(str(twins / 'root_amb.py'), 'run_amb', '--view', view, '--transitive',
                                          '--format', 'json').stdout)

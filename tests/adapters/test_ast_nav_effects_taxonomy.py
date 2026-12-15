@@ -1440,7 +1440,7 @@ function f() {
     def test_empty_effects_returns_message(self):
         from reveal.adapters.ast.nav_effects import render_effects
         result = render_effects([], 1, 999)
-        self.assertIn('No classified side effects', result)
+        self.assertIn('none of the classified kinds', result)
 
 
 # ---------------------------------------------------------------------------

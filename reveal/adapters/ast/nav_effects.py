@@ -1832,6 +1832,32 @@ _ENV_BASES_BY_LANG: Dict[str, Tuple[str, ...]] = {
 }
 
 
+def effect_kinds(language: Optional[str] = None) -> Tuple[str, ...]:
+    """The kinds ``classify_call`` can assign in *language*, sorted: what "no effects" was checked against (BACK-2969).
+    A call none of them matches (a process start, a project's own wrapper) is not classified, so an answer with no
+    effect names these kinds and never reads as "no side effects"."""
+    lang = _LANG_GROUP.get(language, language) if language else None
+    taxonomy = (_COMPILED_BY_LANG.get(lang, _COMPILED_COMMON_ONLY) if lang else _COMPILED_ALL)
+    kinds = {kind for kind, _ in taxonomy}
+    if lang not in _OWN_TAXONOMY_ONLY:
+        kinds |= {kind for kind, _ in _RECEIVER_TAXONOMY} | {kind for kind, _ in _RECEIVER_SUFFIX_TAXONOMY}
+    return tuple(sorted(kinds))
+
+
+def unclassified_calls(effects: Sequence[Dict[str, Any]]) -> int:
+    """The call sites no kind matched: calls the view did not judge, which an empty answer counts (BACK-2969)."""
+    return sum(1 for e in effects if e.get('kind') is None and e.get('via', 'call') == 'call')
+
+
+def no_effects_text(language: Optional[str], where: str, unclassified: Optional[int] = None) -> str:
+    """The one wording of an answer with no classified effect: the kinds checked, *where*, and the calls left
+    unclassified when counted (BACK-2969). Begins lowercase: 'none of the classified kinds (...) in L3-L4'."""
+    text = f"none of the classified kinds ({', '.join(effect_kinds(language))}) {where}"
+    if unclassified:
+        text += f"; {unclassified} other call{'' if unclassified == 1 else 's'} not classified"
+    return text
+
+
 def _env_property_bases(language: Optional[str]) -> Tuple[str, ...]:
     """Env bases for *language*, or every known base when unscoped.
 
@@ -2185,11 +2211,12 @@ def render_effects(
     from_line: int,
     to_line: int,
     include_unclassified: bool = False,
+    language: Optional[str] = None,
 ) -> str:
     """Render collect_effects output as text (flat, in line order)."""
     visible = [e for e in effects if e['kind'] is not None or include_unclassified]
     if not visible:
-        return f'No classified side effects found in lines {from_line}–{to_line}'
+        return 'Side effects: ' + no_effects_text(language, f'in lines {from_line}–{to_line}', unclassified_calls(effects))
 
     kind_width = max(len(e['kind'] or '?') for e in visible)
     lines = []
@@ -2204,6 +2231,7 @@ def render_effects_transitive(
     root_name: str,
     depth: int,
     include_unclassified: bool = False,
+    language: Optional[str] = None,
 ) -> str:
     """Render collect_effects_transitive output, grouped by hop/call chain."""
     note = _traversal_note(getattr(effects, 'traversal_failures', ()))
@@ -2212,11 +2240,12 @@ def render_effects_transitive(
     if visible:
         body = _render_transitive_groups(visible, root_name)
     elif note or ambiguous:
-        body = (f'No classified side effects observed in the analyzed portion of {root_name} '
-                f'or its callees (--transitive, depth={depth}); analysis is incomplete')
+        body = ('Side effects: ' + no_effects_text(
+            language, f'observed in the analyzed portion of {root_name} or its callees (--transitive, depth={depth})')
+            + '; analysis is incomplete')
     else:
-        body = (f'No classified side effects found in {root_name} '
-                f'or its callees (--transitive, depth={depth})')
+        body = 'Side effects: ' + no_effects_text(
+            language, f'in {root_name} or its callees (--transitive, depth={depth})')
     return (body + (f'\n\nWarning: {note}' if note else '')
             + (f'\n\nWarning: {ambiguous}' if ambiguous else ''))
 

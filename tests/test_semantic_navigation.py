@@ -625,7 +625,7 @@ class TestSideEffectsTransitive(unittest.TestCase):
         ))
         args = self._make_args(sideeffects=True)
         out = self._dispatch(entry_path, 'handle_request', args)
-        self.assertIn('No classified side effects', out)
+        self.assertIn('none of the classified kinds', out)
 
     def test_transitive_finds_helper_effect(self):
         entry_path = self._write('entry.py', (

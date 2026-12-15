@@ -131,7 +131,8 @@ def test_range_and_depth_do_not_suppress_discovery_warning(tmp_path, discovery_f
 
 def test_plain_list_renderer_empty_and_unclassified_compatibility():
     assert nav_effects.render_effects_transitive([], 'entry', 2) == (
-        'No classified side effects found in entry or its callees (--transitive, depth=2)')
+        'Side effects: none of the classified kinds (cache, db, env, file, hard_stop, http, log, session, sleep) '
+        'in entry or its callees (--transitive, depth=2)')
     rows = [{'kind': None, 'callee': 'mystery', 'line': 3, 'first_arg': None,
              'has_more_args': False, 'hop': 0, 'chain': ['entry']}]
     assert nav_effects.render_effects_transitive(rows, 'entry', 2) == nav_effects.render_effects_transitive([], 'entry', 2)

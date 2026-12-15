@@ -369,12 +369,20 @@ def _nav_mutations(ctx: _NavCtx) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _effect_scope(language: Optional[str], unclassified: Optional[int]) -> Dict[str, Any]:
+    """What an effects answer was checked against (BACK-2969): the kinds the classifier assigns in *language*, and the
+    call sites none matched when counted (the direct views; a transitive walk does not count them)."""
+    from .adapters.ast.nav_effects import effect_kinds  # noqa: I006
+    return {'effect_kinds': list(effect_kinds(language)),
+            **({'unclassified_calls': unclassified} if unclassified is not None else {})}
+
+
 def _nav_sideeffects(ctx: _NavCtx) -> Optional[Dict[str, Any]]:
     from .adapters.ast.nav import (  # noqa: I006
         collect_effects, collect_effects_transitive, render_effects, render_effects_transitive,
     )
     from .adapters.ast.nav_effects import (  # noqa: I006
-        EffectList, ambiguous_hops_note, skipped_files_note, _traversal_note,
+        EffectList, ambiguous_hops_note, skipped_files_note, unclassified_calls, _traversal_note,
     )
     from_line, to_line = _resolve_range(ctx.request, ctx.func_start, ctx.func_end)
     language = getattr(ctx.analyzer, 'language', None)
@@ -404,15 +412,16 @@ def _nav_sideeffects(ctx: _NavCtx) -> Optional[Dict[str, Any]]:
         note = skipped_files_note(effects.skipped) if transitive else None
         # The view's name and its mode, never the old flags' words (BACK-2796): every spelling answers one document.
         return _nav_json('effects', ctx.analyzer.path, ctx.element, from_line, to_line, findings,
-                         extra_meta={'mode': ctx.request.mode, **({'depth': depth} if transitive else {})},
+                         extra_meta={'mode': ctx.request.mode, **({'depth': depth} if transitive else {}),
+                                     **_effect_scope(language, None if transitive else unclassified_calls(effects))},
                          warnings=[n for n in (note, _traversal_note(effects.traversal_failures),
                                                ambiguous_hops_note(effects.ambiguous)) if n])
     elif transitive:
         note = skipped_files_note(effects.skipped)
-        print(render_effects_transitive(effects, ctx.element, depth)
+        print(render_effects_transitive(effects, ctx.element, depth, language=language)
               + (f'\n\nWarning: {note}' if note else ''))
     else:
-        print(render_effects(effects, from_line, to_line))
+        print(render_effects(effects, from_line, to_line, language=language))
     return None
 
 
@@ -513,7 +522,9 @@ def _nav_boundary(ctx: _NavCtx) -> Optional[Dict[str, Any]]:
         )
         warnings = _boundary_warnings(boundary, transitive)
         return _nav_json('boundary', ctx.analyzer.path, ctx.element, from_line, to_line, findings,
-                         extra_meta={'depth': depth} if transitive else None, warnings=warnings)
+                         extra_meta={**({'depth': depth} if transitive else {}),
+                                     **_effect_scope(language, boundary.get('unclassified_calls'))},
+                         warnings=warnings)
     elif transitive:
         print(render_boundary_transitive(boundary, ctx.element, from_line, to_line, depth))
     else:

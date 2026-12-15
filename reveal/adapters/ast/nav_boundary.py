@@ -6,6 +6,8 @@ from .nav_exits import collect_deps
 from .nav_statewrites import collect_statewrites
 from .nav_effects import (
     collect_effects,
+    no_effects_text,
+    unclassified_calls,
     collect_effects_transitive,
     format_effect_target,
     render_effects_transitive,
@@ -89,7 +91,8 @@ def collect_boundary(
     effects = collect_effects(scope_node, from_line, to_line, get_text, language,
                               implicit_nodes=implicit_nodes)
     classified = _boundary_effects(effects, scope_node, from_line, to_line, get_text, language)
-    return {'inputs': inputs, 'superglobals': superglobals, 'builtins': builtins, 'effects': classified}
+    return {'inputs': inputs, 'superglobals': superglobals, 'builtins': builtins, 'effects': classified,
+            'language': language, 'unclassified_calls': unclassified_calls(effects)}
 
 
 def _render_boundary_header(
@@ -149,7 +152,8 @@ def render_boundary(
             lines.append(f'  {e["kind"]:<{kind_width}}  L{e["line"]:<6}  {target}')
         sections.append('\n'.join(lines))
     else:
-        sections.append(f'EFFECTS:\n  none in L{from_line}–L{to_line}')
+        sections.append('EFFECTS:\n  ' + no_effects_text(result.get('language'), f'in L{from_line}–L{to_line}',
+                                                          result.get('unclassified_calls')))
 
     return '\n\n'.join(sections)
 
@@ -182,7 +186,8 @@ def collect_boundary_transitive(
     )
     classified = _boundary_effects(effects, scope_node, from_line, to_line, get_text,
                                    language, root_name=root_name)
-    result: Dict[str, Any] = {'inputs': inputs, 'superglobals': superglobals, 'builtins': builtins, 'effects': classified}
+    result: Dict[str, Any] = {'inputs': inputs, 'superglobals': superglobals, 'builtins': builtins, 'effects': classified,
+                              'language': language}
     result['assignment_coverage_note'] = _ASSIGNMENT_COVERAGE_NOTE
     if effects.skipped:
         result['skipped'] = [list(item) for item in effects.skipped]
@@ -211,10 +216,11 @@ def render_boundary_transitive(
         body = render_effects_transitive(effects, root_name, depth)
         sections.append(f'{header}\n' + '\n'.join(f'  {line}' for line in body.split('\n')))
     elif directory_note or ambiguous:
-        sections.append(f'{header}\n  none observed in the analyzed portion of {root_name} '
-                        'or its callees; analysis is incomplete')
+        sections.append(f'{header}\n  ' + no_effects_text(
+            result.get('language'), f'observed in the analyzed portion of {root_name} or its callees')
+            + '; analysis is incomplete')
     else:
-        sections.append(f'{header}\n  none in {root_name} or its callees')
+        sections.append(f'{header}\n  ' + no_effects_text(result.get('language'), f'in {root_name} or its callees'))
 
     note = skipped_files_note(result.get('skipped') or [])
     if note:

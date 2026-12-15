@@ -156,7 +156,8 @@ def test_builtin_classification_reaches_text_and_json(tmp_path):
         'INPUTS (undefined reads):\n  p                               first read L1\n\n'
         'BUILTINS:\n  print                           first read L2\n'
         '  str                             first read L2\n\n'
-        'EFFECTS:\n  none in L1–L2')
+        'EFFECTS:\n  none of the classified kinds (cache, db, env, file, hard_stop, http, log, sleep) in L1–L2; '
+        '2 other calls not classified')
     deps = collect_deps(scope, 1, end, text, language='python')
     assert [line.split()[0] for line in render_deps(deps, 1, end).split('\n')] == ['INPUT', 'BUILTIN', 'BUILTIN']
     path = tmp_path / 'binders.py'
