@@ -6,7 +6,7 @@ from argparse import Namespace
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import List, Optional
-from ..routing.declared import CommandUsageParser
+from ..routing.declared import CommandUsageParser, refuse_request
 from ...utils.query_control import ScanBudget, BudgetAccounting
 from ...utils.results import (AnalysisCompleteness, ExecutionFacts, execution_exit_code, outcome_of,
                               requested_fail_on)
@@ -59,10 +59,32 @@ def create_health_parser() -> argparse.ArgumentParser:
         '--all',
         action='store_true',
         dest='health_all',
-        help='Check all resources detectable in context (current dir + configured targets)'
+        help='Also check the targets .reveal.yaml lists under health.targets'
     )
     add_gitignore_arguments(parser)
     return parser
+
+
+def _configured_targets() -> List[str]:
+    """``health.targets`` in .reveal.yaml, or []."""
+    from reveal.config import get_config
+    cfg = get_config(Path('.'))
+    cfg.require('health')
+    raw: dict = cfg._config
+    return list(raw.get('health', {}).get('targets', []) or [])
+
+
+def _all_targets(named: List[str], args: Namespace) -> List[str]:
+    """``--all``: the targets named, then the configured ones, each once. With neither, the source directory detected
+    here, until the cut: health then checks no code path, and the request has nothing to check (BACK-2982)."""
+    targets = list(dict.fromkeys([*named, *_configured_targets()]))
+    if targets:
+        return targets
+    from ..invocation import RETIREMENTS
+    if RETIREMENTS['target:health.code'].stage == 'error':
+        refuse_request('health', '.', '--all found no target: name one, or list them under health.targets in '
+                                      '.reveal.yaml', args)
+    return _detect_targets()
 
 
 def _detect_targets() -> List[str]:
@@ -74,13 +96,9 @@ def _detect_targets() -> List[str]:
     3. Current directory (fallback)
     """
     # 1. Check .reveal.yaml for configured targets under `health.targets`
-    from reveal.config import get_config
-    cfg = get_config(Path('.'))
-    cfg.require('health')
-    raw: dict = cfg._config
-    health_targets = raw.get('health', {}).get('targets', [])
+    health_targets = _configured_targets()
     if health_targets:
-        return list(health_targets)
+        return health_targets
 
     # 2. Look for common source directories
     _SOURCE_DIRS = ['src', 'lib', 'app']
@@ -136,9 +154,10 @@ def run_health(args: Namespace) -> None:
     """Run unified health check across all specified targets."""
     targets = args.targets
     if getattr(args, 'health_all', False):
-        targets = _detect_targets()
+        targets = _all_targets(targets, args)
     elif not targets:
-        _print_usage_and_exit()
+        refuse_request('health', '.', 'name a target: reveal health sqlite://app.db, ssl://example.com, mysql://host or '
+                                      'an nginx .conf file; --all checks the ones .reveal.yaml lists', args)
 
     results = []
     checked = []
@@ -542,13 +561,3 @@ def _render_results(results: list) -> None:
     else:
         print("Health: PASS")
     print()
-
-
-def _print_usage_and_exit() -> None:
-    print("Usage: reveal health <target> [target ...]", file=sys.stderr)
-    print("", file=sys.stderr)
-    print("Examples:", file=sys.stderr)
-    print("  reveal health ./src", file=sys.stderr)
-    print("  reveal health ssl://example.com", file=sys.stderr)
-    print("  reveal health mysql://host", file=sys.stderr)
-    sys.exit(2)

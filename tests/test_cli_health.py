@@ -20,7 +20,6 @@ from reveal.cli.commands.health import (
     _check_uri,
     _check_nginx,
     _render_results,
-    _print_usage_and_exit,
     run_health,
     HealthResult,
 )
@@ -381,26 +380,6 @@ class TestRenderResults(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
-# _print_usage_and_exit
-# ---------------------------------------------------------------------------
-
-class TestPrintUsageAndExit(unittest.TestCase):
-
-    def test_exits_2(self):
-        with redirect_stderr(io.StringIO()):
-            with self.assertRaises(SystemExit) as ctx:
-                _print_usage_and_exit()
-        self.assertEqual(ctx.exception.code, 2)  # usage rejection (D6)
-
-    def test_shows_usage(self):
-        buf = io.StringIO()
-        with redirect_stderr(buf):
-            with self.assertRaises(SystemExit):
-                _print_usage_and_exit()
-        self.assertIn("reveal health", buf.getvalue())
-
-
-# ---------------------------------------------------------------------------
 # run_health integration
 # ---------------------------------------------------------------------------
 
@@ -449,14 +428,14 @@ class TestRunHealth(unittest.TestCase):
         self.assertIn('results', data)
         self.assertIn('overall_exit', data)
 
-    @patch('reveal.cli.commands.health._detect_targets', return_value=[SERVICE])
+    @patch('reveal.cli.commands.health._configured_targets', return_value=[SERVICE])
     @patch('reveal.cli.commands.health._check_target', return_value=HealthResult(0, 'code: healthy'))
-    def test_health_all_flag_uses_detected_targets(self, mock_check, mock_detect):
+    def test_health_all_flag_checks_the_configured_targets(self, mock_check, mock_configured):
         args = self._args([], health_all=True)
         with redirect_stdout(io.StringIO()):
             with self.assertRaises(SystemExit):
                 run_health(args)
-        mock_detect.assert_called_once()
+        self.assertEqual([call.args[0] for call in mock_check.call_args_list], [SERVICE])
 
     @patch('reveal.cli.commands.health._check_target', side_effect=[HealthResult(1, 'warn'), HealthResult(2, 'fail')])
     def test_multiple_findings_are_not_maximized(self, mock_check):

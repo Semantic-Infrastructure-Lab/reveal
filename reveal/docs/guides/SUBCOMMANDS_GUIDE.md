@@ -120,14 +120,14 @@ a local code path still answers here until the cut, with a note naming `reveal c
 
 ```
 reveal health TARGET [TARGET ...]
-reveal health --all
+reveal health [TARGET ...] --all
 ```
 
 ### CLI Flags
 
 | Flag | Description |
 |------|-------------|
-| `--all` | Check `health.targets` from `.reveal.yaml` (without it, the detected source dir: a code path, so noted) |
+| `--all` | Also check `health.targets` from `.reveal.yaml` (with no target named and none listed: the detected source dir, a code path, so noted) |
 | `--select RULES` | Rule categories for a code path (retired; use `reveal check --select`) |
 | `--format json` | Machine-readable output |
 | `--verbose` | Show detailed check results |

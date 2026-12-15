@@ -204,8 +204,6 @@ FAILURE_EXEMPT = {
 KNOWN_VIOLATIONS = {
     # Findings of the move to FIXTURE_REQUESTS (BACK-2966), which first ran these invariants on these requests.
     ('contract', 'health'): "BACK-2979: reveal health answers source_type 'multi', outside OUTPUT_CONTRACT's source_type enum",
-    ('failure', 'check'): 'BACK-2980: reveal check MISSING --format json prints no JSON envelope, only an error line on '
-                          'stderr (exit 2)',
     ('rule_budget', 'imports-external'): "BACK-2981: reveal imports PATH --external prints the test-path basis in full "
                                          "('Test paths: paths relative to the selected project; ...') and no Rules "
                                          "pointer; deps, which it replaces, was exempt as retiring",

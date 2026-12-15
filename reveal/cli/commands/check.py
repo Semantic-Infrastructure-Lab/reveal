@@ -172,24 +172,22 @@ def _uri_check_spelling(uri: str) -> str:
 def _resolve_check_path(args: Namespace) -> Path:
     """The path ``run_check`` checks, or exit 2: required, not a URI, existing, and a directory
     when ``--changed`` bounds it to a git range (BACK-2068)."""
+    from ..routing.declared import refuse_request
     changed_range = getattr(args, 'changed', None)
     path_str = getattr(args, 'path', None) or ('.' if changed_range else None)
     if not path_str:
-        print("Error: path is required for reveal check", file=sys.stderr)
-        sys.exit(2)
+        refuse_request('check', '.', 'path is required', args)
     args.path = path_str
 
     # BACK-261: detect URI where a file path was expected
     import re as _re
     if _re.match(r'^[a-z][a-z0-9+\-.]+://', path_str):
-        print(f"Error: '{path_str}' looks like a URI, not a file path.", file=sys.stderr)
-        print(f"  Did you mean: reveal {path_str} {_uri_check_spelling(path_str)}", file=sys.stderr)
-        sys.exit(2)
+        refuse_request('check', path_str, f"'{path_str}' looks like a URI, not a file path.\n"
+                                          f"  Did you mean: reveal {path_str} {_uri_check_spelling(path_str)}", args)
 
     path = Path(path_str)
     if not path.exists():
-        print(f"Error: {path_str}: no such file or directory", file=sys.stderr)
-        sys.exit(2)
+        refuse_request('check', path_str, f'{path_str}: no such file or directory', args)
 
     if changed_range:
         from reveal.utils.git_range import git_range_error
@@ -197,8 +195,7 @@ def _resolve_check_path(args: Namespace) -> Path:
         if range_error is None and not path.is_dir():
             range_error = f"{path_str} is a file; --changed bounds a directory"
         if range_error:
-            print(f"Error: cannot check --changed {changed_range!r}: {range_error}", file=sys.stderr)
-            sys.exit(2)
+            refuse_request('check', path_str, f'cannot check --changed {changed_range!r}: {range_error}', args)
     return path
 
 
@@ -258,8 +255,8 @@ def run_check(args: Namespace) -> None:
         try:
             resolved = resolve_profile(profile_name, user_profiles=project_profiles)
         except KeyError as e:
-            print(f"Error: {e}", file=sys.stderr)
-            sys.exit(2)
+            from ..routing.declared import refuse_request
+            refuse_request('check', path_for_config, str(e.args[0]), args)
         # Profile values are lower-priority than explicit --select/--ignore
         if not args.select:
             args.select = ','.join(resolved['select'])

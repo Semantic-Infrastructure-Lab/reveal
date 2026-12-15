@@ -202,6 +202,14 @@ class CommandUsageParser(JsonUsageParser):
                                default_fail_on='none', error=error, label=self.prog)
 
 
+def refuse_request(command: str, target: str, message: str, args) -> NoReturn:
+    """Refuse a request that *command*'s parser accepted but the command cannot run (``reveal check MISSING``): exit 2
+    with the document and the one stderr line its usage errors have (``CommandUsageParser.invalid_request``; BACK-2980)."""
+    _invalid_answer(None, command, to_posix(target), message, args, result_type=command, default_fail_on='none',
+                    label=f'reveal {command}').emit()
+    sys.exit(2)  # emit exits with the answer's outcome; this is the usage exit if it did not
+
+
 class _DeclaredParser(JsonUsageParser):
     """A noun's parser: an unknown flag gets rule 3's teaching (the supported controls and fields, exit 2), the
     same message the URI gives, not argparse's bare usage error (COMMAND_MODEL "Unsupported controls"); in JSON

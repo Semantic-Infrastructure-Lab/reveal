@@ -50,6 +50,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **`reveal check` refuses a request as every command does.** A missing path, a URI, an unusable `--changed` range or an unknown `--profile` printed nothing on stdout under `--format json`; it is now the `invalid_request` document, exit 2 as before, and the text line reads `Error (reveal check): ...` (BACK-2980).
+- **`reveal health TARGET --all` checks the target you name** and then the ones `.reveal.yaml` lists; it dropped the named one and checked only the detected source directory. `reveal health` with no target names the resources it takes (BACK-2982).
 - **`--provenance` works on path reads.** With `--format json`, `reveal FILE` put the `execution` block inside `structure`, and an element read, a directory, `--files` and `--grep` left it out without saying so; it is now the answer's top-level `execution` on each (BACK-2976).
 - **`api.query(NOUN, ...)` accepts a setting given twice with equal values** (`limit=[1, 1]`), as `--limit 1 --limit 1` already did; different values still raise (BACK-2975).
 - **Two suggested commands run as printed.** `patches --head`'s replacement note names `--limit N` (it also named `--top`, which itself retires), and the example `reveal calls PATH` prints without a question quotes a path with spaces (BACK-2973, BACK-2974).
