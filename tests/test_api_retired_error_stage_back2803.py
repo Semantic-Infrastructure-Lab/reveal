@@ -47,6 +47,7 @@ def _noted_fields(document):
             if w.get('code') == 'retired_spelling']
 
 
+@pytest.mark.expects_refusal
 @pytest.mark.parametrize('key', sorted(CASES))
 def test_an_error_stage_row_raises_request_validation_error_with_its_text(proj, monkeypatch, key):
     _at_error_stage(monkeypatch, key)
@@ -60,11 +61,13 @@ def test_an_error_stage_row_raises_request_validation_error_with_its_text(proj, 
         assert str(caught.value) == RETIREMENTS[key].text
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('key', sorted(CASES))
 def test_at_the_note_stage_the_same_call_answers_with_its_note(proj, key):
     assert key in _noted_fields(CASES[key]())
 
 
+@pytest.mark.expects_refusal
 def test_the_request_note_at_the_cut_is_refused_not_swallowed(proj, monkeypatch):
     """The trap the mapping avoids: a refusal raised as a ValueError inside the request is taken by the ``except
     ValueError`` around ``request_note`` and the request answers with no note. Mapped at the exit, it is refused."""

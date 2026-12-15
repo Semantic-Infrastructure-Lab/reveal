@@ -27,6 +27,7 @@ def _remove(monkeypatch, noun):
     return RETIREMENTS[key]
 
 
+@pytest.mark.expects_refusal
 @pytest.mark.parametrize('noun', ['deps', 'trace', 'architecture', 'testability'])
 def test_the_noun_form_names_a_removed_nouns_row(proj, monkeypatch, noun):
     row = _remove(monkeypatch, noun)

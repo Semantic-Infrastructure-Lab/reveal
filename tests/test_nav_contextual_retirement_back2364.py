@@ -16,18 +16,41 @@ def source(tmp_path):
     return path
 
 
+FLOW = [('if_statement', 2), ('return_statement', 3), ('return_statement', 4)]
+EXITS = [('RETURN', 3), ('RETURN', 4)]
+# The current spelling of each view, with the answer it gives on `source`, established by running it.
+CURRENT = {'flow': ('--view flow', 'flow', FLOW), 'if': ('--view flow --kind if', 'flow', FLOW[:1]),
+           'loop': ('--view flow --kind loop', 'flow', []), 'try': ('--view flow --kind try', 'flow', []),
+           'exits': ('--view exits', 'exits', EXITS)}
+
+
+def _findings(answer):
+    return [(f.get('type') or f.get('kind'), f.get('line_start', f.get('line'))) for f in answer['findings']]
+
+
+@pytest.mark.parametrize('view', sorted(CURRENT))
+def test_current_navigation_answers_its_view(source, view):
+    spelling, flag, expected = CURRENT[view]
+    run = _run_reveal_direct(source, 'work', *spelling.split(), '--format', 'json')
+    assert run.returncode == 0, run.stderr
+    answer = json.loads(run.stdout)
+    assert (answer['meta']['flag'], _findings(answer)) == (flag, expected)
+    assert [w for w in answer['meta']['warnings'] if w['type'] == 'retired_spelling'] == []
+
+
 # An abbreviation (--outl, --ifm, --flowt) is an unknown option since BACK-2705 (tests/test_flag_abbreviation_back2705.py).
-@pytest.mark.parametrize('old,new,field', [
-    ('--outline', '--flow', 'target:nav.outline'),
-    ('--ifmap', '--flow=if', 'flag:--ifmap'),
-    ('--loopmap', '--flow=loop', 'flag:--loopmap'),
-    ('--catchmap', '--flow=try', 'flag:--catchmap'),
-    ('--returns', '--exits', 'flag:--returns'),
-    ('--flowto', '--exits', 'flag:--flowto'),
+@pytest.mark.until_cut
+@pytest.mark.parametrize('old,view,field', [
+    ('--outline', 'flow', 'target:nav.outline'),
+    ('--ifmap', 'if', 'flag:--ifmap'),
+    ('--loopmap', 'loop', 'flag:--loopmap'),
+    ('--catchmap', 'try', 'flag:--catchmap'),
+    ('--returns', 'exits', 'flag:--returns'),
+    ('--flowto', 'exits', 'flag:--flowto'),
 ])
-def test_old_navigation_answers_canonically_and_corrects_once(source, old, new, field):
+def test_old_navigation_answers_canonically_and_corrects_once(source, old, view, field):
     old_run = _run_reveal_direct(source, 'work', old, '--format', 'json')
-    new_run = _run_reveal_direct(source, 'work', new, '--format', 'json')
+    new_run = _run_reveal_direct(source, 'work', *CURRENT[view][0].split(), '--format', 'json')
     old_answer, new_answer = json.loads(old_run.stdout), json.loads(new_run.stdout)
     assert old_run.returncode == new_run.returncode == 0
     assert old_answer['findings'] == new_answer['findings']
@@ -52,6 +75,7 @@ def test_outline_context_is_resolved_before_correction(source, tmp_path):
     assert 'deprecated' not in missing.stderr
 
 
+@pytest.mark.expects_refusal
 def test_contextual_outline_error_stage_preserves_other_outline_domains(source, tmp_path, monkeypatch):
     from reveal.cli.invocation import RETIREMENTS
     key = 'target:nav.outline'
@@ -84,7 +108,8 @@ def test_retirement_teaching_context_distinguishes_code_and_markdown():
 def test_teaching_uses_actual_global_option_and_positional_identity(command, source):
     from scripts.check_retired_names import scan
     if command == 'reveal app.py --format json work --outline':
-        runtime = _run_reveal_direct(source, '--format', 'json', 'work', '--outline')
+        # The probe is argparse's, not the outline's: the same interleaving with the current view.
+        runtime = _run_reveal_direct(source, '--format', 'json', 'work', '--view', 'flow')
         if runtime.returncode == 2:
             # Older argparse rejects interleaved optional positionals. The static
             # check deliberately declines examples this interpreter cannot parse.
@@ -112,6 +137,14 @@ def test_a_flow_prefix_is_an_unknown_option(source):
     assert 'unrecognized arguments: --flo' in result.stderr
 
 
+def test_inline_file_line_binding_answers_the_flow_view(source):
+    result = _run_reveal_direct(str(source) + ':2', '--view', 'flow', '--format', 'json')
+    assert result.returncode == 0, result.stderr
+    answer = json.loads(result.stdout)
+    assert (answer['meta']['flag'], _findings(answer)) == ('flow', FLOW)
+
+
+@pytest.mark.until_cut
 def test_inline_file_line_binding_receives_runtime_contextual_correction(source):
     result = _run_reveal_direct(str(source) + ':2', '--outline', '--format', 'json')
     assert result.returncode == 0, result.stderr

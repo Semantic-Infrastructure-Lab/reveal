@@ -47,6 +47,7 @@ def _answer(*argv):
     return run.returncode, document
 
 
+@pytest.mark.until_cut
 def test_a_plain_path_resource_is_noted_with_its_subcommand(data):
     run = _run_reveal_direct(f'json://{data}?schema')
     assert run.returncode == 0
@@ -55,9 +56,19 @@ def test_a_plain_path_resource_is_noted_with_its_subcommand(data):
     assert 'json://' not in line.split('use ', 1)[1], line
 
 
-def test_the_recommended_subcommand_answers_as_the_uri_does(data):
+SCHEMA = {'users': {'Array': {'name': 'str'}}, 'n': 'int'}
+
+
+def test_the_recommended_subcommand_answers_the_schema(data):
     line = _render('cli', 'json', data, 'schema')
     assert shlex.split(line) == ['reveal', 'json', 'data.json', '--view', 'schema']
+    code, document = _answer(*shlex.split(line)[1:])
+    assert (code, document['type'], document['schema']) == (0, 'json_schema', SCHEMA)
+
+
+@pytest.mark.until_cut
+def test_the_recommended_subcommand_answers_as_the_uri_does(data):
+    line = _render('cli', 'json', data, 'schema')
     assert _answer(*shlex.split(line)[1:]) == _answer(f'json://{data}?schema')
 
 
@@ -66,11 +77,10 @@ def test_every_transport_names_the_subcommand(data):
     assert _render('python', 'json', data, 'schema') == 'api.query("json", "data.json", view=\'schema\')'
 
 
-def test_python_form_answers_as_the_uri_does(data):
+def _python_answer(data):
     from reveal import api
     call = _render('python', 'json', data, 'schema')
     actual = eval(call, {'api': api})  # noqa: S307 (the rendering under test, with the one name it uses)
-    _, expected = _answer(f'json://{data}?schema')
     actual_doc = json.loads(json.dumps(actual, default=str))
     for doc in (actual_doc,):
         meta = doc.get('meta')
@@ -80,7 +90,18 @@ def test_python_form_answers_as_the_uri_does(data):
                 del meta['warnings']
             if not meta:
                 del doc['meta']
-    assert actual_doc == expected
+    return actual_doc
+
+
+def test_python_form_answers_as_the_subcommand_does(data):
+    actual = _python_answer(data)
+    assert actual['schema'] == SCHEMA
+    assert actual == _answer('json', data, '--view', 'schema')[1]
+
+
+@pytest.mark.until_cut
+def test_python_form_answers_as_the_uri_does(data):
+    assert _python_answer(data) == _answer(f'json://{data}?schema')[1]
 
 
 def test_a_resource_with_a_key_path_keeps_its_uri(data):
@@ -100,12 +121,14 @@ def test_a_resource_that_is_no_path_is_never_plain():
     assert canonical.plain_path(declared_adapter_class('help'), 'quick') is False
 
 
+@pytest.mark.until_cut
 def test_a_resource_scheme_note_names_its_query_string_not_the_scheme(data):
     """json:// stays (a resource); only its query string retires, so the note does not call the scheme deprecated."""
     line = _note_line(_run_reveal_direct(f'json://{data}?schema').stderr)
     assert line.startswith('note: a json:// query string is deprecated'), line
 
 
+@pytest.mark.until_cut
 def test_an_analysis_only_scheme_note_names_the_request(data):
     run = _run_reveal_direct('imports://.?unused')
     assert 'an imports:// request is deprecated' in run.stderr, run.stderr

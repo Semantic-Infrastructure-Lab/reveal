@@ -18,6 +18,12 @@ _DECLARED = sorted(n for n, spec in COMMANDS.items() if spec.declared_adapter)
 _FILE_COMMANDS = ('check', 'review', 'health')
 
 
+def _until_cut(commands):
+    """A retiring subcommand's --help answers until the cut; the cut refuses the word."""
+    return [pytest.param(name, marks=pytest.mark.until_cut) if f'subcommand:{name}' in RETIREMENTS else name
+            for name in commands]
+
+
 def _help(command):
     env = {**os.environ, 'COLUMNS': '300'}
     return subprocess.run([sys.executable, '-m', 'reveal', command, '--help'], capture_output=True,
@@ -88,7 +94,7 @@ def test_a_command_without_a_findings_gate_never_documents_exit_1():
     assert '  1  ' in exit_codes_text('deps', ('none', 'findings'))
 
 
-@pytest.mark.parametrize('command', _FILE_COMMANDS)
+@pytest.mark.parametrize('command', _until_cut(_FILE_COMMANDS))
 def test_file_commands_print_the_table(command):
     out = _help(command)
     for line in exit_codes_text(command).splitlines():
@@ -97,7 +103,7 @@ def test_file_commands_print_the_table(command):
     assert exit_codes_text('health') not in _help('check')
 
 
-@pytest.mark.parametrize('name', _DECLARED)
+@pytest.mark.parametrize('name', _until_cut(_DECLARED))
 def test_declared_command_help_matches_its_declared_gates(name):
     gates = getattr(declared_adapter_class(name), 'FINDINGS_POLICIES', ('none',))
     out = _help(name)

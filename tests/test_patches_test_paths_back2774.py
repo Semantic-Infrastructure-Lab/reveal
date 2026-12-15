@@ -78,11 +78,9 @@ def test_test_paths_names_the_trusted_suite(repo):
 def test_test_paths_is_one_answer_on_every_transport(repo):
     from reveal import api
     expected = _answer(_doc(_cli('--test-paths', QA)))
-    uri = f'patches://{REPO}?view=pressure&test-paths={QA}'
+    assert expected['summary']['total_patch_uses'] == 1  # the named root answered, not the default policy
     answers = {
-        'URI': _answer(_doc(run(uri, '--format', 'json'))),
         'api.query keyword': _answer(api.query('patches', REPO, view='pressure', test_paths=[QA])),
-        'api.query URI': _answer(api.query(uri)),
     }
     try:
         from reveal.mcp_server import reveal_run
@@ -94,6 +92,17 @@ def test_test_paths_is_one_answer_on_every_transport(repo):
     assert {name: answer == expected for name, answer in answers.items()} == {name: True for name in answers}
 
 
+@pytest.mark.until_cut
+def test_the_patches_uri_answers_as_the_subcommand(repo):
+    """patches:// is an analysis-only request (request:patches): its URI answers until the cut."""
+    from reveal import api
+    expected = _answer(_doc(_cli('--test-paths', QA)))
+    uri = f'patches://{REPO}?view=pressure&test-paths={QA}'
+    assert _answer(_doc(run(uri, '--format', 'json'))) == expected
+    assert _answer(api.query(uri)) == expected
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('noun', ['patches', 'testability'])
 def test_the_old_spelling_answers_as_test_paths_with_its_note(repo, noun):
     head = ['patches', REPO, '--view', 'pressure'] if noun == 'patches' else ['testability', REPO]
@@ -108,6 +117,7 @@ def test_the_old_spelling_answers_as_test_paths_with_its_note(repo, noun):
     assert _answer(legacy_doc) == _answer(json.loads(canonical.stdout))
 
 
+@pytest.mark.until_cut
 def test_the_old_uri_key_and_keyword_answer_with_the_note(repo):
     from reveal import api
     expected = _answer(_doc(_cli('--test-paths', QA)))
@@ -121,6 +131,7 @@ def test_the_old_uri_key_and_keyword_answer_with_the_note(repo):
     assert _answer(json.loads(uri.stdout)) == _answer(keyword) == expected
 
 
+@pytest.mark.until_cut
 def test_the_old_and_new_spelling_with_different_roots_conflict(repo):
     both = _cli('--tests', REPO, '--test-paths', QA)
     assert both.returncode == 2 and '--tests' in both.stderr and '--test-paths' in both.stderr, both.stderr
@@ -151,7 +162,7 @@ def test_the_test_scope_names_the_control_that_chose_the_files(repo):
     assert _doc(_cli())['test_scope']['rule'] == 'is_test_path'
 
 
-@pytest.mark.parametrize('noun', ['patches', 'testability'])
+@pytest.mark.parametrize('noun', ['patches', pytest.param('testability', marks=pytest.mark.until_cut)])
 def test_a_negative_limit_is_an_invalid_request(repo, noun):
     """S4: testability's cap takes patches' shape (minimum 0, zero is all); patches is the unaffected sibling."""
     head = ['patches', REPO, '--view', 'pressure'] if noun == 'patches' else ['testability', REPO]

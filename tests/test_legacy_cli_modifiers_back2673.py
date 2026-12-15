@@ -26,7 +26,13 @@ def test_the_rows_are_generated_from_the_table():
     for noun, flags in LEGACY_CLI_MODIFIERS.items():
         for flag, replacement in flags.items():
             row = RETIREMENTS[f'flag:{noun}.{flag}']
-            assert (row.old, row.replacement, row.stage, row.standalone) == (f'{noun} {flag}', replacement, 'note', True)
+            assert (row.old, row.replacement, row.standalone) == (f'{noun} {flag}', replacement, True)
+
+
+@pytest.mark.until_cut
+def test_the_generated_rows_are_at_the_note_stage():
+    stages = {RETIREMENTS[f'flag:{noun}.{flag}'].stage for noun, flags in LEGACY_CLI_MODIFIERS.items() for flag in flags}
+    assert stages == {'note'}
 
 
 def test_every_note_names_something_to_use():

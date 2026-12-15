@@ -72,6 +72,7 @@ def _assert_document(result, text, sibling=None):
     return doc
 
 
+@pytest.mark.expects_refusal
 @pytest.mark.parametrize('case', CASES)
 def test_an_error_stage_row_answers_json_with_the_routes_invalid_request_document(proj, monkeypatch, case):
     key, argv, refusal = CASES[case]
@@ -80,6 +81,7 @@ def test_an_error_stage_row_answers_json_with_the_routes_invalid_request_documen
     _assert_document(_run_reveal_in(proj, *argv, '--format', 'json'), row.text, sibling)
 
 
+@pytest.mark.expects_refusal
 @pytest.mark.parametrize('case', CASES)
 def test_text_mode_keeps_its_one_error_line_and_no_answer(proj, monkeypatch, case):
     """Control: the text form of the same refusal is unchanged."""
@@ -91,6 +93,7 @@ def test_text_mode_keeps_its_one_error_line_and_no_answer(proj, monkeypatch, cas
     assert _error_lines(result.stderr) == [f'error: {row.text}'], result.stderr
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('case', CASES)
 def test_the_note_stage_still_answers(proj, case):
     """Sibling: the shipped row (note stage) answers exit 0 with its note in the JSON (a URI's covered row is said by
@@ -104,6 +107,7 @@ def test_the_note_stage_still_answers(proj, case):
     assert key in fields or fields == [f"request:{argv[0].partition('://')[0]}"], fields
 
 
+@pytest.mark.expects_refusal
 def test_the_request_note_at_the_error_stage_answers_the_document(proj, monkeypatch):
     """A URI request's own note (``REQUEST_STAGE``) refuses as a row does."""
     monkeypatch.setattr(invocation, 'REQUEST_STAGE', 'error')
@@ -121,6 +125,7 @@ def test_a_removed_scheme_answers_the_document_typed_by_its_scheme(proj):
     assert (doc['type'], doc['source']) == ('python', 'version')
 
 
+@pytest.mark.expects_refusal
 def test_a_stdin_line_answers_as_the_direct_request(proj, monkeypatch):
     """Second transport: each ``--stdin`` command line is the direct request (BACK-2707)."""
     row = _at_error(monkeypatch, 'param:calls.top')
@@ -128,6 +133,7 @@ def test_a_stdin_line_answers_as_the_direct_request(proj, monkeypatch):
     _assert_document(result, row.text)
 
 
+@pytest.mark.expects_refusal
 def test_mcp_reveal_run_returns_the_document_as_the_tool_failure(proj, monkeypatch):
     """Third transport: in JSON mode MCP returns exactly the CLI's document (COMMAND_MODEL "Transports")."""
     from reveal.mcp_server import reveal_run
@@ -143,6 +149,7 @@ def test_mcp_reveal_run_returns_the_document_as_the_tool_failure(proj, monkeypat
     assert doc['error'] == row.text and doc['type'] == 'element_view', shown
 
 
+@pytest.mark.expects_refusal
 def test_the_python_api_raises_the_request_error_with_the_rows_text(proj, monkeypatch):
     """The API takes the error itself, not the document: ``RequestValidationError`` with the row's text, as for every
     other exit 2, the retirement its cause (BACK-2803, ``api._api_exit``)."""
