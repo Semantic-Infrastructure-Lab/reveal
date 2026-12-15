@@ -21,17 +21,14 @@ tests/test_codex_vocabulary_back2618.py
 tests/test_current_noun_examples_back2355.py
 tests/test_declared_ast_back2613.py
 tests/test_declared_calls_back2066.py
-tests/test_declared_deps_back1975.py
 tests/test_declared_markdown_back2614.py
 tests/test_declared_parity_back2053.py
 tests/test_deps_shim_back1054.py
 tests/test_diff_directory_element_back2812.py
 tests/test_diff_vocabulary_back2214.py
 tests/test_effects_mcp_back2461.py
-tests/test_element_names_back2363.py
 tests/test_element_retirement_back2764.py
 tests/test_element_view_meta_flag_back2796.py
-tests/test_element_view_spelling_back2627.py
 tests/test_example_recipes_run.py
 tests/test_flag_ledger.py
 tests/test_flags_after_uri_back2673.py
@@ -44,7 +41,6 @@ tests/test_health_metrics_input_back2379.py
 tests/test_help_one_spelling_back2755.py
 tests/test_help_registry.py
 tests/test_help_schemas_available_back2804.py
-tests/test_imports_middle_path_back2620.py
 tests/test_json_applicability_back2656.py
 tests/test_json_data_only_retirement_back2725.py
 tests/test_json_root_consumers_back2362.py
