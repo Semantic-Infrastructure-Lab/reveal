@@ -56,11 +56,12 @@ def test_registered_overview_comparison_matches_cli_and_live_edits(tmp_path, pro
             assert body['head_ref'] == 'working tree'
             assert body['deltas']['complexity_centroid'] == {
                 'base': 13.0, 'head': 23.0, 'change': 10.0, 'top_n': 20}
-            # Still the retired spelling: ``--limit 0`` answers top_n 1000000000 here where ``?top=0`` answers 4.
-            zero = await session.call_tool('reveal_query', {
-                'uri': uri(root, query='against=HEAD&top=0'), 'provenance': True})
-            assert not zero.is_error
-            assert json.loads(_text(zero))['deltas']['complexity_centroid']['top_n'] == 4
+            # An explicit cap is kept, not replaced by the default 20: one row is a population of 4, and
+            # ``--limit 0`` is no cap, reported as population 0.
+            for limit, population in (('1', 4), ('0', 0)):
+                capped = await query('--against', 'HEAD', '--limit', limit)
+                assert not capped.is_error, _text(capped)
+                assert json.loads(_text(capped))['deltas']['complexity_centroid']['top_n'] == population
             encoded = await query('--against', 'base+%26=é')
             assert not encoded.is_error
             assert json.loads(_text(encoded))['base_ref'] == 'base+%26=é'
@@ -129,6 +130,11 @@ def test_the_query_tool_refuses_query_string_comparison_controls(tmp_path):
             'uri': uri(root, query='against=' + quote('base+%26=é', safe='')), 'provenance': True})
         assert not encoded.is_error
         assert json.loads(_text(encoded))['base_ref'] == 'base+%26=é'
+        # ``?top=0`` showed one row's population, where ``--limit 0`` is no cap.
+        zero = await session.call_tool('reveal_query', {
+            'uri': uri(root, query='against=HEAD&top=0'), 'provenance': True})
+        assert not zero.is_error, _text(zero)
+        assert json.loads(_text(zero))['deltas']['complexity_centroid']['top_n'] == 4
 
     _run(tmp_path, scenario)
 

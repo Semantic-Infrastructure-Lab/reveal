@@ -50,9 +50,9 @@ def test_health_refuses_a_python_target():
 
 def test_the_mcp_tool_returns_the_removal_as_an_error():
     pytest.importorskip('mcp')
-    from reveal.mcp_server import reveal_query
-    out = reveal_query('python://')
-    assert 'python:// was removed' in out
+    from reveal.mcp_server import reveal_run
+    out = str(reveal_run(['python://']))
+    assert out.startswith('[reveal error: python:// was removed')
     assert 'Python Environment' not in out
 
 
@@ -75,7 +75,7 @@ def test_the_adapter_package_and_renderer_are_gone():
 
 
 def test_adapter_listings_do_not_name_python():
-    listing = _run_reveal_direct('--adapters', '--format', 'json')
+    listing = _run_reveal_direct('help://adapters', '--format', 'json')
     assert listing.returncode == 0, listing.stderr
     adapters = json.loads(listing.stdout)['adapters']
     assert 'env' in adapters  # positive control: the listing is the scheme-keyed map

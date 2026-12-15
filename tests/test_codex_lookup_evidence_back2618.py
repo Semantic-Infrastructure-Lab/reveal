@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 from codex_session_fixture import DOC_SESSION_ID
-from conftest import is_request_note
 from failed_answers import failed_query, refused_query
 from reveal import query
 from test_codex_declared_api_back2618 import codex
@@ -161,11 +160,11 @@ def test_repeated_lookup_refreshes_failure_and_recovery(codex):
 
 def test_goal_keeps_required_index_proof_without_unrelated_rollout_loss(codex):
     next((codex / 'sessions').rglob('*.jsonl')).write_text('{broken\n', encoding='utf-8')
-    answer = query('codex://' + DOC_SESSION_ID + '?goal')
+    answer = query('codex://' + DOC_SESSION_ID, view='goal')
     assert answer['type'] == 'codex_goal' and answer['goal'] is None
     assert answer['meta']['session_lookup']['decision'] == 'selected'
     assert 'rollout_analysis' not in answer['meta']
-    assert not [warning for warning in answer['meta']['warnings'] if not is_request_note(warning)]
+    assert answer['meta']['warnings'] == []
 
 
 @pytest.mark.mcp
@@ -178,16 +177,16 @@ def test_sdk_lookup_refreshes_failure_and_recovery(codex, monkeypatch):
     monkeypatch.setenv('REVEAL_CODEX_HOME', str(codex))
     monkeypatch.setenv('REVEAL_CODEX_DB', str(database))
     async def scenario(session):
-        request = {'uri': 'codex://' + DOC_SESSION_ID + '/messages', 'provenance': True}
-        first = await session.call_tool('reveal_query', request)
+        request = {'args': ['codex://' + DOC_SESSION_ID + '/messages', '--format', 'json', '--provenance']}
+        first = await session.call_tool('reveal_run', request)
         assert not first.is_error, _text(first)
         assert json.loads(_text(first))['meta']['session_lookup']['decision'] == 'selected'
         database.write_bytes(b'broken')
-        failed = await session.call_tool('reveal_query', request)
+        failed = await session.call_tool('reveal_run', request)
         assert failed.is_error
-        assert 'Internal error executing tool reveal_query' in _text(failed)
+        assert 'Internal error executing tool reveal_run' in _text(failed)
         database.write_bytes(original)
-        healthy = await session.call_tool('reveal_query', request)
+        healthy = await session.call_tool('reveal_run', request)
         assert not healthy.is_error, _text(healthy)
         proof = json.loads(_text(healthy))['meta']['session_lookup']
         assert proof['decision'] == 'selected' and proof['failed_operations'] == 0

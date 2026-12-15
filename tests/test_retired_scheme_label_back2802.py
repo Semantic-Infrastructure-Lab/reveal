@@ -35,6 +35,7 @@ def test_mcp_says_a_removed_schemes_text_with_one_label(proj, monkeypatch, uri):
     assert _shown([uri]) == f"[reveal error: {RETIREMENTS['scheme:python'].text}]"
 
 
+@pytest.mark.expects_refusal
 def test_mcp_says_an_error_stage_scheme_on_the_uri_route_with_one_label(proj, monkeypatch):
     """stats:// is answered by the URI route (no subcommand), as python:// was before its removal."""
     row = replace(RETIREMENTS['scheme:stats'], stage='error')
@@ -43,6 +44,7 @@ def test_mcp_says_an_error_stage_scheme_on_the_uri_route_with_one_label(proj, mo
     assert _shown(['stats://.']) == f'[reveal error: {row.text}]'
 
 
+@pytest.mark.expects_refusal
 def test_control_a_declared_nouns_error_stage_flag_already_says_one_label(proj, monkeypatch):
     row = replace(RETIREMENTS['param:calls.top'], stage='error')
     monkeypatch.setitem(RETIREMENTS, 'param:calls.top', row)

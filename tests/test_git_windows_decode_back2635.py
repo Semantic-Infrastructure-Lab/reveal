@@ -5,7 +5,7 @@ import subprocess
 
 import pytest
 
-from conftest import _run_reveal_in, without_request_notes
+from conftest import _run_reveal_in
 from test_declared_git_back2616 import commit_bytes
 from test_git_declared_api_back2616 import repo_path  # noqa: F401
 from test_mcp_expected_errors_back1992 import _run, _text
@@ -43,21 +43,22 @@ def windows_reader(monkeypatch):
 
 def test_windows_reader_retains_known_history_and_declares_loss(repo_path, windows_reader):
     commit_bytes(repo_path, b'def answer():\n    return 3\n# \xff\n')
-    result = _run_reveal_in(repo_path, f'git://{repo_path}/code.py?view=history&where=content~%3Dreturn', '--format', 'json')
+    result = _run_reveal_in(repo_path, f'git://{repo_path}/code.py', '--view', 'history', '--where', 'content~=return',
+                            '--format', 'json')
     assert result.returncode == 3
     answer = json.loads(result.stdout)
     assert answer['commits'][0]['message'] == 'damaged source'
     assert any(w.get('code') == 'analysis_incomplete' for w in answer['meta']['warnings'])
-    fresh = _run_reveal_in(repo_path, f'git://{repo_path}?view=history&limit=1', '--format', 'json')
+    fresh = _run_reveal_in(repo_path, f'git://{repo_path}', '--view', 'history', '--limit', '1', '--format', 'json')
     assert fresh.returncode == 0
 
 
 def test_git_search_is_utf8_under_non_utf8_locale(repo_path, windows_reader):
     from reveal.api import query
     commit_bytes(repo_path, '# café\ndef answer(): return 2\n'.encode('utf-8'))
-    result = query(f'git://{repo_path}/code.py?view=history', where=['content~=café'])
+    result = query('git', f'{repo_path}/code.py', view='history', where=['content~=café'])
     assert [row['message'] for row in result['commits']] == ['damaged source']
-    assert without_request_notes(result)['meta']['warnings'] == []  # the URI request's own note aside (BACK-2716)
+    assert result['meta']['warnings'] == []
 
 
 @pytest.mark.mcp
@@ -65,8 +66,9 @@ def test_git_search_is_utf8_under_non_utf8_locale(repo_path, windows_reader):
 def test_mcp_windows_reader_returns_partial_answer_not_internal_error(repo_path):
     commit_bytes(repo_path, b'def answer():\n    return 3\n# \xff\n')
     async def scenario(session):
-        result = await session.call_tool('reveal_query', {
-            'uri': f'git://{repo_path}/code.py?view=history&where=content~%3Dreturn', 'provenance': True})
+        result = await session.call_tool('reveal_run', {'args': [
+            f'git://{repo_path}/code.py', '--view', 'history', '--where', 'content~=return',
+            '--format', 'json', '--provenance']})
         assert not result.is_error, _text(result)
         answer = json.loads(_text(result))
         assert answer['commits'][0]['message'] == 'damaged source'
@@ -76,7 +78,7 @@ def test_mcp_windows_reader_returns_partial_answer_not_internal_error(repo_path)
 
 def test_windows_diff_keeps_recovered_text_and_declares_loss(repo_path, windows_reader):
     commit_bytes(repo_path, b'def answer():\n    return 3\n# \xff\n')
-    result = _run_reveal_in(repo_path, f'git://{repo_path}/code.py?view=diff', '--format', 'json')
+    result = _run_reveal_in(repo_path, f'git://{repo_path}/code.py', '--view', 'diff', '--format', 'json')
     assert result.returncode == 3
     answer = json.loads(result.stdout)
     assert '+    return 3' in answer['diff_text']
