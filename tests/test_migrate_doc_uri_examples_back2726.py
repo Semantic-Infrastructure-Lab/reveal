@@ -75,11 +75,58 @@ def test_a_plain_path_teaches_the_subcommand_and_an_address_keeps_the_resource_u
     assert [e.form for e in planned.values()] == [form for _, _, form in FORM_PROBES]
 
 
+@pytest.mark.until_cut  # each original is a URI query string that retires (request:json, request:git, ...)
 @pytest.mark.parametrize('original,rewritten,form', FORM_PROBES, ids=[o for o, _, _ in FORM_PROBES])
 def test_each_form_answers_as_its_original_on_the_fixture(named_harness, original, rewritten, form):  # noqa: F811
     assert _answer(named_harness, shlex.split(rewritten)) == _as_uri_answers(_answer(named_harness,
                                                                                       shlex.split(original)))
     assert _text(named_harness, shlex.split(rewritten)) == _text(named_harness, shlex.split(original))
+
+
+def _facts(doc):
+    """The fields that tell the FORM_PROBES answers apart."""
+    facts = {'type': doc['type']}
+    for key in ('schema', 'keys', 'ref', 'path'):
+        if key in doc:
+            facts[key] = doc[key]
+    for key in ('commits', 'history'):
+        if key in doc:
+            facts[key] = [commit['message'] for commit in doc[key]]
+    if doc.get('error'):
+        facts['error'] = doc['error'].split(';')[0]
+    return facts
+
+
+_HISTORY = ['fix bug in parser', 'Initial commit']
+# What each rewritten form answers on the named fixture, established by running it: the parity above, the only other
+# check on these answers, ends at the cut. The keys --limit example is an invalid request on both spellings.
+FORM_ANSWERS = {
+    'reveal json config.json --view schema': (0, {
+        'type': 'json_schema', 'path': '(root)',
+        'schema': {'database': {'host': 'str', 'port': 'int', 'password': 'str'},
+                   'api': {'endpoints': {'users': {'url': 'str'}}}, 'services': {'api': {'url': 'str'}}}}),
+    'reveal json config.json --view keys --limit 2': (2, {
+        'type': 'json_keys', 'error': "control 'limit' is not read by this answer (json_keys, view, view=keys)"}),
+    'reveal json://config.json/database --view keys': (0, {
+        'type': 'json_keys', 'keys': ['host', 'port', 'password'], 'path': 'database'}),
+    'reveal git://.@main --limit 2': (0, {'type': 'git_ref', 'ref': 'main', 'history': ['bug fix: module', 'docs: readme']}),
+    'reveal git app.py --view history --limit 2': (0, {
+        'type': 'git_file_history', 'ref': 'HEAD', 'path': 'app.py', 'commits': _HISTORY}),
+    'reveal git://app.py@main --view history --limit 2': (0, {
+        'type': 'git_file_history', 'ref': 'main', 'path': 'app.py', 'commits': _HISTORY}),
+}
+
+
+def test_every_form_probe_has_its_answer():
+    assert set(FORM_ANSWERS) == {rewritten for _, rewritten, _ in FORM_PROBES}
+
+
+@pytest.mark.parametrize('rewritten', sorted(FORM_ANSWERS))
+def test_each_rewritten_form_answers_on_the_fixture(named_harness, rewritten):  # noqa: F811
+    code, document = _answer(named_harness, shlex.split(rewritten))
+    expected_code, expected = FORM_ANSWERS[rewritten]
+    assert (code, _facts(document)) == (expected_code, expected)
+    assert _text(named_harness, shlex.split(rewritten))[0] == expected_code
 
 
 def test_a_sentence_naming_a_retired_spelling_as_deprecated_stays(tmp_path):

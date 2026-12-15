@@ -80,7 +80,7 @@ def test_sqlite_target_that_matches_nothing_exits_2(db, uri, message):
 
 
 def test_sqlite_health_check(db):
-    run, doc = _json(f'sqlite://{db}', '--check')
+    run, doc = _json(f'sqlite://{db}', '--view', 'health')
     assert run.returncode == 1  # a foreign-key violation: a finding under the health view's default gate
     assert (doc['type'], doc['status'], doc['integrity'], doc['foreign_key_violations']) == (
         'sqlite_health', 'warning', True, 1)
@@ -172,6 +172,16 @@ def test_sqlite_subcommand_answers_as_the_resource_uri(db, sub, uri):
     assert _answer(sub_doc) == _answer(uri_doc)
 
 
+def test_sqlite_view_health_is_the_health_answer_on_the_noun_and_the_uri(db):
+    view_run, view_doc = _json('sqlite', 'app.db', '--view', 'health')
+    uri_run, uri_doc = _json('sqlite://app.db', '--view', 'health')
+    assert (view_run.returncode, uri_run.returncode) == (1, 1)  # findings, default gate
+    assert view_doc['type'] == 'sqlite_health' and view_doc['foreign_key_violations'] == 1
+    assert _answer(view_doc)['foreign_key_violations'] == _answer(uri_doc)['foreign_key_violations']
+    assert not [w for w in view_doc['meta']['warnings'] if '--check' in w.get('message', '')]
+
+
+@pytest.mark.until_cut  # --check (param:sqlite.check)
 def test_sqlite_view_health_is_the_health_answer_and_check_its_legacy_spelling(db):
     view_run, view_doc = _json('sqlite', 'app.db', '--view', 'health')
     check_run, check_doc = _json('sqlite', 'app.db', '--check')
@@ -199,14 +209,17 @@ def test_sqlite_unknown_query_key_is_refused(db):
 
 @pytest.mark.skipif(sys.platform == 'win32' or getattr(os, 'geteuid', lambda: 1)() == 0,
                     reason='chmod 000 does not make a file unreadable on Windows or for root')
-def test_sqlite_health_of_an_unreadable_database_is_incomplete_exit_3(db, tmp_path):
+@pytest.mark.parametrize('health', [
+    ['sqlite://locked.db', '--view', 'health'], ['sqlite', 'locked.db', '--view', 'health'],
+    pytest.param(['sqlite://locked.db', '--check'], marks=pytest.mark.until_cut),
+])
+def test_sqlite_health_of_an_unreadable_database_is_incomplete_exit_3(db, tmp_path, health):
     locked = tmp_path / 'locked.db'
     locked.write_bytes((tmp_path / db).read_bytes())
     locked.chmod(0)
     try:
-        for argv in (['sqlite://locked.db', '--check'], ['sqlite', 'locked.db', '--view', 'health']):
-            run = _run_reveal_direct(*argv)
-            assert run.returncode == 3, (argv, run.returncode, run.stderr)  # B10: --check exited 1
+        run = _run_reveal_direct(*health)
+        assert run.returncode == 3, (health, run.returncode, run.stderr)  # B10: --check exited 1
         assert _run_reveal_direct('sqlite://locked.db').returncode == 3  # control: the plain read already exits 3
     finally:
         locked.chmod(0o600)
@@ -230,8 +243,7 @@ def test_sqlite_health_gates_on_findings(db, tmp_path):
     the answer an invalid request: the API raised, MCP said error); --fail-on none reports either with 0."""
     from reveal.mcp_server import reveal_run
     _corrupt(tmp_path / 'bad.db')
-    for argv in (['sqlite', 'bad.db', '--view', 'health'], ['sqlite://bad.db', '--view', 'health'],
-                 ['sqlite://bad.db', '--check']):
+    for argv in (['sqlite', 'bad.db', '--view', 'health'], ['sqlite://bad.db', '--view', 'health']):
         run, doc = _json(*argv)
         assert run.returncode == 1, (argv, run.stderr)
         assert (doc['type'], doc['integrity'], doc['status'], doc['exit_code']) == ('sqlite_health', False, 'failure', 1)
@@ -244,6 +256,15 @@ def test_sqlite_health_gates_on_findings(db, tmp_path):
     text = _run_reveal_direct('sqlite', 'app.db', '--view', 'health')  # the text answer, not the JSON document
     assert text.returncode == 1 and text.stdout.startswith('app.db: integrity ok') and 'foreign_key_check' in text.stdout
     assert _run_reveal_direct('sqlite://app.db').returncode == 0  # control: the overview has no findings to gate
+
+
+@pytest.mark.until_cut  # --check (param:sqlite.check)
+def test_sqlite_check_gates_on_findings_as_the_health_view_does(db, tmp_path):
+    _corrupt(tmp_path / 'bad.db')
+    run, doc = _json('sqlite://bad.db', '--check')
+    assert run.returncode == 1, run.stderr
+    assert (doc['type'], doc['integrity'], doc['status'], doc['exit_code']) == ('sqlite_health', False, 'failure', 1)
+    assert len(doc['detections']) == 2
 
 
 def test_check_of_a_sqlite_uri_names_its_health_view(db):
@@ -343,6 +364,7 @@ def test_env_controls_it_never_read_exit_2(variables, argv, word):
     assert f"unsupported control '{word}'" in run.stderr
 
 
+@pytest.mark.until_cut  # --check on env (flag:env.--check)
 def test_env_check_is_an_inert_legacy_flag(variables):
     """--check/--lint never changed an env answer: they answer as without them, with the replaced-by note (BACK-2708)."""
     run, doc = _json(f'env://{PLAIN}', '--check')
