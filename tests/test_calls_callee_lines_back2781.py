@@ -324,11 +324,13 @@ def _frames(root, name):
     return [(frame['name'], frame['line']) for frame in json.loads(result.stdout)['frames']]
 
 
+@pytest.mark.until_cut
 def test_trace_module_frame_is_line_one(tmp_path):
     root, _, _ = _family(tmp_path, 'python')
     assert _frames(root, '<module>')[0] == ('<module>', 1)
 
 
+@pytest.mark.until_cut
 def test_trace_function_frames_keep_their_definition_lines(tmp_path):
     """Sibling: function frames already name their definition lines."""
     root, _, _ = _family(tmp_path, 'python')
