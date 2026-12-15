@@ -9,10 +9,10 @@ merge that quietly drops a field fails here (Phase 3 plan, step 5; preflight sec
   without the rule pass;
 - the file-local issue count (``quality.local_check_issues``) and its printed rule set
   (``meta.issue_count`` and the text footer, BACK-1884);
-- the file hotspot ranking, which the ``hotspots`` noun's file section reads from the same owner.
+- the file hotspot ranking (``--view hotspots``).
 
-``metrics://`` is the new spelling of all three (D2); ``stats://`` and ``classify://`` are retired
-spellings that answer the same and print a replaced-by note until the cut (D5).
+``reveal metrics`` is the spelling of all three (D2); ``metrics://``, ``stats://`` and ``classify://`` are
+retired spellings that answer the same and print a replaced-by note until the cut (D5).
 """
 import json
 
@@ -71,31 +71,26 @@ def project(tmp_path):
     return _project(tmp_path / 'proj')
 
 
-# The spellings that answer each question. Each is a function of the project directory.
-PROVENANCE_SPELLINGS = {
-    'metrics://?view=provenance': lambda d: [f'metrics://{d}?view=provenance'],
-    'classify://': lambda d: [f'classify://{d}'],
-    'reveal metrics --view provenance': lambda d: ['metrics', str(d), '--view', 'provenance'],
-}
-METRICS_SPELLINGS = {
-    'metrics://': lambda d: [f'metrics://{d}'],
-    'stats://': lambda d: [f'stats://{d}'],
-    'reveal metrics': lambda d: ['metrics', str(d)],
-}
-HOTSPOT_SPELLINGS = {
-    'metrics://?hotspots=true': lambda d: [f'metrics://{d}?hotspots=true'],
-    'metrics:// --hotspots': lambda d: [f'metrics://{d}', '--hotspots'],
-    'stats://?hotspots=true': lambda d: [f'stats://{d}?hotspots=true'],
-    'stats:// --hotspots': lambda d: [f'stats://{d}', '--hotspots'],
-    'reveal metrics --hotspots': lambda d: ['metrics', str(d), '--hotspots'],
-}
+# The spellings that answer each question. Each is a function of the project directory; the retired ones answer
+# until the cut.
+PROVENANCE_SPELLINGS = [
+    pytest.param(lambda d: ['metrics', str(d), '--view', 'provenance'], id='reveal metrics --view provenance'),
+    pytest.param(lambda d: [f'metrics://{d}?view=provenance'], id='metrics://?view=provenance',
+                 marks=pytest.mark.until_cut),
+    pytest.param(lambda d: [f'classify://{d}'], id='classify://', marks=pytest.mark.until_cut),
+]
+METRICS_SPELLINGS = [
+    pytest.param(lambda d: ['metrics', str(d)], id='reveal metrics'),
+    pytest.param(lambda d: [f'metrics://{d}'], id='metrics://', marks=pytest.mark.until_cut),
+    pytest.param(lambda d: [f'stats://{d}'], id='stats://', marks=pytest.mark.until_cut),
+]
 # Each retired spelling, the note it prints, and the new spelling whose answer it must equal.
 RETIRED = {
     # The hotspot ranking's canonical spelling (BACK-2621): hotspots=true is itself retired.
     'stats://': ('stats://', 'reveal metrics <path> (the same figures; exits 3 on a partial scan)',
-                 lambda d: [f'stats://{d}?view=hotspots'], lambda d: [f'metrics://{d}?view=hotspots']),
+                 lambda d: [f'stats://{d}?view=hotspots'], lambda d: ['metrics', str(d), '--view', 'hotspots']),
     'classify://': ('classify://', 'reveal metrics <path> --view provenance (the same figures; exits 3 on a partial scan)',
-                    lambda d: [f'classify://{d}'], lambda d: [f'metrics://{d}?view=provenance']),
+                    lambda d: [f'classify://{d}'], lambda d: ['metrics', str(d), '--view', 'provenance']),
 }
 
 
@@ -121,7 +116,7 @@ def rule_pass(monkeypatch):
 
 @pytest.mark.parametrize('spelling', PROVENANCE_SPELLINGS)
 def test_provenance_keeps_the_full_population_tags_and_exclusions(project, spelling, rule_pass):
-    doc = _json(PROVENANCE_SPELLINGS[spelling](project))
+    doc = _json(spelling(project))
 
     tags = {row['file']: row['provenance'] for row in doc['files']}
     assert tags == EXPECTED_TAGS
@@ -140,15 +135,21 @@ def test_provenance_keeps_the_full_population_tags_and_exclusions(project, spell
 def test_provenance_population_is_the_metrics_population(project, spelling):
     """Positive control on "full population": the classified files are exactly the files metrics
     analyzes, so the tags cover the whole analyzed tree and not a ranked subset."""
-    tagged = {row['file'] for row in _json(PROVENANCE_SPELLINGS[spelling](project))['files']}
-    for metrics in METRICS_SPELLINGS.values():
-        analyzed = {row['file'] for row in _json(metrics(project))['files']}
-        assert tagged == analyzed == set(EXPECTED_TAGS)
+    tagged = {row['file'] for row in _json(spelling(project))['files']}
+    analyzed = {row['file'] for row in _json(['metrics', str(project)])['files']}
+    assert tagged == analyzed == set(EXPECTED_TAGS)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('argv', [lambda d: [f'metrics://{d}'], lambda d: [f'stats://{d}']],
+                         ids=['metrics://', 'stats://'])
+def test_the_retired_metrics_spellings_analyze_the_same_population(project, argv):
+    assert {row['file'] for row in _json(argv(project))['files']} == set(EXPECTED_TAGS)
 
 
 @pytest.mark.parametrize('spelling', PROVENANCE_SPELLINGS)
 def test_provenance_text_states_the_counts_and_the_exclusions(project, spelling):
-    result = run(*PROVENANCE_SPELLINGS[spelling](project))
+    result = run(*spelling(project))
     assert result.returncode == 0, result.stderr
     out = result.stdout
     assert f'{len(EXPECTED_TAGS)} files' in out
@@ -161,7 +162,7 @@ def test_provenance_text_states_the_counts_and_the_exclusions(project, spelling)
 
 @pytest.mark.parametrize('spelling', METRICS_SPELLINGS)
 def test_metrics_keeps_the_file_local_issue_count_and_names_its_rule_set(project, spelling, rule_pass):
-    doc = _json(METRICS_SPELLINGS[spelling](project))
+    doc = _json(spelling(project))
     rows = {row['file']: row['quality'] for row in doc['files']}
     # The bare except (B001) and the complexity-15 function (C901) are file-local findings.
     assert {f: q[COUNT_FIELD] for f, q in rows.items() if q[COUNT_FIELD]} == {'src/app.py': 1, 'src/tangled.py': 1}
@@ -172,11 +173,20 @@ def test_metrics_keeps_the_file_local_issue_count_and_names_its_rule_set(project
     assert basis['rule_count'] == len(basis['rules'])
     assert 'B001' in basis['rules'] and 'I002' not in basis['rules'], 'file-local rules only'
 
-    text = run(*METRICS_SPELLINGS[spelling](project))
+    text = run(*spelling(project))
     assert text.returncode == 0, text.stderr
     # The text points at the rule; the rule, its count and its set stay in the JSON above (BACK-2685).
     assert 'Rules: --format json (meta.issue_count.rule)' in text.stdout
     assert COUNTING_RULE not in text.stdout and basis['rule_set_id']
+
+
+def test_file_hotspots_rank_the_complex_file_with_its_reason(project):
+    """The file hotspot ranking metrics absorbed (its pin left with the hotspots noun, BACK-2149)."""
+    doc = _json(['metrics', str(project), '--view', 'hotspots'])
+    ranked = doc['hotspots']
+    assert [(h['file'], h['hotspot_score']) for h in ranked] == [('src/tangled.py', 5.0)]
+    assert ranked[0]['issues'] == ['Avg complexity: 15.0']
+    assert doc['meta']['issue_count']['rule'] == COUNTING_RULE
 
 
 def _answer(doc):
@@ -198,6 +208,7 @@ def _answer(doc):
     return doc
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('retired', RETIRED)
 def test_a_retired_spelling_prints_its_replacement_and_answers_like_metrics(project, retired):
     old, replacement, old_argv, new_argv = RETIRED[retired]
@@ -218,9 +229,10 @@ def test_a_retired_spelling_prints_its_replacement_and_answers_like_metrics(proj
     assert text.returncode == 0 and text.stderr.count(note) == 1
 
 
-@pytest.mark.parametrize('argv', [lambda d: [f'metrics://{d}?view=everything'],
-                                  lambda d: ['metrics', str(d), '--view', 'everything']],
-                         ids=['metrics://', 'reveal metrics'])
+@pytest.mark.parametrize('argv', [
+    pytest.param(lambda d: [f'metrics://{d}?view=everything'], id='metrics://', marks=pytest.mark.until_cut),
+    pytest.param(lambda d: ['metrics', str(d), '--view', 'everything'], id='reveal metrics'),
+])
 def test_an_unknown_metrics_view_is_rejected(project, argv):
     """A view metrics does not have fails the query instead of answering the default view. metrics is a
     declared noun (BACK-2146), so a bad value is a rejected request: exit 2, in both spellings."""
@@ -230,6 +242,7 @@ def test_an_unknown_metrics_view_is_rejected(project, argv):
     assert json.loads(result.stdout)['error']
 
 
+@pytest.mark.until_cut
 def test_an_unknown_view_on_the_retired_stats_scheme_is_the_invalid_request(project):
     """stats:// stays on the legacy URI route until the cut, but a value its bound constructor refuses is the invalid
     request, exit 2, as on metrics:// (BACK-2767; it exited 1, an adapter error)."""
@@ -240,6 +253,7 @@ def test_an_unknown_view_on_the_retired_stats_scheme_is_the_invalid_request(proj
     assert json.loads(result.stdout)['error']
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('scheme', ['stats', 'metrics'])
 def test_health_answers_a_retired_uri_target_and_notes_it_once(tmp_path, scheme):
     """`reveal health stats://DIR` reads its child's JSON: the child's retired_spelling warning is
