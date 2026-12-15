@@ -55,8 +55,13 @@ JUDGES_ABSENCE = {
 @pytest.mark.parametrize('name', JUDGES_ABSENCE)
 def test_unread_excluded_sources_are_counted_in_one_warning(project, name):
     [warning] = _unread(*JUDGES_ABSENCE[name](project), '--exclude', 'scripts')
-    assert warning['count'] == 2 and warning['unit'] == 'files'
-    assert '--exclude left 2 source file(s) unread' in warning['message']
+    assert warning['count'] == 1 and warning['unit'] == 'entries'  # the directory, not opened to count inside it
+    assert '--exclude left 1 source file(s) or directories unread' in warning['message']
+
+
+def test_excluded_source_files_are_counted_one_by_one(project):
+    [warning] = _unread('imports', project, '--entrypoints', '--exclude', '*.py')
+    assert warning['count'] == 4
 
 
 @pytest.mark.parametrize('name', JUDGES_ABSENCE)
@@ -82,5 +87,5 @@ def test_text_answer_shows_the_warning_and_no_bare_verdict(project, monkeypatch,
     monkeypatch.chdir(project)
     result = _run(*argv, '--exclude', 'scripts')
     assert result.returncode == 0
-    assert 'left 2 source file(s) unread' in result.stdout + result.stderr
+    assert 'left 1 source file(s) or directories unread' in result.stdout + result.stderr
     assert absent not in result.stdout and 'may be incomplete' in result.stdout

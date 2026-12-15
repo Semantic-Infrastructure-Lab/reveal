@@ -198,7 +198,7 @@ callee → [(file, caller_func, caller_def_line, call_lines), ...]
 | `external` | boolean | `false` | Retired, with `modules`: importers from the whole project root (`scope=root`) |
 | `test-framework` | boolean | `false` | Include test-framework entrypoints as callers in `?sort=-callers` |
 | `tests` | `include` or `exclude` | `include` | Test/support files, selected by the shared project test/support policy (conventional names plus `test_layout.additional_paths`): `include` them (default) or `exclude` them from `--callers` and `--callees` answers |
-| `exclude` | pattern, repeatable | — | The walk's scope, the same as `--exclude PATTERN`: matching files and directories are not scanned, combined with `REVEAL_IGNORE` and config `ignore`; a `callers` or `sort=-callers` answer warns how many source files were left unread (`excluded_unread`, exit code unchanged); a file target needs no pruning and answers as without it; an empty pattern exits 2. |
+| `exclude` | pattern, repeatable | — | The walk's scope, the same as `--exclude PATTERN`: matching files and directories are not scanned, combined with `REVEAL_IGNORE` and config `ignore`; a `callers` or `sort=-callers` answer warns how many source files or directories were left unread (`excluded_unread`, exit code unchanged); a file target needs no pruning and answers as without it; an empty pattern exits 2. |
 
 > Exactly one of `callers`, `callees`, `sort` or `modules` per request (the retired
 > `root` counts as a selector too; the retired `target` is `callers` under its older name). The `path:name` shorthand is the

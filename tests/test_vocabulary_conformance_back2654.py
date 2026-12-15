@@ -1658,16 +1658,32 @@ def _without_fields(value, names):
     return value
 
 
+def _without_unread(value):
+    """*value* without ``excluded_unread`` warnings, wherever a composed answer nests them. An empty ``warnings``
+    list counts as none, since the spelling without the warning may carry the list or not."""
+    if isinstance(value, dict):
+        kept = {key: _without_unread(item) for key, item in value.items()}
+        if kept.get('warnings') == []:
+            del kept['warnings']
+        return kept
+    if isinstance(value, list):
+        return [_without_unread(item) for item in value
+                if not (isinstance(item, dict) and item.get('type') == 'excluded_unread')]
+    return value
+
+
 def _excluded_answer(run, noun):
     """The answer with the two places that name an exclusion's source left out: next-step commands echo the
     request's own ``--exclude`` values (the environment applies to the next command by itself), and
     ``scope.hidden.by_cause`` says which source hid a path (``exclude`` versus ``reveal_ignore``); its total stays.
     A ``scope_hidden`` warning (a walk the hiding emptied, BACK-2848) names its source the same way, in ``causes``,
     ``hidden`` and ``message``; its type and ``count`` stay, so a warning given for one spelling and not the other
-    still differs. The noun's EVIDENCE_FIELDS are left out too (ignore hides evidence, --exclude does not)."""
+    still differs. The noun's EVIDENCE_FIELDS are left out too (ignore hides evidence, --exclude does not), and so
+    is the ``excluded_unread`` warning: only ``--exclude`` says it left edges uncounted, since an ignored tree is no
+    evidence by design (BACK-2949, Scott 2026-12-14)."""
     rc, doc = _answer(run, noun)
     if isinstance(doc, dict):
-        doc = _without_fields(doc, EVIDENCE_FIELDS.get(noun, ((), ''))[0])
+        doc = _without_unread(_without_fields(doc, EVIDENCE_FIELDS.get(noun, ((), ''))[0]))
         doc.pop('next_steps', None)
         doc.pop('drill_down', None)
         hidden = (doc.get('scope') or {}).get('hidden') if isinstance(doc.get('scope'), dict) else None
