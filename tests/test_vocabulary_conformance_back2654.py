@@ -91,9 +91,10 @@ control whatever its value type; 1b, 1d and 6 read every spelling (aliases and n
       legacy spelling) is no listing. help://schemas keeps listing legacy spellings (machine data, not help).
   25  time window (Scott 2026-11-22, BACK-2728): every declared ``since``/``until`` takes the one grammar of the shared
       codec (``utils/time_window.py``): a malformed bound (``bogus``, ``2026-13-45``, ``2026-02-30``) exits 2 naming the
-      control and the accepted forms on the subcommand, the URI, ``api.query`` (RequestValidationError) and MCP; each
-      form (``2026``, ``2026-02``, ``2026-02-01``, ``today``, a zoned time) binds as written and answers. Pack's ``since``
-      is a git ref, not a time (NOT_A_TIME_WINDOW), so Pack declares no time window.
+      control and the accepted forms on each current form (the flag on the subcommand, after a resource URI),
+      ``api.query`` (RequestValidationError) and MCP; each form (``2026``, ``2026-02``, ``2026-02-01``, ``today``, a zoned
+      time) binds as written and answers. Pack's ``since`` is a git ref, not a time (NOT_A_TIME_WINDOW), so Pack declares
+      no time window. (Until the cut: as ``?since=``.)
   26  walk exclusion (Scott 2026-11-22, BACK-2730, Option B): ``exclude`` is the walk control of every walking noun,
       the shared ``exclude_param()`` declared once: ``?exclude=P`` answers as ``--exclude P`` (equal JSON and exit), as
       the keyword ``exclude=P``, as ``api.query`` of the URI and as MCP, and repeated keys combine as repeated flags. Until
@@ -102,14 +103,16 @@ control whatever its value type; 1b, 1d and 6 read every spelling (aliases and n
       while ``--exclude`` and the keyword stay the walk control. On every walking noun an empty pattern
       (``--exclude ''``, ``?exclude=``, ``exclude=''``) exits 2 with ``SPELLING needs a pattern: --exclude PATTERN``, and
       a file target satisfies ``--exclude`` quietly (the answer without it, no note, no refusal; D-2730-2 (a)). Retired
-      twins and nouns that walk no tree are exempt.
+      twins and nouns that walk no tree are exempt. Measured on the current forms with the flag, the typed keyword (one
+      and a list of two) and MCP; the ``?exclude=`` halves and AST and Markdown's bare key run until the cut.
   27  empty match term (Scott 2026-11-22, BACK-2736): an empty or whitespace-only term is an invalid request, refused by
       one rule in the binder before the answer is selected: every spelling of a match or a where (its name and legacy
       words, ``?search=``, ``?filter=``, ``?body-contains=``) and every standalone word or flag-only modifier whose
       RETIREMENTS row replaces it with ``--match``/``--where`` (Claude ``?search=``, ``?contains=``, ``--name``/
       ``--search``; Codex ``?search=``) exits 2 with the one message ``SPELLING needs a term: EXAMPLE``, naming the
       spelling as typed, on the subcommand, the URI, ``api.query`` (RequestValidationError) and MCP; a nonblank
-      ``--match`` still answers.
+      ``--match`` still answers. Measured on the term flags that last (``--match``, ``--where``) on each current form; the
+      URI keys, legacy words and flag-only modifiers retire and run until the cut.
   29  one value domain (Scott 2026-11-23, D21, BACK-2774): each ``SHARED_CONTROL_NAMES`` entry has one domain on every
       noun that declares it, recorded once in ``SHARED_DOMAINS``: the ParamSpec type and repeatability, and for an
       enumerated control (``tests`` include|exclude, ``detail``) the one value set, of which each noun's choices are a
@@ -133,7 +136,8 @@ control whatever its value type; 1b, 1d and 6 read every spelling (aliases and n
       declared once: a value outside the range (``0``, ``6``, ``-1``) exits 2 with ``depth must be 1..5, got N`` on the
       subcommand, the URI, a flag after the URI, ``api.query`` (RequestValidationError) and MCP, never clamped; ``5``
       answers. Other depths (nesting, surface's directory depth, tree depth) are different quantities. A noun that
-      declares no depth is exempt.
+      declares no depth is exempt. Measured on the current forms (Calls' subcommand; trace has none); ``?depth=`` and a
+      flag after a query-string URI run until the cut.
 
 Current forms and the cut (BACK-2965). A column in CURRENT_RULES measures each noun's current forms (FORMS: the
 subcommand, and ``NOUN://T --flags`` for a resource noun), built from the declarations by one flag renderer; its
@@ -3004,7 +3008,7 @@ def _names_the_forms(text, control):
     return control in text and all(form in text for form in ('today', 'YYYY-MM-DD', 'HH:MM'))
 
 
-def _time_window_refusals(noun, control, value):
+def _legacy_time_window_refusals(noun, control, value):
     """A malformed bound on the subcommand, the URI, api.query and MCP (through the real reveal_run)."""
     from reveal import api
     from reveal.errors import RequestValidationError
@@ -3037,13 +3041,13 @@ def _time_window_refusals(noun, control, value):
     return cases
 
 
-def probe_time_window(noun):
-    """Rule 25: none for a noun that declares no time window."""
+def legacy_time_window(noun):
+    """Rule 25 on the query string, until the cut: ``?since=``, the base URI on api.query, the subcommand."""
     cases = []
     for spec in _time_windows(noun):
         control = spec.name
         for value in TIME_WINDOW_MALFORMED:
-            cases += _time_window_refusals(noun, control, value)
+            cases += _legacy_time_window_refusals(noun, control, value)
         for value in TIME_WINDOW_FORMS:
             try:
                 bound = spec.validate(value)
@@ -3055,6 +3059,44 @@ def probe_time_window(noun):
                 [_uri(noun, f'{control}={value}', control=control)]
             run = _run(*request, '--format', 'json')
             cases.append(Case(f'--{control} {value} answers', run.rc == 0, f'{run.brief()} (wants exit 0)'))
+    return cases
+
+
+def probe_time_window(noun):
+    """Rule 25 on the current forms: a malformed bound given by its flag exits 2 naming the control and the forms on each
+    current form, raises the same on api.query (the noun form, a resource's URI) and is a tool error on MCP; each form
+    of the grammar binds as written and answers. None for a noun that declares no time window."""
+    if not FORMS[noun]:
+        return []
+    cases = []
+    for spec in _time_windows(noun):
+        control = spec.name
+        for value in TIME_WINDOW_MALFORMED:
+            wants = f'exit 2 naming {control} and the forms'
+            requests = _requests(noun, *_flags(noun, {control: value}), control=control)
+            for form, request in requests.items():
+                run = _run(*request, '--format', 'json')
+                cases.append(Case(f'{form} --{control} {value}',
+                                  _named_refusal(run, control) and _names_the_forms(_error_message(run), control),
+                                  f'{run.brief()} (wants {wants})'))
+                call = _api_call(noun, form, _request(noun, form, control=control), **{control: value})
+                cases.append(_api_refusal(f'{form} api.query {control}={value!r}', call,
+                                          partial(_names_the_forms, control=control), f'naming {control} and the forms'))
+            request = [*next(iter(requests.values())), '--format', 'json']
+            shown = _mcp_shown(request)
+            cases.append(Case(f'MCP --{control} {value}', 'rror' in shown and _names_the_forms(shown, control),
+                              f'reveal_run({request}) -> {shown[:160]!r} (wants a refusal naming {control} and the forms)'))
+        for value in TIME_WINDOW_FORMS:
+            try:
+                bound = spec.validate(value)
+            except ValueError as exc:
+                bound = f'{type(exc).__name__}: {exc}'
+            cases.append(Case(f'{control}={value} binds as written', bound == value,
+                              f'{noun} {control}.validate({value!r}) -> {bound!r}'))
+            for form, request in _requests(noun, *_flags(noun, {control: value}), control=control).items():
+                run = _run(*request, '--format', 'json')
+                cases.append(Case(f'{form} --{control} {value} answers', run.rc == 0 and _answered(run),
+                                  f'{run.brief()} (wants exit 0)'))
     return cases
 
 
@@ -3076,7 +3118,7 @@ def _mcp_shown(request):
         return f'error: {exc}'
 
 
-def _walk_depth_refusals(noun, value):
+def _legacy_walk_depth_refusals(noun, value):
     """An out-of-range depth on the subcommand, the URI, a flag after the URI, api.query and MCP (real reveal_run)."""
     from reveal import api
     from reveal.errors import RequestValidationError
@@ -3106,16 +3148,43 @@ def _walk_depth_refusals(noun, value):
     return cases
 
 
-def probe_walk_depth_range(noun):
-    """Rule 31: none for a noun that declares no depth."""
+def legacy_walk_depth_range(noun):
+    """Rule 31 on the query string, until the cut: ``?depth=``, a flag after the base URI, the subcommand."""
     if not any(spec.name == 'depth' for spec in _specs(noun)):
         return []
     cases = []
     for value in WALK_DEPTH_OUTSIDE:
-        cases += _walk_depth_refusals(noun, value)
+        cases += _legacy_walk_depth_refusals(noun, value)
     request = _sub(noun, '--depth', '5', control='depth') or [_uri(noun, 'depth=5', control='depth')]
     run = _run(*request, '--format', 'json')
     cases.append(Case('--depth 5 answers', run.rc == 0, f'{run.brief()} (wants exit 0)'))
+    return cases
+
+
+def probe_walk_depth_range(noun):
+    """Rule 31 on the current forms: ``--depth`` outside 1..5 exits 2 with ``depth must be 1..5, got N`` on each current
+    form, raises it on api.query and is a tool error on MCP; ``--depth 5`` answers. None for a noun that declares no
+    depth."""
+    if not FORMS[noun] or not any(spec.name == 'depth' for spec in _specs(noun)):
+        return []
+    cases = []
+    for value in WALK_DEPTH_OUTSIDE:
+        wants = f'exit 2 with depth must be 1..5, got {value}'
+        requests = _requests(noun, '--depth', value, control='depth')
+        for form, request in requests.items():
+            run = _run(*request, '--format', 'json')
+            cases.append(Case(f'{form} --depth {value}', _named_refusal(run) and _names_the_range(_error_message(run), value),
+                              f'{run.brief()} (wants {wants})'))
+            call = _api_call(noun, form, _request(noun, form, control='depth'), depth=int(value))
+            cases.append(_api_refusal(f'{form} api.query depth={value}', call, partial(_names_the_range, value=value),
+                                      'naming the range'))
+        request = [*next(iter(requests.values())), '--format', 'json']
+        shown = _mcp_shown(request)
+        cases.append(Case(f'MCP --depth {value}', 'rror' in shown and _names_the_range(shown, value),
+                          f'reveal_run({request}) -> {shown[:160]!r} (wants a refusal naming the range)'))
+    for form, request in _requests(noun, '--depth', '5', control='depth').items():
+        run = _run(*request, '--format', 'json')
+        cases.append(Case(f'{form} --depth 5 answers', run.rc == 0 and _answered(run), f'{run.brief()} (wants exit 0)'))
     return cases
 
 
@@ -3158,7 +3227,7 @@ def _refuses_the_term(text, spelling):
     return f'{spelling} needs a term' in text
 
 
-def _empty_term_cases(noun, key, flag):
+def _legacy_empty_term_cases(noun, key, flag):
     """An empty term in one spelling: the URI key empty, the flag given an empty and a blank value (on the subcommand,
     or after the URI where the noun has none), the typed API (the URI with the key empty; the keyword for a term control
     itself) and MCP (the real reveal_run)."""
@@ -3201,15 +3270,55 @@ def _empty_term_cases(noun, key, flag):
     return cases
 
 
-def probe_empty_match_term(noun):
-    """Rule 27: none for a noun with no term to be empty."""
+def legacy_empty_match_term(noun):
+    """Rule 27 on the query string and every spelling, until the cut: ``?KEY=``, legacy words and flags."""
     cases = []
     for key, flag in _term_spellings(noun):
-        cases += _empty_term_cases(noun, key, flag)
+        cases += _legacy_empty_term_cases(noun, key, flag)
     if any(spec.name == 'match' and spec.cli is not None for spec in _specs(noun)):
         request = _sub(noun, '--match', 'x', control='match') or [_uri(noun, control='match'), '--match', 'x']
         run = _run(*request, '--format', 'json')
         cases.append(Case('--match x answers', run.rc == 0, f'{run.brief()} (wants exit 0: a nonblank term answers)'))
+    return cases
+
+
+def _current_term_flags(noun):
+    """(control or None, flag) for each term spelling of ``_term_spellings`` whose flag lasts: the match and where
+    controls' own flags. A legacy word's flag and a flag-only modifier's (Markdown ``--body-contains``, Claude
+    ``--name``) retire with their rows, and a URI key with the query string."""
+    if not FORMS[noun]:
+        return []
+    return [(key, flag) for key, flag in _term_spellings(noun) if flag is not None and not _retiring_option(noun, flag)]
+
+
+def probe_empty_match_term(noun):
+    """Rule 27 on the current forms: an empty and a blank term in each lasting term flag exit 2 with ``FLAG needs a term``
+    on each current form; the typed keyword of a term control raises it on api.query; MCP refuses it; a nonblank
+    ``--match`` answers. None for a noun with no term flag."""
+    cases = []
+    for key, flag in _current_term_flags(noun):
+        first = None
+        for value in EMPTY_TERMS:
+            for form, request in _requests(noun, flag, value, control=key).items():
+                first = first or request
+                run = _run(*request, '--format', 'json')
+                cases.append(Case(f'{form} {flag} {value!r}', _named_refusal(run) and _refuses_the_term(_error_message(run), flag),
+                                  f'{run.brief()} (wants exit 2: {flag} needs a term)'))
+        if key in TERM_CONTROLS:
+            for form in FORMS[noun]:
+                call = _api_call(noun, form, _request(noun, form, control=key), **{key: ''})
+                cases.append(_api_refusal(f'{form} api.query {key}=\'\'', call,
+                                          lambda text, key=key, flag=flag: _refuses_the_term(text, key) or
+                                          _refuses_the_term(text, flag), f'{key} needs a term'))
+        if first is not None:
+            shown = _mcp_shown([*first, '--format', 'json'])
+            cases.append(Case(f'MCP {flag} \'\'', 'rror' in shown and _refuses_the_term(shown, flag),
+                              f'reveal_run({first}) -> {shown[:160]!r} (wants a refusal: {flag} needs a term)'))
+    if any(spec.name == 'match' and spec.cli is not None for spec in _specs(noun)) and FORMS[noun]:
+        for form, request in _requests(noun, '--match', 'x', control='match').items():
+            run = _run(*request, '--format', 'json')
+            cases.append(Case(f'{form} --match x answers', run.rc == 0 and _answered(run),
+                              f'{run.brief()} (wants exit 0: a nonblank term answers)'))
     return cases
 
 
@@ -3261,6 +3370,22 @@ def _api_outcome(call):
     return doc
 
 
+def _api_call(noun, form, request, **typed):
+    """``api.query`` of a current request with *typed* keywords added: the noun form ``api.query(NOUN, T, **flags)``
+    for a subcommand argv, ``api.query(URI, **flags)`` for a resource one (its flags as keywords, ``_keywords``)."""
+    from reveal import api
+    if form == 'subcommand':
+        return partial(api.query, noun, request[1], **_keywords(request[2:]), **typed)
+    return partial(api.query, request[0], **_keywords(request[1:]), **typed)
+
+
+def _api_refusal(label, call, named, wants):
+    """A Case: *call* raises RequestValidationError whose message passes *named*."""
+    outcome = _api_outcome(call)
+    return Case(label, isinstance(outcome, str) and 'RequestValidationError' in outcome and named(outcome),
+                f'{label} {outcome!r:.200} (wants RequestValidationError: {wants})')
+
+
 def _mcp_answer(request, noun):
     from reveal.mcp_server import reveal_run
     try:
@@ -3270,7 +3395,7 @@ def _mcp_answer(request, noun):
     return _answer(Run(tuple(request), 0, shown, ''), noun)[1]
 
 
-def _empty_pattern_cases(noun, declared):
+def _legacy_empty_pattern_cases(noun, declared):
     """An empty pattern is an invalid request on every transport (BACK-2736's shared rule, extended): the walk control's
     flag on the subcommand and the keyword, and on a noun that declares the control its URI key and that URI on api."""
     from reveal import api
@@ -3309,7 +3434,7 @@ def _unused_input(run):
     return any(w.get('code') in ('unused_flag', 'unused_query_param') for w in warnings) or 'has no effect' in run.err
 
 
-def _file_target_cases(noun, declared):
+def _legacy_file_target_cases(noun, declared):
     """A file target satisfies ``--exclude`` (and the declared URI key) quietly: the exit of the request without it, no
     unused note and no refusal (D-2730-2 (a)), where the noun answers the file at all. (The answer may still differ: a
     noun that resolves a file against its directory, imports or calls, walks that directory under the scope.)"""
@@ -3330,8 +3455,8 @@ def _file_target_cases(noun, declared):
     return cases
 
 
-def probe_walk_exclusion(noun):
-    """Rule 26: none for a noun that does not walk, or a retired twin."""
+def legacy_walk_exclusion(noun):
+    """Rule 26 on the query string, until the cut: ``?exclude=``, AST and Markdown's bare field-filter key."""
     from reveal import api
     from reveal.utils.query_parser import exclude_param
     if noun in RETIRED_TWINS or noun == ELEMENT or not _walks(noun):
@@ -3376,8 +3501,63 @@ def probe_walk_exclusion(noun):
                                            f'exclude={_WALK_B!r})'))
         cases.append(Case('MCP ?exclude=P answers as the URI', _mcp_answer([uri], noun) == _answer(uri_run, noun)[1],
                           f'reveal_run([{uri!r}]) differs from the CLI URI'))
-    return cases + _empty_pattern_cases(noun, declared is not None and not _open_where(noun)) + \
-        _file_target_cases(noun, declared is not None and not _open_where(noun))
+    return cases + _legacy_empty_pattern_cases(noun, declared is not None and not _open_where(noun)) + \
+        _legacy_file_target_cases(noun, declared is not None and not _open_where(noun))
+
+
+def _pattern_refusals(noun, form, request):
+    """An empty and a blank ``--exclude`` pattern on one current request, and the empty typed keyword on api.query: each
+    exits 2 (raises) with ``--exclude needs a pattern``."""
+    cases = []
+    for words in (('--exclude', ''), ('--exclude', _WALK_A, '--exclude', ' ')):
+        run = _run(*request, *words, '--format', 'json')
+        cases.append(Case(f"{form} empty pattern {' '.join(words)!r}",
+                          _named_refusal(run) and _needs_a_pattern(_error_message(run), '--exclude'),
+                          f'{run.brief()} (wants exit 2: --exclude needs a pattern)'))
+    spelling = '--exclude' if form == 'subcommand' else 'exclude'  # the noun form's keyword is its flag; a URI's its key
+    cases.append(_api_refusal(f"{form} api.query exclude=''", _api_call(noun, form, request, exclude=''),
+                              partial(_needs_a_pattern, spelling=spelling), f'{spelling} needs a pattern'))
+    return cases
+
+
+def probe_walk_exclusion(noun):
+    """Rule 26 on the current forms: on every walking noun ``--exclude P`` answers on each current form, the typed keyword
+    ``exclude=P`` and MCP answer as it, the keyword's list ``[P, Q]`` as two flags; the noun declares the shared control
+    (AST and Markdown until the cut keep their bare key: legacy_walk_exclusion); an empty or blank pattern is refused
+    on every transport; a file target satisfies ``--exclude`` quietly. None for a noun that does not walk, or has no
+    current form (a retired twin)."""
+    from reveal.utils.query_parser import exclude_param
+    if not FORMS[noun] or noun == ELEMENT or not _walks(noun):
+        return []
+    cases = []
+    if not _open_where(noun):
+        declared = _spec_for(noun, 'exclude')
+        cases.append(Case('declares the shared exclude control', declared == exclude_param(),
+                          f'{noun} declares {declared!r} (wants query_parser.exclude_param(), declared once)'))
+    for form, request in _requests(noun).items():
+        one = _run(*request, '--exclude', _WALK_A, '--format', 'json')
+        flag_answer = _answer(one, noun)
+        cases.append(Case(f'{form} --exclude answers', flag_answer[0] == 0 and _answered(one),
+                          f'{one.brief()} (wants exit 0)'))
+        keyword = _api_outcome(_api_call(noun, form, request, exclude=_WALK_A))
+        cases.append(Case(f'{form} the keyword exclude= answers as --exclude', keyword == flag_answer[1],
+                          f'{form} api.query(exclude={_WALK_A!r}) -> {str(keyword)[:160]} differs from --exclude'))
+        two = _answer(_run(*request, '--exclude', _WALK_A, '--exclude', _WALK_B, '--format', 'json'), noun)
+        both = _api_outcome(_api_call(noun, form, request, exclude=[_WALK_A, _WALK_B]))
+        cases.append(Case(f'{form} the keyword exclude=[A, B] answers as two --exclude', two[0] == 0 and both == two[1],
+                          f'{form} api.query(exclude={[_WALK_A, _WALK_B]!r}) -> {str(both)[:160]} differs from two flags'))
+        cases.append(Case(f'{form} MCP --exclude answers as the CLI',
+                          _mcp_answer([*request, '--exclude', _WALK_A], noun) == flag_answer[1],
+                          f'reveal_run({[*request, "--exclude", _WALK_A]}) differs from the CLI'))
+        cases += _pattern_refusals(noun, form, request)
+        plain_request = _request(noun, form, target=_FILE_TARGET)
+        plain = _run(*plain_request, '--format', 'json')
+        if plain.rc == 0:  # the noun answers a file target on this form
+            run = _run(*plain_request, '--exclude', _WALK_A, '--format', 'json')
+            cases.append(Case(f'{form} file target --exclude is satisfied quietly',
+                              run.rc == 0 and _answered(run) and not _unused_input(run),
+                              f'{run.brief()} (wants exit 0 with no unused note, as {plain.brief()})'))
+    return cases
 
 
 # --- rule 29: one value domain per shared control (Scott 2026-11-23, D21, BACK-2774) --------------------------------
@@ -3535,12 +3715,15 @@ PROBES = {'1a': probe_uri_and_flag, '1b': probe_alias_and_name, '1c': probe_repe
 # The columns test_cell measures on the current forms (BACK-2965: lane L1's; L2 and L3 add theirs). Each one's
 # query-string probe, as it stood, is its legacy_* twin, measured by test_legacy_cell until the cut: deleting
 # test_legacy_cell, LEGACY_PROBES and the legacy_* probes is the whole cut-time cleanup of these columns.
-CURRENT_RULES = ('1a', '1b', '1c', '3', '3b', '4', '14', '18', '21j', '22', '8a', '8b', '17', '20', '23')
+CURRENT_RULES = ('1a', '1b', '1c', '3', '3b', '4', '14', '18', '21j', '22', '8a', '8b', '17', '20', '23', '25', '26',
+                 '27', '31')
 LEGACY_PROBES = {'1a': legacy_uri_and_flag, '1b': legacy_alias_and_name, '1c': legacy_repeated_spelling,
                  '3': legacy_unsupported_controls, '3b': legacy_unknown_keys, '4': legacy_verbose_is_detail_full,
                  '14': legacy_defaults, '18': legacy_repeated_global_flags, '21j': legacy_invalid_requests_answer_json,
                  '22': legacy_config_failures, '8a': legacy_bare_shared_keys, '8b': legacy_bare_field_filters,
-                 '17': legacy_one_answer, '20': legacy_applicability, '23': legacy_flags_after_uri}
+                 '17': legacy_one_answer, '20': legacy_applicability, '23': legacy_flags_after_uri,
+                 '25': legacy_time_window, '26': legacy_walk_exclusion, '27': legacy_empty_match_term,
+                 '31': legacy_walk_depth_range}
 
 _NO_FORM = ('a retired twin (its subcommand: row) has no current form: refused at the cut and deleted by BACK-2939; '
             'its spellings are measured by test_legacy_cell until then')
@@ -3566,6 +3749,11 @@ _CURRENT_EXEMPTIONS = {
     '23': (lambda noun: set(FORMS[noun]) != {'subcommand', 'resource'},
            'one current form only: an analysis noun has no URI form after the cut (D20), reveal:// no subcommand; there is '
            'no second spelling of a request to compare'),
+    '25': (lambda noun: not _time_windows(noun), 'declares no since/until: no time window to check'),
+    '26': (lambda noun: not _walks(noun), 'does not walk a tree: no walk to exclude from (--exclude is refused by rule 3)'),
+    '27': (lambda noun: not _current_term_flags(noun),
+           'declares no match or where flag: no term to be empty (a standalone word or legacy flag of a term retires)'),
+    '31': (lambda noun: not any(spec.name == 'depth' for spec in _specs(noun)), 'declares no depth: no walk to bound'),
     '20': (lambda noun: not _unread_candidates(noun),
            'declares no control a current flag spells besides its selections: nothing to give an answer'),
 }
@@ -3892,7 +4080,7 @@ POSITIVE_CONTROLS = [('metrics', '1a', 'subcommand --limit vs --all conflict'), 
                      ('calls', '24', 'proj default api.query round trip'), ('calls', '24', 'proj default CLI error stage'),
                      ('calls', '24', 'proj default MCP error stage'), ('calls', '24', 'proj default api.query error stage'),
                      ('imports', '29', 'tests=bogus refused'), ('patches', '29', "limit='-1' refused"),
-                     ('calls', '31', '--depth 5 answers'), ('trace', '31', '--depth 5 answers')]
+                     ('calls', '31', 'subcommand --depth 5 answers'), ('calls', '31', 'subcommand --depth 0')]
 
 
 def _grouped_positive_controls():
