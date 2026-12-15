@@ -26,8 +26,11 @@ pytestmark = [
     pytest.mark.skipif(shutil.which('git') is None, reason='git not installed'),
 ]
 
-# Every git:// view that takes a path (help://schemas/git: type=history|blame|diff|
-# ownership, the log alias, the bucketed timeline and the default file-content view).
+# Every git:// view that takes a path (help://schemas/git: --view history|blame|diff|ownership, the bucketed
+# timeline and the default file-content view), as the flags after the URI.
+VIEW_FLAGS = [('--view', 'ownership'), ('--view', 'history'), ('--view', 'history', '--bucket', 'month'),
+              ('--view', 'blame'), ('--view', 'diff'), ()]
+# The same views as the URI query string, with the log alias of history, until the cut.
 VIEWS = ['?type=ownership', '?type=history', '?type=log', '?type=history&bucket=month',
          '?type=blame', '?type=diff', '']
 
@@ -85,9 +88,28 @@ def _answer(result):
     return result.returncode, data, without_request_note_lines(result.stderr)
 
 
+@pytest.mark.parametrize('flags', VIEW_FLAGS)
+@pytest.mark.parametrize('spelling', ['repo', 'repo/', './repo'])
+def test_relative_repo_root_answers_like_the_absolute_spelling(layout, spelling, flags):
+    parent, repo, _ = layout
+    expected = _reveal(parent, f'git://{repo.as_posix()}', *flags, '--format', 'json')
+    actual = _reveal(parent, f'git://{spelling}', *flags, '--format', 'json')
+    assert _answer(actual) == _answer(expected)
+
+
+@pytest.mark.parametrize('flags', VIEW_FLAGS)
+def test_dotdot_repo_root_answers_like_the_absolute_spelling(layout, flags):
+    """``../other-repo`` from a sibling directory (the adapter's own parser comment)."""
+    _, repo, other = layout
+    expected = _reveal(other, f'git://{repo.as_posix()}', *flags, '--format', 'json')
+    actual = _reveal(other, 'git://../repo', *flags, '--format', 'json')
+    assert _answer(actual) == _answer(expected)
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('view', VIEWS)
 @pytest.mark.parametrize('spelling', ['repo', 'repo/', './repo'])
-def test_relative_repo_root_answers_like_the_absolute_spelling(layout, spelling, view):
+def test_relative_repo_root_query_string_answers_like_the_absolute_spelling(layout, spelling, view):
     parent, repo, _ = layout
     absolute = f'{repo.as_posix()}{view}'
     expected = _reveal(parent, f'git://{absolute}', '--format', 'json')
@@ -95,8 +117,9 @@ def test_relative_repo_root_answers_like_the_absolute_spelling(layout, spelling,
     assert _answer(actual) == _answer(expected)
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('view', VIEWS)
-def test_dotdot_repo_root_answers_like_the_absolute_spelling(layout, view):
+def test_dotdot_repo_root_query_string_answers_like_the_absolute_spelling(layout, view):
     """``../other-repo`` from a sibling directory (the adapter's own parser comment)."""
     _, repo, other = layout
     absolute = f'{repo.as_posix()}{view}'
@@ -108,12 +131,12 @@ def test_dotdot_repo_root_answers_like_the_absolute_spelling(layout, view):
 def test_relative_repo_root_counts_every_commit(layout):
     """The symptom itself: history said 0 commits, ownership 'Path not found', the bare view 'File not found'."""
     parent, _, _ = layout
-    history = _reveal(parent, 'git://repo?type=history', '--format', 'json')
+    history = _reveal(parent, 'git://repo', '--view', 'history', '--format', 'json')
     data = json.loads(history.stdout)
     assert history.returncode == 0
     assert [c['message'] for c in data['history']] == ['root two', 'sub one', 'root one']
 
-    owners = json.loads(_reveal(parent, 'git://repo?type=ownership', '--format', 'json').stdout)
+    owners = json.loads(_reveal(parent, 'git://repo', '--view', 'ownership', '--format', 'json').stdout)
     assert (owners['source_type'], owners['total_commits']) == ('repository', 3)
     assert sorted(a['name'] for a in owners['authors']) == ['alice', 'bob']
 
@@ -121,7 +144,7 @@ def test_relative_repo_root_counts_every_commit(layout):
     assert bare.returncode == 0
     assert 'not found' not in (bare.stdout + bare.stderr).lower()
 
-    text = _reveal(parent, 'git://repo?type=history')
+    text = _reveal(parent, 'git://repo', '--view', 'history')
     assert 'root one' in text.stdout
     assert 'Directory History: .' not in text.stdout
 
@@ -129,7 +152,7 @@ def test_relative_repo_root_counts_every_commit(layout):
 def test_overview_of_relative_repo_root_maps_scope_without_history(layout):
     """The compact map keeps the target spelling and does not collect history."""
     parent, _, _ = layout
-    data = json.loads(_reveal(parent, 'overview://repo', '--format', 'json').stdout)
+    data = json.loads(_reveal(parent, 'overview', 'repo', '--format', 'json').stdout)
     assert data['path'] == data['source'] == 'repo'
     assert data['scope']['total_code_files'] == 2
     assert data['map']['metadata']['scanned_files'] == 2
@@ -139,30 +162,30 @@ def test_overview_of_relative_repo_root_maps_scope_without_history(layout):
 def test_relative_subdir_of_another_repo_is_unchanged(layout):
     """Negative control: ``repo/sub`` from the parent already scoped to ``sub`` and still does."""
     parent, _, _ = layout
-    data = json.loads(_reveal(parent, 'git://repo/sub?type=ownership', '--format', 'json').stdout)
+    data = json.loads(_reveal(parent, 'git://repo/sub', '--view', 'ownership', '--format', 'json').stdout)
     assert (data['path'], data['source_type'], data['total_commits']) == ('sub', 'directory', 1)
-    history = json.loads(_reveal(parent, 'git://repo/sub?type=history', '--format', 'json').stdout)
+    history = json.loads(_reveal(parent, 'git://repo/sub', '--view', 'history', '--format', 'json').stdout)
     assert [c['message'] for c in history['commits']] == ['sub one']
 
 
 def test_relative_subdir_inside_the_cwd_repo_is_unchanged(layout):
     """Negative control: ``sub`` from inside the repo is that directory, not the repository."""
     _, repo, _ = layout
-    data = json.loads(_reveal(repo, 'git://sub?type=ownership', '--format', 'json').stdout)
+    data = json.loads(_reveal(repo, 'git://sub', '--view', 'ownership', '--format', 'json').stdout)
     assert (data['path'], data['source_type'], data['total_commits']) == ('sub', 'directory', 1)
 
 
 def test_dot_from_inside_the_repo_is_unchanged(layout):
     """Negative control: ``git://.`` is the repository."""
     _, repo, _ = layout
-    data = json.loads(_reveal(repo, 'git://.?type=ownership', '--format', 'json').stdout)
+    data = json.loads(_reveal(repo, 'git://.', '--view', 'ownership', '--format', 'json').stdout)
     assert (data['source_type'], data['total_commits']) == ('repository', 3)
 
 
 def test_absolute_spelling_is_unchanged(layout):
     """Negative control: the spelling that always meant the repository still does."""
     parent, repo, _ = layout
-    data = json.loads(_reveal(parent, f'git://{repo.as_posix()}?type=ownership', '--format', 'json').stdout)
+    data = json.loads(_reveal(parent, f'git://{repo.as_posix()}', '--view', 'ownership', '--format', 'json').stdout)
     assert (data['source_type'], data['total_commits']) == ('repository', 3)
 
 
@@ -170,7 +193,7 @@ def test_absolute_spelling_is_unchanged(layout):
 def test_relative_dir_outside_any_repo_is_still_not_applicable(layout, spelling):
     """Negative control: no repository above the directory says so (naming it as typed) instead of answering."""
     parent, _, _ = layout
-    result = _reveal(parent, f'git://{spelling}?type=ownership')
+    result = _reveal(parent, f'git://{spelling}', '--view', 'ownership')
     output = result.stdout + result.stderr
     assert f'not applicable: Not a git repository: {spelling.removeprefix("./")}' in output
     assert 'Ownership' not in output

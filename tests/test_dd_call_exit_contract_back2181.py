@@ -12,8 +12,9 @@ share one rule today, and these tests pin each as it is, measured on the pre-shi
 - ``depends://`` exits 0 on the same partial input, where ``imports://`` exits 3 (D6): its
   partial verdict is a warning, never the exit code. The depends shim (slice S6) must keep that.
 
-The partial input is a JavaScript file tree-sitter cannot parse; ``imports://`` exiting 3 on it is
-the positive control that the fixture really is partial.
+The partial input is a JavaScript file tree-sitter cannot parse; ``reveal imports FILE --importers`` exiting 3 on it
+is the positive control that the fixture really is partial. ``deps`` and ``depends://`` are retiring spellings: their
+tests run until the cut; ``reveal imports PATH --importers``, their replacement, exits 3 on a partial scan (D6).
 """
 import json
 from pathlib import Path
@@ -71,12 +72,23 @@ def _without_base_files(doc: dict) -> dict:
 
 
 def test_imports_exits_3_on_the_partial_fixture(partial):
-    """Positive control: the fixture is partial for the one engine (D6)."""
+    """Positive control: the fixture is partial for the one engine (D6); exit 3 is not an empty answer."""
+    result = _run_reveal_direct('imports', str(partial / 'src' / 'a.js'), '--importers', '--format', 'json')
+    assert result.returncode == 3, result.stderr
+    doc = json.loads(result.stdout)
+    assert doc['metadata']['files_failed_count'] == 1
+    assert sorted(row['file'] for row in doc['importers']) == ['b.js', 'bad.js']
+    assert 'parse_recovered' in _warning_types(doc)
+
+
+@pytest.mark.until_cut
+def test_imports_uri_exits_3_on_the_partial_fixture(partial):
     result = _run_reveal_direct(f'imports://{partial}/src/a.js?importers', '--format', 'json')
     assert result.returncode == 3, result.stderr
     assert json.loads(result.stdout)['metadata']['files_failed_count'] == 1
 
 
+@pytest.mark.until_cut
 def test_deps_exits_3_on_partial_input_with_its_json_shape(partial):
     result = _deps(partial / 'src')
     assert result.returncode == 3, result.stderr
@@ -88,6 +100,7 @@ def test_deps_exits_3_on_partial_input_with_its_json_shape(partial):
     assert doc['execution']['reveal_version']  # --provenance
 
 
+@pytest.mark.until_cut
 def test_deps_exits_0_on_complete_input_with_findings(clean):
     """Cycles and unused imports alone are not a failure: --fail-on defaults to none."""
     result = _deps(clean / 'src')
@@ -97,6 +110,7 @@ def test_deps_exits_0_on_complete_input_with_findings(clean):
     assert doc['analysis']['findings']['circular'] == 1
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('module', ['src/a.js', 'src', ''])
 def test_depends_exits_0_on_partial_input(partial, module):
     """The partial verdict is not depends' exit code (the S6 shim must keep this)."""
@@ -105,12 +119,14 @@ def test_depends_exits_0_on_partial_input(partial, module):
     assert result.stdout.strip()
 
 
+@pytest.mark.until_cut
 def test_depends_still_lists_the_importer_that_did_not_parse(partial):
     """Exit 0 is not an empty answer: bad.js's import of a.js precedes its parse error."""
     result = _depends(partial, 'src/a.js')
     assert 'src/b.js' in result.stdout and 'src/bad.js' in result.stdout
 
 
+@pytest.mark.until_cut
 def test_depends_exits_0_on_complete_input(clean):
     assert _depends(clean, 'src/a.js').returncode == 0
 
@@ -132,6 +148,7 @@ def _warning_types(doc: dict) -> set:
     return {w.get('type') or w.get('code') for w in (doc.get('meta') or {}).get('warnings', [])}
 
 
+@pytest.mark.until_cut
 def test_depends_json_exits_0_with_the_partial_verdict_in_meta_warnings(partial):
     result = _depends_json(partial, 'src/a.js')
     assert result.returncode == 0, result.stderr
@@ -145,6 +162,7 @@ def test_depends_json_exits_0_with_the_partial_verdict_in_meta_warnings(partial)
     assert result.stderr.count(NOTE) == 0  # the JSON carries it (retired_spelling above; BACK-2659)
 
 
+@pytest.mark.until_cut
 def test_depends_directory_json_exits_0_with_its_shape(partial):
     result = _depends_json(partial, 'src')
     assert result.returncode == 0, result.stderr
@@ -156,12 +174,24 @@ def test_depends_directory_json_exits_0_with_its_shape(partial):
     assert 'parse_recovered' in _warning_types(doc)
 
 
+@pytest.mark.until_cut
 def test_depends_text_names_the_partial_verdict(partial):
     result = _depends(partial, 'src/a.js')
     assert 'parsed with errors' in result.stdout
     assert result.stderr.count(NOTE) == 1
 
 
+def test_imports_exits_3_on_a_capped_walk(clean):
+    """A walk its file cap cut short is partial: imports exits 3 (D6) and says the scan was capped."""
+    engine = _run_reveal_direct('imports', str(clean / 'src' / 'a.js'), '--importers', '--scan-limit', '1',
+                                '--format', 'json')
+    assert engine.returncode == 3, engine.stderr
+    doc = json.loads(engine.stdout)
+    assert doc['metadata']['scan_budget']['capped'] is True and doc['metadata']['scan_budget']['limit'] == 1
+    assert 'scan_capped' in _warning_types(doc)
+
+
+@pytest.mark.until_cut
 def test_depends_exits_0_on_a_capped_walk_where_imports_exits_3(clean, monkeypatch):
     """A walk its file cap cut short is partial too: imports exits 3 (D6), depends 0 with
     scan_capped and its cap warning."""
@@ -176,6 +206,7 @@ def test_depends_exits_0_on_a_capped_walk_where_imports_exits_3(clean, monkeypat
     assert 'Scan capped at 1 files' in doc['warning']
 
 
+@pytest.mark.until_cut
 def test_mcp_depends_answers_with_the_note(partial):
     """The MCP spelling: the answer, not a failure, with the note in the result."""
     pytest.importorskip('mcp')
