@@ -38,6 +38,8 @@ Columns added with Scott's 2026-11-16 rulings (the table's rows "Conflicting val
   8a  bare shared-control keys on a ``where`` noun are that control (or a declared legacy spelling with its
       note), never a field filter.
   8b  bare field filters on a ``where`` noun: ``?FIELD=VALUE`` and ``?FIELD OP VALUE`` answer as ``?where=...``.
+      (8a and 8b are query-string spellings only: every current cell is exempt in writing, and their probes run until
+      the cut as legacy_bare_shared_keys and legacy_bare_field_filters.)
 
 Second-round rulings (rules 10-12): 1a also repeats a global flag on a URI request; 1c covers every non-repeatable
 control whatever its value type; 1b, 1d and 6 read every spelling (aliases and name-keyed ``legacy`` entries).
@@ -47,11 +49,14 @@ control whatever its value type; 1b, 1d and 6 read every spelling (aliases and n
   16  legacy operations: a legacy word translates only when it answers exactly as its replacement (the parity
       comparison, notes aside); a legacy parameter that answers differently has a standalone row and role='operation'.
   17  one answer per request: two controls with role='operation' (views, modes, rankings, legacy operations) exit 2
-      naming both; every ``view`` is such a control.
+      naming both as selecting different answers; every ``view`` is such a control. Measured on the selections a
+      current flag spells (a standalone or retiring legacy operation is refused at the cut). (Until the cut: ``?A&B``.)
   18  every scalar global flag repeated with different values exits 2 (presentation flags included); equal is one.
   20  applicability (BACK-2656): a declared control the selected answer does not read exits 2, on every answer: each
       operation selection, on each resource whose path selects an answer (ANSWER_TARGETS). An answer that reports the
-      control unread (the ledger, a noun's own warning or a stderr note) does not conform; a refusal conforms.
+      control unread (the ledger, a noun's own warning or a stderr note) does not conform; a refusal conforms. Each
+      control is given by its flag on each current form, and the default answer must answer first (a refused base
+      request probes nothing). (Until the cut: as URI keys.)
       Exempt in writing (Scott 2026-11-22, BACK-2744): the global presentation flags ``--max-items``,
       ``--max-snippet-chars`` and ``--breadcrumbs`` (every spelling, ``APPLICABILITY_EXEMPT_GLOBALS``) apply on any
       noun, so an answer with nothing to shape answers with the ledger's one-line unused note, exit 0, never exit 2;
@@ -1827,7 +1832,15 @@ def _has_where(noun):
     return _spec_for(noun, 'where') is not None
 
 
-def probe_bare_shared_keys(noun):
+def probe_bare_keys(noun):
+    """Rules 8a and 8b on the current forms: none. A bare URI key (a shared control's name, ``FIELD=VALUE``) is a query
+    string spelling, gone at the cut (D20; design Q4); the flag forms of the controls and of ``--where`` are columns 3, 3b
+    and 1c. Every current cell is exempt in writing; legacy_bare_shared_keys and legacy_bare_field_filters measure the
+    keys until the cut."""
+    return []
+
+
+def legacy_bare_shared_keys(noun):
     if _spec_for(noun, 'where') is None or _spec_for(noun, 'where').role != 'filter-expression':
         return []
     keys = {name for spec in _specs(noun) for name in (spec.name, *spec.aliases)}
@@ -1859,7 +1872,7 @@ FIELD_SAMPLES = {
 }
 
 
-def probe_bare_field_filters(noun):
+def legacy_bare_field_filters(noun):
     if not _has_where(noun):
         return []
     target, samples = FIELD_SAMPLES[noun]
@@ -1980,7 +1993,49 @@ def _selecting_value(spec):
     return 'true' if spec.type in ('boolean', 'flag') else _candidate_values(spec)[0]
 
 
+def _current_selections(noun):
+    """(control, its flag words) for each control that selects the answer (role='operation') and a current flag of the
+    noun spells: a standalone legacy operation (Claude ``summary``) has none, and a retiring one (Calls ``--root`` and
+    ``--modules``, Metrics ``--hotspots``) is refused at the cut (cut_retirements)."""
+    if not FORMS[noun]:
+        return []
+    found = []
+    for spec in _specs(noun):
+        if spec.role != 'operation':
+            continue
+        try:
+            words = _flags(noun, {spec.name: _selecting_value(spec)})
+        except NoFlag:
+            continue
+        if not _retiring_words(noun, words):
+            found.append((spec, words))
+    return found
+
+
+_TWO_ANSWERS = 'select different answers'
+
+
 def probe_one_answer(noun):
+    """Rule 17 on the current forms: every ``view`` selects the answer (role='operation'), and two selections a current
+    flag spells, given together on each current form, exit 2 saying they select different answers and naming both. A
+    retirement refusal is never that ("use --callees FUNC" names a selection too: BACK-2965)."""
+    if not FORMS[noun]:
+        return []
+    cases = [Case(f'{spec.name} selects the answer', spec.role == 'operation', f'{spec.name} has role {spec.role!r}')
+             for spec in _specs(noun) if spec.name == 'view']
+    selections = _current_selections(noun)
+    for index, (first, first_words) in enumerate(selections):
+        for second, second_words in selections[index + 1:]:
+            label = f"{first_words[0].partition('=')[0]} with {second_words[0].partition('=')[0]}"
+            for form, request in _requests(noun, *first_words, *second_words, '--format', 'json', base=False).items():
+                run = _run(*request)
+                cases.append(Case(f'{form} {label}', _named_refusal(run, first.name, second.name, _TWO_ANSWERS),
+                                  f'{run.brief()} (wants exit 2: {first.name} and {second.name} {_TWO_ANSWERS})'))
+    return cases
+
+
+def legacy_one_answer(noun):
+    """Rule 17 on the query string, until the cut: ``?A=x&B=y``."""
     cases = [Case(f'{spec.name} selects the answer', spec.role == 'operation', f'{spec.name} has role {spec.role!r}')
              for spec in _specs(noun) if spec.name == 'view']
     operations = [spec for spec in _specs(noun) if spec.role == 'operation']
@@ -2095,9 +2150,73 @@ def _unread(run, name):
     return any(f"'{name}'" in line and ('no effect' in line or 'ignored' in line) for line in run.err.splitlines())
 
 
+def _unread_candidates(noun):
+    """(control, its flag words) for each control rule 20 gives an answer: declared, neither a selection nor
+    _NOT_PROBED, and spelled by a current flag that does not retire. A control declaring no answers (every answer) is
+    given too: an answer that then reports it unread is a wrong declaration."""
+    if not FORMS[noun]:
+        return []
+    found = []
+    for spec in _specs(noun):
+        if spec.role == 'operation' or spec.name in _NOT_PROBED:
+            continue
+        try:
+            words = _flags(noun, {spec.name: _applicability_value(noun, spec)})
+        except NoFlag:
+            continue
+        if not _retiring_words(noun, words):
+            found.append((spec, words))
+    return found
+
+
 def probe_applicability(noun):
-    """Every answer (each operation selection, on each resource whose path selects an answer) given each declared
-    control: one the answer does not read must exit 2 naming it, never answer with a note that it went unread."""
+    """Rule 20 on the current forms: every answer a current request selects (the default and each operation selection a
+    current flag spells, on each resource whose path selects an answer) given each control by its flag: one the answer
+    does not read exits 2 naming it, never answers with a note that it went unread. The default answer must answer on
+    each form first: at the cut a refused base request left the column probing nothing (BACK-2965)."""
+    controls = _unread_candidates(noun)
+    if not controls:
+        return []
+    cases = []
+    for form in FORMS[noun]:
+        answered = []
+        for target in ANSWER_TARGETS.get(noun, (TARGETS.get(noun, 'proj'),)):
+            for label, parts in _answers(noun):
+                request = _request(noun, form, target=target, selection=parts)
+                if request is None:
+                    continue  # only a retiring spelling selects this answer (Calls --modules): legacy_applicability's
+                where = f"{form} {target or '(root)'} {label}"
+                base = _run(*request, '--format', 'json')
+                if _refused_as_retiring(base):
+                    cases.append(Case(f'{where} answers', False, f'{base.brief()}: a current request refused as retiring'))
+                    continue
+                if base.rc not in (0, 1, 3):
+                    continue  # not an answer on this resource (Claude's views need a session)
+                if label == 'default':
+                    answered.append(where)
+                given = {query_key(part) for part in parts}
+                for spec, words in controls:
+                    if spec.name in given:
+                        continue
+                    flag = words[0].partition('=')[0]
+                    run = _run(*request, *words, '--format', 'json')
+                    message = _error_message(run)
+                    if _named_refusal(run, _UNREAD) and (f"'{spec.name}'" in message or f"'{flag}'" in message):
+                        cases.append(Case(f'{where} {flag} refused', True, run.brief()))
+                    elif _unread(run, spec.name) or _unread(run, flag):
+                        cases.append(Case(f'{where} {flag} unread', False,
+                                          f'{run.brief()}: answered, and said the answer does not read it'))
+                    elif _refused_as_retiring(run):
+                        cases.append(Case(f'{where} {flag} refused as retiring', False, run.brief()))
+        cases.append(Case(f'{form}: the default answer answers', bool(answered),
+                          f'no current {form} request of {noun} answers on '
+                          f'{ANSWER_TARGETS.get(noun, (TARGETS.get(noun, "proj"),))} '
+                          '(wants the default answer before the controls are probed)'))
+    return cases
+
+
+def legacy_applicability(noun):
+    """Rule 20 on the query string, until the cut: ``NOUN://T?selection&control=value``."""
     cases = []
     for target in ANSWER_TARGETS.get(noun, (TARGETS.get(noun, 'proj'),)):
         for label, parts in _answers(noun):
@@ -3356,8 +3475,8 @@ def probe_every_control_has_a_flag(noun):
 
 PROBES = {'1a': probe_uri_and_flag, '1b': probe_alias_and_name, '1c': probe_repeated_spelling,
           '1d': probe_repeatable_aliases, '3': probe_unsupported_controls, '3b': probe_unknown_flags,
-          '4': probe_detail_levels, '8a': probe_bare_shared_keys,
-          '8b': probe_bare_field_filters, '10': probe_spellings_declared, '12': probe_repeatability_declared,
+          '4': probe_detail_levels, '8a': probe_bare_keys,
+          '8b': probe_bare_keys, '10': probe_spellings_declared, '12': probe_repeatability_declared,
           '16': probe_legacy_operations, '17': probe_one_answer, '18': probe_repeated_global_flags,
           '20': probe_applicability, '14': probe_defaults, '21j': probe_invalid_requests_answer_json,
           '22': probe_config_failures, '23': probe_flags_after_uri, '24': probe_request_note,
@@ -3367,11 +3486,12 @@ PROBES = {'1a': probe_uri_and_flag, '1b': probe_alias_and_name, '1c': probe_repe
 # The columns test_cell measures on the current forms (BACK-2965: lane L1's; L2 and L3 add theirs). Each one's
 # query-string probe, as it stood, is its legacy_* twin, measured by test_legacy_cell until the cut: deleting
 # test_legacy_cell, LEGACY_PROBES and the legacy_* probes is the whole cut-time cleanup of these columns.
-CURRENT_RULES = ('1a', '1b', '1c', '3', '3b', '4', '14', '18', '21j', '22')
+CURRENT_RULES = ('1a', '1b', '1c', '3', '3b', '4', '14', '18', '21j', '22', '8a', '8b', '17', '20')
 LEGACY_PROBES = {'1a': legacy_uri_and_flag, '1b': legacy_alias_and_name, '1c': legacy_repeated_spelling,
                  '3': legacy_unsupported_controls, '3b': legacy_unknown_keys, '4': legacy_verbose_is_detail_full,
                  '14': legacy_defaults, '18': legacy_repeated_global_flags, '21j': legacy_invalid_requests_answer_json,
-                 '22': legacy_config_failures}
+                 '22': legacy_config_failures, '8a': legacy_bare_shared_keys, '8b': legacy_bare_field_filters,
+                 '17': legacy_one_answer, '20': legacy_applicability}
 
 _NO_FORM = ('a retired twin (its subcommand: row) has no current form: refused at the cut and deleted by BACK-2939; '
             'its spellings are measured by test_legacy_cell until then')
@@ -3388,6 +3508,14 @@ _CURRENT_EXEMPTIONS = {
            'declares no scalar control spelled by a current flag of its own: nothing to give twice'),
     '4': (lambda noun: _spec_for(noun, 'detail') is None or _spec_for(noun, 'detail').cli is None,
           'declares no detail control with a flag: rule 3 refuses --detail naming it (column 3); --verbose retires'),
+    **{rule: (lambda noun: True, 'a bare URI key is a query-string spelling: no current form has one (D20; it dies with '
+                                 'the query string at the cut); the controls\' and --where\'s flags are columns 3, 3b '
+                                 'and 1c') for rule in ('8a', '8b')},
+    '17': (lambda noun: len(_current_selections(noun)) < 2 and not any(spec.name == 'view' for spec in _specs(noun)),
+           'declares no view and at most one selection a current flag spells: no two selections to give (a standalone '
+           'or retiring legacy operation is refused at the cut)'),
+    '20': (lambda noun: not _unread_candidates(noun),
+           'declares no control a current flag spells besides its selections: nothing to give an answer'),
 }
 
 
@@ -3706,7 +3834,6 @@ POSITIVE_CONTROLS = [('metrics', '1a', 'subcommand --limit vs --all conflict'), 
                      ('git', '1b', "api.query('git://proj') scan-limit= vs scan_limit= conflict"),
                      ('metrics', '4', 'subcommand proj view=hotspots --detail full names the levels'),
                      ('markdown', '1d', '--match with --body-contains accumulates'),
-                     ('metrics', '8a', '?match= is the control'),
                      ('ast', '23', '--limit (json)'), ('ast', '23', '?limit=A --limit A'),
                      ('ast', '23', '?limit=A --limit B conflict'),
                      ('calls', '24', 'proj default CLI round trip'), ('calls', '24', 'proj default MCP round trip'),
