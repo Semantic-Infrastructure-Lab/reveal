@@ -32,7 +32,7 @@ from .index import (find_callers, find_callees, rank_by_callers, module_graph_fr
                     _split_root)
 from ..ast.analysis import collect_structures
 from ...core.definition_names import name_matches
-from .caps import ROW_KEYS, apply_limit
+from .caps import ROW_KEYS, cap_rows
 from .renderer import render_calls_structure
 from ...utils.query_binding import bound_constructor_params, boolean_value, detail_level
 from ...utils.query_parser import (WALK_DEPTH, CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec,
@@ -45,7 +45,7 @@ from ...registry import get_code_extensions
 from ...errors import RequestValidationError
 
 TEST_CHOICES = ('include', 'exclude')
-from ...utils.results import LOST_EVIDENCE, ResultBuilder, analysis_failure_text, note_truncation
+from ...utils.results import LOST_EVIDENCE, TEXT_ROWS, ResultBuilder, analysis_failure_text, note_truncation
 
 
 def _name_value(name: str):
@@ -965,8 +965,16 @@ class CallsAdapter(ResourceAdapter):
 
     def _limited(self, result: RevealResult) -> RevealResult:
         """--limit applied to a callers or callees answer (BACK-2986)."""
-        apply_limit(cast(Dict[str, Any], result), _TOP.read(self.query_params))
+        limit = _TOP.read(self.query_params)
+        if limit:
+            cap_rows(cast(Dict[str, Any], result), limit)
         return result
+
+    def text_row_caps(self, result: Dict[str, Any]) -> Dict[str, int]:
+        """A common name has thousands of callers; a walk's text prints its edges and no per-definition matches."""
+        if result.get('type') not in ('calls_query', 'calls_callees'):
+            return {}
+        return {'levels' if 'levels' in result else 'matches': TEXT_ROWS}
 
     def _callers(self, name: str, query_format: str) -> RevealResult:
         depth = _DEPTH.read(self.query_params) or 1

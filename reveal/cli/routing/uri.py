@@ -11,6 +11,7 @@ import sys
 from argparse import Namespace
 from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any, Callable, Dict, Iterable, Iterator, List, NoReturn, Optional, Sequence, Tuple, cast
 
 from ...errors import (ConfigLoadError, ConfigValidationError, ElementNotFoundError, MissingResourceError,
@@ -26,7 +27,7 @@ from ...utils.warning_render import render_meta_warnings
 from ...display.formatting import print_result_control_notes
 from ...utils.results import (ExecutionFacts, FailureCause, Outcome, ResultBuilder, echo_source,
                              dotted_holder, failure_execution_facts, grouped_rows, note_truncation, outcome_of, regroup_rows,
-                             restate_shown_counts, slice_items, truncations_of)
+                             restate_shown_counts, slice_items, text_view, truncations_of)
 from ..invocation import RetiredSpellingError, uri_retirement_keys
 from .flag_specs import exclude_fragment, inject_query_flags, strip_result_control_keys
 from .ledger import FlagLedger, complete, delegate, ledger_of, mark, peek
@@ -1529,6 +1530,22 @@ def _public_answer_diagnostic(adapter, result: dict, facts) -> Optional[str]:
     return diagnostic
 
 
+def _bound_text_view(render: Callable, adapter: Any, args: 'Namespace') -> Callable:
+    """*render* carrying the text view its adapter declares (``text_row_caps``), unless the request names its own cap."""
+    from ...adapters.base import ResourceAdapter
+    from ...utils.query_parser import peek_query_items
+    caps_of = getattr(type(adapter), 'text_row_caps', None)
+    if caps_of is None or caps_of is ResourceAdapter.text_row_caps or peek(args, 'max_items') is not None:
+        return render
+    if 'limit' in dict(peek_query_items(getattr(adapter, 'query_params', None) or {})):
+        return render
+    if peek(args, 'all', False):  # every row, on a noun with no cap for --all to bind too
+        return render
+    bound = partial(render)  # a partial takes an attribute, and emit_body looks through it for the renderer's class
+    setattr(bound, 'text_view', lambda result: text_view(result, adapter.text_row_caps(result), type(adapter).BUDGET_ROW_KEYS))
+    return bound
+
+
 def _structure_answer(adapter, renderer_class: type[Any], args: 'Namespace',
                       scheme: Optional[str] = None, resource: Optional[str] = None, *,
                       source_path: Optional[str] = None, facts_of: Optional[Callable] = None,
@@ -1583,8 +1600,9 @@ def _structure_answer(adapter, renderer_class: type[Any], args: 'Namespace',
 
     # Last, so it selects from the result the user would otherwise see (BACK-1607).
     result = _apply_field_selection(result, args, scheme)
+    render = _bound_text_view(renderer_class.render_structure, adapter, args)
     return Answer(result, 'structure',
-                    lambda answer, *, announce_error=True: _emit_result(result, args, scheme, renderer_class.render_structure,
+                    lambda answer, *, announce_error=True: _emit_result(result, args, scheme, render,
                                          exit_code=getattr(renderer_class, 'exit_code', None),
                                          execution_facts=facts, execution_answer=answer, announce_error=announce_error,
                                          default_fail_on=default_fail_on,

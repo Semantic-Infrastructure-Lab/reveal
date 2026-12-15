@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from functools import partial
-from typing import Any, Callable, Dict, Iterator, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Set, Tuple, cast
 
 from reveal.reveal_types import CONTRACT_VERSION, ErrorEntry, WarningEntry
 
@@ -32,7 +32,7 @@ from ..utils.path_utils import (
 from ..utils.query_binding import bound_constructor_params, boolean_value, legacy_switch, switch_value
 from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ResourceSpec,
                                   exclude_param, nonnegative_display_limit, param_schema)
-from ..utils.results import PARSE_RECOVERED, ResultBuilder, cap_list
+from ..utils.results import LIMIT_HINT, PARSE_RECOVERED, ResultBuilder, cap_list
 from ..rendering.adapters.contracts import ContractsRenderer
 from ..reveal_types import PathFailure
 from ..utils.causes import failure_cause
@@ -915,6 +915,7 @@ def _contract_identity_valid(row: Any) -> bool:
 
 # The kinds a report (or each language's, under by_language) lists its contracts by.
 _GROUPS = ('abcs', 'protocols', 'typeddicts', 'dataclasses', 'basemodels', 'path_heuristic')
+_TEXT_KIND_ROWS = 25  # of each kind, in text: a report has up to six, per language
 
 
 def _contract_row_valid(row: Any) -> bool:
@@ -942,11 +943,10 @@ def _contract_observations(report: Dict[str, Any]) -> bool:
     return observed
 
 
-def _cap_contracts(result: Any, limit: Optional[int]) -> None:
-    """--limit cuts each kind (each language's, under ``by_language``); ``total_contracts`` stays the uncut count."""
+def _kind_fields(result: Any) -> List[str]:
+    """Where a report lists each kind: at the top, or under each language of ``by_language``."""
     prefixes = [f'by_language.{name}.' for name in result['by_language']] if 'by_language' in result else ['']
-    for field in [prefix + kind for prefix in prefixes for kind in _GROUPS] if limit else ():
-        cap_list(result, field, int(limit or 0), 'raise --limit N (0 = all)')
+    return [prefix + kind for prefix in prefixes for kind in _GROUPS]
 
 
 def _discovery_error(
@@ -1148,5 +1148,14 @@ class ContractsAdapter(ResourceAdapter):
         )
         from ..capabilities import capability_tiers_from_coverage
         result['meta']['capability_tier'] = capability_tiers_from_coverage('contracts', report.get('coverage', {}))
-        _cap_contracts(result, _LIMIT.read(self.query_params))
+        return self._limited(cast(Dict[str, Any], result))
+
+    def _limited(self, result: Dict[str, Any]) -> Dict[str, Any]:
+        """--limit cuts each kind; ``total_contracts`` stays the uncut count."""
+        limit = _LIMIT.read(self.query_params)
+        for field in _kind_fields(result) if limit else ():
+            cap_list(result, field, int(limit or 0), LIMIT_HINT)
         return result
+
+    def text_row_caps(self, result: Dict[str, Any]) -> Dict[str, int]:
+        return {field: _TEXT_KIND_ROWS for field in _kind_fields(result)}

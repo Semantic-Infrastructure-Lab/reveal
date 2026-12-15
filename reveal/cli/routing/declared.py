@@ -1479,11 +1479,12 @@ def detach_stdout() -> None:
 def _write_declared_body(result: Any, output_format: str, renderer_owns_json: bool,
                          json_document: Any, render: Callable, render_kwargs: Dict[str, Any]) -> None:
     from ...display.formatting import print_result_control_notes
-    from ...rendering.base import emit_rendered
+    from ...rendering.base import emit_rendered, text_view_of
     from ...utils.json_utils import print_json_result
     if output_format == 'json' and not renderer_owns_json:
         print_json_result(json_document(result) if json_document else result)
     else:
+        result = text_view_of(render, result, output_format)
         emit_rendered(render, result, output_format, **render_kwargs)
     print_result_control_notes(result, output_format)
     sys.stdout.flush()

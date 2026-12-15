@@ -175,5 +175,5 @@ def test_imports_dot_still_draws_the_directory_importers(proj, argv):
 def test_markdown_refuses_through_its_own_declaration(proj):
     """A sibling noun on the same seam (Markdown declares since group 2d)."""
     (proj / 'guide.md').write_text('# Guide\n\n[a](a.py)\n', encoding='utf-8')
-    run, _doc = _run('markdown', '.', '--view', 'links', '--limit', '1')
-    assert run.returncode == 2 and "control 'limit' is not read by this answer" in run.stderr, run.stderr
+    run, _doc = _run('markdown', '.', '--view', 'links', '--offset', '1')
+    assert run.returncode == 2 and "control 'offset' is not read by this answer" in run.stderr, run.stderr

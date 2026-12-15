@@ -662,6 +662,12 @@ apply after this legacy outcome handling:
   `total_modules`, `count`) may stay for JSON readers, but it doesn't replace the marker for a raw list. The
   hint can also say how to narrow the question (help's search: `raise --limit N (0 = all), or
   add a search word to narrow it`); a cap with no knob still records the cut and says that.
+- **A text view is bounded; JSON is whole.** An answer that lists one row per file or definition declares how many
+  its text prints in `text_row_caps(result)` (dotted field -> rows; `TEXT_ROWS` is 100). The router cuts a copy for
+  the text sinks, records the cut as `auto_cap` and prints it like any other; JSON keeps every row. `--limit`, `--all`
+  or `--max-items` replaces the cap, so the answer must read `limit`: the notice names it. Print counts with
+  `uncut_total(result, field)`, never `len()` of a list that may be cut. `tests/test_walking_nouns_path_spelling_back2988.py`
+  holds every walking noun to a bound on a 400-file tree.
 - **A bounded rows record carries its own presentation proof.** An intrinsic page such as
   overview's graph sections may use `{rows, total, returned, omitted}` instead of repeating
   the same cut in `meta.warnings`. All counts are nonnegative integers; returned equals

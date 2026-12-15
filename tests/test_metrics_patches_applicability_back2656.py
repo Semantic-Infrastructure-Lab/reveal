@@ -78,7 +78,7 @@ def _words(*values):
     ('metrics . --tests exclude', "'tests'", _DIR),
     ('metrics . --view hotspots --sort lines', "'sort'", _HOT),
     ('metrics . --view hotspots --detail summary', "'detail'", _HOT),     # silent before: the ranking is the rows
-    ('metrics . --view provenance --limit 2', "'limit'", _PROV),
+    ('metrics . --view provenance --offset 2', "'offset'", _PROV),
     ('metrics . --view provenance --code-only', "'code-only'", _PROV),
     ('metrics . --view provenance --where lines>5', "'where'", _PROV),  # silent before; --where does not echo the term
     ('metrics . --view provenance --sort lines', "'sort'", _PROV),
@@ -93,7 +93,7 @@ def _words(*values):
     _old(('metrics://.?tests=exclude',), "'tests'", _DIR),
     _old(('metrics://.?view=hotspots&sort=lines',), "'sort'", _HOT),
     _old(('metrics://.?view=hotspots&detail=summary',), "'detail'", _HOT),
-    _old(('metrics://.?view=provenance&limit=2',), "'limit'", _PROV),
+    _old(('metrics://.?view=provenance&offset=2',), "'offset'", _PROV),
     _old(('metrics://.?view=provenance&code-only',), "'code-only'", _PROV),
     _old(('metrics://.?view=provenance&lines>5',), "'where' (lines>5)", _PROV),
     _old(('metrics://app.py?limit=2',), "'limit'", _FILE),
@@ -288,5 +288,5 @@ def test_all_lifts_the_pressure_view_cap(proj, form):
 def test_markdown_refuses_through_its_own_declaration(proj):
     """A sibling noun on the same seam (Markdown declares since group 2d)."""
     (proj / 'guide.md').write_text('# Guide\n\n[a](app.py)\n', encoding='utf-8')
-    run, _doc = _run('markdown', '.', '--view', 'links', '--limit', '1')
-    assert run.returncode == 2 and "control 'limit' is not read by this answer" in run.stderr, run.stderr
+    run, _doc = _run('markdown', '.', '--view', 'links', '--offset', '1')
+    assert run.returncode == 2 and "control 'offset' is not read by this answer" in run.stderr, run.stderr

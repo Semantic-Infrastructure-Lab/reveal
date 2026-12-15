@@ -7,7 +7,7 @@ from typing import Dict, Any, Optional, TypeGuard
 from reveal.reveal_types import CONTRACT_VERSION
 
 from ..base import ResourceAdapter, register_adapter, register_renderer
-from ...utils.results import ResultBuilder, cap_list
+from ...utils.results import LIMIT_HINT, TEXT_ROWS, ResultBuilder, cap_list
 from ...utils.validation import require_directory
 from ...utils.path_utils import as_spelled, to_posix
 
@@ -129,6 +129,11 @@ def _directory_resource(resource: str, qualified: bool) -> tuple[Path, str]:
     return directory, clean_path or '.'
 
 
+# The rows of each view beside the listing (``results``).
+_VIEW_ROWS = {'markdown_link_graph': ('nodes', 'orphans', 'isolated'), 'markdown_backlinks': ('linked_by', 'links_to'),
+              'markdown_frontmatter_lint': ('issues',), 'markdown_aggregate': ('aggregate',)}
+
+
 @register_adapter('markdown')
 @register_renderer(MarkdownRenderer)
 class MarkdownQueryAdapter(ResourceAdapter):
@@ -248,6 +253,17 @@ class MarkdownQueryAdapter(ResourceAdapter):
         self.explain = EXPLAIN.read(params)
 
     def get_structure(self) -> Dict[str, Any]:
+        """The selected answer, its rows capped by --limit; the listing pages its own (``apply_result_control``)."""
+        answer = self._answer()
+        limit = self.result_control.limit
+        for field in _VIEW_ROWS.get(answer['type'], ()) if limit else ():
+            cap_list(answer, field, int(limit or 0), LIMIT_HINT)
+        return answer
+
+    def text_row_caps(self, result: Dict[str, Any]) -> Dict[str, int]:
+        return dict.fromkeys(_VIEW_ROWS.get(str(result.get('type')), ('results',)), TEXT_ROWS)
+
+    def _answer(self) -> Dict[str, Any]:
         """Query markdown files and return matching results.
 
         Returns:
@@ -283,17 +299,13 @@ class MarkdownQueryAdapter(ResourceAdapter):
         if self.backlinks_target:
             result = operations.get_backlinks(self.base_path, self.backlinks_target)
             self._require_backlinks_target(result, source)
-            answer = ResultBuilder.create(
+            return ResultBuilder.create(
                 result_type='markdown_backlinks',
                 source=source,
                 contract_version=CONTRACT_VERSION,
                 warnings=self._source_warnings(result, "links from them are missing, so backlinks may be incomplete"),
                 data=result,
             )
-            limit = self.result_control.limit
-            for field in ('linked_by', 'links_to') if limit else ():
-                cap_list(answer, field, int(limit or 0), 'raise --limit N (0 = all)')
-            return answer
 
         if self.aggregate_field:
             result = operations.aggregate_field_values(

@@ -36,6 +36,16 @@ def capped_section(items: Sequence[_Item], limit: Optional[int], format_item: Ca
     return lines
 
 
+def text_view_of(render, result: dict, format: str) -> dict:
+    """What *render* prints for *result* in *format*: the text view the router bound to it (``ResourceAdapter.text_row_caps``),
+    else the result. The body and the notes of what it left out are both printed from this."""
+    view = getattr(render, 'text_view', None)
+    if view is None or format != 'text':
+        return result
+    cut: dict = view(result)
+    return cut
+
+
 def emit_rendered(render, result: dict, format: str = "text", **kwargs) -> None:
     """Emit a returned text body and diagnostics; legacy print renderers still work.
 

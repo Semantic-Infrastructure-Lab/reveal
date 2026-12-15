@@ -278,14 +278,14 @@ Default penalties:
 | `since` | `--since DATE` | `today`, a period (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`) or a time | Bound the churn walk to commits on/after this date, from its start (`2026` is 1 January; default: full history); any other value exits 2 | `reveal metrics src --view hotspots --since 2026-01-01` |
 | `tests` | `--tests include\|exclude` | `include` (default), `exclude` | In the hotspot ranking: leave test/support files selected by conventional names plus the selected project's `test_layout.additional_paths` out of the ranking. Only the ranking is narrowed; totals still count them. A request that names it adds `test_scope` (`rule`, policy basis/anchor/source, current declaration when present, `tests`, `files_excluded`). The default (and the retired `reveal hotspots`) ranks test files. Ordinary overview does not request this ranking. | `reveal metrics src --view hotspots --tests exclude` |
 | `detail` | `--detail` | `normal` (default), `summary` | `summary` omits the per-file `files` array: the aggregate summary only (the walk still runs). Use on large repos. There is no fuller level: `detail=full` exits 2 | `reveal metrics src --detail summary` |
-| `sort`, `limit`, `offset` | `--sort=FIELD`, `--limit N`, `--offset N` | | Order and page the rows (`--sort=-lines` for descending); in `view=hotspots`, `limit`/`offset` page the ranking and `sort` exits 2 | `reveal metrics src --sort=-lines --limit 10` |
+| `sort`, `limit`, `offset` | `--sort=FIELD`, `--limit N`, `--offset N` | | Order and page the rows (`--sort=-lines` for descending); text prints 100 rows unless `limit` or `--all` is given, JSON every row; in `view=hotspots`, `limit`/`offset` page the ranking and `sort` exits 2 | `reveal metrics src --sort=-lines --limit 10` |
 | `exclude`, `respect_gitignore` | `--exclude`, `--respect-gitignore off` | | The walk's scope | `reveal metrics src --exclude vendor` |
 
 Each control is read by the answers it applies to, and any other answer exits 2 naming the controls it reads:
 `top`, `churn`, `merges`, `since` and `tests` by the hotspot rankings (`view=hotspots`, legacy `hotspots=true`);
 `sort` and `detail` by the per-file rows (the default view, and legacy `hotspots=true` beside its ranking);
 `code-only` by a directory (a file is not walked); `limit` and `offset` by a directory and by
-`view=hotspots`; `view=provenance` reads only the walk's controls. `exclude` is the walk control of every walking
+`view=hotspots`; `view=provenance` reads `limit` and the walk's controls. `exclude` is the walk control of every walking
 noun: every answer's walk applies it (provenance's too), and a file target needs no pruning, so `--exclude` answers there with no note. Where the files have no git
 history, a ranking leaves `since` and `merges` unread and says so in one `control_unread_by_data` warning, exit 0;
 given with `churn off` (or `--no-churn`) they conflict with the request and exit 2 naming both.
@@ -1843,7 +1843,8 @@ No file is analyzed and no rule runs: classification reads paths, plus at most t
 lines of a file its path did not classify. It walks the same files as the default view
 (respecting `REVEAL_IGNORE`, `config.yaml`'s `ignore:`, the well-known skip directories, and
 what git ignores; `--respect-gitignore off` includes gitignored files).
-The other parameters of the default view (`where`, `sort`, `limit`) do not apply here, and
+`--limit N` caps the files listed; text lists 100 unless told otherwise, and `summary` counts every file.
+The other parameters of the default view (`where`, `sort`, `offset`) do not apply here, and
 the CLI says so. A file path lists its whole parent directory, not just that file.
 
 `files` is one entry per analyzable file: `{"file": <relative path>, "provenance": <tag>}`.

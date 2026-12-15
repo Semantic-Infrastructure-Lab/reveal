@@ -48,7 +48,7 @@ def _render_link_graph(data: Dict[str, Any], output_format: str) -> None:
     orphans = data.get('orphans', [])
     source = data.get('source', '')
     print(f'Link graph: {source}')
-    print(f'{total} files  |  {edges} edges  |  {len(orphans)} orphans  |  {len(isolated)} isolated')
+    print(f'{total} files  |  {edges} edges  |  {uncut_total(data, "orphans")} orphans  |  {uncut_total(data, "isolated")} isolated')
 
     nodes = [n for n in data.get('nodes', []) if n['links_to'] or n['linked_by']]
     if nodes:
@@ -62,8 +62,8 @@ def _render_link_graph(data: Dict[str, Any], output_format: str) -> None:
 
     # One number per word, as the header counts them (an isolated doc is an orphan too); the definitions are the
     # Rules pointer's (_meta.known_limits, BACK-2599).
-    _print_file_list('Orphans', orphans)
-    _print_file_list('Isolated', isolated)
+    _print_file_list('Orphans', orphans, uncut_total(data, 'orphans'))
+    _print_file_list('Isolated', isolated, uncut_total(data, 'isolated'))
     _print_rules(data)
 
 
@@ -75,12 +75,12 @@ def _print_rules(data: Dict[str, Any]) -> None:
             print(line)
 
 
-def _print_file_list(title: str, files: list) -> None:
+def _print_file_list(title: str, files: list, total: int) -> None:
     """A titled, counted list of files; nothing at all when the list is empty."""
     if not files:
         return
     print()
-    print(f'{title} ({len(files)}):')
+    print(f'{title} ({total}):')
     for f in files:
         print(f'  {f}')
 

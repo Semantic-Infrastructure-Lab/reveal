@@ -110,8 +110,9 @@ def _render_sink(result, fmt, render, render_kwargs) -> str:
     result's warnings, then each cut list once. What it prints to stderr was already said by the stdout
     sink, so it is dropped."""
     from ..display.formatting import print_result_control_notes
-    from ..rendering.base import emit_rendered
+    from ..rendering.base import emit_rendered, text_view_of
     buffer = io.StringIO()
+    result = text_view_of(render, result, fmt)
     with contextlib.redirect_stdout(buffer), contextlib.redirect_stderr(io.StringIO()):
         emit_rendered(render, result, fmt, **render_kwargs)
         print_result_control_notes(result, fmt)

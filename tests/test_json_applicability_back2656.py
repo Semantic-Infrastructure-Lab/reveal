@@ -203,12 +203,12 @@ def test_the_flatten_answer_still_reads_its_own_controls_from_a_query_string(pro
         assert without_request_note_lines(run.stderr) == '', run.stderr
 
 
-@pytest.mark.parametrize('argv', [('markdown', '.', '--view', 'links', '--limit', '1'),
-                                  pytest.param(('markdown://.?view=links&limit=1',), marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('argv', [('markdown', '.', '--view', 'links', '--offset', '1'),
+                                  pytest.param(('markdown://.?view=links&offset=1',), marks=pytest.mark.until_cut)])
 def test_a_sibling_noun_refuses_through_its_own_declaration(tmp_path, monkeypatch, argv):
-    """Markdown declares its answers since group 2d: its links view refuses limit with the same shared message."""
+    """Markdown declares its answers since group 2d: its links view refuses offset with the same shared message."""
     (tmp_path / 'a.md').write_text('# A\n\n[b](b.md)\n', encoding='utf-8')
     (tmp_path / 'b.md').write_text('# B\n', encoding='utf-8')
     monkeypatch.chdir(tmp_path)
     run, _doc = _json(*argv)
-    assert run.returncode == 2 and "control 'limit' is not read by this answer" in run.stderr, run.stderr
+    assert run.returncode == 2 and "control 'offset' is not read by this answer" in run.stderr, run.stderr

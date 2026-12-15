@@ -44,7 +44,7 @@ recorded with ``note_truncation``, and the router prints it; a renderer does not
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path, PurePath
-from typing import Dict, Any, Optional, List, Literal, Sequence, Tuple, Union
+from typing import Dict, Any, Optional, List, Literal, Mapping, Sequence, Tuple, Union
 
 from reveal.reveal_types import CONTRACT_VERSION, ErrorEntry, RevealMeta, RevealResult, WarningEntry
 
@@ -355,7 +355,7 @@ def restate_shown_counts(result: Any, paths: Sequence[str], shown: int) -> None:
             holder[key] = shown
 
 
-def cap_list(result: Any, field: str, limit: int, hint: str, label: Optional[str] = None) -> None:
+def cap_list(result: Any, field: str, limit: int, hint: str, label: Optional[str] = None, cause: str = 'limit') -> None:
     """Keep the first *limit* rows of the list at the (dotted) *field* and record the cut (BACK-2947): the one way an
     adapter applies ``--limit N`` to a list it has already built. Counts beside the list stay the uncut ones."""
     holder, key = dotted_holder(result, field)
@@ -363,7 +363,42 @@ def cap_list(result: Any, field: str, limit: int, hint: str, label: Optional[str
     if holder is None or not isinstance(rows, list) or len(rows) <= limit:
         return
     holder[key] = rows[:limit]
-    note_truncation(result, field, limit, len(rows), 'limit', hint=hint, label=label)
+    note_truncation(result, field, limit, len(rows), cause, hint=hint, label=label)
+
+
+def cap_grouped_rows(result: Any, field: str, keys: Sequence[str], limit: int, hint: str, cause: str = 'limit') -> None:
+    """``cap_list`` for a list of row groups (calls' levels): the first *limit* rows, whatever group holds them. The cut
+    is named for the key that holds the rows, as an xlsx search names its sheets' matches."""
+    groups = result.get(field)
+    rows = grouped_rows(groups or (), keys)
+    if len(rows) > limit:
+        named = next(key for group in groups for key in keys if key in group)
+        result[field] = regroup_rows(groups, keys, rows[:limit])
+        note_truncation(result, named, limit, len(rows), cause, hint=hint)
+
+
+# The rows of one list a text view prints when the request names no cap (BACK-2988).
+TEXT_ROWS = 100
+LIMIT_HINT = '--limit N sets the cap, --limit 0 shows all'
+
+
+def text_view(result: Any, caps: Mapping[str, int], row_keys: Mapping[str, Sequence[str]]) -> Any:
+    """A copy of *result* holding at most ``caps[field]`` rows of each list, each cut recorded: what the text sink prints
+    when the request named no cap. *result* itself, which JSON prints, keeps every row."""
+    meta = result.get('meta') or {}
+    view = {**result, 'meta': {**meta, 'warnings': list(meta.get('warnings') or ())}}
+    for field, cap in caps.items():
+        holder = view
+        for step in field.split('.')[:-1]:  # copy the dicts above the list: the cut replaces a key in the last of them
+            if not isinstance(holder.get(step), dict):
+                break
+            holder[step] = dict(holder[step])
+            holder = holder[step]
+        if field in row_keys:
+            cap_grouped_rows(view, field, row_keys[field], cap, LIMIT_HINT, 'auto_cap')
+        else:
+            cap_list(view, field, cap, LIMIT_HINT, cause='auto_cap')
+    return view
 
 
 def uncut_total(result: Any, field: str) -> int:

@@ -33,7 +33,7 @@ from ...utils.gitignore import respect_gitignore_param
 from ...utils.time_window import bound_start, time_window_param
 from ...utils.path_utils import (HiddenTally, TestLayout, analysis_skipped_warning, failure_of, failure_records,
                                  hidden_entries_warning, provenance_for_display_path, to_relative_display)
-from ...utils.results import (PARSE_RECOVERED, AnalysisCompleteness, lost_evidence, ResultBuilder, note_truncation,
+from ...utils.results import (PARSE_RECOVERED, AnalysisCompleteness, lost_evidence, LIMIT_HINT, ResultBuilder, TEXT_ROWS, cap_list, note_truncation,
                               note_warning, result_execution_facts)
 from ...utils.validation import require_path_exists
 from ...utils.parallel import pool_worker_count, submit_each
@@ -219,10 +219,10 @@ _DETAIL = ParamSpec('detail', 'string', 'normal: the per-file rows; summary: the
 _SORT = ParamSpec('sort', 'string', 'Sort the files by a field, ascending; a leading - sorts descending', None,
                   _text('sort'), ('--sort=-lines',), role='analysis', cli=CliBinding(('--sort',), metavar='FIELD'),
                   answers=_PER_FILE_ROWS)
-_LIMIT = ParamSpec('limit', 'integer', 'Keep at most this many rows: files, or the ranked files of view=hotspots '
-                   '(default 10 there); 0 = no cap', None, _count('limit'), ('--limit 10',), minimum=0,
+_LIMIT = ParamSpec('limit', 'integer', 'Keep at most this many rows: files (text shows 100 by default), or the ranked '
+                   'files of view=hotspots (default 10 there); 0 = no cap', None, _count('limit'), ('--limit 10',), minimum=0,
                    zero_policy='no cap', role='analysis', cli=CliBinding(('--limit',), metavar='N'),
-                   answers=(_DIRECTORY, 'view=hotspots'))
+                   answers=(_DIRECTORY, 'view=hotspots', 'view=provenance'))
 _OFFSET = ParamSpec('offset', 'integer', 'Skip this many rows before the first one kept', None,
                     _count('offset'), ('--offset 5',), minimum=0, role='analysis',
                     cli=CliBinding(('--offset',), metavar='N'), answers=(_DIRECTORY, 'view=hotspots'))
@@ -403,6 +403,10 @@ class MetricsAdapter(ResourceAdapter):
     BUDGET_LIST_FIELD = 'files'
     BUDGET_COUNT_FIELDS = {'files': ('population.displayed_files',)}  # BACK-2653
     LEGACY_INIT = False  # canonical (resource, query) signature — BACK-907
+
+    def text_row_caps(self, result: Dict[str, Any]) -> Dict[str, int]:
+        return {'files': TEXT_ROWS}  # one row per file; the hotspot ranking has its own default of 10
+
     RESULT_TYPE = 'metrics_summary'
     # --fail-on findings gates the hotspots=true view only (imports' findings views are the precedent): its
     # summary.has_findings is the serious-hotspot predicate over the analysed population (BACK-2149).
@@ -975,7 +979,11 @@ class MetricsAdapter(ResourceAdapter):
         """
         if self.view == 'provenance':
             # classify's full population: the walk and the path/banner/locale heuristics only.
-            return provenance_report(self.path, respect_gitignore=respect_gitignore_param(self.query_params))
+            report = provenance_report(self.path, respect_gitignore=respect_gitignore_param(self.query_params))
+            limit = _LIMIT.read(self.query_params)
+            if limit:
+                cap_list(report, 'files', limit, LIMIT_HINT)  # summary.total and by_provenance count every file
+            return report
         self._traversal_failures = []
         self._record_analysis_results([])
         hotspots, code_only, summary_only = self._analysis_controls()

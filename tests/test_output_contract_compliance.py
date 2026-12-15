@@ -249,6 +249,10 @@ OWN_CAP_REQUESTS = {
     'imports-importers-file': (['imports', 'wide', '--importers', 'wide/pkg/y.py'], 'module_importers'),
     'json://': (['json://wide/data.json'], 'json_value'),
     'markdown': (['markdown', 'wide'], 'markdown_query'),
+    'markdown-aggregate': (['markdown', 'wide', '--view', 'aggregate', '--field', 'state'], 'markdown_aggregate'),
+    'markdown-links': (['markdown', 'wide', '--view', 'links'], 'markdown_link_graph'),
+    'markdown-lint': (['markdown', 'wide', '--view', 'lint'], 'markdown_frontmatter_lint'),
+    'metrics-provenance': (['metrics', 'wide', '--view', 'provenance'], 'view=provenance'),
     'markdown-backlinks': (['markdown', 'wide', '--backlinks', 'doc0.md'], 'markdown_backlinks'),
     'metrics': (['metrics', 'wide'], 'metrics_summary'),
     'metrics-hotspots': (['metrics', 'wide', '--view', 'hotspots'], 'view=hotspots'),
@@ -465,6 +469,8 @@ def _build_wide_tree(wide: Path) -> None:
     for i in range(3):
         link = '' if i == 0 else '\n[Doc 0](doc0.md)\n'  # two backlinks to doc0
         (wide / f'doc{i}.md').write_text(f'# Doc {i}\n\n## One\n\n## Two\n{link}', encoding='utf-8')
+    for state in ('open', 'shut'):  # two values of one front matter field, and an orphan each
+        (wide / f'{state}.md').write_text(f'---\nstate: {state}\n---\n\n# {state}\n', encoding='utf-8')
     (wide / 'loops').mkdir()  # two import cycles and two contracts of one kind
     for here, there in (('p', 'q'), ('q', 'p'), ('r', 's'), ('s', 'r')):
         (wide / 'loops' / f'{here}.py').write_text(

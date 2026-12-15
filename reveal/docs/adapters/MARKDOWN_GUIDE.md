@@ -29,7 +29,7 @@ reveal markdown docs/ --backlinks guide.md
 | `columns` | Additional frontmatter columns; `fields=` remains a URI alias |
 | `explain` | Per-term evidence for body relevance scores; needs `match` (without one it exits 2) |
 | `sort` | Frontmatter field; prefix `-` for descending |
-| `limit` | Answer rows; `0` = no cap, every row (it used to return an empty page) |
+| `limit` | Rows of any view (documents, backlinks each way, link-graph nodes, lint issues, aggregated values); `0` = no cap, every row (it used to return an empty page). Text stops at 100 rows unless told otherwise; JSON holds every row |
 | `offset` | Answer rows skipped after sorting |
 | `lint-fields` | Required frontmatter fields for `view=lint` |
 

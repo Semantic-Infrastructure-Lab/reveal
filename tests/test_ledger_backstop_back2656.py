@@ -165,16 +165,15 @@ def _check_backstop(noun, request):
 
 def test_the_backstop_fails_when_a_declaration_claims_a_read_the_answer_does_not_make(workspace, monkeypatch):  # noqa: F811
     """A backstop that could only pass measures nothing: declare (test-only) that Markdown's ``limit`` and ``offset``
-    are read by every answer. The links and lint views do not read them; the shared check no longer refuses them, so
-    the ledger reports them unread there, and the backstop names exactly those cases."""
+    are read by every answer. The links and lint views do read limit (BACK-2988) and not offset; the shared check no
+    longer refuses it, so the ledger reports it unread there, and the backstop names exactly those cases."""
     from dataclasses import replace
     adapter = _adapter('markdown')
     monkeypatch.setattr(adapter, 'PARAM_SPECS', tuple(replace(spec, answers=()) if spec.name in ('limit', 'offset')
                                                       else spec for spec in adapter.PARAM_SPECS))
     failing = sorted((label, control) for (_noun, _target, label, control), ok, _detail in backstop_cases('markdown')
                      if not ok)
-    assert failing == [('view=links', 'limit'), ('view=links', 'offset'), ('view=lint', 'limit'),
-                       ('view=lint', 'offset')], failing
+    assert failing == [('view=links', 'offset'), ('view=lint', 'offset')], failing
 
 
 def test_the_predictor_names_the_answer_of_an_empty_resource_path_as_the_check_does():

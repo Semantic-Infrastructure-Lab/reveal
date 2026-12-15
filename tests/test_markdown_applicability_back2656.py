@@ -1,8 +1,7 @@
 """Markdown applicability (COMMAND_MODEL "Applicability", BACK-2656 Step 2d).
 
-Each control declares the answers that read it: the listing reads where, match, columns, explain, sort, limit and
-offset; the aggregate reads field, where and match; lint reads lint-fields; the link graph and backlinks read none of
-them. A control on another answer is an invalid request with the one shared message, on the URI, the subcommand, the
+Each control declares the answers that read it: the listing reads where, match, columns, explain, sort and offset;
+the aggregate reads field, where and match; lint reads lint-fields; every answer reads limit (BACK-2988). A control on another answer is an invalid request with the one shared message, on the URI, the subcommand, the
 URI with a flag and ``api.query``. Before, sort/limit/offset there answered with the ledger's note, exit 0, several
 answered with no word at all (backlinks with where, links with columns or match, lint with explain, the listing with
 lint-fields), and Markdown's own checks ("where/match require the list or aggregate view", "field requires the
@@ -45,9 +44,9 @@ def _md(*flags):
 
 
 @pytest.mark.parametrize('argv,control,answer', [
-    (_md('--view', 'links', '--limit', '1'), 'limit', f'{_LINKS}, view, view=links'),     # the ledger's note before
+    (_md('--view', 'links', '--offset', '1'), 'offset', f'{_LINKS}, view, view=links'),     # the ledger's note before
     (_md('--view', 'lint', '--sort', 'title'), 'sort', f'{_LINT}, view, view=lint'),
-    (_md('--view', 'aggregate', '--field', 'status', '--limit', '1'), 'limit', 'markdown_aggregate, view, view=aggregate'),
+    (_md('--view', 'aggregate', '--field', 'status', '--offset', '1'), 'offset', 'markdown_aggregate, view, view=aggregate'),
     (_md('--backlinks', 'b.md', '--where', 'title=A'), 'where', 'markdown_backlinks, backlinks, backlinks=b.md'),  # silent before
     (_md('--view', 'links', '--columns', 'title'), 'columns', f'{_LINKS}, view, view=links'),   # silent before
     (_md('--view', 'lint', '--explain'), 'explain', f'{_LINT}, view, view=lint'),                      # silent before
@@ -65,9 +64,9 @@ def test_markdown_refuses_a_control_its_answer_does_not_read(docs, argv, control
 
 @pytest.mark.until_cut
 @pytest.mark.parametrize('argv,control,answer', [
-    (('markdown://.?view=links&limit=1',), 'limit', f'{_LINKS}, view, view=links'),
+    (('markdown://.?view=links&offset=1',), 'offset', f'{_LINKS}, view, view=links'),
     (('markdown://.?view=lint&sort=title',), 'sort', f'{_LINT}, view, view=lint'),
-    (('markdown://.?view=aggregate&field=status&limit=1',), 'limit', 'markdown_aggregate, view, view=aggregate'),
+    (('markdown://.?view=aggregate&field=status&offset=1',), 'offset', 'markdown_aggregate, view, view=aggregate'),
     (('markdown://.?backlinks=b.md&where=title=A',), 'where', 'markdown_backlinks, backlinks, backlinks=b.md'),
     (('markdown://.?view=links&columns=title',), 'columns', f'{_LINKS}, view, view=links'),
     (('markdown://.?lint&explain',), 'explain', f'{_LINT}, view, view=lint'),
@@ -75,7 +74,7 @@ def test_markdown_refuses_a_control_its_answer_does_not_read(docs, argv, control
     (('markdown://.?link-graph&match=Body',), 'match', f'{_LINKS}, view, view=links'),
     (('markdown://.?view=links&where=title=A',), 'where', f'{_LINKS}, view, view=links'),
     (('markdown://.?field=status',), 'field', 'markdown_query, default'),
-    (('markdown://.?view=links', '--limit', '1'), 'limit', f'{_LINKS}, view, view=links'),    # the URI and a flag
+    (('markdown://.?view=links', '--offset', '1'), 'offset', f'{_LINKS}, view, view=links'),    # the URI and a flag
 ])
 def test_markdown_uri_refuses_a_control_its_answer_does_not_read(docs, argv, control, answer):
     run, _doc = _run(*argv)
@@ -86,15 +85,15 @@ def test_markdown_uri_refuses_a_control_its_answer_does_not_read(docs, argv, con
 
 def test_markdown_api_refuses_the_same_request(docs):
     from reveal import api
-    with pytest.raises(RequestValidationError, match=r"control 'limit' is not read by this answer \(markdown_link"):
-        api.query('markdown', '.', view='links', limit=1)
+    with pytest.raises(RequestValidationError, match=r"control 'offset' is not read by this answer \(markdown_link"):
+        api.query('markdown', '.', view='links', offset=1)
 
 
 @pytest.mark.until_cut
 def test_markdown_api_refuses_the_same_uri_request(docs):
     from reveal import api
-    with pytest.raises(RequestValidationError, match=r"control 'limit' is not read by this answer \(markdown_link"):
-        api.query('markdown://.?view=links', limit=1)
+    with pytest.raises(RequestValidationError, match=r"control 'offset' is not read by this answer \(markdown_link"):
+        api.query('markdown://.?view=links', offset=1)
 
 
 def _assert_answers_without_unread_notes(docs, argv):

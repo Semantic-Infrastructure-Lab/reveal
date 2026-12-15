@@ -5,10 +5,10 @@ import sys
 from typing import Any, Dict, List, Set, Tuple
 
 from reveal.utils import print_json_result
-from reveal.utils.results import LOST_EVIDENCE
+from reveal.utils.results import LOST_EVIDENCE, uncut_total
 from reveal.utils.warning_render import meta_warning_lines, rule_text_lines
 
-from .caps import definition_total, row_cuts, text_cut_lines, text_view
+from .caps import row_cuts
 
 _STANDING_RULE_TYPES = frozenset({'analysis_limit', 'scope_limit', 'derived_signal',
                                    'implicit_exclusion', 'not_measured'})
@@ -46,18 +46,9 @@ def render_calls_structure(data: Dict[str, Any], output_format: str, *, detail: 
         print_json_result(data)
         return
 
-    if output_format != 'text':
-        _render_view(data, output_format)
-        return
-    _print_rule_budget(data, detail)
-    view = text_view(data)
-    _render_view(view, output_format)
-    for line in text_cut_lines(data, view):
-        print(line)
+    if output_format == 'text':
+        _print_rule_budget(data, detail)
 
-
-def _render_view(data: Dict[str, Any], output_format: str) -> None:
-    """The answer's text or dot body."""
     if data.get('type') == 'calls_callees' and 'levels' in data:
         _render_callee_walk(data, output_format)
         return
@@ -138,11 +129,16 @@ def _print_absent_detail(data: Dict[str, Any]) -> None:
     _print_caveats(data)
 
 
+_PLACES_SHOWN = 5
+
+
 def _print_definitions(data: Dict[str, Any]) -> None:
     """``Defined in: 2 places (a.py:1, b.py:2); ...``: present only when the queried name has several (BACK-2479)."""
     definitions = data.get('definitions') or []
     if definitions:
-        places = ', '.join(f"{d['file']}:{d['line']}" for d in definitions)
+        places = ', '.join(f"{d['file']}:{d['line']}" for d in definitions[:_PLACES_SHOWN])
+        if len(definitions) > _PLACES_SHOWN:  # a common method name has hundreds (BACK-2988)
+            places += f', and {len(definitions) - _PLACES_SHOWN} more in --format json'
         print(f"Defined in: {len(definitions)} places ({places}); callers are matched by name, "
               f"so these merge the callers of every one of them")
 
@@ -244,7 +240,7 @@ def _render_callees_text(data: Dict[str, Any]) -> None:
 
     print(f"Callees of: {target}")
     print(f"Project:    {path}")
-    print(f"Total:      {total} call(s) across {definition_total(data)} definition(s)")
+    print(f"Total:      {total} call(s) across {uncut_total(data, 'matches')} definition(s)")
     if builtins_hidden:
         print(f"            ({builtins_hidden} builtin(s) hidden — use --builtins to include)")
     print()

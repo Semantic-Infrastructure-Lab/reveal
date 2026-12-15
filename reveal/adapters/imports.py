@@ -53,7 +53,7 @@ from ..utils.path_utils import (TestLayout, hidden_entries_warning, to_posix, to
                                 named_path_candidates as _named_candidates)
 from ..utils.exclusions import reroot_exclusions
 from ..utils.query_control import ScanBudget
-from ..utils.results import ResultBuilder, cap_list, lost_evidence, note_truncation, uncut_total
+from ..utils.results import TEXT_ROWS, ResultBuilder, cap_list, lost_evidence, note_truncation, uncut_total
 from ..utils.warning_render import meta_warning_lines
 
 def _qualified(result: Dict[str, Any]) -> bool:
@@ -346,8 +346,13 @@ _LIMIT = ParamSpec('limit', 'integer', 'Rows to show in any view that lists rows
                    answers=('fan_in_ranking', 'module_importers', 'importer_summary', 'entrypoints', 'components',
                             'circular_dependencies', 'unused_imports', 'layer_violations', 'external_packages'))
 _LIMIT_HINT = 'raise --limit N (0 = all)'
-# The rows a text view prints when the request names no cap; --detail full and --limit replace it.
-_TEXT_ROWS = {'circular_dependencies': 5, 'unused_imports': 10, 'layer_violations': 10, 'external_packages': 20}
+# The rows each view's text prints when the request names no cap; --detail full replaces the detail views'.
+_TEXT_VIEW_ROWS = {
+    'circular_dependencies': {'cycles': 5}, 'unused_imports': {'unused': 10}, 'layer_violations': {'violations': 10},
+    'external_packages': {'external_packages': 20, 'stdlib_packages': 20},
+    'fan_in_ranking': {'entries': TEXT_ROWS}, 'entrypoints': {'entries': TEXT_ROWS}, 'components': {'components': TEXT_ROWS},
+    'module_importers': {'importers': TEXT_ROWS},
+}
 
 # The declaration the `reveal imports` subcommand and the declared URI route bind (BACK-1054, D6):
 # every parameter imports:// reads. A view flag selects its view when its value is on (_selects):
@@ -831,17 +836,8 @@ class ImportsRenderer:
         elif count == 0:
             pass
         else:
-            shown = ImportsRenderer._text_rows(result, result['unused'], verbose)
-            for imp in shown:
+            for imp in result['unused']:
                 print(f"  {imp['file']}:{imp['line']} - {describe_unused(imp)}")
-            if len(result['unused']) > len(shown):
-                print(f"\n  ... and {len(result['unused']) - len(shown)} more unused imports")
-                print(f"  Run with --detail full to see all {count} unused imports\n")
-
-    @staticmethod
-    def _text_rows(result: dict, rows: List[Any], verbose: bool) -> List[Any]:
-        """The rows this text view prints: its own few, or every row the answer holds once the request named a cap."""
-        return rows if verbose or 'limit' in result else rows[:_TEXT_ROWS[result['type']]]
 
     @staticmethod
     def _render_no_unused(result: dict, scope: str) -> None:
@@ -893,9 +889,7 @@ class ImportsRenderer:
 
         groups = result['cycles']
         cycle_paths = result.get('cycle_paths', [])
-        shown_groups = ImportsRenderer._text_rows(result, groups, verbose)
-        shown_paths = cycle_paths[:len(shown_groups)] if cycle_paths else []
-        for i, group in enumerate(shown_groups, 1):
+        for i, group in enumerate(groups, 1):
             n = len(group)
             labels = [_module_label(p) for p in group]
             if verbose or n <= 4:
@@ -903,12 +897,9 @@ class ImportsRenderer:
             else:
                 label = ', '.join(labels[:3]) + f'  [+{n - 3} more files]'
             print(f"  {i}. {n} file{'s' if n != 1 else ''}  {label}")
-            if verbose and i - 1 < len(shown_paths):
-                path_labels = [_module_label(p) for p in shown_paths[i - 1]]
+            if verbose and i - 1 < len(cycle_paths):
+                path_labels = [_module_label(p) for p in cycle_paths[i - 1]]
                 print(f"     cycle: {' → '.join(path_labels)}")
-        if len(groups) > len(shown_groups):
-            print(f"\n  ... and {len(groups) - len(shown_groups)} more groups")
-            print(f"  Run with --detail full to see all {count} groups\n")
         if not verbose and cycle_paths:
             print("\n  Tip: --detail full shows cycle edge sequences (A→B→C→A)")
 
@@ -936,13 +927,8 @@ class ImportsRenderer:
             else:
                 print(f"  ✅ {note or 'No violations found'}\n")
         else:
-            violations = result.get('violations', [])
-            shown = ImportsRenderer._text_rows(result, violations, verbose)
-            for v in shown:
+            for v in result.get('violations', []):
                 print(f"  {v['from_file']} -> {v['to_file']}  [{v['layer']}] {v['reason']}")
-            if len(violations) > len(shown):
-                print(f"\n  ... and {len(violations) - len(shown)} more violations")
-                print(f"  Run with --detail full to see all {count} violations\n")
 
     @staticmethod
     def _render_cycle_summary(result: dict, display_path: str) -> None:
@@ -958,7 +944,7 @@ class ImportsRenderer:
         elif total_files <= 1 and Path(display_path).is_dir():
             print("  Cycles Found:  N/A (only one file scanned — a cycle needs at least two)")
         elif total_files <= 1:
-            print("  Cycles Found:  N/A (one file was scanned; name its directory to detect cycles)")
+            print("  Cycles Found:  N/A (single-file scan; name its directory to detect cycles)")
         elif not total_imports:
             print("  Cycles Found:  N/A (no imports found)")
         else:
@@ -1132,13 +1118,10 @@ class ImportsRenderer:
                 ('Stdlib packages', 'stdlib_packages', stdlib)):
             if not entries:
                 continue
-            shown = ImportsRenderer._text_rows(result, entries, verbose)
             print(f"\n{title}: {uncut_total(result, field)}")
-            for entry in shown:
+            for entry in entries:
                 langs = f"  [{', '.join(entry.get('languages') or []) or '?'}]" if multi_stack and 'languages' in entry else ''
                 print(f"  {entry['package']:<30} {entry['uses']:>4} use(s){langs}")
-            if len(entries) > len(shown):
-                print(f"  ... and {len(entries) - len(shown)} more (--detail full or --format json lists all)")
         if not external and not stdlib:
             print()
             ImportsRenderer._render_nothing(result, 'No unresolved or stdlib imports')
@@ -1910,17 +1893,17 @@ class ImportsAdapter(ResourceAdapter):
         return self._limited(response, 'entries')
 
     def _limited(self, response: Dict[str, Any], *fields: str) -> Dict[str, Any]:
-        """--limit applied to each list of a view's rows; the counts beside them stay whole (BACK-2947). ``limit`` is
-        carried only where the text view's own few rows would hide what the request asked for."""
+        """--limit applied to each list of a view's rows; the counts beside them stay whole (BACK-2947)."""
         if _LIMIT.name not in dict(peek_query_items(self._query_params)):
             return response  # peeked, not read: a composing noun's own cap (deps --top) is not used up by a view without one
         limit = _LIMIT.read(self._query_params) or 0
-        longest = max(len(response.get(field) or ()) for field in fields)
         for field in fields if limit else ():
-            cap_list(response, field, limit, _LIMIT_HINT, label=fields[0] if field == 'cycle_paths' else None)
-        if longest > _TEXT_ROWS.get(response['type'], longest):
-            response['limit'] = limit
+            cap_list(response, field, limit, _LIMIT_HINT, label='cycles' if field == 'cycle_paths' else None)
         return response
+
+    def text_row_caps(self, result: Dict[str, Any]) -> Dict[str, int]:
+        """The detail views print a few rows until --detail full; the rest list one row per file or directory."""
+        return {} if result.get('verbose') else _TEXT_VIEW_ROWS.get(str(result.get('type')), {})
 
     def _format_components(self) -> Dict[str, Any]:
         return self._limited(self._build_response('components', **self._analysis_view().components()), 'components')

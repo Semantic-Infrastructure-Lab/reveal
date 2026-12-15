@@ -34,9 +34,9 @@ def _selector(name: str, view: str):
 
 
 # The answers each control is read by (COMMAND_MODEL "Applicability", BACK-2656): the listing, the aggregate and lint read
-# their own controls; backlinks reads limit only, and the link graph none of these.
+# their own controls; every answer reads limit (BACK-2947, BACK-2988).
 _LIST, _AGGREGATE, _LINT = 'markdown_query', 'markdown_aggregate', 'markdown_frontmatter_lint'
-_BACKLINKS = 'markdown_backlinks'
+_BACKLINKS, _LINKS = 'markdown_backlinks', 'markdown_link_graph'
 _FILTERED = (_LIST, _AGGREGATE)
 WHERE = ParamSpec('where', 'array', 'Frontmatter expressions, ANDed; repeat for multiple constraints',
                   [], strings, ("--where 'status=active'",), role='filter-expression', repeatable=True,
@@ -70,8 +70,8 @@ EXPLAIN = ParamSpec('explain', 'boolean', 'Include per-term body relevance evide
                     answers=(_LIST,), requires=('match',))
 SORT = ParamSpec('sort', 'string', 'Frontmatter field; prefix - for descending', None, str,
                  ('--sort=-title',), cli=CliBinding(('--sort',)), answers=(_LIST,))
-LIMIT = ParamSpec('limit', 'integer', 'Answer rows (of backlinks: files each way); 0 = no cap', None, int, ('--limit 1',), minimum=0,
-                  zero_policy='no cap', cli=CliBinding(('--limit',)), answers=(_LIST, _BACKLINKS))
+LIMIT = ParamSpec('limit', 'integer', 'Answer rows: documents, backlinks each way, link-graph nodes, lint issues or aggregated values; 0 = no cap', None, int, ('--limit 1',), minimum=0,
+                  zero_policy='no cap', cli=CliBinding(('--limit',)), answers=(_LIST, _BACKLINKS, _LINKS, _LINT, _AGGREGATE))
 OFFSET = ParamSpec('offset', 'integer', 'Answer rows skipped after sorting', 0, int, ('--offset 1',), minimum=0,
                    cli=CliBinding(('--offset',)), answers=(_LIST,))
 PARAM_SPECS: Tuple[ParamSpec, ...] = (WHERE, MATCH, VIEW, FIELD, BACKLINKS, LINT_FIELDS, FIELDS, EXPLAIN, SORT, LIMIT,

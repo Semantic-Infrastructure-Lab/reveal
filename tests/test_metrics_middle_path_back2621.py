@@ -260,11 +260,11 @@ class TestPreservation:
     def test_provenance_view_refuses_controls_it_does_not_read(self, project, spelling):
         # An invalid request naming them (COMMAND_MODEL "Applicability", BACK-2656); it was an unused-input note.
         if spelling == 'uri':
-            result, answer = cli_json(uri(project, 'view=provenance&code_only=true&sort=-lines&limit=2'))
+            result, answer = cli_json(uri(project, 'view=provenance&code_only=true&sort=-lines&offset=2'))
         else:
             result, answer = cli_json('metrics', str(project), '--view', 'provenance', '--code-only', '--sort=-lines',
-                                      '--limit', '2')
-        assert_usage(result, answer, "controls 'code-only', 'sort', 'limit' are not read by this answer")
+                                      '--offset', '2')
+        assert_usage(result, answer, "controls 'code-only', 'sort', 'offset' are not read by this answer")
 
     @pytest.mark.until_cut
     def test_legacy_hotspots_shape(self, project):
