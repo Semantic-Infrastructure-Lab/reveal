@@ -15,6 +15,32 @@ from reveal.errors import RequestValidationError
 from test_claude_source_evidence_back2617 import transcript
 
 
+def _flags(params):
+    """*params* as the subcommand's flags: a switch by its name, a value after it."""
+    return [word for name, value in params.items()
+            for word in (['--' + name] if value is True else ['--' + name, str(value)])]
+
+
+@pytest.mark.parametrize('resource,params', [
+    ('session/my-session', {'tokens': True, 'digest': True}),
+    ('session/my-session', {'errors': True, 'timeline': True}),
+    ('sessions', {'errors': True}),
+    ('plans', {'tools': 'Bash'}),
+    ('history', {'tokens': True}),
+    ('info', {'digest': True}),
+    ('settings', {'match': 'token'}),
+    ('plans/my-plan', {'match': 'token'}),
+])
+def test_invalid_selector_combination_rejects_in_api_and_cli(transcript, resource, params):
+    # a selector beside another, or on a namespace, is a control the selected answer does not read (BACK-2656)
+    with pytest.raises(RequestValidationError, match='is not read by this answer'):
+        query('claude://' + resource, **params)
+    result = _run_reveal_in(transcript.parent, 'claude://' + resource, *_flags(params), '--format', 'json')
+    assert result.returncode == 2
+    assert any(e['code'] == 'invalid_request' for e in json.loads(result.stdout)['meta']['errors'])
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('resource,params', [
     ('session/my-session', {'tokens': True, 'digest': True}),
     ('session/my-session', {'tools': 'Bash', 'search': 'token'}),
@@ -27,8 +53,8 @@ from test_claude_source_evidence_back2617 import transcript
     ('plans/my-plan', {'search': 'token'}),
 ])
 def test_invalid_selector_combination_rejects_in_api_and_uri(transcript, resource, params):
-    # a selector beside another, or on a namespace, is a control the selected answer does not read (BACK-2656); search
-    # on a resource whose path selects another kind of answer keeps its own selector message
+    # the URI query-string form, and the legacy search selector: search on a resource whose path selects another kind
+    # of answer keeps its own selector message
     with pytest.raises(RequestValidationError, match='selector|is not read by this answer'):
         query('claude://' + resource, **params)
     query_string = '&'.join(name + '=' + str(value).lower() for name, value in params.items())
@@ -37,6 +63,7 @@ def test_invalid_selector_combination_rejects_in_api_and_uri(transcript, resourc
     assert any(e['code'] == 'invalid_request' for e in json.loads(result.stdout)['meta']['errors'])
 
 
+@pytest.mark.until_cut
 def test_tail_and_last_are_one_operation_with_two_spellings(transcript):
     """BACK-2654 note #9 (Scott 2026-11-16): last is tail's other spelling (last == tail=1, last=N == tail=N), so an
     equal pair answers once and two counts exit 2 naming both spellings."""
@@ -49,12 +76,22 @@ def test_tail_and_last_are_one_operation_with_two_spellings(transcript):
     assert any(e['code'] == 'invalid_request' for e in json.loads(result.stdout)['meta']['errors'])
 
 
-@pytest.mark.parametrize('params', [{'tools': 'Bash', 'errors': True},
-                                  {'tools': 'Bash', 'errors': True, 'contains': 'failed'}])
-def test_supported_tool_result_composites_remain_valid(transcript, params):
+@pytest.mark.parametrize('params,applied', [
+    ({'tools': 'Bash', 'errors': True}, ['tools', 'errors']),
+    # match on tool results is the content filter the legacy contains named, and the answer keeps that name
+    ({'tools': 'Bash', 'errors': True, 'match': 'failed'}, ['tools', 'errors', 'contains']),
+])
+def test_supported_tool_result_composites_remain_valid(transcript, params, applied):
     answer = query('claude://session/my-session', **params)
     assert answer['type'] == 'claude_filtered_results'
-    assert answer['filters_applied'] == list(params)
+    assert answer['filters_applied'] == applied
+
+
+@pytest.mark.until_cut
+def test_legacy_contains_composite_answers_as_match(transcript):
+    legacy = query('claude://session/my-session', tools='Bash', errors=True, contains='failed')
+    assert legacy['filters_applied'] == ['tools', 'errors', 'contains']
+    assert legacy == query('claude://session/my-session', tools='Bash', errors=True, match='failed')
 
 
 def test_named_command_rejects_competing_selectors(transcript):
@@ -84,17 +121,29 @@ def test_schema_publishes_selector_composition_rules():
     assert 'claude_settings' not in rules['search_populations']
 
 
+# The MCP requests per tool, (conflict, valid composite): reveal_run with flags; reveal_query's URI query strings
+# until the cut.
+SDK_REQUESTS = {
+    'reveal_run': ({'args': ['claude://session/my-session', '--tokens', '--digest']},
+                   {'args': ['claude://session/my-session', '--tools', 'Bash', '--errors', '--format', 'json',
+                             '--provenance']}),
+    'reveal_query': ({'uri': 'claude://session/my-session?tokens&digest'},
+                     {'uri': 'claude://session/my-session?tools=Bash&errors', 'provenance': True}),
+}
+
+
 @pytest.mark.mcp
 @pytest.mark.component
-def test_sdk_rejects_conflict_then_accepts_a_valid_composite(transcript, monkeypatch):
+@pytest.mark.parametrize('tool', ['reveal_run', pytest.param('reveal_query', marks=pytest.mark.until_cut)])
+def test_sdk_rejects_conflict_then_accepts_a_valid_composite(transcript, monkeypatch, tool):
     from test_mcp_expected_errors_back1992 import _run, _text
     monkeypatch.setenv('REVEAL_CLAUDE_DIR', str(transcript.parent.parent))
+    conflict, composite = SDK_REQUESTS[tool]
     async def scenario(session):
-        failed = await session.call_tool('reveal_query', {'uri': 'claude://session/my-session?tokens&digest'})
+        failed = await session.call_tool(tool, conflict)
         assert failed.is_error
         assert "control 'tokens' is not read by this answer" in _text(failed)
-        healthy = await session.call_tool('reveal_query', {
-            'uri': 'claude://session/my-session?tools=Bash&errors', 'provenance': True})
+        healthy = await session.call_tool(tool, composite)
         assert not healthy.is_error, _text(healthy)
         assert json.loads(_text(healthy))['type'] == 'claude_filtered_results'
     _run(transcript.parent, scenario)
