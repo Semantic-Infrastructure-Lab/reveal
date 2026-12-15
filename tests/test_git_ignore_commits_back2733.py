@@ -20,6 +20,9 @@ import pytest
 
 from conftest import _run_reveal_direct
 
+# The legacy word (param:git.ignore) and a git:// query string (request:git) answer until the cut: their cases carry
+# until_cut, and the new spellings' own cases stand without them.
+
 pygit2 = pytest.importorskip('pygit2')
 
 A_V1 = 'def alpha(x):\n    return x\n\n\ndef beta(y):\n    return y\n'
@@ -126,6 +129,7 @@ def test_ignore_commits_repeats_and_commas_join(repo, spellings):
     assert _ignored(doc) == sorted([(one, 'explicit'), (three, 'explicit'), (reformat, 'ignore-revs')])
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('query,flags', [
     ('ignore-commits={three}', ('--ignore-commits', '{three}')),
     ('ignore_commits={three}', ('--ignore-commits', '{three}')),
@@ -143,6 +147,7 @@ def test_the_uri_answers_as_the_flags(repo, query, flags):
     assert _plain(doc) == _plain(flag_doc)
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('query,rendered', [
     ('ignore-commits={three}', '--ignore-commits {three}'),
     ('auto-ignore=off', '--auto-ignore off'),
@@ -154,21 +159,36 @@ def test_the_uri_request_note_renders_the_new_flags(repo, query, rendered):
     assert any(rendered.format(three=three) in message for message in messages), messages
 
 
-@pytest.mark.parametrize('keywords,flags', [
+TYPED = [
     ({'ignore_commits': '{three}'}, ('--ignore-commits', '{three}')),
     ({'ignore_commits': ['{three}', '{one}']}, ('--ignore-commits', '{three}', '--ignore-commits', '{one}')),
     ({'auto_ignore': 'off'}, ('--auto-ignore', 'off')),
     ({'auto_ignore': False}, ('--auto-ignore', 'off')),
     ({'ignore_commits': '{three}', 'auto_ignore': 'off'}, ('--ignore-commits', '{three}', '--auto-ignore', 'off')),
-])
-def test_the_typed_api_answers_as_the_flags(repo, keywords, flags):
-    from reveal import api
+]
+
+
+def _typed(repo, keywords):
     one, reformat, three = repo
     fill = {'one': one, 'three': three}
-    typed = {key: [item.format(**fill) for item in value] if isinstance(value, list)
-             else value.format(**fill) if isinstance(value, str) else value for key, value in keywords.items()}
+    return fill, {key: [item.format(**fill) for item in value] if isinstance(value, list)
+                  else value.format(**fill) if isinstance(value, str) else value for key, value in keywords.items()}
+
+
+@pytest.mark.parametrize('keywords,flags', TYPED)
+def test_the_typed_api_answers_as_the_flags(repo, keywords, flags):
+    from reveal import api
+    fill, typed = _typed(repo, keywords)
     answer = api.query('git', 'a.py', view='blame', **typed)
     assert _plain(answer) == _plain(_json(*BLAME, *(part.format(**fill) for part in flags))[1])
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('keywords,flags', TYPED)
+def test_the_typed_api_on_a_query_uri_answers_as_the_noun(repo, keywords, flags):
+    from reveal import api
+    _, typed = _typed(repo, keywords)
+    answer = api.query('git', 'a.py', view='blame', **typed)
     assert _plain(api.query('git://a.py?view=blame', **typed)) == _plain(answer)
 
 
@@ -187,6 +207,7 @@ def test_mcp_answers_as_the_subcommand(repo, argv):
 
 # --- the legacy word answers as before, with its note -------------------------------------------------------------------
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('legacy,canonical', [
     (('--ignore', 'off'), ('--auto-ignore', 'off')),
     (('--ignore', '{three}'), ('--ignore-commits', '{three}')),
@@ -206,6 +227,7 @@ def test_the_legacy_word_answers_as_its_replacement(repo, legacy, canonical):
     assert _plain(doc) == _plain(canonical_doc)
 
 
+@pytest.mark.until_cut
 def test_the_legacy_answers_are_the_old_ones(repo):
     """Positive controls (they pass at the base): what ``ignore=off`` and ``ignore=SHA`` answered before."""
     one, reformat, three = repo
@@ -218,6 +240,7 @@ def test_the_legacy_answers_are_the_old_ones(repo):
         sorted([(three, 'explicit'), (reformat, 'ignore-revs')])
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('legacy', [('--ignore', 'off'), ('--ignore', 'abc1234')])
 def test_the_legacy_flag_notes_its_row(repo, legacy):
     run, doc = _json(*BLAME, *legacy)
@@ -226,6 +249,7 @@ def test_the_legacy_flag_notes_its_row(repo, legacy):
     assert '--ignore-commits' in notes[0]['message'] and '--auto-ignore off' in notes[0]['message']
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('query,rendered', [
     ('ignore=off', '--auto-ignore off'),
     ('ignore={three}', '--ignore-commits {three}'),
@@ -238,6 +262,7 @@ def test_the_legacy_uri_request_note_renders_the_replacement(repo, query, render
     assert '--ignore ' not in messages[0]
 
 
+@pytest.mark.until_cut
 def test_the_legacy_keyword_notes_its_row(repo):
     from reveal import api
     answer = api.query('git', 'a.py', view='blame', ignore='off')
@@ -247,10 +272,14 @@ def test_the_legacy_keyword_notes_its_row(repo):
 # --- conflicts and refusals ---------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize('request_argv,names', [
-    ((*BLAME, '--ignore', 'off', '--auto-ignore', 'on'), ('--ignore', '--auto-ignore')),
-    ((*BLAME, '--auto-ignore', 'on', '--ignore', 'off'), ('--ignore', '--auto-ignore')),
-    (('git://a.py?view=blame&ignore=off&auto-ignore=on',), ('ignore', 'auto-ignore')),
-    (('git://a.py?view=blame&ignore=off', '--auto-ignore', 'on'), ('ignore', '--auto-ignore')),
+    pytest.param((*BLAME, '--ignore', 'off', '--auto-ignore', 'on'), ('--ignore', '--auto-ignore'),
+                 marks=pytest.mark.until_cut),
+    pytest.param((*BLAME, '--auto-ignore', 'on', '--ignore', 'off'), ('--ignore', '--auto-ignore'),
+                 marks=pytest.mark.until_cut),
+    pytest.param(('git://a.py?view=blame&ignore=off&auto-ignore=on',), ('ignore', 'auto-ignore'),
+                 marks=pytest.mark.until_cut),
+    pytest.param(('git://a.py?view=blame&ignore=off', '--auto-ignore', 'on'), ('ignore', '--auto-ignore'),
+                 marks=pytest.mark.until_cut),
     ((*BLAME, '--auto-ignore', 'off', '--auto-ignore', 'on'), ('--auto-ignore off', '--auto-ignore on')),
 ])
 def test_a_conflict_exits_2_naming_both_spellings(repo, request_argv, names):
@@ -261,6 +290,7 @@ def test_a_conflict_exits_2_naming_both_spellings(repo, request_argv, names):
     assert all(name in message for name in names), message
 
 
+@pytest.mark.until_cut
 def test_the_legacy_word_and_the_new_control_combine(repo):
     """``ignore-commits`` filters, so it repeats and combines (COMMAND_MODEL "Conflicting values"), and so does its
     legacy word: ``--ignore A --ignore-commits B`` suppresses both, the generated join of one control's spellings."""
@@ -274,7 +304,8 @@ def test_the_legacy_word_and_the_new_control_combine(repo):
 
 
 @pytest.mark.parametrize('argv', [('--ignore-commits', 'abc1234'), ('--auto-ignore', 'off'),
-                                  ('--ignore', 'abc1234'), ('--ignore', 'off')])
+                                  pytest.param(('--ignore', 'abc1234'), marks=pytest.mark.until_cut),
+                                  pytest.param(('--ignore', 'off'), marks=pytest.mark.until_cut)])
 def test_blame_alone_reads_them(repo, argv):
     """Applicability is unchanged: history does not read them (``--ignore SHA`` on history still refuses)."""
     run, doc = _json('git', 'a.py', '--view', 'history', *argv)
@@ -284,7 +315,7 @@ def test_blame_alone_reads_them(repo, argv):
 
 @pytest.mark.parametrize('argv,typed', [
     (('--ignore-commits', ''), '--ignore-commits'),
-    (('--ignore', ''), '--ignore'),
+    pytest.param(('--ignore', ''), '--ignore', marks=pytest.mark.until_cut),
     (('--auto-ignore', 'maybe'), '--auto-ignore'),
 ])
 def test_an_empty_or_invalid_value_exits_2(repo, argv, typed):
