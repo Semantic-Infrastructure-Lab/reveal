@@ -178,15 +178,26 @@ def test_invalid_diff_keeps_resolved_identity(project, query, cli):
         assert answer['error']
 
 
-@pytest.mark.parametrize('kind', ['missing', 'nonrepo', pytest.param('all', marks=pytest.mark.xfail(
-    strict=True, reason='BACK-2938 finding: overview PATH --against REF --all answers exit 0, the --all unread, '
-                        'where its retired spelling --verbose is refused as unread on overview_diff (exit 2)'))])
+@pytest.mark.parametrize('kind', ['missing', 'nonrepo'])
 def test_diff_request_rejection_before_analysis_on_the_subcommand(project, kind):
-    path = 'missing' if kind == 'missing' else '.' if kind == 'nonrepo' else 'proj'
-    argv = ['overview', path, '--against', 'HEAD'] + (['--all'] if kind == 'all' else [])
-    result = run(*argv, '--format', 'json')
+    path = 'missing' if kind == 'missing' else '.'
+    result = run('overview', path, '--against', 'HEAD', '--format', 'json')
     assert result.returncode == 2
     assert json.loads(result.stdout)['type'] == 'overview_diff'
+
+
+def test_all_is_satisfied_quietly_on_the_comparison(project):
+    """--all on an answer with no cap to lift is satisfied quietly: exit 0, no note, the same answer (COMMAND_MODEL
+    "Applicability"; BACK-2656 note #23). Its retired spelling --verbose binds as the all control and is refused as
+    unread on the comparison until the cut (test_diff_request_rejection_before_analysis)."""
+    plain = run('overview', 'proj', '--against', 'HEAD', '--format', 'json')
+    expanded = run('overview', 'proj', '--against', 'HEAD', '--all', '--format', 'json')
+    assert plain.returncode == expanded.returncode == 0, (plain.stderr, expanded.stderr)
+    answer = json.loads(expanded.stdout)
+    assert answer['type'] == 'overview_diff'
+    assert not any(w.get('code') == 'retired_spelling' for w in answer['meta'].get('warnings', []))
+    assert 'deprecated' not in expanded.stderr
+    assert answer == json.loads(plain.stdout)
 
 
 @pytest.mark.until_cut
