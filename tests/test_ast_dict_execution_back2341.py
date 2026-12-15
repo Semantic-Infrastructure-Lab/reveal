@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import _run_reveal_direct, without_request_notes
+from conftest import _run_reveal_direct
 from reveal.adapters.ast.adapter import AstAdapter
 from reveal.utils.results import AnalysisCompleteness, ResultBuilder
 
@@ -17,7 +17,7 @@ SOURCE = ''.join(
 
 
 def run(path, mode, *options):
-    return _run_reveal_direct(f'ast://{path}?show={mode}', *options)
+    return _run_reveal_direct('ast', str(path), '--view', mode, *options)
 
 
 def answer(path, mode, *options):
@@ -45,7 +45,7 @@ def test_genuine_syntax_loss_full_partial_and_restored(tmp_path, mode):
     source.write_text(SOURCE, encoding='utf-8')
     restored, data = answer(tmp_path, mode)
     assert restored.returncode == 0 and data['results'] == clean['results']
-    assert data['meta']['confidence'] == 1.0 and not without_request_notes(data)['meta']['warnings']  # the URI request's own note aside (BACK-2716)
+    assert data['meta']['confidence'] == 1.0 and not data['meta']['warnings']
 
 
 @pytest.mark.parametrize('mode', MODES)
@@ -109,6 +109,19 @@ def test_healthy_zero_is_complete(tmp_path, mode, source):
     assert AstAdapter.execution_facts(data).completeness is AnalysisCompleteness.COMPLETE
 
 
+@pytest.mark.parametrize('flags,kind', [
+    (['--view', 'dict-heatmap'], 'ast_dict_heatmap'),
+    (['--view', 'dict-schemas', '--reveal-type', 'x'], 'ast_dict_schemas'),
+    (['--reveal-type', 'x'], 'ast_reveal_type'),
+])
+def test_mode_identity_before_construction_on_flags(tmp_path, flags, kind):
+    response = _run_reveal_direct('ast', str(tmp_path / 'absent'), *flags, '--format', 'json')
+    data = json.loads(response.stdout)
+    assert response.returncode == 2
+    assert data['type'] == kind
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('query,kind,qualified', [
     ('show=dict-heatmap', 'ast_dict_heatmap', True),
     ('show=dict-schemas&reveal_type=x', 'ast_dict_schemas', True),
@@ -146,21 +159,21 @@ def test_malformed_required_dict_answer_fails(tmp_path, monkeypatch, mode, malfo
 @pytest.mark.parametrize('mode', MODES)
 def test_requested_artifact_failure_outranks_healthy_dict(tmp_path, mode):
     (tmp_path / 'healthy.py').write_text(SOURCE, encoding='utf-8')
-    response = run(tmp_path, mode, '--also-json', str(tmp_path))
+    response = run(tmp_path, mode, '--output', f'json={tmp_path}')  # a directory: the write fails
     assert response.returncode == 3 and 'Error' in response.stderr
 
 
 def test_type_and_ordinary_siblings(tmp_path):
     (tmp_path / 'broken.py').write_text('def broken(:\n', encoding='utf-8')
-    ordinary = _run_reveal_direct(f'ast://{tmp_path}', '--format', 'json')
-    type_answer = _run_reveal_direct(f'ast://{tmp_path}?reveal_type=absent', '--format', 'json')
+    ordinary = _run_reveal_direct('ast', str(tmp_path), '--format', 'json')
+    type_answer = _run_reveal_direct('ast', str(tmp_path), '--reveal-type', 'absent', '--format', 'json')
     assert ordinary.returncode == 3
     assert type_answer.returncode == 3 and json.loads(type_answer.stdout)['type'] == 'ast_reveal_type'
 
 
 @pytest.mark.parametrize('mode', MODES)
 def test_invalid_request_and_preparation_failure_keep_mode_identity(tmp_path, mode, monkeypatch):
-    invalid = _run_reveal_direct(f'ast://{tmp_path}?show={mode}&limit=-1', '--format', 'json')
+    invalid = run(tmp_path, mode, '--limit', '-1', '--format', 'json')
     assert invalid.returncode == 2
     assert json.loads(invalid.stdout)['type'] == 'ast_' + mode.replace('-', '_')
     def failed(*args):
