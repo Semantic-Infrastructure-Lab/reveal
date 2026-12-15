@@ -15,7 +15,18 @@ from test_mcp_expected_errors_back1992 import _run as _stdio, _text
 from test_nav_traversal_loss_back2025 import fault
 
 pytestmark = [pytest.mark.mcp, pytest.mark.component]
-FLAGS = ['effects', 'sideeffects', 'boundary', 'inputs']
+# How the tool is asked: the views and the inputs operation are current; `flag` naming a retiring CLI flag (--effects,
+# --sideeffects, --boundary) answers with its note until the cut (BACK-2938).
+CURRENT = [{'view': 'effects'}, {'view': 'boundary'}, {'flag': 'inputs'}]
+LEGACY = [{'flag': 'effects'}, {'flag': 'sideeffects'}, {'flag': 'boundary'}]
+
+
+def _id(how):
+    return '-'.join(f'{key}={value}' for key, value in how.items())
+
+
+HOWS = [pytest.param(how, id=_id(how)) for how in CURRENT] + [
+    pytest.param(how, id=_id(how), marks=pytest.mark.until_cut) for how in LEGACY]
 
 
 @pytest.fixture
@@ -28,8 +39,8 @@ def source(tmp_path):
     return path
 
 
-def _arguments(path, element='empty', flag='effects', **controls):
-    return dict(path=str(path), element=element, flag=flag, **controls)
+def _arguments(path, element='empty', how=None, **controls):
+    return dict(path=str(path), element=element, **(how or {'view': 'effects'}), **controls)
 
 
 def _sdk(arguments):
@@ -49,13 +60,13 @@ def _diagnostic(text, missing):
         assert text.count('list available elements') == 1 and text.count('Class.method') == 1
 
 
-@pytest.mark.parametrize('flag', FLAGS)
+@pytest.mark.parametrize('how', HOWS)
 @pytest.mark.parametrize('missing', [True, False])
-def test_direct_and_registered_missing_source_or_element_are_authored(source, flag, missing):
+def test_direct_and_registered_missing_source_or_element_are_authored(source, how, missing):
     from reveal.mcp_server import reveal_nav, _ToolFailure
 
     arguments = _arguments(source.parent / 'missing.py' if missing else source,
-                           'empty' if missing else 'absent', flag)
+                           'empty' if missing else 'absent', how)
     direct = reveal_nav(**arguments)
     answer = _sdk(arguments)
     assert answer.is_error, _text(answer)
@@ -91,17 +102,17 @@ def test_bare_exit_and_literal_strings_remain_unclassified(source, monkeypatch):
     result = _run_and_capture(ordinary)
     assert not isinstance(result, _ToolFailure) and result.strip() == literal
     monkeypatch.setattr(file_route, 'handle_file', ordinary)
-    answer = _sdk(_arguments(source, flag='', view='effects'))  # the canonical view: no retirement note to add
+    answer = _sdk(_arguments(source))  # the canonical view: no retirement note to add
     assert not answer.is_error and _text(answer).strip() == literal
 
 
-@pytest.mark.parametrize('flag', FLAGS)
-def test_empty_populated_and_range_successes_keep_complete_text(source, flag):
+@pytest.mark.parametrize('how', HOWS)
+def test_empty_populated_and_range_successes_keep_complete_text(source, how):
     from reveal.mcp_server import reveal_nav
 
     for element in ('empty', 'work', ':4-6'):
-        direct = reveal_nav(**_arguments(source, element, flag))
-        answer = _sdk(_arguments(source, element, flag))
+        direct = reveal_nav(**_arguments(source, element, how))
+        answer = _sdk(_arguments(source, element, how))
         assert not answer.is_error and _text(answer).rstrip() == direct.rstrip()
         assert 'cannot read' not in direct and 'could not find function' not in direct
 
@@ -135,22 +146,22 @@ def test_disappearance_after_cli_preflight_exits_2(source, monkeypatch):
         return construct
 
     monkeypatch.setattr(registry, 'get_analyzer', get)
-    run = _run_reveal_direct(source, 'empty', '--effects', '--format', 'json')
+    run = _run_reveal_direct(source, 'empty', '--view', 'effects', '--format', 'json')
     assert constructions == [str(source)]
     assert run.returncode == 2 and run.stdout == '' and run.stderr.count('cannot read') == 1
 
 
 def test_cli_missing_and_absent_exit_2_with_stderr(source):
     for path, element in [(source.parent / 'missing.py', 'empty'), (source, 'absent')]:
-        result = _run_reveal_direct(path, element, '--effects', '--format', 'json')
+        result = _run_reveal_direct(path, element, '--view', 'effects', '--format', 'json')
         assert result.returncode == 2
         assert result.stderr
     # A missing path is the file route's refusal: in JSON it answers the invalid-request document (BACK-2325, S4); an
     # absent element is the element view's own failure, stdout empty as before.
-    missing = _run_reveal_direct(source.parent / 'missing.py', 'empty', '--effects', '--format', 'json')
+    missing = _run_reveal_direct(source.parent / 'missing.py', 'empty', '--view', 'effects', '--format', 'json')
     document = json.loads(missing.stdout)
     assert document['type'] == 'element_view' and document['meta']['errors'][0]['code'] == 'invalid_request'
-    assert _run_reveal_direct(source, 'absent', '--effects', '--format', 'json').stdout == ''
+    assert _run_reveal_direct(source, 'absent', '--view', 'effects', '--format', 'json').stdout == ''
 
 
 def test_unexpected_constructor_failure_is_masked_and_logged(source, monkeypatch, caplog):
@@ -188,28 +199,32 @@ mcp_server.main()
 '''
 
 
-def test_stdio_source_failures_recovery_ranges_and_private_masking(tmp_path, source):
+@pytest.mark.parametrize('hows', [pytest.param(CURRENT, id='current'),
+                                  pytest.param(LEGACY, id='legacy', marks=pytest.mark.until_cut)])
+def test_stdio_source_failures_recovery_ranges_and_private_masking(tmp_path, source, hows):
     # The server's stubbed analyzer fails these two by name; they exist, so the CLI's route reaches it (BACK-2627 X13).
     for name in ('denied.py', 'crash.py'):
         (source.parent / name).write_text('def empty():\n    return 1\n', encoding='utf-8')
 
     async def scenario(session):
-        for flag in FLAGS:
-            missing = await session.call_tool('reveal_nav', _arguments(source.parent / 'missing.py', flag=flag))
+        for how in hows:
+            missing = await session.call_tool('reveal_nav', _arguments(source.parent / 'missing.py', how=how))
             assert missing.is_error, _text(missing)
             _diagnostic(_text(missing), True)
-            empty = await session.call_tool('reveal_nav', _arguments(source, flag=flag))
+            empty = await session.call_tool('reveal_nav', _arguments(source, how=how))
             assert not empty.is_error and 'cannot read' not in _text(empty)
-            # flag is the CLI's flag: --effects, --sideeffects and --boundary say their rows' notes, --inputs none
-            assert _text(empty).count('deprecated') == (flag != 'inputs')
-            absent = await session.call_tool('reveal_nav', _arguments(source, 'absent', flag))
+            # flag is the CLI's flag: --effects, --sideeffects and --boundary say their rows' notes; a view and
+            # --inputs none
+            assert _text(empty).count('deprecated') == (how in LEGACY)
+            absent = await session.call_tool('reveal_nav', _arguments(source, 'absent', how))
             assert absent.is_error
             _diagnostic(_text(absent), False)
-            ranged = await session.call_tool('reveal_nav', _arguments(source, ':4-6', flag))
+            ranged = await session.call_tool('reveal_nav', _arguments(source, ':4-6', how))
             assert not ranged.is_error and 'could not find function' not in _text(ranged)
-            denied = await session.call_tool('reveal_nav', _arguments(source.parent / 'denied.py', flag=flag))
+            denied = await session.call_tool('reveal_nav', _arguments(source.parent / 'denied.py', how=how))
             assert denied.is_error and _text(denied).count('PUBLIC_SOURCE_DENIED') == 1
-        value = await session.call_tool('reveal_nav', _arguments(source, 'work', 'varflow', flag_value='value'))
+        value = await session.call_tool('reveal_nav', _arguments(source, 'work', {'flag': 'varflow'},
+                                                                  flag_value='value'))
         assert not value.is_error and 'deprecated' not in _text(value)
         warning = await session.call_tool('reveal_nav', _arguments(source, 'ambiguous', transitive=True))
         assert not warning.is_error and 'ambiguous' in _text(warning)

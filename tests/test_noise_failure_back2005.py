@@ -170,6 +170,31 @@ def test_unknown_directory_error_is_not_counted_as_known_missing_files(tmp_path,
     assert 'files' not in diagnostic
 
 
+def test_an_explicit_exclusion_sibling_is_exactly_unchanged(tmp_path, monkeypatch):
+    child = tree(tmp_path)
+    scoped = [*walk(tmp_path, 'hidden'), '--exclude', 'build', '--format', 'json']
+    before = run(*scoped)
+    # The comparison would also hold between two refusals: the excluded answer is pinned first.
+    assert before.returncode == 2 and "Function 'hidden' not found" in before.stderr, before.stderr
+    denial(monkeypatch, child)
+    after = run(*scoped)
+    assert (before.returncode, before.stdout, before.stderr) == (after.returncode, after.stdout, after.stderr)
+
+
+def test_a_file_callee_walk_discloses_a_lost_sibling(tmp_path, monkeypatch):
+    """``calls FILE --callees`` resolves across the project (the trace below read the file alone), so a sibling
+    directory it could not list makes the answer incomplete, named, rather than unchanged."""
+    child = tree(tmp_path)
+    argv = [*walk(tmp_path / 'visible.py', 'visible'), '--format', 'json']
+    assert run(*argv).returncode == 0
+    denial(monkeypatch, child)
+    failed = run(*argv)
+    assert failed.returncode == 3
+    diagnostic, = warning(json.loads(failed.stdout))
+    assert diagnostic['count'] == 1 and diagnostic['directories'] == ['build']
+
+
+@pytest.mark.until_cut
 def test_single_file_and_explicit_exclusion_siblings_are_exactly_unchanged(tmp_path, monkeypatch):
     # Still trace: ``calls FILE --callees`` walks the whole project, so it exits 3 here where ``trace FILE`` exits 0.
     child = tree(tmp_path)

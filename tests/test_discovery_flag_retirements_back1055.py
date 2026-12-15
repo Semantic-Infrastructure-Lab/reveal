@@ -1,5 +1,8 @@
 """Each discovery flag D22 folds keeps its answer, notes its help:// replacement, and the replacement holds the
-same data (BACK-1055 H7)."""
+same data (BACK-1055 H7).
+
+The folded flags retire at the cut, so every test that runs one is checked until the cut; the help:// topics that
+replace them carry the lasting assertions, with members established by running them (BACK-2938)."""
 import json
 import os
 import shlex
@@ -33,6 +36,7 @@ def _notes(done):
     return [line for line in done.stderr.splitlines() if line.startswith('note: ')]
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('argv, replacement', [
     (['--adapters'], 'reveal help://adapters'),
     (['--discover'], 'reveal help://schemas/all'),
@@ -62,6 +66,7 @@ def test_the_flag_still_answers_and_notes_its_replacement(argv, replacement):
     assert replacement in said
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('argv', [
     ['--rules'], ['--rules', '--all'], ['--adapters'], ['--discover'], ['--languages'], [_SOURCE, '--capabilities'],
 ])
@@ -84,6 +89,12 @@ def test_the_bare_command_says_no_note():
     assert 'is deprecated' not in _ok().stderr
 
 
+def test_typed_answers_typed_json():
+    typed = _json(_SOURCE, '--typed')
+    assert typed['type'] == 'python' and typed['tree'] and typed['meta']['warnings'] == []
+
+
+@pytest.mark.until_cut
 def test_typed_format_answers_as_typed_json():
     done = _ok(_SOURCE, '--format', 'typed')
     old = json.loads(done.stdout)
@@ -92,16 +103,33 @@ def test_typed_format_answers_as_typed_json():
     assert _json(_SOURCE, '--typed') == old
 
 
+CORE_ADAPTERS = {'ast', 'calls', 'claude', 'git', 'help', 'imports', 'json', 'markdown', 'metrics', 'sqlite'}
+
+
+def test_the_adapter_topics_list_the_same_adapters():
+    listing, full = _json('help://adapters'), _json('help://schemas/all')
+    assert set(listing['adapters']) == set(full['adapters']) and CORE_ADAPTERS <= set(listing['adapters'])
+    assert 'reveal' not in listing['adapters']
+
+
+@pytest.mark.until_cut
 def test_adapters_data_is_in_the_adapter_topics():
     flag, listing, full = _json('--adapters'), _json('help://adapters'), _json('help://schemas/all')
     assert set(listing['adapters']) == set(flag['adapters']) == set(full['adapters'])
     assert full['adapters'] == flag['adapters']
 
 
+@pytest.mark.until_cut
 def test_discover_data_is_in_the_schema_topic():
     assert _json('help://schemas/all')['adapters'] == _json('--discover')['adapters']
 
 
+def test_the_internal_adapter_is_found_by_where():
+    assert set(_json('help://adapters', '--where', 'internal=true')['adapters']) == {'reveal'}
+    assert _json('help://schemas/reveal')['adapter'] == 'reveal'
+
+
+@pytest.mark.until_cut
 def test_the_internal_adapter_that_all_added_is_found_by_where():
     added = set(_json('--adapters', '--all')['adapters']) - set(_json('--adapters')['adapters'])
     assert added
@@ -109,12 +137,20 @@ def test_the_internal_adapter_that_all_added_is_found_by_where():
     assert _json('help://schemas/reveal')['adapter'] == 'reveal'
 
 
+def test_the_languages_topic_lists_python():
+    topic = _json('help://languages')
+    python = [row for row in topic['explicit'] if row['name'] == 'Python']
+    assert [row['extensions'] for row in python] == [['.py', '.pyi']] and topic['fallback']
+
+
+@pytest.mark.until_cut
 def test_languages_data_is_in_the_languages_topic():
     flag, topic = _json('--languages'), _json('help://languages')
     assert topic['explicit'] == flag['explicit']
     assert topic['fallback'] == flag['fallback']
 
 
+@pytest.mark.until_cut
 def test_every_supported_extension_is_in_the_languages_topic():
     listed = {line.split()[-1] for line in _ok('--list-supported').stdout.splitlines()
               if line.startswith('  ') and line.split() and line.split()[-1].startswith('.') and ':' not in line}
@@ -131,10 +167,24 @@ def _rules(*args):
     return _by_code(row for rows in _json('help://rules', *args)['categories'].values() for row in rows)
 
 
+def test_the_rules_topic_counts_its_rules():
+    rules = _rules()
+    assert 'B001' in rules and len(rules) == _json('help://rules')['rule_count']
+
+
+@pytest.mark.until_cut
 def test_rules_data_is_in_the_rules_topic():
     assert _rules() == _by_code(_json('--rules')['rules'])
 
 
+def test_the_internal_rules_are_found_by_where():
+    public, internal = _rules(), _rules('--where', 'internal=true')
+    assert 'V001' in internal and not set(internal) & set(public)
+    assert _json('help://rules', '--where', 'internal=true')['rule_count'] == len(internal)
+    assert _rules('--where', 'internal=false') == public
+
+
+@pytest.mark.until_cut
 def test_the_internal_rules_that_all_added_are_found_by_where():
     public = {row['code'] for row in _json('--rules')['rules']}
     both = _by_code(_json('--rules', '--all')['rules'])
@@ -156,6 +206,12 @@ def test_where_refuses_what_it_does_not_filter(argv, said):
     assert said in done.stderr
 
 
+def test_the_schema_topic_names_the_front_matter_schemas():
+    names = [row['name'] for row in _json('help://schema')['schemas']]
+    assert {'hugo', 'jekyll', 'mkdocs', 'obsidian', 'session'} <= set(names)
+
+
+@pytest.mark.until_cut
 def test_every_schema_name_is_in_the_schema_topic():
     names = [row['name'] for row in _json('help://schema')['schemas']]
     listed = _ok('--list-schemas').stdout
