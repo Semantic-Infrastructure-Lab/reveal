@@ -72,6 +72,7 @@ def test_the_python_api_answers_the_same_names(fx):
     assert (meta['flag'], meta.get('mode')) == ('effects', 'loops')
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('flags, mode, legacy', EFFECTS, ids=[legacy for *_, legacy in EFFECTS])
 def test_an_old_effects_flag_answers_the_same_document_with_its_note(fx, flags, mode, legacy):
     old = _json(legacy)

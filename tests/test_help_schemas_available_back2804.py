@@ -49,7 +49,7 @@ def test_the_api_raises_with_the_same_list():
     assert set(_available(str(raised.value))).isdisjoint(RETIRED), str(raised.value)
 
 
-@pytest.mark.parametrize('scheme', ['ast', 'stats'])
+@pytest.mark.parametrize('scheme', ['ast', pytest.param('stats', marks=pytest.mark.until_cut)])
 def test_a_schema_that_exists_still_answers(scheme):
     """``ast`` is live; ``stats`` is retired at the note stage and still answers its schema until the cut."""
     result = _run_reveal_direct(f'help://schemas/{scheme}', '--format', 'json')

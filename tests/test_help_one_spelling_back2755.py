@@ -17,12 +17,16 @@ import json
 import pytest
 
 from conftest import _run_reveal_direct
-from reveal.cli.invocation import COMMANDS
+from reveal.cli.invocation import COMMANDS, RETIREMENTS
 from reveal.cli.routing.declared import create_declared_parser, declared_adapter_class
 from reveal.utils.query_binding import add_declared_arguments
 from reveal.utils.query_parser import CliBinding, LegacySpelling, ParamSpec, ResourceSpec
 
 DECLARED = sorted(name for name, spec in COMMANDS.items() if spec.declared_adapter)
+# A retiring noun's schema page answers until the cut, then help refuses it.
+DECLARED_PARAMS = [pytest.param(name, marks=pytest.mark.until_cut)
+                   if f'subcommand:{name}' in RETIREMENTS or f'scheme:{name}' in RETIREMENTS else name
+                   for name in DECLARED]
 
 
 def _kind():
@@ -112,10 +116,18 @@ def test_a_switchs_short_off_and_its_legacy_off_flag_are_two_arguments():
 def test_the_switchs_spellings_still_share_one_conflict_box():
     """Negative control: off spelled twice is one; on beside an off spelling exits 2 naming both."""
     parser = _switch_parser()
-    assert parser.parse_args(['-q', '--no-breadcrumbs']).breadcrumbs is False
     assert parser.parse_args(['--breadcrumbs', 'off', '-q']).breadcrumbs is False
     with pytest.raises(argparse.ArgumentError, match='--breadcrumbs, -q'):
         parser.parse_args(['--breadcrumbs', 'on', '-q'])
+
+
+@pytest.mark.until_cut
+def test_the_switchs_legacy_off_flag_shares_the_conflict_box_while_it_answers():
+    """``--no-breadcrumbs`` beside ``-q`` is one off; beside ``--breadcrumbs on`` it exits 2 naming both."""
+    parser = _switch_parser()
+    assert parser.parse_args(['-q', '--no-breadcrumbs']).breadcrumbs is False
+    with pytest.raises(argparse.ArgumentError, match='--breadcrumbs, --no-breadcrumbs'):
+        parser.parse_args(['--breadcrumbs', 'on', '--no-breadcrumbs'])
 
 
 # --- the declared parser -------------------------------------------------------------------------------------------
@@ -135,6 +147,13 @@ def test_a_declared_nouns_help_hides_its_note_stage_flags_and_shows_the_rest(nou
         assert parser._option_string_actions[option].help is not argparse.SUPPRESS, f'reveal {noun} -h hides {option}'
 
 
+def test_a_hidden_flag_is_not_in_the_nouns_help():
+    help_text = _run_reveal_direct('ast', '--help')
+    assert help_text.returncode == 0 and '--kind' in help_text.stdout
+    assert '--type' not in help_text.stdout
+
+
+@pytest.mark.until_cut
 def test_a_hidden_flag_still_answers_with_its_note(tmp_path, monkeypatch):
     """Hidden is not removed: ``reveal ast . --type function`` answers as ``--kind function`` with its one note."""
     monkeypatch.chdir(tmp_path)
@@ -144,10 +163,9 @@ def test_a_hidden_flag_still_answers_with_its_note(tmp_path, monkeypatch):
     assert legacy.returncode == canonical.returncode == 0, legacy.stderr
     notes = [w for w in json.loads(legacy.stdout)['meta']['warnings'] if w.get('code') == 'retired_spelling']
     assert len(notes) == 1 and '--kind' in notes[0]['message'], notes
-    assert '--type' not in _run_reveal_direct('ast', '--help').stdout
 
 
-@pytest.mark.parametrize('noun', DECLARED)
+@pytest.mark.parametrize('noun', DECLARED_PARAMS)
 def test_help_schemas_still_list_every_legacy_flag(noun):
     """help://schemas/NOUN is machine data, generated from the declarations, not from the parser's help: it keeps
     naming each legacy entry's old flag (BACK-2755 ruling (b))."""

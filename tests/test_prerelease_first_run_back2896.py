@@ -66,6 +66,7 @@ def test_diff_with_an_empty_scheme_resource_still_has_two_sides():
 # BACK-2898: stats:// and classify:// answer from metrics unchanged ("the same answer"), so their options are metrics'
 # options and note metrics' replacements; the scheme note alone dropped them.
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri, kept', [
     ('stats://pkg?min_lines=3', "--where 'lines>=N'"),
     ('stats://pkg?hotspots=true&top=2', '--view hotspots'),
@@ -79,6 +80,7 @@ def test_retired_scheme_note_keeps_the_options(project, uri, kept):
     assert any(line.startswith(f"note: {uri.split('://')[0]}:// is deprecated") for line in notes), notes
 
 
+@pytest.mark.until_cut
 def test_retired_scheme_note_without_options_is_unchanged(project):
     result = _reveal(project, 'stats://pkg')
     assert [line for line in result.stderr.splitlines() if line.startswith('note:')] == [

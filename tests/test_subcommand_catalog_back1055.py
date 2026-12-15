@@ -11,6 +11,8 @@ of keeping its own alias rows.
 import re
 from pathlib import Path
 
+import pytest
+
 from reveal.adapters.help import HelpAdapter
 from reveal.cli.invocation import COMMANDS, EPILOG_ORDER, RETIREMENTS, render_subcommand_lines, subcommand_help_guides
 from reveal.cli.parser import build_help_epilog
@@ -113,15 +115,37 @@ def _unreachable_subcommand_sections(commands, guide_text, open_topic):
     return missing
 
 
-def test_every_documented_subcommand_has_a_help_topic():
+def _retiring(name):
+    """A subcommand (or same-named scheme) the RETIREMENTS table retires: its topic notes now and is refused at the cut."""
+    return f'subcommand:{name}' in RETIREMENTS or f'scheme:{name}' in RETIREMENTS
+
+
+def _documented_commands(retiring):
+    return {name: spec for name, spec in COMMANDS.items() if _retiring(name) == retiring}
+
+
+def _assert_documented_sections_open(commands):
     guide = (DOCS / 'guides' / 'SUBCOMMANDS_GUIDE.md').read_text(encoding='utf-8')
     adapter = HelpAdapter()
-    assert not _unreachable_subcommand_sections(COMMANDS, guide, adapter.get_element)
+    assert set(GUIDE_SECTION.findall(guide)) & set(commands), 'no documented section to check'
+    assert not _unreachable_subcommand_sections(commands, guide, adapter.get_element)
     # A subcommand pointed at the shared guide opens on its own section.
-    for name, guide_file in subcommand_help_guides().items():
-        if guide_file.endswith('SUBCOMMANDS_GUIDE.md'):
-            content = adapter.get_element(name)['content']
-            assert content.lstrip().lower().startswith(f'## reveal {name}'), name
+    shared = [name for name, guide_file in subcommand_help_guides().items()
+              if name in commands and guide_file.endswith('SUBCOMMANDS_GUIDE.md')]
+    assert shared, 'no subcommand on the shared guide to check'
+    for name in shared:
+        content = adapter.get_element(name)['content']
+        assert content.lstrip().lower().startswith(f'## reveal {name}'), name
+
+
+def test_every_documented_subcommand_has_a_help_topic():
+    _assert_documented_sections_open(_documented_commands(retiring=False))
+
+
+@pytest.mark.until_cut
+def test_every_documented_retiring_subcommand_still_has_a_help_topic():
+    """A retiring subcommand's topic opens while its row notes; at the cut it is refused."""
+    _assert_documented_sections_open(_documented_commands(retiring=True))
 
 
 def test_documented_subcommand_gate_bites():

@@ -13,20 +13,31 @@ from test_git_filter_answers_back2312 import history_repo
 pygit2 = pytest.importorskip('pygit2')
 
 
-@pytest.mark.parametrize('target,query', [('repo', ''), ('repo', 'type=history'),
-                                        ('repo', 'type=history&bucket=month'),
-                                        ('file', 'type=history'),
-                                        ('file', 'type=history&bucket=month')])
-@pytest.mark.parametrize('entry', ['api', 'cli'])
+TARGETS = [('repo', ''), ('repo', 'type=history'), ('repo', 'type=history&bucket=month'), ('file', 'type=history'),
+           ('file', 'type=history&bucket=month')]
+# The same requests as flags (`?type=V` is `--view V`).
+FLAGS = {'': [], 'type=history': ['--view', 'history'], 'type=history&bucket=month': ['--view', 'history', '--bucket', 'month']}
+
+
+@pytest.mark.parametrize('target,query', TARGETS)
+@pytest.mark.parametrize('entry', ['api', 'cli-on', 'cli-1', pytest.param('cli-query', marks=pytest.mark.until_cut)])
 def test_legacy_merges_answers_unchanged_outside_ownership(history_repo, target, query, entry, capsys):
     path = history_repo / 'sample.py' if target == 'file' else history_repo
     with_merges = query + ('&' if query else '') + 'merges=1'
-    if entry == 'cli':
+    if entry == 'cli-query':
         baseline = run(f'git://{path}?{query}', '--format', 'json')
         modified = run(f'git://{path}?{with_merges}', '--format', 'json')
         assert baseline.returncode == modified.returncode == 0
         # each request's own note names its own controls (BACK-2716)
         assert without_request_notes(json.loads(modified.stdout)) == without_request_notes(json.loads(baseline.stdout))
+        warning = modified.stderr
+    elif entry.startswith('cli'):
+        value = entry.split('-', 1)[1]  # the switch's `on`, and the legacy numeric 1 that means it
+        baseline = run(f'git://{path}', *FLAGS[query], '--format', 'json')
+        modified = run(f'git://{path}', *FLAGS[query], '--merges', value, '--format', 'json')
+        assert baseline.returncode == modified.returncode == 0, modified.stderr
+        assert json.loads(modified.stdout) == json.loads(baseline.stdout)
+        assert not json.loads(modified.stdout)['meta']['warnings']
         warning = modified.stderr
     else:
         baseline = GitAdapter(str(path), query).get_structure()

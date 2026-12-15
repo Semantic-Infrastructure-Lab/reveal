@@ -36,7 +36,7 @@ from pathlib import Path
 import pytest
 
 from reveal.adapters.help import _EXAMPLE_RECIPES
-from reveal.cli.invocation import COMMANDS, refused_noun_row
+from reveal.cli.invocation import COMMANDS, RETIREMENTS, refused_noun_row
 from claude_session_fixture import build_claude_home
 from codex_session_fixture import build_codex_home
 from test_output_contract_compliance import _Harness, _build_tree
@@ -464,10 +464,12 @@ def _schema_examples():
     for scheme in sorted(list_supported_schemes()):
         if refused_noun_row(scheme) is not None:
             continue  # help refuses the scheme's pages, so it publishes no example (BACK-2937)
+        # A retiring scheme's page and examples answer, with its note, only until the cut.
+        retiring = [pytest.mark.until_cut] if f'scheme:{scheme}' in RETIREMENTS else []
         schema = get_adapter_class(scheme).get_schema() or {}
         for example in schema.get('example_queries', []):
             uri = _example_command(example)
-            marks = []
+            marks = list(retiring)
             if any(uri.startswith(s) for s in SCHEMA_SKIP_SCHEMES):
                 marks.append(pytest.mark.skip(reason='needs a live host or recorded session'))
             elif any(u in uri for u in SCHEMA_UNRUNNABLE):
@@ -494,7 +496,6 @@ def _schema_query(uri):
 
 @pytest.mark.parametrize('example', _schema_examples())
 def test_schema_example_runs_as_written(harness, example):
-    from reveal.cli.invocation import RETIREMENTS
     query = _schema_query(_example_command(example))
     retired = RETIREMENTS.get(f"scheme:{query.partition('://')[0]}")
     note = f'note: {retired.text}' if retired is not None and retired.stage == 'note' else None
@@ -566,18 +567,28 @@ def test_the_recipe_gate_bites(harness):
     with pytest.raises(AssertionError, match='meta.warnings'):
         _assert_runs_as_written(harness, 'reveal reveal:// --expiring-within 30', 'reveal_structure')
     # limit (canonical since BACK-2620) caps only the ranking: elsewhere it is refused (BACK-2656), which fails a recipe.
-    code, _, err, _ = harness.run_subcommand('imports://proj?limit=1', '--format', 'json')
+    code, _, err, _ = harness.run_subcommand('imports', 'proj', '--limit', '1', '--format', 'json')
     assert code == 2 and "control 'limit' is not read by this answer" in err
     with pytest.raises(AssertionError, match='stderr|exit 2'):
-        _assert_runs_as_written(harness, "reveal 'imports://proj?limit=1'", None)
+        _assert_runs_as_written(harness, 'reveal imports proj --limit 1', None)
     with pytest.raises(AssertionError, match='meta.warnings'):
-        _assert_runs_as_written(harness, "reveal 'ast://proj?no_such_key=1'", 'ast_query')
+        _assert_runs_as_written(harness, 'reveal ast proj --where no_such_key=1', 'ast_query')
     with pytest.raises(AssertionError, match='text stderr'):
         _assert_text_as_written(harness, 'reveal reveal:// --expiring-within 30')
     with pytest.raises(AssertionError, match='the recipe says'):
-        _assert_runs_as_written(harness, 'reveal ast://proj', 'contracts')
-    # A retired spelling's note rides in the JSON answer, not on stderr: the gate reads it there (BACK-2654), and a
-    # retired scheme's own expected note still passes.
+        _assert_runs_as_written(harness, 'reveal ast proj', 'contracts')
+    _assert_runs_as_written(harness, 'reveal ast proj --kind function', 'ast_query')
+    _, out, _, _ = harness.run_subcommand('ast', 'proj', '--where', 'no_such_key=1', '--format', 'json')
+    payload = json.loads(out)
+    # one type (note #15); the flag spelling carries no note
+    assert [w['type'] for w in payload['meta']['warnings']] == ['unknown_filter_field']
+    assert payload['type'] == 'ast_query' != 'contracts'
+
+
+@pytest.mark.until_cut
+def test_the_recipe_gate_reads_a_retired_spelling_note(harness):
+    """While retired spellings answer, a recipe that teaches one passes every other check: its note rides in the JSON
+    answer, not on stderr, so the gate reads it there (BACK-2654); a URI request's own note does not fail a recipe."""
     # (A per-key note a request note covers is said once, as that note; a standalone legacy operation keeps its own.)
     with pytest.raises(AssertionError, match='teaches a retired spelling'):
         _assert_runs_as_written(harness, "reveal 'metrics://proj?top=3&hotspots=true'", 'stats_hotspots')
@@ -587,6 +598,20 @@ def test_the_recipe_gate_bites(harness):
     # one type (note #15), besides the URI request's own note (BACK-2716)
     assert [w['type'] for w in payload['meta']['warnings'] if w['type'] != 'retired_spelling'] == ['unknown_filter_field']
     assert payload['type'] == 'ast_query' != 'contracts'
+
+
+@pytest.mark.expects_refusal
+def test_at_the_cut_a_recipe_with_a_retired_spelling_fails_the_gate(harness, monkeypatch):
+    """At the cut the retired spelling is refused, so the gate fails the recipe on its exit and stderr instead."""
+    from dataclasses import replace
+    for key in ('param:metrics.top', 'param:metrics.hotspots'):
+        monkeypatch.setitem(RETIREMENTS, key, replace(RETIREMENTS[key], stage='error'))
+    code, out, _, _ = harness.run_subcommand('metrics', 'proj', '--top', '3', '--hotspots', '--format', 'json')
+    refusal = json.loads(out)
+    assert code == 2 and [e['code'] for e in refusal['meta']['errors']] == ['invalid_request']
+    assert 'is deprecated' in refusal['error'] and '--view hotspots' in refusal['error']
+    with pytest.raises(AssertionError, match='stderr|exit 2'):
+        _assert_runs_as_written(harness, 'reveal metrics proj --top 3 --hotspots', 'metrics_summary')
 
 
 def test_every_task_has_a_recipe_that_runs():
