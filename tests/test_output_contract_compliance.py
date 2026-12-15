@@ -1,92 +1,67 @@
-"""Adapter contract harness (BACK-1513): every registered adapter, one fixture tree,
-invariants checked on the result dict.
+"""Output contract harness (BACK-1513): every noun, one fixture tree, invariants checked on the answer.
 
-The adapter set comes from the registry, never from a hand-written list. A new adapter
-fails ``test_every_registered_adapter_is_covered`` until it gets a ``FIXTURE_URIS`` row (how
-to run it here) or a ``NOT_RUNNABLE`` reason. This file used to hold one hand-written class
-per adapter (15 of 35). An adapter nobody listed was never checked, which is the opt-in
-failure mode BACK-1363 describes.
+Every request is a command line run through ``main`` from the fixture root, what a user types: ``reveal ast proj``,
+``reveal git://proj/app.py --view history`` (a resource stays a URI word that takes flags). That reaches the typed
+command-line checks a direct router call never sees (BACK-2966). The table is written by hand and checked complete
+against the registries: ``test_every_registered_adapter_is_covered`` fails until a new adapter has a
+``FIXTURE_REQUESTS`` row (or a ``NOT_RUNNABLE`` reason), and ``test_every_subcommand_is_covered`` until a new
+subcommand has one (or a ``NOT_A_QUERY`` reason). Nouns and subcommands with a ``scheme:``/``subcommand:`` RETIREMENTS
+row are left out, a set derived from those rows; each retired twin's coverage moved to the view that replaces it
+(``RETIRED_TWIN_ROWS``), so it did not vanish. Every request in the table answers (exit 0, no error), asserted once
+for the whole table by ``test_every_fixture_request_answers``, so an invariant checked on an error envelope cannot pass
+in its place.
 
-Each run goes through ``handle_uri`` with ``--format json`` from a temp cwd, using a
-relative URI. That is the same result dict the CLI and MCP produce. Runs are hermetic: HOME
-points at a fixture home, and so does every adapter class attribute holding a ``Path``
-under the real home (``CodexAdapter.CODEX_DB``, ``ClaudeAdapter.CONVERSATION_BASE``, ...),
-since those are resolved once at import. The fixture home holds a Claude projects
-directory with one session and a Codex session DB with two, so claude:// and codex:// return
-a real answer, with a list for --since and --head to act on. Without them their result is an error, and a contract check on an error envelope
-proves nothing about the adapter's normal output. Invariants:
+Runs are hermetic: HOME points at a fixture home, and so does every adapter class attribute holding a ``Path`` under
+the real home (``CodexAdapter.CODEX_DB``, ``ClaudeAdapter.CONVERSATION_BASE``, ...), since those are resolved once at
+import. The fixture home holds a Claude projects directory with one session and a Codex session DB with two, so
+claude:// and codex:// return a real answer. The harness caches each answer under the retirement stage it ran at, and
+never caches a refused request, so a test running at the note stage cannot warm an answer a later test reads at the
+cut. Invariants:
 
-1. ``contract``: Output Contract fields are present, and ``type`` is one the schema declares.
-2. ``missing``: a nonexistent resource exits nonzero. It is never a clean empty answer
-   (BACK-1321).
-3. ``error_exit``: a result carrying a top-level ``error`` exits nonzero. An error must not
-   read as success. The router enforces this for every adapter since BACK-1059
-   (``cli/routing/uri._emit_result``); the fixture runs below are normally clean, so
-   the error paths themselves are pinned in ``tests/test_result_outcome.py``.
-4. ``abs_path``: no string in the result contains the fixture root's absolute path. The
-   input was relative, so an absolute path is a leak (BACK-1366). The subcommand forms are held to the same rule (``subcommand_abs_path``):
-   their runners resolved the target before the adapter saw it, so ``reveal trace proj``
-   leaked every frame's file where ``trace://proj`` leaked none.
-   ``test_the_abs_path_invariant_bites`` checks that an absolute input is still caught.
-5. ``truncation``: every list that ``--head 1`` makes shorter is disclosed as a
-   ``truncated`` meta warning naming it (``note_truncation``), and the text render prints
-   it (BACK-1059). A cut list must not read as the whole answer.
-6. ``subcommand``: every ``reveal <name>`` that answers a query (the ``COMMANDS``
-   registry, run through ``main``) prints its result through
-   ``cli/routing/subcommand.emit_subcommand_result``, and every cut that result records is
-   printed in its text output. Runners that built their own output never checked the
-   outcome, so slice 2 of BACK-1059 silently dropped ``reveal overview``'s cut line
-   (BACK-1544). ``SUBCOMMAND_CUT_ARGV`` makes the fixture cut real lists, and
-   ``test_the_subcommand_cut_invariant_bites`` checks that it does.
-7. ``own_cap``: every list an adapter's own cap knob makes shorter is disclosed. The knob is
-   the key its ``CLI_QUERY_FLAGS['all']`` lifts, or a ``top``/``limit`` its schema declares;
-   the adapter runs on the wider ``wide/`` tree with the knob at 1 and uncapped. A cap the
-   adapter applies itself is a ``[:N]`` the router never sees, so ``--head`` (invariant 5)
-   can't expose it: ``stats://?hotspots=true&top=2`` showed 2 of 43 hotspot files as the
-   whole list (BACK-1543). ``test_the_own_cap_invariant_bites`` checks that it cuts.
-   The cut must also be honest: the capped list is the first N of the uncapped one (git's
-   ``?sort=date&limit=1`` listed the newest commit, sorted after the walk stopped), and a
-   disclosed ``total`` is the uncapped length, or at most it when ``exact`` is false
-   (xlsx said ``total_matches: 3`` where 684 matched) (BACK-1547).
-   A bounded ``rows`` record can disclose its cut intrinsically when strict integer
-   ``total``/``returned``/``omitted`` counts match the rows and the actual full probe.
-   Raw lists still require the existing ``note_truncation`` disclosure.
-8. ``failure``: a query that fails on a missing resource reads the same whether the adapter
-   returned the error or raised it: the error once, on stderr, in text; a JSON envelope
-   with the Output Contract fields and the current ``contract_version``; ``--also-json``
-   written. A raise used to print twice, carry ``contract_version`` 1.0 and skip
-   ``--also-json`` (BACK-1553). ``test_the_failure_invariant_bites`` checks that both kinds
-   are compared.
-9. ``batch``: ``--stdin --batch`` answers each URI as ``reveal URI`` does: the entry's ``data``
-   is the same result, and its status is ``error`` exactly when the URI form exits nonzero
-   (``not_applicable`` when it declines). Batch built each adapter itself from the whole URI
-   and called only get_structure(), so ast:// found nothing on any path, env://HOME listed
-   the whole environment, and a failed query counted as successful with exit 0 (BACK-1554).
-   ``test_the_batch_invariant_bites`` checks that every status is compared.
-10. ``posix_path``: no string in a result spells a fixture path with Windows separators
-   (``proj\\app.py``, ``pkg\\util.py``); paths are written with ``/`` on every OS (BACK-1586).
-   Only Windows CI can produce a violation, so this invariant has no strict-xfail list: on
-   Linux an entry would XPASS. ``test_the_posix_path_invariant_bites`` checks the needles.
+1. ``contract``: Output Contract fields are present, ``source_type`` is a declared category and ``type`` is one the
+   noun's schema declares.
+2. ``missing``: a nonexistent resource exits nonzero. It is never a clean empty answer (BACK-1321).
+3. ``error_exit``: a result carrying a top-level ``error`` exits nonzero. An error must not read as success
+   (``cli/routing/uri._emit_result``, BACK-1059); the missing requests are its error cases.
+4. ``abs_path``: no string in a result contains the fixture root's absolute path. The input was relative, so an
+   absolute path is a leak (BACK-1366): ``reveal trace proj`` leaked every frame's file where ``trace://proj`` leaked
+   none. ``test_the_abs_path_invariant_bites`` checks that an absolute input is still caught.
+5. ``own_cap`` (with truncation): ``--limit 1`` on each ``OWN_CAP_REQUESTS`` row (the wider ``wide/`` tree) cuts its
+   lists, and every cut is disclosed: as a ``truncated`` meta warning naming the list (``note_truncation``), printed
+   in the text render as ``⚠ Truncated FIELD:`` (BACK-1059), or as a bounded ``rows`` record whose strict
+   ``total``/``returned``/``omitted`` counts match the rows and the uncapped answer. The cut is honest: the capped list
+   is the first N of the ``--limit 0`` (uncapped) one (git's date sort listed the newest commit, sorted after the walk
+   stopped), and a disclosed ``total`` is the uncapped length, or at most it when ``exact`` is false (xlsx said
+   ``total_matches: 3`` where 684 matched) (BACK-1543, BACK-1547). Every (noun, answer) whose declared ``limit`` reads
+   has a row or a written exemption (``test_every_capped_answer_has_a_cap_row``).
+6. ``subcommand``: every ``reveal <name>`` request prints its result through
+   ``cli/routing/subcommand.emit_subcommand_result``, and every cut that result records is printed in its text output.
+   Runners that built their own output never checked the outcome, so slice 2 of BACK-1059 silently dropped ``reveal
+   overview``'s cut line (BACK-1544). A resource's subcommand conforms to the same contract version as its URI.
+7. ``failure``: a query that fails on a missing resource reads the same whether the adapter returned the error or
+   raised it: the error once, on stderr, in text; a JSON envelope with the Output Contract fields and the current
+   ``contract_version``; the ``--output json=PATH`` sink written. A raise used to print twice, carry
+   ``contract_version`` 1.0 and skip the JSON sink (BACK-1553).
+8. ``stdin``/``batch``: a ``--stdin`` line answers as its direct request, the same JSON and exit (COMMAND_MODEL
+   "Transports", BACK-2707); a ``--stdin --batch`` entry is the bare URI's answer, and exits as the direct request
+   does (BACK-1554, BACK-2660). ``--batch`` takes one URI per line: a command line there is an error row naming the
+   plain ``--stdin`` form.
+9. ``posix_path``: no string in a result spells a fixture path with Windows separators (``proj\\app.py``); paths are
+   written with ``/`` on every OS (BACK-1586). Only Windows CI can produce a violation.
+10. ``warning_type``: every ``meta.warnings`` entry names its kind in a ``type`` key (``code`` is the optional catalog
+   id beside it); an entry with only a ``code`` is invisible to ``outcome_of`` and the renderers (BACK-2282c).
 
-11. ``warning_type``: every ``meta.warnings`` entry of every fixture run names its kind in a
-   ``type`` key (``code`` is the optional catalog id beside it). ``outcome_of``, ``note_warning``'s
-   dedupe and the renderers' skip lists all read ``type``; an entry with only a ``code`` is
-   invisible to them (BACK-2282c, BACK-2148). ``WARNING_URIS`` adds the runs that carry
-   warnings the plain fixture URIs do not, and ``test_the_warning_type_invariant_bites``
-   checks that an untyped entry is caught.
-
-Violations that exist today are listed in ``KNOWN_VIOLATIONS`` as strict xfails, each
-naming its task. A fix makes its case XPASS, which fails the run until the entry is
-deleted. The list can only shrink.
-
-Not covered yet (BACK-1513 follow-ups): caps with no knob (a hard-coded ``[:20]``, which
-invariant 7 can't vary) and consumed flags (BACK-1514).
+Plus the rule-line budget (BACK-2599, BACK-2685) and the reserved envelope field types (BACK-2887). Each invariant has
+a positive control (``*_bites``) showing it can fail on this fixture. Violations that exist today are listed in
+``KNOWN_VIOLATIONS`` as strict xfails, each naming its task or finding; a fix makes its case XPASS, which fails the run
+until the entry is deleted.
 """
 
 import copy
 import json
 import os
 import re
+import shlex
 import shutil
 import sqlite3
 import subprocess
@@ -100,20 +75,175 @@ from reveal import adapters  # noqa: F401  (registers every adapter)
 from conftest import production_schemes
 from reveal.adapters import base as adapters_base
 from reveal.cli import invocation
-from reveal.cli.defaults import _default_args
+from reveal.cli.defaults import _default_args  # the own-cap and batch sections until they move (BACK-2966)
 from reveal.cli.invocation import COMMANDS, RETIREMENTS
 from reveal.cli.routing import subcommand as subcommand_seam
 from reveal.cli.routing import uri as uri_seam
-from reveal.cli.routing.uri import handle_uri
+from reveal.cli.routing.uri import handle_uri  # the own-cap and batch sections until they move (BACK-2966)
 from reveal.main import main
 from reveal.reveal_types import CONTRACT_VERSION
 from reveal.utils.results import outcome_of, truncations_of
 
 pytestmark = pytest.mark.contract
 
-# How to run each adapter against the fixture (paths relative to its root). A URI that
-# names 'proj' reads the fixture tree and is subject to the abs_path invariant; the rest
-# read host state (made hermetic by an empty HOME).
+MISSING = 'nonexistent_zz_1513'
+
+# label -> the command line after ``reveal``, run from the fixture root. 'proj' is the fixture tree.
+FIXTURE_REQUESTS = {
+    # Analysis nouns: the subcommand is their one form.
+    'ast': ['ast', 'proj'],
+    'calls': ['calls', 'proj', '--callers', 'helper'],
+    'check': ['check', 'proj'],
+    'contracts': ['contracts', 'proj'],
+    'diff': ['diff', 'proj/app_old.py', 'proj/app.py'],
+    'health': ['health', 'sqlite://proj/app.db'],  # health keeps resource targets; a code path is check's
+    'imports': ['imports', 'proj'],
+    'markdown': ['markdown', 'proj'],
+    'metrics': ['metrics', 'proj'],
+    'overview': ['overview', 'proj'],
+    'pack': ['pack', 'proj'],
+    'patches': ['patches', 'proj/tests'],
+    'surface': ['surface', 'proj'],
+    # The views that replace the retired twins (RETIRED_TWIN_ROWS).
+    'calls-callees': ['calls', 'proj', '--callees', 'main', '--depth', '2', '--detail', 'full'],
+    'imports-circular': ['imports', 'proj', '--circular'],
+    'imports-external': ['imports', 'proj', '--external'],
+    'imports-importers': ['imports', 'proj', '--importers'],
+    'imports-unused': ['imports', 'proj', '--unused'],
+    'metrics-provenance': ['metrics', 'proj', '--view', 'provenance'],
+    'patches-pressure': ['patches', 'proj', '--view', 'pressure'],
+    # Resources: the subcommand, and the URI it reads.
+    'claude': ['claude', 'sessions', '--base-path', 'home/.claude/projects'],
+    'claude://': ['claude://sessions'],
+    'codex': ['codex', 'sessions'],
+    'codex://': ['codex://'],
+    'diff://': ['diff://proj/app_old.py:proj/app.py'],
+    'env': ['env'],  # the listing: the empty HOME keeps it hermetic
+    'env://': ['env://'],
+    'git': ['git', '.'],
+    'git://': ['git://proj/app.py'],
+    'help': ['help'],  # the index, help's own result type; its search is an own-cap row
+    'help://': ['help://'],
+    'json': ['json', 'proj/data.json'],
+    'json://': ['json://proj/data.json'],
+    'sqlite': ['sqlite', 'proj/app.db'],
+    'sqlite://': ['sqlite://proj/app.db'],
+    'xlsx': ['xlsx', 'proj/data.xlsx'],
+    'xlsx://': ['xlsx://proj/data.xlsx'],
+    # Resources with no subcommand.
+    'nginx://': ['nginx://'],
+    'reveal://': ['reveal://'],
+}
+
+# Each retired twin scheme -> the row of the view that replaced it, so its coverage moved instead of vanishing.
+RETIRED_TWIN_ROWS = {
+    'architecture': 'overview',
+    'classify': 'metrics-provenance',
+    'depends': 'imports-importers',
+    'deps': 'imports-external',
+    'stats': 'metrics',
+    'testability': 'patches-pressure',
+    'trace': 'calls-callees',
+}
+
+NOT_RUNNABLE = {
+    'autossl': 'reads certbot renewal logs on a server',
+    'cpanel': 'needs a live cPanel server',
+    'domain': 'needs live DNS',
+    'letsencrypt': 'reads /etc/letsencrypt on a server',
+    'mysql': 'needs a live MySQL server',
+    'ssl': 'needs a live TLS endpoint',
+}
+
+NOT_A_QUERY = {
+    'dev': 'developer tooling (scaffold, config inspection), not an answer about a target',
+    'offline': 'prepares grammars for offline use, not an answer about a target',
+}
+
+# The same request on a target that does not exist: one per noun and form (subcommand or URI) of FIXTURE_REQUESTS.
+MISSING_REQUESTS = {
+    'ast': ['ast', MISSING],
+    'calls': ['calls', MISSING, '--callers', 'helper'],
+    'check': ['check', MISSING],
+    'contracts': ['contracts', MISSING],
+    'diff': ['diff', f'{MISSING}.py', f'{MISSING}b.py'],
+    'health': ['health', f'sqlite://{MISSING}'],
+    'imports': ['imports', MISSING],
+    'markdown': ['markdown', MISSING],
+    'metrics': ['metrics', MISSING],
+    'overview': ['overview', MISSING],
+    'pack': ['pack', MISSING],
+    'patches': ['patches', MISSING],
+    'surface': ['surface', MISSING],
+    'claude': ['claude', MISSING],
+    'claude://': [f'claude://{MISSING}'],
+    'codex': ['codex', MISSING],
+    'codex://': [f'codex://{MISSING}'],
+    'diff://': [f'diff://{MISSING}.py:{MISSING}b.py'],
+    'env': ['env', MISSING],
+    'env://': [f'env://{MISSING}'],
+    'git': ['git', MISSING],
+    'git://': [f'git://{MISSING}'],
+    'help': ['help', MISSING],
+    'help://': [f'help://{MISSING}'],
+    'json': ['json', MISSING],
+    'json://': [f'json://{MISSING}'],
+    'sqlite': ['sqlite', MISSING],
+    'sqlite://': [f'sqlite://{MISSING}'],
+    'xlsx': ['xlsx', MISSING],
+    'xlsx://': [f'xlsx://{MISSING}'],
+    'nginx://': [f'nginx://{MISSING}'],
+    'reveal://': [f'reveal://{MISSING}'],
+}
+
+# Missing requests that are not a failed request, so invariant 7 does not apply (invariant 2 still does).
+FAILURE_EXEMPT = {
+    'health': 'health reports each target with its verdict: a missing target is a failed verdict in a complete '
+              'answer (exit 3, overall_exit), not a failed request',
+}
+
+# (invariant, label) -> the task or finding. Strict xfails: a fix makes the case XPASS until the entry is deleted.
+KNOWN_VIOLATIONS = {
+    # Findings of the move to FIXTURE_REQUESTS (BACK-2966), which first ran these invariants on these requests.
+    ('contract', 'health'): "finding: reveal health answers source_type 'multi', outside OUTPUT_CONTRACT's source_type enum",
+    ('failure', 'check'): 'finding: reveal check MISSING --format json prints no JSON envelope, only an error line on '
+                          'stderr (exit 2)',
+    ('rule_budget', 'imports-external'): "finding: reveal imports PATH --external prints the test-path basis in full "
+                                         "('Test paths: paths relative to the selected project; ...') and no Rules "
+                                         "pointer; deps, which it replaces, was exempt as retiring",
+}
+
+# Requests whose input names no path, so an absolute ``source`` is the configured store, not a leak of a relative input.
+NO_PATH_INPUT = {
+    'codex': 'the resource names a Codex session or resource; the source is the configured state DB',
+    'env': "the resource names an environment variable; values are the process environment (HOME is the harness's)",
+}
+
+# Flags that make the small fixture cut a list, so the text-disclosure half of invariant 6 is not vacuously green.
+SUBCOMMAND_CUT_ARGV = {
+    'check': ['--severity', 'low', '--max-items', '1'],
+}
+
+# Invariant 10 runs these as well as every fixture request: answers whose results carry warnings the fixture requests
+# do not. The ranking adds the derived-signal and exclusion caveats; the fixture home has no tests, so the pressure view
+# there declines as not applicable.
+WARNING_REQUESTS = {
+    'calls-ranking': ['calls', 'proj', '--sort=-callers'],
+    'patches-pressure-home': ['patches', 'home', '--view', 'pressure'],
+}
+
+# Invariant 8 (--stdin lines) runs these as well: an answer that declines as not applicable.
+STDIN_REQUESTS = {
+    'patches-pressure-home': ['patches', 'home', '--view', 'pressure'],
+}
+
+# Invariant 8 (--batch) runs these bare URIs as well: a resource that declines (diff compares code, and JSON has none).
+BATCH_REQUESTS = {
+    'diff://json': ['diff://proj/data.json:proj/data.json'],
+}
+
+# Read by the own-cap and batch sections and by tests/test_flag_ledger.py until they move to FIXTURE_REQUESTS
+# (BACK-2966).
 FIXTURE_URIS = {
     'architecture': 'architecture://proj',
     'ast': 'ast://proj',
@@ -145,78 +275,11 @@ FIXTURE_URIS = {
     'reveal': 'reveal://',
 }
 
-NOT_RUNNABLE = {
-    'autossl': 'reads certbot renewal logs on a server',
-    'cpanel': 'needs a live cPanel server',
-    'domain': 'needs live DNS',
-    'letsencrypt': 'reads /etc/letsencrypt on a server',
-    'mysql': 'needs a live MySQL server',
-    'ssl': 'needs a live TLS endpoint',
-}
-
-# Where 'scheme://nonexistent' is not a well-formed request of that adapter. git reads the
-# repository from the cwd; outside one it declines as not-applicable, which exits 0 by
-# design (tests/test_routing.py::test_not_applicable_exits_zero_not_one).
 MISSING_URIS = {
     'diff': 'diff://nonexistent_zz_1513.py:nonexistent_zz_1513b.py',
     'trace': 'trace://nonexistent_zz_1513?from=main',
 }
 
-KNOWN_VIOLATIONS: dict = {}
-
-# How to run each `reveal <name>` against the fixture (invariant 6). Every COMMANDS entry
-# needs a row here or a NOT_A_QUERY reason.
-SUBCOMMAND_ARGV = {
-    'claude': ['sessions', '--base-path', 'home/.claude/projects'],
-    'codex': ['sessions'],
-    'git': ['.'],
-    'ast': ['proj'],
-    'json': ['proj/data.json'],
-    'sqlite': ['proj/app.db'],
-    'xlsx': ['proj/data.xlsx'],
-    'env': [],  # the listing, as env:// (FIXTURE_URIS): the empty HOME keeps it hermetic
-    'diff': ['proj/app_old.py', 'proj/app.py'],  # the pair FIXTURE_URIS names, one word per side (BACK-2214)
-    'help': [],  # the index, help's own result type; the search's cut is test_help_match_back2773's (BACK-2773)
-    'markdown': ['proj'],
-    'architecture': ['proj'],
-    'calls': ['proj', '--target', 'main'],
-    'check': ['proj'],
-    'contracts': ['proj'],
-    'deps': ['proj'],
-    'health': ['proj'],
-    'imports': ['proj'],
-    'metrics': ['proj'],
-    'overview': ['proj'],
-    'pack': ['proj'],
-    'patches': ['proj'],
-    'review': ['proj'],
-    'surface': ['proj'],
-    'testability': ['proj'],
-    'trace': ['proj', '--from', 'main'],
-}
-
-# Subcommands whose input names no path, so an absolute ``source`` is the configured store, not a leak of a relative
-# input (the URI half of the invariant likewise checks only ``://proj`` URIs).
-NO_PATH_INPUT = {
-    'codex': 'the resource names a Codex session or resource; the source is the configured state DB',
-    'env': 'the resource names an environment variable; values are the process environment (HOME is the harness\'s)',
-}
-
-NOT_A_QUERY = {
-    'dev': 'developer tooling (scaffold, config inspection), not an answer about a target',
-    'offline': 'prepares grammars for offline use, not an answer about a target',
-    'scaffold': 'writes template files, not an answer about a target',
-}
-
-# Flags that make the small fixture cut a list, so the text-disclosure half of invariant 6
-# is not vacuously green.
-SUBCOMMAND_CUT_ARGV = {
-    'check': ['--severity', 'low', '--max-items', '1'],
-}
-
-# Invariant 7 runs each adapter that has a cap knob on the wider tree: its FIXTURE_URIS row
-# with 'proj' read as 'wide', plus any other views listed here (a view is where a list, and
-# the knob that caps it, lives: calls:// ranks only under ?uncalled or ?rank=).
 OWN_CAP_URIS = {
     'calls': ['calls://wide?rank=callers'],
     'depends': ['depends://wide/pkg/y.py'],
@@ -231,20 +294,10 @@ OWN_CAP_URIS = {
     'xlsx': ['xlsx://wide/data.xlsx?sheet=Sheet', 'xlsx://wide/data.xlsx?search=n'],
 }
 
-# Invariant 9 compares each adapter's fixture and missing URIs through --batch, plus these: a
-# not-applicable answer (the fixture home has no tests), so a declined query is compared too.
 BATCH_URIS = {
     'testability': ['testability://home'],
 }
 
-# Invariant 11 runs these as well as every FIXTURE_URIS row: queries whose results carry the
-# warnings a plain run does not. ?uncalled is retired (a retired_spelling entry) and adds the
-# derived-signal and exclusion caveats; the fixture home has no tests, so testability://home
-# declines as not applicable.
-WARNING_URIS = [
-    'calls://proj?rank=callers',
-    'testability://home',
-]
 
 _REQUIRED_FIELDS = ['contract_version', 'type', 'source', 'source_type']
 _UNSET = object()
@@ -276,16 +329,29 @@ def _stage_key():
             tuple(sorted(key for key, row in RETIREMENTS.items() if row.stage == 'error')))
 
 
-def _cases(invariant, schemes):
-    """Parametrize `schemes`, marking known violators as strict xfails."""
+def _retired(kind):
+    """The names a ``scheme:``/``subcommand:`` RETIREMENTS row retires: read from the rows, never typed. Empty once
+    the cut deletes the legacy spellings, so the exclusion deletes itself."""
+    return {key.partition(':')[2] for key in RETIREMENTS if key.startswith(f'{kind}:')}
+
+
+def _is_uri(argv):
+    return '://' in argv[0]
+
+
+def _noun(argv):
+    """The noun a request runs: the scheme of a URI word, else the subcommand."""
+    return argv[0].partition('://')[0] if _is_uri(argv) else argv[0]
+
+
+def _cases(invariant, labels):
+    """Parametrize `labels`, marking known violators as strict xfails."""
     params = []
-    for scheme in schemes:
-        task = KNOWN_VIOLATIONS.get((invariant, scheme))
+    for label in labels:
+        task = KNOWN_VIOLATIONS.get((invariant, label))
         marks = [pytest.mark.xfail(strict=True, reason=f'{task}: known violation')] if task else []
-        params.append(pytest.param(scheme, marks=marks, id=scheme))
+        params.append(pytest.param(label, marks=marks, id=label))
     return params
-
-
 def _build_tree(root: Path) -> None:
     proj = root / 'proj'
     (proj / 'tests').mkdir(parents=True)
@@ -595,102 +661,187 @@ def _strings(obj, path=''):
 # -- coverage --------------------------------------------------------------------------
 
 def test_every_registered_adapter_is_covered():
-    registered = set(_registered())
-    covered = set(FIXTURE_URIS) | set(NOT_RUNNABLE)
-    assert not set(FIXTURE_URIS) & set(NOT_RUNNABLE)
-    assert registered - covered == set(), (
-        'New adapter(s) with no contract-harness entry: add a FIXTURE_URIS row '
+    registered, retired = set(_registered()), _retired('scheme')
+    nouns = {_noun(argv) for argv in FIXTURE_REQUESTS.values()}
+    assert not nouns & set(NOT_RUNNABLE), 'a NOT_RUNNABLE adapter has a fixture request'
+    assert not nouns & retired, f'fixture requests of retired nouns: {sorted(nouns & retired)}; test their replacements'
+    assert registered - set(NOT_RUNNABLE) - retired - nouns == set(), (
+        'New adapter(s) with no contract-harness entry: add a FIXTURE_REQUESTS row '
         '(or a NOT_RUNNABLE reason) in tests/test_output_contract_compliance.py')
-    assert covered - registered == set(), 'Harness lists adapters that are no longer registered'
+    assert set(NOT_RUNNABLE) <= registered, 'NOT_RUNNABLE lists adapters that are no longer registered'
+    assert nouns - registered <= set(COMMANDS), 'Harness lists nouns that are neither adapters nor subcommands'
+
+
+def test_every_subcommand_is_covered():
+    retired = _retired('subcommand')
+    named = {argv[0] for argv in FIXTURE_REQUESTS.values() if not _is_uri(argv)}
+    assert not named & set(NOT_A_QUERY) and not named & retired, sorted(named & (set(NOT_A_QUERY) | retired))
+    assert set(COMMANDS) - set(NOT_A_QUERY) - retired - named == set(), (
+        'New subcommand(s) with no contract-harness entry: add a FIXTURE_REQUESTS row '
+        '(or a NOT_A_QUERY reason) in tests/test_output_contract_compliance.py')
+    assert named | set(NOT_A_QUERY) <= set(COMMANDS), 'Harness lists subcommands that no longer exist'
+
+
+def test_every_retired_twin_moved_to_its_replacement():
+    """A retired noun's coverage moves to the view its RETIREMENTS row names, never vanishes: each one still registered
+    has a row here, a request of the noun its replacement names, with every option the row gives."""
+    retired = {scheme for scheme in _registered() if f'scheme:{scheme}' in RETIREMENTS}
+    assert retired <= set(RETIRED_TWIN_ROWS), f'retired noun(s) with no replacement row: {sorted(retired - set(RETIRED_TWIN_ROWS))}'
+    for twin in sorted(retired):
+        argv = FIXTURE_REQUESTS[RETIRED_TWIN_ROWS[twin]]
+        replacement = RETIREMENTS[f'scheme:{twin}'].replacement
+        assert replacement.startswith(f'reveal {_noun(argv)} '), (twin, replacement)
+        assert [word for word in argv if word.startswith('--') and word not in replacement] == [], (twin, argv, replacement)
+
+
+def test_every_missing_request_matches_a_fixture_request():
+    def forms(table):
+        return {(_noun(argv), _is_uri(argv)) for argv in table.values()}
+    assert forms(MISSING_REQUESTS) == forms(FIXTURE_REQUESTS), 'one missing request per noun and form'
+    assert set(MISSING_REQUESTS) <= set(FIXTURE_REQUESTS)
+    assert all(_noun(MISSING_REQUESTS[label]) == _noun(FIXTURE_REQUESTS[label]) for label in MISSING_REQUESTS)
+    assert all(MISSING in ' '.join(argv) for argv in MISSING_REQUESTS.values())
+    assert set(FAILURE_EXEMPT) <= set(MISSING_REQUESTS)
 
 
 def test_known_violations_name_real_cases():
-    for invariant, scheme in KNOWN_VIOLATIONS:
-        assert invariant in ('contract', 'missing', 'error_exit', 'abs_path', 'truncation',
-                             'subcommand', 'subcommand_abs_path', 'own_cap', 'failure', 'warning_type')
-        assert scheme in (SUBCOMMAND_ARGV if invariant.startswith('subcommand') else FIXTURE_URIS)
+    for invariant, label in KNOWN_VIOLATIONS:
+        assert invariant in ('contract', 'missing', 'error_exit', 'abs_path', 'subcommand', 'own_cap', 'own_cap_prefix',
+                             'own_cap_total', 'failure', 'stdin', 'batch', 'warning_type', 'rule_budget')
+        assert label in {**FIXTURE_REQUESTS, **MISSING_REQUESTS, **WARNING_REQUESTS, **_ERROR_EXIT_REQUESTS}
 
 
 # -- invariants ------------------------------------------------------------------------
 
-@pytest.mark.parametrize('scheme', _cases('contract', sorted(FIXTURE_URIS)))
-def test_contract(harness, scheme):
-    code, payload, err = harness.run_fixture(scheme)
-    assert code == 0, f'{scheme}: exit {code}: {err[:300]}'
-    assert isinstance(payload, dict), f'{scheme}: --format json did not print a JSON object'
+def _unrunnable(harness, argv):
+    """Why `argv` cannot run on this host, or None."""
+    if any('.xlsx' in word for word in argv) and not (harness.root / 'proj' / 'data.xlsx').exists():
+        return 'openpyxl not installed'
+    if (_noun(argv) == 'git' or '--against' in argv) and not (harness.root / '.git').exists():
+        return 'git not installed'
+    return None
+
+
+def _request(harness, label, table=FIXTURE_REQUESTS):
+    """The command line of `label`, skipping the test when this host cannot run it."""
+    argv = table[label]
+    reason = _unrunnable(harness, argv)
+    if reason:
+        pytest.skip(reason)
+    return argv
+
+
+def test_every_fixture_request_answers(harness):
+    """Every fixture request exits 0 with an answer: no top-level error, no per-file error, not declined. Asserted once
+    for the whole table, so an invariant below that holds on any error envelope (paths, warning types, reserved field
+    types) is never satisfied by one."""
+    broken = {}
+    for label, argv in FIXTURE_REQUESTS.items():
+        if _unrunnable(harness, argv):
+            continue
+        code, payload, err = harness.answer(argv)
+        if code != 0 or not isinstance(payload, dict) or outcome_of(payload) not in ('ok', 'truncated') \
+                or (payload.get('meta') or {}).get('errors'):
+            broken[label] = (code, outcome_of(payload), err[-300:])
+    assert broken == {}, f'fixture requests that did not answer: {broken}'
+
+
+@pytest.mark.parametrize('label', _cases('contract', sorted(FIXTURE_REQUESTS)))
+def test_contract(harness, label):
+    argv = _request(harness, label)
+    code, payload, err = harness.answer(argv)
+    assert code == 0, f'{label}: exit {code}: {err[:300]}'
+    assert isinstance(payload, dict), f'{label}: --format json did not print a JSON object'
     for field in _REQUIRED_FIELDS:
-        assert payload.get(field), f'{scheme}: missing or empty contract field {field!r}'
+        assert payload.get(field), f'{label}: missing or empty contract field {field!r}'
     assert payload['source_type'] in _VALID_SOURCE_TYPES, payload['source_type']
-    schema = adapters_base.get_adapter_class(scheme).get_schema() or {}
+    noun = _noun(argv)
+    schema = (adapters_base.get_adapter_class(noun).get_schema() or {}) if noun in _registered() else {}
     declared = {ot['type'] for ot in schema.get('output_types', [])}
     if declared:
-        assert payload['type'] in declared, (
-            f"{scheme}: type {payload['type']!r} is not in the schema's output_types")
+        assert payload['type'] in declared, f"{label}: type {payload['type']!r} is not in the schema's output_types"
 
 
-@pytest.mark.parametrize('scheme', _cases('missing', sorted(FIXTURE_URIS)))
-def test_missing_resource_is_an_error(harness, scheme):
-    code, _, err = harness.run(MISSING_URIS.get(scheme, f'{scheme}://nonexistent_zz_1513'))
-    assert code != 0, f'{scheme}: a nonexistent resource exited 0 (stderr: {err[:200]!r})'
+@pytest.mark.parametrize('label', _cases('missing', sorted(MISSING_REQUESTS)))
+def test_missing_resource_is_an_error(harness, label):
+    code, _, err = harness.answer(_request(harness, label, MISSING_REQUESTS))
+    assert code != 0, f'{label}: a nonexistent resource exited 0 (stderr: {err[:200]!r})'
 
 
-@pytest.mark.parametrize('scheme', _cases('error_exit', sorted(FIXTURE_URIS)))
-def test_error_in_result_exits_nonzero(harness, scheme):
-    code, payload, _ = harness.run_fixture(scheme)
+# Invariant 3 reads both tables: the fixture requests are clean, the missing ones carry errors.
+_ERROR_EXIT_REQUESTS = {**FIXTURE_REQUESTS, **{f'{label} (missing)': argv for label, argv in MISSING_REQUESTS.items()}}
+
+
+@pytest.mark.parametrize('label', _cases('error_exit', sorted(_ERROR_EXIT_REQUESTS)))
+def test_error_in_result_exits_nonzero(harness, label):
+    code, payload, _ = harness.answer(_request(harness, label, _ERROR_EXIT_REQUESTS))
     if isinstance(payload, dict) and payload.get('error'):
-        assert code != 0, f"{scheme}: result carries error {payload['error']!r} but exited 0"
+        assert code != 0, f"{label}: result carries error {payload['error']!r} but exited 0"
 
 
-def _missing_uri(scheme):
-    return MISSING_URIS.get(scheme, f'{scheme}://nonexistent_zz_1513')
+def test_the_error_exit_invariant_bites(harness):
+    """Positive control: the missing requests do carry a top-level error, so invariant 3 is not vacuously green."""
+    carried = [label for label, argv in MISSING_REQUESTS.items()
+               if not _unrunnable(harness, argv) and (harness.answer(argv)[1] or {}).get('error')]
+    assert {'ast', 'calls', 'json://', 'git://', 'reveal://'} <= set(carried), carried
 
 
-@pytest.mark.parametrize('scheme', _cases('failure', sorted(FIXTURE_URIS)))
-def test_a_failure_reads_the_same_however_it_happened(harness, scheme, tmp_path):
-    """Invariant 8: a failed query reports its error once, as one envelope, whether the
-    adapter returned the error or raised it (BACK-1553)."""
-    code, payload, _ = harness.run(_missing_uri(scheme))
-    if code == 0:
-        return  # not a failure: invariant 2 ('missing') owns an exit 0 here
-    assert isinstance(payload, dict), f'{scheme}: a failure printed no JSON envelope'
+@pytest.mark.parametrize('label', _cases('failure', sorted(set(MISSING_REQUESTS) - set(FAILURE_EXEMPT))))
+def test_a_failure_reads_the_same_however_it_happened(harness, label, tmp_path):
+    """Invariant 7: a failed query reports its error once, as one envelope, whether the adapter returned the error or
+    raised it (BACK-1553)."""
+    argv = _request(harness, label, MISSING_REQUESTS)
+    code, payload, _ = harness.answer(argv)
+    assert code in (1, 2), f'{label}: a missing target exited {code}, not a failed request (1 or 2)'
+    assert isinstance(payload, dict), f'{label}: a failure printed no JSON envelope'
     for field in _REQUIRED_FIELDS:
-        assert payload.get(field), f'{scheme}: failure envelope lacks {field!r}'
+        assert payload.get(field), f'{label}: failure envelope lacks {field!r}'
     assert payload['contract_version'] == CONTRACT_VERSION, (
-        f"{scheme}: failure envelope says contract_version {payload['contract_version']!r}")
+        f"{label}: failure envelope says contract_version {payload['contract_version']!r}")
     assert payload['source_type'] in _VALID_SOURCE_TYPES | {'unknown'}, payload['source_type']
     error = payload.get('error')
-    assert error, f'{scheme}: exited {code} with no top-level error in its envelope'
+    assert error, f'{label}: exited {code} with no top-level error in its envelope'
 
-    also = tmp_path / 'also.json'
-    _, out, err = harness.run_raw(_missing_uri(scheme), format='text', also_json=str(also))
+    sink = tmp_path / 'failure.json'
+    _, out, err, _ = harness.run_subcommand(*argv, '--output', f'json={sink}', cache=False)
     first = error.splitlines()[0]
     assert (out + err).count(first) == 1, (
-        f'{scheme}: text printed the error {(out + err).count(first)} times, not once '
+        f'{label}: text printed the error {(out + err).count(first)} times, not once '
         f'(stdout {out[:120]!r}, stderr {err[:120]!r})')
-    assert first not in out, f'{scheme}: the error went to stdout, not stderr'
-    assert also.exists() and json.loads(also.read_text(encoding='utf-8')).get('error') == error, (
-        f'{scheme}: --also-json did not get the failure envelope')
+    assert first not in out, f'{label}: the error went to stdout, not stderr'
+    assert sink.exists() and json.loads(sink.read_text(encoding='utf-8')).get('error') == error, (
+        f'{label}: --output json=PATH did not get the failure envelope')
 
 
 def test_the_failure_invariant_bites(harness):
-    """Positive control: the missing resources fail both ways, so invariant 8 compares an
-    error an adapter returned with one the router built from a raise."""
+    """Positive control: invariant 7 compares failures the router built (an invalid request, an element not found)
+    with one an adapter returned itself. Only nginx returns its own today; once it leaves core (D4) that half has no
+    witness and goes."""
     built, returned = [], []
-    for scheme in sorted(FIXTURE_URIS):
-        code, payload, _ = harness.run(_missing_uri(scheme))
+    for label in sorted(set(MISSING_REQUESTS) - set(FAILURE_EXEMPT)):
+        argv = MISSING_REQUESTS[label]
+        if _unrunnable(harness, argv):
+            continue
+        code, payload, _ = harness.answer(argv)
         if code and isinstance(payload, dict):
             codes = {e.get('code') for e in (payload.get('meta') or {}).get('errors') or []}
-            (built if codes & {'adapter_error', 'element_not_found', 'invalid_request'} else returned).append(scheme)
-    assert {'ast', 'env', 'git', 'json'} <= set(built), built
-    assert returned, 'no adapter returned its own failure on a missing resource'
+            (built if codes & {'adapter_error', 'element_not_found', 'invalid_request'} else returned).append(label)
+    assert {'ast', 'calls', 'env', 'env://', 'git', 'git://', 'help', 'json', 'json://', 'reveal://'} <= set(built), built
+    if 'nginx' in _registered():
+        assert returned == ['nginx://'], returned
 
 
-@pytest.mark.parametrize('scheme', _cases(
-    'abs_path', sorted(s for s, uri in FIXTURE_URIS.items() if '://proj' in uri)))
-def test_no_absolute_fixture_path_in_result(harness, scheme):
-    _, payload, _ = harness.run_fixture(scheme)
+def _names_a_relative_path(argv):
+    """A subcommand's target, or a URI that reads the fixture tree. The other URIs read host state."""
+    return _noun(argv) not in NO_PATH_INPUT and (not _is_uri(argv) or '://proj' in argv[0])
+
+
+@pytest.mark.parametrize('label', _cases('abs_path', sorted(
+    label for label, argv in FIXTURE_REQUESTS.items() if _names_a_relative_path(argv))))
+def test_no_absolute_fixture_path_in_result(harness, label):
+    _, payload, _ = harness.answer(_request(harness, label))
     leaks = _path_leaks(harness, payload)
-    assert not leaks, f'{scheme}: absolute path in a result for a relative input: {leaks[:3]}'
+    assert not leaks, f'{label}: absolute path in a result for a relative input: {leaks[:3]}'
 
 
 def _path_leaks(harness, payload):
@@ -717,25 +868,11 @@ def _native_separators(harness, payload):
             if '\\' in value and any(needle in value for needle in harness.windows_spellings)]
 
 
-@pytest.mark.parametrize('name', _cases('subcommand_abs_path', sorted(set(SUBCOMMAND_ARGV) - set(NO_PATH_INPUT))))
-def test_no_absolute_fixture_path_in_subcommand_result(harness, name):
-    _, out, _, _ = harness.run_subcommand(name, *SUBCOMMAND_ARGV[name], '--format', 'json')
-    leaks = _path_leaks(harness, json.loads(out))
-    assert not leaks, f'reveal {name}: absolute path in a result for a relative input: {leaks[:3]}'
-
-
-@pytest.mark.parametrize('scheme', sorted(s for s, uri in FIXTURE_URIS.items() if '://proj' in uri))
-def test_paths_use_posix_separators(harness, scheme):
-    _, payload, _ = harness.run_fixture(scheme)
+@pytest.mark.parametrize('label', sorted(FIXTURE_REQUESTS))
+def test_paths_use_posix_separators(harness, label):
+    _, payload, _ = harness.answer(_request(harness, label))
     native = _native_separators(harness, payload)
-    assert not native, f'{scheme}: a path written with Windows separators: {native[:3]}'
-
-
-@pytest.mark.parametrize('name', sorted(SUBCOMMAND_ARGV))
-def test_subcommand_paths_use_posix_separators(harness, name):
-    _, out, _, _ = harness.run_subcommand(name, *SUBCOMMAND_ARGV[name], '--format', 'json')
-    native = _native_separators(harness, json.loads(out))
-    assert not native, f'reveal {name}: a path written with Windows separators: {native[:3]}'
+    assert not native, f'{label}: a path written with Windows separators: {native[:3]}'
 
 
 def test_the_posix_path_invariant_bites(harness):
@@ -753,13 +890,15 @@ def _untyped_warnings(payload):
             if not (isinstance(w, dict) and isinstance(w.get('type'), str) and w['type'])]
 
 
-@pytest.mark.parametrize('uri', sorted(FIXTURE_URIS.values()) + WARNING_URIS)
-def test_every_warning_names_its_type(harness, uri):
-    scheme = uri.partition('://')[0]
-    if scheme in FIXTURE_URIS and uri == FIXTURE_URIS[scheme]:
-        harness.fixture_uri(scheme)  # skips when its optional dependency is missing
-    _, payload, _ = harness.run(uri)
-    assert _untyped_warnings(payload) == [], f'{uri}: a meta.warnings entry has no type'
+_WARNING_TYPE_REQUESTS = {**FIXTURE_REQUESTS, **WARNING_REQUESTS}
+
+
+@pytest.mark.parametrize('label', _cases('warning_type', sorted(_WARNING_TYPE_REQUESTS)))
+def test_every_warning_names_its_type(harness, label):
+    argv = _request(harness, label, _WARNING_TYPE_REQUESTS)
+    code, payload, err = harness.answer(argv)
+    assert code == 0 and isinstance(payload, dict), f'{label}: exit {code}: {err[-300:]}'
+    assert _untyped_warnings(payload) == [], f'{label}: a meta.warnings entry has no type'
 
 
 def test_the_warning_type_invariant_bites(harness):
@@ -769,16 +908,20 @@ def test_the_warning_type_invariant_bites(harness):
                                      {'type': '', 'message': 'm'},
                                      {'type': 'k', 'code': 'W-X-2', 'message': 'm'}]}}
     assert [w['message'] for w in _untyped_warnings(untyped)] == ['m', 'm']
-    code, payload, _ = harness.run('calls://proj?callers=helper')
-    assert payload['meta']['warnings'], 'the calls fixture run carries no warnings'
+    for label in ('calls', 'calls-ranking', 'patches-pressure-home'):
+        _, payload, _ = harness.answer(_WARNING_TYPE_REQUESTS[label])
+        assert payload['meta']['warnings'], f'the {label} request carries no warnings'
 
 
 def test_the_abs_path_invariant_bites(harness):
     """Positive control: named by its absolute path, the target comes back that way, and
     the check above sees it -- so a clean relative run is not a needle that never matches."""
-    absolute = str(harness.root / 'proj')
-    _, out, _, _ = harness.run_subcommand('overview', absolute, '--format', 'json')
-    assert _path_leaks(harness, json.loads(out))
+    code, payload, _ = harness.answer(['overview', str(harness.root / 'proj')])
+    assert code == 0 and _path_leaks(harness, payload)
+
+
+def _missing_uri(scheme):
+    return MISSING_URIS.get(scheme, f'{scheme}://nonexistent_zz_1513')
 
 
 def _cut_lists(full, cut):
@@ -816,40 +959,37 @@ def test_the_truncation_invariant_bites(harness):
 
 # --- Invariant 6: subcommand forms (BACK-1544) ---------------------------------------------
 
-def test_every_subcommand_is_covered():
-    covered = set(SUBCOMMAND_ARGV) | set(NOT_A_QUERY)
-    assert not set(SUBCOMMAND_ARGV) & set(NOT_A_QUERY)
-    assert set(COMMANDS) - covered == set(), (
-        'New subcommand(s) with no contract-harness entry: add a SUBCOMMAND_ARGV row '
-        '(or a NOT_A_QUERY reason) in tests/test_output_contract_compliance.py')
-    assert covered - set(COMMANDS) == set(), 'Harness lists subcommands that no longer exist'
+_SUBCOMMAND_ROWS = sorted(label for label, argv in FIXTURE_REQUESTS.items() if not _is_uri(argv))
 
 
-@pytest.mark.parametrize('name', _cases('subcommand', sorted(SUBCOMMAND_ARGV)))
-def test_subcommand_result_leaves_through_the_seam(harness, name):
-    argv = SUBCOMMAND_ARGV[name] + SUBCOMMAND_CUT_ARGV.get(name, [])
+@pytest.mark.parametrize('label', _cases('subcommand', _SUBCOMMAND_ROWS))
+def test_subcommand_result_leaves_through_the_seam(harness, label):
+    argv = _request(harness, label) + SUBCOMMAND_CUT_ARGV.get(label, [])
+    name = argv[0]
     for fmt in ('json', 'text'):
-        _, _, err, results = harness.run_subcommand(name, *argv, '--format', fmt)
+        _, _, err, results = harness.run_subcommand(*argv, '--format', fmt)
         assert results, (
             f'reveal {name} --format {fmt} bypassed its shared result emitter '
             f'(cli/routing/subcommand.py), so a failed or cut answer goes unreported. '
             f'stderr: {err[-300:]}')
-    # The envelope (BACK-906) under the subcommand's own name, conforming to the same
-    # contract version as its URI twin (BACK-1178: pack's said 1.0 to pack://'s 1.1).
-    _, out, _, _ = harness.run_subcommand(name, *argv, '--format', 'json')
-    payload = json.loads(out)
-    assert [f for f in _REQUIRED_FIELDS if f not in payload] == []
-    declared = COMMANDS[name].declared_adapter
-    expected = adapters_base.get_adapter_class(declared).RESULT_TYPE if declared else name
-    # This fixture selects the catalog, rather than Claude's or Codex's single-session default.
-    if name in ('claude', 'codex'):
-        expected = f'{name}_session_list'
-    assert payload['type'] == expected
-    if name in FIXTURE_URIS:
-        _, twin, _ = harness.run_fixture(name)
-        assert payload['contract_version'] == twin['contract_version'], (
+    # The envelope (BACK-906) under the subcommand's own name.
+    code, payload, _ = harness.answer(argv)
+    assert code == 0 and [f for f in _REQUIRED_FIELDS if f not in payload] == []
+    if label == name:  # the noun's default answer
+        declared = COMMANDS[name].declared_adapter
+        expected = adapters_base.get_adapter_class(declared).RESULT_TYPE if declared else name
+        # This fixture selects the catalog, rather than Claude's or Codex's single-session default.
+        if name in ('claude', 'codex'):
+            expected = f'{name}_session_list'
+        assert payload['type'] == expected
+    # A resource's subcommand conforms to the same contract version as its URI (BACK-1178: pack's said 1.0 to
+    # pack://'s 1.1). Analysis nouns have no URI form to compare with.
+    twin = FIXTURE_REQUESTS.get(f'{name}://')
+    if twin:
+        twin_code, twin_payload, _ = harness.answer(twin)
+        assert twin_code == 0 and payload['contract_version'] == twin_payload['contract_version'], (
             f'reveal {name} and {name}:// disagree about the contract their payload conforms to')
-    _, text, _, results = harness.run_subcommand(name, *argv, '--format', 'text')
+    _, text, _, results = harness.run_subcommand(*argv, '--format', 'text')
     for entry in truncations_of(results[-1]):
         assert f"⚠ Truncated {entry['message']}" in text, (
             f"reveal {name}: the result records a cut of {entry['field']} that the text hides")
@@ -858,10 +998,9 @@ def test_subcommand_result_leaves_through_the_seam(harness, name):
 def test_the_subcommand_cut_invariant_bites(harness):
     """Positive control: with SUBCOMMAND_CUT_ARGV the fixture really cuts these
     subcommands' lists, so the text-disclosure check above is not vacuously green."""
-    for name, extra in SUBCOMMAND_CUT_ARGV.items():
-        _, text, _, results = harness.run_subcommand(
-            name, *SUBCOMMAND_ARGV[name], *extra, '--format', 'text')
-        assert results and truncations_of(results[-1]), f'reveal {name} {extra}: nothing was cut'
+    for label, extra in SUBCOMMAND_CUT_ARGV.items():
+        _, text, _, results = harness.run_subcommand(*FIXTURE_REQUESTS[label], *extra, '--format', 'text')
+        assert results and truncations_of(results[-1]), f'reveal {label} {extra}: nothing was cut'
         assert '⚠ Truncated ' in text
 
 
@@ -984,8 +1123,8 @@ def test_overview_actual_nested_cycle_pages_keep_the_full_probe_prefix(harness):
         directory.mkdir(parents=True)
         (directory / 'a.py').write_text('from .b import value\n', encoding='utf-8')
         (directory / 'b.py').write_text('from .a import value\nvalue=1\n', encoding='utf-8')
-    _, full, _ = harness.run('overview://cycle-pages?top=20')
-    _, cut, _ = harness.run('overview://cycle-pages?top=1')
+    _, full, _ = harness.answer(['overview', 'cycle-pages', '--limit', '20'])
+    _, cut, _ = harness.answer(['overview', 'cycle-pages', '--limit', '1'])
     whole, part = full['map']['cycles'], cut['map']['cycles']
     assert whole['total'] == whole['returned'] == 2
     assert part['total'] == 2 and part['returned'] == 1
@@ -1377,12 +1516,6 @@ def test_rule_budget_pack_default_points_and_names_the_next_step(harness):
 # conformance column). A rule sentence is a JSON string at a ``rule``/``*_rule`` key (or the ``text`` of a ``*_rule``
 # object), ``known_limits``, ``reading_note``, ``relevance_warning`` or a test-path ``basis``.
 _RULE_SENTENCE_KEY = re.compile(r'(?:^|_)rule$|^known_limits$|^reading_note$|^relevance_warning$|^basis$')
-# Retired nouns keep their full rule text until the cut deletes them; each replacement carries the pointer.
-_RULE_BUDGET_RETIRED = {
-    'deps': 'retired; imports --circular/--external/--unused carry the pointer (edge_rule.text)',
-    'depends': 'retired; imports --importers carries the pointer (edge_rule.text); its known_limits and edge rule '
-               'print in full until the cut, as deps and hotspots do',
-}
 # Rule sentences a default answer prints by design beside its pointer (BACK-2599 note #1: facts of this request).
 _RULE_BUDGET_VISIBLE = {
     'map.entry_point_filter.rule': 'overview prints the entrypoint predicate with its counts (rules R1)',
@@ -1438,21 +1571,15 @@ def _pointer_value(payload, path):
     return value
 
 
-@pytest.mark.parametrize('noun', sorted(set(FIXTURE_URIS) - set(_RULE_BUDGET_RETIRED)))
-def test_rule_budget_every_default_answer_points_or_prints_no_rule(harness, noun):
-    uri = FIXTURE_URIS[noun]
-    _, payload, _ = harness.run(uri)
-    _, text, err = harness.run_raw(uri)
-    if not isinstance(payload, dict):
-        pytest.skip(f'{uri}: no JSON answer on this host')
+# A request that asks for --detail full asks for the full rule text (test_rule_budget_detail_keeps_full_sentences).
+@pytest.mark.parametrize('label', _cases('rule_budget', sorted(
+    label for label, argv in FIXTURE_REQUESTS.items() if '--detail' not in argv)))
+def test_rule_budget_every_default_answer_points_or_prints_no_rule(harness, label):
+    argv = _request(harness, label)
+    code, payload, _ = harness.answer(argv)
+    _, text, err = harness.text(argv)
+    assert code == 0 and isinstance(payload, dict), f'{label}: exit {code}'
     _assert_rule_budget(payload, text, err)
-
-
-@pytest.mark.parametrize('noun', sorted(_RULE_BUDGET_RETIRED))
-def test_rule_budget_retired_nouns_are_still_retired(noun):
-    """An exemption lasts only while its noun retires: a noun that stops retiring loses it."""
-    from reveal.cli.invocation import RETIREMENTS
-    assert f'scheme:{noun}' in RETIREMENTS, f'{noun} is exempt from the rule budget only as a retiring noun'
 
 
 @pytest.mark.parametrize('damage', ['full-sentence', 'no-pointer', 'stray-pointer', 'wrong-field'])
@@ -1576,29 +1703,28 @@ def _assert_reserved_field_types(payload, label):
             )
 
 
-@pytest.mark.parametrize('scheme', sorted(FIXTURE_URIS))
-def test_reserved_envelope_field_types_on_uri(harness, scheme):
-    _, payload, _ = harness.run_fixture(scheme)
-    _assert_reserved_field_types(payload, f'uri:{scheme}')
-
-
-@pytest.mark.parametrize('name', sorted(SUBCOMMAND_ARGV))
-def test_reserved_envelope_field_types_on_subcommand(harness, name):
-    _, _, _, results = harness.run_subcommand(name)
+@pytest.mark.parametrize('label', sorted(FIXTURE_REQUESTS))
+def test_reserved_envelope_field_types(harness, label):
+    """The printed answer, and every result the request recorded on its way out."""
+    code, out, _, results = harness.run_subcommand(*_request(harness, label), '--format', 'json')
+    assert code == 0 and results, f'{label}: exit {code}, {len(results)} recorded results'
+    _assert_reserved_field_types(json.loads(out), label)
     for idx, result in enumerate(results):
         if isinstance(result, dict):
-            _assert_reserved_field_types(result, f'subcommand:{name}[{idx}]')
+            _assert_reserved_field_types(result, f'{label}[{idx}]')
 
 
 def test_reserved_envelope_field_types_on_search_answers(harness):
-    """Search/filter answers that set `query` directly (not reached by default fixture URIs)."""
-    for label, uri in (
-        ('help_search', 'help://search?match=calls'),
-        ('ast_where', 'ast://proj?where=kind==function'),
-        ('markdown_where', 'markdown://proj?where=title~=Doc'),
+    """Search/filter answers that set `query` directly (not reached by the fixture requests)."""
+    for label, argv in (
+        ('help_search', ['help', '--match', 'calls']),
+        ('ast_where', ['ast', 'proj', '--where', 'kind==function']),
+        ('markdown_where', ['markdown', 'proj', '--where', 'title~=Doc']),
     ):
-        _, payload, _ = harness.run(uri)
+        code, payload, _ = harness.answer(argv)
+        assert code == 0, label
         _assert_reserved_field_types(payload, label)
+        assert isinstance(payload.get('query'), dict), f'{label}: no query object to check'
 
 
 @pytest.mark.parametrize('field, bad', [
