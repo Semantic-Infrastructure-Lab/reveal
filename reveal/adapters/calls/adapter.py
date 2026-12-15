@@ -1012,17 +1012,15 @@ def _walk_view(walk: CalleeWalk, detail: bool) -> Dict[str, Any]:
 
 
 def _calls_test_layout(directory: Path) -> TestLayout:
-    layout = TestLayout.for_path(directory, fallback_root=directory)
+    """The scanned directory's layout. A layout takes absolute roots, whatever spelling was typed (BACK-2987)."""
+    absolute = Path(os.path.abspath(directory))
+    layout = TestLayout.for_path(absolute, fallback_root=absolute)
     return RevealConfig.get(layout.anchor).apply_test_layout(layout)
 
 
-def _is_test_file(file_str: Optional[str], layout: TestLayout, base: Path) -> bool:
-    if not file_str:
-        return False
-    p = Path(file_str)
-    if not p.is_absolute():
-        p = base / p
-    return layout.is_test(p)
+def _is_test_file(file_str: Optional[str], layout: TestLayout) -> bool:
+    """A row's file is spelled as the target was, so a relative one is relative to the cwd, not to the target."""
+    return bool(file_str) and layout.is_test(Path(os.path.abspath(str(file_str))))
 
 
 def _filter_callers_tests(data: Dict[str, Any], directory: Path) -> None:
@@ -1030,17 +1028,16 @@ def _filter_callers_tests(data: Dict[str, Any], directory: Path) -> None:
     layout = _calls_test_layout(directory)
     kept_levels = []
     for lvl in data.get('levels') or ():
-        callers = [row for row in lvl.get('callers') or () if not _is_test_file(row.get('file'), layout, directory)]
+        callers = [row for row in lvl.get('callers') or () if not _is_test_file(row.get('file'), layout)]
         if callers:
             kept_levels.append({**lvl, 'callers': callers})
     data['levels'] = kept_levels
     data['total_callers'] = sum(len(lvl['callers']) for lvl in kept_levels)
 
 
-def _non_test_edges(edges: List[Dict[str, Any]], layout: TestLayout, directory: Path) -> List[Dict[str, Any]]:
+def _non_test_edges(edges: List[Dict[str, Any]], layout: TestLayout) -> List[Dict[str, Any]]:
     return [e for e in edges
-            if not _is_test_file(e.get('caller_file'), layout, directory)
-            and not _is_test_file(e.get('callee_file'), layout, directory)]
+            if not _is_test_file(e.get('caller_file'), layout) and not _is_test_file(e.get('callee_file'), layout)]
 
 
 def _filter_walk_tests(data: Dict[str, Any], directory: Path) -> None:
@@ -1050,7 +1047,7 @@ def _filter_walk_tests(data: Dict[str, Any], directory: Path) -> None:
         kept_levels = []
         all_edges: List[Dict[str, Any]] = []
         for lvl in data['levels']:
-            edges = _non_test_edges(lvl.get('callees') or [], layout, directory)
+            edges = _non_test_edges(lvl.get('callees') or [], layout)
             if edges:
                 kept_levels.append({**lvl, 'callees': edges})
                 all_edges.extend(edges)
@@ -1060,14 +1057,14 @@ def _filter_walk_tests(data: Dict[str, Any], directory: Path) -> None:
         data['total_unresolved'] = len(all_edges) - data['total_resolved']
         data['total_ambiguous'] = sum(1 for e in all_edges if e.get('ambiguous'))
     if 'definitions' in data:
-        data['definitions'] = [d for d in data['definitions'] if not _is_test_file(d.get('file'), layout, directory)]
+        data['definitions'] = [d for d in data['definitions'] if not _is_test_file(d.get('file'), layout)]
 
 
 def _filter_callees_tests(data: Dict[str, Any], directory: Path) -> None:
     """Exclude test/support matches and walk entries from callees answers (BACK-2919)."""
     layout = _calls_test_layout(directory)
     if 'matches' in data:
-        data['matches'] = [m for m in data['matches'] if not _is_test_file(m.get('file'), layout, directory)]
+        data['matches'] = [m for m in data['matches'] if not _is_test_file(m.get('file'), layout)]
         if 'total_matches' in data:
             data['total_matches'] = len(data['matches'])
     _filter_walk_tests(data, directory)
