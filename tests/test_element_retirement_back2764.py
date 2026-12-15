@@ -8,6 +8,9 @@ nouns...) refuses an element exactly as before. The row is read whether or not t
 ``diff://`` bound nothing then; it is a declared noun since BACK-2214, so no unbound scheme has a row now, and the seam is
 held by a plugin given a row (tests/undeclared_plugin.py). On the declared route (``reveal diff://L:R NAME`` is read by
 diff's own parser) the row's element joins the resource (``declared.legacy_element_resource``).
+
+The real rows answer only until the cut: their tests carry ``until_cut``. The seam itself is held by the plugin's
+test-owned row at the note stage, and the refusals with no row are checked at the cut's stage.
 """
 import json
 import sys
@@ -24,6 +27,7 @@ from reveal.cli.invocation import RETIREMENTS, element_retirement  # noqa: E402
 pytestmark = [pytest.mark.unit]
 
 
+@pytest.mark.until_cut
 def test_only_help_reveal_and_diff_keep_a_positional_element():
     rows = sorted(key for key in RETIREMENTS if key.startswith('target:') and key.endswith('.element'))
     assert rows == ['target:diff.element', 'target:help.element', 'target:reveal.element']
@@ -33,6 +37,7 @@ def test_only_help_reveal_and_diff_keep_a_positional_element():
     assert element_retirement('diff') == 'target:diff.element'
 
 
+@pytest.mark.until_cut
 def test_the_notes_name_the_replacement():
     assert RETIREMENTS['target:help.element'].text == 'help:// TOPIC is deprecated and works until 1.0; use help://TOPIC.'
     assert 'reveal PATH ELEMENT' in RETIREMENTS['target:reveal.element'].text
@@ -56,7 +61,7 @@ def plugin_with_a_row(undeclared_plugin, monkeypatch):  # noqa: F811
     """The seam for an unbound scheme: a plugin that declares nothing, given a target:SCHEME.element row."""
     from reveal.cli.invocation import Retirement
     monkeypatch.setitem(RETIREMENTS, f'target:{undeclared_plugin}.element',
-                        Retirement(f'{undeclared_plugin}://X NAME', f'{undeclared_plugin}://X/NAME'))
+                        Retirement(f'{undeclared_plugin}://X NAME', f'{undeclared_plugin}://X/NAME', 'note'))
     return f'{undeclared_plugin}://x'
 
 
@@ -90,6 +95,7 @@ def test_api_an_unbound_scheme_with_a_row_answers_its_element_with_the_note(plug
     assert doc['name'] == 'ok' and _noted(doc) == []
 
 
+@pytest.mark.until_cut
 def test_cli_diff_declared_route_joins_the_element_and_notes_it(tmp_path, monkeypatch):
     """diff's positional element is read by its own parser (a declared noun with a subcommand): the row's element joins
     the resource, so ``reveal diff://L::R ok`` answers as ``diff://L::R/ok`` with one note; without the row, diff refuses
@@ -106,6 +112,26 @@ def test_cli_diff_declared_route_joins_the_element_and_notes_it(tmp_path, monkey
     assert run.returncode == 2 and "takes no positional element ('ok')" in run.stdout + run.stderr, run.stderr
 
 
+@pytest.mark.until_cut
+def test_cli_diff_embedded_element_answers_without_a_note(tmp_path):
+    """The replacement the diff row names, ``diff://L::R/ok``, answers the element with no note."""
+    run = _run_reveal_direct(f'{_diff_pair(tmp_path)}/ok', '--format', 'json')
+    assert run.returncode == 0, run.stderr
+    doc = json.loads(run.stdout)
+    assert doc['type'] == 'diff_element' and doc['name'] == 'ok' and _noted(doc) == []
+
+
+@pytest.mark.expects_refusal
+def test_cli_diff_positional_element_is_refused_at_the_cut(tmp_path, monkeypatch):
+    """With its row at the error stage (as the cut leaves it), ``reveal diff://L::R ok`` exits 2 naming the URI form."""
+    from dataclasses import replace
+    monkeypatch.setitem(RETIREMENTS, 'target:diff.element', replace(RETIREMENTS['target:diff.element'], stage='error'))
+    run = _run_reveal_direct(_diff_pair(tmp_path), 'ok', '--format', 'json')
+    assert run.returncode == 2, run.stderr
+    assert 'use diff://LEFT:RIGHT/ELEMENT' in run.stderr and json.loads(run.stdout)['error'], run.stderr
+
+
+@pytest.mark.until_cut
 def test_the_declared_route_joins_an_element_to_an_empty_resource_as_the_element_alone():
     """A noun whose resource may be empty (help's topic: ``reveal help:// quick`` once help is a declared subcommand,
     BACK-2773) joins the element as the resource itself, ``quick``, not ``/quick`` (an element no topic has). A resource
@@ -126,7 +152,7 @@ def test_every_other_bound_noun_has_no_row():
     from reveal.adapters.factory import uses_bound_query_call
     bound = [s for s in list_supported_schemes() if uses_bound_query_call(get_adapter_class(s))]
     assert {'env', 'stats', 'metrics', 'json', 'sqlite'} <= set(bound)
-    assert [s for s in bound if element_retirement(s) and s not in ('help', 'reveal', 'diff')] == []
+    assert [s for s in bound if s not in ('help', 'reveal', 'diff') and element_retirement(s)] == []
 
 
 def test_cli_a_bound_noun_without_a_row_still_refuses_the_element():
@@ -135,7 +161,7 @@ def test_cli_a_bound_noun_without_a_row_still_refuses_the_element():
     assert "env:// takes no positional element ('PATH')" in run.stdout + run.stderr
 
 
-@pytest.mark.parametrize('uri', ['stats://.?bogus=1', 'metrics://.?bogus=1'])
+@pytest.mark.parametrize('uri', [pytest.param('stats://.?bogus=1', marks=pytest.mark.until_cut), 'metrics://.?bogus=1'])
 def test_cli_an_unqualified_bound_constructor_refusal_is_the_invalid_request(uri):
     """stats:// (and help://, reveal:// once they bind) refuse an unknown key while binding: exit 2, as metrics:// does;
     an unqualified operation counted it as a failed answer, exit 1."""
@@ -154,6 +180,7 @@ def test_api_a_bound_noun_without_a_row_still_refuses_the_element():
         api.query('env://', 'PATH')
 
 
+@pytest.mark.until_cut
 def test_api_a_bound_scheme_with_a_row_answers_its_element_with_the_note(monkeypatch):
     """The seam alone: a scheme that binds its query (here reveal:// made bound by its own PARAM_SPECS, as its adapter
     declares it) and has a row answers get_element with the row's note in meta.warnings, and refuses an unknown keyword
