@@ -141,10 +141,10 @@ class TestAddCliContractFields(unittest.TestCase):
         from reveal.utils.results import add_cli_contract_fields
 
         enveloped = add_cli_contract_fields(
-            {}, result_type='health', source='a,b', source_type='multi',
+            {}, result_type='health', source='a,b', source_type='runtime',
             contract_version='1.1',
         )
-        self.assertEqual(enveloped['source_type'], 'multi')
+        self.assertEqual(enveloped['source_type'], 'runtime')
         self.assertEqual(enveloped['contract_version'], '1.1')
 
 

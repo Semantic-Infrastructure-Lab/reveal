@@ -1102,15 +1102,29 @@ class ImportsRenderer:
         print('}')
 
     @staticmethod
+    def _render_test_scope_rule(result: dict, verbose: bool) -> None:
+        """The test-path basis of an answer with no edge rule (--external): behind the one ``Rules:`` pointer, as the
+        edge views state it, and in full under --detail full (rule budget, COMMAND_MODEL rule 7; BACK-2981)."""
+        from ..utils.warning_render import rule_text_lines
+        scope = result.get('meta', {}).get('test_scope') or {}
+        lines = rule_text_lines(result, fields=('meta.test_scope.basis',), standing_types=frozenset(),
+                                detail_supported=True)
+        if lines and verbose:
+            lines.append(import_analysis.test_scope_note(scope).strip())
+        elif lines:  # a basis that departs from the project default is a fact of this request: it stays visible
+            lines += import_analysis.edge_rule_disclosures({'test_scope': scope})
+        for line in lines:
+            print(f"  {line}")
+
+    @staticmethod
     def _render_external(result: dict, resource: str, verbose: bool) -> None:
         """Render ?external: the package table, most used first (20 per list unless --detail full)."""
         external, stdlib = result.get('external_packages', []), result.get('stdlib_packages', [])
-        scope = result.get('meta', {}).get('test_scope', {})
-        scope_note = f"\n  Test paths: {scope['basis']}; anchor {scope['anchor']}." if scope else ''
         print(f"\nPackages: {result.get('source', resource)}")
         print(f"  {result.get('total_imports', 0)} import(s) in {result.get('total_files', 0)} file(s): "
               f"{result.get('internal_imports', 0)} internal, {uncut_total(result, 'external_packages')} unresolved package(s), "
-              f"{uncut_total(result, 'stdlib_packages')} stdlib package(s){scope_note}")
+              f"{uncut_total(result, 'stdlib_packages')} stdlib package(s)")
+        ImportsRenderer._render_test_scope_rule(result, verbose)
         ImportsRenderer._render_outside_failures(result.get('meta', {}), 'this table')
         multi_stack = len({lang for entry in external for lang in entry.get('languages', [])}) > 1
         for title, field, entries in (

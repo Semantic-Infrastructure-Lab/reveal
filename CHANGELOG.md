@@ -53,6 +53,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **`reveal health` answers `source_type: "runtime"`.** Its JSON said `"multi"`, a value the output contract does not define; a script that read it needs `"runtime"` (BACK-2979).
+- **`reveal imports PATH --external` keeps its test-path rule behind the `Rules:` pointer,** as the other `imports` views do; `--detail full` prints it, and a basis that departs from the project default (no project boundary, a declared `test_layout`) still prints (BACK-2981).
 - **`imports` text no longer suggests retired spellings.** A single-file scan said `use imports://dir/` and `--circular` said `add &detail=full`; they name the directory form and `--detail full` (BACK-2947).
 - **`api.query('json://FILE', view='keys')` answers.** Any `view=` keyword on a `json://` URI (`keys`, `length`, `schema`, `type`, `flatten`, `gron`) raised `AnalysisFailedError: Adapter returned an invalid required answer envelope`; it now returns what `api.query('json', 'FILE', view='keys')` and `reveal json://FILE --view keys` do (BACK-2985).
 - **`reveal check` refuses a request as every command does.** A missing path, a URI, an unusable `--changed` range or an unknown `--profile` printed nothing on stdout under `--format json`; it is now the `invalid_request` document, exit 2 as before, and the text line reads `Error (reveal check): ...` (BACK-2980).

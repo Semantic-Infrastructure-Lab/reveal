@@ -203,10 +203,6 @@ FAILURE_EXEMPT = {
 # (invariant, label) -> the task or finding. Strict xfails: a fix makes the case XPASS until the entry is deleted.
 KNOWN_VIOLATIONS = {
     # Findings of the move to FIXTURE_REQUESTS (BACK-2966), which first ran these invariants on these requests.
-    ('contract', 'health'): "BACK-2979: reveal health answers source_type 'multi', outside OUTPUT_CONTRACT's source_type enum",
-    ('rule_budget', 'imports-external'): "BACK-2981: reveal imports PATH --external prints the test-path basis in full "
-                                         "('Test paths: paths relative to the selected project; ...') and no Rules "
-                                         "pointer; deps, which it replaces, was exempt as retiring",
 }
 
 # Requests whose input names no path, so an absolute ``source`` is the configured store, not a leak of a relative input.

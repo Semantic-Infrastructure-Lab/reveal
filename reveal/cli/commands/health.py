@@ -182,8 +182,9 @@ def run_health(args: Namespace) -> None:
         checked.append(result)
     overall_exit = _overall_exit(checked, requested_fail_on(args))
 
+    # 'runtime': a report of live state across targets of any kind; OUTPUT_CONTRACT's enum has no 'multi' (BACK-2979).
     emit_subcommand_result({'results': results, 'overall_exit': overall_exit}, args,
-                           name='health', source=','.join(targets), source_type='multi',
+                           name='health', source=','.join(targets), source_type='runtime',
                            render=lambda report: _render_results(report['results']))
 
     complete(args)  # the exit code is the result: the flag ledger still reports
