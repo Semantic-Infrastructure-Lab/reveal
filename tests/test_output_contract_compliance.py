@@ -224,6 +224,53 @@ SUBCOMMAND_CUT_ARGV = {
     'check': ['--severity', 'low', '--max-items', '1'],
 }
 
+# Invariant 5: label -> (command line on the wider wide/ tree, the answer it covers), cut with --limit 1 against
+# --limit 0 (uncapped). The answer is a result type or selection its noun's limit declaration names (ParamSpec.answers),
+# or '*' when limit reads every answer of the noun.
+OWN_CAP_REQUESTS = {
+    'ast': (['ast', 'wide'], 'ast_query'),
+    'calls-ranking': (['calls', 'wide', '--sort=-callers'], 'calls_ranking'),
+    'claude://sessions': (['claude://sessions', '--base-path', 'claude-wide'], 'claude_session_list'),
+    'codex://': (['codex://'], 'codex_session_list'),
+    # The repository view's recent commits, branches and tags; a ref's history; history newest-first and the same file
+    # oldest-first (a sort must see every commit, not the ones walked before the limit); a directory's history.
+    'git://.': (['git://.'], 'git_repository'),
+    'git://ref': (['git://.@v1'], 'git_ref'),
+    'git://history': (['git://wide/app.py', '--view', 'history'], 'git_file_history'),
+    'git://history-by-date': (['git://wide/app.py', '--view', 'history', '--sort', 'date'], 'git_file_history'),
+    'git://directory-history': (['git://wide', '--view', 'history'], 'git_directory_history'),
+    'help-search': (['help', '--match', 'ast'], 'help_search'),
+    'imports-fan-in': (['imports', 'wide', '--sort=-fan-in'], 'fan_in_ranking'),
+    'imports-importers': (['imports', 'wide', '--importers'], 'importer_summary'),
+    'imports-importers-file': (['imports', 'wide', '--importers', 'wide/pkg/y.py'], 'module_importers'),
+    'json://': (['json://wide/data.json'], 'json_value'),
+    'markdown': (['markdown', 'wide'], 'markdown_query'),
+    'metrics': (['metrics', 'wide'], 'metrics_summary'),
+    'metrics-hotspots': (['metrics', 'wide', '--view', 'hotspots'], 'view=hotspots'),
+    'overview': (['overview', 'wide'], '*'),
+    'patches': (['patches', 'wide/tests'], 'patches_scan'),
+    'patches-pressure': (['patches', 'wide', '--view', 'pressure', '--where', 'patches>=1'], 'patches_pressure'),
+    'surface': (['surface', 'wide'], '*'),
+    'xlsx://sheet': (['xlsx://wide/data.xlsx', '--sheet', 'Sheet'], 'xlsx_sheet'),
+    'xlsx://search': (['xlsx://wide/data.xlsx', '--match', 'n'], 'xlsx_search'),
+}
+_OWN_CAP_ARGV = {label: argv for label, (argv, _) in OWN_CAP_REQUESTS.items()}
+
+# (noun, answer) -> why the fixture has no row for it; (noun, '*') covers the noun's answers no row names.
+OWN_CAP_EXEMPT = {
+    ('claude', '*'): "the session catalog is the one Claude answer this fixture cuts; the per-session and store answers "
+                     "need a recorded session per answer (tests/test_claude_canonical_pagination_back2617.py)",
+    ('codex', '*'): 'the session catalog is the one Codex answer this fixture cuts; the per-session and store answers '
+                    'need a recorded session per answer',
+    ('git', 'git_timeline'): "the fixture's commits fall in one week, so --bucket week has one bucket to cut",
+    ('git', 'git_ownership'): 'the fixture has one author, so the ownership lists hold one contributor',
+}
+
+# (row, list) -> why a list --limit 1 shortens is not a cut of the answer.
+OWN_CAP_DERIVED = {
+    ('help-search', 'next'): 'the next steps for the hits shown (at most 3): a cut answer suggests fewer, it hides none',
+}
+
 # Invariant 10 runs these as well as every fixture request: answers whose results carry warnings the fixture requests
 # do not. The ranking adds the derived-signal and exclusion caveats; the fixture home has no tests, so the pressure view
 # there declines as not applicable.
@@ -278,20 +325,6 @@ FIXTURE_URIS = {
 MISSING_URIS = {
     'diff': 'diff://nonexistent_zz_1513.py:nonexistent_zz_1513b.py',
     'trace': 'trace://nonexistent_zz_1513?from=main',
-}
-
-OWN_CAP_URIS = {
-    'calls': ['calls://wide?rank=callers'],
-    'depends': ['depends://wide/pkg/y.py'],
-    # history newest-first, the same file oldest-first (a sort must see every commit, not
-    # the ones walked before the limit), and the repository view's recent commits, branches
-    # and tags
-    'git': ['git://wide/app.py?type=history', 'git://wide/app.py?type=history&sort=date',
-            'git://.'],
-    'imports': ['imports://wide?rank=fan-in'],
-    'metrics': ['metrics://wide?hotspots=true'],
-    'stats': ['stats://wide?hotspots=true'],
-    'xlsx': ['xlsx://wide/data.xlsx?sheet=Sheet', 'xlsx://wide/data.xlsx?search=n'],
 }
 
 BATCH_URIS = {
@@ -399,6 +432,12 @@ def _build_tree(root: Path) -> None:
     except ImportError:
         pass
     _build_wide_tree(root / 'wide')
+    # Two Claude sessions for the catalog's --limit 1 to cut, apart from the home's one (--base-path claude-wide).
+    for n in (1, 2):
+        (root / 'claude-wide' / '-wide').mkdir(parents=True, exist_ok=True)
+        (root / 'claude-wide' / '-wide' / f'wide-{n}.jsonl').write_text(
+            f'{{"type": "user", "sessionId": "wide-{n}", "timestamp": "2026-01-0{n}T00:00:00Z", '
+            '"message": {"role": "user", "content": "hi"}}\n', encoding='utf-8')
     if shutil.which('git'):  # the root is the repo: git:// resolves it from the cwd
         env = dict(os.environ, GIT_AUTHOR_NAME='t', GIT_AUTHOR_EMAIL='t@example.com',
                    GIT_COMMITTER_NAME='t', GIT_COMMITTER_EMAIL='t@example.com')
@@ -424,8 +463,8 @@ def _build_tree(root: Path) -> None:
 
 
 def _build_wide_tree(wide: Path) -> None:
-    """Two or more of everything a cap knob cuts (invariant 7): hotspot files, complex
-    functions, callers, imports, modules, patches, JSON items, sheet rows, commits. Kept
+    """Two or more of everything a cap cuts (invariant 5): hotspot files, complex
+    functions, callers, imports, modules, patches, JSON items, sheet rows, commits, surface entries. Kept
     apart from proj/ so the other invariants' fixture answers don't move."""
     (wide / 'pkg').mkdir(parents=True)
     (wide / 'tests').mkdir()
@@ -453,6 +492,9 @@ def _build_wide_tree(wide: Path) -> None:
         '    with mock.patch("app.a"):\n        pass\n\n\n'
         'def test_b():\n    with mock.patch("app.b"):\n        pass\n', encoding='utf-8')
     (wide / 'data.json').write_text(json.dumps([{'n': i} for i in range(4)]), encoding='utf-8')
+    # two entries in one surface category, so surface's --limit 1 cuts a list
+    (wide / 'settings.py').write_text('import os\n\nA = os.getenv("PROBE_A")\nB = os.getenv("PROBE_B")\n',
+                                      encoding='utf-8')
     for i in range(3):
         (wide / f'doc{i}.md').write_text(f'# Doc {i}\n\n## One\n\n## Two\n', encoding='utf-8')
     try:
@@ -924,39 +966,6 @@ def _missing_uri(scheme):
     return MISSING_URIS.get(scheme, f'{scheme}://nonexistent_zz_1513')
 
 
-def _cut_lists(full, cut):
-    """Top-level lists that are shorter in `cut` than in `full`."""
-    if not (isinstance(full, dict) and isinstance(cut, dict)):
-        return []
-    return sorted(key for key, value in full.items()
-                  if isinstance(value, list) and isinstance(cut.get(key), list)
-                  and len(cut[key]) < len(value))
-
-
-@pytest.mark.parametrize('scheme', _cases('truncation', sorted(FIXTURE_URIS)))
-def test_a_cut_list_is_disclosed(harness, scheme):
-    _, full, _ = harness.run_fixture(scheme)
-    _, cut, _ = harness.run_fixture(scheme, head=1)
-    shortened = _cut_lists(full, cut)
-    if not shortened:
-        return
-    disclosed = {entry.get('field') for entry in truncations_of(cut)}
-    assert set(shortened) <= disclosed, (
-        f'{scheme}: --head 1 cut {shortened} but the result discloses only {sorted(disclosed)}')
-    _, text, _ = harness.run_raw(harness.fixture_uri(scheme), format='text', head=1)
-    for field in shortened:
-        assert f'⚠ Truncated {field}: ' in text, f'{scheme}: text render hides the cut of {field}'
-
-
-def test_the_truncation_invariant_bites(harness):
-    """Positive control: on this fixture --head 1 really cuts some adapters' lists, so
-    test_a_cut_list_is_disclosed is not vacuously green."""
-    expected = ['ast', 'classify', 'metrics', 'pack', 'reveal', 'stats']
-    bitten = [scheme for scheme in expected
-              if _cut_lists(harness.run_fixture(scheme)[1], harness.run_fixture(scheme, head=1)[1])]
-    assert bitten == expected
-
-
 # --- Invariant 6: subcommand forms (BACK-1544) ---------------------------------------------
 
 _SUBCOMMAND_ROWS = sorted(label for label, argv in FIXTURE_REQUESTS.items() if not _is_uri(argv))
@@ -1004,57 +1013,90 @@ def test_the_subcommand_cut_invariant_bites(harness):
         assert '⚠ Truncated ' in text
 
 
-# --- Invariant 7: an adapter's own cap (BACK-1543) ----------------------------------------
+# --- Invariant 5: a cap, and its disclosure (BACK-1543, BACK-1059) ----------------------------
 
-def _cap_knobs(scheme):
-    """The query keys that cap this adapter's lists: the one --all lifts, plus a declared
-    top/limit. Derived from the adapter's own declarations, never a hand-written table."""
-    cls = adapters_base.get_adapter_class(scheme)
-    knobs = set()
-    lifted = (getattr(cls, 'CLI_QUERY_FLAGS', None) or {}).get('all')
-    if lifted:
-        knobs.add(lifted.partition('=')[0])
-    params = (cls.get_schema() or {}).get('query_params') or {}
-    return sorted(knobs | {key for key in params if key in ('top', 'limit')})
+def _limit_answers(noun):
+    """The answers a noun's declared ``limit`` reads ('*': every answer), or () when it declares none. Read from the
+    declaration (ParamSpec.answers), never typed here."""
+    cls = adapters_base.get_adapter_class(noun)
+    spec = next((p for p in getattr(cls, 'PARAM_SPECS', None) or () if p.name == 'limit'), None)
+    return () if spec is None else (spec.answers or ('*',))
 
 
-def _own_cap_uris(scheme):
-    return [FIXTURE_URIS[scheme].replace('://proj', '://wide')] + OWN_CAP_URIS.get(scheme, [])
+def _capped_nouns():
+    """Every current noun that declares ``limit``: registered, runnable and not retired."""
+    return sorted(scheme for scheme in _registered()
+                  if scheme not in NOT_RUNNABLE and scheme not in _retired('scheme') and _limit_answers(scheme))
+
+
+def test_every_capped_answer_has_a_cap_row():
+    """Each (noun, answer) its ``limit`` declaration reads has an OWN_CAP_REQUESTS row or a written exemption; a
+    (noun, '*') exemption covers the noun's remaining answers. A row names the answer it covers, and that answer is
+    one the noun's limit reads."""
+    covered = {(_noun(argv), answer) for argv, answer in OWN_CAP_REQUESTS.values()}
+    assert {label for label, _ in OWN_CAP_DERIVED} <= set(OWN_CAP_REQUESTS)
+    for noun, answer in covered:
+        assert answer in _limit_answers(noun), f'{noun}: --limit does not read {answer!r}'
+    for noun, answer in OWN_CAP_EXEMPT:
+        assert answer == '*' or answer in _limit_answers(noun), (noun, answer)
+        assert (noun, answer) not in covered, f'{noun} {answer}: both a row and an exemption'
+    missing = [(noun, answer) for noun in _capped_nouns() for answer in _limit_answers(noun)
+               if (noun, answer) not in covered and (noun, answer) not in OWN_CAP_EXEMPT
+               and (noun, '*') not in OWN_CAP_EXEMPT]
+    assert missing == [], f'answers --limit caps with no OWN_CAP_REQUESTS row or OWN_CAP_EXEMPT reason: {missing}'
+
+
+@pytest.mark.parametrize('label', sorted(OWN_CAP_REQUESTS))
+def test_a_cap_row_answers_the_answer_it_names(harness, label):
+    """The row's declared answer is the one it selects: its result type, or the view its argv selects."""
+    argv, answer = OWN_CAP_REQUESTS[label]
+    code, payload, err = harness.answer(_request(harness, label, _OWN_CAP_ARGV), '--limit', '0')
+    assert code == 0 and isinstance(payload, dict) and not payload.get('error'), f'{label}: exit {code}: {err[-300:]}'
+    if '=' in answer:
+        name, _, value = answer.partition('=')
+        assert argv[argv.index(f'--{name}') + 1] == value, (label, answer)
+    elif answer != '*':
+        assert payload['type'] == answer, (label, payload['type'], answer)
 
 
 def _lists(obj, path=()):
-    """(path, list) for every list in a result, two dict levels deep, meta excluded."""
+    """(path, list) for every list in a result, two levels deep, meta excluded. A list's dict items are a level too,
+    keyed by index: xlsx's search cuts each sheet's matches (sheet_results[0].matches)."""
     if isinstance(obj, dict):
         for key, value in obj.items():
             if key == 'meta':
                 continue
             if isinstance(value, list):
                 yield path + (key,), value
+                if len(path) < 1:
+                    for index, item in enumerate(value):
+                        if isinstance(item, dict):
+                            yield from _lists(item, path + (key, index))
             elif isinstance(value, dict) and len(path) < 2:
                 yield from _lists(value, path + (key,))
 
 
-def _knob_cuts(harness, scheme):
-    """{'<view>?<knob>=1': ([shortened list paths], cut result, uncapped result)}, each view
-    with each knob at 1 vs uncapped."""
-    harness.fixture_uri(scheme)  # the same skips as the proj/ runs
-    cuts = {}
-    for uri in _own_cap_uris(scheme):
-        sep = '&' if '?' in uri else '?'
-        for knob in _cap_knobs(scheme):
-            _, full, _ = harness.run(f'{uri}{sep}{knob}=1000000')
-            _, cut, _ = harness.run(f'{uri}{sep}{knob}=1')
-            whole, part = dict(_lists(full)), dict(_lists(cut))
-            cuts[f'{uri}{sep}{knob}=1'] = (
-                sorted(p for p, v in whole.items() if p in part and len(part[p]) < len(v)),
-                cut, full)
-    return cuts
+def _knob_cuts(harness, label):
+    """{'<argv> --limit 1': ([shortened list paths], cut result, uncapped result, cut text)}: the row at --limit 1 and
+    uncapped (--limit 0, the Caps row's no-cap value)."""
+    argv = _request(harness, label, _OWN_CAP_ARGV)
+    _, full, _ = harness.answer(argv, '--limit', '0')
+    _, cut, _ = harness.answer(argv, '--limit', '1')
+    _, text, _ = harness.text(argv, '--limit', '1')
+    whole, part = dict(_lists(full)), dict(_lists(cut))
+    shortened = sorted(p for p, v in whole.items() if p in part and len(part[p]) < len(v)
+                       and (label, _dotted(p)) not in OWN_CAP_DERIVED)
+    return {f"{shlex.join(argv)} --limit 1": (shortened, cut, full, text)}
 
 
 def _names(path):
     """The field names a cut of the list at ``path`` may be recorded under: its key, or
     its dotted path when it is nested (git:// root's ``commits.recent``)."""
-    return {path[-1], '.'.join(path)}
+    return {str(path[-1]), _dotted(path)}
+
+
+def _dotted(path):
+    return '.'.join(map(str, path))
 
 
 def _row_parents(cut, whole, path):
@@ -1188,29 +1230,34 @@ def test_intrinsic_row_bounds_reject_wrong_lengths_or_dishonest_totals(patch):
     assert not _intrinsic_row_bounds(cut, whole, ('rows',))
 
 
-@pytest.mark.parametrize('scheme', _cases('own_cap', sorted(
-    s for s in FIXTURE_URIS if _cap_knobs(s))))
-def test_an_adapters_own_cap_is_disclosed(harness, scheme):
-    hidden = {}
-    for run, (shortened, cut, whole) in _knob_cuts(harness, scheme).items():
+@pytest.mark.parametrize('label', _cases('own_cap', sorted(OWN_CAP_REQUESTS)))
+def test_a_cap_is_disclosed(harness, label):
+    """Every list --limit 1 makes shorter is disclosed, in JSON and in the text render: a cut list must not read as the
+    whole answer. A raw list is recorded with note_truncation and printed as '⚠ Truncated FIELD:'; a bounded rows record
+    discloses itself with its counts."""
+    hidden, unprinted = {}, {}
+    for run, (shortened, cut, whole, text) in _knob_cuts(harness, label).items():
         disclosed = {entry.get('field') for entry in truncations_of(cut)}
-        missed = ['.'.join(path) for path in shortened
+        missed = [_dotted(path) for path in shortened
                   if not _names(path) & disclosed and not _intrinsic_row_bounds(cut, whole, path)]
         if missed:
             hidden[run] = missed
+        silent = [field for field in sorted(disclosed) if f'⚠ Truncated {field}: ' not in text]
+        if silent:
+            unprinted[run] = silent
     assert not hidden, (
         f'cut without saying so: {hidden}. Record it with note_truncation '
         f'(reveal/utils/results.py), or compose(..., cut_as=...)')
+    assert not unprinted, f'the text render hides a recorded cut: {unprinted}'
 
 
-@pytest.mark.parametrize('scheme', _cases('own_cap_prefix', sorted(
-    s for s in FIXTURE_URIS if _cap_knobs(s))))
-def test_an_adapters_own_cap_keeps_the_first_n(harness, scheme):
+@pytest.mark.parametrize('label', _cases('own_cap_prefix', sorted(OWN_CAP_REQUESTS)))
+def test_a_cap_keeps_the_first_n(harness, label):
     """A cap cuts the answer: the capped list is the uncapped list's first N. A cap that
     bounds what is read instead (git walked 1 commit, then sorted it) answers a different
     question."""
     wrong = {}
-    for run, (shortened, cut, full) in _knob_cuts(harness, scheme).items():
+    for run, (shortened, cut, full, _) in _knob_cuts(harness, label).items():
         whole, part = dict(_lists(full)), dict(_lists(cut))
         for path in shortened:
             if _intrinsic_row_bounds(cut, full, path):
@@ -1219,17 +1266,16 @@ def test_an_adapters_own_cap_keeps_the_first_n(harness, scheme):
             else:
                 matches = part[path] == whole[path][:len(part[path])]
             if not matches:
-                wrong[f"{run} {'.'.join(path)}"] = (part[path], whole[path][:len(part[path])])
+                wrong[f"{run} {_dotted(path)}"] = (part[path], whole[path][:len(part[path])])
     assert not wrong, f'capped list is not the first N of the uncapped one: {wrong}'
 
 
-@pytest.mark.parametrize('scheme', _cases('own_cap_total', sorted(
-    s for s in FIXTURE_URIS if _cap_knobs(s))))
-def test_a_disclosed_total_is_the_real_total(harness, scheme):
+@pytest.mark.parametrize('label', _cases('own_cap_total', sorted(OWN_CAP_REQUESTS)))
+def test_a_disclosed_total_is_the_real_total(harness, label):
     """A cut says how many there are: the uncapped length, or at most it for a lower bound
     (``exact: false``, a walk that stopped one past the page)."""
     wrong = {}
-    for run, (shortened, cut, full) in _knob_cuts(harness, scheme).items():
+    for run, (shortened, cut, full, _) in _knob_cuts(harness, label).items():
         whole = dict(_lists(full))
         for path in shortened:
             for entry in truncations_of(cut):
@@ -1239,43 +1285,42 @@ def test_a_disclosed_total_is_the_real_total(harness, scheme):
                 honest = (entry['total'] == real if entry.get('exact', True)
                           else entry['shown'] < entry['total'] <= real)
                 if not honest:
-                    wrong[f"{run} {'.'.join(path)}"] = (
+                    wrong[f"{run} {_dotted(path)}"] = (
                         entry['total'], entry.get('exact', True), real)
     assert not wrong, f'disclosed (total, exact) vs the real length: {wrong}'
 
 
 def test_the_own_cap_invariant_bites(harness):
-    """Positive control: on wide/ a knob at 1 really cuts these adapters' lists, so
-    test_an_adapters_own_cap_is_disclosed is not vacuously green."""
-    expected = ['architecture', 'ast', 'calls', 'codex', 'depends', 'git', 'imports', 'json', 'markdown', 'metrics', 'overview',
-                'patches', 'stats', 'xlsx']
-    cuts = {scheme: _knob_cuts(harness, scheme)
-            for scheme in sorted(s for s in FIXTURE_URIS if _cap_knobs(s))}
-    bitten = [scheme for scheme, probes in cuts.items()
-              if any(shortened for shortened, _, _ in probes.values())]
-    assert bitten == expected, _unbitten_report(cuts, set(expected) - set(bitten))
+    """Positive control: on wide/ --limit 1 really cuts a list of every row, so the three checks above are not
+    vacuously green, and the cut text prints. Re-derived by running every row (BACK-2966): each one cuts."""
+    cuts = {label: _knob_cuts(harness, label) for label in sorted(OWN_CAP_REQUESTS)
+            if not _unrunnable(harness, OWN_CAP_REQUESTS[label][0])}
+    bitten = [label for label, probes in cuts.items() if any(shortened for shortened, *_ in probes.values())]
+    assert bitten == sorted(cuts), _unbitten_report(cuts, set(cuts) - set(bitten))
+    printed = [label for label, probes in cuts.items() if any('⚠ Truncated ' in text for *_, text in probes.values())]
+    assert set(printed) >= set(cuts) - {'overview'}, sorted(set(cuts) - set(printed))  # overview's rows disclose themselves
 
 
 def _unbitten_report(cuts, missing):
-    """What each probe of a scheme that was not bitten returned (BACK-1647: the bare list diff
+    """What each probe of a row that was not bitten returned (BACK-1647: the bare list diff
     left four CI recurrences undiagnosable). Evaluated only when the assertion fails."""
     lines = []
-    for scheme in sorted(missing):
-        for uri, (shortened, cut, full) in cuts.get(scheme, {}).items():
-            lengths = lambda payload: {'.'.join(path): len(items) for path, items in _lists(payload)}  # noqa: E731
-            lines.append(f'{uri}: shortened={shortened} list lengths: uncapped={lengths(full)} cut={lengths(cut)}')
-            for label, payload in (('uncapped', full), ('cut', cut)):
+    for label in sorted(missing):
+        for run, (shortened, cut, full, _) in cuts.get(label, {}).items():
+            lengths = lambda payload: {_dotted(path): len(items) for path, items in _lists(payload)}  # noqa: E731
+            lines.append(f'{run}: shortened={shortened} list lengths: uncapped={lengths(full)} cut={lengths(cut)}')
+            for name, payload in (('uncapped', full), ('cut', cut)):
                 if not isinstance(payload, dict):
-                    lines.append(f'  {label} payload is {payload!r} (the run printed no JSON object)')
+                    lines.append(f'  {name} payload is {payload!r} (the run printed no JSON object)')
                     continue
                 scalars = {k: v for k, v in payload.items() if not isinstance(v, (list, dict))}
-                detail = {key: payload[key] for key in ('metadata', 'modules') if key in payload}
-                lines.append(f'  {label}: {scalars} {detail}')
-    return 'schemes not bitten, and what their probes returned:\n' + '\n'.join(lines)
+                detail = {key: payload[key] for key in ('metadata', 'edge_rule') if key in payload}
+                lines.append(f'  {name}: {scalars} {detail}')
+    return 'rows not bitten, and what their probes returned:\n' + '\n'.join(lines)
 
 
-class _EmptyDepends:
-    """The harness, except that depends://wide finds no import edges (as on a worker whose
+class _EmptyImporters:
+    """The harness, except that the importers of wide/pkg/y.py come back empty (as on a worker whose
     import extraction failed): the failure that BACK-1647's CI recurrences looked like."""
 
     def __init__(self, real):
@@ -1284,25 +1329,22 @@ class _EmptyDepends:
     def __getattr__(self, name):
         return getattr(self._real, name)
 
-    def run(self, uri, **flags):
-        code, payload, err = self._real.run(uri, **flags)
-        if uri.startswith('depends://wide') and payload:  # every depends probe: wide/pkg/y.py's dependents
-            # are a list since its absolute imports resolve from the package root (BACK-2559)
-            payload = {**payload, 'modules': [], 'total_modules': 0,
-                       **({'dependents': []} if 'dependents' in payload else {}),
-                       'metadata': {**payload['metadata'], 'total_import_edges': 0}}
+    def answer(self, argv, *extra, **kwargs):
+        code, payload, err = self._real.answer(argv, *extra, **kwargs)
+        if list(argv) == OWN_CAP_REQUESTS['imports-importers-file'][0] and payload:
+            payload = {**payload, 'importers': [], 'metadata': {**(payload.get('metadata') or {}), 'importers': 0}}
         return code, payload, err
 
 
 def test_the_own_cap_failure_carries_what_the_probe_returned(harness):
-    """BACK-1647: when a scheme is not bitten the assertion names the payload its probe returned,
+    """BACK-1647: when a row is not bitten the assertion names the payload its probe returned,
     so a CI recurrence is diagnosable from the log alone (four recurrences were not)."""
     with pytest.raises(AssertionError) as raised:
-        test_the_own_cap_invariant_bites(_EmptyDepends(harness))
+        test_the_own_cap_invariant_bites(_EmptyImporters(harness))
     message = str(raised.value)
-    assert "depends://wide?top=1: shortened=[]" in message
-    assert "'modules': []" in message and "'total_import_edges': 0" in message and 'total_files_scanned' in message
-    assert 'ast://' not in message  # only the schemes that were not bitten are reported
+    assert 'imports wide --importers wide/pkg/y.py --limit 1: shortened=[]' in message
+    assert "uncapped={" in message and "'importers': 0" in message and "'type': 'module_importers'" in message
+    assert 'ast wide' not in message  # only the rows that were not bitten are reported
 
 
 def _batch_uris(harness, scheme):
