@@ -165,15 +165,23 @@ def proj(tmp_path, monkeypatch):
     return tmp_path
 
 
-# (argv, field, shown, total): each was a silent cut in text before BACK-1059's slice 2.
+# (argv, field, shown, total): each was a silent cut in text before BACK-1059's slice 2. The URI and legacy-flag
+# spellings of the same requests answer until the cut.
 CUTS = [
+    (['ast', '.', '--kind', 'function', '--max-items', '2'], 'results', 2, 9),
+    (['ast', '.', '--kind', 'function', '--limit', '2'], 'results', 2, 9),
+    (['ast', '.', '--kind', 'function', '--limit', '1'], 'results', 1, 9),
+    (['metrics', '.', '--limit', '1'], 'files', 1, 7),
+    (['markdown', '.', '--limit', '1'], 'results', 1, 3),
+    (['json', 'data.json', '--limit', '1'], 'value', 1, 4),
+] + [pytest.param(*case, marks=pytest.mark.until_cut) for case in [
     (['ast://.?type=function', '--max-items', '2'], 'results', 2, 9),
     (['ast://.?type=function&limit=2'], 'results', 2, 9),
     (['ast://.?type=function', '--head', '1'], 'results', 1, 9),
     (['stats://.?limit=1'], 'files', 1, 7),
     (['markdown://.?limit=1'], 'results', 1, 3),
     (['json://data.json?limit=1'], 'value', 1, 4),
-]
+]]
 
 
 @pytest.mark.parametrize('argv, field, shown, total', CUTS)
@@ -201,14 +209,14 @@ def test_json_carries_the_cut_and_prints_nothing_else(proj, argv, field, shown, 
 def test_max_items_keeps_the_documented_budget_block(proj):
     """meta.budget (FIELD_SELECTION_GUIDE's agent loop) is still there, and now under
     meta.budget even when the result had no meta of its own."""
-    r = _run_reveal_direct('markdown://.', '--max-items', '1', '--format', 'json')
+    r = _run_reveal_direct('markdown', '.', '--max-items', '1', '--format', 'json')
     payload = json.loads(r.stdout)
     budget = payload['meta']['budget']
     assert (budget['truncated'], budget['returned'], budget['total_available']) == (True, 1, 3)
 
 
 def test_grep_output_stays_parseable(proj):
-    r = _run_reveal_direct('ast://.?type=function', '--max-items', '2', '--format', 'grep')
+    r = _run_reveal_direct('ast', '.', '--kind', 'function', '--max-items', '2', '--format', 'grep')
     assert r.returncode == 0
     assert len(r.stdout.splitlines()) == 2
     assert 'Truncated' not in r.stdout
@@ -216,12 +224,18 @@ def test_grep_output_stays_parseable(proj):
 
 
 @pytest.mark.parametrize('argv', [
+    ['ast', '.', '--kind', 'function'],
+    ['ast', '.', '--kind', 'function', '--max-items', '50'],
+    ['metrics', '.'],
+    ['markdown', '.'],
+    ['json', 'data.json'],
+] + [pytest.param(argv, marks=pytest.mark.until_cut) for argv in [
     ['ast://.?type=function'],
     ['ast://.?type=function', '--max-items', '50'],
     ['stats://.'],
     ['markdown://.'],
     ['json://data.json'],
-])
+]])
 def test_an_uncut_answer_says_nothing(proj, argv):
     """Positive control: no cut, no line, outcome ok."""
     r = _run_reveal_direct(*argv)
@@ -242,8 +256,8 @@ def _two_cycle_groups(proj):
 
 def test_overview_nested_cut_is_intrinsic_without_duplicate_raw_list_notes(proj):
     _two_cycle_groups(proj)
-    r = _run_reveal_direct('overview://.?top=1')
-    encoded = _run_reveal_direct('overview://.?top=1', '--format', 'json')
+    r = _run_reveal_direct('overview', '.', '--limit', '1')
+    encoded = _run_reveal_direct('overview', '.', '--limit', '1', '--format', 'json')
     assert r.returncode == encoded.returncode == 0, (r.stderr, encoded.stderr)
     payload = json.loads(encoded.stdout)
     cycles = payload['map']['cycles']
@@ -267,6 +281,16 @@ def _two_complex_functions(proj, branches=12):
                                             encoding='utf-8')
 
 
+def test_the_subcommand_states_its_bounded_map(proj):
+    _two_cycle_groups(proj)
+    r = _run_reveal_direct('overview', '.', '--limit', '1')
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.count('Most imported files  (showing 1 of 4 observed)') == 1
+    fan_in = json.loads(_run_reveal_direct('overview', '.', '--limit', '1', '--format', 'json').stdout)['map']['fan_in']
+    assert (fan_in['total'], fan_in['returned'], fan_in['omitted']) == (4, 1, 3)
+
+
+@pytest.mark.until_cut
 def test_the_subcommand_says_what_its_uri_form_says(proj):
     """Both spellings print the same bounded map and expose the same JSON counts."""
     _two_cycle_groups(proj)
@@ -295,10 +319,10 @@ def test_a_subcommand_cut_is_printed_before_its_findings_exit(proj):
 def test_an_uncut_subcommand_says_nothing(proj):
     """Negative control: an uncut map retains zero omissions and no raw-list note."""
     _two_cycle_groups(proj)
-    r = _run_reveal_direct('overview', '.', '--top', '20')
+    r = _run_reveal_direct('overview', '.', '--limit', '20')
     assert r.returncode == 0, r.stderr
     assert 'Truncated' not in r.stdout + r.stderr
-    payload = json.loads(_run_reveal_direct('overview', '.', '--top', '20', '--format', 'json').stdout)
+    payload = json.loads(_run_reveal_direct('overview', '.', '--limit', '20', '--format', 'json').stdout)
     assert truncations_of(payload) == []
     for page in payload['map'].values():
         if isinstance(page, dict) and 'rows' in page:
@@ -319,7 +343,7 @@ def _two_hotspot_files(proj):
 
 # (argv, field): stats ranked every hotspot file, then kept ?top=N and dropped the total.
 OWN_CAPS = [
-    (['stats://.?hotspots=true&top=1'], 'hotspots'),
+    pytest.param(['stats://.?hotspots=true&top=1'], 'hotspots', marks=pytest.mark.until_cut),
     (['metrics', '.', '--view', 'hotspots', '--limit', '1'], 'hotspots'),
 ]
 
@@ -336,7 +360,7 @@ def test_an_adapters_own_cap_is_disclosed(proj, argv, field):
 
 
 @pytest.mark.parametrize('argv', [
-    ['stats://.?hotspots=true&top=0'],
+    pytest.param(['stats://.?hotspots=true&top=0'], marks=pytest.mark.until_cut),
     ['metrics', '.', '--view', 'hotspots', '--limit', '0'],
 ])
 def test_top_zero_lists_every_hotspot(proj, argv):
@@ -348,29 +372,38 @@ def test_top_zero_lists_every_hotspot(proj, argv):
     assert truncations_of(payload) == []
 
 
-@pytest.mark.parametrize('spelling', ['uri', 'cli'])
+# The overview cap is --limit; the URI's ?top= and the legacy --top answer the same until the cut.
+OVERVIEW_CAPS = {'cli': lambda n: ['overview', '.', '--limit', str(n)], 'uri': lambda n: [f'overview://.?top={n}'],
+                 'top': lambda n: ['overview', '.', '--top', str(n)]}
+OVERVIEW_SPELLINGS = ['cli', pytest.param('uri', marks=pytest.mark.until_cut),
+                      pytest.param('top', marks=pytest.mark.until_cut)]
+
+
+@pytest.mark.parametrize('spelling', OVERVIEW_SPELLINGS)
 @pytest.mark.parametrize('top', [0, 1])
 def test_overview_pages_keep_observed_totals_at_zero_and_one(proj, spelling, top):
     _two_cycle_groups(proj)
-    argv = ['overview://.?top=' + str(top)] if spelling == 'uri' else ['overview', '.', '--top', str(top)]
+    argv = OVERVIEW_CAPS[spelling](top)
     r = _run_reveal_direct(*argv, '--format', 'json')
     assert r.returncode == 0, r.stderr
     payload = json.loads(r.stdout)
     assert payload['scope']['total_code_files'] == 7
     for name, total in {'fan_in': 4, 'entrypoints': 0, 'components': 3, 'cycles': 2}.items():
         page = payload['map'][name]
-        shown = min(top, total)
+        # --limit 0 is no cap (the Caps row, BACK-2654); the retired ?top=0 / --top 0 showed no rows.
+        shown = total if (top, spelling) == (0, 'cli') else min(top, total)
         assert (page['total'], page['returned'], page['omitted']) == (total, shown, total - shown)
         assert len(page['rows']) == shown
     assert truncations_of(payload) == []
     assert not {'stats', 'hotspots', 'complex_functions', 'git_log'} & payload.keys()
 
 
-@pytest.mark.parametrize('spelling', ['uri', 'cli'])
-@pytest.mark.parametrize('flag', ['--all', '--verbose'])
+@pytest.mark.parametrize('spelling', OVERVIEW_SPELLINGS)
+@pytest.mark.parametrize('flag', ['--all', pytest.param('--verbose', marks=pytest.mark.until_cut)])  # --verbose: --all
 def test_expansion_reaches_nested_overview_data(proj, spelling, flag):
     _two_cycle_groups(proj)
-    argv = ['overview://.?top=0'] if spelling == 'uri' else ['overview', '.', '--top', '0']
+    # A cap the flag must lift: --limit 1 (--limit 0 is uncapped already); the retired ?top=0 / --top 0 showed no rows.
+    argv = OVERVIEW_CAPS[spelling](1 if spelling == 'cli' else 0)
     r = _run_reveal_direct(*argv, flag, '--format', 'json')
     assert r.returncode == 0, r.stderr
     payload = json.loads(r.stdout)
@@ -383,8 +416,10 @@ def test_expansion_reaches_nested_overview_data(proj, spelling, flag):
     assert truncations_of(payload) == []
 
 
-def test_scope_only_overview_does_not_manufacture_graph_cut_records(proj):
-    r = _run_reveal_direct('overview://.?top=0&no_imports=true', '--format', 'json')
+@pytest.mark.parametrize('argv', [['overview', '.', '--limit', '0', '--imports', 'off'],
+                                  pytest.param(['overview://.?top=0&no_imports=true'], marks=pytest.mark.until_cut)])
+def test_scope_only_overview_does_not_manufacture_graph_cut_records(proj, argv):
+    r = _run_reveal_direct(*argv, '--format', 'json')
     assert r.returncode == 0, r.stderr
     payload = json.loads(r.stdout)
     assert payload['map_status'] == 'not_requested' and payload['map'] is None
