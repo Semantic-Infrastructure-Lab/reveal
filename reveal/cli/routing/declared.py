@@ -8,6 +8,7 @@ import os
 import sys
 from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
+from copy import deepcopy
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, NoReturn, Optional, Sequence, TypeGuard
 
@@ -1166,6 +1167,19 @@ def _bind_api_overrides(adapter: Any, path: str, query_str: str, api_overrides: 
         overrides=api_overrides, validate=_validate_original)
 
 
+def _selecting_params(adapter: Any, source: Any, api_overrides: Optional[Dict[str, Any]]) -> Any:
+    """The parameters that say which answer the request selects. A noun that reads its source before its controls
+    (``SOURCE_BEFORE_CONTROLS``: JSON) binds the API's keywords in its constructor, so *source* lacks them, and
+    ``api.query('json://F', view='keys')`` was predicted, then judged, as a plain value (BACK-2985)."""
+    if not api_overrides or not getattr(adapter, 'SOURCE_BEFORE_CONTROLS', False):
+        return source
+    from ...utils.query_binding import apply_declared_overrides
+    try:
+        return apply_declared_overrides(adapter.PARAM_SPECS, deepcopy(source), api_overrides)  # it edits what it is given
+    except (ValueError, TypeError):
+        return source  # an invalid keyword selects nothing: the constructor refuses it, after the source is read
+
+
 def _join_uri_source(adapter: Any, path: str, query_str: str, source: Any,
                      spelled: Optional[Dict[str, str]], api_overrides: Optional[Dict[str, Any]]) -> Any:
     if api_overrides is not None:
@@ -1233,7 +1247,8 @@ def _run_declared(name: str, args, path: str, source: Any, transport: str, consu
                                                  _resource_error_message(exc, path), args,
                                                  error=_resource_error(exc, path)))
                 return
-            expected_type = predicted_result_type(adapter, source)
+            selecting = _selecting_params(adapter, source, api_overrides)
+            expected_type = predicted_result_type(adapter, selecting)
             raw_path = path
             try:
                 path = bind_resource_path(adapter.RESOURCE_SPEC, expand_resource_user(path), transport=transport,
@@ -1248,7 +1263,7 @@ def _run_declared(name: str, args, path: str, source: Any, transport: str, consu
                                         result_type=expected_type, error=exc))
                 return
             scope_path = scope_path_of(adapter, path)
-            expected_type = predicted_result_type(adapter, source, scope_path)
+            expected_type = predicted_result_type(adapter, selecting, scope_path)
             try:
                 root, excludes = _walk_scope(adapter, scope_path, args, source)
             except (OSError, ValueError, ConfigLoadError) as exc:  # the walk's settings included (BACK-2677)
