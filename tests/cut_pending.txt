@@ -17,7 +17,6 @@ tests/test_diff_vocabulary_back2214.py
 tests/test_element_retirement_back2764.py
 tests/test_element_view_meta_flag_back2796.py
 tests/test_example_recipes_run.py
-tests/test_flag_ledger.py
 tests/test_flags_after_uri_back2673.py
 tests/test_git_merges_scope_back2314.py
 tests/test_help_one_spelling_back2755.py
@@ -33,7 +32,6 @@ tests/test_markdown_body_consumers_back2407.py
 tests/test_markdown_graph_discovery_back2416.py
 tests/test_markdown_vocabulary_back2614.py
 tests/test_nav_flow_activation_back2364.py
-tests/test_output_contract_compliance.py
 tests/test_overview_vocabulary_back2622.py
 tests/test_pack_file_measurement_consumer_back2046.py
 tests/test_prerelease_first_run_back2896.py
