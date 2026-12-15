@@ -91,8 +91,8 @@ def test_the_cross_file_rules_still_detect_under_check(tmp_path):
 
 def test_stats_and_hotspots_agree_on_one_file(tmp_path):
     root = project(tmp_path)
-    stats = stats_files(json.loads(run(f'stats://{root}', '--format', 'json').stdout))['pkg/risky.py']
-    overview = json.loads(run('overview', str(root), '--no-imports', '--format', 'json').stdout)
+    stats = stats_files(json.loads(run('metrics', str(root), '--format', 'json').stdout))['pkg/risky.py']
+    overview = json.loads(run('overview', str(root), '--imports', 'off', '--format', 'json').stdout)
     hotspots = json.loads(run('metrics', str(root), '--view', 'hotspots', '--format', 'json').stdout)
     ranked = {row['file']: row for row in hotspots['hotspots']}['pkg/risky.py']
     assert stats['quality']['local_check_issues'] > 0
@@ -141,7 +141,7 @@ def deny_directory(monkeypatch, directory):
 
 COMMANDS = {
     'hotspots': ('metrics', '{root}', '--view', 'hotspots', '--format', 'json'),
-    'overview': ('overview', '{root}', '--no-imports', '--format', 'json'),
+    'overview': ('overview', '{root}', '--imports', 'off', '--format', 'json'),
 }
 
 
@@ -217,9 +217,10 @@ def test_file_local_rule_failure_is_required_only_by_hotspots(tmp_path, monkeypa
         assert result_run.returncode == 3, (result_run.returncode, result_run.stderr)
 
 
-@pytest.mark.parametrize('command', ['architecture', 'deps'])
+@pytest.mark.parametrize('command', [pytest.param('architecture', marks=pytest.mark.until_cut),
+                                     pytest.param('deps', marks=pytest.mark.until_cut), 'imports'])
 def test_siblings_that_never_read_stats_keep_their_exit_codes_under_a_cap(tmp_path, monkeypatch, command):
-    """Sibling control: architecture and deps compose imports, not stats; the cap never reached them."""
+    """Sibling control: architecture, deps and imports compose imports, not stats; the cap never reached them."""
     root = project(tmp_path)
     before = run(command, str(root), '--format', 'json')
     monkeypatch.setenv('REVEAL_D005_MAX_FILES', '3')
@@ -268,9 +269,9 @@ def assert_states_the_rule(meta):
 
 def test_scoring_consumers_share_the_rule_and_overview_omits_it(tmp_path):
     root = project(tmp_path)
-    stats = json.loads(run(f'stats://{root}', '--format', 'json').stdout)
-    one = json.loads(run(f'stats://{root}/pkg/risky.py', '--format', 'json').stdout)
-    overview = json.loads(run('overview', str(root), '--no-imports', '--format', 'json').stdout)
+    stats = json.loads(run('metrics', str(root), '--format', 'json').stdout)
+    one = json.loads(run('metrics', str(root / 'pkg' / 'risky.py'), '--format', 'json').stdout)
+    overview = json.loads(run('overview', str(root), '--imports', 'off', '--format', 'json').stdout)
     hotspots = json.loads(run('metrics', str(root), '--view', 'hotspots', '--format', 'json').stdout)
     assert 'issue_count' not in overview.get('meta', {})
     metas = [issue_count_meta(r) for r in (stats, one, hotspots)]
@@ -280,8 +281,8 @@ def test_scoring_consumers_share_the_rule_and_overview_omits_it(tmp_path):
 
 
 @pytest.mark.parametrize('args', [
-    ('stats://{root}',),
-    ('stats://{root}/pkg/risky.py',),
+    ('metrics', '{root}'),
+    ('metrics', '{root}/pkg/risky.py'),
     ('metrics', '{root}', '--view', 'hotspots'),
 ])
 def test_the_text_footer_names_the_rule_and_the_rule_set(tmp_path, args):
@@ -366,7 +367,7 @@ def run_with_every_rule(monkeypatch):
 
 
 def overview_json(root):
-    result = json.loads(run('overview', str(root), '--no-imports', '--format', 'json').stdout)
+    result = json.loads(run('overview', str(root), '--imports', 'off', '--format', 'json').stdout)
     return result
 
 
@@ -447,6 +448,27 @@ def test_a_plugin_rule_counts_only_when_it_declares_a_file_scope_and_the_count_l
     assert basis['rule_count'] == len(basis['rules'])
 
 
+def test_check_is_not_incomplete_for_a_cap_on_a_rule_it_did_not_run(tmp_path, monkeypatch):
+    """review retires into check: a cap on D005 says nothing about a check that does not select it."""
+    root = project(tmp_path)
+    monkeypatch.setenv('REVEAL_D005_MAX_FILES', '3')
+    checked = run('check', str(root), '--select', 'B', '--format', 'json')
+    report = json.loads(checked.stdout)
+    assert checked.returncode == 1, checked.stderr  # risky.py's bare excepts: findings, not an incomplete scan
+    assert 'analysis_incomplete' not in warning_types(report) and not report['summary'].get('scan_disclosures')
+
+
+def test_check_still_reports_a_cap_on_a_rule_it_runs(tmp_path, monkeypatch):
+    """Negative control: with D005 selected check runs it and discloses the cap."""
+    root = project(tmp_path)
+    monkeypatch.setenv('REVEAL_D005_MAX_FILES', '3')
+    checked = run('check', str(root), '--select', 'D005', '--format', 'json')
+    report = json.loads(checked.stdout)
+    assert any(note.startswith('D005:') for note in report['summary']['scan_disclosures'])
+    assert checked.returncode == 3 and report['summary']['exit_code'] == 3
+
+
+@pytest.mark.until_cut
 def test_review_is_no_longer_incomplete_for_a_cap_on_a_rule_it_did_not_run(tmp_path, monkeypatch):
     """review's hotspot step reads stats: the cap note of D005, a rule review's own quality pass
     does not select, used to make the whole review incomplete (exit 3)."""
@@ -458,6 +480,7 @@ def test_review_is_no_longer_incomplete_for_a_cap_on_a_rule_it_did_not_run(tmp_p
     assert report['overall_status'] != 'incomplete' and review.returncode != 3
 
 
+@pytest.mark.until_cut
 def test_review_still_reports_a_cap_on_a_rule_its_own_quality_pass_runs(tmp_path, monkeypatch):
     """Negative control: with D005 selected review's check pass runs it, and check discloses the cap."""
     root = project(tmp_path)
@@ -469,6 +492,22 @@ def test_review_still_reports_a_cap_on_a_rule_its_own_quality_pass_runs(tmp_path
 
 
 @pytest.mark.mcp
+@pytest.mark.parametrize('noun, flags', [('metrics', ['--view', 'hotspots']), ('overview', ['--imports', 'off'])])
+def test_the_mcp_run_tool_adds_no_incomplete_note_for_a_scan_cap(tmp_path, monkeypatch, noun, flags):
+    """mcp_server appends 'Required analysis is incomplete' to an INCOMPLETE answer; a cap alone is not one."""
+    from reveal import mcp_server
+    root = project(tmp_path)
+    monkeypatch.setenv('REVEAL_D005_MAX_FILES', '3')
+    answer = mcp_server.reveal_run([noun, str(root), *flags])
+    assert 'Required analysis is incomplete' not in answer, answer
+    if noun == 'metrics':
+        assert 'Rules: --format json (meta.issue_count.rule' in answer
+    else:
+        assert 'Code scope' in answer and COUNTING_RULE not in answer
+
+
+@pytest.mark.mcp
+@pytest.mark.until_cut
 @pytest.mark.parametrize('scheme, query', [('metrics', '?view=hotspots'), ('overview', '?no_imports=true')])
 def test_the_mcp_query_tool_adds_no_incomplete_note_for_a_scan_cap(tmp_path, monkeypatch, scheme, query):
     """mcp_server appends 'Required analysis is incomplete' to an INCOMPLETE answer; a cap alone is not one."""
