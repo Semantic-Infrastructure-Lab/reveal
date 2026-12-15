@@ -905,7 +905,7 @@ def reject_two_answers(declarations: Iterable[ParamSpec], params: Mapping[str, A
 def answer_facets(declarations: Iterable[ParamSpec], params: Mapping[str, Any], result_type: str) -> tuple:
     """The names of the answer a request selects (COMMAND_MODEL "Applicability", BACK-2656): its predicted result
     type, then each operation it gives, as ``name`` and, for a valued one, ``name=value``; ``default`` when it gives
-    none. A path that selects an answer is in the type (``git_file_history``, ``stats_file``)."""
+    none. A path that selects an answer is in the type (``git_file_history``, ``metrics_file``)."""
     supplied = dict(peek_query_items(params))
     selections: list = []
     for spec in declarations:

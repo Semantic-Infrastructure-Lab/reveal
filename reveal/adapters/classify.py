@@ -102,7 +102,7 @@ class ClassifyAdapter(ResourceAdapter):
             'supports_advanced': False,
             'output_types': [
                 {
-                    'type': 'classify_report',
+                    'type': 'metrics_provenance',
                     'description': 'One row per analyzable file with its provenance tag, plus a summary count by category',
                     'schema': {
                         'type': 'object',
@@ -114,7 +114,7 @@ class ClassifyAdapter(ResourceAdapter):
                 },
             ],
             'example_queries': [
-                {'uri': 'classify://src', 'description': 'Provenance for every file under src/', 'output_type': 'classify_report', 'task': 'dd'},
+                {'uri': 'classify://src', 'description': 'Provenance for every file under src/', 'output_type': 'metrics_provenance', 'task': 'dd'},
             ],
             'notes': [
                 'Mostly path-only classification (directory/filename conventions), plus two bounded content checks for in-tree vendoring — see get_help().',

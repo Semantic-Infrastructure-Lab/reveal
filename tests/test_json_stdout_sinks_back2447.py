@@ -90,7 +90,7 @@ def test_unsupported_view_rejects_json_destination_even_with_json_stdout(project
 def test_no_file_sink_keeps_json_stdout_unchanged(project):
     result = _run_reveal_direct('metrics', 'proj', '--format', 'json')
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)['type'] == 'stats_summary'
+    assert json.loads(result.stdout)['type'] == 'metrics_summary'
 
 
 def _assert_text_destination_is_the_text_view(tmp_path, noun, spelling):

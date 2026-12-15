@@ -122,7 +122,7 @@ def test_a_text_file_sink_beside_a_json_stdout_holds_the_text_render(project, tm
     text_out = tmp_path / 'o.txt'
     both = run('metrics', str(project), '--view', 'hotspots', '--format', 'json', '--output', f'text={text_out}')
     assert both.returncode == 0, both.stderr
-    assert _assert_clean_json(both.stdout)['type'] == 'stats_summary'
+    assert _assert_clean_json(both.stdout)['type'] == 'metrics_summary'
     assert text_out.read_text(encoding='utf-8') == plain.stdout
     assert plain.stdout.startswith('Codebase Statistics:'), plain.stdout
 
@@ -174,7 +174,7 @@ def test_several_file_sinks_are_each_written_once(project, tmp_path):
                  '--output', f'text={out_text}')
     assert result.returncode == 0, result.stderr
     assert out_json.read_text(encoding='utf-8') == out_json2.read_text(encoding='utf-8')
-    assert json.loads(out_json.read_text(encoding='utf-8'))['type'] == 'stats_summary'
+    assert json.loads(out_json.read_text(encoding='utf-8'))['type'] == 'metrics_summary'
     assert out_text.read_text(encoding='utf-8') == result.stdout
 
 
@@ -203,7 +203,7 @@ def test_one_failing_sink_exits_3_and_the_other_sinks_and_the_answer_survive(pro
     result = run('metrics', str(project), '--view', 'hotspots', '--output', sinks[0], '--output', sinks[1])
     assert result.returncode == 3, result.stderr
     assert 'Codebase Statistics:' in result.stdout
-    assert json.loads(good.read_text(encoding='utf-8'))['type'] == 'stats_summary'
+    assert json.loads(good.read_text(encoding='utf-8'))['type'] == 'metrics_summary'
     # the OSError text repr-quotes the path, which doubles backslashes on Windows: match the parts
     assert 'no-such-dir' in result.stderr and bad.name in result.stderr
 

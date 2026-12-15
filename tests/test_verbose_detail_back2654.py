@@ -103,7 +103,7 @@ def test_the_uncapping_controls_lift_the_caps_that_bind(capped):
     assert lifted == _text('overview', capped, '--limit', '0')
     assert _json('overview', capped, '--all') == _json('overview', capped, '--limit', '0')
     rc, report = _json('patches', capped, '--view', 'pressure')
-    assert rc == 0 and report['type'] == 'testability_report' and len(report['patch_hotspots']) == 20
+    assert rc == 0 and report['type'] == 'patches_pressure' and len(report['patch_hotspots']) == 20
     rc, report = _json('patches', capped, '--view', 'pressure', '--limit', '0')
     assert rc == 0 and len(report['patch_hotspots']) == N
 

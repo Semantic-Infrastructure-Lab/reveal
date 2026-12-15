@@ -70,22 +70,22 @@ IDS = [' '.join(cli) or 'default' for cli, _ in CASES]
 EVERY = ['app.py', 'pkg/busy.py', 'pkg/small.py']
 # (argv after `metrics proj`, answer type, row list, its rows, (total_files, total_lines) or None)
 CURRENT = [
-    ([], 'stats_summary', 'files', EVERY, (3, 37)),
-    (['--view', 'hotspots'], 'stats_summary', 'hotspots', ['pkg/busy.py'], (3, 37)),
-    (['--view', 'hotspots', '--limit', '1'], 'stats_summary', 'hotspots', ['pkg/busy.py'], (3, 37)),
-    (['--view', 'hotspots', '--limit', '0'], 'stats_summary', 'hotspots', ['pkg/busy.py'], (3, 37)),
-    (['--view', 'hotspots', '--churn', 'off'], 'stats_summary', 'hotspots', ['pkg/busy.py'], (3, 37)),
-    (['--where', 'lines>=5'], 'stats_summary', 'files', ['pkg/busy.py', 'pkg/small.py'], (2, 35)),
-    (['--where', 'lines<=30'], 'stats_summary', 'files', EVERY, (3, 37)),
-    (['--where', 'avg_complexity>=5.5'], 'stats_summary', 'files', ['pkg/busy.py'], (1, 30)),
-    (['--where', 'avg_complexity<=20'], 'stats_summary', 'files', EVERY, (3, 37)),
-    (['--where', 'functions>=1'], 'stats_summary', 'files', EVERY, (3, 37)),
-    (['--code-only'], 'stats_summary', 'files', EVERY, (3, 37)),
-    (['--detail', 'summary'], 'stats_summary', 'files', None, (3, 37)),
-    (['--sort=-lines'], 'stats_summary', 'files', ['pkg/busy.py', 'pkg/small.py', 'app.py'], (3, 37)),
-    (['--sort', 'lines', '--limit', '2'], 'stats_summary', 'files', ['app.py', 'pkg/small.py'], (3, 37)),
-    (['--sort', 'lines', '--limit', '1', '--offset', '1'], 'stats_summary', 'files', ['pkg/small.py'], (3, 37)),
-    (['--view', 'provenance'], 'classify_report', 'files', EVERY, None),
+    ([], 'metrics_summary', 'files', EVERY, (3, 37)),
+    (['--view', 'hotspots'], 'metrics_summary', 'hotspots', ['pkg/busy.py'], (3, 37)),
+    (['--view', 'hotspots', '--limit', '1'], 'metrics_summary', 'hotspots', ['pkg/busy.py'], (3, 37)),
+    (['--view', 'hotspots', '--limit', '0'], 'metrics_summary', 'hotspots', ['pkg/busy.py'], (3, 37)),
+    (['--view', 'hotspots', '--churn', 'off'], 'metrics_summary', 'hotspots', ['pkg/busy.py'], (3, 37)),
+    (['--where', 'lines>=5'], 'metrics_summary', 'files', ['pkg/busy.py', 'pkg/small.py'], (2, 35)),
+    (['--where', 'lines<=30'], 'metrics_summary', 'files', EVERY, (3, 37)),
+    (['--where', 'avg_complexity>=5.5'], 'metrics_summary', 'files', ['pkg/busy.py'], (1, 30)),
+    (['--where', 'avg_complexity<=20'], 'metrics_summary', 'files', EVERY, (3, 37)),
+    (['--where', 'functions>=1'], 'metrics_summary', 'files', EVERY, (3, 37)),
+    (['--code-only'], 'metrics_summary', 'files', EVERY, (3, 37)),
+    (['--detail', 'summary'], 'metrics_summary', 'files', None, (3, 37)),
+    (['--sort=-lines'], 'metrics_summary', 'files', ['pkg/busy.py', 'pkg/small.py', 'app.py'], (3, 37)),
+    (['--sort', 'lines', '--limit', '2'], 'metrics_summary', 'files', ['app.py', 'pkg/small.py'], (3, 37)),
+    (['--sort', 'lines', '--limit', '1', '--offset', '1'], 'metrics_summary', 'files', ['pkg/small.py'], (3, 37)),
+    (['--view', 'provenance'], 'metrics_provenance', 'files', EVERY, None),
 ]
 CURRENT_IDS = [' '.join(case[0]) or 'default' for case in CURRENT]
 
@@ -157,7 +157,7 @@ def test_a_file_target_answers(project, cli, field):
     a = run('metrics', 'proj/pkg/busy.py', *cli, '--format', 'json')
     assert a.returncode == 0, a.stderr
     doc = json.loads(a.stdout)
-    assert doc['type'] == 'stats_file' and not _retired(doc)
+    assert doc['type'] == 'metrics_file' and not _retired(doc)
     assert [row['file'] for row in doc[field]] == ['busy.py']
     assert (doc['summary']['total_lines'], doc['summary']['avg_complexity']) == (30, 15.0)
 
@@ -169,20 +169,20 @@ def test_a_file_target_answers_alike(project, cli, query):
     b = run(f'metrics://proj/pkg/busy.py{query}', '--format', 'json')
     assert a.returncode == b.returncode == 0, (a.stderr, b.stderr)
     left, right = json.loads(a.stdout), json.loads(b.stdout)
-    assert left['type'] == 'stats_file'
+    assert left['type'] == 'metrics_file'
     assert left == without_request_notes(right)
 
 
 def test_a_directory_and_a_provenance_view_keep_their_own_result_types(project):
     types = {tuple(argv): json.loads(run(*argv, '--format', 'json').stdout)['type'] for argv in (
         ('metrics', 'proj'), ('metrics', 'proj', '--view', 'provenance'))}
-    assert types == {('metrics', 'proj'): 'stats_summary',
-                     ('metrics', 'proj', '--view', 'provenance'): 'classify_report'}
+    assert types == {('metrics', 'proj'): 'metrics_summary',
+                     ('metrics', 'proj', '--view', 'provenance'): 'metrics_provenance'}
 
 
 @pytest.mark.until_cut
 def test_the_uri_keeps_the_directory_result_type(project):
-    assert json.loads(run('metrics://proj', '--format', 'json').stdout)['type'] == 'stats_summary'
+    assert json.loads(run('metrics://proj', '--format', 'json').stdout)['type'] == 'metrics_summary'
 
 
 @pytest.mark.parametrize('flags,message', [

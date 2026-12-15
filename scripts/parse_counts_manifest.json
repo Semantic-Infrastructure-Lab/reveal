@@ -80,7 +80,7 @@
         "json"
       ],
       "exit_code": 0,
-      "type": "stats_summary",
+      "type": "metrics_summary",
       "allowed_warning_types": []
     },
     "check": {

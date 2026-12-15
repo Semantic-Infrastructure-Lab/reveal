@@ -32,7 +32,7 @@ from ...utils.results import ResultBuilder
 from .analysis import find_analyzable_files, get_file_display_path
 from ...reveal_types import PathFailure
 
-PROVENANCE_RESULT_TYPE = 'classify_report'
+PROVENANCE_RESULT_TYPE = 'metrics_provenance'
 
 # BACK-1238: many same-extension siblings in one directory named after
 # 2-3 letter language codes (optionally region-tagged, e.g. `en`, `zh-CN`)

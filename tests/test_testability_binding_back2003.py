@@ -91,7 +91,7 @@ def test_retiring_success_uses_report_owner_identity(project, spelling):
 def _assert_success(args):
     response = run(*args, '--format', 'json')
     assert response.returncode == 0
-    assert json.loads(response.stdout)['type'] == 'testability_report'
+    assert json.loads(response.stdout)['type'] == 'patches_pressure'
 
 
 def _bad_roots(src, tests, kind):

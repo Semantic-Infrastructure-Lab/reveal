@@ -125,4 +125,4 @@ def test_control_a_noun_the_cli_answers_by_its_legacy_route_keeps_returning(fx):
     """stats:// is no declared noun: the CLI answers it by the generic URI route, which reads no execution facts and
     exits 0 here; its own facts call the tree failed, so the URI form must not map them."""
     assert _cli('stats://mixed')[0] == 0
-    assert api.query('stats://mixed')['type'] == 'stats_summary'
+    assert api.query('stats://mixed')['type'] == 'metrics_summary'

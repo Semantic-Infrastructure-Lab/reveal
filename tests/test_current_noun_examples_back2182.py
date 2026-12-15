@@ -60,7 +60,7 @@ def _metrics(named_harness, name, *args):
 
 def test_metrics_noun_reports_the_existing_fixture(named_harness):
     payload = _metrics(named_harness, 'metrics', 'src')
-    assert payload['type'] == 'stats_summary'
+    assert payload['type'] == 'metrics_summary'
     assert payload['summary']['total_files'] > 0
     assert any(row['file'] == 'validators.py' and row['elements']['functions'] > 0
                for row in payload['files'])
@@ -82,7 +82,7 @@ def test_current_nouns_analyze_real_calls_and_test_scope(named_harness):
     code, out, err, _ = named_harness.run_subcommand(
         'patches', 'src', '--view', 'pressure', '--test-paths', 'tests', '--format', 'json')
     patches = json.loads(out)
-    assert code == 0 and not err and patches['type'] == 'testability_report'
+    assert code == 0 and not err and patches['type'] == 'patches_pressure'
     assert patches['test_scope']['files_scanned'] == 1
     assert patches['summary']['total_boundary_profiles'] > 0
     # The existing named test has no patches; this is coverage, not fabricated pressure.

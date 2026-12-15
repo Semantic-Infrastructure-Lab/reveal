@@ -34,9 +34,9 @@ def test_unavailable_or_unsafe_examples_remain_skipped(command):
 @pytest.mark.parametrize('noun,args,uri,expected_type', [
     ('calls', ('src', '--callers', 'validate_item'),
      'calls://src?callers=validate_item', 'calls_query'),
-    ('metrics', ('src',), 'metrics://src', 'stats_summary'),
+    ('metrics', ('src',), 'metrics://src', 'metrics_summary'),
     ('patches', ('src', '--view', 'pressure', '--test-paths', 'tests'),
-     'patches://src?view=pressure&test-paths=tests', 'testability_report'),
+     'patches://src?view=pressure&test-paths=tests', 'patches_pressure'),
 ])
 def test_current_noun_executes_like_uri(named_harness, noun, args, uri, expected_type):
     code, out, err, _ = named_harness.run_subcommand(noun, *args, '--format', 'json')

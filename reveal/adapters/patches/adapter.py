@@ -257,7 +257,7 @@ class PatchesAdapter(ResourceAdapter):
                     },
                 },
                 {
-                    'type': 'testability_report',
+                    'type': 'patches_pressure',
                     'description': 'view=pressure: patch hotspots and boundary fan-out hotspots for a source tree (was testability://)',
                     'schema': {
                         'type': 'object',

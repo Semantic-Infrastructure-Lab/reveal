@@ -71,7 +71,7 @@ def test_the_pressure_view_is_the_testability_report(repo, extra):
     new = run(f'patches://{repo}?view=pressure{extra}', '--format', 'json')
     assert old.returncode == new.returncode == 0, old.stderr + new.stderr
     old_doc, new_doc = json.loads(old.stdout), json.loads(new.stdout)
-    assert new_doc['type'] == old_doc['type'] == 'testability_report'
+    assert new_doc['type'] == old_doc['type'] == 'patches_pressure'
     assert new_doc['summary']['total_patch_uses'] == 3  # the fixture really has patch pressure
     assert _answer(old_doc) == _answer(new_doc)
     if extra.startswith('&test-paths='):
@@ -103,7 +103,7 @@ def test_pressure_only_parameters_are_refused_by_the_default_view(repo, output_f
     done = run(f'patches://{repo}/t?test-paths={repo}/t', '--format', output_format)
     assert done.returncode == 2, done.stderr
     assert "control 'test-paths' is not read by this answer (patches_scan, default)" in done.stderr
-    assert 'test-paths is read by: testability_report' in done.stderr
+    assert 'test-paths is read by: patches_pressure' in done.stderr
 
 
 def test_an_unknown_view_is_rejected(repo):

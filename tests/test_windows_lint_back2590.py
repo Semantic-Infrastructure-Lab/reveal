@@ -34,7 +34,7 @@ SOURCE_FIXED = SOURCE.replace('str(test_file)', 'test_file.as_posix()')
 DIRECTORY = """\
 def test_directory(tmp_path):
     test_dir = tmp_path / 'src'
-    result = ResultBuilder.create(result_type='stats_summary', source=test_dir)
+    result = ResultBuilder.create(result_type='metrics_summary', source=test_dir)
     assert result['source'] == str(test_dir)
 """
 DIRECTORY_FIXED = DIRECTORY.replace('str(test_dir)', 'test_dir.as_posix()')

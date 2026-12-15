@@ -509,7 +509,7 @@ failure and exclusion diagnostics qualify what the scan could analyze.
 
 ## Output Types
 
-### 1. stats_summary (Directory Analysis)
+### 1. metrics_summary (Directory Analysis)
 
 **When**: Analyzing a directory (most common use case)
 
@@ -517,7 +517,7 @@ failure and exclusion diagnostics qualify what the scan could analyze.
 ```json
 {
   "contract_version": "1.1",
-  "type": "stats_summary",
+  "type": "metrics_summary",
   "source": "./src",
   "source_type": "directory",
   "summary": {
@@ -584,11 +584,11 @@ failure and exclusion diagnostics qualify what the scan could analyze.
 
 `file` paths are relative to the path you passed (`./src`), so the row for `./src/app.py` is `app.py`. `displayed_results` and `total_matches` appear whenever a limit or offset applies; the truncation warning then carries `"exact": true` when the total is known.
 
-### 2. stats_file (Single File Analysis)
+### 2. metrics_file (Single File Analysis)
 
 **When**: Analyzing a specific file (path points to a file)
 
-**Structure**: Same envelope as `stats_summary`: `summary` for the one file and a one-element `files` array. The file's numbers are under `files[0]` (for example `.files[0].quality.score`), not at the top level.
+**Structure**: Same envelope as `metrics_summary`: `summary` for the one file and a one-element `files` array. The file's numbers are under `files[0]` (for example `.files[0].quality.score`), not at the top level.
 
 **Example**:
 ```bash

@@ -212,7 +212,7 @@ def mcp_answer(address):
 class TestPreservation:
     def test_default_view_answer_and_diagnostics(self, project):
         expected = api(project)
-        assert expected['type'] == 'stats_summary'
+        assert expected['type'] == 'metrics_summary'
         assert sorted(file_rows(expected)) == sorted(
             ['.reveal.yaml', 'config.yaml', 'data.json', 'pkg/a.py', 'pkg/b.py', 'pkg/c.py', 'pkg/d.py', 'pkg/e.py',
              'pkg/f.py', 'pkg/g.py', 'tests/test_a.py', 'tests/test_big.py'])
@@ -242,7 +242,7 @@ class TestPreservation:
 
     def test_provenance_view_answer(self, project):
         expected = api(project, view='provenance')
-        assert expected['type'] == 'classify_report'
+        assert expected['type'] == 'metrics_provenance'
         assert expected['summary']['total'] == 12
         assert expected['summary']['by_provenance'] == {'first_party': 10, 'test': 2}
         assert expected['summary']['excluded_by_extension'] == {'.xyz': 1}
@@ -269,7 +269,7 @@ class TestPreservation:
     @pytest.mark.until_cut
     def test_legacy_hotspots_shape(self, project):
         expected = query(uri(project, 'hotspots=true'))
-        assert expected['type'] == 'stats_summary'
+        assert expected['type'] == 'metrics_summary'
         assert hotspot_rows(expected) == HOTSPOTS
         assert len(file_rows(expected)) == 12 and expected['summary']['has_findings'] is True
         assert not warnings_of(expected, 'truncated')
@@ -1075,7 +1075,7 @@ class TestProposedChanges:
     def test_subcommand_refuses_controls_the_provenance_view_does_not_read(self, project, flags, control):
         """B4: the subcommand answers as the URI form: an invalid request naming the control (BACK-2656)."""
         result, answer = cli_json('metrics', str(project), '--view', 'provenance', *flags)
-        assert_usage(result, answer, f"control '{control}' is not read by this answer (classify_report")
+        assert_usage(result, answer, f"control '{control}' is not read by this answer (metrics_provenance")
 
     @pytest.mark.parametrize('control', ['match', 'kind', 'depth', 'until'])
     def test_unsupported_shared_controls_reject(self, project, control):
@@ -1149,7 +1149,7 @@ class TestStep4Additions:
     def test_sort_is_refused_in_the_hotspot_view(self, project):
         # The ranking orders its own rows; sort orders the per-file rows this view does not draw (BACK-2656).
         result, answer = cli_json('metrics', str(project), '--view', 'hotspots', '--sort', '-lines')
-        assert_usage(result, answer, "control 'sort' is not read by this answer (stats_summary, view, view=hotspots)")
+        assert_usage(result, answer, "control 'sort' is not read by this answer (metrics_summary, view, view=hotspots)")
 
     def test_unsupported_controls_stay_out_of_the_schema_and_help(self, project):
         from reveal.adapters.stats import MetricsAdapter

@@ -59,5 +59,5 @@ def test_stats_without_an_element_still_answers_with_its_note(proj):
     run = _run_reveal_direct('stats://.', '--format', 'json')
     assert run.returncode == 0, run.stderr
     doc = json.loads(run.stdout)
-    assert doc['type'] == 'stats_summary'
+    assert doc['type'] == 'metrics_summary'
     assert any(w.get('code') == 'retired_spelling' and 'stats://' in w['message'] for w in doc['meta']['warnings'])

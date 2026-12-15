@@ -146,7 +146,7 @@ def build_testability_report(
 
     report = {
         'contract_version': CONTRACT_VERSION,
-        'type': 'testability_report',
+        'type': 'patches_pressure',
         'source': str(Path(src_path)),
         'source_type': 'directory' if Path(src_path).is_dir() else 'file',
         'tests': [str(Path(p)) for p in test_paths],

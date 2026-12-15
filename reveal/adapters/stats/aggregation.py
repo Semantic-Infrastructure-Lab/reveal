@@ -45,7 +45,7 @@ def aggregate_stats(file_stats: List[Dict[str, Any]], source_path: Path) -> Dict
     """
     if not file_stats:
         return ResultBuilder.create(
-            result_type='stats_summary',
+            result_type='metrics_summary',
             source=source_path,
             contract_version=CONTRACT_VERSION,
             data={
@@ -74,7 +74,7 @@ def aggregate_stats(file_stats: List[Dict[str, Any]], source_path: Path) -> Dict
     avg_quality = sum(s['quality']['score'] for s in file_stats) / len(file_stats)
 
     return ResultBuilder.create(
-        result_type='stats_summary',
+        result_type='metrics_summary',
         source=source_path,
         contract_version=CONTRACT_VERSION,
         data={

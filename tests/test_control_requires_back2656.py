@@ -75,7 +75,7 @@ def test_the_api_refuses_the_uri_spelling_of_the_same_request(proj):
 def _assert_answers(proj, argv):
     run, doc = _run(*argv)
     assert run.returncode == 0, run.stderr
-    assert doc['type'] == 'stats_summary'
+    assert doc['type'] == 'metrics_summary'
 
 
 @pytest.mark.parametrize('argv', [(*HOTSPOTS, '--since', '2020-01-01'),           # churn on by default

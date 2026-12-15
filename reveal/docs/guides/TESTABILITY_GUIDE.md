@@ -41,7 +41,7 @@ Read the output as a ranked review queue:
 - boundary categories show runtime effects in related production functions
 - suggestions are advisory, not automatic refactor instructions
 
-Both spellings return `testability_report`. Explicit test roots are checked before
+Both spellings return `patches_pressure`. Explicit test roots are checked before
 analysis: every requested path must exist. Paths are relative to the working
 directory. An existing empty explicit tests directory is valid. Omitting `--test-paths`
 uses one selected project test/support policy over the target (its parent for a
@@ -164,7 +164,7 @@ The JSON output includes confidence metadata because static target resolution is
 best-effort. Do not treat the report as a precise runtime call graph.
 
 The raw scan (`reveal patches tests`, type `patches_scan`) reports `total_uses`, `total_targets`
-and `displayed_groups` at the top level. The pressure view (type `testability_report`)
+and `displayed_groups` at the top level. The pressure view (type `patches_pressure`)
 carries the `summary` object below.
 
 In the pressure view, `summary.total_patch_uses` and `summary.total_boundary_profiles` count observations

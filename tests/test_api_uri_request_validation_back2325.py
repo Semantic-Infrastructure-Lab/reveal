@@ -52,12 +52,12 @@ def test_sibling_the_noun_form_already_raised_it(fx):
 
 
 def test_control_an_existing_test_root_answers(fx):
-    assert api.query('patches', 'proj', view='pressure', test_paths='proj/tests')['type'] == 'testability_report'
+    assert api.query('patches', 'proj', view='pressure', test_paths='proj/tests')['type'] == 'patches_pressure'
 
 
 @pytest.mark.until_cut
 def test_control_an_existing_test_root_answers_in_the_uri_form(fx):
-    assert api.query('patches://proj?view=pressure&tests=proj/tests')['type'] == 'testability_report'
+    assert api.query('patches://proj?view=pressure&tests=proj/tests')['type'] == 'patches_pressure'
 
 
 def test_a_plain_value_error_of_validation_is_the_request_error(fx):

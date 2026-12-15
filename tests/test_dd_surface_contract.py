@@ -194,7 +194,7 @@ def test_git_ownership_emits_attribution_shape():
 def test_stats_emits_summary_shape():
     d = _json("metrics", "metrics", REPO_STR, "--format", "json")
     _assert_keys(d, ("type", "summary", "files"), "stats://")
-    assert d["type"] == "stats_summary", (
+    assert d["type"] == "metrics_summary", (
         f"stats:// wrong contract type: {d['type']!r}"
     )
 

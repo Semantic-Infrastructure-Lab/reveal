@@ -156,8 +156,8 @@ def _path_not_found(path: str) -> Exception:
 def predicted_result_type(adapter_class: type, params: Any, path: Optional[str] = None) -> str:
     """The type of the answer a request selects, known before analysis: ``result_type_for(params)`` (or the noun's
     ``RESULT_TYPE``), then, once the scope *path* is known, ``result_type_at(params, path)`` for an adapter whose
-    type depends on what the path is (metrics answers a file with ``stats_file`` and a directory with
-    ``stats_summary``); ``result_type_for`` cannot see the path."""
+    type depends on what the path is (metrics answers a file with ``metrics_file`` and a directory with
+    ``metrics_summary``); ``result_type_for`` cannot see the path."""
     select = getattr(adapter_class, 'result_type_for', None)
     result_type: str = select(params) if select is not None else getattr(adapter_class, 'RESULT_TYPE')
     refine = getattr(adapter_class, 'result_type_at', None)

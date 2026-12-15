@@ -52,7 +52,7 @@ class TestResultBuilderCreate:
         test_dir.mkdir()
 
         result = ResultBuilder.create(
-            result_type='stats_summary',
+            result_type='metrics_summary',
             source=test_dir,
             data={
                 'summary': {'total_files': 10, 'total_lines': 500},
@@ -61,7 +61,7 @@ class TestResultBuilderCreate:
         )
 
         assert result['contract_version'] == '1.0'
-        assert result['type'] == 'stats_summary'
+        assert result['type'] == 'metrics_summary'
         assert result['source'] == test_dir.as_posix()
         assert result['source_type'] == 'directory'
         assert result['summary'] == {'total_files': 10, 'total_lines': 500}

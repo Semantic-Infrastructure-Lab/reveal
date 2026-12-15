@@ -13,7 +13,7 @@ class PatchesRenderer(BaseRenderer):
     @classmethod
     def render_structure(cls, result: Dict[str, Any], format: str = 'text', top=None):
         """?view=pressure answers testability's report, rendered as testability renders it."""
-        if result.get('type') == 'testability_report':
+        if result.get('type') == 'patches_pressure':
             from .testability import TestabilityRenderer
             return TestabilityRenderer.render_structure(result, format, top)
         return super().render_structure(result, format)

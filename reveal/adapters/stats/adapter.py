@@ -134,11 +134,11 @@ def _detail(value: Any) -> str:
 
 TEST_CHOICES = ('include', 'exclude')
 
-# The answers each control is read by (COMMAND_MODEL "Applicability", BACK-2656): a directory answers stats_summary and
-# a file stats_file in the default view, the legacy hotspots ranking and view=hotspots; view=provenance answers a
-# classify_report and reads none of them. The rankings read the churn and test controls; the per-file rows (the default
+# The answers each control is read by (COMMAND_MODEL "Applicability", BACK-2656): a directory answers metrics_summary and
+# a file metrics_file in the default view, the legacy hotspots ranking and view=hotspots; view=provenance answers a
+# metrics_provenance and reads none of them. The rankings read the churn and test controls; the per-file rows (the default
 # view, and legacy hotspots beside its ranking) read sort and detail; only a directory is walked.
-_DIRECTORY, _FILE = 'stats_summary', 'stats_file'
+_DIRECTORY, _FILE = 'metrics_summary', 'metrics_file'
 _RANKINGS, _PER_FILE_ROWS = ('hotspots', 'view=hotspots'), ('default', 'hotspots')
 _CHURN_ON = ('churn=on',)  # since and merges bound the churn walk: with churn off they conflict with the request
 
@@ -279,10 +279,10 @@ def _check_where_values(terms: List[str]) -> None:
 
 _SCHEMA_OUTPUT_TYPES = [
     {
-        'type': 'stats_summary',
+        'type': 'metrics_summary',
         'description': 'Directory-level codebase statistics',
         'schema': {'type': 'object', 'properties': {
-            'type': {'type': 'string', 'const': 'stats_summary'},
+            'type': {'type': 'string', 'const': 'metrics_summary'},
             'path': {'type': 'string'},
             'summary': {'type': 'object', 'properties': {
                 'total_files': {'type': 'integer'}, 'total_lines': {'type': 'integer'},
@@ -307,7 +307,7 @@ _SCHEMA_OUTPUT_TYPES = [
                                           'files_excluded': {'type': 'integer'}}},
         }},
         'example': {
-            'type': 'stats_summary', 'path': './src',
+            'type': 'metrics_summary', 'path': './src',
             'summary': {'total_files': 42, 'total_lines': 8543, 'total_code_lines': 6234,
                         'total_functions': 187, 'total_classes': 34, 'avg_complexity': 4.2, 'avg_quality_score': 78.5},
             'hotspots': [{'file': 'src/core.py', 'quality_score': 45.2, 'hotspot_score': 85.3,
@@ -315,10 +315,10 @@ _SCHEMA_OUTPUT_TYPES = [
         },
     },
     {
-        'type': 'stats_file',
+        'type': 'metrics_file',
         'description': 'File-level statistics',
         'schema': {'type': 'object', 'properties': {
-            'type': {'type': 'string', 'const': 'stats_file'},
+            'type': {'type': 'string', 'const': 'metrics_file'},
             'file': {'type': 'string'},
             'lines': {'type': 'object', 'properties': {
                 'total': {'type': 'integer'}, 'code': {'type': 'integer'},
@@ -338,7 +338,7 @@ _SCHEMA_OUTPUT_TYPES = [
         }},
     },
     {
-        'type': 'classify_report',
+        'type': 'metrics_provenance',
         'description': 'view=provenance: one row per analyzable file with its provenance tag, plus a summary by tag and the files no analyzer reads',
         'schema': {'type': 'object', 'properties': {
             'files': {'type': 'array', 'items': {'type': 'object', 'properties': {
@@ -353,14 +353,14 @@ _SCHEMA_OUTPUT_TYPES = [
 ]
 
 _SCHEMA_EXAMPLE_QUERIES = [
-    {'uri': 'reveal metrics ./src', 'description': 'Get codebase statistics for src directory', 'output_type': 'stats_summary'},
-    {'uri': 'reveal metrics ./src --view hotspots', 'description': 'The ranked hotspot files (files needing attention), 10 by default', 'output_type': 'stats_summary'},
-    {'uri': "reveal metrics ./src --where 'avg_complexity>=5'", 'description': 'Show only files with avg complexity >= 5', 'output_type': 'stats_summary'},
-    {'uri': 'reveal metrics ./src --code-only', 'description': 'Exclude data/config files', 'output_type': 'stats_summary'},
-    {'uri': 'reveal metrics ./src --detail summary', 'description': 'Aggregate summary only, no per-file array — for large repos where the full file list is impractical to consume directly', 'output_type': 'stats_summary'},
-    {'uri': 'reveal metrics src/core.py', 'description': 'File-level statistics', 'output_type': 'stats_file'},
-    {'uri': 'reveal metrics ./src --view hotspots --limit 0', 'description': 'Every ranked hotspot file (--limit 0 is uncapped)', 'output_type': 'stats_summary'},
-    {'uri': 'reveal metrics ./src --view provenance', 'description': 'Provenance tag of every analyzable file, with exclusions by extension (was classify://)', 'output_type': 'classify_report'},
+    {'uri': 'reveal metrics ./src', 'description': 'Get codebase statistics for src directory', 'output_type': 'metrics_summary'},
+    {'uri': 'reveal metrics ./src --view hotspots', 'description': 'The ranked hotspot files (files needing attention), 10 by default', 'output_type': 'metrics_summary'},
+    {'uri': "reveal metrics ./src --where 'avg_complexity>=5'", 'description': 'Show only files with avg complexity >= 5', 'output_type': 'metrics_summary'},
+    {'uri': 'reveal metrics ./src --code-only', 'description': 'Exclude data/config files', 'output_type': 'metrics_summary'},
+    {'uri': 'reveal metrics ./src --detail summary', 'description': 'Aggregate summary only, no per-file array — for large repos where the full file list is impractical to consume directly', 'output_type': 'metrics_summary'},
+    {'uri': 'reveal metrics src/core.py', 'description': 'File-level statistics', 'output_type': 'metrics_file'},
+    {'uri': 'reveal metrics ./src --view hotspots --limit 0', 'description': 'Every ranked hotspot file (--limit 0 is uncapped)', 'output_type': 'metrics_summary'},
+    {'uri': 'reveal metrics ./src --view provenance', 'description': 'Provenance tag of every analyzable file, with exclusions by extension (was classify://)', 'output_type': 'metrics_provenance'},
 ]
 
 _SCHEMA_NOTES = [
@@ -403,7 +403,7 @@ class MetricsAdapter(ResourceAdapter):
     BUDGET_LIST_FIELD = 'files'
     BUDGET_COUNT_FIELDS = {'files': ('population.displayed_files',)}  # BACK-2653
     LEGACY_INIT = False  # canonical (resource, query) signature — BACK-907
-    RESULT_TYPE = 'stats_summary'
+    RESULT_TYPE = 'metrics_summary'
     # --fail-on findings gates the hotspots=true view only (imports' findings views are the precedent): its
     # summary.has_findings is the serious-hotspot predicate over the analysed population (BACK-2149).
     FINDINGS_POLICIES = ('none', 'findings')
@@ -477,14 +477,14 @@ class MetricsAdapter(ResourceAdapter):
     @staticmethod
     def result_type_for(params) -> str:
         """The answer type the selected view produces, from key presence before conversion."""
-        return PROVENANCE_RESULT_TYPE if dict(peek_query_items(params)).get('view') == 'provenance' else 'stats_summary'
+        return PROVENANCE_RESULT_TYPE if dict(peek_query_items(params)).get('view') == 'provenance' else 'metrics_summary'
 
     @staticmethod
     def result_type_at(params, path: str) -> str:
-        """A file answers ``stats_file`` and a directory ``stats_summary``; the provenance view is
-        a ``classify_report`` for either."""
+        """A file answers ``metrics_file`` and a directory ``metrics_summary``; the provenance view is
+        a ``metrics_provenance`` for either."""
         expected = MetricsAdapter.result_type_for(params)
-        return 'stats_file' if expected == 'stats_summary' and Path(path).is_file() else expected
+        return 'metrics_file' if expected == 'metrics_summary' and Path(path).is_file() else expected
 
     @staticmethod
     def execution_facts(result):
@@ -940,7 +940,7 @@ class MetricsAdapter(ResourceAdapter):
         )
         if is_failure(file_stats):
             return self._failed_file(cast(Dict[str, Any], file_stats),
-                                     dict(ResultBuilder.create_error(result_type='stats_file', source=self.path, error='')))
+                                     dict(ResultBuilder.create_error(result_type='metrics_file', source=self.path, error='')))
         kept = self._filter_analyzed([file_stats] if file_stats else [])
         result = aggregate_stats(kept, self.path)
         self._record_analysis_results([file_stats])
@@ -950,7 +950,7 @@ class MetricsAdapter(ResourceAdapter):
         self._disclose_failures(result)
         result.update(
             contract_version=CONTRACT_VERSION,
-            type='stats_file',
+            type='metrics_file',
             source=str(self.path),
             source_type='file',
         )
@@ -1022,7 +1022,7 @@ class MetricsAdapter(ResourceAdapter):
 
         result.update(
             contract_version=CONTRACT_VERSION,
-            type='stats_summary',
+            type='metrics_summary',
             source=str(self.path),
             source_type='directory' if self.path.is_dir() else 'file',
         )

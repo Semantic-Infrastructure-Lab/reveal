@@ -77,7 +77,7 @@ def test_a_single_file_answer_matches_the_directory_answer(tree, monkeypatch):
 @pytest.mark.parametrize('flags', [(), ('--where', 'lines<5'), ('--where', 'lines.total=1'), ('--where', 'quality>0')])
 def test_a_single_file_that_passes_is_returned(tree, monkeypatch, flags):
     data = _json(tree, monkeypatch, 'small.py', *flags)
-    assert data['type'] == 'stats_file'
+    assert data['type'] == 'metrics_file'
     assert [f['file'] for f in data['files']] == ['small.py']
     assert data['summary']['total_files'] == 1
     assert _warnings(data, 'unknown_filter_field') == []

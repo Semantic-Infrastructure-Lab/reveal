@@ -58,8 +58,8 @@ def _refused(argv, control, answer):
 
 # --- metrics ------------------------------------------------------------------------------------------------------
 
-_DIR, _HOT, _PROV = 'stats_summary, default', 'stats_summary, view, view=hotspots', 'classify_report, view, view=provenance'
-_FILE, _FILE_LEGACY, _FILE_HOT = 'stats_file, default', 'stats_file, hotspots', 'stats_file, view, view=hotspots'
+_DIR, _HOT, _PROV = 'metrics_summary, default', 'metrics_summary, view, view=hotspots', 'metrics_provenance, view, view=provenance'
+_FILE, _FILE_LEGACY, _FILE_HOT = 'metrics_file, default', 'metrics_file, hotspots', 'metrics_file, view, view=hotspots'
 
 
 def _old(*values):
@@ -110,12 +110,12 @@ def test_metrics_refuses_a_control_its_answer_does_not_read(proj, argv, control,
 
 
 @pytest.mark.parametrize('argv,answer', [
-    ('metrics . --view provenance --exclude tests', 'classify_report'),
-    ('metrics app.py --exclude tests', 'stats_file'),
-    ('metrics app.py --view hotspots --exclude tests', 'stats_file'),
-    _old('metrics://.?view=provenance&exclude=tests', 'classify_report'),
-    _old('metrics://app.py?exclude=tests', 'stats_file'),
-    _old('metrics://app.py?view=hotspots&exclude=tests', 'stats_file'),
+    ('metrics . --view provenance --exclude tests', 'metrics_provenance'),
+    ('metrics app.py --exclude tests', 'metrics_file'),
+    ('metrics app.py --view hotspots --exclude tests', 'metrics_file'),
+    _old('metrics://.?view=provenance&exclude=tests', 'metrics_provenance'),
+    _old('metrics://app.py?exclude=tests', 'metrics_file'),
+    _old('metrics://app.py?view=hotspots&exclude=tests', 'metrics_file'),
 ])
 def test_metrics_exclude_is_the_walk_control_on_every_answer(proj, argv, answer):
     """Moved from the refusals above (BACK-2730): exclude is the shared walk control, declared as every walking noun
@@ -128,18 +128,18 @@ def test_metrics_exclude_is_the_walk_control_on_every_answer(proj, argv, answer)
 
 def test_metrics_api_refuses_the_same_request(proj):
     from reveal import api
-    with pytest.raises(RequestValidationError, match=r"control 'since' is not read by this answer \(stats_summary"):
+    with pytest.raises(RequestValidationError, match=r"control 'since' is not read by this answer \(metrics_summary"):
         api.query('metrics', '.', since='2020-01-01')
-    with pytest.raises(RequestValidationError, match=r"control 'limit' is not read by this answer \(stats_file"):
+    with pytest.raises(RequestValidationError, match=r"control 'limit' is not read by this answer \(metrics_file"):
         api.query('metrics', 'app.py', limit=2)
 
 
 @pytest.mark.until_cut
 def test_metrics_uri_api_refuses_the_same_request(proj):
     from reveal import api
-    with pytest.raises(RequestValidationError, match=r"control 'top' is not read by this answer \(stats_summary"):
+    with pytest.raises(RequestValidationError, match=r"control 'top' is not read by this answer \(metrics_summary"):
         api.query('metrics://.', top=3)
-    with pytest.raises(RequestValidationError, match=r"control 'limit' is not read by this answer \(stats_file"):
+    with pytest.raises(RequestValidationError, match=r"control 'limit' is not read by this answer \(metrics_file"):
         api.query('metrics://app.py?limit=2')
 
 
@@ -160,7 +160,7 @@ def test_metrics_uri_api_refuses_the_same_request(proj):
 def test_metrics_answers_where_its_controls_are_read(proj, argv):
     run, doc = _run(*argv.split())
     assert run.returncode == 0, (run.returncode, run.stderr)
-    assert doc['type'] in ('stats_summary', 'stats_file', 'classify_report') and not _unread(doc), doc.get('meta')
+    assert doc['type'] in ('metrics_summary', 'metrics_file', 'metrics_provenance') and not _unread(doc), doc.get('meta')
 
 
 def _data_unread(doc):
@@ -204,7 +204,7 @@ def test_metrics_legacy_top_still_caps_the_hotspot_view(proj):
 
 # --- patches ------------------------------------------------------------------------------------------------------
 
-_SCAN, _PRESSURE = 'patches_scan, default', 'testability_report, view, view=pressure'
+_SCAN, _PRESSURE = 'patches_scan, default', 'patches_pressure, view, view=pressure'
 
 
 @pytest.mark.parametrize('argv,control,answer', _words(
@@ -267,7 +267,7 @@ def test_patches_api_keyword_reaches_the_same_check(proj):
 def test_patches_answers_where_its_controls_are_read(proj, argv):
     run, doc = _run(*argv.split())
     assert run.returncode == 0, (run.returncode, run.stderr)
-    assert doc['type'] in ('patches_scan', 'testability_report') and not _unread(doc), doc.get('meta')
+    assert doc['type'] in ('patches_scan', 'patches_pressure') and not _unread(doc), doc.get('meta')
 
 
 @pytest.mark.parametrize('form', [_old(('patches://.?view=pressure',)), ('patches', '.', '--view', 'pressure')])

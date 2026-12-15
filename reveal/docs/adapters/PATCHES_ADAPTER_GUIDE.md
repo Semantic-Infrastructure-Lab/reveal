@@ -127,7 +127,7 @@ reveal patches src --view pressure --test-paths tests --format json
 reveal patches src --view pressure --limit 20 --where 'patches>=3' --where 'categories>=3' --test-paths tests integration_tests --include-unresolved
 ```
 
-The pressure view answers a `testability_report`. Its own parameters are `test-paths`, `limit`
+The pressure view answers type `patches_pressure`. Its own parameters are `test-paths`, `limit`
 (maximum groups per hotspot list, default 20), `where` and `include_unresolved`; `where` takes
 only `patches>=N` (target groups with N or more patches, default 3) and `categories>=N`
 (boundary profiles with N or more categories, default 3), repeated terms ANDed. `min`,

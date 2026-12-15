@@ -166,7 +166,7 @@ class TestabilityAdapter(ResourceAdapter):
     LEGACY_INIT = False  # canonical (resource, query) signature — BACK-907
     RESOURCE_IS_PATH = True  # a nonexistent path is an error, not an empty result (BACK-1321)
 
-    RESULT_TYPE = 'testability_report'
+    RESULT_TYPE = 'patches_pressure'
     FINDINGS_POLICIES = ('none',)
     DEFAULT_FAIL_ON = 'none'
     RESOURCE_SPEC = ResourceSpec(uri_codec='existing-path-first')
@@ -252,7 +252,7 @@ class TestabilityAdapter(ResourceAdapter):
             'supports_advanced': False,
             'output_types': [
                 {
-                    'type': 'testability_report',
+                    'type': 'patches_pressure',
                     'description': 'Patch hotspots and boundary fan-out hotspots for a source tree',
                     'schema': {
                         'type': 'object',
@@ -265,7 +265,7 @@ class TestabilityAdapter(ResourceAdapter):
                 },
             ],
             'example_queries': [
-                {'uri': 'testability://src', 'description': 'Testability report for src/', 'output_type': 'testability_report', 'task': 'quality'},
+                {'uri': 'testability://src', 'description': 'Testability report for src/', 'output_type': 'patches_pressure', 'task': 'quality'},
             ],
             'notes': [
                 'Patch-pressure detection supports Python and recognized JavaScript/TypeScript test files.',

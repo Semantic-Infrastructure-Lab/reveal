@@ -14,7 +14,7 @@ code across 15+ adapters by centralizing the common patterns:
 Usage:
     # Basic result (v1.0)
     result = ResultBuilder.create(
-        result_type='stats_summary',
+        result_type='metrics_summary',
         source=Path('/path/to/dir'),
         data={'summary': {...}, 'files': [...]}
     )
@@ -31,7 +31,7 @@ Usage:
 
     # Error result
     result = ResultBuilder.create_error(
-        result_type='stats_summary',
+        result_type='metrics_summary',
         source=Path('/path/to/dir'),
         error='Directory not found'
     )
@@ -590,7 +590,7 @@ class ResultBuilder:
         """Build standard Output Contract v1.x result dictionary.
 
         Args:
-            result_type: Type identifier (e.g., 'stats_summary', 'ast_query')
+            result_type: Type identifier (e.g., 'metrics_summary', 'ast_query')
             source: Source path (file or directory)
             data: Adapter-specific data fields; envelope field collisions raise ValueError.
             contract_version: Contract version ('1.0' or '1.1'). Supplying trust metadata
@@ -614,7 +614,7 @@ class ResultBuilder:
 
         Example:
             >>> result = ResultBuilder.create(
-            ...     result_type='stats_summary',
+            ...     result_type='metrics_summary',
             ...     source=Path('/src'),
             ...     data={'summary': {'total_files': 10}, 'files': []},
             ...     contract_version='1.0'
@@ -622,7 +622,7 @@ class ResultBuilder:
             >>> result['contract_version']
             '1.0'
             >>> result['type']
-            'stats_summary'
+            'metrics_summary'
         """
         if data and _CONTRACT_FIELDS & data.keys():
             raise ValueError(f'data collides with contract fields: {sorted(_CONTRACT_FIELDS & data.keys())}')
@@ -735,7 +735,7 @@ class ResultBuilder:
 
         Example:
             >>> result = ResultBuilder.create_error(
-            ...     result_type='stats_summary',
+            ...     result_type='metrics_summary',
             ...     source='/missing',
             ...     error='Directory not found'
             ... )

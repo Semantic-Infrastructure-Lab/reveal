@@ -120,7 +120,7 @@ def _renderer_violations(renderer):
     if renderer is None:
         raise RuntimeError('Registered stats renderer unavailable for recorded fixture')
     # Supplied execution metadata keeps ambient --provenance from launching Git/config probes.
-    result = ResultBuilder.create('stats_file', 'probe', data={
+    result = ResultBuilder.create('metrics_file', 'probe', data={
         'file': 'probe', 'execution': {'command': 'recorded renderer probe'}},
         contract_version=CONTRACT_VERSION,
         warnings=[{'type': 'probe_warning', 'code': 'W_PROBE', 'message': 'recorded renderer warning'}],
@@ -141,7 +141,7 @@ def _renderer_violations(renderer):
         conclude_outcome(result, outcome, 'json')
     if json.loads(output.getvalue()) != result:
         failures.append('Renderer JSON changes recorded diagnostics')
-    failed = ResultBuilder.create_error('stats_file', 'probe', 'recorded fatal error')
+    failed = ResultBuilder.create_error('metrics_file', 'probe', 'recorded fatal error')
     output, err = StringIO(), StringIO()
     with redirect_stdout(output), redirect_stderr(err):
         outcome = announce_outcome(failed, 'probe')

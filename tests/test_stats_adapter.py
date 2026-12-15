@@ -1111,8 +1111,8 @@ class TestStatsAdapterSchema:
 
         # Should have stats output types
         output_types = [ot['type'] for ot in schema['output_types']]
-        assert 'stats_summary' in output_types
-        assert 'stats_file' in output_types
+        assert 'metrics_summary' in output_types
+        assert 'metrics_file' in output_types
 
     def test_schema_examples(self):
         """Schema should include usage examples."""
@@ -1196,7 +1196,7 @@ class TestStatsRenderer:
         # Should be valid JSON
         parsed = json.loads(output)
         assert 'type' in parsed
-        assert parsed['type'] == 'stats_summary'
+        assert parsed['type'] == 'metrics_summary'
 
     def test_renderer_element(self, tmp_path):
         """Renderer should format element statistics correctly."""
