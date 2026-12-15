@@ -403,8 +403,8 @@ with a note naming `--callers` and `--callees NAME --depth N` ([retired spelling
 ### Usage
 
 ```
-reveal calls [PATH] --callers NAME [--depth N]
-reveal calls [PATH] --callees NAME|FILE:NAME [--depth N] [--detail normal|full] [--builtins]
+reveal calls [PATH] --callers NAME [--depth N] [--limit N]
+reveal calls [PATH] --callees NAME|FILE:NAME [--depth N] [--limit N] [--detail normal|full] [--builtins]
 reveal calls [PATH] --sort=-callers [--limit N] [--builtins] [--test-framework]
 ```
 
@@ -426,7 +426,8 @@ reveal calls [PATH] --sort=-callers [--limit N] [--builtins] [--test-framework]
 | `--test-framework` | `test-framework` | Count test-framework entrypoints as rank callers |
 
 `?format=dot` (Graphviz) has no subcommand spelling; `--format` takes `text` or `json`.
-`--limit N` sets the result cap and `--all` lifts it, on the subcommand and the URI.
+`--limit N` caps the rows of every mode above but the retired ones, and `--all` (or `--limit 0`) lifts the cap, on the
+subcommand and the URI. With no cap named, callers and callees print 100 rows in text and hold every row in JSON.
 
 Exactly one mode per request: two modes (for example `--callers a --callees b`, or `--callers a
 --target a`) exit 2 and name both, where the URI used to answer one of them silently; so does the

@@ -9,3 +9,4 @@ BACK-2895 test-only HOME/XDG isolation in tests/test_utils_updates.py; no user-v
 BACK-2905 pyproject.toml PEP 639 license metadata cleanup; packaging build warning only
 BACK-2937 refusals that only an error-stage spelling reaches (trace:// without --from, retired schemes' help pages); no user-visible change until the cut
 BACK-2831 metrics keeps naming an unreadable file as typed: a correction within the BACK-2948 change before any release
+BACK-2987 calls --tests exclude on a relative path: a correction within the BACK-2919 change before any release

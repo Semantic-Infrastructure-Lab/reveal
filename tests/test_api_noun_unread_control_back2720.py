@@ -15,7 +15,7 @@ from reveal.errors import RequestValidationError, UnreadControlError
 CASES = [
     ('metrics', {'top': 1}, 'metrics://pkg?top=1'),
     ('imports', {'limit': 2}, 'imports://pkg?limit=2'),
-    ('calls', {'callers': 'x', 'limit': 2}, 'calls://pkg?callers=x&limit=2'),
+    ('calls', {'callers': 'x', 'builtins': True}, 'calls://pkg?callers=x&builtins'),
     ('metrics', {'view': 'hotspots', 'churn': 'off', 'since': '2020-01-01'},
      'metrics://pkg?view=hotspots&churn=off&since=2020-01-01'),
     ('imports', {'scope': 'path', 'root': '.'}, 'imports://pkg?scope=path&root=.'),
@@ -41,7 +41,7 @@ def _raised(call):
 CLI_CASES = [
     ('metrics', {'since': '2020-01-01'}, ['--since', '2020-01-01']),
     ('imports', {'limit': 2}, ['--limit', '2']),
-    ('calls', {'callers': 'x', 'limit': 2}, ['--callers', 'x', '--limit', '2']),
+    ('calls', {'callers': 'x', 'builtins': True}, ['--callers', 'x', '--builtins']),
     ('metrics', {'view': 'hotspots', 'churn': 'off', 'since': '2020-01-01'},
      ['--view', 'hotspots', '--churn', 'off', '--since', '2020-01-01']),
     ('imports', {'scope': 'path', 'root': '.'}, ['--scope', 'path', '--root', '.']),

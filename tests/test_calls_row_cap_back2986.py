@@ -51,7 +51,7 @@ def test_json_lists_every_caller_unless_asked(wide):
     """The control: recall gates and scripts read every row from JSON."""
     document = _json(wide, '--callers', 'hub')
     assert len(_rows(document)) == document['total_callers'] == CALLERS
-    assert _cut(document, 'levels') == []
+    assert _cut(document, 'callers') == []
 
 
 @pytest.mark.parametrize('flag, cause', [('--limit', 'limit'), ('--max-items', 'max_items')])
@@ -60,7 +60,7 @@ def test_callers_are_capped_and_the_total_is_kept(wide, flag, cause):
     whole = _json(wide, '--callers', 'hub')
     assert _rows(document) == _rows(whole)[:7]
     assert document['total_callers'] == CALLERS
-    assert _cut(document, 'levels') == [(7, CALLERS, cause)]
+    assert _cut(document, 'callers') == [(7, CALLERS, cause)]
 
 
 def test_limit_zero_is_uncapped(wide):
@@ -97,6 +97,21 @@ def test_a_short_answer_prints_no_cut(wide):
     assert 'showing' not in _run(wide, '--callers', 'caller_0').stdout
 
 
+@pytest.mark.parametrize('extra', [('--limit', '2'), ('--max-items', '2'), ()])
+def test_a_name_with_several_definitions_keeps_its_definition_sites(tmp_path, extra):
+    """A callers answer's own ``definitions`` (where the name is defined) are not the walk's."""
+    (tmp_path / 'a.py').write_text('def get():\n    return 1\n\n\n' + '\n\n'.join(
+        f'def use_{i}():\n    return get()\n' for i in range(CALLERS)), encoding='utf-8')
+    (tmp_path / 'b.py').write_text('def get():\n    return 2\n', encoding='utf-8')
+    whole = _json(tmp_path, '--callers', 'get')
+    assert len(whole['definitions']) == 2
+    if extra:
+        assert _json(tmp_path, '--callers', 'get', *extra)['definitions'] == whole['definitions']
+    text = _run(tmp_path, '--callers', 'get', *extra)
+    assert text.returncode == 0, text.stderr
+    assert 'Defined in: 2 places' in text.stdout and f'Truncated callers: showing {extra[1] if extra else TEXT_CAP} of' in text.stdout
+
+
 def test_callees_definitions_are_capped(wide):
     assert len(_json(wide, '--callees', 'hub2')['matches']) == CALLERS  # control
     document = _json(wide, '--callees', 'hub2', '--limit', '4')
@@ -112,9 +127,14 @@ def test_a_callee_walk_is_capped_by_edges(wide):
     document = _json(wide, '--callees', 'fan', '--depth', '2', '--limit', '5')
     assert _rows(document, 'callees') == _rows(whole, 'callees')[:5]
     assert document['total_edges'] == 2 * CALLERS
-    assert _cut(document, 'levels') == [(5, 2 * CALLERS, 'limit')]
+    assert _cut(document, 'callees') == [(5, 2 * CALLERS, 'limit')]
     reached = {row['callee'] for row in _rows(document, 'callees')}
     assert {d['name'] for d in document['definitions']} == {'fan'} | reached
     text = _run(wide, '--callees', 'fan', '--depth', '2').stdout
     assert text.count('→') == TEXT_CAP and f'showing {TEXT_CAP} of {2 * CALLERS}' in text
     assert 'no calls detected' not in text  # a definition whose calls were cut is not one without calls
+
+
+def test_all_changes_nothing_on_a_short_answer(wide):
+    """--all is the request a short answer already satisfies: no cap value leaks into its JSON."""
+    assert _json(wide, '--callers', 'caller_0', '--all') == _json(wide, '--callers', 'caller_0')

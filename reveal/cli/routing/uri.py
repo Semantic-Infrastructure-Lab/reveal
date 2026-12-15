@@ -11,7 +11,7 @@ import sys
 from argparse import Namespace
 from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, Iterable, Iterator, List, NoReturn, Optional, Tuple, cast
+from typing import Any, Callable, Dict, Iterable, Iterator, List, NoReturn, Optional, Sequence, Tuple, cast
 
 from ...errors import (ConfigLoadError, ConfigValidationError, ElementNotFoundError, MissingResourceError,
                        NotApplicableError, RequestValidationError, TestLayoutValidationError, UnreadControlError)
@@ -25,8 +25,8 @@ from ...utils.path_utils import to_posix
 from ...utils.warning_render import render_meta_warnings
 from ...display.formatting import print_result_control_notes
 from ...utils.results import (ExecutionFacts, FailureCause, Outcome, ResultBuilder, echo_source,
-                             dotted_holder, failure_execution_facts, note_truncation, outcome_of, restate_shown_counts, slice_items,
-                             truncations_of)
+                             dotted_holder, failure_execution_facts, grouped_rows, note_truncation, outcome_of, regroup_rows,
+                             restate_shown_counts, slice_items, truncations_of)
 from ..invocation import RetiredSpellingError, uri_retirement_keys
 from .flag_specs import exclude_fragment, inject_query_flags, strip_result_control_keys
 from .ledger import FlagLedger, complete, delegate, ledger_of, mark, peek
@@ -1346,16 +1346,19 @@ def _apply_budget_constraints(result: dict, args: 'Namespace', adapter=None,
     mark(args, 'max_items', 'max_snippet_chars')
     offset = _page_start(adapter) if len(fields) == 1 else 0
     for field in fields:
+        groups, row_keys = _list_at(result, field), getattr(adapter, 'BUDGET_ROW_KEYS', {}).get(field)
+        rows = grouped_rows(groups, row_keys) if row_keys else groups
         budget_result = apply_budget_limits(
-            _list_at(result, field), max_items=max_items,
+            rows, max_items=max_items,
             truncate_strings=peek(args, 'max_snippet_chars'), offset=offset)
-        total = len(_list_at(result, field))
-        _put_list(result, field, budget_result['items'])
+        items = budget_result['items']
+        _put_list(result, field, regroup_rows(groups, row_keys, items) if row_keys else items)
         if budget_result['meta']['truncated']:
-            _record_cut(result, field, total, 'max_items', sole=len(fields) == 1, adapter=adapter)
+            named = _row_key(groups, row_keys) or field
+            _record_cut(result, named, len(rows), 'max_items', sole=len(fields) == 1, adapter=adapter, shown=len(items))
             if len(fields) == 1:
                 result['meta']['budget'] = _budget_meta_of_cut(
-                    budget_result['meta'], result, field)
+                    budget_result['meta'], result, named)
     if len(fields) > 1 and max_items is not None:
         print(f"Note: --max-items applied to each of {', '.join(fields)} -- "
               f"{scheme or 'this'}:// returns several lists.", file=sys.stderr)
@@ -1392,16 +1395,23 @@ def _budget_meta_of_cut(budget: dict, result: dict, field: str) -> dict:
     return budget
 
 
-def _record_cut(result: dict, field: str, total: int, cause: str, sole: bool, adapter=None) -> None:
+def _row_key(groups: list, row_keys: Optional[Sequence[str]]) -> Optional[str]:
+    """The key a list of row groups holds its rows under, which names a cut of them; None for a plain list."""
+    return next((key for key in row_keys or () for group in groups if key in group), None)
+
+
+def _record_cut(result: dict, field: str, total: int, cause: str, sole: bool, adapter=None,
+                shown: Optional[int] = None) -> None:
     """Disclose a cut the router made to ``result[field]`` (BACK-1059).
 
     ``--max-items`` and ``--head/--tail/--range`` slice a list after the adapter built its
     counts, so the result said "45 results" while holding 3, and text renderers showed
     the 3 as complete. The cut becomes a ``note_truncation`` entry, which the router
     prints; a sole list's ``displayed_results`` and every count the adapter declares for
-    the list in ``BUDGET_COUNT_FIELDS`` are corrected to what is left (BACK-2653).
+    the list in ``BUDGET_COUNT_FIELDS`` are corrected to what is left (BACK-2653). *shown* is
+    given for the rows of a list of row groups, which no one list at *field* holds.
     """
-    shown = len(_list_at(result, field))
+    shown = len(_list_at(result, field)) if shown is None else shown
     note_truncation(result, field, shown, total, cause)
     if shown >= total:
         return

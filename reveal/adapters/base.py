@@ -111,6 +111,11 @@ class ResourceAdapter(ABC):
     # top-level ``displayed_results`` on a one-list answer is restated without a declaration.
     BUDGET_COUNT_FIELDS: Mapping[str, Tuple[str, ...]] = {}
 
+    # For a BUDGET_LIST_FIELD list of row groups (calls' levels), the keys its rows are under:
+    # --max-items then counts rows, not groups. It counted groups, so one level of 1,990
+    # callers passed any cap whole and nothing said the flag did nothing (BACK-2986).
+    BUDGET_ROW_KEYS: Mapping[str, Tuple[str, ...]] = {}
+
     # Set True in subclasses where scheme://RESOURCE means "get element RESOURCE"
     # rather than "analyze path RESOURCE" (e.g. env, python, help).
     ELEMENT_NAMESPACE_ADAPTER: bool = False

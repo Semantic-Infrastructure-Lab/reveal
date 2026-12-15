@@ -355,6 +355,24 @@ def restate_shown_counts(result: Any, paths: Sequence[str], shown: int) -> None:
             holder[key] = shown
 
 
+def grouped_rows(groups: Sequence[Any], keys: Sequence[str]) -> List[Any]:
+    """The rows of a list of row groups, in order: each group holds its rows under one of *keys* (BACK-2986)."""
+    return [row for group in groups if isinstance(group, dict) for key in keys for row in group.get(key) or ()]
+
+
+def regroup_rows(groups: Sequence[Any], keys: Sequence[str], kept: Sequence[Any]) -> List[Any]:
+    """*groups* holding only *kept*, the first rows of ``grouped_rows``; a group left with none is dropped."""
+    remaining, out = list(kept), []
+    for group in groups:
+        rows = {}
+        for key in keys:
+            if isinstance(group, dict) and group.get(key):
+                rows[key], remaining = remaining[:len(group[key])], remaining[len(group[key]):]
+        if any(rows.values()):
+            out.append({**group, **rows})
+    return out
+
+
 def dotted_holder(result: Any, path: str) -> Tuple[Optional[Dict[str, Any]], str]:
     """The dict that holds the last key of the dotted *path* in *result*, and that key (BACK-2667).
 

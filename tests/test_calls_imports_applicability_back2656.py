@@ -55,26 +55,22 @@ def _words(*values):
 
 @pytest.mark.parametrize('argv,control,answer', _words(
     ('calls . --callers serve --builtins', 'builtins', 'calls_query'),
-    ('calls . --callers serve --limit 1', 'limit', 'calls_query'),
     ('calls . --callers serve --detail full', 'detail', 'calls_query'),
     ('calls . --callers serve --detail normal', 'detail', 'calls_query'),       # given, though off
     ('calls . --callees serve --test-framework', 'test-framework', 'calls_callees'),
-    ('calls . --callees serve --limit 2', 'limit', 'calls_callees'),
     ('calls . --sort=-callers --format dot', 'format', 'calls_ranking'),
     ('calls . --sort=-callers --depth 2', 'depth', 'calls_ranking'),
 ) + [
     _old(('calls://.?callers=serve&external',), 'external', 'calls_query'),
     _old(('calls://.?callers=serve&builtins',), 'builtins', 'calls_query'),
-    _old(('calls://.?callers=serve&limit=1',), 'limit', 'calls_query'),            # a stderr-only note before
     _old(('calls://.?callers=serve&detail',), 'detail', 'calls_query'),            # calls' own check before
     _old(('calls://.?callers=serve&detail=false',), 'detail', 'calls_query'),      # given, though off
     _old(('calls://.?callees=serve&test-framework',), 'test-framework', 'calls_callees'),
-    _old(('calls://.?callees=serve&limit=2',), 'limit', 'calls_callees'),
     _old(('calls://.?sort=-callers&format=json',), 'format', 'calls_ranking'),
     _old(('calls://.?sort=-callers&format=dot',), 'format', 'calls_ranking'),      # calls' dot check before
     _old(('calls://.?modules&depth=2',), 'depth', 'calls_module_graph'),
     _old(('calls://.?modules&limit=1',), 'limit', 'calls_module_graph'),
-    _old(('calls://.?callers=serve', '--limit', '1'), 'limit', 'calls_query'),     # the URI and a flag
+    _old(('calls://.?callers=serve', '--builtins'), 'builtins', 'calls_query'),    # the URI and a flag
 ])
 def test_calls_refuses_a_control_its_answer_does_not_read(proj, argv, control, answer):
     _refused(argv, control, answer)
@@ -100,6 +96,8 @@ def test_calls_uri_api_refuses_the_same_request(proj):
 @pytest.mark.parametrize('argv', [
     'calls . --callers serve --depth 2', 'calls . --callees serve --builtins --detail full --depth 2',
     'calls . --sort=-callers --limit 1 --builtins --test-framework',
+    'calls . --callers serve --limit 1', 'calls . --callees serve --limit 2',  # refused before BACK-2986
+    _old('calls://.?callers=serve&limit=1'), _old('calls://.?callees=serve&limit=2'),
     _old('calls://.?callers=serve&depth=2&format=json'), _old('calls://.?callees=serve&builtins&detail&depth=2'),
     _old('calls://.?root=serve&depth=2&builtins'), _old('calls://.?sort=-callers&limit=1&builtins&test-framework'),
     _old('calls://.?modules&external'),

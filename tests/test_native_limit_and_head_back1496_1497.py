@@ -140,10 +140,10 @@ class TestLimitLive:
         assert "Unknown query param 'limit'" not in proc.stderr
         assert "control 'limit' is not read by this answer (imports, default)" in proc.stderr
 
-    def test_calls_target_mode_refuses_limit(self, imported):
+    def test_calls_callers_mode_reads_limit(self, imported):
+        # Refused until BACK-2986; the rows it keeps are pinned in test_calls_row_cap_back2986.py.
         proc = run_reveal('calls', str(imported), '--callers', 'helper', '--limit', '1', '--format', 'json')
-        assert proc.returncode == 2, proc.stderr
-        assert "control 'limit' is not read by this answer (calls_query" in proc.stderr
+        assert proc.returncode == 0, proc.stderr
 
     def test_calls_target_mode_all_is_quiet(self, imported):
         proc = run_reveal('calls', str(imported), '--callers', 'helper', '--all', '--format', 'json')

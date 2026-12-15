@@ -70,13 +70,13 @@ answer, with a note naming `--callers` and `--callees NAME --depth N`.
 
 ```
 # Reverse lookup: who calls function X? (the retired --target is the same)
-reveal calls <path> --callers <name> [--depth N] [--format <fmt>]
+reveal calls <path> --callers <name> [--depth N] [--limit N] [--format <fmt>]
 
 # Shorthand (colon syntax): same as --callers, only when no mode is given
 reveal calls <path>:<name>
 
 # Forward lookup: what does function X call? FILE:X picks one file's definitions
-reveal calls <path> --callees <name>|<file>:<name> [--depth N] [--detail normal|full] [--format <fmt>]
+reveal calls <path> --callees <name>|<file>:<name> [--depth N] [--limit N] [--detail normal|full] [--format <fmt>]
 
 # Ranking: most-called functions in the project
 reveal calls <path> --sort=-callers [--limit N]
@@ -88,7 +88,7 @@ reveal calls <path> --sort=-callers [--limit N]
 | `callers` | Function name to find **callers of** (reverse lookup); `target` is its older name |
 | `callees` | Function name, or `FILE:NAME`, to find **callees of** (forward lookup) |
 | `rank` | Set to `callers` to rank the functions and classes the path defines by in-degree (coupling metrics) |
-| `top` | Max results for `--sort=-callers` (default: 10; `0` = all) |
+| `limit` | Rows to show (`0` = all). Default: 10 for `--sort=-callers`; callers and callees print 100 in text and every row in JSON |
 | `depth` | Levels for `--callers` and `--callees` (default: 1, max: 5) |
 | `detail` | `--callees` only: `full` adds each reached definition's params and effects |
 | `format` | Output format: `text` (default), `json`, or `dot` (Graphviz) |
@@ -189,7 +189,7 @@ callee → [(file, caller_func, caller_def_line, call_lines), ...]
 | `callees` | string | — | Function name, or `FILE:NAME` for the definitions in one file, to find **callees of** (forward lookup). Depth 1 lists each definition's calls (`matches`); depth 2-5 walks level by level (see [`callees`](#callees)) |
 | `detail` | normal or full | normal | `?callees` only: full adds `params` and `effects` to every definition the walk reaches (`definitions[]`); with any other mode it exits 2. Not measured (W-CALLS-9) |
 | `sort` | string | — | `-callers` selects the existing in-degree ranking operation |
-| `limit` | integer | 10 | Max results for `--sort=-callers`; `0` = all; a negative or non-whole value exits 2. Zero is truly uncapped; walk modes retain their existing warning instead of cutting graph rows |
+| `limit` | integer | 10 for `sort`; else see description | Rows to show; `0` = all; a negative or non-whole value exits 2. `--sort=-callers`: ranking entries. `--callers`: caller rows. `--callees`: definitions, and a walk's edges. Callers and walk edges fill the nearest level first. The totals (`total_callers`, `total_edges`, `total_calls`) count every row, and a cut is a `truncated` entry in `meta.warnings`. With no `--limit`, text prints the first 100 callers or callees rows and says how many there are; JSON and dot hold every row |
 | `depth` | integer | 1 (the retired `?root`: 2) | Levels for `?callers` and `?callees` (and the retired `?root`): a whole integer 1–5 (1 = direct only); `depth=0`, `depth=6`, `depth=abc` or `1.5` exits 2 (`depth must be 1..5, got N` for a whole number outside the range). A callee walk beyond depth 1 is not measured (W-CALLS-9) |
 | `builtins` | boolean | `false` | Include Python builtins in output (applies to `?callees` at every depth, the retired `?root` and `?sort=-callers`); in `?sort=-callers` also ranks names the scan does not define, such as library methods |
 | `format` | string | `text` | Output format: `text`, `json`, or `dot`; another value exits 2 |
@@ -214,7 +214,7 @@ with one replaced-by note until the cut. Equal cap aliases coalesce; conflicting
 values exit 2. `target` is `callers` spelled the old way: the same name twice is one value, two names exit 2.
 
 `detail=normal|full`; the older valueless `--detail` (`?detail`) and `true`/`false` are deprecated and work until 1.0 with a note naming `--detail full` (`--detail normal`).
-`--max-items` remains a separate output budget: zero means an empty page,
+`--max-items` remains a separate output budget over the same rows: zero means an empty page,
 whereas `limit=0` is uncapped. `where`, `match`, `offset`, `since` and `until`
 are unsupported on Calls and reject with per-symbol lookup guidance.
 `format=dot` is `--format dot` on the subcommand (only calls and imports offer `dot`). Ranking keeps
@@ -258,6 +258,9 @@ reveal calls src/ --callers validate_item
 
 # Method names work the same way
 reveal calls src/ --callers process
+
+# A common name has many callers: text stops at 100 rows and prints the total
+reveal calls src/ --callers get --limit 20
 ```
 
 In JS/TS a call inside an anonymous callback that no listed function, method or class contains

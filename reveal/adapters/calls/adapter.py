@@ -22,7 +22,7 @@ import shlex
 import os
 from pathlib import Path
 from dataclasses import replace
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 from reveal.reveal_types import CONTRACT_VERSION, ErrorEntry, RevealResult, WarningEntry
 
 from ..base import ResourceAdapter, register_adapter, register_renderer
@@ -32,6 +32,7 @@ from .index import (find_callers, find_callees, rank_by_callers, module_graph_fr
                     _split_root)
 from ..ast.analysis import collect_structures
 from ...core.definition_names import name_matches
+from .caps import ROW_KEYS, apply_limit
 from .renderer import render_calls_structure
 from ...utils.query_binding import bound_constructor_params, boolean_value, detail_level
 from ...utils.query_parser import (WALK_DEPTH, CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec,
@@ -118,10 +119,10 @@ _RANK = ParamSpec('sort', 'string', 'Select caller ranking, most-called first: -
                   _calls_sort, examples=('--sort=-callers',), choices=('-callers',), role='operation',
                   legacy=(LegacySpelling('rank', codec=_calls_rank, flag='--rank'),),
                   cli=CliBinding(('--sort',), metavar='-callers'))
-_TOP = ParamSpec('limit', 'integer', 'Max entries for rank (default 10); 0 = all; '
-                 'other modes refuse it', None, _calls_top, examples=('--limit 20',), minimum=0,
+_TOP = ParamSpec('limit', 'integer', 'Rows to show, the total is kept: caller ranking entries (default 10), callers, '
+                 'callees definitions and walk edges, nearest level first (default: text shows 100, JSON all); 0 = all', None, _calls_top, examples=('--limit 20',), minimum=0,
                  zero_policy='all', role='analysis', legacy=(LegacySpelling('top', codec=_calls_top, flag='--top'),),
-                 cli=CliBinding(('--limit',), dest='top', metavar='N'), answers=(_K,))
+                 cli=CliBinding(('--limit',), dest='top', metavar='N'), answers=(_Q, _C, _K))
 _MODULES = _flag_spec('modules', 'Module-level dependency graph: one edge per import that resolves under the path '
                       '(retired: the same edges as reveal imports <path> --importers --scope path)', role='operation')
 _EXTERNAL = _flag_spec('external', 'With modules: also count importers from the rest of the project root '
@@ -227,6 +228,8 @@ _HELP: Dict[str, Any] = {
          'description': 'Who calls validate_item? (reverse lookup)'},
         {'uri': 'reveal calls src/main.py:main',
          'description': 'Shorthand — who calls main? (the colon infers --callers main)'},
+        {'uri': 'reveal calls src/ --callers main --limit 20',
+         'description': 'The first 20 callers (text stops at 100 by itself; the total is always printed)'},
         {'uri': 'reveal calls src/ --callers process_batch --depth 2',
          'description': 'Callers-of-callers too (transitive, 2 levels)'},
         {'uri': 'reveal calls src/ --callees validate_item',
@@ -280,8 +283,8 @@ _HELP: Dict[str, Any] = {
 _SCHEMA: Dict[str, Any] = {
     'adapter': 'calls',
     'description': 'Cross-file call graph — who calls X (?callers) or what does X call (?callees)?',
-    'uri_syntax': 'reveal calls <path> --callers NAME [--depth N] [--format text|dot|json]\n'
-                  '             reveal calls <path> --callees NAME|FILE:NAME [--depth N] [--detail normal|full]\n'
+    'uri_syntax': 'reveal calls <path> --callers NAME [--depth N] [--limit N] [--format text|dot|json]\n'
+                  '             reveal calls <path> --callees NAME|FILE:NAME [--depth N] [--limit N] [--detail normal|full]\n'
                   '             reveal calls <path> --sort=-callers [--limit N]\n'
                   '             reveal calls <path>:<name>  # shorthand for --callers <name>',
     'resource': _RESOURCE.schema(),
@@ -650,11 +653,12 @@ class CallsAdapter(ResourceAdapter):
     ANALYSIS_ONLY = True
     HELP_CLUSTER = 'Code Analysis'
 
-    BUDGET_LIST_FIELD = ('levels', 'entries')  # ?target= depth levels; ?rank=callers entries (BACK-1497)
+    BUDGET_LIST_FIELD = ('levels', 'matches', 'entries')  # callers and walk rows by level; callees definitions; ranking (BACK-1497)
+    BUDGET_ROW_KEYS = ROW_KEYS
     BUDGET_COUNT_FIELDS = {'entries': ('top',)}  # ?rank=callers: 'top' is the number shown (BACK-2653)
     LEGACY_INIT = False  # canonical (resource, query) signature — BACK-907
     RESOURCE_IS_PATH = True  # a nonexistent path is an error, not an empty result (BACK-1321)
-    # limit caps ranking only; --all keeps its finite expansion, spelled with the canonical limit (top is
+    # limit caps the rows of callers, callees and the ranking; --all keeps its finite expansion, spelled with the canonical limit (top is
     # limit's legacy word, deleted at the cut: BACK-2654 Step 5).
     CLI_QUERY_FLAGS = {'all': 'limit=1000000', 'limit': 'limit={value}', 'respect_gitignore': 'respect_gitignore=false'}
 
@@ -954,10 +958,15 @@ class CallsAdapter(ResourceAdapter):
         if tests == 'exclude':
             _filter_callees_tests(data, self._directory())
         data['path'] = self.path
-        return self._answer('calls_callees', data, query_format=query_format, unmeasured_walk=walked,
-                            census=source.language_census(self.path),
-                            absent=lambda: unfiltered_matches == 0,
-                            rule=lambda declined: _callees_rule(depth, include_builtins, declined, tests=tests))
+        return self._limited(self._answer(
+            'calls_callees', data, query_format=query_format, unmeasured_walk=walked,
+            census=source.language_census(self.path), absent=lambda: unfiltered_matches == 0,
+            rule=lambda declined: _callees_rule(depth, include_builtins, declined, tests=tests)))
+
+    def _limited(self, result: RevealResult) -> RevealResult:
+        """--limit applied to a callers or callees answer (BACK-2986)."""
+        apply_limit(cast(Dict[str, Any], result), _TOP.read(self.query_params))
+        return result
 
     def _callers(self, name: str, query_format: str) -> RevealResult:
         depth = _DEPTH.read(self.query_params) or 1
@@ -969,9 +978,10 @@ class CallsAdapter(ResourceAdapter):
         data['path'] = self.path
         # No caller and no definition: the name names nothing here. A name with call sites and
         # no definition (a library function) has an answer.
-        return self._answer('calls_query', data, query_format=query_format,
-                            absent=lambda: unfiltered_total == 0 and not self._defines(name),
-                            rule=lambda declined: _callers_rule(name, depth, declined, tests=tests))
+        return self._limited(self._answer(
+            'calls_query', data, query_format=query_format,
+            absent=lambda: unfiltered_total == 0 and not self._defines(name),
+            rule=lambda declined: _callers_rule(name, depth, declined, tests=tests)))
 
     def _defines(self, name: str) -> bool:
         """Any element of any kind (a class too: `Foo()` calls it) is named *name* or its bare tail."""

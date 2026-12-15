@@ -45,7 +45,7 @@ flag until 1.0, then exits 2. The keys stay listed here so an old spelling can b
 
 `--sort`, `--limit` and `--offset` are applied by `ast`, `markdown`, `json`, `git` and
 `metrics`; `imports` (`--sort=-fan-in`) and `calls` (`--sort=-callers`) take
-`--sort` and `--limit N` for their ranking and reject `--offset` (`top` is calls' legacy spelling of `limit`, with a note).
+`--sort` and `--limit N` for their ranking, `--limit N` caps callers and callees rows too, and both reject `--offset` (`top` is calls' legacy spelling of `limit`, with a note).
 Metrics' `--view hotspots` ranking caps with `--limit N` too (`top=N` is their legacy
 spelling, with a note), and so does `reveal patches PATH --view pressure` (`top=N` is its legacy spelling); the retired
 `depends://` caps with `top=N` (its `--limit N` flag maps to it). A declared noun rejects an option it does not
@@ -461,6 +461,11 @@ reveal metrics . --view hotspots --code-only
   ```bash
   reveal calls src --sort=-callers              # top 10 most-called
   reveal calls src --sort=-callers --limit 20   # top 20
+  ```
+
+- **`--limit`** - Rows to show (`0` = all; the totals count every row). Without it, callers and callees print 100 rows in text and hold every row in JSON
+  ```bash
+  reveal calls src --callers validate_item --limit 20
   ```
 
 - **`--depth`** - Levels for `--callers` and `--callees` (default 1; the retired `?root`: 2), 1-5; a value outside it exits 2 (`depth must be 1..5, got N`)

@@ -37,12 +37,13 @@ def test_back1379_adapters_declare_all(scheme, fragment):
 
 
 def test_calls_all_reaches_only_the_answers_that_read_its_cap():
-    """--all lifts the selected answer's cap only (Scott 2026-11-18, BACK-2656): calls' ranking reads
-    limit; a callers request has no cap, so --all is satisfied there and nothing is injected."""
+    """--all lifts the selected answer's cap only (Scott 2026-11-18, BACK-2656): calls' ranking, callers and
+    callees read limit (BACK-2986); the module graph has no cap, so --all is satisfied there and nothing is injected."""
     from reveal import adapters  # noqa: F401
     assert adapters_base.get_adapter_class('calls').CLI_QUERY_FLAGS['all'] == 'limit=1000000'
     assert inject_query_flags('src?sort=-callers', 'calls', _args(all=True)) == 'src?sort=-callers&limit=0'
-    assert inject_query_flags('src?callers=main', 'calls', _args(all=True)) == 'src?callers=main'
+    assert inject_query_flags('src?callers=main', 'calls', _args(all=True)) == 'src?callers=main&limit=0'
+    assert inject_query_flags('src?modules', 'calls', _args(all=True)) == 'src?modules'
 
 
 def test_git_all_reaches_only_the_answers_that_read_its_cap():

@@ -8,6 +8,8 @@ from reveal.utils import print_json_result
 from reveal.utils.results import LOST_EVIDENCE
 from reveal.utils.warning_render import meta_warning_lines, rule_text_lines
 
+from .caps import definition_total, row_cuts, text_cut_lines, text_view
+
 _STANDING_RULE_TYPES = frozenset({'analysis_limit', 'scope_limit', 'derived_signal',
                                    'implicit_exclusion', 'not_measured'})
 _RULE_FIELDS = ('walk_rule.text', 'rule', 'edge_rule.text')
@@ -44,9 +46,18 @@ def render_calls_structure(data: Dict[str, Any], output_format: str, *, detail: 
         print_json_result(data)
         return
 
-    if output_format == 'text':
-        _print_rule_budget(data, detail)
+    if output_format != 'text':
+        _render_view(data, output_format)
+        return
+    _print_rule_budget(data, detail)
+    view = text_view(data)
+    _render_view(view, output_format)
+    for line in text_cut_lines(data, view):
+        print(line)
 
+
+def _render_view(data: Dict[str, Any], output_format: str) -> None:
+    """The answer's text or dot body."""
     if data.get('type') == 'calls_callees' and 'levels' in data:
         _render_callee_walk(data, output_format)
         return
@@ -233,7 +244,7 @@ def _render_callees_text(data: Dict[str, Any]) -> None:
 
     print(f"Callees of: {target}")
     print(f"Project:    {path}")
-    print(f"Total:      {total} call(s) across {len(matches)} definition(s)")
+    print(f"Total:      {total} call(s) across {definition_total(data)} definition(s)")
     if builtins_hidden:
         print(f"            ({builtins_hidden} builtin(s) hidden — use --builtins to include)")
     print()
@@ -284,7 +295,7 @@ def _render_callee_walk_text(data: Dict[str, Any]) -> None:
     for level in data.get('levels', []):
         for edge in level['callees']:
             edges.setdefault((edge['caller_file'], edge['caller_def_line'], edge['caller']), []).append(edge)
-    tree = _WalkTree(edges, {(d['file'], d['line'], d['name']): d for d in definitions})
+    tree = _WalkTree(edges, {(d['file'], d['line'], d['name']): d for d in definitions}, capped=bool(row_cuts(data)))
     for root in roots:
         for line in tree.lines(root, '  ', ''):
             print(line)
@@ -297,8 +308,10 @@ class _WalkTree:
     and a function on line 1), and a (file, line) key gave both one edge list, so the text recursed
     without end (BACK-2781)."""
 
-    def __init__(self, edges: Dict[Any, List[Dict[str, Any]]], definitions: Dict[Any, Dict[str, Any]]):
+    def __init__(self, edges: Dict[Any, List[Dict[str, Any]]], definitions: Dict[Any, Dict[str, Any]], *,
+                 capped: bool = False):
         self.edges, self.definitions = edges, definitions
+        self.capped = capped  # a row cap may have left out a definition's calls: having none listed is not having none
         self.printed: Set[Tuple[Any, Any, Any]] = set()
 
     def lines(self, node: Dict[str, Any], pad: str, label: str) -> List[str]:
@@ -310,7 +323,7 @@ class _WalkTree:
             out.append(f"{pad}    effects: {', '.join(node['effects']) or '(none)'}")
         children = self.edges.get(key, [])
         if node['expanded'] and not children:
-            out.append(f"{pad}  (no calls detected)")
+            out.append(f"{pad}  ({'no calls shown' if self.capped else 'no calls detected'})")
         for edge in children:
             out.extend(self._edge_lines(edge, pad + '  '))
         return out

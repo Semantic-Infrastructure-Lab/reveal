@@ -130,14 +130,20 @@ def test_all_lifts_the_calls_ranking_cap_of_the_query_string(many):
 
 
 @pytest.mark.parametrize('form', [('calls', '.', '--callers', 'f01'), ('calls', '.', '--callees', 'main')])
-def test_all_is_quiet_on_a_calls_answer_with_no_cap(many, form):
+def test_all_is_quiet_on_a_short_calls_answer(many, form):
     _assert_same_answer_with_all(*form)
 
 
 @pytest.mark.until_cut
-@pytest.mark.parametrize('form', [('calls://.?callers=f01',), ('calls://.?callees=main',), ('calls://.?modules',)])
-def test_all_is_quiet_on_a_query_string_calls_answer_with_no_cap(many, form):
-    _assert_same_answer_with_all(*form)
+@pytest.mark.parametrize('form, rows', [('calls://.?callers=f01', 'levels'), ('calls://.?callees=main', 'matches'),
+                                        ('calls://.?modules', None)])
+def test_all_is_quiet_on_a_short_query_string_calls_answer(many, form, rows):
+    """Callers and callees read --limit (BACK-2986), so their request note names the --limit 0 that --all binds: their
+    rows are compared. The module graph has no cap: the whole answer is."""
+    if rows is None:
+        _assert_same_answer_with_all(form)
+    else:
+        assert _rows(form, '--all')[rows] == _rows(form)[rows] != []
 
 
 def _assert_all_on_imports(*form):

@@ -140,11 +140,13 @@ class TestPreservation:
         assert {k: cuts[0][k] for k in ('field', 'shown', 'total', 'exact', 'cause')} == {
             'field': 'entries', 'shown': 1, 'total': 14, 'exact': True, 'cause': 'limit'}
 
-    def test_limit_on_a_walk_is_refused(self, project):
-        # limit caps the ranking only; on a walk it is refused, no longer ignored with a note (BACK-2656).
-        result, _cut = cli_json('calls', str(project), '--callers', 'sink', '--depth', '2', '--limit', '1')
-        assert result.returncode == 2
-        assert "control 'limit' is not read by this answer (calls_query" in result.stderr
+    def test_limit_on_a_walk_caps_its_rows_nearest_level_first(self, project):
+        # Ignored with a note, then refused (BACK-2656); --limit caps every answer's rows (BACK-2986).
+        _whole, full = cli_json('calls', str(project), '--callers', 'sink', '--depth', '2')
+        assert [[row['caller'] for row in level['callers']] for level in full['levels']] == [['middle'], ['top']]
+        result, cut = cli_json('calls', str(project), '--callers', 'sink', '--depth', '2', '--limit', '1')
+        assert result.returncode == 0, result.stderr
+        assert cut['levels'] == full['levels'][:1] and cut['total_callers'] == full['total_callers'] == 2
 
     def test_max_items_zero_is_an_empty_output_page_not_native_uncapped(self, project):
         full = ranking(project)
