@@ -238,11 +238,18 @@ OWN_CAP_REQUESTS = {
     'git://history-by-date': (['git://wide/app.py', '--view', 'history', '--sort', 'date'], 'git_file_history'),
     'git://directory-history': (['git://wide', '--view', 'history'], 'git_directory_history'),
     'help-search': (['help', '--match', 'ast'], 'help_search'),
+    'contracts': (['contracts', 'wide'], '*'),
+    'imports-circular': (['imports', 'wide', '--circular'], 'circular_dependencies'),
+    'imports-components': (['imports', 'wide', '--components'], 'components'),
+    'imports-entrypoints': (['imports', 'wide', '--entrypoints'], 'entrypoints'),
+    'imports-external': (['imports', 'wide', '--external'], 'external_packages'),
+    'imports-unused': (['imports', 'wide', '--unused'], 'unused_imports'),
     'imports-fan-in': (['imports', 'wide', '--sort=-fan-in'], 'fan_in_ranking'),
     'imports-importers': (['imports', 'wide', '--importers'], 'importer_summary'),
     'imports-importers-file': (['imports', 'wide', '--importers', 'wide/pkg/y.py'], 'module_importers'),
     'json://': (['json://wide/data.json'], 'json_value'),
     'markdown': (['markdown', 'wide'], 'markdown_query'),
+    'markdown-backlinks': (['markdown', 'wide', '--backlinks', 'doc0.md'], 'markdown_backlinks'),
     'metrics': (['metrics', 'wide'], 'metrics_summary'),
     'metrics-hotspots': (['metrics', 'wide', '--view', 'hotspots'], 'view=hotspots'),
     'overview': (['overview', 'wide'], '*'),
@@ -260,6 +267,8 @@ OWN_CAP_EXEMPT = {
                      "need a recorded session per answer (tests/test_claude_canonical_pagination_back2617.py)",
     ('codex', '*'): 'the session catalog is the one Codex answer this fixture cuts; the per-session and store answers '
                     'need a recorded session per answer',
+    ('imports', 'layer_violations'): 'the fixture declares no architecture layers, so no import can violate one '
+                                     '(tests/test_list_answers_take_limit_back2947.py cuts a list of them)',
     ('git', 'git_timeline'): "the fixture's commits fall in one week, so --bucket week has one bucket to cut",
     ('git', 'git_ownership'): 'the fixture has one author, so the ownership lists hold one contributor',
 }
@@ -454,7 +463,13 @@ def _build_wide_tree(wide: Path) -> None:
     (wide / 'settings.py').write_text('import os\n\nA = os.getenv("PROBE_A")\nB = os.getenv("PROBE_B")\n',
                                       encoding='utf-8')
     for i in range(3):
-        (wide / f'doc{i}.md').write_text(f'# Doc {i}\n\n## One\n\n## Two\n', encoding='utf-8')
+        link = '' if i == 0 else '\n[Doc 0](doc0.md)\n'  # two backlinks to doc0
+        (wide / f'doc{i}.md').write_text(f'# Doc {i}\n\n## One\n\n## Two\n{link}', encoding='utf-8')
+    (wide / 'loops').mkdir()  # two import cycles and two contracts of one kind
+    for here, there in (('p', 'q'), ('q', 'p'), ('r', 's'), ('s', 'r')):
+        (wide / 'loops' / f'{here}.py').write_text(
+            f'from typing import TypedDict\n\nfrom . import {there}\n\n\nclass T{here}(TypedDict):\n    x: int\n\n\n'
+            f'def f{here}():\n    return {there}\n', encoding='utf-8')
     try:
         import openpyxl
         wb = openpyxl.Workbook()
@@ -1147,7 +1162,8 @@ def test_a_cap_is_disclosed(harness, label):
                   if not _names(path) & disclosed and not _intrinsic_row_bounds(cut, whole, path)]
         if missed:
             hidden[run] = missed
-        silent = [field for field in sorted(disclosed) if f'⚠ Truncated {field}: ' not in text]
+        printed_as = {entry.get('label') or entry.get('field') for entry in truncations_of(cut)}  # one note per label
+        silent = [name for name in sorted(printed_as) if f'⚠ Truncated {name}: ' not in text]
         if silent:
             unprinted[run] = silent
     assert not hidden, (

@@ -1186,6 +1186,7 @@ reveal markdown docs/ --backlinks auth.md
   Accepts either a path relative to the queried directory or a bare filename
   (resolved by basename if unambiguous; flagged as `ambiguous` with
   `candidates` listed otherwise). A doc that is not in the tree exits `2` naming it and the tree searched.
+  `--limit N` caps the files listed each way; the headings keep the full counts.
 - Both are a live regex parse of `[text](path)` link syntax — no persisted
   index, so results always reflect the current filesystem state.
 

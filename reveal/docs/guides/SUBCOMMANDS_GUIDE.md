@@ -508,7 +508,7 @@ Find all architectural contracts in a codebase: ABCs, Protocols, TypedDicts, `@d
 ### Usage
 
 ```
-reveal contracts [PATH] [--abstract-only] [--implementations on|off] [--implementations-limit N] [--format FORMAT]
+reveal contracts [PATH] [--abstract-only] [--implementations on|off] [--implementations-limit N] [--limit N] [--format FORMAT]
 ```
 
 ### CLI Flags
@@ -518,6 +518,7 @@ reveal contracts [PATH] [--abstract-only] [--implementations on|off] [--implemen
 | `--abstract-only` | Show only ABCs and Protocols; skip TypedDicts, dataclasses, path-heuristic |
 | `--implementations on|off` | Show which classes implement each contract (default on) |
 | `--implementations-limit N` | Implementers per contract in text (default 5; 0 displays all); JSON arrays remain complete |
+| `--limit N` | Contracts of each kind to show, in text and JSON (default and 0: all); `total_contracts` stays the uncut count |
 | `--output json=PATH` | Write the complete JSON result alongside text output; `--output text=PATH` writes the text render beside a JSON stdout, and the flag repeats for several files |
 | `--fail-on none` | Default policy; required analysis/output failures still exit 3 |
 | `--format` | `text` (default), `json` |

@@ -1,7 +1,7 @@
 """How many rows a callers or callees answer keeps (BACK-2986)."""
 from typing import Any, Dict, List, Optional
 
-from ...utils.results import grouped_rows, note_truncation, regroup_rows, truncations_of
+from ...utils.results import grouped_rows, note_truncation, regroup_rows, truncations_of, uncut_total
 
 # The rows of a callers answer (levels[].callers) and of a callee walk (levels[].callees): --limit and --max-items
 # count these, not the levels that hold them.
@@ -81,5 +81,4 @@ def text_cut_lines(result: Dict[str, Any], view: Dict[str, Any]) -> List[str]:
 
 def definition_total(result: Dict[str, Any]) -> int:
     """How many definitions matched the name, the ones a cap left out included."""
-    totals = [int(entry['total']) for entry in row_cuts(result) if entry['field'] == 'matches']
-    return totals[0] if totals else len(result.get('matches') or ())
+    return uncut_total(result, 'matches')

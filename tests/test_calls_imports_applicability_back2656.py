@@ -113,7 +113,6 @@ def test_calls_answers_where_its_controls_are_read(proj, argv):
 
 @pytest.mark.parametrize('argv,control,answer', _words(
     ('imports . --limit 1', 'limit', 'imports, default'),
-    ('imports . --circular --limit 1', 'limit', 'circular_dependencies'),
     ('imports . --detail full', 'detail', 'imports, default'),
     ('imports . --components --detail full', 'detail', 'components'),
     ('imports . --sort=-fan-in --detail full', 'detail', 'fan_in_ranking'),
@@ -122,7 +121,6 @@ def test_calls_answers_where_its_controls_are_read(proj, argv):
     ('imports . --entrypoints --detail full', 'detail', 'entrypoints'),
 ) + [
     _old(('imports://.?limit=1',), 'limit', 'imports, default'),
-    _old(('imports://.?circular&limit=1',), 'limit', 'circular_dependencies'),
     _old(('imports://.?detail=full',), 'detail', 'imports, default'),
     _old(('imports://.?components&detail=full',), 'detail', 'components'),
     _old(('imports://.?sort=-fan-in&detail=full',), 'detail', 'fan_in_ranking'),
@@ -153,6 +151,7 @@ def test_imports_uri_api_refuses_the_same_request(proj):
 
 @pytest.mark.parametrize('argv', [
     'imports . --sort=-fan-in --limit 1', 'imports . --circular --detail full', 'imports . --unused --detail full',
+    'imports . --circular --limit 1', 'imports . --unused --limit 1',  # refused before BACK-2947
     'imports . --importers', 'imports . --importers b.py --detail full', 'imports . --external --detail full',
     _old('imports://.?sort=-fan-in&limit=1'), _old('imports://.?circular&detail=full'),
     _old('imports://.?unused&detail=full'), _old('imports://.?importers&format=json'),

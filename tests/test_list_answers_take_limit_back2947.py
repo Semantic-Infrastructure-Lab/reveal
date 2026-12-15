@@ -32,7 +32,8 @@ def tree(tmp_path, monkeypatch):
         (docs / f'd{i:02d}.md').write_text('# D\n\n[hub](hub.md)\n', encoding='utf-8')
     (tmp_path / 'pyproject.toml').write_text('[project]\nname = "p"\n', encoding='utf-8')
     (tmp_path / '.reveal.yaml').write_text(
-        'architecture:\n  layers:\n    - name: subs\n      paths: ["s*"]\n      deny_imports: ["s*"]\n', encoding='utf-8')
+        'architecture:\n  layers:\n    - name: subs\n      paths: ["s"]\n      deny_imports: ['
+        + ', '.join(f'"s{i:02d}"' for i in range(N)) + ']\n', encoding='utf-8')
     monkeypatch.chdir(tmp_path)
     return tmp_path
 
@@ -44,6 +45,7 @@ ANSWERS = {
     'circular': (['imports', 'pkg', '--circular'], ['cycles', 'cycle_paths'], 'count'),
     'unused': (['imports', 'pkg', '--unused'], ['unused'], 'count'),
     'external': (['imports', 'pkg', '--external'], ['external_packages'], None),
+    'violations': (['imports', 'pkg', '--violations'], ['violations'], 'count'),
     'contracts': (['contracts', 'pkg'], ['typeddicts'], 'total_contracts'),
     'backlinks': (['markdown', 'docs', '--backlinks', 'hub.md'], ['linked_by', 'links_to'], None),
 }
@@ -82,6 +84,7 @@ def test_text_shows_the_rows_asked_for(tree, label):
         run = _run_reveal_direct(*argv, '--limit', str(limit))
         assert run.returncode == 0, run.stderr
         assert run.stdout.count(f'showing {limit} of {total}') >= 1, run.stdout
+        assert 'top_importers' not in run.stdout  # a list this view does not print is not reported cut
         assert '... and' not in run.stdout, run.stdout  # the view's own "and N more" would miscount a cut list
         sizes[limit] = len(run.stdout.splitlines())
     assert sizes[25] - sizes[3] >= 22
@@ -99,6 +102,7 @@ def test_headers_count_every_row_of_a_cut_list(tree):
     assert f'Components: {N + 1}' in _run_reveal_direct('imports', 'pkg', '--components', '--limit', '3').stdout
     assert f'{N} unresolved package(s)' in _run_reveal_direct('imports', 'pkg', '--external', '--limit', '3').stdout
     assert f'TypedDicts ({N}):' in _run_reveal_direct('contracts', 'pkg', '--limit', '3').stdout
+    assert f'Linked by ({N}):' in _run_reveal_direct('markdown', 'docs', '--backlinks', 'hub.md', '--limit', '3').stdout
 
 
 def test_an_answer_with_no_rows_to_cap_still_refuses_limit(tree):

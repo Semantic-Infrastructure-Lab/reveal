@@ -756,7 +756,7 @@ flag until 1.0):
 | `--circular` | Detect circular dependencies | `reveal imports src --circular` |
 | `--violations` | Check layer violations | `reveal imports src --violations` |
 | `--sort=-fan-in` | Rank all files by fan-in (importer count), most imported first | `reveal imports src --sort=-fan-in` |
-| `--limit N` | Rows of the fan-in ranking or an `--importers` list (default: all; `0` = all); `total`/`count` keep the full figure. Other views refuse it (exit 2) | `reveal imports src --sort=-fan-in --limit 20` |
+| `--limit N` | Rows of any view that lists rows: the fan-in ranking, `--importers`, `--entrypoints`, `--components`, `--circular` (cycle groups), `--unused`, `--violations`, `--external` (each package list). Default: all; `0` = all. `total`/`count` keep the full figure, and an explicit cap replaces the few rows a text view prints by itself. The default summary lists no rows and refuses it (exit 2) | `reveal imports src --sort=-fan-in --limit 20` |
 | `--entrypoints` | Files with fan-in=0 — entry points, scripts, or dead code; sorted by fan-out | `reveal imports src --entrypoints` |
 | `--components` | Per-directory cohesion + coupling scores; top bridge file | `reveal imports src --components` |
 | `--external` | Package table: unresolved (third-party or unresolved-local) and stdlib packages by use, the languages importing each, import statements per file (`external_packages`; the deps dashboard's table, now JSON) | `reveal imports src --external` |

@@ -391,7 +391,7 @@ EXEMPT_GLOBALS = {'max_items'}
 KNOWN_SILENT: dict = {}
 
 # label -> the request every probe of it runs on, where the fixture request selects an answer without the list the
-# probes act on: Calls' ranking (its --callers answer reads no limit), every Patches group.
+# probes act on: Calls' ranking (a default cap of 10 rows, so a wider one shows), every Patches group.
 BASE_REQUESTS = {'calls': ['calls', 'proj', '--sort=-callers'], 'patches': ['patches', 'proj']}
 
 # (label, dest) -> the request a probe and its baseline run on, where the default answer has no cap for the flag to
@@ -469,6 +469,9 @@ def _enrich(root):
     (proj / 'GUIDE.md').write_text('---\ntitle: Guide\n---\n# Guide\n\n## One\n', encoding='utf-8')
     (proj / 'data.json').write_text(
         '[{"name": "b", "n": 2}, {"name": "a", "n": 1}, {"name": "c", "n": 3}]', encoding='utf-8')
+    # two contracts of one kind, so contracts' --limit 1 cuts a list (BACK-2947)
+    (root / 'proj' / 'ports.py').write_text('from abc import ABC, abstractmethod\n' + ''.join(
+        f'\n\nclass Port{i}(ABC):\n    @abstractmethod\n    def go(self):\n        ...\n' for i in range(2)), encoding='utf-8')
     # two entries in one surface category, so surface's --limit 1 cuts a list (BACK-2623)
     (proj / 'settings.py').write_text('import os\n\nA = os.getenv("PROBE_A")\nB = os.getenv("PROBE_B")\n',
                                       encoding='utf-8')

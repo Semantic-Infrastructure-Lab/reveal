@@ -53,7 +53,7 @@ from .ast.surface_matrix import (
 from .surface_file_cache import scan_file_cached
 from .ast.nav_surface_common import ROUTE_CLASSES_KEY, resolve_inherited_route_prefixes
 from .ast.nav_surface_rails import resolve_engine_mounts
-from ..utils.results import PARSE_RECOVERED, ResultBuilder, note_truncation
+from ..utils.results import PARSE_RECOVERED, ResultBuilder, cap_list
 from ..reveal_types import PathFailure
 
 
@@ -489,14 +489,8 @@ def _cut_rows(result: Any, limit: Optional[int]) -> None:
     ``total`` and the rollup's counts stay the uncut figures (COMMAND_MODEL "Caps", BACK-2623)."""
     if not limit:
         return
-    for category, entries in result['surfaces'].items():
-        if len(entries) > limit:
-            result['surfaces'][category] = entries[:limit]
-            note_truncation(result, f'surfaces.{category}', limit, len(entries), 'limit', hint=_LIMIT_HINT)
-    rows = result.get('by_dir')
-    if rows is not None and len(rows) > limit:
-        result['by_dir'] = rows[:limit]
-        note_truncation(result, 'by_dir', limit, len(rows), 'limit', hint=_LIMIT_HINT)
+    for field in (*(f'surfaces.{category}' for category in result['surfaces']), 'by_dir'):
+        cap_list(result, field, limit, _LIMIT_HINT)
 
 
 @register_adapter('surface')

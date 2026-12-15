@@ -32,7 +32,7 @@ from ..utils.path_utils import (
 from ..utils.query_binding import bound_constructor_params, boolean_value, legacy_switch, switch_value
 from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ResourceSpec,
                                   exclude_param, nonnegative_display_limit, param_schema)
-from ..utils.results import PARSE_RECOVERED, ResultBuilder
+from ..utils.results import PARSE_RECOVERED, ResultBuilder, cap_list
 from ..rendering.adapters.contracts import ContractsRenderer
 from ..reveal_types import PathFailure
 from ..utils.causes import failure_cause
@@ -913,6 +913,10 @@ def _contract_identity_valid(row: Any) -> bool:
             and type(row.get('line')) is int and row['line'] > 0)
 
 
+# The kinds a report (or each language's, under by_language) lists its contracts by.
+_GROUPS = ('abcs', 'protocols', 'typeddicts', 'dataclasses', 'basemodels', 'path_heuristic')
+
+
 def _contract_row_valid(row: Any) -> bool:
     if not _contract_identity_valid(row):
         return False
@@ -930,12 +934,19 @@ def _contract_observations(report: Dict[str, Any]) -> bool:
         raise ValueError('Contract groups must be objects')
     observed = False
     for group in groups.values():
-        for field in ('abcs', 'protocols', 'typeddicts', 'dataclasses', 'basemodels', 'path_heuristic'):
+        for field in _GROUPS:
             rows = group.get(field)
             if not isinstance(rows, list) or any(not _contract_row_valid(row) for row in rows):
                 raise ValueError(f'Invalid required contract rows: {field}')
             observed = observed or bool(rows)
     return observed
+
+
+def _cap_contracts(result: Any, limit: Optional[int]) -> None:
+    """--limit cuts each kind (each language's, under ``by_language``); ``total_contracts`` stays the uncut count."""
+    prefixes = [f'by_language.{name}.' for name in result['by_language']] if 'by_language' in result else ['']
+    for field in [prefix + kind for prefix in prefixes for kind in _GROUPS] if limit else ():
+        cap_list(result, field, int(limit or 0), 'raise --limit N (0 = all)')
 
 
 def _discovery_error(
@@ -972,6 +983,9 @@ _IMPLEMENTATIONS = ParamSpec(
     cli=CliBinding(('--implementations',), metavar='on|off'),
     legacy=(LegacySpelling('no_implementations', codec=legacy_switch('no_implementations', 'off', 'on'),
                            flag='--no-implementations', flag_value=True),))
+_LIMIT = ParamSpec('limit', 'integer', 'Contracts to show of each kind, in JSON and text; 0 = all (the default). '
+                   'total_contracts stays the uncut count', None, partial(nonnegative_display_limit, name='limit'),
+                   ('--limit 20',), minimum=0, zero_policy='all', role='analysis', cli=CliBinding(('--limit',), metavar='N'))
 _IMPLS = ParamSpec('implementations_limit', 'integer',
                    'Implementers listed per contract in the text view (0 = all; JSON always has all)',
                    5, _contracts_impls, ('--implementations-limit 20', '--implementations-limit 0'), minimum=0,
@@ -999,7 +1013,7 @@ class ContractsAdapter(ResourceAdapter):
     RESOURCE_SPEC = ResourceSpec(uri_codec='existing-path-first')
     BOUND_QUERY_CALL = True
     # exclude: the shared walk control every walking noun declares (BACK-2730); the walk's scope applies it.
-    PARAM_SPECS = (_ABSTRACT_ONLY, _IMPLEMENTATIONS, _IMPLS, exclude_param())
+    PARAM_SPECS = (_ABSTRACT_ONLY, _IMPLEMENTATIONS, _IMPLS, _LIMIT, exclude_param())
 
     def __init__(self, resource: str, query: Optional[str] = None, *,
                  params: Optional[Dict[str, Any]] = None):
@@ -1024,7 +1038,7 @@ class ContractsAdapter(ResourceAdapter):
         return {
             'name': 'contracts',
             'description': 'Find contracts and architectural seams: ABCs, Protocols, TypedDicts, dataclasses, BaseModels.',
-            'syntax': 'reveal contracts <path> [--abstract-only] [--implementations off] [--implementations-limit N]',
+            'syntax': 'reveal contracts <path> [--abstract-only] [--implementations off] [--implementations-limit N] [--limit N]',
             'examples': [
                 {'uri': 'reveal contracts src', 'description': 'All contracts in src/'},
                 {'uri': 'reveal contracts . --abstract-only', 'description': 'Only ABCs and Protocols'},
@@ -1050,7 +1064,7 @@ class ContractsAdapter(ResourceAdapter):
         return {
             'adapter': 'contracts',
             'description': 'Contract and architectural-seam scanner (ABCs, Protocols, interfaces, traits, mixins)',
-            'uri_syntax': 'reveal contracts <path> [--abstract-only] [--implementations off]',
+            'uri_syntax': 'reveal contracts <path> [--abstract-only] [--implementations off] [--limit N]',
             'resource': ContractsAdapter.RESOURCE_SPEC.schema(),
             'execution_policy': {'default_fail_on': ContractsAdapter.DEFAULT_FAIL_ON,
                                  'fail_on': list(ContractsAdapter.FINDINGS_POLICIES)},
@@ -1134,4 +1148,5 @@ class ContractsAdapter(ResourceAdapter):
         )
         from ..capabilities import capability_tiers_from_coverage
         result['meta']['capability_tier'] = capability_tiers_from_coverage('contracts', report.get('coverage', {}))
+        _cap_contracts(result, _LIMIT.read(self.query_params))
         return result

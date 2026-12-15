@@ -355,6 +355,26 @@ def restate_shown_counts(result: Any, paths: Sequence[str], shown: int) -> None:
             holder[key] = shown
 
 
+def cap_list(result: Any, field: str, limit: int, hint: str, label: Optional[str] = None) -> None:
+    """Keep the first *limit* rows of the list at the (dotted) *field* and record the cut (BACK-2947): the one way an
+    adapter applies ``--limit N`` to a list it has already built. Counts beside the list stay the uncut ones."""
+    holder, key = dotted_holder(result, field)
+    rows = holder.get(key) if holder is not None else None
+    if holder is None or not isinstance(rows, list) or len(rows) <= limit:
+        return
+    holder[key] = rows[:limit]
+    note_truncation(result, field, limit, len(rows), 'limit', hint=hint, label=label)
+
+
+def uncut_total(result: Any, field: str) -> int:
+    """How many rows the list at *field* held before any cut: what a header counts."""
+    cut = next((entry['total'] for entry in truncations_of(result) if entry.get('field') == field), None)
+    if cut is not None:
+        return int(cut)
+    holder, key = dotted_holder(result, field)
+    return len((holder or {}).get(key) or ())
+
+
 def grouped_rows(groups: Sequence[Any], keys: Sequence[str]) -> List[Any]:
     """The rows of a list of row groups, in order: each group holds its rows under one of *keys* (BACK-2986)."""
     return [row for group in groups if isinstance(group, dict) for key in keys for row in group.get(key) or ()]

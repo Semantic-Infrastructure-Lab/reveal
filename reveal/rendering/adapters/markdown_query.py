@@ -3,6 +3,7 @@
 from typing import Any, Dict
 
 from reveal.utils import print_json_result
+from reveal.utils.results import uncut_total
 from reveal.utils.warning_render import rule_text_lines
 
 
@@ -110,7 +111,7 @@ def _render_backlinks(data: Dict[str, Any], output_format: str) -> None:
     links_to = data.get('links_to', [])
     print(f'Backlinks: {target}')
     print()
-    print(f'Linked by ({len(linked_by)}):')
+    print(f"Linked by ({uncut_total(data, 'linked_by')}):")
     if linked_by:
         for src in linked_by:
             print(f'  ← {src}')
@@ -120,7 +121,7 @@ def _render_backlinks(data: Dict[str, Any], output_format: str) -> None:
     else:
         print('  (none — safe to rename/remove without breaking inbound links)')
     print()
-    print(f'Links to ({len(links_to)}):')
+    print(f"Links to ({uncut_total(data, 'links_to')}):")
     for tgt in links_to:
         print(f'  → {tgt}')
 

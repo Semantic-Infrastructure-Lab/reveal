@@ -94,7 +94,7 @@ pattern (`--exclude ''`, `?exclude=`) exits 2 with `SPELLING needs a pattern: --
   ```
   With `--detail normal` (the default), circular output lists the files in each SCC. With `full`, it shows the full edge sequence tracing one representative cycle per group.
 
-- **`--sort=-fan-in`** and **`--limit N`** - The fan-in ranking, most imported first, and how many of its rows to show (`0` = all; the retired `rank=fan-in` and `top=N` still answer, with a note):
+- **`--sort=-fan-in`** and **`--limit N`** - The fan-in ranking, most imported first, and how many of its rows to show (`0` = all; the retired `rank=fan-in` and `top=N` still answer, with a note). `--limit N` caps every other view that lists rows too:
   ```bash
   reveal imports src --sort=-fan-in --limit 10
   ```

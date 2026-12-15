@@ -15,12 +15,11 @@ def project(tmp_path):
     return tmp_path
 
 
-@pytest.mark.parametrize('view', [[], ['--unused'], ['--circular']], ids=['default', 'unused', 'circular'])
 @pytest.mark.parametrize('output_format', ['text', 'json'])
-def test_unapplied_top_is_refused(project, view, output_format):
-    # limit (legacy word: top) caps the fan-in ranking only, so another view refuses it (BACK-2656; it was
-    # an unused-input warning, exit 0). The refusal names the control.
-    response = _run_reveal_direct('imports', str(project), *view, '--limit', '1', '--format', output_format)
+def test_unapplied_top_is_refused(project, output_format):
+    # limit (legacy word: top) caps every view that lists rows (BACK-2947); the default summary lists none and refuses
+    # it (BACK-2656; it was an unused-input warning, exit 0). The refusal names the control.
+    response = _run_reveal_direct('imports', str(project), '--limit', '1', '--format', output_format)
     assert response.returncode == 2, response.stderr
     assert "control 'limit' is not read by this answer" in response.stderr
     assert 'limit is read by: fan_in_ranking' in response.stderr

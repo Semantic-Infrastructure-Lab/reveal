@@ -1,9 +1,10 @@
 """Returned contracts text; shared emission owns format and diagnostics."""
 from functools import partial
-from typing import Any, Dict, List
+from typing import Any, Callable, Dict, List
 
 from ..base import BaseRenderer, capped_section
 from ...adapters.surface import _unparsed_note
+from ...utils.results import uncut_total
 from ...utils.warning_render import meta_warning_lines
 
 _LANGUAGE_LABELS: Dict[str, str] = {
@@ -18,36 +19,43 @@ _LANGUAGE_LABELS: Dict[str, str] = {
 # Fixed render order for the polyglot (`by_language`) case — arbitrary but stable.
 _LANGUAGE_RENDER_ORDER: List[str] = ['python', 'ts', 'ruby', 'go', 'rust', 'cpp']
 
-def _render_contract_groups(mode: str, report: Dict[str, Any], impls_cap: int = 5) -> List[str]:
+def _render_contract_groups(mode: str, report: Dict[str, Any], impls_cap: int, total: Callable[[str], int]) -> List[str]:
     """Render one language's contract groups under its own labels/groupings."""
     lines: List[str] = []
-    group = partial(_render_group, impls_cap=impls_cap)
+
+    def group(label: str, kind: str, *, show_methods: bool, show_impls: bool) -> List[str]:
+        return _render_group(label, report[kind], show_methods, show_impls, impls_cap, total=total(kind))
+
     if mode == 'ts':
-        lines += group("Abstract Classes", report['abcs'], show_methods=False, show_impls=True)
-        lines += group("Interfaces", report['protocols'], show_methods=False, show_impls=True)
-        lines += group("Type Aliases", report['typeddicts'], show_methods=False, show_impls=False)
-        lines += group("Implementing Classes", report['dataclasses'], show_methods=False, show_impls=False)
+        lines += group("Abstract Classes", 'abcs', show_methods=False, show_impls=True)
+        lines += group("Interfaces", 'protocols', show_methods=False, show_impls=True)
+        lines += group("Type Aliases", 'typeddicts', show_methods=False, show_impls=False)
+        lines += group("Implementing Classes", 'dataclasses', show_methods=False, show_impls=False)
     elif mode == 'ruby':
-        lines += group("Mixins (Modules)", report['protocols'], show_methods=False, show_impls=True)
-        lines += group("Including Classes", report['dataclasses'], show_methods=False, show_impls=False)
+        lines += group("Mixins (Modules)", 'protocols', show_methods=False, show_impls=True)
+        lines += group("Including Classes", 'dataclasses', show_methods=False, show_impls=False)
     elif mode == 'go':
-        lines += group("Interfaces", report['protocols'], show_methods=False, show_impls=True)
-        lines += group("Implementing Types (structural)", report['dataclasses'], show_methods=False, show_impls=False)
+        lines += group("Interfaces", 'protocols', show_methods=False, show_impls=True)
+        lines += group("Implementing Types (structural)", 'dataclasses', show_methods=False, show_impls=False)
     elif mode == 'rust':
-        lines += group("Traits", report['protocols'], show_methods=False, show_impls=True)
-        lines += group("Implementing Types", report['dataclasses'], show_methods=False, show_impls=False)
+        lines += group("Traits", 'protocols', show_methods=False, show_impls=True)
+        lines += group("Implementing Types", 'dataclasses', show_methods=False, show_impls=False)
     elif mode == 'cpp':
-        lines += group("Abstract Classes (interfaces)", report['protocols'], show_methods=False, show_impls=True)
-        lines += group("Subclasses", report['dataclasses'], show_methods=False, show_impls=False)
+        lines += group("Abstract Classes (interfaces)", 'protocols', show_methods=False, show_impls=True)
+        lines += group("Subclasses", 'dataclasses', show_methods=False, show_impls=False)
     else:
-        lines += group("Abstract Base Classes", report['abcs'], show_methods=True, show_impls=True)
-        lines += group("Protocols", report['protocols'], show_methods=True, show_impls=True)
-        lines += group("TypedDicts", report['typeddicts'], show_methods=False, show_impls=False)
-        lines += group("Dataclasses", report['dataclasses'], show_methods=False, show_impls=False)
-        lines += group("Pydantic BaseModels", report['basemodels'], show_methods=False, show_impls=False)
-        lines += group("Path-heuristic bases", report['path_heuristic'], show_methods=True, show_impls=True)
+        lines += group("Abstract Base Classes", 'abcs', show_methods=True, show_impls=True)
+        lines += group("Protocols", 'protocols', show_methods=True, show_impls=True)
+        lines += group("TypedDicts", 'typeddicts', show_methods=False, show_impls=False)
+        lines += group("Dataclasses", 'dataclasses', show_methods=False, show_impls=False)
+        lines += group("Pydantic BaseModels", 'basemodels', show_methods=False, show_impls=False)
+        lines += group("Path-heuristic bases", 'path_heuristic', show_methods=True, show_impls=True)
 
     return lines
+
+def _language_total(report: Dict[str, Any], language: str, kind: str) -> int:
+    return uncut_total(report, f'by_language.{language}.{kind}')
+
 
 def _has_contract_rows(report: Dict[str, Any]) -> bool:
     by_language = report.get('by_language')
@@ -109,7 +117,7 @@ def _render_report(report: Dict[str, Any], impls_cap: int = 5) -> List[str]:
                 continue
             lines.append(f"── {_LANGUAGE_LABELS[name]} ──")
             lines.append('')
-            lines += _render_contract_groups(name, group, impls_cap)
+            lines += _render_contract_groups(name, group, impls_cap, partial(_language_total, report, name))
         return lines
 
     ts_mode = report.get('_ts_mode', False)
@@ -132,7 +140,7 @@ def _render_report(report: Dict[str, Any], impls_cap: int = 5) -> List[str]:
             lines.append('')
         return lines
 
-    lines += _render_contract_groups(mode, report, impls_cap)
+    lines += _render_contract_groups(mode, report, impls_cap, partial(uncut_total, report))
     return lines
 
 
@@ -142,11 +150,12 @@ def _render_group(
     show_methods: bool,
     show_impls: bool,
     impls_cap: int = 5,
+    *, total: int,
 ) -> List[str]:
     lines: List[str] = []
     if not entries:
         return lines
-    lines.append(f"{label} ({len(entries)}):")
+    lines.append(f"{label} ({total}):")
     for cls in entries:
         name = cls['name']
         file_path = cls['file']

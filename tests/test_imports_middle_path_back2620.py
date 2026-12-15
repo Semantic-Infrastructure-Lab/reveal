@@ -188,21 +188,18 @@ class TestPreservation:
             assert result.returncode == 2, result.stderr
             assert needle in answer['error']
 
-    @pytest.mark.parametrize('view', ['entrypoints', 'components'])
-    def test_row_cap_on_unranked_views_is_refused_on_both_forms(self, project, view):
-        # A view with no capped list refuses the row cap (BACK-2656); the importers views take it (BACK-2944).
-        result, answer = cli_json('imports', str(project), f'--{view}', '--limit', '1')
+    def test_row_cap_on_the_summary_is_refused_on_both_forms(self, project):
+        # The summary lists no rows, so it refuses the row cap (BACK-2656); every view that lists rows takes it (BACK-2947).
+        result, answer = cli_json('imports', str(project), '--limit', '1')
         assert result.returncode == 2, result.stderr
         assert "control 'limit' is not read by this answer" in answer['error']
         assert not unread(answer)
         with pytest.raises(ValueError, match="control 'limit' is not read by this answer"):
-            api(project, **{view: True}, limit=1)
+            api(project, limit=1)
 
     @pytest.mark.until_cut
-    @pytest.mark.parametrize('view', ['entrypoints', 'components'])
-    def test_legacy_row_cap_on_unranked_views_is_refused(self, project, view):
-        for result, answer in (cli_json('imports', str(project), f'--{view}', '--top', '1'),
-                               cli_json(uri(project, f'{view}&top=1'))):
+    def test_legacy_row_cap_on_the_summary_is_refused(self, project):
+        for result, answer in (cli_json('imports', str(project), '--top', '1'), cli_json(uri(project, 'top=1'))):
             assert result.returncode == 2, result.stderr
             assert "control 'limit' is not read by this answer" in answer['error']
             assert not unread(answer)

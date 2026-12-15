@@ -7,7 +7,7 @@ from typing import Dict, Any, Optional, TypeGuard
 from reveal.reveal_types import CONTRACT_VERSION
 
 from ..base import ResourceAdapter, register_adapter, register_renderer
-from ...utils.results import ResultBuilder
+from ...utils.results import ResultBuilder, cap_list
 from ...utils.validation import require_directory
 from ...utils.path_utils import as_spelled, to_posix
 
@@ -283,13 +283,17 @@ class MarkdownQueryAdapter(ResourceAdapter):
         if self.backlinks_target:
             result = operations.get_backlinks(self.base_path, self.backlinks_target)
             self._require_backlinks_target(result, source)
-            return ResultBuilder.create(
+            answer = ResultBuilder.create(
                 result_type='markdown_backlinks',
                 source=source,
                 contract_version=CONTRACT_VERSION,
                 warnings=self._source_warnings(result, "links from them are missing, so backlinks may be incomplete"),
                 data=result,
             )
+            limit = self.result_control.limit
+            for field in ('linked_by', 'links_to') if limit else ():
+                cap_list(answer, field, int(limit or 0), 'raise --limit N (0 = all)')
+            return answer
 
         if self.aggregate_field:
             result = operations.aggregate_field_values(
