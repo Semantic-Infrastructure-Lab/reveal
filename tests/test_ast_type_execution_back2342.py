@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import _run_reveal_direct, without_request_notes
+from conftest import _run_reveal_direct
 from reveal import api
 from reveal.adapters.ast.adapter import AstAdapter
 from reveal.utils.results import AnalysisCompleteness, FailureCause, ResultBuilder
@@ -15,7 +15,7 @@ SOURCE = 'def consume(config: dict):\n    return config\n'
 
 
 def run(path, variable='config', *options):
-    return _run_reveal_direct(f'ast://{path}?reveal_type={variable}', *options)
+    return _run_reveal_direct('ast', str(path), '--reveal-type', variable, *options)
 
 
 def answer(path, variable='config', *options):
@@ -41,7 +41,7 @@ def test_genuine_recovery_is_incomplete_even_when_all_sources_recovered(tmp_path
     source.write_text(SOURCE, encoding='utf-8')
     restored, data = answer(source, variable)
     assert restored.returncode == complete_exit and data['results'] == clean['results']
-    assert data['meta']['confidence'] == 1.0 and not without_request_notes(data)['meta']['warnings']  # the URI request's own note aside (BACK-2716)
+    assert data['meta']['confidence'] == 1.0 and not data['meta']['warnings']
 
 
 def test_actual_reader_loss_full_partial_context_only_and_restored(tmp_path, monkeypatch):
@@ -114,13 +114,26 @@ def test_a_zero_with_no_python_searched_stays_an_answer(tmp_path):
     assert response.returncode == 0 and data['results'] == [] and 'error' not in data
 
 
+@pytest.mark.parametrize('flags,kind', [
+    # two different values are an invalid request the binder rejects: no mode beyond the default (BACK-2613)
+    (['--reveal-type', 'config'], 'ast_reveal_type'), (['--reveal-type', 'other', '--reveal-type', 'config'], 'ast_query'),
+    (['--reveal-type', 'config', '--reveal-type', ''], 'ast_query'),
+    (['--view', 'dict-heatmap', '--reveal-type', 'config'], 'ast_dict_heatmap'),
+])
+def test_preconstruction_identity_and_missing_resource(tmp_path, flags, kind):
+    response = _run_reveal_direct('ast', str(tmp_path / 'absent'), *flags, '--format', 'json')
+    assert response.returncode == 2
+    assert json.loads(response.stdout)['type'] == kind
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('query,kind', [
     # two different values are an invalid request the binder rejects: no mode beyond the default (BACK-2613)
     ('reveal_type=config', 'ast_reveal_type'), ('reveal_type=other&reveal_type=config', 'ast_query'),
     ('reveal_type=config&reveal_type=', 'ast_query'), ('reveal_type%3Dconfig', 'ast_query'),
     ('show=dict-heatmap&reveal_type=config', 'ast_dict_heatmap'),
 ])
-def test_preconstruction_identity_and_missing_resource(tmp_path, query, kind):
+def test_uri_preconstruction_identity_and_missing_resource(tmp_path, query, kind):
     response = _run_reveal_direct(f'ast://{tmp_path / "absent"}?{query}', '--format', 'json')
     assert response.returncode == 2
     assert json.loads(response.stdout)['type'] == kind
@@ -162,11 +175,11 @@ def test_unavailable_python_analyzer_is_required_loss(tmp_path, monkeypatch):
 
 def test_validation_api_and_output_failures(tmp_path, monkeypatch):
     (tmp_path / 'source.py').write_text(SOURCE, encoding='utf-8')
-    invalid = _run_reveal_direct(f'ast://{tmp_path}?reveal_type=config&limit=-1', '--format', 'json')
+    invalid = run(tmp_path, 'config', '--limit', '-1', '--format', 'json')
     assert invalid.returncode == 2 and json.loads(invalid.stdout)['type'] == 'ast_reveal_type'
-    with pytest.raises(ValueError):
-        api.query(f'ast://{tmp_path}?reveal_type=config&limit=-1')
-    artifact = run(tmp_path, 'config', '--also-json', str(tmp_path))
+    with pytest.raises(ValueError, match='limit must be >= 0'):
+        api.query('ast', str(tmp_path), reveal_type='config', limit=-1)
+    artifact = run(tmp_path, 'config', '--output', f'json={tmp_path}')
     assert artifact.returncode == 3
     from reveal.adapters.ast.renderer import AstRenderer
     def fail(*args, **kwargs):
@@ -174,6 +187,17 @@ def test_validation_api_and_output_failures(tmp_path, monkeypatch):
     monkeypatch.setattr(AstRenderer, 'render_structure', fail)
     output = run(tmp_path)
     assert output.returncode == 3 and 'Requested output failed: TYPE_OUTPUT_FAILED' in output.stderr
+
+
+@pytest.mark.until_cut
+def test_uri_validation_and_legacy_artifact_flag(tmp_path):
+    (tmp_path / 'source.py').write_text(SOURCE, encoding='utf-8')
+    invalid = _run_reveal_direct(f'ast://{tmp_path}?reveal_type=config&limit=-1', '--format', 'json')
+    assert invalid.returncode == 2 and json.loads(invalid.stdout)['type'] == 'ast_reveal_type'
+    with pytest.raises(ValueError):
+        api.query(f'ast://{tmp_path}?reveal_type=config&limit=-1')
+    artifact = _run_reveal_direct(f'ast://{tmp_path}?reveal_type=config', '--also-json', str(tmp_path))
+    assert artifact.returncode == 3
 
 
 def test_foreign_language_and_optional_error_stay_advisory(tmp_path, monkeypatch):
@@ -218,10 +242,10 @@ def test_successful_artifact_equals_json_and_recovered_absence_is_scoped(tmp_pat
     source = tmp_path / 'source.py'
     source.write_text(SOURCE + '\ndef broken(:\n', encoding='utf-8')
     artifact = tmp_path / 'answer.json'
-    response = run(source, 'absent', '--also-json', str(artifact))
+    response = run(source, 'absent', '--output', f'json={artifact}')
     assert response.returncode == 3 and artifact.exists()
     data = json.loads(artifact.read_text(encoding='utf-8'))
     assert data['results'] == [] and data['analysis']['recovered_files'] == 1
     assert 'analyzed portion' in response.stdout
-    direct, actual = answer(source, 'absent', '--also-json', str(artifact))
+    direct, actual = answer(source, 'absent', '--output', f'json={artifact}')
     assert direct.returncode == 3 and actual == data
