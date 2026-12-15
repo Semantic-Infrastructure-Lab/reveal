@@ -31,8 +31,12 @@ def test_one_declared_path_carries_the_global_verbose():
         assert 'verbose' not in (getattr(adapter, 'CLI_QUERY_FLAGS', None) or {}), noun
         for spec in adapter.PARAM_SPECS:
             assert 'verbose' not in dict(spec.cli_flags), (noun, spec.name)
-    row = RETIREMENTS['flag:--verbose']
-    assert row.stage == 'note' and row.replacement.startswith('--detail full')
+    assert RETIREMENTS['flag:--verbose'].replacement.startswith('--detail full')
+
+
+@pytest.mark.until_cut
+def test_the_global_verbose_row_still_notes():
+    assert RETIREMENTS['flag:--verbose'].stage == 'note'
 
 
 # (noun, the control declaring the legacy word verbose, what verbose=true translates to)
@@ -90,6 +94,21 @@ CANONICAL = {'overview': '?all=true', 'architecture': '?all=true', 'testability'
              'deps': '?top=0'}
 
 
+def test_the_uncapping_controls_lift_the_caps_that_bind(capped):
+    """What verbose stands for on the capping nouns, on their current flags: overview's --all (equal to --limit 0) and
+    --limit 0 on testability's answer (``patches --view pressure``) lift a default cap that binds on this fixture (25
+    patch targets, 20 shown)."""
+    default, lifted = _text('overview', capped), _text('overview', capped, '--all')
+    assert default[0] == lifted[0] == 0 and default != lifted
+    assert lifted == _text('overview', capped, '--limit', '0')
+    assert _json('overview', capped, '--all') == _json('overview', capped, '--limit', '0')
+    rc, report = _json('patches', capped, '--view', 'pressure')
+    assert rc == 0 and report['type'] == 'testability_report' and len(report['patch_hotspots']) == 20
+    rc, report = _json('patches', capped, '--view', 'pressure', '--limit', '0')
+    assert rc == 0 and len(report['patch_hotspots']) == N
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('noun', sorted(CANONICAL))
 @pytest.mark.parametrize('form', ['URI --verbose', 'URI ?verbose=true', 'subcommand --verbose'])
 def test_a_capping_nouns_verbose_answers_as_its_uncapping_control(capped, noun, form):
@@ -102,6 +121,7 @@ def test_a_capping_nouns_verbose_answers_as_its_uncapping_control(capped, noun, 
     assert _text(*legacy) == _text(*canonical)
 
 
+@pytest.mark.until_cut
 def test_verbose_and_a_different_cap_conflict(capped):
     result = _run_reveal_direct(f'testability://{capped}?top=3', '--verbose')
     assert result.returncode == 2 and 'verbose' in result.stderr and 'top' in result.stderr
@@ -109,6 +129,7 @@ def test_verbose_and_a_different_cap_conflict(capped):
 
 # --- Caps row: 0 is uncapped on every noun (manager ruling at the L1b hand-over, epic-sorcerer-1116) -------------
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('zero', [['deps://{}?top=0'], ['deps', '{}', '--top', '0']], ids=['URI', 'subcommand'])
 def test_deps_top_zero_is_uncapped(capped, zero):
     """deps' ``top=0`` is the uncapped answer (it used to show no text entries), the same as a top above every
@@ -123,6 +144,7 @@ def test_deps_top_zero_is_uncapped(capped, zero):
     assert top.zero_policy == 'all', 'the declaration says what zero means; the schema shows it'
 
 
+@pytest.mark.until_cut
 def test_deps_verbose_and_an_equal_top_answer_once(capped):
     """verbose is top=0 on deps: beside --top 0 it is one value, beside another top it conflicts (rule 1)."""
     once = _run_reveal_direct('deps', capped, '--top', '0', '--verbose')
@@ -143,6 +165,18 @@ def surfaced(tmp_path, monkeypatch):
     return 'sproj'
 
 
+@pytest.mark.parametrize('view', [(), ('--view', 'dir')])
+def test_surface_limit_zero_is_uncapped(surfaced, view):
+    """surface's ``--limit 0`` is the uncapped answer, its default; ``--limit 1`` binds here and says so."""
+    default = ['surface', surfaced, *view]
+    zero = [*default, '--limit', '0']
+    capped = _text(*default, '--limit', '1')
+    assert capped != _text(*default) and 'showing 1 of 3' in capped[1], 'positive control: a cap must bind here'
+    assert _json(*zero) == _json(*default)
+    assert _text(*zero) == _text(*default)
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('by', ['', 'by=dir&'])
 @pytest.mark.parametrize('form', ['URI', 'subcommand'])
 def test_surface_top_zero_is_uncapped(surfaced, by, form):
@@ -160,6 +194,14 @@ def test_surface_top_zero_is_uncapped(surfaced, by, form):
 # --- Pack: detail=full is its per-file breakdown, keeping the JSON verbose key ------------------------------------
 
 def test_pack_detail_full_is_its_breakdown(capped):
+    rc, full = _json('pack', capped, '--detail', 'full')
+    assert rc == 0 and full.get('verbose') is True and full['files']
+    rc, normal = _json('pack', capped, '--detail', 'normal')
+    assert rc == 0 and 'verbose' not in normal and _json('pack', capped) == (rc, normal)
+
+
+@pytest.mark.until_cut
+def test_pack_uri_and_verbose_detail_full_is_its_breakdown(capped):
     rc, full = _json(f'pack://{capped}?detail=full')
     assert rc == 0 and full.get('verbose') is True
     assert _json(f'pack://{capped}', '--verbose') == (rc, full) == _json('pack', capped, '--detail', 'full')
@@ -178,6 +220,7 @@ def claude_home(tmp_path, monkeypatch):
     monkeypatch.setattr(adapter, 'CONVERSATION_BASE', home / 'projects')
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('resource', ['session/my-session/messages', 'session/my-session/message/1',
                                       'session/my-session/exchanges'])
 def test_claude_verbose_is_detail_full(claude_home, resource):
@@ -190,17 +233,31 @@ def test_claude_verbose_is_detail_full(claude_home, resource):
     assert text.stdout == _text(f'claude://{resource}?detail=full')[1]
 
 
-def test_claude_verbose_on_a_view_without_full_exits_2(claude_home):
-    result = _run_reveal_direct('claude://session/my-session', '--verbose')
+@pytest.mark.parametrize('flags', [('--detail', 'full'), pytest.param(('--verbose',), marks=pytest.mark.until_cut)])
+def test_claude_full_detail_on_a_view_without_full_exits_2(claude_home, flags):
+    result = _run_reveal_direct('claude://session/my-session', *flags)
     assert result.returncode == 2 and 'detail' in result.stderr
 
 
+def test_two_different_details_conflict(claude_home):
+    result = _run_reveal_direct('claude://session/my-session/messages', '--detail', 'summary', '--detail', 'full')
+    assert result.returncode == 2 and '--detail summary and --detail full' in result.stderr
+
+
+@pytest.mark.until_cut
 def test_verbose_conflicts_with_a_different_detail(claude_home):
     result = _run_reveal_direct('claude://session/my-session/messages?detail=summary', '--verbose')
     assert result.returncode == 2 and '--verbose' in result.stderr and 'detail' in result.stderr
 
 
 def test_a_noun_without_detail_names_it(capped):
+    result = _run_reveal_direct('surface', capped, '--detail', 'full')
+    assert result.returncode == 2 and "unsupported control '--detail'" in result.stderr
+    assert 'supported controls' in result.stderr
+
+
+@pytest.mark.until_cut
+def test_a_noun_without_detail_names_it_beside_verbose(capped):
     result = _run_reveal_direct(f'surface://{capped}', '--verbose')
     assert result.returncode == 2 and "'detail'" in result.stderr and 'supported controls' in result.stderr
 
