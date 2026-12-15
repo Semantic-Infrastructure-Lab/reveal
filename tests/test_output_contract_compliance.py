@@ -287,39 +287,6 @@ BATCH_REQUESTS = {
     'diff://json': ['diff://proj/data.json:proj/data.json'],
 }
 
-# Read by tests/test_flag_ledger.py's ratchet until it moves to FIXTURE_REQUESTS (BACK-2966).
-FIXTURE_URIS = {
-    'architecture': 'architecture://proj',
-    'ast': 'ast://proj',
-    'calls': 'calls://proj?target=helper',
-    'classify': 'classify://proj',
-    'contracts': 'contracts://proj',
-    'depends': 'depends://proj',
-    'deps': 'deps://proj',
-    'diff': 'diff://proj/app_old.py:proj/app.py',
-    'git': 'git://proj/app.py',
-    'imports': 'imports://proj',
-    'json': 'json://proj/data.json',
-    'markdown': 'markdown://proj',
-    'metrics': 'metrics://proj',
-    'overview': 'overview://proj',
-    'pack': 'pack://proj',
-    'patches': 'patches://proj/tests',
-    'sqlite': 'sqlite://proj/app.db',
-    'stats': 'stats://proj',
-    'surface': 'surface://proj',
-    'testability': 'testability://proj',
-    'trace': 'trace://proj?from=main',
-    'xlsx': 'xlsx://proj/data.xlsx',
-    'claude': 'claude://sessions',
-    'codex': 'codex://',
-    'env': 'env://',
-    'help': 'help://',
-    'nginx': 'nginx://',
-    'reveal': 'reveal://',
-}
-
-
 _REQUIRED_FIELDS = ['contract_version', 'type', 'source', 'source_type']
 _UNSET = object()
 _VALID_SOURCE_TYPES = {'file', 'directory', 'database', 'runtime', 'network'}

@@ -1,33 +1,31 @@
-"""Flag ledger (BACK-1514): a flag or query key the user sets is used, or a note names it.
+"""Flag ledger (BACK-1514): a flag or query key the user sets is used, refused by name, or named by a note.
 
 Four layers:
 
 1. Unit tests of ``reveal/cli/routing/ledger.py``: what counts as set, used, carried into the
    query, and what the note says.
-2. Regressions for flags that used to vanish silently (``sqlite:// --limit``, ``?bogus=``,
-   ``--check`` and ``--exclude`` where they cannot apply).
-3. The ratchet: every adapter in the contract harness's ``FIXTURE_URIS`` runs with each
-   flag in ``PROBES``. The run must either change the output (the flag was honored) or name
-   the flag on stderr (a note). A pair that does neither drops the flag silently, which is
-   the bug class the ledger exists for. Today's pairs are ``KNOWN_SILENT`` strict xfails,
-   each naming its task. A fix makes its pair XPASS, which fails the run until the row is
-   deleted, so the list can only shrink. A new adapter or a new silent path fails at once.
+2. Regressions for flags that used to vanish silently (``sqlite:// --limit``, unknown controls,
+   ``--check`` and ``--exclude`` where they cannot apply), on the command lines that answer at the cut.
+3. The ratchet: every adapter's default request in the contract harness's ``FIXTURE_REQUESTS`` (each form, the
+   subcommand and the URI) runs through ``main`` with each flag in ``PROBES``. The flag is honored (exit 0, the
+   answer changed), refused by name (exit 2: an unsupported control, a control this answer does not read, or a value
+   the control refuses), or satisfied (``--all`` on an answer with no cap). A retired spelling's refusal never counts:
+   its replacement text echoes the flag. On a declared noun the ledger's "has no effect" note is a wrong declaration
+   (COMMAND_MODEL "Applicability"), except for the exempt presentation flags; undeclared adapters and ``reveal://``
+   keep the note as their outcome. Today's silent pairs would be ``KNOWN_SILENT`` strict xfails, each naming its task.
 
 The fixture is the contract harness's tree plus ``_enrich``, so lists have more than one
-item and the git file has two commits. "Output changed" still cannot see a flag honored
-without visible effect: ``--all`` under a default cap the fixture never reaches, or
-``--head 1`` on a one-item list. Those pairs are listed too, against BACK-1538 (grow the
-fixture until they show, or confirm the flag is dropped).
+item and the git file has two commits.
 
 4. Subcommands (BACK-1539): ``reveal <name>`` runs through ``cli/routing/subcommand.py``,
    which gives it the same ledger (judged against the subcommand's own parser) and the same
-   ``--exclude``/REVEAL_IGNORE walk scope handle_uri publishes. Every subcommand that walks a
-   tree must declare ``--exclude`` and honor both it and REVEAL_IGNORE, or name the flag; every
-   subcommand's ``--verbose`` is honored or named.
+   ``--exclude``/REVEAL_IGNORE walk scope. Every subcommand that walks a tree, and each view a retired walker moved
+   to, must declare ``--exclude`` and honor both it and REVEAL_IGNORE, or name the flag.
 """
 
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -42,7 +40,6 @@ from conftest import _run_reveal_direct, _run_reveal_in, production_schemes, wit
 from undeclared_plugin import undeclared_plugin  # noqa: F401  (a fixture: the plugin that declares nothing)
 from reveal.cli.defaults import _default_args
 from reveal.cli.routing.ledger import FlagLedger, TrackedArgs, delegate, mark, peek
-from reveal.cli.routing.uri import handle_uri
 from reveal.utils.query_control import parse_result_control
 from reveal.utils.query_parser import (
     collect_query_keys, parse_query_filters, parse_query_params, query_key,
@@ -367,41 +364,49 @@ def test_declared_native_cap_top_is_limit(db, noun, mode):
 
 
 # ---------------------------------------------------------------------------
-# 3. The ratchet: adapter x flag, honored or named
+# 3. The ratchet: noun x flag, honored, refused by name, or satisfied
 # ---------------------------------------------------------------------------
 
-# dest -> (spelling on stderr, value). One flag per mechanism: query injection (limit, sort,
-# since), router post-processing (head, max_items), walk scope (exclude), adapter/renderer
-# reads (all), check mode (check), and the bare-path-only family (depth stands for
-# depth/ext/type/fast, which share one path).
+# dest -> (spelling, the words the probe adds). One flag per mechanism that stays: the binder (limit, sort, since),
+# the router's page budget (max_items), walk scope (exclude), the cap lift (all) and the bare-path family (depth stands
+# for depth/ext/type/fast, which share one path). --head and --check retire (RETIREMENTS flag:<noun>.--head and
+# flag:--check, tests/test_cut_retirements_back2937.py); reveal:// --check stays (test_reveal_check_is_honored).
 PROBES = {
-    'limit': ('--limit', 1),
-    'sort': ('--sort', 'name'),
-    'since': ('--since', '2099-01-01'),
-    'head': ('--head', 1),
-    'max_items': ('--max-items', 1),
-    'exclude': ('--exclude', ['tests']),
-    'all': ('--all', True),
-    'check': ('--check', True),
-    'depth': ('--depth', 1),
+    'limit': ('--limit', ['--limit', '1']),
+    'sort': ('--sort', ['--sort', 'name']),
+    'since': ('--since', ['--since', '2099-01-01']),
+    'max_items': ('--max-items', ['--max-items', '1']),
+    'exclude': ('--exclude', ['--exclude', 'tests']),
+    'all': ('--all', ['--all']),
+    'depth': ('--depth', ['--depth', '1']),
 }
 
-# (scheme, dest) -> task, for a flag that is read yet shows no effect on the fixture. Empty since
+# The global presentation flags exempt from Applicability (COMMAND_MODEL "Applicability", Scott 2026-11-22,
+# BACK-2744): on an answer with nothing to shape they answer with the ledger's one-line unused note, on any noun. The
+# conformance file holds the full table (APPLICABILITY_EXEMPT_GLOBALS); max_items is the one probed here.
+EXEMPT_GLOBALS = {'max_items'}
+
+# (label, dest) -> task, for a flag that is read yet shows no effect on the fixture. Empty since
 # BACK-1538: every pair now shows its effect (xfail strict, so a new row must name its task).
 KNOWN_SILENT: dict = {}
 
-# (scheme, dest) -> the request a probe and its baseline run on, where the default answer has no cap for the flag to
+# label -> the request every probe of it runs on, where the fixture request selects an answer without the list the
+# probes act on: Calls' ranking (its --callers answer reads no limit), every Patches group.
+BASE_REQUESTS = {'calls': ['calls', 'proj', '--sort=-callers'], 'patches': ['patches', 'proj']}
+
+# (label, dest) -> the request a probe and its baseline run on, where the default answer has no cap for the flag to
 # lift: Metrics' per-file rows are uncapped, so --all (limit there) is judged on the ranking view it caps
-# (BACK-2654 Step 5; it used to inject top, which the per-file answer never reads, and pass on that note).
-PROBE_URIS = {('metrics', 'all'): 'metrics://proj?view=hotspots', ('stats', 'all'): 'stats://proj?view=hotspots',
-              # diff's fixture pair is two files, which --exclude has nothing to prune in (satisfied quietly, D-2730-2):
-              # a directory pair walks both sides (BACK-2214).
-              ('diff', 'exclude'): 'diff://proj:proj/tests'}
+# (BACK-2654 Step 5). diff's fixture pair is two files, which --exclude has nothing to prune in (satisfied quietly,
+# D-2730-2): a directory pair walks both sides (BACK-2214).
+PROBE_REQUESTS = {('metrics', 'all'): ['metrics', 'proj', '--view', 'hotspots'],
+                  ('diff', 'exclude'): ['diff', 'proj', 'proj/tests'],
+                  ('diff://', 'exclude'): ['diff://proj:proj/tests']}
 
-# The cap --all lifts belongs to the text renderer (ACCEPTS_TOP); the JSON result already lists
-# every item, so these pairs are judged on the text view (BACK-1538).
-TEXT_ONLY_EFFECT = {('deps', 'all')}
-
+# Each adapter's default request, in each form (the views are other answers of the same nouns). check and health
+# are subcommands of no adapter: argparse refuses what their parsers do not declare.
+TARGETS = sorted(label for label, argv in harness_module.FIXTURE_REQUESTS.items()
+                 if label in (harness_module._noun(argv), f'{harness_module._noun(argv)}://')
+                 and harness_module._noun(argv) in production_schemes())
 
 def _enrich_past_default_caps(root, proj):
     """More items than any adapter's default cap, so --all (and --limit/--exclude) can show.
@@ -488,26 +493,18 @@ def _enrich(root):
             subprocess.run(['git', '-C', str(root)] + cmd, check=True, env=env, capture_output=True)
 
 
+_REFUSED_BY_NAME = ('unsupported control', 'is not read by this answer')
+_RETIRED = ('is deprecated; use', 'was removed; use')
+
+
+def _probe_request(label, dest):
+    return PROBE_REQUESTS.get((label, dest)) or BASE_REQUESTS.get(label) or harness_module.FIXTURE_REQUESTS[label]
+
+
 class _FlagHarness(harness_module._Harness):
-    def run_flags(self, scheme, fmt='json', probe=None, **flags):
-        if scheme == 'reveal' and flags.get('check'):
-            # Bare reveal:// --check is the ~50 s self-validation ci-local runs as its own step;
-            # one V rule shows --check is honored (BACK-2144). select is not a probe.
-            flags = {**flags, 'select': 'V001'}
-        uri = PROBE_URIS.get((scheme, probe)) or {'calls': 'calls://proj?rank=callers',
-                                                   'patches': 'patches://proj'}.get(scheme,
-                                                                                    harness_module.FIXTURE_URIS[scheme])
-        key = (uri, fmt, tuple(sorted((k, str(v)) for k, v in flags.items())))
-        if key not in self._cache:
-            out, err, code = StringIO(), StringIO(), 0
-            with self._hermetic(), redirect_stdout(out), redirect_stderr(err):
-                try:
-                    handle_uri(uri, None,
-                               _default_args(format=fmt, **flags))
-                except SystemExit as exc:
-                    code = exc.code if isinstance(exc.code, int) else 1
-            self._cache[key] = (code, out.getvalue(), err.getvalue())
-        return self._cache[key]
+    def probe(self, argv, *flags):
+        """(exit code, stdout, stderr) for the command line `argv` with `flags`, in JSON."""
+        return self.run_subcommand(*argv, *flags, '--format', 'json')[:3]
 
 
 @pytest.fixture(scope='module')
@@ -518,68 +515,117 @@ def flag_harness(tmp_path_factory):
     return _FlagHarness(root)
 
 
+def _retired_on(label, dest):
+    """The RETIREMENTS row that retires the probe's flag on this noun (surface --depth, pack --since), or None: its
+    refusal is a retirement row's (tests/test_cut_retirements_back2937.py), not this ratchet's. Read from the rows, so
+    the pair returns at the cut, when the flag becomes an unknown control."""
+    from reveal.cli.invocation import RETIREMENTS
+    option = PROBES[dest][0]
+    row = RETIREMENTS.get(f'param:{harness_module._noun(harness_module.FIXTURE_REQUESTS[label])}.{dest}')
+    return row if row is not None and f'({option} ' in row.old else None
+
+
 def _cases():
     params = []
-    for scheme in sorted(harness_module.FIXTURE_URIS):
+    for label in TARGETS:
         for dest in PROBES:
-            task = KNOWN_SILENT.get((scheme, dest))
+            if _retired_on(label, dest):
+                continue
+            task = KNOWN_SILENT.get((label, dest))
             marks = [pytest.mark.xfail(strict=True, reason=f'{task}: dropped silently')] if task else []
-            params.append(pytest.param(scheme, dest, marks=marks, id=f'{scheme}-{dest}'))
+            params.append(pytest.param(label, dest, marks=marks, id=f'{label}-{dest}'))
     return params
 
 
+def test_retired_probe_pairs_are_retirement_rows():
+    """The pairs left out of the matrix are the ones a RETIREMENTS row refuses, each naming its replacement."""
+    left_out = {(label, dest) for label in TARGETS for dest in PROBES if _retired_on(label, dest)}
+    assert {(harness_module._noun(harness_module.FIXTURE_REQUESTS[label]), dest) for label, dest in left_out} <= {
+        ('pack', 'since'), ('surface', 'depth')}
+
+
 def test_known_silent_rows_name_real_cases():
-    assert {s for s, _ in KNOWN_SILENT} <= set(harness_module.FIXTURE_URIS)
-    assert {d for _, d in KNOWN_SILENT} <= set(PROBES)
-    assert TEXT_ONLY_EFFECT <= {(s, d) for s in harness_module.FIXTURE_URIS for d in PROBES}
-    assert set(PROBE_URIS) <= {(s, d) for s in harness_module.FIXTURE_URIS for d in PROBES}
+    assert {label for label, _ in KNOWN_SILENT} <= set(TARGETS)
+    assert {dest for _, dest in KNOWN_SILENT} <= set(PROBES)
+    assert {label for label, _ in PROBE_REQUESTS} <= set(TARGETS) and {d for _, d in PROBE_REQUESTS} <= set(PROBES)
+    assert set(BASE_REQUESTS) <= set(TARGETS)
+    assert EXEMPT_GLOBALS <= set(PROBES)
 
 
 def test_every_runnable_adapter_is_probed():
-    runnable = set(production_schemes()) - set(harness_module.NOT_RUNNABLE)
-    assert runnable <= set(harness_module.FIXTURE_URIS)
+    runnable = set(production_schemes()) - set(harness_module.NOT_RUNNABLE) - harness_module._retired('scheme')
+    assert runnable <= {harness_module._noun(harness_module.FIXTURE_REQUESTS[label]) for label in TARGETS}
 
 
-@pytest.mark.parametrize('scheme, dest', _cases())
-def test_flag_is_honored_or_named(flag_harness, scheme, dest):
-    if scheme == 'xlsx' and not (flag_harness.root / 'proj' / 'data.xlsx').exists():
-        pytest.skip('openpyxl not installed')
-    if scheme == 'git' and not (flag_harness.root / '.git').exists():
-        pytest.skip('git not installed')
-    option, value = PROBES[dest]
-    fmt = 'text' if (scheme, dest) in TEXT_ONLY_EFFECT else 'json'
-    base = flag_harness.run_flags(scheme, fmt, dest)
-    code, out, err = flag_harness.run_flags(scheme, fmt, dest, **{dest: value})
-    named = option in err or f"'{dest}'" in err  # an adapter's own 'Unknown query param' warning
-    honored = (code, out) != base[:2]
-    assert named or honored or _satisfied(flag_harness, scheme, dest), (
-        f'{option} on {scheme}:// changed nothing and no note named it. Honor it, or make '
+def _declared(argv):
+    """A noun whose controls are declared: the ledger's unused note there means a wrong declaration. reveal:// keeps the
+    ledger as its outcome, as undeclared adapters (nginx, plugins) and the subcommands of no adapter do."""
+    from reveal.cli.routing.declared import declared_adapter_class
+    noun = harness_module._noun(argv)
+    return noun != 'reveal' and noun in production_schemes() and declared_adapter_class(noun) is not None
+
+
+@pytest.mark.parametrize('label, dest', _cases())
+def test_flag_is_honored_or_named(flag_harness, label, dest):
+    """A set flag is honored (exit 0, the answer changed), refused by name (exit 2, 'unsupported control' or 'not read
+    by this answer'), or satisfied (--all on an answer with no cap), never dropped (BACK-1514). A retired spelling's
+    refusal names nothing; on a declared noun the ledger's unused note is a wrong declaration (COMMAND_MODEL
+    'Applicability'), except for the exempt presentation flags."""
+    argv = _probe_request(label, dest)
+    reason = harness_module._unrunnable(flag_harness, argv)
+    if reason:
+        pytest.skip(reason)
+    option, words = PROBES[dest]
+    base_code, base_out, base_err = flag_harness.probe(argv)
+    assert base_code == 0, f'{label}: the base request did not answer (exit {base_code}): {base_err[-300:]}'
+    code, out, err = flag_harness.probe(argv, *words)
+    assert not any(phrase in err for phrase in _RETIRED), f'{option} on {label} was refused as a retired spelling: {err}'
+    names = option in err or f"'{dest}'" in err or f"'{dest.replace('_', '-')}'" in err
+    named = code == 2 and any(phrase in err for phrase in _REFUSED_BY_NAME) and names
+    # A value the control refuses (a sort field the answer lacks, a bound that needs a search, a value given twice) is
+    # read: exit 2 naming the control.
+    validated = code == 2 and (names or re.search(rf'\b{dest}\b', err) is not None)
+    noted = code == 0 and 'has no effect' in err and option in err
+    honored = code == 0 and out != base_out
+    if noted and _declared(argv):
+        assert dest in EXEMPT_GLOBALS, (
+            f'{option} on {label}: the ledger noted it unused on a declared noun, a wrong declaration: {err}')
+    assert named or validated or noted or honored or _satisfied(flag_harness, argv, dest), (
+        f'{option} on {label} changed nothing and nothing named it (exit {code}: {err[-300:]}). Honor it, or make '
         f'sure the ledger sees that it went unused (reveal/cli/routing/ledger.py).')
 
 
-def _satisfied(harness, scheme, dest):
+def _typed_selection(argv):
+    """The typed values a command line gives, by control name: what ``--all`` binds its cap from on the subcommand."""
+    selection, words = {}, list(argv[1:])
+    while words:
+        word = words.pop(0)
+        if not word.startswith('--'):
+            continue
+        name, sep, value = word[2:].partition('=')
+        if not sep:
+            value = words.pop(0) if words and not words[0].startswith('--') else True
+        selection[name] = value
+    return selection
+
+
+def _satisfied(harness, argv, dest):
     """--all on a declared noun's answer with no cap is satisfied (the answer is every row): it answers quietly
-    (Scott 2026-11-18, BACK-2656), judged by the one rule the CLI applies, never listed by hand."""
+    (Scott 2026-11-18, BACK-2656), judged by the one rule the CLI applies on the request's own values, never listed
+    by hand."""
     from reveal.adapters.base import get_adapter_class
-    from reveal.cli.invocation import RETIREMENTS
     from reveal.cli.routing.flag_specs import FLAG_SPECS, declared_flag_fragment, lifts_no_cap
-    retired = RETIREMENTS.get(f'flag:{scheme}.{PROBES[dest][0]}')
-    if retired is not None:
-        # A retired, inert flag (BACK-2673): its note is raised from the typed command line, which this harness's
-        # direct router call has none of, so the real command line says it (BACK-2780).
-        from conftest import _run_reveal_in
-        run = _run_reveal_in(harness.root, harness_module.FIXTURE_URIS[scheme], PROBES[dest][0])
-        return retired.text in run.stderr
     spec = next((flag for flag in FLAG_SPECS if flag.dest == dest), None)
-    if spec is None:
+    noun = harness_module._noun(argv)
+    if spec is None or not spec.answer_cap or noun not in production_schemes():
         return False
-    if not spec.answer_cap:
-        return False
-    uri = PROBE_URIS.get((scheme, dest)) or {'calls': 'calls://proj?rank=callers', 'patches': 'patches://proj'}.get(
-        scheme, harness_module.FIXTURE_URIS[scheme])
-    target, _, query = uri.partition('://')[2].partition('?')
-    adapter = get_adapter_class(scheme)
-    fragment = declared_flag_fragment(spec, adapter, query, str(harness.root / target))
+    if harness_module._is_uri(argv):
+        target, _, selection = argv[0].partition('://')[2].partition('?')
+    else:
+        target = next((word for word in argv[1:] if not word.startswith('--')), '')
+        selection = _typed_selection(argv)
+    adapter = get_adapter_class(noun)
+    fragment = declared_flag_fragment(spec, adapter, selection, str(harness.root / target))
     if lifts_no_cap(spec, adapter, fragment):
         return True
     # A cap whose declared default is already every row (surface's limit, BACK-2623): --all binds its uncapped value,
@@ -587,6 +633,15 @@ def _satisfied(harness, scheme, dest):
     key, _, value = (fragment or '').partition('=')
     cap = next((p for p in adapter.PARAM_SPECS if key in p.spellings), None)
     return cap is not None and cap.zero_uncaps and cap.default in (None, 0) and value == '0'
+
+
+def test_reveal_check_is_honored(flag_harness):
+    """reveal:// --check stays (the file form's --check retires to reveal check). Bare reveal:// --check is the ~50 s
+    self-validation ci-local runs as its own step; one V rule shows it is honored (BACK-2144)."""
+    base_code, base_out, _ = flag_harness.probe(['reveal://'])
+    code, out, err = flag_harness.probe(['reveal://'], '--check', '--select', 'V001')
+    assert base_code == 0 and code == 0, err
+    assert out != base_out and json.loads(out)['type'] == 'reveal_check'
 
 
 def test_tracked_args_behave_like_the_namespace_they_copy():
