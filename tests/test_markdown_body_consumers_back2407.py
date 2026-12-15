@@ -1,4 +1,9 @@
-"""Independent body-search answers across CLI, Python and registered SDK requests."""
+"""Independent body-search answers across CLI, Python and registered SDK requests.
+
+The body search is asked as the noun's flags (D20): ``markdown ROOT --match needle`` on the CLI and MCP's reveal_run,
+``api.query('markdown', ROOT, match='needle')`` in Python. Its retired URI form (``markdown://ROOT?body-contains=needle``,
+refused at the cut) answered the same documents; only a bare ``?body-contains`` with no flag spelling stays, until the cut.
+"""
 import builtins
 import errno
 import json
@@ -10,7 +15,6 @@ from pathlib import Path
 import pytest
 
 from conftest import _run_reveal_direct as run
-from conftest import without_request_notes
 from failed_answers import answered, failed_query
 from reveal import api
 from reveal.errors import RequestValidationError
@@ -20,8 +24,14 @@ from test_mcp_expected_errors_back1992 import _run, _text
 pytestmark = pytest.mark.component
 
 
-def _uri(root, suffix=''):
-    return 'markdown://' + root.as_posix() + '?body-contains=needle' + suffix
+def _argv(root, *flags):
+    """The body search's CLI words after ``reveal``."""
+    return ['markdown', root.as_posix(), '--match', 'needle', *flags]
+
+
+def _query(root, **controls):
+    """The same request in Python: the noun form, its flags as keywords."""
+    return ('markdown', root.as_posix()), {'match': 'needle', **controls}
 
 
 def _counts(answer, expected):
@@ -39,33 +49,33 @@ def _warnings(answer, kind):
             if entry['type'] == kind]
 
 
-@pytest.mark.parametrize('good,bad,suffix,names,counts,code', [
-    (b'needle\n', b'needle caf\xe9\n', '', ['good.md'], (2, 1, 1, 0), 3),
-    (None, b'needle caf\xe9\n', '', [], (1, 0, 1, 0), 3),
-    (b'other\n', None, '', [], (1, 1, 0, 0), 0),
-    (b'needle\n', None, '', ['good.md'], (1, 1, 0, 0), 0),
-    (None, None, '', [], (0, 0, 0, 0), 0),
-    (b'other\n', b'needle caf\xe9\n', '', [], (2, 1, 1, 0), 3),
+@pytest.mark.parametrize('good,bad,where,names,counts,code', [
+    (b'needle\n', b'needle caf\xe9\n', None, ['good.md'], (2, 1, 1, 0), 3),
+    (None, b'needle caf\xe9\n', None, [], (1, 0, 1, 0), 3),
+    (b'other\n', None, None, [], (1, 1, 0, 0), 0),
+    (b'needle\n', None, None, ['good.md'], (1, 1, 0, 0), 0),
+    (None, None, None, [], (0, 0, 0, 0), 0),
+    (b'other\n', b'needle caf\xe9\n', None, [], (2, 1, 1, 0), 3),
     (b'---\nstatus: draft\n---\nneedle\n', b'needle caf\xe9\n',
-     '&status=published', [], (2, 1, 1, 0), 3),
+     'status=published', [], (2, 1, 1, 0), 3),
     (b'---\ntitle: needle\n---\nother\n', b'needle caf\xe9\n',
-     '', [], (2, 1, 1, 0), 3),
+     None, [], (2, 1, 1, 0), 3),
 ])
 def test_python_and_cli_classify_the_same_source_evidence(
-        tmp_path, good, bad, suffix, names, counts, code):
+        tmp_path, good, bad, where, names, counts, code):
     for name, content in [('good.md', good), ('bad.md', bad)]:
         if content is not None:
             (tmp_path / name).write_bytes(content)
-    request = _uri(tmp_path, suffix)
+    args, controls = _query(tmp_path, **({'where': where} if where else {}))
     # Partial source loss is returned, marked; total loss (nothing analyzed) is the failed answer the API raises
     # with its document, as the CLI exits 3 (BACK-2788).
-    direct, failed = answered(request)
+    direct, failed = answered(*args, **controls)
     assert failed == (counts[1] == 0 and code == 3)
     _counts(direct, counts)
     assert _names(direct) == names
-    response = run(request, '--format', 'json')
+    response = run(*_argv(tmp_path, *(('--where', where) if where else ())), '--format', 'json')
     assert response.returncode == code, (response.stdout, response.stderr)
-    assert without_request_notes(json.loads(response.stdout)) == without_request_notes(direct)  # each says its own form's note (BACK-2716)
+    assert json.loads(response.stdout) == direct
     if bad is not None:
         warning, = _warnings(direct, 'unreadable_files')
         assert warning['count'] == 1 and warning['files'] == ['bad.md']
@@ -80,7 +90,7 @@ def test_actual_cli_delivers_partial_or_failed_answer(tmp_path, surviving, outpu
     if surviving:
         (tmp_path / 'good.md').write_bytes(b'needle\n')
     response = subprocess.run(
-        [sys.executable, '-m', 'reveal', _uri(tmp_path), '--format', output],
+        [sys.executable, '-m', 'reveal', *_argv(tmp_path), '--format', output],
         env={**os.environ, 'REVEAL_DISK_CACHE': '0'},
         capture_output=True, text=True, encoding='utf-8', timeout=30)
     assert response.returncode == 3, (response.stdout, response.stderr)
@@ -94,16 +104,16 @@ def test_actual_cli_delivers_partial_or_failed_answer(tmp_path, surviving, outpu
         assert 'good.md' in response.stdout
 
 
-@pytest.mark.parametrize('suffix,options,shown', [
-    ('&limit=0', [], ['good.md', 'peer.md']), ('&offset=99', [], []),  # limit=0 is no cap (Caps row, BACK-2654)
-    ('', ['--head', '1'], ['good.md']),
-    ('', ['--fields', 'results'], ['good.md', 'peer.md']),
+@pytest.mark.parametrize('options,shown', [
+    (['--limit', '0'], ['good.md', 'peer.md']), (['--offset', '99'], []),  # limit=0 is no cap (Caps row, BACK-2654)
+    (['--limit', '1'], ['good.md']),  # --head 1 retired for --limit 1
+    (['--fields', 'results'], ['good.md', 'peer.md']),
 ])
-def test_display_cuts_and_projection_cannot_erase_loss(tmp_path, suffix, options, shown):
+def test_display_cuts_and_projection_cannot_erase_loss(tmp_path, options, shown):
     (tmp_path / 'good.md').write_bytes(b'needle\n')
     (tmp_path / 'peer.md').write_bytes(b'needle\n')
     (tmp_path / 'bad.md').write_bytes(b'needle caf\xe9\n')
-    response = run(_uri(tmp_path, suffix), '--format', 'json', *options)
+    response = run(*_argv(tmp_path), '--format', 'json', *options)
     assert response.returncode == 3
     assert _names(json.loads(response.stdout)) == shown
 
@@ -125,18 +135,19 @@ def test_prefilter_denial_is_not_a_proven_nonmatch_and_repair_is_fresh(tmp_path,
 
     with monkeypatch.context() as context:
         context.setattr(builtins, 'open', opened)
-        answer = api.query(_uri(tmp_path))
+        args, controls = _query(tmp_path)
+        answer = api.query(*args, **controls)
         assert reached
         _counts(answer, (2, 1, 1, 0))
         assert answer['results'] == []
-        response = run(_uri(tmp_path), '--format', 'json')
+        response = run(*_argv(tmp_path), '--format', 'json')
         assert response.returncode == 3
         assert 'denied.md' in response.stdout
-    repaired = api.query(_uri(tmp_path))
+    repaired = api.query(*args, **controls)
     _counts(repaired, (2, 2, 0, 0))
     assert _names(repaired) == ['denied.md']
     denied.write_bytes(b'other\n')
-    assert api.query(_uri(tmp_path))['results'] == []
+    assert api.query(*args, **controls)['results'] == []
 
 
 def test_discovery_events_are_separate_from_candidate_files(tmp_path, monkeypatch):
@@ -157,28 +168,30 @@ def test_discovery_events_are_separate_from_candidate_files(tmp_path, monkeypatc
         yield from original(top, *args, **kwargs)
 
     monkeypatch.setattr(paths.os, 'walk', walked)
-    partial = api.query(_uri(tmp_path))
+    args, controls = _query(tmp_path)
+    partial = api.query(*args, **controls)
     assert reached
     _counts(partial, (1, 1, 0, 1))
     assert _names(partial) == ['good.md']
-    assert run(_uri(tmp_path), '--format', 'json').returncode == 3
+    assert run(*_argv(tmp_path), '--format', 'json').returncode == 3
     good.unlink()
-    empty = failed_query(_uri(tmp_path))  # nothing analyzed: a failed answer (BACK-2788)
+    empty = failed_query(*args, **controls)  # nothing analyzed: a failed answer (BACK-2788)
     _counts(empty, (0, 0, 0, 1))
     assert empty['results'] == []
-    assert run(_uri(tmp_path), '--format', 'json').returncode == 3
+    assert run(*_argv(tmp_path), '--format', 'json').returncode == 3
 
 
-@pytest.mark.parametrize('suffix', ['&limit=-1', '&offset=bad'])
-def test_authored_control_validation_is_usage_and_api_exception(tmp_path, suffix):
+@pytest.mark.parametrize('control,value', [('limit', '-1'), ('offset', 'bad')])
+def test_authored_control_validation_is_usage_and_api_exception(tmp_path, control, value):
     (tmp_path / 'good.md').write_bytes(b'needle\n')
-    response = run(_uri(tmp_path, suffix), '--format', 'json')
+    response = run(*_argv(tmp_path, f'--{control}', value), '--format', 'json')
     assert response.returncode == 2
     answer = json.loads(response.stdout)
     assert answer['type'] == 'markdown_query' and answer['error']
     assert 'Traceback' not in response.stderr
-    with pytest.raises(ValueError):
-        api.query(_uri(tmp_path, suffix))
+    args, controls = _query(tmp_path, **{control: value})
+    with pytest.raises(RequestValidationError, match=control):
+        api.query(*args, **controls)
 
 
 @pytest.mark.parametrize('kind,exception', [('missing', FileNotFoundError), ('file', ValueError)])
@@ -186,25 +199,27 @@ def test_resource_rejection_preserves_identity_and_api_policy(tmp_path, kind, ex
     resource = tmp_path / 'resource.md'
     if kind == 'file':
         resource.write_bytes(b'needle\n')
-    response = run(_uri(resource), '--format', 'json')
+    response = run(*_argv(resource), '--format', 'json')
     assert response.returncode == 2
     answer = json.loads(response.stdout)
     assert answer['type'] == 'markdown_query' and answer['error']
+    args, controls = _query(resource)
     with pytest.raises(exception):
-        api.query(_uri(resource))
+        api.query(*args, **controls)
 
 
 def test_requested_artifact_failure_preserves_answer_and_json_primary(tmp_path):
     (tmp_path / 'good.md').write_bytes(b'needle\n')
-    request = _uri(tmp_path)
+    request = _argv(tmp_path)
     artifact = tmp_path / 'answer.json'
-    emitted = run(request, '--output', f'json={artifact}')
+    emitted = run(*request, '--output', f'json={artifact}')
     assert emitted.returncode == 0
-    assert without_request_notes(json.loads(artifact.read_text(encoding='utf-8'))) == without_request_notes(api.query(request))
-    failed = run(request, '--output', f'json={tmp_path}')
+    args, controls = _query(tmp_path)
+    assert json.loads(artifact.read_text(encoding='utf-8')) == api.query(*args, **controls)
+    failed = run(*request, '--output', f'json={tmp_path}')
     assert failed.returncode == 3 and 'good.md' in failed.stdout
     assert 'Error' in failed.stderr
-    primary = run(request, '--format', 'json', '--output', f'json={tmp_path}')
+    primary = run(*request, '--format', 'json', '--output', f'json={tmp_path}')
     assert primary.returncode == 3
     answer = json.loads(primary.stdout)
     assert answer['meta']['output_errors'][0]['code'] == 'artifact_write_failed'
@@ -239,7 +254,7 @@ def test_repair_and_postprocessing_cannot_turn_missing_proof_into_usage(tmp_path
     if mode == 'postprocess_request':
         monkeypatch.setattr(MarkdownQueryAdapter, 'post_process',
                             lambda self, result, args: forged(result), raising=False)
-    response = run(_uri(tmp_path), '--format', 'json')
+    response = run(*_argv(tmp_path), '--format', 'json')
     assert response.returncode == 3
     assert any(entry['code'] == 'invalid_adapter_answer'
                for entry in json.loads(response.stdout)['meta']['errors'])
@@ -266,33 +281,47 @@ def test_postprocessing_cannot_rewrite_source_loss_as_success_or_decline(
         return result
 
     monkeypatch.setattr(MarkdownQueryAdapter, 'post_process', processed, raising=False)
-    response = run(_uri(tmp_path), '--format', 'json')
+    response = run(*_argv(tmp_path), '--format', 'json')
     assert response.returncode == 3
     assert any(entry['code'] == 'invalid_adapter_answer'
                for entry in json.loads(response.stdout)['meta']['errors'])
 
 
 # The sibling views read no body terms: given one they refuse it (BACK-2656), so they are asked without it.
-@pytest.mark.parametrize('suffix,expected_type', [
-    ('?link-graph', 'markdown_link_graph'),
-    ('?lint', 'markdown_frontmatter_lint'),
-    ('?backlinks=good.md', 'markdown_backlinks'),
-    ('?body-contains=', 'markdown_query'), ('?body-contains', 'markdown_query'),
+@pytest.mark.parametrize('flags,controls,expected_type', [
+    (('--view', 'links'), {'view': 'links'}, 'markdown_link_graph'),
+    (('--view', 'lint'), {'view': 'lint'}, 'markdown_frontmatter_lint'),
+    (('--backlinks', 'good.md'), {'backlinks': 'good.md'}, 'markdown_backlinks'),
+    (('--match', ''), {'match': ''}, 'markdown_query'),
 ])
-def test_sibling_views_retain_partial_results_with_incomplete_status(tmp_path, suffix, expected_type):
+def test_sibling_views_retain_partial_results_with_incomplete_status(tmp_path, flags, controls, expected_type):
     (tmp_path / 'good.md').write_bytes(b'---\ntitle: good\n---\nneedle\n')
     (tmp_path / 'bad.md').write_bytes(b'needle caf\xe9\n')
-    request = 'markdown://' + tmp_path.as_posix() + suffix
-    response = run(request, '--format', 'json')
-    if suffix in ('?body-contains', '?body-contains='):  # no term: an invalid request (an empty one since BACK-2736)
+    response = run('markdown', tmp_path.as_posix(), *flags, '--format', 'json')
+    if controls.get('match') == '':  # no term: an invalid request (an empty one since BACK-2736)
         assert response.returncode == 2
         with pytest.raises(RequestValidationError):
-            api.query(request)
+            api.query('markdown', tmp_path.as_posix(), **controls)
         return
     assert response.returncode == 3
     answer = json.loads(response.stdout)
     assert answer['type'] == expected_type and answer['analysis']['failed_files'] == 1
-    assert without_request_notes(answer) == without_request_notes(api.query(request))
+    assert answer == api.query('markdown', tmp_path.as_posix(), **controls)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('suffix', ['?body-contains=', '?body-contains'])
+def test_a_body_search_with_no_term_is_an_invalid_request(tmp_path, suffix):
+    (tmp_path / 'good.md').write_bytes(b'---\ntitle: good\n---\nneedle\n')
+    request = 'markdown://' + tmp_path.as_posix() + suffix
+    assert run(request, '--format', 'json').returncode == 2
+    with pytest.raises(RequestValidationError):
+        api.query(request)
+
+
+def _tool_args(words, provenance):
+    """reveal_run's words: provenance=True was '--format json --provenance' (D20)."""
+    return [*words, *(('--format', 'json', '--provenance') if provenance else ())]
 
 
 @pytest.mark.mcp
@@ -303,9 +332,8 @@ def test_registered_sdk_partial_total_empty_cuts_and_source_edits(tmp_path, prov
     bad.write_bytes(b'needle caf\xe9\n')
 
     async def scenario(session):
-        async def request(uri=None):
-            return await session.call_tool('reveal_query', {
-                'uri': uri or _uri(tmp_path), 'provenance': provenance})
+        async def request(*words):
+            return await session.call_tool('reveal_run', {'args': _tool_args(words or _argv(tmp_path), provenance)})
 
         partial = await request()
         assert not partial.is_error
@@ -336,14 +364,14 @@ def test_registered_sdk_partial_total_empty_cuts_and_source_edits(tmp_path, prov
         good.write_bytes(b'---\ntitle: fresh\n---\nneedle\n')
         fresh = await request()
         assert not fresh.is_error and 'fresh' in _text(fresh)
-        cut = await request(_uri(tmp_path, '&offset=1'))
+        cut = await request(*_argv(tmp_path, '--offset', '1'))
         assert not cut.is_error and '0 of 1' in _text(cut)
-        uncapped = await request(_uri(tmp_path, '&limit=0'))  # no cap (Caps row, BACK-2654); it was this empty cut
+        uncapped = await request(*_argv(tmp_path, '--limit', '0'))  # no cap (Caps row, BACK-2654); it was this empty cut
         assert not uncapped.is_error and 'fresh' in _text(uncapped)
-        invalid = await request(_uri(tmp_path, '&limit=-1'))
+        invalid = await request(*_argv(tmp_path, '--limit', '-1'))
         assert invalid.is_error and 'limit must be >= 0' in _text(invalid)
         bad.write_bytes(b'needle caf\xe9\n')
-        sibling = await request('markdown://' + tmp_path.as_posix() + '?link-graph')
+        sibling = await request('markdown', tmp_path.as_posix(), '--view', 'links')
         assert not sibling.is_error and 'bad.md' in _text(sibling)
         if provenance:
             answer, _ = json.JSONDecoder().raw_decode(_text(sibling))
@@ -407,9 +435,8 @@ mcp_server.main()
 '''.replace('MARKER', repr(str(marker))).replace('REACHED', repr(str(reached)))
 
     async def scenario(session):
-        async def request(uri=None):
-            return await session.call_tool('reveal_query', {
-                'uri': uri or _uri(tmp_path), 'provenance': provenance})
+        async def request(*words):
+            return await session.call_tool('reveal_run', {'args': _tool_args(words or _argv(tmp_path), provenance)})
 
         marker.write_text('read', encoding='utf-8')
         denied = await request()
@@ -426,12 +453,12 @@ mcp_server.main()
         assert output.is_error and 'PUBLIC_MARKDOWN_OUTPUT_DENIED' in _text(output)
         marker.write_text('crash', encoding='utf-8')
         crashed = await request()
-        assert crashed.is_error and 'Internal error executing tool reveal_query' in _text(crashed)
+        assert crashed.is_error and 'Internal error executing tool reveal_run' in _text(crashed)
         assert 'PRIVATE_MARKDOWN_CRASH' not in _text(crashed)
         assert 'PRIVATE_MARKDOWN_CRASH' not in json.dumps(crashed.structured_content)
         marker.unlink()
         assert not (await request()).is_error
-        invalid = await request(_uri(tmp_path / 'missing'))
+        invalid = await request(*_argv(tmp_path / 'missing'))
         assert invalid.is_error and 'not found' in _text(invalid).lower()
 
     _run(tmp_path, scenario, code)
