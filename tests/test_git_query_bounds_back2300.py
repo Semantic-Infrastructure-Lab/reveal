@@ -59,9 +59,11 @@ def test_bare_author_is_a_presence_filter(repo):
     assert _messages(repo, 'author') == ['a', 'b', 'c', 'd']
 
 
-def test_bare_author_alone_through_the_router(repo, monkeypatch):
+@pytest.mark.parametrize('argv', [('git', '.', '--where', 'author'),
+                                  pytest.param(('git://.?author',), marks=pytest.mark.until_cut)], ids=['command', 'uri'])
+def test_bare_author_alone_through_the_router(repo, monkeypatch, argv):
     monkeypatch.chdir(repo)
-    result = _run_reveal_direct('git://.?author', '--format', 'json')
+    result = _run_reveal_direct(*argv, '--format', 'json')
     assert result.returncode == 0, result.stderr
     assert sorted(c['message'].strip() for c in json.loads(result.stdout)['commits']['recent']) == ['a', 'b', 'c', 'd']
 

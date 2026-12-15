@@ -7,6 +7,8 @@ either lists everything, or records its cut with ``note_truncation``.
 """
 import json
 
+import pytest
+
 from conftest import _run_reveal_direct
 from reveal.adapters.help import HelpAdapter
 from reveal.adapters.imports import ImportsAdapter
@@ -82,16 +84,18 @@ def test_no_failed_files_no_note(tmp_path):
     assert not truncations_of(ImportsAdapter(str(tmp_path)).get_structure())
 
 
-def test_testability_uri_text_carries_the_result_warnings(tmp_path):
-    """BACK-916: the renderer returns its body, so the router's warning footer reaches testability://
-    (the old print renderer dropped it)."""
+@pytest.mark.parametrize('spelling', ['command', pytest.param('uri', marks=pytest.mark.until_cut)])
+def test_testability_text_carries_the_result_warnings(tmp_path, spelling):
+    """BACK-916: the renderer returns its body, so the router's warning footer reaches the pressure report
+    (the old print renderer dropped it on testability://)."""
     (tmp_path / 'pkg').mkdir()
     (tmp_path / 'pkg' / 'a.py').write_text('import requests\n\ndef f():\n    return requests.get("x")\n', encoding='utf-8')
     (tmp_path / 'tests').mkdir()
     (tmp_path / 'tests' / 'test_a.py').write_text('def test_a():\n    assert True\n', encoding='utf-8')
-    uri = f'testability://{tmp_path / "pkg"}?test-paths={tmp_path / "tests"}'
-    out = _run_reveal_direct(uri).stdout
+    argv = ('patches', tmp_path / 'pkg', '--view', 'pressure', '--test-paths', tmp_path / 'tests') if spelling == 'command' \
+        else (f'testability://{tmp_path / "pkg"}?test-paths={tmp_path / "tests"}',)
+    out = _run_reveal_direct(*argv).stdout
     # The standing best-effort caveat is the one Rules pointer since BACK-2599; JSON keeps its sentence.
     assert 'Summary' in out and 'Rules: --format json (meta.warnings)' in out
-    payload = json.loads(_run_reveal_direct(uri, '--format', 'json').stdout)
+    payload = json.loads(_run_reveal_direct(*argv, '--format', 'json').stdout)
     assert 'Static target resolution is best-effort.' in [w['message'] for w in payload['meta']['warnings']]

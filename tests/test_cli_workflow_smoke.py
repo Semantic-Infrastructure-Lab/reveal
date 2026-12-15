@@ -86,7 +86,7 @@ class TestAstQueryWorkflow:
     """`reveal 'ast://dir?name=X'` — query code as an AST database."""
 
     def test_ast_query_finds_named_function(self, tmp_path, sample_py):
-        result = _run_reveal_direct(f"ast://{tmp_path}?name=alpha")
+        result = _run_reveal_direct("ast", str(tmp_path), "--where", "name=alpha")
         assert result.returncode == 0, result.stderr
         assert "alpha" in result.stdout
         assert "beta" not in result.stdout

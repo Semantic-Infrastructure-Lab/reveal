@@ -38,7 +38,7 @@ def test_check_and_imports_take_it_as_complete(tmp_path):
     (tmp_path / 'b.h').write_bytes(b'int b(void);\n')
     check = _run_reveal_direct('check', tmp_path / 'a.c')
     assert check.returncode == 0, (check.stdout, check.stderr)
-    imports = _run_reveal_direct(f'imports://{tmp_path.as_posix()}', '--format', 'json')
+    imports = _run_reveal_direct('imports', tmp_path.as_posix(), '--format', 'json')
     assert imports.returncode == 0, (imports.stdout, imports.stderr)
     assert not json.loads(imports.stdout).get('files_failed')
 

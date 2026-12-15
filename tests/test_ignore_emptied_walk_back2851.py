@@ -15,9 +15,12 @@ import json
 import pytest
 
 from conftest import _run_reveal_direct
+from reveal.cli.invocation import RETIREMENTS
 from test_flag_ledger import WALKERS
 
 _PATTERNS = '*.py,*.md'
+_CURRENT = [n for n in sorted(WALKERS) if f'subcommand:{n}' not in RETIREMENTS]
+_WALKS = _CURRENT + [pytest.param(n, marks=pytest.mark.until_cut) for n in sorted(set(WALKERS) - set(_CURRENT))]
 
 
 @pytest.fixture(scope='module')
@@ -50,7 +53,7 @@ def _assert_disclosed(run, name, cause):
         f'{cause} (got {hidden}): build it with path_utils.hidden_entries_warning from the walk\'s HiddenTally')
 
 
-@pytest.mark.parametrize('name', sorted(WALKERS))
+@pytest.mark.parametrize('name', _WALKS)
 def test_a_reveal_ignore_emptied_walk_names_its_cause(code_tree, name, monkeypatch):
     monkeypatch.chdir(code_tree)
     monkeypatch.setenv('REVEAL_IGNORE', _PATTERNS)
@@ -58,7 +61,7 @@ def test_a_reveal_ignore_emptied_walk_names_its_cause(code_tree, name, monkeypat
                       name, 'reveal_ignore')
 
 
-@pytest.mark.parametrize('name', sorted(WALKERS))
+@pytest.mark.parametrize('name', _WALKS)
 def test_an_exclude_emptied_walk_names_its_cause(code_tree, name, monkeypatch):
     monkeypatch.chdir(code_tree)
     excludes = [arg for pattern in _PATTERNS.split(',') for arg in ('--exclude', pattern)]
@@ -70,6 +73,6 @@ def test_the_inventory_is_not_vacuous(code_tree, monkeypatch):
     """Positive control: a non-zero exit returns early above, so most nouns must actually answer here."""
     monkeypatch.chdir(code_tree)
     monkeypatch.setenv('REVEAL_IGNORE', _PATTERNS)
-    answered = [name for name in WALKERS
+    answered = [name for name in _CURRENT
                 if _run_reveal_direct(name, *_argv(code_tree, WALKERS[name]), '--format', 'json').returncode == 0]
-    assert len(answered) >= 12, f'only {len(answered)} of {len(WALKERS)} walking nouns answered: {answered}'
+    assert len(answered) >= 12, f'only {len(answered)} of {len(_CURRENT)} walking nouns answered: {answered}'

@@ -6,20 +6,30 @@ import pytest
 
 from conftest import _run_reveal_direct
 from reveal.adapters.base import list_supported_schemes
-from reveal.cli.invocation import COMMANDS
+from reveal.cli.invocation import COMMANDS, RETIREMENTS
 
 _INTERNAL = re.compile(r'\bBACK-\d+|~/src/')
 
 
-@pytest.mark.parametrize('command', sorted(COMMANDS))
+def _inventory(kind, names):
+    """*names*, those with a RETIREMENTS row still answering marked for deletion at the cut."""
+    return [pytest.param(name, marks=pytest.mark.until_cut)
+            if (row := RETIREMENTS.get(f'{kind}:{name}')) and row.stage != 'error' else name for name in sorted(names)]
+
+
+@pytest.mark.parametrize('command', _inventory('subcommand', COMMANDS))
 def test_command_help_has_no_internal_text(command):
-    text = _run_reveal_direct(command, '--help').stdout
+    result = _run_reveal_direct(command, '--help')
+    text = result.stdout
+    assert result.returncode == 0 and text, result.stderr
     assert _INTERNAL.findall(text) == []
 
 
-@pytest.mark.parametrize('scheme', sorted(list_supported_schemes()))
+@pytest.mark.parametrize('scheme', _inventory('scheme', list_supported_schemes()))
 def test_schema_page_has_no_internal_text(scheme):
-    text = _run_reveal_direct(f'help://schemas/{scheme}', '--format', 'json').stdout
+    result = _run_reveal_direct(f'help://schemas/{scheme}', '--format', 'json')
+    text = result.stdout
+    assert result.returncode == 0 and text, result.stderr
     assert _INTERNAL.findall(text) == []
 
 

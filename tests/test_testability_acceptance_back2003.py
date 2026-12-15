@@ -92,7 +92,8 @@ def test_typed_empty_or_nonpath_roots_are_usage_errors_before_collection(project
     assert calls == []
 
 
-def test_exact_large_decimal_and_fraction_rejection_use_actual_bound_values(project, monkeypatch):
+@pytest.mark.parametrize('spelling', ['command', pytest.param('uri', marks=pytest.mark.until_cut)])
+def test_exact_large_decimal_and_fraction_rejection_use_actual_bound_values(project, monkeypatch, spelling):
     src, tests = project
     real = report.build_testability_report
     values = []
@@ -101,9 +102,13 @@ def test_exact_large_decimal_and_fraction_rejection_use_actual_bound_values(proj
         return real(*args, **kwargs)
     monkeypatch.setattr(report, 'build_testability_report', capture)
     huge = '900719925474099312345678901234567890'
-    good = run(uri(src, tests)+'&top='+huge+'.000', '--format', 'json')
+    def capped(value):
+        if spelling == 'uri':
+            return (uri(src, tests) + '&top=' + value,)
+        return (*pressure(src, tests), '--limit', value)
+    good = run(*capped(huge + '.000'), '--format', 'json')
     assert good.returncode == 0 and values == [int(huge)]
-    bad = run(uri(src, tests)+'&top='+huge+'.001', '--format', 'json')
+    bad = run(*capped(huge + '.001'), '--format', 'json')
     assert bad.returncode == 2 and values == [int(huge)]
 
 

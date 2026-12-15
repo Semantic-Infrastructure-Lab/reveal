@@ -1205,10 +1205,10 @@ class TestCheckSubcommandParser:
         args = parser.parse_args(['f.py'])
         assert args.respect_gitignore is True
 
-    def test_no_gitignore_flag_disables_it(self):
+    def test_respect_gitignore_off_disables_it(self):
         from reveal.cli.commands.check import create_check_parser
         parser = create_check_parser()
-        args = parser.parse_args(['f.py', '--no-gitignore'])
+        args = parser.parse_args(['f.py', '--respect-gitignore', 'off'])
         assert args.respect_gitignore is False
 
 

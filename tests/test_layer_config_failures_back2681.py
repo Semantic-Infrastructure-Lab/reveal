@@ -54,6 +54,7 @@ def test_an_invalid_layer_setting_exits_2_naming_the_file_and_key(tmp_path, case
     assert '.reveal.yaml' in said and key_text in said
 
 
+@pytest.mark.until_cut
 def test_the_uri_spelling_exits_2_too(tmp_path):
     root = _project(tmp_path, _INVALID['layers_not_a_list'][0])
     run = _run_reveal_direct(f'imports://{root.as_posix()}?violations', '--format', 'json')

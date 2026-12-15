@@ -628,7 +628,7 @@ Nothing about the topic here.
         from reveal import api
         from reveal.errors import UnreadControlError
         with pytest.raises(UnreadControlError, match='requires match'):
-            api.query(f'markdown://{ranked_docs.as_posix()}?explain')
+            api.query('markdown', ranked_docs.as_posix(), explain=True)
 
 
 @pytest.fixture

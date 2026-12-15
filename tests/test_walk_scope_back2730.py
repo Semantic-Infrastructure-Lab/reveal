@@ -130,13 +130,22 @@ def test_the_typed_api_route_publishes_the_bound_exclude(tree):
                            SimpleNamespace(query_params=QueryParams({'exclude': 'sub'}))) == (None, [])
 
 
-def test_the_typed_api_applies_the_uri_key_on_a_walk_the_adapter_does_not_scope_itself(tree):
+@pytest.mark.parametrize('request_args', [
+    (('metrics', '.'), {'view': 'provenance'}, {'exclude': 'sub'}),
+    pytest.param((('metrics://.?view=provenance',), {}, {'exclude': 'sub'}), marks=pytest.mark.until_cut),
+], ids=['noun', 'uri'])
+def test_the_typed_api_applies_the_exclude_on_a_walk_the_adapter_does_not_scope_itself(tree, request_args):
     """metrics' provenance walk reads no exclude of its own: only the published scope prunes it."""
     from reveal import api
+    target, controls, exclude = request_args
     (tree / 'sub' / 'c.py').write_text('y = 2\n', encoding='utf-8')
-    files = {row['file'] for row in api.query('metrics://.?view=provenance&exclude=sub')['files']}
-    assert files and not any(path.startswith('sub') for path in files)
-    assert any(row['file'].startswith('sub') for row in api.query('metrics://.?view=provenance')['files'])
+    if target[0].startswith('metrics://'):
+        files = api.query(f'{target[0]}&exclude={exclude["exclude"]}')['files']
+    else:
+        files = api.query(*target, **controls, **exclude)['files']
+    names = {row['file'] for row in files}
+    assert names and not any(path.startswith('sub') for path in names)
+    assert any(row['file'].startswith('sub') for row in api.query(*target, **controls)['files'])
 
 
 def test_a_cache_keyed_on_the_scope_counts_it_consulted(tree):

@@ -76,5 +76,9 @@ def test_cli_reads_limit_and_rejects_bad_values():
     bad = _run_reveal_direct('help://search', '--match', 'a', '--limit', '-1')
     assert bad.returncode == 2
     assert 'limit must be >= 0' in bad.stderr + bad.stdout
-    legacy = _run_reveal_direct('help://search?search=a&top=-1')  # the legacy word binds through the same declaration
+
+
+@pytest.mark.until_cut
+def test_cli_legacy_search_words_bind_through_the_same_declaration():
+    legacy = _run_reveal_direct('help://search?search=a&top=-1')
     assert legacy.returncode == 2 and 'limit must be >= 0' in legacy.stderr + legacy.stdout
