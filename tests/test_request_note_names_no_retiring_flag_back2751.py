@@ -29,6 +29,7 @@ def _request_note(stderr):
     return notes[0] if notes else None
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('query, scheme, recommended', [
     ('top=3', 'overview', 'reveal overview {p} --limit 3'),
 ])
@@ -38,6 +39,7 @@ def test_a_standalone_word_is_recommended_in_its_replacement_flag(tree, query, s
     assert note is not None and note.endswith(f'use {recommended.format(p=tree.as_posix())}.'), result.stderr
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('query, scheme', [
     ('top=0', 'overview'),            # top=0 shows no graph rows; no limit value spells that
     ('root=f&depth=2', 'calls'),      # --callees answers the same walk in another result type (conformance rule 24)
@@ -53,6 +55,7 @@ def test_a_word_with_no_canonical_form_says_no_request_note_but_its_own_row(tree
     assert 'is deprecated and works until 1.0' in result.stderr  # the retired spelling's own row
 
 
+@pytest.mark.until_cut
 def test_the_recommended_overview_request_answers_as_the_retiring_one_does(tree):
     """Control: the translation is only worth recommending if it is the same answer."""
     path = tree.as_posix()

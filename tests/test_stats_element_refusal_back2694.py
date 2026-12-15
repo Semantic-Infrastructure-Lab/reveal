@@ -27,6 +27,21 @@ def _refusal(scheme, element):
 
 
 @pytest.mark.parametrize('element', ['a.py', 'missing.py'])
+def test_the_metrics_noun_refuses_a_second_positional_as_an_invalid_request(proj, element):
+    """The current spelling: an existing file is no element document and a missing one is no 'not found'."""
+    run = _run_reveal_direct('metrics', '.', element, '--format', 'json')
+    assert run.returncode == 2, (run.returncode, run.stdout[:300], run.stderr)
+    doc = json.loads(run.stdout)
+    assert [e['code'] for e in doc['meta']['errors']] == ['invalid_request']
+    assert doc['error'] == f'unrecognized arguments: {element}'
+    assert 'not found' not in run.stderr
+    control = _run_reveal_direct('metrics', '.', '--format', 'json')
+    assert control.returncode == 0, control.stderr
+    assert json.loads(control.stdout)['type'] == 'metrics_summary'
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('element', ['a.py', 'missing.py'])
 def test_the_cli_refuses_the_element_with_the_shared_message(proj, element):
     run = _run_reveal_direct('stats://.', element)
     assert run.returncode == 2, (run.returncode, run.stdout[:300], run.stderr)
@@ -34,6 +49,7 @@ def test_the_cli_refuses_the_element_with_the_shared_message(proj, element):
     assert 'not found' not in run.stderr
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('element', ['a.py', 'missing.py'])
 def test_the_json_envelope_is_an_invalid_request_as_on_metrics(proj, element):
     docs = {}
@@ -46,6 +62,7 @@ def test_the_json_envelope_is_an_invalid_request_as_on_metrics(proj, element):
     assert [e['code'] for e in docs['metrics']['meta']['errors']] == ['invalid_request']
 
 
+@pytest.mark.until_cut
 def test_the_cli_and_the_api_say_the_same(proj):
     from reveal import api
     with pytest.raises(RequestValidationError) as raised:
@@ -55,6 +72,7 @@ def test_the_cli_and_the_api_say_the_same(proj):
     assert str(raised.value) in run.stderr
 
 
+@pytest.mark.until_cut
 def test_stats_without_an_element_still_answers_with_its_note(proj):
     run = _run_reveal_direct('stats://.', '--format', 'json')
     assert run.returncode == 0, run.stderr

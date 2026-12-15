@@ -15,8 +15,14 @@ def docs(tmp_path):
     return tmp_path
 
 
-@pytest.mark.parametrize('query', ['', 'link-graph', 'lint', 'backlinks=a.md'])
-def test_every_view_records_unreadable_required_sources(docs, monkeypatch, query):
+@pytest.mark.parametrize('controls,kind', [
+    ({}, 'markdown_query'),
+    ({'view': 'links'}, 'markdown_link_graph'),
+    ({'view': 'lint'}, 'markdown_frontmatter_lint'),
+    ({'backlinks': 'a.md'}, 'markdown_backlinks'),
+])
+def test_every_view_records_unreadable_required_sources(docs, monkeypatch, controls, kind):
+    from reveal.api import query
     from reveal.utils.results import AnalysisCompleteness
     original = Path.read_text
     def read(path, *args, **kwargs):
@@ -24,7 +30,8 @@ def test_every_view_records_unreadable_required_sources(docs, monkeypatch, query
             raise PermissionError('MARKDOWN_REQUIRED_SOURCE_DENIED')
         return original(path, *args, **kwargs)
     monkeypatch.setattr(Path, 'read_text', read)
-    result = MarkdownQueryAdapter(str(docs), query).get_structure()
+    result = query('markdown', str(docs), **controls)
+    assert result['type'] == kind
     assert result['analysis']['candidate_files'] == 2
     assert result['analysis']['failed_files'] == 1
     assert MarkdownQueryAdapter.execution_facts(result).completeness is AnalysisCompleteness.INCOMPLETE
@@ -36,6 +43,15 @@ def answer(docs, *argv):
     return without_retirement_notes(json.loads(run.stdout))  # ?fields= is noted (BACK-2654)
 
 
+def test_listing_cli_and_api_agree_on_repeated_match_and_filters(docs, monkeypatch):
+    from reveal.api import query
+    a = answer(docs, 'markdown', '.', '--where', 'status=draft', '--match', 'hello', '--match', 'world')
+    assert a['matched_files'] == 1
+    monkeypatch.chdir(docs)
+    assert query('markdown', '.', where=['status=draft'], match=['hello', 'world']) == a
+
+
+@pytest.mark.until_cut
 def test_listing_cli_uri_api_agree_on_repeated_match_and_filters(docs):
     from reveal.api import query
     a = answer(docs, 'markdown', '.', '--where', 'status=draft', '--match', 'hello', '--match', 'world')
@@ -45,17 +61,35 @@ def test_listing_cli_uri_api_agree_on_repeated_match_and_filters(docs):
     assert typed['matched_files'] == 1
 
 
-@pytest.mark.parametrize('flags,suffix,kind', [
+VIEWS = [
     (['--view', 'links'], '?view=links', 'markdown_link_graph'),
     (['--view', 'aggregate', '--field', 'status'], '?view=aggregate&field=status', 'markdown_aggregate'),
     (['--backlinks', 'b.md'], '?backlinks=b.md', 'markdown_backlinks'),
-])
+]
+
+
+@pytest.mark.parametrize('flags,suffix,kind', VIEWS)
+def test_each_view_answers_its_own_type(docs, flags, suffix, kind):
+    assert answer(docs, 'markdown', '.', *flags)['type'] == kind
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('flags,suffix,kind', VIEWS)
 def test_existing_views_share_generated_bindings(docs, flags, suffix, kind):
     a = answer(docs, 'markdown', '.', *flags)
     b = answer(docs, 'markdown://.' + suffix)
     assert a == b and a['type'] == kind
 
 
+def test_zero_limit_is_no_cap_and_one_is_one_row(docs):
+    from reveal.api import query
+    uncapped = query('markdown', str(docs), match=['world'])['results']
+    assert query('markdown', str(docs), match=['world'], limit=0)['results'] == uncapped
+    assert len(uncapped) == 2
+    assert len(query('markdown', str(docs), match=['world'], limit=1)['results']) == 1
+
+
+@pytest.mark.until_cut
 def test_zero_and_false_overrides_remain_explicit(docs):
     from reveal.api import query
     uri = f'markdown://{docs}?match=world&limit=1'
@@ -66,15 +100,30 @@ def test_zero_and_false_overrides_remain_explicit(docs):
 
 def test_columns_have_one_owner_and_json_fields_keep_projection(docs):
     a = answer(docs, 'markdown', '.', '--columns', 'owner')
-    b = answer(docs, 'markdown://.?columns=owner')
-    assert a == b
     assert {row['owner'] for row in a['results']} == {'Alice', 'Bob'}
     assert all(row['_extra_fields'] == ['owner'] for row in a['results'])
-    assert answer(docs, 'markdown://.?fields=owner') == a
     projected = answer(docs, 'markdown', '.', '--fields', 'type')
     assert 'results' not in projected and projected['type'] == 'markdown_query'
 
 
+@pytest.mark.until_cut
+def test_the_uri_columns_and_the_retired_fields_key_answer_as_columns(docs):
+    a = answer(docs, 'markdown', '.', '--columns', 'owner')
+    assert {row['owner'] for row in a['results']} == {'Alice', 'Bob'}
+    assert answer(docs, 'markdown://.?columns=owner') == a
+    assert answer(docs, 'markdown://.?fields=owner') == a
+
+
+def test_explain_adds_evidence_without_changing_matching(docs):
+    from reveal.api import query
+    explained = query('markdown', str(docs), match=['world'], explain=True)
+    assert explained['results'] and all('relevance_explain' in row for row in explained['results'])
+    plain = query('markdown', str(docs), match=['world'], explain=False)
+    assert plain['matched_files'] == explained['matched_files'] == 2
+    assert all('relevance_explain' not in row for row in plain['results'])
+
+
+@pytest.mark.until_cut
 def test_false_override_clears_explanation_without_changing_matching(docs):
     from reveal.api import query
     uri = f'markdown://{docs}?match=world&explain'
@@ -97,10 +146,17 @@ def test_postprocessing_cannot_forge_graph_counts(docs, monkeypatch):
 def test_resource_validation_precedes_bad_controls_and_preserves_literal_paths(docs):
     from reveal.api import query
     with pytest.raises(FileNotFoundError):
-        query(f'markdown://{docs / "missing"}?limit=bad')
+        query('markdown', (docs / 'missing').as_posix(), limit='bad')
     run = _run_reveal_in(docs, 'markdown', 'missing', '--limit', 'bad', '--format', 'json')
     assert run.returncode == 2
     assert 'not found' in json.loads(run.stdout)['error'].lower()
+
+
+@pytest.mark.until_cut
+def test_the_uri_validates_its_resource_before_its_bad_controls(docs):
+    from reveal.api import query
+    with pytest.raises(FileNotFoundError):
+        query(f'markdown://{docs / "missing"}?limit=bad')
 
 
 @pytest.mark.parametrize('filename', ['space #雪%26', 'question?and%26'])
