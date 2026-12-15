@@ -102,6 +102,11 @@ def warning(result):
     return entries[0]
 
 
+# imports --importers is the current route; depends:// answers until the cut (differences accepted in BACK-2944:
+# exit 3 on a partial scan, no _meta.confidence or undercount_possible, a dot answer's warning on stderr).
+ROUTES = ['imports', pytest.param('depends', marks=pytest.mark.until_cut)]
+
+
 def healthy_main(state, cores):
     assert state['main'] and all(not files.traversal_failures for files in state['main'])
     assert state['loads'] and all(set(core / 'lib' for core in cores) <= set(roots) for roots in state['loads'])
@@ -150,51 +155,69 @@ def test_two_real_unknown_events_replay_once_per_root_across_statements_and_buil
     healthy_main(state, cores)
 
 
+@pytest.mark.parametrize('route', ROUTES)
 @pytest.mark.parametrize('view', ['text', 'json', 'dot', 'artifact', 'provenance'])
 @pytest.mark.parametrize('mode', ['manifest', 'lib'])
-def test_public_inventory_loss_views_retain_risk_and_healthy_source_budget(tmp_path, monkeypatch, view, mode):
+def test_public_inventory_loss_views_retain_risk_and_healthy_source_budget(tmp_path, monkeypatch, view, mode, route):
     root = tmp_path / 'affected'; _, target, cores = ruby(root)
     state = fault(monkeypatch, root, cores, mode)
     artifact = tmp_path / 'inventory.json'
-    uri = 'depends://' + str(root if view == 'dot' else target)
-    if view == 'dot':
-        uri += '?format=dot'
+    resource = root if view == 'dot' else target
     flags = []
     if view in {'json', 'provenance'}:
         flags += ['--format', 'json']
     if view == 'provenance':
         flags += ['--provenance']
     if view == 'artifact':
-        flags += ['--also-json', str(artifact)]
-    response = run(uri, *flags)
-    assert response.returncode == 0
+        flags += ['--output', f'json={artifact}'] if route == 'imports' else ['--also-json', str(artifact)]
+    if route == 'imports':
+        argv = ['imports', resource, '--importers', *(['--format', 'dot'] if view == 'dot' else [])]
+    else:
+        argv = [f'depends://{resource}' + ('?format=dot' if view == 'dot' else '')]
+    response = run(*argv, *flags)
+    assert response.returncode == (3 if route == 'imports' else 0)
     healthy_main(state, cores)
     if view in {'json', 'provenance', 'artifact'}:
         result = json.loads(artifact.read_text(encoding='utf-8') if view == 'artifact' else response.stdout)
         assert warning(result)['count'] == 1
-        assert result['metadata']['scan_budget']['exact'] is True
-        assert result['undercount_possible'] and result['_meta']['confidence'] == 'reduced'
+        if route == 'imports':
+            assert result['meta']['scan_budget']['exact'] is True
+        else:
+            assert result['metadata']['scan_budget']['exact'] is True
+            assert result['undercount_possible'] and result['_meta']['confidence'] == 'reduced'
         if view == 'provenance':
             assert result['execution']['command']
     else:
-        assert response.stdout.count('identified directory enumeration(s) failed') == 1
-        assert 'PermissionError' in response.stdout
+        said = response.stderr if (route, view) == ('imports', 'dot') else response.stdout
+        assert said.count('identified directory enumeration(s) failed') == 1
+        assert 'PermissionError' in said
         if view == 'dot':
-            assert response.stdout.startswith('digraph depends {\n')
-            assert any(line.lstrip().startswith('//') and 'PermissionError' in line for line in response.stdout.splitlines())
+            assert response.stdout.startswith('digraph modules {\n' if route == 'imports' else 'digraph depends {\n')
+            if route == 'depends':
+                assert any(line.lstrip().startswith('//') and 'PermissionError' in line for line in said.splitlines())
+            else:
+                assert '"api/consumer.rb" -> "api/local.rb";' in response.stdout
+        elif route == 'imports':
+            # The replacement does not call the count "observed": its warning stands above the count.
+            assert response.stdout.index('directory enumeration') < response.stdout.index('Importers of local.rb: 1')
         else:
             assert 'observed' in response.stdout
 
 
+@pytest.mark.parametrize('route', ROUTES)
 @pytest.mark.parametrize('provenance', [False, True])
-def test_normal_decorated_requests_repair_without_clears_and_keep_sibling_exact(tmp_path, monkeypatch, provenance):
+def test_normal_decorated_requests_repair_without_clears_and_keep_sibling_exact(tmp_path, monkeypatch, provenance,
+                                                                               route):
     pytest.importorskip('mcp')
-    from reveal.mcp_server import _ToolFailure, reveal_query
+    from reveal.mcp_server import _ToolFailure, reveal_query, reveal_run
     root = tmp_path / 'affected'; _, target, cores = ruby(root)
     _, sibling, _ = ruby(tmp_path / 'sibling')
-    uri = 'depends://' + str(target); sibling_uri = 'depends://' + str(sibling)
     def query(path):
-        result = reveal_query(path, provenance=provenance)
+        if route == 'depends':
+            result = reveal_query(f'depends://{path}', provenance=provenance)
+        else:
+            flags = ['--format', 'json', '--provenance'] if provenance else []
+            result = reveal_run(['imports', str(path), '--importers', *flags])
         assert type(result) is str and not isinstance(result, _ToolFailure)
         return result
     def stable(text):
@@ -202,17 +225,17 @@ def test_normal_decorated_requests_repair_without_clears_and_keep_sibling_exact(
         if not provenance:
             return text
         return {key: value for key, value in json.loads(text).items() if key != 'execution'}
-    clean = query(uri); baseline_sibling = query(sibling_uri)
+    clean = query(target); baseline_sibling = query(sibling)
+    assert 'directory enumeration' not in clean and 'consumer.rb' in clean
     # depends answers from the imports engine (BACK-1054 S6), whose validated memo would serve the
     # clean build on an unchanged tree: the fault has to reach a cold build.
-    from reveal.adapters import imports as imports_adapter
     build_cache._GRAPH_MEMO.clear()
     with monkeypatch.context() as context:
         fault(context, root, cores, 'manifest')
-        lost = query(uri)
+        lost = query(target)
         assert 'directory enumeration' in lost
-        assert stable(query(sibling_uri)) == stable(baseline_sibling)
-    assert stable(query(uri)) == stable(clean)
+        assert stable(query(sibling)) == stable(baseline_sibling)
+    assert stable(query(target)) == stable(clean)
 
 
 def test_imports_annotation_scope_stays_explicit_unresolved_without_graph_loss_adoption(tmp_path, monkeypatch):
