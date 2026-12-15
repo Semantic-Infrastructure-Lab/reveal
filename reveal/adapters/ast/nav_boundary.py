@@ -136,7 +136,7 @@ def _render_boundary_header(
 
 
 def render_boundary(
-    result: Dict[str, List[Dict[str, Any]]],
+    result: Dict[str, Any],
     from_line: int,
     to_line: int,
 ) -> str:

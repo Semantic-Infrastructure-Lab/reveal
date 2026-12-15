@@ -52,10 +52,11 @@ def test_retirement_inventory_matches_the_shipped_migrations():
     BACK-2325 adds api.element's element_type keyword (python:element.element_type, a Python-only spelling).
     BACK-1055 adds the discovery flags folded into help://, their --all forms (discovery_retirement_keys) and the
     --format typed value. BACK-2871 adds Pack's since (--against). BACK-2872 adds the MCP tools reveal_run replaces.
-    BACK-2874 adds check's --rules and --explain.
+    BACK-2874 adds check's --rules and --explain. BACK-2963 adds reveal://'s --head, --tail and --range (--max-items N).
     """
     generated = [f'flag:{noun}.{flag}' for noun, flags in LEGACY_CLI_MODIFIERS.items() for flag in flags]  # BACK-2673
     assert sorted(RETIREMENTS) == sorted(generated + discovery_retirement_keys() + ['flag:--format=typed', 'flag:--output=typed',
+                                     'flag:reveal.--head', 'flag:reveal.--tail', 'flag:reveal.--range',
                                      'flag:--also-json', 'flag:--boundary', 'flag:--calls', 'flag:--catchmap', 'flag:--check', 'flag:--deps',
                                    'flag:--effects', 'flag:--exits', 'flag:--fanout', 'flag:--flow', 'flag:--flowto', 'flag:--ifmap', 'flag:--loopmap', 'flag:--mutations',
                                    'flag:--no-breadcrumbs', 'flag:--no-fallback', 'flag:--no-gitignore', 'flag:--no-group', 'flag:--no-snippets',
