@@ -408,8 +408,16 @@ def _prepare(invocation: Invocation) -> Tuple[Namespace, Callable[[], None], Opt
     # BACK-1539: the flag ledger and the REVEAL_IGNORE/--exclude walk scope, once for all.
     from .cli.routing.declared import run_answering_command_refusals
     from .cli.routing.subcommand import dispatch_subcommand
-    return sub_args, lambda: run_answering_command_refusals(
-        sub_parser, sub_args, lambda: dispatch_subcommand(name, sub_parser, runner, sub_args)), name
+
+    def run() -> None:
+        # A noun checks here as its URI and path forms do; `check` runs its own, and tooling commands
+        # (`offline --disable-update-check` among them) read nothing from the network first. Not in
+        # dispatch_subcommand: reveal.api answers nouns through it (BACK-2951).
+        if COMMANDS[name].declared_adapter:
+            check_for_updates()
+        run_answering_command_refusals(
+            sub_parser, sub_args, lambda: dispatch_subcommand(name, sub_parser, runner, sub_args))
+    return sub_args, run, name
 
 
 def _parse_answering_retired(parser: Any, argv: Sequence[str], parse: Callable[[], Any]) -> Any:
