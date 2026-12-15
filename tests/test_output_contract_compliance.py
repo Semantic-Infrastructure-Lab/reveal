@@ -75,11 +75,9 @@ from reveal import adapters  # noqa: F401  (registers every adapter)
 from conftest import production_schemes
 from reveal.adapters import base as adapters_base
 from reveal.cli import invocation
-from reveal.cli.defaults import _default_args  # the own-cap and batch sections until they move (BACK-2966)
 from reveal.cli.invocation import COMMANDS, RETIREMENTS
 from reveal.cli.routing import subcommand as subcommand_seam
 from reveal.cli.routing import uri as uri_seam
-from reveal.cli.routing.uri import handle_uri  # the own-cap and batch sections until they move (BACK-2966)
 from reveal.main import main
 from reveal.reveal_types import CONTRACT_VERSION
 from reveal.utils.results import outcome_of, truncations_of
@@ -289,8 +287,7 @@ BATCH_REQUESTS = {
     'diff://json': ['diff://proj/data.json:proj/data.json'],
 }
 
-# Read by the own-cap and batch sections and by tests/test_flag_ledger.py until they move to FIXTURE_REQUESTS
-# (BACK-2966).
+# Read by tests/test_flag_ledger.py's ratchet until it moves to FIXTURE_REQUESTS (BACK-2966).
 FIXTURE_URIS = {
     'architecture': 'architecture://proj',
     'ast': 'ast://proj',
@@ -320,15 +317,6 @@ FIXTURE_URIS = {
     'help': 'help://',
     'nginx': 'nginx://',
     'reveal': 'reveal://',
-}
-
-MISSING_URIS = {
-    'diff': 'diff://nonexistent_zz_1513.py:nonexistent_zz_1513b.py',
-    'trace': 'trace://nonexistent_zz_1513?from=main',
-}
-
-BATCH_URIS = {
-    'testability': ['testability://home'],
 }
 
 
@@ -402,7 +390,7 @@ def _build_tree(root: Path) -> None:
         'model_provider TEXT, reasoning_effort TEXT, tokens_used INTEGER, cwd TEXT, '
         'created_at INTEGER, updated_at INTEGER, cli_version TEXT, git_branch TEXT, '
         'approval_mode TEXT, thread_source TEXT, archived INTEGER)')
-    # Two sessions, so --head/--max-items on codex:// have a list to cut (BACK-1604).
+    # Two sessions, so --limit on codex:// has a list to cut (BACK-1604).
     for n in (1, 2):
         conn.execute('INSERT INTO threads (id, title, created_at, updated_at, archived) '
                      'VALUES (?, ?, ?, ?, 0)', (f'fixture-codex-{n}', f'session {n}', n, n))
@@ -443,7 +431,7 @@ def _build_tree(root: Path) -> None:
                    GIT_COMMITTER_NAME='t', GIT_COMMITTER_EMAIL='t@example.com')
 
         def git(*cmd, day=1):
-            # A day apart, so a date sort has one right answer (invariant 7's prefix rule).
+            # A day apart, so a date sort has one right answer (invariant 5's prefix rule).
             date = f'2026-01-{day:02d}T12:00:00'
             subprocess.run(['git', '-C', str(root), *cmd], check=True, capture_output=True,
                            env=dict(env, GIT_AUTHOR_DATE=date, GIT_COMMITTER_DATE=date))
@@ -566,31 +554,6 @@ class _Harness:
                 else:
                     os.environ[k] = v
 
-    def run_raw(self, uri, **flags):
-        """(exit code, stdout, stderr) for `uri` with CLI `flags`, run once and cached."""
-        key = (uri, tuple(sorted(flags.items())))
-        if key not in self._cache:
-            self._cache[key] = self._invoke(uri, **flags)
-        return self._cache[key]
-
-    def _invoke(self, uri, **flags):
-        out, err, code = StringIO(), StringIO(), 0
-        with self._hermetic(), redirect_stdout(out), redirect_stderr(err):
-            try:
-                handle_uri(uri, None, _default_args(**flags))
-            except SystemExit as exc:
-                code = exc.code if isinstance(exc.code, int) else 1
-        return code, out.getvalue(), err.getvalue()
-
-    def run(self, uri, **flags):
-        """(exit code, parsed JSON or None, stderr) for `uri` with --format json."""
-        code, out, err = self.run_raw(uri, format='json', **flags)
-        try:
-            payload = json.loads(out)
-        except ValueError:
-            payload = None
-        return code, payload, err
-
     def run_subcommand(self, *argv, cache=True):
         """(exit code, stdout, stderr, results) for the command line `reveal <argv>` through ``main``.
 
@@ -644,40 +607,16 @@ class _Harness:
         code, out, err, _ = self.run_subcommand(*argv, *extra)
         return code, out, err
 
-    def run_batch(self, uri):
-        """(URI-form exit code, URI-form JSON, batch exit code, the one batch entry) for `uri`
-        run as `reveal URI --format json` and piped to `reveal --stdin --batch --format json`.
-        The two run back to back, not from the cache: env:// reads os.environ, which other
-        tests in the worker change between an earlier cached run and this one."""
-        key = ('--batch', uri)
-        if key not in self._cache:
-            direct_code, direct_out, _ = self._invoke(uri, format='json')
+    def run_stdin(self, lines, *flags):
+        """(exit code, stdout, stderr) for `reveal --stdin <flags>` reading `lines`, never cached."""
+        out, err, code = StringIO(), StringIO(), 0
+        with self._hermetic(), redirect_stdout(out), redirect_stderr(err), pytest.MonkeyPatch.context() as mp:
+            mp.setattr('sys.stdin', StringIO(''.join(f'{line}\n' for line in lines)))
             try:
-                direct = json.loads(direct_out)
-            except ValueError:
-                direct = None
-            out, err, code = StringIO(), StringIO(), 0
-            with self._hermetic(), redirect_stdout(out), redirect_stderr(err), \
-                    pytest.MonkeyPatch.context() as mp:
-                mp.setattr('sys.stdin', StringIO(uri + '\n'))
-                try:
-                    main(['reveal', '--stdin', '--batch', '--format', 'json'])
-                except SystemExit as exc:
-                    code = exc.code if isinstance(exc.code, int) else 1
-            entries = json.loads(out.getvalue())['results']
-            assert len(entries) == 1, entries
-            self._cache[key] = (direct_code, direct, code, entries[0])
-        return self._cache[key]
-
-    def fixture_uri(self, scheme):
-        if scheme == 'xlsx' and not (self.root / 'proj' / 'data.xlsx').exists():
-            pytest.skip('openpyxl not installed')
-        if scheme == 'git' and not shutil.which('git'):
-            pytest.skip('git not installed')
-        return FIXTURE_URIS[scheme]
-
-    def run_fixture(self, scheme, **flags):
-        return self.run(self.fixture_uri(scheme), **flags)
+                main(['reveal', '--stdin', *flags])
+            except SystemExit as exc:
+                code = exc.code if isinstance(exc.code, int) else 1
+        return code, out.getvalue(), err.getvalue()
 
 
 @pytest.fixture(scope='module')
@@ -960,10 +899,6 @@ def test_the_abs_path_invariant_bites(harness):
     the check above sees it -- so a clean relative run is not a needle that never matches."""
     code, payload, _ = harness.answer(['overview', str(harness.root / 'proj')])
     assert code == 0 and _path_leaks(harness, payload)
-
-
-def _missing_uri(scheme):
-    return MISSING_URIS.get(scheme, f'{scheme}://nonexistent_zz_1513')
 
 
 # --- Invariant 6: subcommand forms (BACK-1544) ---------------------------------------------
@@ -1347,9 +1282,7 @@ def test_the_own_cap_failure_carries_what_the_probe_returned(harness):
     assert 'ast wide' not in message  # only the rows that were not bitten are reported
 
 
-def _batch_uris(harness, scheme):
-    return (harness.fixture_uri(scheme), _missing_uri(scheme), *BATCH_URIS.get(scheme, ()))
-
+# --- Invariant 8: --stdin lines and --batch entries (BACK-1554, BACK-2707) ----------------
 
 def _expected_batch_status(code, payload):
     if code:
@@ -1357,73 +1290,92 @@ def _expected_batch_status(code, payload):
     return 'not_applicable' if outcome_of(payload) == 'not_applicable' else 'success'
 
 
-@pytest.mark.parametrize('scheme', _cases('batch', sorted(FIXTURE_URIS)))
-def test_batch_answers_like_the_uri(harness, scheme):
-    """Invariant 9: a URI piped to --batch gets the answer `reveal URI` gives, and a failure
-    there is a failure here (BACK-1554)."""
-    for uri in _batch_uris(harness, scheme):
-        code, payload, batch_code, entry = harness.run_batch(uri)
-        from reveal.cli.routing.declared import declared_adapter_class
-        from reveal.adapters.factory import uses_bound_query_call
-        from reveal.adapters.base import get_adapter_class as _owner_of
-        if declared_adapter_class(scheme) is not None or (scheme in ('help', 'reveal')
-                                                          and uses_bound_query_call(_owner_of(scheme))):
-            # A declared noun's batch line is the same request as the URI form: same answer, same exit
-            # (COMMAND_MODEL 'Transports', BACK-2325); batches used to keep a legacy result identity. help:// and
-            # reveal:// are declared nouns with no subcommand (BACK-2767): their batch line is their URI's too.
-            assert entry.get('data') == payload, f'{uri}: --batch answered differently from the URI form'
-            assert entry['exit_code'] == code, f'{uri}: --batch entry exit {entry["exit_code"]}, URI form {code}'
-            assert batch_code == code, f'{uri}: --batch exited {batch_code}, the URI form {code}'
-            continue
-        expected = _expected_batch_status(code, payload)
-        assert entry['status'] == expected, (
-            f"{uri}: --batch says {entry['status']!r}, the URI form exits {code} ({expected!r})")
-        from reveal.cli.routing.declared import declared_adapter_class
-        declared = declared_adapter_class(scheme)
-        from reveal.adapters.base import get_adapter_class
-        owner = get_adapter_class(scheme)
-        select = getattr(owner, 'uri_execution_facts', None)
-        qualified = declared or (owner if select and select(uri.partition('://')[2]) is not None else None)
-        if qualified is not None and uri == _missing_uri(scheme):
-            # Direct D6 adoption leaves mixed batches on their legacy result identity; a missing path is
-            # an invalid request on both (BACK-2533: the batch said adapter_error, exit 1 semantics).
-            select_type = getattr(qualified, 'uri_result_type', None)
-            expected_type = select_type(uri.partition('://')[2]) if select_type else qualified.RESULT_TYPE
-            assert payload['type'] == expected_type
-            assert payload['meta']['errors'][0]['code'] == 'invalid_request'
-            legacy = copy.deepcopy(payload)
-            legacy['type'] = scheme
-            legacy['source'] = uri.partition('://')[2]  # legacy router retains original resource spelling
-            if not getattr(owner, 'RESOURCE_IS_PATH', False) and scheme not in ('git', 'diff'):
-                # The adapter raises its own 'not found' before the router's path check (metrics,
-                # patches, sqlite): a mixed batch still records that raise as adapter_error.
-                legacy['meta']['errors'][0]['code'] = 'adapter_error'
-            assert entry.get('data') == legacy
-        elif scheme == 'testability' and payload.get('applicable') is False:
-            # Direct D6 identity is fixed; mixed-batch N/A retains its legacy identity.
-            assert payload['type'] == declared.RESULT_TYPE
-            legacy = copy.deepcopy(payload)
-            legacy['type'] = scheme
-            assert entry.get('data') == legacy
-        else:
-            assert entry.get('data') == payload, f'{uri}: --batch answered differently from the URI form'
-        # Every entry exits as its direct request does (COMMAND_MODEL 'Transports', Scott 2026-11-17, BACK-2660): a
-        # legacy entry exited 2 for a failed answer whose URI form exits 1, and carried no exit_code.
-        assert entry.get('exit_code') == code, f'{uri}: --batch entry exit {entry.get("exit_code")}, URI form {code}'
-        assert batch_code == code, f'{uri}: --batch exited {batch_code} for a {expected!r} entry, the URI form {code}'
+def _json_or_text(out):
+    try:
+        return json.loads(out)
+    except ValueError:
+        return out
 
 
-def test_the_batch_invariant_bites(harness):
-    """Positive control: invariant 9 compares successes, failures and a not-applicable
-    answer, and the fixture answers are not empty, so equal answers are not vacuous."""
-    statuses = {}
-    for scheme in sorted(FIXTURE_URIS):
-        for uri in _batch_uris(harness, scheme):
-            code, payload, _, _ = harness.run_batch(uri)
-            statuses.setdefault(_expected_batch_status(code, payload), []).append(uri)
-    assert {'success', 'error', 'not_applicable'} <= set(statuses), statuses
-    *_, ast_entry = harness.run_batch(harness.fixture_uri('ast'))
-    assert ast_entry['data']['results'], 'ast://proj found nothing: the fixture answer is empty'
+# Every request of the table, failed and declined ones included, as one --stdin command line.
+_STDIN_LINES = {**FIXTURE_REQUESTS, **{f'{label} (missing)': argv for label, argv in MISSING_REQUESTS.items()},
+                **STDIN_REQUESTS}
+
+
+@pytest.mark.parametrize('label', _cases('stdin', sorted(_STDIN_LINES)))
+def test_a_stdin_line_answers_as_its_direct_request(harness, label):
+    """Invariant 8a: ``reveal --stdin`` answers each command line as ``reveal LINE`` does, the same JSON and exit
+    (COMMAND_MODEL 'Transports', BACK-2707). Run back to back, uncached: env:// reads os.environ, which other tests in
+    the worker change."""
+    argv = _request(harness, label, _STDIN_LINES)
+    code, out, err, _ = harness.run_subcommand(*argv, '--format', 'json', cache=False)
+    direct = _json_or_text(out)
+    if label.endswith(' (missing)') or label in STDIN_REQUESTS:
+        expected = 'error' if label.endswith(' (missing)') else 'not_applicable'
+        assert _expected_batch_status(code, direct if isinstance(direct, dict) else None) == expected, (label, code)
+    else:
+        assert code == 0 and isinstance(direct, dict) and not direct.get('error'), f'{label}: exit {code}: {err[-300:]}'
+    line_code, line_out, line_err = harness.run_stdin([shlex.join(argv)], '--format', 'json')
+    assert _json_or_text(line_out) == direct, f'{label}: the --stdin line answered differently from the request'
+    assert line_code == code, f'{label}: the --stdin line exited {line_code}, the request {code} ({line_err[-200:]})'
+
+
+# The bare resource URIs of the table and their missing twins: --batch takes one URI per line.
+_BATCH_LINES = {**{label: argv for label, argv in FIXTURE_REQUESTS.items() if _is_uri(argv) and len(argv) == 1},
+                **{f'{label} (missing)': argv for label, argv in MISSING_REQUESTS.items()
+                   if _is_uri(argv) and len(argv) == 1},
+                **BATCH_REQUESTS}
+
+
+def _batch(harness, uri):
+    """(direct exit, direct JSON, batch exit, the one batch entry) for `uri`, run back to back."""
+    code, payload, _ = harness.answer([uri], cache=False)
+    batch_code, out, err = harness.run_stdin([uri], '--batch', '--format', 'json')
+    entries = json.loads(out)['results']
+    assert len(entries) == 1, (entries, err)
+    return code, payload, batch_code, entries[0]
+
+
+@pytest.mark.parametrize('label', _cases('batch', sorted(_BATCH_LINES)))
+def test_batch_answers_like_the_uri(harness, label):
+    """Invariant 8b: a URI piped to --batch gets the answer `reveal URI` gives, and a failure there is a failure here
+    (BACK-1554); every entry exits as its direct request does (COMMAND_MODEL 'Transports', Scott 2026-11-17,
+    BACK-2660)."""
+    (uri,) = _request(harness, label, _BATCH_LINES)
+    code, payload, batch_code, entry = _batch(harness, uri)
+    expected = _expected_batch_status(code, payload)
+    assert entry['status'] == expected, f"{uri}: --batch says {entry['status']!r}, the URI exits {code} ({expected!r})"
+    assert entry.get('data') == payload, f'{uri}: --batch answered differently from the URI'
+    assert entry.get('exit_code') == code, f"{uri}: --batch entry exit {entry.get('exit_code')}, the URI {code}"
+    assert batch_code == code, f'{uri}: --batch exited {batch_code} for a {expected!r} entry, the URI {code}'
+
+
+def test_batch_takes_one_uri_per_line(harness):
+    """--batch aggregates bare URIs (its documented use: --check over resource URIs). A command line, or a URI with a
+    flag, is that line's error row naming the plain --stdin form; the URI beside it still answers."""
+    lines = [shlex.join(FIXTURE_REQUESTS['ast']), 'git://proj/app.py --view history', 'json://proj/data.json']
+    code, out, _ = harness.run_stdin(lines, '--batch', '--format', 'json')
+    rows = {row['uri']: row for row in json.loads(out)['results']}
+    assert list(rows) == lines
+    for line in lines[:2]:
+        assert rows[line]['status'] == 'error' and rows[line]['exit_code'] == 2, rows[line]
+        assert rows[line]['error'] == '--batch aggregates one URI per line; run the command lines without --batch'
+    assert rows['json://proj/data.json']['status'] == 'success' and rows['json://proj/data.json']['data']['type']
+    assert code == 2
+
+
+def test_the_stdin_and_batch_invariants_bite(harness):
+    """Positive control: invariants 8a and 8b compare successes, failures and a not-applicable answer, and the fixture
+    answers are not empty, so equal answers are not vacuous."""
+    for table in (_STDIN_LINES, _BATCH_LINES):
+        statuses = {}
+        for label, argv in table.items():
+            if not _unrunnable(harness, argv):
+                code, payload, _ = harness.answer(argv)
+                statuses.setdefault(_expected_batch_status(code, payload), []).append(label)
+        assert {'success', 'error', 'not_applicable'} <= set(statuses), statuses
+    assert harness.answer(FIXTURE_REQUESTS['ast'])[1]['results'], 'ast proj found nothing: the fixture answer is empty'
+    assert harness.answer(FIXTURE_REQUESTS['json://'])[1]['value'], 'json://proj/data.json is empty'
 
 
 # BACK-2599: opt-in rule budget; other nouns can register cases at this same owner.
