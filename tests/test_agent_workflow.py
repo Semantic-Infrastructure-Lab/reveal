@@ -27,6 +27,7 @@ import pytest
 from conftest import _run_reveal_direct
 
 from reveal.adapters.base import _ADAPTER_REGISTRY
+from reveal.cli.invocation import RETIREMENTS
 from teaching_patterns import ANALYSIS_ONLY
 
 # BACK-1149: guards an internal invariant/output-contract (registry, schema, or cross-module consistency)
@@ -51,6 +52,11 @@ ALL_PUBLIC_ADAPTERS = tuple(sorted(
     name for name, cls in _ADAPTER_REGISTRY.items()
     if not getattr(cls, "internal", False)
 ))
+# A retiring scheme's help://schemas/<name> is its scheme's request: it answers until the cut (BACK-2938).
+_PUBLIC_ADAPTER_PARAMS = [
+    pytest.param(name, marks=pytest.mark.until_cut) if f"scheme:{name}" in RETIREMENTS else name
+    for name in ALL_PUBLIC_ADAPTERS
+]
 
 # The query adapters an agent builds URIs against.
 QUERY_ADAPTERS = ("ast", "calls", "imports", "metrics", "git", "diff")
@@ -109,11 +115,20 @@ def test_agent_help_routes_to_discovery():
         )
 
 
-def test_discover_is_valid_json_and_self_consistent():
-    """`--discover --format=json` is the one-call registry dump. It must be valid
+# The one-call registry dump: help://schemas/all, and --discover, its retiring spelling (flag:--discover), whose
+# answer is the same adapter_count and adapters (checked by running both).
+DISCOVERY = [
+    pytest.param(("help://schemas/all", "--format=json"), id="schemas-all"),
+    pytest.param(("--discover", "--format=json"), marks=pytest.mark.until_cut, id="discover"),
+]
+
+
+@pytest.mark.parametrize("request_argv", DISCOVERY)
+def test_discover_is_valid_json_and_self_consistent(request_argv):
+    """`help://schemas/all --format=json` is the one-call registry dump. It must be valid
     JSON and internally consistent (advertised count == actual adapters)."""
-    result = _run("--discover", "--format=json")
-    _assert_sane(result, "--discover --format=json")
+    result = _run(*request_argv)
+    _assert_sane(result, " ".join(request_argv))
     data = json.loads(result.stdout)  # must be valid JSON, not a crash dump
     assert data["adapter_count"] == len(data["adapters"]), (
         f"--discover advertises {data['adapter_count']} adapters but the registry "
@@ -125,7 +140,8 @@ def test_discover_is_valid_json_and_self_consistent():
         )
 
 
-def test_discover_entries_conform_to_the_discovery_api_shape():
+@pytest.mark.parametrize("request_argv", DISCOVERY)
+def test_discover_entries_conform_to_the_discovery_api_shape(request_argv):
     """BACK-453 — `--discover` is a *different, coarser* contract from raw
     `get_schema()` / `help://schemas/<a>`: agents consume the registry dump to
     pick an adapter, then drill into a schema for detail. That dump layer had no
@@ -136,8 +152,8 @@ def test_discover_entries_conform_to_the_discovery_api_shape():
     `adapter` key). A future adapter that drops `query_params`, renames `scheme`,
     or degrades to a stub (the `help://` "Schema not available" bug, BACK-473)
     should fail here rather than silently break agent discovery."""
-    result = _run("--discover", "--format=json")
-    _assert_sane(result, "--discover --format=json")
+    result = _run(*request_argv)
+    _assert_sane(result, " ".join(request_argv))
     data = json.loads(result.stdout)
 
     # The discovery-API entry contract. Distinct from a raw schema (which names
@@ -149,7 +165,6 @@ def test_discover_entries_conform_to_the_discovery_api_shape():
         "example_queries", "notes",
     }
     # A scheme in the RETIREMENTS table also carries `retired` and `replaced_by` (BACK-2197), and no other does.
-    from reveal.cli.invocation import RETIREMENTS
     retired_schemes = {k.split(":", 1)[1] for k in RETIREMENTS if k.startswith("scheme:")}
     for scheme, entry in data["adapters"].items():
         expected_keys = DISCOVERY_ENTRY_KEYS | ({"retired", "replaced_by"} if scheme in retired_schemes else set())
@@ -240,7 +255,7 @@ def test_schema_example_queries_are_well_formed(adapter):
 # only inspects the schema dict, no real backend/network/DB state required.
 # --------------------------------------------------------------------------- #
 
-@pytest.mark.parametrize("adapter", ALL_PUBLIC_ADAPTERS)
+@pytest.mark.parametrize("adapter", _PUBLIC_ADAPTER_PARAMS)
 def test_every_public_adapter_schema_is_valid_and_names_itself(adapter):
     """Same contract as test_schema_is_valid_and_names_itself, for every
     registered public adapter — a schema that mis-names itself or tracebacks
@@ -251,7 +266,7 @@ def test_every_public_adapter_schema_is_valid_and_names_itself(adapter):
     )
 
 
-@pytest.mark.parametrize("adapter", ALL_PUBLIC_ADAPTERS)
+@pytest.mark.parametrize("adapter", _PUBLIC_ADAPTER_PARAMS)
 def test_every_public_adapter_example_queries_are_well_formed(adapter):
     """Same contract as test_schema_example_queries_are_well_formed, for every
     registered public adapter. Catches the class of bug found in autossl/cpanel/
@@ -277,23 +292,35 @@ def test_every_public_adapter_example_queries_are_well_formed(adapter):
 # One concrete query per code adapter, constructed only from surface the schema
 # advertises (scheme + a documented query param), pointed at a real fixture.
 # This is the "discovery composes into a valid command" proof.
+# An analysis-only noun's advertised spelling is its subcommand (_is_adapter_request); its URI request retires.
 _EXECUTABLE_QUERY = {
-    "ast": lambda: f"ast://{CONFORMANCE_DIR}?type=function",
-    "calls": lambda: f"calls://{FIXTURE_FILE}?target=process_order",
-    "imports": lambda: f"imports://{FIXTURE_FILE}?scope=path",
-    "metrics": lambda: f"metrics://{CONFORMANCE_DIR}",
+    "ast": lambda: ["ast", str(CONFORMANCE_DIR), "--kind", "function"],
+    "calls": lambda: ["calls", str(FIXTURE_FILE), "--callers", "process_order"],
+    "imports": lambda: ["imports", str(FIXTURE_FILE), "--scope", "path"],
+    "metrics": lambda: ["metrics", str(CONFORMANCE_DIR)],
+}
+_EXECUTABLE_URI = {
+    "ast": lambda: [f"ast://{CONFORMANCE_DIR}?type=function"],
+    "calls": lambda: [f"calls://{FIXTURE_FILE}?target=process_order"],
+    "imports": lambda: [f"imports://{FIXTURE_FILE}?scope=path"],
+    "metrics": lambda: [f"metrics://{CONFORMANCE_DIR}"],
 }
 
 
-@pytest.mark.parametrize("adapter", sorted(_EXECUTABLE_QUERY))
-def test_schema_built_query_executes_and_returns_json(adapter):
+@pytest.mark.parametrize("built", [
+    *(pytest.param(_EXECUTABLE_QUERY[name], id=name) for name in sorted(_EXECUTABLE_QUERY)),
+    *(pytest.param(_EXECUTABLE_URI[name], marks=pytest.mark.until_cut, id=f"{name}-uri")
+      for name in sorted(_EXECUTABLE_URI)),
+])
+def test_schema_built_query_executes_and_returns_json(built):
     """The failure class BACK-434 exists to catch: an advertised query shape that
     an agent builds from the schema but that tracebacks or emits invalid JSON.
-    Build the query from the adapter's own advertised scheme+param, run it against
+    Build the query from the adapter's own advertised spelling and param, run it against
     a real fixture, and require valid JSON out."""
-    uri = _EXECUTABLE_QUERY[adapter]()
-    result = _run(uri, "--format", "json")
-    _assert_sane(result, f"{adapter} discovered query {uri!r}")
+    argv = built()
+    adapter = argv[0].split(":", 1)[0]
+    result = _run(*argv, "--format", "json")
+    _assert_sane(result, f"{adapter} discovered query {argv!r}")
     assert result.stdout.strip(), f"{adapter}: discovered query produced no output"
     json.loads(result.stdout)  # BACK-429 shape: must not leak a crash / non-JSON
 
@@ -302,13 +329,29 @@ def test_schema_built_query_executes_and_returns_json(adapter):
 # Layer 3: capabilities/explain-file are honest about what follows
 # --------------------------------------------------------------------------- #
 
-def test_capabilities_advertises_extractable_elements_that_extract():
-    """`--capabilities <file>` tells an agent what it can pull from a file. Those
-    promises must hold: an advertised extractable element type must correspond to
-    a real element the drill-down command (`reveal <file> <element>`) can extract."""
+def _capabilities():
+    """help://capabilities/PATH: --capabilities' answer under `capabilities`, --explain-file's text under `explanation`
+    (the two flags retire to it: flag:--capabilities, flag:--explain-file)."""
+    result = _run(f"help://capabilities/{FIXTURE_FILE.as_posix()}", "--format", "json")
+    _assert_sane(result, "help://capabilities/PATH")
+    return json.loads(result.stdout)
+
+
+def _capabilities_flag():
     result = _run("--capabilities", str(FIXTURE_FILE))
     _assert_sane(result, "--capabilities")
-    caps = json.loads(result.stdout)
+    return {"capabilities": json.loads(result.stdout)}
+
+
+@pytest.mark.parametrize("answer", [
+    pytest.param(_capabilities, id="help-capabilities"),
+    pytest.param(_capabilities_flag, marks=pytest.mark.until_cut, id="capabilities-flag"),
+])
+def test_capabilities_advertises_extractable_elements_that_extract(answer):
+    """`help://capabilities/<file>` tells an agent what it can pull from a file. Those
+    promises must hold: an advertised extractable element type must correspond to
+    a real element the drill-down command (`reveal <file> <element>`) can extract."""
+    caps = answer()["capabilities"]
     assert caps["exists"] is True
     assert caps["analyzer"]["type"] == "explicit", (
         "python fixture should get a full explicit analyzer, not fallback"
@@ -330,6 +373,16 @@ def test_capabilities_advertises_extractable_elements_that_extract():
     )
 
 
+def test_the_capabilities_explanation_names_its_analyzer():
+    """The human explanation and the machine capabilities in one help://capabilities answer name the same analyzer."""
+    answer = _capabilities()
+    analyzer_name = answer["capabilities"]["analyzer"]["name"]  # e.g. "Python"
+    assert analyzer_name in answer["explanation"], (
+        f"the explanation does not name the {analyzer_name!r} analyzer that the capabilities report"
+    )
+
+
+@pytest.mark.until_cut  # --capabilities and --explain-file retire to help://capabilities/PATH (the test above)
 def test_explain_file_agrees_with_capabilities():
     """`--explain-file` (human) and `--capabilities` (machine) must name the same
     analyzer — an agent that reads one and a human that reads the other should not
