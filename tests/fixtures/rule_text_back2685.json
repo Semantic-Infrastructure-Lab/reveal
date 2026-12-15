@@ -1,7 +1,10 @@
 {
   "imports": {
     "summary": {
-      "uri": "imports://proj",
+      "argv": [
+        "imports",
+        "proj"
+      ],
       "exit": 0,
       "fields": [
         "edge_rule.text"
@@ -10,7 +13,11 @@
       "detail_supported": false
     },
     "importers": {
-      "uri": "imports://proj?importers",
+      "argv": [
+        "imports",
+        "proj",
+        "--importers"
+      ],
       "exit": 0,
       "fields": [
         "edge_rule.text"
@@ -19,7 +26,13 @@
       "detail_supported": true
     },
     "importers-detail": {
-      "uri": "imports://proj?importers&detail=full",
+      "argv": [
+        "imports",
+        "proj",
+        "--detail",
+        "full",
+        "--importers"
+      ],
       "exit": 0,
       "fields": [
         "edge_rule.text"
@@ -28,8 +41,27 @@
       "detail_supported": true,
       "full_text": true
     },
+    "importers-scope-path": {
+      "argv": [
+        "imports",
+        "proj",
+        "--importers",
+        "--scope",
+        "path"
+      ],
+      "exit": 0,
+      "fields": [
+        "edge_rule.text"
+      ],
+      "standing": [],
+      "detail_supported": true
+    },
     "circular": {
-      "uri": "imports://proj?circular",
+      "argv": [
+        "imports",
+        "proj",
+        "--circular"
+      ],
       "exit": 0,
       "fields": [
         "edge_rule.text"
@@ -38,7 +70,11 @@
       "detail_supported": true
     },
     "entrypoints": {
-      "uri": "imports://proj?entrypoints",
+      "argv": [
+        "imports",
+        "proj",
+        "--entrypoints"
+      ],
       "exit": 0,
       "fields": [
         "edge_rule.text"
@@ -47,7 +83,11 @@
       "detail_supported": false
     },
     "components": {
-      "uri": "imports://proj?components",
+      "argv": [
+        "imports",
+        "proj",
+        "--components"
+      ],
       "exit": 0,
       "fields": [
         "edge_rule.text"
@@ -56,7 +96,11 @@
       "detail_supported": false
     },
     "fan-in": {
-      "uri": "imports://proj?sort=-fan-in",
+      "argv": [
+        "imports",
+        "proj",
+        "--sort=-fan-in"
+      ],
       "exit": 0,
       "fields": [
         "edge_rule.text"
@@ -67,7 +111,10 @@
   },
   "metrics": {
     "summary": {
-      "uri": "metrics://proj",
+      "argv": [
+        "metrics",
+        "proj"
+      ],
       "exit": 0,
       "fields": [
         "meta.issue_count.rule"
@@ -76,7 +123,10 @@
       "detail_supported": false
     },
     "file": {
-      "uri": "metrics://proj/app.py",
+      "argv": [
+        "metrics",
+        "proj/app.py"
+      ],
       "exit": 0,
       "fields": [
         "meta.issue_count.rule"
@@ -85,7 +135,12 @@
       "detail_supported": false
     },
     "hotspots": {
-      "uri": "metrics://proj?view=hotspots",
+      "argv": [
+        "metrics",
+        "proj",
+        "--view",
+        "hotspots"
+      ],
       "exit": 0,
       "fields": [
         "meta.issue_count.rule",
@@ -97,7 +152,10 @@
   },
   "overview": {
     "overview": {
-      "uri": "overview://proj",
+      "argv": [
+        "overview",
+        "proj"
+      ],
       "exit": 0,
       "standing": [],
       "detail_supported": false,
@@ -120,7 +178,12 @@
       ]
     },
     "comparison": {
-      "uri": "overview://wide?against=HEAD~2",
+      "argv": [
+        "overview",
+        "wide",
+        "--against",
+        "HEAD~2"
+      ],
       "exit": 0,
       "detail_supported": false,
       "fields": [

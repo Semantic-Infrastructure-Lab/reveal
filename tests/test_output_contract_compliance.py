@@ -99,8 +99,9 @@ import pytest
 from reveal import adapters  # noqa: F401  (registers every adapter)
 from conftest import production_schemes
 from reveal.adapters import base as adapters_base
+from reveal.cli import invocation
 from reveal.cli.defaults import _default_args
-from reveal.cli.invocation import COMMANDS
+from reveal.cli.invocation import COMMANDS, RETIREMENTS
 from reveal.cli.routing import subcommand as subcommand_seam
 from reveal.cli.routing import uri as uri_seam
 from reveal.cli.routing.uri import handle_uri
@@ -266,6 +267,13 @@ def _grammar_cache_root():
 
 def _registered():
     return production_schemes()
+
+
+def _stage_key():
+    """What the retirement table answers at this moment: the request stage, the rows at the error stage and the
+    generated-row hook. ``_cut_stage`` (conftest) sets them per test."""
+    return (invocation.REQUEST_STAGE, invocation._shared_name_retirement,
+            tuple(sorted(key for key, row in RETIREMENTS.items() if row.stage == 'error')))
 
 
 def _cases(invariant, schemes):
@@ -475,34 +483,58 @@ class _Harness:
             payload = None
         return code, payload, err
 
-    def run_subcommand(self, name, *argv):
-        """(exit code, stdout, stderr, results) for `reveal <name> <argv>` through ``main``.
+    def run_subcommand(self, *argv, cache=True):
+        """(exit code, stdout, stderr, results) for the command line `reveal <argv>` through ``main``.
 
-        ``results`` are the result dicts that reached ``emit_subcommand_result``, seen at
-        its ``outcome_of`` call; empty when the runner printed its output some other way.
+        ``results`` are the result dicts that reached ``emit_subcommand_result``, seen at its ``outcome_of`` call (or
+        the URI seam's ``announce_outcome``); empty when the runner printed its output some other way. An answer is
+        cached under the retirement stage it ran at, so a test at the note stage (``until_cut``) cannot warm an answer
+        a test at the cut reads; a refused request is never cached, so each test that makes one is refused itself and
+        the cut ratchet sees it. ``cache=False`` runs it afresh (env:// reads os.environ, which tests change).
         """
-        key = (name, argv)
-        if key not in self._cache:
-            out, err, code, results = StringIO(), StringIO(), 0, []
+        key = (_stage_key(), argv)
+        if cache and key in self._cache:
+            return self._cache[key]
+        out, err, code, results, refused = StringIO(), StringIO(), 0, [], []
 
-            def recording_outcome_of(result, _real=subcommand_seam.outcome_of):
-                results.append(result)
-                return _real(result)
+        def recording_outcome_of(result, _real=subcommand_seam.outcome_of):
+            results.append(result)
+            return _real(result)
 
-            with self._hermetic(), redirect_stdout(out), redirect_stderr(err), \
-                    pytest.MonkeyPatch.context() as mp:
-                mp.setattr(subcommand_seam, 'outcome_of', recording_outcome_of)
-                original_announce = uri_seam.announce_outcome
-                def recording_announce(result, label):
-                    results.append(result)
-                    return original_announce(result, label)
-                mp.setattr(uri_seam, 'announce_outcome', recording_announce)
-                try:
-                    main(['reveal', name, *argv])
-                except SystemExit as exc:
-                    code = exc.code if isinstance(exc.code, int) else 1
-            self._cache[key] = (code, out.getvalue(), err.getvalue(), results)
-        return self._cache[key]
+        def recording_announce(result, label, _real=uri_seam.announce_outcome):
+            results.append(result)
+            return _real(result, label)
+
+        def recording_refusal(error, key, entry, _real=invocation.RetiredSpellingError.__init__):
+            refused.append(key)
+            _real(error, key, entry)
+
+        with self._hermetic(), redirect_stdout(out), redirect_stderr(err), pytest.MonkeyPatch.context() as mp:
+            mp.setattr(subcommand_seam, 'outcome_of', recording_outcome_of)
+            mp.setattr(uri_seam, 'announce_outcome', recording_announce)
+            mp.setattr(invocation.RetiredSpellingError, '__init__', recording_refusal)
+            try:
+                main(['reveal', *argv])
+            except SystemExit as exc:
+                code = exc.code if isinstance(exc.code, int) else 1
+        answer = (code, out.getvalue(), err.getvalue(), results)
+        if cache and not refused:
+            self._cache[key] = answer
+        return answer
+
+    def answer(self, argv, *extra, cache=True):
+        """(exit code, parsed JSON or None, stderr) for the command line `argv` with `extra` and --format json."""
+        code, out, err, _ = self.run_subcommand(*argv, *extra, '--format', 'json', cache=cache)
+        try:
+            payload = json.loads(out)
+        except ValueError:
+            payload = None
+        return code, payload, err
+
+    def text(self, argv, *extra):
+        """(exit code, stdout, stderr) for the command line `argv` with `extra`, in text."""
+        code, out, err, _ = self.run_subcommand(*argv, *extra)
+        return code, out, err
 
     def run_batch(self, uri):
         """(URI-form exit code, URI-form JSON, batch exit code, the one batch entry) for `uri`
@@ -1219,8 +1251,8 @@ _RULE_BUDGET_CASES = {
     # BACK-2685: Imports, Metrics and Overview adopt the pointer; their cases name the rule fields and read the full
     # sentences from the answer's own JSON (``detail_supported``: the view offers --detail full; ``full_text``: it asks).
     **json.loads((Path(__file__).parent / 'fixtures' / 'rule_text_back2685.json').read_text(encoding='utf-8')),
-    # Patches (every view) and the retired testability, which shares the pressure renderer: the test-path basis and
-    # the standing caveats (advisory, best-effort target resolution) behind the pointer.
+    # Patches (every view, the pressure view that replaced testability included): the test-path basis and the standing
+    # caveats (advisory, best-effort target resolution) behind the pointer.
     **json.loads((Path(__file__).parent / 'fixtures' / 'patches_rule_text_back2599.json').read_text(encoding='utf-8')),
     # The remaining nouns (BACK-2599): each case names its rule fields; the full sentences are read from the answer's JSON.
     **json.loads((Path(__file__).parent / 'fixtures' / 'rule_budget_registry_back2599.json').read_text(encoding='utf-8')),
@@ -1253,12 +1285,11 @@ def _assert_rule_pointer(text, payload, expected_fields, detail_supported):
 @pytest.mark.parametrize('noun,case', [(noun, case) for noun, cases in _RULE_BUDGET_CASES.items() for case in cases])
 def test_rule_budget_pointer_names_existing_json_fields(harness, noun, case):
     expected = _RULE_BUDGET_CASES[noun][case]
-    uri = expected['uri']
-    code, payload, _ = harness.run(uri)
-    text_code, text, _ = harness.run_raw(uri)
+    code, payload, _ = harness.answer(expected['argv'])
+    text_code, text, _ = harness.text(expected['argv'])
     assert code == text_code == expected['exit']
     fields = tuple(expected['fields']) + (('meta.warnings',) if expected['standing'] else ())
-    _assert_rule_pointer(text, payload, fields, expected.get('detail_supported', 'callees=' in uri))
+    _assert_rule_pointer(text, payload, fields, expected['detail_supported'])
 
 
 _RULE_BUDGET_RETROFIT = [(noun, case) for noun in ('imports', 'metrics', 'overview') for case in _RULE_BUDGET_CASES[noun]]
@@ -1269,8 +1300,8 @@ def test_rule_budget_retrofit_text_points_and_json_keeps_the_rule(harness, noun,
     """BACK-2685: the text names where the rule is; the JSON still carries every full sentence, which the default
     text no longer repeats and --detail full prints."""
     expected = _RULE_BUDGET_CASES[noun][case]
-    _, payload, _ = harness.run(expected['uri'])
-    _, text, _ = harness.run_raw(expected['uri'])
+    _, payload, _ = harness.answer(expected['argv'])
+    _, text, _ = harness.text(expected['argv'])
     # ``sentences``: the leaf rule sentences when the pointer names parent objects (overview, BACK-2599).
     sentences = [_rule_value(payload, path) for path in expected.get('sentences', expected['fields'])]
     assert all(isinstance(s, str) and len(s) > 20 for s in sentences), sentences
@@ -1284,7 +1315,7 @@ def test_rule_budget_retrofit_text_points_and_json_keeps_the_rule(harness, noun,
         assert message.removeprefix('base: ').removeprefix('head: ') not in text, f'{case}: {message[:60]}'
 
 
-_RULE_BUDGET_PATCHES = [(noun, case) for noun in ('patches', 'testability') for case in _RULE_BUDGET_CASES[noun]]
+_RULE_BUDGET_PATCHES = [('patches', case) for case in _RULE_BUDGET_CASES['patches']]
 
 
 @pytest.mark.parametrize('noun,case', _RULE_BUDGET_PATCHES)
@@ -1292,8 +1323,8 @@ def test_rule_budget_patches_text_points_and_json_keeps_the_rule(harness, noun, 
     """BACK-2599: the default text no longer repeats the test-path basis of a selected project or the standing
     caveats; the JSON keeps each verbatim in its own field, and the scope line keeps the policy and the scanned count."""
     expected = _RULE_BUDGET_CASES[noun][case]
-    _, payload, _ = harness.run(expected['uri'])
-    _, text, _ = harness.run_raw(expected['uri'])
+    _, payload, _ = harness.answer(expected['argv'])
+    _, text, _ = harness.text(expected['argv'])
     for path, sentence in expected['fields'].items():
         assert _rule_value(payload, path) == sentence, f'full JSON rule changed: {path}'
         assert sentence not in text, f'{case}: default text repeats the rule: {sentence}'
@@ -1315,8 +1346,8 @@ def test_rule_budget_registry_text_points_and_json_keeps_the_rule(harness, noun,
     """BACK-2599: neither stdout nor stderr repeats a rule sentence or a standing caveat the pointer names; the JSON
     keeps each one verbatim."""
     expected = _RULE_BUDGET_CASES[noun][case]
-    _, payload, _ = harness.run(expected['uri'])
-    _, text, err = harness.run_raw(expected['uri'])
+    _, payload, _ = harness.answer(expected['argv'])
+    _, text, err = harness.text(expected['argv'])
     for path in expected['fields']:
         value = _rule_value(payload, path)
         for sentence in value if isinstance(value, list) else [value]:
@@ -1332,13 +1363,13 @@ def test_rule_budget_registry_text_points_and_json_keeps_the_rule(harness, noun,
 def test_rule_budget_pack_default_points_and_names_the_next_step(harness):
     """pack without --architecture or --focus: the standing notice (it ranks by filename/entry-point heuristics and
     recency) was a stderr warning; it is the Rules pointer plus a next step naming the two flags (BACK-2599)."""
-    _, text, err = harness.run_raw('pack://proj')
+    _, text, err = harness.text(['pack', 'proj'])
     lines = text.splitlines()
     assert 'Rules: --format json (meta.relevance_warning)' in lines
     assert ('Ranked by file name and recency only; --architecture ranks by import fan-in, '
             '--focus PATTERN by graph relevance') in lines  # BACK-2859: the pointer alone said nothing
     assert 'Warning:' not in err, err
-    _, focused, focused_err = harness.run_raw('pack://proj?focus=app')
+    _, focused, focused_err = harness.text(['pack', 'proj', '--focus', 'app'])
     assert 'Ranked by file name' not in focused and 'meta.relevance_warning' not in focused and not focused_err  # control
 
 
@@ -1427,8 +1458,8 @@ def test_rule_budget_retired_nouns_are_still_retired(noun):
 @pytest.mark.parametrize('damage', ['full-sentence', 'no-pointer', 'stray-pointer', 'wrong-field'])
 def test_rule_budget_negative_check_bites(harness, damage):
     """Positive control: the check fails each way an answer can break the budget."""
-    _, payload, _ = harness.run('surface://proj')
-    _, text, err = harness.run_raw('surface://proj')
+    _, payload, _ = harness.answer(['surface', 'proj'])
+    _, text, err = harness.text(['surface', 'proj'])
     _assert_rule_budget(payload, text, err)
     if damage == 'full-sentence':
         text += payload['_meta']['known_limits'][0] + '\n'
@@ -1444,15 +1475,15 @@ def test_rule_budget_negative_check_bites(harness, damage):
 
 def test_patches_pressure_header_names_no_retiring_noun(harness):
     """--view pressure answered under the header 'Testability: <path>', the retiring noun's name (teaching T1 bug 2)."""
-    _, text, _ = harness.run_raw('patches://proj?view=pressure')
+    _, text, _ = harness.text(['patches', 'proj', '--view', 'pressure'])
     assert not text.startswith('Testability:'), text.splitlines()[0]
     assert text.startswith('Patch Pressure: proj'), text.splitlines()[0]
 
 
-@pytest.mark.parametrize('case', ['callers', 'not-found', 'callees', 'walk', 'rank', 'modules'])
+@pytest.mark.parametrize('case', ['callers', 'not-found', 'callees', 'walk', 'rank'])
 def test_rule_budget_default_omits_long_sentences(harness, case):
     expected = _RULE_BUDGET_CASES['calls'][case]
-    _, text, _ = harness.run_raw(expected['uri'])
+    _, text, _ = harness.text(expected['argv'])
     for sentence in list(expected['fields'].values()) + expected['standing']:
         assert sentence not in text, f'default text repeats the full standing rule: {sentence}'
 
@@ -1460,7 +1491,7 @@ def test_rule_budget_default_omits_long_sentences(harness, case):
 @pytest.mark.parametrize('case', _RULE_BUDGET_CASES['calls'])
 def test_rule_budget_full_json_facts_are_verbatim(harness, case):
     expected = _RULE_BUDGET_CASES['calls'][case]
-    _, payload, _ = harness.run(expected['uri'])
+    _, payload, _ = harness.answer(expected['argv'])
     for path, sentence in expected['fields'].items():
         assert _rule_value(payload, path) == sentence, f'full JSON rule changed: {path}'
     actual = [w['message'] for w in payload['meta']['warnings'] if w.get('type') in _RULE_BUDGET_STANDING]
@@ -1469,7 +1500,7 @@ def test_rule_budget_full_json_facts_are_verbatim(harness, case):
 
 def test_rule_budget_detail_keeps_full_sentences(harness):
     expected = _RULE_BUDGET_CASES['calls']['detail']
-    code, text, _ = harness.run_raw(expected['uri'])
+    code, text, _ = harness.text(expected['argv'])
     assert code == 0
     for sentence in list(expected['fields'].values()) + expected['standing']:
         assert sentence in text, f'detail lost the full standing rule: {sentence}'
@@ -1478,8 +1509,8 @@ def test_rule_budget_detail_keeps_full_sentences(harness):
 @pytest.mark.parametrize('damage', ['drop-pointer', 'drop-json-rule', 'rename-json-rule'])
 def test_rule_budget_guard_bites(harness, damage):
     expected = _RULE_BUDGET_CASES['calls']['callers']
-    _, text, _ = harness.run_raw(expected['uri'])
-    _, payload, _ = harness.run(expected['uri'])
+    _, text, _ = harness.text(expected['argv'])
+    _, payload, _ = harness.answer(expected['argv'])
     fields = ('walk_rule.text', 'meta.warnings')
     _assert_rule_pointer(text, payload, fields, False)  # positive control first
     broken = copy.deepcopy(payload)
@@ -1497,9 +1528,9 @@ def test_rule_budget_guard_bites(harness, damage):
 
 @pytest.mark.parametrize('detail', [False, True])
 def test_rule_budget_missing_callee_detail_uses_request_not_rows(harness, detail):
-    uri = 'calls://proj?callees=missing&depth=2' + ('&detail' if detail else '')
-    code, payload, _ = harness.run(uri)
-    text_code, text, _ = harness.run_raw(uri)
+    argv = ['calls', 'proj', '--callees', 'missing', '--depth', '2'] + (['--detail', 'full'] if detail else [])
+    code, payload, _ = harness.answer(argv)
+    text_code, text, _ = harness.text(argv)
     assert code == text_code == 2
     assert payload['definitions'] == []  # row contents cannot reveal whether --detail was requested
     sentence = payload['walk_rule']['text']
@@ -1509,7 +1540,7 @@ def test_rule_budget_missing_callee_detail_uses_request_not_rows(harness, detail
 @pytest.mark.parametrize('code', ['W-CALLS-10', 'W-CALLS-12'])
 def test_rule_budget_keeps_request_specific_uncertainty(harness, code):
     from reveal.adapters.calls.renderer import render_calls_structure
-    _, payload, _ = harness.run('calls://proj?callers=helper')
+    _, payload, _ = harness.answer(['calls', 'proj', '--callers', 'helper'])
     payload = copy.deepcopy(payload)
     warning = {'type': 'not_measured', 'code': code, 'message': f'Request-specific uncertainty: {code}'}
     payload['meta']['warnings'].append(warning)

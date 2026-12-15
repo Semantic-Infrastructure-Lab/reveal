@@ -1,7 +1,10 @@
 {
   "pack": {
     "default": {
-      "uri": "pack://proj",
+      "argv": [
+        "pack",
+        "proj"
+      ],
       "exit": 0,
       "fields": [
         "meta.relevance_warning"
@@ -10,7 +13,11 @@
       "detail_supported": false
     },
     "architecture": {
-      "uri": "pack://proj?architecture",
+      "argv": [
+        "pack",
+        "proj",
+        "--architecture"
+      ],
       "exit": 0,
       "fields": [
         "edge_rule.text"
@@ -19,7 +26,12 @@
       "detail_supported": false
     },
     "focus": {
-      "uri": "pack://proj?focus=app",
+      "argv": [
+        "pack",
+        "proj",
+        "--focus",
+        "app"
+      ],
       "exit": 0,
       "fields": [
         "edge_rule.text"
@@ -30,7 +42,10 @@
   },
   "surface": {
     "default": {
-      "uri": "surface://proj",
+      "argv": [
+        "surface",
+        "proj"
+      ],
       "exit": 0,
       "fields": [
         "test_scope.basis",
@@ -42,7 +57,12 @@
   },
   "ast": {
     "complexity": {
-      "uri": "ast://proj?complexity>0",
+      "argv": [
+        "ast",
+        "proj",
+        "--where",
+        "complexity>0"
+      ],
       "exit": 0,
       "fields": [],
       "standing": [
@@ -53,7 +73,12 @@
   },
   "git": {
     "ownership": {
-      "uri": "git://proj/app.py?view=ownership",
+      "argv": [
+        "git",
+        "proj/app.py",
+        "--view",
+        "ownership"
+      ],
       "exit": 0,
       "fields": [
         "_meta.known_limits"
@@ -64,7 +89,12 @@
   },
   "markdown": {
     "links": {
-      "uri": "markdown://proj?view=links",
+      "argv": [
+        "markdown",
+        "proj",
+        "--view",
+        "links"
+      ],
       "exit": 0,
       "fields": [
         "_meta.known_limits"

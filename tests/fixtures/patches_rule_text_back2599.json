@@ -1,7 +1,10 @@
 {
   "patches": {
     "default": {
-      "uri": "patches://proj",
+      "argv": [
+        "patches",
+        "proj"
+      ],
       "exit": 0,
       "fields": {
         "test_scope.basis": "paths relative to the selected project"
@@ -12,7 +15,12 @@
       "detail_supported": false
     },
     "target": {
-      "uri": "patches://proj?view=target",
+      "argv": [
+        "patches",
+        "proj",
+        "--view",
+        "target"
+      ],
       "exit": 0,
       "fields": {
         "test_scope.basis": "paths relative to the selected project"
@@ -23,7 +31,12 @@
       "detail_supported": false
     },
     "test": {
-      "uri": "patches://proj?view=test",
+      "argv": [
+        "patches",
+        "proj",
+        "--view",
+        "test"
+      ],
       "exit": 0,
       "fields": {
         "test_scope.basis": "paths relative to the selected project"
@@ -34,7 +47,12 @@
       "detail_supported": false
     },
     "file": {
-      "uri": "patches://proj?view=file",
+      "argv": [
+        "patches",
+        "proj",
+        "--view",
+        "file"
+      ],
       "exit": 0,
       "fields": {
         "test_scope.basis": "paths relative to the selected project"
@@ -45,7 +63,12 @@
       "detail_supported": false
     },
     "pressure": {
-      "uri": "patches://proj?view=pressure",
+      "argv": [
+        "patches",
+        "proj",
+        "--view",
+        "pressure"
+      ],
       "exit": 0,
       "fields": {
         "test_scope.basis": "paths relative to the selected project"
@@ -57,23 +80,16 @@
       "detail_supported": false
     },
     "pressure-tests": {
-      "uri": "patches://proj?view=pressure&test-paths=proj/tests",
+      "argv": [
+        "patches",
+        "proj",
+        "--view",
+        "pressure",
+        "--test-paths",
+        "proj/tests"
+      ],
       "exit": 0,
       "fields": {},
-      "standing": [
-        "Static target resolution is best-effort.",
-        "Patch pressure is advisory; mocking external boundaries can be correct."
-      ],
-      "detail_supported": false
-    }
-  },
-  "testability": {
-    "report": {
-      "uri": "testability://proj",
-      "exit": 0,
-      "fields": {
-        "test_scope.basis": "paths relative to the selected project"
-      },
       "standing": [
         "Static target resolution is best-effort.",
         "Patch pressure is advisory; mocking external boundaries can be correct."
