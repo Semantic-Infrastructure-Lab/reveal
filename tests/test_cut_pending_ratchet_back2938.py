@@ -15,7 +15,7 @@ from reveal.cli import invocation
 CEILING = 184
 # `until_cut` marks in the tests, decorators and `pytest.param(marks=...)` alike: change it with the batch that marks them, so each new one shows in the diff.
 # The cut deletes the marked tests.
-MARKS = 669
+MARKS = 671
 _MARK = re.compile(r'pytest\.mark\.until_cut\b')
 
 

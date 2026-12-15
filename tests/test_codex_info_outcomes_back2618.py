@@ -104,22 +104,25 @@ def test_sqlite_close_failure_keeps_acquired_info_counts(codex, monkeypatch):
 
 @pytest.mark.mcp
 @pytest.mark.component
-def test_sdk_info_partial_loss_and_fresh_repair(codex, monkeypatch):
+@pytest.mark.parametrize('tool,request_args', [
+    ('reveal_run', {'args': ['codex://info', '--format', 'json', '--provenance']}),
+    pytest.param('reveal_query', {'uri': 'codex://info', 'provenance': True}, marks=pytest.mark.until_cut),
+], ids=['reveal_run', 'reveal_query'])
+def test_sdk_info_partial_loss_and_fresh_repair(codex, monkeypatch, tool, request_args):
     from test_mcp_expected_errors_back1992 import _run, _text
     path = codex / 'state_5.sqlite'
     original = path.read_bytes()
     monkeypatch.setenv('REVEAL_CODEX_HOME', str(codex))
     monkeypatch.setenv('REVEAL_CODEX_DB', str(path))
     async def scenario(session):
-        request = {'uri': 'codex://info', 'provenance': True}
         path.write_bytes(b'broken')
-        partial = await session.call_tool('reveal_query', request)
+        partial = await session.call_tool(tool, request_args)
         assert not partial.is_error, _text(partial)
         answer = json.loads(_text(partial))
         assert answer['paths']['db']['exists']
         assert answer['meta']['info_analysis']['failed_db_operations'] == 1
         path.write_bytes(original)
-        repaired = await session.call_tool('reveal_query', request)
+        repaired = await session.call_tool(tool, request_args)
         assert not repaired.is_error, _text(repaired)
         assert json.loads(_text(repaired))['meta']['info_analysis']['failed_db_operations'] == 0
     _run(codex.parent, scenario)
