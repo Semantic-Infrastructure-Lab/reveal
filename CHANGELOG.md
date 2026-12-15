@@ -53,6 +53,7 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **Element views take `--max-items` and `--max-snippet-chars`.** `reveal FILE NAME --view boundary --max-items 3` (and `effects`, `flow`, `exits`) exited 2 "unsupported control", although these output budgets apply on every answer; it now answers as without them, exit 0, with the one-line note that the view does not use them (BACK-2984).
 - **`reveal health` answers `source_type: "runtime"`.** Its JSON said `"multi"`, a value the output contract does not define; a script that read it needs `"runtime"` (BACK-2979).
 - **`reveal imports PATH --external` keeps its test-path rule behind the `Rules:` pointer,** as the other `imports` views do; `--detail full` prints it, and a basis that departs from the project default (no project boundary, a declared `test_layout`) still prints (BACK-2981).
 - **`imports` text no longer suggests retired spellings.** A single-file scan said `use imports://dir/` and `--circular` said `add &detail=full`; they name the directory form and `--detail full` (BACK-2947).

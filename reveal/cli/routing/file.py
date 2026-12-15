@@ -615,6 +615,10 @@ def _run_check_with_ledger(args: 'Namespace') -> None:
 # measurement, BACK-2627 D3/U1): the fallback grammar switch, the walk policy the transitive views apply, and --stdin,
 # whose batch routes each piped path here (an element view answers per line; BACK-2707 owns the batch).
 _ELEMENT_READS = frozenset({'fallback', 'respect_gitignore', 'stdin'})
+# The global presentation flags exempt from Applicability on every answer (COMMAND_MODEL "Applicability", Scott
+# 2026-11-22, BACK-2744): an element view with no list or snippet to shape answers with the ledger's one-line unused
+# note, exit 0, never exit 2 (BACK-2984). ``breadcrumbs`` is already a global option of the element parser.
+_ELEMENT_EXEMPT_GLOBALS = frozenset({'max_items', 'max_snippet_chars', 'breadcrumbs'})
 
 
 def _reject_unsupported_element_controls(args: 'Namespace') -> None:
@@ -631,7 +635,8 @@ def _reject_unsupported_element_controls(args: 'Namespace') -> None:
             verbose_binding(ELEMENT_VIEW_SPECS)
         except RequestValidationError as exc:  # the nav owner's bounded origin: exit 2 on every transport
             raise NavRequestValidationError(str(exc)) from None
-    accepted = {action.dest for action in _build_global_options_parser(main_modes=False)._actions} | _ELEMENT_READS
+    accepted = ({action.dest for action in _build_global_options_parser(main_modes=False)._actions} | _ELEMENT_READS
+                | _ELEMENT_EXEMPT_GLOBALS)
     accepted |= {'path', 'element', 'outline'} | {dest for spec in ELEMENT_VIEW_SPECS
                                                   for dest in ((spec.cli.dest if spec.cli else None) or spec.name,
                                                                *legacy_flag_dests(spec))}

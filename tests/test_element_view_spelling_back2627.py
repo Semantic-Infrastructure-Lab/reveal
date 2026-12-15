@@ -355,12 +355,32 @@ def test_depth_without_transitive_exits_2_naming_what_it_requires(copies):
 
 @pytest.mark.parametrize('flags,name', [(['--view', 'boundary', '--limit', '2'], '--limit'),
                                         (['--view', 'exits', '--files'], '--files'),
-                                        (['--view', 'flow', '--max-items', '3'], '--max-items')])
+                                        (['--view', 'flow', '--max-entries', '3'], '--max-entries')])
 def test_a_main_parser_control_no_element_view_reads_exits_2_as_unsupported(copies, flags, name):
     """D3 (U1): an element request takes the globals, its declarations and the measured reads; any other given
     main-parser control is an unsupported control (D18), exit 2 naming it."""
     path, element = _python(copies)
     _refused(run(path, element, *flags, '--format', 'json'), name, 'unsupported control')
+
+
+@pytest.mark.parametrize('view', sorted(VIEWS))
+@pytest.mark.parametrize('flags,name', [(['--max-items', '3'], '--max-items'),
+                                        (['--max-snippet-chars', '5'], '--max-snippet-chars'),
+                                        (['--breadcrumbs', 'off'], None)])
+def test_exempt_presentation_globals_answer_on_every_element_view(copies, view, flags, name):
+    """BACK-2984 (COMMAND_MODEL Applicability, BACK-2744): --max-items, --max-snippet-chars and --breadcrumbs apply on
+    any answer and never exit 2. An element view with nothing for them to shape answers as without them (the same
+    JSON payload, exit 0), and one it does not read is named in the ledger's one unused note."""
+    path, element = _python(copies)
+    plain = run(path, element, '--view', view, '--format', 'json')
+    given = run(path, element, '--view', view, *flags, '--format', 'json')
+    assert plain.returncode == given.returncode == 0, given.stderr[:400]
+    answer, control = json.loads(given.stdout), json.loads(plain.stdout)
+    warnings = answer['meta'].pop('warnings')
+    control['meta'].pop('warnings')
+    assert answer == control
+    unused = [w for w in warnings if w.get('type') == 'unused_flag']
+    assert [w['fields'] for w in unused] == ([[name]] if name else [])
 
 
 ELEMENT_REQUESTS = [['--view', 'boundary'], ['--view', 'flow', '--kind', 'if'], ['--varflow', 'result']]
