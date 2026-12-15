@@ -4,7 +4,6 @@ import json
 import pytest
 
 from conftest import _run_reveal_direct as run
-from conftest import without_request_notes
 
 pytestmark = pytest.mark.component
 
@@ -19,8 +18,19 @@ def project(tmp_path):
     return app
 
 
+# Each answer as its imports flags (the imports:// query keys ?unused, ?circular, ?importers, ?rank=fan-in and
+# ?max_files= retire for these).
+MODES = {
+    'unused': ('--unused',),
+    'circular': ('--circular',),
+    'importers': ('--importers',),
+    'rank=fan-in': ('--sort=-fan-in',),
+    'unused&max_files=1': ('--unused', '--scan-limit', '1'),
+}
+
+
 def query(path, mode='unused', *flags):
-    return run(f'imports://{path}?{mode}', '--format', 'json', *flags)
+    return run('imports', str(path), *MODES[mode], '--format', 'json', *flags)
 
 
 def break_outside(app):
@@ -106,8 +116,8 @@ def test_scan_cap_is_not_mistaken_for_outside_only_failure(project):
 def test_requested_json_output_keeps_scope_and_write_failure_policy(project, tmp_path, format):
     break_outside(project)
     artifact = tmp_path / 'answer.json'
-    uri = f'imports://{project}?unused'
-    response = run(uri, '--format', format, '--output', f'json={artifact}')
+    request = ('imports', str(project), '--unused')
+    response = run(*request, '--format', format, '--output', f'json={artifact}')
     body = json.loads(artifact.read_text(encoding='utf-8'))
     assert response.returncode == 0
     assert body['metadata']['has_cycles'] is None
@@ -116,7 +126,7 @@ def test_requested_json_output_keeps_scope_and_write_failure_policy(project, tmp
         assert body == json.loads(response.stdout)
     else:
         assert '1 file(s) outside this path' in response.stdout
-    failed = run(uri, '--format', format, '--output', f'json={tmp_path}')
+    failed = run(*request, '--format', format, '--output', f'json={tmp_path}')
     assert failed.returncode == 3
     assert failed.stderr.count('Requested JSON artifact failed') == 1
     if format == 'json':
@@ -141,7 +151,7 @@ def test_scan_wide_unchecked_language_census_remains_disclosed(project):
 def test_zero_unused_text_does_not_claim_clean_for_in_target_parse_loss(project):
     (project / 'a.py').write_text('print("ok")\n', encoding='utf-8')
     (project / 'broken.py').write_text('x = (\n', encoding='utf-8')
-    response = run(f'imports://{project}?unused')
+    response = run('imports', str(project), '--unused')
     assert response.returncode == 3
     assert 'No unused imports observed' in response.stdout
     assert 'analysis is incomplete' in response.stdout
@@ -152,7 +162,7 @@ def test_zero_unused_text_does_not_claim_clean_for_in_target_parse_loss(project)
 def test_zero_unused_text_discloses_outside_loss_without_marking_target_incomplete(project):
     (project / 'a.py').write_text('print("ok")\n', encoding='utf-8')
     break_outside(project)
-    response = run(f'imports://{project}?unused')
+    response = run('imports', str(project), '--unused')
     assert response.returncode == 0
     assert 'No unused imports found' in response.stdout
     assert '1 file(s) outside this path could not be fully analyzed' in response.stdout
@@ -196,13 +206,13 @@ def test_api_and_cli_use_the_same_unprojected_completeness_facts(project, inside
     break_outside(project)
     if inside:
         (project / 'broken.py').write_text('x = (\n', encoding='utf-8')
-    body = api.query(f'imports://{project}?unused')
+    body = api.query('imports', str(project), unused=True)
     facts = ImportsAdapter.execution_facts(body)
     assert facts.completeness is (AnalysisCompleteness.INCOMPLETE if inside else AnalysisCompleteness.COMPLETE)
     assert facts.findings
     response = query(project)
     cli = json.loads(response.stdout)
-    assert without_request_notes(cli)['metadata'] == without_request_notes(body)['metadata']  # each in its own form (BACK-2716)
+    assert cli['metadata'] == body['metadata']
     assert cli['unused'] == body['unused']
 
 

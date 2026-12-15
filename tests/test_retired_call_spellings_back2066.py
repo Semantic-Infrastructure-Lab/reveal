@@ -16,6 +16,9 @@ Each prints one note on stderr, answers exactly as with the row removed, and car
 ``retired_spelling`` warning in JSON and MCP. The MCP tool ``reveal_trace`` keeps its name and
 prints no note until Phase 7 (decision g); ``depends://?root=`` is another parameter and is
 untouched.
+
+At the cut each of them is refused with its row's text (``test_at_the_cut_each_spelling_exits_2_with_its_text``); what
+they answer until then is checked under ``until_cut``.
 """
 import json
 
@@ -67,7 +70,16 @@ CASES = {
     'ast ?callee_of!=': ('param:ast.callee_of', lambda p: [f'ast://{p}?callee_of!=main'], '--callees'),
 }
 
-# The spellings that replace them, and siblings that share a parameter or scheme name: none notes.
+# The spellings that replace them, and siblings that share a parameter name: none notes.
+CURRENT = {
+    'reveal calls --callees --depth': lambda p: ['calls', p, '--callees', 'main', '--depth', '2'],
+    'reveal calls --callers': lambda p: ['calls', p, '--callers', 'helper'],
+    'reveal imports --importers --scope path': lambda p: ['imports', p, '--importers', '--scope', 'path'],
+    'reveal ast --where callers>N': lambda p: ['ast', p, '--where', 'callers>0'],
+    'reveal ast --view dict-heatmap': lambda p: ['ast', p, '--view', 'dict-heatmap'],
+    'reveal ast --where name=': lambda p: ['ast', p, '--where', 'name=helper'],
+}
+# The URI spellings of the same, which retire with their schemes' URIs at the cut.
 NOT_RETIRED = {
     'calls ?callees=&depth=': lambda p: [f'calls://{p}?callees=main&depth=2'],
     'calls ?callers=': lambda p: [f'calls://{p}?callers=helper'],
@@ -130,6 +142,7 @@ def _unretired(monkeypatch, key):
     monkeypatch.delitem(RETIREMENTS, key, raising=False)
 
 
+@pytest.mark.until_cut  # every case is a retiring spelling
 @pytest.mark.parametrize('case', CASES)
 def test_a_retired_call_spelling_prints_one_note_and_keeps_its_answer(monkeypatch, project, case):
     key, argv, _ = CASES[case]
@@ -161,11 +174,16 @@ def test_a_retired_call_spelling_prints_one_note_and_keeps_its_answer(monkeypatc
 
 
 @pytest.mark.parametrize('case', CASES)
-def test_the_note_names_the_replacement(case):
+def test_the_row_names_the_replacement(case):
     key, _, names = CASES[case]
     assert key in RETIREMENTS, key
-    assert RETIREMENTS[key].stage == 'note'
     assert names in RETIREMENTS[key].replacement, RETIREMENTS[key].text
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('case', CASES)
+def test_the_row_is_a_note_until_the_cut(case):
+    assert RETIREMENTS[CASES[case][0]].stage == 'note'
 
 
 @pytest.mark.parametrize('key', ['param:ast.calls', 'value:ast.show=calls'])
@@ -174,6 +192,15 @@ def test_the_ast_call_filter_notes_point_at_grep_too(key):
     assert '--grep' in RETIREMENTS[key].replacement
 
 
+@pytest.mark.parametrize('case', CURRENT)
+def test_the_current_replacements_and_their_siblings_answer_with_no_note(project, case):
+    result = run(*CURRENT[case](project), '--format', 'json')
+    assert result.returncode == 0, result.stderr
+    assert 'deprecated' not in result.stderr, result.stderr
+    assert not _retired(json.loads(result.stdout))
+
+
+@pytest.mark.until_cut  # the calls://, imports:// and ast:// URIs retire
 @pytest.mark.parametrize('case', NOT_RETIRED)
 def test_the_replacements_and_their_siblings_print_no_note(project, case):
     result = run(*NOT_RETIRED[case](project), '--format', 'json')
@@ -181,6 +208,7 @@ def test_the_replacements_and_their_siblings_print_no_note(project, case):
     assert not _own_retired(json.loads(result.stdout))
 
 
+@pytest.mark.until_cut  # depends:// retires
 def test_depends_root_notes_its_own_scheme_not_the_calls_parameter(project):
     """depends:// is retired itself (BACK-1054 S6), but its ?root= is not calls' ?root=: the one
     note is the scheme's."""
@@ -189,16 +217,26 @@ def test_depends_root_notes_its_own_scheme_not_the_calls_parameter(project):
     assert 'deprecated' not in result.stderr  # the JSON carries the one note (BACK-2659)
 
 
+# A spelling whose request also uses a broader retired row is refused by that row first at the cut: ?show= itself
+# retires (to --view), so ?show=calls answers with param:ast.show's text, which names reveal calls too.
+REFUSED_BY = {'ast ?show=calls': 'param:ast.show'}
+
+
+@pytest.mark.expects_refusal
 @pytest.mark.parametrize('case', CASES)
 def test_at_the_cut_each_spelling_exits_2_with_its_text(monkeypatch, project, case):
     key, argv, _ = CASES[case]
     assert key in RETIREMENTS, key
-    entry = RETIREMENTS[key]
-    monkeypatch.setitem(RETIREMENTS, key, Retirement(entry.old, entry.replacement, 'error'))
+    refused = REFUSED_BY.get(case, key)
+    for row in {key, refused}:
+        entry = RETIREMENTS[row]
+        monkeypatch.setitem(RETIREMENTS, row, Retirement(entry.old, entry.replacement, 'error'))
     result = run(*argv(project), '--format', 'json')
     assert result.returncode == 2
-    assert f'error: {RETIREMENTS[key].text}' in result.stderr  # the patched, error-stage row's wording
-    assert (invalid_request_document(result) or {}).get('error') == RETIREMENTS[key].text  # BACK-2627 item 3
+    assert f'error: {RETIREMENTS[refused].text}' in result.stderr  # the patched, error-stage row's wording
+    assert (invalid_request_document(result) or {}).get('error') == RETIREMENTS[refused].text  # BACK-2627 item 3
+    if refused != key:
+        assert 'reveal calls' in RETIREMENTS[refused].text
 
 
 # --- MCP: the note is in the tool result; reveal_trace keeps its name (decision g) -------------
@@ -212,6 +250,7 @@ MCP_CASES = {
 }
 
 
+@pytest.mark.until_cut  # reveal_query and these spellings retire
 @pytest.mark.parametrize('case', MCP_CASES)
 def test_mcp_reveal_query_returns_the_note_with_the_answer(monkeypatch, project, case, capsys):
     pytest.importorskip('mcp')
@@ -233,6 +272,7 @@ def test_mcp_reveal_query_returns_the_note_with_the_answer(monkeypatch, project,
     assert out.startswith(without_mcp_request_note(base).rstrip('\n'))
 
 
+@pytest.mark.until_cut  # mcp:reveal_trace retires
 def test_mcp_reveal_trace_answers_with_the_note_naming_reveal_run(project):
     pytest.importorskip('mcp')
     from reveal.mcp_server import reveal_trace
