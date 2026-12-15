@@ -28,6 +28,7 @@ def _refusal(calls, args):
     return refusal
 
 
+@pytest.mark.expects_refusal  # sets its own row to the error stage: being refused is the subject
 def test_a_json_request_prints_the_error_line_and_the_routes_document(capsys):
     args, calls = Namespace(format='json'), []
     with pytest.raises(SystemExit) as stopped:
@@ -41,6 +42,7 @@ def test_a_json_request_prints_the_error_line_and_the_routes_document(capsys):
     assert document['meta']['errors'] == [{'code': 'invalid_request', 'message': ROW.text}]
 
 
+@pytest.mark.expects_refusal  # sets its own row to the error stage: being refused is the subject
 @pytest.mark.parametrize('fmt', ['text', None])
 def test_text_mode_raises_the_error_unchanged(capsys, fmt):
     args, calls, error = Namespace(format=fmt), [], _error()
@@ -50,6 +52,7 @@ def test_text_mode_raises_the_error_unchanged(capsys, fmt):
     assert capsys.readouterr() == ('', '')
 
 
+@pytest.mark.expects_refusal  # sets its own row to the error stage: being refused is the subject
 def test_a_caller_that_takes_the_answer_keeps_the_error(capsys):
     args, calls, error = Namespace(format='json'), [], _error()
     with pytest.raises(RetiredSpellingError) as raised:
@@ -58,6 +61,7 @@ def test_a_caller_that_takes_the_answer_keeps_the_error(capsys):
     assert capsys.readouterr() == ('', '')
 
 
+@pytest.mark.expects_refusal  # sets its own row to the error stage: being refused is the subject
 def test_a_route_with_no_document_keeps_the_error(capsys):
     error = _error()
     with pytest.raises(RetiredSpellingError) as raised:
@@ -80,8 +84,8 @@ def test_typed_request_reads_the_words_without_running_an_option(capsys, argv, f
 
 
 def test_typed_request_lets_a_known_option_take_its_value():
-    """``trace --from NAME PATH``: the noun's own parser knows ``--from`` takes a value, so PATH is the target."""
-    args = create_declared_parser('trace').typed_request(['--from', 'main', 'src', '--format', 'json'])
+    """``calls --callees NAME PATH``: the noun's own parser knows ``--callees`` takes a value, so PATH is the target."""
+    args = create_declared_parser('calls').typed_request(['--callees', 'main', 'src', '--format', 'json'])
     assert (args.format, args.path) == ('json', 'src')
 
 
@@ -100,6 +104,7 @@ def _declared_request(monkeypatch, tmp_path, argv):
     return row, invocation_scope(invocation), parser, invocation.command_argv
 
 
+@pytest.mark.expects_refusal  # sets its own row to the error stage: being refused is the subject
 @pytest.mark.parametrize('fmt', ['json', 'text'])
 def test_run_declared_command_answers_a_retired_flag_where_the_binder_refuses(monkeypatch, tmp_path, capsys, fmt):
     from reveal.cli.routing.declared import run_declared_command
@@ -120,6 +125,7 @@ def test_run_declared_command_answers_a_retired_flag_where_the_binder_refuses(mo
     assert (document['type'], document['source'], document['error']) == ('calls_query', '.', row.text)
 
 
+@pytest.mark.expects_refusal  # sets its own row to the error stage: being refused is the subject
 def test_run_declared_command_hands_a_consumer_the_error(monkeypatch, tmp_path, capsys):
     """The Python API's noun form passes a consumer: it keeps the error, which the API's exit maps (BACK-2803)."""
     from reveal.cli.routing.declared import run_declared_command
@@ -133,6 +139,7 @@ def test_run_declared_command_hands_a_consumer_the_error(monkeypatch, tmp_path, 
     assert capsys.readouterr().out == ''
 
 
+@pytest.mark.expects_refusal  # sets its own row to the error stage: being refused is the subject
 def test_run_declared_uri_answers_the_request_note_at_the_error_stage(monkeypatch, tmp_path, capsys):
     """The URI route's declared path (a ``--stdin`` URI line, a file the path read routes to a URI): the URI's keys are
     noted before it (``uri._note_retired_spellings``); the request's own note is said as it binds."""
@@ -153,6 +160,7 @@ def test_run_declared_uri_answers_the_request_note_at_the_error_stage(monkeypatc
     assert err.splitlines()[-1] == f"error: {document['error']}"
 
 
+@pytest.mark.expects_refusal  # sets its own row to the error stage: being refused is the subject
 def test_a_declared_uris_element_row_answers_the_document(monkeypatch):
     """``reveal help:// quick``: the positional element's own row (``target:help.element``) is said by the declared
     URI command before it binds, so it answers as the URI's keys do."""

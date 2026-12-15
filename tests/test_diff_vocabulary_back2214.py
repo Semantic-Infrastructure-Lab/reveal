@@ -115,6 +115,16 @@ def test_the_api_refuses_an_unknown_key_or_keyword(pair):
         api.query('diff', 'a.py:b.py', bogus=1)  # the noun form: the subcommand's parser refuses --bogus
 
 
+def test_mcp_refuses_an_unknown_flag(pair):
+    from reveal.mcp_server import reveal_run, _ToolFailure
+    answer = reveal_run(['diff', 'a.py', 'b.py', '--bogus', '1'])
+    assert isinstance(answer, _ToolFailure), str(answer)[:300]
+    assert "unsupported control '--bogus'; supported controls: --exclude" in str(answer), str(answer)[:300]
+    control = reveal_run(['diff', 'a.py', 'b.py', '--format', 'json'])  # control: the pair still answers
+    assert not isinstance(control, _ToolFailure) and json.loads(control)['type'] == 'diff_comparison', control[:300]
+
+
+@pytest.mark.until_cut
 def test_mcp_refuses_an_unknown_key(pair):
     from reveal.mcp_server import reveal_query, _ToolFailure
     answer = reveal_query('diff://a.py:b.py?bogus=1')
@@ -187,11 +197,18 @@ def test_an_element_neither_side_has_exits_2_listing_both_sides_names(pair):
 def test_exclude_prunes_both_sides_alike_on_every_spelling(trees):
     _, whole, _ = _json('diff', 'left', 'right')
     assert 'extra' in _names(whole)
-    _, flagged, _ = _json('diff', 'left', 'right', '--exclude', 'sub')
-    _, keyed, _ = _json('diff://left:right?exclude=sub')
+    code, flagged, stderr = _json('diff', 'left', 'right', '--exclude', 'sub')
+    assert code == 0 and flagged['type'] == 'diff_comparison', stderr
     assert 'extra' not in _names(flagged)
-    assert flagged == without_request_notes(keyed)  # a URI query string is a retiring request: its one note
     assert api.query('diff', 'left:right', exclude='sub') == flagged
+
+
+@pytest.mark.until_cut
+def test_exclude_as_a_uri_key_answers_as_the_flag(trees):
+    _, flagged, _ = _json('diff', 'left', 'right', '--exclude', 'sub')
+    code, keyed, stderr = _json('diff://left:right?exclude=sub')
+    assert code == 0 and 'extra' not in _names(keyed), stderr
+    assert flagged == without_request_notes(keyed)  # a URI query string is a retiring request: its one note
 
 
 def test_the_walk_policy_reaches_a_directory_pair(trees):

@@ -96,13 +96,22 @@ def test_overview_points_at_the_imports_subcommand_and_its_flag(python_project):
         _assert_flag_form(text)
 
 
+def test_importers_of_one_file_point_at_the_other_views_as_flags(python_project):
+    """``depends://FILE``'s answer is ``imports DIR --importers FILE``: its rule names the other views by flag."""
+    rule = _answer('imports', to_posix(python_project), '--importers', to_posix(python_project / 'core.py'))['edge_rule']
+    assert rule['lazy_default'] is True and rule['lazy_source'] == 'default'
+    assert 'other views: --lazy exclude, --lazy only' in rule['text']
+    _assert_flag_form(rule['text'])
+
+
+@pytest.mark.until_cut
 def test_depends_rule_points_at_the_imports_subcommand(python_project):
     rule = _answer(f'depends://{to_posix(python_project / "core.py")}')['edge_rule']
     assert 'load-time edges only: reveal imports DIR --sort -fan-in --lazy exclude' in rule['text']
     _assert_flag_form(rule['text'])
 
 
-@pytest.mark.parametrize('adapter', ['imports', 'depends'])
+@pytest.mark.parametrize('adapter', ['imports', pytest.param('depends', marks=pytest.mark.until_cut)])
 def test_schema_notes_teach_lazy_and_scope_as_flags(adapter):
     from reveal.adapters.registry import get_adapter_class
     notes = ' '.join(get_adapter_class(adapter).get_schema()['notes'])
