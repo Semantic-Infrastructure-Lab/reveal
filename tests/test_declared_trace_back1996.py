@@ -1,4 +1,8 @@
-"""Trace's canonical binding preserves evidence across both public spellings."""
+"""Trace's canonical binding preserves evidence across both public spellings.
+
+Both spellings retire (subcommand:trace, scheme:trace; ``reveal calls PATH --callees FUNC --depth N --detail full``
+replaces them), so every test that runs one carries until_cut. The direct TraceAdapter binding test runs neither.
+"""
 import copy
 import json
 from urllib.parse import quote
@@ -41,6 +45,7 @@ def requests(root, entry='main', depth=None):
     return cli, uri
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('depth', [None, '+2', '1', '5'])
 @pytest.mark.parametrize('provenance', [False, True])
 def test_canonical_parity(project, depth, provenance):
@@ -57,6 +62,7 @@ def test_canonical_parity(project, depth, provenance):
     assert answers[0] == answers[1]
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('entry', ['true', '0', 'false'])
 def test_scalar_selector_is_not_coerced(project, entry):
     expected = 0 if entry == 'true' else 2
@@ -66,6 +72,7 @@ def test_scalar_selector_is_not_coerced(project, entry):
         assert json.loads(result.stdout)['root'] == entry
 
 
+@pytest.mark.until_cut
 def test_once_percent_selector_and_literal_resource(project):
     source = project / 'name%20+&é.py'
     source.write_text('def entrée():\n    return 1\n', encoding='utf-8')
@@ -81,6 +88,7 @@ def test_once_percent_selector_and_literal_resource(project):
     assert answers[0] == answers[1]
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('depth', ['1.5', 'true', 'NaN', '1e2', ''])
 def test_invalid_depth_is_structured_usage(project, depth):
     for argv in requests(project, depth=depth):
@@ -90,6 +98,7 @@ def test_invalid_depth_is_structured_usage(project, depth):
         assert 'depth' in result.stderr
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('transport', ['cli', 'uri'])
 def test_absent_root_is_usage_with_canonical_answer(project, transport):
     argv = requests(project, 'absent')[transport == 'uri']
@@ -101,6 +110,7 @@ def test_absent_root_is_usage_with_canonical_answer(project, transport):
     assert answer['frames'][0]['resolved'] is False
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('transport', ['cli', 'uri'])
 def test_incomplete_collection_beats_absence(project, monkeypatch, transport):
     structures = StructureList()
@@ -111,6 +121,7 @@ def test_incomplete_collection_beats_absence(project, monkeypatch, transport):
     assert json.loads(result.stdout)['meta']['warnings'][0]['type'] == 'analysis_failed'
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('field,value', [
     ('frames', []), ('frames', None), ('depth', True), ('depth', 0),
     ('total_resolved', True), ('total_unresolved', -1), ('warnings', None),
@@ -127,6 +138,7 @@ def test_malformed_or_mismatched_required_answer_cannot_succeed(project, monkeyp
         assert json.loads(result.stdout)['meta']['errors']
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('kind', ['resolved_frame', 'wrong_message'])
 def test_reserved_absence_diagnostic_requires_real_proof(project, monkeypatch, kind):
     from reveal.adapters.trace import TraceAdapter
@@ -140,6 +152,7 @@ def test_reserved_absence_diagnostic_requires_real_proof(project, monkeypatch, k
     assert 'invalid_adapter_answer' in result.stdout
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('prior', ['complete', 'partial', 'absent'])
 @pytest.mark.parametrize('inplace', [False, True])
 def test_postprocessing_cannot_manufacture_absence(project, monkeypatch, prior, inplace):
@@ -170,6 +183,7 @@ def test_postprocessing_cannot_manufacture_absence(project, monkeypatch, prior, 
         assert json.loads(result.stdout)['error']
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('transport', ['cli', 'uri'])
 def test_artifacts_environment_and_output_failure(project, monkeypatch, transport):
     argv = requests(project)[transport == 'uri']
@@ -187,6 +201,7 @@ def test_artifacts_environment_and_output_failure(project, monkeypatch, transpor
     assert json.loads(implicit.stdout) == json.loads(primary.stdout)
 
 
+@pytest.mark.until_cut
 def test_resource_codec_prefers_existing_literal_and_decodes_once(project):
     roots = [project.parent / 'encoded name+&é', project.parent / 'encoded%20name+&é']
     for root in roots:
@@ -199,6 +214,7 @@ def test_resource_codec_prefers_existing_literal_and_decodes_once(project):
     assert json.loads(encoded.stdout)['source'] == roots[0].as_posix()
 
 
+@pytest.mark.until_cut
 def test_batch_exits_like_the_unresolved_request(project):
     """The batch entry exits as the direct request does (COMMAND_MODEL 'Transports', BACK-2325); the
     legacy batch read this answer as success, exit 0."""
@@ -214,6 +230,7 @@ def test_batch_exits_like_the_unresolved_request(project):
     assert 'absent' in result.stdout
 
 
+@pytest.mark.until_cut
 def test_transport_noops_and_explicit_exclusions(project):
     baseline = run(*requests(project)[1])
     shown = run(*requests(project)[1], '--all')
@@ -237,6 +254,7 @@ def test_transport_noops_and_explicit_exclusions(project):
         assert not any(frame['file'].endswith('hidden.py') for frame in after['frames'])
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('depth', ['-2', '0', '8'])
 def test_an_out_of_range_depth_is_refused_alike_on_both_spellings(project, depth):
     """They were clamped to 1 or 5 (BACK-2793): the CLI and the URI now give the same invalid-request document."""
@@ -259,6 +277,7 @@ def test_direct_typed_binding_rejects_nonscalar_or_nonwhole_values(project, valu
         TraceAdapter(str(project), params=values)
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('transport', ['cli', 'uri'])
 def test_required_output_failure_overrides_proven_absence(project, transport):
     result = run(*requests(project, 'absent')[transport == 'uri'], '--output', f'json={project}')
