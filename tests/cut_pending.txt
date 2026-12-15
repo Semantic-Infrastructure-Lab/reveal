@@ -22,7 +22,6 @@ tests/test_current_noun_examples_back2355.py
 tests/test_declared_ast_back2613.py
 tests/test_declared_calls_back2066.py
 tests/test_declared_markdown_back2614.py
-tests/test_declared_parity_back2053.py
 tests/test_deps_shim_back1054.py
 tests/test_diff_directory_element_back2812.py
 tests/test_diff_vocabulary_back2214.py
