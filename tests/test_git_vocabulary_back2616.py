@@ -9,7 +9,8 @@ import shlex
 
 import pytest
 
-from conftest import _run_reveal_in, without_covered_notes, without_request_notes
+from conftest import _run_reveal_in
+from reveal.errors import RequestValidationError
 
 pygit2 = pytest.importorskip('pygit2')
 
@@ -139,6 +140,14 @@ def test_limit_caps_the_ownership_rows_and_keeps_the_population(repo):
     assert doc['total_commits'] == 7 and len(doc['authors']) == 1 and doc['contributor_count'] == 2
 
 
+def test_scan_limit_bounds_the_timeline_input_and_discloses_the_loss(repo):
+    run, doc = _json(repo, 'git', '.', '--view', 'history', '--bucket', 'month', '--scan-limit', '2')
+    assert run.returncode == 3, run.stderr
+    assert doc['type'] == 'git_timeline' and doc['commit_count'] == 2
+    assert any(w.get('code') == 'analysis_incomplete' for w in _warnings(doc))
+
+
+@pytest.mark.until_cut
 def test_legacy_type_with_a_limit_keeps_its_input_window(repo):
     """The old aggregate limit was a commit-input window (exit 3 on loss); the package keeps that answer (Q1 A)."""
     run, doc = _json(repo, 'git://.?type=ownership&limit=2')
@@ -186,6 +195,7 @@ def _assert_same_answer(run, doc, canonical, canonical_doc, replacement):
 
 
 # B1 / Q1 (A): the legacy aggregate limit is the input budget, so the note must name --scan-limit and answer alike.
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri', ['git://.?type=ownership&limit=2', 'git://.?type=history&bucket=month&limit=2'])
 def test_legacy_aggregate_limit_note_names_scan_limit_and_answers_alike(repo, uri):
     """RED: the note recommends --limit 2, a row cap over the whole history (exit 0), not the 2-commit window (exit 3)."""
@@ -195,6 +205,22 @@ def test_legacy_aggregate_limit_note_names_scan_limit_and_answers_alike(repo, ur
 
 
 # B2 / Q1: one request, one answer on every transport (no override sniffing).
+@pytest.mark.parametrize('flags,typed,exit_code,commits', [
+    (['--scan-limit', '2', '--sort', 'name'], {'scan_limit': 2, 'sort': 'name'}, 3, 2),  # the input window
+    (['--limit', '2'], {'limit': 2}, 0, 7),  # a row cap over the whole history
+])
+def test_ownership_answers_alike_on_cli_and_api(repo, monkeypatch, flags, typed, exit_code, commits):
+    from reveal.api import query
+    run, cli = _json(repo, 'git', '.', '--view', 'ownership', *flags)
+    assert run.returncode == exit_code and cli['total_commits'] == commits, run.stderr
+    monkeypatch.chdir(repo)
+    api = query('git', '.', view='ownership', **typed)
+    unread = [w for w in _warnings(cli) + _warnings(api) if w.get('type') in ('unused_flag', 'unused_query_param')]
+    assert not unread, unread
+    assert cli == api
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri,flags,typed', [
     ('git://.?type=ownership&limit=2', ['--sort', 'name'], {'sort': 'name'}),
     ('git://.?type=ownership', ['--limit', '2'], {'limit': 2}),
@@ -213,6 +239,7 @@ def test_legacy_aggregate_limit_answers_alike_on_cli_and_api(repo, monkeypatch, 
 
 # Q1 (A): the legacy aggregate limit is a spelling of scan-limit, so scan-limit given too is one setting; its old zero
 # (no input window) is scan-limit's zero.
+@pytest.mark.until_cut
 def test_legacy_aggregate_limit_and_scan_limit_are_one_setting(repo):
     run, doc = _json(repo, 'git://.?type=ownership&limit=2&scan-limit=2')
     _, canonical = _json(repo, 'git://.', '--view', 'ownership', '--scan-limit', '2')
@@ -226,7 +253,11 @@ def test_legacy_aggregate_limit_and_scan_limit_are_one_setting(repo):
 
 # B5 / BACK-2729: --all binds the value --limit 0 binds on git's commit lists, so the two are one setting; a different
 # limit given with --all still names both. Git has no --all handling of its own.
-@pytest.mark.parametrize('argv', [['git', '.', '--view', 'history'], ['git://.?view=history']])
+@pytest.mark.parametrize('argv', [
+    ['git', '.', '--view', 'history'],
+    ['git://.', '--view', 'history'],
+    pytest.param(['git://.?view=history'], marks=pytest.mark.until_cut),
+])
 def test_all_and_limit_zero_are_one_setting(repo, argv):
     _, uncapped = _json(repo, *argv, '--limit', '0')
     assert len(uncapped['history']) == 8
@@ -241,12 +272,22 @@ def test_all_and_limit_zero_are_one_setting(repo, argv):
 def test_typed_since_list_with_two_values_is_refused(repo, monkeypatch):
     """RED: api.query answers with both bounds ANDed where the CLI and URI exit 2."""
     from reveal.api import query
-    from reveal.errors import RequestValidationError
     monkeypatch.chdir(repo)
-    with pytest.raises(RequestValidationError):
-        query('git://.?view=history&limit=0', since=['2023-11-15', '2023-11-18'])
+    with pytest.raises(RequestValidationError, match='since'):
+        query('git', '.', view='history', limit=0, since=['2023-11-15', '2023-11-18'])
 
 
+@pytest.mark.xfail(strict=True, raises=RequestValidationError, reason='the noun API refuses an equal list for a scalar '
+                   "keyword ('since takes one value, got 2') where the CLI and the URI-form API accept it once "
+                   '(COMMAND_MODEL "Conflicting values"; BACK-2967 finding)')
+def test_typed_since_list_of_one_equal_value_is_that_value(repo, monkeypatch):
+    from reveal.api import query
+    monkeypatch.chdir(repo)
+    listed = query('git', '.', view='history', limit=0, since=['2023-11-16', '2023-11-16'])
+    assert listed == query('git', '.', view='history', limit=0, since='2023-11-16')
+
+
+@pytest.mark.until_cut
 def test_typed_since_list_of_one_value_is_that_value(repo, monkeypatch):
     """RED: an equal list answers once, but its note renders since='D,D', which is not the request."""
     from reveal.api import query
@@ -259,6 +300,7 @@ def test_typed_since_list_of_one_value_is_that_value(repo, monkeypatch):
 
 
 # B6: a legacy spelling and its canonical control given with equal meaning are one setting.
+@pytest.mark.until_cut
 def test_no_merges_and_merges_off_together_are_one_setting(repo):
     """RED: a hand-written check refuses them together (exit 2) though they agree."""
     run, doc = _json(repo, 'git://.?view=history&limit=0&no_merges=1&merges=off')
@@ -267,6 +309,7 @@ def test_no_merges_and_merges_off_together_are_one_setting(repo):
     assert _without_notes(doc)['history'] == canonical['history']
 
 
+@pytest.mark.until_cut
 def test_raw_and_detail_raw_together_are_one_setting(repo):
     """RED: a hand-written check refuses them together (exit 2) though they agree."""
     run, doc = _json(repo, 'git://code.py?raw=1&detail=raw')
@@ -276,6 +319,7 @@ def test_raw_and_detail_raw_together_are_one_setting(repo):
 
 
 # Q6: no_merges is merges=off on every answer merges reaches, ownership included.
+@pytest.mark.until_cut
 def test_no_merges_on_ownership_answers_as_merges_off(repo):
     """RED: ownership refuses no_merges (exit 2, not read by this answer)."""
     run, doc = _json(repo, 'git://.?type=ownership&no_merges=1')
@@ -334,6 +378,7 @@ def test_a_path_never_in_history_exits_2_naming_it(repo):
 
 # Conformance cell 24 (BACK-2716 step 4) and B20: every legacy spelling notes, on every transport, and its replacement
 # answers alike.
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri,replacement', [
     ('git://.?view=history&limit=0&no_merges=true', '--merges off'),
     ('git://code.py?raw=true', '--detail raw'),
@@ -345,6 +390,7 @@ def test_legacy_no_merges_and_raw_note_their_flag_and_answer_alike(repo, uri, re
     _assert_same_answer(run, doc, canonical, canonical_doc, rendered)
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri,typed,word', [
     ('git://code.py', {'type': 'history'}, 'type'),
     ('git://.', {'view': 'history', 'no_merges': True}, 'no_merges'),
@@ -358,6 +404,7 @@ def test_typed_legacy_keywords_on_a_resource_uri_note(repo, monkeypatch, uri, ty
     assert any(word in str(n.get('old', '')) + str(n.get('message', '')) for n in notes), notes
 
 
+@pytest.mark.until_cut
 def test_git_legacy_spellings_have_note_stage_rows():
     """RED: type, no_merges and raw have no RETIREMENTS row (type was D18-deferred; D20 adopts it), nor detail=summary."""
     from reveal.cli.invocation import RETIREMENTS
@@ -366,6 +413,7 @@ def test_git_legacy_spellings_have_note_stage_rows():
 
 
 # Q4: summary is a legacy value of detail.
+@pytest.mark.until_cut
 def test_detail_summary_notes_detail_normal_and_answers_alike(repo):
     """RED: --detail summary is silently normal, with no note."""
     run, doc = _json(repo, 'git', 'code.py', '--view', 'blame', '--detail', 'summary')
@@ -376,7 +424,11 @@ def test_detail_summary_notes_detail_normal_and_answers_alike(repo):
 
 
 # Q5: F@REF and --ref / ?ref= are one setting.
-@pytest.mark.parametrize('argv', [('git', 'code.py@HEAD~1', '--ref', 'HEAD~2'), ('git://code.py@HEAD~1?ref=HEAD~2',)])
+@pytest.mark.parametrize('argv', [
+    ('git', 'code.py@HEAD~1', '--ref', 'HEAD~2'),
+    ('git://code.py@HEAD~1', '--ref', 'HEAD~2'),
+    pytest.param(('git://code.py@HEAD~1?ref=HEAD~2',), marks=pytest.mark.until_cut),
+])
 def test_a_different_ref_given_twice_exits_2_naming_both(repo, argv):
     """RED: --ref / ?ref= silently wins over @REF (exit 0 at HEAD~2)."""
     run, _ = _json(repo, *argv)
@@ -435,6 +487,7 @@ def test_scan_limit_zero_is_declared_and_ownership_claims_no_confidence(repo):
 
 
 # The request note of a retired value names the canonical value, never a spelling that itself retires.
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri,replacement', [
     ('git://code.py?type=log', '--view history'),
     ('git://code.py?view=log', '--view history'),
