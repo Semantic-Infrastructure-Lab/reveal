@@ -143,14 +143,15 @@ def run_health(args: Namespace) -> None:
     results = []
     checked = []
 
-    from ..invocation import retirement_note, uri_retirement_keys
+    from ..invocation import retirement_note
+    from ..routing.declared import note_uri_target
     if any(_is_code_target(t) for t in targets):
         retirement_note('target:health.code')
-    # A retired URI spelling (stats://, BACK-2069) is noted here, where the target is read; the
-    # child that answers it says so in its own meta, which is not a fact about the target.
+    # A retiring URI spelling (stats://, BACK-2069; metrics://, BACK-2955) is noted here, where the target is
+    # read; the child that answers it says so in its own meta, which is not a fact about the target.
     for target in targets:
-        for key in uri_retirement_keys(target):
-            retirement_note(key)
+        if '://' in target:
+            note_uri_target(target)
 
     for target in targets:
         try:

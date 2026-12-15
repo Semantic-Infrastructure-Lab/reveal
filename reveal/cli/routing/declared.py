@@ -1094,6 +1094,28 @@ def _note_uri_request(name: str, adapter, path: str, params, transport: str, spe
         return  # a request that cannot render is invalid: binding says why, with the answer's own type (not this note)
 
 
+def note_uri_target(uri: str) -> None:
+    """The retirement notes of a URI that a command takes as a target and another process answers (``reveal health
+    metrics://src``): the ones the URI route says for the same URI. Its retired spellings, then the one request note
+    naming the canonical request; at the ``error`` stage either raises RetiredSpellingError, before anything runs."""
+    from ..invocation import REQUEST_STAGE, begin_uri_request, note_uri_spelling, request_noted, uri_retirement_keys
+    from ...utils.query_binding import bind_declared_params
+    begin_uri_request()
+    for key in uri_retirement_keys(uri):
+        note_uri_spelling(key)
+    scheme, _, rest = uri.partition('://')
+    scheme = scheme.lower()
+    if not request_noted(scheme):
+        return
+    path, _, query = rest.partition('?')
+    adapter = declared_adapter_class(scheme)
+    try:
+        params = bind_declared_params(adapter.PARAM_SPECS, query, transport='uri')
+    except ValueError:
+        return  # an invalid request: the process that answers it says why
+    _note_uri_request(scheme, adapter, path, params, 'uri', bool(query), early=REQUEST_STAGE == 'error')
+
+
 def _typed_presentation() -> bool:
     """Whether the invocation typed its own ``--format``/``--output``: a URI's ``?format=`` then lost to it, and the request
     note repeating it would conflict with the flag the caller keeps (rule 18)."""

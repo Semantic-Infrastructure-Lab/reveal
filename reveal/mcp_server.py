@@ -583,6 +583,9 @@ def _nav_words(flag: str, flag_value: str, mode, controls: dict) -> list[str]:
             types[name].validate_python(value)
         except ValidationError as exc:
             raise NavRequestValidationError(f"{name}: {exc.errors()[0]['msg']}, got {value!r}") from None
+    if flag_value and not flag:
+        raise NavRequestValidationError(f"flag_value is the value of flag, and no flag is given (got {flag_value!r}); "
+                                        'name the flag that reads it (varflow, keys, narrow, around), or drop it')
     parser = create_argument_parser(__version__)
     words = _nav_flag_words(flag, flag_value, path_read_options(parser, element=True)) if flag else []
     switch = _NAV_MODES.get(mode)

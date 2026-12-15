@@ -244,7 +244,8 @@ def test_an_unknown_view_on_the_retired_stats_scheme_is_the_invalid_request(proj
 def test_health_answers_a_retired_uri_target_and_notes_it_once(tmp_path, scheme):
     """`reveal health stats://DIR` reads its child's JSON: the child's retired_spelling warning is
     a fact about the spelling, not an incomplete answer, so the target stays ok (it was 'partial',
-    exit 3, before health learned that). health prints the note itself, once; metrics:// none.
+    exit 3, before health learned that). health says the note itself, once: stats:// its scheme's row, metrics:// the
+    request note every analysis URI says (BACK-2955).
     A clean tree: any other child warning (an excluded extension) makes health 'partial' anyway."""
     _write(tmp_path / 'clean' / 'ok.py', 'value = 1\n')
     result = run('health', f'{scheme}://{tmp_path / "clean"}', '--format', 'json')
@@ -254,4 +255,4 @@ def test_health_answers_a_retired_uri_target_and_notes_it_once(tmp_path, scheme)
     assert 'deprecated' not in result.stderr
     fields = [w['field'] for w in json.loads(result.stdout).get('meta', {}).get('warnings', [])
               if w.get('code') == 'retired_spelling']
-    assert fields == (['scheme:stats'] if scheme == 'stats' else [])
+    assert fields == (['scheme:stats'] if scheme == 'stats' else ['request:metrics'])
