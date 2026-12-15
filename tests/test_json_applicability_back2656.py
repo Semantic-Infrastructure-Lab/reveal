@@ -5,6 +5,9 @@ The array controls (``where``, ``sort``, ``limit``, ``offset``) are read by the 
 selectors (``?schema``, ``?gron``) included, with the one shared message. Whether the value answer applies an array
 control only the data can tell (the value at the path may not be a list): that answers with the one shared
 ``control_unread_by_data`` warning, exit 0 (Scott 2026-11-18, Step 0 Q2), on every transport.
+
+A json:// query string retires at the cut (``json://F --flags`` stays): every case runs in flags, and the query-string
+spellings, bare field keys and legacy first-word selectors among them, keep their cases under ``until_cut``.
 """
 import json
 
@@ -35,15 +38,24 @@ def _warnings(doc, *codes):
 
 # --- only the data can tell: one shared warning, exit 0 ---------------------------------------------------------
 
-@pytest.mark.parametrize('argv,fields,kind', [
-    (('json://data.json?limit=1',), ['limit'], 'an object'),
-    (('json://data.json?sort=-n&offset=1',), ['sort', 'offset'], 'an object'),
-    (('json://data.json?where=n>1',), ['where'], 'an object'),       # answered silently before
-    (('json://data.json?n>1',), ['where'], 'an object'),             # a bare field is the where filter
-    (('json://data.json/name?limit=1',), ['limit'], 'a string'),
+NOT_A_LIST = [
+    (('json://data.json', '--sort=-n', '--offset', '1'), ['sort', 'offset'], 'an object'),
+    (('json://data.json', '--where', 'n>1'), ['where'], 'an object'),       # answered silently before
+    (('json://data.json/name', '--limit', '1'), ['limit'], 'a string'),
     (('json', 'data.json', '--limit', '1'), ['limit'], 'an object'),  # the subcommand
     (('json://data.json', '--limit', '1'), ['limit'], 'an object'),   # the URI and a flag
-])
+]
+NOT_A_LIST_QUERY_STRINGS = [
+    (('json://data.json?limit=1',), ['limit'], 'an object'),
+    (('json://data.json?sort=-n&offset=1',), ['sort', 'offset'], 'an object'),
+    (('json://data.json?where=n>1',), ['where'], 'an object'),
+    (('json://data.json?n>1',), ['where'], 'an object'),             # a bare field is the where filter
+    (('json://data.json/name?limit=1',), ['limit'], 'a string'),
+]
+
+
+@pytest.mark.parametrize('argv,fields,kind', [
+    *NOT_A_LIST, *(pytest.param(*case, marks=pytest.mark.until_cut) for case in NOT_A_LIST_QUERY_STRINGS)])
 def test_an_array_control_on_a_value_that_is_not_a_list_answers_with_the_shared_warning(proj, argv, fields, kind):
     run, doc = _json(*argv)
     assert run.returncode == 0, (run.returncode, run.stderr)
@@ -53,6 +65,21 @@ def test_an_array_control_on_a_value_that_is_not_a_list_answers_with_the_shared_
     assert not _warnings(doc, *UNREAD_WARNINGS), doc['meta']['warnings']  # disclosed once, not also as unread
 
 
+@pytest.mark.parametrize('flags,named', [
+    (('--where', 'n>1'), "'where' has"),
+    (('--where', 'n>1', '--where', 'name~=x'), "'where' has"),
+    (('--where', 'n>1', '--limit', '1'), "'where', 'limit' have"),
+])
+def test_the_shared_warning_names_the_controls(proj, flags, named):
+    run, doc = _json('json://data.json', *flags)
+    assert run.returncode == 0, run.stderr
+    shared = _warnings(doc, 'control_unread_by_data')
+    assert shared and shared[0]['message'].startswith(f'{named} no effect on this data: '), shared
+    assert shared[0]['fields'][0] == 'where'
+    assert not _warnings(doc, *UNREAD_WARNINGS), doc['meta']['warnings']
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri,named', [
     ('json://data.json?bogus=1', "'where' (bogus=1) has"),            # bare field keys: named as typed
     ('json://data.json?n>1&name~=x', "'where' (n>1, name~=x) has"),
@@ -71,8 +98,19 @@ def test_the_shared_warning_names_bare_field_keys_as_typed(proj, uri, named):
 
 def test_the_shared_warning_reaches_the_api_and_the_text_answer(proj):
     from reveal import api
-    for answer in (api.query('json://data.json?limit=1'), api.query('json://data.json', limit=1)):
-        assert [w['fields'] for w in _warnings(answer, 'control_unread_by_data')] == [['limit']], answer['meta']
+    answer = api.query('json://data.json', limit=1)
+    assert [w['fields'] for w in _warnings(answer, 'control_unread_by_data')] == [['limit']], answer['meta']
+    text = _run_reveal_direct('json://data.json', '--limit', '1')
+    assert text.returncode == 0, text.stderr
+    assert "'limit' has no effect on this data: the value at (root) is an object, not a list" in text.stdout, text.stdout
+    assert 'limit' not in text.stderr, text.stderr  # not also the ledger's note
+
+
+@pytest.mark.until_cut
+def test_the_shared_warning_reaches_the_api_and_the_text_answer_from_a_query_string(proj):
+    from reveal import api
+    answer = api.query('json://data.json?limit=1')
+    assert [w['fields'] for w in _warnings(answer, 'control_unread_by_data')] == [['limit']], answer['meta']
     text = _run_reveal_direct('json://data.json?limit=1')
     assert text.returncode == 0, text.stderr
     assert "'limit' has no effect on this data: the value at (root) is an object, not a list" in text.stdout, text.stdout
@@ -81,17 +119,30 @@ def test_the_shared_warning_reaches_the_api_and_the_text_answer(proj):
 
 # --- an answer that does not read the control: exit 2, one message ------------------------------------------------
 
-@pytest.mark.parametrize('argv,control,facets', [
+UNREAD = [
+    (('json://rows.json', '--view', 'schema', '--limit', '1'), 'limit', 'json_schema, view, view=schema'),
+    (('json://rows.json', '--view', 'flatten', '--sort', 'n'), 'sort', 'json_flatten, view, view=flatten'),
+    (('json://rows.json', '--view', 'schema', '--where', 'n>1'), 'where', 'json_schema, view, view=schema'),
+    (('json://rows.json', '--view', 'flatten', '--where', 'n>1'), 'where', 'json_flatten, view, view=flatten'),
+    (('json://rows.json', '--view', 'keys', '--offset', '1'), 'offset', 'json_keys, view, view=keys'),  # the hand check's text
+    (('json', 'rows.json', '--view', 'keys', '--limit', '1'), 'limit', 'json_keys, view, view=keys'),
+    (('json://rows.json', '--detail', 'raw'), 'detail', 'json_value, default'),
+    (('json://rows.json', '--view', 'schema', '--detail', 'raw'), 'detail', 'json_schema, view, view=schema'),
+]
+UNREAD_QUERY_STRINGS = [
     (('json://rows.json?schema&limit=1',), 'limit', 'json_schema, view, view=schema'),     # legacy selector: warned
     (('json://rows.json?flatten&sort=n',), 'sort', 'json_flatten, view, view=flatten'),
     (('json://rows.json?schema&n>1',), 'where (n>1)', 'json_schema, view, view=schema'),  # a bare field: as typed
     (('json://rows.json?gron&data-only&n>1',), 'where (n>1)', 'json_flatten, view, view=flatten'),
     (('json://rows.json?view=schema&where=n>1',), 'where', 'json_schema, view, view=schema'),
-    (('json://rows.json?view=keys&offset=1',), 'offset', 'json_keys, view, view=keys'),    # the hand check's text
-    (('json', 'rows.json', '--view', 'keys', '--limit', '1'), 'limit', 'json_keys, view, view=keys'),
+    (('json://rows.json?view=keys&offset=1',), 'offset', 'json_keys, view, view=keys'),
     (('json://rows.json?detail=raw',), 'detail', 'json_value, default'),
     (('json://rows.json?view=schema&detail=raw',), 'detail', 'json_schema, view, view=schema'),
-])
+]
+
+
+@pytest.mark.parametrize('argv,control,facets', [
+    *UNREAD, *(pytest.param(*case, marks=pytest.mark.until_cut) for case in UNREAD_QUERY_STRINGS)])
 def test_a_control_the_answer_does_not_read_exits_2_naming_where_it_is_read(proj, argv, control, facets):
     run, doc = _json(*argv)
     assert run.returncode == 2, (run.returncode, run.stdout, run.stderr)
@@ -102,9 +153,13 @@ def test_a_control_the_answer_does_not_read_exits_2_naming_where_it_is_read(proj
     assert doc.get('type', '').startswith('json_'), doc  # the invalid-request document
 
 
-@pytest.mark.parametrize('uri,overrides', [('json://rows.json?schema&limit=1', {}),
+@pytest.mark.parametrize('uri,overrides', [('json://rows.json', {'view': 'schema', 'limit': 1}),
                                            ('json://rows.json', {'view': 'keys', 'limit': 1}),
-                                           ('json://rows.json?view=type', {'detail': 'raw'})])
+                                           ('json://rows.json', {'view': 'type', 'detail': 'raw'}),
+                                           pytest.param('json://rows.json?schema&limit=1', {},
+                                                        marks=pytest.mark.until_cut),
+                                           pytest.param('json://rows.json?view=type', {'detail': 'raw'},
+                                                        marks=pytest.mark.until_cut)])
 def test_the_api_refuses_the_same_requests(proj, uri, overrides):
     from reveal import api
     with pytest.raises(RequestValidationError, match='is not read by this answer'):
@@ -113,8 +168,12 @@ def test_the_api_refuses_the_same_requests(proj, uri, overrides):
 
 # --- negative controls: answers that read the control answer as before ------------------------------------------
 
-@pytest.mark.parametrize('argv,rows', [(('json://rows.json?limit=1',), 1), (('json://data.json/items?sort=-n&limit=1',), 1),
-                                       (('json://rows.json?n>1',), 1), (('json', 'rows.json', '--offset', '1'), 1)])
+@pytest.mark.parametrize('argv,rows', [
+    (('json://rows.json', '--limit', '1'), 1), (('json://data.json/items', '--sort=-n', '--limit', '1'), 1),
+    (('json://rows.json', '--where', 'n>1'), 1), (('json', 'rows.json', '--offset', '1'), 1),
+    pytest.param(('json://rows.json?limit=1',), 1, marks=pytest.mark.until_cut),
+    pytest.param(('json://data.json/items?sort=-n&limit=1',), 1, marks=pytest.mark.until_cut),
+    pytest.param(('json://rows.json?n>1',), 1, marks=pytest.mark.until_cut)])
 def test_an_array_control_on_a_list_still_applies(proj, argv, rows):
     run, doc = _json(*argv)
     assert run.returncode == 0, run.stderr
@@ -122,9 +181,17 @@ def test_an_array_control_on_a_list_still_applies(proj, argv, rows):
     assert not _warnings(doc, 'control_unread_by_data', *UNREAD_WARNINGS), doc['meta']
 
 
+def test_the_flatten_answer_still_reads_its_own_controls(proj):
+    run = _run_reveal_direct('json://rows.json', '--view', 'flatten', '--detail', 'raw', '--format', 'json')
+    assert run.returncode == 0, run.stderr
+    assert run.stderr == '', run.stderr
+    assert json.loads(run.stdout)['type'] == 'json_flatten'
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('uri', ['json://rows.json?gron&data-only', 'json://rows.json?view=flatten&detail=raw',
                                  'json://rows.json?gron&detail=raw'])
-def test_the_flatten_answer_still_reads_its_own_controls(proj, uri):
+def test_the_flatten_answer_still_reads_its_own_controls_from_a_query_string(proj, uri):
     run = _run_reveal_direct(uri, '--format', 'json')
     assert run.returncode == 0, run.stderr
     # the bare legacy array has no meta to carry the URI request's note, so it is said on stderr (BACK-2716)
@@ -136,10 +203,12 @@ def test_the_flatten_answer_still_reads_its_own_controls(proj, uri):
         assert without_request_note_lines(run.stderr) == '', run.stderr
 
 
-def test_a_sibling_noun_refuses_through_its_own_declaration(tmp_path, monkeypatch):
+@pytest.mark.parametrize('argv', [('markdown', '.', '--view', 'links', '--limit', '1'),
+                                  pytest.param(('markdown://.?view=links&limit=1',), marks=pytest.mark.until_cut)])
+def test_a_sibling_noun_refuses_through_its_own_declaration(tmp_path, monkeypatch, argv):
     """Markdown declares its answers since group 2d: its links view refuses limit with the same shared message."""
     (tmp_path / 'a.md').write_text('# A\n\n[b](b.md)\n', encoding='utf-8')
     (tmp_path / 'b.md').write_text('# B\n', encoding='utf-8')
     monkeypatch.chdir(tmp_path)
-    run, _doc = _json('markdown://.?view=links&limit=1')
+    run, _doc = _json(*argv)
     assert run.returncode == 2 and "control 'limit' is not read by this answer" in run.stderr, run.stderr
