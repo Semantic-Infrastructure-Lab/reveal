@@ -47,8 +47,21 @@ def test_selector_union_deduplicates_full_records_in_source_order(language):
     assert answer['meta']['flow_selectors'] == ['try', 'if', 'loop']
 
 
-@pytest.mark.parametrize('value', ['', ' ', ',', 'if,', ',try', 'if,,try', 'IF', 'all', 'bogus'])
+SELECTORS = ['', ' ', ',', 'if,', ',try', 'if,,try', 'IF', 'all', 'bogus']
+
+
+@pytest.mark.parametrize('value', SELECTORS)
 def test_invalid_selector_rejects_before_resource_acquisition(tmp_path, value):
+    result = _run_reveal_direct(tmp_path / 'missing.py', 'work', '--view', 'flow', '--kind', value, '--format', 'json')
+    assert result.returncode == 2
+    assert invalid_request_document(result) is not None  # the refusal's document, no answer (BACK-2756)
+    assert f'kind must be one of if, loop, try (repeat --kind to combine), got {value!r}' in result.stderr
+    assert 'not found' not in result.stderr
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('value', SELECTORS)
+def test_invalid_legacy_flow_selector_rejects_before_resource_acquisition(tmp_path, value):
     result = _run_reveal_direct(tmp_path / 'missing.py', 'work', '--flow=' + value, '--format', 'json')
     assert result.returncode == 2
     assert invalid_request_document(result) is not None  # the refusal's document, no answer (BACK-2756)
@@ -58,6 +71,16 @@ def test_invalid_selector_rejects_before_resource_acquisition(tmp_path, value):
 
 @pytest.mark.parametrize('depth', ['0', '-1'])
 def test_flow_uses_qualified_positive_depth(tmp_path, depth):
+    path = tmp_path / 'work.py'
+    path.write_text('def work():\n return 1\n', encoding='utf-8')
+    result = _run_reveal_direct(path, 'work', '--view', 'flow', '--nesting-depth', depth)
+    assert result.returncode == 2
+    assert f'nesting-depth must be a positive integer, got {depth!r}' in result.stderr
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('depth', ['0', '-1'])
+def test_legacy_flow_uses_qualified_positive_depth(tmp_path, depth):
     path = tmp_path / 'work.py'
     path.write_text('def work():\n return 1\n', encoding='utf-8')
     result = _run_reveal_direct(path, 'work', '--flow', '--depth', depth)
@@ -163,19 +186,19 @@ def test_registered_mcp_flow_values_and_invalid_selector(tmp_path):
     path.write_text('def work(a):\n if a:\n  return 1\n return 2\n', encoding='utf-8')
 
     async def scenario(session):
-        bare = await session.call_tool('reveal_nav', {'path': str(path), 'element': 'work', 'flag': 'flow'})
+        bare = await session.call_tool('reveal_nav', {'path': str(path), 'element': 'work', 'view': 'flow'})
         assert not bare.is_error
         assert 'RETURN' in _text(bare)
         union = await session.call_tool('reveal_nav', {
-            'path': str(path), 'element': 'work', 'flag': 'flow', 'flag_value': 'if,loop,if'})
+            'path': str(path), 'element': 'work', 'view': 'flow', 'kind': ['if', 'loop', 'if']})
         assert not union.is_error
         assert 'IF' in _text(union)
         assert 'RETURN' not in _text(union)
         # The CLI judges the selector (reveal_nav runs its command line, BACK-2627 X13); a missing path is refused first.
         bad = await session.call_tool('reveal_nav', {
-            'path': str(path), 'element': 'work', 'flag': 'flow', 'flag_value': 'if,'})
+            'path': str(path), 'element': 'work', 'view': 'flow', 'kind': ['if,']})
         assert bad.is_error
-        assert 'selector' in _text(bad)
+        assert "kind must be one of if, loop, try (repeat --kind to combine), got 'if,'" in _text(bad)
         sibling = await session.call_tool('reveal_nav', {
             'path': str(path), 'element': 'work', 'flag': 'callsites', 'flag_value': '2-3'})
         assert not sibling.is_error
@@ -198,9 +221,35 @@ def test_active_spellings_have_no_retirement_or_ignored_flag_note(tmp_path, flag
                        for w in json.loads(result.stdout)['meta'].get('warnings', []))
 
 
+@pytest.mark.parametrize('view', ['flow', 'exits'])
+def test_flow_and_exits_reject_unsupported_formats(tmp_path, view):
+    path = tmp_path / 'work.py'
+    path.write_text('def work():\n return 1\n', encoding='utf-8')
+    result = _run_reveal_direct(path, 'work', '--view', view, '--format', 'grep')
+    assert result.returncode == 2
+    assert result.stdout == ''
+    assert 'supported: text, json' in result.stderr
+
+
+@pytest.mark.parametrize('view', ['flow', 'exits'])
+@pytest.mark.parametrize('fmt', [(), ('--format', 'json')], ids=['text', 'json'])
+def test_flow_and_exits_refuse_the_typed_answer(tmp_path, view, fmt):
+    """``--format typed`` is ``--typed --format json``; the element views do not read ``--typed`` and refuse it."""
+    path = tmp_path / 'work.py'
+    path.write_text('def work():\n return 1\n', encoding='utf-8')
+    result = _run_reveal_direct(path, 'work', '--view', view, '--typed', *fmt)
+    assert result.returncode == 2
+    assert "unsupported control '--typed'" in result.stderr
+    if fmt:
+        assert invalid_request_document(result) is not None
+    else:
+        assert result.stdout == ''
+
+
+@pytest.mark.until_cut
 @pytest.mark.parametrize('flag', ['--flow', '--exits'])
 @pytest.mark.parametrize('fmt', ['grep', 'typed'])
-def test_flow_and_exits_reject_unsupported_formats(tmp_path, flag, fmt):
+def test_legacy_flow_and_exits_reject_unsupported_formats(tmp_path, flag, fmt):
     path = tmp_path / 'work.py'
     path.write_text('def work():\n return 1\n', encoding='utf-8')
     result = _run_reveal_direct(path, 'work', flag, '--format', fmt)
@@ -209,8 +258,17 @@ def test_flow_and_exits_reject_unsupported_formats(tmp_path, flag, fmt):
     assert 'supported: text, json' in result.stderr
 
 
-@pytest.mark.parametrize('flag', ['flow', 'exits', 'returns', 'outline'])
-def test_registered_navigation_text_contract_overrides_cli_format_environment(tmp_path, monkeypatch, flag):
+# (reveal_nav's arguments, the text its answer names): the views, and until the cut the old flags that answer them.
+NAV_TEXT = [pytest.param({'view': 'flow'}, 'Navigation depth', id='flow'),
+            pytest.param({'view': 'exits'}, 'Exit sites (static)', id='exits')] + [
+    pytest.param({'flag': flag}, text, id=f'flag-{flag}', marks=pytest.mark.until_cut)
+    for flag, text in (('flow', 'Navigation depth'), ('exits', 'Exit sites (static)'),
+                       ('returns', 'Exit sites (static)'), ('outline', 'Navigation depth'))]
+
+
+@pytest.mark.parametrize('request_args, expected', NAV_TEXT)
+def test_registered_navigation_text_contract_overrides_cli_format_environment(tmp_path, monkeypatch, request_args,
+                                                                              expected):
     pytest.importorskip('mcp')
     from test_mcp_expected_errors_back1992 import _run, _text
     monkeypatch.setenv('REVEAL_FORMAT', 'json')
@@ -219,10 +277,10 @@ def test_registered_navigation_text_contract_overrides_cli_format_environment(tm
 
     async def scenario(session):
         result = await session.call_tool('reveal_nav', {
-            'path': str(path), 'element': 'work', 'flag': flag})
+            'path': str(path), 'element': 'work', **request_args})
         assert not result.is_error
         assert not _text(result).lstrip().startswith('{')
-        assert ('Navigation depth' if flag in {'flow', 'outline'} else 'Exit sites (static)') in _text(result)
+        assert expected in _text(result)
         sibling = await session.call_tool('reveal_nav', {
             'path': str(path), 'element': 'work', 'flag': 'callsites'})
         assert not sibling.is_error
@@ -233,6 +291,6 @@ def test_registered_navigation_text_contract_overrides_cli_format_environment(tm
 
 def test_cli_keeps_its_format_environment(monkeypatch):
     monkeypatch.setenv('REVEAL_FORMAT', 'json')
-    result = _run_reveal_direct(_sample_path('python'), 'process_order', '--flow')
+    result = _run_reveal_direct(_sample_path('python'), 'process_order', '--view', 'flow')
     assert result.returncode == 0
     assert json.loads(result.stdout)['meta']['flag'] == 'flow'

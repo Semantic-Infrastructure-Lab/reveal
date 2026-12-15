@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 from conftest import _run_reveal_direct as run
-from conftest import without_request_notes
 from reveal.adapters import pack
 
 pytestmark = pytest.mark.component
@@ -85,33 +84,33 @@ def file_note(data, path):
     return notes[0]
 
 
-@pytest.mark.parametrize('view', ['native-json', 'uri-json', 'uri-fields', 'uri-cap0', 'uri-artifact'])
+@pytest.mark.parametrize('view', ['json', 'fields', 'cap0', 'artifact'])
 def test_token_pack_unknown_lines_remain_explicit_through_public_views(project, observed, tmp_path, view):
     root, bad, _ = project
     observed['read_denied'] = {bad}
     artifact = tmp_path / 'answer.json'
-    args = ['pack', str(root)] if view == 'native-json' else ['pack://' + str(root)]
-    if view == 'uri-artifact':
-        args += ['--also-json', str(artifact)]
+    args = ['pack', str(root)]
+    if view == 'artifact':
+        args += ['--output', f'json={artifact}']
     else:
         args += ['--format', 'json']
-    if view == 'uri-fields':
+    if view == 'fields':
         args += ['--fields', 'files,meta']
-    if view == 'uri-cap0':
+    if view == 'cap0':
         args += ['--max-items', '0']
     response = invoke(*args)
     assert observed['reads'] == [bad] and observed['collections'] == 1
     assert response.returncode == 3, (response.stdout, response.stderr)
-    data = json.loads(artifact.read_text(encoding='utf-8') if view == 'uri-artifact' else response.stdout)
+    data = json.loads(artifact.read_text(encoding='utf-8') if view == 'artifact' else response.stdout)
     assert data['meta']['total_candidates'] == data['meta']['selected'] == 2
     assert data['meta']['used_tokens_approx'] == 9 and data['meta']['used_lines'] is None
     file_note(data, bad)
-    if view == 'uri-cap0':
+    if view == 'cap0':
         assert data['files'] == []
     else:
         row = next(row for row in data['files'] if row['path'] == bad.as_posix())
         assert row['lines'] is None and row['size'] == 28 and row['tokens_approx'] == 7
-    if view == 'uri-artifact':
+    if view == 'artifact':
         assert 'None lines' not in response.stdout and ('unavailable' in response.stdout.lower() or 'unknown' in response.stdout.lower())
 
 
@@ -119,7 +118,7 @@ def test_token_pack_unknown_lines_remain_explicit_through_public_views(project, 
 def test_line_budget_excludes_unknown_cost_and_preserves_known_selected_total(project, observed, budget):
     root, bad, healthy = project
     observed['read_denied'] = {bad}
-    response = invoke('pack://' + str(root) + '?budget=' + budget, '--format', 'json')
+    response = invoke('pack', str(root), '--budget', budget, '--format', 'json')
     assert observed['reads'] == [bad] and response.returncode == 3
     data = json.loads(response.stdout)
     expected = int(budget == '1-lines')
@@ -133,7 +132,7 @@ def test_line_budget_excludes_unknown_cost_and_preserves_known_selected_total(pr
 def test_unknown_line_cost_excluded_by_token_size_does_not_null_selected_healthy_total(project, observed):
     root, bad, healthy = project
     observed['read_denied'] = {bad}
-    response = invoke('pack://' + str(root) + '?budget=2', '--format', 'json')
+    response = invoke('pack', str(root), '--budget', '2', '--format', 'json')
     data = json.loads(response.stdout)
     assert observed['reads'] == [bad] and response.returncode == 3
     assert [row['path'] for row in data['files']] == [healthy.as_posix()]
@@ -141,7 +140,7 @@ def test_unknown_line_cost_excluded_by_token_size_does_not_null_selected_healthy
     file_note(data, bad)
 
 
-@pytest.mark.parametrize('seam', ['native-verbose', 'uri-text', 'specialized'])
+@pytest.mark.parametrize('seam', ['native-full', 'native-text', 'specialized'])
 def test_all_stat_loss_reports_unavailable_measurements_instead_of_budget_exclusion(project, observed, seam):
     root, bad, healthy = project
     observed.update(stat_denied={bad, healthy}, unknown_filename=True)
@@ -156,7 +155,7 @@ def test_all_stat_loss_reports_unavailable_measurements_instead_of_budget_exclus
         assert type(text).__name__ == '_ToolFailure'
         text = str(text)
     else:
-        args = ['pack', str(root), '--verbose'] if seam == 'native-verbose' else ['pack://' + str(root)]
+        args = ['pack', str(root)] + (['--detail', 'full'] if seam == 'native-full' else [])
         response = invoke(*args)
         assert response.returncode == 3
         text = response.stdout + response.stderr
@@ -170,7 +169,7 @@ def test_stat_loss_and_directory_loss_remain_independent_before_projection(proje
     root, bad, healthy = project
     hidden = write(root / 'included' / 'hidden.py', 'HIDDEN=1\n').parent
     observed.update(stat_denied={bad}, dir_denied={hidden})
-    response = invoke('pack://' + str(root), '--format', 'json', '--max-items', '0')
+    response = invoke('pack', str(root), '--format', 'json', '--max-items', '0')
     assert response.returncode == 3 and observed['stats'] == [bad] and observed['directory'] == [hidden]
     data = json.loads(response.stdout)
     assert data['meta']['total_candidates'] == data['meta']['selected'] == 1 and data['files'] == []
@@ -183,7 +182,7 @@ def test_stat_loss_and_directory_loss_remain_independent_before_projection(proje
 def test_stat_loss_survivor_count_is_qualified_as_observed_measurements(project, observed):
     root, bad, _ = project
     observed['stat_denied'] = {bad}
-    response = invoke('pack', str(root), '--verbose')
+    response = invoke('pack', str(root), '--detail', 'full')
     assert observed['stats'] == [bad] and response.returncode == 3
     assert 'Selected 1 of 1' in response.stdout
     assert 'observed' in response.stdout.lower() or 'measured' in response.stdout.lower()
@@ -207,11 +206,10 @@ def test_real_zero_cost_and_no_final_newline_stay_clean(tmp_path, observed, budg
     root = tmp_path / 'zero'
     write(root / 'empty.py', '')
     write(root / 'no_newline.py', 'VALUE=1')
-    response = invoke('pack://' + str(root) + '?budget=' + budget, '--format', 'json')
+    response = invoke('pack', str(root), '--budget', budget, '--format', 'json')
     data = json.loads(response.stdout)
     assert response.returncode == 0 and len(data['files']) == expected
-    # (the URI request's own note aside, BACK-2716)
-    assert data['meta']['used_lines'] == 0 and not without_request_notes(data)['meta'].get('warnings')
+    assert data['meta']['used_lines'] == 0 and not data['meta'].get('warnings')
     assert 'line_budget_incomplete' not in data['meta']
     assert observed['reads'] == observed['stats'] == observed['directory'] == []
 
