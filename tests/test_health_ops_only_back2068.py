@@ -6,6 +6,8 @@ print none.
 """
 import json
 
+import pytest
+
 from conftest import _run_reveal_direct as run
 from reveal.cli.invocation import RETIREMENTS
 
@@ -18,11 +20,16 @@ def _retired(doc):
 
 def test_the_row_names_check_and_the_ops_targets():
     entry = RETIREMENTS[KEY]
-    assert entry.stage == 'note'
     assert 'reveal check <path>' in entry.replacement
     assert 'ssl://' in entry.replacement
 
 
+@pytest.mark.until_cut
+def test_the_row_is_at_the_note_stage():
+    assert RETIREMENTS[KEY].stage == 'note'
+
+
+@pytest.mark.until_cut
 def test_a_code_target_prints_one_note_and_carries_one_warning(tmp_path):
     (tmp_path / 'a.py').write_text('x = 1\n', encoding='utf-8')
     result = run('health', str(tmp_path), '--format', 'json')
@@ -30,6 +37,7 @@ def test_a_code_target_prints_one_note_and_carries_one_warning(tmp_path):
     assert [w['field'] for w in _retired(json.loads(result.stdout))] == [KEY]
 
 
+@pytest.mark.until_cut
 def test_a_code_target_still_answers_like_before(tmp_path):
     (tmp_path / 'a.py').write_text('x = 1\n', encoding='utf-8')
     result = run('health', str(tmp_path), '--format', 'json')
@@ -38,6 +46,7 @@ def test_a_code_target_still_answers_like_before(tmp_path):
     assert row['summary'].startswith('code: healthy')
 
 
+@pytest.mark.until_cut
 def test_several_code_targets_note_once(tmp_path):
     for name in ('p', 'q'):
         (tmp_path / name).mkdir()

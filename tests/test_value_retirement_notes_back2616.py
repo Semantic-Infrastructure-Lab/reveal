@@ -23,7 +23,7 @@ class Demo:
 @pytest.fixture
 def value_row(monkeypatch):
     monkeypatch.setitem(invocation.RETIREMENTS, 'value:demo.detail=summary',
-                        Retirement('demo --detail summary', '--detail normal'))
+                        Retirement('demo --detail summary', '--detail normal', stage='note'))
 
 
 def flags_noted(*argv):
@@ -43,6 +43,7 @@ def test_another_value_of_the_same_flag_notes_nothing(value_row):
     assert flags_noted('--detail', 'normal', 'summary') == []  # a later positional is not the flag's value
 
 
+@pytest.mark.until_cut  # api.query on a resource URI is itself retiring (request:git)
 def test_a_legacy_keyword_on_a_resource_uri_without_a_query_notes_its_row(tmp_path, monkeypatch):
     pygit2 = pytest.importorskip('pygit2')
     from reveal.api import query
@@ -53,7 +54,8 @@ def test_a_legacy_keyword_on_a_resource_uri_without_a_query_notes_its_row(tmp_pa
     sig = pygit2.Signature('A', 'a@example.com', 1700000000, 0)
     repo.create_commit('HEAD', sig, sig, 'one', repo.index.write_tree(), [])
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setitem(invocation.RETIREMENTS, 'param:git.ignore', Retirement('git ?ignore=X', 'its replacement'))
+    monkeypatch.setitem(invocation.RETIREMENTS, 'param:git.ignore',
+                        Retirement('git ?ignore=X', 'its replacement', stage='note'))
     answer = query('git://a.py', view='blame', ignore='abc1234')
     assert [w['field'] for w in answer['meta']['warnings'] if w.get('code') == 'retired_spelling'] == ['param:git.ignore']
     # Control: with a query string the one request note covers the same row (BACK-2716).

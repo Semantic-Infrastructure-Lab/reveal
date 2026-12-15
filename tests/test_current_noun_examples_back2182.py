@@ -52,19 +52,24 @@ def test_current_noun_examples_actually_execute(named_harness, documented):
     recipes._assert_text_as_written(named_harness, documented.values[0], literal=True)
 
 
-def test_metrics_noun_and_uri_report_the_existing_fixture(named_harness):
-    answers = []
-    for name, args in [('metrics', ('src', '--format', 'json')),
-                       ('metrics://src', ('--format', 'json'))]:
-        code, out, err, _ = named_harness.run_subcommand(name, *args)
-        assert code == 0 and not err
-        payload = json.loads(out)
-        assert payload['type'] == 'stats_summary'
-        assert payload['summary']['total_files'] > 0
-        assert any(row['file'] == 'validators.py' and row['elements']['functions'] > 0
-                   for row in payload['files'])
-        answers.append(payload)
-    assert answers[0] == without_request_notes(answers[1])  # the URI request's own note (BACK-2716)
+def _metrics(named_harness, name, *args):
+    code, out, err, _ = named_harness.run_subcommand(name, *args, '--format', 'json')
+    assert code == 0 and not err, (code, err)
+    return json.loads(out)
+
+
+def test_metrics_noun_reports_the_existing_fixture(named_harness):
+    payload = _metrics(named_harness, 'metrics', 'src')
+    assert payload['type'] == 'stats_summary'
+    assert payload['summary']['total_files'] > 0
+    assert any(row['file'] == 'validators.py' and row['elements']['functions'] > 0
+               for row in payload['files'])
+
+
+@pytest.mark.until_cut  # metrics://src is the retiring URI request (request:metrics)
+def test_metrics_uri_answers_as_the_noun(named_harness):
+    noun = _metrics(named_harness, 'metrics', 'src')
+    assert noun == without_request_notes(_metrics(named_harness, 'metrics://src'))  # the URI's own note (BACK-2716)
 
 
 def test_current_nouns_analyze_real_calls_and_test_scope(named_harness):

@@ -24,6 +24,7 @@ from reveal.cli.routing.declared import legacy_element_resource
 pytestmark = [pytest.mark.component]
 
 ROW = 'target:diff.element'
+JOINED = 'diff://env://:env:///PATH'  # the spelling the row names: what the join builds, typed whole
 
 
 def _warnings(doc):
@@ -47,10 +48,12 @@ def _json(*argv):
 
 # --- the shared join (cli/routing/declared.py) ----------------------------------------------------------------------
 
+@pytest.mark.until_cut
 def test_the_join_keeps_a_path_that_ends_in_a_scheme_separator():
     assert legacy_element_resource('diff', 'env://:env://', 'PATH') == 'env://:env:///PATH'
 
 
+@pytest.mark.until_cut
 def test_the_join_still_drops_an_ordinary_trailing_slash():
     """Sibling: the joins the row already answered are unchanged."""
     assert legacy_element_resource('diff', 'dA:dB/', 'h') == 'dA:dB/h'
@@ -60,6 +63,7 @@ def test_the_join_still_drops_an_ordinary_trailing_slash():
 
 # --- the transports ------------------------------------------------------------------------------------------------
 
+@pytest.mark.until_cut
 def test_cli_positional_element_on_an_env_pair_declines_with_the_note():
     code, doc, stderr = _json('diff://env://:env://', 'PATH')
     assert code == 0, (stderr, doc)
@@ -75,6 +79,7 @@ def test_cli_env_pair_without_an_element_declines():
         _declined(doc)
 
 
+@pytest.mark.until_cut
 @pytest.mark.mcp
 def test_mcp_positional_element_on_an_env_pair_declines():
     pytest.importorskip('mcp')
@@ -84,6 +89,29 @@ def test_mcp_positional_element_on_an_env_pair_declines():
     _declined(json.loads(shown))
 
 
+def test_cli_the_joined_spelling_declines_without_a_note():
+    code, doc, stderr = _json(JOINED)
+    assert code == 0, (stderr, doc)
+    _declined(doc)
+    assert _noted(doc) == [], doc
+
+
+@pytest.mark.mcp
+def test_mcp_the_joined_spelling_declines():
+    pytest.importorskip('mcp')
+    from reveal.mcp_server import _ToolFailure, reveal_run
+    shown = reveal_run([JOINED, '--format', 'json'])
+    assert not isinstance(shown, _ToolFailure), shown[:400]
+    _declined(json.loads(shown))
+
+
+def test_api_the_joined_spelling_declines_without_a_note():
+    doc = api.query(JOINED)
+    _declined(doc)
+    assert _noted(doc) == [], doc
+
+
+@pytest.mark.until_cut
 def test_api_positional_element_on_an_env_pair_declines():
     doc = api.query('diff://env://:env://', 'PATH')
     _declined(doc)

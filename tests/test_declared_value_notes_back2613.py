@@ -31,19 +31,21 @@ def _fields(tree, *argv):
 
 @pytest.mark.parametrize('argv,key', [
     (['--kind', 'class'], 'value:ast.kind=class'), (['--kind=class'], 'value:ast.kind=class'),
-    (['--type', 'class'], 'value:ast.type=class'),  # an old flag spells its legacy word, as ?type=class does
+    # an old flag spells its legacy word, as ?type=class does
+    pytest.param(['--type', 'class'], 'value:ast.type=class', marks=pytest.mark.until_cut),
 ])
 def test_a_typed_value_notes_its_value_row(tree, monkeypatch, argv, key):
-    monkeypatch.setitem(RETIREMENTS, key, Retirement('VALUE', 'NEW', standalone=True))
+    monkeypatch.setitem(RETIREMENTS, key, Retirement('VALUE', 'NEW', standalone=True, stage='note'))
     code, fields = _fields(tree, 'ast', 'pkg', *argv)
     assert code == 0 and key in fields, fields
 
 
 def test_another_value_notes_nothing(tree, monkeypatch):
-    monkeypatch.setitem(RETIREMENTS, 'value:ast.kind=class', Retirement('VALUE', 'NEW', standalone=True))
+    monkeypatch.setitem(RETIREMENTS, 'value:ast.kind=class', Retirement('VALUE', 'NEW', standalone=True, stage='note'))
     assert _fields(tree, 'ast', 'pkg', '--kind', 'function') == (0, [])
 
 
+@pytest.mark.until_cut  # --show and ast:// both retire; the calls value with them
 @pytest.mark.parametrize('argv', [['ast', 'pkg', '--show', 'calls'], ['ast://pkg', '--show', 'calls']])
 def test_the_retired_calls_value_notes_on_the_subcommand(tree, argv):
     code, fields = _fields(tree, *argv)
@@ -51,6 +53,7 @@ def test_the_retired_calls_value_notes_on_the_subcommand(tree, argv):
     assert 'reveal calls' in _run_reveal_in(tree, *argv).stderr
 
 
+@pytest.mark.until_cut
 def test_the_retired_calls_value_notes_on_python_and_mcp(tree):
     from reveal import api
     from reveal.mcp_server import reveal_run
@@ -60,7 +63,8 @@ def test_the_retired_calls_value_notes_on_python_and_mcp(tree):
 
 
 @pytest.mark.parametrize('argv', [
-    ['ast', 'pkg', '--show', 'dict-heatmap'], ['json', 'rows.json', '--view', 'keys'],
+    ['ast', 'pkg', '--view', 'dict-heatmap'], ['json', 'rows.json', '--view', 'keys'],
+    pytest.param(['ast', 'pkg', '--show', 'dict-heatmap'], marks=pytest.mark.until_cut),  # the retiring flag's value
     ['metrics', 'pkg', '--view', 'hotspots'], ['calls', 'pkg', '--sort=-callers'],
 ])
 def test_values_without_a_row_note_nothing(tree, argv):

@@ -19,6 +19,12 @@ from test_vocabulary_conformance_back2654 import NOUNS, TARGETS, _adapter, works
 # help:// and reveal:// keep their positional element, noted, until the cut (their target:SCHEME.element rows; BACK-2767:
 # tests/test_resource_scheme_keywords_back2764.py pins that), so they refuse no element yet.
 KEEPS_ELEMENT = {noun for noun in NOUNS if f'target:{noun}.element' in RETIREMENTS}
+# A whole scheme that retires (architecture://, deps://, ...) answers its retirement before the element: until the cut.
+RETIRING = {noun for noun in NOUNS if f'scheme:{noun}' in RETIREMENTS}
+
+
+def _nouns(nouns):
+    return [pytest.param(noun, marks=pytest.mark.until_cut) if noun in RETIRING else noun for noun in sorted(nouns)]
 
 
 def _uri(noun):
@@ -29,7 +35,7 @@ def test_only_help_reveal_and_diff_keep_an_element():
     assert KEEPS_ELEMENT == {'diff', 'help', 'reveal'}  # diff's positional element is noted since BACK-2768
 
 
-@pytest.mark.parametrize('noun', sorted(set(NOUNS) - KEEPS_ELEMENT))
+@pytest.mark.parametrize('noun', _nouns(set(NOUNS) - KEEPS_ELEMENT))
 def test_a_declared_noun_refuses_an_element_on_the_api_before_its_adapter_is_built(workspace, monkeypatch,  # noqa: F811
                                                                                    noun):
     adapter = _adapter(noun)
@@ -46,7 +52,7 @@ def test_a_declared_noun_refuses_an_element_on_the_api_before_its_adapter_is_bui
     assert calls == [], calls
 
 
-@pytest.mark.parametrize('noun', sorted(set(NOUNS) - {'stats'} - KEEPS_ELEMENT))  # stats://: BACK-2656 Step 3 report
+@pytest.mark.parametrize('noun', _nouns(set(NOUNS) - {'stats'} - KEEPS_ELEMENT))  # stats://: BACK-2656 Step 3 report
 def test_the_api_refusal_is_the_clis(workspace, noun):  # noqa: F811
     cli = _run_reveal_direct(_uri(noun), 'x', '--format', 'json')
     assert cli.returncode == 2, (cli.returncode, cli.stderr)
@@ -71,6 +77,7 @@ def test_no_element_answers_as_before(workspace):  # noqa: F811
     assert api.query('json://proj/data.json', element_name=None)['type'] == api.query('json://proj/data.json')['type']
 
 
+@pytest.mark.until_cut  # help:// TOPIC is help's retiring positional element (target:help.element)
 def test_an_undeclared_adapter_still_answers_an_element(monkeypatch):
     # help:// is undeclared; env:// is declared since BACK-2626 and refuses an element as every declared noun does
     answer = api.query('help://', element_name='env')

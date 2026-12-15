@@ -7,6 +7,8 @@ it answers with at least the total that review said it cut.
 import json
 import shlex
 
+import pytest
+
 from conftest import _run_reveal_in
 
 _SECTION_ITEMS = {'hotspots': 'hotspots', 'complexity': 'results'}  # hotspots: metrics --hotspots (BACK-2149)
@@ -18,6 +20,7 @@ def _branchy(name):
     return '\n'.join(lines + ['    return 0', ''])
 
 
+@pytest.mark.until_cut  # `reveal review` itself retires at 1.0 (check --changed / diff replace it)
 def test_every_see_all_hint_runs_and_returns_the_cut_total(tmp_path):
     proj = tmp_path / 'proj'
     proj.mkdir()
