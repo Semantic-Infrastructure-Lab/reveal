@@ -8,7 +8,7 @@ import subprocess
 import pytest
 
 from conftest import _run_reveal_direct as run
-from reveal.cli.invocation import Invocation, invocation_scope, retirement_note
+from reveal.cli.invocation import RETIREMENTS, Invocation, Retirement, invocation_scope, retirement_note
 from reveal.rules.validation.behavioral_contracts import renderer_violations
 from reveal.utils import json_utils
 from reveal.utils.query_parser import collect_query_keys
@@ -30,7 +30,9 @@ def test_selected_renderer_self_check_is_independent_of_output_options(format, p
         assert 'No issues found' in response.stdout
 
 
-def test_probe_preserves_outer_diagnostics_and_final_writer_still_discloses_them():
+def test_probe_preserves_outer_diagnostics_and_final_writer_still_discloses_them(monkeypatch):
+    # The outer request's retirement note, on a note-stage row of the test's own: every shipped row is refused at the cut.
+    monkeypatch.setitem(RETIREMENTS, 'flag:--probe-old', Retirement('--probe-old', '--probe-new', 'note'))
     callback_calls = []
     unused = {'type': 'unused_flag', 'code': 'unused_flag', 'fields': ['--depth'],
               'message': 'recorded outer unused input'}
@@ -42,7 +44,7 @@ def test_probe_preserves_outer_diagnostics_and_final_writer_still_discloses_them
         return [unused]
 
     with invocation_scope(Invocation.parse(['reveal://']), retirements_to_stderr=False):
-        retirement_note('flag:--calls')
+        retirement_note('flag:--probe-old')
         with collect_query_keys(warnings_to_stderr=False, unused_warnings=warnings) as outer:
             outer.seen.add('bogus')
             outer.warnings.append(unknown)
@@ -59,7 +61,7 @@ def test_probe_preserves_outer_diagnostics_and_final_writer_still_discloses_them
             emitted = answer['meta']['warnings']
             assert emitted.count(unknown) == emitted.count(unused) == 1
             assert [warning['field'] for warning in emitted
-                    if warning.get('code') == 'retired_spelling'] == ['flag:--calls']
+                    if warning.get('code') == 'retired_spelling'] == ['flag:--probe-old']
             assert outer.structured_emitted is True
             assert len(callback_calls) == 1
 

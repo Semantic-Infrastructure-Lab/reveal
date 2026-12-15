@@ -48,6 +48,7 @@ def _row(monkeypatch, stage):
     return row
 
 
+@pytest.mark.expects_refusal
 @pytest.mark.parametrize('which', [0, 1], ids=['uri-route', 'declared-route'])
 def test_an_error_stage_spelling_said_in_an_adapter_call_exits_2_with_its_text(owners, monkeypatch, which):
     row = _row(monkeypatch, 'error')

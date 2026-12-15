@@ -73,7 +73,7 @@ def test_element_source_is_target_and_content_is_exact_code(tree):
 
 
 @pytest.mark.parametrize('flags', [
-    ('--boundary',), ('--effects',), ('--exits',), ('--flow',),
+    ('--view', 'boundary'), ('--view', 'effects'), ('--view', 'exits'), ('--view', 'flow'),
     ('--inputs',), ('--outputs',), ('--callsites',), ('--varflow', 'y'),
 ])
 def test_element_views_have_envelope_and_keep_selection(tree, flags):
@@ -127,10 +127,21 @@ def test_multiple_markdown_spans_keep_independent_content_and_lines(tree):
 
 def test_imports_analysis_metadata_has_one_canonical_meta_owner(tree):
     from reveal.api import query
+    answer = query('imports', str(tree))
+    assert answer['meta']['total_imports'] >= 1
+    assert answer['meta']['warnings'] == []
+    # An additive-stage alias is not another mutable metadata store.
+    assert answer['metadata'] is answer['meta']
+
+
+@pytest.mark.until_cut
+def test_imports_metadata_alias_holds_when_the_uri_note_is_attached(tree):
+    from reveal.api import query
     answer = query(f'imports://{tree}')
     assert answer['meta']['total_imports'] >= 1
     from conftest import is_request_note
     assert [w for w in answer['meta']['warnings'] if not is_request_note(w)] == []  # the URI request's own note aside
+    assert [w for w in answer['meta']['warnings'] if is_request_note(w)] != []
     # An additive-stage alias is not another mutable metadata store, also when a note is attached to meta (BACK-2716).
     assert answer['metadata'] is answer['meta']
 

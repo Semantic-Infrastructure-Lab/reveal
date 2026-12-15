@@ -1,4 +1,8 @@
-"""Retired Trace binds API controls without changing its evidence or lifetime."""
+"""Retired Trace binds API controls without changing its evidence or lifetime.
+
+trace:// retires (``reveal calls PATH --callees FUNC --depth N --detail full``), so every request through its URI
+answers until the cut only; the adapter's own binding (direct constructors and methods) is checked without it.
+"""
 import inspect
 import json
 from types import SimpleNamespace
@@ -35,6 +39,7 @@ def names(result):
     return [frame['name'] for frame in result['frames']]
 
 
+@pytest.mark.until_cut
 def test_api_depth_override_changes_actual_frames(project):
     deep = query(project, 'from=main&depth=3')
     assert 'third' in names(deep) and 'third' not in names(query(project))
@@ -42,17 +47,20 @@ def test_api_depth_override_changes_actual_frames(project):
     assert overridden['depth'] == 3 and overridden['frames'] == deep['frames']
 
 
+@pytest.mark.until_cut
 def test_api_canonical_from_override_changes_actual_root(project):
     result = query(project, **{'from': 'other'})
     assert result['root'] == 'other' and names(result) == ['other', 'finish']
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('value', ['bad', '1.5', '2.0', '1e3', True, False])
 def test_invalid_typed_depth_rejects_with_valid_required_selector(project, value):
     with pytest.raises(ValueError, match='depth'):
         query(project, depth=value)
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('kwargs', [{'root': 'other'}, {'from_': 'other'}, {'unexpected': 1}])
 def test_noncanonical_api_names_reject(project, kwargs):
     with pytest.raises(TypeError, match=next(iter(kwargs))):
@@ -66,6 +74,7 @@ def test_direct_public_and_private_method_kwargs_reject(project, method):
         getattr(adapter, method)(depth=3)
 
 
+@pytest.mark.until_cut
 def test_depth_none_and_omission_preserve_policy_and_out_of_range_is_refused(project):
     assert query(project)['depth'] == 1
     assert query(project, depth=None)['depth'] == 2
@@ -75,6 +84,7 @@ def test_depth_none_and_omission_preserve_policy_and_out_of_range_is_refused(pro
             query(project, depth=value)
 
 
+@pytest.mark.until_cut
 def test_required_original_selector_and_invalid_uri_validate_before_overlay(project):
     with pytest.raises(ValueError, match='from is required'):
         api.query(f'trace://{project}', **{'from': 'main'})
@@ -84,6 +94,13 @@ def test_required_original_selector_and_invalid_uri_validate_before_overlay(proj
         query(project, 'from=', **{'from': 'main'})
 
 
+def test_working_constructor_keeps_frames(project):
+    native = TraceAdapter(str(project), params={'root': 'main', 'depth': 3}).get_structure()
+    assert native['depth'] == 3 and 'third' in names(native)
+    assert names(native) == ['main', 'first', 'second', 'third']
+
+
+@pytest.mark.until_cut
 def test_working_constructor_and_uri_siblings_keep_frames_and_retirement(project):
     native = TraceAdapter(str(project), params={'root': 'main', 'depth': 3}).get_structure()
     assert native['depth'] == 3 and 'third' in names(native)
@@ -94,6 +111,7 @@ def test_working_constructor_and_uri_siblings_keep_frames_and_retirement(project
     assert any(w.get('code') == 'retired_spelling' for w in data['meta']['warnings'])
 
 
+@pytest.mark.until_cut
 def test_construct_once_and_api_overrides_do_not_mutate_reused_params(project, monkeypatch):
     adapter = TraceAdapter(str(project), 'from=main&depth=1')
     before = adapter.get_structure()
@@ -109,6 +127,7 @@ def test_construct_once_and_api_overrides_do_not_mutate_reused_params(project, m
     assert adapter.get_structure() == before and dict(dict.items(adapter.query_params)) == params
 
 
+@pytest.mark.until_cut
 def test_once_percent_uri_selector_and_typed_literal_selector(project):
     filename = 'literal%20+name.py'
     (project / filename).write_text('def special():\n    return 1\n', encoding='utf-8')
@@ -119,12 +138,16 @@ def test_once_percent_uri_selector_and_typed_literal_selector(project):
     assert typed['frames'] == uri['frames'] and typed['frames'][0]['resolved']
 
 
-def test_absent_root_and_lost_source_recover_on_reused_adapter(project, monkeypatch):
-    from reveal.adapters.ast import analysis
-    # An absent root is the CLI's invalid request (exit 2): the API raises its message (BACK-2788); the answer's own
-    # facts say why.
+@pytest.mark.until_cut
+def test_an_absent_root_is_the_apis_invalid_request(project):
+    # An absent root is the CLI's invalid request (exit 2): the API raises its message (BACK-2788).
     with pytest.raises(RequestValidationError, match="Entry point 'absent' not found"):
         query(project, 'from=absent')
+
+
+def test_absent_root_and_lost_source_recover_on_reused_adapter(project, monkeypatch):
+    from reveal.adapters.ast import analysis
+    # The answer's own facts say why an absent root is an invalid request.
     absent = TraceAdapter(str(project), 'from=absent').get_structure()
     assert not absent['frames'][0]['resolved']
     assert TraceAdapter.execution_facts(absent).failures == frozenset({FailureCause.INVALID_REQUEST})
@@ -160,11 +183,20 @@ def test_actual_callables_and_siblings(project):
     assert list(inspect.signature(TraceAdapter.get_structure).parameters) == ['self']
     assert list(inspect.signature(TraceAdapter._get_structure).parameters) == ['self']
     assert {spec.name for spec in TraceAdapter.PARAM_SPECS} == {'from', 'depth'}
+    assert api.query('surface', str(project), kind='env')['total'] == 0
+    assert api.query('contracts', str(project), abstract_only=True)['total_contracts'] == 0
+    assert [row['name'] for row in api.query('ast', str(project), kind='function')['results']] == [
+        'main', 'first', 'second', 'third', 'other', 'finish']
+
+
+@pytest.mark.until_cut
+def test_uri_siblings_answer_their_controls(project):
     assert api.query(f'surface://{project}', type='env')['total'] == 0
     assert api.query(f'contracts://{project}', abstract_only=True)['total_contracts'] == 0
     assert api.query(f'ast://{project}?type=function')['results']
 
 
+@pytest.mark.until_cut
 def test_explicit_typed_from_none_rejects(project):
     with pytest.raises(ValueError, match='from'):
         query(project, **{'from': None})

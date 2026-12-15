@@ -92,6 +92,7 @@ LEGACY = [({'boundary': True}, ['--boundary'], 'flag:--boundary'),
           ({'deps': True}, ['--deps'], 'flag:--deps')]
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('controls, flags, field', LEGACY, ids=[field for *_, field in LEGACY])
 def test_a_legacy_element_keyword_answers_with_its_note_as_its_flag_does(fx, controls, flags, field):
     answer = api.element('m.py', 'Store.save', **controls)
@@ -151,8 +152,12 @@ def test_element_type_beside_a_control_is_refused_naming_element_type(fx):
         api.element('m.py', 'helper', element_type='function', view='boundary')
 
 
-def test_sibling_the_bare_element_and_element_type_are_unchanged(fx):
+def test_sibling_the_bare_element_is_unchanged(fx):
     assert api.element('m.py', 'Store.save') == _cli('m.py', 'Store.save')
+
+
+@pytest.mark.until_cut
+def test_sibling_element_type_is_unchanged(fx):
     typed = api.element('m.py', 'helper', element_type='function')
     assert typed['name'] == 'helper'
     assert 'python:element.element_type' in [w.get('field') for w in typed['meta']['warnings']]

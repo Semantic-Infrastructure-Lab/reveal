@@ -13,7 +13,7 @@ import json
 
 import pytest
 
-from conftest import _run_reveal_in, without_request_notes
+from conftest import _run_reveal_in
 from reveal.adapters.json.adapter import JsonAdapter
 from reveal.adapters.json.renderer import JsonRenderer
 from reveal.utils.results import RESULT_CONTROL_WARNINGS, result_control_notes_of
@@ -50,6 +50,8 @@ _CASES = [
     }),
 ]
 _IDS = [warning['type'] for _f, _q, warning in _CASES]
+# The same request on the json noun's flags, as the query string's retirement note names it.
+_FLAGS = {'sort=a': ['--sort', 'a'], 'sort=-nosuch': ['--sort=-nosuch'], 'zzz=1': ['--where', 'zzz=1']}
 
 
 @pytest.mark.parametrize('name, query, expected', _CASES, ids=_IDS)
@@ -61,9 +63,9 @@ def test_warning_is_in_meta_warnings_with_its_keys(data, name, query, expected):
 
 @pytest.mark.parametrize('name, query, expected', _CASES, ids=_IDS)
 def test_json_output_carries_it_in_meta(data, name, query, expected):
-    run = _run_reveal_in(data, f'json://{name}?{query}', '--format', 'json')
+    run = _run_reveal_in(data, 'json', name, *_FLAGS[query], '--format', 'json')
     assert run.returncode == 0, run.stderr
-    result = without_request_notes(json.loads(run.stdout))  # the URI request's own note (BACK-2716)
+    result = json.loads(run.stdout)
     assert 'warnings' not in result
     assert result['meta']['warnings'] == [expected]
 
@@ -74,7 +76,7 @@ def test_json_output_carries_it_in_meta(data, name, query, expected):
     ('arr.json', 'zzz=1', _UNKNOWN_FILTER),
 ], ids=_IDS)
 def test_text_output_says_it_once(data, name, query, message):
-    run = _run_reveal_in(data, f'json://{name}?{query}')
+    run = _run_reveal_in(data, 'json', name, *_FLAGS[query])
     assert run.returncode == 0, run.stderr
     assert run.stdout.count(message) == 1, run.stdout
     assert message not in run.stderr
@@ -133,7 +135,7 @@ def test_markdown_unknown_sort_field_unchanged(data):
     docs = data / 'docs'
     docs.mkdir()
     (docs / 'one.md').write_text('---\ntitle: One\n---\n# One\n', encoding='utf-8')
-    run = _run_reveal_in(data, 'markdown://docs?sort=-nosuch', '--format', 'json')
+    run = _run_reveal_in(data, 'markdown', 'docs', '--sort=-nosuch', '--format', 'json')
     assert run.returncode == 0, run.stderr
     result = json.loads(run.stdout)
     assert [w['field'] for w in result['meta']['warnings']

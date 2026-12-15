@@ -60,9 +60,10 @@ class _LegacyNoun:
 
 @pytest.fixture
 def legacy_row(monkeypatch):
+    """A note-stage row, named: these tests are about the note, and the cut makes `error` the default stage."""
     from reveal.cli import invocation
     monkeypatch.setitem(invocation.RETIREMENTS, 'param:stub.old',
-                        invocation.Retirement('stub ?old=N', '?limit=N'))
+                        invocation.Retirement('stub ?old=N', '?limit=N', 'note'))
 
 
 def _notes(result):
@@ -86,7 +87,7 @@ def test_api_notes_a_retired_key_whatever_the_adapter_declares(legacy_row, monke
     """BACK-2654 rule 11: RETIREMENTS is the one source of notes, as on the CLI (api.query used to note only
     declared aliases and ParamSpec.retired names)."""
     from reveal.cli import invocation
-    row = invocation.Retirement('stub ?other', '?limit')
+    row = invocation.Retirement('stub ?other', '?limit', 'note')
     monkeypatch.setitem(invocation.RETIREMENTS, 'param:stub.other', row)
     assert _notes(_api_answer('stub://p?other=1&limit=2', {})) == [row.text]
 
