@@ -145,6 +145,10 @@ query-string probe as it stood is its legacy_* twin, run by test_legacy_cell (ev
 it at the cut. A refusal is never evidence for a current column: an equality's reference must answer, two refusals are
 never one request (``_same_request``; ``_same_refusal`` is a different claim), and a rule's "exit 2 naming X" is never a
 retirement refusal (``_named_refusal``). A noun with no current form (a retired twin) is exempt there, in writing.
+What column 24's note becomes at the cut is its own pair of expects_refusal tests, never a test_cell parameter
+(``test_at_the_cut_a_retiring_request_teaches_the_flag_request``, ``test_at_the_cut_verbose_is_refused_naming_the_nouns_
+replacement``): every retiring URI the column-24 generator gives, whose flag request answers, is refused naming that
+request as one line that answers, on the CLI, api.query and MCP; and ``--verbose`` is refused naming its row.
 
 A cell is ``conforms`` (asserted), ``not_yet`` (recorded below with the behaviour observed; the count may only
 fall and must reach zero before the cut) or ``exempt`` (a written reason; the probe must find nothing to run).
@@ -2759,28 +2763,39 @@ REQUEST_VALUES = {'respect_gitignore': 'off'}
 _REQUEST_NOT_PROBED = ('format',)
 
 
-def _request_requests(noun):
-    """(label, URI) for every request the note column sends: each answer (the default and each operation selection) on
-    each resource whose path selects one, alone when it retires (an analysis-only scheme, or a query string) and with each
-    other declared control given as a URI key. A request is only sent where its answer exists (Claude's views need a
-    session); one the noun then refuses is a rejected request, which says no note."""
+def _request_spellings(noun):
+    """(label, target, answer parts, (control, value) or None) for every request the note column sends, none run yet:
+    each answer (the default and each operation selection) on each resource whose path selects one, alone when it
+    retires (an analysis-only scheme, or a query string) and with each other declared control given as a URI key."""
     analysis_only = getattr(_adapter(noun), 'ANALYSIS_ONLY', False)
-    requests = []
     for target in ANSWER_TARGETS.get(noun, (TARGETS.get(noun, 'proj'),)):
         for label, parts in _answers(noun):
-            def uri(*extra, parts=parts, target=target):
-                query = '&'.join([*parts, *extra])
-                return f'{noun}://{target}' + (f'?{query}' if query else '')
-            if _run(uri(), '--format', 'json').rc not in (0, 1, 3):
-                continue
             where = f"{target or '(root)'} {label}"
             if analysis_only or parts:
-                requests.append((where, uri()))
+                yield where, target, parts, None
             given = {query_key(part) for part in parts}
             for spec in _specs(noun):
                 if spec.role != 'operation' and spec.name not in given and spec.name not in _REQUEST_NOT_PROBED:
                     value = REQUEST_VALUES.get(spec.name) or _applicability_value(noun, spec)
-                    requests.append((f'{where} ?{spec.name}=', uri(f'{spec.name}={value}')))
+                    yield f'{where} ?{spec.name}=', target, parts, (spec.name, value)
+
+
+def _spelled_uri(noun, target, parts, pair=None):
+    """The URI of one ``_request_spellings`` entry."""
+    query = '&'.join([*parts, *([f'{pair[0]}={pair[1]}'] if pair else [])])
+    return f'{noun}://{target}' + (f'?{query}' if query else '')
+
+
+def _request_requests(noun):
+    """(label, URI) for every request the note column sends (``_request_spellings``). A request is only sent where its
+    answer exists (Claude's views need a session); one the noun then refuses is a rejected request, which says no note."""
+    requests, answers = [], {}
+    for where, target, parts, pair in _request_spellings(noun):
+        answer = (target, tuple(parts))
+        if answer not in answers:
+            answers[answer] = _run(_spelled_uri(noun, target, parts), '--format', 'json').rc in (0, 1, 3)
+        if answers[answer]:
+            requests.append((where, _spelled_uri(noun, target, parts, pair)))
     return requests
 
 
@@ -4273,6 +4288,125 @@ def test_legacy_cell(workspace, noun, rule):
             '; '.join(case.label for case in cases)
     else:
         assert state == 'conforms', f'{noun} x {rule} (legacy) does not conform:\n  ' + '\n  '.join(failing or ['no cases'])
+
+
+# --- the cut-time teaching test (design 3(e)): what column 24's note becomes at the cut --------------------------------
+
+@pytest.fixture
+def at_the_cut(_cut_table, monkeypatch):
+    """The retirement table and the request note as the cut leaves them (every row, and the request note, at the error
+    stage), wherever this file stands on cut_pending.txt: the teaching tests are about the refusal."""
+    from reveal.cli import invocation
+    _shipped, errored, generated_at_error = _cut_table
+    for key, row in errored.items():
+        monkeypatch.setitem(invocation.RETIREMENTS, key, row)
+    monkeypatch.setattr(invocation, 'REQUEST_STAGE', 'error')
+    monkeypatch.setattr(invocation, '_shared_name_retirement', generated_at_error)
+
+
+_TAUGHT_LINE = re.compile(r'(?:request|query string) is deprecated; use (reveal \S.*?)\.\s*$', re.M)
+_TAUGHT_CALL = re.compile(r'is deprecated; use (api\.query\(.*\))\.')
+_TAUGHT_ARGV = re.compile(r'is deprecated; use reveal_run\((\[.*\])\)\.')
+
+
+def _parsed(noun, words):
+    """*words* (``NOUN T --flags`` or ``NOUN://T --flags``) as the noun's declared parser reads them, each declared
+    control's value through its own validation (``--merges on`` and ``--merges=true`` are one value), or None."""
+    rest = words[1:] if words and words[0] == noun else list(words)
+    try:
+        parsed = vars(create_declared_parser(noun).parse_args(rest))
+    except SystemExit:  # argparse's refusal: no request to compare
+        return None
+    for spec in _specs(noun):
+        dest = (spec.cli.dest if spec.cli and spec.cli.dest else spec.name).replace('-', '_')
+        if isinstance(parsed.get(dest), str):
+            try:
+                parsed[dest] = spec.validate(parsed[dest])
+            except ValueError:
+                pass  # left as typed: both spellings meet the same refusal
+    return parsed
+
+
+def _taught_request_cases(noun, where, uri, flag_requests):
+    """The URI is refused at the cut naming one line L on CLI text and JSON, L parses as the flag request of its own form
+    (*flag_requests*: ``reveal NOUN T --flags``, or ``NOUN://T --flags`` where the URI names an address) and answers with
+    no note; api.query raises naming a call that answers, and MCP's reveal_run (the query tool retires) errors naming L's
+    argv."""
+    from reveal import api
+    text, as_json = _run(uri), _run(uri, '--format', 'json')
+    taught = _TAUGHT_LINE.findall(text.err)
+    if text.rc != 2 or len(taught) != 1:
+        return [Case(f'{where} CLI text', False, f'{text.brief()} (wants exit 2 naming one line)')]
+    line = taught[0]
+    words = shlex.split(line)[1:]
+    flag_request = flag_requests.get('subcommand' if words[0] == noun else 'resource') or []
+    cases = [Case(f'{where} CLI JSON', as_json.rc == 2 and f'use {line}.' in _error_message(as_json),
+                  f'{as_json.brief()} (wants exit 2 naming {line})'),
+             Case(f'{where} L is the flag request', _parsed(noun, words) == _parsed(noun, flag_request) is not None,
+                  f'{line} parses differently from `reveal {" ".join(flag_request)}`')]
+    run = _run(*words, '--format', 'json')
+    cases.append(Case(f'{where} L answers', _answered(run) and 'request:' not in run.out, f'{run.brief()} (wants an answer '
+                                                                                          'with no note)'))
+    try:
+        api.query(uri)
+        cases.append(Case(f'{where} api.query', False, f'api.query({uri!r}) answered (wants a refusal naming a call)'))
+    except Exception as exc:  # the refusal is the measured outcome
+        call = _TAUGHT_CALL.search(str(exc))
+        outcome = _api_outcome(lambda: eval(call.group(1), {'api': api})) if call else None  # noqa: S307
+        cases.append(Case(f'{where} api.query', call is not None and not isinstance(outcome, str),
+                          f'api.query({uri!r}) raised {str(exc)[:160]!r}; the named call -> {str(outcome)[:120]}'))
+    shown = _mcp_shown([uri])
+    argv = _TAUGHT_ARGV.search(shown)
+    cases.append(Case(f'{where} MCP', 'rror' in shown and argv is not None and json.loads(argv.group(1)) == words,
+                      f'reveal_run([{uri!r}]) -> {shown[:200]!r} (wants a tool error naming reveal_run({words}))'))
+    return cases
+
+
+@pytest.mark.expects_refusal
+@pytest.mark.parametrize('noun', [noun for noun in NOUNS if FORMS[noun]])
+def test_at_the_cut_a_retiring_request_teaches_the_flag_request(workspace, at_the_cut, noun):
+    """Column 24's cut-time form (design 3(e), BACK-2965): for every (resource, answer, control) column 24's generator
+    gives as a URI, where the same request by flags (``_request``, the current form) answers at the cut, the URI exits 2
+    naming that request as one line on CLI text and JSON, the line parses as the flag request and answers with no note,
+    api.query raises naming a call that answers, and MCP's reveal_run errors naming the line's argv. A request no current
+    flag spells (a standalone legacy word) has no line to teach: rule 2's row teaches it."""
+    from reveal.cli.invocation import request_noted
+    cases, answered = [], {}
+    for where, target, parts, pair in _request_spellings(noun):
+        try:
+            words = _flags(noun, {pair[0]: pair[1]}) if pair else []
+        except NoFlag:
+            continue  # no current flag spells the control: no flag request to teach
+        requests = _requests(noun, *words, target=target, selection=parts)
+        if not requests or _retiring_words(noun, words):
+            continue  # only a retiring spelling selects this answer or gives this control
+        first = tuple(next(iter(requests.values())))
+        if first not in answered:
+            answered[first] = _answered(_run(*first, '--format', 'json'))
+        if answered[first]:
+            cases += _taught_request_cases(noun, where, _spelled_uri(noun, target, parts, pair), requests)
+    failing = [f'{case.label}: {case.evidence}' for case in cases if not case.ok]
+    assert not failing, '\n'.join(failing[:40])
+    # A noun with a request note teaches at least its base request (the positive control: the loop reached the CLI).
+    assert cases or not request_noted(noun) or not any(answered.values()), f'{noun}: nothing taught'
+
+
+@pytest.mark.expects_refusal
+@pytest.mark.parametrize('noun', [noun for noun in NOUNS if FORMS[noun]])
+def test_at_the_cut_verbose_is_refused_naming_the_nouns_replacement(workspace, at_the_cut, noun):
+    """``--verbose`` retires on every noun (design 3(e)): at the cut it exits 2 on each current form, naming
+    ``--verbose`` and the replacement of the noun's own row (``param:NOUN.verbose``: Overview ``--all``, Imports
+    ``--detail full``), else of the global ``flag:--verbose`` row (``--detail full``)."""
+    from reveal.cli.invocation import RETIREMENTS as rows  # the table as the cut leaves it
+    row = rows.get(f'param:{noun}.verbose') or rows['flag:--verbose']
+    replacement = re.split(r'[,;]', row.replacement)[0].strip()
+    failing = []
+    for form, request in _requests(noun, '--verbose', '--format', 'json').items():
+        run = _run(*request)
+        message = _error_message(run)
+        if not (run.rc == 2 and '--verbose' in message and replacement in message):
+            failing.append(f'{form}: {run.brief()} (wants exit 2 naming --verbose and {replacement})')
+    assert not failing, '\n'.join(failing)
 
 
 # Rule 3 (Scott 2026-11-16; BACK-2654 note #14): unknown keys and unsupported controls are rejected by ONE shared check
