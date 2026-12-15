@@ -1614,13 +1614,6 @@
       "command_outcome": {
         "env_findings": 3,
         "result": {
-          "_meta": {
-            "analysis_kind": "surface-scan",
-            "known_limits": [
-              "taxonomy covers common libraries only \u2014 project-specific clients not detected",
-              "dynamic surface registrations (e.g. plugin-loaded routes) not tracked"
-            ]
-          },
           "contract_version": "1.1",
           "coverage": {
             "analyzed_files": 3,
@@ -1642,6 +1635,7 @@
             "not_implemented": {}
           },
           "meta": {
+            "analysis_kind": "surface-scan",
             "capability_tier": {
               "by_language": {
                 "python": "measured",
@@ -1651,6 +1645,10 @@
               "tier": "measured"
             },
             "errors": [],
+            "known_limits": [
+              "taxonomy covers common libraries only \u2014 project-specific clients not detected",
+              "dynamic surface registrations (e.g. plugin-loaded routes) not tracked"
+            ],
             "parse_mode": "ast+tree_sitter",
             "warnings": []
           },
