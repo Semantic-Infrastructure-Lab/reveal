@@ -112,7 +112,6 @@ def test_cli_diff_declared_route_joins_the_element_and_notes_it(tmp_path, monkey
     assert run.returncode == 2 and "takes no positional element ('ok')" in run.stdout + run.stderr, run.stderr
 
 
-@pytest.mark.until_cut
 def test_cli_diff_embedded_element_answers_without_a_note(tmp_path):
     """The replacement the diff row names, ``diff://L::R/ok``, answers the element with no note."""
     run = _run_reveal_direct(f'{_diff_pair(tmp_path)}/ok', '--format', 'json')
