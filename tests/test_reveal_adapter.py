@@ -324,6 +324,7 @@ class TestRevealAdapterElementExtraction:
         result = RevealAdapter('adapters/reveal.py').get_element('get_element')
         assert 'def get_element' in result['content']
 
+    @pytest.mark.until_cut
     def test_cli_answers_the_element_not_the_structure_view(self):
         import subprocess
         import sys

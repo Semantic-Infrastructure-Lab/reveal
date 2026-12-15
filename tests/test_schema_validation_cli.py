@@ -182,12 +182,12 @@ class TestCLIFlagParsing:
         """Test that --validate-schema flag is recognized.
 
         The flag lives in a file-specific group, so default --help lists it in
-        that group's collapsed digest and --help-all carries the full signature.
+        that group's collapsed digest and help://flags carries the full signature.
         """
         result = run_reveal(['--help'], check=True)
         assert '--validate-schema' in result.stdout
 
-        full = run_reveal(['--help-all'], check=True)
+        full = run_reveal(['help://flags'], check=True)
         assert '--validate-schema' in full.stdout
         assert 'SCHEMA' in full.stdout
 
@@ -456,6 +456,7 @@ class TestFlagCombinations:
             # If there are detections, they should be F-series
             assert 'F00' in result.stdout or result.returncode == 0
 
+    @pytest.mark.until_cut
     def test_mutually_exclusive_with_check(self, valid_session_readme):
         """Test behavior when both --validate-schema and --check are used."""
         # --validate-schema should take precedence (check routing.py order)

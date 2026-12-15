@@ -147,18 +147,18 @@ Path.stat = stat
 mcp_server.main()
 '''
     async def scenario(session):
-        request = {'uri': 'claude://info', 'provenance': True}
+        request = {'args': ['claude://info', '--format', 'json', '--provenance']}
         marker.write_text('partial', encoding='utf-8')
-        partial = await session.call_tool('reveal_query', request)
+        partial = await session.call_tool('reveal_run', request)
         assert not partial.is_error, _text(partial)
         answer = json.loads(_text(partial))
         assert answer['paths']['settings']['exists'] is None
         assert answer['meta']['info_analysis']['usable_paths'] == 7
         marker.write_text('all', encoding='utf-8')
-        failed = await session.call_tool('reveal_query', request)
+        failed = await session.call_tool('reveal_run', request)
         assert failed.is_error
         marker.unlink()
-        healthy = await session.call_tool('reveal_query', request)
+        healthy = await session.call_tool('reveal_run', request)
         assert not healthy.is_error, _text(healthy)
         assert json.loads(_text(healthy))['meta']['info_analysis']['failed_paths'] == 0
     _run(transcript.parent, scenario, code=server)

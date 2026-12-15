@@ -12,9 +12,9 @@ def test_cold_metrics_provenance_is_one_json_value(tmp_path):
     (tmp_path / 'app.py').write_text('def work():\n    return 1\n', encoding='utf-8')
 
     async def scenario(session):
-        uri = f'metrics://{tmp_path.as_posix()}?code_only=true'
+        args = ['metrics', tmp_path.as_posix(), '--code-only', '--format', 'json', '--provenance']
         for _ in range(2):
-            response = await session.call_tool('reveal_query', {'uri': uri, 'provenance': True})
+            response = await session.call_tool('reveal_run', {'args': args})
             assert not response.is_error, _text(response)
             payload = json.loads(_text(response))
             assert payload['summary']['total_files'] == 1

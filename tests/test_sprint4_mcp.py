@@ -97,13 +97,18 @@ def test_cap_is_disclosed_and_does_not_leak_to_second_project(tmp_path, monkeypa
     assert 'No issues found' in clean and 'skipping circular-dependency' not in clean
 
 
-def test_review_does_not_borrow_another_projects_disclosure(tmp_path):
+@pytest.mark.parametrize('tool', ['reveal_run', pytest.param('reveal_review', marks=pytest.mark.until_cut)])
+def test_review_does_not_borrow_another_projects_disclosure(tmp_path, tool):
+    def review(root):
+        if tool == 'reveal_review':
+            return m.reveal_review(str(root), select='D005')
+        return m.reveal_run(['check', str(root), '--select', 'D005'])
     roots = [tmp_path / name for name in ('broken', 'clean')]
     for root in roots:
         root.mkdir(); project(root)
     (roots[0] / 'bad.py').write_text('def broken(\n', encoding='utf-8')
-    assert 'bad.py' in m.reveal_review(str(roots[0]), select='D005')
-    answer = m.reveal_review(str(roots[1]), select='D005')
+    assert 'bad.py' in review(roots[0])
+    answer = review(roots[1])
     assert str(roots[0]) not in answer and 'bad.py' not in answer
 
 

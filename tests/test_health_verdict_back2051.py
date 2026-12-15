@@ -127,6 +127,7 @@ def test_legacy_construction_derives_a_safe_verdict():
 
 import io
 import os
+import sqlite3
 import subprocess
 import sys
 from argparse import Namespace
@@ -217,10 +218,20 @@ def _cli(*args):
                           env=env, timeout=180, check=False, encoding='utf-8')
 
 
-def test_real_cli_codes(tmp_path):
+@pytest.mark.until_cut
+def test_real_cli_code_path_exits_0(tmp_path):
     clean = tmp_path / 'ok.py'
     clean.write_text('def f(x):\n    return x\n', encoding='utf-8')
     assert _cli('health', str(clean)).returncode == 0
+
+
+def test_real_cli_codes(tmp_path):
+    database = tmp_path / 'ok.db'
+    connection = sqlite3.connect(database)
+    connection.execute('create table t (id integer primary key)')
+    connection.commit()
+    connection.close()
+    assert _cli('health', f'sqlite://{database.as_posix()}').returncode == 0
     gone = _cli('health', str(tmp_path / 'missing'))
     assert gone.returncode == 3
     refused = _cli('health', 'ssl://127.0.0.1:9')

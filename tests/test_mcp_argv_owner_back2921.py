@@ -26,9 +26,9 @@ def test_surviving_mcp_tools_match_reveal_run_cli_argv_owner(tmp_path):
     connection.execute('create table t (id integer primary key)')
     connection.commit()
     connection.close()
-    target = f'sqlite:///{database.as_posix()}'
+    target = f'sqlite://{database.as_posix()}'
     health = reveal_health(target)
-    assert 'data.db' in health and not health.startswith('[reveal error')
+    assert 'data.db' in health and 'Health: PASS' in health
     assert health == reveal_run(['health', target])
     assert reveal_grep(str(app), 'greet') == reveal_run(
         ['--format', 'text', '--grep', 'greet', '--', str(app)]

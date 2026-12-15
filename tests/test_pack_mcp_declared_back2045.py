@@ -157,7 +157,7 @@ def test_real_stdio_session_sees_packets_edits_and_actionable_errors(tmp_path):
         source.write_text('def second():\n    return 2\n', encoding='utf-8')
         after = await session.call_tool('reveal_pack', {'path': str(root), 'budget': 0})
         assert not after.is_error and '~0 tokens budget' in _text(after)
-        generic = await session.call_tool('reveal_query', {'uri': f'pack://{root}?budget=1000'})
+        generic = await session.call_tool('reveal_run', {'args': ['pack', str(root), '--budget', '1000']})
         assert not generic.is_error and 'main.py' in _text(generic)
         missing = await session.call_tool('reveal_pack', {'path': str(root / 'gone')})
         assert missing.is_error and 'not found' in _text(missing)

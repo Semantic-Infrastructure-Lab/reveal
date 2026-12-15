@@ -92,7 +92,7 @@ def test_imports_violations_end_to_end(tmp_path):
         'architecture:\n  layers:\n    - name: domain\n      paths: [src/domain]\n      allow_imports: []\n',
         encoding='utf-8')
     env = dict(os.environ, PYTHONPATH=str(PACKAGE_ROOT))
-    result = subprocess.run([sys.executable, '-m', 'reveal', 'imports://.?violations', '--format', 'json'],
+    result = subprocess.run([sys.executable, '-m', 'reveal', 'imports', '.', '--violations', '--format', 'json'],
                             cwd=tmp_path, env=env, capture_output=True, text=True, encoding='utf-8')
     assert result.returncode in (0, 1), result.stdout + result.stderr
     rows = json.loads(result.stdout)['violations']
