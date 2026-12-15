@@ -1442,22 +1442,33 @@ class TestNoStaleAgentHelpDescriptions(unittest.TestCase):
                              f'QUICK_START.md calls --agent-help a quick reference: {line!r}')
 
 
-def test_help_search_query_param_is_counted_as_read():
-    """BACK-1569: help://search parsed ?search= with a private parse_qs, so the
-    flag ledger printed "query param 'search' has no effect on help://" over the
-    results it had just used it for. An unknown key is still reported."""
+def _run_help(*argv):
     import subprocess
     import sys
+    return subprocess.run([sys.executable, '-m', 'reveal', *argv], capture_output=True,
+                          text=True, encoding='utf-8', timeout=120)
 
-    def run(uri):
-        return subprocess.run([sys.executable, '-m', 'reveal', uri], capture_output=True,
-                              text=True, encoding='utf-8', timeout=120)
 
-    used = run('help://search?search=progressive disclosure')
+def test_help_search_match_is_counted_as_read():
+    """BACK-1569: help://search parsed its text with a private parse_qs, so the flag ledger printed
+    "query param 'search' has no effect on help://" over the results it had just used it for. The
+    current spelling is --match; an unknown control is still refused by name, exit 2."""
+    used = _run_help('help://search', '--match', 'progressive disclosure')
+    assert used.returncode == 0, used.stderr
     assert "Help Search: 'progressive disclosure'" in used.stdout
     assert 'has no effect' not in used.stderr
-    unknown = run('help://search?search=extract&bogus=1')
-    # declared since BACK-2767: the unknown key is refused by name, exit 2 (it was noted and ignored)
+    unknown = _run_help('help://search', '--match', 'extract', '--bogus', '1')
+    assert unknown.returncode == 2 and "unsupported control '--bogus'" in unknown.stderr
+
+
+@pytest.mark.until_cut
+def test_help_search_query_param_is_counted_as_read():
+    """BACK-1569 on the retiring ?search= spelling: it answers, is counted as read, and an unknown key
+    beside it is refused by name (declared since BACK-2767: exit 2, it was noted and ignored)."""
+    used = _run_help('help://search?search=progressive disclosure')
+    assert "Help Search: 'progressive disclosure'" in used.stdout
+    assert 'has no effect' not in used.stderr
+    unknown = _run_help('help://search?search=extract&bogus=1')
     assert unknown.returncode == 2 and "unsupported control 'bogus'" in unknown.stderr
 
 

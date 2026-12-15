@@ -581,7 +581,22 @@ class TestSchemasAggregateView(unittest.TestCase):
         menu = set(page['available_adapters']) | set(page['retired_adapters'])
         self.assertIn('help', indexed)
         self.assertEqual(indexed, menu)
-        for scheme in sorted(indexed):
+        # A retired scheme is refused with its row's text at the cut (BACK-2771); the menu names it apart.
+        current = indexed - set(page['retired_adapters'])
+        self.assertIn('metrics', current)
+        for scheme in sorted(current):
+            with self.subTest(scheme=scheme):
+                result = adapter.get_element(f'schemas/{scheme}')
+                self.assertNotIn('error', result, result.get('message'))
+                self.assertEqual(result['adapter'], scheme)
+
+    @pytest.mark.until_cut
+    def test_every_retired_adapter_still_has_a_schema(self):
+        """Until the cut a retired scheme the menu lists apart still answers help://schemas/<scheme>."""
+        adapter = HelpAdapter()
+        retired = set(adapter.get_element('schemas')['retired_adapters'])
+        self.assertIn('stats', retired)
+        for scheme in sorted(retired):
             with self.subTest(scheme=scheme):
                 result = adapter.get_element(f'schemas/{scheme}')
                 self.assertNotIn('error', result, result.get('message'))
