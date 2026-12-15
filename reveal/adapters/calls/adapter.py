@@ -37,7 +37,9 @@ from ...utils.query_parser import (WALK_DEPTH, CliBinding, LegacySpelling, Param
                                    depth_param, exclude_param, nonempty_scalar, nonnegative_display_limit,
                                    param_schema, peek_query_items, legacy_slices)
 from ...config import RevealConfig
-from ...utils.path_utils import TestLayout, to_posix, named_path_candidates, to_relative_display
+from ...utils.path_utils import (TestLayout, to_posix, named_path_candidates, to_relative_display,
+                                 unread_excluded_warning)
+from ...registry import get_code_extensions
 from ...errors import RequestValidationError
 
 TEST_CHOICES = ('include', 'exclude')
@@ -591,6 +593,14 @@ def _calls_missing_evidence(result: Dict[str, Any]) -> bool:
     return bool(errors) or any(isinstance(w, dict) and w.get('type') in LOST_EVIDENCE for w in warnings)
 
 
+def _unread_callers(result_type: str, path: str) -> List[WarningEntry]:
+    """An answer about who calls something says ``--exclude`` left files unread (BACK-2949)."""
+    if result_type not in ('calls_query', 'calls_ranking'):
+        return []
+    unread = unread_excluded_warning(Path(path), get_code_extensions())
+    return [unread] if unread else []
+
+
 def _calls_absent(result: Any) -> bool:
     """A complete answer for a name with no definition (decision d, trace's BACK-1996 rule): usage, exit 2.
     Lost evidence keeps it a failed answer (exit 3); a tree gitignore hid is never absent."""
@@ -807,6 +817,7 @@ class CallsAdapter(ResourceAdapter):
                                 skipped=data.pop('analysis_skipped', ()),
                                 traversal_failures=data.pop('analysis_traversal_failures', ()),
                                 recovered=data.pop('analysis_recovered', ()), census=census, dropped=dropped)
+        meta['warnings'].extend(_unread_callers(result_type, self.path))
         if analysis_capped:  # not a loss of evidence: what the answer's resolution did not cover (BACK-2570)
             meta['warnings'].append({'type': 'analysis_capped', 'code': 'W-CALLS-13', 'message': analysis_capped})
         if rule is not None:

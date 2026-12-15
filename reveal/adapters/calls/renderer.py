@@ -16,7 +16,14 @@ _REQUEST_WARNING_CODES = frozenset({'W-CALLS-10', 'W-CALLS-12'})
 
 # Printed above every view: what the answer lost, what no measurement covers (W-CALLS-9/10) and what the
 # function-value rule left out (BACK-2229).
-_ALWAYS_SHOWN = LOST_EVIDENCE | {'not_measured', 'function_values_dropped', 'analysis_capped'}
+_ALWAYS_SHOWN = LOST_EVIDENCE | {'not_measured', 'function_values_dropped', 'analysis_capped', 'excluded_unread'}
+
+
+def _no_callers_line(data: Dict[str, Any], target: str) -> str:
+    """The empty callers verdict, qualified when ``--exclude`` left files unread (BACK-2949)."""
+    if any(w.get('type') == 'excluded_unread' for w in data.get('meta', {}).get('warnings', [])):
+        return f"  No callers observed for '{target}'; see the ⚠ above: this may be incomplete."
+    return f"  No callers found for '{target}'."
 
 
 def _print_rule_budget(data: Dict[str, Any], detail: bool) -> None:
@@ -155,7 +162,7 @@ def _render_text(data: Dict[str, Any]) -> None:
     print()
 
     if not levels:
-        print(f"  No callers found for '{target}'.")
+        print(_no_callers_line(data, target))
         hint = data.get('hint')
         if hint:
             print(f"\n  Hint: {hint}")

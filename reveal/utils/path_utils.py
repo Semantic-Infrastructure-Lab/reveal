@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from itertools import islice
 from pathlib import Path, PurePath
 from typing import (
-    Any, Callable, Dict, FrozenSet, Iterable, Iterator, Mapping, Optional, List, Sequence, Set, Tuple,
+    Any, Callable, Collection, Dict, FrozenSet, Iterable, Iterator, Mapping, Optional, List, Sequence, Set, Tuple,
     Union,
 )
 
@@ -869,6 +869,9 @@ DOCS = WalkPurpose('docs', noise='reserved')
 # directory is not walked; a gitignored one is (generated code lives there).
 RESOLUTION = WalkPurpose('resolution', soft_files=frozenset({'gitignore', 'exclude'}),
                          soft_dirs=frozenset({'gitignore'}))
+# Finds what ``--exclude`` left unread: RESOLUTION prunes an excluded directory, this one descends it.
+_UNREAD = WalkPurpose('unread', soft_files=frozenset({'gitignore', 'exclude'}),
+                      soft_dirs=frozenset({'gitignore', 'exclude'}))
 # What a reader sees of the tree -- so also what --grep searches and pack:// packs
 # (BACK-1581): analysis's files, minus dot entries (as ls and rg) and file droppings.
 DISPLAY = WalkPurpose('display', hide_dot=True, file_noise=True)
@@ -1251,6 +1254,22 @@ def request_hidden_cause(root: Path) -> Callable[[Path], Optional[str]]:
         return judge(path, False)
 
     return cause_of
+
+
+def unread_excluded_warning(root: Path, extensions: Collection[str]) -> Optional[WarningEntry]:
+    """The ``excluded_unread`` warning for an answer that judges who imports or calls something under *root*:
+    ``--exclude`` left source files (by *extensions*) unread, so they may hold the edge the answer says is missing
+    (BACK-2949). Or None. ``.gitignore`` and ``ignore:`` hide a tree from the evidence by design; this flag only
+    narrows the request, and the exit code stays."""
+    from .exclusions import active_exclusions  # deferred: exclusions reads this module
+    if not active_exclusions()[1] or not root.is_dir():
+        return None
+    count = sum(1 for file_path, cause in walk_with_causes(root, _UNREAD)
+                if cause == 'exclude' and file_path.suffix.lower() in extensions)
+    if not count:
+        return None
+    return {'type': 'excluded_unread', 'count': count, 'unit': 'files',
+            'message': f'--exclude left {count} source file(s) unread: what they import or call is not counted.'}
 
 
 def tally_files_by_language(files: Iterable[Path]) -> Dict[str, Dict[str, Any]]:

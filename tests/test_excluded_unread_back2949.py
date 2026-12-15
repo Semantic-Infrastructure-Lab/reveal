@@ -76,12 +76,11 @@ def test_an_answer_that_does_not_depend_on_other_files_says_nothing(project, arg
 
 @pytest.mark.parametrize('argv,absent', [
     (['imports', '.', '--importers', 'app/lib.py'], 'No importers found.'),
-    (['calls', '.', '--callers', 'f'], None),
+    (['calls', '.', '--callers', 'f'], 'No callers found'),
 ], ids=['importers', 'callers'])
 def test_text_answer_shows_the_warning_and_no_bare_verdict(project, monkeypatch, argv, absent):
     monkeypatch.chdir(project)
     result = _run(*argv, '--exclude', 'scripts')
     assert result.returncode == 0
     assert 'left 2 source file(s) unread' in result.stdout + result.stderr
-    if absent:
-        assert absent not in result.stdout and 'may be incomplete' in result.stdout
+    assert absent not in result.stdout and 'may be incomplete' in result.stdout

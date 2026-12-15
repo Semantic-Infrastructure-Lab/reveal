@@ -49,7 +49,7 @@ from ..analyzers.imports.extraction import (  # noqa: F401 -- tests import these
 )
 from ..analyzers.imports import resolution
 from ..registry import get_code_extensions
-from ..utils.path_utils import (TestLayout, hidden_entries_warning, to_posix, to_relative_display,
+from ..utils.path_utils import (TestLayout, hidden_entries_warning, to_posix, to_relative_display, unread_excluded_warning,
                                 named_path_candidates as _named_candidates)
 from ..utils.query_control import ScanBudget
 from ..utils.results import ResultBuilder, lost_evidence, note_truncation
@@ -126,7 +126,11 @@ def _autoload_regime_message(regime: Dict[str, str]) -> str:
 
 
 # Warning types under which an empty importer list is not a clean zero (BACK-2944).
-_UNDERCOUNT_WARNINGS = frozenset({'autoload_regime', 'convention_autoload', 'unresolved_imports', 'root_inferred'})
+_UNDERCOUNT_WARNINGS = frozenset({'autoload_regime', 'convention_autoload', 'unresolved_imports', 'root_inferred',
+                                  'excluded_unread'})
+# The answers that count or deny what other files import: the unused, external and listing views read one file each.
+_JUDGES_OTHER_FILES = frozenset({'fan_in_ranking', 'entrypoints', 'components', 'circular_dependencies',
+                                 'importer_summary', 'module_importers'})
 
 
 def _request_cli(name: str) -> CliBinding:
@@ -1525,6 +1529,7 @@ class ImportsAdapter(ResourceAdapter):
         self._local_names_cache: Optional[frozenset] = None  # BACK-1190, lazy
         # A walk that hid every candidate says so (BACK-2065); set by _build_graph.
         self._scope_hidden: Optional[WarningEntry] = None
+        self._unread_excluded: Optional[WarningEntry] = None  # --exclude left sources unread (BACK-2949)
         # Where _build_graph resolved and under which file cap (BACK-1054).
         self._scan: Optional[resolution.ScanRoot] = None
         self._test_layout: Optional[TestLayout] = None
@@ -1758,6 +1763,7 @@ class ImportsAdapter(ResourceAdapter):
         self.analysis = built.analysis
         self._structures = built.structures
         self._scope_hidden = hidden_entries_warning(built.files.hidden, built.files.analyzed)
+        self._unread_excluded = unread_excluded_warning(scan.root, supported)
 
     @staticmethod
     def _discover_candidate_files(target_path: Path, supported_exts: frozenset, code_exts: frozenset, *,
@@ -1800,6 +1806,8 @@ class ImportsAdapter(ResourceAdapter):
         if self._scope_hidden:
             warnings.append(self._scope_hidden)
         warnings.extend(self._scan_warnings())
+        if self._unread_excluded and response_type in _JUDGES_OTHER_FILES:
+            warnings.append(self._unread_excluded)
         warnings.extend(self._coverage_caveats(response_type, data_fields))
         response: Dict[str, Any] = dict(ResultBuilder.create(
             result_type=response_type,

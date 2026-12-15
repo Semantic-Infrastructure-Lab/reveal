@@ -13,6 +13,7 @@ from reveal.reveal_types import CONTRACT_VERSION, RevealMeta, RevealResult, Warn
 
 from .base import ResourceAdapter, register_adapter, register_renderer
 from ..analyzers.imports import service as import_analysis, resolution
+from ..analyzers.imports.base import get_all_extensions
 from ..analyzers.imports.diagnostics import integrity_warnings
 from ..analyzers.imports.map_facts import MapFacts, project_map_facts, validate_scan_budget
 from ..analyzers.imports.views import ImportView
@@ -21,7 +22,7 @@ from ..utils.exclusions import active_exclusions, exclusion_scope
 from ..utils.entry_points import ENTRY_POINT_RULE_BASE, is_active_entry_point
 from ..utils.gitignore import gitignore_scope, respect_gitignore_param
 from ..utils.path_utils import (HiddenTally, as_spelled, failure_of, hidden_entries_warning,
-                               traversal_failed_warning)
+                               traversal_failed_warning, unread_excluded_warning)
 from ..errors import RequestValidationError
 from ..utils.query_binding import bound_constructor_params, boolean_value, legacy_switch, switch_value, verbose_legacy
 from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec,
@@ -150,7 +151,9 @@ def _run_imports_analysis(adapter: 'OverviewAdapter', path: Path, top: int, *, s
         with _request_exclusions(adapter, target), gitignore_scope(adapter.respect_gitignore):
             scope = import_analysis.path_scope(target)
             built = import_analysis.analyze(scope)
+            unread = unread_excluded_warning(target, get_all_extensions())
         warnings = _import_warnings(built, target, scope.cap)
+        warnings.extend([unread] if unread else [])
         adapter.fold_meta({'warnings': warnings})
         view = ImportView(built.analysis, target, resolution.ScanRoot(target, 'path'),
                           scope.cap, test_layout=layout)
