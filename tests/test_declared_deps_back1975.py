@@ -1,4 +1,8 @@
-"""Deps binding retains owner proof and findings before presentation."""
+"""Deps binding retains owner proof and findings before presentation.
+
+Both spellings retire (subcommand:deps, scheme:deps; ``reveal imports PATH --external``, ``--circular`` or ``--unused``
+replaces them, and no current spelling reaches the deps adapter), so every test carries until_cut.
+"""
 import copy
 import json
 import sys
@@ -49,6 +53,7 @@ def equal_answers(left, right):
     assert left == right
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('cli,query', [
     ([], ''), (['--top', '0'], '?top=0'), (['--top', '3.0'], '?top=3.0'),
     (['--top', '1e2'], '?top=1e2'), (['--no-unused'], '?no_unused=true'),
@@ -69,6 +74,7 @@ def test_exact_json_parity(project, cli, query, provenance):
     equal_answers(a, b)
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('transport', ['cli', 'uri'])
 @pytest.mark.parametrize('format', ['text', 'json'])
 @pytest.mark.parametrize('policy,expected', [(None, 0), ('none', 0), ('findings', 1)])
@@ -80,6 +86,7 @@ def test_domain_findings_policy_ignores_text_cap(project, transport, format, pol
         assert json.loads(result.stdout)['analysis']['findings']['unused'] == 2
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('transport', ['cli', 'uri'])
 def test_policy_before_noun_or_uri_and_skip_controls(project, transport):
     request = argv(transport, '?no_unused=true&no_circular=true', ['--no-unused', '--no-circular'])
@@ -88,6 +95,7 @@ def test_policy_before_noun_or_uri_and_skip_controls(project, transport):
     assert json.loads(result.stdout)['analysis']['findings'] == {}
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('transport', ['cli', 'uri'])
 @pytest.mark.parametrize('format', ['text', 'json'])
 def test_summary_primary_json_only_and_artifacts(project, transport, format):
@@ -150,6 +158,7 @@ def malformed(result, kind):
     return result
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('transport', ['cli', 'uri'])
 @pytest.mark.parametrize('phase', ['analysis', 'postprocess'])
 @pytest.mark.parametrize('kind', ['missing', 'nonobject', 'complete_type', 'missing_component',
@@ -172,6 +181,7 @@ def test_required_proof_cannot_be_missing_or_contradictory(project, monkeypatch,
     assert any(e.get('code') == 'invalid_adapter_answer' for e in data['meta']['errors'])
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('transport', ['cli', 'uri'])
 @pytest.mark.parametrize('kind', ['returned', 'raised', 'postraised', 'postNone', 'meta_error'])
 def test_returned_and_raised_required_failures(project, monkeypatch, transport, kind):
@@ -198,6 +208,7 @@ def test_returned_and_raised_required_failures(project, monkeypatch, transport, 
     assert json.loads(result.stdout)['type'] == 'deps_scan'
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('transport', ['cli', 'uri'])
 @pytest.mark.parametrize('policy', ['none', 'findings'])
 def test_partial_real_analysis_wins_over_findings_and_projection(project, transport, policy):
@@ -208,6 +219,7 @@ def test_partial_real_analysis_wins_over_findings_and_projection(project, transp
     assert 'base' in json.loads(result.stdout)
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('transport', ['cli', 'uri'])
 def test_complete_findings_gate_survives_summary_and_field_projection(project, transport):
     result = run(*argv(transport, '?summary_only=true', ['--summary-only']), '--format', 'json',
@@ -219,6 +231,7 @@ def test_complete_findings_gate_survives_summary_and_field_projection(project, t
     assert answer['base']['total_files'] == 2 and 'files' not in answer['base']
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('query,cli', [('top=-1', ['--top', '-1']), ('top=1.5', ['--top', '1.5']),
                                     ('top=bad', ['--top', 'bad']), ('top', None),
                                     ('no_unused=bad', None), ('no_circular=bad', None), ('summary_only=bad', None)])
@@ -232,6 +245,7 @@ def test_invalid_bound_parameters_are_canonical_usage(project, query, cli):
         assert json.loads(result.stdout)['type'] == 'deps_scan'
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('transport', ['cli', 'uri'])
 def test_missing_and_inaccessible_resources_keep_canonical_identity(project, monkeypatch, transport):
     missing = ['deps', 'missing'] if transport == 'cli' else ['deps://missing']
@@ -249,6 +263,7 @@ def test_missing_and_inaccessible_resources_keep_canonical_identity(project, mon
     assert json.loads(result.stdout)['type'] == 'deps_scan'
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('name', ['space ,&=+é', 'literal%26',
                                  pytest.param('question?mark', marks=pytest.mark.skipif(
                                      sys.platform == 'win32', reason='Windows filenames cannot contain ?'))])
@@ -262,6 +277,7 @@ def test_original_typed_paths_and_encoded_uri_paths_match(project, name):
     equal_answers(json.loads(left.stdout), json.loads(right.stdout))
 
 
+@pytest.mark.until_cut
 def test_scope_ignores_and_excludes_match(project):
     (project/'ignored.py').write_text('import pathlib\n', encoding='utf-8')
     (project/'.gitignore').write_text('ignored.py\n', encoding='utf-8')
@@ -272,6 +288,7 @@ def test_scope_ignores_and_excludes_match(project):
         equal_answers(json.loads(left.stdout), json.loads(right.stdout))
 
 
+@pytest.mark.until_cut
 def test_existing_presentation_boundaries_and_sibling_surface(project):
     # BACK-2654 item 1c: the global --all reaches the subcommand as it reaches the URI form (it used to exit 2)
     typed_all = run('deps', 'proj', '--all', '--format', 'json')
@@ -290,6 +307,7 @@ def test_existing_presentation_boundaries_and_sibling_surface(project):
     assert run('surface', 'proj', '--top', '0', '--format', 'json').returncode == 0
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('transport', ['cli', 'uri'])
 def test_artifact_failure_does_not_replace_primary_json(project, monkeypatch, transport):
     def fail(*args, **kwargs):
@@ -302,6 +320,7 @@ def test_artifact_failure_does_not_replace_primary_json(project, monkeypatch, tr
     assert data['meta']['output_errors']
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('transport', ['cli', 'uri'])
 def test_human_requested_artifact_invalid_parent_fails(project, transport):
     result = run(*argv(transport), '--also-json', 'missing-parent/result.json')
@@ -309,11 +328,13 @@ def test_human_requested_artifact_invalid_parent_fails(project, transport):
     assert 'Requested JSON artifact failed' in result.stderr
 
 
+@pytest.mark.until_cut
 def test_legacy_batch_rejects_explicit_gate(project):
     result = run('deps://proj', '--batch', '--fail-on', 'findings')
     assert result.returncode == 2 and not result.stdout
 
 
+@pytest.mark.until_cut
 def test_valid_harmless_warning_and_complete_zero_are_not_incomplete(project, monkeypatch):
     for file in project.glob('*.py'):
         file.write_text('value = 1\n', encoding='utf-8')
@@ -327,6 +348,7 @@ def test_valid_harmless_warning_and_complete_zero_are_not_incomplete(project, mo
     assert result.returncode == 0, result.stderr
 
 
+@pytest.mark.until_cut
 @pytest.mark.parametrize('partial,artifact,policy,expected', [
     (False, False, 'none', 0), (False, False, 'findings', 1),
     (True, False, 'none', 3), (False, True, 'none', 3),
