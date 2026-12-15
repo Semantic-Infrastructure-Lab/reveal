@@ -374,6 +374,9 @@ PRODUCTION_CASES = {
     'flag:check.--rules': lambda f: ['check', '--rules'],
     'flag:check.--explain': lambda f: ['check', '--explain', 'B001'],
     'flag:check.--config': lambda f: ['check', f, '--config', 'x.yaml'],
+    'flag:reveal.--head': lambda f: ['reveal://', '--head', '1'],  # BACK-2963
+    'flag:reveal.--tail': lambda f: ['reveal://', '--tail', '1'],
+    'flag:reveal.--range': lambda f: ['reveal://', '--range', '1-1'],
     'param:pack.since': lambda f: ['pack', str(Path(f).parent), '--since', 'HEAD'],
     'param:overview.top': lambda f: ['overview', str(Path(f).parent), '--top', '1'],
     'param:overview.no_imports': lambda f: ['overview', str(Path(f).parent), '--no-imports'],

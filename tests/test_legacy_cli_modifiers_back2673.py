@@ -20,9 +20,11 @@ def test_each_declared_flag_has_its_row_and_each_row_its_flag(noun):
 
 def test_the_rows_are_generated_from_the_table():
     rows = {key for key in RETIREMENTS if key.startswith('flag:') and not key.startswith('flag:--')}
-    # check is a verb with no declarations: its two discovery flags are hand-written rows of the same key kind (BACK-2874).
+    # check is a verb with no declarations: its two discovery flags are hand-written rows of the same key kind (BACK-2874);
+    # so is reveal://, a scheme with no subcommand, whose row slices retire to --max-items (BACK-2963).
     assert rows == {f'flag:{noun}.{flag}' for noun, flags in LEGACY_CLI_MODIFIERS.items() for flag in flags} | {
-        'flag:check.--rules', 'flag:check.--explain', 'flag:check.--config'}
+        'flag:check.--rules', 'flag:check.--explain', 'flag:check.--config',
+        'flag:reveal.--head', 'flag:reveal.--tail', 'flag:reveal.--range'}
     for noun, flags in LEGACY_CLI_MODIFIERS.items():
         for flag, replacement in flags.items():
             row = RETIREMENTS[f'flag:{noun}.{flag}']

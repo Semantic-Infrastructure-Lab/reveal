@@ -85,7 +85,8 @@ def _requests(key):
         noun_request, flag = FLAG_REQUESTS.get(rest, [FILE, 'serve']), rest
     else:
         noun, _, flag = rest.partition('.')
-        noun_request = [noun, 'proj']
+        # reveal:// has no subcommand: its flag rows are typed after the URI (BACK-2963).
+        noun_request = ['reveal://'] if noun == 'reveal' else [noun, 'proj']
     return [[*noun_request, flag, *([VALUES[flag]] if flag in VALUES else [])]]
 
 

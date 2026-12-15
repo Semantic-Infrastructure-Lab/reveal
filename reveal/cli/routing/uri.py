@@ -368,6 +368,21 @@ def _note_retired_spellings(uri: str) -> None:
     say = note_uri_spelling if request_noted(uri.partition('://')[0].lower()) else retirement_note
     for key in uri_retirement_keys(uri):
         say(key)
+    _note_retired_uri_flags(uri.partition('://')[0].lower())
+
+
+def _note_retired_uri_flags(scheme: str) -> None:
+    """A main-parser flag typed with a URI of a scheme with no subcommand, whose ``flag:<scheme>.<flag>`` row retires
+    it (``reveal:// --head``, BACK-2963), in the order typed and before anything runs. A declared noun's URI is read
+    by its own parser, which notes its flag-only modifiers (``declared._note_retired_flags``)."""
+    from ..invocation import RETIREMENTS, current_invocation, retirement_note
+    invocation = current_invocation()
+    for token in invocation.argv if invocation is not None else ():
+        if token == '--':
+            break
+        key = f"flag:{scheme}.{token.partition('=')[0]}"
+        if key in RETIREMENTS:
+            retirement_note(key)
 
 
 

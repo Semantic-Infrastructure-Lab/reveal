@@ -463,6 +463,13 @@ RETIREMENTS: Dict[str, Retirement] = {
     'flag:check.--explain': Retirement('check --explain', 'reveal help://rules/CODE', standalone=True),
     # Advertised and never read (BACK-2885): REVEAL_CONFIG is the one way to name a config file.
     'flag:check.--config': Retirement('check --config', 'REVEAL_CONFIG=FILE reveal check', standalone=True),
+    # reveal:// has no subcommand and no declarations: --max-items is its one cap, and it takes no --limit, which
+    # would be a new ?limit= spelling (Scott 2026-12-15, BACK-2963; COMMAND_MODEL "Caps" exception). Noted on the URI
+    # route (uri._note_retired_uri_flags).
+    **{f'flag:reveal.{flag}': Retirement(f'reveal:// {flag}', replacement, standalone=True) for flag, replacement in (
+        ('--head', '--max-items N, which cuts each list'),
+        ('--tail', '--max-items N, which keeps the first N of each list (the last N rows have no spelling of their own)'),
+        ('--range', '--max-items N, which keeps the first N of each list (reveal:// has no offset)'))},
     'subcommand:scaffold': Retirement('reveal scaffold', 'reveal dev new-adapter NAME (or new-analyzer/new-rule)'),
     # D9: one compact map and comparison owner; pack --architecture is a separate live control.
     'subcommand:architecture': Retirement('reveal architecture', 'reveal overview <path> [--against REF]'),
