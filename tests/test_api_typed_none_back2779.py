@@ -8,18 +8,22 @@ One meaning per keyword across nouns (D21): the request with ``None`` answers ex
 
 Measured on every declared noun (``test_vocabulary_conformance_back2654.NOUNS``) that declares the control, on that
 file's workspace and default request; a plain parametrized test (manager ruling 1 on the P1 inventory), no new
-conformance column.
+conformance column. Measured on each current form of the request (BACK-2965: the noun form ``api.query(NOUN, T)`` and a
+resource's ``api.query(URI)``, the conformance file's FORMS), whose answer without the keyword must answer; the query
+string forms (an analysis-only scheme's URI, the URI's own ``?control=1``) run until the cut.
 """
 import json
 
 import pytest
 
-from test_vocabulary_conformance_back2654 import NOUNS, _specs, _uri, workspace  # noqa: F401  (workspace: fixture)
+from test_vocabulary_conformance_back2654 import (FORMS, NOUNS, _api_call, _requests, _specs, _uri,  # noqa: F401
+                                                  workspace)  # (workspace: fixture)
 from reveal import api
 
 CONTROLS = ('limit', 'offset')
-CASES = [(noun, control) for noun in NOUNS for control in CONTROLS
-         if control in {spec.name for spec in _specs(noun)}]
+LEGACY_CASES = [(noun, control) for noun in NOUNS for control in CONTROLS
+                if control in {spec.name for spec in _specs(noun)}]
+CASES = [(noun, control) for noun, control in LEGACY_CASES if FORMS[noun]]  # a retired twin has no current form
 
 
 def _outcome(call, *, notes=True):
@@ -36,17 +40,32 @@ def _outcome(call, *, notes=True):
 
 
 def test_every_declaring_noun_is_measured():
-    """The population is the declarations', not a hand list: Metrics, AST and Markdown declare both controls."""
+    """The population is the declarations', not a hand list: Metrics, AST and Markdown declare both controls; a resource
+    noun's URI form is measured too (Git)."""
     assert {('metrics', 'limit'), ('metrics', 'offset'), ('ast', 'limit'), ('markdown', 'offset')} <= set(CASES)
+    assert ('git', 'limit') in CASES and 'resource' in FORMS['git']
 
 
 @pytest.mark.parametrize('noun, control', CASES)
 def test_a_typed_none_answers_as_the_request_without_it(workspace, noun, control):
+    """On each current form, the request with ``control=None`` answers exactly as the request without it, which must
+    answer: two equal refusals are no evidence (BACK-2965)."""
+    for form, request in _requests(noun, control=control).items():
+        without = _outcome(_api_call(noun, form, request))
+        assert without[0] == 'answer', (form, request, without)
+        assert _outcome(_api_call(noun, form, request, **{control: None})) == without, (form, request)
+
+
+@pytest.mark.until_cut
+@pytest.mark.parametrize('noun, control', LEGACY_CASES)
+def test_a_typed_none_answers_as_the_query_string_uri_without_it(workspace, noun, control):
+    """As it stood before BACK-2965, until the cut: the noun's query-string URI (an analysis-only scheme's included)."""
     uri = _uri(noun, control=control)
     assert _outcome(lambda: api.query(uri, **{control: None})) == _outcome(lambda: api.query(uri))
 
 
-@pytest.mark.parametrize('noun, control', CASES)
+@pytest.mark.until_cut
+@pytest.mark.parametrize('noun, control', LEGACY_CASES)
 def test_a_typed_none_clears_the_uris_own_value(workspace, noun, control):
     """``None`` over the URI's own ``?control=1`` is the default again (the documented override rule), so the answer is
     the request without either, its retirement notes aside (the typed URI query notes; the bare URI may not)."""
