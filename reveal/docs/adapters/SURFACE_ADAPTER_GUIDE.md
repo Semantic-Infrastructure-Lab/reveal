@@ -126,9 +126,9 @@ Required source collection and independent language-coverage census walks disclo
 actual directory enumeration failures separately. Usable requested rows produce an
 incomplete result; no usable requested rows, or malformed required rows, produce a
 failed analysis. These outcomes are decided before output cuts such as `--limit`.
-Surface omits both `meta.confidence` and `_meta.confidence`: its former fixed `0.6`
+Surface omits `meta.confidence`: its former fixed `0.6`
 and `medium` values were unmeasured estimates. Missing confidence means unavailable,
-so callers should inspect scope, coverage, diagnostics and `_meta.known_limits`
+so callers should inspect scope, coverage, diagnostics and `meta.known_limits`
 rather than substitute zero or one. Parse mode and the contract version stay unchanged.
 A healthy empty scan keeps its existing complete outcome; census loss does not prove that Surface
 rows or parser results are missing.

@@ -9,7 +9,7 @@ from reveal.reveal_types import CONTRACT_VERSION
 
 from ...errors import MissingResourceError, RequestValidationError
 from ...utils.path_utils import failure_of
-from ...utils.results import ResultBuilder, note_truncation
+from ...utils.results import ResultBuilder, note_known_limits, note_truncation
 from .params import AGGREGATE_INPUT_HINT, LIMIT
 from .qualification import text_evidence
 from .commits import (commit_time_text, commit_filter, resolve_commit, disclose_timeline_cut, history_sort, timeline_fields,
@@ -804,15 +804,12 @@ def get_ownership(
         primary_author=author_list[0] if author_list else None,
         last_touch=max((a['last_touch'] for a in author_list), default=None),
         authors=author_list,
-        _meta={
-            'analysis_kind': 'commit-ownership',
-            'known_limits': [
-                'commit-share, not line-ownership — use --view blame for surviving-line attribution',
-                'merge commits excluded by default (--merges on includes them)',
-                'author identity is name+email — aliases / multiple emails count as distinct contributors',
-            ],
-        },
     )
+    note_known_limits(result, [  # the envelope's meta, not a payload '_meta' (BACK-2991)
+        'commit-share, not line-ownership — use --view blame for surviving-line attribution',
+        'merge commits excluded by default (--merges on includes them)',
+        'author identity is name+email — aliases / multiple emails count as distinct contributors',
+    ], analysis_kind='commit-ownership')
 
     if not window['complete']:
         note_truncation(

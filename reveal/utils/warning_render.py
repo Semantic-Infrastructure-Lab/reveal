@@ -28,8 +28,8 @@ from reveal.utils.results import RESULT_CONTROL_WARNINGS
 def collect_meta_warnings(result: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Return meta.warnings from *result*, tolerating either nesting.
 
-    Adapters put warnings on `meta` (v1.1 envelope) or `_meta` (the older
-    per-adapter block); a renderer should not have to know which.
+    Adapters put warnings on `meta` (v1.1 envelope); retiring `depends://` still answers an older `_meta` block
+    until it is deleted (BACK-2939), after which `_meta` goes from both reads here (BACK-2991).
     """
     warnings: List[Dict[str, Any]] = []
     for key in ('meta', '_meta'):
@@ -102,7 +102,7 @@ def _object_sentences(value: Dict[str, Any]) -> List[str]:
 
 def _rule_field_values(result: Dict[str, Any], fields: tuple[str, ...]) -> Dict[str, List[str]]:
     """Each field that holds a rule, as its lines: a nonempty string, a nonempty list of sentences (git ownership's
-    ``_meta.known_limits``), or a parent object holding sentences (overview's ``map.rules``)."""
+    ``meta.known_limits``), or a parent object holding sentences (overview's ``map.rules``)."""
     rules: Dict[str, List[str]] = {}
     for path in fields:
         value: Any = result

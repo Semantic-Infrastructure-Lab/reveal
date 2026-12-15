@@ -87,7 +87,7 @@ def testability_text(report: Dict[str, Any]) -> str:
     summary = report.get('summary', {})
     lines = [
         f"Patch Pressure: {report.get('source')}",
-        f"Tests: {', '.join(report.get('tests', []))}",
+        f"Tests: {', '.join(report.get('test_paths', []))}",
         _scope_line(report.get('test_scope')),
         "-" * 50,
         f"Patch uses: {summary.get('total_patch_uses', 0)}  "

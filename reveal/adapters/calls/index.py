@@ -692,7 +692,7 @@ def find_callees(
 
     Returns:
         Dict with ``target``, ``matches`` (one entry per definition found),
-        ``total_calls`` count, and ``_builtins_hidden`` (count filtered out).
+        ``total_calls`` count, and ``builtins_hidden`` (count filtered out).
     """
     if source is None:
         source = callee_source(path)
@@ -728,7 +728,7 @@ def find_callees(
         'target': target,
         'matches': matches,
         'total_calls': sum(len(m['calls']) for m in matches),
-        '_builtins_hidden': builtins_hidden,
+        'builtins_hidden': builtins_hidden,
     }
     return _disclose_skipped(result, source.skipped, traversal_failures=source.traversal_failures,
                              recovered=getattr(source, 'recovered', ()), dropped=getattr(source, 'dropped', None))
@@ -1363,12 +1363,12 @@ def rank_by_callers(
 
     entries.sort(key=lambda e: e['caller_count'], reverse=True)
 
-    # Honor an explicit top; the reported 'top' is the number actually shown.
+    # Honor an explicit limit; 'shown' is the number of rows actually shown (named for the cut, not the retired word 'top': BACK-2991).
     shown = min(top, len(entries)) if top > 0 else len(entries)
 
     return _disclose_skipped({
         'path': path,
-        'top': shown,
+        'shown': shown,
         'total_unique_callees': len(entries),
         'undefined_callees': undefined,
         'rule': _RANK_RULE_ALL if include_builtins else _RANK_RULE,

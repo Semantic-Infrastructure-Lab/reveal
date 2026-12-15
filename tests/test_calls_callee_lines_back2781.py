@@ -276,7 +276,7 @@ def test_builtins_hidden_count_is_unchanged(tmp_path):
     """Sibling: the builtins switch already filtered `calls`."""
     root = _write(tmp_path / 'b', BUILTINS)
     answer = _cli_json('calls', str(root), '--callees', 'caller')
-    assert (answer['matches'][0]['calls'], answer['_builtins_hidden']) == (['helper'], 2)
+    assert (answer['matches'][0]['calls'], answer['builtins_hidden']) == (['helper'], 2)
 
 
 # 8. An import alias and the original name are two call texts: one key and one edge each.

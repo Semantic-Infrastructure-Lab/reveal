@@ -7,7 +7,7 @@ from typing import Dict, Any, Optional, TypeGuard
 from reveal.reveal_types import CONTRACT_VERSION
 
 from ..base import ResourceAdapter, register_adapter, register_renderer
-from ...utils.results import LIMIT_HINT, TEXT_ROWS, ResultBuilder, cap_list
+from ...utils.results import LIMIT_HINT, TEXT_ROWS, ResultBuilder, cap_list, note_known_limits
 from ...utils.validation import require_directory
 from ...utils.path_utils import as_spelled, to_posix
 
@@ -275,8 +275,7 @@ class MarkdownQueryAdapter(ResourceAdapter):
         source = as_spelled(self.base_path, self.spelling)
         if self.link_graph:
             result = dict(operations.build_link_graph(self.base_path))
-            result['_meta'] = {'known_limits': list(LINK_GRAPH_RULES)}
-            return ResultBuilder.create(
+            graph = ResultBuilder.create(
                 result_type='markdown_link_graph',
                 source=source,
                 source_type='directory',
@@ -284,6 +283,8 @@ class MarkdownQueryAdapter(ResourceAdapter):
                 warnings=self._source_warnings(result, "their links are missing from the graph"),
                 data=result,
             )
+            note_known_limits(graph, LINK_GRAPH_RULES)  # the envelope's meta, not a payload '_meta' (BACK-2991)
+            return graph
 
         if self.lint:
             result = operations.lint_frontmatter(self.base_path, self.lint_fields)

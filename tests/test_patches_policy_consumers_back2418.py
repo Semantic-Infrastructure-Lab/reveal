@@ -71,7 +71,7 @@ def _pressure_uri(root, scheme='patches', extra=''):
 
 
 def _facts(answer):
-    return {key: answer[key] for key in ('type', 'summary', 'tests', 'test_scope', 'patch_hotspots', 'boundary_hotspots')}
+    return {key: answer[key] for key in ('type', 'summary', 'test_paths', 'test_scope', 'patch_hotspots', 'boundary_hotspots')}
 
 
 def test_raw_membership_is_hand_labelled_and_cuts_do_not_change_observations(project):

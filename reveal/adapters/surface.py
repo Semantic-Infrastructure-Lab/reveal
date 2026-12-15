@@ -53,7 +53,7 @@ from .ast.surface_matrix import (
 from .surface_file_cache import scan_file_cached
 from .ast.nav_surface_common import ROUTE_CLASSES_KEY, resolve_inherited_route_prefixes
 from .ast.nav_surface_rails import resolve_engine_mounts
-from ..utils.results import PARSE_RECOVERED, ResultBuilder, cap_list
+from ..utils.results import PARSE_RECOVERED, ResultBuilder, cap_list, note_known_limits
 from ..reveal_types import PathFailure
 
 
@@ -397,7 +397,7 @@ def _scan_surface(
         'recovered_files': recovered_files,
         'coverage': coverage.to_scope_dict('surface'),
         'scope': scope,
-        '_meta': {
+        'meta': {
             'analysis_kind': 'surface-scan',
             'known_limits': [
                 'taxonomy covers common libraries only — project-specific clients not detected',
@@ -642,6 +642,7 @@ class SurfaceAdapter(ResourceAdapter):
                 report['recovered_files'], _count_error_region(report['surfaces']))})
 
         scope_data = report.pop('scope')
+        meta_facts = report.pop('meta')  # analysis_kind, known_limits: the envelope's meta (BACK-2991)
         result = ResultBuilder.create(
             result_type=self.RESULT_TYPE,
             source=Path(self.path),  # a path object: the envelope writes it with '/' (BACK-2310)
@@ -654,5 +655,6 @@ class SurfaceAdapter(ResourceAdapter):
         )
         scope_langs = [row['language'] for row in scope_data.get('languages', []) if row.get('language')]
         result['meta']['capability_tier'] = capability_tiers_summary('surface', scope_langs)
+        note_known_limits(result, meta_facts['known_limits'], analysis_kind=meta_facts['analysis_kind'])
         _cut_rows(result, limit)
         return result

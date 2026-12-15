@@ -236,7 +236,7 @@ def _render_callees_text(data: Dict[str, Any]) -> None:
     total = data.get('total_calls', 0)
     matches = data.get('matches', [])
     path = data.get('path', '.')
-    builtins_hidden = data.get('_builtins_hidden', 0)
+    builtins_hidden = data.get('builtins_hidden', 0)
 
     print(f"Callees of: {target}")
     print(f"Project:    {path}")
@@ -279,8 +279,8 @@ def _render_callee_walk_text(data: Dict[str, Any]) -> None:
     print(f"Total:      {data.get('total_edges', 0)} call edges: {data.get('total_resolved', 0)} resolved "
           f"({data.get('total_ambiguous', 0)} ambiguous), {data.get('total_unresolved', 0)} external/unresolved, "
           f"from {len(roots)} definition(s)")
-    if data.get('_builtins_hidden'):
-        print(f"            ({data['_builtins_hidden']} builtin(s) hidden at level 1 — use --builtins to include)")
+    if data.get('builtins_hidden'):
+        print(f"            ({data['builtins_hidden']} builtin(s) hidden at level 1 — use --builtins to include)")
     for line in meta_warning_lines({'meta': {'warnings': _text_warnings(data)}}):
         print(line)
     print()

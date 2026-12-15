@@ -70,7 +70,7 @@ def test_pressure_adds_declared_project_roots_without_changing_boundary_populati
     result = PressureAdapter(str(project / 'src')).get_structure()
     assert result['summary']['total_patch_uses'] == 2
     assert result['summary']['total_boundary_profiles'] == 2
-    assert {Path(p).relative_to(project).as_posix() for p in result['tests']} == {
+    assert {Path(p).relative_to(project).as_posix() for p in result['test_paths']} == {
         'src', 'checks', 'precise/helper.ts', 'missing'}
 
 

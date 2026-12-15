@@ -47,7 +47,7 @@ def test_adapter_keeps_exact_one_file_candidate_population_and_existing_content_
     assert result['source_type'] == 'file'
     assert result['path'] == baseline['path'] and result['meta']['total_candidates'] == result['meta']['selected'] == 1
     # The count is the PATH's own changes (BACK-2271); the helper keeps the repository set.
-    assert result['meta']['changed_files_count'] == (filename == 'module.py') and result['meta']['since'] == 'HEAD~1'
+    assert result['meta']['changed_files_count'] == (filename == 'module.py') and result['meta']['against'] == 'HEAD~1'
     assert result['meta']['used_tokens_approx'] == baseline['meta']['used_tokens_approx']
     selected, = result['files']
     assert selected['path'] == source.as_posix() and selected['relative'] == '.'

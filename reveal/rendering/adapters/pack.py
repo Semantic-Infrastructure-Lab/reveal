@@ -101,7 +101,7 @@ def _format_pack_header(
     rule_lines: Sequence[str] = (),
 ) -> List[str]:
     """Format the pack header (budget + since + selected counts + the edge rule) as lines."""
-    since_val = meta.get('since')
+    since_val = meta.get('against')
     budget_desc = f"~{budget_tokens} tokens" if budget_tokens is not None else f"{budget_lines} lines"
     since_desc = f"  [since {since_val}]" if since_val else ""
     lines = [f"Pack: {path}  [{budget_desc} budget]{since_desc}"]
@@ -129,7 +129,7 @@ def _budget_skip_reason(meta: Dict[str, Any]) -> str:
 def _format_pack_file_groups(selected: List[Dict[str, Any]], meta: Dict[str, Any],
                              verbose: bool = True) -> List[str]:
     """Format the tiered file listing (changed/high/medium/low) as lines."""
-    since_val = meta.get('since')
+    since_val = meta.get('against')
     groups = [
         (f"── Changed files (since {since_val}) ──",
          [f for f in selected if f.get('changed')]),

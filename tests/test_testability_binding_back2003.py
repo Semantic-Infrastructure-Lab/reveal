@@ -174,7 +174,7 @@ def _assert_population(args, root, observed):
     assert response.returncode == 0, (response.stdout, response.stderr)
     result = json.loads(response.stdout)
     assert result['summary']['total_patch_uses'] == 3, result
-    assert result['tests'] == [to_posix(root)], result
+    assert result['test_paths'] == [to_posix(root)], result
     assert ('patches', 3) == observed['calls'][0][:2]
 
 
@@ -186,7 +186,7 @@ def test_native_typed_relative_numeric_like_test_paths_are_strings(project, monk
     response = run('patches', 'src', '--view', 'pressure', '--test-paths', name, '--format', 'json')
     assert response.returncode == 0, (response.stdout, response.stderr)
     result = json.loads(response.stdout)
-    assert result['summary']['total_patch_uses'] == 3 and result['tests'] == [name]
+    assert result['summary']['total_patch_uses'] == 3 and result['test_paths'] == [name]
 
 
 POPULATIONS = ['constant-allfailed', 'pure-profile-survives', 'patch-use-survives']

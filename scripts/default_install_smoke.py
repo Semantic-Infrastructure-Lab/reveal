@@ -174,7 +174,7 @@ def smoke_commands(cli: Path, root: Path, env: dict[str, str]) -> None:
     validate_queries(calls, ast)
     packed = json.loads(run(prefix + ['pack', 'src/', '--against', 'main', '--budget', '8000',
                                      '--format', 'json'], root, env).stdout)
-    require(packed['since'] == 'main' and packed['meta']['changed_files_count'] == 1,
+    require(packed['against'] == 'main' and packed['meta']['changed_files_count'] == 1,
             'pack: changed-file selection did not use main history')
     require(any(row['path'].endswith('auth.py') for row in packed['files']),
             'pack: changed auth.py missing from selected files')

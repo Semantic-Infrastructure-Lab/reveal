@@ -2781,7 +2781,7 @@ class TestOwnership:
         adapter = GitAdapter(path=str(git_repo_ownership), subpath='src/app.py',
                              query={'type': 'ownership'})
         r = adapter.get_structure()
-        limits = r['_meta']['known_limits']
+        limits = r['meta']['known_limits']
         assert any('commit-share' in lim for lim in limits)
 
     @pytest.mark.skipif(not PYGIT2_AVAILABLE, reason="pygit2 not available")

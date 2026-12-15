@@ -290,8 +290,8 @@ class GitRenderer:
         if len(authors) > 10:
             print(f"  ... and {len(authors) - 10} more contributors")
         # The standing caveats (commit-share, merge default, author identity) are one pointer line (BACK-2599); their
-        # text stays in _meta.known_limits.
-        for line in rule_text_lines(result, fields=('_meta.known_limits',), standing_types=frozenset()):
+        # text stays in meta.known_limits.
+        for line in rule_text_lines(result, fields=('meta.known_limits',), standing_types=frozenset()):
             print(line)
 
     @staticmethod

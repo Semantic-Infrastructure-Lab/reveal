@@ -1180,7 +1180,7 @@ reveal markdown docs/ --backlinks auth.md
   under the queried directory — use it to survey overall doc connectivity or
   find orphans: `orphans` lists every doc nothing links to, `isolated` the ones that also
   link nowhere (the text prints one count per word and a `Rules:` pointer to the definitions in JSON
-  `_meta.known_limits`). An entry doc such as the root `README.md` is an orphan by construction.
+  `meta.known_limits`). An entry doc such as the root `README.md` is an orphan by construction.
 - `--backlinks DOC` returns just the one node you asked about — cheaper when
   you only need "who references this doc" as a pre-edit staleness check.
   Accepts either a path relative to the queried directory or a bare filename
@@ -1208,7 +1208,7 @@ reveal markdown docs/ --match auth --match token --explain
   flooding results in file-listing order.
 - `--explain` adds `relevance_explain` (`term_counts`, `heading_hits`) to each
   result so you can see why one doc outranked another. It needs `--match` (alone it exits `2`).
-- The text answer points to this ranking rule with one `Rules:` line (JSON `_meta.known_limits`).
+- The text answer points to this ranking rule with one `Rules:` line (JSON `meta.known_limits`).
 - An explicit `--sort` still overrides ranking when you want plain
   alphabetical/recency order instead.
 

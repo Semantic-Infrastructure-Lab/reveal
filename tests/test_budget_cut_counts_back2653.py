@@ -85,7 +85,7 @@ def test_patches_displayed_groups_follows_a_tail_cut(proj):
 
 def test_calls_rank_top_follows_the_router_cut(proj):
     answer = _json('calls', (proj / 'pkg').as_posix(), '--sort=-callers', '--limit', '4', '--max-items', '1')
-    assert answer['top'] == len(answer['entries']) == 1
+    assert answer['shown'] == len(answer['entries']) == 1
     assert answer['total_unique_callees'] == 6
 
 

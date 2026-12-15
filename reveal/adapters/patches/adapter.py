@@ -361,7 +361,7 @@ class PatchesAdapter(ResourceAdapter):
             errors=[],
             data={
                 'query': {
-                    'group': group_by,
+                    'view': group_by,  # the control's current name, not the retired group (BACK-2991)
                     'limit': limit,
                     'min': min_count,
                     'target': target_filter,

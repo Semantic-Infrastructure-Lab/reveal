@@ -68,7 +68,7 @@ def _cli(*spelling):
 def test_test_paths_names_the_trusted_suite(repo):
     doc = _doc(_cli('--test-paths', QA))
     assert doc['type'] == 'patches_pressure'
-    assert [Path(p) for p in doc['tests']] == [Path(QA)]
+    assert [Path(p) for p in doc['test_paths']] == [Path(QA)]
     assert doc['summary']['total_patch_uses'] == 1  # the named root's patch, which the default policy never finds
     assert not _retired(doc)
     default = _doc(_cli())

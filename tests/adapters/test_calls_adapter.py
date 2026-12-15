@@ -1002,11 +1002,11 @@ def helper(x):
     def test_builtins_hidden_count_reported(self):
         result = find_callees(self.tmpdir, 'process')
         # 'sorted' is filtered; helper is not
-        self.assertGreater(result['_builtins_hidden'], 0)
+        self.assertGreater(result['builtins_hidden'], 0)
 
     def test_builtins_hidden_zero_when_include_true(self):
         result = find_callees(self.tmpdir, 'process', include_builtins=True)
-        self.assertEqual(result['_builtins_hidden'], 0)
+        self.assertEqual(result['builtins_hidden'], 0)
 
     def test_total_calls_reflects_filtered_list(self):
         result = find_callees(self.tmpdir, 'process')
@@ -1117,7 +1117,7 @@ class TestCallsRendererBuiltinsFooter(unittest.TestCase):
             'target': 'process',
             'path': 'src/',
             'total_calls': 1,
-            '_builtins_hidden': 3,
+            'builtins_hidden': 3,
             'matches': [{'file': 'src/main.py', 'function': 'process', 'line': 5,
                          'calls': ['helper']}],
         }
@@ -1131,7 +1131,7 @@ class TestCallsRendererBuiltinsFooter(unittest.TestCase):
             'target': 'process',
             'path': 'src/',
             'total_calls': 1,
-            '_builtins_hidden': 0,
+            'builtins_hidden': 0,
             'matches': [{'file': 'src/main.py', 'function': 'process', 'line': 5,
                          'calls': ['helper']}],
         }
@@ -1139,7 +1139,7 @@ class TestCallsRendererBuiltinsFooter(unittest.TestCase):
         self.assertNotIn('builtin', out)
 
     def test_footer_absent_when_key_missing(self):
-        """Renderer is backwards-compatible — no _builtins_hidden key → no footer."""
+        """Renderer is backwards-compatible — no builtins_hidden key → no footer."""
         data = {
             'type': 'calls_callees',
             'target': 'fn',
@@ -1205,7 +1205,7 @@ class TestRankByCallers(unittest.TestCase):
     def test_top_param_limits_output(self):
         result = rank_by_callers(self.tmpdir, top=1)
         self.assertEqual(len(result['entries']), 1)
-        self.assertEqual(result['top'], 1)
+        self.assertEqual(result['shown'], 1)
 
     def test_sorted_descending(self):
         result = rank_by_callers(self.tmpdir)
@@ -1231,11 +1231,11 @@ class TestRankTopIsHonored(unittest.TestCase):
     def test_top_above_100_is_honored(self):
         result = rank_by_callers(self.tmp.name, top=120)
         self.assertEqual(len(result['entries']), 120)
-        self.assertEqual(result['top'], 120)
+        self.assertEqual(result['shown'], 120)
 
     def test_top_beyond_total_reports_what_is_shown(self):
         result = rank_by_callers(self.tmp.name, top=1000000)
-        self.assertEqual(result['top'], result['total_unique_callees'])
+        self.assertEqual(result['shown'], result['total_unique_callees'])
         self.assertEqual(len(result['entries']), result['total_unique_callees'])
         self.assertGreater(result['total_unique_callees'], 100)
 
@@ -1322,7 +1322,7 @@ class TestRankRendering(unittest.TestCase):
         return {
             'type': 'calls_ranking',
             'path': 'src/',
-            'top': 10,
+            'shown': 10,
             'total_unique_callees': len(entries),
             'entries': entries,
         }

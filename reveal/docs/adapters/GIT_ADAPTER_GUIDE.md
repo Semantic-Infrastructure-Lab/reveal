@@ -686,7 +686,7 @@ Authors (by commit-share):
   Alice                          2 commits ( 66.7%)  Last: 2026-06-18
   Bob                            1 commits ( 33.3%)  Last: 2026-06-12
 
-Rules: --format json (_meta.known_limits)
+Rules: --format json (meta.known_limits)
 ```
 
 **Modifiers**:
@@ -1169,7 +1169,7 @@ With `element=NAME` the JSON also carries an `element` key. The JSON carries the
     {"name": "Alice", "email": "alice@example.com", "commits": 8, "share": 0.6667, "last_touch": "2026-06-18"},
     {"name": "Bob",   "email": "bob@example.com",   "commits": 4, "share": 0.3333, "last_touch": "2026-06-12"}
   ],
-  "_meta": {
+  "meta": {
     "analysis_kind": "commit-ownership",
     "known_limits": [
       "commit-share, not line-ownership — use --view blame for surviving-line attribution",

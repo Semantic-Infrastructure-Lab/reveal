@@ -100,7 +100,7 @@ def _report_error(result: Dict[str, Any], *, initial: bool = False) -> Optional[
               'patch_groups_reported', 'boundary_profiles_reported')
     if not isinstance(summary, dict) or not all(_count(summary.get(key)) for key in counts):
         return 'Testability answer is missing required uncapped observation counts'
-    if not _string_list(result.get('tests')):
+    if not _string_list(result.get('test_paths')):
         return 'Testability answer has malformed test paths'
     for field, validator, count in (
         ('patch_hotspots', _ranked_patch_valid, 'patch_groups_reported'),
@@ -314,7 +314,7 @@ def testability_report(resource: str, query_params: Any, cap: ParamSpec = _PRESS
         test_layout=layout,
     )
     # The tests dirs found were resolved; name them as the user named the target (BACK-1366).
-    report['tests'] = [as_spelled(p, resource) for p in test_paths]
+    report['test_paths'] = [as_spelled(p, resource) for p in test_paths]  # --test-paths' word, not --tests' (BACK-2991)
 
     # A supported JS/TS suite can genuinely contain no recognized mock calls.
     if report.get('summary', {}).get('total_patch_uses', 0) == 0:

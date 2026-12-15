@@ -3,7 +3,7 @@
 - The listing's header names the request as the subcommand's flags, not the retiring query string (``Filter: ?where=...``,
   ``explain=True``).
 - The link graph prints one number per word: the header's orphan count is the Orphans list's, and the definitions move to
-  one ``Rules:`` pointer whose text is the JSON's ``_meta.known_limits``.
+  one ``Rules:`` pointer whose text is the JSON's ``meta.known_limits``.
 - A ranked body match points to its ranking rule the same way; a request that orders by a field has no ranking rule.
 """
 import json
@@ -56,21 +56,21 @@ def test_the_link_graph_prints_one_number_per_word_and_points_to_its_rules(root)
     listed = re.search(r'Orphans \((\d+)\)', out)
     assert listed and int(listed.group(1)) == _count(out, 'orphans'), out
     assert 'files that link out' not in out and 'files with no links' not in out
-    assert 'Rules: --format json (_meta.known_limits)' in out
+    assert 'Rules: --format json (meta.known_limits)' in out
 
 
 def test_the_link_graph_json_carries_the_definitions(root):
     doc = json.loads(_run_reveal_in(root, 'markdown', 'docs', '--view', 'links', '--format', 'json').stdout)
-    limits = doc['_meta']['known_limits']
+    limits = doc['meta']['known_limits']
     assert any(line.startswith('orphans:') for line in limits) and any(line.startswith('isolated:') for line in limits)
     assert sorted(doc['orphans']) == ['lonely.md', 'plain.md'] and doc['isolated'] == ['lonely.md']
 
 
 def test_a_ranked_match_points_to_its_ranking_rule(root):
     out = _text(root, 'markdown', 'docs', '--match', 'authentication')
-    assert 'Rules: --format json (_meta.known_limits)' in out
+    assert 'Rules: --format json (meta.known_limits)' in out
     doc = json.loads(_run_reveal_in(root, 'markdown', 'docs', '--match', 'authentication', '--format', 'json').stdout)
-    assert 'relevance_score' in doc['_meta']['known_limits'][0]
+    assert 'relevance_score' in doc['meta']['known_limits'][0]
 
 
 @pytest.mark.parametrize('argv', [['--match', 'authentication', '--sort', 'title'], ['--where', 'type=guide']],

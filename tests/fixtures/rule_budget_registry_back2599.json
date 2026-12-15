@@ -49,7 +49,7 @@
       "exit": 0,
       "fields": [
         "test_scope.basis",
-        "_meta.known_limits"
+        "meta.known_limits"
       ],
       "standing": [],
       "detail_supported": false
@@ -81,7 +81,7 @@
       ],
       "exit": 0,
       "fields": [
-        "_meta.known_limits"
+        "meta.known_limits"
       ],
       "standing": [],
       "detail_supported": false
@@ -97,7 +97,7 @@
       ],
       "exit": 0,
       "fields": [
-        "_meta.known_limits"
+        "meta.known_limits"
       ],
       "standing": [],
       "detail_supported": false

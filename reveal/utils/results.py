@@ -553,6 +553,18 @@ def _validate_meta_diagnostics(meta: Dict[str, Any], *, optional: bool = False) 
             _validate_diagnostic_entries(meta[kind], kind)
 
 
+def note_known_limits(result: Any, limits: Sequence[str], *, analysis_kind: Optional[str] = None) -> Any:
+    """Put an answer's standing limits (and the kind of analysis they qualify) in the envelope's ``meta``: the one home
+    for them, never a payload ``_meta`` beside it (BACK-2991). Returns *result*."""
+    meta = result.get('meta')
+    if not isinstance(meta, dict):
+        meta = result['meta'] = {}
+    if analysis_kind is not None:
+        meta['analysis_kind'] = analysis_kind
+    meta['known_limits'] = list(limits)
+    return result
+
+
 def note_warning(result: Any, entry: Optional[Dict[str, Any]]) -> None:
     """Add ``entry`` to ``result``'s ``meta.warnings``; None adds nothing, a repeat of the
     same ``type``, ``code`` and ``field`` adds nothing."""

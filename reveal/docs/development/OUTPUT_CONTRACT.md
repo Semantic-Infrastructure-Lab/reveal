@@ -944,7 +944,7 @@ raised operational error retains the resolved `surface_scan` identity and exits 
 an invalid resource/parameter produces a structured error when JSON is requested.
 Unknown CLI options rejected by argparse still use stderr usage and empty stdout.
 
-Surface withholds optional `meta.confidence` and adapter-owned `_meta.confidence`
+Surface withholds optional `meta.confidence`
 because its former fixed estimates were unmeasured. Existing parse mode, limits,
 scope, coverage and diagnostics remain available. Their omission uses the existing
 optional-field contract; other adapters' confidence policies and the envelope version
@@ -1311,6 +1311,18 @@ The following field names are reserved and MUST NOT be used for adapter-specific
 "AstQuery"         # No camelCase
 "AST_QUERY"        # No uppercase
 ```
+
+### Payload Field Names
+
+A declared noun's payload keys are part of what 1.0 freezes (BACK-2991): a later minor may add keys, and renaming or
+removing one waits for 2.0. So a key is named for what it holds in the current vocabulary:
+
+- no leading underscore: an answer's standing limits and the kind of analysis they qualify are `meta.known_limits`
+  and `meta.analysis_kind` (`utils.results.note_known_limits`), never a payload `_meta` beside the envelope's `meta`;
+- not a word the same noun retired as an option spelling (a count of the rows shown is `shown`, not `top`; pack's
+  ref is `against`, not `since`), and the reserved `query` dict names each control by its current name.
+
+`tests/test_payload_key_names_back2991.py` checks the top-level payload, `meta` and `query` of every noun's answers.
 
 ### Line Number Fields
 

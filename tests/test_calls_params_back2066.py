@@ -214,7 +214,7 @@ def test_callees_depth_one_keeps_the_per_definition_answer(project):
     assert result.returncode == 0, result.stderr
     # The a7d949eb answer plus the walk_rule every callers/callees answer states (ground rule 4).
     assert set(answer) == {'contract_version', 'type', 'source', 'source_type', 'meta', 'target',
-                           'matches', 'total_calls', '_builtins_hidden', 'path', 'walk_rule'}
+                           'matches', 'total_calls', 'builtins_hidden', 'path', 'walk_rule'}
     assert answer['walk_rule']['depth'] == 1
     explicit, explicit_answer = jrun('calls', 'proj', '--callees', 'main', '--depth', '1')
     assert explicit.returncode == 0 and explicit_answer == answer

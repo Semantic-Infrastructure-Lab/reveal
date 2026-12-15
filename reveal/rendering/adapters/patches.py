@@ -26,7 +26,7 @@ class PatchesRenderer(BaseRenderer):
             return ''
         query = result.get('query', {})
         lines = [f"Patch Pressure: {result.get('source', '')}",
-                 f"Grouped by: {query.get('group', 'target')}",
+                 f"Grouped by: {query.get('view', 'target')}",
                  f"Patch uses: {result.get('total_uses', 0)}  Targets: {result.get('total_targets', 0)}",
                  _scope_line(result.get('test_scope'))]
         if query.get('suppress', True):

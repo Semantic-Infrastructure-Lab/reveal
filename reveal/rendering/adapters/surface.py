@@ -28,7 +28,7 @@ _LANGUAGE_NAMES = {
 # The standing caveats (taxonomy coverage, dynamic registrations, the test-origin note) and a selected project's
 # default test-path basis are one Rules pointer to the JSON fields that hold their full text (COMMAND_MODEL rule 7,
 # BACK-2599, BACK-2623).
-_RULE_FIELDS = ('test_scope.basis', '_meta.known_limits')
+_RULE_FIELDS = ('test_scope.basis', 'meta.known_limits')
 
 
 def _recovered_note(recovered_files: List[str], error_region_entries: int) -> str:

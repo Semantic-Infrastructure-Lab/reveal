@@ -1571,13 +1571,13 @@ def test_rule_budget_negative_check_bites(harness, damage):
     _, text, err = harness.text(['surface', 'proj'])
     _assert_rule_budget(payload, text, err)
     if damage == 'full-sentence':
-        text += payload['_meta']['known_limits'][0] + '\n'
+        text += payload['meta']['known_limits'][0] + '\n'
     elif damage == 'no-pointer':
         text = '\n'.join(line for line in text.splitlines() if not line.startswith('Rules: '))
     elif damage == 'stray-pointer':
         payload = {'meta': {'warnings': []}}
     else:
-        text = text.replace('_meta.known_limits', '_meta.elsewhere')
+        text = text.replace('meta.known_limits', 'meta.elsewhere')
     with pytest.raises(AssertionError):
         _assert_rule_budget(payload, text, err)
 

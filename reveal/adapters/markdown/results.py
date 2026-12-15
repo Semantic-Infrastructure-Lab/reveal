@@ -33,7 +33,7 @@ def valid_source_analysis(proof: Any) -> bool:
 
 
 # The counting rules a text answer points to with one "Rules:" line (BACK-2599); the JSON carries them in
-# _meta.known_limits, so the text prints one number per word and no inline definitions.
+# meta.known_limits, so the text prints one number per word and no inline definitions.
 LINK_GRAPH_RULES = (
     'orphans: documents no other document in the tree links to (isolated ones included)',
     'isolated: documents with no links in or out',

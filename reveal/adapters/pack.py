@@ -1161,7 +1161,7 @@ class PackAdapter(ResourceAdapter):
         _record_file_measurement_warning(tuple(file_failures), meta)
         _record_graph_loss_warnings(graph_losses, path, discovery_failures, file_failures, meta)
         if since:
-            meta['since'] = since
+            meta['against'] = since  # the flag's word, not the retired --since (BACK-2991)
             _record_changed_counts(path, changed_files, candidates, meta)
             _record_changed_over_budget_warning(candidates, selected, meta)
         if self.relevance_warning:
@@ -1170,7 +1170,7 @@ class PackAdapter(ResourceAdapter):
         report: Dict[str, Any] = {
             'path': to_posix(path),
             'budget': budget_str,
-            'since': since,
+            'against': since,
             'files': selected,
         }
         if architecture:

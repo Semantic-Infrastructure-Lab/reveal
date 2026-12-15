@@ -544,7 +544,7 @@ class TestScanSurface(unittest.TestCase):
         self.assertTrue(by_origin['/admin/users'])
         self.assertFalse(by_origin['/admin_users/:id'])
         self.assertTrue(
-            any('test files' in limit for limit in report['_meta']['known_limits'])
+            any('test files' in limit for limit in report['meta']['known_limits'])
         )
 
     def test_http_route_from_real_route_file_not_tagged_test_origin(self):
@@ -561,7 +561,7 @@ class TestScanSurface(unittest.TestCase):
         self.assertEqual(len(entries), 1)
         self.assertFalse(entries[0]['test_origin'])
         self.assertFalse(
-            any('test files' in limit for limit in report['_meta']['known_limits'])
+            any('test files' in limit for limit in report['meta']['known_limits'])
         )
 
 
@@ -1456,7 +1456,7 @@ class TestSourceOnly(unittest.TestCase):
 
     def test_source_only_meta_limit_recorded(self):
         report = _scan_surface(Path(self.tmp), source_only=True)
-        limits = report['_meta']['known_limits']
+        limits = report['meta']['known_limits']
         self.assertTrue(any('--tests exclude' in lim for lim in limits))
 
     def test_source_only_excludes_nested_tests_dir(self):

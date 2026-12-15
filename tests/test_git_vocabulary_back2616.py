@@ -480,7 +480,7 @@ def test_scan_limit_zero_is_declared_and_ownership_claims_no_confidence(repo):
     assert SCAN_LIMIT.zero_uncaps and '20,000' in SCAN_LIMIT.description
     run, doc = _json(repo, 'git', '.', '--view', 'ownership', '--scan-limit', '0')
     assert run.returncode == 0 and doc['total_commits'] == 7
-    assert 'confidence' not in doc['_meta'], doc['_meta']
+    assert 'confidence' not in doc['meta'], doc['meta']
 
 
 # The request note of a retired value names the canonical value, never a spelling that itself retires.

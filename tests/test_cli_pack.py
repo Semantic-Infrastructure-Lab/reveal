@@ -1023,24 +1023,24 @@ class TestRenderPackSince(unittest.TestCase):
         }
 
     def test_since_shown_in_header(self):
-        meta = self._meta(since='main', changed_files_count=2)
+        meta = self._meta(against='main', changed_files_count=2)
         out = self._capture([self._candidate('a.py')], meta)
         self.assertIn('since main', out)
 
     def test_changed_files_count_shown(self):
-        meta = self._meta(since='main', changed_files_count=3)
+        meta = self._meta(against='main', changed_files_count=3)
         out = self._capture([self._candidate('a.py')], meta)
         self.assertIn('3', out)
 
     def test_changed_tier_heading(self):
-        meta = self._meta(since='HEAD~3', changed_files_count=1)
+        meta = self._meta(against='HEAD~3', changed_files_count=1)
         candidates = [self._candidate('changed.py', changed=True, priority=20.0)]
         out = self._capture(candidates, meta)
         self.assertIn('Changed files', out)
         self.assertIn('HEAD~3', out)
 
     def test_changed_file_not_in_other_tiers(self):
-        meta = self._meta(since='main', changed_files_count=1)
+        meta = self._meta(against='main', changed_files_count=1)
         candidates = [
             self._candidate('changed.py', changed=True, priority=20.0),
             self._candidate('entry.py', changed=False, priority=10.0),
@@ -1087,7 +1087,8 @@ class TestRunPackSince(unittest.TestCase):
         with redirect_stdout(buf):
             run_pack(args)
         data = json.loads(buf.getvalue())
-        self.assertIn('since', data)
+        self.assertIn('against', data)
+        self.assertNotIn('since', data)  # the flag's word, not the retired --since (BACK-2991)
 
     def test_relevance_warning_emitted_when_no_architecture_or_focus(self):
         """BACK-1006: default `pack --budget N` (no --architecture, no --focus)

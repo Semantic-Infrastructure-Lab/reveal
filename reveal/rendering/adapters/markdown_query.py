@@ -61,14 +61,14 @@ def _render_link_graph(data: Dict[str, Any], output_format: str) -> None:
                 print(f'  → {target}')
 
     # One number per word, as the header counts them (an isolated doc is an orphan too); the definitions are the
-    # Rules pointer's (_meta.known_limits, BACK-2599).
+    # Rules pointer's (meta.known_limits, BACK-2599).
     _print_file_list('Orphans', orphans, uncut_total(data, 'orphans'))
     _print_file_list('Isolated', isolated, uncut_total(data, 'isolated'))
     _print_rules(data)
 
 
 def _print_rules(data: Dict[str, Any]) -> None:
-    lines = rule_text_lines(data, fields=('_meta.known_limits',), standing_types=frozenset())
+    lines = rule_text_lines(data, fields=('meta.known_limits',), standing_types=frozenset())
     if lines:
         print()
         for line in lines:

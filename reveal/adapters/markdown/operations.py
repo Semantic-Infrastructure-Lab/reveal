@@ -12,7 +12,7 @@ from ...core import disk_cache
 from ...utils.parallel import grep_files, worker_lost_warning
 from ...utils.query import unknown_sort_field_warning
 from ...utils.query_eval import unknown_filter_field_warning
-from ...utils.results import note_warning
+from ...utils.results import note_known_limits, note_warning
 from ...utils.path_utils import (HiddenTally, failure_of, hidden_entries_warning, to_posix, traversal_failed_warning,
                                  named_path_candidates, to_relative_display)
 from ...errors import RequestValidationError
@@ -155,7 +155,7 @@ def get_structure(
     response['analysis'] = results.source_analysis(len(all_files), len(collected.failed), len(discovery))
     response['body_search'] = bool(body_contains)
     if body_contains and not result_control.sort_field:
-        response['_meta'] = {'known_limits': list(results.RANKING_RULES)}
+        note_known_limits(response, results.RANKING_RULES)  # the envelope's meta (BACK-2991)
 
     # Add truncation warning if needed
     displayed = len(controlled_results)

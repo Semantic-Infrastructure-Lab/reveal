@@ -655,7 +655,7 @@ class CallsAdapter(ResourceAdapter):
 
     BUDGET_LIST_FIELD = ('levels', 'matches', 'entries')  # callers and walk rows by level; callees definitions; ranking (BACK-1497)
     BUDGET_ROW_KEYS = ROW_KEYS
-    BUDGET_COUNT_FIELDS = {'entries': ('top',)}  # ?rank=callers: 'top' is the number shown (BACK-2653)
+    BUDGET_COUNT_FIELDS = {'entries': ('shown',)}  # --sort=-callers: 'shown' is the number shown (BACK-2653, BACK-2991)
     LEGACY_INIT = False  # canonical (resource, query) signature — BACK-907
     RESOURCE_IS_PATH = True  # a nonexistent path is an error, not an empty result (BACK-1321)
     # limit caps the rows of callers, callees and the ranking; --all keeps its finite expansion, spelled with the canonical limit (top is
@@ -898,7 +898,7 @@ class CallsAdapter(ResourceAdapter):
                                include_test_framework=_TEST_FRAMEWORK.read(params))
         data['path'] = self.path
         result = self._answer('calls_ranking', data)
-        # BACK-1543: 'top'/'total_unique_callees' said it; the marker is what gets printed.
+        # BACK-1543: 'shown'/'total_unique_callees' said it; the marker is what gets printed.
         note_truncation(result, 'entries', len(data['entries']), data['total_unique_callees'], 'limit',
                         hint='raise --limit N (0 = all)')
         return result
