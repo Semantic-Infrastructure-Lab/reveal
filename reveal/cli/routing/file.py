@@ -67,6 +67,10 @@ def _validate_path_exists(path: Path, path_str: str, element: Optional[str] = No
         if path_str in list_supported_schemes():
             target = shlex.quote(f'{path_str}://{element or "."}')
             _refuse(path_str, args, [f'Error: {path_str} is a URI noun: reveal {target}'], missing=True)
+        from ..first_guess import first_word_teaching
+        taught = first_word_teaching(path_str, [element] if element else [])
+        if taught is not None:  # `reveal callers NAME`: a guessed command, not a missing file (BACK-2990)
+            _refuse(path_str, args, [f'Error: {taught}'], missing=True)
         cwd = os.getcwd()
         if ':' in path_str and re.search(r':\d+', path_str):
             base_path = path_str.rsplit(':', 1)[0]

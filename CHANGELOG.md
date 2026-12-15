@@ -53,6 +53,7 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **Common first guesses name the command that works.** `reveal callers NAME [PATH]` (and `usages`, `callees`), `reveal grep PATTERN [PATH]` (and `search`) and `--callers`/`--callees` on a file or directory read failed as "not found" or "unrecognized arguments"; they still exit 2, and now say `use: reveal calls PATH --callers NAME` or `reveal PATH --grep PATTERN`, also in the JSON error document (BACK-2990).
 - **`reveal help calls`, `imports`, `overview`, `patches` and `contracts` are titled by the noun,** not by the `calls://`-style scheme that retires at 1.0; their opening lines and examples use `reveal NOUN PATH` (BACK-2992).
 - **Element views take `--max-items` and `--max-snippet-chars`.** `reveal FILE NAME --view boundary --max-items 3` (and `effects`, `flow`, `exits`) exited 2 "unsupported control", although these output budgets apply on every answer; it now answers as without them, exit 0, with the one-line note that the view does not use them (BACK-2984).
 - **`reveal health` answers `source_type: "runtime"`.** Its JSON said `"multi"`, a value the output contract does not define; a script that read it needs `"runtime"` (BACK-2979).
