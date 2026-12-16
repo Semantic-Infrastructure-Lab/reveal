@@ -1988,10 +1988,11 @@ class ImportsAdapter(ResourceAdapter):
         project_root = self._target_path if self._target_path.is_dir() else self._target_path.parent
         violations = []
 
-        for from_file, to_files in view._edges(LAZY_INCLUDE).dependencies.items():
+        # Sorted: an importer's imported files are a set, whose order followed the hash seed (BACK-3007).
+        for from_file, to_files in sorted(view._edges(LAZY_INCLUDE).dependencies.items()):
             if not view._in_scope(from_file):
                 continue
-            for to_file in to_files:
+            for to_file in sorted(to_files):
                 result = layer_config.check_import(from_file, to_file, project_root)
                 if result is not None:
                     layer_name, reason = result
