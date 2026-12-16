@@ -62,7 +62,7 @@ _SCHEMA_QUERY_PARAMS = {
     },
     'full': {
         'type': 'flag',
-        'description': 'Disable per-message 600-char truncation on /messages?detail=raw, /message --range and /exchanges. Refused on any other answer, plain /messages and /message/<n> included (use --detail full there)',
+        'description': 'Disable per-message 600-char truncation on /messages --detail raw, /message --range and /exchanges. Refused on any other answer, plain /messages and /message/<n> included (use --detail full there)',
         'examples': ['/exchanges --detail full', '/message --offset 0 --limit 5 --detail full']
     },
     'raw': {
@@ -72,9 +72,9 @@ _SCHEMA_QUERY_PARAMS = {
             '(text, thinking, tool_use, tool_result blocks all included) instead of '
             'the narrative-only extract — bulk forensic scanning (e.g. exact tool_use '
             'arguments across a session), not narrative reading. Replaces the old '
-            'standalone /user and /assistant elements (removed) — /prompts?detail=raw reaches '
+            'standalone /user and /assistant elements (removed) — /prompts --detail raw reaches '
             'full parity with /user\'s scope (every role=user record, tool-result '
-            'wrapper turns included, not narrowed to real prompts); /messages?detail=raw '
+            'wrapper turns included, not narrowed to real prompts); /messages --detail raw '
             'reaches parity with /assistant.'
         ),
         'examples': ['/prompts --detail raw', '/messages --detail raw']
@@ -155,11 +155,11 @@ _SCHEMA_OUTPUT_TYPES = [
     _make_output_type('claude_errors', 'All errors and exceptions in session', {
         'errors': {'type': 'array'}, 'count': {'type': 'integer'}
     }),
-    _make_output_type('claude_user_messages', 'Raw role=user records, unfiltered — reached via /prompts?detail=raw. Initial prompt + tool-result turn summaries. May include a `hint` field pointing at plain /prompts when tool-result-only turns are present.', {
+    _make_output_type('claude_user_messages', 'Raw role=user records, unfiltered — reached via /prompts --detail raw. Initial prompt + tool-result turn summaries. May include a `hint` field pointing at plain /prompts when tool-result-only turns are present.', {
         'messages': {'type': 'array'}, 'hint': {'type': 'string'}
     }),
     _make_output_type('claude_user_prompts', 'Human-typed prompts only — excludes tool-result wrapper messages and harness-injected text (use /prompts)', {'messages': {'type': 'array'}}),
-    _make_output_type('claude_assistant_messages', 'Raw role=assistant records, unfiltered — reached via /messages?detail=raw. All blocks present: text, thinking, tool_use, tool_result.', {'messages': {'type': 'array'}}),
+    _make_output_type('claude_assistant_messages', 'Raw role=assistant records, unfiltered — reached via /messages --detail raw. All blocks present: text, thinking, tool_use, tool_result.', {'messages': {'type': 'array'}}),
     _make_output_type('claude_thinking', 'All thinking blocks with content previews and token estimates', {
         'blocks': {'type': 'array'}, 'total_tokens': {'type': 'integer'}
     }),
@@ -322,5 +322,5 @@ _SCHEMA_NOTES = [
     'Tool success rates calculated from result vs error status',
     'Cross-session search: claude://sessions/ --match term byte-scans every JSONL file in parallel (REVEAL_MAX_WORKERS), then decodes only the sessions that scan could not rule out (meta.session_content marks the rest source-absent) and extracts one snippet. Default 20 displayed results; limit=0 removes the display cap without lifting source/input budgets. --since DATE narrows corpus.',
     'Two message-indexing schemes coexist by design: /message/<n> is 0-based over raw JSONL records (Python-style negative indexing supported, e.g. -1 = last); /message --range is 1-based over conversation turns (matches reveal\'s system-wide --range/--head/--tail convention). /message/<n> responses include a `turn` field and /message --range responses include a `message_index` field so either number can be converted to the other without a second call.',
-    'The standalone /user and /assistant elements and the role=user|assistant query param were removed (consolidation): 8 overlapping message-reading resources (/user, /prompts, /assistant, /messages, /digest, /exchanges, /thinking, /message/<n>) collapsed to 6 by folding raw/unfiltered access into ?detail=raw on /prompts and /messages rather than keeping it as separate freestanding elements. No capability was removed — /prompts?detail=raw and /messages?detail=raw reach full parity with the old /user and /assistant scope respectively.',
+    'The standalone /user and /assistant elements and the role=user|assistant query param were removed (consolidation): 8 overlapping message-reading resources (/user, /prompts, /assistant, /messages, /digest, /exchanges, /thinking, /message/<n>) collapsed to 6 by folding raw/unfiltered access into --detail raw on /prompts and /messages rather than keeping it as separate freestanding elements. No capability was removed — /prompts --detail raw and /messages --detail raw reach full parity with the old /user and /assistant scope respectively.',
 ]

@@ -251,10 +251,10 @@ _HELP: Dict[str, Any] = {
         'Static analysis only — dynamic dispatch (callbacks, metaclasses) is not resolved.',
         'Callers indexes use directory-mtime and scope keys; these do not detect every file change.',
         'Callee names are normalised: "self.foo" → "foo" for index lookup.',
-        'depth=N expands callers transitively up to N levels (capped at 5).',
-        '?callees=X finds every definition of X and shows what it calls — useful for multi-file functions. '
-        'depth=2-5 walks level by level under the same calls_callees type (levels, definitions, edge totals, '
-        'walk_rule and a Rules: pointer); &detail=full adds params and effects. Neither is measured in any language '
+        '--depth N expands callers transitively up to N levels (capped at 5).',
+        '--callees X finds every definition of X and shows what it calls — useful for multi-file functions. '
+        '--depth 2-5 walks level by level under the same calls_callees type (levels, definitions, edge totals, '
+        'walk_rule and a Rules: pointer); --detail full adds params and effects. Neither is measured in any language '
         '(W-CALLS-9).',
         'A scanned language that yields call sources and has no recall snapshot (Elixir, Objective-C) withholds '
         'meta.confidence and is named (W-CALLS-10); shell, SQL and other files with no call edges do not. '
@@ -382,7 +382,7 @@ _SCHEMA: Dict[str, Any] = {
         },
         {
             'type': 'calls_callees_recursive',
-            'description': 'Callee walk from the retired ?root (use ?callees=X&depth=N): every edge by level, '
+            'description': 'Callee walk of the removed --root (use --callees X --depth N): every edge by level, '
                            'each definition expanded once at the '
                            'shallowest level it is reached',
             'schema': {
@@ -415,11 +415,11 @@ _SCHEMA: Dict[str, Any] = {
         {
             'type': 'calls_ranking',
             'description': 'Functions, methods and classes defined under the path, ranked by unique callers '
-                           '(?rank=callers), with rule and undefined_callees; builtins=true ranks every called name',
+                           '(--sort=-callers), with rule and undefined_callees; --builtins ranks every called name',
         },
         {
             'type': 'calls_module_graph',
-            'description': 'Module-level dependency graph (?modules=true, retired): one edge per import under the '
+            'description': 'Module-level dependency graph (the removed --modules): one edge per import under the '
                            'path, from reveal imports PATH --importers --scope path, with its edge_rule; no call_count',
         },
     ],
@@ -469,7 +469,7 @@ _SCHEMA: Dict[str, Any] = {
         'callers measure levels 1 and 2, callees level 1.',
         '--callees X scans all definitions of X — useful when the name appears in multiple files.',
         '--callees hides Python builtins by default (len, str, sorted, ValueError, etc.); --builtins includes them.',
-        '?root (retired; ?callees=X&depth=N is the same walk): every call site of an expanded definition is an '
+        '--root (removed; --callees X --depth N is the same walk): every call site of an expanded definition is an '
         'edge with call_expr; expanded is false when its '
         'target was already reached at a shallower or earlier level. total_edges = total_resolved + total_unresolved; '
         'total_ambiguous counts the resolved edges with several candidate definitions.',

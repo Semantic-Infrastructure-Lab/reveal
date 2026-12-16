@@ -298,7 +298,7 @@ _SCHEMA_OUTPUT_TYPES = [
                 'provenance': {'type': 'string', 'enum': ['test', 'vendor', 'minified', 'first_party'],
                                'description': 'Path-only tag of the file under the scan root, spelled as view=provenance spells it'},
             }}},
-            'test_scope': {'type': 'object', 'description': 'Present when ?tests= was given with hotspots=true: the selected project policy, the mode and how many analyzed files the ranking left out',
+            'test_scope': {'type': 'object', 'description': 'Present when --tests was given with --view hotspots: the selected project policy, the mode and how many analyzed files the ranking left out',
                            'properties': {'rule': {'type': 'string', 'const': 'is_test_path'},
                                           'tests': {'type': 'string', 'enum': list(TEST_CHOICES)},
                                           'files_excluded': {'type': 'integer'}}},
