@@ -160,10 +160,11 @@ def test_discover_entries_conform_to_the_discovery_api_shape(request_argv):
         "cli_flags", "cli_only_flags", "supports_batch", "supports_advanced",
         "example_queries", "notes",
     }
-    # A scheme in the RETIREMENTS table also carries `retired` and `replaced_by` (BACK-2197), and no other does.
+    # No listed scheme is a RETIREMENTS row (they are removed at the cut): none carries `retired` or `replaced_by`.
     retired_schemes = {k.split(":", 1)[1] for k in RETIREMENTS if k.startswith("scheme:")}
+    assert not retired_schemes & set(data["adapters"])
     for scheme, entry in data["adapters"].items():
-        expected_keys = DISCOVERY_ENTRY_KEYS | ({"retired", "replaced_by"} if scheme in retired_schemes else set())
+        expected_keys = DISCOVERY_ENTRY_KEYS
         assert set(entry.keys()) == expected_keys, (
             f"--discover entry {scheme!r} shape drifted: "
             f"missing {expected_keys - set(entry)}, "

@@ -1,8 +1,8 @@
-"""BACK-2587: the help front door tells live adapters from retired ones, and counts only the live ones.
+"""BACK-2587, BACK-2939: the help front door lists the live adapters, counts them, and names no retired one.
 
 ``reveal help://`` listed architecture/classify/depends/deps/hotspots/stats/testability/trace as ordinary
-Beta adapters with their pre-retirement descriptions, while ``--adapters`` had a "Retired adapters"
-section, and the README claimed 34 adapters when 26 are live. Each view now agrees.
+Beta adapters with their pre-retirement descriptions, and the README claimed 34 adapters when 26 are live. The
+retired nouns are removed at the cut (their adapters are deleted), so each view lists the live ones only.
 """
 
 import contextlib
@@ -14,7 +14,7 @@ import sys
 import pytest
 
 from reveal.adapters.base import list_public_schemes
-from reveal.cli.handlers.introspection import retired_schemes
+from reveal.cli.invocation import RETIREMENTS
 
 
 def _reveal(*args):
@@ -24,27 +24,25 @@ def _reveal(*args):
     return proc.stdout
 
 
+RETIRED = sorted(key.split(':', 1)[1] for key in RETIREMENTS if key.startswith('scheme:'))
+
+
 @pytest.fixture(scope='module')
 def live_count():
-    retired = retired_schemes()
-    return len([s for s in list_public_schemes() if s not in retired])
+    return len(list_public_schemes())
 
 
-def test_there_are_retired_adapters_to_separate():
-    assert retired_schemes()  # the positive control: the assertions below are not vacuous
+def test_there_are_retired_schemes_to_leave_out():
+    assert {'architecture', 'depends', 'deps', 'stats', 'trace'} <= set(RETIRED)  # the positive control
 
 
-def test_topic_index_lists_retired_adapters_apart_from_live_ones(live_count):
+def test_topic_index_lists_no_retired_scheme_at_all(live_count):
     out = _reveal('help://')
-    live_part, _, retired_part = out.partition('### Retired adapters')
-    assert retired_part, 'the topic index has no Retired adapters section'
-    assert f'### URI Adapters ({live_count})' in live_part
-    registered = set(list_public_schemes())
-    for scheme, row in retired_schemes().items():
-        if scheme not in registered:  # python:// is removed outright: no adapter left to list
-            continue
-        assert f'  {scheme}://' not in live_part, f'{scheme}:// listed as live'
-        assert f'  {scheme}://      - Use {row.replacement}' in retired_part
+    assert 'Retired adapters' not in out and 'retired' not in out.partition('## 📄 STATIC GUIDES')[0].lower()
+    assert f'### URI Adapters ({live_count})' in out
+    for scheme in RETIRED:
+        assert f'  {scheme}://' not in out, f'{scheme}:// listed'
+        assert f'reveal help://{scheme}\n' not in out, f'a details line points at removed {scheme}://'
 
 
 def test_help_adapters_summary_counts_live_adapters_only(live_count):
@@ -74,7 +72,7 @@ def test_limit_and_sort_help_name_no_retired_adapter():
     out = _reveal('--help')
     flags = out[out.index('--sort FIELD'):out.index('--since DATE')]
     assert '--limit N' in flags  # the slice holds both flags
-    for scheme in retired_schemes():
+    for scheme in RETIRED:
         assert not re.search(rf'\b{scheme}\b', flags), scheme
 
 

@@ -34,7 +34,7 @@ def _remove(monkeypatch, noun):
         from reveal.adapters.registry import _ADAPTER_REGISTRY
         key = f'scheme:{noun}'
         _ADAPTER_REGISTRY.load_all()  # loaded first, so the deleted entry is not imported again on lookup
-        monkeypatch.delitem(_ADAPTER_REGISTRY, noun)
+        monkeypatch.delitem(_ADAPTER_REGISTRY, noun, raising=False)  # stats is already gone
     monkeypatch.setitem(RETIREMENTS, key, replace(RETIREMENTS[key], stage='error', removed=True))
     return RETIREMENTS[key]
 

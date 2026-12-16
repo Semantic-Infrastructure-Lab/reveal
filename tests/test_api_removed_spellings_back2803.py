@@ -23,7 +23,7 @@ def proj(tmp_path):
 def _remove(monkeypatch, noun):
     key = f'subcommand:{noun}'
     monkeypatch.setitem(RETIREMENTS, key, replace(RETIREMENTS[key], stage='error', removed=True))
-    monkeypatch.delitem(COMMANDS, noun)
+    monkeypatch.delitem(COMMANDS, noun, raising=False)  # deps, trace, architecture and testability are already gone
     return RETIREMENTS[key]
 
 

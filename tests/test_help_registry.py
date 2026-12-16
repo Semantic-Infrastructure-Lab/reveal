@@ -577,12 +577,12 @@ class TestSchemasAggregateView(unittest.TestCase):
         adapter = HelpAdapter()
         indexed = set(adapter.get_element('schemas/index')['adapters'])
         page = adapter.get_element('schemas')
-        # The menu lists a retired scheme apart, with its replacement (BACK-2811): the two together are the index.
-        menu = set(page['available_adapters']) | set(page['retired_adapters'])
+        # The bare menu and the index list the same schemes.
+        menu = set(page['available_adapters'])
         self.assertIn('help', indexed)
         self.assertEqual(indexed, menu)
-        # A retired scheme is refused with its row's text at the cut (BACK-2771); the menu names it apart.
-        current = indexed - set(page['retired_adapters'])
+        self.assertNotIn('retired_adapters', page)  # a removed scheme is no adapter: it is refused, never listed (BACK-2771)
+        current = indexed
         self.assertIn('metrics', current)
         for scheme in sorted(current):
             with self.subTest(scheme=scheme):

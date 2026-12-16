@@ -11,9 +11,13 @@ import re
 import pytest
 
 from reveal.adapters.base import get_adapter_class, list_supported_schemes
-from reveal.cli.handlers.introspection import retired_schemes
+from reveal.cli.invocation import RETIREMENTS
 
 pytestmark = pytest.mark.component
+
+
+def retired_schemes():
+    return {key.split(':', 1)[1] for key in RETIREMENTS if key.startswith('scheme:')}
 
 
 def _retired_route():

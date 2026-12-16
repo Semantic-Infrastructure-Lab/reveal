@@ -35,9 +35,6 @@ SLICING = [
     ('metrics', 'metrics://proj', ['metrics', 'proj'], 'files', ALL),
     ('pack', 'pack://proj', ['pack', 'proj'], 'files', ALL),
     ('patches', 'patches://proj', ['patches', 'proj'], 'groups', ALL),
-    ('testability', 'testability://proj?min_patches=1&min_categories=1&include_unresolved=true',
-     ['testability', 'proj', '--min-patches', '1', '--min-categories', '1', '--include-unresolved'],
-     'patch_hotspots', ALL),
 ]
 # (noun, URI, subcommand argv, flags): answers that never read the flags; they were noted unused or ignored in silence
 NOT_READ = [
@@ -72,10 +69,6 @@ def _retired(doc):
 # flag's row: a control the row's text does not name is not used, and where the row says "no offset" or "no row slice"
 # the test asserts what the row says the replacement does, not the old slice.
 # ---------------------------------------------------------------------------------------------------------------------
-PRESSURE = ['patches', 'proj', '--view', 'pressure', '--where', 'patches>=1', '--where', 'categories>=1',
-            '--include-unresolved']
-# The noun testability retires into patches --view pressure (its rows name it): the same request on the replacement.
-CURRENT_SUB = {'testability': PRESSURE}
 # Answers whose URI form is not an analysis-only scheme's: it keeps answering, flags after it (the query
 # string is refused, so the spelling is the URI of the resource and its --view). uri -> argv head of that form.
 URI_THAT_STAYS = {
@@ -135,7 +128,7 @@ def _first_rows(levels, count):
 def _replacement(noun, uri, flag, field):
     """(the current request the flag sliced, the uncut request to compare with, the replacement request, the rows it
     must answer from the uncut rows, whether those are the rows the flag returned). The controls come from the row."""
-    sub = list(CURRENT_SUB.get(noun) or next(case[2] for case in SLICING if case[1] == uri))
+    sub = list(next(case[2] for case in SLICING if case[1] == uri))
     text = _row(noun, flag).replacement
     if flag == '--head':
         if field == 'levels':  # a callers walk: its row names --depth N, not --limit
@@ -200,12 +193,12 @@ def test_pack_has_no_row_slice_its_row_says_the_budget_sizes_the_pack(rich):  # 
         assert refused.rc == 2 and f"unsupported control '{control}'" in refused.err, refused.brief()
 
 
-@pytest.mark.parametrize('noun', ['calls', 'imports', 'patches', 'testability'])
+@pytest.mark.parametrize('noun', ['calls', 'imports', 'patches'])
 def test_a_noun_whose_range_row_says_no_offset_refuses_offset(rich, noun):  # noqa: F811
     """--range's replacement on these is --limit N alone ("has no offset"); a request that asks for the offset the
     flag could not give is refused, so the replacement is never silently the wrong slice."""
     assert 'no offset' in _row(noun, '--range').replacement
-    sub = CURRENT_SUB.get(noun) or next(case[2] for case in SLICING if case[0] == noun)
+    sub = next(case[2] for case in SLICING if case[0] == noun)
     run = C._run(*sub, '--offset', '1', '--limit', '1', '--format', 'json')
     assert run.rc == 2 and "unsupported control '--offset'" in run.err, run.brief()
 
@@ -313,8 +306,7 @@ def test_claude_tail_reads_the_same_on_the_session_uri_and_the_subcommand(rich):
 # set the stage themselves (every row and the request stage), so they hold on and off tests/cut_pending.txt.
 # ---------------------------------------------------------------------------------------------------------------------
 # Rows that are refused before the flag's own: the noun or the earlier flag the answer was spelled with retires itself.
-REFUSED_FIRST = {'testability': 'reveal patches <path> --view pressure',
-                 'calls://proj?modules': 'reveal imports <path> --importers --scope path'}
+REFUSED_FIRST = {'calls://proj?modules': 'reveal imports <path> --importers --scope path'}
 
 
 @pytest.fixture
