@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Collection, Dict, List, Optional
 from ...core import node_children as _children
 from ...core.treesitter_compat import iter_tree
+from ...core.node_taxonomy import IMPORT_NODES, import_bound_names
 from .node_taxonomy import (
     FOR_NODES, FOR_EXPRESSION_NODES, FOR_EACH_NAME_VALUE_NODES,
     FOR_RANGE_LOOP_NODES, IF_WHILE_NODES, MATCH_EXPRESSION_NODES,
@@ -317,6 +318,10 @@ class VarFlowWalker:
 
         if (n.end_point.row + 1 < self.from_line or line > self.to_line
                 or ntype == 'type'):
+            return
+
+        if ntype in IMPORT_NODES:
+            self._walk_import(n)
             return
 
         # Terminal-identifier matches and per-language "this name is not a
@@ -713,6 +718,12 @@ class VarFlowWalker:
         for child in children[op_idx + 1:]:
             if (child.start_byte, child.end_byte) not in processed:
                 self.walk(child, 'READ')
+
+    def _walk_import(self, n: Any) -> None:
+        """An import writes the names it binds and reads nothing: not its module path, not the name behind an alias
+        (BACK-2970)."""
+        for name in import_bound_names(n):
+            self.walk(name, 'WRITE')
 
     def _walk_named_expression(self, n: Any) -> None:
         self._walk_decl_shape(n, _DeclShape(write_field='name', read_field='value'))
@@ -1417,6 +1428,11 @@ def _collect_identifier_names(
         if node.end_point.row + 1 < from_line or line > to_line:
             continue
         node_kind = node.type
+        if node_kind in IMPORT_NODES:
+            # Only the names an import binds are candidates; its module path is no variable (BACK-2970).
+            names.update(get_text(name) for name in import_bound_names(node)
+                         if from_line <= name.start_point.row + 1 <= to_line)
+            continue
         if _is_variable_identifier(node, node_kind) and from_line <= line <= to_line:
             pos = (node.start_point.row, node.start_point.column)
             if pos not in skip_positions:

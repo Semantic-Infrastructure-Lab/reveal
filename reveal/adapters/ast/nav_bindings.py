@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any, Callable, Optional
 
 from ...core import node_children
-from ...core.node_taxonomy import CLASS_NODES, DEF_NODES, FUNCTION_EXPRESSION_NODES, LAMBDA_NODES
+from ...core.node_taxonomy import CLASS_NODES, DEF_NODES, FUNCTION_EXPRESSION_NODES, LAMBDA_NODES, import_bound_names
 from ...rules.base_mixins import kind_nodes
 from .nav_varflow import _declared_name_node, _MEMBER_ACCESS_KINDS, var_flow
 
@@ -135,18 +135,7 @@ class BindingScope:
         return False
 
     def _import_names(self, node: Any) -> set[str]:
-        names = set()
-        for child in node_children(node):
-            kind = child.type
-            if kind == 'aliased_import':
-                alias = child.child_by_field_name('alias')
-                if alias is not None:
-                    names.add(self.text(alias))
-            elif kind == 'dotted_name':
-                module = node.child_by_field_name('module_name')
-                if module is None or _span(child) != _span(module):
-                    names.add(self.text(child).split('.')[0])
-        return names
+        return {self.text(name) for name in import_bound_names(node)}
 
     def _explicit(self, scope: Any, name: str) -> Optional[str]:
         kinds = ('global_statement', 'nonlocal_statement', 'global_declaration')

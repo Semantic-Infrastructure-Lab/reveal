@@ -253,11 +253,15 @@ def test_inputs_differs_from_boundary_inputs_exactly_so(copies, language, mode):
 
 
 def test_inputs_and_boundary_differ_in_row_order_and_text_sections(copies):
-    """Measured on Python's whole file: the same 18 reads in a different order, and text that sections boundary
-    (INPUTS/BUILTINS/EFFECTS) but labels each inputs row (INPUT/BUILTIN since E16; PARAM before)."""
+    """Measured on Python's whole file: the same reads (16 since BACK-2970: its imports bind os and sys) in a
+    different order, and text that sections boundary (INPUTS/BUILTINS/EFFECTS) but labels each inputs row
+    (INPUT/BUILTIN since E16; PARAM before)."""
     path = copies['python']
     inputs, boundary = _inputs_and_boundary(path, [])
-    assert [f['var'] for f in inputs['findings']] != [f['var'] for f in boundary['findings'][:18]]
+    reads = len(inputs['findings'])
+    assert reads == 16
+    assert [f['var'] for f in inputs['findings']] != [f['var'] for f in boundary['findings'][:reads]]
+    assert sorted(f['var'] for f in inputs['findings']) == sorted(f['var'] for f in boundary['findings'][:reads])
     inputs_text = run(path, 'process_order', '--inputs').stdout
     boundary_text = run(path, 'process_order', '--view', 'boundary').stdout
     assert inputs_text.splitlines()[0].split()[:2] == ['INPUT', 'order']

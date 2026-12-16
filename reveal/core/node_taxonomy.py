@@ -543,6 +543,50 @@ IMPORT_NODES: frozenset = frozenset({
     'import_header',              # Kotlin
 })
 
+# An import's parts that name where it imports from, never a binding (Python `from M`, JS `from "m"`, a Rust path).
+_IMPORT_SOURCE_FIELDS = ('module_name', 'source', 'path')
+
+
+def _span(node: Any) -> tuple:
+    return node.start_byte, node.end_byte
+
+
+def _import_leaf_names(node: Any) -> Optional[list]:
+    """What one leaf shape of an import binds, or None when *node* is a container to walk into."""
+    kind = node.type
+    if kind in ('aliased_import', 'use_as_clause', 'import_specifier'):
+        target = node.child_by_field_name('alias')
+        if target is None:
+            target = node.child_by_field_name('name')
+        return [target] if target is not None else []
+    if kind == 'scoped_identifier':
+        name = node.child_by_field_name('name')
+        return [name] if name is not None else []
+    if kind == 'dotted_name':
+        first = next((child for child in node_children(node) if child.type == 'identifier'), None)
+        return [first] if first is not None else []
+    if kind == 'identifier':
+        return [node]
+    if kind in ('wildcard_import', 'use_wildcard', 'string'):
+        return []
+    return None
+
+
+def import_bound_names(node: Any) -> list:
+    """The name nodes an import (an ``IMPORT_NODES`` kind, or a part of one) binds in its scope, by node shape
+    (BACK-2970): Python ``import a.b`` binds ``a`` and ``from m import x`` binds ``x``; an alias (``as c``, Rust
+    ``Write as W``, JS ``b as c``) binds the alias; a Rust ``use`` binds its last path segment; JS binds its default,
+    namespace and named specifiers. A wildcard binds nothing nameable, and the module or path imported from binds
+    nothing. Measured on Python, Rust and JS/TS, the languages that import inside a function or a read range."""
+    leaf = _import_leaf_names(node)
+    if leaf is not None:
+        return leaf
+    sources = {_span(child) for field in _IMPORT_SOURCE_FIELDS
+               if (child := node.child_by_field_name(field)) is not None}
+    return [name for child in node_children(node) if _span(child) not in sources
+            for name in import_bound_names(child)]
+
+
 # Data-flow family: Finding 2's second example. Member/scoped-access node
 # kinds where only the leftmost (base object) child is a real variable
 # reference — the rightmost child is an attribute/field/member name, not an
