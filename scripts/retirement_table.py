@@ -27,7 +27,7 @@ from reveal.cli.invocation import (COMMANDS, REQUEST_STAGE, RETIREMENTS, generat
                                    request_noted)
 
 # A declared option the noun no longer runs says so in its help text, which the table quotes.
-REMOVED_PREFIX = 'Removed:'
+from reveal.utils.query_parser import REMOVED_PREFIX  # noqa: E402
 NO_FLAG_YET = 'no flag yet: the request says no note until its noun declares one'
 
 
@@ -61,7 +61,7 @@ def _request_rows(noun: str) -> List[Dict[str, str]]:
             # The key's own spelling retires (its flag too): the reader ends where that row points, never at a flag
             # that errors at the cut (BACK-2903).
             replacement = RETIREMENTS[own].replacement
-        elif spec.description.startswith(REMOVED_PREFIX):
+        elif spec.removed:
             # A removed option already refuses every spelling (overview no_git, tests); its help says what to use.
             replacement = 'removed: ' + spec.description[len(REMOVED_PREFIX):].strip()
         elif flag is None:

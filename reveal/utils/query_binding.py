@@ -526,7 +526,7 @@ def unsupported_controls_message(declarations: Iterable[ParamSpec], unknown: Ite
     unknown = list(dict.fromkeys(unknown))
     retired = _retired_controls(declarations)
     controls = ', '.join(control_flag(spec) for spec in declarations
-                         if not spec.flag_only and spec.name not in retired) or '(none)'
+                         if not spec.flag_only and not spec.removed and spec.name not in retired) or '(none)'
     return (f"unsupported control{'s' if len(unknown) > 1 else ''} {', '.join(repr(key) for key in unknown)}; "
             f"supported controls: {controls}{_fields_clause(declarations)}{_symbol_clause(declarations)}"
             f"{_shared_name_clause(declarations, unknown)}")
@@ -1102,7 +1102,8 @@ def _unread_controls_message(declarations: tuple, unread: list, facets: tuple, p
     retired = _retired_controls(declarations)
     reads = ', '.join(
         _label(spec) for spec in declarations
-        if spec.role != 'operation' and not spec.flag_only and spec.name not in retired and _reads(spec, facets)
+        if spec.role != 'operation' and not spec.flag_only and not spec.removed and spec.name not in retired
+        and _reads(spec, facets)
     )
     where = '; '.join(f"{_label(spec)} is read by: {', '.join(spec.answers)}" for spec in unread)
     several = len(unread) > 1

@@ -144,7 +144,7 @@ def test_removed_owners_never_run_on_the_legacy_spellings(project, monkeypatch):
 
 
 @pytest.mark.parametrize('query,flags,owner', [
-    ('no_git=true', ['--no-git'], 'git://'), ('no_git=false', None, 'git://'),
+    ('no_git=true', ['--no-git'], 'reveal git PATH --view history'), ('no_git=false', None, 'reveal git PATH --view history'),
     ('tests=include', ['--tests', 'include'], 'reveal metrics'),
     ('tests=exclude', ['--tests', 'exclude'], 'reveal metrics'),
 ])

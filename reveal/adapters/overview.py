@@ -190,7 +190,7 @@ def _overview_top(value: Any) -> int:
 
 
 def _obsolete_git(value: Any) -> bool:
-    raise ParamValueError('overview no longer collects Git history; omit no_git and use git:// for history')
+    raise ParamValueError('overview no longer collects Git history; omit no_git and use reveal git PATH --view history')
 
 
 def _obsolete_tests(value: Any) -> str:

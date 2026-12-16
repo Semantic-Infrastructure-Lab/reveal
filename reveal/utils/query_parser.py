@@ -458,6 +458,10 @@ SHARED_CONTROL_NAMES = ('limit', 'offset', 'sort', 'where', 'match', 'detail', '
 UNCAPPING_ZEROS = frozenset({'no cap', 'all', 'uncapped'})
 
 
+# A declared option the noun no longer runs says so in its help text (``ParamSpec.removed``).
+REMOVED_PREFIX = 'Removed:'
+
+
 @dataclass(frozen=True)
 class ParamSpec:
     """One declared query parameter; read explicitly where its value is applied.
@@ -534,6 +538,13 @@ class ParamSpec:
         from dataclasses import replace
         object.__setattr__(self, 'legacy', tuple(entry if entry.owner else replace(entry, owner=self.name)
                                                  for entry in self.legacy))
+
+    @property
+    def removed(self) -> bool:
+        """A control the noun no longer runs: it stays declared so every spelling of it is refused with its teaching
+        text, its help starts ``Removed:`` (overview ``no_git``, ``tests``), and no list of supported controls offers it
+        (BACK-2977)."""
+        return self.description.startswith(REMOVED_PREFIX)
 
     @property
     def zero_uncaps(self) -> bool:

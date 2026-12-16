@@ -24,7 +24,7 @@ def _refusal(*args):
 @pytest.mark.parametrize('noun, current, retired', [
     ('calls', ['--callers', '--callees', '--depth', '--test-framework'], ['uncalled', 'modules', 'external', 'root']),
     ('metrics', ['--view', '--where', '--respect-gitignore', '--code-only'], ['hotspots', '--top']),
-    ('overview', ['--limit', '--no-git', '--imports'], ['--top']),
+    ('overview', ['--limit', '--imports'], ['--top', '--no-git', '--tests']),
 ])
 def test_refusal_lists_current_flags_only(tmp_path, noun, current, retired):
     (tmp_path / 'a.py').write_text("def f():\n    return 1\n", encoding='utf-8')
