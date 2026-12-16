@@ -156,7 +156,7 @@ reveal git . --view history --where 'message~=bug'
 ## URI Syntax
 
 ```
-git://<path>[/<subpath>][@<ref>][?<query>]
+git://<path>[/<subpath>][@<ref>] [--view VIEW] [--where EXPR]...
 ```
 
 ### Components

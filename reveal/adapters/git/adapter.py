@@ -802,7 +802,7 @@ class GitAdapter(ResourceAdapter):
         return {
             'adapter': 'git',
             'description': 'Git repository inspection with history, blame, and file tracking',
-            'uri_syntax': 'git://<path>[/<subpath>][@<ref>][?<query>]',
+            'uri_syntax': 'git://<path>[/<subpath>][@<ref>] [--view VIEW] [--where EXPR]...',
             'query_params': param_schema(PARAM_SPECS),
             # The where fields (bare URI keys too), from the one declaration where reads (COMMAND_MODEL "Bare URI keys")
             'filter_fields': {field: {'type': kind, 'description': description}
