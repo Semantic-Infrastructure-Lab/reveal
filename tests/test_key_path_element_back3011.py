@@ -98,3 +98,46 @@ def test_a_path_that_names_nothing_is_still_a_miss(config_json, name):
     result = run(str(config_json), name)
     assert result.returncode == 2, result.stdout
     assert 'not found' in result.stderr
+
+
+PYPROJECT = '''title = "x"
+site.url = "u"
+
+[project]
+name = "app"
+version = "1.0"
+urls = { home = "h" }
+
+[tool.ruff.lint]
+select = ["E"]
+'''
+
+
+@pytest.fixture
+def pyproject(tmp_path):
+    path = tmp_path / 'pyproject.toml'
+    path.write_text(PYPROJECT, encoding='utf-8')
+    return path
+
+
+@pytest.mark.parametrize('name, lines, text', [
+    ('project.version', (6, 6), 'version = "1.0"'),
+    ('tool.ruff.lint.select', (10, 10), 'select = ["E"]'),
+    ('project.urls.home', (7, 7), 'home = "h"'),
+    ('site.url', (2, 2), 'site.url = "u"'),
+])
+def test_toml_key_path(pyproject, name, lines, text):
+    answer = element(pyproject, name)
+    assert span(answer) == lines
+    assert text in answer['content']
+
+
+@pytest.mark.parametrize('name, lines', [('project', (4, 7)), ('tool.ruff.lint', (9, 10)), ('title', (1, 1))])
+def test_toml_control_tables_and_top_level_keys_unchanged(pyproject, name, lines):
+    assert span(element(pyproject, name)) == lines
+
+
+@pytest.mark.parametrize('name', ['project.nope', 'tool.ruff.select'])
+def test_toml_a_path_that_names_nothing_is_still_a_miss(pyproject, name):
+    result = run(str(pyproject), name)
+    assert result.returncode == 2, result.stdout
