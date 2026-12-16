@@ -1,7 +1,6 @@
 """Comparison qualification through the registered SDK stdio transport."""
 
 import json
-from urllib.parse import quote
 
 import pytest
 
@@ -18,10 +17,6 @@ pytestmark = [pytest.mark.mcp, pytest.mark.component]
 def args_for(root, *flags, noun='overview', provenance=False):
     manifest = ['--format', 'json', '--provenance'] if provenance else []
     return {'args': [noun, root.as_posix(), *flags, *manifest]}
-
-
-def uri(root, noun='overview', query='against=HEAD'):
-    return f'{noun}://{quote(root.as_posix(), safe="/.:")}?{query}'
 
 
 @pytest.mark.parametrize('provenance', [False, True])
@@ -115,44 +110,10 @@ mcp_server.main()
 '''
 
 
-@pytest.mark.until_cut
-def test_the_query_tool_refuses_query_string_comparison_controls(tmp_path):
-    root = make_repository(tmp_path / 'project space & percent%')
-    (root / 'app.py').write_text(source(23), encoding='utf-8')
-
-    async def scenario(session):
-        for query_text in ('against=missing-ref', 'against=', 'against',
-                           'against=HEAD&no_imports=false', 'against=HEAD&all=true',
-                           'against=HEAD&verbose=true'):  # verbose=false is the default (BACK-2701)
-            rejected = await session.call_tool('reveal_query', {'uri': uri(root, query=query_text)})
-            assert rejected.is_error and _text(rejected).strip(), query_text
-        encoded = await session.call_tool('reveal_query', {
-            'uri': uri(root, query='against=' + quote('base+%26=é', safe='')), 'provenance': True})
-        assert not encoded.is_error
-        assert json.loads(_text(encoded))['base_ref'] == 'base+%26=é'
-        # ``?top=0`` showed one row's population, where ``--limit 0`` is no cap.
-        zero = await session.call_tool('reveal_query', {
-            'uri': uri(root, query='against=HEAD&top=0'), 'provenance': True})
-        assert not zero.is_error, _text(zero)
-        assert json.loads(_text(zero))['deltas']['complexity_centroid']['top_n'] == 4
-
-    _run(tmp_path, scenario)
-
-
 @pytest.mark.parametrize('provenance', [False, True])
 def test_registered_comparison_proof_corruption_is_tool_error(tmp_path, provenance):
     def call(session, root):
         return session.call_tool('reveal_run', args_for(root, '--against', 'HEAD', provenance=provenance))
-
-    _check_proof_corruption(tmp_path, call)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('provenance', [False, True])
-@pytest.mark.parametrize('noun', ['architecture', 'overview'])
-def test_the_query_tool_reports_comparison_proof_corruption(tmp_path, provenance, noun):
-    def call(session, root):
-        return session.call_tool('reveal_query', {'uri': uri(root, noun), 'provenance': provenance})
 
     _check_proof_corruption(tmp_path, call)
 

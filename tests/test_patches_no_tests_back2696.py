@@ -42,18 +42,12 @@ def _json(*argv):
     return json.loads(response.stdout)
 
 
-# (argv, the control the shared warning names): the flags, then (until the cut) URI keys and a flag after the URI.
+# (argv, the control the shared warning names): the flags.
 NO_TESTS = [
     (('patches', 'pkg', '--all'), 'limit'),
     (('patches', 'pkg', '--min', '2'), 'min'),
     (('patches', 'pkg', '--target', 'serve'), 'target'),
     (('patches', 'pkg', '--limit', '0'), 'limit'),
-]
-URI_NO_TESTS = [
-    (('patches://pkg?limit=0',), 'limit'),
-    (('patches://pkg', '--all'), 'limit'),
-    (('patches://pkg?min=2',), 'min'),
-    (('patches://pkg?target=serve',), 'target'),
 ]
 
 
@@ -69,12 +63,6 @@ def _assert_names_the_control(argv, control):
 
 @pytest.mark.parametrize('argv,control', NO_TESTS, ids=[' '.join(argv) for argv, _control in NO_TESTS])
 def test_no_test_files_names_the_control_in_the_one_shared_warning(project, argv, control):
-    _assert_names_the_control(argv, control)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('argv,control', URI_NO_TESTS, ids=[' '.join(argv) for argv, _control in URI_NO_TESTS])
-def test_a_uri_request_names_the_control_in_the_one_shared_warning(project, argv, control):
     _assert_names_the_control(argv, control)
 
 
@@ -105,12 +93,4 @@ def _assert_stays_quiet(argv):
                          ids=['tests --limit 0', 'tests --all', 'tests --min', 'no tests, no control'])
 def test_a_scan_that_reads_its_controls_or_none_given_stays_quiet(project, argv):
     """Siblings: with test files present the scan reads its controls; with none given there is nothing to name."""
-    _assert_stays_quiet(argv)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('argv', [('patches://withtests?limit=0',), ('patches://withtests', '--all'),
-                                  ('patches://pkg',)],
-                         ids=['tests ?limit=0', 'tests --all', 'no tests, no control'])
-def test_a_uri_scan_that_reads_its_controls_or_none_given_stays_quiet(project, argv):
     _assert_stays_quiet(argv)

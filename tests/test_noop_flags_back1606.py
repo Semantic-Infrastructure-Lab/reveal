@@ -48,28 +48,7 @@ def test_all_still_wins_over_query_top(tmp_path):
     assert kwargs['top'] >= 10**6
 
 
-@pytest.mark.until_cut
-def test_deps_uri_top_caps_each_section_with_no_note(pkg):
-    run = _cli('deps://pkg?top=1', cwd=pkg)
-    assert run.returncode in (0, 1), run.stderr
-    assert 'no effect' not in run.stderr
-    importers = run.stdout.split('Top importers', 1)[1].split('Next steps', 1)[0]
-    assert sum('.py' in line for line in importers.splitlines()) == 1
-
-
 # --- (4) reveal PATH --check runs under the flag ledger ------------------------------------
-
-@pytest.mark.until_cut
-def test_outline_with_check_is_named(pkg):
-    run = _cli('pkg/a.py', '--outline', '--check', cwd=pkg)
-    assert 'Note: --outline has no effect on --check' in run.stderr
-
-
-@pytest.mark.until_cut
-def test_check_alone_gets_no_note(pkg):
-    run = _cli('pkg/a.py', '--check', cwd=pkg)
-    assert 'no effect' not in run.stderr
-
 
 def test_the_check_verb_alone_gets_no_note(pkg):
     run = _cli('check', 'pkg/a.py', cwd=pkg)
@@ -103,52 +82,6 @@ def _json_of(*argv, cwd):
     return json.loads(run.stdout)
 
 
-@pytest.mark.until_cut
-def test_rules_format_json_is_json(tmp_path):
-    payload = _json_of('--rules', '--format', 'json', cwd=tmp_path)
-    assert payload['rule_count'] == len(payload['rules']) > 0
-    assert {'code', 'category', 'severity', 'enabled'} <= set(payload['rules'][0])
-
-
-@pytest.mark.until_cut
-def test_rules_all_includes_internal_rules_in_json(tmp_path):
-    shown = _json_of('--rules', '--format', 'json', cwd=tmp_path)['rule_count']
-    assert _json_of('--rules', '--all', '--format', 'json', cwd=tmp_path)['rule_count'] > shown
-
-
-@pytest.mark.until_cut
-def test_check_rules_format_json_is_json(tmp_path):
-    assert _json_of('check', '--rules', '--format', 'json', cwd=tmp_path)['rules']
-
-
-def _without_note(document):
-    return {key: value for key, value in document.items() if key != 'meta'}  # each flag notes its own retirement
-
-
-@pytest.mark.until_cut
-def test_languages_format_json_is_the_help_catalog(tmp_path):
-    from reveal.cli.languages import build_languages_payload
-    assert _without_note(_json_of('--languages', '--format', 'json', cwd=tmp_path)) == build_languages_payload()
-
-
-@pytest.mark.until_cut
-def test_adapters_format_json_matches_discover(tmp_path):
-    assert (_without_note(_json_of('--adapters', '--format', 'json', cwd=tmp_path))
-            == _without_note(_json_of('--discover', cwd=tmp_path)))
-
-
-@pytest.mark.until_cut
-def test_discover_format_json_gets_no_note(tmp_path):
-    _json_of('--discover', '--format', 'json', cwd=tmp_path)
-
-
-@pytest.mark.until_cut
-def test_a_special_mode_names_a_flag_it_does_not_read(tmp_path):
-    run = _cli('--profiles', '--format', 'json', cwd=tmp_path)
-    assert run.returncode == 0
-    assert 'Note: --format has no effect on --profiles' in run.stderr
-
-
 def test_rules_topic_json_lists_every_rule_it_counts(tmp_path):
     payload = _json_of('help://rules', '--format', 'json', cwd=tmp_path)
     rows = [row for rules in payload['categories'].values() for row in rules]
@@ -180,13 +113,6 @@ def test_a_help_topic_refuses_a_flag_it_does_not_read(tmp_path):
     run = _cli('help://profiles', '--only-failures', cwd=tmp_path)
     assert run.returncode == 2
     assert "unsupported control '--only-failures'" in run.stderr
-
-
-@pytest.mark.until_cut
-def test_the_rules_hint_names_a_command_that_takes_all(tmp_path):
-    out = _cli('check', '--rules', cwd=tmp_path).stdout
-    assert "'reveal help://rules --where internal=true' lists them" in out
-    assert _cli('help://rules', '--where', 'internal=true', cwd=tmp_path).returncode == 0
 
 
 # --- (6) a subcommand's usage line lists the formats it renders ----------------------------
@@ -234,12 +160,6 @@ def test_usage_lists_only_formats_the_subcommand_accepts(tmp_path, name):
     _check_usage_formats(tmp_path, name)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('name', [n for n in _subcommands_with_format() if _retiring(n)])
-def test_usage_of_a_retiring_subcommand_lists_only_formats_it_accepts(tmp_path, name):
-    _check_usage_formats(tmp_path, name)
-
-
 def test_check_typed_is_rejected_not_printed_as_text(pkg):
     run = _cli('check', 'pkg/a.py', '--format', 'typed', cwd=pkg)
     assert run.returncode == 2
@@ -247,13 +167,6 @@ def test_check_typed_is_rejected_not_printed_as_text(pkg):
 
 
 # --- (7) --help-all does not call adapter options universal -------------------------------
-
-@pytest.mark.until_cut
-def test_help_all_does_not_claim_adapter_options_work_everywhere(tmp_path):
-    out = _cli('--help-all', cwd=tmp_path).stdout
-    assert 'work with any URI adapter' not in out
-    assert 'each adapter reads the ones it supports' in out
-
 
 def test_the_flag_catalog_does_not_claim_adapter_options_work_everywhere(tmp_path):
     out = _cli('help://flags', cwd=tmp_path).stdout

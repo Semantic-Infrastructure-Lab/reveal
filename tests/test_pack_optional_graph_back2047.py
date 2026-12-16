@@ -149,11 +149,6 @@ def test_public_pack_retains_healthy_primary_measurements_and_advisory_outcome(p
     _assert_public_pack_view(project, observed, view)
 
 
-@pytest.mark.until_cut
-def test_public_pack_uri_retains_healthy_primary_measurements_and_advisory_outcome(project, observed):
-    _assert_public_pack_view(project, observed, 'uri-json')
-
-
 def test_both_requested_signals_keep_existing_two_builds_and_deduplicate_original_causes(project, observed):
     configure(project, observed, 'combined-known')
     result = pack.PackAdapter(str(project), 'architecture=true&focus=worker').get_structure()
@@ -226,9 +221,3 @@ def _assert_specialized_tool_and_text_share_the_signals(project, observed, reque
 
 def test_specialized_mcp_and_cli_text_share_the_declared_signals(project, observed):
     _assert_specialized_tool_and_text_share_the_signals(project, observed, ['pack', str(project), '--architecture'])
-
-
-@pytest.mark.until_cut
-def test_specialized_mcp_and_uri_text_share_the_declared_signals(project, observed):
-    _assert_specialized_tool_and_text_share_the_signals(project, observed,
-                                                        ['pack://' + str(project) + '?architecture=true'])

@@ -149,20 +149,6 @@ def test_both_decorated_tools_keep_ordinary_strings_with_one_attributed_diagnost
     _check_decorated_tool(tmp_path, fault, tool, root_loss, generic)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('tool', ['generic-text', 'generic-json'])
-@pytest.mark.parametrize('root_loss', [False, True])
-def test_the_query_tool_keeps_ordinary_strings_with_one_attributed_diagnostic(tmp_path, fault, tool, root_loss):
-    pytest.importorskip('mcp')
-    from reveal.mcp_server import reveal_query
-
-    def generic():
-        return reveal_query('pack://' + tmp_path.as_posix() + '?budget=8000&content=true',
-                            provenance=tool == 'generic-json')
-
-    _check_decorated_tool(tmp_path, fault, tool, root_loss, generic)
-
-
 def _check_decorated_tool(tmp_path, fault, tool, root_loss, generic):
     from reveal.mcp_server import reveal_pack
     child, = _project(tmp_path)
@@ -196,12 +182,6 @@ def _check_decorated_tool(tmp_path, fault, tool, root_loss, generic):
 @pytest.mark.parametrize('root_loss', [False, True])
 def test_cli_projection_and_text_artifact_keep_legacy_zero_and_population_uncertainty(tmp_path, fault, root_loss):
     _check_projection_and_artifact(tmp_path, fault, 'command', root_loss)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('root_loss', [False, True])
-def test_the_uri_form_keeps_legacy_zero_and_population_uncertainty(tmp_path, fault, root_loss):
-    _check_projection_and_artifact(tmp_path, fault, 'uri', root_loss)
 
 
 def _check_projection_and_artifact(tmp_path, fault, spelling, root_loss):
@@ -239,11 +219,6 @@ def _check_projection_and_artifact(tmp_path, fault, spelling, root_loss):
 
 def test_presentation_cap_zero_cannot_erase_positive_observed_population_warning(tmp_path, fault):
     _check_cap_zero(tmp_path, fault, ['pack', tmp_path.as_posix(), '--budget', '8000', '--content'])
-
-
-@pytest.mark.until_cut
-def test_uri_presentation_cap_zero_cannot_erase_positive_observed_population_warning(tmp_path, fault):
-    _check_cap_zero(tmp_path, fault, ['pack://' + tmp_path.as_posix() + '?budget=8000&content=true'])
 
 
 def _check_cap_zero(tmp_path, fault, request):

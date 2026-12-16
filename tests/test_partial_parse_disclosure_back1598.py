@@ -61,11 +61,6 @@ def test_disclosed_once_in_the_result_cold_and_warm(tree, tmp_path):
     _assert_disclosed_once_cold_and_warm(tree, tmp_path, ['overview'])
 
 
-@pytest.mark.until_cut
-def test_the_retiring_architecture_discloses_it_once_too(tree, tmp_path):
-    _assert_disclosed_once_cold_and_warm(tree, tmp_path, ['architecture'])
-
-
 def _assert_importers_disclose_once(tree, tmp_path, argv):
     result = _run(argv, tmp_path / 'cache')
     assert 'Partial parse' not in result.stderr
@@ -74,11 +69,6 @@ def _assert_importers_disclose_once(tree, tmp_path, argv):
 
 def test_importers_disclose_once(tree, tmp_path):
     _assert_importers_disclose_once(tree, tmp_path, ['imports', str(tree), '--importers'])
-
-
-@pytest.mark.until_cut
-def test_depends_discloses_once(tree, tmp_path):
-    _assert_importers_disclose_once(tree, tmp_path, [f'depends://{tree}'])
 
 
 def test_clean_tree_says_nothing(tmp_path):

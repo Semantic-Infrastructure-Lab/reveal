@@ -1,7 +1,7 @@
 """The overview comparison applies the request's exclude on every transport (BACK-2693).
 
-The current transports are the subcommand, ``api.query('overview', P, ...)`` and MCP ``reveal_run``; the URI spellings,
-``architecture://`` and MCP ``reveal_query`` retire at the cut and are checked under ``until_cut`` until then.
+The transports are the subcommand, ``api.query('overview', P, ...)`` and MCP ``reveal_run``; the URI spellings,
+``architecture://`` and MCP ``reveal_query`` are refused.
 
 ``reveal overview P --against REF --exclude X`` leaves X out of both snapshots. The same request as a URI key
 (``overview://P?against=REF&exclude=X``), as an ``api.query`` keyword or through the MCP query tool answered as if no
@@ -23,7 +23,7 @@ pygit2 = pytest.importorskip('pygit2')
 
 from conftest import _run_reveal_direct as run, without_retirement_notes  # noqa: E402
 from reveal import api  # noqa: E402
-from reveal.mcp_server import reveal_query, reveal_run  # noqa: E402
+from reveal.mcp_server import reveal_run  # noqa: E402
 from reveal.utils.request_cache import reset_request_caches  # noqa: E402
 
 _EXCLUDED = 'vendor'
@@ -91,37 +91,20 @@ def _mcp(*args):
 
 
 def _request_spellings(project):
-    uri = f'overview://{project}?against=HEAD&exclude={_EXCLUDED}'
     return {
         'api.query noun form': lambda: api.query('overview', project, against='HEAD', exclude=[_EXCLUDED]),
         'MCP reveal_run': lambda: _mcp('overview', project, '--against', 'HEAD', '--exclude', _EXCLUDED),
-        'URI key (CLI)': lambda: _cli(uri),
-        'architecture:// URI key (CLI)': lambda: _cli(f'architecture://{project}?against=HEAD&exclude={_EXCLUDED}'),
-        'api.query exclude keyword': lambda: api.query(f'overview://{project}', against='HEAD', exclude=[_EXCLUDED]),
-        'api.query URI key': lambda: api.query(uri),
-        'MCP reveal_query': lambda: json.loads(reveal_query(uri, provenance=True)),
     }
 
 
-@pytest.mark.parametrize('spelling', ['api.query noun form', 'MCP reveal_run'] + [
-    pytest.param(spelling, marks=pytest.mark.until_cut)  # the overview:// and architecture:// URIs and reveal_query retire
-    for spelling in ('URI key (CLI)', 'architecture:// URI key (CLI)', 'api.query exclude keyword', 'api.query URI key',
-                     'MCP reveal_query')])
+@pytest.mark.parametrize('spelling', ['api.query noun form', 'MCP reveal_run'])
 def test_the_comparison_applies_the_requests_exclude(project, reference, spelling):
     answer = _answer(_request_spellings(project)[spelling]())
     assert not _mentions(answer, _EXCLUDED), f'{spelling}: the comparison still measures {_EXCLUDED}/'
     assert answer == reference
 
 
-@pytest.mark.until_cut  # the overview:// URI retires
-def test_the_uri_form_with_a_flag_answers_as_the_subcommand(project, reference):
-    """Unaffected control: the CLI publishes its --exclude flag's scope for the URI form too."""
-    assert _answer(_cli(f'overview://{project}?against=HEAD', '--exclude', _EXCLUDED)) == reference
-
-
-@pytest.mark.parametrize('spelling', ['api.query noun form', 'MCP reveal_run',
-                                      pytest.param('URI key (CLI)', marks=pytest.mark.until_cut),
-                                      pytest.param('api.query', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('spelling', ['api.query noun form', 'MCP reveal_run'])
 def test_the_plain_overview_already_applies_the_requests_exclude(project, spelling):
     """Unaffected sibling: without ``against`` the overview applies the same exclude on every spelling."""
     reference = _cli('overview', project, '--exclude', _EXCLUDED)
@@ -162,15 +145,6 @@ def test_ignore_hides_the_tree_from_the_comparison_on_every_transport(project, i
         'MCP': _mcp('overview', project, '--against', 'HEAD')})
 
 
-@pytest.mark.until_cut  # the overview:// URI and reveal_query retire
-def test_ignore_hides_the_tree_from_the_comparison_on_every_legacy_transport(project, ignored):
-    uri = f'overview://{project}?against=HEAD'
-    _hidden_on_every_transport(ignored, {
-        'subcommand': _cli('overview', project, '--against', 'HEAD'), 'URI': _cli(uri),
-        'api.query': api.query(f'overview://{project}', against='HEAD'),
-        'MCP': json.loads(reveal_query(uri, provenance=True))})
-
-
 _OTHER = 'pkg/a.py'
 
 
@@ -188,14 +162,5 @@ def test_ignore_and_the_requests_exclude_combine_on_the_comparison(project, igno
     """Rule 14: the ignore setting and the request's exclude both apply, on every transport."""
     answers = {'api.query': api.query('overview', project, against='HEAD', exclude=[_OTHER]),
                'MCP': _mcp('overview', project, '--against', 'HEAD', '--exclude', _OTHER)}
-    for transport, answer in answers.items():
-        assert _answer(answer) == combined, f'{transport} with {ignored}: the request exclude was not applied'
-
-
-@pytest.mark.until_cut  # the overview:// URI and reveal_query retire
-def test_ignore_and_the_requests_exclude_combine_on_every_legacy_transport(project, ignored, combined):
-    uri = f'overview://{project}?against=HEAD&exclude={_OTHER}'
-    answers = {'URI': _cli(uri), 'api.query': api.query(f'overview://{project}', against='HEAD', exclude=[_OTHER]),
-               'MCP': json.loads(reveal_query(uri, provenance=True))}
     for transport, answer in answers.items():
         assert _answer(answer) == combined, f'{transport} with {ignored}: the request exclude was not applied'

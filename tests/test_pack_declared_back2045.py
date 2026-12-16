@@ -11,7 +11,6 @@ from pathlib import Path
 import pytest
 
 from conftest import _run_reveal_direct as run
-from conftest import without_request_notes
 from reveal.adapters import pack
 from reveal.cli.invocation import COMMANDS
 
@@ -78,7 +77,7 @@ def test_zero_cost_file_still_fits_a_zero_budget(tmp_path):
     assert [f['relative'] for f in data['files']] == ['empty.py']
 
 
-@pytest.mark.parametrize('spelling', ['command', pytest.param('uri', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('spelling', ['command'])
 def test_lost_discovery_with_candidates_is_incomplete_exit_3(tmp_path, monkeypatch, spelling):
     root = tmp_path / 'p'
     child = project(root)
@@ -91,7 +90,7 @@ def test_lost_discovery_with_candidates_is_incomplete_exit_3(tmp_path, monkeypat
     assert [w['type'] for w in data['meta']['warnings'] if w['type'] == 'analysis_incomplete']
 
 
-@pytest.mark.parametrize('spelling', ['command', pytest.param('uri', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('spelling', ['command'])
 def test_total_discovery_loss_is_failed_exit_3(tmp_path, monkeypatch, spelling):
     root = tmp_path / 'p'
     project(root)
@@ -102,7 +101,7 @@ def test_total_discovery_loss_is_failed_exit_3(tmp_path, monkeypatch, spelling):
     assert json.loads(result.stdout)['meta']['total_candidates'] == 0
 
 
-@pytest.mark.parametrize('spelling', ['command', pytest.param('uri', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('spelling', ['command'])
 def test_healthy_empty_directory_is_complete_exit_0(tmp_path, spelling):
     root = tmp_path / 'p'
     project(root, empty=True)
@@ -132,25 +131,9 @@ def test_command_answers_the_budget(tmp_path):
     assert command['meta']['warnings'] == []
 
 
-@pytest.mark.until_cut
-def test_command_and_uri_json_are_equal(tmp_path):
-    root = tmp_path / 'p'
-    project(root)
-    command = json.loads(run('pack', str(root), '--budget', '1000', '--format', 'json').stdout)
-    uri = json.loads(run(f'pack://{root}?budget=1000', '--format', 'json').stdout)
-    for doc in (command, uri):
-        doc.pop('execution', None)
-    assert command == without_request_notes(uri)  # the URI request's own note (BACK-2716)
-
-
 def test_missing_path_is_an_error(tmp_path):
     gone = tmp_path / 'gone'
     assert run('pack', str(gone)).returncode != 0
-
-
-@pytest.mark.until_cut
-def test_missing_path_is_an_error_on_the_uri(tmp_path):
-    assert run(f'pack://{tmp_path / "gone"}').returncode != 0
 
 
 def test_malformed_or_disagreeing_counts_fail_even_beside_healthy_rows():

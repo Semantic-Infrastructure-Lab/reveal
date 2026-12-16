@@ -30,10 +30,6 @@ def owner(kind, root, query='limit=1'):
     return OWNERS[kind][1](str(root), query)
 
 
-def uri(kind, root):
-    return f'{kind}://{root}?top=0'
-
-
 def overview_argv(root):
     return ['overview', str(root), '--limit', '1']
 
@@ -110,14 +106,6 @@ def test_actual_required_scope_loss_retains_counts_even_empty_and_capped(tmp_pat
     _assert_scope_loss_retains_counts(tmp_path, monkeypatch, kind, empty, lost, 'limit=1')
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('kind', OWNERS)
-@pytest.mark.parametrize('empty', [False, True])
-@pytest.mark.parametrize('lost', ['root', 'child'])
-def test_actual_required_scope_loss_retains_counts_even_empty_and_top_zero(tmp_path, monkeypatch, kind, empty, lost):
-    _assert_scope_loss_retains_counts(tmp_path, monkeypatch, kind, empty, lost, 'top=0')
-
-
 @pytest.mark.parametrize('kind', OWNERS)
 @pytest.mark.parametrize('empty', [False, True])
 def test_required_nonwalk_scope_exception_is_failed(tmp_path, monkeypatch, kind, empty):
@@ -175,14 +163,6 @@ def test_public_views_retain_required_census_loss_and_attributed_disclosure(tmp_
                                      lambda path: ['--output', f'json={path}'])
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('kind', OWNERS)
-@pytest.mark.parametrize('view', VIEWS)
-def test_retiring_uri_views_retain_required_census_loss(tmp_path, monkeypatch, kind, view):
-    _assert_public_view_retains_loss(tmp_path, monkeypatch, kind, view, lambda root: [uri(kind, root)],
-                                     lambda path: ['--also-json', str(path)])
-
-
 def _assert_owner_and_host_repair(tmp_path, monkeypatch, kind, query, ask_host):
     """*ask_host(root)* is the decorated MCP tool's JSON answer for the same map."""
     root = tmp_path / 'affected'; project(root)
@@ -220,14 +200,6 @@ def test_reused_architecture_owner_repairs_without_manual_clears(tmp_path, monke
     assert state['events']
     state['enabled'] = False
     assert adapter.get_structure() == baseline
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('kind', OWNERS)
-def test_reused_owner_and_retiring_uri_tool_repair_without_manual_clears(tmp_path, monkeypatch, kind):
-    from reveal.mcp_server import reveal_query
-    _assert_owner_and_host_repair(tmp_path, monkeypatch, kind, 'top=0',
-                                  lambda root: reveal_query(uri(kind, root), provenance=True))
 
 
 @pytest.mark.parametrize('kind', OWNERS)

@@ -5,14 +5,11 @@ cut, and top/limit with different meanings exit 2. --imports on|off is the switc
 comparison's population is four times the limit, the whole population at 0. --all stays the shared uncapping word.
 """
 import json
-import shlex
 
-import pytest
 from conftest import _run_reveal_direct as run
 from test_architecture_alias_back2377 import project  # noqa: F401  (the fixture: seven components)
 
 from reveal import api
-from reveal.errors import RequestValidationError
 
 ROWS = 7  # components the fixture observes
 
@@ -37,28 +34,6 @@ def test_limit_caps_each_section_and_zero_is_uncapped(project):  # noqa: F811
     assert _components(api.query('overview', str(project), all=True)) == ROWS  # decision A: --all stays
 
 
-@pytest.mark.until_cut
-def test_legacy_top_keeps_its_zero_with_a_note(project):  # noqa: F811
-    code, answer, _ = _cli('overview', str(project), '--top', '0')
-    assert code == 0 and _components(answer) == 0  # no graph rows, as before
-    assert [w['replacement'] for w in _noted(answer, 'param:overview.top')] == [
-        '--limit N, which caps each map section; 0 is uncapped']
-    code, answer, _ = _cli('overview', str(project), '--top', '2')
-    assert code == 0 and _components(answer) == 2
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('top,limit,refused', [('2', '2', False), ('2', '3', True), ('0', '0', True)])
-def test_top_and_limit_together_are_one_request_only_when_they_mean_the_same(project, top, limit,  # noqa: F811
-                                                                              refused):
-    response = run('overview', str(project), '--top', top, '--limit', limit, '--format', 'json')
-    assert response.returncode == (2 if refused else 0), response.stderr
-    if refused:
-        assert f'top={top} conflicts with limit={limit}' in response.stderr
-        with pytest.raises(RequestValidationError, match='conflicts with limit'):
-            api.query('overview', str(project), top=int(top), limit=int(limit))
-
-
 def test_imports_is_a_switch(project):  # noqa: F811
     code, off, _ = _cli('overview', str(project), '--imports', 'off')
     assert code == 0 and off['map_status'] == 'not_requested'
@@ -66,30 +41,6 @@ def test_imports_is_a_switch(project):  # noqa: F811
     code, on, _ = _cli('overview', str(project), '--imports', 'on')
     assert code == 0 and on['map_status'] == 'complete'
     assert api.query('overview', str(project), imports='on')['map_status'] == 'complete'
-
-
-@pytest.mark.until_cut
-def test_no_imports_is_the_switchs_legacy_word(project):  # noqa: F811
-    _, off, _ = _cli('overview', str(project), '--imports', 'off')
-    code, legacy, _ = _cli('overview', str(project), '--no-imports')
-    assert code == 0 and off['map_status'] == legacy['map_status'] == 'not_requested'
-    assert [w['replacement'] for w in _noted(legacy, 'param:overview.no_imports')] == ['--imports off']
-
-
-@pytest.mark.until_cut
-def test_the_request_note_spells_the_switch_on_or_off(project):  # noqa: F811
-    _, answer, _ = _cli(f'overview://{project.as_posix()}?no_imports=true')
-    notes = [w['replacement'] for w in answer['meta']['warnings'] if w.get('field') == 'request:overview']
-    assert notes == [f'reveal overview {shlex.quote(project.as_posix())} --imports off'], notes
-
-
-@pytest.mark.until_cut
-def test_api_verbose_answers_as_the_flag_does(project):  # noqa: F811
-    """The global --verbose is overview's legacy word of --all; the API keyword raised 'unsupported control'."""
-    answer = api.query('overview', str(project), verbose=True)
-    assert _components(answer) == ROWS
-    assert [w['field'] for w in answer['meta']['warnings'] if w.get('type') == 'retired_spelling'] == [
-        'param:overview.verbose']
 
 
 def test_the_comparison_population_follows_the_limit():

@@ -2,7 +2,6 @@
 from functools import partial
 from unittest.mock import patch
 
-import pytest
 
 from reveal.adapters.overview import OverviewAdapter
 from reveal.cli.routing.declared import create_declared_parser, run_declared_command
@@ -37,20 +36,6 @@ def test_expansion_is_a_declared_control(tmp_path):
     request = bound_request(tmp_path, '--all')
     assert request['params'] == {'all': True}
     assert request['kwargs'] == {}
-
-
-@pytest.mark.until_cut
-def test_verbose_binds_as_all(tmp_path):
-    # --verbose is the legacy word of all (BACK-2654 note #17).
-    request = bound_request(tmp_path, '--verbose')
-    assert request['params'] == {'all': True}
-    assert request['kwargs'] == {}
-
-
-@pytest.mark.until_cut
-def test_the_legacy_words_of_limit_and_imports_bind(tmp_path):
-    params = bound_request(tmp_path, '--top', '0', '--no-imports')['params']
-    assert params == {'top': 0, 'imports': False}  # the legacy words bind: top stays its own, no_imports is imports off
 
 
 def test_limit_zero_and_scope_only_are_bound(tmp_path):

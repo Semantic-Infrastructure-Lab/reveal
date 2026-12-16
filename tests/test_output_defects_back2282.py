@@ -33,54 +33,6 @@ PKG = {
 }
 
 
-# ---- (a) depends:// _format ---------------------------------------------------------------
-
-@pytest.mark.until_cut
-def test_depends_directory_json_has_no_private_format_field(tmp_path):
-    root = _write(tmp_path / 'fx', PKG)
-    result = _run_reveal_direct(f'depends://{(root / "pkg").as_posix()}', '--format', 'json')
-    assert result.returncode == 0, result.stderr
-    doc = json.loads(result.stdout)
-    assert doc['type'] == 'dependency_summary'
-    assert '_format' not in doc
-    # the answer itself is still there (control: the fix removed one key, not the summary)
-    assert any(m['module'].endswith('utils.py') for m in doc['modules'])
-
-
-@pytest.mark.until_cut
-def test_depends_file_json_never_had_the_field(tmp_path):
-    """Negative control: the file-target branch never set _format; it stays absent."""
-    root = _write(tmp_path / 'fx', PKG)
-    result = _run_reveal_direct(f'depends://{(root / "pkg" / "utils.py").as_posix()}', '--format', 'json')
-    assert result.returncode == 0, result.stderr
-    doc = json.loads(result.stdout)
-    assert doc['type'] == 'module_dependents'
-    assert '_format' not in doc
-
-
-@pytest.mark.until_cut
-def test_depends_directory_text_is_still_the_summary(tmp_path):
-    """Negative control: without ?format=dot the text render is the module summary."""
-    root = _write(tmp_path / 'fx', PKG)
-    result = _run_reveal_direct(f'depends://{(root / "pkg").as_posix()}')
-    assert result.returncode == 0, result.stderr
-    assert 'imported internally' in result.stdout
-    assert 'digraph' not in result.stdout
-
-
-@pytest.mark.until_cut
-def test_depends_format_dot_still_draws_graphviz(tmp_path):
-    """?format=dot keeps its one job: Graphviz on stdout, also when --format json is given
-    (as on imports:// and calls://, the URI override wins), so no JSON carries the field."""
-    root = _write(tmp_path / 'fx', PKG)
-    uri = f'depends://{(root / "pkg").as_posix()}?format=dot'
-    for extra in ((), ('--format', 'json')):
-        result = _run_reveal_direct(uri, *extra)
-        assert result.returncode == 0, result.stderr
-        assert result.stdout.lstrip().startswith('digraph depends'), (extra, result.stdout[:200])
-        assert '_format' not in result.stdout
-
-
 # ---- (b) architecture --against -------------------------------------------------------------
 
 def _repo(root: Path) -> str:

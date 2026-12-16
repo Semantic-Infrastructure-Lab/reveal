@@ -139,7 +139,7 @@ def test_actual_unknown_line_cost_never_fits_as_zero_or_becomes_exact_subtotal(m
             assert 'unavailable' in text.lower() or 'unknown' in text.lower()
 
 
-@pytest.mark.parametrize('spelling', ['command', pytest.param('uri', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('spelling', ['command'])
 @pytest.mark.parametrize('format', ['text', 'json'])
 def test_real_read_loss_is_visible_in_both_public_forms_with_legacy_zero(measured, spelling, format):
     root, core, healthy, state = measured

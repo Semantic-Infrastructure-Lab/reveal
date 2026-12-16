@@ -146,7 +146,7 @@ def test_two_requested_signals_keep_primary_rows_and_deduplicate_native_causes(
     assert relevance['helper.py'] > 0
 
 
-@pytest.mark.parametrize('route', ['native-text', 'native-json', pytest.param('uri-json', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('route', ['native-text', 'native-json'])
 def test_public_legacy_success_reports_optional_fallback_with_healthy_candidates(
         tmp_path, native_fault, route):
     _project(tmp_path)
@@ -201,7 +201,7 @@ def test_existing_raised_failure_stays_typed_optional_pair(tmp_path, native_faul
     assert failures == ['RuntimeError: actual optional construction boundary failure']
 
 
-@pytest.mark.parametrize('spelling', ['command', pytest.param('uri', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('spelling', ['command'])
 def test_text_visibility_of_the_optional_graph_loss(tmp_path, native_fault, spelling):
     _project(tmp_path)
     _loss(tmp_path, native_fault, 'source')

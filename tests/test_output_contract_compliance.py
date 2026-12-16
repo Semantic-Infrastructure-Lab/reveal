@@ -546,8 +546,8 @@ class _Harness:
 
         ``results`` are the result dicts that reached ``emit_subcommand_result``, seen at its ``outcome_of`` call (or
         the URI seam's ``announce_outcome``); empty when the runner printed its output some other way. An answer is
-        cached under the retirement stage it ran at, so a test at the note stage (``until_cut``) cannot warm an answer
-        a test at the cut reads; a refused request is never cached, so each test that makes one is refused itself and
+        cached under the retirement stage it ran at, so an answer at one stage cannot warm an answer
+        a test at another reads; a refused request is never cached, so each test that makes one is refused itself and
         the cut ratchet sees it. ``cache=False`` runs it afresh (env:// reads os.environ, which tests change).
         """
         key = (_stage_key(), argv)
@@ -1340,7 +1340,7 @@ def test_batch_answers_like_the_uri(harness, label):
 
 def test_batch_takes_one_uri_per_line(harness):
     """--batch aggregates bare URIs (its documented use: --check over resource URIs). A command line, or a URI with a
-    flag, is that line's error row naming the plain --stdin form; the URI beside it still answers."""
+    flag, is that line's error row naming the plain --stdin form; the URI beside it answers."""
     lines = [shlex.join(FIXTURE_REQUESTS['ast']), 'git://proj/app.py --view history', 'json://proj/data.json']
     code, out, _ = harness.run_stdin(lines, '--batch', '--format', 'json')
     rows = {row['uri']: row for row in json.loads(out)['results']}

@@ -118,12 +118,6 @@ def test_the_command_exits_3_with_real_disclosure(tmp_path, monkeypatch, format)
     _assert_route_discloses(tmp_path, monkeypatch, 'subcommand', format)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('format', ['text', 'json'])
-def test_the_uri_route_exits_3_with_real_disclosure(tmp_path, monkeypatch, format):
-    _assert_route_discloses(tmp_path, monkeypatch, 'uri', format)
-
-
 def _assert_route_discloses(tmp_path, monkeypatch, route, format):
     root = tmp_path / 'affected'; project(root)
     state = fault(monkeypatch, {root})

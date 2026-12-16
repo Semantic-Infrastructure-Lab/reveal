@@ -27,13 +27,6 @@ def test_excluded_file_leaves_census_and_component_population(tree):
     _assert_excluded_file_left_out('overview', str(tree), '--exclude', 'c.py')
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('form', ['uri_flag', 'uri_query'])
-def test_excluded_file_leaves_the_uri_answer_too(tree, form):
-    _assert_excluded_file_left_out(*{'uri_flag': [f'overview://{tree}', '--exclude', 'c.py'],
-                                     'uri_query': [f'overview://{tree}?exclude=c.py']}[form])
-
-
 @pytest.mark.parametrize('pattern', ['a,b.py', '*.min.js'])
 def test_literal_comma_and_glob_preserve_exclusion_policy(tree, pattern):
     result = run('overview', tree, '--exclude', pattern, '--format', 'json')

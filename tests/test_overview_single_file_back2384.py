@@ -16,14 +16,6 @@ def test_file_and_directory_targets_share_parent_relative_map_paths(tmp_path, mo
     _assert_parent_relative_map_paths(tmp_path, monkeypatch, transport, absolute, file_target)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('transport', ['uri', 'api_uri'])
-@pytest.mark.parametrize('absolute', [False, True])
-@pytest.mark.parametrize('file_target', [True, False])
-def test_the_overview_uri_shares_parent_relative_map_paths(tmp_path, monkeypatch, transport, absolute, file_target):
-    _assert_parent_relative_map_paths(tmp_path, monkeypatch, transport, absolute, file_target)
-
-
 def _assert_parent_relative_map_paths(tmp_path, monkeypatch, transport, absolute, file_target):
     root = tmp_path / 'project'
     root.mkdir()

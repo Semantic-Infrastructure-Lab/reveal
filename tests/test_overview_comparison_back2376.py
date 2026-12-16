@@ -1,7 +1,7 @@
 """Overview comparison qualification and existing comparison proof controls.
 
 The transports are the subcommand and ``api.query('overview', PATH, ...)``; the ``overview://`` URI and the
-``architecture`` noun retire at the cut and are checked under ``until_cut`` until then. ``--top`` retired for
+``architecture`` noun are refused. ``--top`` retired for
 ``--limit``: ``--limit 1`` caps the centroid population at 4 rows as ``top=0`` did, and ``--limit 0`` is uncapped.
 """
 
@@ -52,7 +52,7 @@ def invoke(root, *, noun='overview', transport='cli', ref='HEAD', limit=None,
         argv = [noun, str(root), '--against', ref]
         if limit is not None:
             argv += ['--limit', str(limit)]
-    else:  # the URI spelling, until the cut
+    else:  # the URI spelling (refused)
         parameters = f'against={quote(ref, safe="")}'
         if limit is not None:
             parameters += f'&limit={limit}'
@@ -62,8 +62,8 @@ def invoke(root, *, noun='overview', transport='cli', ref='HEAD', limit=None,
     return run(*argv, '--format', format, *flags)
 
 
-# A transport parameter whose URI case retires at the cut.
-TRANSPORTS = ['cli', pytest.param('uri', marks=pytest.mark.until_cut)]
+# The transports the tests run on.
+TRANSPORTS = ['cli']
 
 
 def corrupt_proof(before, kind):
@@ -101,61 +101,6 @@ PROOF_CASES = [
 ]
 
 
-@pytest.mark.until_cut  # the architecture noun retires (overview: test_overview_comparison_uses_required_proof_guard)
-@pytest.mark.parametrize('basis,kind', PROOF_CASES)
-@pytest.mark.parametrize('transport', ['cli', 'uri'])
-def test_existing_comparison_rejects_lost_or_contradictory_proof(project, monkeypatch, basis, kind, transport):
-    if basis == 'snapshots':
-        with (project / 'app.py').open('a', encoding='utf-8') as stream:
-            stream.write('\n# tracked edit forces snapshots\n')
-    monkeypatch.setattr(ArchitectureAdapter, 'post_process', staticmethod(
-        lambda result, args: corrupt_proof(result, kind)))
-    response = invoke(project, noun='architecture', transport=transport)
-    assert response.returncode == 3, (response.stdout, response.stderr)
-    answer = json.loads(response.stdout)
-    assert answer['type'] == 'overview_diff'
-    assert any(error['code'] == 'invalid_adapter_answer' for error in answer['meta']['errors'])
-
-
-@pytest.mark.until_cut  # the architecture noun retires (overview: test_overview_comparison_uses_required_proof_guard)
-@pytest.mark.parametrize('basis', ['identical_tree', 'snapshots'])
-@pytest.mark.parametrize('transport', ['cli', 'uri'])
-def test_existing_valid_comparison_proof_stays_complete(project, basis, transport):
-    if basis == 'snapshots':
-        with (project / 'app.py').open('a', encoding='utf-8') as stream:
-            stream.write('\n# tracked edit forces snapshots\n')
-    response = invoke(project, noun='architecture', transport=transport)
-    assert response.returncode == 0, (response.stdout, response.stderr)
-    answer = json.loads(response.stdout)
-    assert answer['analysis']['basis'] == basis and answer['analysis']['complete'] is True
-    if basis == 'identical_tree':
-        assert answer['analysis']['snapshots'] == {}
-        assert answer['deltas']['complexity_centroid'] == {
-            'base': None, 'head': None, 'change': 0.0, 'top_n': 20}
-    else:
-        assert answer['analysis']['snapshots'] == {
-            side: {'imports': 'complete', 'complexity': 'complete'} for side in ('base', 'head')}
-        assert answer['deltas']['complexity_centroid'] == {
-            'base': 13.0, 'head': 13.0, 'change': 0.0, 'top_n': 20}
-
-
-@pytest.mark.until_cut  # the architecture noun retires (overview: test_overview_comparison_uses_required_proof_guard)
-@pytest.mark.parametrize('side', ['base', 'head'])
-@pytest.mark.parametrize('transport', ['cli', 'uri'])
-def test_existing_required_snapshot_loss_stays_incomplete(tmp_path, side, transport):
-    root = make_repository(tmp_path / 'loss', content='def broken(\n' if side == 'base' else None)
-    (root / 'app.py').write_text(source(13) if side == 'base' else 'def broken(\n', encoding='utf-8')
-    response = invoke(root, noun='architecture', transport=transport)
-    assert response.returncode == 3, (response.stdout, response.stderr)
-    answer = json.loads(response.stdout)
-    assert answer['analysis']['basis'] == 'snapshots'
-    assert answer['analysis']['complete'] is False
-    assert answer['deltas'] is None
-    assert answer['analysis']['snapshots'][side]['complexity'] != 'complete'
-    assert not any(error.get('code') == 'invalid_adapter_answer'
-                   for error in answer.get('meta', {}).get('errors', []))
-
-
 def canonical(response, code=0):
     assert response.returncode == code, (response.stdout, response.stderr)
     answer = json.loads(response.stdout)
@@ -183,23 +128,6 @@ def test_overview_comparison_exact_parity_and_live_head(project, ref, limit, pop
     left = canonical(invoke(project, ref=ref, limit=limit, flags=flags))
     if not provenance:  # the API answer carries no provenance manifest
         assert api.query('overview', str(project), against=ref, limit=limit) == left
-    assert left['base_ref'] == ref and left['head_ref'] == 'working tree'
-    assert left['path'] == left['source'] == project.as_posix()
-    assert left['analysis']['basis'] == 'snapshots' and left['analysis']['complete'] is True
-    assert left['deltas']['complexity_centroid'] == {
-        'base': 13.0, 'head': 23.0, 'change': 10.0, 'top_n': population}
-
-
-@pytest.mark.until_cut  # the overview:// URI retires
-@pytest.mark.parametrize('ref', ['HEAD', 'base+%26=é'])
-@pytest.mark.parametrize('limit,population', LIMITS)
-@pytest.mark.parametrize('provenance', [False, True])
-def test_overview_comparison_exact_uri_parity(project, ref, limit, population, provenance):
-    (project / 'app.py').write_text(source(23), encoding='utf-8')
-    flags = ['--provenance'] if provenance else []
-    left = canonical(invoke(project, ref=ref, limit=limit, flags=flags))
-    right = canonical(invoke(project, transport='uri', ref=ref, limit=limit, flags=flags))
-    same_answer(left, right)
     assert left['base_ref'] == ref and left['head_ref'] == 'working tree'
     assert left['path'] == left['source'] == project.as_posix()
     assert left['analysis']['basis'] == 'snapshots' and left['analysis']['complete'] is True
@@ -275,26 +203,11 @@ def test_overview_malformed_comparison_still_resolves_comparison_identity(projec
     assert canonical(response, 2)['error']
 
 
-@pytest.mark.until_cut  # the overview:// URI and its ?top= retire
-@pytest.mark.parametrize('query', ['against', 'against=', 'against=%FF', 'against=HEAD&top=-1'])
-def test_overview_malformed_uri_still_resolves_comparison_identity(project, query):
-    response = run(f'overview://{quote(project.as_posix(), safe="/.:")}?{query}', '--format', 'json')
-    assert canonical(response, 2)['error']
-
-
 # verbose=false is the default of the control verbose stands for, so it is not a given control (BACK-2701)
-@pytest.mark.until_cut  # the overview:// URI retires
-@pytest.mark.parametrize('control,value', [('no_imports', 'true'), ('no_imports', 'false'), ('all', 'true'),
-                                           ('all', 'false'), ('verbose', 'true')])
-def test_overview_comparison_rejects_explicit_ordinary_uri_controls(project, control, value):
-    assert canonical(invoke(project, transport='uri', query=f'{control}={value}'), 2)['error']
-
 
 # --all is satisfied on the comparison, which has no cap it lifts (Scott 2026-11-18, BACK-2656): it answers quietly,
 # tests/test_overview_applicability_back2656.py.
-@pytest.mark.parametrize('flags', [('--imports', 'off'), ('--imports', 'on'), ('--no-git',),
-                                   pytest.param(('--no-imports',), marks=pytest.mark.until_cut),
-                                   pytest.param(('--verbose',), marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('flags', [('--imports', 'off'), ('--imports', 'on'), ('--no-git',)])
 def test_overview_comparison_rejects_ordinary_cli_controls(project, flags):
     answer = canonical(invoke(project, flags=list(flags)), 2)
     assert answer['error'] and 'deprecated' not in answer['error']
@@ -321,18 +234,6 @@ def test_api_noun_comparison_controls_reject_before_map_or_engine(project, monke
     assert calls == []
 
 
-# A typed False on the legacy word verbose is its default, so not given, as on every noun's verbose (the URI's
-# explicit verbose=false is still refused above).
-@pytest.mark.until_cut  # the overview:// URI and no_imports/verbose retire
-@pytest.mark.parametrize('control,value', [('no_imports', False), ('no_imports', True), ('all', False), ('all', True),
-                                           ('verbose', True)])
-def test_api_comparison_controls_reject_before_map_or_engine(project, monkeypatch, control, value):
-    calls = _forbid_analysis(monkeypatch)
-    with pytest.raises(ValueError):
-        api.query(f'overview://{project.as_posix()}?against=HEAD', **{control: value})
-    assert calls == []
-
-
 def test_api_none_is_no_comparison_and_typed_limit_caps_it(project, monkeypatch):
     from reveal.diff import architecture_diff
     ordinary = api.query('overview', str(project))
@@ -348,29 +249,7 @@ def test_api_none_is_no_comparison_and_typed_limit_caps_it(project, monkeypatch)
     assert result['deltas']['complexity_centroid']['top_n'] == 4
 
 
-@pytest.mark.until_cut  # the overview:// URI and ?top= retire
-def test_api_none_resets_operation_and_typed_top_overrides_uri(project, monkeypatch):
-    from reveal.diff import architecture_diff
-    ordinary = api.query(f'overview://{project.as_posix()}')
-    original = architecture_diff.run_architecture_diff
-    def forbidden(*args, **kwargs):
-        raise AssertionError('None reset selected comparison')
-    monkeypatch.setattr(architecture_diff, 'run_architecture_diff', forbidden)
-    assert api.query(f'overview://{project.as_posix()}?against=HEAD', against=None) == ordinary
-    monkeypatch.setattr(architecture_diff, 'run_architecture_diff', original)
-    result = api.query(f'overview://{project.as_posix()}?against=HEAD&top=5', top=0)
-    assert result['type'] == 'overview_diff'
-    assert result['deltas']['complexity_centroid']['top_n'] == 4
-
-
-@pytest.mark.until_cut  # the overview:// URI retires
-@pytest.mark.parametrize('query', ['against=', 'against=%FF'])
-def test_api_valid_override_cannot_rescue_invalid_original_uri(project, query):
-    with pytest.raises(ValueError):
-        api.query(f'overview://{project.as_posix()}?{query}', against='HEAD')
-
-
-@pytest.mark.parametrize('transport', ['cli', pytest.param('uri', marks=pytest.mark.until_cut), 'api'])
+@pytest.mark.parametrize('transport', ['cli', 'api'])
 def test_ordinary_overview_never_calls_comparison_engine(project, monkeypatch, transport):
     from reveal.diff import architecture_diff
     def forbidden(*args, **kwargs):
@@ -440,26 +319,10 @@ def test_comparison_controls_preserve_population_and_symmetric_policy(project, f
     assert centroid['head'] == (0.0 if '--exclude' in flags else 23.0)
 
 
-@pytest.mark.until_cut  # the overview:// URI retires
-@pytest.mark.parametrize('flags', [('--max-items', '1'), ('--exclude', 'app.py')])
-def test_comparison_controls_answer_alike_on_the_uri(project, flags):
-    (project / 'app.py').write_text(source(23), encoding='utf-8')
-    left = canonical(invoke(project, flags=flags))
-    right = canonical(invoke(project, transport='uri', flags=flags))
-    same_answer(left, right)
-
-
 def test_comparison_head_preserves_existing_transport_boundary(project):
     rejected = invoke(project, flags=['--head', '1'])
     # BACK-2654 rule 3: the unknown flag gets the teaching (supported controls), not argparse's bare error.
     assert rejected.returncode == 2 and "unsupported control '--head'; supported controls: " in rejected.stderr
-
-
-@pytest.mark.until_cut  # the overview:// URI retires
-def test_comparison_head_after_the_uri_is_refused_alike(project):
-    # After the URI --head is the subcommand's flag (BACK-2673): refused the same way, where it was noted unused.
-    response = invoke(project, transport='uri', flags=['--head', '1'])
-    assert response.returncode == 2 and "unsupported control '--head'; supported controls: " in response.stderr
 
 
 def test_comparison_gitignore_policy_selects_live_ignored_files(project):
@@ -470,14 +333,6 @@ def test_comparison_gitignore_policy_selects_live_ignored_files(project):
     assert api.query('overview', str(project), against='HEAD', respect_gitignore='off') == included
     assert included['analysis']['basis'] == 'snapshots'
     assert any(row['file'] == 'app.py' and row['head'] == 1 for row in included['deltas']['fan_in'])
-
-
-@pytest.mark.until_cut  # the overview:// URI retires
-def test_comparison_gitignore_uri_key_answers_as_the_flag(project):
-    (project / 'ignored.py').write_text('from app import choose\n', encoding='utf-8')
-    included = canonical(invoke(project, flags=['--respect-gitignore=off']))
-    uri = canonical(invoke(project, transport='uri', query='respect_gitignore=false'))
-    same_answer(included, uri)
 
 
 def test_overview_schema_declares_comparison_without_a_second_mode():

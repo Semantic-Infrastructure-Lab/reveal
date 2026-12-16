@@ -138,18 +138,9 @@ def _assert_scope_events_survive_cuts(tmp_path, monkeypatch, module, adapter_cla
 def test_multiple_required_scope_events_and_exception_survive_cuts(
         tmp_path, monkeypatch, name, module, adapter_class, query, positive, unknown):
     public = None
-    if name == 'overview':  # architecture's command and URI retire: their public views are below, until the cut
+    if name == 'overview':  # architecture's command and URI are refused: their public views are below
         public = (lambda root: ['overview', root.as_posix(), '--limit', '1'], 'reveal overview ')
     _assert_scope_events_survive_cuts(tmp_path, monkeypatch, module, adapter_class, query, positive, unknown, public)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('name,module,adapter_class', [row[:3] for row in OWNERS])
-@pytest.mark.parametrize('positive,unknown', [(True, False), (False, True)])
-def test_multiple_required_scope_events_survive_top_zero_on_the_retiring_uri(
-        tmp_path, monkeypatch, name, module, adapter_class, positive, unknown):
-    public = (lambda root: [f'{name}://{root.as_posix()}?top=0'], f'reveal {name}://')
-    _assert_scope_events_survive_cuts(tmp_path, monkeypatch, module, adapter_class, 'top=0', positive, unknown, public)
 
 
 @pytest.mark.parametrize('name,module,adapter_class,query', OWNERS)

@@ -13,7 +13,6 @@ from urllib.parse import quote
 import pytest
 
 from conftest import _run_reveal_direct as run
-from conftest import without_request_notes, without_retirement_notes
 from failed_answers import failed_query
 from reveal import api
 from reveal.adapters.overview import OverviewAdapter
@@ -48,7 +47,7 @@ def answer(root, *flags, limit=None):
 
 
 def legacy_answer(root, *flags, query=''):
-    """The overview:// URI with its query string: answers until the cut."""
+    """The overview:// URI with its query string (refused)."""
     result = run(f'overview://{root.as_posix()}' + ('?' + query if query else ''), '--format', 'json', *flags)
     return result, json.loads(result.stdout)
 
@@ -84,24 +83,7 @@ def test_bounded_text_json_and_cli_api(project, limit):
                    for cycle in result['map']['cycles']['rows'])
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('top', [0, 1, 5, 20])
-def test_bounded_uri_and_top_answer_as_one(project, top):
-    """?top=N, --top N and the API's top= answer alike; N > 0 is --limit N (top=0 was no rows, --limit 0 is no cap)."""
-    uri, result = legacy_answer(project, query=f'top={top}')
-    result = without_retirement_notes(without_request_notes(result))  # each spelling's own note (BACK-2716)
-    command = run('overview', project, '--top', str(top), '--format', 'json')
-    assert uri.returncode == command.returncode == 0, (uri.stderr, command.stderr)
-    assert without_retirement_notes(json.loads(command.stdout)) == result
-    assert without_retirement_notes(without_request_notes(
-        api.query(f'overview://{project.as_posix()}', top=top))) == result
-    for section in ('fan_in', 'entrypoints', 'components', 'cycles'):
-        assert result['map'][section]['returned'] == min(top, result['map'][section]['total'])
-    if top:
-        assert answer(project, limit=top)[1] == result
-
-
-@pytest.mark.parametrize('flag', ['--all', pytest.param('--verbose', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('flag', ['--all'])
 def test_expansion_only_expands_map(project, flag):
     result, body = answer(project, flag, limit=1)  # a cap the flag lifts
     assert result.returncode == 0
@@ -123,24 +105,6 @@ def test_removed_owners_never_run(project, monkeypatch):
     for flags in ((), ('--all',), ('--limit', '0')):
         result, body = answer(project, *flags)
         assert result.returncode == 0 and body['map_status'] == 'complete'
-
-
-@pytest.mark.until_cut
-def test_removed_owners_never_run_on_the_legacy_spellings(project, monkeypatch):
-    from reveal.adapters.ast import AstAdapter
-    from reveal.adapters.git import GitAdapter
-    from reveal.adapters.stats import MetricsAdapter
-    def forbidden(*args, **kwargs):
-        raise AssertionError('overview invoked an assessment owner')
-    monkeypatch.setattr(AstAdapter, 'get_structure', forbidden)
-    monkeypatch.setattr(GitAdapter, 'get_metadata', forbidden)
-    monkeypatch.setattr(GitAdapter, 'get_structure', forbidden)
-    monkeypatch.setattr(MetricsAdapter, 'get_structure', forbidden)
-    for flags in ((), ('--verbose',)):
-        result, body = legacy_answer(project, *flags)
-        assert result.returncode == 0 and body['map_status'] == 'complete'
-    result, body = answer(project, '--top', '0')
-    assert result.returncode == 0 and body['map_status'] == 'complete'
 
 
 @pytest.mark.parametrize('query,flags,owner', [
@@ -235,7 +199,7 @@ def test_navigation_keeps_explicit_scope_without_repeating_config_defaults(tmp_p
     assert any(row['file'] == 'ignored/b.py' and row['fan_in'] == 1 for row in fan_in['entries'])
 
 
-@pytest.mark.parametrize('spelling', ['cli', pytest.param('uri', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('spelling', ['cli'])
 def test_shell_safe_relative_navigation_is_executable(tmp_path, monkeypatch, spelling):
     root = tmp_path / "space ' quote & percent%"
     write(root, 'a.py', 'from b import value\n')
@@ -308,18 +272,6 @@ def test_traversal_keeps_observed_census_and_honest_outcome(tmp_path, monkeypatc
 CAPPED_BUDGET = {'scope': 'scan', 'limit': 2, 'total': 3, 'returned': 2, 'exact': False, 'capped': True}
 
 
-@pytest.mark.until_cut
-def test_capped_scan_remains_incomplete_at_top_zero(project, monkeypatch):
-    """?top=0 showed no rows (--limit 0 is no cap): the capped scan stayed incomplete with none shown."""
-    original = service.path_scope
-    monkeypatch.setattr(service, 'path_scope', lambda root: original(root, cap=2))
-    result, body = legacy_answer(project, query='top=0')
-    assert result.returncode == 3
-    assert body['map']['metadata']['scan_budget'] == CAPPED_BUDGET
-    assert body['map_status'] == 'incomplete'
-    assert all(body['map'][name]['rows'] == [] for name in ('fan_in', 'entrypoints', 'components', 'cycles'))
-
-
 def test_capped_scan_remains_incomplete_at_every_cap_and_fields(project, monkeypatch):
     original = service.path_scope
     monkeypatch.setattr(service, 'path_scope', lambda root: original(root, cap=2))
@@ -385,7 +337,7 @@ def test_malformed_required_producer_is_failed_with_scope_survivors(project, mon
 
 
 # A cap that shows no rows (the retired top=0) or some (1, 5) or all (--limit 0): a hidden malformed row still fails.
-@pytest.mark.parametrize('top', [pytest.param('top=0', marks=pytest.mark.until_cut), 0, 1, 5])
+@pytest.mark.parametrize('top', [0, 1, 5])
 @pytest.mark.parametrize('inactive', [False, True])
 @pytest.mark.parametrize('field', ['is_test', 'test_only_importers'])
 @pytest.mark.parametrize('transport', ['cli', 'api'])
