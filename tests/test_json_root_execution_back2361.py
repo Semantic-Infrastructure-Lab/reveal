@@ -134,16 +134,6 @@ def test_ordinary_and_inspection_flags_qualify(files, flags, result_type):
     assert json.loads(result.stdout)['type'] == result_type
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('suffix,result_type', [('?limit=1', 'json_value'), ('?keys', 'json_keys')])
-def test_ordinary_and_inspection_query_strings_qualify(files, suffix, result_type):
-    result = run(uri(files / 'object.json') + suffix, '--format', 'json')
-    assert result.returncode == 0
-    assert json.loads(result.stdout)['type'] == result_type
-    facts = resolve_uri(uri(files / 'object.json') + suffix, _default_args(format='json')).execution_facts
-    assert facts is not None
-
-
 def test_queries_keep_source_before_control_validation(files):
     result = run(uri(files / 'bad.json') + '?limit=-1', '--format', 'json')
     assert result.returncode == 3

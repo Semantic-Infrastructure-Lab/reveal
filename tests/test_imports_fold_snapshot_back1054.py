@@ -7,10 +7,8 @@ whole tool once end to end on a small fixture through real ``python -m reveal`` 
 tree twice compares empty, and an edited tree differs on the rows the edit moved.
 """
 import importlib.util
-import json
 from pathlib import Path
 
-import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "imports_fold_snapshot.py"
 _spec = importlib.util.spec_from_file_location("imports_fold_snapshot", SCRIPT)
@@ -95,52 +93,3 @@ def test_refuses_when_reveal_would_load_from_another_checkout(tmp_path):
     assert snap.main(["--output", str(out), "--src", str(tmp_path), "--corpus-root", str(tmp_path / "corp"),
                       "--corpus", "c"]) == 2
     assert not out.exists()
-
-
-def _fixture(root: Path) -> None:
-    pkg = root / "c" / "pkg"
-    pkg.mkdir(parents=True)
-    (root / "c" / "pyproject.toml").write_text("[project]\nname = 'c'\n", encoding="utf-8")
-    (pkg / "__init__.py").write_text("", encoding="utf-8")
-    (pkg / "core.py").write_text("VALUE = 1\n", encoding="utf-8")
-    (pkg / "a.py").write_text("from pkg import core\n", encoding="utf-8")
-    (pkg / "b.py").write_text("from pkg.core import VALUE\n", encoding="utf-8")
-
-
-def _take(root: Path, out: Path) -> dict:
-    code = snap.main(["--output", str(out), "--corpus-root", str(root), "--corpus", "c", "--targets", "2",
-                      "--only", "depends_dir", "--only", "depends_file", "--timeout", "300"])
-    assert code == 0
-    return snap.load_snapshot(out)
-
-
-@pytest.mark.integration
-@pytest.mark.until_cut  # the script sends the retiring URIs it exists to compare; it goes at the cut
-def test_end_to_end_unchanged_tree_compares_empty_and_an_edit_differs(tmp_path, capsys):
-    root = tmp_path / "corp"
-    _fixture(root)
-    first = _take(root, tmp_path / "a.json")
-    rows = first["corpora"]["c"]["rows"]
-    # Positive control: the answers are real, not empty successes.
-    # `from pkg import core` loads pkg/__init__.py too: 3 edges.
-    assert rows["depends_dir"]["exit_code"] == 0 and rows["depends_dir"]["count"] == 3
-    assert first["corpora"]["c"]["targets"] == ["pkg/__init__.py", "pkg/core.py"]
-    assert rows["depends_file:pkg/core.py"]["json"]["count"] == 2
-    assert first["zero_rows"] == []
-
-    second = _take(root, tmp_path / "b.json")
-    assert snap.compare(first, second) == ([], [])
-
-    (root / "c" / "pkg" / "d.py").write_text("import pkg.core\n", encoding="utf-8")
-    third = _take(root, tmp_path / "c.json")
-    changed, incomparable = snap.compare(first, third)
-    assert incomparable == []
-    by_label = dict(changed)
-    assert {"c depends_dir", "c depends_file:pkg/core.py"} <= set(by_label)
-    assert "json modules[pkg/core.py].dependents[pkg/d.py]: only in B" in by_label["c depends_dir"]
-    assert "json dependents[pkg/d.py|1].file: only in B" in by_label["c depends_file:pkg/core.py"]
-    assert snap.run_compare(tmp_path / "a.json", tmp_path / "c.json", shown=0) == 1
-    assert snap.run_compare(tmp_path / "a.json", tmp_path / "b.json", shown=0) == 0
-    printed = capsys.readouterr().out
-    assert "0 changed, 0 not comparable" in printed
-    assert json.loads((tmp_path / "a.json").read_text(encoding="utf-8"))["env"]["REVEAL_DISK_CACHE"] == "0"

@@ -38,8 +38,6 @@ export const plain = (q) => helper(q);
 PYTHON = 'def helper():\n    return 1\n\ndef run():\n    return helper()\n'
 DROPPED = {'imported', 'timer', 'store'}
 MODES = [['--callers', 'helper'], ['--callees', 'helper'], ['--sort=-callers', '--limit', '3']]
-# The same questions in the query string, and ``?target=``, an alias of ``?callers=`` that retires with it.
-RETIRING_MODES = ['callers=helper', 'callees=helper', 'rank=callers&top=3', 'target=helper']
 
 
 @pytest.fixture
@@ -93,12 +91,6 @@ def _assert_the_drops_are_disclosed_once(project, result):
 @pytest.mark.parametrize('flags', MODES, ids=' '.join)
 def test_every_calls_mode_discloses_the_drops_once(project, flags):
     _assert_the_drops_are_disclosed_once(project, calls(project, *flags))
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query', RETIRING_MODES)
-def test_every_calls_query_string_discloses_the_drops_once(project, query):
-    _assert_the_drops_are_disclosed_once(project, run(f'calls://{project}?{query}'))
 
 
 def test_the_disclosure_is_not_a_loss(project):

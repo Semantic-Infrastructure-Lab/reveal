@@ -142,20 +142,3 @@ def test_an_unreadable_file_is_named_under_its_own_cause(broken_project):
     failed = _warnings(result, 'analysis_failed')
     assert len(failed) == 1 and [f.rsplit('/', 1)[-1] for f in failed[0]['files']] == ['secret.py']
     assert len(_warnings(result, 'parse_recovered')) == 1
-
-
-@pytest.mark.until_cut
-def test_calls_modules_carries_one_partial_parse_not_two(broken_project):
-    """calls ?modules composes the imports answer: the warning must not arrive twice."""
-    code, result = _json(broken_project, '--modules', noun='calls')
-    assert code == 3, result.get('meta')  # a recovered file is lost evidence on every noun (BACK-2664)
-    assert len(_warnings(result, 'parse_recovered')) == 1, result.get('meta')
-
-
-@pytest.mark.until_cut
-def test_deps_carries_one_partial_parse_from_its_three_views(broken_project):
-    """deps:// composes three views of one imports build; one loss is one warning."""
-    response = _run_reveal_direct(f'deps://{broken_project}', '--format', 'json')
-    code, result = response.returncode, json.loads(response.stdout)
-    assert code == 3
-    assert len(_warnings(result, 'parse_recovered')) == 1, result.get('meta')

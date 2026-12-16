@@ -4,8 +4,8 @@ Per-file diagnostics that the JSON already states were also printed on stderr in
 ``Warning: Failed to analyze <file>: <cause>`` (ast, calls, contracts, trace), ``AST parse failed
 (syntax error) for <file>`` (metrics' rules, hotspots), I003's ``layer config ... could not be used``
 (check) and metrics' ``Check rules failed for <file>``. Over MCP each became a second ``[stderr: ...]``
-block beside the JSON (COMMAND_MODEL "Transports": "until then registered MCP sends residual stderr
-as a second text block"). In JSON mode they are no longer printed, in pool workers too; a text answer
+block beside the JSON (COMMAND_MODEL "Transports": registered MCP sends residual stderr
+as a second text block). In JSON mode they are no longer printed, in pool workers too; a text answer
 still prints them.
 """
 import asyncio
@@ -22,13 +22,6 @@ from reveal.utils.invocation_log import answer_is_json, log_scope
 A_PY = 'def target():\n    return 1\n\n\ndef caller():\n    return target()\n'
 B_PY = ('from a import target\n\n\ndef c():\n    return target()\n\n\n'
         'def broken(:\n    pass\n\n\ndef d():\n    return target()\n')
-
-# Every declared noun that reads a directory or a file, with a query its request needs: the retiring URI request.
-NOUNS = [('ast', '?complexity>0'), ('architecture', ''), ('calls', '?callers=target'), ('calls', '?callees=caller'),
-         ('contracts', ''), ('deps', ''), ('imports', ''), ('markdown', ''), ('metrics', ''),
-         ('metrics', '?hotspots'), ('overview', ''), ('pack', ''), ('patches', ''), ('surface', ''),
-         ('testability', ''), ('trace', '?from=caller'), ('git', ''), ('json', '/ok.json')]
-IDS = [f'{noun}{query}' for noun, query in NOUNS]
 # The same questions as flags, for the nouns that stay (git:// and json:// are resource URIs and stay as they are).
 REQUESTS = [('ast', ['--where', 'complexity>0']), ('calls', ['--callers', 'target']),
             ('calls', ['--callees', 'caller']), ('contracts', []), ('imports', []), ('markdown', []), ('metrics', []),
@@ -55,10 +48,6 @@ def _degraded(root):
     return root
 
 
-def _uri(noun, query, root):
-    return f'{noun}://{root.as_posix()}{query}'
-
-
 def _cli(cwd, *argv, **env):
     full = {key: value for key, value in os.environ.items() if not key.startswith('REVEAL_')}
     full.update(REVEAL_DISK_CACHE='0', XDG_CONFIG_HOME=str(cwd / 'xdg'), **env)
@@ -78,14 +67,6 @@ def test_json_answer_has_nothing_beside_it_on_stderr(tmp_path, noun, flags):
     _assert_a_quiet_json_answer(tmp_path, _argv(noun, flags, _degraded(tmp_path / 'proj')))
 
 
-@pytest.mark.cli
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun,query', NOUNS, ids=IDS)
-def test_json_answer_of_a_uri_request_has_nothing_beside_it_on_stderr(tmp_path, noun, query):
-    root = _degraded(tmp_path / 'proj')
-    _assert_a_quiet_json_answer(tmp_path, [_uri(noun, query, root)])
-
-
 def _assert_every_dropped_line_is_stated(tmp_path, argv):
     text = _cli(tmp_path, *argv)
     document = json.dumps(json.loads(_cli(tmp_path, *argv, '--format', 'json').stdout))
@@ -102,15 +83,6 @@ def test_every_dropped_line_is_stated_in_the_json(tmp_path, noun, flags):
     """The text answer's per-file lines name a file whose failure the JSON also names, so not printing
     them beside the JSON loses nothing (BACK-1998's rule for dropping a stderr append)."""
     _assert_every_dropped_line_is_stated(tmp_path, _argv(noun, flags, _degraded(tmp_path / 'proj')))
-
-
-@pytest.mark.cli
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun,query', [('ast', '?complexity>0'), ('trace', '?from=caller'),
-                                        ('metrics', '?hotspots')])
-def test_every_dropped_line_of_a_uri_request_is_stated_in_the_json(tmp_path, noun, query):
-    root = _degraded(tmp_path / 'proj')
-    _assert_every_dropped_line_is_stated(tmp_path, [_uri(noun, query, root)])
 
 
 @pytest.mark.cli
@@ -253,17 +225,6 @@ def test_real_stdio_session_sends_one_block_per_noun_in_json_mode(tmp_path):
         return 'reveal_run', {'args': [*argv, '--format', 'json', '--provenance']}
 
     _assert_one_block_per_answer(tmp_path, REQUESTS, call)
-
-
-@pytest.mark.mcp
-@pytest.mark.component
-@pytest.mark.until_cut
-def test_real_stdio_session_sends_one_block_per_uri_request_in_json_mode(tmp_path):
-    def call(noun, query, root):
-        uri = DIFF_URI if root is None else _uri(noun, query, root)
-        return 'reveal_query', {'uri': uri, 'provenance': True}
-
-    _assert_one_block_per_answer(tmp_path, NOUNS, call)
 
 
 def test_stderr_beside_a_json_answer_is_logged_for_the_operator_not_sent(caplog):

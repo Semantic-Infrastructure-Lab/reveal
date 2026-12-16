@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 
 from conftest import _run_reveal_direct as run
-from conftest import without_request_notes
 from reveal import api
 from reveal.errors import RequestValidationError
 from test_mcp_expected_errors_back1992 import _run, _text
@@ -120,20 +119,6 @@ def test_a_failed_api_request_keeps_the_error_of_the_view_it_asked_for(tmp_path)
     assert missing[0] == missing[1] and 'invalid required answer envelope' not in missing[0][1]
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('suffix', ['?keys', '?length'])
-def test_introspection_query_strings_stay_legacy(tmp_path, suffix):
-    path = tmp_path / 'legacy.json'
-    path.write_text('{"answer":42}', encoding='utf-8')
-    uri = f'json://{path.as_posix()}{suffix}'
-    response = run(uri, '--format', 'json')
-    assert response.returncode == 0
-    assert without_request_notes(json.loads(response.stdout)) == without_request_notes(api.query(uri))  # each in its own form (BACK-2716)
-    path.unlink()
-    missing = run(uri, '--format', 'json')
-    assert missing.returncode == 2  # a missing path is an invalid resource in every mode (BACK-2533)
-
-
 def _tool_request(tool, uri, provenance):
     """reveal_run takes the URI as its one word, and provenance as '--format json --provenance' (D20)."""
     if tool == 'reveal_query':
@@ -142,7 +127,7 @@ def _tool_request(tool, uri, provenance):
 
 
 @pytest.mark.mcp
-@pytest.mark.parametrize('tool', ['reveal_run', pytest.param('reveal_query', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('tool', ['reveal_run'])
 @pytest.mark.parametrize('provenance', [False, True])
 def test_actual_sdk_root_parse_read_refusal_privacy_and_repair(tmp_path, provenance, tool):
     path = tmp_path / 'root.json'
@@ -237,36 +222,4 @@ def test_element_and_stdin_answer_like_the_request(tmp_path):
     path.unlink()
     missing = run(uri, '--format', 'json')
     assert missing.returncode == 2  # BACK-2533: a missing path exits 2
-    assert 'excluded.json' in missing.stdout + missing.stderr
-
-
-@pytest.mark.until_cut
-def test_element_and_check_keep_legacy_policy_and_stdin_answers_like_the_request(tmp_path):
-    from conftest import _run_reveal_in
-    path = tmp_path / 'excluded.json'
-    path.write_text('{"answer":42}', encoding='utf-8')
-    uri = f'json://{path.as_posix()}'
-    # --check never changed a JSON answer: a note-stage legacy modifier since BACK-2673 (BACK-2708 ruling 2), noted
-    # once instead of named unused, answering as without it.
-    checked = run(uri, '--check', '--format', 'json')
-    assert checked.returncode == 0, checked.stderr
-    warnings = json.loads(checked.stdout)['meta']['warnings']
-    assert not [w for w in warnings if w['type'] == 'unused_flag']
-    assert [w['field'] for w in warnings if w['type'] == 'retired_spelling'] == ['flag:json.--check']
-    assert 'has no effect' not in checked.stderr
-    checked_text = run(uri, '--check')
-    assert checked_text.returncode == 0
-    assert checked_text.stderr.count('note: json --check is deprecated') == 1
-    path.write_text('{INVALID', encoding='utf-8')
-    # A positional element on json:// was never read; it is refused before the file is (BACK-2522).
-    assert run(uri, 'answer', '--format', 'json').returncode == 2
-    failed = run(uri, '--check', '--format', 'json')
-    direct = run(uri, '--format', 'json')
-    assert failed.returncode == direct.returncode  # --check changes nothing, a failed read included
-    batch = _run_reveal_in(tmp_path, '--stdin', '--format', 'json', stdin=uri + '\n')
-    assert batch.returncode == direct.returncode == 3  # a --stdin line is the direct request (BACK-2325)
-    assert json.loads(batch.stdout)['error']
-    path.unlink()
-    missing = run(uri, '--check', '--format', 'json')
-    assert missing.returncode == 2  # BACK-2533: a missing path exits 2 before --check is considered
     assert 'excluded.json' in missing.stdout + missing.stderr

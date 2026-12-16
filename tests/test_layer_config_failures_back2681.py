@@ -54,13 +54,6 @@ def test_an_invalid_layer_setting_exits_2_naming_the_file_and_key(tmp_path, case
     assert '.reveal.yaml' in said and key_text in said
 
 
-@pytest.mark.until_cut
-def test_the_uri_spelling_exits_2_too(tmp_path):
-    root = _project(tmp_path, _INVALID['layers_not_a_list'][0])
-    run = _run_reveal_direct(f'imports://{root.as_posix()}?violations', '--format', 'json')
-    assert run.returncode == 2, (run.stdout[-400:], run.stderr[-400:])
-
-
 def test_api_query_raises_the_config_validation_error(tmp_path):
     from reveal import api
     from reveal.errors import ConfigValidationError

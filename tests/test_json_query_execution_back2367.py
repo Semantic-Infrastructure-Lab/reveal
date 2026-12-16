@@ -52,15 +52,6 @@ def test_invalid_flag_request_is_two_with_canonical_identity(source, selector, f
     assert answer['meta']['errors'][0]['code'] == 'invalid_request'
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('suffix', ['?unknown', '?limit=-1', '?offset=bad', '/items?n~=['])
-def test_invalid_query_string_is_two_with_canonical_identity(source, suffix):
-    _assert_invalid_request(run(uri(source, suffix), '--format', 'json'))
-    resolved = resolve_uri(uri(source, suffix), _default_args())
-    assert resolved.execution_facts.failures == frozenset({FailureCause.INVALID_REQUEST})
-    assert resolved.public_diagnostic
-
-
 def test_python_api_raises_canonical_errors_and_typed_validation(source):
     from failed_answers import refused_query
     for suffix in ('/absent', '/items[99]'):
@@ -73,16 +64,6 @@ def test_python_api_raises_canonical_errors_and_typed_validation(source):
             api.query(uri(source, selector), **keywords)
     with pytest.raises(RequestValidationError, match='Unknown query: unknown'):
         api.query(uri(source), where='unknown')
-
-
-@pytest.mark.until_cut
-def test_python_api_refuses_invalid_query_strings(source):
-    from failed_answers import refused_query
-    result = refused_query(uri(source, '?unknown'))
-    assert result['meta']['errors'][0]['code'] == 'invalid_request'
-    for suffix in ('?limit=-1', '?offset=bad', '/items?n~=['):
-        with pytest.raises(RequestValidationError):
-            api.query(uri(source, suffix))
 
 
 def _assert_source_failure_precedes(source, request, flags=(), keywords=None):
@@ -105,12 +86,6 @@ def test_required_source_failure_precedes_controls_and_navigation(source, select
     _assert_source_failure_precedes(source, uri(source, selector), flags, keywords)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('suffix', ['?limit=-1', '/items?sort=n&limit=1'])
-def test_required_source_failure_precedes_query_string_controls(source, suffix):
-    _assert_source_failure_precedes(source, uri(source, suffix))
-
-
 def test_selector_validation_precedes_content_and_preflight_only_resolves_file(source):
     assert JsonAdapter.resource_path(str(source) + '/items[-:]') == source.as_posix()
     source.write_text('{INVALID', encoding='utf-8')
@@ -121,14 +96,6 @@ def test_selector_validation_precedes_content_and_preflight_only_resolves_file(s
     inspected = run(uri(source, '/items[-:]'), '--view', 'keys', '--format', 'json')
     assert inspected.returncode == 2 and 'Traceback' not in inspected.stderr
     assert 'slice' in json.loads(inspected.stdout)['error'].lower()
-
-
-@pytest.mark.until_cut
-def test_query_string_inspection_uses_the_same_selector_validation(source):
-    source.write_text('{INVALID', encoding='utf-8')
-    legacy = run(uri(source, '/items[-:]?keys'), '--format', 'json')
-    assert legacy.returncode == 2 and 'Traceback' not in legacy.stderr
-    assert 'slice' in json.loads(legacy.stdout)['error'].lower()
 
 
 def _assert_read_loss_repair_and_fresh_calls(source, monkeypatch, request, flags=(), keywords=None):
@@ -162,11 +129,6 @@ def test_read_loss_repair_and_fresh_calls(source, monkeypatch):
                                              ['--sort', 'n', '--limit', '1'], {'sort': 'n', 'limit': 1})
 
 
-@pytest.mark.until_cut
-def test_query_string_read_loss_repair_and_fresh_calls(source, monkeypatch):
-    _assert_read_loss_repair_and_fresh_calls(source, monkeypatch, uri(source, '/items?sort=n&limit=1'))
-
-
 def _assert_complete(source, value, uncapped, no_match):
     source.write_text(json.dumps(value), encoding='utf-8')
     response = run(*uncapped, '--format', 'json')
@@ -179,12 +141,6 @@ def _assert_complete(source, value, uncapped, no_match):
 @pytest.mark.parametrize('value', [[], {}, None, 7])
 def test_empty_null_scalar_and_no_match_are_complete(source, value):
     _assert_complete(source, value, [uri(source), '--limit', '0'], [uri(source), '--where', 'n=2'])
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('value', [[], {}, None, 7])
-def test_empty_and_no_match_query_strings_are_complete(source, value):
-    _assert_complete(source, value, [uri(source, '?limit=0')], [uri(source, '?n=2')])
 
 
 @pytest.mark.parametrize('forgery', ['malformed', 'postprocess', 'postprocess_inplace', 'prior_failure'])
@@ -244,25 +200,6 @@ def test_qualified_introspection_and_ordinary_warnings_keep_meaning(source):
     response = run(uri(source), '--view', 'keys', '--limit', '1', '--format', 'json')
     assert response.returncode == 2 and "control 'limit' is not read by this answer" in response.stderr
     response = run(uri(source, '/items'), '--where', 'missing=1', '--format', 'json')
-    answer = json.loads(response.stdout)
-    assert response.returncode == 0 and answer['value'] == []
-    assert answer['meta']['warnings'][0]['type'] == 'unknown_filter_field'
-
-
-@pytest.mark.until_cut
-def test_query_string_introspection_and_ordinary_warnings_keep_meaning(source):
-    for suffix, result_type in [('?keys', 'json_keys'), ('?schema', 'json_schema'),
-                                ('?flatten', 'json_flatten'), ('?type', 'json_type'),
-                                ('?length', 'json_length'), ('?gron&data-only', None)]:
-        response = run(uri(source, suffix), '--format', 'json')
-        assert response.returncode == 0
-        answer = json.loads(response.stdout)
-        assert isinstance(answer, list) if result_type is None else answer['type'] == result_type
-        assert resolve_uri(uri(source, suffix), _default_args()).execution_facts is not None
-    # An array control the legacy selector's answer does not read is refused, not dropped (BACK-2656).
-    response = run(uri(source, '?keys&limit=1'), '--format', 'json')
-    assert response.returncode == 2 and "control 'limit' is not read by this answer" in response.stderr
-    response = run(uri(source, '/items?missing=1'), '--format', 'json')
     answer = json.loads(response.stdout)
     assert response.returncode == 0 and answer['value'] == []
     assert answer['meta']['warnings'][0]['type'] == 'unknown_filter_field'

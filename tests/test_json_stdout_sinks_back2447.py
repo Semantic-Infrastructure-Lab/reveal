@@ -6,14 +6,12 @@ import pytest
 
 from conftest import _run_reveal_direct
 from reveal.utils.json_utils import write_also_json
-from test_declared_parity_back2053 import FORMS, NOUNS, RETIRED_NOUNS, argv_for, project
+from test_declared_parity_back2053 import FORMS, NOUNS, argv_for, project
 
 pytestmark = pytest.mark.contract
 
 # Every current form of every current noun: the subcommand, and a resource noun's URI followed by flags (D20).
 CURRENT_REQUESTS = [(noun, form) for noun in NOUNS for form in FORMS[noun]]
-# Retiring until the cut: every noun's URI with its query string, and both spellings of a retired noun.
-RETIRING_REQUESTS = ([(noun, 'query') for noun in NOUNS] + [(noun, 'cli') for noun in RETIRED_NOUNS])
 
 
 def test_owner_writes_explicit_json_destination_beside_json_stdout(tmp_path):
@@ -44,13 +42,6 @@ def test_declared_json_destination_equals_primary_document(project, tmp_path, no
     _assert_json_destination_mirrors(tmp_path, noun, spelling, provenance)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun,spelling', RETIRING_REQUESTS)
-@pytest.mark.parametrize('provenance', [False, True])
-def test_retiring_json_destination_equals_primary_document(project, tmp_path, noun, spelling, provenance):
-    _assert_json_destination_mirrors(tmp_path, noun, spelling, provenance)
-
-
 def _assert_failed_json_destination(tmp_path, route, legacy):
     argv = {'declared': ['metrics', 'proj'], 'uri': ['ast://proj?type=function'],
             'check-file': ['check', 'proj/app.py'], 'check-directory': ['check', 'proj']}[route]
@@ -68,13 +59,6 @@ def _assert_failed_json_destination(tmp_path, route, legacy):
 @pytest.mark.parametrize('route', ['declared', 'check-file', 'check-directory'])
 def test_failed_json_destination_keeps_primary_and_exits_three(project, tmp_path, route):
     _assert_failed_json_destination(tmp_path, route, False)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('route,legacy', [('uri', False), ('uri', True), ('declared', True), ('check-file', True),
-                                          ('check-directory', True)])
-def test_failed_retiring_json_destination_keeps_primary_and_exits_three(project, tmp_path, route, legacy):
-    _assert_failed_json_destination(tmp_path, route, legacy)
 
 
 @pytest.mark.parametrize('target', ['proj/app.py', 'proj'])
@@ -108,12 +92,6 @@ def test_declared_text_destination_is_the_existing_primary_text_view(project, tm
     _assert_text_destination_is_the_text_view(tmp_path, noun, spelling)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun,spelling', RETIRING_REQUESTS)
-def test_retiring_text_destination_is_the_existing_primary_text_view(project, tmp_path, noun, spelling):
-    _assert_text_destination_is_the_text_view(tmp_path, noun, spelling)
-
-
 def test_empty_directory_json_destination_is_a_completed_empty_answer(tmp_path):
     root = tmp_path / 'empty'
     root.mkdir()
@@ -142,11 +120,6 @@ def _assert_failed_source_and_failed_write(tmp_path, monkeypatch, legacy):
 
 def test_legacy_uri_failed_source_and_requested_write_failure_exits_three(tmp_path, monkeypatch):
     _assert_failed_source_and_failed_write(tmp_path, monkeypatch, False)
-
-
-@pytest.mark.until_cut
-def test_legacy_uri_failed_source_and_failed_also_json_write_exits_three(tmp_path, monkeypatch):
-    _assert_failed_source_and_failed_write(tmp_path, monkeypatch, True)
 
 
 @pytest.mark.parametrize('with_sink', [False, True])

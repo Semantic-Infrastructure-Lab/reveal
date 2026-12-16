@@ -1,7 +1,5 @@
 """The per-invocation log lives below the CLI (BACK-2659): code at any layer records into it."""
-import pytest
 
-from reveal.cli.invocation import Invocation, invocation_scope, noted_retirements, retirement_note
 from reveal.utils.invocation_log import answer_is_json, current_log, invocation_warnings, log_scope, record_warning
 
 
@@ -32,16 +30,6 @@ def test_a_warning_is_recorded_once_and_printed_once_unless_a_json_answer_carrie
     with log_scope(to_stderr=False):
         record_warning(entry)
     assert capsys.readouterr().err == ''
-
-
-@pytest.mark.until_cut
-def test_invocation_scope_records_retirements_in_that_log():
-    with invocation_scope(Invocation.parse(['reveal', '.']), retirements_to_stderr=False):
-        log = current_log()
-        assert log is not None and log.to_stderr is False
-        retirement_note('flag:--calls')
-        assert list(log.noted) == ['flag:--calls'] == list(noted_retirements())
-    assert current_log() is None and noted_retirements() == {}
 
 
 def _record_in_worker(item):

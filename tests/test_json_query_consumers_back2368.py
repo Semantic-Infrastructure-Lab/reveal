@@ -90,26 +90,6 @@ mcp_server.main()
     _run(tmp_path, scenario, code)
 
 
-@pytest.mark.until_cut
-def test_actual_sdk_query_string_selectors_keep_their_answers(tmp_path):
-    """Query-string parsing alone: an unknown bare key, and the legacy ``?keys`` selector."""
-    path = tmp_path / 'query.json'
-    path.write_text('{"items":[{"n":2},{"n":1}]}', encoding='utf-8')
-
-    async def scenario(session):
-        async def request(suffix):
-            return await session.call_tool('reveal_query', {'uri': 'json://' + path.as_posix() + suffix})
-
-        unknown = await request('?unknown')
-        assert unknown.is_error and 'Unknown query' in _text(unknown), _text(unknown)
-        keys = await request('?keys')
-        assert not keys.is_error and 'items' in _text(keys)
-        refused = await request('?keys&limit=1')
-        assert refused.is_error and "control 'limit' is not read by this answer" in _text(refused), _text(refused)
-
-    _run(tmp_path, scenario)
-
-
 @pytest.mark.parametrize('mode', ['malformed', 'forged', 'throwing'])
 def test_actual_sdk_rejects_bad_producers_and_postprocessing_privately(tmp_path, mode):
     path = tmp_path / 'guard.json'

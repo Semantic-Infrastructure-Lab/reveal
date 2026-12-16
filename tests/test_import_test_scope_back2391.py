@@ -225,42 +225,6 @@ def test_a_selected_project_basis_is_the_standing_rule_behind_the_pointer(tmp_pa
     assert 'Test paths:' not in rendered.stdout
 
 
-@pytest.mark.until_cut
-def test_query_string_spelling_applies_the_test_scope_and_path_scope(tmp_path):
-    outer = _write(tmp_path / 'repo', {'pyproject.toml': FILES['pyproject.toml']})
-    inner = _write(outer / 'tests', {
-        'pyproject.toml': FILES['pyproject.toml'], 'pkg/app.py': 'import core\n',
-        'pkg/core.py': 'VALUE=1\n',
-    })
-
-    def entries(query):
-        result = _run_reveal_direct(f'imports://{inner / "pkg"}?{query}', '--format', 'json')
-        assert result.returncode == 0, result.stderr
-        return json.loads(result.stdout)['entries']
-
-    assert entries(f'importers&tests=exclude&root={outer}') == []
-    assert entries('importers&tests=exclude&scope=path') == [
-        {'file': 'core.py', 'fan_in': 1, 'importers': ['app.py']}]
-    conflict = _run_reveal_direct(f'imports://{inner / "pkg"}?importers&tests=exclude&scope=path&root={outer}')
-    assert conflict.returncode == 2 and "control 'root' requires scope=root" in conflict.stderr, conflict.stderr
-
-
-@pytest.mark.until_cut
-def test_query_string_views_apply_the_test_scope(tmp_path):
-    root = _write(tmp_path / 'tests' / 'repo')
-
-    def answer(query):
-        result = _run_reveal_direct(f'imports://{root}?{query}', '--format', 'json')
-        assert result.returncode == 0, result.stderr
-        return json.loads(result.stdout)
-
-    assert [row['fan_in'] for row in answer('importers&tests=include')['entries']] == [3, 1]
-    assert [row['fan_in'] for row in answer('importers&tests=exclude')['entries']] == [1, 1]
-    assert {row['package'] for row in answer('external&tests=exclude')['external_packages']} == {'requests'}
-    app = next(row for row in answer('entrypoints')['entries'] if row['file'] == 'pkg/app.py')
-    assert app['is_test'] is False and app['fan_out'] == 1
-
-
 @pytest.mark.parametrize('view', ['importers', 'external'])
 def test_fallback_basis_is_visible_in_both_text_and_json(tmp_path, view):
     root = _write(tmp_path / 'tests', {'runner.py': 'import core\n', 'core.py': 'VALUE=1\n'})

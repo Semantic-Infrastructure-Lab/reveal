@@ -234,17 +234,7 @@ def test_scan_limit_is_one_disclosed_budget(fx):
     assert whole['limit'] == 20000 and whole['capped'] is False
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('legacy,canonical', [('rank=fan-in', 'sort=-fan-in'),
-                                              ('rank=fan-in&max_files=3', 'sort=-fan-in&scan-limit=3')])
-def test_legacy_rank_and_max_files_answer_as_sort_and_scan_limit(fx, legacy, canonical):
-    without_meta = lambda result: {k: v for k, v in result.items() if k != 'meta'}
-    assert without_meta(_structure(fx / 'pkg', legacy)) == without_meta(_structure(fx / 'pkg', canonical))
-
-
-@pytest.mark.parametrize('query', ['scope=both', 'tests=maybe', 'scan-limit=0', 'scan-limit=x', 'scope',
-                                   pytest.param('max_files=0', marks=pytest.mark.until_cut),
-                                   pytest.param('max_files=x', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('query', ['scope=both', 'tests=maybe', 'scan-limit=0', 'scan-limit=x', 'scope'])
 def test_malformed_request_parameters_are_rejected(fx, query):
     with pytest.raises(ValueError):
         ImportsAdapter(str(fx / 'pkg'), query)
@@ -299,16 +289,6 @@ def _all_path_scoped(seen, path):
     assert all(root == path.resolve() and focus is None for root, focus in seen), seen
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query', ['', 'top=0'])
-def test_architecture_alias_passes_scope_path_once(fx, builds, query):
-    from reveal.adapters.architecture import ArchitectureAdapter
-    result = ArchitectureAdapter(str(fx / 'pkg'), query).get_structure()
-    _all_path_scoped(builds, fx / 'pkg')
-    assert len(builds) == 1
-    assert result['type'] == 'overview' and result['map_status'] == 'complete'
-
-
 def test_overview_imports_analysis_passes_scope_path(fx, builds):
     from reveal.adapters.overview import OverviewAdapter, _run_imports_analysis
     _run_imports_analysis(OverviewAdapter(str(fx / 'pkg')), fx / 'pkg', 5, scope_usable=True)
@@ -331,8 +311,7 @@ def test_architecture_diff_snapshot_passes_scope_path(fx, builds):
 
 # ── the command line ───────────────────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize('argv', [('imports', 'pkg/core.py', '--importers'),
-                                  pytest.param(('imports://pkg/core.py?importers',), marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('argv', [('imports', 'pkg/core.py', '--importers')])
 def test_importers_through_the_cli_json(fx, monkeypatch, argv):
     from conftest import _run_reveal_direct
     monkeypatch.chdir(fx)
@@ -372,18 +351,6 @@ def test_imports_exits_2_for_usage_and_3_for_partial_analysis(fx, monkeypatch):
     assert _run_reveal_direct('imports', 'pkg', '--sort=-fan-in').returncode == 3  # parsed with errors
 
 
-@pytest.mark.until_cut
-def test_imports_uri_exits_2_for_usage_and_3_for_partial_analysis(fx, monkeypatch):
-    from conftest import _run_reveal_direct
-    monkeypatch.chdir(fx)
-    assert _run_reveal_direct('imports://pkg?rank=fan-in').returncode == 0
-    assert _run_reveal_direct('imports://missing_dir').returncode == 2  # was 1
-    assert _run_reveal_direct('imports://pkg?rank=nope').returncode == 2  # was 1
-    assert _run_reveal_direct('imports://pkg?rank=fan-in&max_files=2').returncode == 3  # capped walk; was 0
-    (fx / 'pkg' / 'broken.py').write_text('def f(\n    x = ( ( (\n', encoding='utf-8')
-    assert _run_reveal_direct('imports://pkg?rank=fan-in').returncode == 3  # parsed with errors; was 0
-
-
 def test_reveal_imports_subcommand_excludes_test_importers(fx, monkeypatch):
     from conftest import _run_reveal_direct
     monkeypatch.chdir(fx)
@@ -392,19 +359,6 @@ def test_reveal_imports_subcommand_excludes_test_importers(fx, monkeypatch):
     answer = json.loads(typed.stdout)
     assert answer['count'] == 4 and answer['edge_rule']['tests_param'] == 'exclude'
     assert sorted(row['file'] for row in answer['importers']) == ['../scripts/run.py', 'a.py', 'b.py', 'd.py']
-
-
-@pytest.mark.until_cut
-def test_reveal_imports_subcommand_answers_like_the_uri(fx, monkeypatch):
-    from conftest import _run_reveal_direct
-    monkeypatch.chdir(fx)
-    typed = _run_reveal_direct('imports', 'pkg/core.py', '--importers', '--tests', 'exclude', '--format', 'json')
-    uri = _run_reveal_direct('imports://pkg/core.py?importers&tests=exclude', '--format', 'json')
-    assert typed.returncode == uri.returncode == 0
-    from conftest import without_request_notes  # the URI's own note, which imports' `metadata` alias carries too (BACK-2716)
-    strip = lambda out: {k: v for k, v in without_request_notes(json.loads(out)).items() if k not in ('meta', 'provenance')}
-    assert strip(typed.stdout) == strip(uri.stdout)
-    assert json.loads(typed.stdout)['count'] == 4
 
 
 # ── what the host-request memo may keep ────────────────────────────────────────────────────────
@@ -504,25 +458,3 @@ def test_full_detail_expands_reveal_imports(tmp_path):
     assert full.stdout != plain.stdout
     assert plain.stdout == run('imports', tmp_path, '--circular', '--detail', 'normal').stdout
     assert 'has no effect' not in full.stderr + plain.stderr
-
-
-@pytest.mark.until_cut
-def test_the_verbose_flag_expands_reveal_imports_as_the_uri_does(tmp_path):
-    """`reveal imports PATH --verbose` is `imports://PATH?verbose`: it bound no parameter, so the
-    answer stayed a summary while the flag ledger said it had no effect."""
-    from conftest import _run_reveal_direct as run
-    _cycle_pairs(tmp_path)
-    plain = run('imports', tmp_path, '--circular')
-    flag = run('imports', tmp_path, '--circular', '--verbose')
-    uri = run(f'imports://{tmp_path.as_posix()}?circular&verbose')
-    assert flag.stdout == uri.stdout != plain.stdout
-    assert 'has no effect' not in flag.stderr
-    assert 'has no effect' not in plain.stderr
-
-
-@pytest.mark.until_cut
-def test_an_unset_verbose_is_not_supplied_to_reveal_imports(tmp_path):
-    """A boolean carried by its global flag is supplied only when set (`?verbose` is presence)."""
-    from conftest import _run_reveal_direct as run
-    _cycle_pairs(tmp_path)
-    assert run('imports', tmp_path, '--circular').stdout == run(f'imports://{tmp_path.as_posix()}?circular').stdout

@@ -10,7 +10,6 @@ the default ``&scope=root`` already was.
 """
 import json
 
-import pytest
 
 from conftest import _run_reveal_in
 
@@ -60,14 +59,3 @@ def test_the_project_root_answer_keeps_its_spelling(tmp_path):
     assert {s['line']: s['resolved'] for s in data['files']['a.ts']} == {1: '../assets/x.css', 2: 'b.ts'}
     importers = _json(tmp_path, 'imports', 'proj/src', '--importers')
     assert {e['file']: e['importers'] for e in importers['entries']} == {'b.ts': ['a.ts']}
-
-
-@pytest.mark.until_cut
-def test_query_string_spellings_list_no_target_above_a_pinned_root(tmp_path):
-    _project(tmp_path)
-    importers = _json(tmp_path, 'imports://proj/src?importers&root=proj/src')
-    assert {e['file']: e['importers'] for e in importers['entries']} == {'b.ts': ['a.ts']}
-    ranking = _json(tmp_path, 'imports://proj/src?rank=fan-in&root=proj/src')
-    assert sorted(e['file'] for e in ranking['entries']) == ['a.ts', 'b.ts']
-    default = _json(tmp_path, 'imports://proj/src?root=proj/src')
-    assert {s['line']: s['resolved'] for s in default['files']['a.ts']} == {1: '../assets/x.css', 2: 'b.ts'}

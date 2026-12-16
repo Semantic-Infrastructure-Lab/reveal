@@ -7,10 +7,7 @@ views exit 2 naming both. A dataset field called ``type`` stays a data predicate
 import json
 
 import pytest
-from conftest import _run_reveal_direct as run, without_request_notes
-
-VIEWS = {'schema': 'schema', 'flatten': 'flatten', 'gron': 'flatten', 'type': 'type', 'keys': 'keys',
-         'length': 'length'}
+from conftest import _run_reveal_direct as run
 
 
 @pytest.fixture
@@ -68,38 +65,3 @@ def test_a_type_field_filter_is_a_where_term(rows):
     code, doc, _ = _answer('json', str(rows), '--where', 'type=a')
     assert code == 0 and doc['type'] == 'json_value' and doc['value'] == [{'type': 'a', 'n': 1}]
     assert doc['meta']['warnings'] == []
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('word,view', sorted(VIEWS.items()))
-def test_bare_selector_is_the_view_with_its_note(rows, word, view):
-    code, new, _ = _answer('json', str(rows), '--view', view)
-    legacy_code, old, _ = _answer(f'json://{rows}?{word}')
-    assert code == legacy_code == 0
-    replacements = [w['replacement'] for w in _note(old)]  # the path is shell-quoted on Windows: check the words
-    assert len(replacements) == 1 and replacements[0].startswith('reveal ') and 'rows.json' in replacements[0]
-    assert replacements[0].endswith(f' --view {view}')
-    assert _note(new) == []
-    assert without_request_notes(old) == new
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('word,view', sorted(VIEWS.items()))
-def test_selector_and_the_same_view_are_one_setting(rows, word, view):
-    code, both, _ = _answer(f'json://{rows}?{word}&view={view}')
-    _, single, _ = _answer(f'json://{rows}?view={view}')
-    assert code == 0 and without_request_notes(both) == without_request_notes(single)
-
-
-@pytest.mark.until_cut
-def test_selector_and_a_different_view_exit_2_naming_both(rows):
-    code, doc, err = _answer(f'json://{rows}?keys&view=schema')
-    assert code == 2
-    assert 'keys' in (err + json.dumps(doc)) and 'view' in (err + json.dumps(doc))
-
-
-@pytest.mark.until_cut
-def test_a_type_field_stays_a_data_predicate(rows):
-    code, doc, _ = _answer(f'json://{rows}?type=a')
-    assert code == 0 and doc['type'] == 'json_value' and doc['value'] == [{'type': 'a', 'n': 1}]
-    assert _note(doc) and 'view' not in _note(doc)[0]['replacement']

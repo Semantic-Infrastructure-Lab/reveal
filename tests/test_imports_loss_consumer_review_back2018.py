@@ -20,9 +20,8 @@ from reveal.utils.results import AnalysisCompleteness
 
 
 OWNERS = {'deps':DepsAdapter, 'architecture':ArchitectureAdapter, 'overview':OverviewAdapter}
-# deps and architecture are retiring spellings in every transport; overview answers as a command after the cut.
-NAMES = [pytest.param('deps', marks=pytest.mark.until_cut), pytest.param('architecture', marks=pytest.mark.until_cut),
-         'overview']
+# deps and architecture are retired spellings in every transport; overview answers as a command.
+NAMES = ['overview']
 
 
 def write(path, source):
@@ -89,9 +88,7 @@ def mcp(name, root):
     return reveal_query(uri(name, root), provenance=True)
 
 
-@pytest.mark.parametrize('name,transport', [
-    pytest.param(name, transport, marks=() if (name, transport) == ('overview', 'command') else pytest.mark.until_cut)
-    for name in OWNERS for transport in ('command', 'uri')])
+@pytest.mark.parametrize('name,transport', [('overview', 'command')])
 def test_actual_total_required_loss_is_failed_in_both_public_spellings(tmp_path, monkeypatch, name, transport):
     root = tmp_path / 'affected'
     tree(root, 'lost')
@@ -142,19 +139,6 @@ def test_relative_import_with_empty_module_is_a_real_uncapped_deps_observation(t
     assert statement['module'] == '' and statement['names'] == ['helper']
     assert statement['is_relative'] is True and statement['line'] == 1
     assert DepsAdapter.execution_facts(result).completeness is AnalysisCompleteness.INCOMPLETE
-
-
-@pytest.mark.until_cut
-def test_actual_top_zero_keeps_required_census_proof(tmp_path, monkeypatch):
-    root = tmp_path / 'affected'
-    tree(root, 'ast')
-    fail_child(monkeypatch, root)
-    response = _run_reveal_direct(uri('architecture', root, 'top=0'), '--format', 'json')
-    result = json.loads(response.stdout)
-    assert response.returncode == 3
-    assert ArchitectureAdapter.execution_facts(result).completeness is AnalysisCompleteness.INCOMPLETE
-    assert result['scope']['total_code_files'] == 1
-    assert result['map']['components']['rows'] == []
 
 
 @pytest.mark.parametrize('name', NAMES)

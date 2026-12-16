@@ -169,14 +169,3 @@ def test_mcp_provenance_names_the_equivalent_cli_command(monkeypatch, tmp_path):
     monkeypatch.setattr('sys.argv', ['/usr/bin/reveal-mcp'])
     out = json.loads(reveal_run(['ast', str(tmp_path), '--format', 'json', '--provenance']))
     assert out['execution']['command'] == f'reveal ast {tmp_path} --format json --provenance'
-
-
-@pytest.mark.until_cut
-def test_mcp_query_provenance_names_the_equivalent_cli_command(monkeypatch, tmp_path):
-    pytest.importorskip('mcp')
-    from reveal.mcp_server import reveal_query
-
-    (tmp_path / 'a.py').write_text('def f():\n    return 1\n', encoding='utf-8')
-    monkeypatch.setattr('sys.argv', ['/usr/bin/reveal-mcp'])
-    out = json.loads(reveal_query(f'ast://{tmp_path}', provenance=True))
-    assert out['execution']['command'] == f'reveal ast://{tmp_path} --format json --provenance'
