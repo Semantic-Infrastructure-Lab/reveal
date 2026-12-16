@@ -70,7 +70,7 @@ def add_switch_argument(parser: Any, name: str) -> None:
     bare: Dict[str, Any] = {'nargs': '?', 'const': 'on'} if switch.bare_on else {}
     parser.add_argument('--' + name, type=_on_off, metavar='on|off', help=switch.help, **bare, **shared)
     parser.add_argument(switch.legacy_flag, nargs=0, **shared,
-                        help=f'Same as --{name} off ({switch.legacy_flag} is deprecated)')
+                        help=f'Removed: use --{name} off')
     if switch.short_off:
         parser.add_argument(*switch.short_off, nargs=0, **shared, help=f'Same as --{name} off')
 

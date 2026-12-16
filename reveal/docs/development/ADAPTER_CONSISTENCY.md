@@ -100,7 +100,7 @@ table mirrors those groups; verified live against reveal-cli 0.129.0.
 **`--check` is universal; its own options are file-target-scoped** (`Quality
 checks` group):
 ```bash
---check / --lint              # URI health checks; deprecated on direct file/dir targets (use reveal check <path>)
+--check / --lint              # URI health checks; removed on direct file/dir targets (use reveal check <path>)
 --select / --ignore / --severity / --config / --explain / --rules
                                # Scoped to --check on a file/directory target
 ```

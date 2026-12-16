@@ -700,8 +700,7 @@ def _run(*argv):
 
 # A spelling refused because it retires (at the cut every retiring spelling is): its message names the replacement.
 # Never evidence that a rule holds (BACK-2965): the probe found the old spelling, not the rule.
-_RETIREMENT_REFUSAL = re.compile(r'(?:request|query string) is deprecated|:// is deprecated|is deprecated; use|'
-                                 r'was removed; use|retired spelling')
+_RETIREMENT_REFUSAL = re.compile(r'(?:request|query string) was removed|:// was removed|was removed; use|retired spelling')
 
 
 def _refused_as_retiring(run):
@@ -4410,15 +4409,15 @@ def test_two_refusals_are_never_one_request():
     request, and a retirement refusal names no rule's words (it names its replacement's: "use --detail full")."""
     refused = Run(('ast',), 2, '', 'Error (reveal ast): bad value\n')
     answered = Run(('ast',), 0, '{"type": "ast_query"}', '')
-    retiring = Run(('ast',), 2, '', 'Error (ast://): --verbose is deprecated; use --detail full\n')
+    retiring = Run(('ast',), 2, '', 'Error (ast://): --verbose was removed; use --detail full\n')
     assert not _equal_case('x', 'ast', refused, refused).ok and _equal_case('x', 'ast', answered, answered).ok
     assert not _same_request(refused, refused, 'ast') and _same_request(answered, answered, 'ast')
     assert _same_refusal(refused, Run(('ast',), 2, '', 'Error (ast://): bad value\n'))  # the spelled label aside
     assert not _same_refusal(retiring, retiring) and not _same_refusal(refused, answered)
     assert _named_refusal(refused, 'bad') and not _named_refusal(retiring, 'detail', 'full')
-    noted = Run(('ast',), 2, '', 'note: an ast:// request is deprecated; use reveal ast .\nError (ast://): bad value\n')
+    noted = Run(('ast',), 2, '', 'note: an ast:// request is deprecated and works until 2.0; use reveal ast .\nError (ast://): bad value\n')
     assert not _refused_as_retiring(noted) and _named_refusal(noted, 'bad')  # a note beside the error is no refusal
-    assert _answered(answered) and not _answered(Run(('ast',), 0, '{}', 'note: --verbose is deprecated; use x\n'))
+    assert _answered(answered) and not _answered(Run(('ast',), 0, '{}', 'note: --verbose is deprecated and works until 2.0; use x\n'))
 
 
 def test_the_current_forms_are_derived_from_the_declarations():
@@ -4569,9 +4568,10 @@ def at_the_cut(_cut_table, monkeypatch):
     monkeypatch.setattr(invocation, '_shared_name_retirement', generated_at_error)
 
 
-_TAUGHT_LINE = re.compile(r'(?:request|query string) is deprecated; use (reveal \S.*?)\.\s*$', re.M)
-_TAUGHT_CALL = re.compile(r'is deprecated; use (api\.query\(.*\))\.')
-_TAUGHT_ARGV = re.compile(r'is deprecated; use reveal_run\((\[.*\])\)\.')
+# A command ending in the path '.' takes no second full stop (BACK-3008), so ' .' at the end is the path.
+_TAUGHT_LINE = re.compile(r'(?:request|query string) was removed; use (reveal \S.*?(?: \.)?)\.?\s*$', re.M)
+_TAUGHT_CALL = re.compile(r'was removed; use (api\.query\(.*\))\.')
+_TAUGHT_ARGV = re.compile(r'was removed; use reveal_run\((\[.*\])\)\.')
 
 
 def _parsed(noun, words):

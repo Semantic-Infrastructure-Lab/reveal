@@ -51,7 +51,7 @@ filter is `--where 'type=book'` (`?where=type%3Dbook`): `type` there is a data f
 inspection words (`?schema`, `?keys`, ...) are retired spellings of `--view` and exit 2 naming it. The legacy
 `?gron&data-only` is retired too: its JSON document remains a bare array of lines, where canonical
 `--view flatten --detail raw` removes text headers while retaining the JSON envelope. Since the two answers differ,
-it is not translated: it refuses itself (`json ?data-only ... is deprecated`), not a command that answers differently.
+it is not translated: it refuses itself (`json ?data-only ... was removed`), not a command that answers differently.
 The Python API accepts the same typed controls through `query(uri, view=..., limit=...)`.
 
 Every direct view records execution evidence: invalid requests exit 2 and required
@@ -429,8 +429,8 @@ Declared controls are the same in CLI, URI and typed API requests:
 | `where` | expression | Filter array elements; repeat to AND | `?where=price%3E10` |
 | `detail` | string | Flatten text headers: full or raw | `?view=flatten&detail=raw` |
 
-The deprecated first bare selectors `?schema`, `?flatten`, `?gron`, `?type`,
-`?keys` and `?length` remain aliases for one view at a time. A field predicate
+The first bare selectors `?schema`, `?flatten`, `?gron`, `?type`,
+`?keys` and `?length` were removed: each exits 2 naming its `--view`. A field predicate
 such as `?type=book` is an array filter, rather than an inspection selector.
 
 ### Filtering Parameters

@@ -48,7 +48,7 @@ from reveal.cli.invocation import RETIREMENTS  # noqa: E402
 
 # A unit that says the spelling is retired, replaced or renamed may name it. A table row counts with its
 # header row, so a "Replaces" column may list old names.
-REPLACED_BY_CONTEXT = re.compile(r'retired|retiring|deprecated|replaced|replaces|renamed|\(was\b|\bwas:|formerly|instead of|\bnote:',
+REPLACED_BY_CONTEXT = re.compile(r'retired|retiring|deprecated|\b(?:was|were) removed\b|replaced|replaces|renamed|\(was\b|\bwas:|formerly|instead of|\bnote:',
                                  re.IGNORECASE)
 
 LIST_ITEM = re.compile(r'\s*(?:[-*+]|\d+\.)\s')

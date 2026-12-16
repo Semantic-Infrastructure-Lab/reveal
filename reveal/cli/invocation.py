@@ -271,10 +271,11 @@ class Retirement:
     @property
     def text(self) -> str:
         """The one wording, for the note, the error and the JSON warning."""
-        state = 'was removed' if self.removed else 'is deprecated'
-        if self.stage == 'note' and not self.removed:
-            state += ' and works until 2.0'  # a deprecation after 1.0 answers until the next major version (D13/D14)
-        return f'{self.old} {state}; use {self.replacement}.'
+        # A refused spelling is gone, whether its capability moved or was deleted: "deprecated" would read as still
+        # working (BACK-3008). A deprecation after 1.0 answers until the next major version (D13/D14).
+        state = 'is deprecated and works until 2.0' if self.stage == 'note' else 'was removed'
+        # A replacement ending in a path such as '.' takes no second full stop ('use reveal ast .', not '..').
+        return f'{self.old} {state}; use {self.replacement}' + ('' if self.replacement.endswith('.') else '.')
 
 
 @dataclass(frozen=True)

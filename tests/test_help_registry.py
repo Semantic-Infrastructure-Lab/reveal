@@ -716,6 +716,7 @@ class TestHelpContentCurrency(unittest.TestCase):
             if '--search' in line
             and 'alias' not in line.lower()
             and 'deprecated' not in line.lower()
+            and 'was removed' not in line.lower()
             and 'was the old' not in line.lower()
             and 'renamed' not in line.lower()
             and 'becomes' not in line.lower()  # migration comments explaining the rename

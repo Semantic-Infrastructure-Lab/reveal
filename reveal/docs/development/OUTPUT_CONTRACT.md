@@ -489,7 +489,7 @@ still answers as before. Its exit code and answer do not change, and the fact is
 invocation, in one place. `--format json` stdout carries it as a `meta.warnings` entry, and nothing
 is printed on stderr beside it (BACK-2659):
 `{"type": "retired_spelling", "code": "retired_spelling", "message": ..., "field": "<table key>", "old": ..., "replacement": ..., "stage": "note"}`.
-Any other answer prints one stderr line after the answer: `note: <old> is deprecated; use <replacement>.`
+Any other answer prints one stderr line after the answer: `note: <old> is deprecated and works until 2.0; use <replacement>.` At the error stage the same sentence reads `<old> was removed; use <replacement>.` and the request exits 2.
 `field` is the table key (`flag:--search`, `param:calls.root`, ...), so two retired spellings are
 two entries. `reveal.api.query` returns the same entry in the answer's `meta.warnings` on every declared noun
 (BACK-2654; earlier versions omitted it on most nouns). The MCP server never writes the note to stderr: a JSON
@@ -842,7 +842,7 @@ Direct `sqlite://DB` overviews and `sqlite://DB/TABLE` views use owner execution
 (BACK-2521): a missing file, a file that is not a SQLite database and a missing table are
 `invalid_request` and exit `2`; a database that could not be read (permissions, lock,
 corruption) is a failed analysis and exits `3`. The answers keep the `sqlite_database` and
-`sqlite_table` identities. `--view health` (`sqlite_health`; `--check` is its deprecated spelling) uses the same owner
+`sqlite_table` identities. `--view health` (`sqlite_health`; its `--check` spelling was removed) uses the same owner
 facts and gates on findings by default (`--fail-on findings`): a failed integrity check and a foreign-key violation are
 findings and exit 1, `--fail-on none` reports them with 0, and an unreadable database exits 3 (BACK-2626, BACK-2753).
 

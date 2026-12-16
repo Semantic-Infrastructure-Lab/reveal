@@ -177,7 +177,7 @@ mcp_server.main()
 
     async def scenario(session):
         old = await session.call_tool('reveal_nav', {'path': source, 'element': 'extract', 'flag': 'deps'})
-        assert old.is_error and '--deps is deprecated; use --inputs.' in _text(old)  # the server runs this row at the error stage
+        assert old.is_error and '--deps was removed; use --inputs.' in _text(old)  # the server runs this row at the error stage
         current = await session.call_tool('reveal_nav', {'path': source, 'element': 'extract', 'flag': 'inputs'})
         assert not current.is_error and 'deprecated' not in _text(current)
 

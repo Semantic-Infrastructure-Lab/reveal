@@ -29,7 +29,7 @@ flag. The keys stay listed here so an old spelling can be read back; the hosting
 | **claude://** | `view`, `detail`, `errors`, `tools`, `match`, `where`, `sort`, `offset`, `limit`, `tokens` | `reveal claude://session/NAME --detail summary` |
 | **codex://** | `where` (`session~=TEXT`), `match`, `matches`, `since`, `until`, `view`, `detail`, `key`, `limit`, `offset` (retired, exit 2: `filter`, `search`, `full`, `last`, `tokens`, `goal`) | `reveal codex://sessions/ --match auth-refactor` |
 | **xlsx** | `--sheet`, `--cells`, `--match`, `--limit`, `--formulas`, `--powerpivot`, `--powerquery`, `--names`, `--connections` (`?range`, `?search` retired) | `reveal xlsx model.xlsx --sheet Sales` |
-| **help://** | `--match`, `--limit` (the search only: `reveal help://search --match TEXT`, or `reveal help --match TEXT`; another topic exits 2 naming them; `--limit` caps hits, default 20, `0` = all; `?search`, `?top` and `help://search/TERM` are deprecated) | `reveal help://search --match 'find callers' --limit 50` |
+| **help://** | `--match`, `--limit` (the search only: `reveal help://search --match TEXT`, or `reveal help --match TEXT`; another topic exits 2 naming them; `--limit` caps hits, default 20, `0` = all; `?search`, `?top` and `help://search/TERM` were removed) | `reveal help://search --match 'find callers' --limit 50` |
 | **cpanel://** | `domain_type`, `dns-verified`, `check-live` | `cpanel://USER/ssl?domain_type=addon` |
 | **ssl://** | `expiring-within` (implies `--check`), `summary` (batch and nginx views) | `ssl://host?expiring-within=30` |
 | **diff** | `--exclude` (a directory pair walks both sides; any other key exits 2 naming it) | `reveal diff src/ backup/src/ --exclude tests` |
@@ -136,7 +136,7 @@ reveal imports src --circular --detail full   # Cycle paths
     ```
 
 - **`--detail`** - Detail level for blame (`normal`, `full`) or `raw` for a file's historical text
-  - **Values**: `normal`, `full`, `raw` (`summary` is the deprecated spelling of `normal`)
+  - **Values**: `normal`, `full`, `raw` (the `summary` spelling of `normal` was removed)
   - **Example**:
     ```bash
     reveal git app.py --view blame --detail full
@@ -449,7 +449,7 @@ reveal metrics . --view hotspots --code-only
 
 - **`--detail`** - With `--callees` only: `normal` (default) or `full`, which adds `params` and `effects` to every
   definition reached (not measured, W-CALLS-9); with another mode it exits 2. The valueless `?detail` and
-  `true`/`false` are deprecated: a note names `--detail full` (`normal`)
+  `true`/`false` were removed: each exits 2 naming `--detail full` (`normal`)
   ```bash
   reveal calls src --callees main --detail full
   ```
@@ -518,7 +518,7 @@ site). A scanned call-source language with no recall snapshot (Elixir, Objective
 
 **Options**:
 
-- **`--detail summary`** - Session overview plus analytics (deprecated `summary` retains its original behavior)
+- **`--detail summary`** - Session overview plus analytics (the `?summary` query name was removed)
   ```bash
   reveal claude://my-session --detail summary
   ```
@@ -534,7 +534,7 @@ site). A scanned call-source language with no recall snapshot (Elixir, Objective
   reveal claude://my-session --tools Edit
   ```
 
-- **`--match TEXT`** - Narrative message text on the messages view, or tool-result text with tools/errors (deprecated `contains` retains its original scope)
+- **`--match TEXT`** - Narrative message text on the messages view, or tool-result text with tools/errors (the `?contains` query name was removed)
   ```bash
   reveal claude://session/my-session/messages --match reveal
   ```
@@ -545,18 +545,18 @@ site). A scanned call-source language with no recall snapshot (Elixir, Objective
   reveal claude://session/my-session/prompts
   ```
 
-- **`--match TERM`** on a session - Search session content (text, thinking, tool inputs/results), case-insensitive; the deprecated `search` retains its original codec
+- **`--match TERM`** on a session - Search session content (text, thinking, tool inputs/results), case-insensitive (the `?search` query name was removed)
   ```bash
   reveal claude://my-session --match FileNotFoundError
   ```
 
-- **`/messages --sort=-message_index --limit N`** - Latest N assistant turns, latest-first. The deprecated `tail` preserves chronological order and zero-empty behavior; canonical limit zero is uncapped.
+- **`/messages --sort=-message_index --limit N`** - Latest N assistant turns, latest-first; `--limit 0` is uncapped (the `?tail` query name was removed).
   ```bash
   reveal claude://session/my-session/messages --limit 3 --sort=-message_index
   reveal claude://session/my-session/messages --limit 1 --sort=-message_index
   ```
 
-- **`/messages --sort=-message_index --limit 1`** - Latest assistant turn. Deprecated `last` retains bare/zero-as-one behavior.
+- **`/messages --sort=-message_index --limit 1`** - Latest assistant turn (the `?last` query name was removed).
   ```bash
   reveal claude://session/my-session/messages --limit 1 --sort=-message_index
   ```
@@ -672,7 +672,7 @@ The following adapters use **element paths** for navigation — options are not 
 The following adapters use CLI flags that switch routing mode — they are documented in `--discover` under `cli_only_flags` and take no query keys:
 
 - **nginx://**, **domain://**, **mysql://** — `--check`, `--only-failures` are check-mode switches
-- **sqlite://** — the integrity check is the declared `--view health` (`reveal sqlite DB --view health`, or `--view health` after the `sqlite://` URI); `--check` is its deprecated spelling
+- **sqlite://** — the integrity check is the declared `--view health` (`reveal sqlite DB --view health`, or `--view health` after the `sqlite://` URI); its `--check` spelling was removed
 
 Options are flags, so a flag such as `claude://`'s `--base-path DIR` stays a flag; nothing moves into a query string.
 

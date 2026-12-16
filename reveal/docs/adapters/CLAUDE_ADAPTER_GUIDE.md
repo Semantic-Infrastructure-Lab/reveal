@@ -10,21 +10,14 @@ category: guide
 
 ---
 
-Legacy query names `summary`, `search`, `contains`, `filter`, `tail`, `last`,
-`full` and `raw` are deprecated compatibility spellings. They still use their
-original readers and codecs and emit one retirement notice. Prefer `detail`,
-`match`, reader-specific `where`, and explicit message `view`/`sort`/`limit`.
-Canonical `match` and `where` URI values percent-decode once; API values remain
-literal. Latest-turn examples below use `sort=-message_index`, so they display
-latest-first. Legacy `tail`/`last` preserve chronological order: `tail=0` is empty,
-while bare `last` or `last=0` selects one. Canonical `limit=0` is uncapped.
-Canonical raw detail also expands text display. Select one session view per
-request: competing selectors reject instead of selecting by branch order. The
-existing `tools` + `errors` composite remains supported (with optional `match`),
-and legacy `tail`/`last` coalesce only when their resolved counts agree. Session
-selectors reject on catalog and installation resources; text search rejects on
-resources without a text-search reader. The schema publishes `selector_rules`. Legacy names in compatibility
-headings describe the retained behavior, not additional recommended controls.
+Options are flags after the resource (`reveal claude://sessions --match auth`). The old query names `summary`,
+`search`, `contains`, `filter`, `tail`, `last`, `full` and `raw`, and any `claude://` query string, were removed:
+each exits 2 naming its replacement (`--detail`, `--match`, `--where`, `--view`, `--sort`, `--limit`). Latest-turn
+examples below use `--sort=-message_index`, so they display latest-first; `--limit 0` is uncapped. Raw detail also
+expands text display. Select one session view per request: competing selectors reject instead of selecting by branch
+order. The `tools` + `errors` composite remains supported (with optional `--match`). Session selectors reject on
+catalog and installation resources; text search rejects on resources without a text-search reader. The schema
+publishes `selector_rules`. Sections headed "legacy" name a removed spelling and its replacement.
 
 ## Table of Contents
 
@@ -924,7 +917,7 @@ reveal claude://session/infernal-earth-0118/exchanges
 
 ## Query Parameters
 
-### Legacy ?summary (deprecated)
+### Legacy ?summary (removed)
 
 **Description**: Overview plus per-tool success rates, message sizes and thinking-block count
 
@@ -1073,7 +1066,7 @@ reveal claude://session/infernal-earth-0118 --match credential
 
 ---
 
-### Legacy ?contains=<text> (deprecated)
+### Legacy ?contains=<text> (removed)
 
 **Description**: A modifier, not a stand-alone filter. On `/messages` it filters narrative turns; combined with `tools=` or `errors` it filters tool-result content. Anywhere else (the session root, the `tail` slice, `/errors`) it exits 2 (use `?search=<term>` for a whole-session search)
 
@@ -1095,7 +1088,7 @@ reveal claude://session/infernal-earth-0118/messages --match 'import pandas'
 
 ---
 
-### Legacy ?raw (deprecated)
+### Legacy ?raw (removed)
 
 **Description**: On `/prompts` or `/messages`, return every raw role record unfiltered (text, thinking, tool_use, tool_result blocks all included) instead of the narrative-only extract. Replaces the old standalone `/user` and `/assistant` elements and the `?role=user|assistant` query param (both removed; a request for `/user`, `/assistant` or any other unknown element falls back to the session overview with rc 0 and no warning, and `?role=` is ignored with a warning) — `/prompts?raw` reaches full parity with `/user`'s old scope (every role=user record, tool-result wrapper turns included, not narrowed to real prompts); `/messages?raw` reaches parity with `/assistant`'s old scope.
 
@@ -1118,7 +1111,7 @@ reveal claude://session/infernal-earth-0118/messages --detail raw
 
 ---
 
-### Latest assistant turns (legacy ?tail=N is deprecated)
+### Latest assistant turns (legacy ?tail=N was removed)
 
 **Description**: Show the last N assistant turns — fast session recovery ("where did it stop?")
 
@@ -1137,7 +1130,7 @@ reveal claude://session/infernal-earth-0118/messages --limit 1 --sort=-message_i
 
 ---
 
-### Latest assistant turn (legacy ?last is deprecated)
+### Latest assistant turn (legacy ?last was removed)
 
 **Description**: Show the last assistant turn only — shorthand for `?tail=1`
 

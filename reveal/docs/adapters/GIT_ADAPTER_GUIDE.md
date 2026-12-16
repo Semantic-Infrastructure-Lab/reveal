@@ -735,15 +735,15 @@ that shares are limited to the fetched history. Run `git fetch --unshallow` firs
 
 | Parameter | Type | Values | Description |
 |-----------|------|--------|-------------|
-| `view` | string | `history`, `blame`, `diff`, `ownership` | Which answer for a file, directory or repository (`type` is its deprecated spelling) |
-| `detail` | string | `normal`, `full`, `raw` | Blame detail level (default: normal; `summary` is its deprecated spelling), or `raw` for a historical file's text (`raw=1` is its deprecated spelling) |
+| `view` | string | `history`, `blame`, `diff`, `ownership` | Which answer for a file, directory or repository (its `type` spelling was removed) |
+| `detail` | string | `normal`, `full`, `raw` | Blame detail level (default: normal; its `summary` spelling was removed), or `raw` for a historical file's text (its `raw=1` spelling was removed) |
 | `element` | string | function/class name | Semantic blame target, or scope for `type=history`/`type=diff` |
 | `context` | integer | lines | Context lines around each hunk for `type=diff` |
 | `ref` | string | branch/tag/commit | Override the starting ref — alias for `@ref` in the URI (e.g., `?ref=v0.63.0`) |
-| `merges` | string | `on`, `off` | Include or exclude merge commits (ownership excludes them by default, commit lists include them; `no_merges` is the deprecated spelling of `off`) |
+| `merges` | string | `on`, `off` | Include or exclude merge commits (ownership excludes them by default, commit lists include them; the `no_merges` spelling of `off` was removed) |
 | `bucket` | string | `week`, `month` | Modifier on `type=history`: bucket commits into periods (commit_count + distinct author_count per period) instead of a flat list |
-| `ignore-commits` | string | comma-separated hash prefixes; repeat to add more | For `view=blame`: suppress these commits (any prefix length, 4–7 chars typical); auto-ignore still applies (`ignore` is its deprecated spelling) |
-| `auto-ignore` | string | `on`, `off` | For `view=blame`: suppress the commits in `.git-blame-ignore-revs` and those the noise heuristic finds (default `on`); `off` shows the raw blame (`ignore=off` is its deprecated spelling) |
+| `ignore-commits` | string | comma-separated hash prefixes; repeat to add more | For `view=blame`: suppress these commits (any prefix length, 4–7 chars typical); auto-ignore still applies (its `ignore` spelling was removed) |
+| `auto-ignore` | string | `on`, `off` | For `view=blame`: suppress the commits in `.git-blame-ignore-revs` and those the noise heuristic finds (default `on`); `off` shows the raw blame (its `ignore=off` spelling was removed) |
 
 ### Filter Parameters
 

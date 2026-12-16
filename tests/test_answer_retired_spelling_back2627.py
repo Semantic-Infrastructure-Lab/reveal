@@ -156,7 +156,7 @@ def test_run_declared_uri_answers_the_request_note_at_the_error_stage(monkeypatc
     out, err = capsys.readouterr()
     document = json.loads(out)
     assert (document['type'], document['source']) == ('calls_query', '.')
-    assert document['error'].startswith('a calls:// request is deprecated; use reveal calls')
+    assert document['error'].startswith('a calls:// request was removed; use reveal calls')
     assert err.splitlines()[-1] == f"error: {document['error']}"
 
 

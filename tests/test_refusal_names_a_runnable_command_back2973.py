@@ -26,7 +26,8 @@ def tree(tmp_path):
 
 def _named(text):
     """The argv of the command a note or refusal says to use."""
-    return shlex.split(re.search(r'; use (reveal .*)\.$', text.strip().splitlines()[-1]).group(1))[1:]
+    # A command ending in the path '.' takes no second full stop (BACK-3008), so ' .' at the end is the path.
+    return shlex.split(re.search(r'; use (reveal .*?(?: \.)?)\.?$', text.strip().splitlines()[-1]).group(1))[1:]
 
 
 @pytest.mark.expects_refusal

@@ -9,8 +9,8 @@ help_category: feature_guides
 
 ## Directory queries
 
-`reveal markdown PATH` takes the controls as flags (the deprecated `markdown://` URI takes the same flags until
-1.0, with equal JSON and exit codes):
+`reveal markdown PATH` takes the controls as flags (the `markdown://` URI was removed: it exits 2 naming
+`reveal markdown PATH`):
 
 ```bash
 reveal markdown docs/ --where 'status=draft' --match retry --columns author,date

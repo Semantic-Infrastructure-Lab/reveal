@@ -60,11 +60,10 @@ ways is one.
 Retired spellings exit 2 in the URI, each naming its replacement. They are not
 flags of `reveal codex`, which takes only the replacements:
 
-- `?filter=TEXT` is deprecated: `--where 'session~=TEXT'` answers the same.
-- `?full` is deprecated: `--detail full` answers the same.
-- `?last`, `?tokens` and `?goal` are deprecated: `--view last`, `--view tokens` and `--view goal` answer the same.
-- A deprecated `?last=false` (or `0`, or any other false or malformed value) exits 2; it used to select the answer.
-- `?search=TEXT` is deprecated: `--match TEXT` finds the same sessions, but echoes its JSON `query` as a list.
+- `?filter=TEXT` was removed: `--where 'session~=TEXT'` answers the same.
+- `?full` was removed: `--detail full` answers the same.
+- `?last`, `?tokens` and `?goal` were removed: `--view last`, `--view tokens` and `--view goal` answer the same.
+- `?search=TEXT` was removed: `--match TEXT` finds the same sessions, but echoes its JSON `query` as a list.
 
 
 ```bash

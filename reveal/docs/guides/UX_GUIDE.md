@@ -103,7 +103,7 @@ identical — this is intentional:
 
 | Concept | Flag | Old query key (retired) | Note |
 |---------|------|--------------------------|------|
-| Name search (file) | `--name pattern` | — | On a file read; on `reveal ast` it is the filter `--where 'name~=pattern'` (`--search` is a deprecated alias for `--name`) |
+| Name search (file) | `--name pattern` | — | On a file read; on `reveal ast` it is the filter `--where 'name~=pattern'` (`--search` was removed: it exits 2 naming `--name`) |
 | Name filter (noun) | `--where 'name~=pattern'` | `?name~=pattern` | A filter on the `name` field |
 | Text search | `--grep pattern` | *(no query key)* | Text content search; results grouped by enclosing element |
 | Type filter | `--type function` (file), `--kind function` (`reveal ast`) | `?type=function`, `?kind=function` | `type` is ast's legacy word for `kind` |
@@ -136,7 +136,7 @@ reveal ast file.py --where 'name~=authenticate' --where 'complexity>10' --kind f
 #                          ^^^^^^^^^^^^^^^^^^^^ ← --name becomes --where 'name~=...'
 ```
 
-**Why the rename?** `--name` is an ergonomic shorthand; `name~=` is a formal predicate: "name matches regex". They mean the same thing but belong to different layers. (`--search` was replaced by `--name` and remains a deprecated alias.)
+**Why the rename?** `--name` is an ergonomic shorthand; `name~=` is a formal predicate: "name matches regex". They mean the same thing but belong to different layers. (`--search` was replaced by `--name` and was removed at 1.0.)
 
 **Scope:** both `--name` and `--where 'name~=...'` match named code elements only — functions, classes, structs, imports. They do **not** search text content. Use `--grep` for that:
 

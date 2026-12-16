@@ -57,7 +57,7 @@ reveal sqlite:///app.db --format=json
 reveal sqlite:///app.db/users --format=json
 
 # 6. Health check: PRAGMA integrity_check + foreign_key_check; exit code reflects findings
-#    (--view health; --check is its deprecated spelling, and `reveal sqlite /app.db --view health` the same request)
+#    (--view health; its --check spelling was removed, and `reveal sqlite /app.db --view health` the same request)
 reveal sqlite:///app.db --view health
 ```
 

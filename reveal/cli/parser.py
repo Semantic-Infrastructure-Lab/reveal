@@ -448,7 +448,7 @@ def _add_display_options(parser: argparse.ArgumentParser) -> None:
 def _add_pattern_detection_options(parser: argparse.ArgumentParser) -> None:
     """Add pattern detection (linting) options."""
     parser.add_argument('--check', '--lint', action='store_true',
-                        help='URI health checks; for code quality use reveal check <path> (direct file --check is deprecated; --stdin batches remain supported)')
+                        help='URI health checks; for code quality use reveal check <path> (file --check was removed; --stdin batches remain supported)')
     parser.add_argument('--config', type=str, metavar='FILE',
                         help='Configuration file to use (.reveal.yaml or pyproject.toml)')
     parser.add_argument('--select', type=rule_selection, metavar='RULES',
@@ -555,7 +555,7 @@ def _add_code_analysis_options(parser: argparse.ArgumentParser) -> None:
     from ..utils.query_binding import add_declared_arguments
     parser.add_argument('--outline', action='store_true',
                         help='File-level hierarchy or Markdown section headings. '
-                             'Code-element outline is deprecated; use --view flow. '
+                             'Code-element outline was removed; use --view flow. '
                              'Example: reveal file.py --outline; reveal file.py myfunc --view flow')
     add_declared_arguments(parser, ELEMENT_VIEW_SPECS, None)
 

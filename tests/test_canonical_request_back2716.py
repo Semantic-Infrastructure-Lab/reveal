@@ -57,10 +57,10 @@ def _line(noun, query):
 
 def _refusal(noun, query):
     if query == 'rank=callers&top=5':
-        return 'error: calls ?rank=callers (--rank callers) is deprecated; use --sort=-callers.'
+        return 'error: calls ?rank=callers (--rank callers) was removed; use --sort=-callers.'
     article = 'an' if noun in ('imports', 'overview') else 'a'
     line = _line(noun, query).replace(f'{noun} proj', f'{noun} proj --respect-gitignore off', 1)
-    return f'error: {article} {noun}:// request is deprecated; use {line}.'
+    return f'error: {article} {noun}:// request was removed; use {line}.'
 
 
 @pytest.fixture
@@ -160,7 +160,7 @@ def test_the_red_control_a_form_that_names_no_flag_fails_the_round_trip(project)
 def test_a_plain_path_with_a_legacy_flag_says_no_request_note(project):  # noqa: F811
     """`reveal a.py --name X` runs an ast URI internally; the user typed none, so only the flag's own note is said."""
     run = _run_reveal_direct('proj/app.py', '--name', 'serve*')
-    assert 'request is deprecated' not in run.stderr
+    assert 'request was removed' not in run.stderr
 
 
 def test_a_request_that_cannot_render_is_not_noted_and_keeps_its_own_error_answer(project):  # noqa: F811

@@ -29,7 +29,7 @@ def test_at_the_cut_the_flag_is_refused_naming_its_page(flag, page, monkeypatch)
     monkeypatch.setitem(RETIREMENTS, key, replace(RETIREMENTS[key], stage='error'))
     answer = run('check', *flag)
     assert (answer.returncode, answer.stdout) == (2, '')
-    assert answer.stderr.count('is deprecated') == 1
+    assert answer.stderr.count('was removed') == 1
     assert 'reveal help://rules' in answer.stderr
 
 

@@ -17,7 +17,7 @@ def test_every_row_and_the_request_note_ship_at_the_error_stage():
 
 def test_a_note_stage_row_says_it_works_until_the_next_major_version():
     assert invocation.Retirement('old', 'new', 'note').text == 'old is deprecated and works until 2.0; use new.'
-    assert invocation.Retirement('old', 'new').text == 'old is deprecated; use new.'
+    assert invocation.Retirement('old', 'new').text == 'old was removed; use new.'
 
 
 @pytest.mark.parametrize('refused, outcome', [(['param:surface.top'], 'failed'), ([], 'skipped')])

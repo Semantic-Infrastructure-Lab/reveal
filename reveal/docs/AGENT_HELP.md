@@ -401,7 +401,7 @@ reveal file.py --name get_repository --sort=-line_count
 
 **Matching syntax:** `--name auth` uses a regular expression, like `reveal ast PATH --where 'name~=auth'`; `--where 'name=*auth*'` uses a glob. Quote patterns containing shell operators.
 
-**Scope of `--name`:** matches named code elements only — functions, classes, structs, imports. It does **not** search text content. For text search, use `--grep`. (`--search` is a deprecated alias; it emits a replacement note.)
+**Scope of `--name`:** matches named code elements only — functions, classes, structs, imports. It does **not** search text content. For text search, use `--grep`. (`--search` was removed; it exits 2 naming `--name`.)
 
 ```bash
 reveal file.py --name LIVE_SIGNALS        # ← finds nothing (LIVE_SIGNALS is a variable)
@@ -524,7 +524,7 @@ Quality Issues (3):
     Suggestion: Log or re-raise — silent pass hides bugs
 ```
 
-**Compatibility:** normal file/directory checks use `reveal check <path>`. File-list batches still require `reveal --stdin --check`; `check` does not accept stdin. This batch form preserves per-file output and aggregate exit status. URI health checks also retain `--check`. The deprecated direct file flags `--check`/`--lint` emit a replacement note.
+**Compatibility:** normal file/directory checks use `reveal check <path>`. File-list batches still require `reveal --stdin --check`; `check` does not accept stdin. This batch form preserves per-file output and aggregate exit status. URI health checks also retain `--check`. The direct file flags `--check`/`--lint` were removed: they exit 2 naming `reveal check <path>`.
 
 **Pipeline usage:**
 ```bash
@@ -1661,7 +1661,7 @@ Neither adapter returns row data; for rows, query the database directly (`sqlite
 
 **Discovery:** `reveal help://schemas/mysql --format=json` and `reveal help://schemas/sqlite --format=json` enumerate query params, table-detail modes, and check rules.
 
-**Use case:** Inspect schema, surface row-count outliers, and run health checks on databases without writing SQL or installing a DB client. Both adapters integrate with `reveal health`; MySQL also takes `--check --only-failures`, and SQLite's integrity check is `--view health` (`--check` is its deprecated spelling) for CI gates.
+**Use case:** Inspect schema, surface row-count outliers, and run health checks on databases without writing SQL or installing a DB client. Both adapters integrate with `reveal health`; MySQL also takes `--check --only-failures`, and SQLite's integrity check is `--view health` (its `--check` spelling was removed) for CI gates.
 
 ---
 

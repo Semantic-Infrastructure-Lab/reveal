@@ -1,6 +1,6 @@
 """A retiring URI request's note takes the article its scheme is spoken with (BACK-2797).
 
-``reveal 'ast://proj?limit=1'`` noted ``a ast:// request is deprecated ...``: the one generated note text
+``reveal 'ast://proj?limit=1'`` noted ``a ast:// request was removed ...``: the one generated note text
 (``request_note``) put ``a`` before every scheme. The note says ``an`` before a scheme spoken with a vowel sound
 (``an ast://``, ``an imports://``, ``an overview://``) and ``a`` before the others (``a markdown://``), in the one wording
 every transport shows: CLI stderr, the JSON warning (``message`` and ``old``), ``api.query`` and MCP.
@@ -40,12 +40,12 @@ def at_the_cut(monkeypatch):
 @pytest.mark.parametrize('scheme, opening', CASES)
 def test_the_refusal_takes_the_schemes_article_on_every_transport(project, at_the_cut, scheme, opening):
     run = _run_reveal_direct(f'{scheme}://{project}')
-    assert run.returncode == 2 and run.stderr.startswith(f'error: {opening} is deprecated'), run.stderr
+    assert run.returncode == 2 and run.stderr.startswith(f'error: {opening} was removed'), run.stderr
     document = invalid_request_document(_run_reveal_direct(f'{scheme}://{project}', '--format', 'json'))
-    assert document['error'].startswith(f'{opening} is deprecated')
-    with pytest.raises(RequestValidationError, match=f'^{opening} is deprecated'):
+    assert document['error'].startswith(f'{opening} was removed')
+    with pytest.raises(RequestValidationError, match=f'^{opening} was removed'):
         api.query(f'{scheme}://{project}')
-    assert mcp_server.reveal_run([f'{scheme}://{project}']).startswith(f'[reveal error: {opening} is deprecated')
+    assert mcp_server.reveal_run([f'{scheme}://{project}']).startswith(f'[reveal error: {opening} was removed')
 
 
 @pytest.mark.expects_refusal
@@ -61,4 +61,4 @@ def test_the_generated_note_text_takes_the_article(at_the_cut, scheme, article):
         invocation.request_note(scheme, lambda form: f'reveal {scheme} proj')
     entry = refused.value.entry
     assert entry.old == f'{article} {scheme}:// request'
-    assert entry.text.startswith(f'{article} {scheme}:// request is deprecated')
+    assert entry.text.startswith(f'{article} {scheme}:// request was removed')

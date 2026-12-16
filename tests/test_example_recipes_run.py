@@ -592,7 +592,7 @@ def test_at_the_cut_a_recipe_with_a_retired_spelling_fails_the_gate(harness, mon
     code, out, _, _ = harness.run_subcommand('metrics', 'proj', '--top', '3', '--hotspots', '--format', 'json')
     refusal = json.loads(out)
     assert code == 2 and [e['code'] for e in refusal['meta']['errors']] == ['invalid_request']
-    assert 'is deprecated' in refusal['error'] and '--view hotspots' in refusal['error']
+    assert 'was removed' in refusal['error'] and '--view hotspots' in refusal['error']
     with pytest.raises(AssertionError, match='stderr|exit 2'):
         _assert_runs_as_written(harness, 'reveal metrics proj --top 3 --hotspots', 'metrics_summary')
 

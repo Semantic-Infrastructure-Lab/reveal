@@ -60,5 +60,5 @@ def test_the_request_note_at_the_cut_is_refused_not_swallowed(proj, monkeypatch)
     """The trap the mapping avoids: a refusal raised as a ValueError inside the request is taken by the ``except
     ValueError`` around ``request_note`` and the request answers with no note. Mapped at the exit, it is refused."""
     _at_error_stage(monkeypatch, REQUEST)
-    with pytest.raises(RequestValidationError, match=r'^an ast:// request is deprecated; use api\.query\("ast"'):
+    with pytest.raises(RequestValidationError, match=r'^an ast:// request was removed; use api\.query\("ast"'):
         api.query('ast://proj', kind='function')

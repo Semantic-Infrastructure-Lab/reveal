@@ -712,7 +712,7 @@ def test_mcp_descriptions_follow_the_rules(harness):
 
 # A sentence that names an old spelling to say it is old (the retired-names ratchet's REPLACED_BY_CONTEXT, plus
 # "legacy", the word the schemas use for a declared legacy entry).
-_RETIREMENT_CONTEXT = re.compile(r'retired|retiring|deprecated|replaced|replaces|renamed|legacy|no longer|\(was\b|\bwas:|'
+_RETIREMENT_CONTEXT = re.compile(r'retired|retiring|deprecated|\b(?:was|were) removed\b|replaced|replaces|renamed|legacy|no longer|\(was\b|\bwas:|'
                                  r'formerly|instead of|\bnote:', re.IGNORECASE)
 
 

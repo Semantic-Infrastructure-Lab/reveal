@@ -898,7 +898,7 @@ A: No — `calls://` is a fast static analysis tool built on the same parse tree
 ## Retired spellings
 
 Phase 2b merged the older call-graph spellings into `calls://`, and `?modules` moved to `imports://`. Since 1.0 each one
-exits 2 with `error: <old> is deprecated; use <new>.`.
+exits 2 with `error: <old> was removed; use <new>.`.
 
 | Retired | Use instead |
 |---------|-------------|

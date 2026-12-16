@@ -99,7 +99,7 @@ def test_the_request_note_at_the_error_stage_answers_the_document(proj, monkeypa
     sibling = _run_reveal_in(proj, 'ast://.?limit=x', '--format', 'json')
     result = _run_reveal_in(proj, 'ast://.', '--format', 'json')
     text = _error_lines(result.stderr)[0].removeprefix('error: ') if _error_lines(result.stderr) else ''
-    assert text.startswith('an ast:// request is deprecated; use reveal ast'), result.stderr
+    assert text.startswith('an ast:// request was removed; use reveal ast'), result.stderr
     _assert_document(result, text, sibling)
 
 

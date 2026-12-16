@@ -82,15 +82,8 @@ reveal ast ./src --where 'complexity>10' --format=json
 
 **Note**: Quote `--where` expressions containing `>` or `<` to prevent shell redirection.
 
-The deprecated `ast://` URI decodes its resource path existing-path-first. For example,
-`src%20tree` in it targets `src tree`; encode a literal `?` in a
-filename as `%3F` so it stays separate from the query. An existing literal percent
-path wins; otherwise an existing path is decoded once. `+` stays literal, malformed
-percent escapes stay literal, and invalid encoded UTF-8 or NUL is rejected before
-analysis. Exclusions and project ignore settings use the resolved target. Query
-filters retain their existing raw codec; this does not decode filter values.
-Python `api.query` URI paths follow the same resource policy; direct `AstAdapter`
-constructor paths remain literal, and AST keyword-override behavior is unchanged.
+The `ast://` URI was removed: `reveal ast PATH` takes the path as typed, and an `ast://` request exits 2
+naming the `reveal ast` command that replaces it.
 
 ---
 
@@ -505,7 +498,7 @@ Call graph fields appear automatically in JSON output and in the default text re
 ### Retired call filters
 
 The `calls=<name>`, `callee_of=<name>` and `show=calls` query parameters are retired (Phase 2b):
-each exits 2 with `error: ... is deprecated; use ...`. `calls=` matched
+each exits 2 with `error: ... was removed; use ...`. `calls=` matched
 call text in every scanned file rather than going through the callers index, so the two could give
 different callers for the same name; callers and callees questions go to `calls://`:
 
