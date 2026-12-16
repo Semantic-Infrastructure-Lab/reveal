@@ -370,7 +370,7 @@ _SCHEMA_NOTES = [
     'where filters the files (FIELD OP VALUE, repeatable, ANDed); avg_complexity is the file average (complexity is its alias) and max_complexity the most complex function. Legacy min_lines/max_lines/min_functions and min_complexity/max_complexity are those where terms (the complexity pair on avg_complexity)',
     'quality.local_check_issues counts the findings of file-local check rules only, so a file has one count whatever else is in the tree; meta.issue_count names the rule and the rule set. Cross-file rules (import cycles, duplicate literals, ...) run under reveal check.',
     'Both files and directories are supported; directories show aggregate + per-file breakdown',
-    'view=provenance answers what classify:// did: every analyzable file tagged first_party/test/vendor/minified, without analysis or rules (stats:// and classify:// were removed at the cut)',
+    'view=provenance answers what the retired classify:// did: every analyzable file tagged first_party/test/vendor/minified, without analysis or rules (stats:// and classify:// were replaced by metrics at the cut)',
     'On large repos, an unscoped call returns one entry per file (can reach tens of MB) — use detail=summary when only the aggregate summary is needed',
 ]
 

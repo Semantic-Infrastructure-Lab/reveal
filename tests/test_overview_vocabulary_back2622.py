@@ -7,7 +7,7 @@ comparison's population is four times the limit, the whole population at 0. --al
 import json
 
 from conftest import _run_reveal_direct as run
-from test_architecture_alias_back2377 import project  # noqa: F401  (the fixture: seven components)
+from test_overview_map_back2377 import project  # noqa: F401  (the fixture: seven components)
 
 from reveal import api
 

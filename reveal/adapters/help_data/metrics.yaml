@@ -45,7 +45,7 @@ features:
   - 'Result control (sort, limit, offset) for pagination'
   - 'Multi-language support (Python, JS, Go, Rust, etc.)'
   - 'CI/CD friendly JSON output'
-  - 'view=provenance: the full-population provenance report (summary.total, by_provenance, excluded, excluded_by_extension) that classify:// gave'
+  - 'view=provenance: the full-population provenance report (summary.total, by_provenance, excluded, excluded_by_extension) that the retired classify:// gave'
 
 operators:
   '>': 'Greater than (e.g., lines>50)'
@@ -143,7 +143,7 @@ notes:
   - 'Exit codes: 0 complete, 1 with --view hotspots and --fail-on findings when summary.has_findings is true, 2 rejected request, 3 files lost or not analyzed (analysis_failed, parse_recovered, check_rules_failed, an unreadable directory)'
   - '--view hotspots adds summary.has_findings: some analysed file has quality below 70 or a function with complexity above 20 (fixed thresholds). It is taken over every analysed file, before --where, --tests and the --limit/--offset cuts. --fail-on findings (default none) exits 1 on it; the other views have no findings and exit 2 under it'
   - "Combine filters and result control: --where 'lines>100' --sort=-complexity --limit 10"
-  - 'stats:// and classify:// were removed: reveal metrics PATH and reveal metrics PATH --view provenance are their replacements'
+  - 'The retired stats:// and classify:// were replaced by reveal metrics PATH and reveal metrics PATH --view provenance'
 
 output_formats:
   - text

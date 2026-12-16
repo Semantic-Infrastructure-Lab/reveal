@@ -10,7 +10,7 @@ import json
 import pytest
 
 from conftest import _run_reveal_direct
-from reveal.cli.invocation import COMMANDS, RETIREMENTS, param_scheme
+from reveal.cli.invocation import COMMANDS, RETIREMENTS
 from reveal.cli.routing.declared import declared_adapter_class
 
 # Parameters that name a target by this project's own convention; each must declare what it names, so
@@ -99,7 +99,7 @@ def _symbol_rows():
 def _current_symbol_rows():
     """The rows whose parameter keeps a flag past the cut (calls ?root= does not)."""
     return [row for row in _symbol_rows()
-            if f'param:{param_scheme(row.values[0])}.{row.values[1]}' not in RETIREMENTS]
+            if f'param:{row.values[0].lower()}.{row.values[1]}' not in RETIREMENTS]
 
 
 @pytest.mark.parametrize('noun,param', _current_symbol_rows())

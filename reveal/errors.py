@@ -160,7 +160,7 @@ class NotApplicableError(RevealError):
     """Raised by an adapter when its query genuinely does not apply to the
     target — not a failure, a fact about the target (BACK-1210).
 
-    E.g. testability:// on a repo with no test directory, or git:// on an
+    E.g. patches --view pressure on a repo with no test directory, or git:// on an
     extracted source dump with no .git — the target really has no tests /
     isn't a git repo, which is itself a legitimate DD finding, not a
     crash. Distinct from every other exception an adapter can raise

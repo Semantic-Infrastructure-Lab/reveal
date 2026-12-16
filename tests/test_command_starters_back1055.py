@@ -20,7 +20,7 @@ from reveal.cli.invocation import COMMAND_ROLES, COMMANDS, RETIREMENTS
 pytestmark = pytest.mark.contract
 
 LIVE = sorted(name for name in COMMANDS if f'subcommand:{name}' not in RETIREMENTS)
-RETIRED = sorted(name for name in COMMANDS if f'subcommand:{name}' in RETIREMENTS)
+RETIRED = sorted(key.split(':', 1)[1] for key in RETIREMENTS if key.startswith('subcommand:'))  # removed ones too
 # Plan section 3.1: the code nouns sit on rungs 0-5; a verb may sit on one (check and diff are judgment inputs).
 LADDER_ROLES = {'noun': range(0, 6), 'verb': range(0, 6)}
 
@@ -51,10 +51,15 @@ def test_every_live_subcommand_declares_role_rung_and_starter(name):
     assert not _declaration_problems(name, COMMANDS[name])
 
 
-@pytest.mark.parametrize('name', RETIRED)
+@pytest.mark.parametrize('name', [name for name in RETIRED if name in COMMANDS])
 def test_a_retired_subcommand_declares_nothing_to_teach(name):
     spec = COMMANDS[name]
     assert (spec.role, spec.rung, spec.starter) == ('', None, ''), name
+
+
+def test_a_removed_subcommand_has_no_declaration_left_to_teach_from():
+    removed = [name for name in RETIRED if name not in COMMANDS]
+    assert {'trace', 'deps', 'architecture', 'testability', 'scaffold', 'hotspots'} <= set(removed)
 
 
 def test_every_role_has_a_live_command():
