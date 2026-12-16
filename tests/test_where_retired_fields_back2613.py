@@ -5,8 +5,8 @@ where noun declares the fields whose spelling retired once, on its ``where_param
 route and the Python URI path note ``param:<noun>.<field>`` for each such field a bound where term names, whether it was
 typed as ``--where``, ``?where=`` or a bare ``?FIELD=VALUE``. It is data per noun, never an opt-in flag.
 
-The rows on ast's real fields, and the query-string transport, retire at the cut: those tests carry ``until_cut``. The
-test-owned ``demo`` row is a note-stage row, since the note is the subject.
+The rows on ast's real fields, and the query-string transport, are refused. The test-owned ``demo`` row is a
+note-stage row, since the note is the subject.
 """
 import json
 
@@ -35,8 +35,6 @@ def test_every_declared_retired_field_names_an_existing_row():
 
 @pytest.mark.parametrize('transport,query', [
     ('typed', {'where': ['old=1', 'new>2']}),
-    pytest.param('uri', 'where=old%3D1&new>2', marks=pytest.mark.until_cut),
-    pytest.param('uri', 'old=1', marks=pytest.mark.until_cut),
 ])
 def test_a_bound_term_on_a_retired_field_notes_its_row(monkeypatch, transport, query):
     from reveal.cli.routing.declared import note_retired_where_fields
@@ -85,29 +83,6 @@ def test_calls_answers_the_question_the_retired_ast_field_asked(tree):
     assert [(row['file'], row['caller']) for level in document['levels'] for row in level['callers']] == [
         ('pkg/a.py', 'beta')]
     assert _fields(document) == []
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('argv', [
-    ['ast', 'pkg', '--where', 'calls=alpha'], ['ast://pkg?where=calls=alpha'], ['ast://pkg', '--where', 'calls=alpha'],
-    ['ast://pkg?calls=alpha&where=calls=alpha'],
-])
-def test_ast_cli_forms_note_the_row_once(tree, argv):
-    result = _run_reveal_in(tree, *argv, '--format', 'json')
-    document = json.loads(result.stdout)
-    assert result.returncode == 0 and [r['name'] for r in document['results']] == ['beta']
-    assert _fields(document).count('param:ast.calls') == 1, _fields(document)
-    text = _run_reveal_in(tree, *argv)
-    assert text.stderr.count('ast://?calls= is deprecated') == 1, text.stderr
-
-
-@pytest.mark.until_cut
-def test_ast_python_and_mcp_note_the_row(tree):
-    from reveal import api
-    from reveal.mcp_server import reveal_run
-    assert 'param:ast.calls' in _fields(api.query('ast', str(tree / 'pkg'), where=['calls=alpha']))
-    assert 'param:ast.callee_of' in _fields(api.query(f'ast://{tree / "pkg"}', where=['callee_of=beta']))
-    assert 'ast://?calls= is deprecated' in reveal_run(['ast', str(tree / 'pkg'), '--where', 'calls=alpha'])
 
 
 @pytest.mark.parametrize('argv', [['ast', 'pkg', '--where', 'name=alpha'], ['markdown', 'pkg', '--where', 'calls=x']])

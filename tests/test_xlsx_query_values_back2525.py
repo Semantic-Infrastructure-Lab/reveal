@@ -51,13 +51,8 @@ def books(tmp_path, monkeypatch):
     return tmp_path
 
 
-def _json(uri):
-    response = _run_reveal_direct(uri, '--format', 'json')
-    return response.returncode, json.loads(response.stdout)
-
-
-# Each case is spelled with the subcommand's flags; the xlsx:// query string answers the same until the cut.
-SPELLINGS = ['flags', pytest.param('uri', marks=pytest.mark.until_cut)]
+# Each case is spelled with the subcommand's flags.
+SPELLINGS = ['flags']
 
 
 def _answer(spelling, book, flags, query, *extra):
@@ -94,14 +89,6 @@ def test_an_unknown_output_format_exits_2(books):
     assert response.returncode == 2 and "invalid choice: 'xml'" in response.stderr, response.stderr
 
 
-@pytest.mark.until_cut
-def test_an_unknown_format_value_in_the_query_string_says_what_it_accepts(books):
-    code, result = _json('xlsx://book.xlsx?sheet=Data&format=xml')
-    assert code == 2, result
-    assert [e.get('code') for e in result['meta']['errors']] == ['invalid_request']
-    assert "one of text, json, csv" in result['error']
-
-
 @pytest.mark.parametrize('spelling', SPELLINGS)
 def test_a_query_name_that_matches_nothing_lists_the_queries(books, spelling):
     code, result = _answer(spelling, 'queries.xlsx', ['--powerquery', 'Nope'], 'powerquery=Nope')
@@ -126,7 +113,6 @@ def test_a_name_that_may_be_in_an_unreadable_query_is_incomplete_not_invalid(boo
     assert [w['type'] for w in result['meta']['warnings'] if w['type'] != 'retired_spelling'] == [
         'part_unreadable', 'analysis_incomplete']  # plus the answer's own incomplete marker (BACK-2650); the query
     # string's own deprecation note (BACK-2626) is not a diagnostic of the read
-
 
 @pytest.mark.parametrize('spelling', SPELLINGS)
 def test_a_named_query_answers_with_that_query_only(books, spelling):
@@ -179,13 +165,6 @@ def test_limit_zero_is_every_row(books, spelling):
 
 def test_csv_still_returns_every_row(books):
     response = _run_reveal_direct('xlsx', 'book.xlsx', '--sheet', 'Data', '--format', 'csv')
-    assert response.returncode == 0
-    assert len(response.stdout.strip().splitlines()) == 150
-
-
-@pytest.mark.until_cut
-def test_csv_in_the_query_string_still_returns_every_row(books):
-    response = _run_reveal_direct('xlsx://book.xlsx?sheet=Data&format=csv')
     assert response.returncode == 0
     assert len(response.stdout.strip().splitlines()) == 150
 

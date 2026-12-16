@@ -36,11 +36,3 @@ def test_api_query_hint_lists_only_current_schemes():
     line = next(l for l in str(caught.value).splitlines() if l.startswith('Supported schemes:'))
     listed = {s.strip().removesuffix('://') for s in line.split(':', 1)[1].split(',')}
     assert 'ast' in listed and not listed & set(RETIRED)
-
-
-@pytest.mark.until_cut
-def test_retired_scheme_still_answers_with_its_note(tmp_path):
-    # Not part of the fix: a retired scheme keeps running with its note until the cut (D5).
-    (tmp_path / 'a.py').write_text('def f():\n    return 1\n', encoding='utf-8')
-    result = _run_reveal_direct(f'stats://{tmp_path}')
-    assert result.returncode == 0 and 'deprecated' in result.stderr

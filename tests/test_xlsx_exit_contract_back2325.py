@@ -61,7 +61,6 @@ def _codes(result):
     return [e.get('code') for e in result.get('meta', {}).get('errors', [])]
 
 
-# An xlsx:// query string (request:xlsx, param:xlsx.range, param:xlsx.search) answers until the cut.
 @pytest.mark.parametrize('words,says', [
     (['xlsx://missing.xlsx'], 'missing.xlsx'),
     (['xlsx://book.csv'], 'book.csv'),
@@ -70,9 +69,6 @@ def _codes(result):
     (['xlsx', 'book.xlsx', '--sheet', 'Nope'], 'Sheet not found: Nope'),
     (['xlsx', 'book.xlsx', '--sheet', 'Sale'], 'ambiguous'),
     (['xlsx', 'book.xlsx', '--sheet', 'Data', '--cells', 'A1:'], 'Invalid range'),
-    pytest.param(['xlsx://book.xlsx?sheet=Nope'], 'Sheet not found: Nope', marks=pytest.mark.until_cut),
-    pytest.param(['xlsx://book.xlsx?sheet=Sale'], 'ambiguous', marks=pytest.mark.until_cut),
-    pytest.param(['xlsx://book.xlsx?sheet=Data&range=A1:'], 'Invalid range', marks=pytest.mark.until_cut),
 ])
 def test_a_resource_that_is_not_there_exits_2(books, words, says):
     code, result, response = _json(*words)
@@ -103,8 +99,7 @@ def test_an_unreadable_workbook_exits_3_and_says_so(books):
     assert 'Permission' in result['error'] or 'not readable' in result['error']
 
 
-@pytest.mark.parametrize('words', [['xlsx', 'corrupt.xlsx', '--sheet', 'S2'],
-                                   pytest.param(['xlsx://corrupt.xlsx?sheet=S2'], marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('words', [['xlsx', 'corrupt.xlsx', '--sheet', 'S2']])
 def test_a_corrupt_requested_sheet_exits_3(books, words):
     code, result, _ = _json(*words)
     assert code == 3, result
@@ -123,17 +118,7 @@ def test_a_search_that_skipped_a_sheet_is_incomplete(books):
     assert code == 3, result
     assert result['total_matches'] == 1
     assert [w['type'] for w in result['meta']['warnings']] == ['sheets_unsearched', 'analysis_incomplete']
-
-
-@pytest.mark.until_cut
-def test_a_search_by_query_string_that_skipped_a_sheet_is_incomplete(books):
-    code, result, _ = _json('xlsx://corrupt.xlsx?search=one')
-    assert code == 3, result
-    assert result['total_matches'] == 1
-    assert [w['type'] for w in result['meta']['warnings'] if w['type'] != 'retired_spelling'] == [
-        'sheets_unsearched', 'analysis_incomplete']  # plus the answer's own incomplete marker (BACK-2650); the query
     # string's own deprecation note (BACK-2626) is not a diagnostic of the read
-
 
 def _lzma_book(root):
     """A workbook whose pivot cache part is a damaged LZMA member (the BACK-1853 fixture)."""
@@ -151,8 +136,7 @@ def _lzma_book(root):
     return path
 
 
-@pytest.mark.parametrize('words', [['xlsx', 'pivot.xlsx', '--powerpivot', 'tables'],
-                                   pytest.param(['xlsx://pivot.xlsx?powerpivot=tables'], marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('words', [['xlsx', 'pivot.xlsx', '--powerpivot', 'tables']])
 def test_a_model_view_missing_its_part_is_incomplete(books, words):
     _lzma_book(books)
     code, result, _ = _json(*words)
@@ -189,14 +173,6 @@ def test_clean_answers_exit_0_with_their_type(books, flags, result_type):
 
 @pytest.mark.parametrize('query,result_type', [
     ('', 'xlsx_workbook'),  # a bare xlsx:// path is not a query string: it stays
-    pytest.param('?sheet=Data', 'xlsx_sheet', marks=pytest.mark.until_cut),
-    pytest.param('?sheet=1', 'xlsx_sheet', marks=pytest.mark.until_cut),
-    pytest.param('?sheet=Data&range=A1:B1', 'xlsx_sheet', marks=pytest.mark.until_cut),
-    pytest.param('?search=revenue', 'xlsx_search', marks=pytest.mark.until_cut),
-    pytest.param('?names', 'xlsx_names', marks=pytest.mark.until_cut),
-    pytest.param('?connections', 'xlsx_connections', marks=pytest.mark.until_cut),
-    pytest.param('?powerquery', 'xlsx_powerquery', marks=pytest.mark.until_cut),
-    pytest.param('?powerpivot=tables', 'xlsx_powerpivot', marks=pytest.mark.until_cut),
 ])
 def test_clean_answers_by_uri_exit_0_with_their_type(books, query, result_type):
     code, result, _ = _json(f'xlsx://book.xlsx{query}')

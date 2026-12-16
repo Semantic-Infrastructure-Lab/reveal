@@ -1,28 +1,21 @@
 """BACK-507: adapters warn (to stderr) on unrecognized query params.
 
 Closed-param adapters read a fixed key set via ``.get()`` and silently ignore
-the rest, so a typo'd or unsupported param (the repro: ``stats://?complexity=true``,
-where the real params are ``min_complexity``/``max_complexity``) used to return a
-valid-looking-but-wrong result with no signal. These tests pin:
+the rest, so a typo'd or unsupported param used to return a valid-looking-but-wrong
+result with no signal. These tests pin:
 
-  1. the repro now warns and still returns a result (warning, not error);
-  2. every *declared* schema param on a wired adapter stays silent — which also
+  1. every *declared* schema param on a wired adapter stays silent, which also
      guards against schema/code drift (a param the code reads but the schema
      stops declaring would start false-warning, and this test would catch it);
-  3. mixed adapters (stats) don't flag valid filter expressions.
+  2. a clearly-unknown param warns, or is rejected by the shared binder.
 """
 
 import io
-import sys
 from contextlib import redirect_stderr
-from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).parent))
-from conftest import _run_reveal_direct  # noqa: E402  (tests/test_at_file_syntax.py idiom)
-
-# BACK-1149: exercises reveal.main's CLI entry point via conftest._run_reveal_direct/subprocess
+# BACK-1149: the module is marked cli; it builds adapters from query strings in process
 pytestmark = pytest.mark.cli
 
 
@@ -38,40 +31,6 @@ def _stderr_of(fn):
 
 def _warns(fn):
     return 'Unknown query param' in _stderr_of(fn)
-
-
-# ── The reported repro ────────────────────────────────────────────────────────
-
-class TestStatsRepro:
-    @pytest.mark.until_cut
-    def test_a_bare_declared_field_is_the_where_filter(self, tmp_path):
-        # BACK-2654 rule 8: a declared field written FIELD=VALUE is the where filter (it was warned and ignored).
-        (tmp_path / 'a.py').write_text('def f():\n    pass\n')
-        result = _run_reveal_direct(f'stats://{tmp_path}?complexity=1')
-        where = _run_reveal_direct(f'stats://{tmp_path}?where=complexity=1')
-        assert 'Unknown query param' not in result.stderr
-        assert result.returncode == where.returncode == 0
-        assert 'Statistics' in result.stdout or 'Files' in result.stdout
-        assert result.stdout == where.stdout
-
-    @pytest.mark.until_cut
-    def test_valid_stats_param_silent(self, tmp_path):
-        (tmp_path / 'a.py').write_text('def f():\n    pass\n')
-        result = _run_reveal_direct(f'stats://{tmp_path}?hotspots=true')
-        assert 'Unknown query param' not in result.stderr
-
-    @pytest.mark.until_cut
-    def test_stats_filter_expression_not_flagged(self, tmp_path):
-        """A filter (min_complexity>0) is not a fixed param and must not warn."""
-        (tmp_path / 'a.py').write_text('def f():\n    if x:\n        return 1\n')
-        result = _run_reveal_direct(f'stats://{tmp_path}?min_complexity>0')
-        assert 'Unknown query param' not in result.stderr
-
-    @pytest.mark.until_cut
-    def test_stats_result_control_not_flagged(self, tmp_path):
-        (tmp_path / 'a.py').write_text('def f():\n    pass\n')
-        result = _run_reveal_direct(f'stats://{tmp_path}?hotspots=true&limit=5&sort=complexity')
-        assert 'Unknown query param' not in result.stderr
 
 
 # ── Schema/code drift guard across every wired adapter ────────────────────────

@@ -1,8 +1,7 @@
 """xlsx under the declared command model (BACK-2626 batch 2, BACK-2598's xlsx part).
 
 Preservation pins first: what xlsx answers on its noun, the typed API and MCP, so the declarations that follow cannot
-change an answer by accident. xlsx:// is a resource URI and stays; its query string retires (BACK-2938), so a query-string
-spelling is checked until the cut only, beside the flag that replaces it. The fixture is a throwaway workbook: sheet ``Sales`` (a header and 150 rows, the
+change an answer by accident. xlsx:// is a resource URI and stays; its query string is refused (BACK-2938). The fixture is a throwaway workbook: sheet ``Sales`` (a header and 150 rows, the
 word "revenue" in three of them, one formula), ``Sales Archive`` (one row holding "revenue total"), ``Summary`` (one
 formula) and one defined name, ``Regions``.
 """
@@ -103,18 +102,12 @@ def test_named_ranges(book):
     assert [(r['name'], r['reference']) for r in doc['ranges']] == [('Regions', 'Sales!$A$2:$A$151')]
 
 
-_QUERY = pytest.mark.until_cut  # an xlsx:// query string, refused at the cut
-
-
 @pytest.mark.parametrize('argv, message', [
     (('xlsx://missing.xlsx',), 'missing.xlsx'),
     (('xlsx://notazip.xlsx',), 'not a valid .xlsx workbook'),
     (('xlsx', 'book.xlsx', '--sheet', 'Nope'), 'Sheet not found: Nope'),
     (('xlsx', 'book.xlsx', '--sheet', 'Sal'), 'ambiguous'),
     (('xlsx', 'book.xlsx', '--sheet', 'Sales', '--cells', '1A'), 'Invalid range'),
-    pytest.param(('xlsx://book.xlsx?sheet=Nope',), 'Sheet not found: Nope', marks=_QUERY),
-    pytest.param(('xlsx://book.xlsx?sheet=Sal',), 'ambiguous', marks=_QUERY),
-    pytest.param(('xlsx://book.xlsx?sheet=Sales&range=1A',), 'Invalid range', marks=_QUERY),
 ])
 def test_target_that_matches_nothing_exits_2(book, argv, message):
     run = _run_reveal_direct(*argv)
@@ -129,16 +122,6 @@ def test_api_and_mcp(book):
     with pytest.raises(RequestValidationError, match='Sheet not found'):
         api.query('xlsx', book, sheet='Nope')
     assert len(json.loads(reveal_run(['xlsx', book, '--sheet', 'Sales', '--limit', '3', '--format', 'json']))['rows']) == 3
-
-
-@pytest.mark.until_cut
-def test_api_and_mcp_on_the_query_string(book):
-    from reveal.mcp_server import reveal_run
-    assert len(api.query(f'xlsx://{book}?sheet=Sales&limit=3')['rows']) == 3
-    assert len(api.query(f'xlsx://{book}?sheet=Sales', limit=2)['rows']) == 2  # a keyword over the query string
-    with pytest.raises(RequestValidationError, match='Sheet not found'):
-        api.query(f'xlsx://{book}?sheet=Nope')
-    assert len(json.loads(reveal_run([f'xlsx://{book}?sheet=Sales&limit=3', '--format', 'json']))['rows']) == 3
 
 
 # --- xlsx under its declarations (ruled: Q1 --limit 0/--all every row, Q2 csv a --format value, Q3 the six selectors
@@ -167,26 +150,10 @@ def test_subcommand_answers_as_the_resource_uri_with_flags(book, flags, query):
     assert _run_reveal_direct('xlsx', book, *flags).stdout == _run_reveal_direct(f'xlsx://{book}', *flags).stdout
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('flags, query', [
-    (('--sheet', 'Sales', '--limit', '3'), '?sheet=Sales&limit=3'),
-    (('--sheet', 'Sales', '--cells', 'A2:B3'), '?sheet=Sales&range=A2:B3'),
-    (('--sheet', 'Sales', '--cells', 'D2', '--formulas', 'on'), '?sheet=Sales&range=D2&formulas=true'),
-    (('--match', 'revenue'), '?search=revenue'),
-    (('--names', 'list'), '?names=list'),
-])
-def test_the_query_string_answers_as_the_subcommand(book, flags, query):
-    sub_run, sub_doc = _json('xlsx', book, *flags)
-    query_run, query_doc = _json(f'xlsx://{book}{query}')
-    assert (sub_run.returncode, query_run.returncode) == (0, 0)
-    assert _answer(sub_doc) == _answer(query_doc)
-
-
 @pytest.mark.parametrize('argv', [
     ('xlsx', 'book.xlsx', '--sheet', 'Sales', '--limit', '0'),
     ('xlsx', 'book.xlsx', '--sheet', 'Sales', '--all'),
     ('xlsx://book.xlsx', '--sheet', 'Sales', '--all'),  # B4: --all had no effect, 100 rows
-    pytest.param(('xlsx://book.xlsx?sheet=Sales&limit=0',), marks=_QUERY),  # Q1: 0 meant the default 100
 ])
 def test_limit_zero_and_all_give_every_row(book, argv):
     run, doc = _json(*argv)
@@ -236,25 +203,10 @@ def test_typed_api_binds_every_keyword(book):
     # The query string's own parsing: an invalid query string exits 2 before its request is noted or refused.
     (('xlsx://book.xlsx?bogus=1',), 'bogus'),  # unknown key: warned, exit 0
     (('xlsx://book.xlsx?sheet=Sales&limit=1&limit=2',), 'limit'),  # rule 1: was last-wins
-    pytest.param(('xlsx://book.xlsx?sheet=Sales&powerpivot=schema',), 'powerpivot', marks=_QUERY),
-    pytest.param(('xlsx://book.xlsx?names&connections',), 'connections', marks=_QUERY),  # the first view key won
-    pytest.param(('xlsx://book.xlsx?range=A1:B2',), 'cells', marks=_QUERY),  # named canonically
-    pytest.param(('xlsx://book.xlsx?search=revenue&formulas=true',), 'formulas', marks=_QUERY),  # warned, exit 0
-    pytest.param(('xlsx://book.xlsx?format=csv',), 'csv', marks=_QUERY),  # the overview printed text
 ])
 def test_invalid_requests_exit_2(book, argv, named):
     run = _run_reveal_direct(*argv)
     assert run.returncode == 2 and named in run.stderr
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query, flag', [('?sheet=Sales&range=A2:B3', '--cells'), ('?search=revenue', '--match')])
-def test_different_words_answer_with_a_note_naming_the_flag(book, query, flag):
-    run, doc = _json(f'xlsx://{book}{query}')
-    assert run.returncode == 0
-    notes = [w['message'] for w in doc['meta']['warnings'] if w.get('type') == 'deprecated_spelling'
-             or 'deprecated' in w.get('message', '')]
-    assert any(flag in note for note in notes), notes
 
 
 def test_csv_is_a_format_of_the_sheet_view(book):
@@ -262,11 +214,3 @@ def test_csv_is_a_format_of_the_sheet_view(book):
     uri = _run_reveal_direct(f'xlsx://{book}', '--sheet', 'Sales', '--format', 'csv')
     assert (sub.returncode, uri.returncode) == (0, 0)
     assert sub.stdout == uri.stdout and len(sub.stdout.replace('\r\n', '\n').splitlines()) == 151
-
-
-@pytest.mark.until_cut
-def test_csv_is_a_format_of_the_sheet_view_on_the_query_string(book):
-    sub = _run_reveal_direct('xlsx', book, '--sheet', 'Sales', '--format', 'csv')
-    uri = _run_reveal_direct(f'xlsx://{book}?sheet=Sales&format=csv')
-    assert (sub.returncode, uri.returncode) == (0, 0)
-    assert sub.stdout == uri.stdout

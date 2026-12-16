@@ -132,8 +132,7 @@ def test_the_typed_api_route_publishes_the_bound_exclude(tree):
 
 @pytest.mark.parametrize('request_args', [
     (('metrics', '.'), {'view': 'provenance'}, {'exclude': 'sub'}),
-    pytest.param((('metrics://.?view=provenance',), {}, {'exclude': 'sub'}), marks=pytest.mark.until_cut),
-], ids=['noun', 'uri'])
+], ids=['noun'])
 def test_the_typed_api_applies_the_exclude_on_a_walk_the_adapter_does_not_scope_itself(tree, request_args):
     """metrics' provenance walk reads no exclude of its own: only the published scope prunes it."""
     from reveal import api

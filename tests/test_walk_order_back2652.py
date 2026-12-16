@@ -76,8 +76,3 @@ def _assert_capped_scan_ignores_listing_order(tree, monkeypatch, *request):
 
 def test_capped_imports_scan_keeps_the_same_files_whatever_the_listing(tree, monkeypatch):
     _assert_capped_scan_ignores_listing_order(tree, monkeypatch, 'imports', tree.as_posix(), '--scan-limit', '3')
-
-
-@pytest.mark.until_cut
-def test_query_string_capped_scan_keeps_the_same_files_whatever_the_listing(tree, monkeypatch):
-    _assert_capped_scan_ignores_listing_order(tree, monkeypatch, f'imports://{tree.as_posix()}?scan-limit=3')

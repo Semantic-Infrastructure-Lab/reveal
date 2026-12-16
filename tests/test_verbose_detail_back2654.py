@@ -15,7 +15,6 @@ from undeclared_plugin import undeclared_plugin  # noqa: F401  (a fixture: the p
 from reveal.adapters.base import get_adapter_class
 from reveal.cli.invocation import COMMANDS, RETIREMENTS
 from reveal.cli.routing.declared import declared_adapter_class
-from reveal.defaults import UNLIMITED_TOP
 
 NOUNS = ('architecture', 'ast', 'calls', 'claude', 'codex', 'contracts', 'deps', 'git', 'imports', 'json',
          'markdown', 'metrics', 'overview', 'pack', 'patches', 'surface', 'testability', 'trace')
@@ -32,11 +31,6 @@ def test_one_declared_path_carries_the_global_verbose():
         for spec in adapter.PARAM_SPECS:
             assert 'verbose' not in dict(spec.cli_flags), (noun, spec.name)
     assert RETIREMENTS['flag:--verbose'].replacement.startswith('--detail full')
-
-
-@pytest.mark.until_cut
-def test_the_global_verbose_row_still_notes():
-    assert RETIREMENTS['flag:--verbose'].stage == 'note'
 
 
 # (noun, the control declaring the legacy word verbose, what verbose=true translates to)
@@ -90,10 +84,6 @@ def _text(*argv):
     return result.returncode, result.stdout
 
 
-CANONICAL = {'overview': '?all=true', 'architecture': '?all=true', 'testability': '?top=0',
-             'deps': '?top=0'}
-
-
 def test_the_uncapping_controls_lift_the_caps_that_bind(capped):
     """What verbose stands for on the capping nouns, on their current flags: overview's --all (equal to --limit 0) and
     --limit 0 on testability's answer (``patches --view pressure``) lift a default cap that binds on this fixture (25
@@ -108,51 +98,7 @@ def test_the_uncapping_controls_lift_the_caps_that_bind(capped):
     assert rc == 0 and len(report['patch_hotspots']) == N
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun', sorted(CANONICAL))
-@pytest.mark.parametrize('form', ['URI --verbose', 'URI ?verbose=true', 'subcommand --verbose'])
-def test_a_capping_nouns_verbose_answers_as_its_uncapping_control(capped, noun, form):
-    legacy = {'URI --verbose': [f'{noun}://{capped}', '--verbose'],
-              'URI ?verbose=true': [f'{noun}://{capped}?verbose=true'],
-              'subcommand --verbose': [noun, capped, '--verbose']}[form]
-    canonical = [f'{noun}://{capped}{CANONICAL[noun]}']
-    assert _text(*canonical) != _text(f'{noun}://{capped}'), 'positive control: the default caps must bind here'
-    assert _json(*legacy) == _json(*canonical)
-    assert _text(*legacy) == _text(*canonical)
-
-
-@pytest.mark.until_cut
-def test_verbose_and_a_different_cap_conflict(capped):
-    result = _run_reveal_direct(f'testability://{capped}?top=3', '--verbose')
-    assert result.returncode == 2 and 'verbose' in result.stderr and 'top' in result.stderr
-
-
 # --- Caps row: 0 is uncapped on every noun (manager ruling at the L1b hand-over, epic-sorcerer-1116) -------------
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('zero', [['deps://{}?top=0'], ['deps', '{}', '--top', '0']], ids=['URI', 'subcommand'])
-def test_deps_top_zero_is_uncapped(capped, zero):
-    """deps' ``top=0`` is the uncapped answer (it used to show no text entries), the same as a top above every
-    section and as ``--all``; the default cap binds on this fixture."""
-    zero = [part.format(capped) for part in zero]
-    uncapped = [f'deps://{capped}?top={UNLIMITED_TOP}']
-    assert _text(*uncapped) != _text(f'deps://{capped}'), 'positive control: the default cap must bind here'
-    assert _text(f'deps://{capped}', '--all') == _text(*uncapped)
-    assert _json(*zero) == _json(*uncapped)
-    assert _text(*zero) == _text(*uncapped)
-    top = next(spec for spec in _adapter('deps').PARAM_SPECS if spec.name == 'top')
-    assert top.zero_policy == 'all', 'the declaration says what zero means; the schema shows it'
-
-
-@pytest.mark.until_cut
-def test_deps_verbose_and_an_equal_top_answer_once(capped):
-    """verbose is top=0 on deps: beside --top 0 it is one value, beside another top it conflicts (rule 1)."""
-    once = _run_reveal_direct('deps', capped, '--top', '0', '--verbose')
-    assert once.returncode == 0, once.stderr
-    assert once.stdout == _text(f'deps://{capped}?top=0')[1]
-    conflict = _run_reveal_direct('deps', capped, '--top', '3', '--verbose')
-    assert conflict.returncode == 2 and 'top' in conflict.stderr and 'verbose' in conflict.stderr
-
 
 @pytest.fixture
 def surfaced(tmp_path, monkeypatch):
@@ -175,22 +121,6 @@ def test_surface_limit_zero_is_uncapped(surfaced, view):
     assert _json(*zero) == _json(*default)
     assert _text(*zero) == _text(*default)
 
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('by', ['', 'by=dir&'])
-@pytest.mark.parametrize('form', ['URI', 'subcommand'])
-def test_surface_top_zero_is_uncapped(surfaced, by, form):
-    """surface's ``top=0`` is the uncapped answer, its default (it used to show no text entries)."""
-    default = [f'surface://{surfaced}?{by}'.rstrip('?&')]
-    zero = {'URI': [f'surface://{surfaced}?{by}top=0'],
-            'subcommand': ['surface', surfaced, *(['--by', 'dir'] if by else []), '--top', '0']}[form]
-    capped = _text(f'surface://{surfaced}?{by}top=1')
-    assert capped != _text(*default) and '2 more' in capped[1], 'positive control: a cap must bind here'
-    assert _json(*zero) == _json(*default)
-    assert _text(*zero) == _text(*default)
-    top = next(spec for spec in _adapter('surface').PARAM_SPECS if spec.name == 'top')
-    assert top.zero_policy == 'all', 'the declaration says what zero means; the schema shows it'
-
 # --- Pack: detail=full is its per-file breakdown, keeping the JSON verbose key ------------------------------------
 
 def test_pack_detail_full_is_its_breakdown(capped):
@@ -198,15 +128,6 @@ def test_pack_detail_full_is_its_breakdown(capped):
     assert rc == 0 and full.get('verbose') is True and full['files']
     rc, normal = _json('pack', capped, '--detail', 'normal')
     assert rc == 0 and 'verbose' not in normal and _json('pack', capped) == (rc, normal)
-
-
-@pytest.mark.until_cut
-def test_pack_uri_and_verbose_detail_full_is_its_breakdown(capped):
-    rc, full = _json(f'pack://{capped}?detail=full')
-    assert rc == 0 and full.get('verbose') is True
-    assert _json(f'pack://{capped}', '--verbose') == (rc, full) == _json('pack', capped, '--detail', 'full')
-    rc, normal = _json(f'pack://{capped}?detail=normal')
-    assert rc == 0 and 'verbose' not in normal and _json(f'pack://{capped}') == (rc, normal)
 
 
 # --- a detail noun: --verbose is detail=full with the note; one without full exits 2 --------------------------------
@@ -220,20 +141,7 @@ def claude_home(tmp_path, monkeypatch):
     monkeypatch.setattr(adapter, 'CONVERSATION_BASE', home / 'projects')
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('resource', ['session/my-session/messages', 'session/my-session/message/1',
-                                      'session/my-session/exchanges'])
-def test_claude_verbose_is_detail_full(claude_home, resource):
-    verbose = _run_reveal_direct(f'claude://{resource}', '--verbose', '--format', 'json')
-    doc = json.loads(verbose.stdout)
-    assert 'flag:--verbose' in [w['field'] for w in doc['meta']['warnings'] if w['code'] == 'retired_spelling']
-    assert (verbose.returncode, without_retirement_notes(doc)) == _json(f'claude://{resource}?detail=full')
-    text = _run_reveal_direct(f'claude://{resource}', '--verbose')
-    assert text.stderr.count(f"note: {RETIREMENTS['flag:--verbose'].text}") == 1
-    assert text.stdout == _text(f'claude://{resource}?detail=full')[1]
-
-
-@pytest.mark.parametrize('flags', [('--detail', 'full'), pytest.param(('--verbose',), marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('flags', [('--detail', 'full')])
 def test_claude_full_detail_on_a_view_without_full_exits_2(claude_home, flags):
     result = _run_reveal_direct('claude://session/my-session', *flags)
     assert result.returncode == 2 and 'detail' in result.stderr
@@ -244,22 +152,10 @@ def test_two_different_details_conflict(claude_home):
     assert result.returncode == 2 and '--detail summary and --detail full' in result.stderr
 
 
-@pytest.mark.until_cut
-def test_verbose_conflicts_with_a_different_detail(claude_home):
-    result = _run_reveal_direct('claude://session/my-session/messages?detail=summary', '--verbose')
-    assert result.returncode == 2 and '--verbose' in result.stderr and 'detail' in result.stderr
-
-
 def test_a_noun_without_detail_names_it(capped):
     result = _run_reveal_direct('surface', capped, '--detail', 'full')
     assert result.returncode == 2 and "unsupported control '--detail'" in result.stderr
     assert 'supported controls' in result.stderr
-
-
-@pytest.mark.until_cut
-def test_a_noun_without_detail_names_it_beside_verbose(capped):
-    result = _run_reveal_direct(f'surface://{capped}', '--verbose')
-    assert result.returncode == 2 and "'detail'" in result.stderr and 'supported controls' in result.stderr
 
 
 def test_an_undeclared_scheme_keeps_its_own_verbose(monkeypatch, undeclared_plugin):

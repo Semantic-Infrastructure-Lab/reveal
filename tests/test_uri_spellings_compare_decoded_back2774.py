@@ -9,7 +9,6 @@ given and decoded once, when the request binds; only the comparison reads them d
 """
 import pytest
 
-from conftest import _run_reveal_direct as run
 from reveal.utils.query_binding import bind_declared_params
 from reveal.utils.query_parser import LegacySpelling, ParamSpec
 
@@ -45,22 +44,3 @@ def test_one_spelling_and_the_typed_transport_are_unchanged():
     assert ROOTS.read(typed) == ('a',)
     with pytest.raises(ValueError):
         bind_declared_params([ROOTS], {'roots': ['a'], 'dirs': ['b']}, transport='typed')
-
-
-@pytest.fixture
-def project(tmp_path, monkeypatch):
-    (tmp_path / 'app.py').write_text('def main():\n    helper()\n\n\ndef helper():\n    return 1\n', encoding='utf-8')
-    monkeypatch.chdir(tmp_path)
-    return tmp_path
-
-
-@pytest.mark.until_cut
-def test_a_percent_encoded_spelling_of_the_same_value_is_one_setting(project):
-    """Through an existing entry point: Calls' callers and its legacy word target (a percent-codec control)."""
-    plain = run('calls://.?callers=helper', '--format', 'json')
-    encoded = run('calls://.?callers=helper&target=h%65lper', '--format', 'json')
-    assert plain.returncode == 0, plain.stderr
-    assert encoded.returncode == 0, encoded.stderr
-    different = run('calls://.?callers=helper&target=main', '--format', 'json')
-    assert different.returncode == 2 and 'callers' in different.stderr and 'target' in different.stderr, \
-        different.stderr

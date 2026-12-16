@@ -10,7 +10,7 @@ import subprocess
 
 import pytest
 
-from conftest import _run_reveal_direct, without_request_notes
+from conftest import _run_reveal_direct
 from reveal.utils.query_parser import parse_query_filters
 
 
@@ -81,28 +81,6 @@ def test_git_double_equals_matches_like_equals(tmp_path):
     single, double = _same_answer(_json(uri, '--view', 'history', '--where', 'author=T'),
                                   _json(uri, '--view', 'history', '--where', 'author==T'))
     assert single.get('history') and single.get('history') == double.get('history')
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun', ['markdown', 'json', 'git'])
-def test_a_query_string_double_equals_matches_like_equals(noun, docs, tmp_path):
-    """The retiring ``?where=`` query string reads ``==`` the same way while it still answers (BACK-2716 notes it)."""
-    if noun == 'markdown':
-        single, double = _same_answer(_json(f'markdown://{docs.as_posix()}?where=status=draft'),
-                                      _json(f'markdown://{docs.as_posix()}?where=status==draft'))
-        assert single['matched_files'] == double['matched_files'] == 1
-    elif noun == 'json':
-        data = tmp_path / 'd.json'
-        data.write_text('[{"n": "a", "v": 1}, {"n": "b", "v": 2}]', encoding='utf-8')
-        single, double = _same_answer(_json(f'json://{data.as_posix()}?where=v=1'),
-                                      _json(f'json://{data.as_posix()}?where=v==1'))
-        assert without_request_notes(single) == without_request_notes(double)  # each request's own note (BACK-2716)
-        assert json.dumps(double).count('"n": "a"') >= 1 and '"n": "b"' not in json.dumps(double)
-    else:
-        repo = _git_repo(tmp_path / 'repo')
-        uri = f'git://{repo.as_posix()}?view=log&where=author'
-        single, double = _same_answer(_json(f'{uri}=T'), _json(f'{uri}==T'))
-        assert single.get('history') and single.get('history') == double.get('history')
 
 
 def test_metrics_double_equals_matches_like_equals(tmp_path):

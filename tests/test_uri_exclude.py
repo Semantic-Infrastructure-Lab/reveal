@@ -107,21 +107,6 @@ def test_contracts_honors_file_shaped_exclude(tmp_path):
     assert filtered < baseline
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('uri,pattern,key', [
-    ('ast://.?complexity>3', 'app/assets/*', 'total_results'),
-    ('pack://.', '*.min.js', 'files'),
-    ('contracts://.', '*.pb.go', 'total_contracts'),
-], ids=['ast', 'pack', 'contracts'])
-def test_the_uri_form_honors_exclude(tree, uri, pattern, key):
-    for name in ('main.go', 'generated.pb.go'):
-        (tree / name).write_text('package main\n\ntype Named interface {\n\tName() string\n}\n', encoding='utf-8')
-    baseline = _query(tree, (uri,), key=key)
-    filtered = _query(tree, (uri,), '--exclude', pattern, key=key)
-    size = len if key == 'files' else int
-    assert size(filtered) < size(baseline)
-
-
 def test_check_subcommand_still_honors_exclude(tree):
     """The one form that already worked must not regress."""
     def files_checked(*flags):

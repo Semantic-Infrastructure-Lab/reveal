@@ -59,18 +59,7 @@ _SORTING = [
     (('ast', '.', '--sort=-nosuch'), ('ast', '.', '--sort=-complexity')),
 ]
 _IDS = ['metrics', 'git', 'markdown', 'json', 'ast']
-# The same requests as URI query strings, deleted at the cut.
-_URI_SORTING = [
-    pytest.param((unknown,), (known,), id=unknown.split(':')[0] + '-uri', marks=pytest.mark.until_cut)
-    for unknown, known in [
-        ('stats://.?sort=-nosuch', 'stats://.?sort=-complexity'),
-        ('git://.?sort=-nosuch', 'git://.?sort=date'),
-        ('markdown://docs?sort=-nosuch', 'markdown://docs?sort=-title'),
-        ('json://arr.json?sort=-nosuch', 'json://arr.json?sort=a'),
-        ('ast://.?sort=-nosuch', 'ast://.?sort=-complexity'),
-    ]
-]
-_CASES = [pytest.param(unknown, known, id=name) for name, (unknown, known) in zip(_IDS, _SORTING)] + _URI_SORTING
+_CASES = [pytest.param(unknown, known, id=name) for name, (unknown, known) in zip(_IDS, _SORTING)]
 
 
 @pytest.mark.parametrize('unknown, known', _CASES)
@@ -107,11 +96,3 @@ def test_helper_reads_fields_the_way_the_sort_does():
     assert warning['field'] == 'typo' and warning['message'].endswith('Sortable: lines')
     assert unknown_sort_field_warning('typo', [], get) is None
     assert unknown_sort_field_warning(None, rows) is None
-
-
-@pytest.mark.until_cut
-def test_file_check_rejects_typed_like_the_subcommand(project):
-    run = _cli('a.py', '--check', '--format', 'typed', cwd=project)
-    assert run.returncode == 2
-    assert 'not supported by reveal --check (supported: text, json, grep)' in run.stderr
-    assert _cli('a.py', '--check', '--format', 'json', cwd=project).returncode == 0

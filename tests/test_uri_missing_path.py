@@ -45,8 +45,8 @@ def _flagged_schemes():
 # probes every registered adapter with a missing resource
 # (tests/test_output_contract_compliance.py::test_missing_resource_is_an_error).
 PATH_ADAPTERS = _flagged_schemes()
-# Nouns that retire at the cut with both spellings; json:// and xlsx:// are resource URIs and stay; every other
-# scheme's noun stays and its URI spelling retires.
+# Nouns refused with both spellings; json:// and xlsx:// are resource URIs and stay; every other
+# scheme's noun stays and its URI spelling is refused.
 RETIRING_NOUNS = ('architecture', 'depends', 'deps', 'testability', 'trace')
 RESOURCE_SCHEMES = ('json', 'xlsx')
 STAYING_NOUNS = [scheme for scheme in PATH_ADAPTERS if scheme not in RETIRING_NOUNS + RESOURCE_SCHEMES]
@@ -117,28 +117,6 @@ def test_missing_path_json_emits_error_envelope_on_a_resource_uri(scheme):
     _assert_error_envelope(scheme, code, out)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('scheme', PATH_ADAPTERS)
-def test_missing_path_exits_with_error(scheme):
-    code, out, err = _run(_missing_path_uri(scheme))
-    _assert_missing_path_error(scheme, code, out, err, f'{scheme}://')
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('scheme', PATH_ADAPTERS)
-def test_missing_path_json_emits_error_envelope(scheme):
-    code, out, _ = _run(_missing_path_uri(scheme), format='json')
-    _assert_error_envelope(scheme, code, out)
-
-
-@pytest.mark.until_cut
-def test_query_string_is_not_part_of_the_path():
-    # 'nonexistent_zz?type=env' must be judged on 'nonexistent_zz' alone.
-    code, _, err = _run('surface://nonexistent_zz_1321?type=env')
-    assert code == 2
-    assert 'Path not found: nonexistent_zz_1321\n' in err
-
-
 def _env_project(root):
     (root / 'a.py').write_text("import os\nX = os.environ.get('K')\n")
 
@@ -150,14 +128,6 @@ def test_existing_path_and_flags_still_work(tmp_path):
     assert 'K' in run.stdout
 
 
-@pytest.mark.until_cut
-def test_existing_path_and_query_still_work(tmp_path):
-    _env_project(tmp_path)
-    code, out, _ = _run(f'surface://{tmp_path}?type=env')
-    assert code == 0
-    assert 'K' in out
-
-
 def test_no_target_means_cwd_not_an_error(tmp_path, monkeypatch):
     # A small cwd: from the repo root this scanned all of reveal (~40 s under xdist).
     (tmp_path / 'app.py').write_text('import os\n', encoding='utf-8')
@@ -165,26 +135,6 @@ def test_no_target_means_cwd_not_an_error(tmp_path, monkeypatch):
     run = _run_reveal_direct('surface')
     assert run.returncode == 0, run.stderr
     assert 'Path not found' not in run.stderr
-
-
-@pytest.mark.until_cut
-def test_empty_resource_means_cwd_not_an_error(tmp_path, monkeypatch):
-    # A small cwd: from the repo root this scanned all of reveal (~40 s under xdist).
-    (tmp_path / 'app.py').write_text('import os\n', encoding='utf-8')
-    monkeypatch.chdir(tmp_path)
-    code, _, err = _run('surface://')
-    assert code == 0
-    assert 'Path not found' not in err
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('uri', [
-    'stats://nonexistent_zz_1321',
-    'classify://nonexistent_zz_1321',
-])
-def test_adapters_with_their_own_check_still_exit_1(uri):
-    code, _, _ = _run(uri)
-    assert code == 1
 
 
 def test_patches_is_a_declared_noun_and_rejects_a_missing_path_with_exit_2():
@@ -211,18 +161,3 @@ def test_calls_name_shorthand_on_missing_path_still_errors():
     run = _run_reveal_direct('calls', 'nonexistent_zz_1499.py:helper')
     assert run.returncode == 2  # a declared noun rejects a missing path before analysis (BACK-2066)
     assert 'Path not found: nonexistent_zz_1499.py:helper' in run.stderr
-
-
-@pytest.mark.until_cut
-def test_calls_uri_name_shorthand_is_not_a_missing_path(tmp_path):
-    code, out, err = _run(f'calls://{_name_shorthand_file(tmp_path)}:helper')
-    assert code == 0, err
-    assert 'Callers of: helper' in out
-    assert 'main' in out
-
-
-@pytest.mark.until_cut
-def test_calls_uri_name_shorthand_on_missing_path_still_errors():
-    code, _, err = _run('calls://nonexistent_zz_1499.py:helper')
-    assert code == 2
-    assert 'Path not found: nonexistent_zz_1499.py:helper' in err

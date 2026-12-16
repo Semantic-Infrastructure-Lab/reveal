@@ -153,22 +153,6 @@ def test_imports_text_carries_the_autoload_disclosure(tmp_path, view):
     assert text.count('naming convention') == 1
 
 
-@pytest.mark.until_cut
-def test_deps_text_carries_the_autoload_disclosure(tmp_path):
-    """deps.json had autoload_regime from the start; all three sibling
-    import-graph adapters printed it and deps:// alone did not."""
-    _rails_tree(tmp_path)
-
-    as_json = json.loads(_run(tmp_path, 'deps://.', '--format', 'json').stdout)
-    regime = (as_json.get('base', {}).get('metadata', {}) or {}).get('autoload_regime')
-    if not regime:
-        pytest.skip('Rails autoload regime not detected on this fixture')
-
-    text = _text(tmp_path, 'deps://.')
-    assert regime['framework'] in text
-    assert text.count('naming convention') == 1  # deps composes imports, which states it too (BACK-2944)
-
-
 def test_deps_labels_ecosystem_only_on_a_mixed_stack(tmp_path):
     """BACK-1262: Python and npm packages interleaved in one usage-sorted list
     with nothing saying which is which. Single-stack output is unchanged."""

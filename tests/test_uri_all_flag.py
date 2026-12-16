@@ -101,7 +101,7 @@ def _pairs(resource):
 
 def test_all_lifts_the_cap_of_the_answer_the_request_selects():
     """BACK-2654 Step 5: --all lifts the cap the selected answer reads. Metrics' legacy hotspots ranking declares
-    its own cap, top, so that legacy answer is unchanged until the cut; every other Metrics answer reads limit, so
+    its own cap, top; every other Metrics answer reads limit, so
     --all there is the canonical limit (it used to inject top, which those answers never read)."""
     from reveal.cli.defaults import _default_args
     for scheme in ('metrics', 'stats'):
@@ -143,30 +143,3 @@ def test_end_to_end_metrics_all_lifts_the_view_cap_and_notes_nothing_elsewhere(t
     plain = answer('--all')
     codes = [warning.get('code') for warning in plain.get('meta', {}).get('warnings', [])]
     assert len(plain['files']) == 14 and 'unused_flag' not in codes, codes
-
-
-@pytest.mark.until_cut
-def test_end_to_end_metrics_all_keeps_the_legacy_ranking_and_notes_nothing_elsewhere(tmp_path):
-    import json
-    from contextlib import redirect_stderr, redirect_stdout
-    from io import StringIO
-    from reveal.cli.defaults import _default_args
-    from reveal.cli.routing.uri import handle_uri
-
-    _fourteen_complex_files(tmp_path)
-
-    def answer(query, **flags):
-        out = StringIO()
-        with redirect_stdout(out), redirect_stderr(StringIO()):
-            handle_uri(f'metrics://{tmp_path.as_posix()}{query}', None, _default_args(format='json', **flags))
-        return json.loads(out.getvalue())
-
-    def codes(result):
-        return [warning.get('code') for warning in result.get('meta', {}).get('warnings', [])]
-
-    assert len(answer('?hotspots=true')['hotspots']) == 10
-    assert len(answer('?hotspots=true', all=True)['hotspots']) == 14
-    assert len(answer('', hotspots=True, all=True)['hotspots']) == 14
-    assert len(answer('?view=hotspots', all=True)['hotspots']) == 14
-    plain = answer('', all=True)
-    assert len(plain['files']) == 14 and 'unused_flag' not in codes(plain), codes(plain)

@@ -56,7 +56,7 @@ def _forms(target):
     }
 
 
-@pytest.mark.parametrize('form', ['path', pytest.param('declared-uri', marks=pytest.mark.until_cut),
+@pytest.mark.parametrize('form', ['path',
                                   'resource-uri', 'check', 'noun', 'overview'])
 def test_json_stdout_parses_and_the_notice_reaches_stderr(stale_install, form):
     target, calls = stale_install
