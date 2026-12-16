@@ -650,7 +650,8 @@ def _collect_candidates(
         })
 
     # Sort: priority descending, then mtime descending
-    candidates.sort(key=lambda c: (-c['priority'], -c['mtime']))
+    # Equal scores: a package marker (__init__.py) after the modules it marks, then the most recent first.
+    candidates.sort(key=lambda c: (-c['priority'], Path(c['relative']).name == '__init__.py', -c['mtime']))
     return candidates
 
 
@@ -709,12 +710,9 @@ def _compute_priority(
         is_support_or_noise=is_support_or_noise, size_bytes=size_bytes,
     )
 
-    # __init__.py: modest bonus only for substantial ones (re-export stubs
-    # < 500 bytes are already excluded by _collect_candidates). Score below
-    # regular modules (0.5 vs 2.0) so they land in "Other files" tier and
-    # don't displace real logic files from "Key modules" tier.
-    if name == '__init__.py' and _file_size(path, size_bytes) > 2000:
-        score += 0.5
+    # __init__.py gets no bonus: a module beside it scores 0 outside a key directory, so any bonus put the package
+    # marker first (BACK-2993). At an equal score it sorts after modules (_collect_candidates); re-export stubs
+    # under 500 bytes are not candidates at all.
 
     # Focus pattern match: high bonus
     if focus and focus.lower() in rel_str:

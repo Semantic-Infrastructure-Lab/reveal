@@ -346,7 +346,7 @@ class TestComputePriority(unittest.TestCase):
     def test_large_init_scores_below_key_module(self):
         """A substantial __init__.py should rank below a module in a key directory.
 
-        core/engine.py scores 2.0 (key-dir bonus); pkg/__init__.py scores 0.5.
+        core/engine.py scores 2.0 (key-dir bonus); pkg/__init__.py scores 0 (no marker bonus since BACK-2993).
         This ensures __init__ files don't displace real logic from 'Key modules'.
         """
         with tempfile.TemporaryDirectory() as d:
