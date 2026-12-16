@@ -562,7 +562,7 @@ def reveal_nav(path: str, element: str, flag: str = '', flag_value: str = '', *,
     outputs (read-after-write hazards), callsites (calls within the element),
     varflow, keys and narrow (flag_value names the variable), scope and
     around (a :LINE element). ``flag`` is the CLI's flag without its dashes
-    and answers as that flag does, a retiring one with its replacement note.
+    and answers as that flag does, a retired one is refused naming its replacement.
 
     Full catalog + examples: reveal_run(['help://nav'])
 

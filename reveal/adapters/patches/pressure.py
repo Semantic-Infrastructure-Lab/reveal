@@ -110,7 +110,7 @@ def _resolve_test_paths(src_path: Path, tests: Optional[List[str]],
 
 # The pressure view's own controls (BACK-2160). test-paths names the roots trusted as the suite; --tests is the shared
 # include|exclude test policy on every other noun (one value domain per shared control, D21), so the roots' old spelling
-# --tests PATHS / ?tests= is its legacy word, noted until the cut (param:patches.tests, BACK-2774). The group cap and the
+# --tests PATHS / ?tests= is its legacy word, refused (param:patches.tests, BACK-2774). The group cap and the
 # two minimums are the patches view's own limit and where terms.
 PRESSURE_SPECS = (
     ParamSpec('test-paths', 'array', 'Test paths, trusted as the suite (omitted: default project test/support policy and '

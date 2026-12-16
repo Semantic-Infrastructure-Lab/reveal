@@ -231,7 +231,7 @@ reveal imports . --circular              # circular import chains
 reveal imports . --unused --format json  # unused imports, CI-friendly output
 ```
 
-**What you get:** `reveal overview` gives a compact map of recognized code files, languages, components and static import relationships, with coverage and drill-down commands. Use metrics, checks and history queries for deeper assessment. `reveal imports` surfaces structural debt that `reveal check` doesn't: import-level coupling and circular dependency cycles that accumulate quietly over time. Use `reveal imports . --circular --fail-on findings` to exit 1 on a circular group (or `--unused` on unused imports); its default reports findings without failing. Required incomplete analysis or output failures exit 3. (`reveal deps`, which printed all three on one page, is retired and prints a note naming these.)
+**What you get:** `reveal overview` gives a compact map of recognized code files, languages, components and static import relationships, with coverage and drill-down commands. Use metrics, checks and history queries for deeper assessment. `reveal imports` surfaces structural debt that `reveal check` doesn't: import-level coupling and circular dependency cycles that accumulate quietly over time. Use `reveal imports . --circular --fail-on findings` to exit 1 on a circular group (or `--unused` on unused imports); its default reports findings without failing. Required incomplete analysis or output failures exit 3. (`reveal deps`, which printed all three on one page, was removed in 1.0 and exits 2 naming these.)
 
 ---
 

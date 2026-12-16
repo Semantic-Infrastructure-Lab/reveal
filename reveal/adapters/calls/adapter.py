@@ -222,7 +222,7 @@ _HELP: Dict[str, Any] = {
     'parameters': {spec.name: spec.description for spec in _PARAM_SPECS},
     'epilog': 'One mode per request: --callers, --callees or --sort. Two modes exit 2. A callee walk beyond '
               'depth 1 and --detail full are not measured (W-CALLS-9). (legacy --target, --root and '
-              '--modules still answer, with a note naming the replacement)',
+              '--modules exit 2 naming the replacement)',
     'examples': [
         {'uri': 'reveal calls src/ --callers validate_item',
          'description': 'Who calls validate_item? (reverse lookup)'},

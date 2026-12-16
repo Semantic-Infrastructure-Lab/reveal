@@ -28,8 +28,8 @@ from reveal.utils.results import RESULT_CONTROL_WARNINGS
 def collect_meta_warnings(result: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Return meta.warnings from *result*, tolerating either nesting.
 
-    Adapters put warnings on `meta` (v1.1 envelope); retiring `depends://` still answers an older `_meta` block
-    until it is deleted (BACK-2939), after which `_meta` goes from both reads here (BACK-2991).
+    Adapters put warnings on `meta` (v1.1 envelope); an older `_meta` block is still read here until
+    BACK-2991 removes it.
     """
     warnings: List[Dict[str, Any]] = []
     for key in ('meta', '_meta'):
