@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from reveal.adapters.ast.analysis import analyze_file
 from reveal.adapters.calls.index import find_callers
-from reveal.adapters.trace import _build_trace
+from reveal.adapters.calls.adapter import CallsAdapter
 
 pytestmark = pytest.mark.component
 
@@ -94,10 +94,10 @@ def test_alias_does_not_rewrite_member_call_but_bare_alias_still_resolves(tmp_pa
     (tmp_path / 'm.py').write_text('def helper(): return 1\n', encoding='utf-8')
     (tmp_path / 'app.py').write_text('from m import helper as h\nclass Obj:\n def h(self): return 2\n'
                                    'def run(o): return o.h()\ndef direct(): return h()\n', encoding='utf-8')
-    member = _build_trace(str(tmp_path), 'run', 2)['frames']
+    member = CallsAdapter(str(tmp_path), 'callees=run&depth=2&detail=full').get_structure()['definitions']
     assert any(Path(r.get('file', '')).name == 'app.py' and r['line'] == 3 for r in member)
     assert not any(Path(r.get('file', '')).name == 'm.py' for r in member)
-    bare = _build_trace(str(tmp_path), 'direct', 2)['frames']
+    bare = CallsAdapter(str(tmp_path), 'callees=direct&depth=2&detail=full').get_structure()['definitions']
     assert any(Path(r.get('file', '')).name == 'm.py' for r in bare)
 
 

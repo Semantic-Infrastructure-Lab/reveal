@@ -113,7 +113,7 @@ def test_required_metadata_failure_survives_flattening_and_collection(source, mo
     assert 'required structure branch failed' in collected.skipped[0][1]
 
 
-@pytest.mark.parametrize('consumer', ['ast', 'imports', 'trace'])
+@pytest.mark.parametrize('consumer', ['ast', 'imports', 'calls'])
 def test_partial_observation_warning_does_not_claim_whole_file_absence(source, monkeypatch, consumer):
     _provide(monkeypatch, {
         'functions': [FUNCTION],
@@ -130,9 +130,9 @@ def test_partial_observation_warning_does_not_claim_whole_file_absence(source, m
         assert importer._structures[0]['elements'][0]['name'] == 'main'
         warnings = importer.integrity_warnings(source.parent)
     else:
-        from reveal.adapters.trace import TraceAdapter
-        answer = TraceAdapter(str(source.parent), 'from=main').get_structure()
-        assert answer['frames'][0]['resolved'] and answer['frames'][0]['name'] == 'main'
+        from reveal.adapters.calls.adapter import CallsAdapter
+        answer = CallsAdapter(str(source.parent), 'callees=main&detail=full').get_structure()
+        assert answer['definitions'][0]['name'] == 'main'
         warnings = answer['meta']['warnings']
     warning, = [entry for entry in warnings if entry.get('type') == 'analysis_failed']
     assert warning['count'] == 1

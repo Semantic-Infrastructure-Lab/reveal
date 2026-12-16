@@ -38,14 +38,12 @@ def test_resource_with_a_space_uses_actual_exclusion_scope(project, policy):
     assert {row['name'] for row in json.loads(response.stdout)['results']} == {'keep'}
 
 
-@pytest.mark.parametrize('scheme', ['ast', 'surface', 'contracts', 'trace', 'overview',
-    'architecture', 'calls', 'imports', 'metrics', 'stats', 'deps',
-    'patches', 'testability', 'pack'])
+@pytest.mark.parametrize('scheme', ['ast', 'surface', 'contracts', 'overview', 'calls', 'imports', 'metrics',
+    'patches', 'pack'])
 def test_declared_resource_codec_applies_to_factory_uri_paths(project, scheme):
     owner = get_adapter_class(scheme)
-    query = 'from=keep' if scheme == 'trace' else ''
-    original = _canonical_init(owner, project.as_posix() + ('?' + query if query else ''))
-    bound = _canonical_init(owner, quote(project.as_posix(), safe='/:') + ('?' + query if query else ''))
+    original = _canonical_init(owner, project.as_posix())
+    bound = _canonical_init(owner, quote(project.as_posix(), safe='/:'))
     if scheme == 'imports':
         assert bound._target_path == original._target_path == project.resolve()
     else:

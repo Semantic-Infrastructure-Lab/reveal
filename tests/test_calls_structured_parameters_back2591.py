@@ -77,12 +77,3 @@ def test_unqualified_language_and_binding_shape_are_explicitly_unavailable(tmp_p
     render_calls_structure(answer, 'text')
     text = capsys.readouterr().out
     assert 'params: unavailable' in text
-
-
-def test_trace_accepts_explicitly_unavailable_parameters_but_not_a_missing_field():
-    from reveal.adapters.trace import _trace_frame_valid
-    frame = {'name': 'f', 'file': 'a.kt', 'line': 1, 'depth': 0, 'resolved': True,
-             'ambiguous': False, 'params': None, 'effects': [], 'calls': []}
-    assert _trace_frame_valid(frame, 1)
-    del frame['params']
-    assert not _trace_frame_valid(frame, 1)

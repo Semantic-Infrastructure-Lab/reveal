@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from conftest import _run_reveal_direct as run
-from reveal.adapters.trace import TraceAdapter
+from reveal.adapters.calls.adapter import CallsAdapter
 from reveal.utils.exclusions import exclusion_scope
 from reveal.utils.path_utils import (
     ANALYSIS, EVIDENCE, RESOLUTION, _walk_code_files, is_noise_dir,
@@ -81,7 +81,7 @@ def _check_persistent_loss(monkeypatch, child, argv, directory, not_found, outpu
 @pytest.mark.parametrize('entry,state', [('visible', 'incomplete'), ('hidden', 'failed')])
 def test_adapter_reuse_keeps_survivor_and_lost_root_facts_honest(tmp_path, monkeypatch, entry, state):
     child = tree(tmp_path)
-    adapter = TraceAdapter(str(tmp_path), f'from={entry}')
+    adapter = CallsAdapter(str(tmp_path), f'callees={entry}&depth=2&detail=full')
     clean = adapter.get_structure()
     with monkeypatch.context() as context:
         denial(context, child)
@@ -103,10 +103,10 @@ def test_failed_direct_inspection_is_not_positive_noise_evidence(tmp_path, monke
 @pytest.mark.parametrize('name', ['build', 'dist'])
 def test_transient_inspection_failure_recovers_through_normal_descent(tmp_path, monkeypatch, name):
     child = tree(tmp_path, name)
-    clean = TraceAdapter(str(tmp_path), 'from=hidden').get_structure()
+    clean = CallsAdapter(str(tmp_path), 'callees=hidden&depth=2&detail=full').get_structure()
     attempts = denial(monkeypatch, child, once=True)
-    assert TraceAdapter(str(tmp_path), 'from=hidden').get_structure() == clean
-    assert len(attempts) == 2  # inspection then normal descent
+    assert CallsAdapter(str(tmp_path), 'callees=hidden&depth=2&detail=full').get_structure() == clean
+    assert len(attempts) == 4  # inspection then normal descent, in each of the callee walk's two tree walks (trace made one)
 
 
 @pytest.mark.parametrize('purpose', [ANALYSIS, EVIDENCE, RESOLUTION])
@@ -151,10 +151,10 @@ def test_missing_direct_predicate_and_disappearing_listed_child(tmp_path, monkey
 def test_unknown_directory_error_is_not_counted_as_known_missing_files(tmp_path, monkeypatch):
     child = tree(tmp_path)
     denial(monkeypatch, child, named=False)
-    result = TraceAdapter(str(tmp_path), 'from=visible').get_structure()
+    result = CallsAdapter(str(tmp_path), 'callees=visible&depth=2&detail=full').get_structure()
     diagnostic, = warning(result)
     assert diagnostic['count'] == 0 and diagnostic['directories'] == []
-    assert diagnostic['unknown_directory_events'] == 1
+    assert diagnostic['unknown_directory_events'] == 2  # one per tree walk of the callee walk (trace made one walk: 1)
     assert 'files' not in diagnostic
 
 

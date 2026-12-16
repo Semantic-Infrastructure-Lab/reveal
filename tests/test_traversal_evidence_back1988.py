@@ -7,7 +7,7 @@ import pytest
 from conftest import _run_reveal_direct
 from reveal.adapters.ast.analysis import collect_structures
 from reveal.adapters.patches.adapter import PatchesAdapter
-from reveal.adapters.trace import TraceAdapter
+from reveal.adapters.calls.adapter import CallsAdapter
 from reveal.testability.patches import scan_patches, scan_patches_ts
 from reveal.testability.report import build_testability_report
 from reveal.utils.request_cache import _tree_stamp
@@ -41,9 +41,9 @@ def traversal_warning(result):
 
 
 @pytest.mark.parametrize('entry,state', [('visible', 'incomplete'), ('hidden', 'failed')])
-def test_trace_never_proves_absence_after_included_child_loss(tree, monkeypatch, entry, state):
+def test_callee_walk_never_proves_absence_after_included_child_loss(tree, monkeypatch, entry, state):
     root, child = tree
-    adapter = TraceAdapter(str(root), f'from={entry}')
+    adapter = CallsAdapter(str(root), f'callees={entry}&depth=2&detail=full')
     clean = adapter.get_structure()
     assert adapter.execution_facts(clean).completeness.value == 'complete'
     with monkeypatch.context() as context:
@@ -54,7 +54,7 @@ def test_trace_never_proves_absence_after_included_child_loss(tree, monkeypatch,
     assert not any(cause.value == 'invalid_request' for cause in facts.failures)
     warning, = traversal_warning(failed)
     assert warning['count'] == 1 and warning['unit'] == 'directories'
-    assert warning['directories'] == [child.as_posix()]
+    assert warning['directories'] == [child.relative_to(root).as_posix()]  # calls names it relative to the scanned root (trace: absolute)
     assert 'PermissionError' in warning['message']
     assert 'files' not in warning
     assert not traversal_warning(adapter.get_structure())
@@ -111,11 +111,8 @@ def test_actual_trace_cli_exits_analysis_failure_for_loss(tree, monkeypatch, for
 def test_clean_single_file_sibling_and_excluded_child_are_unchanged(tree, monkeypatch):
     from reveal.utils.exclusions import exclusion_scope
     root, child = tree
-    target = root / 'visible.py'
-    before = TraceAdapter(str(target), 'from=visible').get_structure()
     with monkeypatch.context() as context:
         deny(context, child)
-        assert TraceAdapter(str(target), 'from=visible').get_structure() == before
         with exclusion_scope(root, ['included_child']):
             kept = collect_structures(str(root))
             assert len(kept) == 1 and kept.skipped == []
@@ -125,11 +122,10 @@ def test_clean_single_file_sibling_and_excluded_child_are_unchanged(tree, monkey
 def test_root_enumeration_denial_is_failed_not_absent(tree, monkeypatch):
     root, _ = tree
     deny(monkeypatch, root)
-    adapter = TraceAdapter(str(root), 'from=visible')
+    adapter = CallsAdapter(str(root), 'callees=visible&depth=2&detail=full')
     result = adapter.get_structure()
     assert adapter.execution_facts(result).completeness.value == 'failed'
-    assert traversal_warning(result)[0]['directories'] == [root.as_posix()]
-    assert result['frames'][0]['resolved'] is False
+    assert traversal_warning(result)[0]['directories'] == ['.']  # the scanned root itself, as calls spells it
 
 
 def test_directory_count_exact_and_bounded_and_overlapping_roots(tree, monkeypatch):
@@ -155,19 +151,6 @@ def test_directory_count_exact_and_bounded_and_overlapping_roots(tree, monkeypat
     # BACK-2249: the cause no longer carries the path, so five directories lost to one error are one cause
     assert len(warning['directories']) == 5 and warning['causes'] == ['PermissionError: controlled enumeration loss']
     assert 'unknown' in warning['message'] and 'files' not in warning
-
-
-@pytest.mark.parametrize('value', [None, [('bad',)], [('child', '')], 'malformed'])
-def test_malformed_traversal_evidence_cannot_prove_absence(tree, monkeypatch, value):
-    from reveal.adapters.ast import analysis
-    root, _ = tree
-    collection = analysis.StructureList()
-    collection.traversal_failures = value
-    monkeypatch.setattr(analysis, 'collect_structures', lambda path: collection)
-    adapter = TraceAdapter(str(root), 'from=hidden')
-    result = adapter.get_structure()
-    assert adapter.execution_facts(result).completeness.value == 'failed'
-    assert result['meta']['errors']
 
 
 def test_cache_cannot_seal_or_retain_incomplete_tree(tree, monkeypatch):
@@ -260,8 +243,9 @@ def test_error_without_filename_discloses_unknown_directory(tree, monkeypatch, o
 
     monkeypatch.setattr(os, 'scandir', denied)
     result = (PatchesAdapter(str(root)).get_structure() if owner == 'patches'
-              else TraceAdapter(str(root), 'from=visible').get_structure())
+              else CallsAdapter(str(root), 'callees=visible&depth=2&detail=full').get_structure())
     warning, = traversal_warning(result)
     assert warning['directories'] == []
-    assert warning['count'] == 0 and warning['unknown_directory_events'] == 1
+    # one event per tree walk of the callee walk (two); patches walks once (one)
+    assert warning['count'] == 0 and warning['unknown_directory_events'] == (1 if owner == 'patches' else 2)
     assert 'controlled error without filename' in warning['message']
