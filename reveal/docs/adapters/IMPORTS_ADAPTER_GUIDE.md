@@ -4,7 +4,7 @@ category: guide
 ---
 # Imports Adapter Guide
 
-**Adapter**: `reveal imports PATH` (the retiring `imports://` URI takes the same declared controls until 1.0)
+**Adapter**: `reveal imports PATH` (the `imports://` URI is retired and exits 2 naming this form)
 **Purpose**: Import graph analysis for detecting unused imports, circular dependencies, and layer violations
 **Type**: Analysis adapter
 **Output Formats**: text, json
@@ -747,8 +747,8 @@ for selection, validation and the supported-consumer matrix.
 
 ### Query Flags
 
-Each option is a flag on `reveal imports PATH` (the `imports://PATH?key` spellings answer with a note naming the
-flag until 1.0):
+Each option is a flag on `reveal imports PATH` (the `imports://PATH?key` spellings exit 2 naming the
+flag):
 
 | Flag | Description | Example |
 |--------------|-------------|---------|
@@ -774,7 +774,7 @@ flag until 1.0):
 take no value. A request takes one view: two (`--circular --unused`, or `--importers` with `--sort=-fan-in`) exit 2
 naming both. `--sort`, `--limit`, `--detail` and `--scan-limit` take values.
 
-**Replaced spellings** (they still answer, with a one-line note, until the cut): `rank=fan-in` (`--rank
+**Replaced spellings** (each exits 2 naming its replacement): `rank=fan-in` (`--rank
 fan-in`) is replaced by `--sort=-fan-in`, `top=N` by `--limit N`, `verbose` by `--detail full` and
 `max_files=N` (`--max-files`) by `--scan-limit N`. Imports takes no `--offset`, `--where`, `--match`, `--kind`,
 `--depth`, `--since` or `--until`: they exit 2.

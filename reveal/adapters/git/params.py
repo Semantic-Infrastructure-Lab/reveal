@@ -168,8 +168,8 @@ PARAM_SPECS = (VIEW, WHERE, DETAIL, MERGES, SORT, LIMIT, SCAN_LIMIT, OFFSET, CON
                  for name, description, examples in (
                      ('since', 'Inclusive starting date', ('--since 2025-01-01',)),
                      ('until', 'Inclusive ending date', ('--until 2099-01-01',)))))
-# --head/--tail/--range slice this noun's rows today: flag-only legacy modifiers until the cut, read by the answers named
-# (BACK-2673; their notes are the flag:<noun>.<flag> RETIREMENTS rows).
+# --head/--tail/--range sliced this noun's rows: flag-only legacy modifiers, now refused (exit 2) by their
+# flag:<noun>.<flag> RETIREMENTS rows; each spec lists the answers it applied to (BACK-2673).
 _SLICED = ('git_repository', 'git_ref', 'git_file_history', 'git_directory_history')
 PARAM_SPECS = (*PARAM_SPECS, *legacy_slices(head=_SLICED, tail=_SLICED, range=_SLICED),
                legacy_check())  # --check never changed a Git answer (BACK-2708)

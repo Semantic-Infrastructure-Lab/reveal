@@ -47,7 +47,7 @@ Navigation keeps its selection in `meta` and its existing `findings` payload.
 Check JSON uses `files` and `summary` for both file and directory targets; the
 single-file `detections`, `total` and `file` aliases remain during the additive
 stage. Imports keeps analysis counts and trust diagnostics together in `meta`;
-`metadata` is a compatibility alias of that same object until the cut. Use `meta`
+`metadata` is a compatibility alias of that same object. Use `meta`
 in new consumers. These shape changes do not establish analysis completeness:
 the producer's execution facts still determine failures and exit codes.
 
@@ -493,7 +493,7 @@ Any other answer prints one stderr line after the answer: `note: <old> is deprec
 `field` is the table key (`flag:--search`, `param:calls.root`, ...), so two retired spellings are
 two entries. `reveal.api.query` returns the same entry in the answer's `meta.warnings` on every declared noun
 (BACK-2654; earlier versions omitted it on most nouns). The MCP server never writes the note to stderr: a JSON
-result carries the same entry, and a text result ends with a `[note: ...]` line. At the `error` stage (the cut release) the
+result carries the same entry, and a text result ends with a `[note: ...]` line. At the `error` stage (every spelling retired by 1.0) the
 same text is an error and the exit code is 2: stderr says `error: <text>`, and `--format json` stdout is the
 invalid-request document every other refusal of that route answers (one `meta.errors` entry with code `invalid_request`,
 the text as its message and as `error`; BACK-2627). A command that is not a declared noun (`check`, `health`) answers no

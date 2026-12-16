@@ -514,8 +514,8 @@ def get_help() -> Dict[str, Any]:
         'description': 'Query code as an AST database - find functions by complexity, size, type',
         'syntax': 'reveal ast <path> [--where EXPR]... [--kind KIND] [--sort [-]FIELD] [--limit N|--all] [--offset N] '
                   '| --view dict-heatmap|dict-schemas | --reveal-type NAME',
-        'epilog': ('The deprecated ast:// URI takes the same flags until 1.0, with a replaced-by note; so does its '
-                   'legacy query string (?complexity>10&kind=function).'),
+        'epilog': ('The ast:// URI and its legacy query string (?complexity>10&kind=function) exit 2 naming the '
+                   'reveal ast form.'),
         'operators': {
             '>': 'Greater than',
             '<': 'Less than',
@@ -578,7 +578,7 @@ def get_help() -> Dict[str, Any]:
             'Scans all code files in directory recursively',
             'Supports Python, JS, TS, Rust, Go and more via tree-sitter (reveal help://languages)',
             'Use --format=json for programmatic filtering with jq',
-            "Call graph: the calls= and callee_of= fields and the calls view are retired (each prints a note); use reveal calls <path> --callers X / --callees X, or --grep for a text pattern",
+            "Call graph: the calls= and callee_of= fields and the calls view are retired (each exits 2 naming its replacement); use reveal calls <path> --callers X / --callees X, or --grep for a text pattern",
             'JSON output includes calls[] and called_by[] fields on each function/method; where a call lands across files is reveal calls <path> --callees FILE:NAME --depth 2',
         ],
         'output_formats': ['text', 'json', 'grep'],
@@ -625,7 +625,7 @@ def get_schema() -> Dict[str, Any]:
             'Supports the tree-sitter languages listed by reveal help://languages (Python, JS, TS, Rust, Go, Java, C, C++, ...)',
             'Complexity is proper McCabe cyclomatic complexity for tree-sitter languages; falls back to a keyword-count estimate (shared with metrics:// and C901) for unsupported languages',
             'Call graph fields on functions/methods in JSON: calls[] (outgoing), called_by[] (within-file incoming); cross-file targets: reveal calls <path> --callees FILE:NAME --depth 2 (resolved_calls[] is retired)',
-            'The calls= and callee_of= fields and the calls view are retired spellings (a replaced-by note until the cut): '
+            'The calls= and callee_of= fields and the calls view are retired spellings (each exits 2 naming its replacement): '
             "use reveal calls <path> --callers NAME or --callees NAME, or --grep 'PATTERN' for a text pattern",
             '--view dict-heatmap / --view dict-schemas and --reveal-type are Python-only and return their own '
             'result types (ast_dict_heatmap / ast_dict_schemas / ast_reveal_type), not ast_query; TypedDicts '

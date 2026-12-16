@@ -1305,8 +1305,8 @@ def legacy_repeatable_aliases(noun):
 
 def _rows(noun, stages=('note',)):
     """The RETIREMENTS rows at *stages* that spell this noun: its scheme, subcommand, parameters and values. A note
-    column reads the note stage, the stage the table holds when the cell runs (off cut_pending.txt, and at the cut,
-    every row is at the error stage); a declaration column reads ``('note', 'error')``: a row that refuses is still
+    column reads the note stage, the stage the table holds when the cell runs (every row is at the error
+    stage since 1.0); a declaration column reads ``('note', 'error')``: a row that refuses is still
     declared, until BACK-2939 deletes it. A removed row (its spelling deleted outright, ``Retirement.removed``: Calls
     ``type``, Env ``show_secrets``) spells no declaration any more and is never read."""
     prefixes = (f'scheme:{noun}', f'subcommand:{noun}')
@@ -1375,8 +1375,8 @@ def _noted_as(key, entry, argv):
 def probe_retirement_notes(noun, sample):
     """Rule 2 on the rows at the note stage, whatever spells them (generic: BACK-2939 keeps the note stage for future
     deprecations): each answers with its one note on CLI text, CLI JSON, api.query and MCP (``reveal_run``: the query
-    tool retires at the cut, and reveal_run says the same note). None where no note-stage row spells the noun: off
-    cut_pending.txt and at the cut every row is refused (cut_retirements), so there is no note to say."""
+    tool is retired, and reveal_run says the same note). None where no note-stage row spells the noun: every row is
+    refused (cut_retirements), so there is no note to say."""
     from reveal import api
     cases = []
     for key in _rows(noun):
@@ -3106,7 +3106,7 @@ def probe_request_note(noun):
     note on CLI text, CLI JSON, api.query and MCP, its replacement the canonical request in that transport's own form,
     which answers with equal JSON and exit; at the cut (REQUEST_STAGE='error') each exits 2 naming the flag form. None
     for a noun that says no request note (a retired twin's own scheme row is its note), and none while the request note
-    is at the error stage (off cut_pending.txt, and at the cut): then no retiring request answers to carry it, and
+    is at the error stage (the case since 1.0): then no retiring request answers to carry it, and
     test_at_the_cut_a_retiring_request_teaches_the_flag_request measures the refusal that replaces it (design 3(e))."""
     from reveal.cli import invocation
     if invocation.REQUEST_STAGE != 'note' or not invocation.request_noted(noun):
@@ -3969,8 +3969,8 @@ def _current_exemption(noun, rule):
 
 
 # The note columns (design 3(d), BACK-2965): generic, for the note stage BACK-2939 keeps for future deprecations. Their
-# input is the RETIREMENTS rows (and the request note) at the stage the table holds when the cell runs: off
-# cut_pending.txt and at the cut every row is at the error stage, so a cell's exemption is read then, never at import.
+# input is the RETIREMENTS rows (and the request note) at the stage the table holds when the cell runs: every
+# row is at the error stage, so a cell's exemption is read then, never at import.
 # Each reason is computed from the probe's own input; a synthetic positive control (SYNTHETIC_CONTROLS) puts real rows
 # back at the note stage to prove each probe still passes a conforming case.
 def _request_note_silent(noun):
@@ -3996,7 +3996,7 @@ STAGE_EXEMPTIONS = {
     '24': (_request_note_silent,
            'says no request note: a retired twin (its scheme: row is its note), a noun with no retiring request (a '
            'resource that declares no query key and is no analysis-only scheme: env, reveal://), or the '
-           'request note at the error stage (off cut_pending.txt, and at the cut), where the refusal that replaces it '
+           'request note at the error stage (the case since 1.0), where the refusal that replaces it '
            'is test_at_the_cut_a_retiring_request_teaches_the_flag_request\'s'),
 }
 
@@ -4560,7 +4560,7 @@ def test_cell(workspace, noun, rule):
 @pytest.fixture
 def at_the_cut(_cut_table, monkeypatch):
     """The retirement table and the request note as the cut leaves them (every row, and the request note, at the error
-    stage), wherever this file stands on cut_pending.txt: the teaching tests are about the refusal."""
+    stage), whatever stage the table holds: the teaching tests are about the refusal."""
     from reveal.cli import invocation
     _shipped, errored, generated_at_error = _cut_table
     for key, row in errored.items():
@@ -5067,7 +5067,7 @@ def _row_argv(spec, entry):
 
 
 def _noted_element_rows():
-    """``_element_rows`` at the note stage: off cut_pending.txt and at the cut every row is at the error stage."""
+    """``_element_rows`` at the note stage: every row is at the error stage since 1.0."""
     return {key: row for key, row in _element_rows().items() if key in RETIREMENTS and RETIREMENTS[key].stage == 'note'}
 
 
@@ -5334,8 +5334,8 @@ ELEMENT_PROBES = {'1c': element_repeated_spelling,
                   '30': partial(probe_every_control_has_a_flag, ELEMENT), '31': element_walk_depth_range}
 
 
-# A note column's element cell with no case is exempt when it runs, its reason computed from its input: off
-# cut_pending.txt and at the cut every element row is at the error stage.
+# A note column's element cell with no case is exempt when it runs, its reason computed from its input: every
+# element row is at the error stage since 1.0.
 ELEMENT_STAGE_EXEMPTIONS = {'2': (lambda: not _noted_element_rows(),
                                   'no element flag\'s row is at the note stage: no old spelling to note (at the cut '
                                   'each is refused: cut_retirements)')}

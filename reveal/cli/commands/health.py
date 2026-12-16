@@ -75,8 +75,8 @@ def _configured_targets() -> List[str]:
 
 
 def _all_targets(named: List[str], args: Namespace) -> List[str]:
-    """``--all``: the targets named, then the configured ones, each once. With neither, the source directory detected
-    here, until the cut: health then checks no code path, and the request has nothing to check (BACK-2982)."""
+    """``--all``: the targets named, then the configured ones, each once. With neither, the request is refused: health checks no
+    code path, so it has nothing to check (BACK-2982)."""
     targets = list(dict.fromkeys([*named, *_configured_targets()]))
     if targets:
         return targets
@@ -166,7 +166,7 @@ def run_health(args: Namespace) -> None:
     from ..routing.declared import note_uri_target
     if any(_is_code_target(t) for t in targets):
         retirement_note('target:health.code')
-    # A retiring URI spelling (metrics://, BACK-2955) is noted here, where the target is
+    # A retired URI spelling (metrics://, BACK-2955) is refused here, where the target is
     # read; the child that answers it says so in its own meta, which is not a fact about the target.
     for target in targets:
         if '://' in target:

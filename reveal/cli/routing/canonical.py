@@ -164,7 +164,7 @@ def canonical_where_terms(spec: Any, terms: List[Any]) -> List[Any]:
 # no canonical form: ``UnrenderableRequest``, so the request says no note and each retired
 # spelling says its own row.
 def _no_form(word: str) -> UnrenderableRequest:
-    return UnrenderableRequest(f'{word} is a retiring spelling with no canonical form')
+    return UnrenderableRequest(f'{word} is a retired spelling with no canonical form')
 
 
 def _overview_top(value: Any) -> Optional[Tuple[str, Any]]:
@@ -235,7 +235,7 @@ def presentation_words(parser: Any, adapter: Any, params: Mapping[str, Any], nou
     for spec, flag in _given_flags(parser, adapter, params):
         if flag[2:].replace('-', '_') not in options:
             action, value = parser._option_string_actions[flag], _flag_value(spec, _unread(params, spec.name))
-            _legacy_translation(noun, spec, flag[2:].replace('-', '_'), value)  # a retiring presentation word has no form to recommend
+            _legacy_translation(noun, spec, flag[2:].replace('-', '_'), value)  # a retired presentation word has no form to recommend
             if action.choices is not None and value not in action.choices:  # calls ?format=dot: --format has no dot
                 raise UnrenderableRequest(f'{flag} does not offer {value!r}')
             words.extend(_flag_words(spec.name, flag, action, value))
@@ -358,7 +358,7 @@ def _subcommand_reads_back(parser: argparse.ArgumentParser, adapter: Any, resour
 
 def _named_resource(adapter: Any, resource: str) -> str:
     """The resource a URI names, as a command types it: decoded as the answer's own binding decodes it (an existing
-    literal ``%20`` path stays). The note is rendered after that binding; a refusal at the cut is rendered before it, and
+    literal ``%20`` path stays). The note is rendered after that binding; a refusal is rendered before it, and
     named ``project%20x``, which no command finds (BACK-2973). One that does not bind is named as typed."""
     from ...utils.query_binding import bind_resource_path, expand_resource_user
     if not resource:
@@ -373,7 +373,7 @@ def _named_resource(adapter: Any, resource: str) -> str:
 def render_uri_request(form: str, scheme: str, resource: str, params: Mapping[str, Any], *,
                        parser: argparse.ArgumentParser, adapter: Any, walk_policy: Optional[bool] = None,
                        presentation: bool = True) -> str:
-    """What a URI request is a retiring spelling of, in one transport's form (BACK-2716 step 3). An analysis-only
+    """What a URI request is a retired spelling of, in one transport's form (BACK-2716 step 3). An analysis-only
     scheme names a path and selects an analysis: ``reveal NOUN TARGET --flags``. So does a resource scheme whose
     resource is a plain path (``plain_path``) when the subcommand reads it back: ``json://data.json?schema`` is
     ``reveal json data.json --view schema`` (D1, BACK-2734). A resource that names an address keeps it and takes the

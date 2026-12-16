@@ -10,7 +10,7 @@ beth_topics:
 ---
 # Calls Adapter Guide
 
-**Adapter**: `reveal calls PATH --callers NAME` (the retiring `calls://` URI takes the same declared controls until 1.0)
+**Adapter**: `reveal calls PATH --callers NAME` (the `calls://` URI is retired and exits 2 naming this form)
 **Purpose**: Cross-file call graph queries — find callers of any function across your entire project
 **Type**: Analysis adapter (project-level index)
 **Output Formats**: text, json, dot (Graphviz)
@@ -54,8 +54,8 @@ reveal calls src/ --callers main --format dot
 reveal ast src/auth.py --kind function --format json
 ```
 
-`--target` and `--root` are retired spellings (see [Retired spellings](#retired-spellings)): they still
-answer, with a note naming `--callers` and `--callees NAME --depth N`.
+`--target` and `--root` are retired spellings (see [Retired spellings](#retired-spellings)): each
+exits 2 naming `--callers` and `--callees NAME --depth N`.
 
 **Why use `reveal calls`?**
 - **Impact analysis**: Before changing a function, find all callers across the codebase
@@ -193,7 +193,7 @@ callee → [(file, caller_func, caller_def_line, call_lines), ...]
 | `depth` | integer | 1 (the retired `?root`: 2) | Levels for `?callers` and `?callees` (and the retired `?root`): a whole integer 1–5 (1 = direct only); `depth=0`, `depth=6`, `depth=abc` or `1.5` exits 2 (`depth must be 1..5, got N` for a whole number outside the range). A callee walk beyond depth 1 is not measured (W-CALLS-9) |
 | `builtins` | boolean | `false` | Include Python builtins in output (applies to `?callees` at every depth, the retired `?root` and `?sort=-callers`); in `?sort=-callers` also ranks names the scan does not define, such as library methods |
 | `format` | string | `text` | Output format: `text`, `json`, or `dot`; another value exits 2 |
-| `root` | string | — | Retired: use `callees=NAME&depth=N`, the same walk (`?root` defaults to depth 2). A replaced-by note is printed. Root function name (or `FILE:NAME`) for a level-by-level callee walk. Every matching definition is a starting point and each definition is expanded once, at the shallowest level it is reached. Every call site of an expanded definition is an edge (`call_expr`), including one to a definition already reached, which has `expanded: false`. A callee name that several definitions share, with none in the caller's file or imports, is listed as `ambiguous` with its candidates and not expanded. Totals count edges: `total_edges` = `total_resolved` (ambiguous included, also counted in `total_ambiguous`) + `total_unresolved` |
+| `root` | string | — | Retired: use `callees=NAME&depth=N`, the same walk (`?root` defaults to depth 2). `?root` exits 2 naming it. Root function name (or `FILE:NAME`) for a level-by-level callee walk. Every matching definition is a starting point and each definition is expanded once, at the shallowest level it is reached. Every call site of an expanded definition is an edge (`call_expr`), including one to a definition already reached, which has `expanded: false`. A callee name that several definitions share, with none in the caller's file or imports, is listed as `ambiguous` with its candidates and not expanded. Totals count edges: `total_edges` = `total_resolved` (ambiguous included, also counted in `total_ambiguous`) + `total_unresolved` |
 | `modules` | boolean | `false` | Retired: a module-level graph, one edge per import that resolves under the path (`reveal imports '<path>' --scope path --importers`, no call count; see [Retired spellings](#retired-spellings)) |
 | `external` | boolean | `false` | Retired, with `modules`: importers from the whole project root (`scope=root`) |
 | `test-framework` | boolean | `false` | Include test-framework entrypoints as callers in `?sort=-callers` |
@@ -209,11 +209,11 @@ callee → [(file, caller_func, caller_def_line, call_lines), ...]
 > keys take `true/false/yes/no/1/0` or bare presence.
 
 Canonical `sort=-callers` and `limit=N` share their declared
-CLI/URI/API binding. Legacy `rank=callers` and `top=N` keep working
-with one replaced-by note until the cut. Equal cap aliases coalesce; conflicting
+CLI/URI/API binding. Legacy `rank=callers` and `top=N` exit 2
+naming their replacement. Equal cap aliases coalesce; conflicting
 values exit 2. `target` is `callers` spelled the old way: the same name twice is one value, two names exit 2.
 
-`detail=normal|full`; the older valueless `--detail` (`?detail`) and `true`/`false` are deprecated and work until 1.0 with a note naming `--detail full` (`--detail normal`).
+`detail=normal|full`; the older valueless `--detail` (`?detail`) and `true`/`false` are retired and exit 2 naming `--detail full` (`--detail normal`).
 `--max-items` remains a separate output budget over the same rows: zero means an empty page,
 whereas `limit=0` is uncapped. `where`, `match`, `offset`, `since` and `until`
 are unsupported on Calls and reject with per-symbol lookup guidance.
@@ -713,8 +713,8 @@ For within-file analysis, `ast://` provides lighter-weight call graph features w
 
 ### `ast` call graph examples
 
-The `calls=`, `callee_of=` and `show=calls` parameters are retired: each still answers with a
-replaced-by note (see [Retired spellings](#retired-spellings)).
+The `calls=`, `callee_of=` and `show=calls` parameters are retired: each exits 2 naming its
+replacement (see [Retired spellings](#retired-spellings)).
 
 ```bash
 # JSON: get calls + called_by for a specific function
@@ -897,10 +897,8 @@ A: No — `calls://` is a fast static analysis tool built on the same parse tree
 
 ## Retired spellings
 
-Phase 2b merged the older call-graph spellings into `calls://`, and `?modules` moved to `imports://`. Until the cut release each one
-still answers exactly as before, prints one `note: <old> is deprecated; use <new>.` line on stderr,
-and carries a `retired_spelling` entry in JSON `meta.warnings` (MCP returns the note with the
-result). At the cut the same text becomes an exit-2 error.
+Phase 2b merged the older call-graph spellings into `calls://`, and `?modules` moved to `imports://`. Since 1.0 each one
+exits 2 with `error: <old> is deprecated; use <new>.`.
 
 | Retired | Use instead |
 |---------|-------------|

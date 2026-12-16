@@ -72,7 +72,7 @@ Two problems shape the current work.
 - **Honest beats complete.** Failure, truncation and unsupported input are visible in the
   answer. No confidence is printed without a measurement behind it. A heuristic whose error
   rate cannot be bounded is narrowed or retired, not tuned: `calls ?uncalled` (dead-code
-  candidates) is retiring for that reason, after labelled samples found 0 or 1 real dead
+  candidates) was removed in 1.0 for that reason, after labelled samples found 0 or 1 real dead
   function in 20 candidates on most libraries measured ([VALIDATION.md](VALIDATION.md)). Use
   `reveal calls PATH --callers NAME` to ask whether one function is used, and your language's
   own dead-code tool for the rest.
@@ -93,8 +93,8 @@ right-sized semantic context are the product.
    subcommand (`reveal NOUN TARGET --option`), generated from one declaration, and a shared
    idea gets one option name with one meaning on every noun. A URI only names a
    resource (`git://app.py@main`, `diff://app.py:old.py/handle_request`) and takes the same
-   flags, with the same answer and exit code. Old names, query-string options included, keep
-   working with a note until the cut. Counting rules already print as one pointer line in
+   flags, with the same answer and exit code. Old names, query-string options included, exit 2
+   naming their replacement since 1.0. Counting rules already print as one pointer line in
    text, with the full text in the JSON, and element views already take one `--view` option.
 2. **One import graph.** The retired `depends`, `deps` and `calls ?modules` were removed and answer
    through `imports`; finish per-language parity (BACK-2079, BACK-2063);
@@ -114,7 +114,7 @@ right-sized semantic context are the product.
    host fixtures exist (BACK-1615). `--agent-help` and `help://quick` are generated from
    the command declarations, and the 17 discovery entry points answer as `help://` topics
    with replacement rows and JSON refusal documents.
-   Consumers, the MCP tools included, move to the new names before the cut (BACK-2071).
+   Consumers, the MCP tools included, moved to the new names for 1.0 (BACK-2071).
 
 **After 1.0.** 1.0 freezes names, exit codes and the JSON envelope. These follow it,
 with semantic depth leading:
@@ -145,7 +145,7 @@ above lands.
 | Where do I start? | `reveal overview DIR` | retired `architecture` alias |
 | Who calls this, what does it call? | `reveal calls DIR --callers F` / `--callees F --depth N [--detail full]` | `trace`, `trace://`, `?root=`, `?target=` |
 | Who imports this, what does it import? | `reveal imports DIR --importers [FILE]`, `--external`, `--circular`, `--unused` | `depends://`, `deps`, `calls ?modules` |
-| Per-file size, complexity, churn, provenance | `reveal metrics DIR`, `--view provenance` | `stats://`, `classify://`, file `hotspots` (retiring at 1.0) |
+| Per-file size, complexity, churn, provenance | `reveal metrics DIR`, `--view provenance` | `stats://`, `classify://`, file `hotspots` (removed in 1.0) |
 | Rule findings, including only what a diff changed | `reveal check PATH`, `--changed RANGE` | `--check`, `review`, `health` on code |
 | How honest is the test suite? | `reveal patches DIR --view pressure` | `testability` |
 | Find elements by name | `--name PATTERN` | `--search` |
@@ -157,17 +157,17 @@ for detailed quality, complexity, import relationships and history.
 Element views use one option: `reveal PATH ELEMENT --view
 boundary|effects|flow|exits`. The first renames have shipped: `--deps` is replaced by
 `--inputs`, `--mutations`/`--writes` by `--outputs`, and `--calls` by `--callsites`. Each
-old flag keeps working with a note until the cut, and a view is checked in every
+old flag exits 2 naming its replacement, and a view is checked in every
 language before it absorbs a flag.
 
 ### How a name retires
 
-- **Now:** the old spelling still works and prints one line naming its replacement. The
+- **Since 1.0:** every retired spelling exits 2 with its replacement named. The
   retired-names table in `reveal/cli/invocation.py` is the one list; `reveal --adapters` and
-  this page follow it.
-- **At the cut release:** every old spelling exits 2 with its replacement named. The
-  CHANGELOG entry for that release carries the full old-to-new table, generated from the
-  same list. There is one breaking release, not one per change.
+  this page follow it. The 1.0 CHANGELOG entry carries the full old-to-new table, generated
+  from the same list.
+- **After 1.0:** a deprecation prints one note naming the replacement and the old spelling
+  works until 2.0.
 - **Hosting-operations adapters** (`cpanel`, `autossl`, `letsencrypt`, the nginx live probes,
   `mysql`, `ssl`, `domain`) ship in 1.0, noted as moving and outside its freeze. They move
   to a separate `reveal-ops` package in a later release, published before core drops them;
@@ -190,7 +190,7 @@ Everything is in [CHANGELOG.md](CHANGELOG.md), and unreleased work on master is 
 
 ### v0.136.0 — One spelling: subcommands and flags; whole elements; MCP `reveal_run`; fewer silent answers
 
-- ✅ Every analysis command is a subcommand whose options are flags, now including `codex`, `xlsx`, `sqlite`, `env`, `diff` and `help`; an old spelling still answers, with one note naming its replacement, until 1.0 (BACK-2716, 2598, 2626).
+- ✅ Every analysis command is a subcommand whose options are flags, now including `codex`, `xlsx`, `sqlite`, `env`, `diff` and `help`; an old spelling exits 2 naming its replacement since 1.0 (BACK-2716, 2598, 2626).
 - ✅ Reading a function or class brings its doc comment, `const f = () => ...` reads with its name, and a markdown section says where it sits in the document (BACK-2836, 2837, 2838).
 - ✅ MCP gains `reveal_run`, which runs a command line as the CLI does, and `reveal.api.query` takes the same command and options (BACK-2710, 2717).
 - ✅ Options an answer does not read, invalid values and targets that match nothing exit 2 instead of being ignored (BACK-2656, 2873, 2690).

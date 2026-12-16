@@ -39,8 +39,8 @@ KIND = ParamSpec('kind', 'string', 'Element kind (function, method, class, struc
                  None, string_value, ('--kind function',), legacy=(LegacySpelling('type', flag='--type'),),
                  cli=CliBinding(('--kind',)), answers=_LISTING)
 # calls is a retired value (the within-file call graph retired to the calls noun), declared by its value-keyed entry:
-# it answers until the cut on either spelling, each with its value row's note (value:ast.show=calls,
-# value:ast.view=calls), and has no canonical form.
+# either spelling is refused by its value row (value:ast.show=calls, value:ast.view=calls), and it has no
+# canonical form.
 VIEW = ParamSpec('view', 'string', 'Answer view: dict-heatmap or dict-schemas (Python evidence)',
                  None, string_value, choices=VIEWS,
                  legacy=(LegacySpelling('show', flag='--show'), LegacySpelling('show', value='calls')), role='operation',
@@ -60,8 +60,8 @@ LIMIT = ParamSpec('limit', 'integer', 'Answer rows; 0 = no cap (every row, past 
 OFFSET = ParamSpec('offset', 'integer', 'Answer rows skipped after sorting', 0, whole_number,
                    ('--offset 1',), minimum=0, cli=CliBinding(('--offset',)), answers=_LISTING)
 PARAM_SPECS: Tuple[ParamSpec, ...] = (WHERE, KIND, VIEW, BUILTINS, REVEAL_TYPE, SORT, LIMIT, OFFSET)
-# --head/--tail/--range slice this noun's rows today: flag-only legacy modifiers until the cut, read by the answers named
-# (BACK-2673; their notes are the flag:<noun>.<flag> RETIREMENTS rows).
+# --head/--tail/--range sliced this noun's rows: flag-only legacy modifiers, now refused (exit 2) by their
+# flag:<noun>.<flag> RETIREMENTS rows; each spec lists the answers it applied to (BACK-2673).
 PARAM_SPECS = (*PARAM_SPECS, *legacy_slices(head=_LISTING, tail=_LISTING, range=_LISTING))
 
 

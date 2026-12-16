@@ -228,9 +228,9 @@ FINDINGS_BY_DEFAULT = ('check', 'health')
 #   flag:<noun>.<--flag>         reveal ast ... --head (a main-parser flag a declared noun keeps, LEGACY_CLI_MODIFIERS; check's discovery flags)
 #   mcp:<tool>                   reveal_trace
 #   python:<function>.<keyword>  reveal.api.element(..., element_type=) (a keyword only the Python API spells)
-# A row's stage says what the spelling does now: ``note`` prints the note and answers as before,
-# ``phase7`` is recorded and prints nothing yet (MCP tool names stay until Phase 7), ``error``
-# is the cut release: exit 2 with the same text. A ``removed`` row is a spelling deleted outright
+# A row's stage says what the spelling does: ``note`` prints the note and answers as before (a deprecation after
+# 1.0 uses it and works until 2.0), ``phase7`` is recorded and prints nothing, ``error``
+# is a retired spelling: exit 2 with the same text. A ``removed`` row is a spelling deleted outright
 # rather than renamed (python://): it is at ``error`` from the day it lands and its text says it was
 # removed. retirement_note() is the one reader.
 STAGES = ('note', 'phase7', 'error')
@@ -256,7 +256,7 @@ class Retirement:
     removed: bool = False
     # The replacement is another noun or nothing, or answers differently (a legacy operation: Calls root, Claude
     # tail, Metrics hotspots; or a legacy cap or detail level: Metrics top, Claude full/raw): the spelling stays a
-    # parameter of its own until the cut rather than a legacy entry on a canonical control (COMMAND_MODEL "Retirement
+    # parameter of its own rather than a legacy entry on a canonical control (COMMAND_MODEL "Retirement
     # notes", "Legacy operations", BACK-2654).
     standalone: bool = False
 
@@ -318,7 +318,7 @@ SWITCHES: Dict[str, Switch] = {switch.name: switch for switch in (
 )}
 
 
-# The main parser's flags a declared noun keeps until the cut, typed after its URI or on its subcommand (Scott
+# The main parser's flags a declared noun once kept, typed after its URI or on its subcommand (Scott
 # 2026-11-19, BACK-2706 and BACK-2708; COMMAND_MODEL "Flags after a URI", BACK-2673): noun -> flag -> what replaces it.
 # One flag:<noun>.<flag> row each, generated below; the noun declares each flag as a flag-only modifier
 # (ParamSpec.flag_only) on the answers that read it, and tests/test_legacy_cli_modifiers_back2673.py holds the two to
@@ -364,7 +364,7 @@ LEGACY_CLI_MODIFIERS: Dict[str, Dict[str, str]] = {
 
 
 # The discovery flags D22 folds into help:// (17 entry points become 3, plan 3.4; BACK-1055 H7): the main parser's
-# dest -> (flag, replacement). Each keeps its own answer and exit until the cut (ruling S5), so every row is standalone.
+# dest -> (flag, replacement). Each had its own answer and exit (ruling S5), so every row is standalone.
 DISCOVERY_FLAGS: Dict[str, Tuple[str, str]] = {
     'adapters': ('--adapters', 'reveal help://adapters (per-adapter detail: reveal help://schemas/all)'),
     'discover': ('--discover', 'reveal help://schemas/all'),
@@ -471,7 +471,7 @@ RETIREMENTS: Dict[str, Retirement] = {
     'flag:--search': Retirement('--search', '--name PATTERN (regex)'),
     # One row for the file route's --check and its --lint alias.
     'flag:--check': Retirement('file --check/--lint', 'reveal check <path>'),
-    # --also-json is the one JSON file sink of --output FORMAT[=PATH] (BACK-2089 slice 5a); it answers until the cut.
+    # --also-json is the one JSON file sink of --output FORMAT[=PATH] (BACK-2089 slice 5a); the flag is retired.
     'flag:--also-json': Retirement('--also-json PATH', '--output json=PATH'),
     # Rule 4 (COMMAND_MODEL "Detail", BACK-2654): the global --verbose on a declared noun is --detail full; a noun whose
     # verbose lifts its caps declares it as a legacy word of the uncapping control instead (param:<noun>.verbose rows).
@@ -484,12 +484,12 @@ RETIREMENTS: Dict[str, Retirement] = {
     'subcommand:review': Retirement('reveal review', 'reveal check --changed RANGE (rules) and '
                                     'reveal diff git://A/. git://B/. (structure); a directory: reveal check DIR',
                                     stage='error', removed=True),
-    # health is the ops entry point (P3-1, BACK-2068 slice 3c): a local code target still answers until the cut
-    # (D5), but code quality is check's. An .conf nginx file is an ops target and stays.
+    # health is the ops entry point (P3-1, BACK-2068 slice 3c): a local code target is refused
+    # (D5): code quality is check's. An .conf nginx file is an ops target and stays.
     'target:health.code': Retirement('reveal health on a code path', 'reveal check <path>; health keeps ssl://, '
                                      'domain://, mysql://, sqlite:// and nginx .conf targets'),
-    # A positional element on a resource scheme that binds its query (BACK-2764, option B): it answers until the cut,
-    # where a declared noun without such a row refuses it (``element_retirement``). COMMAND_MODEL rule 2 names the
+    # A positional element on a resource scheme that binds its query (BACK-2764, option B): a retired spelling,
+    # where a declared noun without such a row refuses it as unsupported (``element_retirement``). COMMAND_MODEL rule 2 names the
     # topic in the URI; a reveal source file is a path, which ``reveal reveal://FILE`` names.
     'target:help.element': Retirement('help:// TOPIC', 'help://TOPIC'),
     # help's search is the shared match control and its cap the shared limit (D21, BACK-2773; rulings S6, S7): the same
@@ -502,15 +502,14 @@ RETIREMENTS: Dict[str, Retirement] = {
     # diff:// names its element in the URI (rule 1 composes addresses; BACK-2768): diff://LEFT:RIGHT/ELEMENT answers
     # for plain-file and git:// sides alike, so the positional element after it is the older spelling.
     'target:diff.element': Retirement('diff://LEFT:RIGHT ELEMENT', 'diff://LEFT:RIGHT/ELEMENT'),
-    # trace merged into calls (BACK-2066) and its adapter was deleted at the cut (BACK-2939); the MCP tool reveal_trace
-    # keeps its name until Phase 7 (decision g).
+    # trace merged into calls (BACK-2066) and its adapter was deleted at the cut (BACK-2939).
     'subcommand:trace': Retirement('reveal trace', 'reveal calls <path> --callees FUNC --depth N --detail full (resolves across the project)',
                                    stage='error', removed=True),
     'scheme:trace': Retirement('trace://', 'reveal calls <path> --callees FUNC --depth N --detail full (resolves across the project)',
                                stage='error', removed=True),
     'param:calls.root': Retirement('calls ?root= (--root)',
                                    '--callees FUNC --depth N, the same walk', standalone=True),
-    # Decision (a): an alias that answers identically until the cut.
+    # Decision (a): an alias that answered identically.
     'param:calls.target': Retirement('calls ?target= (--target)', '--callers FUNC, the same answer'),
     'param:calls.rank': Retirement('calls ?rank=callers (--rank callers)', '--sort=-callers'),
     'param:calls.top': Retirement('calls ?top=N (--top N)', '--limit N; 0 is uncapped'),
@@ -521,7 +520,7 @@ RETIREMENTS: Dict[str, Retirement] = {
     # valueless --detail and ?detail stand for true (a bare flag carries its const, a bare key binds true).
     'value:calls.detail=true': Retirement('calls valueless --detail (?detail, --detail true)', '--detail full, the same answer'),
     'value:calls.detail=false': Retirement('calls --detail false (?detail=false)', '--detail normal, the same answer'),
-    # Imports vocabulary (BACK-2620): aliases that answer identically until the cut.
+    # Imports vocabulary (BACK-2620): aliases that answered identically.
     'param:imports.rank': Retirement('imports ?rank=fan-in (--rank fan-in)', '--sort=-fan-in'),
     'param:imports.top': Retirement('imports ?top=N (--top N)', '--limit N; 0 is uncapped'),
     'param:imports.verbose': Retirement('imports ?verbose (--verbose)',
@@ -546,7 +545,7 @@ RETIREMENTS: Dict[str, Retirement] = {
     'param:pack.since': Retirement('pack ?since=REF (--since REF)', '--against REF'),
     'param:overview.verbose': Retirement('overview ?verbose (--verbose)', '--all, the same uncapped map'),
     # Overview's map sections are its rows, capped by limit (Scott 2026-11-20, BACK-2622 B): top=0 showed no graph rows,
-    # which no limit value spells, so top stays a setting of its own until the cut; imports is a switch.
+    # which no limit value spells, so top stayed a setting of its own; imports is a switch.
     'param:overview.top': Retirement('overview ?top=N (--top N)', '--limit N, which caps each map section; 0 is uncapped',
                                      standalone=True),
     'param:overview.no_imports': Retirement('overview ?no_imports (--no-imports)', '--imports off'),
@@ -567,7 +566,7 @@ RETIREMENTS: Dict[str, Retirement] = {
     'param:json.type': Retirement('json ?type (first bare selector)', '--view type'),
     'param:json.keys': Retirement('json ?keys (first bare selector)', '--view keys'),
     'param:json.length': Retirement('json ?length (first bare selector)', '--view length'),
-    # data-only answers a bare lines array, not the envelope: a standalone legacy setting until the cut (BACK-2725).
+    # data-only answers a bare lines array, not the envelope: a standalone legacy setting (BACK-2725).
     'param:json.data-only': Retirement('json ?data-only (with ?gron or ?flatten)',
                                        '--view flatten --detail raw, the same lines inside the JSON envelope',
                                        standalone=True),
@@ -585,7 +584,7 @@ RETIREMENTS: Dict[str, Retirement] = {
     'param:contracts.impls': Retirement('contracts ?impls=N (--impls N)', '--implementations-limit N'),
     'param:contracts.no_implementations': Retirement('contracts --no-implementations', '--implementations off'),
     # Surface's D20 words (BACK-2623): the category is a kind, the test filter is tests, the rollup is a view and its
-    # depth dir-depth. top cut the text only where limit cuts the answer, so it stays a cap of its own until the cut.
+    # depth dir-depth. top cut the text only where limit cuts the answer, so it stayed a cap of its own.
     'param:surface.type': Retirement('surface ?type=KIND (--type KIND)', '--kind KIND'),
     'param:surface.source_only': Retirement('surface ?source_only (--source-only)', '--tests exclude'),
     'param:surface.by': Retirement('surface ?by=dir (--by dir)', '--view dir'),
@@ -612,14 +611,14 @@ RETIREMENTS: Dict[str, Retirement] = {
     'param:metrics.no_merges': Retirement('metrics ?no_merges (--no-merges)', '--merges off'),
     'param:metrics.summary_only': Retirement('metrics ?summary_only (--summary-only)', '--detail summary'),
     # calls?modules folded into imports (BACK-1054 slice S5, Q4/Q8): the module graph is imports' edges, in the
-    # old shape without call_count, until the cut.
+    # old shape without call_count.
     'param:calls.modules': Retirement('calls ?modules (--modules)',
                                       'reveal imports <path> --importers --scope path, the same import edges as '
                                       'each module\'s importers', standalone=True),
     'param:calls.external': Retirement('calls ?external (--external)',
                                        'reveal imports <path> --importers (--scope root, the default), importers '
                                        'from the whole project root', standalone=True),
-    # D8 (BACK-2195, BACK-2200): ?uncalled was removed at the cut; ?callers=NAME answers "is this used?"
+    # D8 (BACK-2195, BACK-2200): ?uncalled was removed; ?callers=NAME answers "is this used?"
     # and the language's own tool answers the rest.
     'param:calls.uncalled': Retirement('calls ?uncalled (--uncalled)',
                                        '--callers NAME for one function, or the language\'s own '
@@ -628,9 +627,9 @@ RETIREMENTS: Dict[str, Retirement] = {
                                        stage='error', removed=True, standalone=True),
     # Decision (e): ast's call filters are retired, not kept as element filters; calls= matched call
     # text in every scanned file instead of the callers index, so the two could disagree.
-    # Claude vocabulary retains its legacy readers/codecs until the cut (BACK-2617).
+    # Claude vocabulary kept its legacy readers/codecs (BACK-2617).
     # summary, search and contains answer differently from their replacements on most resources (BACK-2654 note #12):
-    # standalone legacy words until the cut; each note names the replacement for what the word did.
+    # standalone legacy words; each refusal names the replacement for what the word did.
     'param:claude.summary': Retirement('claude ?summary',
         'claude://session/NAME --detail summary on the session overview; on a session sub-resource '
         'summary answered the overview analytics, and --detail summary there exits 2', standalone=True),
@@ -647,15 +646,15 @@ RETIREMENTS: Dict[str, Retirement] = {
     # last is tail's other spelling (last == tail=1, last=N == tail=N): a legacy entry on tail, not a parameter.
     'param:claude.last': Retirement('claude ?last',
         '--view messages --sort=-message_index --limit N selects latest-first; the legacy slice stays chronological, bare last or zero selects one; canonical limit=0 is uncapped'),
-    # full and raw answer differently from detail=full/raw (BACK-2654 note #9): legacy settings of their own until the cut.
+    # full and raw answer differently from detail=full/raw (BACK-2654 note #9): legacy settings of their own.
     'param:claude.full': Retirement('claude ?full',
         '--detail full on a supported expanding view; unsupported views reject', standalone=True),
     'param:claude.raw': Retirement('claude ?raw',
         '--view messages or --view prompts with --detail raw; canonical raw also expands the text display', standalone=True),
     # Codex vocabulary (BACK-2618, rulings Q1-Q4): filter, full and last/tokens/goal answer exactly as their
     # replacements; search answers as --match except that its JSON query stays a string (match echoes a list of terms),
-    # so it is a standalone legacy operation until the cut. They are URI words only: the codex subcommand has no flag for
-    # them, so ?search= (no canonical form) says only its own note.
+    # so it is a standalone legacy operation. They are URI words only: the codex subcommand has no flag for
+    # them, so ?search= (no canonical form) says only its own refusal.
     'param:codex.filter': Retirement('codex ?filter=TEXT',
                                      "--where 'session~=TEXT', the same title or first-message substring"),
     'param:codex.search': Retirement('codex ?search=TEXT',
@@ -666,8 +665,8 @@ RETIREMENTS: Dict[str, Retirement] = {
     'param:codex.tokens': Retirement('codex ?tokens', '--view tokens'),
     'param:codex.goal': Retirement('codex ?goal', '--view goal'),
     'param:ast.calls': Retirement('ast://?calls=', "reveal calls <path> --callers NAME, or --grep 'PATTERN' for a pattern", standalone=True),
-    # Different words for one control are legacy spellings with a note (COMMAND_MODEL "Different words", BACK-2654);
-    # Git type is D18-deferred and stays note-free. AST show is --view (D20, BACK-2613).
+    # Different words for one control are retired legacy spellings (COMMAND_MODEL "Different words", BACK-2654);
+    # Git type is D18-deferred. AST show is --view (D20, BACK-2613).
     'param:ast.type': Retirement('ast ?type=KIND (--type KIND, or the where field type)',
                                  "--kind KIND, or the where field kind (--where 'kind!=KIND'), the same element kind"),
     'param:ast.show': Retirement('ast ?show=VIEW (--show VIEW)', '--view VIEW, the same answer (dict-heatmap or '
@@ -685,7 +684,7 @@ RETIREMENTS: Dict[str, Retirement] = {
     'param:markdown.aggregate': Retirement('markdown ?aggregate=FIELD (--aggregate FIELD)',
                                            '--view aggregate --field FIELD, the same frequency table'),
     'param:ast.callee_of': Retirement('ast://?callee_of=', 'reveal calls <path> --callees NAME', standalone=True),
-    # The within-file call graph view retired to the calls noun: a retired value of view that answers until the cut, with
+    # The within-file call graph view retired to the calls noun: a retired value of view, with
     # no canonical form (standalone; the request says no request note).
     'value:ast.show=calls': Retirement('ast ?show=calls (--show calls)',
                                        "reveal calls <path> --callers NAME or --callees NAME, or --grep 'PATTERN'",
@@ -693,13 +692,13 @@ RETIREMENTS: Dict[str, Retirement] = {
     'value:ast.view=calls': Retirement('ast ?view=calls (--view calls)',
                                        "reveal calls <path> --callers NAME or --callees NAME, or --grep 'PATTERN'",
                                        standalone=True),
-    # stats became metrics and absorbed classify (D2, BACK-2069): both old schemes answer from the
-    # metrics owner, unchanged, until the cut. File hotspots are metrics' --view hotspots ranking.
+    # stats became metrics and absorbed classify (D2, BACK-2069): both old schemes are refused.
+    # File hotspots are metrics' --view hotspots ranking.
     'scheme:stats': Retirement('stats://', 'reveal metrics <path> (the same figures; exits 3 on a partial scan)',
                                stage='error', removed=True),
     # hotspots retired into two commands (BACK-2149, Scott 2026-11-06): files and the --fail-on findings gate are
-    # metrics' hotspots ranking, functions are ast's complexity sort. Both spellings answer as before until the
-    # cut, which waits on the due-diligence script moving off hotspots:// (BACK-2770). has_test_hint is retired
+    # metrics' hotspots ranking, functions are ast's complexity sort. Both spellings are refused
+    # (BACK-2770 moved the due-diligence script off hotspots://). has_test_hint is retired
     # with no replacement field (the D8 pattern of ?uncalled).
     'subcommand:hotspots': Retirement('reveal hotspots',
                                       "reveal metrics <path> --view hotspots [--fail-on findings] (files) and "
@@ -741,7 +740,7 @@ RETIREMENTS: Dict[str, Retirement] = {
 def current_schemes(*, core_only: bool = False) -> list:
     """Registered schemes to teach a reader: every one the RETIREMENTS table does not retire.
 
-    Retired schemes stay registered (they answer with a note until the cut), so registry
+    Retired schemes stay registered (a request to one exits 2 naming its replacement), so registry
     consumers that check adapters keep the full list; hints and listings use this one (BACK-2532).
     """
     from ..adapters.registry import OPS_SCHEMES, is_internal_scheme, list_supported_schemes
@@ -856,7 +855,7 @@ def typed_spellings() -> Dict[str, str]:
 
 def _shared_name_retirement(key: str) -> Optional[Retirement]:
     """The one generated row family (BACK-2654 rule 8): ``param:NOUN.NAME`` for a bare key named like a shared control
-    that an open-field noun does not declare, a legacy spelling of the identical where term until the cut. Generated
+    that an open-field noun does not declare, a retired spelling of the identical where term. Generated
     from the noun's declarations (``shared_name_is_legacy_field``), never typed per key."""
     from ..utils.query_parser import SHARED_CONTROL_NAMES
     scheme, _, name = key[len('param:'):].partition('.') if key.startswith('param:') else ('', '', '')
@@ -874,8 +873,8 @@ def _shared_name_retirement(key: str) -> Optional[Retirement]:
 def retired_control_names(declarations: tuple) -> frozenset:
     """The controls of a noun's *declarations* that a note- or error-stage ``param:NOUN.NAME`` row retires, under any
     registered noun that declares exactly these controls (a retired twin such as ``architecture`` shares
-    ``overview``'s). The unsupported-control refusal leaves them out of its supported list: each one still answers with
-    its own note, which teaches its replacement (BACK-2855). Empty when no registered noun declares them (element views,
+    ``overview``'s). The unsupported-control refusal leaves them out of its supported list: each one is refused with
+    its own text, which teaches its replacement (BACK-2855). Empty when no registered noun declares them (element views,
     a plugin)."""
     from ..adapters.registry import get_adapter_class, list_supported_schemes
     declared = {scheme: getattr(get_adapter_class(scheme), 'PARAM_SPECS', None) or ()
@@ -943,14 +942,14 @@ def retirement_note(key: str) -> Optional[Retirement]:
 
 
 # The stage of the one request note (``request_note``): a URI request to an analysis-only scheme, or a URI with a query
-# string, is a retired spelling of its canonical request (D20): refused since the cut (BACK-2718).
+# string, is a retired spelling of its canonical request (D20): refused since 1.0 (BACK-2718).
 REQUEST_STAGE = 'error'
 REQUEST_FORMS = ('cli', 'mcp', 'python')
 _FORM: ContextVar[str] = ContextVar('reveal_request_form', default='cli')
 
 
 def element_retirement(scheme: str) -> Optional[str]:
-    """The ``target:SCHEME.element`` row of a scheme whose positional element still answers until the cut, noted, or
+    """The ``target:SCHEME.element`` row of a scheme whose positional element is a retired spelling, or
     None: the one check every transport's unread-element refusal consults (the CLI's URI route and ``api.query``), so
     a bound noun with no such row refuses the element as before (BACK-2764)."""
     key = f'target:{scheme}.element'
@@ -1165,7 +1164,7 @@ def _global_option_arity() -> Dict[str, int]:
 
 
 def is_command_word(word: str) -> bool:
-    """Whether *word* in command position is a reveal command: a COMMANDS key, or a command the cut deleted, whose
+    """Whether *word* in command position is a reveal command: a COMMANDS key, or a command removed in 1.0, whose
     ``subcommand:`` row is marked removed (BACK-2771). A removed word stays a command, so it is refused with its row's
     text (``_prepare`` reads the row before any parser) instead of falling to the path read or a silent ``--stdin``
     skip; ``./WORD`` is the path, as for a live command (BACK-1112). The one predicate for the router, the ``--stdin``
@@ -1180,7 +1179,7 @@ def refused_noun_row(word: str) -> Optional[str]:
     """The key of *word*'s ``scheme:`` or ``subcommand:`` row when that row is at the error stage (the scheme's first), or
     None. Every address of such a noun, ``help://NOUN`` and ``help://schemas/NOUN`` included, is refused with that row's
     text through ``retirement_note``, whether or not a page of that name is left: a deleted noun (BACK-2771, ruling 3)
-    and, from the cut, a retired one whose pages would teach spellings that no longer run (BACK-2937)."""
+    and a retired one whose pages would teach spellings that no longer run (BACK-2937)."""
     for key in (f'scheme:{word}', f'subcommand:{word}'):
         entry = RETIREMENTS.get(key)
         if entry is not None and entry.stage == 'error':

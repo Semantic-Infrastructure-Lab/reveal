@@ -1248,7 +1248,7 @@ reveal calls src/ --sort=-callers --limit 20
 
 One mode per request (`--callers`, `--callees`, `--sort`, or the retired `--modules`): two exit 2 and name
 both, and a malformed value (`--depth abc`, `--limit -1`, `--callers a.py:f`, `--detail full` without `--callees`)
-exits 2 naming the parameter. The retired `--target` and `--root` still answer, with a note naming
+exits 2 naming the parameter. The retired `--target` and `--root` exit 2 naming
 `--callers` and `--callees NAME --depth N`. A name that names nothing (callees: no definition;
 callers: no definition and no call site) exits 2 with the empty answer. Exit 3 means a file or
 directory could not be read, or a file has syntax tree-sitter could only recover from (`parse_recovered`, as in
@@ -1266,8 +1266,8 @@ so), a scanned call-source language with no recall snapshot (Elixir, Objective-C
 | `reveal calls src/ --sort=-callers` | Cross-file, whole project | "Which functions are called most?" (coupling metrics) |
 | `reveal ast src/ --kind function` | Per file | Each function's `calls`/`called_by` lists (JSON) |
 
-AST's call filters `calls=`, `callee_of=` and `show=calls` are retired: each still answers with
-a note naming `reveal calls --callers`/`--callees` (or `--grep` for a `calls=*pattern*`).
+AST's call filters `calls=`, `callee_of=` and `show=calls` are retired: each exits 2
+naming `reveal calls --callers`/`--callees` (or `--grep` for a `calls=*pattern*`).
 
 **JSON output — call fields per function:**
 ```bash
@@ -1628,7 +1628,7 @@ reveal contracts src/ --implementations-limit 0          # Display every impleme
 
 **Use case:** Before refactoring or extending a module, see the *interfaces* it ships rather than the implementation. Pairs well with `reveal overview` (scope and import map) and `reveal surface` (external boundaries): **overview** → **contracts** → **surface**.
 
-`contracts://` is the retiring URI spelling: it answers the same, with a note naming `reveal contracts`.
+`contracts://` was removed in 1.0 and exits 2 naming `reveal contracts`.
 `--implementations off` maps to `implementations=off`; `--implementations-limit N` is a text cap
 (default 5, zero all) and preserves full JSON arrays and `impls_cap`. Whole decimal
 `3.0` means 3; booleans, fractions, negative values and scientific notation are
@@ -3271,8 +3271,7 @@ reveal docs/setup.md --links --link-type internal
 ### Issue: "--hotspots on a path exits 2"
 
 **Problem:** the hotspot ranking is the `metrics` noun's view (`--view hotspots`), not a path option:
-`reveal src/ --hotspots` exits 2 and names the command. The legacy `reveal metrics . --hotspots` still
-answers (files plus the ranking), with a note naming `--view hotspots`.
+`reveal src/ --hotspots` exits 2 and names the command. The legacy `reveal metrics . --hotspots` exits 2 too, naming `--view hotspots`.
 
 **Correct — the metrics subcommand:**
 ```bash

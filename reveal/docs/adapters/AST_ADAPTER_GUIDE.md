@@ -5,7 +5,7 @@ category: guide
 # AST Adapter Guide
 
 **Status**: 🟢 Stable - Production Ready
-**Adapter**: `reveal ast PATH` (the deprecated `ast://` URI takes the same declared controls until 1.0).
+**Adapter**: `reveal ast PATH` (the `ast://` URI is retired and exits 2 naming this form).
 
 ```bash
 reveal ast src/ --kind function --where 'complexity>10' --sort=-complexity --limit 10
@@ -309,8 +309,8 @@ Expression fields for `where` (legacy inline expressions remain accepted):
 | `type` | string | Element type: `function` (methods included), `method` (functions that are members of a type), `class`, `struct`, `import`, `interface`, `module`, `namespace`, `test`. Supports OR with `\|` or `,` | `type=function`, `type=method`, `type=class\|function` |
 | `name` | string | Element name with wildcards (`*` = any chars, `?` = one char) or regex | `name=test_*`, `name~=^test_` |
 | `decorator` | string | Decorator, annotation or attribute name (bracket attributes match by name, qualified names by trailing segments), with wildcards or regex | `decorator=property`, `decorator=HttpGet`, `decorator=*cache*` |
-| `calls` | string | Retired (prints a replaced-by note): use `reveal calls '<path>' --callers NAME`, or `--grep 'PATTERN'` for a pattern | `calls=validate_item` |
-| `callee_of` | string | Retired (prints a replaced-by note): use `reveal calls '<path>' --callees NAME` | `callee_of=main` |
+| `calls` | string | Retired (exits 2): use `reveal calls '<path>' --callers NAME`, or `--grep 'PATTERN'` for a pattern | `calls=validate_item` |
+| `callee_of` | string | Retired (exits 2): use `reveal calls '<path>' --callees NAME` | `callee_of=main` |
 | `callers` | integer | Number of inbound callers in the same file (length of `called_by`). For project-wide counts use `reveal calls '<path>' --callers NAME`. High values find high-coupling functions | `callers>5`, `callers>3&complexity>10`, `callers==0` |
 | `param_type` | string | Find functions where any parameter has a given type annotation (parses the signature string; glob supported; bare type name matches generics too) | `param_type=dict`, `param_type=Dict*`, `param_type=Optional*` |
 | `return_type` | string | Find functions with a given return type annotation (parses the `-> TYPE` suffix; glob supported) | `return_type=bool`, `return_type=List*` |
@@ -505,8 +505,7 @@ Call graph fields appear automatically in JSON output and in the default text re
 ### Retired call filters
 
 The `calls=<name>`, `callee_of=<name>` and `show=calls` query parameters are retired (Phase 2b):
-they still answer, with one `note: ... is deprecated; use ...` line on stderr and a
-`retired_spelling` entry in JSON `meta.warnings`, and become an error at the cut. `calls=` matched
+each exits 2 with `error: ... is deprecated; use ...`. `calls=` matched
 call text in every scanned file rather than going through the callers index, so the two could give
 different callers for the same name; callers and callees questions go to `calls://`:
 

@@ -203,8 +203,8 @@ _LIMIT = ParamSpec('limit', 'integer', f'Rows per map section (default {_DEFAULT
                    'compared population is 4 x limit, the whole population at 0', None, _overview_top, minimum=0,
                    role='analysis', examples=('--limit 10',), zero_policy='no cap',
                    cli=CliBinding(('--limit',), metavar='N'))
-# The old word for the cap until the cut: top=0 kept its own meaning (no graph rows), which no limit value spells,
-# so it is a setting of its own with its note, not a legacy entry on limit (the Metrics pattern, BACK-2621).
+# The old word for the cap: top=0 kept its own meaning (no graph rows), which no limit value spells,
+# so it is a setting of its own with its refusal, not a legacy entry on limit (the Metrics pattern, BACK-2621).
 _TOP = ParamSpec('top', 'integer', 'Legacy rows per map section, replaced by limit; top=0 shows no graph rows and '
                  'compares a population of 4', None, _overview_top, minimum=0, role='analysis',
                  zero_policy='no graph rows; comparison population 4', cli=CliBinding(('--top',), metavar='N'))

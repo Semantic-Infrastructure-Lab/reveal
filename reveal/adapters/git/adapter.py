@@ -116,7 +116,7 @@ _SCHEMA_EXAMPLE_QUERIES = [
 _SCHEMA_NOTES = [
     'Requires pygit2 library (pip install "reveal-cli[git]")',
     'Supports @ syntax for refs (branches, tags, commits)',
-    'Options are flags after the resource: reveal git://path --view history (a query string still answers, with a note)',
+    'Options are flags after the resource: reveal git://path --view history (a query string exits 2 naming the flag)',
     'Semantic blame works with Python functions/classes'
 ]
 

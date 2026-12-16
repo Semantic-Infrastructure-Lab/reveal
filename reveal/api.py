@@ -121,8 +121,8 @@ def element(
             the element views (``view="effects"``, ``in_loops=True``, ``kind=["if", "loop"]``, ``transitive=True``,
             ``depth=3``, ``nesting_depth=1``, ``range="9-14"``), the standalone operations (``inputs=True``,
             ``varflow="total"``, ``callsites="10-14"``, ``around=2`` on a ``:LINE``) and the element's slices
-            (``head=2``). A flag that takes no value takes True. An old flag's keyword (``boundary=True``) answers with
-            its replaced-by note in ``meta.warnings``, as the flag does. An unknown keyword raises
+            (``head=2``). A flag that takes no value takes True. An old flag's keyword (``boundary=True``) raises, as the flag exits 2,
+            naming its replacement. An unknown keyword raises
             ``UnsupportedOverrideError``, and so do the output options (``format``) and the modes that read no element.
 
     Each call is one host request, like :func:`query`.
@@ -342,7 +342,7 @@ def _query_noun(noun: str, target: Optional[str], controls: Dict[str, Any]) -> D
 
 
 def _legacy_element(adapter_class: Any, scheme: str, element_name: Optional[str]) -> Optional[str]:
-    """The RETIREMENTS row of a positional element a declared noun still answers until the cut, or None. A declared
+    """The RETIREMENTS row of a positional element a declared noun refuses as a retired spelling, or None. A declared
     noun reads no positional element: the CLI's refusal, before the adapter is built, never in get_element (V020: a
     missing element is None there); plugin subclasses keep forwarding (BACK-2687). A scheme whose element is a legacy
     spelling (``target:SCHEME.element``) answers it with its note (BACK-2767, BACK-2768): help:// and diff:// through
@@ -405,8 +405,8 @@ def query(
         element_name: With a noun, its target, the CLI's positional (``"src"``; omitted, the noun's default,
             usually ``"."``). With a URI, an element for an adapter whose ``get_element`` reads one (plugins and
             undeclared adapters); a declared noun reads no element and refuses it as an invalid request
-            (``RequestValidationError``) naming the URI form, as at the CLI. A legacy element a noun still answers
-            until the cut is noted and answered as the CLI answers it: ``query("help://", "quick")`` is
+            (``RequestValidationError``) naming the URI form, as at the CLI. A legacy element a noun retired is
+            refused as the CLI refuses it, naming the replacement: ``query("help://", "quick")`` is
             ``help://quick``, ``query("diff://a.py:b.py", "f")`` is ``diff://a.py:b.py/f``.
         **kwargs: With a noun, its flags as keywords (above): an unknown keyword raises
             ``UnsupportedOverrideError``; an invalid request (a value outside its choices, a control the

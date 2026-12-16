@@ -303,7 +303,7 @@ def test_claude_tail_reads_the_same_on_the_session_uri_and_the_subcommand(rich):
 
 # ---------------------------------------------------------------------------------------------------------------------
 # The refusal: each flag, on every spelling and transport, exits 2 and names the row's replacement. These
-# set the stage themselves (every row and the request stage), so they hold on and off tests/cut_pending.txt.
+# set the stage themselves (every row and the request stage), so they hold whatever stage the table holds.
 # ---------------------------------------------------------------------------------------------------------------------
 # Rows that are refused before the flag's own: the noun or the earlier flag the answer was spelled with retires itself.
 REFUSED_FIRST = {'calls://proj?modules': 'reveal imports <path> --importers --scope path'}

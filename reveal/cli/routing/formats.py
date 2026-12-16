@@ -168,7 +168,7 @@ def apply_output_sinks(args: Any, invocation: Any) -> None:
     ``OutputSinkError`` here (exit 2 at the caller): an unknown format, an empty PATH, two stdout sinks, a stdout sink that disagrees with a typed
     --format, a file sink with ``--stdin`` but no ``--check``, or
     ``--also-json`` mixed with a file sink. A format the target does not render is refused where
-    --format is (``require_supported_format``). ``--also-json`` alone still works and prints its note.
+    --format is (``require_supported_format``). ``--also-json`` alone is refused as a retired spelling of ``--output json=PATH``.
     """
     from ..invocation import retirement_note
     if invocation.typed('--also-json'):

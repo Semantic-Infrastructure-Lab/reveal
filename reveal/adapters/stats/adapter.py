@@ -235,8 +235,8 @@ _RESPECT_GITIGNORE = ParamSpec('respect_gitignore', 'string', 'false includes fi
 # binder and the declared parser from the one shared list (BACK-2654 rule 7), never declared here to reject it.
 PARAM_SPECS: Tuple[ParamSpec, ...] = (_VIEW, _WHERE, _HOTSPOTS, _TOP, _CODE_ONLY, _CHURN, _SINCE, _MERGES, _TESTS, _DETAIL,
                _SORT, _LIMIT, _OFFSET, _EXCLUDE, _RESPECT_GITIGNORE)
-# --head/--tail/--range slice this noun's rows today: flag-only legacy modifiers until the cut, read by the answers named
-# (BACK-2673; their notes are the flag:<noun>.<flag> RETIREMENTS rows).
+# --head/--tail/--range sliced this noun's rows: flag-only legacy modifiers, now refused (exit 2) by their
+# flag:<noun>.<flag> RETIREMENTS rows; each spec lists the answers it applied to (BACK-2673).
 PARAM_SPECS = (*PARAM_SPECS, *legacy_slices(head=(), tail=(), range=()))
 
 def _supplied(params: Any) -> Dict[str, Any]:

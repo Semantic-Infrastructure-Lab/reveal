@@ -152,7 +152,7 @@ reveal xlsx file.xlsx --match revenue
 ## Options
 
 Options are flags on `reveal xlsx FILE`; the resource URI `xlsx://FILE` takes the same flags. The query-string
-spellings (`?sheet=Sales`, `?range=`, `?search=`, ...) still answer until 1.0, each with a note naming the flag
+spellings (`?sheet=Sales`, `?range=`, `?search=`, ...) exit 2 naming the flag
 (`?range` is `--cells`, `?search` is `--match`).
 
 | Flag | Type | Description | Example |

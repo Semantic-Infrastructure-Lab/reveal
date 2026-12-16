@@ -1,6 +1,6 @@
 """Why an import-graph answer can be short even though the scan succeeded.
 
-One owner for the sentences ``imports`` and the retiring ``depends://`` print beside an answer
+One owner for the sentences ``imports`` prints beside an answer
 (BACK-2944). None of them is lost evidence: the walk and the parse completed, so the exit code
 does not change (``utils.results.LOST_EVIDENCE`` is the list that moves it).
 """

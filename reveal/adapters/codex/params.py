@@ -75,8 +75,8 @@ def _view_word(name):
 
 
 # The legacy words (filter, search, full, last, tokens, goal) are URI spellings only, with no flag: `reveal codex` never
-# shipped them, so a flag would be born deprecated, and a --search flag would make ?search='s request note recommend a
-# retiring spelling (COMMAND_MODEL "Retirement notes"). Each URI word keeps its param:codex row naming the canonical flag.
+# shipped them, so a flag would be born deprecated, and a --search flag would make ?search='s refusal recommend a
+# retired spelling (COMMAND_MODEL "Retirement notes"). Each URI word has its param:codex row naming the canonical flag.
 SEARCH = ParamSpec('search', 'string',
                    'Deprecated compatibility control; full-text search across session JSONL user_message and '
                    'agent_message payloads (its JSON query is the string given)', None,
@@ -124,8 +124,8 @@ LIMIT = ParamSpec('limit', 'integer', 'Answer rows of a list answer; zero is unc
 OFFSET = ParamSpec('offset', 'integer', 'Answer rows of a list answer skipped before --limit', None,
                    lambda value: nonnegative_display_limit(value, name='offset'), ('reveal codex sessions/ --offset 1',), minimum=0,
                    cli=CliBinding(('--offset',)), answers=_PAGED)
-# --head/--tail/--range slice the rows of every list answer today, after the URI or on the subcommand: flag-only legacy
-# modifiers until the cut (their notes are the flag:codex.<flag> rows); --check/--lint never changed an answer.
+# --head/--tail/--range sliced the rows of every list answer, after the URI or on the subcommand: flag-only legacy
+# modifiers, now refused by their flag:codex.<flag> rows; --check/--lint never changed an answer.
 PARAM_SPECS = (WHERE, SEARCH, MATCH, SINCE, UNTIL, KEY, VIEW, DETAIL, _MATCHES, LIMIT, OFFSET,
                *legacy_slices(head=_PAGED, tail=_PAGED, range=_PAGED), legacy_check())
 

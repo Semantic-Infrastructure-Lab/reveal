@@ -102,7 +102,7 @@ reveal check --changed main..HEAD --severity high
 
 Health check across the operational resource types. Routes automatically based on
 target type — no need to know which adapter to use. Code quality is `reveal check`:
-a local code path still answers here until the cut, with a note naming `reveal check`.
+a local code path exits 2 here, naming `reveal check`.
 
 ### Usage
 
@@ -385,8 +385,8 @@ With `--content`: also includes `content` — a list of `{file, changed, content
 The `calls://` adapter as a subcommand: the flags are generated from the same parameter
 declarations as the URI's query keys, and both spellings run through one execution path, so
 `reveal calls src --callers helper` and `reveal 'calls://src?callers=helper'` print the same answer
-(JSON equal, same exit code). The retired `--target`/`?target=` and `--root`/`?root=` still answer,
-with a note naming `--callers` and `--callees NAME --depth N` ([retired spellings](../adapters/CALLS_ADAPTER_GUIDE.md#retired-spellings)).
+(JSON equal, same exit code). The retired `--target`/`?target=` and `--root`/`?root=` exit 2
+naming `--callers` and `--callees NAME --depth N` ([retired spellings](../adapters/CALLS_ADAPTER_GUIDE.md#retired-spellings)).
 
 ### Usage
 
@@ -401,14 +401,14 @@ reveal calls [PATH] --sort=-callers [--limit N] [--builtins] [--test-framework]
 | Flag | URI key | Description |
 |------|---------|-------------|
 | `--callers NAME` | `callers` | Who calls NAME (reverse lookup); a bare NAME (`FILE:NAME` exits 2). `PATH:NAME` as the path is shorthand when no other mode is given |
-| `--target NAME` | `target` | Retired name of `--callers`: the same mode and answer, with a note |
+| `--target NAME` | `target` | Retired name of `--callers`: exits 2 naming `--callers` |
 | `--callees NAME` | `callees` | What every definition of NAME (or `FILE:NAME`, one file's) calls (builtins hidden); with `--depth 2-5` a level-by-level walk, each definition expanded once at its shallowest level |
-| `--detail LEVEL` | `detail` | With `--callees`: `normal` (default) or `full`, which adds the params and effects of every definition reached; any other mode exits 2. The valueless `--detail` and `true`/`false` are deprecated (a note names `--detail full`/`normal`) |
-| `--root NAME` | `root` | Retired: `--callees NAME --depth N` is the same walk (`--root` defaulted to depth 2); prints a note |
+| `--detail LEVEL` | `detail` | With `--callees`: `normal` (default) or `full`, which adds the params and effects of every definition reached; any other mode exits 2. The valueless `--detail` and `true`/`false` are retired (exit 2 naming `--detail full`/`normal`) |
+| `--root NAME` | `root` | Retired: `--callees NAME --depth N` is the same walk (`--root` defaulted to depth 2); exits 2 |
 | `--depth N` | `depth` | Whole integer 1–5 (outside it exits 2, `depth must be 1..5, got N`): callers levels (default 1), callee walk levels for `--callees` (default 1) and the retired `--root` (default 2); other modes refuse it (exit 2) |
 | `--rank callers` | `rank=callers` | Rank the functions and classes the path defines by caller count |
 | `--top N` | `top` | Entries for `--rank` (default 10); 0 = all; negative values reject |
-| `--modules` | `modules` | Retired: module graph, one edge per import under PATH (`reveal imports PATH --importers --scope path`); prints a note |
+| `--modules` | `modules` | Retired: module graph, one edge per import under PATH (`reveal imports PATH --importers --scope path`); exits 2 |
 | `--external` | `external` | Retired, with `--modules`: importers from the whole project root (`reveal imports PATH --importers`) |
 | `--builtins` | `builtins` | Include language builtins in callees (every depth), the retired root and rank output; rank also lists names the path does not define (library methods) |
 | `--test-framework` | `test-framework` | Count test-framework entrypoints as rank callers |
@@ -641,8 +641,8 @@ reveal overview . --limit 0
 
 `--limit` defaults to five and bounds graph sections and nested cycle details;
 `--limit 0` (or `--all`) shows every row. `--imports off` produces an explicitly
-labelled scope-only map. The legacy `--top N` and `--no-imports` still work with
-a note until 1.0; `--top 0` still shows totals without graph rows. Exclude and gitignore
+labelled scope-only map. The legacy `--top N` and `--no-imports` exit 2 naming
+`--limit N` and `--imports off`. Exclude and gitignore
 controls apply to the census and graph; hidden entries are not a measured count
 of every skipped file. No-git and tests were dashboard controls and now reject
 with a correction toward their assessment owners.
