@@ -361,6 +361,8 @@ def _handle_directory_path(path: Path, args: 'Namespace', answer_consumer=None) 
     listing = dict(respect_gitignore=args.respect_gitignore, exclude_patterns=args.exclude, sort_by=sort_by,
                    include_extensions=include_extensions, max_entries=args.max_entries)
     failures: list = []
+    lost_dirs: list = []  # directories the walk could not list (BACK-3015)
+    listing['traversal_failures'] = lost_dirs
     build: Callable[..., Any]
     if getattr(args, 'files', False):
         # --files defaults to newest-first; --asc flips it
@@ -371,20 +373,20 @@ def _handle_directory_path(path: Path, args: 'Namespace', answer_consumer=None) 
                        dir_limit=getattr(args, 'dir_limit', 0), sort_desc=getattr(args, 'desc', False),
                        failures=failures)
         build = show_directory_tree_json if output_format == 'json' else show_directory_tree
-    _hand_off(_listing_answer(str(path), output_format, build, listing, failures), answer_consumer)
+    _hand_off(_listing_answer(str(path), output_format, build, listing, failures, lost_dirs), answer_consumer)
 
 
-def _listing_answer(path: str, output_format: str, build, listing: dict, failures: list):
+def _listing_answer(path: str, output_format: str, build, listing: dict, failures: list, lost_dirs: list):
     """A directory listing (the tree, or ``--files``) as an Answer: its document in JSON, its text otherwise
     (BACK-2325: the Python API reads the document the CLI prints). *failures*: the files *build* could not read (the
-    tree's line counts); a listing that lost one says so in itself and is incomplete, exit 3, as ``--grep`` on the same
-    tree is (BACK-2520)."""
+    tree's line counts); *lost_dirs*: the directories it could not list (BACK-3015). A listing that lost either says
+    so in itself and is incomplete, exit 3, as ``--grep`` on the same tree is (BACK-2520)."""
     from ...utils.results import AnalysisCompleteness, ExecutionFacts, execution_exit_code, note_incomplete
     from .uri import Answer
     built = build(path, **listing)
     # The text listing is its own walk and rendering, a string; an Answer's result is a dict (MCP reads its type).
     result = built if output_format == 'json' else {'text': built}
-    facts = ExecutionFacts(AnalysisCompleteness.INCOMPLETE if failures else AnalysisCompleteness.COMPLETE)
+    facts = ExecutionFacts(AnalysisCompleteness.INCOMPLETE if failures or lost_dirs else AnalysisCompleteness.COMPLETE)
     note_incomplete(result, facts)
     code = execution_exit_code(facts)
 

@@ -12,8 +12,8 @@ from .reveal_types import CONTRACT_VERSION
 from .utils import format_size
 from .utils.results import ResultBuilder
 from .utils.path_utils import (
-    DISPLAY, WalkPurpose, _walk_code_files, analysis_skipped_warning, failure_of, hidden_entries_phrase, list_dir,
-    to_posix, walk_filter,
+    DISPLAY, PathFailure, WalkPurpose, _walk_code_files, analysis_skipped_warning, failure_of, hidden_entries_phrase,
+    list_dir, to_posix, traversal_failed_warning, walk_filter,
 )
 
 Hidden = Callable[[Path, bool], Optional[str]]
@@ -51,10 +51,13 @@ class TreeViewOptions:
 def _collect_matching_files(
     root_path: Path, show_hidden: bool, respect_gitignore: Optional[bool],
     exclude_patterns: Optional[List[str]], exts: Optional[set],
+    lost_dirs: Optional[List[PathFailure]] = None,
 ) -> Generator[Tuple[Path, os.stat_result], None, None]:
-    """Yield (fpath, stat) for each file the display walk keeps under root_path."""
+    """Yield (fpath, stat) for each file the display walk keeps under root_path; a directory the
+    walk could not list goes to *lost_dirs* (BACK-3015)."""
+    on_error = (lambda error: lost_dirs.append(failure_of(error))) if lost_dirs is not None else None
     for fpath in _walk_code_files(root_path, exclude_patterns, respect_gitignore,
-                                  purpose=_display_purpose(show_hidden)):
+                                  purpose=_display_purpose(show_hidden), on_error=on_error):
         if exts and fpath.suffix.lower().lstrip('.') not in exts:
             continue
         try:
@@ -79,7 +82,9 @@ def _collect_sorted_file_entries(root_path: Path, show_hidden: bool,
                                  exclude_patterns: Optional[List[str]],
                                  sort_by: Optional[str], sort_desc: bool,
                                  include_extensions: Optional[List[str]],
-                                 max_entries: int) -> Tuple[List[Tuple[Path, os.stat_result]], Optional[int]]:
+                                 max_entries: int,
+                                 lost_dirs: Optional[List[PathFailure]] = None,
+                                 ) -> Tuple[List[Tuple[Path, os.stat_result]], Optional[int]]:
     """Collect and sort (fpath, stat) entries for a flat file listing.
 
     Shared by show_file_list (text) and show_file_list_json — the collection/
@@ -93,7 +98,7 @@ def _collect_sorted_file_entries(root_path: Path, show_hidden: bool,
 
     effective_sort = sort_by or 'mtime'
     file_gen = _collect_matching_files(root_path, show_hidden, respect_gitignore,
-                                       exclude_patterns, exts)
+                                       exclude_patterns, exts, lost_dirs)
     unlimited = max_entries <= 0
 
     # For mtime sort (the default and most common case) use a bounded heap so we
@@ -126,7 +131,8 @@ def show_file_list(path: str, show_hidden: bool = False,
                    sort_by: Optional[str] = None,
                    sort_desc: bool = True,
                    include_extensions: Optional[List[str]] = None,
-                   max_entries: int = 500) -> str:
+                   max_entries: int = 500,
+                   traversal_failures: Optional[List[PathFailure]] = None) -> str:
     """Show a flat sorted file list — replaces `find dir/ | sort -rn`.
 
     Args:
@@ -139,6 +145,8 @@ def show_file_list(path: str, show_hidden: bool = False,
         include_extensions: If set, only include files with these extensions
         max_entries: Cap on files shown. 0 (or negative) means unlimited,
                      matching show_directory_tree's --max-entries semantics.
+        traversal_failures: Receives each directory the walk could not list; the list says so
+                     after its body (BACK-3015)
 
     Returns:
         Formatted list string, one file per line with date prefix
@@ -147,13 +155,14 @@ def show_file_list(path: str, show_hidden: bool = False,
     if not root_path.is_dir():
         return f"Error: {root_path} is not a directory"
 
+    lost_dirs: List[PathFailure] = [] if traversal_failures is None else traversal_failures
     files, total_count = _collect_sorted_file_entries(
         root_path, show_hidden, respect_gitignore, exclude_patterns,
-        sort_by, sort_desc, include_extensions, max_entries)
+        sort_by, sort_desc, include_extensions, max_entries, lost_dirs)
 
     if not files:
         ext_suffix = f" (ext: {','.join(include_extensions)})" if include_extensions else ""
-        return f"No files found in {path}{ext_suffix}"
+        return '\n'.join([f"No files found in {path}{ext_suffix}", *_lost_dirs_lines(lost_dirs, root_path)])
 
     lines = []
     for fpath, stat in files:
@@ -168,6 +177,7 @@ def show_file_list(path: str, show_hidden: bool = False,
         lines.append(f"\n... showing first {max_entries} entries (use --max-entries 0 to show all)"
                       if total_count is None else
                       f"\n... showing first {max_entries} of {total_count} entries (use --max-entries 0 to show all)")
+    lines.extend(_lost_dirs_lines(lost_dirs, root_path))
 
     return '\n'.join(lines)
 
@@ -178,15 +188,18 @@ def show_file_list_json(path: str, show_hidden: bool = False,
                         sort_by: Optional[str] = None,
                         sort_desc: bool = True,
                         include_extensions: Optional[List[str]] = None,
-                        max_entries: int = 500) -> dict:
-    """JSON counterpart to show_file_list — same entries, structured shape."""
+                        max_entries: int = 500,
+                        traversal_failures: Optional[List[PathFailure]] = None) -> dict:
+    """JSON counterpart to show_file_list — same entries, structured shape; a directory the walk
+    could not list is an ``analysis_incomplete`` warning in ``meta.warnings`` (BACK-3015)."""
     root_path = Path(path)
     if not root_path.is_dir():
         return {'error': f'{root_path} is not a directory'}
 
+    lost_dirs: List[PathFailure] = [] if traversal_failures is None else traversal_failures
     files, total_count = _collect_sorted_file_entries(
         root_path, show_hidden, respect_gitignore, exclude_patterns,
-        sort_by, sort_desc, include_extensions, max_entries)
+        sort_by, sort_desc, include_extensions, max_entries, lost_dirs)
 
     entries = []
     for fpath, stat in files:
@@ -205,11 +218,15 @@ def show_file_list_json(path: str, show_hidden: bool = False,
                                   data={'path': to_posix(root_path), 'entries': entries}))
     if total_count is not None:
         result['total_count'] = total_count
+    lost = traversal_failed_warning(lost_dirs, root_path)
+    if lost:
+        result['meta']['warnings'].append(lost)
     return result
 
 
 def show_directory_tree(path: str, options: Optional[TreeViewOptions] = None, *,
-                        failures: Optional[List[Tuple[str, str]]] = None, **kwargs) -> str:
+                        failures: Optional[List[Tuple[str, str]]] = None,
+                        traversal_failures: Optional[List[PathFailure]] = None, **kwargs) -> str:
     """Show directory tree with file info.
 
     Args:
@@ -218,6 +235,8 @@ def show_directory_tree(path: str, options: Optional[TreeViewOptions] = None, *,
                  backwards compatibility.
         failures: Receives ``(path, cause)`` for each file whose line count could not be read; the tree
                   discloses them in a warning line after the body (BACK-2325)
+        traversal_failures: Receives each directory the walk could not list, disclosed the same way
+                  (an unreadable directory is not an empty one, BACK-3015)
         **kwargs: Backwards-compatible keyword arguments corresponding to TreeViewOptions
                   fields (depth, show_hidden, max_entries, fast, respect_gitignore,
                   exclude_patterns, dir_limit, sort_by, sort_desc, include_extensions).
@@ -266,6 +285,7 @@ def show_directory_tree(path: str, options: Optional[TreeViewOptions] = None, *,
         'dir_limit': options.dir_limit, 'sort_by': options.sort_by,
         'sort_desc': options.sort_desc, 'include_extensions': options.include_extensions,
         'max_entries_hit': False, 'dir_limit_hit': False, 'failures': [] if failures is None else failures,
+        'lost_dirs': [] if traversal_failures is None else traversal_failures,
     }
     _walk_directory(root_path, lines, depth=options.depth, fast=options.fast, context=context,
                    hidden=hidden)
@@ -289,6 +309,7 @@ def show_directory_tree(path: str, options: Optional[TreeViewOptions] = None, *,
         from .utils.warning_render import meta_warning_lines
         lines.append('')
         lines.extend(meta_warning_lines({'meta': {'warnings': [lost]}}))
+    lines.extend(_lost_dirs_lines(context['lost_dirs'], root_path))
 
     # Add navigation hint
     lines.append(f"\nUsage: reveal {path}/<file>")
@@ -367,9 +388,12 @@ def _initialize_context() -> dict:
 
 
 def _get_sorted_entries(path: Path, hidden: Hidden, sort_by: Optional[str] = None,
-                        sort_desc: bool = False) -> Optional[List[Path]]:
-    """The display walk's entries of one directory, sorted; None if it can't be listed."""
-    listed = list_dir(path, hidden)
+                        sort_desc: bool = False, context: Optional[dict] = None) -> Optional[List[Path]]:
+    """The display walk's entries of one directory, sorted; None if it can't be listed, which
+    *context*'s ``lost_dirs`` records (BACK-3015)."""
+    lost_dirs = context.get('lost_dirs') if context is not None else None
+    on_error = (lambda error: lost_dirs.append(failure_of(error))) if lost_dirs is not None else None
+    listed = list_dir(path, hidden, on_error=on_error)
     if listed is None:
         return None
     entries = [entry for entry, _ in listed]
@@ -492,7 +516,7 @@ def _walk_directory(path: Path, lines: List[str], prefix: str = '', depth: int =
     sort_desc = context.get('sort_desc', False)
     include_extensions = context.get('include_extensions')
 
-    entries = _get_sorted_entries(path, hidden, sort_by=sort_by, sort_desc=sort_desc)
+    entries = _get_sorted_entries(path, hidden, sort_by=sort_by, sort_desc=sort_desc, context=context)
     if entries is None:
         return
 
@@ -519,7 +543,8 @@ def _walk_directory(path: Path, lines: List[str], prefix: str = '', depth: int =
 
 
 def show_directory_tree_json(path: str, options: Optional[TreeViewOptions] = None, *,
-                             failures: Optional[List[Tuple[str, str]]] = None, **kwargs) -> dict:
+                             failures: Optional[List[Tuple[str, str]]] = None,
+                             traversal_failures: Optional[List[PathFailure]] = None, **kwargs) -> dict:
     """JSON counterpart to show_directory_tree — same traversal (depth,
     dir_limit, max_entries, sort, filters), structured shape instead of an
     ASCII tree. See show_directory_tree for arg semantics; a file whose line count
@@ -551,6 +576,7 @@ def show_directory_tree_json(path: str, options: Optional[TreeViewOptions] = Non
         'dir_limit': options.dir_limit, 'sort_by': options.sort_by,
         'sort_desc': options.sort_desc, 'include_extensions': options.include_extensions,
         'max_entries_hit': False, 'dir_limit_hit': False, 'failures': [] if failures is None else failures,
+        'lost_dirs': [] if traversal_failures is None else traversal_failures,
     }
     entries = _walk_directory_json(root_path, depth=options.depth, fast=options.fast,
                                    context=context, hidden=hidden)
@@ -562,9 +588,10 @@ def show_directory_tree_json(path: str, options: Optional[TreeViewOptions] = Non
                                         'entries': entries}))
     if context['truncated'] > 0:
         result['truncated'] = context['truncated']
-    lost = _lost_files_warning(context['failures'], root_path)
-    if lost:
-        result['meta']['warnings'].append(lost)
+    for lost in (_lost_files_warning(context['failures'], root_path),
+                 traversal_failed_warning(context['lost_dirs'], root_path)):
+        if lost:
+            result['meta']['warnings'].append(lost)
 
     # Suppressed-entries tally (BACK-1224) — same footer info as show_directory_tree,
     # structured for MCP/agent consumers instead of formatted text.
@@ -584,6 +611,16 @@ def _check_dir_limit_json(dir_limit: int, dir_entry_count: int, entries: List[Pa
         context['dir_limit_hit'] = True
         return True
     return False
+
+
+def _lost_dirs_lines(lost_dirs: List[PathFailure], root_path: Path) -> List[str]:
+    """The text lines of the directories the listing could not list: the shared
+    ``analysis_incomplete`` warning the JSON carries, rendered as every warning is (BACK-3015)."""
+    lost = traversal_failed_warning(lost_dirs, root_path)
+    if not lost:
+        return []
+    from .utils.warning_render import meta_warning_lines
+    return ['', *meta_warning_lines({'meta': {'warnings': [lost]}})]
 
 
 def _lost_files_warning(failures: List[Tuple[str, str]], root_path: Path):
@@ -643,7 +680,7 @@ def _walk_directory_json(path: Path, depth: int = 3, fast: bool = False,
     sort_desc = context.get('sort_desc', False)
     include_extensions = context.get('include_extensions')
 
-    entries = _get_sorted_entries(path, hidden, sort_by=sort_by, sort_desc=sort_desc)
+    entries = _get_sorted_entries(path, hidden, sort_by=sort_by, sort_desc=sort_desc, context=context)
     if entries is None:
         return []
 

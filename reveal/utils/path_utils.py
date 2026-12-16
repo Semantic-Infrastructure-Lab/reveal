@@ -547,7 +547,8 @@ def _anchor_relative_file(file_path: Path, base_path: Path, resolved_base: Path)
     if Path(os.path.normpath(file_path)).parts[:len(base_parts)] != base_parts:
         return joined
     spelled = file_path.absolute()
-    if joined.exists() and not spelled.exists():
+    # os.path.exists: inside a directory the user cannot search Path.exists raised (BACK-3015).
+    if os.path.exists(joined) and not os.path.exists(spelled):
         return joined
     return spelled
 
@@ -1122,17 +1123,21 @@ def list_dir(
     directory: Path,
     hidden: Callable[[Path, bool], Optional[str]],
     on_hidden: Optional[OnHidden] = None,
+    on_error: Optional[Callable[[OSError], None]] = None,
 ) -> Optional[List[Tuple[Path, bool]]]:
     """One level of *directory* as ``(path, is_dir)``, filtered by a ``walk_filter``
     predicate: the seam for walkers that recurse themselves (the tree view renders each
     directory's sorted children before descending, which a generator of ``os.walk`` triples
-    can't give it). None when the directory can't be listed. Symlinked directories count
-    as directories, as ``Path.is_dir`` does.
+    can't give it). None when the directory can't be listed, and *on_error* receives the
+    error, as the shared walker's does: an unreadable directory is not an empty one (BACK-3015).
+    Symlinked directories count as directories, as ``Path.is_dir`` does.
     """
     try:
         with os.scandir(directory) as it:
             entries = list(it)
-    except OSError:
+    except OSError as error:
+        if on_error is not None:
+            on_error(error)
         return None
     out = []
     for entry in entries:
@@ -1720,6 +1725,14 @@ def _reveal_yaml_root_flag(config_file: str, mtime_ns: int, size: int) -> bool:
         return False
 
 
+def _probe(marker: Path) -> bool:
+    """Whether a root marker is there. A directory the user cannot read holds no marker reveal can
+    use (``reveal_yaml_is_root`` already reads an unstat-able ``.reveal.yaml`` as no root):
+    ``Path.exists`` raised PermissionError there, and ``reveal UNREADABLE_DIR`` crashed (BACK-3015).
+    The walk that then lists the directory discloses the loss itself."""
+    return os.path.exists(marker)
+
+
 def _has_reveal_root_marker(directory: Path) -> bool:
     """Tier 0: *directory* holds a ``.reveal.yaml`` declaring ``root: true`` —
     an explicit, language-agnostic root declaration that beats every *inferred*
@@ -1729,7 +1742,7 @@ def _has_reveal_root_marker(directory: Path) -> bool:
     the VCS tier would otherwise promote a distant ancestor ``.git``.
     """
     config_file = directory / '.reveal.yaml'
-    return config_file.exists() and reveal_yaml_is_root(config_file)
+    return _probe(config_file) and reveal_yaml_is_root(config_file)
 
 
 def _has_package_marker(directory: Path) -> bool:
@@ -1746,9 +1759,9 @@ def _has_package_marker(directory: Path) -> bool:
     on Home Assistant, whose ``homeassistant/setup.py`` was mis-read as a root
     marker). The real root is above the top of the package chain — keep climbing.
     """
-    if (directory / '__init__.py').exists():
+    if _probe(directory / '__init__.py'):
         return False
-    if any((directory / marker).exists() for marker in _PACKAGE_ROOT_MARKERS):
+    if any(_probe(directory / marker) for marker in _PACKAGE_ROOT_MARKERS):
         return True
     return any(directory.glob('*.sln')) or any(directory.glob('*.rockspec'))
 
@@ -1764,10 +1777,10 @@ def _has_js_workspace_marker(directory: Path) -> bool:
     declaration lets tier 1 climb past the nearest ``package.json`` — see
     ``resolve_project_root``.
     """
-    if any((directory / marker).exists() for marker in _JS_WORKSPACE_ROOT_FILES):
+    if any(_probe(directory / marker) for marker in _JS_WORKSPACE_ROOT_FILES):
         return True
     pkg = directory / 'package.json'
-    if not pkg.exists():
+    if not _probe(pkg):
         return False
     try:
         with open(pkg, encoding='utf-8') as f:
@@ -1780,7 +1793,7 @@ def _has_js_workspace_marker(directory: Path) -> bool:
 def _has_vcs_marker(directory: Path) -> bool:
     """Tier 2: *directory* is a VCS root — consulted only when no package
     marker exists anywhere in the climb."""
-    return any((directory / marker).exists() for marker in _VCS_ROOT_MARKERS)
+    return any(_probe(directory / marker) for marker in _VCS_ROOT_MARKERS)
 
 
 def python_package_top(target_path: Path) -> Optional[Path]:
@@ -1883,7 +1896,7 @@ def _marker_root(start: Path, honor_reveal_root: bool, use_package_markers: bool
     if use_package_markers:
         package_root = climb.first(_has_package_marker)
         if package_root is not None and _within_repo(package_root, vcs_root):
-            if (package_root / 'package.json').exists():
+            if _probe(package_root / 'package.json'):
                 workspace_root = search_parents_within_ceiling(
                     package_root.parent, _has_js_workspace_marker
                 )

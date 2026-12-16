@@ -897,7 +897,7 @@ class RevealConfig:
                                    failures: Optional[List[Tuple[str, str]]] = None) -> Optional[Dict[str, Any]]:
         """Load [tool.reveal] section from a pyproject.toml, returning None on error (which
         is recorded in *failures*: an unreadable pyproject.toml hides its [tool.reveal])."""
-        if not pyproject.exists():
+        if not os.path.exists(pyproject):  # unsearchable directory: no config (BACK-3015)
             return None
         try:
             with open(pyproject, 'rb') as f:
@@ -932,9 +932,11 @@ class RevealConfig:
         current = start_path
 
         while current != current.parent:
-            # Check .reveal.yaml first
+            # Check .reveal.yaml first. os.path.exists, not Path.exists: in a directory the user
+            # cannot search, no config can be read, and Path.exists raised PermissionError (BACK-3015);
+            # whatever then reads that directory discloses the loss.
             config_file = current / '.reveal.yaml'
-            if config_file.exists():
+            if os.path.exists(config_file):
                 config, _why = cls._load_file_outcome(config_file, failures)
                 if config is not None and sources is not None:
                     sources.append(_config_source('project', config_file, config))
@@ -1029,7 +1031,7 @@ class RevealConfig:
         """``(config, failure)``: *failure* is why a file that exists could not be loaded
         (also appended to *failures*), None when it loaded or is simply absent. A caller must
         not read a None config with a failure as "no config here" (BACK-1857)."""
-        if not path.exists():
+        if not os.path.exists(path):  # unsearchable directory: no config (BACK-3015)
             return None, None
         if not yaml:
             why = 'PyYAML is not installed'
