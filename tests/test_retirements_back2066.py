@@ -344,14 +344,9 @@ PRODUCTION_CASES = {
     'param:surface.by': lambda f: ['surface', str(Path(f).parent), '--by', 'dir'],
     'param:surface.depth': lambda f: ['surface', str(Path(f).parent), '--view', 'dir', '--depth', '1'],
     'param:surface.top': lambda f: ['surface', str(Path(f).parent), '--top', '1'],
-    'param:architecture.verbose': lambda f: [f'architecture://{Path(f).parent}?verbose'],
-    'param:testability.verbose': lambda f: [f'testability://{Path(f).parent}?test-paths={Path(f).parent}&verbose'],
-    'param:deps.verbose': lambda f: [f'deps://{Path(f).parent}?verbose'],
     # Metrics vocabulary (BACK-2621): each legacy spelling alone, on the one source file.
     'param:metrics.hotspots': lambda f: [f'metrics://{f}?hotspots=true'],
     'param:metrics.top': lambda f: [f'metrics://{f}?view=hotspots&top=1'],
-    'param:testability.top': lambda f: [f'testability://{Path(f).parent}?test-paths={Path(f).parent}&top=1'],
-    'param:testability.tests': lambda f: [f'testability://{Path(f).parent}?tests={Path(f).parent}'],
     'param:metrics.min_lines': lambda f: [f'metrics://{f}?min_lines=1'],
     'param:metrics.max_lines': lambda f: [f'metrics://{f}?max_lines=1000'],
     'param:metrics.min_functions': lambda f: [f'metrics://{f}?min_functions=0'],
@@ -487,8 +482,11 @@ def test_a_removed_row_says_removed_and_is_an_error_from_the_start():
     with pytest.raises(ValueError):
         Retirement('old://', 'new://', 'note', removed=True)
     assert sorted(k for k, row in RETIREMENTS.items() if row.removed) == [
-        'param:calls.type', 'param:calls.uncalled',
-        'param:env.show_secrets', 'scheme:hotspots', 'scheme:python', 'subcommand:hotspots',
+        'param:calls.type', 'param:calls.uncalled', 'param:env.show_secrets',
+        'scheme:architecture', 'scheme:classify', 'scheme:depends', 'scheme:deps', 'scheme:hotspots', 'scheme:python',
+        'scheme:stats', 'scheme:testability', 'scheme:trace',
+        'subcommand:architecture', 'subcommand:deps', 'subcommand:hotspots', 'subcommand:scaffold',
+        'subcommand:testability', 'subcommand:trace',
     ]
     assert RETIREMENTS['scheme:python'].stage == RETIREMENTS['param:env.show_secrets'].stage == 'error'
     assert RETIREMENTS['scheme:python'].text.startswith('python:// was removed; use python -m site')
@@ -546,6 +544,7 @@ def test_the_log_is_per_invocation_on_a_subcommand(monkeypatch, source):
     assert not invocation.noted_retirements()
 
 
+@pytest.mark.xfail(strict=True, reason='BACK-2939: reveal_trace still runs the removed trace noun; the MCP lane deletes the tool')
 def test_mcp_tool_names_are_a_kind_of_spelling(monkeypatch, source):
     pytest.importorskip('mcp')
     from reveal.mcp_server import reveal_trace
@@ -560,10 +559,7 @@ def test_mcp_tool_names_are_a_kind_of_spelling(monkeypatch, source):
 
 # Rows whose request also spells another retiring row (the testability noun, a retired value's parameter): that other
 # row refuses first, so each is not run alone here (BACK-2938).
-_REFUSED_FIRST_BY_ANOTHER_ROW = {
-    'flag:testability.--head', 'flag:testability.--range', 'flag:testability.--tail', 'param:architecture.verbose',
-    'param:calls.external', 'param:deps.verbose', 'param:testability.tests', 'param:testability.top',
-    'param:testability.verbose', 'value:ast.show=calls'}
+_REFUSED_FIRST_BY_ANOTHER_ROW = {'param:calls.external', 'value:ast.show=calls'}
 
 
 @pytest.mark.expects_refusal  # the test sets the row to the error stage itself
@@ -609,12 +605,10 @@ def test_declared_alias_flag_notes_the_spelling_used(monkeypatch, source):
     assert _without_retirement_warning(json.loads(alias.stdout)) == _without_retirement_warning(json.loads(canonical.stdout))
 
 
-@pytest.mark.parametrize('stage', ['note', pytest.param('error', marks=pytest.mark.expects_refusal)])
-def test_scaffold_retirement_on_its_text_help_path(monkeypatch, stage):
-    row = replace(RETIREMENTS['subcommand:scaffold'], stage=stage)
-    monkeypatch.setitem(RETIREMENTS, 'subcommand:scaffold', row)
+@pytest.mark.expects_refusal
+def test_scaffold_is_removed_and_names_reveal_dev_even_on_its_help_path():
+    row = RETIREMENTS['subcommand:scaffold']
+    assert row.removed and 'reveal dev new-adapter' in row.text
     result = _run_reveal_direct('scaffold', '--help')
-    assert result.returncode == (0 if stage == 'note' else 2)
+    assert result.returncode == 2
     assert result.stderr.count(row.text) == 1
-    if stage == 'note':
-        assert 'Scaffold new reveal components' in result.stdout

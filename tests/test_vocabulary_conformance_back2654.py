@@ -204,7 +204,7 @@ RULES = ('1a', '1b', '1c', '1d', '2', '3', '3b', '4', '5', '6', '8a', '8b', '10'
 # The request each noun answers by default: the parity gate's table (CLI argv after the noun, URI suffix), plus
 # the declared nouns it has no row for. None: no subcommand (stats is metrics' retired scheme; reveal:// is a resource
 # scheme with no subcommand, declared since BACK-2767; help is a subcommand since BACK-2773, ruling S5-A).
-BASE = {**CASES, 'stats': (None, ''), 'help': ([], ''), 'reveal': (None, '')}
+BASE = {**CASES, 'help': ([], ''), 'reveal': (None, '')}
 # Targets that are not the fixture project directory. reveal://analyzers, not config: config reports the REVEAL_*
 # variables it is run under, so rule 14's REVEAL_FORMAT probe would see its own setting in the answer.
 TARGETS = {'claude': 'sessions', 'codex': 'sessions', 'json': 'proj/data.json', 'sqlite': 'app.db', 'xlsx': 'book.xlsx',
@@ -257,31 +257,19 @@ SHARED_CONTROLS = {name: _PROBE_VALUES[name] for name in SHARED_CONTROL_NAMES if
 _NO_ALIAS = 'declares no aliased control: there is no alias and name to give twice'
 _NO_LEGACY = 'no note-stage RETIREMENTS row spells this noun: there is no legacy spelling to note'
 LEGACY_EXEMPT = {
-    **{(noun, '1b'): _NO_ALIAS for noun in ('architecture', 'deps', 'json',
-                                            'overview', 'trace')},
+    **{(noun, '1b'): _NO_ALIAS for noun in ('json', 'overview')},
     ('sqlite', '1a'): 'binds no global flag as a URI key (no CLI_QUERY_FLAGS, no walk policy): no key and flag to give '
                       'together',
     **{(noun, '1d'): 'declares no repeatable control with an alias'
        for noun in NOUNS if noun not in ('ast', 'claude', 'codex', 'git', 'help', 'markdown', 'metrics', 'patches',
                                          'stats', 'xlsx')},  # git: ignore-commits (BACK-2733); help: match (BACK-2773)
-    **{(noun, '5'): 'no note-stage param: row whose replacement is a control of this noun' for noun in (
-        'trace',)},
-    **{(noun, '6'): 'declares no alias: nothing to note or keep note-free' for noun in (
-        'architecture', 'deps', 'json', 'overview', 'trace')},
+    **{(noun, '6'): 'declares no alias: nothing to note or keep note-free' for noun in ('json', 'overview')},
     **{(noun, '8a'): 'no where expression: a bare key is never read as a field'
-       for noun in ('architecture', 'calls', 'contracts', 'deps', 'imports', 'overview',
-                    'pack', 'sqlite', 'surface', 'testability', 'trace', 'xlsx')},
-    **{(noun, '8b'): 'declares no where control: there are no field filters' for noun in (
-        'architecture', 'calls', 'contracts', 'deps', 'imports', 'overview', 'pack', 'sqlite', 'surface',
-        'testability', 'trace', 'xlsx')},
-    **{(noun, '16'): 'no legacy word and no standalone legacy parameter: nothing to translate or mark' for noun in (
-        'trace',)},
-    **{(noun, '17'): 'one control at most selects the answer: no two selections to give' for noun in (
-        'architecture', 'contracts', 'deps', 'overview', 'pack', 'testability',
-        'trace')},
+       for noun in ('calls', 'contracts', 'imports', 'overview', 'pack', 'sqlite', 'surface', 'xlsx')},
+    **{(noun, '8b'): 'declares no where control: there are no field filters' for noun in ('calls', 'contracts', 'imports', 'overview', 'pack', 'sqlite', 'surface', 'xlsx')},
+    **{(noun, '17'): 'one control at most selects the answer: no two selections to give' for noun in ('contracts', 'overview', 'pack')},
     **{(noun, '20'): 'no answer reports a declared control unread, on any resource ANSWER_TARGETS lists (a control '
-                     'read and not applied is the Step 4 backstop\'s)' for noun in (
-        'contracts', 'deps', 'pack', 'sqlite', 'testability', 'trace')},
+                     'read and not applied is the Step 4 backstop\'s)' for noun in ('contracts', 'pack', 'sqlite')},
     # env declares no control (BACK-2626): the resource names the variable, and --check/--lint is an inert flag-only
     # modifier that every answer reads. Each probe below finds nothing to give; rules 3, 3b, 4, 14, 18, 21j, 22 and 23
     # conform. Its rows are the two flag rows (rule 23's) and show_secrets, removed at the error stage (BACK-2752).
@@ -336,27 +324,18 @@ LEGACY_EXEMPT = {
         ('1c', 'declares no control: no scalar spelling to give twice'),
         ('10', 'declares no control with an alias or a legacy entry'),
         ('20', 'declares no control an answer could leave unread'))},
-    **{(noun, '25'): 'declares no since/until: no time window to check' for noun in (
-        'architecture', 'ast', 'calls', 'contracts', 'deps', 'env', 'help', 'imports', 'json', 'markdown',
-        'overview', 'pack', 'patches', 'reveal', 'sqlite', 'surface', 'testability', 'trace', 'xlsx')},
+    **{(noun, '25'): 'declares no since/until: no time window to check' for noun in ('ast', 'calls', 'contracts', 'env', 'help', 'imports', 'json', 'markdown', 'overview', 'pack', 'patches', 'reveal', 'sqlite', 'surface', 'xlsx')},
     **{(noun, '27'): 'declares no match or where, and no text-valued standalone word whose replacement is one: no term '
                      'to be empty'
-       for noun in ('architecture', 'calls', 'contracts', 'deps', 'env', 'imports', 'overview', 'pack',
-                    'reveal', 'sqlite', 'surface', 'testability', 'trace')},
+       for noun in ('calls', 'contracts', 'env', 'imports', 'overview', 'pack', 'reveal', 'sqlite', 'surface')},
     **{(noun, '26'): 'does not walk a tree: no walk to exclude from (--exclude and ?exclude= are refused by rule 3; JSON\'s '
                      'bare ?exclude= is its generated legacy where term, rule 8a)'
        for noun in ('claude', 'codex', 'env', 'git', 'help', 'json', 'reveal', 'sqlite', 'xlsx')},
-    **{(noun, '26'): 'a retired twin: its URI answers through its own scheme: row until the cut (rule 24\'s exemption); '
-                     'its --exclude is the walk scope every walking parser carries'
-       for noun in ('architecture', 'deps', 'testability', 'trace')},
     **{(noun, '29'): 'declares no shared control (SHARED_CONTROL_NAMES): no value domain to compare'
-       for noun in ('deps', 'env', 'reveal')},
+       for noun in ('env', 'reveal')},
     ('sqlite', '29'): 'declares only a noun-valued shared control (view, its own answers): nothing to judge',
     **{(noun, '30'): 'declares no control: nothing a flag must spell' for noun in ('env', 'reveal')},
-    **{(noun, '31'): 'declares no depth: no walk to bound' for noun in (
-        'architecture', 'ast', 'claude', 'codex', 'contracts', 'deps', 'diff', 'env', 'git', 'help',
-        'imports', 'json', 'markdown', 'metrics', 'overview', 'pack', 'patches', 'reveal', 'sqlite', 'surface',
-        'testability', 'xlsx')},
+    **{(noun, '31'): 'declares no depth: no walk to bound' for noun in ('ast', 'claude', 'codex', 'contracts', 'diff', 'env', 'git', 'help', 'imports', 'json', 'markdown', 'metrics', 'overview', 'pack', 'patches', 'reveal', 'sqlite', 'surface', 'xlsx')},
 }
 
 # Rules 1, 2, 5, 6, 10 and 12 are the shared seams' defaults (Scott 2026-11-16; BACK-2654 Step 3): their cells must
@@ -399,7 +378,7 @@ RECORDED_EXCEPTIONS = {('metrics', '_top_conflict'): 'BACK-2656: in view=hotspot
 # Rule 19 (Step 4) settled claude x 12; ruling #28 settled hotspots x 14 (see EVIDENCE_FIELDS).
 STOPPED: dict = {}
 # Rule 9: the retired stats:// scheme is exempt (deleted at the cut); metrics' cells measure the owner it shares.
-RULED_EXEMPT_NOUNS = {'stats': 'rule 9: the retired stats:// scheme is deleted at the cut; metrics:// is measured'}
+RULED_EXEMPT_NOUNS: dict = {}  # stats:// was the one (rule 9); it is removed at the cut, metrics:// is measured
 
 # Cells that do not conform yet: (noun, rule) -> the behaviour observed at fac0718b. May only shrink; every
 # entry reaches zero before the cut.
@@ -2312,7 +2291,7 @@ ANSWER_TARGETS = {
 # probe value the request rejects for itself tests nothing.
 APPLICABILITY_VALUES = {
     ('calls', 'callers'): 'serve', ('calls', 'callees'): 'serve', ('calls', 'root'): 'serve',
-    ('imports', 'importers'): 'app.py', ('overview', 'against'): 'HEAD', ('architecture', 'against'): 'HEAD',
+    ('imports', 'importers'): 'app.py', ('overview', 'against'): 'HEAD',
     ('claude', 'search'): 'x', ('claude', 'tail'): '2', ('claude', 'tools'): 'Bash', ('claude', 'match'): 'x',
     ('codex', 'search'): 'auth', ('codex', 'match'): 'auth', ('codex', 'key'): 'model',
     ('git', 'sort'): 'date', ('git', 'ref'): 'HEAD', ('git', 'element'): 'serve', ('git', 'bucket'): 'day',
@@ -3546,7 +3525,7 @@ def probe_empty_match_term(noun):
 # --- rule 26: walk exclusion (Scott 2026-11-22, BACK-2730, Option B) -------------------------------------------------
 
 # The retired twins answer through their own scheme: row until the cut (rule 24's exemption); they are not measured here.
-RETIRED_TWINS = ('architecture', 'deps', 'testability', 'trace')
+RETIRED_TWINS: tuple = ()  # the retired twins were removed at the cut (BACK-2939)
 # Two patterns the fixture project holds (its tests/ directory and a Markdown file), so an exclusion changes most answers.
 _WALK_A, _WALK_B = 'tests', 'guide.md'
 _FILE_TARGET = 'proj/app.py'
@@ -3828,7 +3807,7 @@ SHARED_DOMAINS = {
 # judged; each entry is held to that by test_a_domain_exemption_is_a_control_that_refuses_every_value and goes with
 # its declaration (Scott 2026-11-23, ruling S3).
 DOMAIN_EXEMPT = {(noun, 'tests'): 'removed control: refuses every value with its teaching message (deleted at the cut)'
-                 for noun in ('architecture', 'overview')}
+                 for noun in ('overview',)}
 
 
 def _validated(spec, raw):
@@ -4455,7 +4434,7 @@ def test_the_current_forms_are_derived_from_the_declarations():
         retired = f'subcommand:{noun}' in RETIREMENTS or noun in RULED_EXEMPT_NOUNS
         assert ('subcommand' in FORMS[noun]) == (noun in COMMANDS and not retired), noun
         assert ('resource' in FORMS[noun]) == (not _adapter(noun).ANALYSIS_ONLY and not retired), noun
-    assert FORMS['ast'] == ('subcommand',) and FORMS['git'] == ('subcommand', 'resource') and FORMS['trace'] == ()
+    assert FORMS['ast'] == ('subcommand',) and FORMS['git'] == ('subcommand', 'resource') and 'trace' not in FORMS
     assert FORMS['reveal'] == ('resource',)
     assert _request('ast', 'subcommand', '--format', 'json') == ['ast', 'proj', '--format', 'json']
     assert _request('git', 'resource', control='detail') == ['git://proj/app.py', '--view', 'blame']

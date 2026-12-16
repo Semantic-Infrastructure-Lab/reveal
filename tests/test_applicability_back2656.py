@@ -345,19 +345,19 @@ def test_a_declared_noun_answers_where_the_control_is_read(project, argv):
 from test_vocabulary_conformance_back2654 import (FORMS, NOUNS, _adapter, _api_call,  # noqa: E402,F401
                                                   _flags, _keyword, _request, _spec_for, workspace)
 
-REFUSED_CONTROL = {'architecture': ('top', '2'), 'ast': ('limit', '2'), 'calls': ('limit', '2'),
+REFUSED_CONTROL = {'ast': ('limit', '2'), 'calls': ('limit', '2'),
                    'claude': ('limit', '2'), 'codex': ('matches', '2'), 'contracts': ('implementations_limit', '2'),
-                   'deps': ('top', '2'), 'diff': ('exclude', 'tests'), 'git': ('limit', '2'), 'help': ('limit', '2'), 
+                   'diff': ('exclude', 'tests'), 'git': ('limit', '2'), 'help': ('limit', '2'), 
                    'imports': ('limit', '2'),
                    'json': ('limit', '2'), 'markdown': ('limit', '2'), 'metrics': ('limit', '2'),
                    'overview': ('top', '2'), 'pack': ('budget', '2000'), 'patches': ('limit', '2'),
-                   'surface': ('top', '2'), 'testability': ('limit', '2'), 'trace': ('depth', '2'),
+                   'surface': ('top', '2'),
                    'xlsx': ('limit', '2')}
 # Nouns whose only controls select the answer (role='operation') or are inert flag-only modifiers every answer reads:
 # an answer selector is never "not read by this answer", so they have no control to refuse (sqlite's view; env, which
 # declares only --check, BACK-2626; reveal://, which declares none, BACK-2767).
-SELECTORS_ONLY = {noun for noun in NOUNS if noun != 'stats'
-                  and all(spec.role == 'operation' or spec.flag_only == 'inert' for spec in _adapter(noun).PARAM_SPECS)}
+SELECTORS_ONLY = {noun for noun in NOUNS
+                  if all(spec.role == 'operation' or spec.flag_only == 'inert' for spec in _adapter(noun).PARAM_SPECS)}
 
 
 # The same on each current form (BACK-2965): the control given by its flag on the subcommand, after a resource URI and
@@ -368,7 +368,7 @@ CURRENT_REFUSED_CONTROL = {noun: {'overview': ('limit', '2'), 'surface': ('limit
 
 
 def test_every_declared_noun_with_a_refusal_case():
-    assert set(REFUSED_CONTROL) == set(NOUNS) - {'stats'} - SELECTORS_ONLY  # stats:// is metrics' retired scheme (rule 9)
+    assert set(REFUSED_CONTROL) == set(NOUNS) - SELECTORS_ONLY
     assert SELECTORS_ONLY == {'env', 'reveal', 'sqlite'}
     assert set(CURRENT_REFUSED_CONTROL) == {noun for noun in REFUSED_CONTROL if FORMS[noun]}
 
@@ -455,14 +455,14 @@ def test_a_refusal_on_an_unqualified_resource_is_exit_2_and_an_undeclared_adapte
 
 def test_a_retired_spelling_that_adopts_its_parents_declaration_is_judged_by_it(monkeypatch):
     """A retired scheme adopts its parent's declaration with a class-local ``BOUND_QUERY_CALL`` (the opt-in
-    ``factory.uses_bound_query_call`` already reads: ``stats://``, Architecture). It is the same answer, so the same
+    ``factory.uses_bound_query_call`` already reads). It is the same answer, so the same
     control is refused on it before construction, on the URI and the API; a plugin subclass without that opt-in keeps
     its own behaviour (the ``undeclared`` fixture above)."""
     from reveal import api
     declared, renderer, built = _fixture_classes(declared=True)
 
     class Retired(declared):
-        BOUND_QUERY_CALL = True  # adopts the inherited declaration, as stats:// and architecture:// do
+        BOUND_QUERY_CALL = True  # adopts the inherited declaration
 
     monkeypatch.setitem(_ADAPTER_REGISTRY, 'applicability-retired', Retired)
     monkeypatch.setitem(_RENDERER_REGISTRY, 'applicability-retired', renderer)
