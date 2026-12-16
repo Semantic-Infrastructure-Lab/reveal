@@ -69,6 +69,7 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **`sqlite` opens the file you named, read-only.** A database whose name held `#` answered as an empty database (exit 0) and SQLite created an empty file named by the text before `#`; `%41` in a name opened another file; and `sqlite:////abs/path.db` failed with "invalid uri authority" (exit 3). Every path now opens as typed, read-only (BACK-2953).
 - **`reveal.api.query` names the keywords it takes.** A Python keyword is the flag's words joined by underscores (`api.query('metrics', '.', code_only=True)`). A hyphenated keyword such as `code-only` was refused with a list of command-line flags; the refusal now adds `('code-only' is code_only=)` and lists every control as its keyword (BACK-2959).
 - **`help://schemas` pages teach flags, not query strings.** The `calls`, `claude`, `json` and `metrics` answer descriptions still said `?rank=callers`, `builtins=true`, `?callees=X&depth=N`, `/messages?detail=raw`, `?type` and `?tests=`, spellings that exit 2 since the cut; they now say `--sort=-callers`, `--builtins`, `--callees X --depth N`, `--detail raw`, `--view type` and `--tests` (BACK-2995).
 - **A subcommand's usage error names the subcommand.** `reveal ast src --limit 1 --limit 2`, `reveal metrics . extra` and their siblings said `Error (ast://): ...`, a URI nobody typed; they now say `Error (reveal ast): ...`, as every other refusal of a subcommand does. A URI request still says `Error (ast://)` (BACK-2957).

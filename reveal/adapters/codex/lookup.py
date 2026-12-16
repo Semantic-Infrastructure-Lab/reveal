@@ -6,17 +6,12 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from ...utils.results import note_warning
 from ...utils.causes import failure_message
+from ...utils.sqlite_readonly import connect_readonly
 
 USER_FILTER = "(thread_source IS NULL OR thread_source = 'user') AND archived = 0"
 SUBAGENT_FILTER = "thread_source = 'subagent' AND archived = 0"
 READABLE_FILTER = f'(({USER_FILTER}) OR ({SUBAGENT_FILTER}))'
 LOOKUP_RULE = 'Observed rows from exact UUID lookup (limit 1) then prefix lookup (limit 6) over user threads, then over sub-agent threads only when no user thread matched; non-archived threads only; bounded candidate suggestions are not an exhaustive session census'
-
-
-def connect_readonly(path: Path, connector: Optional[Callable[..., sqlite3.Connection]] = None) -> sqlite3.Connection:
-    conn = (connector or sqlite3.connect)(path.absolute().as_uri() + '?mode=ro', uri=True)
-    conn.row_factory = sqlite3.Row
-    return conn
 
 
 class SessionLookup:

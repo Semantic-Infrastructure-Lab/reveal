@@ -2,11 +2,13 @@
 
 import os
 import sqlite3
+from pathlib import Path
 from typing import Dict, Any, List, NoReturn, Optional
 from ..base import ResourceAdapter, register_adapter, register_renderer
 from ..help_data import load_help_data
 from ...errors import RequestValidationError
 from ...utils.query_binding import bound_constructor_params, boolean_value
+from ...utils.sqlite_readonly import connect_readonly
 from ...utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec,
                                    param_schema, parse_query_params, peek_query_items)
 from ...utils.results import (AnalysisCompleteness, ExecutionFacts, FailureCause, ResultBuilder,
@@ -322,11 +324,8 @@ class SQLiteAdapter(ResourceAdapter):
             if not os.access(self.db_path, os.R_OK):
                 raise PermissionError(f"Database file is not readable: {self.db_path}")
 
-            # Open in read-only mode for safety
-            uri = f"file:{self.db_path}?mode=ro"
             try:
-                self._connection = sqlite3.connect(uri, uri=True)
-                self._connection.row_factory = sqlite3.Row
+                self._connection = connect_readonly(Path(self.db_path))
                 # Verify the file is actually a valid SQLite database
                 self._connection.execute("SELECT sqlite_version()")
             except sqlite3.DatabaseError as e:
