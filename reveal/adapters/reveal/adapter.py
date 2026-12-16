@@ -41,7 +41,7 @@ class RevealAdapter(ResourceAdapter):
     BUDGET_LIST_FIELD = ('analyzers', 'adapters', 'rules')  # --head/--tail slice each (BACK-1497)
     CANONICAL_EMPTY_RESOURCE = ''
     # reveal:// takes no query control: the query binds in the constructor, so an unknown key or api.query keyword is
-    # refused (factory.uses_bound_query_call); ``reveal reveal://FILE ELEMENT`` answers with its note until the cut
+    # refused (factory.uses_bound_query_call); ``reveal reveal://FILE ELEMENT`` is refused by its row
     # (invocation.element_retirement, BACK-2764).
     PARAM_SPECS: tuple = ()
     BOUND_QUERY_CALL = True

@@ -452,8 +452,8 @@ _DIR_VIEW = ('view=dir',)
 TEST_CHOICES = ('include', 'exclude')
 
 # The declaration `reveal surface` and surface:// are both generated from (D20, BACK-2623). type, source_only, by and
-# depth are legacy words of kind, tests, view and dir-depth (each answers as its replacement, with its note); top is a
-# legacy cap of its own until the cut: it cuts the text only, where limit cuts the answer, so the two never agree and
+# depth are legacy words of kind, tests, view and dir-depth (each is refused naming its replacement); top is a
+# legacy cap of its own: it cut the text only, where limit cuts the answer, so the two never agree and
 # are never given together.
 _KIND = ParamSpec('kind', 'string', 'One surface category: ' + ', '.join(CATEGORIES) + ' (omitted: every category)',
                   None, str, examples=('--kind env',), choices=CATEGORIES, role='analysis',

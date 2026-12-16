@@ -447,8 +447,8 @@ class LegacySpelling:
 
 # The shared control names (COMMAND_MODEL "Shared control names", BACK-2654 rule 7): one name per idea on every noun.
 # A noun declares the ones it supports; a bare URI key spelling one is that control, never a field filter (rule 8).
-# exclude is the walk control of every walking noun (BACK-2730): until the cut AST and Markdown keep a bare ?exclude=V as
-# their field filter, the generated note-stage legacy spelling (shared_name_is_legacy_field).
+# exclude is the walk control of every walking noun (BACK-2730): AST and Markdown read a bare ?exclude=V as a retired
+# spelling of their field filter, the generated legacy row (shared_name_is_legacy_field).
 SHARED_CONTROL_NAMES = ('limit', 'offset', 'sort', 'where', 'match', 'detail', 'kind', 'depth', 'tests', 'since',
                         'until', 'against', 'view', 'exclude')
 
@@ -560,7 +560,7 @@ class ParamSpec:
 
     @property
     def retired_values(self) -> Tuple[Any, ...]:
-        """Values the control retired but answers until the cut: its value-keyed legacy entries (AST ``view=calls``).
+        """Values the control retired, each refused by its value row: its value-keyed legacy entries (AST ``view=calls``).
         Accepted beside ``choices``; a request that gives one has no canonical form. An entry with a codec is not one:
         its value answers as the canonical value the codec names (git ``view=log`` is ``history``), which the binder
         binds (``canonical_value``)."""
@@ -650,7 +650,7 @@ class ParamSpec:
         if value is not None:
             self._check_bounds(value)
         if self.choices and value is not None and value not in self.choices \
-                and value not in self.retired_values:  # an absent optional choice; a retired value answers until the cut
+                and value not in self.retired_values:  # an absent optional choice; a retired value reaches its refusal
             raise ValueError(f"{self.name} must be one of {', '.join(map(str, self.choices))}, got {value!r}")
         return value
 

@@ -607,7 +607,7 @@ class CodexAdapter(ResourceAdapter):
             'notes': [
                 'Reads OpenAI Codex CLI sessions from ~/.codex/ (SQLite session index + per-session JSONL).',
                 "Session UUIDs may be given by prefix; codex://sessions/ supports both a metadata filter (--where 'session~=TEXT') and a content search (--match TEXT), scoped further by --since/--until.",
-                'reveal codex [RESOURCE] takes the same flags as the codex:// URI. The legacy words ?filter, ?search, ?full, ?last, ?tokens and ?goal still work until 1.0, each with a note naming its replacement.',
+                'reveal codex [RESOURCE] takes the same flags as the codex:// URI. The legacy words ?filter, ?search, ?full, ?last, ?tokens and ?goal exit 2 naming their replacement.',
                 'codex://config masks secrets before display.',
                 '?search= and ?content= were renamed to ?filter= and ?search= respectively to align with claude://\'s established meaning (search = content, filter = name/metadata match). The old names are not aliased: a query using them exits 2 as an unsupported control.',
             ],
@@ -659,7 +659,7 @@ class CodexAdapter(ResourceAdapter):
                 '  reveal codex config --key model\n'
                 'The URI takes the same flags; a session view is its path or --view NAME:\n'
                 '  reveal codex://019e5cc5 --view tools\n'
-                'Legacy ?filter, ?search, ?full, ?last, ?tokens and ?goal still work until 1.0, with a note.'
+                'Legacy ?filter, ?search, ?full, ?last, ?tokens and ?goal exit 2 naming their replacement.'
             ),
             'examples': [
                 {'uri': 'codex://', 'description': 'List all sessions (newest first)'},

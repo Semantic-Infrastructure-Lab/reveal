@@ -649,7 +649,7 @@ _SCHEMA_NOTES = [
     '--formulas on shows raw formulas instead of computed cell values',
     '--format csv exports every row of the sheet as CSV — pipe to other tools or save to file',
     '--limit 0 (or --all) shows every row; without --limit the sheet view shows 100 and says so',
-    'The query-string spellings (?sheet=, ?range=, ?search=, ...) still work until 1.0, each with a note naming the flag',
+    'The query-string spellings (?sheet=, ?range=, ?search=, ...) exit 2 naming the flag',
     '--powerpivot schema shows Power Pivot tables and columns (Excel 2010/2013 XMLA format)',
     '--powerpivot dax shows DAX measure expressions (requires Excel 2010/2013 XMLA; modern Power BI exports not supported without reveal-cli[powerpivot])',
 ]

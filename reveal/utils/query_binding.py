@@ -214,7 +214,7 @@ def _reject_empty_terms(declarations: tuple, given: Iterable[tuple], spelled: Op
 
 def reject_empty_walk_patterns(patterns: Iterable[Any], spelling: str = '--exclude') -> None:
     """The walk control's flag meets the same rule (BACK-2730): every walking noun's parser carries ``--exclude``,
-    declared or not (AST and Markdown keep the bare key as a field filter until the cut), so an empty or blank pattern
+    declared or not (AST and Markdown read the bare key as a retired spelling of a field filter), so an empty or blank pattern
     among *patterns* is refused here, before the request binds, named as typed."""
     _reject_empty_terms((exclude_param(),), [('exclude', list(patterns))], {'exclude': spelling})
 
@@ -433,10 +433,10 @@ def _prepare_legacy_selectors(declarations: tuple[ParamSpec, ...], source: str, 
 
 
 def shared_name_is_legacy_field(declarations: Iterable[ParamSpec], name: str) -> bool:
-    """Rule 8 until the cut (BACK-2654): on a noun whose where fields come from the data (open fields), a bare key
-    named like a shared control the noun does not declare is a legacy spelling of the identical where term, noted
-    from the one generated RETIREMENTS row family (``invocation.retirement_note``). A closed-field noun never read
-    such a key as a field, so it has no legacy meaning there. At the cut this returns False everywhere: exit 2."""
+    """Rule 8 (BACK-2654): on a noun whose where fields come from the data (open fields), a bare key
+    named like a shared control the noun does not declare is a legacy spelling of the identical where term, refused
+    by the one generated RETIREMENTS row family (``invocation.retirement_note``: exit 2 naming the where term). A
+    closed-field noun never read such a key as a field, so it has no legacy meaning there."""
     declarations = tuple(declarations)
     expression = next((spec for spec in declarations if spec.role == 'filter-expression'), None)
     return (name in SHARED_CONTROL_NAMES and expression is not None and bool(expression.open_fields)
@@ -446,8 +446,8 @@ def shared_name_is_legacy_field(declarations: Iterable[ParamSpec], name: str) ->
 def _prepare_expression_params(declarations, source, params, selectors, expression) -> tuple:
     """Fold explicit where= values and bare field keys into the expression list; return the folded keys and the
     bare keys that spell a shared control the noun does not declare. Such a key is that control, never a field (rule 8,
-    BACK-2654), so the binder rejects it, except where it is a legacy field spelling until the cut
-    (``shared_name_is_legacy_field``: the same term). A declared spelling folds as before (AST ``kind!=X``, and
+    BACK-2654), so the binder rejects it, except where it is a legacy field spelling
+    (``shared_name_is_legacy_field``: the same term, which its row then refuses). A declared spelling folds as before (AST ``kind!=X``, and
     ``depth OP N``, the legacy word of where whose translation is the same term)."""
     known = {name for spec in declarations for name in spec.spellings}
     terms, folded, shared = [], [], []

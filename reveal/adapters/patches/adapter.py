@@ -134,8 +134,8 @@ _PRESSURE_EXAMPLES = {
 }
 _PRESSURE_SPECS = tuple(replace(spec, answers=_PRESSURE, examples=_PRESSURE_EXAMPLES.get(spec.name, spec.examples))
                         for spec in PRESSURE_SPECS if spec.name in ('test-paths', 'include_unresolved'))
-# --head/--tail/--range slice this noun's rows today: flag-only legacy modifiers until the cut, read by every answer
-# (BACK-2673; their notes are the flag:<noun>.<flag> RETIREMENTS rows).
+# --head/--tail/--range sliced this noun's rows: flag-only legacy modifiers, now refused (exit 2) by their
+# flag:<noun>.<flag> RETIREMENTS rows (BACK-2673).
 # exclude: the shared walk control every walking noun declares (BACK-2730); the walk's scope applies it.
 PARAM_SPECS = (_VIEW, _LIMIT, _MIN, _TARGET, _PRIVATE, _SUPPRESS, _WHERE, *_PRESSURE_SPECS, exclude_param(),
                *legacy_slices(head=(), tail=(), range=()))

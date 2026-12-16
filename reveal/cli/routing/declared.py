@@ -720,11 +720,11 @@ def flag_retirement_key(name: str, spec: ParamSpec, flag: str) -> str:
 
 def hide_retired_flags(parser: argparse.ArgumentParser, name: str, specs) -> None:
     """A declared noun's usage and --help list only canonical flags (Scott 2026-11-22, BACK-2755): an argument whose long
-    flags are all spelled by a retiring RETIREMENTS row (``note`` or, from the cut, ``error``; a ``phase7`` row only
+    flags are all spelled by a retired RETIREMENTS row (``note`` or ``error``; a ``phase7`` row only
     records a spelling that is still current, BACK-2801) is hidden (argparse SUPPRESS), with its short spellings (-v is
     --verbose). The row is the one typing the flag notes: a declared control's by ``flag_retirement_key``, any other
     flag's (the global --verbose, --also-json, --no-breadcrumbs, --no-gitignore) ``flag:<flag>``. A hidden flag still
-    parses and answers with its note until the cut; help://schemas, generated from the declarations, keeps listing it."""
+    parses, so its refusal can name the replacement; help://schemas, generated from the declarations, keeps listing it."""
     from ..invocation import RETIREMENTS
     controls = {flag: spec for spec in specs if spec.cli is not None for flag in spec.flags}
 
@@ -801,7 +801,7 @@ def run_declared_uri_command(name: str, uri: str, element: Optional[str], args, 
 
 
 def legacy_element_resource(name: str, path: str, element: str) -> Optional[str]:
-    """The resource that names a positional element the noun still answers until the cut, its ``target:NOUN.element``
+    """The resource that names a positional element the noun refuses as a retired spelling, its ``target:NOUN.element``
     row noted (``element_retirement``): the element after a ``/`` in the resource, the spelling the row names
     (``reveal diff://L:R NAME`` is ``diff://L:R/NAME``, BACK-2768); on an empty resource the element alone
     (``reveal help:// quick`` is ``help://quick``). None: the noun has no such row and refuses the element, as before
@@ -1074,12 +1074,12 @@ def _spelled_query(uri_query: Optional[str], transport: str, source: Any) -> boo
 
 def _note_uri_request(name: str, adapter, path: str, params, transport: str, spelled_query: bool, *,
                       early: bool = False, answer=None, walk_policy: Optional[bool] = None) -> None:
-    """The one note of a retiring URI request (BACK-2716 step 3), rendered from what was bound: an analysis-only scheme
+    """The one note of a retired URI request (BACK-2716 step 3), rendered from what was bound: an analysis-only scheme
     always, any other scheme when it spells a query string. A retired twin has its own scheme row, and a resource URI
     with only flags is the canonical form: neither notes.
 
     At the ``note`` stage it is said once the request has an answer, and not for a rejected request: the command it
-    would recommend is the one the request spells, and fails the same way. At the ``error`` stage (the cut) it is
+    would recommend is the one the request spells, and fails the same way. At the ``error`` stage it is
     refused before anything runs (*early*). Rendering never marks a control as read: the answer's own unread-control
     checks see exactly what the request gave. *walk_policy* is the request's ``respect_gitignore``, split off before
     binding, so the recommended command walks as the request does."""

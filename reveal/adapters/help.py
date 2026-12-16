@@ -349,15 +349,15 @@ def _search_terms(value: Any) -> List[str]:
 
 
 def _plus_is_space(value: Any) -> Any:
-    """The legacy ``?search=`` read ``+`` as a space (``unquote_plus``), so ``?search=find+callers`` keeps its answer
-    until the cut; the canonical ``match`` decodes percent escapes once and keeps ``+`` literal, as Markdown's does."""
+    """The legacy ``?search=`` read ``+`` as a space (``unquote_plus``), so ``?search=find+callers`` kept its answer;
+    the canonical ``match`` decodes percent escapes once and keeps ``+`` literal, as Markdown's does."""
     if isinstance(value, (list, tuple)):
         return [item.replace('+', ' ') if isinstance(item, str) else item for item in value]
     return value.replace('+', ' ') if isinstance(value, str) else value
 
 
 # help search's term is the shared match control (D21, BACK-2773; COMMAND_MODEL "Match text"): ?search= and --search are
-# its legacy words until the cut, and an empty term is refused by the binder (BACK-2736). Repeated terms AND, as the words
+# its retired words, and an empty term is refused by the binder (BACK-2736). Repeated terms AND, as the words
 # of one term already do.
 _SEARCH_MATCH = ParamSpec('match', 'array', 'Full-text search over guides, adapters and recipes (reveal help://search '
                           '--match TEXT, or reveal help --match TEXT); a hit holds every word; repeat to add terms', None,
@@ -366,7 +366,7 @@ _SEARCH_MATCH = ParamSpec('match', 'array', 'Full-text search over guides, adapt
                           cli=CliBinding(('--match',), metavar='TEXT'),
                           legacy=(LegacySpelling('search', flag='--search', codec=_plus_is_space),), answers=_SEARCH_ANSWER)
 # The search's hit cap; the rest is recorded as a cut (BACK-1543). The shared row cap (COMMAND_MODEL "Caps"; ruling S6 on
-# BACK-2773): ?top= and --top are its legacy words until the cut (BACK-1383 added top).
+# BACK-2773): ?top= and --top are its retired words (BACK-1383 added top).
 _SEARCH_LIMIT = ParamSpec('limit', 'integer', 'Search hits to list; 0 = every hit', 20, whole_number,
                           ('--match callers --limit 50', '--match callers --limit 0'), minimum=0, zero_policy='all',
                           cli=CliBinding(('--limit',), metavar='N'), legacy=(LegacySpelling('top', flag='--top'),),
@@ -510,7 +510,7 @@ class HelpAdapter(ResourceAdapter):
     LEGACY_INIT = False
     CANONICAL_EMPTY_RESOURCE = ''
     # The query binds in the constructor (factory.uses_bound_query_call): an unknown key is refused; a positional
-    # topic (help:// quick) answers with its note until the cut (invocation.element_retirement, BACK-2764).
+    # topic (help:// quick) is refused by its row (invocation.element_retirement, BACK-2764).
     PARAM_SPECS = HELP_PARAM_SPECS
     BOUND_QUERY_CALL = True
     # The global --all lifts the search's hit cap, as --limit 0 does (COMMAND_MODEL "Caps"); every other page has no cap.
@@ -770,8 +770,8 @@ class HelpAdapter(ResourceAdapter):
         self.query_params = bound_constructor_params(HELP_PARAM_SPECS, query, params)
         self.topic = resource or None
         if (resource or '').startswith('search/'):
-            # The term in the path is the search's older address (ruling S7): its note is said as the request binds,
-            # before any answer, so at the cut it is the invalid request it then is (exit 2), never a failed answer.
+            # The term in the path is the search's older address (ruling S7): its refusal is said as the request binds,
+            # before any answer, so it is an invalid request (exit 2), never a failed answer.
             from ..cli.invocation import retirement_note
             retirement_note(SEARCH_PATH_RETIREMENT)
         # Merge auto-discovered guides with manual STATIC_HELP entries
@@ -1030,7 +1030,7 @@ class HelpAdapter(ResourceAdapter):
         """(prefix, handler) pairs; each handler gets the topic after its prefix."""
         return (
             # The full-text search's older address, the term in the path (help://search/<term>, for shells that
-            # mangle '?'): a legacy spelling of help://search --match TERM until the cut (ruling S7, BACK-2773).
+            # mangle '?'): a retired spelling of help://search --match TERM (ruling S7, BACK-2773).
             ('search/', self._search_in_path),
             ('schemas/', self._get_schema_route),
             ('examples/', self._get_example_recipes),
@@ -1082,8 +1082,8 @@ class HelpAdapter(ResourceAdapter):
         return self._search_help(' '.join(terms), top=_SEARCH_LIMIT.read(self.query_params))
 
     def _search_in_path(self, term: str) -> Dict[str, Any]:
-        """help://search/<term>: the term in the path, the legacy spelling of --match until the cut (S7; the
-        constructor says its note)."""
+        """help://search/<term>: the term in the path, the retired spelling of --match (S7; the
+        constructor says its refusal)."""
         return self._search_bound(term)
 
     def _get_schema_route(self, remainder: str) -> Optional[Dict[str, Any]]:

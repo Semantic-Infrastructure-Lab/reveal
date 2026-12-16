@@ -76,8 +76,8 @@ OFFSET = ParamSpec('offset', 'integer', 'Answer rows skipped after sorting', 0, 
                    cli=CliBinding(('--offset',)), answers=(_LIST,))
 PARAM_SPECS: Tuple[ParamSpec, ...] = (WHERE, MATCH, VIEW, FIELD, BACKLINKS, LINT_FIELDS, FIELDS, EXPLAIN, SORT, LIMIT,
                                       OFFSET)
-# --head/--tail/--range slice this noun's rows today: flag-only legacy modifiers until the cut, read by the answers named
-# (BACK-2673; their notes are the flag:<noun>.<flag> RETIREMENTS rows).
+# --head/--tail/--range sliced this noun's rows: flag-only legacy modifiers, now refused (exit 2) by their
+# flag:<noun>.<flag> RETIREMENTS rows; each spec lists the answers it applied to (BACK-2673).
 _SLICED = ('markdown_query',)  # the list view; links, lint and aggregate have no rows to slice
 PARAM_SPECS = (*PARAM_SPECS, *legacy_slices(head=_SLICED, tail=_SLICED, range=_SLICED))
 
@@ -117,7 +117,7 @@ def describe_request(params: QueryParams) -> str:
 
 def request_flags(params: Any) -> str:
     """The request as the subcommand's flags, for the text listing's header (COMMAND_MODEL "One spelling": the query
-    string is the retiring form): each control the request gave, in declaration order, as its first flag; a switch
+    string is the retired form): each control the request gave, in declaration order, as its first flag; a switch
     bare, a repeatable control once per term, a list control's items joined by commas."""
     values = dict(peek_query_items(params))
     words: list[str] = []

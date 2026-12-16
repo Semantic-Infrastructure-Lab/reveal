@@ -106,7 +106,7 @@ _CALLEES = _name_spec('callees', 'Function name, or FILE:NAME for one file\'s de
                       'at depth 1 what every definition calls (matches); at depth 2-5 a level-by-level walk '
                       '(levels, definitions), each definition expanded once at its shallowest level, every call '
                       'site an edge; builtins hidden', '--callees validate_item')
-_ROOT = _name_spec('root', 'Retired (use callees=NAME&depth=N, the same walk; prints a replaced-by note): '
+_ROOT = _name_spec('root', 'Retired (use callees=NAME&depth=N, the same walk; exits 2): '
                    'function name (or FILE:NAME) for a level-by-level callee walk: each definition is '
                    'expanded once, at the shallowest level it is reached, and every '
                    'call site of an expanded definition is an edge (call_expr), one to a definition already '
@@ -131,8 +131,8 @@ _BUILTINS = _flag_spec('builtins', 'Include language builtins (len, str, ValueEr
                        'depth), root and rank output; in rank, also names the scan does not define '
                        '(library methods such as dict.get) (default: false)', answers=(_C, _R, _K))
 # detail is a level of the one scale (COMMAND_MODEL "How much of it"; BACK-2774 ruling S1). Its older two-level spelling
-# answers until the cut: the valueless --detail/?detail and the keyword detail=True through the shared codec, true/false
-# as value entries; each is noted under value:calls.detail=true|false (a bare flag carries its const, true).
+# is refused: the valueless --detail/?detail and the keyword detail=True through the shared codec, true/false
+# as value entries; each is refused under value:calls.detail=true|false (a bare flag carries its const, true).
 _DETAIL = ParamSpec('detail', 'string', 'Callees only: normal (default) or full; full adds params/effects to every '
                     'definition the walk reaches (not measured, W-CALLS-9)',
                     'normal', detail_level, examples=('--detail full',), choices=('normal', 'full'), role='analysis',
@@ -163,8 +163,8 @@ _CALLEE_EDGE_SCHEMA = {'type': 'object', 'properties': {
 # exclude: the shared walk control every walking noun declares (BACK-2730); the walk's scope applies it.
 _PARAM_SPECS: Tuple[ParamSpec, ...] = (_CALLERS, _CALLEES, _ROOT, _DEPTH, _DETAIL, _RANK, _TOP, _MODULES,
                 _EXTERNAL, _BUILTINS, _TEST_FRAMEWORK, _TESTS, _FORMAT, exclude_param())
-# --head/--tail/--range slice this noun's rows today: flag-only legacy modifiers until the cut, read by the answers named
-# (BACK-2673; their notes are the flag:<noun>.<flag> RETIREMENTS rows).
+# --head/--tail/--range sliced this noun's rows: flag-only legacy modifiers, now refused (exit 2) by their
+# flag:<noun>.<flag> RETIREMENTS rows; each spec lists the answers it applied to (BACK-2673).
 _SLICED = ('calls_query', 'calls_callees', 'calls_callees_recursive', 'calls_ranking')
 _PARAM_SPECS = (*_PARAM_SPECS, *legacy_slices(head=_SLICED, tail=_SLICED, range=_SLICED))
 
@@ -175,7 +175,7 @@ _MODES = ('callers', 'callees', 'root', 'rank', 'modules')
 # first of them in this order, the precedence get_structure applied before modes were exclusive.
 _MODE_TYPES = {'modules': 'calls_module_graph', 'rank': 'calls_ranking',
                'root': 'calls_callees_recursive', 'callees': 'calls_callees', 'callers': 'calls_query'}
-# Only the current flags: a retired mode (target, root, modules) still answers with its own note, but a
+# Only the current flags: a retired mode (target, root, modules) is refused with its own row's text, and a
 # request naming no mode is taught the spelling that survives 1.0 (BACK-2896).
 _MISSING_MODE = 'calls needs a question: --callers NAME, --callees NAME (--depth N to walk) or --sort=-callers'
 _PRESENCE_FLAGS = ('modules',)
@@ -659,7 +659,7 @@ class CallsAdapter(ResourceAdapter):
     LEGACY_INIT = False  # canonical (resource, query) signature — BACK-907
     RESOURCE_IS_PATH = True  # a nonexistent path is an error, not an empty result (BACK-1321)
     # limit caps the rows of callers, callees and the ranking; --all keeps its finite expansion, spelled with the canonical limit (top is
-    # limit's legacy word, deleted at the cut: BACK-2654 Step 5).
+    # limit's legacy word, retired: BACK-2654 Step 5).
     CLI_QUERY_FLAGS = {'all': 'limit=1000000', 'limit': 'limit={value}', 'respect_gitignore': 'respect_gitignore=false'}
 
     RESULT_TYPE = 'calls_query'

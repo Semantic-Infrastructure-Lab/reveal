@@ -362,8 +362,8 @@ PARAM_SPECS: Tuple[ParamSpec, ...] = (
     _UNUSED, _CIRCULAR, _VIOLATIONS, _SORT, _LIMIT, _ENTRYPOINTS, _COMPONENTS, _EXTERNAL, _DETAIL,
     _LAZY, _SCOPE, _TESTS, _ROOT, _SCAN_LIMIT, _IMPORTERS, _FORMAT, exclude_param(),
 )
-# --head/--tail/--range slice this noun's rows today: flag-only legacy modifiers until the cut, read by the answers named
-# (BACK-2673; their notes are the flag:<noun>.<flag> RETIREMENTS rows).
+# --head/--tail/--range sliced this noun's rows: flag-only legacy modifiers, now refused (exit 2) by their
+# flag:<noun>.<flag> RETIREMENTS rows; each spec lists the answers it applied to (BACK-2673).
 _SLICED_ANSWERS = ('sort', 'entrypoints', 'importer_summary')  # the answers whose rows are entries
 PARAM_SPECS = (*PARAM_SPECS, *legacy_slices(head=_SLICED_ANSWERS, tail=_SLICED_ANSWERS, range=_SLICED_ANSWERS))
 _FLAG_NAMES = frozenset(spec.name for spec in PARAM_SPECS if spec.type == 'boolean')
@@ -765,7 +765,7 @@ _SCHEMA_NOTES = [
     'False positives: imports that trigger side effects (e.g. decorator-based registration) will be flagged as unused — these are intentional and safe to ignore',
     'Fan-in ranking covers static imports only — decorator-based registration and importlib dynamic imports are not captured',
     'Function-level (lazy) imports are edges: --circular and metadata.has_cycles leave them out by default, every other view counts them; --lazy include|exclude|only overrides. Each answer states its rule in edge_rule (and a Rule: line in text). Python, PHP, JavaScript, TypeScript, TSX and Rust record import scope; Ruby has bounded literal-loader scope (see lazy parameter). Unclassified edges remain disclosed; Ruby has a bounded opt-in native relative-loader pilot, outside default recall coverage',
-    '--importers FILE is the single-module reverse lookup and --external the whole-tree package table (they replace depends:// and deps://, which still answer as retired spellings); use the raw graph for a query neither covers',
+    '--importers FILE is the single-module reverse lookup and --external the whole-tree package table (they replace depends:// and deps://, which are retired and exit 2); use the raw graph for a query neither covers',
     'Scope: every answer resolves at the project root (--root, .reveal.yaml root: true, package marker, VCS root, else the requested directory) through the same cascade the retired depends:// used, and shows rows under the requested path (an --importers answer lists importers from anywhere under the root and counts those outside the path, count_outside_path); --scope path makes the requested path the scan root. edge_rule names the root, its source, --scope, --tests, the edges each cascade stage found (via) and the languages no recall oracle gates',
     'Swift module and Ruby Zeitwerk convention edges (via module, convention) are counted as importers but never close a cycle',
 ]

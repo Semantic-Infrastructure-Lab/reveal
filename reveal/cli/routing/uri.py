@@ -511,7 +511,7 @@ def resolve_uri(uri: str, args: 'Namespace', consumed: Iterable[str] = ()) -> An
     scope and the flag ledger, from_uri, the missing-path check, check() arguments, and
     element lookup, with a raise or a missing element as a failed result. Raises
     UriUsageError for a URI with no ``://`` or an unknown scheme, and RetiredSpellingError for
-    a spelling past the cut release.
+    a retired spelling.
     """
     _note_retired_spellings(uri)
     from .declared import declared_adapter_class, run_declared_uri
@@ -812,7 +812,7 @@ def _resolve(adapter_class: type, renderer_class: type[Any], scheme: str, resour
     # its query as a declared noun reads none, whatever its renderer offers (BACK-2694).
     from ...adapters.factory import uses_bound_query_call
     from ..invocation import element_retirement
-    # A scheme whose element is a legacy spelling answers it with its note until the cut, whether or not it binds its
+    # A scheme whose element is a legacy spelling refuses it by its row, whether or not it binds its
     # query (help://, reveal:// BACK-2764; diff:// BACK-2768); without a row, a bound noun refuses it.
     legacy_element = element_retirement(scheme) if element else None
     if element and legacy_element is None and (uses_bound_query_call(adapter_class) or (

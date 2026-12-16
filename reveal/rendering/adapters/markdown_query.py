@@ -291,7 +291,7 @@ def _render_query_results(data: Dict[str, Any], output_format: str) -> None:
         return
 
     print(f"Markdown Query: {data.get('base_path', '.')}/")
-    if data.get('request'):  # the request as the subcommand's flags, not the retiring query string (BACK-2614)
+    if data.get('request'):  # the request as the subcommand's flags, not the retired query string (BACK-2614)
         print(f"Filter: {data['request']}")
     print(f"Matched: {data.get('matched_files', 0)} of {data.get('total_files', 0)} files")
     print()

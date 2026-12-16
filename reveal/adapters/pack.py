@@ -993,7 +993,7 @@ class PackAdapter(ResourceAdapter):
     FINDINGS_POLICIES = ('none',)
     DEFAULT_FAIL_ON = 'none'
     RESOURCE_SPEC = ResourceSpec(cli_default=None, required=True, uri_codec='existing-path-first')
-    # --head/--tail/--range slice the pack's files today: flag-only legacy modifiers until the cut (BACK-2673)
+    # --head/--tail/--range sliced the pack's files: flag-only legacy modifiers, now refused (exit 2) by their RETIREMENTS rows (BACK-2673)
     PARAM_SPECS = (_BUDGET, _FOCUS, _AGAINST, _CONTENT, _ARCHITECTURE, _DETAIL, exclude_param(),
                    *legacy_slices(head=(), tail=(), range=()))
 

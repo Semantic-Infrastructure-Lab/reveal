@@ -146,8 +146,8 @@ PARAM_SPECS = tuple(_spec(name, schema) for name, schema in _SCHEMA_QUERY_PARAMS
               None, _terms, ('--match auth',), uri_codec='percent', repeatable=True, cli=CliBinding(('--match',)),
               answers=ANSWERS['match']),
 )
-# --head/--tail/--range slice this noun's rows today: flag-only legacy modifiers until the cut, read by the answers named
-# (BACK-2673; their notes are the flag:<noun>.<flag> RETIREMENTS rows).
+# --head/--tail/--range sliced this noun's rows: flag-only legacy modifiers, now refused (exit 2) by their
+# flag:<noun>.<flag> RETIREMENTS rows; each spec lists the answers it applied to (BACK-2673).
 _SLICES = {spec.name: spec for spec in legacy_slices(
     head=('claude_workflow', 'claude_session_list', 'claude_messages', 'claude_message_range',
           'claude_cross_session_search', 'claude_history', 'claude_filtered_results'),
@@ -160,7 +160,7 @@ _SLICES['tail'] = replace(_SLICES['tail'], name='tail_rows',
                           cli=replace(cast(CliBinding, _SLICES['tail'].cli), dest='tail'))  # legacy_slices binds it
 PARAM_SPECS = (*PARAM_SPECS, *_SLICES.values(),
     # The workflow, catalog and history readers' legacy filters (Scott 2026-11-19, BACK-2708 ruling 3; supported legacy
-    # under D18 until the cut): tests/test_claude_workflow_selection_back2617.py compares the canonical controls with them.
+    # under D18): tests/test_claude_workflow_selection_back2617.py compares the canonical controls with them.
     ParamSpec('type', 'string', 'Legacy: workflow steps of this tool', None,
               TermValue('--type', '--where tool==TYPE'), flag_only='applied',
               cli=CliBinding(('--type',), metavar='TYPE'), answers=('claude_workflow',)),

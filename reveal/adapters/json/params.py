@@ -52,15 +52,15 @@ LIMIT = ParamSpec('limit', 'integer', 'Array rows; 0 = no cap', None, lambda v: 
 OFFSET = ParamSpec('offset', 'integer', 'Array rows skipped after sorting', 0, lambda v: nonnegative('offset', v),
                    ('--offset 1',), minimum=0, cli=CliBinding(('--offset',)), answers=_VALUE)
 # ?gron&data-only answers the flatten lines as a bare JSON array, which no canonical request answers (--view flatten
-# --detail raw keeps the envelope): a standalone legacy control with no flag until the cut, so a request giving it has
-# no canonical form and says only its own param:json.data-only note (COMMAND_MODEL "Legacy operations", BACK-2725).
+# --detail raw keeps the envelope): a standalone legacy control with no flag, so a request giving it has
+# no canonical form and says only its own param:json.data-only refusal (COMMAND_MODEL "Legacy operations", BACK-2725).
 DATA_ONLY = ParamSpec('data-only', 'boolean', 'Deprecated compatibility control: with the flatten view, the lines as a '
                       'bare JSON array and no text header (--view flatten --detail raw answers them in the envelope)',
                       False, boolean_value, ('--view flatten --detail raw',), answers=_FLATTEN)
 ARRAY_CONTROLS = (WHERE, SORT, LIMIT, OFFSET)
 PARAM_SPECS: Tuple[ParamSpec, ...] = (VIEW, WHERE, DETAIL, SORT, LIMIT, OFFSET, DATA_ONLY)
-# --head/--tail/--range slice this noun's rows today: flag-only legacy modifiers until the cut, read by the answers named
-# (BACK-2673; their notes are the flag:<noun>.<flag> RETIREMENTS rows).
+# --head/--tail/--range sliced this noun's rows: flag-only legacy modifiers, now refused (exit 2) by their
+# flag:<noun>.<flag> RETIREMENTS rows; each spec lists the answers it applied to (BACK-2673).
 LEGACY_SLICES = legacy_slices(head=('json_value',), tail=('json_value',), range=('json_value',))
 PARAM_SPECS = (*PARAM_SPECS, *LEGACY_SLICES, legacy_check())  # --check never changed a JSON answer (BACK-2708)
 
