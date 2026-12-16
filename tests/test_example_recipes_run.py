@@ -462,14 +462,12 @@ def _schema_examples():
     from reveal.adapters.base import get_adapter_class, list_supported_schemes
     params = []
     for scheme in sorted(list_supported_schemes()):
-        if refused_noun_row(scheme) is not None:
+        if refused_noun_row(scheme) is not None or f'scheme:{scheme}' in RETIREMENTS:
             continue  # help refuses the scheme's pages, so it publishes no example (BACK-2937)
-        # A retiring scheme's page and examples answer, with its note, only until the cut.
-        retiring = [pytest.mark.until_cut] if f'scheme:{scheme}' in RETIREMENTS else []
         schema = get_adapter_class(scheme).get_schema() or {}
         for example in schema.get('example_queries', []):
             uri = _example_command(example)
-            marks = list(retiring)
+            marks = []
             if any(uri.startswith(s) for s in SCHEMA_SKIP_SCHEMES):
                 marks.append(pytest.mark.skip(reason='needs a live host or recorded session'))
             elif any(u in uri for u in SCHEMA_UNRUNNABLE):
@@ -582,21 +580,6 @@ def test_the_recipe_gate_bites(harness):
     payload = json.loads(out)
     # one type (note #15); the flag spelling carries no note
     assert [w['type'] for w in payload['meta']['warnings']] == ['unknown_filter_field']
-    assert payload['type'] == 'ast_query' != 'contracts'
-
-
-@pytest.mark.until_cut
-def test_the_recipe_gate_reads_a_retired_spelling_note(harness):
-    """While retired spellings answer, a recipe that teaches one passes every other check: its note rides in the JSON
-    answer, not on stderr, so the gate reads it there (BACK-2654); a URI request's own note does not fail a recipe."""
-    # (A per-key note a request note covers is said once, as that note; a standalone legacy operation keeps its own.)
-    with pytest.raises(AssertionError, match='teaches a retired spelling'):
-        _assert_runs_as_written(harness, "reveal 'metrics://proj?top=3&hotspots=true'", 'stats_hotspots')
-    _assert_runs_as_written(harness, "reveal 'ast://proj?kind=function'", 'ast_query')
-    _, out, _, _ = harness.run_subcommand('ast://proj?no_such_key=1', '--format', 'json')
-    payload = json.loads(out)
-    # one type (note #15), besides the URI request's own note (BACK-2716)
-    assert [w['type'] for w in payload['meta']['warnings'] if w['type'] != 'retired_spelling'] == ['unknown_filter_field']
     assert payload['type'] == 'ast_query' != 'contracts'
 
 

@@ -2,8 +2,8 @@
 
 Since BACK-2627 X13 reveal_nav runs the CLI's command line: ``view='effects'`` is the CLI's ``--view effects`` and the
 typed controls are the CLI's flags, judged by the CLI; each answer equals ``reveal_run`` over that command line (D21).
-``flag='effects'`` is the CLI's legacy ``--effects`` (its answer with its row's note) until the cut; with ``--in-loops``
-its ``--depth`` is the view's ``--nesting-depth``."""
+``flag='effects'`` is the CLI's legacy ``--effects``, refused; with ``--in-loops`` its ``--depth`` is the view's
+``--nesting-depth``."""
 import asyncio
 
 import pytest
@@ -20,8 +20,6 @@ CASES = [({}, ()), ({'mode': 'ordinary'}, ()), ({'mode': 'loops'}, ('--in-loops'
          ({'mode': 'state'}, ('--state',)), ({'transitive': True}, ('--transitive',)),
          ({'transitive': True, 'depth': 1}, ('--transitive', '--depth', '1')),
          ({'mode': 'loops', 'nesting_depth': 8}, ('--in-loops', '--nesting-depth', '8'))]
-# The same requests on the legacy --effects flag, whose --depth with --in-loops is the nesting depth.
-LEGACY_CASES = [*CASES[:-1], ({'mode': 'loops', 'depth': 8}, ('--in-loops', '--depth', '8'))]
 INVALID = [{'mode': 'unknown'}, {'mode': 'loops', 'transitive': True},
            {'mode': 'state', 'depth': 2}, {'depth': 2},
            *({'transitive': True, 'depth': value} for value in (0, -1, 6, True, '2', 2.0)),
@@ -33,10 +31,6 @@ FLAG_VALUE_ONLY = {'flag_value': '--transitive'}
 
 def _arguments(project, controls):
     return {'path': str(project), 'element': 'entry', 'view': 'effects', **controls}
-
-
-def _legacy_arguments(project, controls):
-    return {'path': str(project), 'element': 'entry', 'flag': 'effects', **controls}
 
 
 def _cli(project, *flags, element='entry'):
@@ -66,21 +60,7 @@ def test_direct_and_registered_sdk_match_cli_text(project, controls, flags):
     assert _text(answer) == expected
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('controls,flags', LEGACY_CASES)
-def test_legacy_effects_flag_matches_cli_text(project, controls, flags):
-    from reveal.mcp_server import reveal_nav
-
-    expected = _cli(project, '--effects', *flags)
-    assert expected.count('deprecated') == 1, expected  # the legacy --effects row's note, as on the CLI
-    direct = reveal_nav(**_legacy_arguments(project, controls))
-    assert direct == expected
-    answer = _sdk(_legacy_arguments(project, controls))
-    assert not answer.is_error, _text(answer)
-    assert _text(answer) == expected
-
-
-@pytest.mark.parametrize('arguments', [_arguments, pytest.param(_legacy_arguments, marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('arguments', [_arguments])
 @pytest.mark.parametrize('controls', INVALID)
 def test_invalid_typed_requests_are_authored_sdk_errors(project, controls, arguments):
     answer = _sdk(arguments(project, controls))
@@ -89,8 +69,7 @@ def test_invalid_typed_requests_are_authored_sdk_errors(project, controls, argum
 
 
 @pytest.mark.parametrize('arguments', [
-    _arguments,
-    pytest.param(_legacy_arguments, marks=pytest.mark.until_cut)])
+    _arguments])
 def test_a_flag_value_without_a_flag_that_reads_it_is_refused(project, arguments):
     answer = _sdk(arguments(project, FLAG_VALUE_ONLY))
     assert answer.is_error and 'flag_value' in _text(answer), _text(answer)
@@ -141,40 +120,6 @@ def test_mcp_invocation_records_only_controls_actually_supplied(project, monkeyp
         assert invocations[-1] == ('--format', 'text', *words, '--', str(project), 'entry')
 
 
-@pytest.mark.until_cut
-def test_mcp_invocation_records_the_legacy_effects_flag(project, monkeypatch):
-    from reveal.mcp_server import reveal_nav
-    from reveal.cli.invocation import current_invocation
-    import reveal.cli.routing.file as file_route
-
-    real_handle = file_route.handle_file
-    invocations = []
-
-    def handle(*args, **kwargs):
-        invocations.append(current_invocation().argv)
-        return real_handle(*args, **kwargs)
-
-    monkeypatch.setattr(file_route, 'handle_file', handle)
-    for controls, flags in LEGACY_CASES:
-        result = reveal_nav(**_legacy_arguments(project, controls))
-        assert '[reveal error:' not in result
-        spelled = ' '.join(flags).replace('--depth ', '--depth=').split()
-        assert invocations[-1] == ('--format', 'text', '--effects', *spelled, '--', str(project), 'entry')
-
-
-@pytest.mark.until_cut
-def test_legacy_mcp_defaults_keep_answer_and_add_only_correction(project):
-    from reveal.mcp_server import reveal_nav
-
-    for old, mode in [('sideeffects', 'ordinary'), ('fanout', 'loops'), ('statewrites', 'state')]:
-        old_text = reveal_nav(str(project), 'entry', old)
-        new_text = reveal_nav(str(project), 'entry', view='effects', mode=mode)
-        assert old_text.startswith(new_text.rstrip())
-        assert old_text.count('deprecated') == 1
-        registered = _sdk({'path': str(project), 'element': 'entry', 'flag': old})
-        assert not registered.is_error and _text(registered).rstrip() == old_text.rstrip()
-
-
 def test_stdio_valid_modes_strict_errors_and_sibling_recovery(tmp_path, project):
     async def scenario(session):
         for controls, flags in CASES:
@@ -190,29 +135,6 @@ def test_stdio_valid_modes_strict_errors_and_sibling_recovery(tmp_path, project)
         recovered = await session.call_tool('reveal_nav', _arguments(project, {}))
         assert not recovered.is_error
         line = await session.call_tool('reveal_nav', {**_arguments(project, {}), 'element': ':6-10'})
-        assert not line.is_error
-        unrelated = await session.call_tool('reveal_nav', {'path': str(project), 'element': 'entry', 'flag': 'varflow', 'flag_value': 'items'})
-        assert not unrelated.is_error and 'deprecated' not in _text(unrelated)
-    _stdio(tmp_path, scenario)
-
-
-@pytest.mark.until_cut
-def test_stdio_legacy_flags_keep_their_answers_and_notes(tmp_path, project):
-    async def scenario(session):
-        legacy = await session.call_tool('reveal_nav', {'path': str(project), 'element': 'entry', 'flag': 'sideeffects'})
-        assert not legacy.is_error and _text(legacy).count('deprecated') == 1
-        for controls, flags in LEGACY_CASES:
-            answer = await session.call_tool('reveal_nav', _legacy_arguments(project, controls))
-            assert not answer.is_error, _text(answer)
-            assert _text(answer) == _cli(project, '--effects', *flags)  # the --effects row's note included
-        for controls in [*INVALID, FLAG_VALUE_ONLY]:
-            answer = await session.call_tool('reveal_nav', _legacy_arguments(project, controls))
-            assert answer.is_error, (controls, _text(answer))
-        other = await session.call_tool('reveal_nav', {**_legacy_arguments(project, {'depth': 1}), 'flag': 'boundary'})
-        assert other.is_error
-        recovered = await session.call_tool('reveal_nav', _legacy_arguments(project, {}))
-        assert not recovered.is_error
-        line = await session.call_tool('reveal_nav', {**_legacy_arguments(project, {}), 'element': ':6-10'})
         assert not line.is_error
         unrelated = await session.call_tool('reveal_nav', {'path': str(project), 'element': 'entry', 'flag': 'varflow', 'flag_value': 'items'})
         assert not unrelated.is_error and 'deprecated' not in _text(unrelated)

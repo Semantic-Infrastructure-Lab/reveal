@@ -420,13 +420,6 @@ def test_honored_cell_changes_output(scheme, flag, probe_tree, churn_tree, flag_
     _assert_uri_flag_changes_output(scheme, flag, probe_tree, churn_tree, flag_probe_corpus, monkeypatch)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('scheme,flag', sorted(set(PROBES) - _CURRENT_URI_PROBES))
-def test_honored_cell_changes_output_on_a_retiring_uri(scheme, flag, probe_tree, churn_tree, flag_probe_corpus,
-                                                       monkeypatch):
-    _assert_uri_flag_changes_output(scheme, flag, probe_tree, churn_tree, flag_probe_corpus, monkeypatch)
-
-
 def _assert_uri_flag_changes_output(scheme, flag, probe_tree, churn_tree, flag_probe_corpus, monkeypatch):
     uri, value = PROBES[scheme, flag]
     # Relative {pkg}/{tests}, as the reveal/ probes were: no drive-letter paths in URIs.

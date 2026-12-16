@@ -36,13 +36,6 @@ def test_element_results_carry_the_envelope(argv, expected_type):
     assert payload['contract_version']
 
 
-@pytest.mark.until_cut
-def test_a_reveal_uri_element_carries_the_envelope():
-    payload = _json('reveal://adapters/reveal/adapter.py', 'get_element')
-    assert payload['type'] == 'code_element'
-    assert payload['contract_version']
-
-
 def test_directory_and_file_list_views_carry_the_envelope(tmp_path):
     (tmp_path / 'a.py').write_text('x = 1\n', encoding='utf-8')
     tree = _json(str(tmp_path))

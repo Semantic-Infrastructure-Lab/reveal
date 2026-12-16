@@ -63,10 +63,6 @@ class TestEndToEnd:
     def test_overview_exclude(self, tree):
         self._assert_overview_excludes('overview', str(tree))
 
-    @pytest.mark.until_cut
-    def test_overview_uri_exclude(self, tree):
-        self._assert_overview_excludes(f'overview://{tree}')
-
     @staticmethod
     def _assert_overview_excludes(*request):
         proc = run_reveal(*request, '--exclude', 'a,b.py')

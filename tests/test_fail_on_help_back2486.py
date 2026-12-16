@@ -47,12 +47,6 @@ def test_cli_help_advertises_only_accepted_values(noun):
     _assert_cli_help_advertises_accepted_values(noun)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun', RETIRING)
-def test_a_retiring_nouns_cli_help_advertises_only_accepted_values(noun):
-    _assert_cli_help_advertises_accepted_values(noun)
-
-
 def _assert_cli_help_advertises_accepted_values(noun):
     result = _run_reveal_direct(noun, '--help')
     assert result.returncode == 0

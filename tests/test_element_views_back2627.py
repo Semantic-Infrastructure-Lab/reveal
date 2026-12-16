@@ -673,7 +673,7 @@ UNRENDERED = [['--view', 'boundary'], ['--view', 'boundary', '--transitive'], ['
 # Each output form an element view cannot give: grep, and typed (``--typed --format json``; ``--format typed`` until
 # the cut).
 FORMS = {'grep': ['--format', 'grep'], 'typed': ['--typed', '--format', 'json'], 'format-typed': ['--format', 'typed']}
-FORM_NAMES = ['grep', 'typed', pytest.param('format-typed', marks=pytest.mark.until_cut)]
+FORM_NAMES = ['grep', 'typed']
 
 
 @pytest.mark.parametrize('form', FORM_NAMES)

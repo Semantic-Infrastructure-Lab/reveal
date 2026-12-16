@@ -50,12 +50,6 @@ def _json(*argv):
     return json.loads(run.stdout)
 
 
-def _without_notes(document):
-    meta = dict(document['meta'])
-    meta['warnings'] = [w for w in meta['warnings'] if w.get('type') != 'retired_spelling']
-    return {**document, 'meta': meta}
-
-
 @pytest.mark.parametrize('flags, mode, legacy', EFFECTS, ids=[mode for _, mode, _ in EFFECTS])
 def test_the_effects_view_names_its_view_and_its_mode(fx, flags, mode, legacy):
     meta = _json(*flags)['meta']
@@ -70,14 +64,6 @@ def test_the_transitive_effects_view_names_its_view(fx):
 def test_the_python_api_answers_the_same_names(fx):
     meta = api.element('m.py', 'Store.save', view='effects', in_loops=True)['meta']
     assert (meta['flag'], meta.get('mode')) == ('effects', 'loops')
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('flags, mode, legacy', EFFECTS, ids=[legacy for *_, legacy in EFFECTS])
-def test_an_old_effects_flag_answers_the_same_document_with_its_note(fx, flags, mode, legacy):
-    old = _json(legacy)
-    assert [w['field'] for w in old['meta']['warnings'] if w.get('type') == 'retired_spelling'] == [f'flag:{legacy}']
-    assert _without_notes(old) == _json(*flags)
 
 
 @pytest.mark.parametrize('flags, name', [(['--view', 'boundary'], 'boundary'), (['--view', 'flow'], 'flow'),

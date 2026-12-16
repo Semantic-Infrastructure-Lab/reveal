@@ -255,13 +255,6 @@ def test_an_unknown_control_is_named(db):
     assert proc.returncode == 2 and "unsupported control '--bogus'; supported controls: --view" in proc.stderr
 
 
-@pytest.mark.until_cut
-def test_unread_query_key_is_named(db):
-    """The query-string spelling of an unknown control, while query strings answer."""
-    proc = _cli('sqlite://t.db?bogus=1', cwd=db)  # declared (BACK-2626): an unknown key is an invalid request
-    assert proc.returncode == 2 and "unsupported control 'bogus'; supported controls: --view" in proc.stderr
-
-
 def test_exclude_on_an_adapter_that_never_walks_is_named(db, undeclared_plugin):
     for uri in ('sqlite://t.db', 'help://adapters'):  # declared (BACK-2626; help since BACK-2773): refused by name
         proc = _cli(uri, '--exclude', 'tests', cwd=db)
@@ -315,8 +308,7 @@ def test_check_on_an_adapter_without_check_is_named(undeclared_plugin):
 
 @pytest.mark.parametrize('argv', [('ast', 'm.py', '--limit', '1'), ('m.py', '--type', 'function'),
                                   ('ast', '.', '--exclude', 'x'), ('ast', 'm.py', '--format', 'json'),
-                                  ('m.py', '--name', 'a'), ('.', '--name', 'a'),  # BACK-1604
-                                  pytest.param(('m.py', '--search', 'a'), marks=pytest.mark.until_cut)])
+                                  ('m.py', '--name', 'a'), ('.', '--name', 'a')])  # BACK-1604
 def test_a_used_flag_gets_no_note(db, argv):
     (db / 'm.py').write_text('def a():\n    pass\n\n\ndef b():\n    pass\n', encoding='utf-8')
     proc = _cli(*argv, cwd=db)
@@ -342,25 +334,6 @@ def test_declared_native_cap_accepts_limit(db, noun, mode):
     assert [capped.returncode, wider.returncode] == [0, 0], [capped.stderr, wider.stderr]
     assert 'has no effect' not in capped.stderr
     assert json.loads(capped.stdout) != json.loads(wider.stdout)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun,mode', _NATIVE_CAPS)
-def test_declared_native_cap_top_is_limit(db, noun, mode):
-    """--top, the legacy word, answers as --limit with its one replaced-by note (BACK-2622)."""
-    _cap_tree(db)
-    results = [_cli(noun, '.', *mode, flag, '2', '--format', 'json', cwd=db) for flag in ('--top', '--limit')]
-    assert [result.returncode for result in results] == [0, 0], [r.stderr for r in results]
-    legacy, canonical = (json.loads(result.stdout) for result in results)
-    replacement = {'calls': '--limit N; 0 is uncapped', 'imports': '--limit N; 0 is uncapped',
-                   'overview': '--limit N, which caps each map section; 0 is uncapped'}  # BACK-2622
-    notes = [w for w in legacy['meta']['warnings'] if w.get('field') == f'param:{noun}.top']
-    assert len(notes) == 1
-    assert notes[0]['replacement'] == replacement[noun]
-    legacy['meta']['warnings'].remove(notes[0])
-    if 'metadata' in legacy:  # imports' metadata is meta's alias (BACK-2601): the note is in it too
-        legacy['metadata']['warnings'].remove(notes[0])
-    assert legacy == canonical
 
 
 # ---------------------------------------------------------------------------
@@ -521,7 +494,7 @@ def flag_harness(tmp_path_factory):
 def _retired_on(label, dest):
     """The RETIREMENTS row that retires the probe's flag on this noun (surface --depth, pack --since), or None: its
     refusal is a retirement row's (tests/test_cut_retirements_back2937.py), not this ratchet's. Read from the rows, so
-    the pair returns at the cut, when the flag becomes an unknown control."""
+    the pair returns when the flag becomes an unknown control."""
     from reveal.cli.invocation import RETIREMENTS
     option = PROBES[dest][0]
     row = RETIREMENTS.get(f'param:{harness_module._noun(harness_module.FIXTURE_REQUESTS[label])}.{dest}')
@@ -855,15 +828,3 @@ def test_walk_scope_reaches_every_walking_subcommand(subcommand_harness, name, p
         f'{probe} on reveal {name} changed nothing and no note named it. The walk scope is '
         f'published by reveal/cli/routing/subcommand.py; a walker that bypasses '
         f'the shared walker (utils.path_utils.walk_filter) does not see it.')
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('name', sorted(VERBOSE_TAKERS))
-def test_verbose_is_honored_or_named_on_every_subcommand(subcommand_harness, name):
-    """--verbose comes from the shared parent parser, so every subcommand accepts it. Where it
-    has nothing to expand (surface, contracts, health, ...) it used to vanish in silence.
-    Text output: where --verbose lifts --top, the cap is a display cap (JSON is uncapped)."""
-    base = subcommand_harness.run(name, fmt='text')
-    assert base[0] in (0, 1), f'reveal {name}: the base request did not answer (exit {base[0]}): {base[2][-300:]}'
-    code, out, err = subcommand_harness.run(name, '--verbose', fmt='text')
-    assert (code, out) != base[:2] or f"--verbose has no effect on 'reveal {name}'" in err, err

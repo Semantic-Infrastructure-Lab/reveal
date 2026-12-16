@@ -72,21 +72,9 @@ def test_the_fixture_has_four_fan_in_zero_files_and_one_active(project):
     assert [PurePath(r['file']).name for r in active_entry_points(rows)] == ['app.py']
 
 
-@pytest.mark.until_cut
-def test_architecture_json_counts_fan_in_zero_and_active_and_states_the_rule(project):
-    assert _json(f'architecture://{project}')['map']['entry_point_filter'] == {**EXPECTED, 'path_basis': 'producer paths before target-relative display'}
-
-
 def test_overview_json_counts_fan_in_zero_and_active_and_states_the_rule(project):
     arch = _json('overview', str(project))['map']
     assert arch['entry_point_filter'] == {**EXPECTED, 'path_basis': 'producer paths before target-relative display'}
-
-
-@pytest.mark.until_cut
-def test_architecture_text_states_both_numbers_and_the_rule(project):
-    text = _run(f'architecture://{project}')
-    assert '4 raw candidates; 1 active' in text
-    assert RULE in text
 
 
 def test_overview_text_states_both_numbers_and_the_rule(project):

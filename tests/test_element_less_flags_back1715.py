@@ -21,8 +21,6 @@ NGINX_FLAGS = [
     ['--extract', 'domains'], ['--check-conflicts'], ['--cpanel-certs'],
 ]
 PY_FLAGS = [['--meta'], ['--show-ast']]
-# Flags that retire at the cut: refusing a second path is checked while they still answer.
-RETIRING_PY_FLAGS = [['--check'], ['--explain-file'], ['--capabilities']]
 
 
 def _reveal(cwd, *args, stdin=None):
@@ -63,12 +61,6 @@ def test_generic_flag_refuses_a_second_path(files, flag):
     _assert_refuses_a_second_path(files, flag)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('flag', RETIRING_PY_FLAGS, ids=_ids(RETIRING_PY_FLAGS))
-def test_retiring_flag_refuses_a_second_path(files, flag):
-    _assert_refuses_a_second_path(files, flag)
-
-
 def test_line_suffix_form_is_refused_too(files):
     proc = _reveal(files, 'a.py:3', '--meta')
     assert proc.returncode == 2
@@ -92,12 +84,6 @@ def _assert_runs_on_one_path(files, flag):
 
 @pytest.mark.parametrize('flag', PY_FLAGS, ids=_ids(PY_FLAGS))
 def test_generic_flag_on_one_path_still_runs(files, flag):
-    _assert_runs_on_one_path(files, flag)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('flag', RETIRING_PY_FLAGS, ids=_ids(RETIRING_PY_FLAGS))
-def test_retiring_flag_on_one_path_still_runs(files, flag):
     _assert_runs_on_one_path(files, flag)
 
 
@@ -130,11 +116,6 @@ def _assert_takes_an_element(files, flag):
                          ids=_ids([['--view', 'boundary'], ['--head', '1'], ['--format', 'json']]))
 def test_flags_that_take_an_element_still_take_one(files, flag):
     _assert_takes_an_element(files, flag)
-
-
-@pytest.mark.until_cut
-def test_the_boundary_flag_still_takes_an_element(files):
-    _assert_takes_an_element(files, ['--boundary'])
 
 
 def test_every_declared_flag_is_a_real_parser_option():

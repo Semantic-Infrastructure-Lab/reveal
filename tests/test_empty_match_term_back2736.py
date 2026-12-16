@@ -112,30 +112,6 @@ def test_an_empty_term_is_an_invalid_request_naming_its_spelling(home, argv, spe
     _assert_refused_naming_the_spelling(argv, spelling)
 
 
-# The same refusal in the spellings that retire at the cut.
-RETIRING_REFUSED = [
-    (('claude://sessions/?search=',), 'search'),
-    (('claude://?search=',), 'search'),  # listed every session ("Empty root search historically selects ...")
-    (('claude://sessions/?filter=',), 'filter'),
-    ((f'{SESSION}?search=',), 'search'),
-    ((f'{SESSION}/messages?contains=',), 'contains'),
-    (('claude', 'sessions', '--name', ''), '--name'),
-    (('claude', 'sessions', '--search', ''), '--search'),
-    (('claude', 'history', '--name', ''), '--name'),
-    (('codex://sessions/?search=',), 'search'),
-    (('codex://sessions/?filter=',), 'filter'),
-    (('markdown://docs?body-contains=',), 'body-contains'),
-    (('markdown', 'docs', '--body-contains', ''), '--body-contains'),
-    (('xlsx://book.xlsx?search=',), 'search'),
-]
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('argv,spelling', RETIRING_REFUSED, ids=[' '.join(argv) for argv, _ in RETIRING_REFUSED])
-def test_an_empty_term_in_a_retiring_spelling_is_refused_naming_it(home, argv, spelling):
-    _assert_refused_naming_the_spelling(argv, spelling)
-
-
 # A nonblank term in the same spelling answers (exit 0) with rows: the positive siblings of REFUSED.
 ANSWERED = [
     (('claude', 'sessions', '--match', 'auth'), 'matches'),
@@ -163,18 +139,6 @@ def test_a_nonblank_term_still_answers(home, argv, rows):
     _assert_answers_with_rows(argv, rows)
 
 
-RETIRING_ANSWERED = [
-    (('claude://?search=auth',), 'matches'),
-    (('codex://sessions/?search=auth',), 'sessions'),
-]
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('argv,rows', RETIRING_ANSWERED, ids=[' '.join(argv) for argv, _ in RETIRING_ANSWERED])
-def test_a_nonblank_term_in_a_retiring_spelling_still_answers(home, argv, rows):
-    _assert_answers_with_rows(argv, rows)
-
-
 def test_markdown_no_longer_drops_the_term_and_lists_every_document(home):
     """The term was dropped (``strings``), so ``--match ''`` answered the bare listing."""
     empty, _doc = _json('markdown', 'docs', '--match', '')
@@ -197,15 +161,6 @@ def test_the_typed_api_raises_the_request_validation_error(home, call, spelling)
     _assert_api_raises(call, spelling)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('call,spelling', [
-    (('claude://sessions?search=', {}), 'search'),
-    (('codex://sessions?filter=', {}), 'filter'),
-])
-def test_the_typed_api_names_a_retiring_query_spelling(home, call, spelling):
-    _assert_api_raises(call, spelling)
-
-
 def _assert_api_raises(call, spelling):
     from reveal import api
     from reveal.errors import RequestValidationError
@@ -221,11 +176,6 @@ def _assert_api_raises(call, spelling):
 ])
 def test_mcp_reports_the_refusal(home, argv, spelling):
     _assert_mcp_reports_the_refusal(argv, spelling)
-
-
-@pytest.mark.until_cut
-def test_mcp_reports_the_refusal_of_a_retiring_query_spelling(home):
-    _assert_mcp_reports_the_refusal(['codex://sessions/?search='], 'search')
 
 
 def _assert_mcp_reports_the_refusal(argv, spelling):

@@ -162,14 +162,6 @@ def test_all_injects_where_declared():
     assert _inject('.', 'testability', all=True)[0] == '.?limit=0'  # testability's cap is limit (BACK-2673), --all its 0 (BACK-2729)
 
 
-@pytest.mark.until_cut
-def test_verbose_injects_where_declared():
-    # BACK-2654 rule 4: --verbose binds from the noun's declarations, never CLI_QUERY_FLAGS: imports declares the
-    # legacy word verbose (detail=full), claude only detail
-    assert _inject('.', 'imports', verbose=True)[0] == '.?verbose=true'
-    assert _inject('.', 'claude', verbose=True)[0] == '.?detail=full'
-
-
 def test_namespace_missing_the_flags_is_tolerated():
     assert inject_query_flags('.', 'git', Namespace()) == '.'
 

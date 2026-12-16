@@ -40,23 +40,6 @@ def test_a_resource_uri_that_stays_keeps_its_scheme_label(tmp_path):
     assert len(lines) == 1 and lines[0].startswith('Error (git://): Path not found'), lines
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun', MISSING_PATH_NOUNS)
-def test_the_uri_form_keeps_its_scheme_label(tmp_path, noun):
-    query = '?callers=x' if noun == 'calls' else ''
-    run = _run_reveal_direct(f'{noun}://{_missing(tmp_path)}{query}')
-    assert run.returncode == 2
-    lines = _error_lines(run)
-    assert len(lines) == 1 and lines[0].startswith(f'Error ({noun}://): Path not found'), lines
-
-
-@pytest.mark.until_cut
-def test_a_uri_followed_by_flags_is_the_uri_spelling(tmp_path):
-    run = _run_reveal_direct(f'metrics://{_missing(tmp_path)}', '--limit', '3')
-    assert run.returncode == 2
-    assert _error_lines(run)[0].startswith('Error (metrics://): Path not found')
-
-
 def test_a_failed_analysis_is_labelled_the_same_way(tmp_path):
     """Not only refusals: an analysis failure (invalid JSON, exit 3) names the spelling too."""
     bad = tmp_path / 'bad.json'

@@ -5,16 +5,15 @@ A declared noun's URI is parsed by that noun's own parser, so ``reveal NOUN://T 
 the two spellings flag by flag; this file pins what the column cannot see: a main-only mode refused on a declared
 noun, the paths the change must leave alone (an element after the URI, a ``--stdin`` batch, the legacy spellings
 waiting for their RETIREMENTS rows, the flagless MCP answer). Each is measured on a spelling that lasts (BACK-2965): a
-resource URI (an analysis-only scheme's URI is refused at the cut), a ``--stdin`` command line, MCP ``reveal_run``; the
-query-string and analysis-URI spellings run until the cut.
+resource URI (an analysis-only scheme's URI is refused), a ``--stdin`` command line, MCP ``reveal_run``; the
+query-string and analysis-URI spellings are refused.
 """
 import io
 import json
 
 import pytest
 
-from conftest import without_request_notes
-from test_vocabulary_conformance_back2654 import (BASE, FORMS, TARGETS, _answer, _requests, _run, _uri,  # noqa: F401
+from test_vocabulary_conformance_back2654 import (BASE, FORMS, TARGETS, _answer, _requests, _run,  # noqa: F401
                                                   workspace)
 
 from reveal.cli.invocation import COMMANDS
@@ -82,30 +81,11 @@ def test_a_stdin_command_line_still_binds_the_command_lines_flags(workspace, mon
     assert len(json.loads(run.out)['results']) == 1
 
 
-@pytest.mark.until_cut
-def test_a_stdin_batch_line_still_binds_the_command_lines_flags(workspace, monkeypatch):
-    """Control: a ``--stdin`` batch parses the command line once with the main parser (its per-line parse is its own
-    task); ``--limit`` still reaches each declared line. As it stood, until the cut: an analysis URI line."""
-    monkeypatch.setattr('sys.stdin', io.StringIO('ast://proj\n'))
-    run = _run('--stdin', '--limit', '1', '--format', 'json')
-    assert run.rc == 0, run.brief()
-    assert len(json.loads(run.out)['results']) == 1
-
-
 def test_no_main_parser_flag_is_held_on_the_old_route():
     """Claude ``--tail`` was the last main-parser flag kept on the URI-only route (held for Scott's ruling, step 3b-3);
     since BACK-2709 it is a flag-only modifier like ``--head``, and the declared route keeps no table of held flags."""
     from reveal.cli.routing import declared
     assert not hasattr(declared, '_PENDING_MAIN_FLAGS')
-
-
-@pytest.mark.until_cut
-def test_claude_tail_answers_alike_on_the_uri_and_the_subcommand(workspace):
-    """Until the cut (``--tail`` and the query string retire): the URI and the subcommand give one answer, exit 0."""
-    uri = _run('claude://session/my-session?view=messages', '--tail', '1', '--format', 'json')
-    sub = _run('claude', 'session/my-session', '--view', 'messages', '--tail', '1', '--format', 'json')
-    assert uri.rc == sub.rc == 0, (uri.brief(), sub.brief())
-    assert json.loads(uri.out)['messages'] == json.loads(sub.out)['messages'] and len(json.loads(sub.out)['messages']) == 1
 
 
 def _without_execution(document):
@@ -116,24 +96,10 @@ def _without_execution(document):
 def test_the_mcp_answer_is_the_cli_json(workspace, noun):
     """Control: the change is on the CLI parse only; a real ``reveal_run`` call answers each current form of the noun's
     default request with the CLI's JSON document (COMMAND_MODEL "Transports"), the provenance block aside (it names the
-    command). ``reveal_query`` retires at the cut (BACK-2965)."""
+    command). ``reveal_query`` is refused (BACK-2965)."""
     from reveal.mcp_server import reveal_run
     for form, request in _requests(noun).items():
         cli = _run(*request, '--format', 'json', '--provenance')
         assert cli.rc in (0, 1, 3) and 'deprecated' not in cli.err, (form, cli.brief())
         mcp = json.loads(reveal_run([*request, '--format', 'json', '--provenance']))
         assert _without_execution(mcp) == _without_execution(json.loads(cli.out)), form
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun', SUBCOMMAND_NOUNS)
-def test_the_flagless_mcp_answer_is_the_cli_json(workspace, noun):
-    """Control: the change is on the CLI parse only; a real ``reveal_query`` call answers each noun's default URI with
-    the CLI's JSON document (COMMAND_MODEL "Transports"), the provenance block aside (it names the command)."""
-    from reveal.mcp_server import reveal_query
-    uri = _uri(noun)
-    cli = _run(uri, '--format', 'json', '--provenance')
-    assert cli.rc in (0, 1, 3), cli.brief()
-    mcp = json.loads(reveal_query(uri, provenance=True))
-    # each transport says its request note in its own form (BACK-2716)
-    assert _without_execution(without_request_notes(mcp)) == _without_execution(without_request_notes(json.loads(cli.out)))

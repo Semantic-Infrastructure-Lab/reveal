@@ -14,7 +14,7 @@ from pathlib import PurePosixPath
 
 import pytest
 
-from conftest import _run_reveal_direct as run, without_retirement_notes
+from conftest import _run_reveal_direct as run
 from test_element_views_back2627 import (LANGUAGES, _python, _refused, _tool_error, copies,  # noqa: F401  (copies is a fixture)
                                          target)
 
@@ -54,22 +54,6 @@ def _notes(answer):
     return [w for w in answer['meta'].get('warnings', []) if w.get('code') == 'retired_spelling']
 
 
-def assert_same_answer(path, positionals, new, old, view):
-    """The new spelling answers with no note; the old one answers the same JSON and text with one note naming
-    ``--view VIEW``; both exit alike."""
-    current = run(path, *positionals, *new, '--format', 'json')
-    assert current.returncode == 0, current.stderr[:400]
-    answer = json.loads(current.stdout)
-    assert answer['type'] == 'element_view' and not _notes(answer)
-    legacy = run(path, *positionals, *old, '--format', 'json')
-    assert legacy.returncode == current.returncode
-    legacy_answer = json.loads(legacy.stdout)
-    notes = _notes(legacy_answer)
-    assert len(notes) == 1 and f'--view {view}' in notes[0]['replacement'], notes
-    assert without_retirement_notes(legacy_answer) == answer
-    assert run(path, *positionals, *new).stdout == run(path, *positionals, *old).stdout
-
-
 def assert_current_answers(path, positionals, new):
     """The --view spelling answers an element view with no note, in JSON and in text."""
     current = run(path, *positionals, *new, '--format', 'json')
@@ -91,27 +75,10 @@ def test_view_answers_with_no_note(copies, language, view, mode):  # noqa: F811
     assert_current_answers(copies[language], _positionals(language, mode), VIEWS[view][0])
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('mode', ['named', 'range'])
-@pytest.mark.parametrize('view', list(VIEWS))
-@pytest.mark.parametrize('language', LANGUAGES)
-def test_view_answers_what_the_old_flag_answers(copies, language, view, mode):  # noqa: F811
-    new, old = VIEWS[view]
-    assert_same_answer(copies[language], _positionals(language, mode), new, old, view)
-
-
 @pytest.mark.parametrize('variant', list(VARIANTS))
 @pytest.mark.parametrize('language', ['python', 'typescript', 'go', 'ruby'])
 def test_view_modifiers_answer_with_no_note(copies, language, variant):  # noqa: F811
     assert_current_answers(copies[language], _variant_positionals(language, variant), VARIANTS[variant][0])
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('variant', list(VARIANTS))
-@pytest.mark.parametrize('language', ['python', 'typescript', 'go', 'ruby'])
-def test_view_modifiers_answer_what_the_old_modifiers_answer(copies, language, variant):  # noqa: F811
-    new, old = VARIANTS[variant]
-    assert_same_answer(copies[language], _variant_positionals(language, variant), new, old, variant.split('-')[0])
 
 
 def test_view_answers_on_reveal_run_as_on_the_cli(copies):  # noqa: F811
@@ -152,15 +119,6 @@ def test_unknown_view_exits_2_naming_the_element_views(copies):  # noqa: F811
     assert response.returncode == 2 and all(view in said for view in VIEWS), said[:400]
 
 
-@pytest.mark.until_cut
-def test_old_flag_and_view_together_are_one_answer_or_two(copies):  # noqa: F811
-    path, element = copies['python'], target('python')[1]
-    same = run(path, element, '--view', 'boundary', '--boundary', '--format', 'json')
-    assert same.returncode == 0, same.stderr[:400]  # one view, two spellings: equal values are one
-    other = run(path, element, '--view', 'exits', '--boundary', '--format', 'json')
-    _refused(other, '--view', '--boundary', 'conflicting spellings')  # D2: one control, two values
-
-
 # -- X4: effects keeps D10's strict validation on the new spelling -------------------------------------------------
 
 @pytest.mark.parametrize('flags', [['--depth', '2'], ['--in-loops', '--state'], ['--in-loops', '--transitive'],
@@ -172,19 +130,9 @@ def test_view_effects_validates_like_effects(copies, flags):  # noqa: F811
     assert response.returncode == 2 and 'unrecognized arguments' not in response.stderr, response.stderr[:400]
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('flags', [['--depth', '2'], ['--in-loops', '--state'], ['--in-loops', '--transitive'],
-                                   ['--state', '--transitive'], ['--transitive', '--depth', '0'],
-                                   ['--transitive', '--depth', '6']], ids=lambda flags: ''.join(flags))
-def test_the_effects_flag_validates_by_d10(copies, flags):  # noqa: F811
-    path, element = copies['python'], target('python')[1]
-    assert run(path, element, '--effects', *flags).returncode == 2  # the D10 rule on the legacy spelling
-
-
 # -- X10 reversed, E8 (BACK-2793): boundary's transitive depth is strict on --view and on the legacy flag ----------
 
-@pytest.mark.parametrize('view', [['--view', 'boundary'], pytest.param(['--boundary'], marks=pytest.mark.until_cut)],
-                         ids=['view', 'legacy'])  # the legacy flag clamped until BACK-2793
+@pytest.mark.parametrize('view', [['--view', 'boundary']], ids=['view'])
 @pytest.mark.parametrize('depth', ['0', '6', '-1'])
 def test_view_boundary_transitive_depth_is_strict(copies, depth, view):  # noqa: F811
     path, element = copies['python'], target('python')[1]
@@ -211,13 +159,6 @@ def test_sibling_ast_view_still_binds_ast_and_a_directory_refuses_element_views(
     assert json.loads(response.stdout)['type'] == 'ast_dict_heatmap'
     assert run(folder, '--view', 'boundary').returncode == 2
     assert run(folder, '--name', 'process_order', '--view', 'boundary').returncode == 2
-
-
-@pytest.mark.until_cut
-def test_sibling_ast_uri_view_still_binds_ast(copies):  # noqa: F811
-    folder = PurePosixPath(copies['python']).parent.as_posix()
-    response = run(f'ast://{folder}', '--view', 'dict-heatmap', '--format', 'json')
-    assert response.returncode == 0, response.stderr[:400]
 
 
 # -- the 13 element RETIREMENTS rows name no replacement that itself retires ----------------------------------------
@@ -257,25 +198,6 @@ def test_the_four_view_flags_have_rows_naming_their_view(key):
     assert RETIREMENTS[key].replacement.startswith(NEW_ROWS[key]), RETIREMENTS[key].replacement
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('key', list(NEW_ROWS))
-def test_the_four_view_flag_rows_are_at_the_note_stage(key):
-    from reveal.cli.invocation import RETIREMENTS
-    assert RETIREMENTS[key].stage == 'note'
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('old,new', [(['--ifmap'], ['--view', 'flow', '--kind', 'if']),
-                                     (['--returns'], ['--view', 'exits']),
-                                     (['--fanout'], ['--view', 'effects', '--in-loops'])])
-def test_retired_flags_answer_what_their_named_view_answers(copies, old, new):  # noqa: F811
-    path, element = copies['python'], target('python')[1]
-    current = run(path, element, *new, '--format', 'json')
-    assert current.returncode == 0, current.stderr[:400]
-    legacy = json.loads(run(path, element, *old, '--format', 'json').stdout)
-    assert without_retirement_notes(legacy) == json.loads(current.stdout)
-
-
 # =================================================================================================================
 # Applicability, One answer per request and Conflicting values on the element views (E6, E7, E13; moved here from
 # test_element_views_back2627.py at S4). They come from the declarations S3a adds (X1); a hand-written check is
@@ -295,8 +217,6 @@ TWO_VIEWS = [
                  id='inputs-outputs'),
     pytest.param(['{element}', '--view', 'flow', '--view', 'exits'],
                  ('--view flow', '--view exits', 'given twice with different values'), id='flow-exits'),
-    pytest.param(['{element}', '--boundary', '--outline'], ('boundary', 'outline', 'conflicting spellings'),
-                 id='boundary-outline', marks=pytest.mark.until_cut),  # an element's --outline retires to --view flow
     pytest.param(['{element}', '--callsites', '--keys', 'result'], ('callsites', 'keys', 'one answer per request'),
                  id='callsites-keys'),
     pytest.param([':13', '--scope', '--view', 'boundary'], ('scope', 'view', 'one answer per request'),
@@ -394,25 +314,6 @@ def test_detail_on_an_element_request_exits_2_as_unsupported(copies, flags):
     _refused(run(path, element, *flags, '--detail', 'full', '--format', 'json'), '--detail', 'unsupported control')
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('flags', [['--view', 'boundary'], ['--view', 'flow', '--kind', 'if'], ['--boundary'],
-                                   ['--varflow', 'result']], ids=['view-boundary', 'view-flow', 'old-boundary', 'varflow'])
-def test_verbose_on_an_element_request_exits_2_naming_detail(copies, flags):
-    """Conformance cell 4 (rule 4, BACK-2654 note #17): the global --verbose is --detail full, and element views declare
-    no detail control, so an element request refuses it, exit 2 naming detail, as a declared noun without detail does."""
-    path, element = _python(copies)
-    _refused(run(path, element, *flags, '--verbose', '--format', 'json'), '--verbose', 'detail')
-
-
-@pytest.mark.until_cut
-def test_sibling_verbose_on_a_path_read_without_an_element_view_still_answers(copies):
-    """Negative control: the refusal is the element request's; a file outline and an element extraction keep their
-    answer with --verbose."""
-    path, element = _python(copies)
-    for argv in ((path, '--verbose'), (path, element, '--verbose')):
-        assert run(*argv, '--format', 'json').returncode == 0, argv
-
-
 def test_callsites_value_and_range_conflict(copies):
     """X9: --callsites N-M's value retires into --range, so both together are two values of one selection."""
     path, element = _python(copies)
@@ -430,12 +331,6 @@ def test_sibling_modifiers_their_view_reads_answer(copies, flags):
     response = run(path, element, *flags, '--format', 'json')
     assert response.returncode == 0, response.stderr
     assert not [w for w in json.loads(response.stdout)['meta']['warnings'] if w.get('type') == 'unused_flag']
-
-
-@pytest.mark.until_cut  # its --view form is test_view_effects_validates_like_effects[--depth2]
-def test_sibling_effects_already_refuses_an_unread_depth(copies):
-    path, element = _python(copies)
-    assert run(path, element, '--effects', '--depth', '2', '--format', 'json').returncode == 2  # D10
 
 
 def test_unread_modifier_is_a_tool_error_on_reveal_run(copies):

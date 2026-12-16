@@ -145,29 +145,6 @@ def _assert_rule_lines(*argv):
 
 # ------------------------------------------------------------------ architecture://
 
-@pytest.mark.until_cut
-def test_architecture_states_its_rule_in_json(project):
-    data = _json(f'architecture://{to_posix(project)}')
-    facts = data['map']
-    core = {to_posix(e['file']).rsplit('/', 1)[-1]: e['fan_in'] for e in facts['fan_in']['rows']}
-    # core: eager + lazy (function level) + the test file; late exists only through the lazy edge.
-    assert core == {'core.py': 3, 'late.py': 1, 'ring_a.py': 1, 'ring_b.py': 1}
-    assert facts['cycles']['total'] == 0  # the ring is a cycle only with function-level imports
-    _assert_rules(data['map']['rules'], project, 'overview')
-
-
-@pytest.mark.until_cut
-def test_architecture_states_its_rule_in_text(project):
-    _assert_rule_lines(f'architecture://{to_posix(project)}')
-
-
-@pytest.mark.until_cut
-def test_architecture_without_imports_states_no_rule(project):
-    """Negative control: no edge was counted, so no rule is claimed."""
-    data = _json(f'architecture://{to_posix(project)}?no_imports=true')
-    assert 'edge_rule' not in data and 'edge_rule_sections' not in data
-    assert 'edge_rule' not in _run(f'architecture://{to_posix(project)}?no_imports=true')  # its pointer names none
-
 
 def test_overview_names_a_language_whose_scope_is_not_recorded(tmp_path):
     root = _tree(tmp_path / 'mixed', MIXED)
@@ -245,16 +222,6 @@ def test_pack_over_mcp_states_its_rule(project):
 
 
 # ------------------------------------------------------------------ deps
-
-@pytest.mark.until_cut
-def test_deps_text_states_the_cycle_rule(project):
-    """deps:// reports 'no circular deps' from the load-time view; its JSON said so, its text did not."""
-    data = _json(f'deps://{to_posix(project)}')
-    _same_rule(data['circular']['edge_rule'], _imports_rule(project, '--circular'), 'deps://')
-    text = _run(f'deps://{to_posix(project)}')
-    assert 'no circular deps' in text
-    assert 'Rule: ' in text and 'function-level (lazy) imports excluded (default)' in text
-    assert 'deps:// takes no --lazy' in text
 
 
 # ------------------------------------------------------------------ architecture --against
