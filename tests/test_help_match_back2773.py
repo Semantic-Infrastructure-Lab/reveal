@@ -47,17 +47,6 @@ def canonical():
     return doc
 
 
-@pytest.mark.until_cut
-def test_the_legacy_search_flag_reaches_the_search(canonical):
-    """The binding bug: the declared ``search`` never reached the answer (it answered "No search term", exit 1)."""
-    run, doc = _json('help://search', '--search', TERM)
-    assert run.returncode == 0, run.stderr
-    assert doc['type'] == 'help_search' and _hits(doc) == _hits(canonical)
-    assert _noted(doc, 'param:help.search')
-    assert 'No search term' not in run.stderr + run.stdout
-    assert '--name PATTERN' not in run.stderr  # the file route's replacement, printed on a help request
-
-
 @pytest.mark.parametrize('argv', [
     ('help://search', '--match', TERM),
     ('help', 'search', '--match', TERM),
@@ -81,21 +70,11 @@ def test_the_api_and_mcp_answer_the_same_search(canonical):
     assert text.startswith(f"# Help Search: '{TERM}'") and canonical['hits'][0]['command'] in text
 
 
-@pytest.mark.until_cut
-def test_the_api_query_string_answers_the_same_search(canonical):
-    from reveal import api
-    assert _hits(api.query(f'help://search?match={TERM}')) == _hits(canonical)
-
-
 @pytest.mark.parametrize('argv, spelling', [
     (('help://search',), 'search'),  # the term-less search address (the claude://search precedent)
     (('help', 'search'), 'search'),
-    pytest.param(('help://search/',), 'search', marks=pytest.mark.until_cut),  # the path term (help://search/TERM)
     (('help://search', '--match', ''), '--match'),
     (('help://search', '--match', '  '), '--match'),
-    pytest.param(('help://search', '--search', ''), '--search', marks=pytest.mark.until_cut),
-    pytest.param(('help://search?search=',), 'search', marks=pytest.mark.until_cut),
-    pytest.param(('help://search?search=%20%20',), 'search', marks=pytest.mark.until_cut),
 ])
 def test_an_empty_or_missing_term_is_an_invalid_request(argv, spelling):
     run = _run_reveal_direct(*argv)
@@ -113,29 +92,6 @@ def test_an_empty_term_raises_on_the_api_and_refuses_on_mcp():
     assert 'needs a term: --match TEXT' in mcp.reveal_run(['help://search'])
 
 
-@pytest.mark.until_cut
-def test_an_empty_legacy_term_raises_on_the_api():
-    from reveal import api
-    from reveal.errors import RequestValidationError
-    for uri, kwargs in (('help://search', {'search': ''}), ('help://search?search=', {})):
-        with pytest.raises(RequestValidationError, match='needs a term: --match TEXT'):
-            api.query(uri, **kwargs)
-
-
-@pytest.mark.until_cut
-def test_the_query_string_and_the_path_term_answer_with_a_note_naming_match(canonical):
-    run, doc = _json(f'help://search?search={TERM}')
-    assert run.returncode == 0 and _hits(doc) == _hits(canonical)
-    request = [w for w in doc.get('meta', {}).get('warnings', []) if w.get('field') == 'request:help']
-    assert request and f'reveal help://search --match {TERM}' in request[0]['message']
-    run, doc = _json(f'help://search/{TERM}')
-    assert run.returncode == 0 and _hits(doc) == _hits(canonical)
-    assert _noted(doc, 'target:help.search-term')
-    text = _run_reveal_direct(f'help://search/{TERM}')
-    assert ('note: help://search/TERM is deprecated and works until 1.0; use reveal help://search --match TERM.'
-            in text.stderr)
-
-
 def test_limit_caps_the_hits():
     total = _json('help://search', '--match', 'a', '--limit', '0')[1]
     assert total['count'] > 3 and not any(w.get('field') == 'hits' for w in total.get('meta', {}).get('warnings', []))
@@ -149,16 +105,6 @@ def test_limit_caps_the_hits():
     assert _json('help://search', '--match', 'a', '--all')[1]['count'] == total['count']
     bad = _run_reveal_direct('help://search', '--match', 'a', '--limit', '-1')
     assert bad.returncode == 2 and 'limit must be >= 0' in bad.stderr
-
-
-@pytest.mark.until_cut
-def test_top_is_the_noted_legacy_word_for_limit():
-    capped = _json('help://search', '--match', 'a', '--limit', '3')[1]
-    run, doc = _json('help://search', '--match', 'a', '--top', '3')
-    assert run.returncode == 0 and doc['hits'] == capped['hits'] and len(doc['hits']) == 3
-    assert _noted(doc, 'param:help.top')
-    from reveal import api
-    assert api.query('help://search', match='a', top=3)['hits'] == capped['hits']
 
 
 def test_repeated_terms_and_as_the_words_of_one_term_do():
@@ -175,7 +121,6 @@ def test_another_topic_refuses_the_search_controls():
 @pytest.mark.parametrize('argv, page', [
     (('help://quick',), 'help_quick'),
     (('help', 'quick'), 'help_quick'),
-    pytest.param(('help://', 'quick'), 'help_quick', marks=pytest.mark.until_cut),  # the positional topic's note
     (('help',), 'help'),
     (('help://ast/workflows',), 'help_section'),
     (('help://reveal',), 'adapter_help'),  # an adapter's own help data, in the answer envelope

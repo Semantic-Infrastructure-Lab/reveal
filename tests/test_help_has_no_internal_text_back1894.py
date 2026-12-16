@@ -12,9 +12,9 @@ _INTERNAL = re.compile(r'\bBACK-\d+|~/src/')
 
 
 def _inventory(kind, names):
-    """*names*, those with a RETIREMENTS row still answering marked for deletion at the cut."""
-    return [pytest.param(name, marks=pytest.mark.until_cut)
-            if (row := RETIREMENTS.get(f'{kind}:{name}')) and not row.removed else name for name in sorted(names)]
+    """*names* without a RETIREMENTS row: a retired word is refused, so its help is not read (a removed row stays)."""
+    return [name for name in sorted(names)
+            if (row := RETIREMENTS.get(f'{kind}:{name}')) is None or row.removed]
 
 
 @pytest.mark.parametrize('command', _inventory('subcommand', COMMANDS))

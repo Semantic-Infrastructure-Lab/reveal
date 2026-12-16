@@ -20,7 +20,6 @@ from test_flag_ledger import WALKERS
 
 _PATTERNS = '*.py,*.md'
 _CURRENT = [n for n in sorted(WALKERS) if f'subcommand:{n}' not in RETIREMENTS]
-_WALKS = _CURRENT + [pytest.param(n, marks=pytest.mark.until_cut) for n in sorted(set(WALKERS) - set(_CURRENT))]
 
 
 @pytest.fixture(scope='module')
@@ -53,7 +52,7 @@ def _assert_disclosed(run, name, cause):
         f'{cause} (got {hidden}): build it with path_utils.hidden_entries_warning from the walk\'s HiddenTally')
 
 
-@pytest.mark.parametrize('name', _WALKS)
+@pytest.mark.parametrize('name', _CURRENT)
 def test_a_reveal_ignore_emptied_walk_names_its_cause(code_tree, name, monkeypatch):
     monkeypatch.chdir(code_tree)
     monkeypatch.setenv('REVEAL_IGNORE', _PATTERNS)
@@ -61,7 +60,7 @@ def test_a_reveal_ignore_emptied_walk_names_its_cause(code_tree, name, monkeypat
                       name, 'reveal_ignore')
 
 
-@pytest.mark.parametrize('name', _WALKS)
+@pytest.mark.parametrize('name', _CURRENT)
 def test_an_exclude_emptied_walk_names_its_cause(code_tree, name, monkeypatch):
     monkeypatch.chdir(code_tree)
     excludes = [arg for pattern in _PATTERNS.split(',') for arg in ('--exclude', pattern)]

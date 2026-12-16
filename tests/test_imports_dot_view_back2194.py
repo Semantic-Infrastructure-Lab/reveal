@@ -51,15 +51,6 @@ def test_dot_draws_one_edge_per_importer(pkg):
     assert _edges(result.stdout) == {('a.py', 'b.py'), ('a.py', 'c.py'), ('b.py', 'c.py'), ('sub/d.py', 'b.py')}
 
 
-@pytest.mark.until_cut
-def test_dot_edges_equal_the_calls_modules_dot_they_replace(pkg):
-    old = _run_reveal_direct(f'calls://{pkg}?modules&format=dot')
-    new = _run_reveal_direct(f'imports://{pkg}?importers&scope=path&format=dot')
-    assert old.returncode == new.returncode == 0, (old.stderr, new.stderr)
-    assert _edges(old.stdout), 'positive control: the old view draws edges on this fixture'
-    assert _edges(new.stdout) == _edges(old.stdout)
-
-
 def test_dot_escapes_a_quote_in_a_name(tmp_path):
     root = _write(tmp_path / 'q', {'a.py': 'import b\n', 'b.py': 'X = 1\n'})
     adapter_out = _dot(root)
@@ -107,10 +98,3 @@ def test_unknown_format_flag_value_is_a_usage_error(pkg):
     result = _run_reveal_direct('imports', str(pkg), '--importers', '--format', 'svg')
     assert result.returncode == 2
     assert "invalid choice: 'svg'" in result.stdout + result.stderr
-
-
-@pytest.mark.until_cut
-def test_unknown_format_value_is_a_usage_error(pkg):
-    result = _run_reveal_direct(f'imports://{pkg}?importers&format=svg')
-    assert result.returncode == 2
-    assert 'format must be one of' in result.stdout + result.stderr

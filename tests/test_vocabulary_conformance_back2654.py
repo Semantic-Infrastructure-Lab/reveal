@@ -147,8 +147,7 @@ control whatever its value type; 1b, 1d and 6 read every spelling (aliases and n
 
 Current forms and the cut (BACK-2965). A column in CURRENT_RULES measures each noun's current forms (FORMS: the
 subcommand, and ``NOUN://T --flags`` for a resource noun), built from the declarations by one flag renderer; its
-query-string probe as it stood is its legacy_* twin, run by test_legacy_cell (every parameter until_cut) and deleted with
-it at the cut. A refusal is never evidence for a current column: an equality's reference must answer, two refusals are
+query-string probe as it stood is its legacy_* twin (no test runs it now; BACK-2939's harness rewrite deletes them). A refusal is never evidence for a current column: an equality's reference must answer, two refusals are
 never one request (``_same_request``; ``_same_refusal`` is a different claim), and a rule's "exit 2 naming X" is never a
 retirement refusal (``_named_refusal``). A noun with no current form (a retired twin) is exempt there, in writing.
 The note columns 2, 5, 6, 16 and 24 (design 3(d)) stay generic for the note stage BACK-2939 keeps for future
@@ -156,7 +155,7 @@ deprecations: their input is the rows (and the request note) at the stage the ta
 exemptions are computed then (STAGE_EXEMPTIONS), and each probe that reads note-stage rows has a synthetic positive
 control that puts real rows back at the note stage (SYNTHETIC_CONTROLS). Where the subject is the declaration (5, 6,
 16's roles, 30, element cell 5), the stage reads as note or error. The element cells' old-flag cases (1b, 1d, 4 and the
-legacy view flags of 31) run until the cut in test_element_legacy_cell.
+legacy view flags of 31) are refused, so no cell runs them.
 What column 24's note becomes at the cut is its own pair of expects_refusal tests, never a test_cell parameter
 (``test_at_the_cut_a_retiring_request_teaches_the_flag_request``, ``test_at_the_cut_verbose_is_refused_naming_the_nouns_
 replacement``): every retiring URI the column-24 generator gives, whose flag request answers, is refused naming that
@@ -251,7 +250,7 @@ SHARED_CONTROLS = {name: _PROBE_VALUES[name] for name in SHARED_CONTROL_NAMES if
 
 # --- the recorded matrix -----------------------------------------------------------------------------------
 
-# Cells with nothing to probe, as measured before the cut (the query-string probes): test_legacy_cell's exemptions, and
+# Cells with nothing to probe, as measured before the cut (the query-string probes): the legacy probes' exemptions, and
 # test_cell's for the static rules not measured on the current forms (EXEMPT, below the probes, computes the current
 # columns' reasons, and STAGE_EXEMPTIONS the note columns' when the cell runs). The test proves the probe finds no case,
 # so a new alias or retirement row turns the exemption into a failure.
@@ -515,7 +514,7 @@ def _sub(noun, *extra, base=True, control=None):
 # Derived as tests/test_declared_parity_back2053.py derives FORMS, never typed: ``subcommand`` (``reveal NOUN T --flags``)
 # for every noun with a COMMANDS entry, ``resource`` (``NOUN://T --flags``) for every noun that is not ANALYSIS_ONLY. A
 # noun with a ``subcommand:NOUN`` row (a retired twin) and a ruled-exempt scheme have no current form: they are measured
-# only by test_legacy_cell until the cut. Both forms are built from the declarations by one flag renderer (``_flags``,
+# only by the legacy probes. Both forms are built from the declarations by one flag renderer (``_flags``,
 # the noun's keyword-to-flag mapping, ``typed_words``, as api.query renders a keyword); the query-string spelling
 # (``_uri``) is the legacy probes' only.
 
@@ -825,8 +824,8 @@ def _equal_case(label, noun, pair, single):
 
 
 def _legacy_equal_case(label, noun, pair, single):
-    """``_equal_case`` as it stood before BACK-2965 (no reference check), for the legacy_* probes only: deleted with them
-    at the cut. At the note stage it still passes cases whose two requests are both refused (test_legacy_cell)."""
+    """``_equal_case`` as it stood before BACK-2965 (no reference check), for the legacy_* probes only: deleted with them.
+    At the note stage it still passes cases whose two requests are both refused."""
     return Case(f'{label} equal', _answer(pair, noun) == _answer(single, noun),
                 f'{pair.brief()} answers differently from {single.brief()}')
 
@@ -1367,11 +1366,6 @@ def _noted(key, fields):
     from reveal.cli.invocation import request_note_covers
     scheme = key.partition(':')[2].partition('.')[0]
     return key in fields or (request_note_covers(key) and f'request:{scheme}' in fields)
-
-
-def _own_notes(stderr):
-    """Stderr without the request note's line (BACK-2716)."""
-    return ''.join(line for line in stderr.splitlines(keepends=True) if not _REQUEST_NOTE.search(line))
 
 
 def _own_retired_fields(doc):
@@ -2837,7 +2831,7 @@ def _same_refusal(left, right):
 
 def _legacy_same_request(left, right, noun):
     """Column 23's matcher as it stood before BACK-2965 (two exit 2s counted as one request); its legacy probes keep it
-    until L2 splits the column, then they are deleted with test_legacy_cell at the cut."""
+    until L2 splits the column, then they are deleted with them."""
     return (left.rc == right.rc == 2) or _flag_answer(left, noun) == _flag_answer(right, noun)
 
 
@@ -3941,8 +3935,8 @@ PROBES = {'1a': probe_uri_and_flag, '1b': probe_alias_and_name, '1c': probe_repe
           '26': probe_walk_exclusion, '29': probe_one_value_domain, '30': probe_every_control_has_a_flag,
           '31': probe_walk_depth_range}
 # The columns test_cell measures on the current forms (BACK-2965: lane L1's; L2 and L3 add theirs). Each one's
-# query-string probe, as it stood, is its legacy_* twin, measured by test_legacy_cell until the cut: deleting
-# test_legacy_cell, LEGACY_PROBES and the legacy_* probes is the whole cut-time cleanup of these columns.
+# query-string probe, as it stood, is its legacy_* twin, which no test runs now: deleting LEGACY_PROBES and the
+# legacy_* probes is the cleanup left of these columns.
 CURRENT_RULES = ('1a', '1b', '1c', '3', '3b', '4', '14', '18', '21j', '22', '8a', '8b', '17', '20', '23', '25', '26',
                  '27', '31', '1d', '5', '6', '16')
 LEGACY_PROBES = {'1a': legacy_uri_and_flag, '1b': legacy_alias_and_name, '1c': legacy_repeated_spelling,
@@ -3954,8 +3948,8 @@ LEGACY_PROBES = {'1a': legacy_uri_and_flag, '1b': legacy_alias_and_name, '1c': l
                  '31': legacy_walk_depth_range, '1d': legacy_repeatable_aliases, '5': legacy_legacy_declarations,
                  '6': legacy_alias_notes, '16': legacy_legacy_operations}
 
-_NO_FORM = ('a retired twin (its subcommand: row) has no current form: refused at the cut and deleted by BACK-2939; '
-            'its spellings are measured by test_legacy_cell until then')
+_NO_FORM = ('a retired twin (its subcommand: row) has no current form: refused and deleted by BACK-2939; '
+            'its spellings are no longer measured')
 # A current column's written reasons, each computed from the declarations by the probe's own selection (a reason given
 # where the probe finds cases fails the cell, so the two cannot drift apart).
 _CURRENT_EXEMPTIONS = {
@@ -4049,6 +4043,7 @@ def _cell_exemption(noun, rule):
     """A cell's written reason for having no cases: a note column's, read now (STAGE_EXEMPTIONS), else the recorded
     one."""
     return _stage_exemption(noun, rule) if rule in STAGE_EXEMPTIONS else EXEMPT.get((noun, rule))
+
 
 # These call the MCP tools (the optional mcp extra) besides the CLI.
 MCP_PROBES = ('2', '5', '6', '24', '25', '27', '26', '31')
@@ -4164,50 +4159,6 @@ def test_ruled_standalone_words_are_standalone_rows():
         row = RETIREMENTS[f'param:{noun}.{name}']
         assert row.standalone and row.stage in ('note', 'error') and kind in ('operation', 'modifier') and reason, \
             (noun, name)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('pair', ['view=overview&summary', 'view=search&search=token', 'search=token&summary',
-                                  'tail=2&summary', 'tail=2&search=token'])
-def test_claude_search_and_summary_are_legacy_operations(workspace, pair):
-    """Note #12 (Scott 2026-11-16): search and summary select an answer, so beside another selection they are two
-    answers, exit 2 naming both (rule 17); view=overview&summary and view=search&search= used to answer."""
-    run = _run(f'claude://session/my-session?{pair}', '--format', 'json')
-    names = [part.partition('=')[0] for part in pair.split('&')]
-    assert run.rc == 2 and run.says(*names, 'select different answers'), run.brief()
-
-
-# Rule 16 per resource for Claude's translated words: the generated probe runs one request per noun, but a Claude
-# word's answer depends on the resource, so each resource where the word answers is compared, JSON and text.
-CLAUDE_PARITY = [
-    ('claude://sessions?filter=my', 'claude://sessions?where=session~=my'),
-    ('claude://?filter=my', 'claude://?where=session~=my'),
-    ('claude://session/my-session?last', 'claude://session/my-session?tail=1'),
-    ('claude://session/my-session?last=3', 'claude://session/my-session?tail=3'),
-    ('claude://session/my-session?last=0', 'claude://session/my-session?tail=1'),
-]
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('legacy,canonical', CLAUDE_PARITY)
-def test_claude_legacy_words_answer_as_their_replacement(workspace, legacy, canonical):
-    for case in (_parity_case('claude', 'json', legacy, canonical), _text_parity_case('text', legacy, canonical)):
-        assert case.ok, case.evidence
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('pair,single', [('tail=2&last=2', 'tail=2'), ('last&tail=1', 'tail=1'),
-                                         ('last=0&tail=1', 'tail=1')])
-def test_claude_tail_and_last_are_one_operation(workspace, pair, single):
-    """Scott 2026-11-16 (BACK-2654 note #9): last is tail's other spelling, so an equal pair answers once."""
-    case = _parity_case('claude', pair, f'claude://session/my-session?{pair}', f'claude://session/my-session?{single}')
-    assert case.ok, case.evidence
-
-
-@pytest.mark.until_cut
-def test_claude_tail_and_last_with_different_counts_conflict(workspace):
-    run = _run('claude://session/my-session?tail=2&last=1', '--format', 'json')
-    assert run.rc == 2 and run.says('tail', 'last', 'conflicting spellings'), run.brief()
 
 
 def test_claude_where_is_the_shared_where_declaration():
@@ -4352,6 +4303,7 @@ def test_every_legacy_entry_names_its_spelling_and_translation():
             for entry in getattr(spec, 'legacy', ()):
                 assert isinstance(entry.name, str) and entry.name and callable(entry.translate), (noun, spec.name)
 
+
 def test_every_declared_noun_has_a_base_request():
     assert sorted(BASE) == NOUNS, 'a new declared noun needs its default request in BASE (and its cells below)'
 
@@ -4407,13 +4359,6 @@ def test_a_probe_passes_a_conforming_case(workspace, noun, rule, labels):
 
 # The query-string probes' positive controls, until the cut (a legacy column with no current case: 1d).
 LEGACY_POSITIVE_CONTROLS = [('markdown', '1d', '--match with --body-contains accumulates')]
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun,rule,label', LEGACY_POSITIVE_CONTROLS)
-def test_a_legacy_probe_passes_a_conforming_case(workspace, noun, rule, label):
-    cases = LEGACY_PROBES[rule](noun, workspace) if rule in SAMPLE_PROBES else LEGACY_PROBES[rule](noun)
-    assert [case.ok for case in cases if case.label == label] == [True], [c for c in cases if c.label == label]
 
 
 # The note columns' positive controls (design 3(d)): real rows put back at the note stage, and for a spelling a URI
@@ -4577,7 +4522,7 @@ def _applied_or_noted(run, base, noun, exempt):
 
 @pytest.mark.parametrize('noun', [noun for noun in NOUNS if FORMS[noun]])
 def test_an_exempt_presentation_global_is_applied_or_noted_never_refused(workspace, noun):
-    """BACK-2744: each lasting spelling of each exempt global (``--no-breadcrumbs`` retires: the until_cut test below),
+    """BACK-2744: each lasting spelling of each exempt global (``--no-breadcrumbs`` is refused),
     on each current form (the subcommand, the resource URI followed by flags), answers with the base request's exit,
     which answers (never 2), applied or with the ledger's unused note and an otherwise equal answer."""
     exempt = {argv[0] for _dest, argv in _exempt_spellings()}
@@ -4588,25 +4533,6 @@ def test_an_exempt_presentation_global_is_applied_or_noted_never_refused(workspa
         for _dest, argv in _exempt_spellings():
             if _retired_stage(f'flag:{argv[0]}'):
                 continue  # a retiring spelling (--no-breadcrumbs): refused at the cut, its own row teaches
-            run = _run(*request, *argv, '--format', 'json')
-            if not _applied_or_noted(run, base, noun, exempt):
-                failing.append(f'{form} {" ".join(argv)}: {run.brief()} (base exit {base.rc})')
-    assert not failing, '\n'.join(failing)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun', NOUNS)
-def test_an_exempt_presentation_global_is_applied_or_noted_never_refused_until_the_cut(workspace, noun):
-    """BACK-2744 as it stood before BACK-2965, until the cut: every spelling (``--no-breadcrumbs`` too), on the
-    subcommand and after the query-string URI (an analysis noun's included)."""
-    exempt = {argv[0] for _dest, argv in _exempt_spellings()}
-    forms = {'URI': [_uri(noun)]}
-    if _sub(noun) is not None:
-        forms['subcommand'] = _sub(noun)
-    failing = []
-    for form, request in forms.items():
-        base = _run(*request, '--format', 'json')
-        for _dest, argv in _exempt_spellings():
             run = _run(*request, *argv, '--format', 'json')
             if not _applied_or_noted(run, base, noun, exempt):
                 failing.append(f'{form} {" ".join(argv)}: {run.brief()} (base exit {base.rc})')
@@ -4654,34 +4580,6 @@ def test_cell(workspace, noun, rule):
                                     f'NOT_YET_BASELINE[{rule!r}] (ratchets only fall)')
     else:
         assert state == 'conforms', f'{noun} x {rule} does not conform:\n  ' + '\n  '.join(failing or ['no cases'])
-
-
-# The query-string spellings of the current columns, until the cut (every parameter until_cut; never a test_cell one).
-_UNTIL_CUT = pytest.mark.until_cut
-LEGACY_CELLS = [pytest.param(noun, rule, marks=_UNTIL_CUT, id=f'{noun}-{rule}')
-                for rule in LEGACY_PROBES for noun in NOUNS if noun not in RULED_EXEMPT_NOUNS]
-
-
-@pytest.mark.parametrize('noun,rule', LEGACY_CELLS)
-def test_legacy_cell(workspace, noun, rule):
-    """A current column's query-string probe as it stood before BACK-2965, on the query-string URI and the legacy flags:
-    it conforms, or is LEGACY_EXEMPT with its written reason. Deleted at the cut with LEGACY_PROBES and the legacy_*
-    probes, in one commit."""
-    if rule in MCP_PROBES:
-        pytest.importorskip('mcp')
-    cases = LEGACY_PROBES[rule](noun, workspace) if rule in SAMPLE_PROBES else LEGACY_PROBES[rule](noun)
-    state = 'exempt' if not cases else 'conforms' if all(case.ok for case in cases) else 'not_yet'
-    failing = [f'{case.label}: {case.evidence}' for case in cases if not case.ok]
-    report = os.environ.get('REVEAL_CONFORMANCE_REPORT')
-    if report:
-        with open(report, 'a', encoding='utf-8') as sink:
-            sink.write(json.dumps({'noun': noun, 'rule': rule, 'legacy': True, 'state': state, 'cases': len(cases),
-                                   'failing': failing}) + '\n')
-    if (noun, rule) in LEGACY_EXEMPT:
-        assert state == 'exempt', f'{noun} x {rule} (legacy) is recorded exempt but has cases: ' + \
-            '; '.join(case.label for case in cases)
-    else:
-        assert state == 'conforms', f'{noun} x {rule} (legacy) does not conform:\n  ' + '\n  '.join(failing or ['no cases'])
 
 
 # --- the cut-time teaching test (design 3(e)): what column 24's note becomes at the cut --------------------------------
@@ -4946,58 +4844,11 @@ def kinded(workspace):
         js.unlink(missing_ok=True)
 
 
-# (bare URI, the where URI it translates to, rows the where answer has: the filter binds or answers a disclosed zero)
-SHARED_NAMED_FIELDS = [('markdown://proj?kind=guide', 'markdown://proj?where=kind=guide', 1),
-                       ('markdown://proj?depth>1', 'markdown://proj?where=depth>1', 1),
-                       ('json://proj/kinds.json?kind=a', 'json://proj/kinds.json?where=kind=a', 1),
-                       ('json://proj/kinds.json?match>=2', 'json://proj/kinds.json?where=match>=2', 1),
-                       ('ast://proj?since=2020-01-01', 'ast://proj?where=since=2020-01-01', 0),
-                       ('ast://proj?detail=full', 'ast://proj?where=detail=full', 0)]
-
-
-def _rows_found(uri, answer):
-    return answer['value'] if noun_of(uri) == 'json' else answer['results']
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('bare,where,rows', SHARED_NAMED_FIELDS)
-def test_a_bare_shared_named_field_is_a_translated_legacy_spelling_until_the_cut(kinded, bare, where, rows):
-    """Rule 8 on the open-field nouns: a bare key named like a shared control the noun does not declare is a legacy
-    spelling of the identical where term until the cut (old spellings work until 1.0), with its replaced-by note on
-    every transport; generated once at the binder, not a row per key. At the cut it exits 2 with the rule 3 teaching."""
-    from conftest import without_retirement_notes
-    from reveal import api
-    noun, key = noun_of(bare), query_key(bare.partition('?')[2])
-    old, new = _run(bare, '--format', 'json'), _run(where, '--format', 'json')
-    assert old.rc == new.rc == 0, (old.brief(), new.brief())
-    assert len(_rows_found(where, json.loads(new.out))) == rows
-    assert _noted(f'param:{noun}.{key}', _retired_fields(json.loads(old.out))) and not _own_retired_fields(json.loads(new.out))
-    from conftest import without_request_notes
-    assert without_retirement_notes(json.loads(old.out)) == without_request_notes(json.loads(new.out))
-    text_old, text_new = _run(bare), _run(where)
-    assert text_old.out == text_new.out and '--where' in text_old.err and key in text_old.err and 'note:' not in _own_notes(text_new.err)
-    assert _noted(f'param:{noun}.{key}', _retired_fields(api.query(bare)))
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('uri,key', [('git://proj?match=x', 'match'), ('metrics://proj?depth=1', 'depth'),
-                                     ('claude://sessions?kind=x', 'kind')])
-def test_a_closed_field_noun_still_rejects_a_bare_shared_name(workspace, uri, key):
-    """Negative control: on a closed-field noun a shared name was never a field; rule 3's exit 2 stands, no note."""
-    run = _run(uri, '--format', 'json')
-    assert run.rc == 2 and key in run.err and 'supported controls' in run.err, run.brief()  # rule 7 unifies the wording
-    assert 'note:' not in run.err
-
-
 def test_the_cut_time_teaching_names_where_for_an_open_field_noun():
     from reveal.utils.query_binding import unsupported_controls_message
     open_noun = _adapter('markdown').PARAM_SPECS
     assert "--where 'kind OP VALUE'" in unsupported_controls_message(open_noun, ['kind'])
     assert 'never a bare field' not in unsupported_controls_message(_adapter('git').PARAM_SPECS, ['match'])
-
-
-def noun_of(uri):
-    return uri.partition('://')[0]
 
 
 @pytest.mark.parametrize('noun,target,term,rows', [('markdown', 'proj', 'kind=guide', 0),
@@ -5014,18 +4865,6 @@ def test_a_field_keeps_its_name_inside_where(workspace, noun, target, term, rows
     assert len(found) == rows, answer
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('uri,rows', [('markdown://proj?where=kind=guide', 0), ('markdown://proj?title=Guide', 1),
-                                      ('json://proj/rows.json?where=kind=1', 0), ('json://proj/rows.json?name=a', 1)])
-def test_a_field_keeps_its_name_inside_where_and_other_bare_fields_still_filter(workspace, uri, rows):
-    """Negative controls: an explicit where on a field named like a shared control, and a bare non-control field."""
-    run = _run(uri, '--format', 'json')
-    assert run.rc == 0, run.brief()
-    answer = json.loads(run.out)
-    found = answer['value'] if noun_of(uri) == 'json' else answer['results']
-    assert len(found) == rows, answer
-
-
 DEEP = 'def flat(x):\n    return x\n\n\ndef nested(x):\n    if x:\n        for i in x:\n            if i:\n' \
        '                return i\n    return None\n'
 
@@ -5035,35 +4874,6 @@ def deep(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / 'deep.py').write_text(DEEP, encoding='utf-8')
     return 'deep.py'
-
-
-@pytest.mark.until_cut
-def test_ast_depth_is_a_translated_legacy_word_of_where():
-    where = _spec_for('ast', 'where')
-    assert 'depth' in where.legacy_words and _spec_for('ast', 'depth') is where
-    row = RETIREMENTS['param:ast.depth']
-    # the replacement names the canonical field, nesting_depth (BACK-2613 Q10; depth was the replacement before)
-    assert row.stage == 'note' and not row.standalone and "--where 'nesting_depth" in row.replacement
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('term', ['depth=0', 'depth>1', 'depth>=3', 'depth<=1'])
-def test_ast_bare_depth_answers_as_where_depth(deep, term):
-    """Rule 16 parity (JSON and text): ``?depth OP N`` is ``?where=depth OP N`` on the element's nesting-depth field,
-    with the param:ast.depth note; the filter binds on the fixture (one of two functions)."""
-    from conftest import without_retirement_notes
-    legacy, canonical = f'ast://{deep}?{term}', f'ast://{deep}?where={term}'
-    plain = _run(f'ast://{deep}', '--format', 'json')
-    new, old = _run(canonical, '--format', 'json'), _run(legacy, '--format', 'json')
-    assert new.rc == old.rc == plain.rc == 0, (new.brief(), old.brief())
-    assert json.loads(plain.out)['total_results'] == 2 and json.loads(new.out)['total_results'] == 1
-    assert _noted('param:ast.depth', _retired_fields(json.loads(old.out)))
-    assert not _own_retired_fields(json.loads(new.out))
-    from conftest import without_request_notes
-    assert without_retirement_notes(json.loads(old.out)) == without_request_notes(json.loads(new.out))
-    text_old, text_new = _run(legacy), _run(canonical)
-    assert text_old.rc == text_new.rc == 0 and text_old.out == text_new.out
-    assert '--where' in text_old.err and 'depth' in text_old.err and 'ast ?depth' not in text_new.err  # (the canonical URI notes its request)
 
 
 # --- rule 7 (Step 4 item C): one declared shared-control list feeds every noun's rejection ------------------------
@@ -5077,9 +4887,7 @@ def test_no_noun_declares_a_control_only_to_reject_it(noun):
     assert 'UNSUPPORTED_SHARED' not in inspect.getsource(inspect.getmodule(_adapter(noun)))
 
 
-@pytest.mark.parametrize('argv', [pytest.param(('metrics://proj?match=x',), marks=pytest.mark.until_cut),
-                                  pytest.param(('metrics://proj?kind=function',), marks=pytest.mark.until_cut),
-                                  pytest.param(('metrics://proj?until=2030-01-01',), marks=pytest.mark.until_cut),
+@pytest.mark.parametrize('argv', [
                                   ('metrics', 'proj', '--match', 'x'), ('metrics', 'proj', '--depth', '1'),
                                   ('metrics', 'proj', '--kind', 'function'),
                                   ('metrics', 'proj', '--until', '2030-01-01')])
@@ -5090,18 +4898,6 @@ def test_metrics_rejects_an_unsupported_shared_control_through_the_shared_messag
     assert run.rc == 2, run.brief()
     expected = unsupported_controls_message(_adapter('metrics').PARAM_SPECS, [key])
     assert expected in run.err, run.err
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun,flag,value', [('ast', '--where', 'lines>1'), ('markdown', '--match', 'x'),
-                                             ('metrics', '--view', 'hotspots')])
-def test_a_declared_control_given_as_a_flag_on_a_uri_binds_to_it(workspace, noun, flag, value):
-    """A control the noun declares, given as its flag after a URI, is that control (rule 23, BACK-2673): the request
-    answers as the query key does, in text and in JSON. It used to exit 2 with "on a URI, a control is a query key"."""
-    keyed = _uri(noun, f'{flag[2:]}={value}')
-    for extra in ((), ('--format', 'json')):
-        flagged, by_key = _run(_uri(noun), flag, value, *extra), _run(keyed, *extra)
-        assert flagged.rc == 0 and _answer(flagged, noun) == _answer(by_key, noun), flagged.brief()
 
 
 def test_the_environment_ignore_pattern_binds_on_the_fixture(workspace):
@@ -5136,71 +4932,6 @@ def test_an_explicit_switch_overrides_its_environment_default(workspace, settled
         enabled = _run('proj/app.py')
     assert 'Next:' in enabled.out and 'Next:' not in default.out, (enabled.brief(), default.brief())
     assert explicit.rc == 0 and explicit.out == enabled.out, explicit.brief()
-
-
-_WALKING = [noun for noun in NOUNS if noun not in RULED_EXEMPT_NOUNS
-            and getattr(_adapter(noun).RESOURCE_SPEC, 'walks', False)]
-
-
-@pytest.fixture
-def _with_an_ignored_file(workspace):
-    from pathlib import Path
-    gitignore = Path('proj/.gitignore')
-    ignored = Path('proj/ignored_mod.py')
-    gitignore.write_text('ignored_mod.py\n', encoding='utf-8')
-    ignored.write_text('def hidden(x):\n    return x\n', encoding='utf-8')
-    try:
-        yield workspace
-    finally:
-        gitignore.unlink(missing_ok=True)
-        ignored.unlink(missing_ok=True)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun', _WALKING)
-def test_no_gitignore_answers_as_respect_gitignore_off(_with_an_ignored_file, noun):
-    """Rule 16 parity before --no-gitignore becomes the legacy spelling of --respect-gitignore off (rule 15, item D2):
-    on every noun that walks, URI and subcommand, JSON and text, the two answer identically (notes aside)."""
-    forms = {'URI': [_uri(noun)]}
-    if _sub(noun) is not None:
-        forms['subcommand'] = _sub(noun)
-    for form, request in forms.items():
-        legacy, canonical = _run(*request, '--no-gitignore', '--format', 'json'), _run(*request, '--respect-gitignore', 'off', '--format', 'json')
-        assert canonical.rc != 2 and _answer(legacy, noun) == _answer(canonical, noun), (form, legacy.brief(), canonical.brief())
-        legacy, canonical = _run(*request, '--no-gitignore'), _run(*request, '--respect-gitignore', 'off')
-        assert canonical.rc != 2 and (legacy.rc, legacy.out) == (canonical.rc, canonical.out), (form, legacy.brief(), canonical.brief())
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('request_argv', [['proj'], ['check', 'proj', '--select', 'E501', '--severity', 'low']],
-                         ids=['file-tree', 'check'])
-def test_no_gitignore_answers_as_respect_gitignore_off_on_the_file_route_and_check(_with_an_ignored_file, request_argv):
-    for extra in ([], ['--format', 'json']):
-        legacy, canonical = _run(*request_argv, '--no-gitignore', *extra), _run(*request_argv, '--respect-gitignore', 'off', *extra)
-        assert canonical.rc != 2 and _noteless(legacy) == _noteless(canonical), (legacy.brief(), canonical.brief())
-
-
-def _noteless(run):
-    """Exit and stdout, with a JSON answer's retired_spelling facts dropped (they name the spelling used)."""
-    try:
-        doc = json.loads(run.out)
-    except ValueError:
-        return run.rc, run.out
-    warnings = doc.get('meta', {}).get('warnings') if isinstance(doc.get('meta'), dict) else None
-    if isinstance(warnings, list):
-        doc['meta']['warnings'] = [w for w in warnings if w.get('code') != 'retired_spelling']
-    return run.rc, doc
-
-
-@pytest.mark.until_cut
-def test_the_ignored_file_fixture_changes_walking_answers(_with_an_ignored_file):
-    """Positive control for the parity tests: with the ignored file present, --no-gitignore changes the answer of the
-    file tree, check and the walking nouns named here, so an equal answer above is evidence."""
-    changed = [noun for noun in _WALKING
-               if _answer(_run(_uri(noun), '--no-gitignore', '--format', 'json'), noun)
-               != _answer(_run(_uri(noun), '--format', 'json'), noun)]
-    assert _run('proj', '--no-gitignore').out != _run('proj').out
-    assert {'ast', 'metrics', 'overview'} <= set(changed), changed
 
 
 # --- the element pseudo-noun (BACK-2627 S3b-5) ----------------------------------------------------------------
@@ -5255,11 +4986,10 @@ _ELEMENT_OLD_FLAG = ('every second spelling of an element control is an old flag
                      'refused at the cut (cut_retirements); a spelling variant shares its control\'s one flag: ')
 ELEMENT_EXEMPT = {
     '1a': _NO_URI + 'no URI key to give beside a global flag',
-    '1b': _ELEMENT_OLD_FLAG + 'no name and alias to give twice (test_element_legacy_cell measures the old flags until '
-                              'the cut)',
-    '1d': _ELEMENT_OLD_FLAG + 'no repeatable control\'s alias to accumulate (test_element_legacy_cell, until the cut)',
+    '1b': _ELEMENT_OLD_FLAG + 'no name and alias to give twice (the old flags are refused)',
+    '1d': _ELEMENT_OLD_FLAG + 'no repeatable control\'s alias to accumulate (the old flags are refused)',
     '4': 'element views declare no detail control: element cell 3 refuses --detail naming the supported controls, and '
-         '--verbose retires (test_element_legacy_cell measures its exit 2 naming detail until the cut)',
+         '--verbose is refused',
     '3b': _NO_URI + 'no query key to be unknown; an unknown flag is column 3\'s and 21j\'s',
     '8a': _NO_URI + 'no bare key, and element views declare no where control',
     '8b': 'element views declare no where control: there are no field filters',
@@ -5331,28 +5061,6 @@ def _ej(*argv):
     return _run(*argv, '--format', 'json')
 
 
-def element_alias_and_name():
-    """1b until the cut: an old flag beside its control: a different value exits 2 naming both, an equal one answers
-    as the name."""
-    cases = []
-    for spec in _element_specs():
-        if _repeatable(spec):
-            continue
-        for entry in _flagged_entries(spec):
-            raw, value = _entry_raw(spec, entry)
-            canonical, legacy = _flag_of(spec, value), _legacy_argv(entry, raw)
-            label = f'{spec.cli.flags[0]} vs {entry.flag}'
-            cases.append(_equal_case(label, ELEMENT, _ej(*_sub(ELEMENT, *canonical, *legacy, base=False, control=spec.name)),
-                                     _ej(*_sub(ELEMENT, *canonical, *_implied_argv(entry, raw), base=False,
-                                               control=spec.name))))
-            others = [str(c) for c in spec.choices if str(c) != value] or (
-                [ELEMENT_REQUESTS[spec.name][3]] if spec.type != 'boolean' else [])
-            if others:
-                run = _ej(*_sub(ELEMENT, *_flag_of(spec, others[0]), *legacy, base=False, control=spec.name))
-                cases.append(_conflict_case(label, run, (spec.cli.flags[0], entry.flag)))
-    return cases
-
-
 def element_repeated_spelling():
     """1c: a scalar control's flag twice: different values exit 2 naming both, equal values answer once."""
     cases = []
@@ -5367,25 +5075,6 @@ def element_repeated_spelling():
             continue
         cases.append(_conflict_case(f'{flag} twice', _ej(*sub(flag, a, flag, b)), (flag, a, b)))
         cases.append(_equal_case(f'{flag} twice', ELEMENT, _ej(*sub(flag, a, flag, a)), _ej(*sub(flag, a))))
-    return cases
-
-
-def element_repeatable_aliases():
-    """1d until the cut: the repeatable --kind accumulates its old flags' values: ``--kind try --ifmap`` is ``--kind
-    try --kind if``."""
-    cases = []
-    for spec in _element_specs():
-        if not _repeatable(spec):
-            continue
-        a, other = ELEMENT_REQUESTS[spec.name][2:]
-        for entry in _flagged_entries(spec):
-            raw, value = _entry_raw(spec, entry)
-            first = other if value == a else a
-            mixed = _ej(*_sub(ELEMENT, spec.cli.flags[0], first, *_legacy_argv(entry, raw), control=spec.name))
-            same = _ej(*_sub(ELEMENT, spec.cli.flags[0], first, spec.cli.flags[0], value, control=spec.name))
-            cases.append(Case(f'{spec.cli.flags[0]} with {entry.flag} accumulates',
-                              same.rc == 0 and _answer(mixed, ELEMENT) == _answer(same, ELEMENT),
-                              f'{mixed.brief()} answers differently from {same.brief()}'))
     return cases
 
 
@@ -5447,13 +5136,6 @@ def element_unsupported_controls():
     run = _ej(*_sub(ELEMENT, '--zz-unknown', '1'))
     cases.append(Case('unknown flag --zz-unknown', _teaches(run, ELEMENT, '--zz-unknown'), f'{run.brief()} ({wants})'))
     return cases
-
-
-def element_verbose_is_detail():
-    """4 until the cut: element views have no detail control, so the global --verbose exits 2 naming detail."""
-    run = _ej(*_sub(ELEMENT, '--verbose'))
-    return [Case('--verbose (no detail control)', run.rc == 2 and run.says('detail'),
-                 f'{run.brief()} (wants exit 2 naming detail)')]
 
 
 def element_legacy_declarations(_sample=None):
@@ -5639,13 +5321,9 @@ def element_config_failures():
     return cases
 
 
-# The element views' walk depth (rule 31): the canonical --view spellings with --transitive; the legacy view flags'
-# until the cut (test_element_legacy_cell).
+# The element views' walk depth (rule 31): the canonical --view spellings with --transitive; the legacy view flags are refused.
 ELEMENT_WALK_DEPTH_FORMS = {'--view boundary': ['--view', 'boundary', '--transitive'],
                             '--view effects': ['--view', 'effects', '--transitive']}
-ELEMENT_LEGACY_WALK_DEPTH_FORMS = {'legacy --boundary': ['--boundary', '--transitive'],
-                                   'legacy --sideeffects': ['--sideeffects', '--transitive'],
-                                   'legacy --effects': ['--effects', '--transitive']}
 
 
 def _element_walk_depth_cases(forms, refused):
@@ -5658,11 +5336,6 @@ def _element_walk_depth_cases(forms, refused):
         run = _ej(*_sub(ELEMENT, *flags, '--depth', '5', base=False))
         cases.append(Case(f'{label} --depth 5 answers', run.rc == 0, f'{run.brief()} (wants exit 0)'))
     return cases
-
-
-def element_legacy_walk_depth_range():
-    """31 until the cut: the legacy view flags with ``--transitive`` (their clamp is gone, X10 reversed)."""
-    return _element_walk_depth_cases(ELEMENT_LEGACY_WALK_DEPTH_FORMS, lambda run: run.rc == 2)
 
 
 def element_walk_depth_range():
@@ -5688,9 +5361,6 @@ ELEMENT_PROBES = {'1c': element_repeated_spelling,
                   '30': partial(probe_every_control_has_a_flag, ELEMENT), '31': element_walk_depth_range}
 
 
-# The element cells' old-flag probes, until the cut (every parameter until_cut): deleted with test_element_legacy_cell.
-ELEMENT_LEGACY_PROBES = {'1b': element_alias_and_name, '1d': element_repeatable_aliases, '4': element_verbose_is_detail,
-                         '31': element_legacy_walk_depth_range}
 # A note column's element cell with no case is exempt when it runs, its reason computed from its input: off
 # cut_pending.txt and at the cut every element row is at the error stage.
 ELEMENT_STAGE_EXEMPTIONS = {'2': (lambda: not _noted_element_rows(),
@@ -5725,13 +5395,3 @@ def test_element_cell(element_workspace, rule):
             '; '.join(case.label for case in cases)
     else:
         assert state == 'conforms', f'element x {rule} does not conform:\n  ' + '\n  '.join(failing or ['no cases'])
-
-
-@pytest.mark.parametrize('rule', [pytest.param(rule, marks=_UNTIL_CUT, id=rule)
-                                  for rule in sorted(ELEMENT_LEGACY_PROBES)])
-def test_element_legacy_cell(element_workspace, rule):
-    """An element cell's old-flag cases, until the cut: they conform. Deleted at the cut with ELEMENT_LEGACY_PROBES."""
-    cases = ELEMENT_LEGACY_PROBES[rule]()
-    failing = [f'{case.label}: {case.evidence}' for case in cases if not case.ok]
-    assert cases and not failing, \
-        f'element x {rule} (legacy) does not conform:\n  ' + '\n  '.join(failing or ['no cases'])

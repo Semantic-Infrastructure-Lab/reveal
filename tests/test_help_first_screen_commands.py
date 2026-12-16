@@ -41,11 +41,6 @@ def _scheme_topics():
     return sorted(current_schemes())
 
 
-def _retiring_scheme_topics():
-    from reveal.adapters.base import list_supported_schemes
-    return sorted(set(list_supported_schemes()) - set(_scheme_topics()))
-
-
 def _assert_topic_is_about_its_scheme(scheme):
     import json
     result = _ADAPTER.get_element(scheme)
@@ -57,10 +52,4 @@ def _assert_topic_is_about_its_scheme(scheme):
 @pytest.mark.parametrize('scheme', _scheme_topics())
 def test_help_topic_for_a_scheme_is_about_that_scheme(scheme):
     """BACK-1611 item 5: help://<scheme> opens on its own scheme, not a neighbour's or an error."""
-    _assert_topic_is_about_its_scheme(scheme)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('scheme', _retiring_scheme_topics())
-def test_help_topic_for_a_retiring_scheme_is_about_that_scheme(scheme):
     _assert_topic_is_about_its_scheme(scheme)

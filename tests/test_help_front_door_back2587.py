@@ -47,11 +47,6 @@ def test_topic_index_lists_retired_adapters_apart_from_live_ones(live_count):
         assert f'  {scheme}://      - Use {row.replacement}' in retired_part
 
 
-@pytest.mark.until_cut  # --adapters retires to help://adapters, counted by the next test
-def test_adapters_header_counts_live_adapters_only(live_count):
-    assert f'Registered Adapters ({live_count})' in _reveal('--adapters')
-
-
 def test_help_adapters_summary_counts_live_adapters_only(live_count):
     assert f'# URI Adapters ({live_count} total)' in _reveal('help://adapters')
 

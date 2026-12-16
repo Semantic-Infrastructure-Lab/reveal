@@ -590,18 +590,6 @@ class TestSchemasAggregateView(unittest.TestCase):
                 self.assertNotIn('error', result, result.get('message'))
                 self.assertEqual(result['adapter'], scheme)
 
-    @pytest.mark.until_cut
-    def test_every_retired_adapter_still_has_a_schema(self):
-        """Until the cut a retired scheme the menu lists apart still answers help://schemas/<scheme>."""
-        adapter = HelpAdapter()
-        retired = set(adapter.get_element('schemas')['retired_adapters'])
-        self.assertIn('stats', retired)
-        for scheme in sorted(retired):
-            with self.subTest(scheme=scheme):
-                result = adapter.get_element(f'schemas/{scheme}')
-                self.assertNotIn('error', result, result.get('message'))
-                self.assertEqual(result['adapter'], scheme)
-
     def test_schemas_bare_menu_points_at_index_and_all(self):
         adapter = HelpAdapter()
         result = adapter.get_element('schemas')

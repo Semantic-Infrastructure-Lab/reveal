@@ -1,7 +1,7 @@
 """A declared noun's usage and --help list only canonical flags (Scott 2026-11-22, BACK-2755).
 
 Every option whose spelling has a note-stage RETIREMENTS row is hidden (argparse SUPPRESS) on every declared noun by one
-rule in the declared parser; a hidden flag still parses and answers with its note until the cut, and help://schemas keeps
+rule in the declared parser; a hidden flag is refused, and help://schemas keeps
 listing legacy spellings as machine data. The conformance test's column 28 measures the rule on every declared noun; this
 file holds the shared seams it needs, each as a unit:
 
@@ -12,7 +12,6 @@ file holds the shared seams it needs, each as a unit:
 - the main ``--help`` digest names no old flag, a generated one or one with an argument of its own (``--deps``).
 """
 import argparse
-import json
 
 import pytest
 
@@ -23,10 +22,9 @@ from reveal.utils.query_binding import add_declared_arguments
 from reveal.utils.query_parser import CliBinding, LegacySpelling, ParamSpec, ResourceSpec
 
 DECLARED = sorted(name for name, spec in COMMANDS.items() if spec.declared_adapter)
-# A retiring noun's schema page answers until the cut, then help refuses it.
-DECLARED_PARAMS = [pytest.param(name, marks=pytest.mark.until_cut)
-                   if f'subcommand:{name}' in RETIREMENTS or f'scheme:{name}' in RETIREMENTS else name
-                   for name in DECLARED]
+# A retired noun's schema page is refused by help, so only the current nouns are swept.
+DECLARED_PARAMS = [name for name in DECLARED
+                   if f'subcommand:{name}' not in RETIREMENTS and f'scheme:{name}' not in RETIREMENTS]
 
 
 def _kind():
@@ -121,15 +119,6 @@ def test_the_switchs_spellings_still_share_one_conflict_box():
         parser.parse_args(['--breadcrumbs', 'on', '-q'])
 
 
-@pytest.mark.until_cut
-def test_the_switchs_legacy_off_flag_shares_the_conflict_box_while_it_answers():
-    """``--no-breadcrumbs`` beside ``-q`` is one off; beside ``--breadcrumbs on`` it exits 2 naming both."""
-    parser = _switch_parser()
-    assert parser.parse_args(['-q', '--no-breadcrumbs']).breadcrumbs is False
-    with pytest.raises(argparse.ArgumentError, match='--breadcrumbs, --no-breadcrumbs'):
-        parser.parse_args(['--breadcrumbs', 'on', '--no-breadcrumbs'])
-
-
 # --- the declared parser -------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize('noun,hidden,shown', [
@@ -151,18 +140,6 @@ def test_a_hidden_flag_is_not_in_the_nouns_help():
     help_text = _run_reveal_direct('ast', '--help')
     assert help_text.returncode == 0 and '--kind' in help_text.stdout
     assert '--type' not in help_text.stdout
-
-
-@pytest.mark.until_cut
-def test_a_hidden_flag_still_answers_with_its_note(tmp_path, monkeypatch):
-    """Hidden is not removed: ``reveal ast . --type function`` answers as ``--kind function`` with its one note."""
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / 'a.py').write_text('def f():\n    return 1\n\n\nclass C:\n    pass\n', encoding='utf-8')
-    legacy = _run_reveal_direct('ast', '.', '--type', 'function', '--format', 'json')
-    canonical = _run_reveal_direct('ast', '.', '--kind', 'function', '--format', 'json')
-    assert legacy.returncode == canonical.returncode == 0, legacy.stderr
-    notes = [w for w in json.loads(legacy.stdout)['meta']['warnings'] if w.get('code') == 'retired_spelling']
-    assert len(notes) == 1 and '--kind' in notes[0]['message'], notes
 
 
 @pytest.mark.parametrize('noun', DECLARED_PARAMS)

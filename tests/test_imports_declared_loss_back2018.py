@@ -17,8 +17,7 @@ from reveal.analyzers.imports import file_index
 
 
 OWNERS = {'deps': DepsAdapter, 'architecture': ArchitectureAdapter, 'overview': OverviewAdapter}
-# deps and architecture retire as nouns (into imports and overview) and every noun's URI request retires: tests that
-# spell them are checked until the cut (BACK-2938).
+# deps and architecture are retired as nouns (into imports and overview) and every analysis noun's URI request is refused.
 
 
 def write(path, text):
@@ -82,11 +81,6 @@ def request(name, root, query=''):
     owner = OWNERS[name](str(root), query)
     result = owner.get_structure()
     return result, owner.execution_facts(result).completeness.value
-
-
-def uri(name, root, query=''):
-    query = '&'.join(part for part in (query, '' if name == 'overview' else '') if part)
-    return f'{name}://{root}' + ('?' + query if query else '')
 
 
 @pytest.mark.parametrize('name,kind,expected', [
@@ -162,55 +156,12 @@ def test_loss_on_the_subcommand_exits_3_and_says_so(tmp_path, argv):
     assert payload['execution']['command'].startswith(f'reveal {argv[0]} ')
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('name', OWNERS)
-def test_loss_cli_uri_exit_and_provenance_agree(tmp_path, name):
-    child = tree(tmp_path, 'edge')
-    flags = [] if name == 'overview' else []
-    with denied(child):
-        cli = run(name, tmp_path, *flags, '--format', 'json', '--provenance')
-        resource = run(uri(name, tmp_path), '--format', 'json', '--provenance')
-    assert cli.returncode == resource.returncode == 3
-    left, right = json.loads(cli.stdout), json.loads(resource.stdout)
-    # command differs by spelling; repo.dirty reads the process checkout, which other workers write to (BACK-2059)
-    for side in (left, right):
-        side['execution'].pop('command')
-        side['execution'].pop('repo')
-        # A retired noun's two spellings each carry their own note (deps, BACK-1054).
-        warnings = (side.get('meta') or {}).get('warnings')
-        if warnings:
-            side['meta']['warnings'] = [w for w in warnings if w.get('code') != 'retired_spelling']
-    assert left == right
-
-
 def test_all_lost_mcp_run_suppresses_failed_answer(tmp_path):
     from reveal import mcp_server
     child = tree(tmp_path, 'lost')
     with denied(child):
         answer = mcp_server.reveal_run(['overview', str(tmp_path), '--format', 'json', '--provenance'])
     assert isinstance(answer, mcp_server._ToolFailure)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('name', OWNERS)
-def test_all_lost_decorated_mcp_suppresses_failed_answer(tmp_path, name):
-    from reveal import mcp_server
-    child = tree(tmp_path, 'lost')
-    with denied(child):
-        answer = mcp_server.reveal_query(uri(name, tmp_path), provenance=True)
-    assert isinstance(answer, mcp_server._ToolFailure)
-
-
-@pytest.mark.until_cut
-def test_deps_summary_projection_cannot_erase_or_manufacture_observations(tmp_path):
-    child = tree(tmp_path, 'import')
-    with denied(child):
-        response = run(uri('deps', tmp_path, 'top=0&summary_only=true&no_unused=true&no_circular=true'),
-                       '--format', 'json', '--fields', 'analysis', '--provenance')
-    assert response.returncode == 3
-    payload = json.loads(response.stdout)
-    assert set(payload['analysis']['components']) == {'base'}
-    assert payload['analysis']['components']['base']['completeness'] == 'incomplete'
 
 
 @pytest.mark.parametrize('name', ['architecture', 'overview'])
