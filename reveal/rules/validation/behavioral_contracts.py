@@ -116,9 +116,9 @@ def _renderer_violations(renderer):
     from reveal.cli.routing.uri import announce_outcome, conclude_outcome
     from reveal.reveal_types import CONTRACT_VERSION
     from reveal.utils.results import ResultBuilder, note_truncation
-    renderer = renderer or get_renderer_class('stats')
+    renderer = renderer or get_renderer_class('metrics')
     if renderer is None:
-        raise RuntimeError('Registered stats renderer unavailable for recorded fixture')
+        raise RuntimeError('Registered metrics renderer unavailable for recorded fixture')
     # Supplied execution metadata keeps ambient --provenance from launching Git/config probes.
     result = ResultBuilder.create('metrics_file', 'probe', data={
         'file': 'probe', 'execution': {'command': 'recorded renderer probe'}},

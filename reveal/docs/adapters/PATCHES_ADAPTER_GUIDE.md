@@ -218,7 +218,7 @@ sibling suites outside the selected anchor use conventional names without loadin
 `--test-paths` bypasses default policy selection, trusts all Python files and retains JS/TS recognized test-name
 rules. Source boundary profiles remain a separate population and include test functions when they lie under the
 source target. Configured selectors follow the
-[shared declaration contract](CONFIGURATION_GUIDE.md#project-test-and-support-paths).
+[shared declaration contract](../guides/CONFIGURATION_GUIDE.md#project-test-and-support-paths).
 
 Healthy default discovery with no scannable tests returns not-applicable (exit 0). Directory or root-stat loss
 retains analysis diagnostics instead; useful source profiles survive with an incomplete outcome.
