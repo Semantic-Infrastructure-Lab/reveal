@@ -3,8 +3,8 @@ from argparse import Namespace
 from functools import partial
 import json
 import pytest
-from reveal.rendering.adapters.architecture import ArchitectureRenderer
-from reveal.adapters.architecture import ArchitectureAdapter
+from reveal.rendering.adapters.overview import OverviewRenderer
+from reveal.adapters.overview import OverviewAdapter
 from reveal.rendering.base import BaseRenderer, emit_rendered
 from reveal.cli.routing.subcommand import emit_subcommand_result
 from reveal.cli.routing.uri import resolve_uri
@@ -14,13 +14,13 @@ pytestmark = pytest.mark.component
 
 def architecture_result(tmp_path):
     (tmp_path / 'value.py').write_text('VALUE=1\n', encoding='utf-8')
-    result = ArchitectureAdapter(str(tmp_path)).get_structure()
+    result = OverviewAdapter(str(tmp_path)).get_structure()
     result.setdefault('meta', {}).setdefault('errors', []).append({'message': 'partial architecture scan'})
     return result
 
 
 def test_pure_bodies_and_single_diagnostic_owner(tmp_path, capsys):
-    renderer, result = ArchitectureRenderer, architecture_result(tmp_path)
+    renderer, result = OverviewRenderer, architecture_result(tmp_path)
     body = renderer.render_structure(result)
     assert isinstance(body, str) and not capsys.readouterr().out
     emit_rendered(renderer.render_structure, result)
@@ -63,9 +63,9 @@ def test_architecture_zero_cap_discloses_every_omitted_row(tmp_path):
     (tmp_path / 'helper.py').write_text('VALUE=1\n', encoding='utf-8')
     for index in range(6):
         (tmp_path / f'entry{index}.py').write_text('from helper import VALUE\n', encoding='utf-8')
-    result = ArchitectureAdapter(str(tmp_path), 'top=0').get_structure()
+    result = OverviewAdapter(str(tmp_path), 'top=0').get_structure()
     assert result['map']['entrypoints'] == {'rows': [], 'total': 6, 'returned': 0, 'omitted': 6}
-    text = ArchitectureRenderer.render_structure(result)
+    text = OverviewRenderer.render_structure(result)
     assert 'Active entrypoint candidates  (showing 0 of 6 observed)' in text
     assert '  entry0.py  fan-out' not in text
 
@@ -76,15 +76,15 @@ def test_recorded_framework_warning_is_not_rediscovered(tmp_path, monkeypatch):
     def unexpected(*args):
         pytest.fail('renderer rediscovered filesystem state')
     monkeypatch.setattr('reveal.analyzers.imports.views.detect_autoload_regime', unexpected)
-    text = ArchitectureRenderer.render_structure(result)
+    text = OverviewRenderer.render_structure(result)
     assert 'Recorded framework' in text and 'recorded marker' in text
 
 
 def test_stats_exclusions_survive_repeated_calls(tmp_path):
-    from reveal.adapters.stats import StatsAdapter
+    from reveal.adapters.stats import MetricsAdapter
     (tmp_path / 'demo.py').write_text('value = 1\n', encoding='utf-8')
     (tmp_path / 'component.vue').write_text('<template/>', encoding='utf-8')
-    adapter = StatsAdapter(str(tmp_path))
+    adapter = MetricsAdapter(str(tmp_path))
     result = adapter.get_structure()
     warnings = (result.get('meta') or {}).get('warnings', [])
     matching = [w for w in warnings if w.get('type') == 'unsupported_extensions']

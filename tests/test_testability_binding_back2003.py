@@ -297,7 +297,7 @@ def _assert_cut_lists(args, tmp_path, sidecar_flag, sidecar_prefix):
 
 @pytest.mark.parametrize('value', [True, False, 1.5, float('inf'), float('nan')])
 def test_typed_numeric_controls_reject_boolean_fraction_and_nonfinite(project, value):
-    from reveal.adapters.testability import TestabilityAdapter
+    from reveal.adapters.patches import PatchesAdapter
     src, tests = project
     with pytest.raises(ValueError):
-        TestabilityAdapter(str(src), params={'test-paths': [str(tests)], 'top': value})
+        PatchesAdapter(str(src), params={'view': 'pressure', 'test-paths': [str(tests)], 'limit': value})

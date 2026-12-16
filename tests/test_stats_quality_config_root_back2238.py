@@ -8,7 +8,7 @@ import copy
 
 import pytest
 
-from reveal.adapters.stats.adapter import StatsAdapter
+from reveal.adapters.stats.adapter import MetricsAdapter
 from reveal.adapters.stats.queries import QUALITY_DEFAULTS, get_quality_config
 
 pytestmark = pytest.mark.component
@@ -104,15 +104,15 @@ def test_a_scan_of_the_subdirectory_scores_like_a_scan_of_the_root(project):
     (project / 'src' / 'a.py').write_text(_BRANCHY, encoding='utf-8')
     _config(project, 'thresholds:\n  complexity_target: 0\npenalties:\n  complexity:\n    multiplier: 30\n    max: 90\n')
 
-    from_src = StatsAdapter(str(project / 'src')).get_element('a.py')['quality']['score']
-    from_root = StatsAdapter(str(project)).get_element('src/a.py')['quality']['score']
+    from_src = MetricsAdapter(str(project / 'src')).get_element('a.py')['quality']['score']
+    from_root = MetricsAdapter(str(project)).get_element('src/a.py')['quality']['score']
     assert from_src == from_root < 100
 
 
 def test_the_schema_note_defines_complexity_as_cyclomatic():
     """help://schemas/metrics called it 'average functions per 100 lines'; the number is the
     tree-sitter analyzer's per-function cyclomatic complexity (reveal/adapters/stats/metrics.py)."""
-    notes = ' '.join(StatsAdapter.get_schema()['notes'])
+    notes = ' '.join(MetricsAdapter.get_schema()['notes'])
     assert 'per 100 lines' not in notes
     assert 'Complexity is cyclomatic' in notes
 

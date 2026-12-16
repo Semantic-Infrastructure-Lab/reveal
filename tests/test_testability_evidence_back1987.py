@@ -6,7 +6,7 @@ import pytest
 
 from conftest import _run_reveal_direct
 from reveal.adapters.patches.adapter import PatchesAdapter
-from reveal.adapters.testability import TestabilityAdapter as PressureAdapter
+from reveal.adapters.patches import PatchesAdapter as PressureAdapter
 from reveal.core.treesitter_parse import GrammarUnavailable
 from reveal.testability import patches
 from reveal.testability.boundaries import collect_boundary_profiles
@@ -176,7 +176,7 @@ def test_actual_output_discloses_failure_once_and_exits_incomplete(tmp_path, own
 def test_supported_ts_zero_does_not_claim_python_only(tmp_path):
     src = _write(tmp_path / 'src' / 'ok.ts', 'export const x=1;\n')
     tests = _write(tmp_path / 'tests' / 'ok.test.ts', 'test("x",()=>{});\n')
-    result = PressureAdapter(str(src.parent), f'tests={tests.parent}').get_structure()
+    result = PressureAdapter(str(src.parent), f'view=pressure&test-paths={tests.parent}').get_structure()
     assert result['summary']['total_patch_uses'] == 0
     assert '_patch_note' not in result
     assert not _warning(result, 'analysis_failed')
@@ -218,7 +218,7 @@ def test_patches_empty_text_describes_available_observations(tmp_path, filename,
 def test_output_read_and_grammar_failures_do_not_leak_into_next_call(tmp_path, monkeypatch, owner, failure):
     src = _write(tmp_path / 'src' / 'ok.py', 'VALUE=1\n')
     target = _write(tmp_path / 'tests' / 'ok.test.ts', 'vi.mock("./svc");\n')
-    adapter = (PressureAdapter(str(src.parent), f'tests={target.parent}&min_patches=1&include_unresolved=true')
+    adapter = (PressureAdapter(str(src.parent), f'view=pressure&test-paths={target.parent}&where=patches>=1&include_unresolved=true')
                if owner == 'testability' else PatchesAdapter(str(target.parent), 'min=1'))
     real = Path.read_text
 

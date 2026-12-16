@@ -12,14 +12,14 @@ from pathlib import Path
 from unittest.mock import patch, MagicMock
 
 from conftest import needs_forked_workers
-from reveal.adapters.stats.adapter import StatsAdapter
+from reveal.adapters.stats.adapter import MetricsAdapter
 
 # BACK-1149: component-layer test -- single module in isolation, no subprocess/CLI/MCP/network
 pytestmark = pytest.mark.component
 
 
-class TestStatsAdapterExceptionHandling:
-    """Test exception handling in StatsAdapter."""
+class TestMetricsAdapterExceptionHandling:
+    """Test exception handling in MetricsAdapter."""
 
     def test_query_filter_parsing_failure_fails_the_query(self):
         """parse_query_filters exception fails the query (BACK-1059): empty filters would
@@ -34,7 +34,7 @@ class TestStatsAdapterExceptionHandling:
                 mock_parse.side_effect = ValueError("Invalid filter syntax")
 
                 with pytest.raises(ValueError, match="Invalid filter syntax"):
-                    StatsAdapter(tmpdir, query="lines>5")
+                    MetricsAdapter(tmpdir, query="lines>5")
 
     def test_sorting_type_error_fallback(self):
         """Sorting TypeError should fall back to unsorted list."""
@@ -47,7 +47,7 @@ class TestStatsAdapterExceptionHandling:
             test_file2.write_text("def bar():\n    pass\n")
 
             # Request sorting by a field that doesn't exist or causes TypeError
-            adapter = StatsAdapter(tmpdir, query="sort=nonexistent_field")
+            adapter = MetricsAdapter(tmpdir, query="sort=nonexistent_field")
 
             # Should not raise exception
             result = adapter.get_structure()
@@ -65,7 +65,7 @@ class TestStatsAdapterExceptionHandling:
             with patch('reveal.adapters.stats.adapter.field_value',
                        side_effect=lambda stats, field: next(values, 1)):
 
-                adapter = StatsAdapter(tmpdir, query="sort=lines")
+                adapter = MetricsAdapter(tmpdir, query="sort=lines")
 
                 # Should not raise exception
                 result = adapter.get_structure()
@@ -107,7 +107,7 @@ class TestI002GraphCachePreload:
             (tmp_path / f"mod_{i}.py").write_text(f"def f_{i}():\n    return {i}\n")
 
         caplog.set_level(logging.WARNING, logger="reveal.rules.imports.I002")
-        adapter = StatsAdapter(str(tmp_path))
+        adapter = MetricsAdapter(str(tmp_path))
         result = adapter.get_structure()
         assert 'files' in result
 
@@ -117,7 +117,7 @@ class TestI002GraphCachePreload:
         assert 'analysis_incomplete' not in [w.get('type') for w in result.get('meta', {}).get('warnings', [])]
 
 
-class TestStatsAdapterWorkerOverride:
+class TestMetricsAdapterWorkerOverride:
     """BACK-1004: stats/adapter.py's worker pool was the only uncapped,
     unconfigurable parallelism reachable from `overview` — hardcoded
     `workers = min(8, files//10)` with no way to cap it, unlike
@@ -135,7 +135,7 @@ class TestStatsAdapterWorkerOverride:
         monkeypatch.setenv("REVEAL_MAX_WORKERS", "1")
 
         with patch('concurrent.futures.ProcessPoolExecutor') as mock_pool:
-            adapter = StatsAdapter(str(tmp_path))
+            adapter = MetricsAdapter(str(tmp_path))
             result = adapter.get_structure()
 
         mock_pool.assert_not_called()
@@ -156,7 +156,7 @@ class TestStatsAdapterWorkerOverride:
             return real_executor(*args, **kwargs)
 
         with patch('concurrent.futures.ProcessPoolExecutor', side_effect=spy_executor):
-            adapter = StatsAdapter(str(tmp_path))
+            adapter = MetricsAdapter(str(tmp_path))
             adapter.get_structure()
 
         assert captured['max_workers'] == 3
@@ -168,13 +168,13 @@ class TestStatsAdapterWorkerOverride:
 
         monkeypatch.setenv("REVEAL_MAX_WORKERS", "not-a-number")
 
-        adapter = StatsAdapter(str(tmp_path))
+        adapter = MetricsAdapter(str(tmp_path))
         result = adapter.get_structure()
 
         assert result['summary']['total_files'] == 25
 
 
-class TestStatsAdapterSummaryOnly:
+class TestMetricsAdapterSummaryOnly:
     """BACK-1008: an unscoped stats:// call over a large repo returns one
     entry per file, dwarfing the aggregate 'summary' block that's usually
     the actual signal wanted. summary_only=True (or ?summary_only=true)
@@ -185,7 +185,7 @@ class TestStatsAdapterSummaryOnly:
         (tmp_path / "a.py").write_text("def f():\n    pass\n")
         (tmp_path / "b.py").write_text("def g():\n    pass\n")
 
-        adapter = StatsAdapter(str(tmp_path), 'summary_only=true')
+        adapter = MetricsAdapter(str(tmp_path), 'summary_only=true')
         result = adapter.get_structure()
 
         assert 'files' not in result
@@ -194,7 +194,7 @@ class TestStatsAdapterSummaryOnly:
     def test_summary_only_false_by_default(self, tmp_path):
         (tmp_path / "a.py").write_text("def f():\n    pass\n")
 
-        adapter = StatsAdapter(str(tmp_path))
+        adapter = MetricsAdapter(str(tmp_path))
         result = adapter.get_structure()
 
         assert 'files' in result
@@ -202,7 +202,7 @@ class TestStatsAdapterSummaryOnly:
     def test_summary_only_via_query_param(self, tmp_path):
         (tmp_path / "a.py").write_text("def f():\n    pass\n")
 
-        adapter = StatsAdapter(str(tmp_path), query="summary_only=true")
+        adapter = MetricsAdapter(str(tmp_path), query="summary_only=true")
         result = adapter.get_structure()
 
         assert 'files' not in result
@@ -211,7 +211,7 @@ class TestStatsAdapterSummaryOnly:
     def test_summary_only_keeps_hotspots(self, tmp_path):
         (tmp_path / "a.py").write_text("def f():\n    pass\n")
 
-        adapter = StatsAdapter(str(tmp_path), 'summary_only=true&hotspots=true')
+        adapter = MetricsAdapter(str(tmp_path), 'summary_only=true&hotspots=true')
         result = adapter.get_structure()
 
         assert 'files' not in result
@@ -221,7 +221,7 @@ class TestStatsAdapterSummaryOnly:
         f = tmp_path / "a.py"
         f.write_text("def f():\n    pass\n")
 
-        adapter = StatsAdapter(str(f), 'summary_only=true')
+        adapter = MetricsAdapter(str(f), 'summary_only=true')
         result = adapter.get_structure()
 
         assert 'files' not in result

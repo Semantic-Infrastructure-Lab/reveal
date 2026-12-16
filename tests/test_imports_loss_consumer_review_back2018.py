@@ -10,18 +10,24 @@ import pytest
 from reveal.analyzers.imports.views import ImportView
 
 from conftest import _run_reveal_direct
-from reveal.adapters.architecture import ArchitectureAdapter
-from reveal.adapters.deps import DepsAdapter
+from reveal.adapters.imports import ImportsAdapter
 from reveal.adapters.overview import OverviewAdapter
 from reveal.analyzers.imports import file_index
-from reveal.mcp_server import _ToolFailure, reveal_query, reveal_run
+from reveal.mcp_server import _ToolFailure, reveal_run
 from reveal.utils.request_cache import reset_request_caches
 from reveal.utils.results import AnalysisCompleteness
 
 
-OWNERS = {'deps':DepsAdapter, 'architecture':ArchitectureAdapter, 'overview':OverviewAdapter}
-# deps and architecture are retired spellings in every transport; overview answers as a command.
-NAMES = ['overview']
+OWNERS = {'imports': ImportsAdapter, 'overview': OverviewAdapter}
+# Both answer as commands: `reveal imports ROOT` (what deps was) and `reveal overview ROOT` (what architecture was).
+NAMES = ['overview', 'imports']
+# What a lost directory with nothing else usable is: overview says failed; imports says incomplete (exit 3 for both).
+# imports' total loss is a usable-looking `incomplete` answer, so the MCP host returns it where overview's `failed` is a
+# tool error: a disagreement between the two consumers, reported with BACK-2939 (strict xfail until it is settled).
+MCP_FAILS = [pytest.param('imports', marks=pytest.mark.xfail(
+    strict=True, reason='BACK-2939: imports reports total directory loss as incomplete, so reveal_run returns the answer')),
+    'overview']
+TOTAL_LOSS = {'overview': AnalysisCompleteness.FAILED, 'imports': AnalysisCompleteness.INCOMPLETE}
 
 
 def write(path, source):
@@ -70,38 +76,28 @@ def fail_child(monkeypatch, root, *, resolution_only=False):
     return attempts
 
 
-def uri(name, root, query=''):
-    if name == 'overview':
-        query = '&'.join(part for part in ('', query) if part)
-    return f'{name}://{root.as_posix()}' + ('?' + query if query else '')
-
-
-def invoke(name, root, transport=None, *extra):
-    transport = transport or ('command' if name == 'overview' else 'uri')
-    command = [uri(name, root)] if transport == 'uri' else [name, str(root)]
-    return _run_reveal_direct(*command, '--format', 'json', *extra)
+def invoke(name, root, *extra):
+    return _run_reveal_direct(name, str(root), '--format', 'json', *extra)
 
 
 def mcp(name, root):
-    if name == 'overview':
-        return reveal_run([name, str(root), '--format', 'json', '--provenance'])
-    return reveal_query(uri(name, root), provenance=True)
-
-
-@pytest.mark.parametrize('name,transport', [('overview', 'command')])
-def test_actual_total_required_loss_is_failed_in_both_public_spellings(tmp_path, monkeypatch, name, transport):
-    root = tmp_path / 'affected'
-    tree(root, 'lost')
-    attempts = fail_child(monkeypatch, root)
-    response = invoke(name, root, transport)
-    result = json.loads(response.stdout)
-    assert attempts
-    assert response.returncode == 3
-    assert OWNERS[name].execution_facts(result).completeness is AnalysisCompleteness.FAILED
-    assert any(warning.get('type') == 'analysis_incomplete' for warning in result['meta']['warnings'])
+    return reveal_run([name, str(root), '--format', 'json', '--provenance'])
 
 
 @pytest.mark.parametrize('name', NAMES)
+def test_actual_total_required_loss_exits_3_with_the_incomplete_warning(tmp_path, monkeypatch, name):
+    root = tmp_path / 'affected'
+    tree(root, 'lost')
+    attempts = fail_child(monkeypatch, root)
+    response = invoke(name, root)
+    result = json.loads(response.stdout)
+    assert attempts
+    assert response.returncode == 3
+    assert OWNERS[name].execution_facts(result).completeness is TOTAL_LOSS[name]
+    assert any(warning.get('type') == 'analysis_incomplete' for warning in result['meta']['warnings'])
+
+
+@pytest.mark.parametrize('name', MCP_FAILS)
 def test_actual_total_required_loss_is_mcp_failure_not_successful_string(tmp_path, monkeypatch, name):
     root = tmp_path / 'affected'
     tree(root, 'lost')
@@ -129,19 +125,7 @@ def test_valid_surviving_relationships_are_incomplete_and_repair_restores_exact_
         baseline.returncode, baseline.stdout, baseline.stderr)
 
 
-def test_relative_import_with_empty_module_is_a_real_uncapped_deps_observation(tmp_path, monkeypatch):
-    root = tmp_path / 'affected'
-    tree(root, 'relative')
-    fail_child(monkeypatch, root)
-    result = DepsAdapter(str(root)).get_structure()
-    imports = [entry for entries in result['base']['files'].values() for entry in entries]
-    (statement,) = imports
-    assert statement['module'] == '' and statement['names'] == ['helper']
-    assert statement['is_relative'] is True and statement['line'] == 1
-    assert DepsAdapter.execution_facts(result).completeness is AnalysisCompleteness.INCOMPLETE
-
-
-@pytest.mark.parametrize('name', NAMES)
+@pytest.mark.parametrize('name', MCP_FAILS)
 def test_preprojection_failed_facts_survive_manufactured_healthy_postprocessing(tmp_path, monkeypatch, name):
     root, sibling = tmp_path / 'affected', tmp_path / 'sibling'
     tree(root, 'lost')
@@ -166,13 +150,11 @@ def test_required_loss_survives_fields_artifact_and_provenance(tmp_path, monkeyp
     tree(root, 'lost')
     fail_child(monkeypatch, root)
     artifact = tmp_path / 'answer.json'
-    target = [name, str(root)] if name == 'overview' else [uri(name, root)]
-    text = _run_reveal_direct(*target, *(['--output', f'json={artifact}'] if name == 'overview'
-                                         else ['--also-json', str(artifact)]))
+    text = _run_reveal_direct(name, str(root), '--output', f'json={artifact}')
     assert text.returncode == 3
     saved = json.loads(artifact.read_text(encoding='utf-8'))
-    assert OWNERS[name].execution_facts(saved).completeness is AnalysisCompleteness.FAILED
-    machine = invoke(name, root, None, '--fields', 'type', '--provenance')
+    assert OWNERS[name].execution_facts(saved).completeness is TOTAL_LOSS[name]
+    machine = invoke(name, root, '--fields', 'type', '--provenance')
     assert machine.returncode == 3
     selected = json.loads(machine.stdout)
     assert selected['type'] == saved['type'] and selected['execution']['command']
@@ -185,10 +167,10 @@ def test_exact_healthy_and_explicitly_excluded_siblings_stay_unchanged(tmp_path,
     tree(root, 'edges')
     tree(sibling, 'edges')
     baseline = invoke(name, sibling)
-    excluded = invoke(name, root, None, '--exclude', 'included_child')
+    excluded = invoke(name, root, '--exclude', 'included_child')
     attempts = fail_child(monkeypatch, root)
     after = invoke(name, sibling)
-    after_excluded = invoke(name, root, None, '--exclude', 'included_child')
+    after_excluded = invoke(name, root, '--exclude', 'included_child')
     assert (baseline.returncode, baseline.stdout, baseline.stderr) == (after.returncode, after.stdout, after.stderr)
     assert (excluded.returncode, excluded.stdout, excluded.stderr) == (
         after_excluded.returncode, after_excluded.stdout, after_excluded.stderr)

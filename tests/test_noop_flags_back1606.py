@@ -9,9 +9,8 @@ from argparse import Namespace
 import pytest
 
 from conftest import _run_reveal_in
-from reveal.adapters.architecture import ArchitectureRenderer
-from reveal.adapters.deps import DepsAdapter, DepsRenderer
-from reveal.adapters.overview import OverviewRenderer
+from reveal.adapters.overview import OverviewAdapter
+from reveal.rendering.adapters.overview import OverviewRenderer
 from reveal.cli.routing.uri import _render_structure_top_kwargs
 
 
@@ -30,21 +29,20 @@ def pkg(tmp_path):
     return tmp_path
 
 
-# --- (2) deps://?top=N, and the same seam for overview:// and architecture:// -------------
+# --- (2) overview's query cap reaches its renderer ----------------------------------------
 
-@pytest.mark.parametrize('renderer', [DepsRenderer, OverviewRenderer, ArchitectureRenderer])
-def test_query_top_reaches_the_renderer(tmp_path, renderer):
-    adapter = DepsAdapter(str(tmp_path), 'top=3')
-    assert _render_structure_top_kwargs(renderer, Namespace(), adapter) == {'top': 3}
+def test_query_top_reaches_the_renderer(tmp_path):
+    adapter = OverviewAdapter(str(tmp_path), 'top=3')
+    assert _render_structure_top_kwargs(OverviewRenderer, Namespace(), adapter) == {'top': 3}
 
 
 def test_no_query_top_leaves_the_renderer_default(tmp_path):
-    assert _render_structure_top_kwargs(DepsRenderer, Namespace(), DepsAdapter(str(tmp_path))) == {'top': 10}
+    assert _render_structure_top_kwargs(OverviewRenderer, Namespace(), OverviewAdapter(str(tmp_path))) == {}  # nothing forwarded: the renderer keeps its own default
 
 
 def test_all_still_wins_over_query_top(tmp_path):
-    kwargs = _render_structure_top_kwargs(DepsRenderer, Namespace(all=True, verbose=False),
-                                          DepsAdapter(str(tmp_path), 'top=1'))
+    kwargs = _render_structure_top_kwargs(OverviewRenderer, Namespace(all=True, verbose=False),
+                                          OverviewAdapter(str(tmp_path), 'top=1'))
     assert kwargs['top'] >= 10**6
 
 

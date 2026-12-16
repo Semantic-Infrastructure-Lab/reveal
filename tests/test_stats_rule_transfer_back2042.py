@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from reveal.adapters.stats.adapter import StatsAdapter
+from reveal.adapters.stats.adapter import MetricsAdapter
 from reveal.adapters.stats import metrics
 from reveal.rules import RuleRegistry
 
@@ -61,19 +61,19 @@ def measured(tmp_path, monkeypatch):
 def test_actual_native_row_survives_fresh_process_pickle_and_parent_fold(measured, loss):
     checked, hidden, state = measured
     state['loss'] = loss
-    row = StatsAdapter(str(checked.parent)).get_element(checked.name)
+    row = MetricsAdapter(str(checked.parent)).get_element(checked.name)
     assert state['events'] == [], 'Stats must not scan for the cross-file rule, so nothing is denied'
     assert row['quality']['local_check_issues'] == 0
     assert 'check_scan_disclosures' not in row
     script = '''
 import importlib, json, pickle, sys
-from reveal.adapters.stats.adapter import StatsAdapter
+from reveal.adapters.stats.adapter import MetricsAdapter
 owner = importlib.import_module('reveal.rules.duplicates.D005')
 def forbidden(*args, **kwargs):
     raise AssertionError('a transferred row must not rebuild its rule index')
 owner._build_index = forbidden
 row = pickle.loads(sys.stdin.buffer.read())
-adapter = StatsAdapter(sys.argv[1])
+adapter = MetricsAdapter(sys.argv[1])
 adapter._record_analysis_results([row, row])
 result = {}
 adapter._disclose_failures(result)

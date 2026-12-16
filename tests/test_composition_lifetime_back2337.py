@@ -2,7 +2,7 @@
 
 import pytest
 
-from reveal.adapters.architecture import ArchitectureAdapter
+from reveal.adapters.overview import OverviewAdapter
 from reveal.adapters.base import ResourceAdapter
 from reveal.utils.results import ResultBuilder
 
@@ -17,7 +17,7 @@ def test_exception_before_alias_finalization_does_not_contaminate_reuse(tmp_path
     from reveal.analyzers.imports import service
 
     (tmp_path / 'module.py').write_text('def healthy():\n    return 1\n', encoding='utf-8')
-    adapter = ArchitectureAdapter(str(tmp_path))
+    adapter = OverviewAdapter(str(tmp_path))
 
     def fail_finalization(result, top):
         assert any(error['code'] == 'E_COMPOSE' for error in result['meta']['errors'])
@@ -33,7 +33,7 @@ def test_exception_before_alias_finalization_does_not_contaminate_reuse(tmp_path
             adapter.get_structure()
     assert adapter.composed_meta() is None
     reused = adapter.get_structure()
-    fresh = ArchitectureAdapter(str(tmp_path)).get_structure()
+    fresh = OverviewAdapter(str(tmp_path)).get_structure()
     assert reused == fresh
 
 

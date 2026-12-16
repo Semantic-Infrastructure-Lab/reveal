@@ -10,14 +10,13 @@ from unittest.mock import patch
 import pytest
 
 from conftest import _run_reveal_direct as run
-from reveal.adapters.architecture import ArchitectureAdapter
-from reveal.adapters.deps import DepsAdapter
+from reveal.adapters.imports import ImportsAdapter
 from reveal.adapters.overview import OverviewAdapter
 from reveal.analyzers.imports import file_index
 
 
-OWNERS = {'deps': DepsAdapter, 'architecture': ArchitectureAdapter, 'overview': OverviewAdapter}
-# deps and architecture are retired as nouns (into imports and overview) and every analysis noun's URI request is refused.
+OWNERS = {'imports': ImportsAdapter, 'overview': OverviewAdapter}
+# deps (now `imports --external|--circular|--unused`) and architecture (now overview) were removed as nouns.
 
 
 def write(path, text):
@@ -84,14 +83,13 @@ def request(name, root, query=''):
 
 
 @pytest.mark.parametrize('name,kind,expected', [
-    ('deps', 'import', 'incomplete'), ('deps', 'edge', 'incomplete'),
-    ('deps', 'target', 'incomplete'), ('deps', 'recovered', 'incomplete'),
-    ('deps', 'zero', 'failed'), ('deps', 'broken', 'failed'), ('deps', 'lost', 'failed'),
-    ('architecture', 'edge', 'incomplete'), ('architecture', 'ast', 'incomplete'),
-    ('architecture', 'import', 'incomplete'), ('architecture', 'zero', 'incomplete'),
-    ('architecture', 'broken', 'incomplete'), ('architecture', 'lost', 'failed'),
-    ('overview', 'zero', 'incomplete'), ('overview', 'broken', 'incomplete'),
-    ('overview', 'lost', 'failed'),
+    ('imports', 'import', 'incomplete'), ('imports', 'edge', 'incomplete'),
+    ('imports', 'target', 'incomplete'), ('imports', 'recovered', 'incomplete'),
+    # deps said 'failed' when no observation survived; imports says 'incomplete' (exit 3 either way, BACK-2939 note)
+    ('imports', 'zero', 'incomplete'), ('imports', 'broken', 'incomplete'), ('imports', 'lost', 'incomplete'),
+    ('overview', 'edge', 'incomplete'), ('overview', 'ast', 'incomplete'),
+    ('overview', 'import', 'incomplete'), ('overview', 'zero', 'incomplete'),
+    ('overview', 'broken', 'incomplete'), ('overview', 'lost', 'failed'),
 ])
 def test_actual_observations_determine_directory_loss_outcome(tmp_path, name, kind, expected):
     child = tree(tmp_path, kind)
@@ -109,7 +107,7 @@ def test_imports_only_loss_preserves_independent_requested_observations(tmp_path
     assert state == 'incomplete'
 
 
-@pytest.mark.parametrize('name', ['architecture'])
+@pytest.mark.parametrize('name', ['overview'])
 def test_top_zero_retains_required_census_without_ast_analysis(tmp_path, name):
     from reveal.adapters.ast import AstAdapter
     child = tree(tmp_path, 'ast')
@@ -138,7 +136,7 @@ def test_malformed_ast_cannot_rescue_directory_loss(tmp_path, kind, surviving_ed
         data.update(displayed_results=1,
                     results=[{'file': 'invented.py', 'name': 'f', 'complexity': True}])
     with denied(child), patch.object(AstAdapter, 'get_structure', return_value=data) as ast_call:
-        _, state = request('architecture', tmp_path)
+        _, state = request('overview', tmp_path)
     ast_call.assert_not_called()
     assert state == ('incomplete' if surviving_edge else 'failed')
 
@@ -164,7 +162,7 @@ def test_all_lost_mcp_run_suppresses_failed_answer(tmp_path):
     assert isinstance(answer, mcp_server._ToolFailure)
 
 
-@pytest.mark.parametrize('name', ['architecture', 'overview'])
+@pytest.mark.parametrize('name', ['overview'])
 def test_no_imports_skips_unrequested_loss(tmp_path, name):
     child = tree(tmp_path, 'lost')
     with denied(child, imports_only=True):
@@ -194,9 +192,9 @@ def test_clean_zero_remains_complete(tmp_path, name):
 
 
 @pytest.mark.parametrize('collector_raises', [False, True])
-def test_alias_composition_capture_is_cleared_on_success_and_exception(tmp_path, collector_raises):
+def test_composition_capture_is_cleared_on_success_and_exception(tmp_path, collector_raises):
     write(tmp_path / 'visible.py', complex_source())
-    owner = ArchitectureAdapter(str(tmp_path))
+    owner = OverviewAdapter(str(tmp_path))
     from reveal.adapters import overview
     original = overview._bound_details
 
@@ -219,7 +217,7 @@ def test_alias_composition_capture_is_cleared_on_success_and_exception(tmp_path,
 
 
 def test_overview_scope_survives_independent_stats_read_failure(tmp_path):
-    from reveal.adapters.stats import StatsAdapter
+    from reveal.adapters.stats import MetricsAdapter
     from reveal.adapters.stats import analysis
     child = tree(tmp_path, 'zero')
     visible = (tmp_path / 'visible.py').resolve()
@@ -239,7 +237,7 @@ def test_overview_scope_survives_independent_stats_read_failure(tmp_path):
         return real_open(file, *args, **kwargs)
 
     with denied(child), patch.object(analysis, 'analyze_file', analyze), patch('builtins.open', read):
-        stats = StatsAdapter(str(tmp_path), 'hotspots=true').get_structure()
+        stats = MetricsAdapter(str(tmp_path), 'hotspots=true').get_structure()
         assert stats['files'] == [] and stats['summary']['total_files'] == 0
         assert any(w['type'] == 'analysis_failed' for w in stats['meta']['warnings'])
         _, state = request('overview', tmp_path)

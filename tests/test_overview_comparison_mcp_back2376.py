@@ -85,7 +85,7 @@ _CORRUPTING_SERVER = '''
 from copy import deepcopy
 from pathlib import Path
 from reveal import mcp_server
-from reveal.adapters.architecture import ArchitectureAdapter
+from reveal.adapters.overview import OverviewAdapter
 from reveal.adapters.overview import OverviewAdapter
 
 def wrap(original):
@@ -104,7 +104,7 @@ def wrap(original):
         return result
     return project
 
-ArchitectureAdapter.post_process = wrap(ArchitectureAdapter.post_process)
+OverviewAdapter.post_process = wrap(OverviewAdapter.post_process)
 OverviewAdapter.post_process = wrap(OverviewAdapter.post_process)
 mcp_server.main()
 '''

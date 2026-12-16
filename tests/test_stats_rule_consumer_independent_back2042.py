@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from conftest import _run_reveal_direct as run
-from reveal.adapters.stats.adapter import StatsAdapter
+from reveal.adapters.stats.adapter import MetricsAdapter
 from reveal.adapters.stats import adapter as stats_adapter
 from reveal.adapters.stats import metrics
 from reveal.rules import RuleRegistry
@@ -122,7 +122,7 @@ def test_two_root_owner_loss_changes_no_measured_row_in_any_view(tmp_path, actua
     query = {'quality-filter': 'quality<99', 'offset': 'offset=999',
              'filtered-summary': 'min_lines=999&summary_only=true'}[view]
     actual.update(enabled=True, denied={hidden})
-    result = StatsAdapter(str(tmp_path), f'{query}&code_only=true').get_structure()
+    result = MetricsAdapter(str(tmp_path), f'{query}&code_only=true').get_structure()
     nothing_ran_for_the_owner(actual)
     measured = [row for path, row in actual['measured'] if path.suffix == '.py']
     assert len(measured) == 6 and all(not row.get('parse_recovered') for row in measured)
@@ -172,7 +172,7 @@ def test_declared_composites_exit_zero_after_a_real_owner_loss(tmp_path, actual,
 def test_reused_directory_to_element_drops_old_outer_facts_and_adds_no_owner_facts(tmp_path, actual, unknown):
     checked, hidden = project(tmp_path / 'project')
     sibling, _ = project(tmp_path / 'sibling')
-    adapter = StatsAdapter(str(checked.parent), 'code_only=true')
+    adapter = MetricsAdapter(str(checked.parent), 'code_only=true')
     actual['outer'] = hidden
     prior = adapter.get_structure()
     assert 'outer census only' in str(prior.get('meta'))
@@ -184,7 +184,7 @@ def test_reused_directory_to_element_drops_old_outer_facts_and_adds_no_owner_fac
     no_scoring_note(lost)
     actual['enabled'] = False
     repaired = adapter.get_element('checked.py')
-    other = StatsAdapter(str(sibling.parent)).get_element('checked.py')
+    other = MetricsAdapter(str(sibling.parent)).get_element('checked.py')
     repeated = adapter.get_structure()
     assert repaired['quality']['score'] == other['quality']['score'] == 100.0
     assert repaired['quality'] == lost['quality'] == other['quality']
@@ -198,7 +198,7 @@ def test_seven_actual_unknown_events_in_the_owner_scan_do_not_reach_stats(tmp_pa
         branch = tmp_path / f'part{number}'
         write(branch / 'hidden.py', LITERAL); denied.add(branch)
     actual.update(enabled=True, unknown=True, denied=denied)
-    result = StatsAdapter(str(tmp_path), 'code_only=true&summary_only=true').get_structure()
+    result = MetricsAdapter(str(tmp_path), 'code_only=true&summary_only=true').get_structure()
     nothing_ran_for_the_owner(actual)
     assert result['summary']['total_files'] == 9 and result['summary']['avg_quality_score'] == 100.0
     assert len(actual['measured']) == 9
@@ -214,8 +214,8 @@ def test_unused_cached_loss_does_not_leak_into_disabled_or_other_root_measuremen
     owner._project_index[checked.parent] = owner._build_index(checked.parent, owner.D005())
     assert owner_note(checked) and actual['events'] == [hidden]
     actual['events'].clear()
-    disabled_row = StatsAdapter(str(disabled)).get_structure()
-    other = StatsAdapter(str(sibling)).get_structure()
+    disabled_row = MetricsAdapter(str(disabled)).get_structure()
+    other = MetricsAdapter(str(sibling)).get_structure()
     assert disabled_row['summary']['total_files'] == other['summary']['total_files'] == 1
     assert not disabled_row.get('meta', {}).get('warnings') and not other.get('meta', {}).get('warnings')
     assert not any(path == disabled for path, _count in actual['checks'])
@@ -226,10 +226,10 @@ def test_unused_cached_loss_does_not_leak_into_disabled_or_other_root_measuremen
 
 def test_clean_reused_element_and_genuine_empty_remain_exactly_clean(tmp_path, actual):
     checked, _ = project(tmp_path / 'project')
-    adapter = StatsAdapter(str(checked.parent), 'code_only=true')
+    adapter = MetricsAdapter(str(checked.parent), 'code_only=true')
     first = adapter.get_element('checked.py'); repeated = adapter.get_element('checked.py')
     empty = tmp_path / 'empty'; empty.mkdir()
-    result = StatsAdapter(str(empty), 'code_only=true').get_structure()
+    result = MetricsAdapter(str(empty), 'code_only=true').get_structure()
     assert first == repeated and first['quality']['score'] == 100.0
     assert not first.get('meta', {}).get('warnings') and not result.get('meta', {}).get('warnings')
     assert result['summary']['total_files'] == 0 and actual['events'] == []

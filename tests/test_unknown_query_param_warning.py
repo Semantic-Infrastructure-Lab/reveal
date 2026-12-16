@@ -40,19 +40,17 @@ def _warns(fn):
 def _wired_adapters():
     from reveal.adapters.ssl.adapter import SSLAdapter
     from reveal.adapters.imports import ImportsAdapter
-    from reveal.adapters.depends import DependsAdapter
     from reveal.adapters.calls.adapter import CallsAdapter
     from reveal.adapters.patches.adapter import PatchesAdapter
-    from reveal.adapters.stats.adapter import StatsAdapter
+    from reveal.adapters.stats.adapter import MetricsAdapter
     from reveal.adapters.git.adapter import GitAdapter
 
     return {
         'ssl': (SSLAdapter, lambda q: SSLAdapter(f'ssl://example.com?{q}')),
         'imports': (ImportsAdapter, lambda q: ImportsAdapter('.', q)),
-        'depends': (DependsAdapter, lambda q: DependsAdapter('.', q)),
         'calls': (CallsAdapter, lambda q: CallsAdapter('.', q)),
         'patches': (PatchesAdapter, lambda q: PatchesAdapter('.', q)),
-        'stats': (StatsAdapter, lambda q: StatsAdapter('.', q)),
+        'metrics': (MetricsAdapter, lambda q: MetricsAdapter('.', q)),
         'git': (GitAdapter, lambda q: GitAdapter('.', q)),
     }
 
@@ -84,7 +82,7 @@ def test_declared_params_never_warn(adapter_name):
 
 # BACK-2654 rule 3: these declared nouns reject an unknown key at the shared binder (exit 2 naming the supported
 # controls) instead of warning; the others here still warn until their own declarations land.
-_REJECTED_BY_THE_BINDER = {'imports', 'calls', 'patches', 'stats', 'git'}
+_REJECTED_BY_THE_BINDER = {'imports', 'calls', 'patches', 'metrics', 'git'}
 
 
 @pytest.mark.parametrize('adapter_name', list(_wired_adapters().keys()))

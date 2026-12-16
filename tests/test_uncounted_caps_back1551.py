@@ -12,7 +12,7 @@ import pytest
 from conftest import _run_reveal_direct
 from reveal.adapters.help import HelpAdapter
 from reveal.adapters.imports import ImportsAdapter
-from reveal.rendering.adapters.testability import patch_hotspot_lines
+from reveal.rendering.adapters.patches import patch_hotspot_lines
 from reveal.analyzers.markdown import MarkdownAnalyzer
 from reveal.utils.results import truncations_of
 

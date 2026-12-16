@@ -6,15 +6,14 @@ from pathlib import Path
 import pytest
 
 from conftest import _run_reveal_direct as run
-from reveal.adapters import architecture, overview
+from reveal.adapters import overview
 from reveal.capabilities import scope_dict_for_path
 from reveal.utils.exclusions import exclusion_scope
 from reveal.utils.path_utils import to_posix
 from reveal.utils.results import AnalysisCompleteness
 
 pytestmark = pytest.mark.component
-OWNERS = [('architecture', overview, architecture.ArchitectureAdapter, 'limit=1'),
-          ('overview', overview, overview.OverviewAdapter, 'limit=1')]
+OWNERS = [('overview', overview, overview.OverviewAdapter, 'limit=1')]
 
 
 def _write(path, source):
@@ -138,7 +137,7 @@ def _assert_scope_events_survive_cuts(tmp_path, monkeypatch, module, adapter_cla
 def test_multiple_required_scope_events_and_exception_survive_cuts(
         tmp_path, monkeypatch, name, module, adapter_class, query, positive, unknown):
     public = None
-    if name == 'overview':  # architecture's command and URI are refused: their public views are below
+    if name == 'overview':
         public = (lambda root: ['overview', root.as_posix(), '--limit', '1'], 'reveal overview ')
     _assert_scope_events_survive_cuts(tmp_path, monkeypatch, module, adapter_class, query, positive, unknown, public)
 

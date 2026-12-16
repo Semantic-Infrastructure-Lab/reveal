@@ -4,7 +4,7 @@ from copy import deepcopy
 
 import pytest
 
-from reveal.adapters.architecture import ArchitectureAdapter
+from reveal.adapters.overview import OverviewAdapter
 from reveal.diff.architecture_diff import (
     comparison_answer_requirement_error,
     comparison_execution_facts,
@@ -107,8 +107,8 @@ def test_required_errors_preserve_failure_classification(identity, code, expecte
 
 
 def test_ordinary_architecture_alias_does_not_require_comparison_proof(tmp_path):
-    owner = ArchitectureAdapter(str(tmp_path))
+    owner = OverviewAdapter(str(tmp_path))
     result = owner.get_structure()
     result['analysis'] = {'complete': False}
     assert owner.answer_requirement_error(result, 'overview') is None
-    assert ArchitectureAdapter.execution_facts(result) == ExecutionFacts(State.COMPLETE)
+    assert OverviewAdapter.execution_facts(result) == ExecutionFacts(State.COMPLETE)

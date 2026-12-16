@@ -5,7 +5,7 @@ import pytest
 
 from conftest import _run_reveal_direct
 from reveal.api import query
-from reveal.adapters.stats.adapter import MetricsAdapter, StatsAdapter
+from reveal.adapters.stats.adapter import MetricsAdapter
 from reveal.errors import RequestValidationError
 from reveal.utils.request_cache import host_request
 
@@ -43,7 +43,7 @@ def hot(target, **override):
     return query('metrics', str(target), **{**FLAGS, **override})
 
 
-@pytest.mark.parametrize('adapter', [MetricsAdapter, StatsAdapter])
+@pytest.mark.parametrize('adapter', [MetricsAdapter])
 def test_configured_ranking_preserves_analyzed_population(project, adapter):
     included = adapter(str(project), OPTIONS.replace('exclude', 'include')).get_structure()
     excluded = adapter(str(project), OPTIONS).get_structure()

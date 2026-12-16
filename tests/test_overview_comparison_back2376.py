@@ -16,7 +16,6 @@ pygit2 = pytest.importorskip('pygit2')
 from conftest import _run_reveal_direct as run  # noqa: E402
 from conftest import without_covered_notes, without_request_notes  # noqa: E402
 from reveal import api  # noqa: E402
-from reveal.adapters.architecture import ArchitectureAdapter  # noqa: E402
 from reveal.adapters.overview import OverviewAdapter  # noqa: E402
 
 
@@ -371,13 +370,12 @@ def test_comparison_builds_once_per_side_without_retired_adapter(project, monkey
             queries.append(query)
         initialize(self, resource, query)
     def forbidden(*args, **kwargs):
-        raise AssertionError('comparison reached retired adapter or duplicate import scan')
+        raise AssertionError('comparison reached the imports adapter or a duplicate import scan')
     monkeypatch.setattr(service, 'analyze', counted_analysis)
     monkeypatch.setattr(AstAdapter, 'get_structure', counted_ast)
     monkeypatch.setattr(AstAdapter, '__init__', ast_init)
     monkeypatch.setattr(ImportsAdapter, 'get_structure', forbidden)
     monkeypatch.setattr(ImportsAdapter, '__init__', forbidden)
-    monkeypatch.setattr(ArchitectureAdapter, '__init__', forbidden)
     (project / 'app.py').write_text(source(23), encoding='utf-8')
     answer = canonical(invoke(project, limit=top))
     assert calls.count('imports') == calls.count('ast') == 2

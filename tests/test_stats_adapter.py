@@ -1,23 +1,23 @@
-"""Tests for stats adapter (stats://)."""
+"""Tests for the metrics adapter implementation in the stats package."""
 
 import pytest
 from pathlib import Path
-from reveal.adapters.stats import StatsAdapter
+from reveal.adapters.stats import MetricsAdapter
 from reveal.utils.results import truncations_of
 
 # BACK-1149: component-layer test -- single adapter in isolation (network/db calls mocked), no subprocess/CLI/MCP
 pytestmark = pytest.mark.component
 
 
-class TestStatsAdapterBasics:
+class TestMetricsAdapterBasics:
     """Test basic stats adapter functionality."""
 
     def test_get_help_returns_documentation(self):
         """Test that get_help returns properly structured documentation."""
-        help_data = StatsAdapter.get_help()
+        help_data = MetricsAdapter.get_help()
 
         assert 'name' in help_data
-        assert help_data['name'] == 'stats'
+        assert help_data['name'] == 'metrics'
         assert 'description' in help_data
         assert 'syntax' in help_data
         assert 'examples' in help_data
@@ -43,25 +43,25 @@ class TestStatsAdapterBasics:
         test_file = tmp_path / "test.py"
         test_file.write_text("def hello(): pass")
 
-        adapter = StatsAdapter(str(test_file))
+        adapter = MetricsAdapter(str(test_file))
         assert adapter.path == test_file.resolve()
 
     def test_init_with_valid_directory(self, tmp_path):
         """Test initialization with a valid directory path."""
-        adapter = StatsAdapter(str(tmp_path))
+        adapter = MetricsAdapter(str(tmp_path))
         assert adapter.path == tmp_path.resolve()
 
     def test_init_with_nonexistent_path_raises_error(self):
         """Test that initialization with nonexistent path raises FileNotFoundError."""
         with pytest.raises(FileNotFoundError, match="Path not found"):
-            StatsAdapter("/nonexistent/path/to/file.py")
+            MetricsAdapter("/nonexistent/path/to/file.py")
 
     def test_get_metadata_for_file(self, tmp_path):
         """Test get_metadata returns correct metadata for a file."""
         test_file = tmp_path / "test.py"
         test_file.write_text("def hello(): pass")
 
-        adapter = StatsAdapter(str(test_file))
+        adapter = MetricsAdapter(str(test_file))
         metadata = adapter.get_metadata()
 
         assert metadata['type'] == 'statistics'
@@ -71,7 +71,7 @@ class TestStatsAdapterBasics:
 
     def test_get_metadata_for_directory(self, tmp_path):
         """Test get_metadata returns correct metadata for a directory."""
-        adapter = StatsAdapter(str(tmp_path))
+        adapter = MetricsAdapter(str(tmp_path))
         metadata = adapter.get_metadata()
 
         assert metadata['type'] == 'statistics'
@@ -98,7 +98,7 @@ class Calculator:
         return a * b
 """)
 
-        adapter = StatsAdapter(str(test_file))
+        adapter = MetricsAdapter(str(test_file))
         result = adapter.get_structure()
 
         # Structure changed - file stats now in files array
@@ -136,7 +136,7 @@ def complex_function(x):
         return "zero"
 """)
 
-        adapter = StatsAdapter(str(test_file))
+        adapter = MetricsAdapter(str(test_file))
         result = adapter.get_structure()
 
         # Structure changed - file stats now in files array
@@ -154,7 +154,7 @@ def complex_function(x):
         test_file = tmp_path / "long.py"
         test_file.write_text(long_func)
 
-        adapter = StatsAdapter(str(test_file))
+        adapter = MetricsAdapter(str(test_file))
         result = adapter.get_structure()
 
         # Structure changed - file stats now in files array
@@ -173,7 +173,7 @@ def complex_function(x):
         test_file = subdir / "module.py"
         test_file.write_text("def hello(): pass")
 
-        adapter = StatsAdapter(str(tmp_path))
+        adapter = MetricsAdapter(str(tmp_path))
         result = adapter.get_element("src/module.py")
 
         assert result is not None
@@ -182,7 +182,7 @@ def complex_function(x):
 
     def test_get_element_for_nonexistent_file(self, tmp_path):
         """Test get_element returns None for nonexistent file."""
-        adapter = StatsAdapter(str(tmp_path))
+        adapter = MetricsAdapter(str(tmp_path))
         result = adapter.get_element("nonexistent.py")
 
         assert result is None
@@ -197,7 +197,7 @@ class TestDirectoryAnalysis:
         (tmp_path / "file1.py").write_text("def func1(): pass")
         (tmp_path / "file2.py").write_text("def func2(): pass\ndef func3(): pass")
 
-        adapter = StatsAdapter(str(tmp_path))
+        adapter = MetricsAdapter(str(tmp_path))
         result = adapter.get_structure()
 
         assert 'summary' in result
@@ -211,7 +211,7 @@ class TestDirectoryAnalysis:
 
     def test_analyze_empty_directory(self, tmp_path):
         """Test analyzing an empty directory."""
-        adapter = StatsAdapter(str(tmp_path))
+        adapter = MetricsAdapter(str(tmp_path))
         result = adapter.get_structure()
 
         assert 'summary' in result
@@ -230,7 +230,7 @@ class TestDirectoryAnalysis:
         (tmp_path / "src").mkdir()
         (tmp_path / "src" / "main.py").write_text("def main(): pass")
 
-        adapter = StatsAdapter(str(tmp_path))
+        adapter = MetricsAdapter(str(tmp_path))
         result = adapter.get_structure()
 
         # Should only analyze src/main.py, not .git or node_modules
@@ -250,7 +250,7 @@ class TestFiltering:
         (tmp_path / "small.py").write_text("def f(): pass")
         (tmp_path / "large.py").write_text("\n".join([f"def f{i}(): pass" for i in range(20)]))
 
-        adapter = StatsAdapter(str(tmp_path), 'min_lines=10')
+        adapter = MetricsAdapter(str(tmp_path), 'min_lines=10')
         result = adapter.get_structure()
 
         # Should only include large.py
@@ -264,7 +264,7 @@ class TestFiltering:
         (tmp_path / "small.py").write_text("def f(): pass")
         (tmp_path / "large.py").write_text("\n".join([f"def f{i}(): pass" for i in range(20)]))
 
-        adapter = StatsAdapter(str(tmp_path), 'max_lines=5')
+        adapter = MetricsAdapter(str(tmp_path), 'max_lines=5')
         result = adapter.get_structure()
 
         # All files should have <= 5 lines
@@ -290,7 +290,7 @@ def complex_func(x):
         return "zero"
 """)
 
-        adapter = StatsAdapter(str(tmp_path), 'min_complexity=3.0')
+        adapter = MetricsAdapter(str(tmp_path), 'min_complexity=3.0')
         result = adapter.get_structure()
 
         # All files should have avg complexity >= 3.0
@@ -301,7 +301,7 @@ def complex_func(x):
         """Test filtering files by maximum complexity."""
         (tmp_path / "simple.py").write_text("def f(): return 1")
 
-        adapter = StatsAdapter(str(tmp_path), 'max_complexity=2.0')
+        adapter = MetricsAdapter(str(tmp_path), 'max_complexity=2.0')
         result = adapter.get_structure()
 
         # All files should have avg complexity <= 2.0
@@ -313,7 +313,7 @@ def complex_func(x):
         (tmp_path / "one_func.py").write_text("def f(): pass")
         (tmp_path / "many_funcs.py").write_text("def f1(): pass\ndef f2(): pass\ndef f3(): pass")
 
-        adapter = StatsAdapter(str(tmp_path), 'min_functions=2')
+        adapter = MetricsAdapter(str(tmp_path), 'min_functions=2')
         result = adapter.get_structure()
 
         # All files should have >= 2 functions
@@ -357,7 +357,7 @@ def complex2(y):
         return "zero"
 """)
 
-        adapter = StatsAdapter(str(tmp_path), 'hotspots=true')
+        adapter = MetricsAdapter(str(tmp_path), 'hotspots=true')
         result = adapter.get_structure()
 
         assert 'hotspots' in result
@@ -377,7 +377,7 @@ def complex2(y):
         """Test that hotspots is empty for clean, simple code."""
         (tmp_path / "clean.py").write_text("def add(a, b): return a + b")
 
-        adapter = StatsAdapter(str(tmp_path), 'hotspots=true')
+        adapter = MetricsAdapter(str(tmp_path), 'hotspots=true')
         result = adapter.get_structure()
 
         assert 'hotspots' in result
@@ -398,7 +398,7 @@ def complex_func(x):
         return "zero"
 """)
 
-        adapter = StatsAdapter(str(tmp_path), 'hotspots=true')
+        adapter = MetricsAdapter(str(tmp_path), 'hotspots=true')
         result = adapter.get_structure()
 
         assert 'hotspots' in result
@@ -507,8 +507,8 @@ class TestIdentifyHotspotsRanksAll:
         assert result[0]['file'] == 'f19.py'
 
 
-class TestStatsAdapterHotspotsTop:
-    """BACK-1179: StatsAdapter(hotspots=true) must honor ?top=N — it used
+class TestMetricsAdapterHotspotsTop:
+    """BACK-1179: MetricsAdapter(hotspots=true) must honor ?top=N — it used
     to always hand identify_hotspots a hardcoded 10 regardless of the
     query param, matching int_param's BACK-985 0-is-not-falsy convention."""
 
@@ -525,19 +525,19 @@ class TestStatsAdapterHotspotsTop:
         return tmp_path
 
     def test_default_top_caps_at_ten(self, many_hotspot_files):
-        adapter = StatsAdapter(str(many_hotspot_files), 'hotspots=true')
+        adapter = MetricsAdapter(str(many_hotspot_files), 'hotspots=true')
         result = adapter.get_structure()
         assert len(result['hotspots']) == 10
 
     def test_top_query_param_expands_past_ten(self, many_hotspot_files):
-        adapter = StatsAdapter(str(many_hotspot_files), 'hotspots=true&top=15')
+        adapter = MetricsAdapter(str(many_hotspot_files), 'hotspots=true&top=15')
         result = adapter.get_structure()
         assert len(result['hotspots']) == 15
         assert truncations_of(result) == []
 
     def test_a_cut_hotspot_list_is_disclosed(self, many_hotspot_files):
         """BACK-1543: the cut names the list, both counts and the knob that raises it."""
-        adapter = StatsAdapter(str(many_hotspot_files), 'hotspots=true&top=3')
+        adapter = MetricsAdapter(str(many_hotspot_files), 'hotspots=true&top=3')
         result = adapter.get_structure()
         assert len(result['hotspots']) == 3
         [cut] = truncations_of(result)
@@ -546,14 +546,14 @@ class TestStatsAdapterHotspotsTop:
 
     def test_top_zero_means_no_cap(self, many_hotspot_files):
         """BACK-1543 (the BACK-1505 class): [:0] was an empty list, read as clean."""
-        adapter = StatsAdapter(str(many_hotspot_files), 'hotspots=true&top=0')
+        adapter = MetricsAdapter(str(many_hotspot_files), 'hotspots=true&top=0')
         result = adapter.get_structure()
         assert len(result['hotspots']) == 15
         assert truncations_of(result) == []
 
 
-class TestStatsAdapterChurnIntegration:
-    """End-to-end StatsAdapter(hotspots=true) churn wiring against a real git repo."""
+class TestMetricsAdapterChurnIntegration:
+    """End-to-end MetricsAdapter(hotspots=true) churn wiring against a real git repo."""
 
     @pytest.fixture
     def churn_dir(self, tmp_path):
@@ -597,7 +597,7 @@ class TestStatsAdapterChurnIntegration:
         return repo_dir
 
     def test_hotspots_include_commit_count_for_git_repo(self, churn_dir):
-        adapter = StatsAdapter(str(churn_dir), 'hotspots=true')
+        adapter = MetricsAdapter(str(churn_dir), 'hotspots=true')
         result = adapter.get_structure()
 
         core_hotspot = next(h for h in result['hotspots'] if h['file'] == 'core.py')
@@ -607,8 +607,8 @@ class TestStatsAdapterChurnIntegration:
     def test_churn_false_opts_out(self, churn_dir):
         """With churn=false, core.py keeps its base complexity/nesting score without
         churn amplification or commit_count (BACK-2593)."""
-        with_churn = StatsAdapter(str(churn_dir), 'hotspots=true').get_structure()
-        without_churn = StatsAdapter(str(churn_dir), 'hotspots=true&churn=false').get_structure()
+        with_churn = MetricsAdapter(str(churn_dir), 'hotspots=true').get_structure()
+        without_churn = MetricsAdapter(str(churn_dir), 'hotspots=true&churn=false').get_structure()
 
         h_with = next(h for h in with_churn['hotspots'] if h['file'] == 'core.py')
         h_without = next(h for h in without_churn['hotspots'] if h['file'] == 'core.py')
@@ -620,7 +620,7 @@ class TestStatsAdapterChurnIntegration:
         """A plain (non-git) directory must not error and must omit commit_count."""
         (tmp_path / "core.py").write_text(TestHotspotsChurn.COMPLEX_CODE)
 
-        adapter = StatsAdapter(str(tmp_path), 'hotspots=true')
+        adapter = MetricsAdapter(str(tmp_path), 'hotspots=true')
         result = adapter.get_structure()
 
         assert 'hotspots' in result
@@ -632,7 +632,7 @@ class TestStatsAdapterChurnIntegration:
         as a churn failure (distinct from an actual pygit2/scan error)."""
         (tmp_path / "core.py").write_text(TestHotspotsChurn.COMPLEX_CODE)
 
-        adapter = StatsAdapter(str(tmp_path), 'hotspots=true')
+        adapter = MetricsAdapter(str(tmp_path), 'hotspots=true')
         result = adapter.get_structure()
 
         assert not any(w.get('type') == 'churn_unavailable' for w in result.get('warnings', []))
@@ -651,7 +651,7 @@ class TestStatsAdapterChurnIntegration:
 
         monkeypatch.setattr(builtins, '__import__', fake_import)
 
-        adapter = StatsAdapter(str(churn_dir), 'hotspots=true&summary_only=true')
+        adapter = MetricsAdapter(str(churn_dir), 'hotspots=true&summary_only=true')
         result = adapter.get_structure()
 
         # In the envelope since BACK-2621 (a top-level list the text answer never printed).
@@ -674,7 +674,7 @@ def subtract(a, b):
     return a - b
 """)
 
-        adapter = StatsAdapter(str(test_file))
+        adapter = MetricsAdapter(str(test_file))
         result = adapter.get_structure()
 
         # Clean code should have high quality score (close to 100)
@@ -702,7 +702,7 @@ def with_multiple_branches(x):
         return "zero"
 """)
 
-        adapter = StatsAdapter(str(test_file))
+        adapter = MetricsAdapter(str(test_file))
         result = adapter.get_structure()
 
         # Should calculate some complexity
@@ -723,7 +723,7 @@ def hello():
 # More comments
 """)
 
-        adapter = StatsAdapter(str(test_file))
+        adapter = MetricsAdapter(str(test_file))
         result = adapter.get_structure()
 
         # Use files array for file-specific stats
@@ -741,7 +741,7 @@ class TestEdgeCases:
         test_file = tmp_path / "broken.py"
         test_file.write_text("def broken syntax here")
 
-        adapter = StatsAdapter(str(test_file))
+        adapter = MetricsAdapter(str(test_file))
         # Should not crash, might return partial results or skip
         result = adapter.get_structure()
         # Just ensure it doesn't crash
@@ -749,7 +749,7 @@ class TestEdgeCases:
 
     def test_aggregate_stats_with_empty_list(self, tmp_path):
         """Test aggregating stats with no files."""
-        adapter = StatsAdapter(str(tmp_path))
+        adapter = MetricsAdapter(str(tmp_path))
         result = adapter.get_structure()
 
         assert result['summary']['total_files'] == 0
@@ -763,7 +763,7 @@ class TestEdgeCases:
         (tmp_path / "file2.py").write_text("def g(): pass")
 
         # None is the declared default of every threshold (BACK-2621: bound at construction).
-        adapter = StatsAdapter(str(tmp_path), params={
+        adapter = MetricsAdapter(str(tmp_path), params={
             'min_lines': None,
             'max_lines': None,
             'min_complexity': None,
@@ -785,7 +785,7 @@ class TestURIQueryParameters:
         test_file = tmp_path / "test.py"
         test_file.write_text("def hello(): pass")
 
-        adapter = StatsAdapter(str(tmp_path), query="hotspots=true")
+        adapter = MetricsAdapter(str(tmp_path), query="hotspots=true")
 
         assert 'hotspots' in adapter.query_params
         assert adapter.query_params['hotspots'] is True
@@ -795,7 +795,7 @@ class TestURIQueryParameters:
         test_file = tmp_path / "test.py"
         test_file.write_text("def hello(): pass")
 
-        adapter = StatsAdapter(str(tmp_path), query="min_complexity=5")
+        adapter = MetricsAdapter(str(tmp_path), query="min_complexity=5")
 
         assert adapter.query_params['where'] == ['avg_complexity>=5.0']  # BACK-2654: a legacy threshold binds as its where term
 
@@ -804,7 +804,7 @@ class TestURIQueryParameters:
         test_file = tmp_path / "test.py"
         test_file.write_text("def hello(): pass")
 
-        adapter = StatsAdapter(
+        adapter = MetricsAdapter(
             str(tmp_path),
             query="hotspots=true&min_complexity=10&min_lines=50"
         )
@@ -817,7 +817,7 @@ class TestURIQueryParameters:
         test_file = tmp_path / "test.py"
         test_file.write_text("def hello(): pass")
 
-        adapter = StatsAdapter(str(tmp_path), query="max_complexity=3.5")
+        adapter = MetricsAdapter(str(tmp_path), query="max_complexity=3.5")
 
         assert adapter.query_params['where'] == ['avg_complexity<=3.5']  # BACK-2654: a legacy threshold binds as its where term
 
@@ -827,23 +827,23 @@ class TestURIQueryParameters:
         test_file.write_text("def hello(): pass")
 
         # Test 'true'
-        adapter1 = StatsAdapter(str(tmp_path), query="hotspots=true")
+        adapter1 = MetricsAdapter(str(tmp_path), query="hotspots=true")
         assert adapter1.query_params['hotspots'] is True
 
         # Test '1'
-        adapter2 = StatsAdapter(str(tmp_path), query="hotspots=1")
+        adapter2 = MetricsAdapter(str(tmp_path), query="hotspots=1")
         assert adapter2.query_params['hotspots'] is True
 
         # Test 'yes'
-        adapter3 = StatsAdapter(str(tmp_path), query="hotspots=yes")
+        adapter3 = MetricsAdapter(str(tmp_path), query="hotspots=yes")
         assert adapter3.query_params['hotspots'] is True
 
         # Test 'false'
-        adapter4 = StatsAdapter(str(tmp_path), query="hotspots=false")
+        adapter4 = MetricsAdapter(str(tmp_path), query="hotspots=false")
         assert adapter4.query_params['hotspots'] is False
 
         # Test '0'
-        adapter5 = StatsAdapter(str(tmp_path), query="hotspots=0")
+        adapter5 = MetricsAdapter(str(tmp_path), query="hotspots=0")
         assert adapter5.query_params['hotspots'] is False
 
     def test_query_params_select_hotspots(self, tmp_path):
@@ -860,7 +860,7 @@ def complex_function(a, b, c):
     return a + b + c
 """)
 
-        adapter = StatsAdapter(str(tmp_path), query="hotspots=true")
+        adapter = MetricsAdapter(str(tmp_path), query="hotspots=true")
         result = adapter.get_structure()
 
         assert 'hotspots' in result
@@ -873,7 +873,7 @@ def complex_function(a, b, c):
         (tmp_path / "large.py").write_text("def h():\n" + "    pass\n" * 60)  # ~62 lines
 
         # Filter for files with 50+ lines
-        adapter = StatsAdapter(str(tmp_path), query="min_lines=50")
+        adapter = MetricsAdapter(str(tmp_path), query="min_lines=50")
         result = adapter.get_structure()
 
         # Should only include large.py
@@ -887,7 +887,7 @@ def complex_function(a, b, c):
         test_file = tmp_path / "test.py"
         test_file.write_text("def hello(): pass")
 
-        adapter = StatsAdapter(str(tmp_path), query="")
+        adapter = MetricsAdapter(str(tmp_path), query="")
 
         assert adapter.query_params == {}
 
@@ -896,7 +896,7 @@ def complex_function(a, b, c):
         test_file = tmp_path / "test.py"
         test_file.write_text("def hello(): pass")
 
-        adapter = StatsAdapter(str(tmp_path), query=None)
+        adapter = MetricsAdapter(str(tmp_path), query=None)
 
         assert adapter.query_params == {}
 
@@ -906,7 +906,7 @@ def complex_function(a, b, c):
         test_file.write_text("def hello(): pass")
 
         # Param without value should be ignored
-        adapter = StatsAdapter(str(tmp_path), query="hotspots&min_lines=50")
+        adapter = MetricsAdapter(str(tmp_path), query="hotspots&min_lines=50")
 
         # Only properly formed params should be parsed
         assert adapter.query_params['where'] == ['lines>=50']  # BACK-2654: a legacy threshold binds as its where term
@@ -920,7 +920,7 @@ class TestUnifiedQuerySyntax:
         (tmp_path / "small.py").write_text("def f(): pass")
         (tmp_path / "large.py").write_text("def h():\n" + "    pass\n" * 60)
 
-        adapter = StatsAdapter(str(tmp_path), query="lines>50")
+        adapter = MetricsAdapter(str(tmp_path), query="lines>50")
         result = adapter.get_structure()
 
         assert result['summary']['total_files'] == 1
@@ -931,7 +931,7 @@ class TestUnifiedQuerySyntax:
         (tmp_path / "simple.py").write_text("def f(): pass")
         (tmp_path / "complex.py").write_text("def g():\n    if x:\n        if y:\n            if z: pass")
 
-        adapter = StatsAdapter(str(tmp_path), query="complexity<5")
+        adapter = MetricsAdapter(str(tmp_path), query="complexity<5")
         result = adapter.get_structure()
 
         # Should include simple.py
@@ -942,7 +942,7 @@ class TestUnifiedQuerySyntax:
         (tmp_path / "empty.py").write_text("# Just a comment")
         (tmp_path / "with_func.py").write_text("def f(): pass")
 
-        adapter = StatsAdapter(str(tmp_path), query="functions!=0")
+        adapter = MetricsAdapter(str(tmp_path), query="functions!=0")
         result = adapter.get_structure()
 
         # Should only include with_func.py
@@ -955,7 +955,7 @@ class TestUnifiedQuerySyntax:
         (tmp_path / "medium.py").write_text("def f():\n" + "    pass\n" * 25)
         (tmp_path / "large.py").write_text("def h():\n" + "    pass\n" * 60)
 
-        adapter = StatsAdapter(str(tmp_path), query="lines=10..50")
+        adapter = MetricsAdapter(str(tmp_path), query="lines=10..50")
         result = adapter.get_structure()
 
         # Should only include medium.py
@@ -967,7 +967,7 @@ class TestUnifiedQuerySyntax:
         (tmp_path / "small.py").write_text("def g(): pass")
         (tmp_path / "large.py").write_text("def h():\n" + "    pass\n" * 60)
 
-        adapter = StatsAdapter(str(tmp_path), query="sort=lines")
+        adapter = MetricsAdapter(str(tmp_path), query="sort=lines")
         result = adapter.get_structure()
 
         # Files should be sorted by lines ascending
@@ -982,7 +982,7 @@ class TestUnifiedQuerySyntax:
         (tmp_path / "small.py").write_text("def g(): pass")
         (tmp_path / "large.py").write_text("def h():\n" + "    pass\n" * 60)
 
-        adapter = StatsAdapter(str(tmp_path), query="sort=-lines")
+        adapter = MetricsAdapter(str(tmp_path), query="sort=-lines")
         result = adapter.get_structure()
 
         # Files should be sorted by lines descending
@@ -996,7 +996,7 @@ class TestUnifiedQuerySyntax:
         for i in range(5):
             (tmp_path / f"file{i}.py").write_text(f"def f{i}(): pass")
 
-        adapter = StatsAdapter(str(tmp_path), query="limit=2")
+        adapter = MetricsAdapter(str(tmp_path), query="limit=2")
         result = adapter.get_structure()
 
         # Should only show 2 files
@@ -1009,7 +1009,7 @@ class TestUnifiedQuerySyntax:
         for i in range(5):
             (tmp_path / f"file{i}.py").write_text(f"def f{i}(): pass")
 
-        adapter = StatsAdapter(str(tmp_path), query="offset=2")
+        adapter = MetricsAdapter(str(tmp_path), query="offset=2")
         result = adapter.get_structure()
 
         # Should skip first 2 files, show remaining 3
@@ -1022,7 +1022,7 @@ class TestUnifiedQuerySyntax:
         (tmp_path / "medium.py").write_text("def g():\n" + "    pass\n" * 30)
         (tmp_path / "large.py").write_text("def h():\n" + "    pass\n" * 60)
 
-        adapter = StatsAdapter(str(tmp_path), query="sort=-lines&limit=2&offset=1")
+        adapter = MetricsAdapter(str(tmp_path), query="sort=-lines&limit=2&offset=1")
         result = adapter.get_structure()
 
         # Should skip largest (offset=1), show next 2 (limit=2)
@@ -1039,7 +1039,7 @@ class TestUnifiedQuerySyntax:
         (tmp_path / "medium.py").write_text("def g():\n" + "    pass\n" * 30)
         (tmp_path / "large.py").write_text("def h():\n" + "    pass\n" * 60)
 
-        adapter = StatsAdapter(str(tmp_path), query="lines>10&sort=-lines&limit=2")
+        adapter = MetricsAdapter(str(tmp_path), query="lines>10&sort=-lines&limit=2")
         result = adapter.get_structure()
 
         # Should filter (lines>10), sort descending, limit to 2
@@ -1056,7 +1056,7 @@ class TestUnifiedQuerySyntax:
         for i in range(5):
             (tmp_path / f"file{i}.py").write_text(f"def f{i}(): pass")
 
-        adapter = StatsAdapter(str(tmp_path), query="limit=2")
+        adapter = MetricsAdapter(str(tmp_path), query="limit=2")
         result = adapter.get_structure()
 
         [cut] = truncations_of(result)
@@ -1065,22 +1065,22 @@ class TestUnifiedQuerySyntax:
         assert result['total_matches'] == 5
 
 
-class TestStatsAdapterSchema:
+class TestMetricsAdapterSchema:
     """Test schema generation for AI agent integration."""
 
     def test_get_schema(self):
         """Should return machine-readable schema."""
-        schema = StatsAdapter.get_schema()
+        schema = MetricsAdapter.get_schema()
 
         assert schema is not None
-        assert schema['adapter'] == 'stats'
+        assert schema['adapter'] == 'metrics'
         assert 'description' in schema
         assert 'uri_syntax' in schema
         assert 'stats://' in schema['uri_syntax']
 
     def test_schema_query_params(self):
         """Schema should document query parameters."""
-        schema = StatsAdapter.get_schema()
+        schema = MetricsAdapter.get_schema()
 
         assert 'query_params' in schema
         query_params = schema['query_params']
@@ -1094,7 +1094,7 @@ class TestStatsAdapterSchema:
 
     def test_schema_boolean_params(self):
         """Schema should document boolean operation params."""
-        schema = StatsAdapter.get_schema()
+        schema = MetricsAdapter.get_schema()
 
         query_params = schema['query_params']
         assert 'hotspots' in query_params
@@ -1104,7 +1104,7 @@ class TestStatsAdapterSchema:
 
     def test_schema_output_types(self):
         """Schema should define output types."""
-        schema = StatsAdapter.get_schema()
+        schema = MetricsAdapter.get_schema()
 
         assert 'output_types' in schema
         assert len(schema['output_types']) >= 1
@@ -1116,7 +1116,7 @@ class TestStatsAdapterSchema:
 
     def test_schema_examples(self):
         """Schema should include usage examples."""
-        schema = StatsAdapter.get_schema()
+        schema = MetricsAdapter.get_schema()
 
         assert 'example_queries' in schema
         assert len(schema['example_queries']) >= 5
@@ -1128,7 +1128,7 @@ class TestStatsAdapterSchema:
 
     def test_schema_flags(self):
         """Schema should document CLI flags."""
-        schema = StatsAdapter.get_schema()
+        schema = MetricsAdapter.get_schema()
 
         assert 'cli_flags' in schema
         cli_flags = schema['cli_flags']
@@ -1152,7 +1152,7 @@ class TestStatsRenderer:
         test_file = tmp_path / "test.py"
         test_file.write_text("def foo():\n    pass\n\ndef bar():\n    return 1")
 
-        adapter = StatsAdapter(str(tmp_path))
+        adapter = MetricsAdapter(str(tmp_path))
         result = adapter.get_structure()
 
         # Capture stdout
@@ -1181,7 +1181,7 @@ class TestStatsRenderer:
         test_file = tmp_path / "test.py"
         test_file.write_text("def foo(): pass")
 
-        adapter = StatsAdapter(str(tmp_path))
+        adapter = MetricsAdapter(str(tmp_path))
         result = adapter.get_structure()
 
         # Capture stdout
@@ -1207,7 +1207,7 @@ class TestStatsRenderer:
         test_file = tmp_path / "test.py"
         test_file.write_text("def foo():\n    pass")
 
-        adapter = StatsAdapter(str(tmp_path))
+        adapter = MetricsAdapter(str(tmp_path))
         result = adapter.get_element('test.py')
 
         # Capture stdout
@@ -1339,7 +1339,7 @@ class TestStatsAnalysisFunctions:
         find_analyzable_files() had its own independent walk (gitignore/exclude
         only) that never consulted RevealConfig.should_ignore() — only
         _walk_code_files (BACK-1201) did. overview://'s "Codebase N files"
-        line (via StatsAdapter) silently ignored REVEAL_IGNORE."""
+        line (via MetricsAdapter) silently ignored REVEAL_IGNORE."""
         from reveal.adapters.stats.analysis import find_analyzable_files
 
         (tmp_path / 'keep.py').write_text('def foo(): pass')

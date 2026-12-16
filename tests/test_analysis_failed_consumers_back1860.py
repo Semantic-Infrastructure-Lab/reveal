@@ -1,4 +1,4 @@
-"""calls://, trace://, contracts:// and testability:// disclose a file whose analysis raised (BACK-1860).
+"""calls (target and callee walk), contracts and patches --view pressure disclose a file whose analysis raised (BACK-1860).
 
 BACK-1856 put the failure on ``StructureList.skipped`` and into ast:// and imports; these
 consumers only read the list, so the file was a stderr line and the answer read complete.
@@ -11,8 +11,7 @@ from reveal.adapters.ast import analysis
 from reveal.adapters.calls import CallsAdapter
 from reveal.adapters.calls.index import build_callers_index
 from reveal.adapters.contracts import ContractsAdapter
-from reveal.adapters.testability import TestabilityAdapter
-from reveal.adapters.trace import TraceAdapter
+from reveal.adapters.patches import PatchesAdapter
 
 
 @pytest.fixture
@@ -69,9 +68,9 @@ def test_calls_clean_tree_has_no_analysis_warning(tmp_path):
     assert not _failed(result['meta']['warnings'])
 
 
-def test_trace_warns_about_the_skipped_file(tree):
-    result = TraceAdapter(str(tree), 'from=a').get_structure()
-    assert any('could not be analyzed' in w and 'bad.py' in w for w in result['warnings'])
+def test_callee_walk_warns_about_the_skipped_file(tree):
+    result = CallsAdapter(str(tree), 'callees=a').get_structure()
+    _assert_names_bad_py(result['meta']['warnings'])
 
 
 def test_contracts_warns_about_the_skipped_file(tree):
@@ -80,6 +79,6 @@ def test_contracts_warns_about_the_skipped_file(tree):
     assert 'analysis_skipped' not in result
 
 
-def test_testability_warns_about_the_skipped_file(tree):
-    result = TestabilityAdapter(str(tree), f'tests={tree / "tests"}').get_structure()
+def test_pressure_view_warns_about_the_skipped_file(tree):
+    result = PatchesAdapter(str(tree), f'view=pressure&test-paths={tree / "tests"}').get_structure()
     _assert_names_bad_py(result['meta']['warnings'])

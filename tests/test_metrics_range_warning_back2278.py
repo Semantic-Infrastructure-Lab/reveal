@@ -49,6 +49,6 @@ def test_equality_filter_applied_beside_an_operator_does_not_warn(tree, monkeypa
 
 
 def test_direct_adapter_construction_agrees(tree, capsys):
-    from reveal.adapters.stats.adapter import StatsAdapter
-    StatsAdapter(str(tree), 'complexity=0..15')
+    from reveal.adapters.stats.adapter import MetricsAdapter
+    MetricsAdapter(str(tree), 'complexity=0..15')
     assert 'Unknown query param' not in capsys.readouterr().err

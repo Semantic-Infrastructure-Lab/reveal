@@ -1,10 +1,9 @@
 """BACK-1496 / BACK-1497: result-control flags that used to warn or silently do nothing.
 
-BACK-1496: `--limit N` on hotspots://, calls://, depends:// and testability:// now becomes the
-adapter's own `top=N` (declared in CLI_QUERY_FLAGS) instead of "Unknown query param 'limit'";
-`--limit 0` means "no cap" everywhere (hotspots' own `top=0` means "nothing"). Adapters with no
-natural cap (imports, architecture, deps, ...) keep the warning. Modes that ignore top= say so
-(calls://?target=) or honor it (depends://<file>), rather than dropping --limit in silence.
+BACK-1496: `--limit N` on calls:// and patches:// becomes the adapter's own `limit=N` cap instead of
+"Unknown query param 'limit'"; `--limit 0` means "no cap" everywhere. Adapters with no natural cap
+(imports, ...) keep the universal key. Modes that ignore the cap say so (calls://?target=) rather than
+dropping --limit in silence.
 
 BACK-1497: `--head/--tail/--range` sliced only a single-list result; on a result with several
 lists (hotspots://, reveal://) they returned it unchanged in silence. Adapters now declare every
@@ -40,33 +39,31 @@ def _nav(**kw):
     return Namespace(**{'head': None, 'tail': None, 'range': None, **kw})
 
 
-NATIVE_CAP = ['hotspots', 'calls', 'depends', 'testability']
+NATIVE_CAP = ['calls', 'patches']
 
 
 class TestLimitBecomesNativeTop:
     @pytest.mark.parametrize('scheme', NATIVE_CAP)
     def test_injects_top_not_limit(self, scheme):
-        # Hotspots and Testability declare limit as their cap since BACK-2673 (top is its legacy word).
-        key = 'limit' if scheme in ('calls', 'hotspots', 'testability') else 'top'
-        assert inject_query_flags(f'{scheme}://x', scheme, _args(limit=3)) == f'{scheme}://x?{key}=3'
+        # Each declares limit as its cap (top is a legacy word, BACK-2673).
+        assert inject_query_flags(f'{scheme}://x', scheme, _args(limit=3)) == f'{scheme}://x?limit=3'
 
     @pytest.mark.parametrize('scheme', NATIVE_CAP)
     def test_zero_means_no_cap(self, scheme):
-        expected = {'calls': 'limit=0', 'hotspots': 'limit=0', 'testability': 'limit=0'}.get(scheme, 'top=1000000')
-        assert inject_query_flags(f'{scheme}://x', scheme, _args(limit=0)) == f'{scheme}://x?{expected}'
+        assert inject_query_flags(f'{scheme}://x', scheme, _args(limit=0)) == f'{scheme}://x?limit=0'
 
     def test_typed_top_and_a_different_limit_are_rejected(self):
         """BACK-2654 rule 1: the typed top used to win over --limit. Since BACK-2673 top is limit's legacy word, so
         the two spellings of the cap meet in the binder, which names both."""
-        from reveal.adapters.testability import TestabilityAdapter
+        from reveal.adapters.patches.adapter import PARAM_SPECS
         from reveal.utils.query_binding import bind_declared_params
-        query = inject_query_flags('testability://x?top=7', 'testability', _args(limit=3)).partition('?')[2]
+        query = inject_query_flags('patches://x?top=7', 'patches', _args(limit=3)).partition('?')[2]
         with pytest.raises(ValueError, match='top.*limit|limit.*top'):
-            bind_declared_params(TestabilityAdapter.PARAM_SPECS, query, transport='uri')
-        same = inject_query_flags('testability://x?top=7', 'testability', _args(limit=7)).partition('?')[2]
-        assert bind_declared_params(TestabilityAdapter.PARAM_SPECS, same, transport='uri')['limit'] == 7
+            bind_declared_params(PARAM_SPECS, query, transport='uri')
+        same = inject_query_flags('patches://x?top=7', 'patches', _args(limit=7)).partition('?')[2]
+        assert bind_declared_params(PARAM_SPECS, same, transport='uri')['limit'] == 7
 
-    @pytest.mark.parametrize('scheme', ['imports', 'architecture', 'deps', 'classify'])
+    @pytest.mark.parametrize('scheme', ['imports'])
     def test_adapters_without_a_cap_keep_the_universal_key(self, scheme):
         assert inject_query_flags(f'{scheme}://x', scheme, _args(limit=3)) == f'{scheme}://x?limit=3'
 
@@ -74,13 +71,13 @@ class TestLimitBecomesNativeTop:
         assert inject_query_flags('ast://x', 'ast', _args(limit=0)) == 'ast://x?limit=0'
 
     def test_sort_is_still_universal(self):
-        assert inject_query_flags('hotspots://x', 'hotspots', _args(sort='name')) == 'hotspots://x?sort=name'
+        assert inject_query_flags('ast://x', 'ast', _args(sort='name')) == 'ast://x?sort=name'
 
     def test_all_and_limit_collide_as_an_invalid_request(self):
         """BACK-2654 rule 1: two flags setting top differently name both (--limit used to be dropped with a note)."""
         from reveal.errors import RequestValidationError
         with pytest.raises(RequestValidationError, match='--limit conflicts with --all'):
-            inject_query_flags('testability://x', 'testability', _args(all=True, limit=2))
+            inject_query_flags('patches://x', 'patches', _args(all=True, limit=2))
 
     def test_universal_limit_collision_is_rejected_too(self):
         # ast:// --all is limit=1000000: --all --limit 2 sets limit twice (BACK-2654 rule 1).

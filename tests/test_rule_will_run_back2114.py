@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from reveal.adapters.stats.adapter import StatsAdapter
+from reveal.adapters.stats.adapter import MetricsAdapter
 from reveal.rules import RuleRegistry
 from reveal.rules import scan_caches
 from reveal.utils.request_cache import reset_request_caches
@@ -99,7 +99,7 @@ def test_stats_directory_resolves_rule_set_once_for_all_files(tmp_path, get_rule
         _write_py_files(directory, n)
         reset_request_caches()
         get_rules_calls.clear()
-        StatsAdapter(str(directory)).get_structure()
+        MetricsAdapter(str(directory)).get_structure()
         return len(_disclosure_questions(get_rules_calls))
 
     few = questions_for(tmp_path / 'few', 3)

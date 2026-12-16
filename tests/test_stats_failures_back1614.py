@@ -11,7 +11,7 @@ import logging
 import pytest
 
 from reveal.adapters.stats import adapter as stats_adapter, metrics
-from reveal.adapters.stats.adapter import StatsAdapter
+from reveal.adapters.stats.adapter import MetricsAdapter
 from reveal.adapters.stats.queries import QUALITY_DEFAULTS, get_quality_config
 from reveal.adapters.stats.renderer import StatsRenderer
 from reveal.utils.results import outcome_of
@@ -33,7 +33,7 @@ def broken_on_bad_py(monkeypatch):
 def test_directory_scan_discloses_the_failed_file(tmp_path, broken_on_bad_py, capsys):
     (tmp_path / 'good.py').write_text('def f():\n    return 1\n', encoding='utf-8')
     (tmp_path / 'bad.py').write_text('def g():\n    return 2\n', encoding='utf-8')
-    result = StatsAdapter(str(tmp_path)).get_structure()
+    result = MetricsAdapter(str(tmp_path)).get_structure()
     assert result['summary']['total_files'] == 1
     warning, = [w for w in result['meta']['warnings'] if w['type'] == 'analysis_failed']
     assert warning['count'] == 1 and warning['files'] == ['bad.py']
@@ -44,7 +44,7 @@ def test_directory_scan_discloses_the_failed_file(tmp_path, broken_on_bad_py, ca
 
 def test_clean_scan_has_no_failure_warning(tmp_path):
     (tmp_path / 'good.py').write_text('def f():\n    return 1\n', encoding='utf-8')
-    result = StatsAdapter(str(tmp_path)).get_structure()
+    result = MetricsAdapter(str(tmp_path)).get_structure()
     assert not [w for w in (result.get('meta') or {}).get('warnings', [])
                 if w['type'] == 'analysis_failed']
 
@@ -52,14 +52,14 @@ def test_clean_scan_has_no_failure_warning(tmp_path):
 def test_single_file_failure_is_a_failed_result(tmp_path, broken_on_bad_py):
     bad = tmp_path / 'bad.py'
     bad.write_text('def g():\n    return 2\n', encoding='utf-8')
-    result = StatsAdapter(str(bad)).get_structure()
+    result = MetricsAdapter(str(bad)).get_structure()
     assert outcome_of(result) == 'failed'
     assert 'analysis failed: RuntimeError: analyzer bug' in result['error']
 
 
 def test_element_failure_is_a_failed_result(tmp_path, broken_on_bad_py):
     (tmp_path / 'bad.py').write_text('def g():\n    return 2\n', encoding='utf-8')
-    result = StatsAdapter(str(tmp_path)).get_element('bad.py')
+    result = MetricsAdapter(str(tmp_path)).get_element('bad.py')
     assert result['error'] == 'bad.py: analysis failed: RuntimeError: analyzer bug'
     warning, = result['meta']['warnings']  # the directory scan's disclosure for the same file (BACK-2831)
     assert warning['type'] == 'analysis_failed' and warning['files'] == ['bad.py']

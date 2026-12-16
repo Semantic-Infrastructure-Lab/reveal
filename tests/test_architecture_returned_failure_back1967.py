@@ -1,6 +1,6 @@
 """Retained AST composition belongs to comparison; ordinary aliases do no AST work."""
 import pytest
-from reveal.adapters.architecture import ArchitectureAdapter
+from reveal.adapters.overview import OverviewAdapter
 from reveal.adapters.ast import AstAdapter
 from reveal.diff.architecture_diff import _run_complex_functions, _snapshot
 from reveal.utils.results import ResultBuilder, truncations_of
@@ -64,7 +64,7 @@ def test_ordinary_alias_never_requests_retired_ast_assessment(project, monkeypat
     def forbidden(*args, **kwargs):
         pytest.fail('ordinary alias requested AST assessment')
     monkeypatch.setattr(AstAdapter, 'get_structure', forbidden)
-    result = ArchitectureAdapter(str(project), query).get_structure()
+    result = OverviewAdapter(str(project), query).get_structure()
     assert result['type'] == 'overview'
     assert result['map_status'] == ('not_requested' if query else 'complete')
     assert not result.get('meta', {}).get('errors')

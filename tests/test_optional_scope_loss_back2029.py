@@ -6,14 +6,13 @@ from pathlib import Path
 import pytest
 
 from conftest import _run_reveal_direct as run
-from reveal.adapters import architecture, overview
+from reveal.adapters import overview
 from reveal.mcp_server import reveal_run
 from reveal.utils.exclusions import exclusion_scope
 from reveal.utils.results import AnalysisCompleteness
 
 pytestmark = pytest.mark.component
-OWNERS = {'architecture': (overview, architecture.ArchitectureAdapter),
-          'overview': (overview, overview.OverviewAdapter)}
+OWNERS = {'overview': (overview, overview.OverviewAdapter)}
 
 
 def project(root, *, empty=False):
@@ -191,12 +190,12 @@ def test_reused_owner_and_decorated_host_repair_without_manual_clears(tmp_path, 
         lambda root: reveal_run([*overview_argv(root), '--format', 'json', '--provenance']))
 
 
-def test_reused_architecture_owner_repairs_without_manual_clears(tmp_path, monkeypatch):
+def test_reused_overview_owner_repairs_without_manual_clears(tmp_path, monkeypatch):
     root = tmp_path / 'affected'; project(root)
-    adapter = owner('architecture', root)
+    adapter = owner('overview', root)
     baseline = adapter.get_structure()
-    state = fault(monkeypatch, 'architecture', {root})
-    partial_census('architecture', adapter.get_structure())
+    state = fault(monkeypatch, 'overview', {root})
+    partial_census('overview', adapter.get_structure())
     assert state['events']
     state['enabled'] = False
     assert adapter.get_structure() == baseline

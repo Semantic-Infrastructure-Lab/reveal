@@ -5,7 +5,6 @@ import os
 import pytest
 
 from reveal.adapters.patches import PatchesAdapter
-from reveal.adapters.testability import TestabilityAdapter as PressureAdapter
 from reveal.errors import NotApplicableError
 from reveal.utils.request_cache import host_request
 
@@ -67,7 +66,7 @@ def test_pressure_adds_declared_project_roots_without_changing_boundary_populati
     write(project / 'checks/helper.py', PATCH)
     write(project / 'precise/helper.ts', 'vi.mock("pkg.service");\n')
     write(project / 'precise/neighbor.py', PATCH)
-    result = PressureAdapter(str(project / 'src')).get_structure()
+    result = PatchesAdapter(str(project / 'src'), 'view=pressure').get_structure()
     assert result['summary']['total_patch_uses'] == 2
     assert result['summary']['total_boundary_profiles'] == 2
     assert {Path(p).relative_to(project).as_posix() for p in result['test_paths']} == {
@@ -79,7 +78,7 @@ def test_explicit_tests_bypass_invalid_policy_and_keep_js_filename_semantics(pro
     write(project / 'src/app.py', 'def app():\n    return 1\n')
     write(project / 'chosen/helper.py', PATCH)
     write(project / 'chosen/helper.ts', 'vi.mock("pkg.service");\n')
-    result = PressureAdapter(str(project / 'src'), f'test-paths={project / "chosen"}').get_structure()
+    result = PatchesAdapter(str(project / 'src'), f'view=pressure&test-paths={project / "chosen"}').get_structure()
     assert result['summary']['total_patch_uses'] == 1
     assert result['test_scope'] == {'rule': 'test-paths', 'files_scanned': 1}
 
@@ -111,7 +110,7 @@ def test_overlapping_declared_roots_count_unsupported_files_once(project):
     write(project / 'checks/helper.py', PATCH)
     write(project / 'checks/other.go', 'package checks\n')
     write(project / 'checks/more.go', 'package checks\n')
-    report = PressureAdapter(str(project)).get_structure()
+    report = PatchesAdapter(str(project), 'view=pressure').get_structure()
     assert report['test_scope']['files_scanned'] == 1
     assert report['test_scope']['unscanned'] == {'Go': 2}
     warning, = [w for w in report['meta']['warnings'] if w['type'] == 'language_not_scanned']
@@ -120,7 +119,7 @@ def test_overlapping_declared_roots_count_unsupported_files_once(project):
 
 def test_default_discovery_loss_is_failed_analysis_not_absent_suite(project, monkeypatch):
     write(project / 'tests/test_case.py', PATCH)
-    adapter = PressureAdapter(str(project))
+    adapter = PatchesAdapter(str(project), 'view=pressure')
     real = os.scandir
 
     def denied(path):
@@ -146,7 +145,7 @@ def test_explicit_empty_and_unsupported_suites_remain_valid(project, unsupported
     suite.mkdir()
     if unsupported:
         write(suite / 'helper.go', 'package chosen\n')
-    result = PressureAdapter(str(project), f'test-paths={suite}').get_structure()
+    result = PatchesAdapter(str(project), f'view=pressure&test-paths={suite}').get_structure()
     assert result['summary']['total_patch_uses'] == 0
     assert result['test_scope'] == {'rule': 'test-paths', 'files_scanned': 0}
 
@@ -171,7 +170,7 @@ def test_selected_suite_stat_loss_is_reported_before_absence(project, monkeypatc
             raise PermissionError(13, 'controlled suite stat failure', str(path))
         return real_path_stat(path, *args, **kwargs)
 
-    adapter = PressureAdapter(str(project / 'src'))
+    adapter = PatchesAdapter(str(project / 'src'), 'view=pressure')
     with monkeypatch.context() as context:
         context.setattr(os, 'stat', denied)
         context.setattr(Path, 'stat', denied_path_stat)

@@ -12,7 +12,8 @@ import pytest
 
 from reveal.adapters.patches.adapter import PatchesAdapter
 from functools import partial
-from reveal.cli.routing.declared import create_declared_parser, run_declared_command
+from conftest import _run_reveal_direct
+from reveal.cli.routing.declared import create_declared_parser
 from reveal.testability.boundaries import collect_boundary_profiles
 from reveal.testability.patches import (
     group_patches,
@@ -21,8 +22,6 @@ from reveal.testability.patches import (
     scan_patches_ts,
 )
 from reveal.testability.report import build_testability_report
-create_testability_parser = partial(create_declared_parser, 'testability')
-run_testability = partial(run_declared_command, 'testability')
 
 # BACK-1149: component-layer test -- single module in isolation, no subprocess/CLI/MCP/network
 pytestmark = pytest.mark.component
@@ -274,22 +273,26 @@ def test_one():
     assert related == []
 
 
-def test_create_testability_parser_defaults():
-    parser = create_testability_parser()
+def test_pressure_view_defaults():
+    parser = create_declared_parser('patches')
     args = parser.parse_args([])
 
     assert args.path == '.'
-    from reveal.adapters.testability import TestabilityAdapter
+    from reveal.adapters.patches.adapter import PARAM_SPECS, pressure_thresholds
     from reveal.utils.query_binding import bind_declared_params
     assert not hasattr(args, 'limit')  # declaration defaults apply during binding
-    params = bind_declared_params(TestabilityAdapter.PARAM_SPECS, {}, transport='typed')
-    specs = {spec.name: spec for spec in TestabilityAdapter.PARAM_SPECS}
+    params = bind_declared_params(PARAM_SPECS, {'view': 'pressure'}, transport='typed')
+    specs = {spec.name: spec for spec in PARAM_SPECS}
     assert specs['limit'].read(params) == 20  # the cap; top is its legacy word (BACK-2673)
-    assert specs['min_patches'].read(params) == 3
-    assert specs['min_categories'].read(params) == 3
+    assert pressure_thresholds(params) == (3, 3)  # where patches>=3 / categories>=3
 
 
-def test_run_testability_text_output(tmp_path):
+def _pressure(src, tests, *flags):
+    return _run_reveal_direct('patches', str(src), '--view', 'pressure', '--test-paths', str(tests),
+                              '--where', 'patches>=1', '--where', 'categories>=1', '--include-unresolved', *flags)
+
+
+def test_pressure_view_text_output(tmp_path):
     _write(tmp_path / 'src' / 'service.py', '''
 import requests
 
@@ -303,61 +306,35 @@ def test_one():
     with patch("service.fetch_price"):
         pass
 ''')
-    args = Namespace(
-        path=str(tmp_path / 'src'),
-        test_paths=[str(tmp_path / 'tests')],
-        top=10,
-        min_patches=1,
-        min_categories=1,
-        include_unresolved=True,
-        format='text',
-    )
-
-    out = StringIO()
-    with patch('sys.stdout', out):
-        run_testability(args)
-
-    text = out.getvalue()
-    assert 'Patch Pressure:' in text  # the header names patches, not the retiring noun (BACK-2599)
+    out = _pressure(tmp_path / 'src', tmp_path / 'tests', '--limit', '10')
+    assert out.returncode == 0, out.stderr
+    text = out.stdout
+    assert 'Patch Pressure:' in text  # the header names patches, not the retired noun (BACK-2599)
     assert 'service.fetch_price' in text
     assert 'Boundary Fan-Out Hotspots' in text
 
 
-def test_run_testability_ts_clean_zero_needs_no_unsupported_note(tmp_path):
+def test_pressure_view_ts_clean_zero_needs_no_unsupported_note(tmp_path):
     """The joined scanner already supports JS/TS; zero mocks is a valid observation."""
     _write(tmp_path / 'src' / 'service.ts', 'export const f = () => 1;\n')
     _write(tmp_path / 'tests' / 'service.test.ts',
            "import { jest } from '@jest/globals';\nit('x', () => {});\n")
-    args = Namespace(
-        path=str(tmp_path / 'src'),
-        test_paths=[str(tmp_path / 'tests')],
-        top=10, min_patches=1, min_categories=1,
-        include_unresolved=True, format='json',
-    )
-    out = StringIO()
-    with patch('sys.stdout', out):
-        run_testability(args)
-    report = json.loads(out.getvalue())
+    out = _pressure(tmp_path / 'src', tmp_path / 'tests', '--limit', '10', '--format', 'json')
+    assert out.returncode == 0, out.stderr
+    report = json.loads(out.stdout)
     assert report['summary']['total_patch_uses'] == 0
     assert '_patch_note' not in report
 
 
-def test_run_testability_note_unsupported_lang_has_no_patches_pointer(tmp_path):
+def test_pressure_view_note_unsupported_lang_has_no_patches_pointer(tmp_path):
     """BACK-543: a genuinely unsupported language (Go) gets the unsupported note
     without misdirecting the user to patches:// (which is Python+TS only)."""
     _write(tmp_path / 'src' / 'service.go', 'package main\nfunc F() int { return 1 }\n')
     _write(tmp_path / 'tests' / 'service_test.go',
            'package main\nimport "testing"\nfunc TestF(t *testing.T) {}\n')
-    args = Namespace(
-        path=str(tmp_path / 'src'),
-        test_paths=[str(tmp_path / 'tests')],
-        top=10, min_patches=1, min_categories=1,
-        include_unresolved=True, format='json',
-    )
-    out = StringIO()
-    with patch('sys.stdout', out):
-        run_testability(args)
-    report = json.loads(out.getvalue())
+    out = _pressure(tmp_path / 'src', tmp_path / 'tests', '--limit', '10', '--format', 'json')
+    assert out.returncode == 0, out.stderr
+    report = json.loads(out.stdout)
     note = report['_patch_note']
     assert 'BACK-374' not in note
     assert 'Go' in note
@@ -580,11 +557,10 @@ class TestNoTestsIsNotApplicable:
     genuine bug."""
 
     def test_no_tests_found_raises_not_applicable_error(self, tmp_path):
-        from reveal.adapters.testability import TestabilityAdapter
         from reveal.errors import NotApplicableError
 
         (tmp_path / "a.py").write_text("def f(): pass\n")
-        adapter = TestabilityAdapter(str(tmp_path))
+        adapter = PatchesAdapter(str(tmp_path), 'view=pressure')
         with pytest.raises(NotApplicableError, match="no test files found"):
             adapter.get_structure()
 
