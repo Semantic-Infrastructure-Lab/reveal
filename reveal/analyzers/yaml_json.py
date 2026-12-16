@@ -18,26 +18,50 @@ from ..utils.results import ResultBuilder
 from reveal.reveal_types import CONTRACT_VERSION
 
 
+def _pair_named(analyzer, name: str, pairs: List[Any]) -> Optional[Any]:
+    """The first of *pairs* whose key is *name*."""
+    for pair in pairs:
+        key_name, _ = analyzer._extract_key_info(pair)
+        if key_name == name:
+            return pair
+    return None
+
+
+def _pair_at_path(analyzer, path: str, pairs: List[Any]) -> Optional[Any]:
+    """The pair *path* names: a key as written (``a.b`` when that is one key), else a dotted path into nested mappings
+    (``service.mode``: ``mode`` within ``service``; the path read's ``key.path`` element, COMMAND_MODEL section 1).
+
+    A key holding a dot is tried whole before it is split, at every level, so ``a.b.c`` finds ``c`` under a key ``a.b``.
+    """
+    exact = _pair_named(analyzer, path, pairs)
+    if exact is not None:
+        return exact
+    for dot in (index for index, char in enumerate(path) if char == '.'):
+        parent = _pair_named(analyzer, path[:dot], pairs)
+        if parent is not None:
+            found = _pair_at_path(analyzer, path[dot + 1:], analyzer._child_pairs(parent))
+            if found is not None:
+                return found
+    return None
+
+
 def _extract_key_pair_element(analyzer, name: str, pairs: List[Any]) -> Optional[Dict[str, Any]]:
-    """Find `name` among key-value pairs and return its source range.
+    """Find `name` (a key, or a dotted key path) among key-value pairs and return its source range.
 
     Shared by YamlAnalyzer/JsonAnalyzer's extract_element -- identical
     logic once each has produced its own list of key-value pair nodes.
     """
-    for pair in pairs:
-        key_name, _ = analyzer._extract_key_info(pair)
-        if key_name == name:
-            start_line = pair.start_point.row + 1
-            end_line = pair.end_point.row + 1
-            source = '\n'.join(analyzer.lines[start_line-1:end_line])
-
-            return {
-                'name': name,
-                'line_start': start_line,
-                'line_end': end_line,
-                'source': source,
-            }
-    return None
+    pair = _pair_at_path(analyzer, name, pairs)
+    if pair is None:
+        return None
+    start_line = pair.start_point.row + 1
+    end_line = pair.end_point.row + 1
+    return {
+        'name': name,
+        'line_start': start_line,
+        'line_end': end_line,
+        'source': '\n'.join(analyzer.lines[start_line-1:end_line]),
+    }
 
 
 @register('.yaml', '.yml', name='YAML', icon='', category='data')
@@ -87,6 +111,16 @@ class YamlAnalyzer(TreeSitterAnalyzer):
             pairs.extend(p for p in _children(root)
                          if p.type == 'block_mapping_pair')
         return pairs
+
+    def _child_pairs(self, pair_node) -> List[Any]:
+        """The key-value pairs of a pair's mapping value (block or flow ``{a: 1}``); [] for a scalar or a list."""
+        value = pair_node.child_by_field_name('value')
+        if value is None:
+            return []
+        if value.type == 'block_node':
+            return self._get_mapping_pairs(value)
+        return [pair for mapping in _children(value) if mapping.type == 'flow_mapping'
+                for pair in _children(mapping) if pair.type == 'flow_pair']
 
     def _extract_key_info(self, pair_node):
         """Extract key name from a block_mapping_pair node.
@@ -174,6 +208,13 @@ class JsonAnalyzer(TreeSitterAnalyzer):
             if node.type == 'object':
                 pairs.extend(c for c in _children(node) if c.type == 'pair')
         return pairs
+
+    def _child_pairs(self, pair_node) -> List[Any]:
+        """The key-value pairs of a pair's object value; [] for any other value."""
+        value = pair_node.child_by_field_name('value')
+        if value is None or value.type != 'object':
+            return []
+        return [child for child in _children(value) if child.type == 'pair']
 
     def _extract_key_info(self, pair_node):
         """Extract key name from a pair node.
