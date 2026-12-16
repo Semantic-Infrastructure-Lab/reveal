@@ -187,12 +187,6 @@ def test_domain_facts_survive_top_zero_fields_and_primary_json_artifact(tmp_path
     _check_domain_facts(tmp_path, fault, 'command', useful)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('useful', [False, True])
-def test_uri_domain_facts_survive_top_zero_fields_and_primary_json_artifact(tmp_path, fault, useful):
-    _check_domain_facts(tmp_path, fault, 'uri', useful)
-
-
 def _check_domain_facts(tmp_path, fault, transport, useful):
     root = tmp_path / 'project'
     children = _project(root)
@@ -247,11 +241,6 @@ def test_source_only_intentional_test_prune_preserves_broader_healthy_census(tmp
 
 def test_postprocessing_cannot_turn_actual_failed_requested_analysis_into_success(tmp_path, monkeypatch, fault):
     _check_postprocessing(tmp_path, monkeypatch, fault, 'command')
-
-
-@pytest.mark.until_cut
-def test_uri_postprocessing_cannot_turn_actual_failed_requested_analysis_into_success(tmp_path, monkeypatch, fault):
-    _check_postprocessing(tmp_path, monkeypatch, fault, 'uri')
 
 
 def _check_postprocessing(tmp_path, monkeypatch, fault, transport):

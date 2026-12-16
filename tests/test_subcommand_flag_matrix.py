@@ -320,14 +320,6 @@ def test_honored_cell_changes_output(name, flag, probe_tree, flag_probe_corpus, 
                                 monkeypatch)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('name,flag', sorted(key for key in PROBES
-                                             if key[0] in _RETIRING_NOUNS or key[1] in _CURRENT_CLI))
-def test_honored_cell_changes_output_in_its_retiring_spelling(
-        name, flag, probe_tree, flag_probe_corpus, claude_store, monkeypatch):
-    _assert_flag_changes_output(name, flag, None, probe_tree, flag_probe_corpus, claude_store, monkeypatch)
-
-
 def _assert_flag_changes_output(name, flag, spelling, probe_tree, flag_probe_corpus, claude_store, monkeypatch):
     argv, value = PROBES[name, flag]
     # Relative {pkg}/{tests}, as the reveal/ probes were (see test_flag_routing_matrix.py).

@@ -92,7 +92,7 @@ def test_typed_empty_or_nonpath_roots_are_usage_errors_before_collection(project
     assert calls == []
 
 
-@pytest.mark.parametrize('spelling', ['command', pytest.param('uri', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('spelling', ['command'])
 def test_exact_large_decimal_and_fraction_rejection_use_actual_bound_values(project, monkeypatch, spelling):
     src, tests = project
     real = report.build_testability_report

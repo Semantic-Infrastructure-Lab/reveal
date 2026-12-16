@@ -2,8 +2,7 @@
 
 Preservation pins: the default answer on the subcommand, the URI and the API; the category filter; the per-directory
 rollup and its depth; the source-only filter; the text-only per-category cap. They hold on every spelling that answers
-today, before and after the vocabulary moves (an old spelling may add only its replaced-by note). The old words and the
-surface:// URI retire (BACK-2938): each is checked until the cut, beside the current spelling that keeps the pin.
+today. The old words and the surface:// URI are refused (BACK-2938).
 """
 import json
 
@@ -98,12 +97,6 @@ def test_the_default_answer_is_the_same_on_the_subcommand_the_uri_and_the_api(pr
     assert typed['total'] == 13 and _counts(typed) == DEFAULT and 'by_dir' not in typed
 
 
-@pytest.mark.until_cut
-def test_the_uri_answers_as_the_subcommand(proj):
-    code, uri, _ = _cli('surface://.')
-    assert code == 0 and _strip_notes(uri) == _strip_notes(_cli('surface', '.')[1])
-
-
 def test_the_default_text_lists_every_entry_of_every_category(proj):
     code, out, _ = _text('surface', '.')
     assert code == 0 and 'Environment variables (5):' in out and 'TEST_KEY' in out
@@ -132,40 +125,16 @@ def test_the_directory_rollup_and_its_depth(proj):
     assert code == 0 and 'By directory (3):' in out and 'Environment variables' not in out
 
 
-@pytest.mark.until_cut
-def test_the_per_category_text_cap_leaves_json_complete(proj):
-    _, whole, _ = _cli('surface', '.')
-    code, capped, _ = _cli('surface', '.', '--top', '1')
-    assert code == 0 and _strip_notes(capped) == _strip_notes(whole)
-    code, out, _ = _text('surface', '.', '--top', '1')
-    assert code == 0 and 'Environment variables (5):' in out and '… 4 more' in out
-    assert 'C_KEY' not in out
-    code, out, _ = _text('surface', '.', '--top', '0')  # 0 is every entry, as when omitted
-    assert code == 0 and '… ' not in out and 'C_KEY' in out
-
-
 # --- the D20 vocabulary: canonical words, and each old word answering as before with its note ---------------------
 
 ROWS = {'type': '--kind KIND', 'source_only': '--tests exclude', 'by': '--view dir', 'depth': '--dir-depth N',
         'top': '--limit N, which caps each category in JSON and text; 0 is uncapped'}
 
 
-def _noted(doc, word):
-    return [w['replacement'] for w in doc['meta']['warnings'] if w.get('field') == f'param:surface.{word}']
-
-
 def test_kind_is_the_category_filter(proj):
     code, new, _ = _cli('surface', '.', '--kind', 'env')
     assert code == 0 and _counts(new) == {'env': 5}
     assert _cli('surface', '.', '--kind', 'bogus')[0] == 2
-
-
-@pytest.mark.until_cut
-def test_type_is_the_noted_legacy_word_of_kind(proj):
-    new = _cli('surface', '.', '--kind', 'env')[1]
-    code, old, _ = _cli('surface', '.', '--type', 'env')
-    assert code == 0 and _noted(old, 'type') == [ROWS['type']] and _strip_notes(old) == _strip_notes(new)
-    assert _text('surface', '.', '--type', 'env')[1] == _text('surface', '.', '--kind', 'env')[1]
 
 
 def test_tests_exclude_is_source_only(proj):
@@ -176,26 +145,9 @@ def test_tests_exclude_is_source_only(proj):
     assert code == 2 and 'include' in err and 'exclude' in err
 
 
-@pytest.mark.until_cut
-def test_source_only_is_the_noted_legacy_flag_of_tests_exclude(proj):
-    new = _cli('surface', '.', '--tests', 'exclude')[1]
-    code, old, _ = _cli('surface', '.', '--source-only')
-    assert code == 0 and _noted(old, 'source_only') == [ROWS['source_only']]
-    assert _strip_notes(old) == _strip_notes(new)
-
-
 def test_the_directory_rollup_is_a_view(proj):
     code, new, _ = _cli('surface', '.', '--view', 'dir')
     assert code == 0 and [row['dir'] for row in new['by_dir']] == ['src/app', 'src/cli', 'tests']
-
-
-@pytest.mark.until_cut
-def test_by_is_the_noted_legacy_word_of_the_rollup_view(proj):
-    new = _cli('surface', '.', '--view', 'dir')[1]
-    code, old, _ = _cli('surface', '.', '--by', 'dir')
-    assert code == 0 and _noted(old, 'by') == [ROWS['by']] and _strip_notes(old) == _strip_notes(new)
-    assert _text('surface', '.', '--by', 'dir')[1] == _text('surface', '.', '--view', 'dir')[1]
-    assert _cli('surface', '.', '--view', 'dir', '--by', 'dir')[0] == 0  # one selection, spelled twice
 
 
 def test_dir_depth_folds_the_rollup(proj):
@@ -205,17 +157,8 @@ def test_dir_depth_folds_the_rollup(proj):
         ('src', 12), ('tests', 1)]
 
 
-@pytest.mark.until_cut
-def test_depth_is_the_noted_legacy_word_of_dir_depth(proj):
-    new = _cli('surface', '.', '--view', 'dir', '--dir-depth', '1')[1]
-    code, old, _ = _cli('surface', '.', '--view', 'dir', '--depth', '1')
-    assert code == 0 and _noted(old, 'depth') == [ROWS['depth']] and _strip_notes(old) == _strip_notes(new)
-    assert _strip_notes(_cli('surface://.?view=dir&dir_depth=1')[1]) == _strip_notes(new)  # the underscore alias
-
-
-@pytest.mark.parametrize('argv', [pytest.param(['--depth', '2'], marks=pytest.mark.until_cut), ['--dir-depth', '2'],
-                                  ['--limit', '1', '--dir-depth', '1'],
-                                  pytest.param(['--top', '1', '--dir-depth', '1'], marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('argv', [['--dir-depth', '2'],
+                                  ['--limit', '1', '--dir-depth', '1']])
 def test_the_rollup_depth_without_the_rollup_view_exits_2_naming_it(proj, argv):
     """B1: --depth N without the rollup was read and ignored (the answer byte-identical, exit 0)."""
     code, _, err = _cli('surface', '.', *argv)
@@ -243,22 +186,8 @@ def test_limit_cuts_the_rollup_rows_in_the_rollup_view(proj):
                                 if w.get('type') == 'truncated'}
 
 
-@pytest.mark.until_cut
-def test_top_stays_a_text_only_legacy_cap_with_its_note(proj):
-    _, whole, _ = _cli('surface', '.')
-    code, old, _ = _cli('surface', '.', '--top', '1')
-    assert code == 0 and _noted(old, 'top') == [ROWS['top']] and _strip_notes(old) == _strip_notes(whole)
-
-
-_OLD = pytest.mark.until_cut
-
-
-@pytest.mark.parametrize('argv', [pytest.param(['--top', '1', '--all'], marks=_OLD),
-                                  pytest.param(['--top', '1', '--limit', '2'], marks=_OLD),
-                                  pytest.param(['--top', '2', '--limit', '2'], marks=_OLD),
-                                  ['--limit', '1', '--all'], ['--type', 'env', '--kind', 'cli'],
-                                  ['--kind', 'env', '--kind', 'cli'], ['--tests', 'exclude', '--tests', 'include'],
-                                  pytest.param(['--source-only', '--tests', 'include'], marks=_OLD)])
+@pytest.mark.parametrize('argv', [['--limit', '1', '--all'], ['--type', 'env', '--kind', 'cli'],
+                                  ['--kind', 'env', '--kind', 'cli'], ['--tests', 'exclude', '--tests', 'include']])
 def test_two_settings_of_one_thing_exit_2(proj, argv):
     """B2: --top 1 --all dropped --all; top caps text where limit caps the answer, so the two are never one setting."""
     code, _, err = _cli('surface', '.', *argv)
@@ -276,14 +205,6 @@ def test_the_api_takes_the_canonical_words(proj):
     assert len(api.query('surface', '.', limit=1)['surfaces']['env']) == 1
 
 
-@pytest.mark.until_cut
-def test_a_uri_query_is_noted_with_the_canonical_request(proj):
-    code, doc, _ = _cli('surface://.?type=env&source_only=true')
-    assert code == 0
-    request = [w['message'] for w in doc['meta']['warnings'] if 'surface:// request' in w.get('message', '')]
-    assert request and 'reveal surface . --kind env --tests exclude' in request[0], request
-
-
 def test_no_replacement_names_a_retiring_spelling():
     from reveal.cli.invocation import RETIREMENTS
     retiring = ('--type', '--source-only', '--by ', '--depth', '--top', 'source_only', 'by=', 'top=')
@@ -292,12 +213,6 @@ def test_no_replacement_names_a_retiring_spelling():
         assert row.replacement == replacement
         assert not any(old in row.replacement for old in retiring), (word, row.replacement)
     assert RETIREMENTS['param:surface.top'].standalone
-
-
-@pytest.mark.until_cut
-def test_the_old_words_answer_until_the_cut():
-    from reveal.cli.invocation import RETIREMENTS
-    assert {RETIREMENTS[f'param:surface.{word}'].stage for word in ROWS} == {'note'}
 
 
 # --- the answer layout (BACK-2599 rule pointer) --------------------------------------------------------------------

@@ -6,7 +6,7 @@ from pathlib import PurePosixPath, PureWindowsPath
 
 import pytest
 
-from conftest import _run_reveal_direct as run, _assert_same_answer_source_spelling, without_request_notes
+from conftest import _run_reveal_direct as run, _assert_same_answer_source_spelling
 from reveal import api
 from reveal.adapters.surface import SurfaceAdapter
 from reveal.utils.results import AnalysisCompleteness, note_incomplete
@@ -122,29 +122,6 @@ def test_cli_json_text_and_artifact_preserve_requested_rows(tmp_path):
     assert [(w['field'], w['shown'], w['total']) for w in capped['meta']['warnings'] if w['type'] == 'truncated'] == [
         ('surfaces.env', 1, 2)]
     _absent(capped)
-
-
-@pytest.mark.until_cut  # surface://, --top and --also-json all retire
-@pytest.mark.parametrize('spelling', ['noun', 'uri'])
-def test_the_retiring_spellings_preserve_requested_rows(tmp_path, spelling):
-    _project(tmp_path)
-    args = ['surface', str(tmp_path), '--kind', 'env'] if spelling == 'noun' else [f'surface://{tmp_path}?kind=env']
-    response = run(*args, '--format', 'json', '--respect-gitignore=off')
-    assert response.returncode == 0
-    result = json.loads(response.stdout)
-    _assert_same_answer_source_spelling(
-        without_request_notes(result), without_request_notes(api.query(f'surface://{tmp_path}?respect_gitignore=false', kind='env')))
-    assert result['total'] == 2
-    _absent(result)
-    artifact = tmp_path / 'answer.json'
-    # a one-row text cap (top=0 is uncapped, BACK-2654 Caps row); the artifact keeps every row
-    text_args = [*args, '--top', '1'] if spelling == 'noun' else [args[0] + '&top=1']
-    text = run(*text_args, '--also-json', str(artifact), '--respect-gitignore=off')
-    assert text.returncode == 0
-    assert '1 more' in text.stdout
-    saved = json.loads(artifact.read_text(encoding='utf-8'))
-    assert saved['surfaces'] == result['surfaces']
-    _absent(saved)
 
 
 def test_baseline_digest_normalizes_native_and_posix_windows_roots():

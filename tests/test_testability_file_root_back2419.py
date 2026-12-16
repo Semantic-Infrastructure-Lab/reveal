@@ -47,17 +47,6 @@ def test_file_pressure_retains_boundary_and_explicit_patch_evidence(tmp_path):
     _assert_evidence(json.loads(cli.stdout))
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('scheme', ['patches', 'testability'])
-def test_file_pressure_uri_retains_boundary_and_explicit_patch_evidence(tmp_path, scheme):
-    source, tests = _service_and_tests(tmp_path)
-    view = 'view=pressure&' if scheme == 'patches' else ''
-    query = f'{scheme}://{source}?{view}tests={tests}&min_patches=1&min_categories=1'
-    _assert_evidence(api.query(query))
-    cli = run(query, '--format', 'json')
-    assert cli.returncode == 0, cli.stderr
-
-
 def test_directory_module_identity_is_unchanged(tmp_path):
     package = tmp_path / 'package'
     package.mkdir()

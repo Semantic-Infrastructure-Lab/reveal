@@ -67,13 +67,6 @@ def test_a_file_target_that_matches_nothing_exits_2(project, bogus):
         _assert_matched_no_file(bogus, [noun, 'proj/pkg', f'--{spec.name}', bogus])
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('bogus', ['nope.py', 'pkg/nope.py', 'pkg.a'])
-def test_a_query_string_file_target_that_matches_nothing_exits_2(project, bogus):
-    for noun, spec in _file_specs():
-        _assert_matched_no_file(bogus, [f'{noun}://proj/pkg?{spec.name}={bogus}'])
-
-
 def _importers(*request):
     out = _run_reveal_direct(*request, *NO_GITIGNORE, '--format', 'json')
     assert out.returncode == 0, (out.stdout, out.stderr)
@@ -89,22 +82,9 @@ def test_all_spellings_of_one_file_give_the_same_importers(project):
     assert all(answer == answers[0] for answer in answers) and len(answers[0]) == 2
 
 
-@pytest.mark.until_cut
-def test_all_query_string_spellings_of_one_file_give_the_same_importers(project):
-    answers = [_importers(f'imports://proj/pkg?importers={named}') for named in SPELLINGS_OF_A]
-    assert all(answer == answers[0] for answer in answers) and len(answers[0]) == 2
-
-
 def test_a_real_file_with_no_importers_is_still_a_zero(project):
     """Negative control: the file exists and nothing imports it, so the clean zero stays honest."""
     assert _importers('imports', 'proj/pkg', '--importers', 'b.py') == []
-
-
-@pytest.mark.until_cut
-def test_a_query_string_file_with_no_importers_is_still_a_zero(project):
-    out = _run_reveal_direct('imports://proj/pkg?importers=b.py', *NO_GITIGNORE, '--format', 'json')
-    assert out.returncode == 0
-    assert json.loads(out.stdout)['importers'] == []
 
 
 KNOWN_GAPS: dict = {}
@@ -130,13 +110,6 @@ def test_a_symbol_target_that_matches_nothing_exits_2(project, noun, param):
     assert 'no_such_symbol_zz' in result.stderr
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun,param', list(_symbol_rows()))
-def test_a_query_string_symbol_target_that_matches_nothing_exits_2(project, noun, param):
-    result = _run_reveal_direct(f'{noun}://proj?{param}=no_such_symbol_zz', *NO_GITIGNORE, '--format', 'json')
-    assert result.returncode == 2, (noun, param, result.stdout, result.stderr)
-
-
 def test_a_defined_function_with_no_callees_is_still_a_zero(project):
     """Negative control (BACK-2167): a walk from a defined name that calls nothing is a zero, not a miss."""
     (project / 'pkg' / 'leaf.py').write_text('def leaf():\n    return 1\n', encoding='utf-8')
@@ -144,15 +117,6 @@ def test_a_defined_function_with_no_callees_is_still_a_zero(project):
     assert out.returncode == 0, (out.stdout, out.stderr)
     document = json.loads(out.stdout)
     assert document['matches'] and not any(match.get('calls') for match in document['matches'])
-
-
-@pytest.mark.until_cut
-def test_a_defined_root_with_no_calls_is_still_a_zero(project):
-    """Negative control (BACK-2167): the retired calls ?root= alias exits 2 only for an absent name."""
-    (project / 'pkg' / 'leaf.py').write_text('def leaf():\n    return 1\n', encoding='utf-8')
-    out = _run_reveal_direct('calls://proj?root=leaf', *NO_GITIGNORE, '--format', 'json')
-    assert out.returncode == 0, (out.stdout, out.stderr)
-    assert json.loads(out.stdout)['total_edges'] == 0
 
 
 def _assert_importer_without_a_manifest(tmp_path, monkeypatch, argv):
@@ -170,12 +134,6 @@ def test_cwd_and_requested_spellings_without_a_manifest(tmp_path, monkeypatch, n
     _assert_importer_without_a_manifest(tmp_path, monkeypatch, ['imports', 'src', '--importers', named])
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('named', ['storage.py', 'src/storage.py'])
-def test_cwd_and_requested_query_string_spellings_without_a_manifest(tmp_path, monkeypatch, named):
-    _assert_importer_without_a_manifest(tmp_path, monkeypatch, [f'imports://src/?importers={named}'])
-
-
 def _assert_importers_ambiguous(project, argv):
     (project / 'pkg/proj/pkg').mkdir(parents=True)
     (project / 'pkg/proj/pkg/a.py').write_text('X = 2\n', encoding='utf-8')
@@ -187,11 +145,6 @@ def _assert_importers_ambiguous(project, argv):
 
 def test_cwd_and_requested_candidates_are_ambiguous(project):
     _assert_importers_ambiguous(project, ['imports', 'proj/pkg', '--importers', 'proj/pkg/a.py'])
-
-
-@pytest.mark.until_cut
-def test_cwd_and_requested_query_string_candidates_are_ambiguous(project):
-    _assert_importers_ambiguous(project, ['imports://proj/pkg?importers=proj/pkg/a.py'])
 
 
 def test_cwd_candidate_outside_scan_root_does_not_shadow_target(project, tmp_path):
@@ -231,12 +184,6 @@ def test_markdown_backlinks_accepts_each_spelling(project, named):
     _assert_backlink(project, ['markdown', 'proj', '--backlinks', named])
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('named', BACKLINK_SPELLINGS)
-def test_markdown_query_string_backlinks_accepts_each_spelling(project, named):
-    _assert_backlink(project, [f'markdown://proj/?backlinks={named}'])
-
-
 def _assert_two_candidates_rejected(project, noun, argv):
     (project / 'pkg/proj/pkg').mkdir(parents=True)
     if noun.startswith('calls'):
@@ -256,13 +203,4 @@ def _assert_two_candidates_rejected(project, noun, argv):
     ('markdown', ['markdown', 'proj/pkg', '--backlinks', 'proj/pkg/target.md']),
 ], ids=['calls', 'markdown'])
 def test_file_qualified_controls_reject_two_distinct_path_candidates(project, noun, argv):
-    _assert_two_candidates_rejected(project, noun, argv)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun,argv', [
-    ('calls-root', ['calls://proj/pkg?root=proj/pkg/leaf.py:leaf']),
-    ('markdown', ['markdown://proj/pkg?backlinks=proj/pkg/target.md']),
-], ids=['calls-root', 'markdown'])
-def test_file_qualified_query_strings_reject_two_distinct_path_candidates(project, noun, argv):
     _assert_two_candidates_rejected(project, noun, argv)

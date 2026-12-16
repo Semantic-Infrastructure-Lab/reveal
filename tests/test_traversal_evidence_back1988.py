@@ -96,7 +96,7 @@ def test_evidence_stamp_cannot_validate_an_incomplete_walk(tree, monkeypatch):
     assert _tree_stamp(root) is None
 
 
-@pytest.mark.parametrize('form', ['calls', pytest.param('uri', marks=pytest.mark.until_cut), pytest.param('command', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('form', ['calls'])
 @pytest.mark.parametrize('entry', ['visible', 'hidden'])
 def test_actual_trace_cli_exits_analysis_failure_for_loss(tree, monkeypatch, form, entry):
     root, child = tree
@@ -218,7 +218,7 @@ def test_ast_outline_and_overview_keep_required_warning(tree, monkeypatch):
     assert facts.completeness.value == 'incomplete'
 
 
-@pytest.mark.parametrize('command', ['calls', pytest.param('trace', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('command', ['calls'])
 @pytest.mark.parametrize('entry', ['visible', 'hidden'])
 def test_text_walk_discloses_directory_failure_once(tree, monkeypatch, entry, command):
     root, child = tree

@@ -44,15 +44,6 @@ def test_t_layout_is_applicable_and_both_views_agree(t_layout):
     _assert_views_agree(_json('patches', str(t_layout)), _json(*_pressure(t_layout)))
 
 
-@pytest.mark.until_cut
-def test_the_uri_spellings_agree_on_the_scope(t_layout):
-    _assert_views_agree(_json(f'patches://{t_layout}'), _json(f'testability://{t_layout}'))
-    custom = _json(f'testability://{t_layout / "pkg"}?test-paths={t_layout / "t"}')
-    assert custom['test_scope'] == {'rule': 'test-paths', 'files_scanned': 2}
-    for uri in (f'patches://{t_layout}', f'testability://{t_layout}'):
-        assert 'Test scope: is_test_path (2 test files scanned)' in run(uri).stdout, uri
-
-
 def _assert_views_agree(patches, report):
     assert report.get('applicable') is not False, report.get('reason')
     assert patches['total_uses'] == report['summary']['total_patch_uses'] == 2

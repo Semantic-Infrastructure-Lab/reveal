@@ -1,7 +1,7 @@
 """Selected policy failures keep their typed transport outcome.
 
 Each noun is asked on its current spelling (``api.query(NOUN, PATH, **flags)``, ``reveal NOUN PATH --flags``,
-``reveal_run([...])``); the retired URI of the same request answers the same until the cut (BACK-2938).
+``reveal_run([...])``); the retired URI of the same request is refused (BACK-2938).
 """
 import pytest
 
@@ -30,7 +30,7 @@ REQUESTS = {
     ('stats', 'hotspots=true&tests=exclude'): ('metrics', ['--view', 'hotspots', '--tests', 'exclude'],
                                                {'view': 'hotspots', 'tests': 'exclude'}),
 }
-SPELLINGS = ['current', pytest.param('uri', marks=pytest.mark.until_cut)]
+SPELLINGS = ['current']
 
 
 def _asked(project, request, spelling):

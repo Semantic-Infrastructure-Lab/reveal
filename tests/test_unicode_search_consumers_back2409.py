@@ -18,35 +18,15 @@ def _noun_requests(docs):
     ]
 
 
-def _query_string_requests(docs):
-    return [
-        (f'markdown://{docs}?body-contains=café', 'matched_files', 'one.md'),
-        ('claude://?search=café', 'match_count', 'CAFÉ'),
-        ('claude://?search=ıstanbul&word', 'match_count', 'Istanbul'),
-        ('codex://sessions/?search=café', 'total', 'CAFÉ'),
-    ]
-
-
 async def _call_noun(client, words, provenance):
     extra = ['--format', 'json', '--provenance'] if provenance else []
     return await client.call_tool('reveal_run', {'args': [*words, *extra]})
-
-
-async def _call_replaced_tool(client, uri, provenance):
-    return await client.call_tool('reveal_query', {'uri': uri, 'provenance': provenance})
 
 
 @pytest.mark.mcp
 @pytest.mark.parametrize('provenance', [False, True])
 def test_registered_searches_and_source_edits(tmp_path, provenance):
     _assert_searches_and_source_edits(tmp_path, provenance, _noun_requests, _call_noun)
-
-
-@pytest.mark.until_cut
-@pytest.mark.mcp
-@pytest.mark.parametrize('provenance', [False, True])
-def test_query_string_searches_and_source_edits(tmp_path, provenance):
-    _assert_searches_and_source_edits(tmp_path, provenance, _query_string_requests, _call_replaced_tool)
 
 
 def _assert_searches_and_source_edits(tmp_path, provenance, requests_for, call):

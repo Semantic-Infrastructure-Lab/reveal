@@ -84,7 +84,7 @@ def test_no_failed_files_no_note(tmp_path):
     assert not truncations_of(ImportsAdapter(str(tmp_path)).get_structure())
 
 
-@pytest.mark.parametrize('spelling', ['command', pytest.param('uri', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('spelling', ['command'])
 def test_testability_text_carries_the_result_warnings(tmp_path, spelling):
     """BACK-916: the renderer returns its body, so the router's warning footer reaches the pressure report
     (the old print renderer dropped it on testability://)."""

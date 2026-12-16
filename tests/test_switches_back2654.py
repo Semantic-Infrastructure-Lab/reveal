@@ -1,9 +1,8 @@
 """Switches (BACK-2654 rule 15, COMMAND_MODEL "Switches"): positive names with on/off values sharing one codec.
 
-The --no-X flags (and --no-gitignore) retire (BACK-2938): what they answer, their notes and their conflicts with the
-switch are checked until the cut; the switches themselves are checked on their on/off spellings.
+The --no-X flags (and --no-gitignore) are refused (BACK-2938); the switches themselves are checked on their on/off
+spellings.
 """
-import json
 
 import pytest
 
@@ -45,7 +44,6 @@ CASES = {
     'breadcrumbs': (['a.py'], {'REVEAL_BREADCRUMBS': '1'}),
     'fallback': (['x.unknownext'], {}),
     'group': (['check', 'long.py', '--select', 'E501', '--severity', 'low'], {}),
-    'group-file-check': (['long.py', '--check', '--select', 'E501', '--severity', 'low'], {}),
     'snippets': (['check', 'long.py', '--select', 'E501', '--severity', 'low'], {}),
 }
 SWITCH_OF = {label: label.split('-')[0] for label in CASES}
@@ -81,9 +79,7 @@ def _notes(run):
     return [line for line in run[2].splitlines() if line.startswith('note:')]
 
 
-# The file route's --check retires to `reveal check` (the 'group' case): its group case answers until the cut.
-CURRENT_CASES = [pytest.param(case, marks=pytest.mark.until_cut) if case == 'group-file-check' else case
-                 for case in sorted(CASES)]
+CURRENT_CASES = sorted(CASES)
 
 
 @pytest.mark.parametrize('case', CURRENT_CASES)
@@ -96,55 +92,6 @@ def test_each_switch_takes_on_and_off(project, monkeypatch, case):
     notes = _notes(off) + _notes(on)
     assert all(f'--no-{switch}' not in note for note in notes), notes
     assert case == 'group-file-check' or not notes, notes  # file --check notes its own retirement until the cut
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('case', sorted(CASES))
-def test_each_switch_takes_on_and_off_and_answers_as_the_old_flag(project, monkeypatch, case):
-    switch = SWITCH_OF[case]
-    default = _run(case, monkeypatch=monkeypatch)
-    old = _run(case, f'--no-{switch}', monkeypatch=monkeypatch)
-    assert _answer(old) != _answer(default), f'control: --no-{switch} changes nothing on {CASES[case][0]}'
-    off, on = _run(case, f'--{switch}', 'off', monkeypatch=monkeypatch), _run(case, f'--{switch}=on', monkeypatch=monkeypatch)
-    assert _answer(off) == _answer(old), f'--{switch} off answers differently from --no-{switch}: {off}'
-    assert _answer(on) == _answer(default), f'--{switch} on answers differently from the default: {on}'
-    assert not _notes(off) or all(f'--no-{switch}' not in note for note in _notes(off)), _notes(off)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('case', sorted(CASES))
-def test_the_old_no_flag_answers_with_its_replaced_by_note(project, monkeypatch, case):
-    switch = SWITCH_OF[case]
-    old = _run(case, f'--no-{switch}', monkeypatch=monkeypatch)
-    assert f'note: {RETIREMENTS[f"flag:--no-{switch}"].text}' in _notes(old), old[2]
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('case', ['group', 'snippets'])
-def test_the_old_no_flag_note_reaches_the_json_answer(project, monkeypatch, case):
-    switch = SWITCH_OF[case]
-    rc, out, _err = _run(case, f'--no-{switch}', '--format', 'json', monkeypatch=monkeypatch)
-    warnings = json.loads(out).get('meta', {}).get('warnings', [])
-    assert any(w.get('code') == 'retired_spelling' and w.get('field') == f'flag:--no-{switch}' for w in warnings), out
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('case', sorted(CASES))
-def test_the_old_flag_against_an_opposite_switch_exits_2_naming_both(project, monkeypatch, case):
-    switch = SWITCH_OF[case]
-    rc, out, err = _run(case, f'--no-{switch}', f'--{switch}', 'on', monkeypatch=monkeypatch)
-    assert rc == 2 and f'conflicting spellings: --no-{switch}, --{switch}' in err, (rc, err)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('case', sorted(CASES))
-def test_the_old_flag_and_an_equal_switch_count_once(project, monkeypatch, case):
-    switch = SWITCH_OF[case]
-    both, once = (_run(case, f'--no-{switch}', f'--{switch}', 'off', monkeypatch=monkeypatch),
-                  _run(case, f'--{switch}', 'off', monkeypatch=monkeypatch))
-    old = _run(case, f'--no-{switch}', monkeypatch=monkeypatch)
-    # Both must be the old flag's own answer: two rejections would compare equal too (fallback's answer exits 2).
-    assert 'conflicting spellings' not in both[2] and _answer(both) == _answer(once) == _answer(old), both
 
 
 @pytest.mark.parametrize('case', CURRENT_CASES)
@@ -172,13 +119,6 @@ def test_every_switch_is_declared_once_and_its_retirement_row_is_generated():
         row = RETIREMENTS[f'flag:{legacy[name]}']
         assert (row.old, row.replacement, row.standalone) == (legacy[name], f'--{name} off', False)
     assert 'flag:--no-respect-gitignore' not in RETIREMENTS
-
-
-@pytest.mark.until_cut
-def test_the_generated_switch_rows_answer_until_the_cut():
-    from reveal.cli.global_flags import SWITCHES
-    legacy = {name: f'--no-{name}' for name in SWITCHES} | {'respect-gitignore': '--no-gitignore'}
-    assert {RETIREMENTS[f'flag:{legacy[name]}'].stage for name in SWITCHES} == {'note'}
 
 
 def _parsers():
@@ -209,7 +149,7 @@ def test_other_no_flags_are_not_switches_yet(flag):
     assert f'flag:{flag}' not in RETIREMENTS
 
 
-@pytest.mark.parametrize('typed', [['--group', 'off'], pytest.param(['--no-group'], marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('typed', [['--group', 'off']])
 def test_a_switch_typed_off_is_a_given_flag_beside_a_second_path(project, typed):
     """A switch off is a value (False), not an absent flag: beside a second path it is refused like --group on, and
     the refusal names the switch by its flag; the legacy spelling also prints its note."""
@@ -217,19 +157,6 @@ def test_a_switch_typed_off_is_a_given_flag_beside_a_second_path(project, typed)
     result = _run_reveal_direct('a.py', 'long.py', *typed)
     assert result.returncode == 2 and 'long.py' in result.stderr and '--group' in result.stderr, result.stderr
     assert (f'note: {RETIREMENTS["flag:--no-group"].text}' in result.stderr) == (typed == ['--no-group'])
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('view', [[], ['f'], ['--metadata'], ['--typed']], ids=['structure', 'element', 'metadata', 'typed'])
-@pytest.mark.parametrize('switch', ['breadcrumbs', 'fallback'])
-def test_the_old_no_flag_note_reaches_every_file_view_json_answer(project, switch, view):
-    """Rule 2 on the file route's JSON writers (structure, element, metadata, typed): a legacy switch spelling there
-    answers with its retired_spelling warning, as the URI and subcommand writers already do."""
-    from conftest import _run_reveal_direct
-    result = _run_reveal_direct('a.py', *view, f'--no-{switch}', '--format', 'json')
-    warnings = json.loads(result.stdout).get('meta', {}).get('warnings', [])
-    assert result.returncode == 0 and [w.get('field') for w in warnings if w.get('code') == 'retired_spelling'] == [
-        f'flag:--no-{switch}'], result.stdout
 
 
 
@@ -249,16 +176,6 @@ def _walk(*extra):
     return result.returncode, result.stdout, result.stderr
 
 
-@pytest.mark.until_cut
-def test_no_gitignore_notes_its_replacement_and_conflicts_with_an_opposite_switch(project):
-    old = _walk('--no-gitignore')
-    assert f'note: {RETIREMENTS["flag:--no-gitignore"].text}' in _notes(old), old[2]
-    rc, _out, err = _walk('--no-gitignore', '--respect-gitignore', 'on')
-    assert rc == 2 and 'conflicting spellings: --no-gitignore, --respect-gitignore' in err, (rc, err)
-    both = _walk('--no-gitignore', '--respect-gitignore', 'off')
-    assert _answer(both) == _answer(old) == _answer(_walk('--respect-gitignore', 'off')), both
-
-
 def test_bare_respect_gitignore_still_means_on(project):
     """The old no-value --respect-gitignore (the default, on) answers as before without a note (the control half, green
     before and after); --respect-gitignore on answers the same (red until the switch exists)."""
@@ -269,11 +186,8 @@ def test_bare_respect_gitignore_still_means_on(project):
 
 # --- item D2: notes name a switch as typed (the item F principle) -------------------------------------------
 
-@pytest.mark.parametrize('typed, named', [pytest.param(['--no-group'], '--no-group', marks=pytest.mark.until_cut),
-                                          (['--group', 'off'], '--group'), (['-q'], '-q'),
-                                          (['--breadcrumbs', 'off'], '--breadcrumbs'),
-                                          pytest.param(['--no-breadcrumbs'], '--no-breadcrumbs',
-                                                       marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('typed, named', [(['--group', 'off'], '--group'), (['-q'], '-q'),
+                                          (['--breadcrumbs', 'off'], '--breadcrumbs')])
 def test_the_ledger_names_a_switch_as_typed(project, typed, named):
     from conftest import _run_reveal_direct
     target = ['a.py', 'f'] if named.endswith('group') else ['ast', '.']
@@ -282,9 +196,7 @@ def test_the_ledger_names_a_switch_as_typed(project, typed, named):
     assert note.startswith(f'Note: {named} has no effect'), err
 
 
-@pytest.mark.parametrize('typed, hint', [pytest.param(['--no-group'], 'reveal --stdin --no-group',
-                                                      marks=pytest.mark.until_cut),
-                                         (['--group', 'off'], 'reveal --stdin --group on|off')])
+@pytest.mark.parametrize('typed, hint', [(['--group', 'off'], 'reveal --stdin --group on|off')])
 def test_the_second_path_refusal_names_a_switch_as_typed(project, typed, hint):
     from conftest import _run_reveal_direct
     err = _run_reveal_direct('a.py', 'long.py', *typed).stderr
@@ -298,19 +210,6 @@ def test_a_flag_spec_note_names_respect_gitignore_as_typed(project):
     conf.write_text('server {\n  listen 80;\n}\n', encoding='utf-8')
     err = _run_reveal_direct(f'nginx://{conf.as_posix()}', '--respect-gitignore', 'off').stderr  # undeclared (reveal:// is)
     assert '--respect-gitignore has no effect on nginx://' in err, err
-
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('view', [[], ['--files'], ['--meta']], ids=['tree', 'files', 'meta'])
-def test_the_legacy_gitignore_note_reaches_the_directory_json_answers(project, view):
-    """Rule 2 on the directory views' JSON writers (tree, --files, directory metadata): --no-gitignore there answers
-    with its retired_spelling warning, as the file views do."""
-    from conftest import _run_reveal_direct
-    result = _run_reveal_direct('.', *view, '--no-gitignore', '--format', 'json')
-    warnings = json.loads(result.stdout).get('meta', {}).get('warnings', [])
-    assert result.returncode == 0 and [w.get('field') for w in warnings if w.get('code') == 'retired_spelling'] == [
-        'flag:--no-gitignore'], result.stdout
 
 
 # --- item D3: every flag with several spellings is named as typed ------------------------------------------
@@ -370,8 +269,6 @@ def test_typed_spellings_skip_a_value_and_read_attached_and_clustered_forms():
     (['a.py', 'f', '-r'], 'Note: -r has no effect on the file view'),
     (['a.py', 'f', '-v'], 'Note: -v has no effect on the file view'),
     (['undeclared://x', '-v'], 'Note: -v has no effect on undeclared:// queries'),  # a plugin (every core noun is declared)
-    pytest.param(['a.py', 'long.py', '--search', 'f'], "Error: --search answers for the whole of a.py",
-                 marks=pytest.mark.until_cut),
     (['a.py', 'long.py', '--name', 'f'], "Error: --name answers for the whole of a.py"),  # the flag --search retires to
     (['a.py', 'f', '--lint'], 'Error: --lint reads no element'),
     (['a.py', 'f', '--ignore-case'], 'Note: --ignore-case has no effect on the file view'),  # control: first spelling

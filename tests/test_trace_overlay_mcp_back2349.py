@@ -1,7 +1,7 @@
 """A callee walk's evidence and composition remain honest at the actual SDK boundary.
 
 The current spelling is ``reveal_run(['calls', PATH, '--callees', 'main', '--detail', 'full'])``; the retired
-``reveal_query`` of ``trace://`` answers the same scenario until the cut.
+``reveal_query`` of ``trace://`` is refused.
 """
 import json
 import os
@@ -76,7 +76,7 @@ def _proof(provenance):
 
 
 @pytest.mark.parametrize('provenance', [False, True])
-@pytest.mark.parametrize('tool', ['calls', pytest.param('trace', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('tool', ['calls'])
 def test_trace_depth_absence_actual_source_loss_recovery_and_siblings_through_stdio(tmp_path, provenance, tool):
     module, renderer, answer_type = _SPELLINGS[tool]
     root = tmp_path / 'project'

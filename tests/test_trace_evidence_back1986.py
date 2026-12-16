@@ -6,7 +6,6 @@ from unittest.mock import patch
 
 import pytest
 
-from conftest import _run_reveal_direct as run
 from reveal.adapters.ast import analysis
 from reveal.adapters.trace import TraceAdapter, TraceRenderer, _build_trace, _render_trace
 
@@ -148,22 +147,6 @@ def test_renderer_deduplicates_exact_messages_only_and_never_mutates_json(tree):
         for message in ('mirrored warning', 'legacy warning', 'nonmirrored required warning', 'unknown warning', 'required error'):
             assert output.count(message) == 1
         assert report == before
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('transport', ['cli', 'uri'])
-def test_canonical_text_prints_typed_diagnostics_once_with_incomplete_exit(failed_tree, transport):
-    request = ['trace', str(failed_tree), '--from', 'main'] if transport == 'cli' else ['trace://'+str(failed_tree)+'?from=main']
-    result = run(*request)
-    assert result.returncode == 3
-    assert result.stdout.count('7 file(s) could not be analyzed') == 1
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('transport,expected', [('cli', 2), ('uri', 2)])
-def test_unknown_root_uses_qualified_usage_policy(tree, transport, expected):
-    request = ['trace', str(tree), '--from', 'absent'] if transport == 'cli' else ['trace://'+str(tree)+'?from=absent']
-    assert run(*request, '--format', 'json').returncode == expected
 
 
 def test_collection_raise_keeps_existing_exception_boundary(tree, monkeypatch):

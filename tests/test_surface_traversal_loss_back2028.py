@@ -109,12 +109,6 @@ def test_required_population_loss_classifies_actual_requested_observations(tmp_p
     _check_population_loss(tmp_path, fault, 'command', case)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('case', LOSS_CASES)
-def test_the_uri_form_classifies_required_population_loss(tmp_path, fault, case):
-    _check_population_loss(tmp_path, fault, 'uri', case)
-
-
 def _check_population_loss(tmp_path, fault, spelling, case):
     root = tmp_path / 'project'
     useful = case not in ('source-zero', 'census-zero')
@@ -161,11 +155,6 @@ def test_census_loss_cannot_hide_unsupported_majority(tmp_path, fault):
     _check_census_majority(tmp_path, fault, 'command')
 
 
-@pytest.mark.until_cut
-def test_the_uri_form_cannot_hide_unsupported_majority(tmp_path, fault):
-    _check_census_majority(tmp_path, fault, 'uri')
-
-
 def _check_census_majority(tmp_path, fault, spelling):
     _write(tmp_path / 'app.py', 'import os\nx=os.getenv("APP")\n')
     child = tmp_path / 'lua'
@@ -186,11 +175,6 @@ def test_both_independent_populations_disclose_their_own_actual_failure(tmp_path
     _check_both_populations(tmp_path, fault, 'command')
 
 
-@pytest.mark.until_cut
-def test_the_uri_form_discloses_both_populations(tmp_path, fault):
-    _check_both_populations(tmp_path, fault, 'uri')
-
-
 def _check_both_populations(tmp_path, fault, spelling):
     child = _project(tmp_path)
     fault['denied'] = {('source', child.resolve()), ('census', child.resolve())}
@@ -207,12 +191,6 @@ def _check_both_populations(tmp_path, fault, spelling):
 @pytest.mark.parametrize('shape', ['row', 'group'])
 def test_actual_malformed_required_scanner_payload_cannot_override_discovery_failure(tmp_path, fault, shape):
     _check_malformed_payload(tmp_path, fault, 'command', shape)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('shape', ['row', 'group'])
-def test_the_uri_form_keeps_discovery_failure_over_a_malformed_payload(tmp_path, fault, shape):
-    _check_malformed_payload(tmp_path, fault, 'uri', shape)
 
 
 def _check_malformed_payload(tmp_path, fault, spelling, shape):

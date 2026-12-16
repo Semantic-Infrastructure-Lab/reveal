@@ -173,15 +173,6 @@ def test_actual_output_discloses_failure_once_and_exits_incomplete(tmp_path, own
     _assert_lost_file_disclosed_once(output_format, *request)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('owner', ['testability', 'patches'])
-@pytest.mark.parametrize('output_format', ['text', 'json'])
-def test_uri_output_discloses_failure_once_and_exits_incomplete(tmp_path, owner, output_format):
-    src, target = _lost_test_file(tmp_path)
-    uri = f'testability://{src.parent}?test-paths={target.parent}' if owner == 'testability' else f'patches://{target.parent}'
-    _assert_lost_file_disclosed_once(output_format, uri)
-
-
 def test_supported_ts_zero_does_not_claim_python_only(tmp_path):
     src = _write(tmp_path / 'src' / 'ok.ts', 'export const x=1;\n')
     tests = _write(tmp_path / 'tests' / 'ok.test.ts', 'test("x",()=>{});\n')

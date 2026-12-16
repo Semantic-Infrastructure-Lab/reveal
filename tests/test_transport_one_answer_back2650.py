@@ -25,8 +25,6 @@ NOUNS = [
     ('calls', ('--callers', 'target')),
     ('imports', ()),
 ]
-# BACK-2657's request: a retired spelling, whose replaced-by note rides in meta.warnings, not as text.
-RETIRED_MCP_URI = ('calls', '?rank=callers')
 FIXTURE_FILES = ('b.py', 'bad.ipynb')
 
 
@@ -39,10 +37,6 @@ def degraded(tmp_path_factory):
                                'def broken(:\n    pass\n\n\ndef d():\n    return target()\n', encoding='utf-8')
     (root / 'bad.ipynb').write_text('{not json', encoding='utf-8')
     return root
-
-
-def _uri(noun, query, root):
-    return f'{noun}://{root.as_posix()}{query}'
 
 
 def _argv(noun, flags, root):
@@ -75,18 +69,6 @@ def test_mcp_json_is_exactly_the_cli_json(degraded, noun, flags):
     cli = _cli(*argv)
     assert cli.returncode == 3, cli.stderr
     tool_text = mcp_server.reveal_run(argv)
-    assert '[stderr:' not in tool_text and '[note:' not in tool_text
-    assert _answer(json.loads(tool_text)) == _answer(json.loads(cli.stdout))
-
-
-@pytest.mark.mcp
-@pytest.mark.until_cut  # calls:// and ?rank= retire, and reveal_query with them
-def test_mcp_json_is_exactly_the_cli_json_for_a_retired_spelling(degraded):
-    from reveal import mcp_server
-    uri = _uri(*RETIRED_MCP_URI, degraded)
-    cli = _cli(uri, '--format', 'json', '--provenance')
-    assert cli.returncode == 3, cli.stderr
-    tool_text = mcp_server.reveal_query(uri, provenance=True)
     assert '[stderr:' not in tool_text and '[note:' not in tool_text
     assert _answer(json.loads(tool_text)) == _answer(json.loads(cli.stdout))
 
@@ -153,14 +135,6 @@ def test_stdin_batch_takes_the_most_severe_outcome(degraded, tmp_path):
     assert _run_reveal_in(tmp_path, '--stdin', stdin=f'{first}\n{last}\n').returncode == 0  # control: clean alone
     lines = f'{first}\n{_line("ast", ("--where", "complexity>0"), degraded)}\n{last}\n'
     assert _run_reveal_in(tmp_path, '--stdin', stdin=lines).returncode == 3
-
-
-@pytest.mark.until_cut  # --batch aggregates URIs only, and calls:// retires (claude:// keeps the incomplete case)
-def test_stdin_aggregate_batch_counts_an_incomplete_answer(degraded):
-    piped = _run_reveal_in(degraded, '--stdin', '--batch', '--format', 'json',
-                           stdin=_uri('calls', '?callers=target', degraded) + '\n')
-    assert piped.returncode == 3, piped.stdout
-    assert json.loads(piped.stdout)['results'][0]['status'] == 'incomplete'
 
 
 @pytest.mark.mcp

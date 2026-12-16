@@ -157,15 +157,6 @@ def test_native_required_loss_never_exits_clean_after_ranking_hides_rows(
         tmp_path, evidence, 'noun', source, tests, patch_count, profile_count, read_source)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('spelling', ['command', 'uri'])
-@pytest.mark.parametrize('source,tests,patch_count,profile_count,read_source', REQUIRED_LOSSES)
-def test_testability_spellings_never_exit_clean_after_ranking_hides_rows(
-        tmp_path, evidence, spelling, source, tests, patch_count, profile_count, read_source):
-    _assert_required_loss_never_exits_clean(
-        tmp_path, evidence, spelling, source, tests, patch_count, profile_count, read_source)
-
-
 @pytest.mark.parametrize('population', ['source_positive', 'source_zero', 'unknown_tests_root', 'test_read'])
 def test_actual_enumeration_and_read_loss_are_required_even_with_zero_identified_directories(
         tmp_path, evidence, population):
