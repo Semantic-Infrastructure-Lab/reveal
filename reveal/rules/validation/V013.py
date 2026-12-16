@@ -80,8 +80,6 @@ class V013(BaseRule):
         return detections
 
     def _count_production_adapters(self) -> int:
-        """Count the live URI adapters (what `reveal help://adapters` lists before its "Retired adapters")."""
+        """Count the URI adapters `reveal help://adapters` lists."""
         from reveal.adapters.base import list_public_schemes
-        from reveal.cli.handlers.introspection import retired_schemes
-        retired = retired_schemes()
-        return len([scheme for scheme in list_public_schemes() if scheme not in retired])
+        return len(list_public_schemes())

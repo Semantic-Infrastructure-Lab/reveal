@@ -6,13 +6,10 @@ and related informational flags.
 """
 
 import sys
-from typing import TYPE_CHECKING, Optional, Dict, List, Any
+from typing import Optional, Dict, List, Any
 
 from ...utils.formatting import shell_command
 from ...utils.causes import failure_cause
-
-if TYPE_CHECKING:
-    from ..invocation import Retirement
 
 
 def handle_list_supported(list_supported_types_func):
@@ -52,24 +49,8 @@ def handle_languages(fmt: str = 'text'):
 # The hosting-ops family: adapters that inspect a server, not the user's code (BACK-2197, the cheap part of BACK-1055).
 from ...adapters.registry import OPS_SCHEMES
 
-def retired_schemes() -> 'Dict[str, Retirement]':
-    """The scheme:* rows of RETIREMENTS, keyed by scheme: the one place a scheme is called retired."""
-    from ..invocation import RETIREMENTS
-    return {key.split(':', 1)[1]: row for key, row in RETIREMENTS.items() if key.startswith('scheme:')}
-
-
-def _mark_retired(entry: dict, scheme: str) -> None:
-    """Add ``retired`` and ``replaced_by`` to a discover entry whose scheme is a RETIREMENTS row."""
-    row = retired_schemes().get(scheme)
-    if row:
-        entry['retired'] = True
-        entry['replaced_by'] = row.replacement
-
-
 def adapter_group(scheme: str) -> str:
-    """``retired`` (a RETIREMENTS row), ``ops`` (OPS_SCHEMES) or ``code``."""
-    if scheme in retired_schemes():
-        return 'retired'
+    """``ops`` (OPS_SCHEMES) or ``code``."""
     return 'ops' if scheme in OPS_SCHEMES else 'code'
 
 
@@ -112,14 +93,13 @@ def handle_adapters(show_all: bool = False, fmt: str = 'text'):
     schemes = list_public_schemes(include_internal=show_all)
 
     lines = ["URI Adapters\n", "=" * 70]
-    lines.append(f"\n📡 Registered Adapters ({len([s for s in schemes if adapter_group(s) != 'retired'])})")
+    lines.append(f"\n📡 Registered Adapters ({len(schemes)})")
     lines.append("-" * 70)
     lines.append("Query resources beyond files using URI schemes\n")
     if not show_all and len(schemes) < len(list_public_schemes(include_internal=True)):
         lines.append("(reveal's internal self-inspection adapters are hidden — pass --all to include them)\n")
 
-    retired = retired_schemes()
-    for group in ('code', 'ops', 'retired'):
+    for group in ('code', 'ops'):
         members = sorted(s for s in schemes if adapter_group(s) == group)
         if not members:
             continue
@@ -128,10 +108,6 @@ def handle_adapters(show_all: bool = False, fmt: str = 'text'):
             lines.append("-" * 70)
         for scheme in members:
             lines.append(f"  {scheme}://")
-            if group == 'retired':
-                lines.append(f"    Use {retired[scheme].replacement}")
-                lines.append("")
-                continue
             lines.append(f"    {_adapter_description(_ADAPTER_REGISTRY[scheme])}")
             example = _adapter_example(_ADAPTER_REGISTRY[scheme])
             if example:
@@ -406,7 +382,6 @@ def build_discover_payload(show_all: bool = False) -> dict:
             notes = help_data.get('notes', [])
             entry['notes'] = notes if isinstance(notes, list) else [notes]
 
-        _mark_retired(entry, scheme)
         adapters[scheme] = entry
 
     result = {

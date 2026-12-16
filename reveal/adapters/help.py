@@ -173,7 +173,7 @@ _EXAMPLE_RECIPES: Dict[str, Dict[str, Any]] = {
             {'goal': '1. What fraction of this is first-party', 'query': 'reveal metrics <repo> --view provenance', 'description': 'Provenance (first_party/test/vendor/minified) for every file, full population — not the ranked subset the metrics view=hotspots entries tag. Run this before ranking anything, so noise (vendored/generated/test code) doesn\'t dominate the rest of this workflow', 'output_type': 'metrics_provenance'},
             {'goal': '2. Where is the risk concentrated', 'query': "reveal ast <repo> --where 'complexity>25' --sort=-complexity", 'description': 'The files/functions carrying disproportionate complexity — where future incidents will trace back to (files: reveal metrics <repo> --view hotspots)', 'output_type': 'ast_query'},
             {'goal': '3. How coupled is it', 'query': 'reveal imports <repo> --circular', 'description': 'Circular-dependency groups — a concrete, checkable architectural-debt number for a DD memo', 'output_type': 'circular_dependencies'},
-            {'goal': '4. If I touch this, what breaks', 'query': 'reveal imports <repo>/<module> --importers', 'description': 'Who imports this module (blast radius), each importer with its import line (depends://<repo>/<module> is the retired spelling). For a function: reveal <repo>/<file> <fn> --view effects (note: intra-procedural only — "none" means none in this body, not safe to change)', 'output_type': 'module_importers'},
+            {'goal': '4. If I touch this, what breaks', 'query': 'reveal imports <repo>/<module> --importers', 'description': 'Who imports this module (blast radius), each importer with its import line. For a function: reveal <repo>/<file> <fn> --view effects (note: intra-procedural only — "none" means none in this body, not safe to change)', 'output_type': 'module_importers'},
             {'goal': "5. What's duplicated or unused", 'query': "reveal check <repo> --select D,I", 'description': "Duplicate functions (D001) and import problems, unused imports among them (I rules). To ask whether one function is used, list its callers: reveal calls <repo> --callers NAME (an empty answer is not proof of dead code: dynamic dispatch and framework hooks leave no static call)"},
             {'goal': '6. Is the test suite honest', 'query': 'reveal patches <repo>/tests --view target --limit 15', 'description': 'Mock/patch-pressure grouped by target (Python/TS-JS) — which boundaries are over-mocked, a test-trust smell', 'output_type': 'patches_scan'},
             {'goal': '7. Did recent changes hold up', 'query': 'reveal check --changed <old-tag>..<new-tag>', 'description': 'Quality rules over the files a git range changed (or main..feature for an open PR); structure of the same range: reveal diff git://<old-tag>/. git://<new-tag>/. — CLI flag, no URI adapter form'},
@@ -198,7 +198,7 @@ _EXAMPLE_RECIPES: Dict[str, Dict[str, Any]] = {
         'description': 'Code quality and hotspot analysis',
         'recipes': [
             {'goal': 'Find quality hotspots', 'query': 'reveal metrics src --view hotspots', 'description': 'Files ranked by hotspot score, each with its quality score, issues and path-only provenance tag; --fail-on findings exits 1 for a file below quality 70 or a function above complexity 20 (replaces hotspots://)', 'output_type': 'metrics_summary'},
-            {'goal': 'Rank the most complex functions', 'query': "reveal ast src --where 'complexity>=10' --sort=-complexity --limit 10", 'description': 'Functions by descending cyclomatic complexity across the tree (the function half of the retired hotspots://; JSON keeps the global order)', 'output_type': 'ast_query'},
+            {'goal': 'Rank the most complex functions', 'query': "reveal ast src --where 'complexity>=10' --sort=-complexity --limit 10", 'description': 'Functions by descending cyclomatic complexity across the tree (JSON keeps the global order)', 'output_type': 'ast_query'},
             {'goal': 'Get an overall quality score', 'query': 'reveal metrics src', 'description': 'Codebase-wide metrics — lines, functions, quality score — the raw numbers the hotspot ranking scores', 'output_type': 'metrics_summary'},
             {'goal': 'Check code complexity', 'query': "reveal ast src --where 'complexity>10'", 'description': 'High complexity functions', 'output_type': 'ast_query'},
             {'goal': 'Find long functions lacking simplicity', 'query': "reveal ast src --where 'lines>50' --kind function --sort=-lines", 'description': 'Large functions sorted by size — prime documentation/refactor targets', 'output_type': 'ast_query'},
@@ -1044,14 +1044,10 @@ class HelpAdapter(ResourceAdapter):
         # straight into a "no schema available" error from its own menu (N1).
         # A navigational index, not a failure: its own success type with no
         # 'error' key, as BACK-998 did for help://examples (BACK-1059).
-        from ..cli.handlers.introspection import retired_schemes
         available, omitted = self._adapters_with_schema()
-        # A RETIREMENTS row is listed apart with its replacement, as --adapters and --discover list it (BACK-2811).
-        retired = retired_schemes()
         result: Dict[str, Any] = {
             'type': 'adapter_schema_index',
-            'available_adapters': [scheme for scheme in available if scheme not in retired],
-            'retired_adapters': {scheme: retired[scheme].replacement for scheme in available if scheme in retired},
+            'available_adapters': list(available),
             'usage': 'reveal help://schemas/<adapter>',
             'examples': [
                 'reveal help://schemas/ast',
@@ -1427,8 +1423,6 @@ class HelpAdapter(ResourceAdapter):
 
     def _list_adapters(self) -> List[Dict[str, Any]]:
         """List all registered adapters with basic info."""
-        from ..cli.handlers.introspection import retired_schemes
-        retired = retired_schemes()
         adapters = []
         for scheme in list_public_schemes():
             if not _listable(scheme):
@@ -1448,9 +1442,6 @@ class HelpAdapter(ResourceAdapter):
             # Add description if available
             if has_help:
                 info['description'] = self._get_adapter_description(adapter_class)
-            if scheme in retired:
-                info['retired'] = True
-                info['replaced_by'] = retired[scheme].replacement
 
             adapters.append(info)
 
@@ -1542,14 +1533,12 @@ class HelpAdapter(ResourceAdapter):
         adapters in practice. Treats each curated pair as undirected so both
         adapters in a pair point at each other.
         """
-        from ..cli.handlers.introspection import retired_schemes
-        retired = set(retired_schemes())
         neighbors: Dict[str, List[str]] = {}
         for cluster in self._get_adapter_relationships()['clusters']:
             for a, b, _rationale in cluster['pairs']:
                 for x, y in ((a, b), (b, a)):
                     bucket = neighbors.setdefault(x, [])
-                    if y not in bucket and y not in retired:  # BACK-2213: never lead a reader to a retired page
+                    if y not in bucket:
                         bucket.append(y)
         return [f'reveal help://{s}' for s in neighbors.get(scheme, [])[:2]]
 
@@ -1705,9 +1694,6 @@ class HelpAdapter(ResourceAdapter):
         mentioned.add('help')
         for _want, nouns in self._FAMILY_ROWS:
             mentioned.update(nouns)
-        # A retired scheme still answers but is not a tool to point a new reader at.
-        from ..cli.handlers.introspection import retired_schemes
-        mentioned.update(retired_schemes())
 
         # One row, not one per cluster: a row naming a cluster's leftovers ("other Self-Describing
         # tooling ... : reveal") read as noise, and reveal's own inspection adapters are not for users.
@@ -1901,12 +1887,11 @@ class HelpAdapter(ResourceAdapter):
 
     def _get_all_adapter_help(self) -> Dict[str, Any]:
         """Get help for all adapters."""
-        from ..cli.handlers.introspection import adapter_group, retired_schemes
+        from ..cli.handlers.introspection import adapter_group
         schemes = [s for s in list_public_schemes(include_internal=True) if self._listed(is_internal_scheme(s))]
-        retired = retired_schemes()
         all_help: Dict[str, Any] = {
             'type': 'adapter_summary',
-            'count': len([scheme for scheme in schemes if scheme not in retired]),
+            'count': len(schemes),
             'adapters': {}
         }
 
@@ -1924,8 +1909,6 @@ class HelpAdapter(ResourceAdapter):
                     'group': adapter_group(scheme),
                     'internal': is_internal_scheme(scheme),
                 }
-                if scheme in retired:
-                    all_help['adapters'][scheme]['replaced_by'] = retired[scheme].replacement
 
         # BACK-841: this page was one of four measured dead ends — 6.4KB of
         # adapter names with no onward pointer. The obvious next questions are
@@ -2265,13 +2248,11 @@ class HelpAdapter(ResourceAdapter):
         payload = build_discover_payload(show_all=False)
         adapters = payload.get('adapters', {})
         if thin:
-            # A retired scheme keeps discover's retired/replaced_by marker, not only its retiring syntax (BACK-2811).
             adapters = {
                 scheme: {
                     'scheme': entry.get('scheme', scheme),
                     'uri_syntax': entry.get('uri_syntax', ''),
                     'description': entry.get('description', ''),
-                    **{key: entry[key] for key in ('retired', 'replaced_by') if key in entry},
                 }
                 for scheme, entry in adapters.items()
             }

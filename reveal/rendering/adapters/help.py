@@ -17,7 +17,6 @@ from reveal.adapters.base import Stability, _ADAPTER_REGISTRY
 # renderer, not the CLI handler: a renderer that imported cli closed a 155-file import cycle (BACK-2215).
 ADAPTER_GROUP_HEADINGS = {
     'ops': 'Hosting and server operations',
-    'retired': 'Retired adapters',
 }
 
 _STABILITY_BADGES = {
@@ -89,27 +88,17 @@ def _render_dynamic_adapters_section(adapters: list, internal: Optional[list] = 
     if not adapters:
         return
 
-    live = [a for a in adapters if not a.get('retired')]
-    retired = [a for a in adapters if a.get('retired')]
-    print("### URI Adapters ({})".format(len(live)))
+    print("### URI Adapters ({})".format(len(adapters)))
     print("Source: Live adapter registry")
     print("Updates: Automatic when new adapters added")
     print("Legend: 🟢 Stable | 🟡 Beta | 🎓 Project Adapters | 🔴 Experimental")
     print()
-    for adapter in live:
+    for adapter in adapters:
         scheme = adapter['scheme']
         desc = adapter.get('description', 'No description')
         badge = _get_stability_badge(scheme)
         print(f"  {badge} {scheme}://      - {desc}")
         print(f"                 Details: reveal help://{scheme}")
-    if retired:
-        print()
-        print("### Retired adapters ({}): still answer, with a note, until the cut release".format(len(retired)))
-        print()
-        for adapter in retired:
-            scheme = adapter['scheme']
-            print(f"  {scheme}://      - Use {adapter['replaced_by']}")
-            print(f"                 Details: reveal help://{scheme}")
     if internal:
         names = ', '.join(f"{s}://" for s in internal)
         print(f"  Not listed: {names} (inspects reveal's own source) — reveal help://{internal[0]}")
@@ -290,11 +279,11 @@ def _render_help_static_guide(data: Dict[str, Any]) -> None:
 
 
 def _render_help_adapter_summary(data: Dict[str, Any]) -> None:
-    """Render summary of all adapters, code nouns first, then the ops family, then the retired schemes."""
+    """Render summary of all adapters, code nouns first, then the ops family."""
     print(f"# URI Adapters ({data['count']} total)")
     print()
     adapters = data['adapters']
-    for group in ('code', 'ops', 'retired'):
+    for group in ('code', 'ops'):
         members = sorted(s for s, info in adapters.items() if info.get('group', 'code') == group)
         if members and group in ADAPTER_GROUP_HEADINGS:
             print(f"# {ADAPTER_GROUP_HEADINGS[group]} ({len(members)})")
@@ -302,10 +291,6 @@ def _render_help_adapter_summary(data: Dict[str, Any]) -> None:
         for scheme in members:
             info = adapters[scheme]
             print(f"## {scheme}://")
-            if group == 'retired':
-                print(f"Use {info['replaced_by']}")
-                print()
-                continue
             print(f"{info['description']}")
             print(f"Syntax: {info['syntax']}")
             if info.get('example'):
@@ -638,12 +623,6 @@ def _render_adapter_schema_index(data: Dict[str, Any]) -> None:
     for name in data.get('available_adapters', []):
         print(f"  {name}")
     print()
-    retired = data.get('retired_adapters') or {}
-    if retired:
-        print(f"## {ADAPTER_GROUP_HEADINGS['retired']} (they answer with a note until 1.0)")
-        for name, replacement in retired.items():
-            print(f"  {name:<12} use {replacement}")
-        print()
     print("## Examples")
     print("  reveal help://schemas/ast")
     print("  reveal help://schemas/ssl")
@@ -929,19 +908,11 @@ def _render_adapter_schema_all(data: Dict[str, Any]) -> None:
     print()
     if thin:
         for scheme, entry in adapters.items():
-            if entry.get('retired'):
-                print(f"  {scheme:<12} retired: use {entry.get('replaced_by', '')}")
-                continue
             desc = entry.get('description', '')
             print(f"  {scheme:<12} {entry.get('uri_syntax', ''):<30} {desc}")
         print()
     else:
         for scheme, entry in adapters.items():
-            if entry.get('retired'):
-                print(f"## {scheme}:// (retired)")
-                print(f"  Use {entry.get('replaced_by', '')}")
-                print()
-                continue
             print(f"## {scheme}://")
             if entry.get('description'):
                 print(f"  {entry['description']}")
