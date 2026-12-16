@@ -79,3 +79,13 @@ def test_the_message_range_reaches_the_renderer_beside_the_answer(capsys):
     assert capsys.readouterr().out.startswith('Messages:')
     assert '_display' not in answer
 
+
+def test_the_filter_receipt_names_match_by_its_own_word(session):
+    """``query.contains`` was the word claude retired for ``--match``; a frozen payload key may not be a retired word."""
+    from test_payload_key_names_back2991 import leftover_keys
+    answer = _json(f'{session}/tools', '--tools', 'Bash', '--match', 'echo')
+    assert answer['type'] == 'claude_filtered_results'
+    assert answer['query'] == {'tools': 'Bash', 'match': ['echo']}
+    assert leftover_keys('claude', answer) == []
+    narrower = _json(f'{session}/tools', '--tools', 'Bash')  # control: no match, no match key
+    assert 'match' not in narrower.get('query', {})
