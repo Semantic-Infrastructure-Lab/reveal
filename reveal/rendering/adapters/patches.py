@@ -93,7 +93,7 @@ def pressure_text(report: Dict[str, Any]) -> str:
         f"Patch targets: {summary.get('total_patch_targets', 0)}",
         "",
     ]
-    lines += patch_hotspot_lines(report.get('patch_hotspots', []), note=report.get('_patch_note', ''))
+    lines += patch_hotspot_lines(report.get('patch_hotspots', []), note=report.get('patch_note', ''))
     lines += boundary_hotspot_lines(report.get('boundary_hotspots', []))
     lines += [
         "Summary",

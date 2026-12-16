@@ -178,7 +178,7 @@ def test_supported_ts_zero_does_not_claim_python_only(tmp_path):
     tests = _write(tmp_path / 'tests' / 'ok.test.ts', 'test("x",()=>{});\n')
     result = PressureAdapter(str(src.parent), f'view=pressure&test-paths={tests.parent}').get_structure()
     assert result['summary']['total_patch_uses'] == 0
-    assert '_patch_note' not in result
+    assert 'patch_note' not in result and '_patch_note' not in result
     assert not _warning(result, 'analysis_failed')
     assert not _warning(result, 'parse_recovered')
 

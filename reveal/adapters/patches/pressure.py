@@ -183,7 +183,7 @@ def pressure_report(resource: str, query_params: Any, cap: ParamSpec, thresholds
     if report.get('summary', {}).get('total_patch_uses', 0) == 0:
         lang = detect_non_python_language(test_paths[0])
         if lang and lang not in ('TypeScript', 'JavaScript'):
-            report['_patch_note'] = (
+            report['patch_note'] = (  # a payload key, never _-prefixed (D27)
                 f'patch pressure not computed for {lang} test suites — '
                 'the patch scan supports Python and JavaScript/TypeScript tests '
                 '(boundary hotspots below still apply).'

@@ -323,7 +323,7 @@ def test_pressure_view_ts_clean_zero_needs_no_unsupported_note(tmp_path):
     assert out.returncode == 0, out.stderr
     report = json.loads(out.stdout)
     assert report['summary']['total_patch_uses'] == 0
-    assert '_patch_note' not in report
+    assert 'patch_note' not in report and '_patch_note' not in report
 
 
 def test_pressure_view_note_unsupported_lang_has_no_patches_pointer(tmp_path):
@@ -335,7 +335,8 @@ def test_pressure_view_note_unsupported_lang_has_no_patches_pointer(tmp_path):
     out = _pressure(tmp_path / 'src', tmp_path / 'tests', '--limit', '10', '--format', 'json')
     assert out.returncode == 0, out.stderr
     report = json.loads(out.stdout)
-    note = report['_patch_note']
+    note = report['patch_note']  # D27: no _-prefixed payload key
+    assert '_patch_note' not in report
     assert 'BACK-374' not in note
     assert 'Go' in note
     assert 'patches://' not in note
