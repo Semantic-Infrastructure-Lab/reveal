@@ -37,6 +37,23 @@ CURRENT_CLAIM_DOCS = (
 # follow-up); revisit if ROADMAP's shipped-history format is ever
 # standardized to match CHANGELOG's.
 
+# A release version as scripts/release.sh accepts it: X.Y.Z, or a PEP 440 pre-release
+# X.Y.ZaN / bN / rcN (1.0.0rc1). The one grammar for the version checks, the CHANGELOG
+# coverage check and their tests (BACK-3012); release.sh's bash regex is pinned to it by test.
+RELEASE_VERSION = r'[0-9]+\.[0-9]+\.[0-9]+(?:(?:a|b|rc)[0-9]+)?'
+_RELEASE_PARTS = re.compile(r'([0-9]+)\.([0-9]+)\.([0-9]+)(?:(a|b|rc)([0-9]+))?')
+_PRE_RANK = {'a': 0, 'b': 1, 'rc': 2, None: 3}
+
+
+def release_sort_key(version: str) -> Tuple[int, int, int, int, int]:
+    """Order release versions as PEP 440 does: 1.0.0a1 < 1.0.0rc1 < 1.0.0 < 1.0.1."""
+    match = _RELEASE_PARTS.fullmatch(version)
+    if not match:
+        raise ValueError(f'not a release version: {version!r}')
+    major, minor, patch, pre, number = match.groups()
+    return int(major), int(minor), int(patch), _PRE_RANK[pre], int(number or 0)
+
+
 # A line that documents a past release, e.g. "- **v0.72.1** - ... corrected to 22".
 # Counts on these lines are correct-in-context and must not be flagged.
 _VERSION_HISTORY_LINE = re.compile(r'\*\*v\d+\.\d+', re.IGNORECASE)
