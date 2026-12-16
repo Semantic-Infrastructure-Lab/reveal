@@ -449,8 +449,7 @@ One spelling (D20): options are flags. Each noun declares its options once (`PAR
 with a `CliBinding`), and the same declaration binds its subcommand (`reveal ast src --where 'lines>50'`), a URI
 naming a resource followed by flags (`reveal git://app.py@main --view history`), `reveal.api.query(...)` keywords
 and MCP's `reveal_run([...])` argv. A URI only names a resource: a code noun's query-string options and the
-analysis-only schemes (`ast://`, `calls://`, `imports://`, ...) answer with one note naming the flag form until
-1.0, and exit 2 naming it after the cut.
+analysis-only schemes (`ast://`, `calls://`, `imports://`, ...) exit 2 naming the flag form.
 
 | Target type | Options |
 |-------------|---------|

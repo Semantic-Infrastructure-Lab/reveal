@@ -784,8 +784,7 @@ or "Unknown query param" on stderr) and answered with exit 0.
 | `offset` | integer | 0 | Skip N results |
 | `sort` | string | `date` | Sort order (date, author, message) |
 
-The retired `verbose` (and the global `--verbose`) is replaced by `detail=full`: it answers the same full blame
-detail and prints a note.
+The retired `verbose` (and the global `--verbose`) is replaced by `detail=full`; the old spelling exits 2 naming it.
 
 ### Examples
 

@@ -596,7 +596,7 @@ Functions imported under aliases are resolved — `from utils import helper as h
 # What does process call, and what do those call? (forward walk)
 reveal calls src/ --callees process --depth 2
 # Each function's calls/called_by lists for one file (AST's calls, callee_of and show=calls
-# filters are retired and print a note naming reveal calls)
+# filters are retired and exit 2 naming reveal calls)
 reveal ast src/auth.py --kind function --format json
 ```
 

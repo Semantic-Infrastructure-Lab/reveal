@@ -54,7 +54,7 @@ on a Git blame, a Markdown link view or a JSON key listing) exits 2 naming the a
 Every noun that walks a directory also takes `--respect-gitignore off` (old key `respect_gitignore=false`).
 
 **`--exclude` is the walk control of every noun that walks a directory** (`imports`, `calls`, `surface`, `contracts`,
-`patches`, `metrics`, `overview` and `pack`; the old `?exclude=PATTERN` answers the same JSON and exit): patterns use
+`patches`, `metrics`, `overview` and `pack`; the old `?exclude=PATTERN` exits 2 naming `--exclude`): patterns use
 `.gitignore` syntax, repeat or join with commas, and combine with `REVEAL_IGNORE` and config `ignore`. A file target needs no pruning and answers as without it, with no note. An empty
 pattern (`--exclude ''`, `?exclude=`) exits 2 with `SPELLING needs a pattern: --exclude PATTERN`. On `ast` and
 `markdown`, whose `where` fields come from the data, a bare `?exclude=V` exits 2 naming the field filter

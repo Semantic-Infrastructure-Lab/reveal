@@ -114,7 +114,7 @@ right-sized semantic context are the product.
    host fixtures exist (BACK-1615). `--agent-help` and `help://quick` are generated from
    the command declarations, and the 17 discovery entry points answer as `help://` topics
    with replacement rows and JSON refusal documents.
-   Consumers, the MCP tools included, move to the new names before the cut (BACK-2071).
+   Consumers, the MCP tools included, moved to the new names for 1.0 (BACK-2071).
 
 **After 1.0.** 1.0 freezes names, exit codes and the JSON envelope. These follow it,
 with semantic depth leading:
