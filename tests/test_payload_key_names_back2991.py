@@ -29,10 +29,7 @@ KEY_REQUESTS = {
 }
 REQUESTS = {**FIXTURE_REQUESTS, **KEY_REQUESTS}
 # Found by this guard and not fixed with it: strict xfails, so the fix makes the case pass and this entry is deleted.
-KNOWN_LEFTOVERS = {
-    'claude': 'BACK-2996: claude answers carry _display (the renderer\'s head/tail/range/max-snippet-chars) in JSON',
-    'claude://': 'BACK-2996: claude answers carry _display (the renderer\'s head/tail/range/max-snippet-chars) in JSON',
-}
+KNOWN_LEFTOVERS: dict = {}
 # A retired option word that is the right field name for what the key holds, with the reason.
 ALLOWED = {
     ('calls', 'target'): "the name the request asked about, the word imports --importers and markdown --backlinks use; "
