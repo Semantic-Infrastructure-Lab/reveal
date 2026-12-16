@@ -39,12 +39,8 @@ class TestParseRulePatterns:
 
 # Every CLI form that declares --select/--ignore.
 @pytest.mark.parametrize('argv', [
-    pytest.param([FILE, '--check', '--select', 'ZZZ999'], marks=pytest.mark.until_cut),
-    pytest.param([FILE, '--check', '--ignore', 'ZZZ999'], marks=pytest.mark.until_cut),
     ['check', FILE, '--select', 'ZZZ999'],
     ['check', FILE, '--ignore', 'ZZZ999'],
-    pytest.param(['review', FILE, '--select', 'ZZZ999'], marks=pytest.mark.until_cut),
-    pytest.param(['health', FILE, '--select', 'ZZZ999'], marks=pytest.mark.until_cut),
 ], ids=lambda a: ' '.join(a[:-1]).replace(FILE, 'FILE'))
 def test_cli_unknown_code_is_a_usage_error(argv):
     result = _run_reveal_direct(*argv)

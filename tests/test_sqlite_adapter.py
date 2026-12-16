@@ -930,8 +930,3 @@ def _assert_health_findings_exit_one(tmp_path, *flags):
 
 def test_health_view_cli_exit_code_and_findings(tmp_path):
     _assert_health_findings_exit_one(tmp_path, '--view', 'health')
-
-
-@pytest.mark.until_cut
-def test_check_cli_exit_code_and_flag_is_not_dropped(tmp_path):
-    _assert_health_findings_exit_one(tmp_path, '--check')

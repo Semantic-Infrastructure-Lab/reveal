@@ -324,17 +324,6 @@ class TestRevealAdapterElementExtraction:
         result = RevealAdapter('adapters/reveal.py').get_element('get_element')
         assert 'def get_element' in result['content']
 
-    @pytest.mark.until_cut
-    def test_cli_answers_the_element_not_the_structure_view(self):
-        import subprocess
-        import sys
-        out = subprocess.run([sys.executable, '-m', 'reveal', 'reveal://adapters/reveal/adapter.py',
-                              'get_structure'], capture_output=True, text=True, encoding='utf-8',
-                             timeout=120)
-        assert out.returncode == 0, out.stderr
-        assert 'def get_structure' in out.stdout
-        assert 'Reveal Internal Structure' not in out.stdout
-
 
 class TestRevealAdapterComponentFiltering:
     """Test component-specific filtering (analyzers, adapters, rules)."""

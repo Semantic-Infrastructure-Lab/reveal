@@ -100,12 +100,6 @@ def test_metrics_hotspots_actual_cli_has_required_stats_loss_before_projection(t
                                             ['metrics', str(tmp_path), '--view', 'hotspots'], provenance)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('provenance', [False, True])
-def test_metrics_hotspots_uri_has_required_stats_loss_before_projection(tmp_path, monkeypatch, provenance):
-    _assert_hotspots_loss_before_projection(tmp_path, monkeypatch, [f'metrics://{tmp_path}?view=hotspots'], provenance)
-
-
 def _assert_hotspots_loss_before_projection(tmp_path, monkeypatch, argv, provenance):
     child = tree(tmp_path)
     flags = ['--format', 'json', '--fields', 'path'] + (['--provenance'] if provenance else [])
@@ -124,12 +118,6 @@ def test_actual_text_and_json_artifact_preserve_stats_diagnostic(tmp_path, monke
                                           ['metrics', str(tmp_path), '--view', 'hotspots'], survivor)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('survivor', [True, False])
-def test_uri_text_and_json_artifact_preserve_stats_diagnostic(tmp_path, monkeypatch, survivor):
-    _assert_artifact_preserves_diagnostic(tmp_path, monkeypatch, [f'metrics://{tmp_path}?view=hotspots'], survivor)
-
-
 def _assert_artifact_preserves_diagnostic(tmp_path, monkeypatch, argv, survivor):
     child = tree(tmp_path, survivor=survivor)
     artifact = tmp_path / 'answer.json'
@@ -142,17 +130,9 @@ def _assert_artifact_preserves_diagnostic(tmp_path, monkeypatch, argv, survivor)
 
 
 # metrics is a declared noun (BACK-2146), so a directory loss is an incomplete answer: exit 3 on the D6 outcome policy.
-# stats:// stays on the legacy URI route until the cut and keeps exit 0.
 @pytest.mark.parametrize('output', ['text', 'json'])
 def test_direct_metrics_discloses_and_exits_incomplete(tmp_path, monkeypatch, output):
     _assert_discloses_and_exits(tmp_path, monkeypatch, ['metrics', str(tmp_path)], output, 3)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('scheme,exit_code', [('stats', 0), ('metrics', 3)])
-@pytest.mark.parametrize('output', ['text', 'json'])
-def test_direct_stats_discloses_and_exits_by_its_route(tmp_path, monkeypatch, output, scheme, exit_code):
-    _assert_discloses_and_exits(tmp_path, monkeypatch, [f'{scheme}://{tmp_path}'], output, exit_code)
 
 
 def _assert_discloses_and_exits(tmp_path, monkeypatch, argv, output, exit_code):
@@ -207,13 +187,6 @@ def test_unknown_directory_and_capped_known_directory_counts_are_separate(tmp_pa
     assert unknown['count'] == 0 and unknown['directories'] == []
     assert unknown['unknown_directory_events'] == 7
     assert 'files' not in unknown
-
-
-@pytest.mark.until_cut
-def test_stats_uri_clean_siblings_are_exactly_unchanged(tmp_path, monkeypatch):
-    child = tree(tmp_path)
-    _assert_unchanged_by_denial(monkeypatch, child, [
-        (f'stats://{tmp_path / "visible.py"}',), (f'stats://{tmp_path}?exclude=included_child',)])
 
 
 def _assert_unchanged_by_denial(monkeypatch, child, requests):

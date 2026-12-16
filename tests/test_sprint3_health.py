@@ -54,19 +54,6 @@ def test_real_check_violation_is_not_reported_healthy(tmp_path):
     assert 'healthy' not in result.summary
 
 
-@pytest.mark.until_cut  # health on a code path retires (to reveal check)
-def test_directory_budget_is_numeric_in_real_json_and_text(tmp_path):
-    from conftest import _run_reveal_direct
-    (tmp_path / 'demo.py').write_text('value = 1\n', encoding='utf-8')
-    answer = _run_reveal_direct('health', str(tmp_path), '--select', 'C901', '--format', 'json')
-    result = json.loads(answer.stdout)['results'][0]
-    assert result['scan_budget']['total'] == 1
-    assert result['scan_budget']['analyzed_files'] == 1
-    assert result['scan_budget']['exact']
-    text = _run_reveal_direct('health', str(tmp_path), '--select', 'C901')
-    assert '1 candidate files, 1 analyzed' in text.stdout
-
-
 
 def test_population_change_cannot_claim_exact_or_clean_accounting(capsys):
     result = _code_result({'summary': {'total_issues': 0, 'files_checked': 4}}, 0, accounting())

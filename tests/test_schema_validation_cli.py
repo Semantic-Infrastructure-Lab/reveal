@@ -455,18 +455,8 @@ class TestFlagCombinations:
         if result.stdout:
             # If there are detections, they should be F-series
             assert 'F00' in result.stdout or result.returncode == 0
-
-    @pytest.mark.until_cut
-    def test_mutually_exclusive_with_check(self, valid_session_readme):
-        """Test behavior when both --validate-schema and --check are used."""
-        # --validate-schema should take precedence (check routing.py order)
-        result = run_reveal(
-            [str(valid_session_readme), '--validate-schema', 'session', '--check'],
-            check=False
-        )
         # Should run schema validation (not general --check)
         # This is based on routing order: validate_schema checked before check
-
 
 # ============================================================================
 # End-to-End Workflow Tests

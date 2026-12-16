@@ -54,20 +54,3 @@ def test_high_is_not_counted_as_critical():
                           {'total': 1, 'returned': 1, 'exact': True})
     assert result.exit_code == 2
     assert '(1 high, 0 critical)' in result.summary
-
-
-@pytest.mark.until_cut
-def test_real_degraded_file_directory_and_stats_agree(tmp_path):
-    from conftest import _run_reveal_direct
-    bad = tmp_path / 'bad.py'
-    bad.write_text('def broken(\n', encoding='utf-8')
-    for target in (str(bad), str(tmp_path), 'stats://' + str(tmp_path)):
-        result = _run_reveal_direct('health', target, '--select', 'C901', '--format', 'json')
-        assert result.returncode == 3  # a degraded parse is incomplete evidence, not a warning
-        row = json.loads(result.stdout)['results'][0]
-        assert (row['outcome'], row['verdict']) == ('partial', 'incomplete')
-    bad.write_text('value = 1\n', encoding='utf-8')
-    for target in (str(bad), str(tmp_path), 'stats://' + str(tmp_path)):
-        result = _run_reveal_direct('health', target, '--select', 'C901', '--format', 'json')
-        assert result.returncode == 0
-        assert json.loads(result.stdout)['results'][0]['outcome'] == 'ok'

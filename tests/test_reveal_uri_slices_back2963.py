@@ -1,10 +1,8 @@
 """BACK-2963 (Scott 2026-12-15): --head, --tail and --range on reveal:// retire, naming --max-items N, its one cap.
 
 reveal:// has no subcommand, so a --limit would be a new ``?limit=`` spelling that D20 retires; --max-items already cuts
-each list and says so. Until the cut each slice flag answers as before with its note; at the cut it is refused, exit 2,
-naming --max-items, before anything runs. --max-items itself is not retiring, and --head on a file read is untouched.
-Each row's note-stage answer is exercised by tests/test_retirements_back2066.py (no until_cut mark here: the cut-pending
-ratchet's marks only fall).
+each list and says so. Each slice flag is refused, exit 2, naming --max-items, before anything runs. --max-items itself is not retiring, and
+--head on a file read is untouched.
 """
 import json
 

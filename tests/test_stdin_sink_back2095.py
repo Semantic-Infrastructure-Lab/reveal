@@ -39,12 +39,6 @@ def test_a_stdin_check_artifact_holds_every_file(project, tmp_path):
     _assert_artifact_holds_every_file(project, out, '--output', f'json={out}')
 
 
-@pytest.mark.until_cut
-def test_a_stdin_check_also_json_artifact_holds_every_file(project, tmp_path):
-    out = tmp_path / 'o.json'
-    _assert_artifact_holds_every_file(project, out, '--also-json', str(out))
-
-
 def _assert_artifact_holds_every_file(project, out, spelling, value):
     code, _stdout, stderr = _run(_paths(project), '--stdin', '--check', spelling, value)
     assert code == 1, stderr

@@ -171,38 +171,3 @@ def test_parallel_cap_on_second_project_is_incomplete(tmp_path, monkeypatch, rul
 
 
 # BACK-1824: a capped scan is not a clean review.
-
-def _review(tmp_path, *args):
-    from conftest import _run_reveal_direct
-    return _run_reveal_direct('review', str(tmp_path), '--select', 'I002', *args)
-
-
-@pytest.mark.until_cut
-def test_capped_review_is_incomplete_in_text_and_json(tmp_path, monkeypatch):
-    projects(tmp_path)
-    monkeypatch.setenv('REVEAL_I002_MAX_FILES', '7')
-    _clear_rule_caches()
-    text = _review(tmp_path)
-    assert text.returncode == 3
-    assert 'Ready for review' not in text.stdout and 'No violations found ✅' not in text.stdout
-    assert 'Review incomplete' in text.stdout
-    _clear_rule_caches()
-    report = json.loads(_review(tmp_path, '--format', 'json').stdout)
-    assert (report['overall_status'], report['exit_code']) == ('incomplete', 3)
-    assert report['scan_disclosures']
-    monkeypatch.setenv('REVEAL_I002_MAX_FILES', '0')
-    _clear_rule_caches()
-    control = _review(tmp_path)
-    assert control.returncode == 1          # the 7 high I002 cycle findings are visible uncapped (a finding, not usage 2)
-    assert 'Review incomplete' not in control.stdout
-
-
-@pytest.mark.until_cut
-def test_capped_mcp_review_is_not_ready(tmp_path, monkeypatch):
-    pytest.importorskip('mcp')
-    from reveal.mcp_server import reveal_review
-    projects(tmp_path)
-    monkeypatch.setenv('REVEAL_I002_MAX_FILES', '7')
-    _clear_rule_caches()
-    out = reveal_review(str(tmp_path), select='I002')
-    assert 'Ready for review' not in out and 'incomplete' in out.lower()

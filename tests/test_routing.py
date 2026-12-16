@@ -1035,30 +1035,6 @@ class TestHandleFileOrDirectory(unittest.TestCase):
             assert '--max-items' in stderr.getvalue()
             assert '--max-entries' in stderr.getvalue()
 
-    @pytest.mark.until_cut
-    def test_directory_recursive_check(self):
-        """Verify directory with --check delegates to run_check (canonical implementation)."""
-        import tempfile
-
-        with tempfile.TemporaryDirectory() as temp_dir:
-            mock_args = Namespace(
-                hotspots=False,
-                recursive=True,
-                check=True,
-                format='text',
-                select=None,
-                ignore=None,
-                no_breadcrumbs=False
-            )
-
-            with patch('reveal.cli.commands.check.run_check') as mock_run:
-                handle_file_or_directory(temp_dir, mock_args)
-                # run_check gets the same args, wrapped by the flag ledger (BACK-1606)
-                mock_run.assert_called_once()
-                passed = mock_run.call_args[0][0]
-                for key, value in vars(mock_args).items():
-                    self.assertEqual(getattr(passed, key), value)
-
     def test_file_calls_handle_file(self):
         """Verify file path calls handle_file."""
         import tempfile
@@ -1091,30 +1067,6 @@ class TestHandleFileOrDirectory(unittest.TestCase):
                     assert getattr(call_args[4], name) == value
         finally:
             os.unlink(temp_path)
-
-    @pytest.mark.until_cut
-    def test_recursive_check_json_format(self):
-        """Verify --format=json is passed through when --check delegates to run_check."""
-        import tempfile
-        from pathlib import Path
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            Path(tmpdir, "test.py").write_text("x = 1\n")
-
-            mock_args = Namespace(
-                recursive=True,
-                check=True,
-                format='json',
-                select=None,
-                ignore=None,
-                hotspots=False
-            )
-
-            with patch('reveal.cli.commands.check.run_check') as mock_run:
-                handle_file_or_directory(tmpdir, mock_args)
-                mock_run.assert_called_once()
-                # Verify args with json format were passed through
-                self.assertEqual(mock_run.call_args[0][0].format, 'json')
 
 
 class TestHandleFile(unittest.TestCase):
@@ -1555,7 +1507,6 @@ class TestRoutingEdgeCases(unittest.TestCase):
     def test_very_long_resource(self):
         """Verify very long resource strings don't cause issues."""
         # Test with 10KB+ resource string
-
 
 class TestAdapterErrorEnvelope(unittest.TestCase):
     """BACK-1209: an adapter that raises still gives --format json a valid envelope on

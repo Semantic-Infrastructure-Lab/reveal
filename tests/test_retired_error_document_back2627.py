@@ -93,20 +93,6 @@ def test_text_mode_keeps_its_one_error_line_and_no_answer(proj, monkeypatch, cas
     assert _error_lines(result.stderr) == [f'error: {row.text}'], result.stderr
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('case', CASES)
-def test_the_note_stage_still_answers(proj, case):
-    """Sibling: the shipped row (note stage) answers exit 0 with its note in the JSON (a URI's covered row is said by
-    the request's one note, BACK-2716)."""
-    key, argv, _ = CASES[case]
-    assert RETIREMENTS[key].stage == 'note'
-    result = _run_reveal_in(proj, *argv, '--format', 'json')
-    assert result.returncode == 0, result.stderr
-    fields = [w.get('field') for w in json.loads(result.stdout).get('meta', {}).get('warnings', [])
-              if w.get('code') == 'retired_spelling']
-    assert key in fields or fields == [f"request:{argv[0].partition('://')[0]}"], fields
-
-
 @pytest.mark.expects_refusal
 def test_the_request_note_at_the_error_stage_answers_the_document(proj, monkeypatch):
     """A URI request's own note (``REQUEST_STAGE``) refuses as a row does."""

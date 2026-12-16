@@ -102,9 +102,8 @@ def warning(result):
     return entries[0]
 
 
-# imports --importers is the current route; depends:// answers until the cut (differences accepted in BACK-2944:
-# exit 3 on a partial scan, no _meta.confidence or undercount_possible, a dot answer's warning on stderr).
-ROUTES = ['imports', pytest.param('depends', marks=pytest.mark.until_cut)]
+# imports --importers is the current route; depends:// is refused (BACK-2944).
+ROUTES = ['imports']
 
 
 def healthy_main(state, cores):

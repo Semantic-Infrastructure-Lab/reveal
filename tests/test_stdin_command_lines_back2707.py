@@ -38,11 +38,6 @@ def test_a_command_line_answers_as_its_direct_request(proj, line):
     _assert_batch_answers_as_direct(proj, line)
 
 
-@pytest.mark.until_cut
-def test_a_uri_line_with_a_flag_answers_as_its_direct_request(proj):
-    _assert_batch_answers_as_direct(proj, 'ast://. --limit 1')
-
-
 def _assert_batch_answers_as_direct(proj, line):
     import shlex
     direct = _direct(proj, *shlex.split(line))

@@ -35,7 +35,7 @@ def test_pure_bodies_and_single_diagnostic_owner(tmp_path, capsys):
         assert output.count(error['message']) == 1
 
 
-@pytest.mark.parametrize('name', ['json', pytest.param('architecture', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('name', ['json'])
 def test_real_failed_result_and_distinct_details(name, tmp_path, capsys):
     answer = resolve_uri(f'{name}://{tmp_path / "missing"}', Namespace(format='text'))
     assert answer.result.get('error')

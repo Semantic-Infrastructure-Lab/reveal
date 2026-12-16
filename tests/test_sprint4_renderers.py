@@ -12,21 +12,6 @@ def _run(*args):
                           capture_output=True, text=True, encoding='utf-8', timeout=60)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('command,uri', [
-    ('deps', 'deps'), ('architecture', 'architecture'),
-])
-def test_negative_top_is_usage_error_in_both_forms(tmp_path, command, uri):
-    (tmp_path / 'a.py').write_text('import b\ndef small():\n    return 1\n', encoding='utf-8')
-    (tmp_path / 'b.py').write_text('def other():\n    return 2\n', encoding='utf-8')
-    for args in ((command, tmp_path, '--top', '-1'),
-                 (f'{uri}://{tmp_path}?top=-1',)):
-        result = _run(*args)
-        assert result.returncode == 2
-        assert 'top' in result.stderr.lower()
-        assert 'Traceback' not in result.stderr
-
-
 def _diagnostic_lines(result):
     """Diagnostics from both streams, prefix-normalised: `⚠ text`, `Warning: text` and central retirement `note: text` lines."""
     lines = result.stdout.splitlines() + result.stderr.splitlines()
@@ -61,19 +46,6 @@ def test_migrated_subcommands_emit_each_diagnostic_once(tmp_path, command):
     _assert_each_diagnostic_once(command, result)
     if command == 'surface':
         assert result.stdout.count('source files') == 1
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('command', ['deps', 'architecture'])
-def test_retiring_subcommands_emit_each_diagnostic_once(tmp_path, command):
-    _diagnostic_fixture(tmp_path, command)
-    _assert_each_diagnostic_once(command, _run(command, tmp_path))
-
-
-@pytest.mark.until_cut
-def test_the_surface_uri_emits_its_diagnostic_once(tmp_path):
-    _diagnostic_fixture(tmp_path, 'surface')
-    assert _run(f'surface://{tmp_path}').stdout.count('source files') == 1
 
 
 def test_renderer_compat_exports_do_not_silently_change_print_semantics():

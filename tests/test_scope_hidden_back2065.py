@@ -58,16 +58,6 @@ def _requests(target: Path):
     }
 
 
-def _uris(target: Path):
-    t = target.as_posix()
-    return {
-        'imports': (f'imports://{t}',),
-        'depends': (f'depends://{t}',),
-        'calls_target': (f'calls://{t}?target=helper',),
-        'surface': (f'surface://{t}',),
-    }
-
-
 def _scope_hidden(data):
     return [w for w in (data.get('meta') or {}).get('warnings', []) if w.get('type') == 'scope_hidden']
 
@@ -75,7 +65,6 @@ def _scope_hidden(data):
 # depends:// walks from the project root it finds (gen/, by its pyproject.toml): pkg/ and
 # pyproject.toml are the entries hidden there. The others walk gen/pkg: a.py and b.py.
 EXPECTED_HIDDEN = {'imports': 2, 'importers': 2, 'calls_target': 2, 'surface': 2}
-EXPECTED_HIDDEN_BY_URI = {'imports': 2, 'depends': 2, 'calls_target': 2, 'surface': 2}
 
 
 def _assert_says_what_was_hidden(request, count):
@@ -95,12 +84,6 @@ def _assert_says_what_was_hidden(request, count):
 @pytest.mark.parametrize('engine', sorted(EXPECTED_HIDDEN))
 def test_every_engine_says_what_gitignore_hid(repo, engine):
     _assert_says_what_was_hidden(_requests(repo / 'gen' / 'pkg')[engine], EXPECTED_HIDDEN[engine])
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('engine', sorted(EXPECTED_HIDDEN_BY_URI))
-def test_every_uri_says_what_gitignore_hid(repo, engine):
-    _assert_says_what_was_hidden(_uris(repo / 'gen' / 'pkg')[engine], EXPECTED_HIDDEN_BY_URI[engine])
 
 
 def test_no_gitignore_answers_and_drops_the_warning(repo):

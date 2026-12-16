@@ -11,7 +11,6 @@ of keeping its own alias rows.
 import re
 from pathlib import Path
 
-import pytest
 
 from reveal.adapters.help import HelpAdapter
 from reveal.cli.invocation import COMMANDS, EPILOG_ORDER, RETIREMENTS, render_subcommand_lines, subcommand_help_guides
@@ -140,12 +139,6 @@ def _assert_documented_sections_open(commands):
 
 def test_every_documented_subcommand_has_a_help_topic():
     _assert_documented_sections_open(_documented_commands(retiring=False))
-
-
-@pytest.mark.until_cut
-def test_every_documented_retiring_subcommand_still_has_a_help_topic():
-    """A retiring subcommand's topic opens while its row notes; at the cut it is refused."""
-    _assert_documented_sections_open(_documented_commands(retiring=True))
 
 
 def test_documented_subcommand_gate_bites():

@@ -67,18 +67,6 @@ def test_stdin_with_a_path_mode_is_refused(files, flag):
     _assert_stdin_is_refused(files, flag)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('flag', RETIRING_PATH_MODES)
-def test_second_path_hint_of_a_retiring_mode_does_not_name_stdin(files, flag):
-    _assert_the_hint_does_not_name_stdin(files, flag)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('flag', RETIRING_PATH_MODES)
-def test_stdin_with_a_retiring_path_mode_is_refused(files, flag):
-    _assert_stdin_is_refused(files, flag)
-
-
 def test_the_hinted_per_path_form_answers_each_path(files):
     a, b, _ = files
     for path in (a, b):
@@ -134,22 +122,9 @@ def test_special_mode_into_a_closed_pipe_is_quiet(mode):
     _assert_a_closed_pipe_is_quiet(mode)
 
 
-@pytest.mark.until_cut
-@pytest.mark.skipif(sys.platform == 'win32', reason='POSIX pipe semantics')
-@pytest.mark.parametrize('mode', ['--rules', '--discover'])
-def test_retiring_special_mode_into_a_closed_pipe_is_quiet(mode):
-    _assert_a_closed_pipe_is_quiet(mode)
-
-
 def test_the_rules_list_and_its_exit_when_read_fully():
     r = _run_reveal_direct('help://rules')
     assert r.returncode == 0 and 'Total:' in r.stdout, r.stdout[:500]
-
-
-@pytest.mark.until_cut
-def test_special_mode_output_and_exit_unchanged_when_read_fully():
-    r = _run_reveal_direct('--rules')
-    assert r.returncode == 0 and 'Total:' in r.stdout
 
 
 def test_stdin_blind_flags_are_the_path_reading_modes_dispatched_before_stdin():

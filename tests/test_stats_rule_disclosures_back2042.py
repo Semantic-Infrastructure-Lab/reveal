@@ -183,22 +183,6 @@ def _assert_counting_rule_only(response, output_format):
         assert 'Rules: --format json (meta.issue_count.rule)' in response.stdout, response.stdout  # BACK-2685
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('target', ['file', 'element'])
-@pytest.mark.parametrize('output_format', ['text', 'json'])
-def test_actual_public_stats_and_element_print_the_counting_rule_not_a_rule_disclosure(
-        tmp_path, observed, target, output_format):
-    root = project(tmp_path / 'project')
-    observed.update(mode='read', hidden=root / 'included')
-    args = [f'stats://{root}/checked.py'] if target == 'file' else [f'stats://{root}', 'checked.py']
-    response = run(*args, '--format', output_format)
-    assert observed['events'] == []
-    if target == 'element':  # refused before any read, as metrics:// refuses it (BACK-2694)
-        assert response.returncode == 2 and "takes no positional element ('checked.py')" in response.stderr
-        return
-    _assert_counting_rule_only(response, output_format)
-
-
 @pytest.mark.parametrize('query', ['min_lines=99', 'summary_only=true', 'limit=1&offset=1'])
 def test_filter_summary_and_pagination_carry_no_rule_loss_and_keep_the_counting_rule(
         tmp_path, observed, monkeypatch, query):

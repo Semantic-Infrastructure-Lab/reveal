@@ -14,8 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import (_run_reveal_direct, invalid_request_document, is_request_note, without_mcp_request_note,
-                      without_request_note_lines, is_tool_note)
+from conftest import (_run_reveal_direct, invalid_request_document, is_request_note, without_request_note_lines)
 from reveal import api
 from reveal.adapters.base import get_adapter_class
 from reveal.cli import invocation
@@ -135,22 +134,14 @@ def _without_retirement_warning(doc):
 
 
 # One test-only row per kind of spelling, each with the command line that spells it.
-# (key, old spelling, argv builder taking the sample file). Every kind but the subcommand rides an ast:// or metrics://
-# request, which retires at the cut: those cases are checked until the cut (BACK-2938).
+# (key, old spelling, argv builder taking the sample file).
 KINDS = {
     'subcommand': ('subcommand:check', 'reveal check',
                    lambda f: ['check', f, '--select', 'B001']),
-    'scheme': ('scheme:ast', 'ast://', lambda f: [f'ast://{f}?kind=function']),
-    'param': ('param:ast.name', 'ast://?name=', lambda f: [f'ast://{f}?name=auth*']),
-    'value': ('value:ast.kind=function', 'ast://?kind=function',
-              lambda f: [f'ast://{f}?kind=function']),
-    # hotspots:// carries a production row since BACK-2149, so the declared-noun case uses metrics://.
-    'declared scheme': ('scheme:metrics', 'metrics://', lambda f: [f'metrics://{f}']),
 }
-KIND_PARAMS = [kind if kind == 'subcommand' else pytest.param(kind, marks=pytest.mark.until_cut) for kind in KINDS]
 
 
-@pytest.mark.parametrize('kind', KIND_PARAMS)
+@pytest.mark.parametrize('kind', list(KINDS))
 def test_a_retired_spelling_prints_one_note_and_the_answer_is_unchanged(monkeypatch, source, kind):
     key, old, argv = KINDS[kind]
     argv = argv(str(source))
@@ -177,7 +168,7 @@ def test_a_retired_spelling_prints_one_note_and_the_answer_is_unchanged(monkeypa
     assert _without_retirement_warning(doc) == _without_retirement_warning(json.loads(base_json.stdout))
 
 
-@pytest.mark.parametrize('kind', KIND_PARAMS)
+@pytest.mark.parametrize('kind', list(KINDS))
 def test_a_spelling_that_is_not_retired_prints_nothing(monkeypatch, source, kind):
     """Negative control: a table row for another spelling leaves this command line alone."""
     key, old, argv = KINDS[kind]
@@ -187,54 +178,10 @@ def test_a_spelling_that_is_not_retired_prints_nothing(monkeypatch, source, kind
     assert not _warnings(json.loads(result.stdout))
 
 
-@pytest.mark.until_cut
-def test_a_note_names_the_spelling_that_was_used_not_a_sibling(monkeypatch, source):
-    """A retired value does not retire its parameter, and a retired parameter not its scheme."""
-    text = _retire(monkeypatch, 'value:ast.kind=class', 'ast://?kind=class')
-    result = _run_reveal_direct(f'ast://{source}?kind=function', '--format', 'json')
-    assert 'deprecated' not in result.stderr and text not in result.stderr
-    _retire(monkeypatch, 'param:calls.root', 'calls://?root=')
-    result = _run_reveal_direct(f'ast://{source}?name=auth*', '--format', 'json')
-    assert 'deprecated' not in result.stderr
-
-
-@pytest.mark.until_cut
-def test_the_same_parameter_on_another_scheme_is_a_different_spelling(monkeypatch, source):
-    """depends://?root= is the scan root; only calls://?root= is retired."""
-    assert uri_retirement_keys('depends://src?root=/x') == [
-        'scheme:depends', 'param:depends.root', 'value:depends.root=/x']
-    assert uri_retirement_keys('calls://src?root=main&depth=2') == [
-        'scheme:calls', 'param:calls.root', 'value:calls.root=main',
-        'param:calls.depth', 'value:calls.depth=2']
-    text = _retire(monkeypatch, 'param:calls.root', 'calls://?root=')
-    result = _run_reveal_direct(f'depends://{source}?root={source.parent}', '--format', 'json')
-    assert text not in result.stderr
-
-
 def test_an_operator_spells_the_parameter_before_it():
     assert uri_retirement_keys('ast://src?calls~=a*&callers>2&lines<=9&name!=x&type=function') == [
         'scheme:ast', 'param:ast.calls', 'param:ast.callers', 'param:ast.lines', 'param:ast.name',
         'param:ast.type', 'value:ast.type=function']
-
-
-@pytest.mark.until_cut
-def test_a_repeated_spelling_notes_once_per_invocation(monkeypatch, source):
-    text = _retire(monkeypatch, 'param:ast.name', 'ast://?name=')
-    result = _run_reveal_direct(f'ast://{source}?name=auth*&name=gate*', '--format', 'json')
-    assert _notes(result.stderr, text) == 0
-    assert len(_warnings(json.loads(result.stdout))) == 1
-    assert _notes(_run_reveal_direct(f'ast://{source}?name=auth*&name=gate*').stderr, text) == 1
-
-
-@pytest.mark.until_cut
-def test_two_retired_spellings_are_two_notes_and_two_warnings(monkeypatch, source):
-    one = _retire(monkeypatch, 'param:ast.name', 'ast://?name=', 'A')
-    two = _retire(monkeypatch, 'value:ast.kind=function', 'ast://?kind=function', 'B')
-    result = _run_reveal_direct(f'ast://{source}?kind=function&name=auth*', '--format', 'json')
-    assert _notes(result.stderr, one) == _notes(result.stderr, two) == 0
-    assert sorted(w['replacement'] for w in _warnings(json.loads(result.stdout))) == ['A', 'B']
-    text = _run_reveal_direct(f'ast://{source}?kind=function&name=auth*')
-    assert _notes(text.stderr, one) == _notes(text.stderr, two) == 1
 
 
 def test_phase7_on_a_subcommand_is_recorded_and_prints_nothing(monkeypatch, source):
@@ -244,16 +191,7 @@ def test_phase7_on_a_subcommand_is_recorded_and_prints_nothing(monkeypatch, sour
     assert not _warnings(json.loads(result.stdout))
 
 
-@pytest.mark.until_cut
-def test_phase7_is_recorded_and_prints_nothing(monkeypatch, source):
-    _retire(monkeypatch, 'scheme:ast', 'ast://', stage='phase7')
-    result = _run_reveal_direct(f'ast://{source}?kind=function', '--format', 'json')
-    assert result.returncode == 0 and 'deprecated' not in result.stderr
-    assert not _warnings(json.loads(result.stdout))
-
-
-@pytest.mark.parametrize('kind', [pytest.param('subcommand', marks=pytest.mark.expects_refusal),
-                                  *KIND_PARAMS[1:]])
+@pytest.mark.parametrize('kind', [pytest.param('subcommand', marks=pytest.mark.expects_refusal)])
 def test_the_error_stage_exits_2_with_the_same_text(monkeypatch, source, kind):
     key, old, argv = KINDS[kind]
     text = _retire(monkeypatch, key, old, stage='error')
@@ -465,7 +403,7 @@ PRODUCTION_CASES = {
     'subcommand:review': lambda f: ['review', str(Path(f).parent)],
     # Phase 3 slice 3c (BACK-2068): health is ops-only; a code path is check's.
     'target:health.code': lambda f: ['health', str(Path(f).parent)],
-    # BACK-2767: help:// and reveal:// keep their positional element, noted, until the cut.
+    # BACK-2767: help:// and reveal:// keep their positional element, noted.
     'target:help.element': lambda f: ['help://', 'quick'],
     # BACK-2773: help's search is the shared match, its cap the shared limit; the term in the path is the older address.
     'param:help.search': lambda f: ['help', 'search', '--search', 'callers'],
@@ -512,16 +450,6 @@ PRODUCTION_CASES = {
 PYTHON_CASES = {
     'python:element.element_type': lambda f: api.element(f, 'auth_gate', element_type='function'),
 }
-# The row a case notes beside its own: a parameter of a noun that is itself retired.
-ALSO_NOTED = {'param:architecture.verbose': 'scheme:architecture',
-              'param:testability.verbose': 'scheme:testability', 'param:deps.verbose': 'scheme:deps',
-              'param:testability.top': 'scheme:testability',
-              'param:testability.tests': 'scheme:testability',
-              **{f'flag:{noun}.{flag}': f'scheme:{noun}' for noun in ('testability',)
-                 for flag in LEGACY_CLI_MODIFIERS[noun]},
-              'param:calls.type': 'param:calls.uncalled', 'param:calls.external': 'param:calls.modules',
-              # ?show=calls spells show too; the retired value leaves no canonical form, so show says its row (BACK-2613)
-              'value:ast.show=calls': 'param:ast.show'}
 
 
 def test_every_production_row_is_well_formed():
@@ -538,35 +466,6 @@ MCP_TOOL_ROWS = {'mcp:reveal_query', 'mcp:reveal_review', 'mcp:reveal_trace'}  #
 def test_every_production_row_has_a_case():
     # Tooling prints help rather than a data envelope; exercised separately below.
     assert set(RETIREMENTS) == set(PRODUCTION_CASES) | set(PYTHON_CASES) | MCP_TOOL_ROWS | {'subcommand:scaffold'}
-
-
-@pytest.mark.until_cut  # at the cut every row is at the error stage, which the loop skips: the error test runs them
-def test_every_production_row_is_exercised_and_prints_once(source):
-    assert set(RETIREMENTS) == set(PRODUCTION_CASES) | set(PYTHON_CASES) | MCP_TOOL_ROWS | {'subcommand:scaffold'}
-    for key, argv in PRODUCTION_CASES.items():
-        if RETIREMENTS[key].stage == 'error':
-            continue  # no answer to note on: the error-stage test below runs it
-        words = argv(str(source))
-        result = _run_reveal_direct(*words, *([] if '--format' in words else ['--format', 'json']))
-        text = RETIREMENTS[key].text
-        # A bare legacy array (JSON ?data-only) has no meta, and a discovery flag with no JSON view prints text whatever
-        # --format asks: said on stderr.
-        if not result.stdout.lstrip().startswith('{'):
-            assert _notes(result.stderr, text) == 1, (key, result.stderr)
-            continue
-        assert _notes(result.stderr, text) == 0, (key, result.stderr)  # the JSON carries it (BACK-2659)
-        expected = [ALSO_NOTED[key], key] if key in ALSO_NOTED else [key]
-        request = _request_field(argv(str(source)))
-        own = [field for field in expected if not (request and invocation.request_note_covers(field))]  # the request note replaces a covered row
-        assert sorted(w['field'] for w in _all_retired(json.loads(result.stdout))) == sorted(own + request), key
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('key', sorted(PYTHON_CASES))
-def test_a_python_row_notes_once_in_the_answer_and_not_on_stderr(source, capsys, key):
-    document = PYTHON_CASES[key](str(source))
-    assert [(w['field'], w['message']) for w in _all_retired(document)] == [(key, RETIREMENTS[key].text)]
-    assert capsys.readouterr().err == ''
 
 
 @pytest.mark.expects_refusal  # the test sets the row to the error stage itself
@@ -596,13 +495,6 @@ def test_a_removed_row_says_removed_and_is_an_error_from_the_start():
     assert RETIREMENTS['param:env.show_secrets'].text == (
         'env:// show_secrets was removed; use reveal env NAME, which shows a sensitive value as *** (secret values are '
         'redacted on every output; no control discloses them).')
-
-
-@pytest.mark.until_cut
-def test_the_moved_notes_keep_their_wording():
-    assert RETIREMENTS['flag:--search'].text == '--search is deprecated and works until 1.0; use --name PATTERN (regex).'
-    assert RETIREMENTS['flag:--check'].text == (
-        'file --check/--lint is deprecated and works until 1.0; use reveal check <path>.')
 
 
 @pytest.mark.parametrize('key', ['subcommand:trace', 'scheme:trace', 'param:calls.root',
@@ -654,33 +546,6 @@ def test_the_log_is_per_invocation_on_a_subcommand(monkeypatch, source):
     assert not invocation.noted_retirements()
 
 
-@pytest.mark.until_cut
-def test_mcp_returns_the_note_in_the_result_and_not_on_stderr(monkeypatch, source, capsys):
-    pytest.importorskip('mcp')
-    from reveal.mcp_server import reveal_query
-    uri = f'ast://{source}?name=auth*'
-    base = reveal_query(uri)
-    text = _retire(monkeypatch, 'param:ast.name', 'ast://?name=')
-    capsys.readouterr()
-    out = reveal_query(uri)
-    assert capsys.readouterr().err == ''
-    assert out.count(text) == 1 and base.count(text) == 0
-    assert out.startswith(without_mcp_request_note(base).rstrip('\n'))
-    # Provenance forces JSON: the fact is a parseable meta.warnings entry.
-    doc = json.loads(reveal_query(uri, provenance=True))
-    assert [w['old'] for w in _warnings(doc) if not is_tool_note(w)] == ['ast://?name=']
-
-
-@pytest.mark.until_cut
-def test_mcp_does_not_note_a_spelling_that_is_not_retired(monkeypatch, source):
-    pytest.importorskip('mcp')
-    from reveal.mcp_server import reveal_query
-    _retire(monkeypatch, 'param:ast.type', 'ast://?type=')
-    out = reveal_query(f'ast://{source}?name=auth*')
-    assert 'deprecated' not in without_mcp_request_note(out)
-    assert all(is_tool_note(w) for w in _warnings(json.loads(reveal_query(f'ast://{source}?name=auth*', provenance=True))))
-
-
 def test_mcp_tool_names_are_a_kind_of_spelling(monkeypatch, source):
     pytest.importorskip('mcp')
     from reveal.mcp_server import reveal_trace
@@ -693,18 +558,8 @@ def test_mcp_tool_names_are_a_kind_of_spelling(monkeypatch, source):
     assert out.count(text) == 1 and out.startswith(base.rstrip('\n'))
 
 
-@pytest.mark.until_cut
-def test_the_log_is_per_invocation(monkeypatch, source):
-    """A second invocation in the same process notes again (nothing leaks between calls)."""
-    text = _retire(monkeypatch, 'param:ast.name', 'ast://?name=')
-    for _ in range(2):
-        result = _run_reveal_direct(f'ast://{source}?name=auth*')
-        assert _notes(result.stderr, text) == 1
-    assert not invocation.noted_retirements()
-
-
-# Rows whose request also spells another retiring row (the testability noun, a retired value's parameter): at the cut
-# that other row refuses first, so each is checked alone until the cut (BACK-2938).
+# Rows whose request also spells another retiring row (the testability noun, a retired value's parameter): that other
+# row refuses first, so each is not run alone here (BACK-2938).
 _REFUSED_FIRST_BY_ANOTHER_ROW = {
     'flag:testability.--head', 'flag:testability.--range', 'flag:testability.--tail', 'param:architecture.verbose',
     'param:calls.external', 'param:deps.verbose', 'param:testability.tests', 'param:testability.top',
@@ -712,8 +567,8 @@ _REFUSED_FIRST_BY_ANOTHER_ROW = {
 
 
 @pytest.mark.expects_refusal  # the test sets the row to the error stage itself
-@pytest.mark.parametrize('key', [pytest.param(key, marks=pytest.mark.until_cut)
-                                 if key in _REFUSED_FIRST_BY_ANOTHER_ROW else key for key in sorted(PRODUCTION_CASES)])
+@pytest.mark.parametrize('key', [key for key in sorted(PRODUCTION_CASES)
+                                 if key not in _REFUSED_FIRST_BY_ANOTHER_ROW])
 def test_a_production_row_at_the_error_stage_exits_2_with_its_text(monkeypatch, source, key):
     """The cut release flips a row's stage and nothing else: same text, exit 2, no answer; in JSON the route's
     invalid-request document says the text (BACK-2627 item 3). A removed row (python://) is already at the error stage
