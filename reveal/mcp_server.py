@@ -711,8 +711,7 @@ class _RunRefused(Exception):
 
 
 # Commands that write files or download: a terminal's work, not a read-only tool's.
-_RUN_WRITING_COMMANDS = {'dev': 'reveal dev scaffolds files', 'offline': 'reveal offline downloads grammars',
-                         'scaffold': 'reveal scaffold writes files'}
+_RUN_WRITING_COMMANDS = {'dev': 'reveal dev scaffolds files', 'offline': 'reveal offline downloads grammars'}
 
 
 def _admit_run(args, command) -> None:

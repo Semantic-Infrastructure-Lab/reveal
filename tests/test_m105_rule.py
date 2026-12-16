@@ -148,19 +148,19 @@ class TestM105Integration:
         assert len(handlers) > 0
         assert 'handle_scaffold_adapter' in handlers
 
-    def test_scaffold_command_imports_scaffold_handlers(self):
-        """Test that scaffold.py imports and calls scaffold handlers."""
-        scaffold_path = Path('reveal/cli/commands/scaffold.py')
+    def test_dev_command_imports_scaffold_handlers(self):
+        """Test that dev.py (`reveal dev new-adapter|new-analyzer|new-rule`) imports and calls scaffold handlers."""
+        scaffold_path = Path('reveal/cli/commands/dev.py')
         if not scaffold_path.exists():
-            pytest.skip("scaffold.py not found")
+            pytest.skip("dev.py not found")
 
         content = scaffold_path.read_text(encoding='utf-8')
         rule = M105()
 
         # All three handlers must be present in the file (imported and called)
         for handler in ('handle_scaffold_adapter', 'handle_scaffold_analyzer', 'handle_scaffold_rule'):
-            assert handler in content, f"{handler} not found in scaffold.py"
-            assert rule._is_called(handler, content), f"{handler} not called in scaffold.py"
+            assert handler in content, f"{handler} not found in dev.py"
+            assert rule._is_called(handler, content), f"{handler} not called in dev.py"
 
 
 class TestM105EdgeCases:

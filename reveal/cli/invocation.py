@@ -174,10 +174,6 @@ COMMANDS: Dict[str, CommandSpec] = {
                      'reveal review <path>',
                      'Retired: use reveal check --changed RANGE and reveal diff',
                      ('text', 'json'), help_guide=_SUBCOMMANDS_GUIDE),
-    'scaffold':     _spec('scaffold',
-                     'reveal scaffold <kind>',
-                     'Retired: use `reveal dev new-*`',
-                     help_guide=_SUBCOMMANDS_GUIDE),
     'env':          _declared('env', 'reveal env [NAME]',
                      'Inspect environment variables, or one variable, with sensitive values redacted',
                      role='resource', starter='reveal env PATH'),
@@ -197,7 +193,7 @@ COMMANDS: Dict[str, CommandSpec] = {
 # Order of the `--help-all` subcommand listing: task entry points first, tooling last.
 EPILOG_ORDER = ('ast', 'overview', 'imports', 'git', 'claude', 'codex', 'json', 'sqlite', 'xlsx', 'env', 'markdown', 'metrics', 'contracts', 'surface',
                 'patches', 'calls', 'diff', 'check', 'review', 'health', 'pack', 'help', 'dev',
-                'scaffold', 'offline')
+                'offline')
 
 
 # What each exit code means for a command on the D6 outcome policy (the exit-code contract). The one
@@ -450,7 +446,8 @@ RETIREMENTS: Dict[str, Retirement] = {
         ('--head', '--max-items N, which cuts each list'),
         ('--tail', '--max-items N, which keeps the first N of each list (the last N rows have no spelling of their own)'),
         ('--range', '--max-items N, which keeps the first N of each list (reveal:// has no offset)'))},
-    'subcommand:scaffold': Retirement('reveal scaffold', 'reveal dev new-adapter NAME (or new-analyzer/new-rule)'),
+    'subcommand:scaffold': Retirement('reveal scaffold', 'reveal dev new-adapter NAME (or new-analyzer/new-rule)',
+                                      stage='error', removed=True),
     # D9: one compact map and comparison owner; pack --architecture is a separate live control.
     'subcommand:architecture': Retirement('reveal architecture', 'reveal overview <path> [--against REF]',
                                           stage='error', removed=True),

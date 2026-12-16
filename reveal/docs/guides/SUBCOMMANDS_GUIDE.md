@@ -841,32 +841,10 @@ A requested `--output json=PATH` that cannot be written (the path is a directory
 
 ---
 
-## reveal scaffold — Retired component-generator alias
+## reveal scaffold — Retired and removed: use reveal dev
 
-Scaffold new reveal components (adapters, analyzers, rules) with correct structure and boilerplate.
-
-### Usage
-
-```
-reveal dev new-adapter NAME --uri URI       # e.g. mydb mydb://
-reveal dev new-analyzer NAME --ext EXT      # e.g. toml .toml
-reveal dev new-rule CODE NAME         # e.g. B007 "too-long"
-```
-
-### Examples
-
-```bash
-reveal dev new-adapter mydb --uri mydb://          # new URI adapter skeleton
-reveal dev new-analyzer toml --ext .toml           # new file type analyzer
-reveal dev new-rule B007 "too-long"          # new quality rule stub
-```
-
-### See Also
-
-- `reveal dev` — Developer tooling (includes scaffold wrappers)
-- [ADAPTER_AUTHORING_GUIDE.md](../development/ADAPTER_AUTHORING_GUIDE.md) — Full adapter authoring guide
-- [RECIPES.md](RECIPES.md) — Task patterns that exercise the subcommands
-- `reveal help://scaffolding` — In-tool scaffolding reference
+`reveal scaffold` is retired and removed: it exits 2 naming `reveal dev new-adapter NAME`, `new-analyzer` or
+`new-rule`. See [reveal dev](#reveal-dev--developer-tooling) for the three generators.
 
 ---
 
