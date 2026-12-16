@@ -37,9 +37,10 @@ def _noted(doc, field):
     return any(w.get('type') == 'retired_spelling' and w.get('field') == field for w in doc.get('meta', {}).get('warnings', []))
 
 
-@pytest.fixture(scope='module')
+@pytest.fixture
 def canonical():
-    """The search as the one spelling names it."""
+    """The search as the one spelling names it, run at the stage of the test that reads it (a module-scoped copy made
+    for an ``until_cut`` test lists a topic the cut refuses, BACK-2968)."""
     run, doc = _json('help://search', '--match', TERM)
     assert run.returncode == 0, run.stderr
     assert doc['type'] == 'help_search' and doc['query'] == {'match': TERM} and doc['hits']

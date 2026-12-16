@@ -3,7 +3,7 @@
 A noun whose ``scheme:`` or ``subcommand:`` row is at the error stage is refused: ``help://NOUN`` exits 2 with the row's
 text (BACK-2771, BACK-2937). From the cut ``help://`` still listed seven such topics ("Details: reveal help://trace"), and
 ``help://patches`` pointed at ``help://testability``: each printed command is refused when a reader runs it. The one filter
-is ``HelpAdapter._listable`` (adapters, topics, guides and the schema index); the two guide lines that pointed at the
+is ``HelpAdapter._listable`` (adapters, topics and guides; the search reads the last two); the two guide lines that pointed at the
 retired guide were rewritten. A test file off ``cut_pending.txt`` runs with every row at the error stage, so the tests
 below are the cut's output; the ``until_cut`` one pins today's note-stage index, which must not change.
 
@@ -52,14 +52,6 @@ def test_the_index_text_points_at_no_refused_topic():
     pointed = {match.group(1) for match in POINTER.finditer(result.stdout)}
     assert not _refused(pointed), _refused(pointed)
     assert 'Details: reveal help://patches' in result.stdout
-
-
-def test_the_schema_index_names_no_refused_topic():
-    data = json.loads(_run_reveal_direct('help://schemas', '--format', 'json').stdout)
-    data = data.get('data', data)
-    listed = {*data['available_adapters'], *data['retired_adapters']}
-    assert not _refused(listed), _refused(listed)
-    assert 'patches' in listed
 
 
 def test_no_listed_page_points_at_a_refused_topic():

@@ -135,8 +135,7 @@ only `patches>=N` (target groups with N or more patches, default 3) and `categor
 that does not read it exits 2 naming the ones that view reads, and `--all` lifts the pressure
 view's `limit`. The earlier spellings of the grouping, the cap, the two minimums and
 `--no-suppress` still answer until 1.0 with a replaced-by note.
-`testability://` and `reveal testability` still answer, with a replaced-by note, until the
-cut release.
+`testability://` and `reveal testability` are the retired spellings of this view.
 
 The source boundary-profile population is unchanged by test-support policy and can
 include test functions when they are under the source target. The report supplies
@@ -161,7 +160,6 @@ recognition; an existing empty explicit suite remains valid.
 
 ## See Also
 
-- `reveal help://testability` - combined workflow guide
 - `reveal help://schemas/patches` - JSON schema
 - `reveal patches src --view pressure --test-paths tests` - patch pressure plus boundary fan-out
 

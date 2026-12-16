@@ -335,6 +335,14 @@ def _refuse_retired_noun(word: str) -> None:
         retirement_note(key)  # the row is at the error stage: this raises RetiredSpellingError with its text
 
 
+def _listable(topic: str) -> bool:
+    """Whether the index and the pointers may name ``help://TOPIC``: a noun at the error stage is refused (the topic
+    ``_refuse_retired_noun`` answers with its row's text), so listing it sends the reader to an exit 2 (BACK-2968,
+    BACK-2958). The one filter for the topic list, the adapter list and the guide index (the search reads the last two)."""
+    from ..cli.invocation import refused_noun_row
+    return refused_noun_row(topic) is None
+
+
 def _search_terms(value: Any) -> List[str]:
     """help search's terms: one string, or every repeat of a repeated --match, each nonblank; a hit holds every word."""
     return [_search_term(item) for item in value] if isinstance(value, (list, tuple)) else [_search_term(value)]
@@ -897,7 +905,7 @@ class HelpAdapter(ResourceAdapter):
                 best_by_file[entry.file] = entry
         return [
             e.to_dict() for e in
-            sorted(best_by_file.values(), key=lambda e: e.topic)
+            sorted(best_by_file.values(), key=lambda e: e.topic) if _listable(e.topic)
         ]
 
     def get_structure(self) -> Dict[str, Any]:
@@ -1280,7 +1288,7 @@ class HelpAdapter(ResourceAdapter):
         # Adapter schemes and STATIC_HELP aliases legitimately overlap by
         # design (e.g. 'ast' names both the adapter and its friendly guide
         # alias) — dedupe the combined list rather than the source dicts.
-        return sorted(set(topics))
+        return sorted(topic for topic in set(topics) if _listable(topic))
 
 
     def suggest_topics(self, query: str, n: int = 3) -> List[str]:
@@ -1429,6 +1437,8 @@ class HelpAdapter(ResourceAdapter):
         retired = retired_schemes()
         adapters = []
         for scheme in list_public_schemes():
+            if not _listable(scheme):
+                continue
             adapter_class = _ADAPTER_REGISTRY[scheme]
             has_help = (
                 hasattr(adapter_class, 'get_help') and

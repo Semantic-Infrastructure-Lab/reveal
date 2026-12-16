@@ -946,4 +946,4 @@ reveal patches src --view pressure --test-paths tests --format json
 ### See Also
 
 - `reveal patches tests --view target` — Raw patch-pressure scan (what this command joins against production boundaries)
-- `reveal help://testability` — Full testability workflow guide (interpretation, boundary taxonomy, false-positive notes)
+- `reveal help://patches` — The patches guide (`--view pressure` joins patch pressure with boundary profiles)
