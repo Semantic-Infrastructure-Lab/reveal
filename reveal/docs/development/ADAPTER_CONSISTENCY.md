@@ -189,7 +189,7 @@ Filters determine **what to show** from the results.
 ### Filter flags
 
 `--where`, `--view` and the result controls choose **which rows or view** you see. Each is a flag on the noun's
-subcommand; the old query-string spellings (`ast://src?complexity>10`) answer with a note naming the flag until 1.0:
+subcommand; the old query-string spellings (`ast://src?complexity>10`) exit 2 naming the flag:
 
 ```bash
 # Code complexity filtering

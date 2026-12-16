@@ -5,7 +5,7 @@ category: guide
 # AST Adapter Guide
 
 **Status**: 🟢 Stable - Production Ready
-**Adapter**: `reveal ast PATH` (the deprecated `ast://` URI takes the same declared controls until 1.0).
+**Adapter**: `reveal ast PATH` (the `ast://` URI is retired and exits 2 naming this form).
 
 ```bash
 reveal ast src/ --kind function --where 'complexity>10' --sort=-complexity --limit 10
@@ -505,8 +505,7 @@ Call graph fields appear automatically in JSON output and in the default text re
 ### Retired call filters
 
 The `calls=<name>`, `callee_of=<name>` and `show=calls` query parameters are retired (Phase 2b):
-they still answer, with one `note: ... is deprecated; use ...` line on stderr and a
-`retired_spelling` entry in JSON `meta.warnings`, and become an error at the cut. `calls=` matched
+each exits 2 with `error: ... is deprecated; use ...`. `calls=` matched
 call text in every scanned file rather than going through the callers index, so the two could give
 different callers for the same name; callers and callees questions go to `calls://`:
 

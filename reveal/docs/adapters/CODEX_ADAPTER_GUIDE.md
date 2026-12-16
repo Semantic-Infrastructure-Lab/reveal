@@ -57,7 +57,7 @@ session's answer: the path's views (`messages`, `tools`, `errors`, `shell`, `wor
 beside a different `--view` is two answers and exits 2 naming both; the same view given both
 ways is one.
 
-Deprecated spellings work until 1.0 in the URI, each with a note naming its replacement. They are not
+Retired spellings exit 2 in the URI, each naming its replacement. They are not
 flags of `reveal codex`, which takes only the replacements:
 
 - `?filter=TEXT` is deprecated: `--where 'session~=TEXT'` answers the same.
@@ -150,7 +150,7 @@ reveal 'codex://memories/pipeline'
 | `codex://sessions/ --match <term> --matches <n>` | Snippets kept per session (default 3, `0` keeps all); a cut is reported as a truncation naming `--matches N` |
 | `codex://sessions/ --where 'session~=<term>' --since <date> --until <date>` | Metadata filter, same date scoping |
 
-> **Renamed**: `?search=` used to mean the SQLite metadata match and `?content=` the full-text scan. They're now `?filter=` (metadata) and `?search=` (content) — matching `claude://`'s established meaning, where `?search=` always means "search the content." The old names are not aliased; using them exits 2 as unknown controls. Since then `?filter=` became `--where 'session~=TEXT'` and `?search=` `--match TEXT` (both deprecated, working until 1.0 with a note).
+> **Renamed**: `?search=` used to mean the SQLite metadata match and `?content=` the full-text scan. They're now `?filter=` (metadata) and `?search=` (content) — matching `claude://`'s established meaning, where `?search=` always means "search the content." The old names are not aliased; using them exits 2 as unknown controls. Since then `?filter=` became `--where 'session~=TEXT'` and `?search=` `--match TEXT` (the old words exit 2 naming the replacement).
 
 ### Session Analysis
 
@@ -171,7 +171,7 @@ reveal 'codex://memories/pipeline'
 | `codex://<UUID>/workflow` | Tool calls + shell commands interleaved chronologically |
 | `codex://<UUID>/timeline` | All events in session order with brief summaries |
 
-Exchange text previews show at most 300 characters per prompt and 600 per answer, with a `--detail full` hint when cut. Add `--detail full` to show complete paired text; `--detail normal` (the default) keeps the compact preview. JSON always contains complete prompt and answer strings. `--limit N`/`--offset N` page the exchanges, like every list answer's rows (`--limit 0` keeps them all); the legacy `--head`, `--tail` and `--range` still slice them with a note naming their replacement, and `--max-items` still limits them. None of them expands text.
+Exchange text previews show at most 300 characters per prompt and 600 per answer, with a `--detail full` hint when cut. Add `--detail full` to show complete paired text; `--detail normal` (the default) keeps the compact preview. JSON always contains complete prompt and answer strings. `--limit N`/`--offset N` page the exchanges, like every list answer's rows (`--limit 0` keeps them all); the legacy `--head`, `--tail` and `--range` exit 2 naming their replacement, and `--max-items` still limits them. None of them expands text.
 
 **UUID prefix**: A unique prefix of 7+ hex characters works instead of the full UUID: `reveal 'codex://019e5cc5'` resolves to the matching session. A prefix several sessions share exits 2 with `Ambiguous session prefix ...: matches <ids>; use more characters`; the first UUID group (8 characters) is usually enough.
 

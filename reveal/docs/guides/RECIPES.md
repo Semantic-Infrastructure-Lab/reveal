@@ -1747,8 +1747,8 @@ reveal env                               # Environment variables
 | `name=` | `name=test_*` | Wildcard matching |
 | `complexity>` | `complexity>10` | Cyclomatic complexity |
 | `lines>` | `lines>50` | Function line count |
-| `kind=` | `kind=class` | Element kind (`type=` is its legacy spelling, with a note) |
-| `where=depth>` | `where=depth>4` | Nesting depth (a bare `depth` is the shared depth control; bare `depth>4` is legacy, with a note) |
+| `kind=` | `kind=class` | Element kind (`type=` is its retired spelling: exit 2) |
+| `where=depth>` | `where=depth>4` | Nesting depth (a bare `depth` is the shared depth control; bare `depth>4` is retired: exit 2) |
 | `decorator=` | `decorator=property` | Decorator filter |
 | `&` | `complexity>10&lines>50` | AND logic |
 

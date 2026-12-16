@@ -187,7 +187,7 @@ Use `@<ref>` to specify Git references:
 
 ### Query Syntax
 
-Options are flags after the resource (a query string, `?key=value`, is the older spelling: it still answers, with a note naming these flags):
+Options are flags after the resource (a query string, `?key=value`, is the older spelling: it exits 2 naming these flags):
 
 ```bash
 # One option

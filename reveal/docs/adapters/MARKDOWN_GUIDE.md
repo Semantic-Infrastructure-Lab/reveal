@@ -34,7 +34,7 @@ reveal markdown docs/ --backlinks guide.md
 | `lint-fields` | Required frontmatter fields for `view=lint` |
 
 The older selectors `link-graph`, `lint` and `aggregate=FIELD` are replaced by `view=links`, `view=lint` and
-`view=aggregate&field=FIELD`: they answer the same with a note naming the replacement.
+`view=aggregate&field=FIELD`: each exits 2 naming the replacement.
 
 Each control is read by the answers it applies to: the listing reads `where`, `match`, `columns`, `explain`,
 `sort`, `limit` and `offset`; `view=aggregate` reads `field`, `where` and `match`; lint reads `lint-fields`; the link

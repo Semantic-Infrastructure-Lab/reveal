@@ -766,7 +766,7 @@ reveal 'claude://session/<session-name>/messages' --detail raw   # + disable 600
 reveal claude://session/infernal-earth-0118/messages
 ```
 
-**Output**: Each narrative turn's text, with `turn`/`message_index`/`timestamp`/`char_count`. Text output cuts each turn at 600 characters (`?detail=full`, `--max-snippet-chars N` or, on the subcommand, `--detail full` lifts it; the legacy `--verbose` answers as `--detail full` with a note, and the legacy `?full` does not lift the text on plain `/messages`); JSON always carries the full text. This is the best resource for reading what the assistant concluded — lighter and cleaner than a raw dump because tool-call-only turns are skipped entirely rather than shown as one-line summaries.
+**Output**: Each narrative turn's text, with `turn`/`message_index`/`timestamp`/`char_count`. Text output cuts each turn at 600 characters (`?detail=full`, `--max-snippet-chars N` or, on the subcommand, `--detail full` lifts it; the legacy `--verbose` exits 2 naming `--detail full`, and the legacy `?full` exits 2 too); JSON always carries the full text. This is the best resource for reading what the assistant concluded — lighter and cleaner than a raw dump because tool-call-only turns are skipped entirely rather than shown as one-line summaries.
 
 **`?raw`**: add `?raw` to get every raw role=assistant record unfiltered instead — text, thinking, tool_use, and tool_result blocks all present for every turn, none skipped. This is a bulk forensic scan (e.g. reading every tool_use's exact arguments across a session at once, or every tool_result's exact output), not narrative reading; prefer plain `/messages` unless you specifically need that. Add `&full` to also disable the 600-char per-message truncation.
 
@@ -776,7 +776,7 @@ reveal claude://session/infernal-earth-0118/messages
 
 ### 10. message/\<n\>
 
-**Description**: Read a single message by index: text in full, tool_use name and key params (a Write's `content` is shown as a size only), tool_result first 500 chars (`?detail=full` for all; the legacy `--verbose` is the same, with a note). Use `--format json` to see exactly what a Write or Edit sent
+**Description**: Read a single message by index: text in full, tool_use name and key params (a Write's `content` is shown as a size only), tool_result first 500 chars (`?detail=full` for all; the legacy `--verbose` exits 2 naming it). Use `--format json` to see exactly what a Write or Edit sent
 
 **Syntax**:
 ```bash
@@ -802,7 +802,7 @@ reveal claude://session/infernal-earth-0118/message/-1
 
 ### 11. message (range)
 
-**Description**: Read a range of messages (both user and assistant, interleaved) with `--offset` and `--limit` (the legacy `--range START-END` still works, with a note naming them)
+**Description**: Read a range of messages (both user and assistant, interleaved) with `--offset` and `--limit` (the legacy `--range START-END` exits 2 naming them)
 
 **Syntax**:
 ```bash
@@ -816,13 +816,13 @@ reveal 'claude://session/<session-name>/message' --offset 299                   
 reveal 'claude://session/infernal-earth-0118/message' --offset 4 --limit 11   # turns 5-15 (was: --range 5-15)
 ```
 
-**Output**: Interleaved user + assistant turns with role, timestamp, and content. Default truncation at 600 chars; add `?detail=full` to disable (the legacy `?full` and `--verbose` still do, with a note naming `detail=full`). Each turn shows its raw `message_index` so you can drill in with `/message/N`. Tool-only assistant turns show one-line summaries (`Read → file.py`, `Bash → git status`).
+**Output**: Interleaved user + assistant turns with role, timestamp, and content. Default truncation at 600 chars; add `?detail=full` to disable (the legacy `?full` and `--verbose` exit 2 naming `detail=full`). Each turn shows its raw `message_index` so you can drill in with `/message/N`. Tool-only assistant turns show one-line summaries (`Read → file.py`, `Bash → git status`).
 
 **Notes**:
 - Turns are 1-indexed over conversation messages (user + assistant only; metadata records excluded); `--offset` skips that many turns
 - Raw `message_index` shown per turn for cross-reference with `/message/N` (0-indexed over decoded object records, including metadata).
 - With no `--limit` every remaining turn is returned: `--offset 299` reads from turn 300 to the end
-- `?detail=full` disables the 600-char truncation; the legacy `?full` and `--verbose` are the same, with a note
+- `?detail=full` disables the 600-char truncation; the legacy `?full` and `--verbose` exit 2 naming it
 
 **Use when**: Navigate a specific region of a long conversation, review a troubleshooting exchange, inspect what happened between two known points
 

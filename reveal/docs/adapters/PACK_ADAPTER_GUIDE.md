@@ -18,4 +18,4 @@ All query params, for V027 coherence (full docs in the guide linked above):
 reveal 'pack://src?budget=4000&focus=auth&exclude=spec/*,vendor/*&against=main&content=true&architecture=true&detail=full'
 ```
 
-`detail=full` — per-file token/line-count breakdown (JSON `"verbose": true`), same as the CLI `--detail full`. It replaced `verbose` and the global `--verbose`, which still work with a note.
+`detail=full` — per-file token/line-count breakdown (JSON `"verbose": true`), same as the CLI `--detail full`. It replaced `verbose` and the global `--verbose`, which exit 2 naming `--detail full`.

@@ -28,11 +28,11 @@ These controls describe the ordinary map; comparison controls are listed below.
 
 | Parameter | Purpose |
 |-----------|---------|
-| `--limit N` | Nonnegative whole-number presentation limit, default 5. Bounds each graph section and each cycle's member and witness lists. `--limit 0` is uncapped. Whole-valued `3.0` and `3e0` normalize; fractions, booleans and negatives reject. The legacy `--top N` is the same cap with a note until 1.0, except that `--top 0` shows totals without graph rows; giving both with different meanings exits 2. |
-| `--imports on\|off` | `off` is an explicit scope-only map, with graph analysis marked not requested. The legacy `--no-imports` is `--imports off`, with a note. |
+| `--limit N` | Nonnegative whole-number presentation limit, default 5. Bounds each graph section and each cycle's member and witness lists. `--limit 0` is uncapped. Whole-valued `3.0` and `3e0` normalize; fractions, booleans and negatives reject. The legacy `--top N` exits 2 naming `--limit N`. |
+| `--imports on\|off` | `off` is an explicit scope-only map, with graph analysis marked not requested. The legacy `--no-imports` exits 2 naming `--imports off`. |
 | `exclude` | Comma-separated globs narrowing the configured census and graph scope. An excluded file can remain resolvable as an import target. |
 | `respect_gitignore` | True by default. False or `--respect-gitignore off` includes ignored candidates subject to other scope exclusions; tracked files remain eligible. |
-| `--all` | Expand map rows, overriding `--limit`. It does not request quality or history analysis. The legacy `--verbose` is the same, with a note. |
+| `--all` | Expand map rows, overriding `--limit`. It does not request quality or history analysis. The legacy `--verbose` exits 2 naming `--all`. |
 
 `no_git` and `tests` were dashboard controls and now reject with a correction, and the
 list of supported controls in a refusal leaves them out.

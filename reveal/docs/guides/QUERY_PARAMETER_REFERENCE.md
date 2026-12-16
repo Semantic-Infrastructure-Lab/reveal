@@ -11,24 +11,24 @@ help_category: feature_guides
 
 Each noun's options, by the name its flag and its old query key share: `reveal NOUN TARGET --param value --param2 value2`,
 and a resource URI takes the same flags (`reveal claude://session/NAME --errors`). This reference was written for the
-query-string spelling `scheme://resource?param=value&param2=value2`, which is retiring: it answers with a note naming the
-flag until 1.0, then exits 2. The keys stay listed here so an old spelling can be read back; the hosting-ops adapters
+query-string spelling `scheme://resource?param=value&param2=value2`, which is retired: it exits 2 naming the
+flag. The keys stay listed here so an old spelling can be read back; the hosting-ops adapters
 (`cpanel://`, `ssl://`, `autossl://`, `letsencrypt://`) keep their query options.
 
 ## Quick Reference
 
 | Noun or adapter | Options (flag `--NAME`, old query key `NAME`) | Example |
 |-----------------|------------------------------------------------|---------|
-| **imports** | `unused`, `circular`, `violations`, `importers`, `sort`, `limit`, `entrypoints`, `components`, `external`, `detail`, `lazy`, `scope`, `tests`, `root`, `scan-limit`, `format`, `exclude` (retired, with a note: `rank`, `top`, `verbose`, `max_files`) | `reveal imports . --unused` |
-| **git** | `view`, `where` (fields `author`, `email`, `message`, `hash`, `date`, `timestamp`, `content`), `detail`, `merges`, `element`, `bucket`, `ignore-commits`, `auto-ignore`, `context`, `since`, `until`, `ref`, `sort`, `limit`, `scan-limit`, `offset` (retired, with a note: `type`, `no_merges`, `raw`, `ignore`) | `reveal git://file.py --view history` |
-| **json** | `view` (`value`, `schema`, `flatten`, `type`, `keys`, `length`), `where` (field filters), `detail`, `sort`, `limit`, `offset` (retired, with a note: the first bare words `schema`, `flatten`, `gron`, `type`, `keys`, `length`) | `reveal json data.json --view schema` |
-| **markdown** | `where` (front-matter fields), `match`, `view` (`list`, `links`, `aggregate`, `lint`), `field`, `backlinks`, `columns`, `lint-fields`, `explain`, `sort`, `limit`, `offset` (retired, with a note: `body-contains`, `fields`, `link-graph`, `lint`, `aggregate`) | `reveal markdown docs/ --where status=draft` |
-| **metrics** | `view` (`hotspots`, `provenance`), `where` (field filters), `code-only`, `churn`, `merges`, `since`, `tests`, `detail`, `exclude`, `sort`, `limit`, `offset` (retired, with a note: `hotspots`, `top`, `min_lines`, `max_lines`, `min_complexity`, `max_complexity`, `min_functions`, `no_merges`, `summary_only`) | `reveal metrics . --view hotspots` |
-| **ast** | `kind`, `where` (fields `name`, `complexity`, `lines`, `nesting_depth`, `decorator`, `param_type`, `return_type`, `has_annotations`, `callers`, `kind`), `view` (`dict-heatmap`, `dict-schemas`), `reveal-type`, `builtins`, `sort`, `limit`, `offset` (noted legacy words: `type`, `depth`, `show`; retired, with a note: `calls`, `callee_of`, `show=calls`) | `reveal ast src --where 'complexity>10'` |
-| **calls** | `callers`, `callees`, `detail`, `rank`, `top`, `depth`, `format`, `builtins`, `modules`, `external`, `exclude` (retired, with a note: `target`, `root`) | `reveal calls src --callers fn` |
+| **imports** | `unused`, `circular`, `violations`, `importers`, `sort`, `limit`, `entrypoints`, `components`, `external`, `detail`, `lazy`, `scope`, `tests`, `root`, `scan-limit`, `format`, `exclude` (retired, exit 2: `rank`, `top`, `verbose`, `max_files`) | `reveal imports . --unused` |
+| **git** | `view`, `where` (fields `author`, `email`, `message`, `hash`, `date`, `timestamp`, `content`), `detail`, `merges`, `element`, `bucket`, `ignore-commits`, `auto-ignore`, `context`, `since`, `until`, `ref`, `sort`, `limit`, `scan-limit`, `offset` (retired, exit 2: `type`, `no_merges`, `raw`, `ignore`) | `reveal git://file.py --view history` |
+| **json** | `view` (`value`, `schema`, `flatten`, `type`, `keys`, `length`), `where` (field filters), `detail`, `sort`, `limit`, `offset` (retired, exit 2: the first bare words `schema`, `flatten`, `gron`, `type`, `keys`, `length`) | `reveal json data.json --view schema` |
+| **markdown** | `where` (front-matter fields), `match`, `view` (`list`, `links`, `aggregate`, `lint`), `field`, `backlinks`, `columns`, `lint-fields`, `explain`, `sort`, `limit`, `offset` (retired, exit 2: `body-contains`, `fields`, `link-graph`, `lint`, `aggregate`) | `reveal markdown docs/ --where status=draft` |
+| **metrics** | `view` (`hotspots`, `provenance`), `where` (field filters), `code-only`, `churn`, `merges`, `since`, `tests`, `detail`, `exclude`, `sort`, `limit`, `offset` (retired, exit 2: `hotspots`, `top`, `min_lines`, `max_lines`, `min_complexity`, `max_complexity`, `min_functions`, `no_merges`, `summary_only`) | `reveal metrics . --view hotspots` |
+| **ast** | `kind`, `where` (fields `name`, `complexity`, `lines`, `nesting_depth`, `decorator`, `param_type`, `return_type`, `has_annotations`, `callers`, `kind`), `view` (`dict-heatmap`, `dict-schemas`), `reveal-type`, `builtins`, `sort`, `limit`, `offset` (retired, exit 2: `type`, `depth`, `show`, `calls`, `callee_of`, `show=calls`) | `reveal ast src --where 'complexity>10'` |
+| **calls** | `callers`, `callees`, `detail`, `rank`, `top`, `depth`, `format`, `builtins`, `modules`, `external`, `exclude` (retired, exit 2: `target`, `root`) | `reveal calls src --callers fn` |
 | **claude://** | `view`, `detail`, `errors`, `tools`, `match`, `where`, `sort`, `offset`, `limit`, `tokens` | `reveal claude://session/NAME --detail summary` |
-| **codex://** | `where` (`session~=TEXT`), `match`, `matches`, `since`, `until`, `view`, `detail`, `key`, `limit`, `offset` (retired, with a note: `filter`, `search`, `full`, `last`, `tokens`, `goal`) | `reveal codex://sessions/ --match auth-refactor` |
-| **xlsx** | `--sheet`, `--cells`, `--match`, `--limit`, `--formulas`, `--powerpivot`, `--powerquery`, `--names`, `--connections` (`?range`, `?search` legacy) | `reveal xlsx model.xlsx --sheet Sales` |
+| **codex://** | `where` (`session~=TEXT`), `match`, `matches`, `since`, `until`, `view`, `detail`, `key`, `limit`, `offset` (retired, exit 2: `filter`, `search`, `full`, `last`, `tokens`, `goal`) | `reveal codex://sessions/ --match auth-refactor` |
+| **xlsx** | `--sheet`, `--cells`, `--match`, `--limit`, `--formulas`, `--powerpivot`, `--powerquery`, `--names`, `--connections` (`?range`, `?search` retired) | `reveal xlsx model.xlsx --sheet Sales` |
 | **help://** | `--match`, `--limit` (the search only: `reveal help://search --match TEXT`, or `reveal help --match TEXT`; another topic exits 2 naming them; `--limit` caps hits, default 20, `0` = all; `?search`, `?top` and `help://search/TERM` are deprecated) | `reveal help://search --match 'find callers' --limit 50` |
 | **cpanel://** | `domain_type`, `dns-verified`, `check-live` | `cpanel://USER/ssl?domain_type=addon` |
 | **ssl://** | `expiring-within` (implies `--check`), `summary` (batch and nginx views) | `ssl://host?expiring-within=30` |
@@ -44,10 +44,9 @@ flag until 1.0, then exits 2. The keys stay listed here so an old spelling can b
 
 `--sort`, `--limit` and `--offset` are applied by `ast`, `markdown`, `json`, `git` and
 `metrics`; `imports` (`--sort=-fan-in`) and `calls` (`--sort=-callers`) take
-`--sort` and `--limit N` for their ranking, `--limit N` caps callers and callees rows too, and both reject `--offset` (`top` is calls' legacy spelling of `limit`, with a note).
-Metrics' `--view hotspots` ranking caps with `--limit N` too (`top=N` is their legacy
-spelling, with a note), and so does `reveal patches PATH --view pressure` (`top=N` is its legacy spelling); the retired
-A declared noun rejects an option it does not
+`--sort` and `--limit N` for their ranking, `--limit N` caps callers and callees rows too, and both reject `--offset` (`top` is calls' retired spelling of `limit`: exit 2).
+Metrics' `--view hotspots` ranking caps with `--limit N` too (`top=N` is their retired
+spelling: exit 2), and so does `reveal patches PATH --view pressure` (`top=N` is its retired spelling). A declared noun rejects an option it does not
 take (exit 2, naming its controls), and one its selected answer does not read (`--sort`, `--limit` and `--offset`
 on a Git blame, a Markdown link view or a JSON key listing) exits 2 naming the answers that read it
 ([output contract](../development/OUTPUT_CONTRACT.md#ignored-inputs)); other adapters answer
@@ -58,8 +57,8 @@ Every noun that walks a directory also takes `--respect-gitignore off` (old key 
 `patches`, `metrics`, `overview` and `pack`; the old `?exclude=PATTERN` answers the same JSON and exit): patterns use
 `.gitignore` syntax, repeat or join with commas, and combine with `REVEAL_IGNORE` and config `ignore`. A file target needs no pruning and answers as without it, with no note. An empty
 pattern (`--exclude ''`, `?exclude=`) exits 2 with `SPELLING needs a pattern: --exclude PATTERN`. On `ast` and
-`markdown`, whose `where` fields come from the data, the old bare `?exclude=V` is still the field filter
-`--where 'exclude=V'` (with a note) until 1.0; use `--exclude PATTERN` for their walk.
+`markdown`, whose `where` fields come from the data, a bare `?exclude=V` exits 2 naming the field filter
+`--where 'exclude=V'`; use `--exclude PATTERN` for their walk.
 
 ## Detailed Documentation
 
@@ -87,13 +86,13 @@ pattern (`--exclude ''`, `?exclude=`) exits 2 with `SPELLING needs a pattern: --
   ```
   Detects imports that violate architectural layer boundaries (if configured).
 
-- **`--detail`** (`normal` or `full`, combine with `--circular`) - `full` shows the actual cycle path (A→B→C→A) for each circular dependency group, and every file in it. The retired `verbose` (and the global `--verbose`) still means `full`, with a note:
+- **`--detail`** (`normal` or `full`, combine with `--circular`) - `full` shows the actual cycle path (A→B→C→A) for each circular dependency group, and every file in it. The retired `verbose` (and the global `--verbose`) exits 2 naming `--detail full`:
   ```bash
   reveal imports src --circular --detail full
   ```
   With `--detail normal` (the default), circular output lists the files in each SCC. With `full`, it shows the full edge sequence tracing one representative cycle per group.
 
-- **`--sort=-fan-in`** and **`--limit N`** - The fan-in ranking, most imported first, and how many of its rows to show (`0` = all; the retired `rank=fan-in` and `top=N` still answer, with a note). `--limit N` caps every other view that lists rows too:
+- **`--sort=-fan-in`** and **`--limit N`** - The fan-in ranking, most imported first, and how many of its rows to show (`0` = all; the retired `rank=fan-in` and `top=N` exit 2 naming them). `--limit N` caps every other view that lists rows too:
   ```bash
   reveal imports src --sort=-fan-in --limit 10
   ```
@@ -128,7 +127,7 @@ reveal imports src --circular --detail full   # Cycle paths
 
 **Options**:
 
-- **`--view`** - The answer for a file (`type` is its retired key, with a note)
+- **`--view`** - The answer for a file (`type` is its retired key: exit 2)
   - **Values**: `history`, `blame`
   - **Examples**:
     ```bash
@@ -280,7 +279,7 @@ reveal markdown docs/ --where 'title=*API*'    # Titles containing "API" (case-i
 reveal markdown docs/ --match nginx               # Body mentions "nginx"
 reveal markdown docs/ --match nginx --match ssl   # Both terms (AND)
 ```
-`--match` is case-insensitive substring match. Repeated terms are AND'd. Combines with frontmatter filters and result control (`--sort`, `--limit`) — the older `body-contains=` answers as `--match` with a note. Unlike `--match` on `claude://`, `codex://`, `xlsx` and `help://search` (whose old key was `?search=`), it's a structured filter, not a standalone free-text search. See [Search vs. Filter](#search-vs-filter-two-different-conventions-on-purpose) above.
+`--match` is case-insensitive substring match. Repeated terms are AND'd. Combines with frontmatter filters and result control (`--sort`, `--limit`) — the older `body-contains=` exits 2 naming `--match`. Unlike `--match` on `claude://`, `codex://`, `xlsx` and `help://search` (whose old key was `?search=`), it's a structured filter, not a standalone free-text search. See [Search vs. Filter](#search-vs-filter-two-different-conventions-on-purpose) above.
 
 **Extra columns** (markdown-specific):
 ```bash
@@ -323,7 +322,7 @@ reveal metrics . --view hotspots --code-only
 
 **Options**:
 
-- **`--kind`** - Filter by element type (`function`, `class`, `method`; `type` is its noted legacy word)
+- **`--kind`** - Filter by element type (`function`, `class`, `method`; `type` is its retired word: exit 2)
   ```bash
   reveal ast src --kind function
   reveal ast src --kind class
@@ -348,7 +347,7 @@ reveal metrics . --view hotspots --code-only
   reveal ast src --where lines=20..50   # functions that are 20–50 lines long
   ```
 
-- **`--where 'nesting_depth>N'`** - Filter by nesting depth (`depth` in `where` is its noted legacy word; a bare `depth` is the shared depth control, never a field)
+- **`--where 'nesting_depth>N'`** - Filter by nesting depth (`depth` in `where` is its retired word: exit 2; a bare `depth` is the shared depth control, never a field)
   ```bash
   reveal ast src --where 'nesting_depth>3'       # deeply nested code
   ```
@@ -367,8 +366,7 @@ reveal metrics . --view hotspots --code-only
   attributes: `decorator=*Debug*` (a glob, matched against the source text too) finds
   `#[derive(Debug)]`. `decorator!=X` keeps elements without X; `decorator~=RE` is a regex.
 
-- **`calls`**, **`callee_of`**, **`show=calls`** - Retired keys: each still answers with a replaced-by
-  note. Use `reveal calls` instead
+- **`calls`**, **`callee_of`**, **`show=calls`** - Retired keys: each exits 2 naming its replacement. Use `reveal calls` instead
   ```bash
   reveal calls src --callers validate_item   # was: ast://src?calls=validate_item
   reveal src --grep 'send'                   # was: ast://src?calls=*send* (a pattern)
@@ -433,7 +431,7 @@ reveal metrics . --view hotspots --code-only
 **Options**:
 
 - **`--callers`** - Find all callers of a function (reverse lookup). A bare name: `--callers FILE:NAME`
-  exits 2. The retired **`target`** key answers the same, with a replaced-by note
+  exits 2. The retired **`target`** key exits 2 naming `--callers`
   ```bash
   reveal calls src --callers validate_item
   # Shorthand: reveal calls src/file.py:validate_item (only with no other mode; with one it exits 2)
@@ -485,7 +483,7 @@ reveal metrics . --view hotspots --code-only
   ```
 
 - **`root=<func>&depth=N`** - Retired key: `--callees <func> --depth N` is the same walk (`?root` defaulted
-  to depth 2) and `--detail full` adds params and side effects. `?root` still answers, with a replaced-by note
+  to depth 2) and `--detail full` adds params and side effects. `?root` exits 2 naming `--callees`
   ```bash
   reveal calls src --callees main --depth 2                          # was ?root=main
   reveal calls src --callees handle_request --depth 2 --format dot   # Graphviz: | dot -Tsvg > graph.svg
@@ -493,8 +491,7 @@ reveal metrics . --view hotspots --code-only
 
 - **`modules=true`** - Retired key: the module graph answers from `reveal imports PATH --scope path --importers`, one file→file edge per import with both ends under the path, an import used without a
   call included, and no call count (an import resolving outside the path is counted in
-  `outside_path_edges`). It keeps its `calls_module_graph` shape (plus `edge_rule`) and prints
-  a replaced-by note until the cut. For a Graphviz view of those edges, use
+  `outside_path_edges`). `modules=true` itself exits 2 naming that command. For a Graphviz view of those edges, use
   `reveal imports PATH --scope path --importers --format dot`.
   ```bash
   reveal imports src --scope path --importers   # the same edges, as each module's importers
@@ -575,8 +572,7 @@ site). A scanned call-source language with no recall snapshot (Elixir, Objective
 
 **Purpose**: Extract data, structure, and embedded models from Excel files
 
-**Options** (flags on `reveal xlsx FILE`, which `xlsx://FILE` takes too; the query-string keys still answer until
-1.0 with a note, `?range` as `--cells` and `?search` as `--match`. A value an option cannot apply, such as an unknown
+**Options** (flags on `reveal xlsx FILE`, which `xlsx://FILE` takes too; the query-string keys exit 2 naming the flag, `?range` as `--cells` and `?search` as `--match`. A value an option cannot apply, such as an unknown
 mode, a limit that is not a whole number or an empty `--match`, exits 2 and names what it accepts):
 
 - **`--sheet NAME|INDEX`** (string|integer) - Sheet to extract (name or 0-based index)
@@ -696,7 +692,7 @@ one-spelling rule and is moving to a separate package):
 | `autossl://` | `reveal autossl://latest --user=NAME` | `reveal 'autossl://latest?user=NAME'` ✅ |
 
 Every declared noun spells each option it declares as a flag (`reveal ast src --where 'complexity>10'`), and its old
-query key answers with a note naming that flag until 1.0, then exits 2. A new adapter declares its options once, and
+query key exits 2 naming that flag. A new adapter declares its options once, and
 each declared option has a flag.
 
 ---
@@ -739,8 +735,8 @@ from; help's search does word-order-tolerant AND-of-terms matching, tuned
 for recall over a small curated doc corpus where an agent's phrasing rarely
 matches the docs verbatim). Each spells this search `--match`
 (`reveal codex://sessions/ --match TEXT`, `reveal help://search --match TEXT`, `reveal xlsx FILE --match TEXT`,
-`reveal claude://session/NAME --match TEXT`; repeat it to AND terms); `?search=` is the deprecated spelling, which works
-until 1.0 with a note naming the replacement.
+`reveal claude://session/NAME --match TEXT`; repeat it to AND terms); `?search=` is the retired spelling and exits 2
+naming the replacement.
 
 **`--where 'field~=value'` (and markdown's `--match`) — structured field filtering.** "Does
 *this specific field* contain this substring?" AND-composable with other

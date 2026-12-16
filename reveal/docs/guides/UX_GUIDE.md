@@ -12,8 +12,7 @@ help_category: best_practices
 **Access**: `reveal help://ux`
 
 Options are flags on every noun: `reveal NOUN TARGET --option value`, and a resource URI takes the same flags. This guide
-used to teach URI query strings (`?option=value`) for options; that spelling is retiring: it still answers until 1.0 with a
-note naming its flag form, then exits 2, and the [old keys and their flags](#old-query-keys-and-their-flags) are listed
+used to teach URI query strings (`?option=value`) for options; that spelling is retired: it exits 2 naming its flag form, and the [old keys and their flags](#old-query-keys-and-their-flags) are listed
 below.
 
 ---
@@ -102,7 +101,7 @@ echo -e "ssl://a.com?expiring-within=30\nssl://b.com" | reveal --stdin --check
 A query key names the same control as its flag, so the old spelling is a one-word change. The names are not always
 identical — this is intentional:
 
-| Concept | Flag | Old query key (retiring) | Note |
+| Concept | Flag | Old query key (retired) | Note |
 |---------|------|--------------------------|------|
 | Name search (file) | `--name pattern` | — | On a file read; on `reveal ast` it is the filter `--where 'name~=pattern'` (`--search` is a deprecated alias for `--name`) |
 | Name filter (noun) | `--where 'name~=pattern'` | `?name~=pattern` | A filter on the `name` field |
@@ -179,7 +178,7 @@ reveal file.py --head 5            # First 5 functions/sections
 reveal ast src --where 'complexity>10' --limit 5  # Top 5 complex functions (filtered first)
 ```
 
-On a noun, `--head` and `--tail` still answer until 1.0 with a note naming the replacement (`--limit N`; for `--tail`, a
+On a noun, `--head` and `--tail` exit 2 naming the replacement (`--limit N`; for `--tail`, a
 descending `--sort` with `--limit N`); use `--sort=-FIELD --limit N` for "top N by metric."
 
 ---
@@ -198,7 +197,7 @@ reveal ast src --sort name --sort complexity
 reveal ast src --where 'complexity>10' --sort=-lines
 ```
 
-The retiring query key and its flag are one setting too: `reveal 'ast://src?sort=name' --sort complexity` exits 2 the same
+The retired query key and its flag are one setting too: `reveal 'ast://src?sort=name' --sort complexity` exits 2 the same
 way. Filters such as `--where` and `--match` are not settings: they repeat and combine.
 
 ---

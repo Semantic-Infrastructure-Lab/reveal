@@ -484,7 +484,7 @@ def test_lua_structure():
 ### Cold serial parser-count gate
 
 The primary Python 3.12 `ci-local.sh --no-tests` run includes
-`scripts/check_parse_counts.py`. It runs `overview --no-git`, `hotspots` (retired at the cut; replaced by `metrics --view hotspots`), default
+`scripts/check_parse_counts.py`. It runs `overview --no-git`, `metrics --view hotspots`, default
 `check`, and `surface --kind env` five times each in fresh subprocesses. Each run
 copies the pinned three-file corpus, uses an empty user-config directory, disables
 Reveal's disk cache, and sets `REVEAL_MAX_WORKERS=1`. Complete root-PID audits and a

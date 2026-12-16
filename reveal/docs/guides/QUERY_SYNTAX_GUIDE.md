@@ -10,7 +10,7 @@ help_category: feature_guides
 
 Complete reference for the filter expressions (`--where 'FIELD OP VALUE'`) and result controls (`--sort`, `--limit`, `--offset`) that work the same way on every noun that filters rows. All operators use the same underlying comparison logic (`compare_values()` in `reveal/utils/query_eval.py`), ensuring consistent behavior across nouns.
 
-Options are flags: `reveal NOUN TARGET --where ... --sort ...`, and a resource URI takes the same flags (`reveal git://app.py@main --view history --limit 5`). The older query-string spelling (`reveal 'ast://src?complexity>10&sort=-lines'`) still answers until 1.0 with a note naming its flag form, then exits 2; the operators below are the same in both.
+Options are flags: `reveal NOUN TARGET --where ... --sort ...`, and a resource URI takes the same flags (`reveal git://app.py@main --view history --limit 5`). The older query-string spelling (`reveal 'ast://src?complexity>10&sort=-lines'`) exits 2 naming its flag form since 1.0; the operators below are the same as flags.
 
 ---
 
@@ -78,7 +78,7 @@ reveal file.py --name test --type function --sort=-line_count
 - ✅ A noun's own controls: `reveal git . --where author=John --since 2024-01-01`
 - ✅ Batch/pipeline workflows: each `--stdin` line is a whole request, flags included (`ast src --where 'complexity>10'`)
 
-> **Architectural note**: options are flags on every noun: `reveal NOUN TARGET --option value`. A URI names a resource (`git://app.py@main`, `claude://session/NAME`, `json://data.json/users`) and takes the same flags, with the same answer and exit code. A query string (`?option=value`) is the retiring spelling: it answers with a note naming the flag form until 1.0, then exits 2. The hosting-ops adapters (`cpanel://`, `ssl://`, `domain://`, ...) are outside this rule: they are moving to a separate package and keep their query options.
+> **Architectural note**: options are flags on every noun: `reveal NOUN TARGET --option value`. A URI names a resource (`git://app.py@main`, `claude://session/NAME`, `json://data.json/users`) and takes the same flags, with the same answer and exit code. A query string (`?option=value`) is a retired spelling: it exits 2 naming the flag form. The hosting-ops adapters (`cpanel://`, `ssl://`, `domain://`, ...) are outside this rule: they are moving to a separate package and keep their query options.
 
 ### Comparison Table
 

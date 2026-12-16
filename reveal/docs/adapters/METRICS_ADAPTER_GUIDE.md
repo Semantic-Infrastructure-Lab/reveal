@@ -268,10 +268,10 @@ Default penalties:
 
 ### Parameters
 
-| URI key (retiring) | Flag | Type | Description | Example |
+| URI key (retired) | Flag | Type | Description | Example |
 |-----------|------|------|-------------|---------|
 | `view` | `--view` | `hotspots`, `provenance` | `hotspots`: the ranked hotspot files are the rows (no `files` list), capped by `limit` (default 10, `0` = all) and paged by `offset`, with the `--fail-on findings` verdict. `provenance`: every file's provenance tag (see [Provenance view](#provenance-view)). Omitted: per-file metrics | `reveal metrics src --view hotspots --limit 25` |
-| `where` | `--where` (repeatable) | `FIELD OP VALUE` | Keep the files whose field matches; repeat to AND. On the retiring URI a bare query key with an operator (`?lines>50`) is the same filter. See [Unified Query Syntax](#unified-query-syntax) | `reveal metrics src --where 'avg_complexity>=5'` |
+| `where` | `--where` (repeatable) | `FIELD OP VALUE` | Keep the files whose field matches; repeat to AND. The `metrics://` URI is retired and exits 2 naming `--where`. See [Unified Query Syntax](#unified-query-syntax) | `reveal metrics src --where 'avg_complexity>=5'` |
 | `code-only` | `--code-only` | boolean | Leave data/config files out of the walk; `code_only` is its alias | `reveal metrics src --code-only` |
 | `churn` | `--churn on\|off` | switch | Fold commit-touch counts into the hotspot score (default: on; outside a git repository it counts no churn, and a `churn_unavailable` warning says when the history could not be read) | `reveal metrics src --view hotspots --churn off` |
 | `merges` | `--merges on\|off` | switch | Count merge commits in the churn tally (default on) | `reveal metrics src --view hotspots --merges off` |
@@ -292,13 +292,11 @@ given with `churn off` (or `--no-churn`) they conflict with the request and exit
 `match`, `kind`, `depth` and `until` are not metrics controls: they exit 2 naming `where` and the supported
 controls.
 
-`reveal metrics PATH` and the retiring `metrics://PATH` give one answer: the same JSON, the
-same exit code, and (with `--provenance`) a manifest that differs only in `execution.command`; the URI adds a
-note naming the subcommand until 1.0.
+`reveal metrics PATH` is the one spelling: the retired `metrics://PATH` exits 2 naming the subcommand.
 
 ### Replaced spellings
 
-Each still answers the same, with a one-line replaced-by note, until the cut release:
+Each exits 2 naming its replacement (since 1.0):
 
 | Replaced | Use |
 |----------|-----|
@@ -336,9 +334,8 @@ See [Unified Query Syntax](#unified-query-syntax) section for full details.
 ## Unified Query Syntax
 
 The metrics adapter supports **unified query operators** for flexible filtering. They are `where`'s
-terms: `reveal metrics ./src --where 'lines>100' --where 'avg_complexity>10'` keeps the files that pass both. On
-the retiring URI (`metrics://./src?where=lines>100`, noted until 1.0) a bare query key with an operator
-(`?lines>100`) is the same filter.
+terms: `reveal metrics ./src --where 'lines>100' --where 'avg_complexity>10'` keeps the files that pass both. The
+retired `metrics://` URI (`metrics://./src?where=lines>100`) exits 2 naming that flag form.
 
 ### Operators
 
@@ -642,7 +639,7 @@ only: rules that declare `RuleScope.FILE` because they answer from the file's ow
 read other files, a project-wide index or the network (import cycles `I002`, duplicate
 literals `D005`, orphan modules `M102`, `TypedDict` index `T006`, dependency reconciliation
 `I007`, link and nginx include checks, ...) run under `reveal check`, not here. One definition
-serves `metrics://` and the retired `hotspots`, so both use the same file count and score.
+serves `reveal metrics` and `--view hotspots`, so both use the same file count and score.
 
 The result says so. `meta.issue_count` holds the counting rule (`file-local rules only`), the
 field, the rule count, a stable `rule_set_id` (the first 8 hex digits of a SHA-256 over the
