@@ -216,7 +216,7 @@ _FILTER_ADAPTERS = [
 
 @pytest.mark.parametrize('make,module', _FILTER_ADAPTERS)
 def test_a_filter_that_cannot_be_parsed_fails_the_query(tmp_path, monkeypatch, make, module):
-    monkeypatch.setattr(module + '.parse_query_filters', lambda *a, **k: (_ for _ in ()).throw(
+    monkeypatch.setattr(module + '.parse_where_filters', lambda *a, **k: (_ for _ in ()).throw(
         ValueError('bad filter')))
     with pytest.raises(ValueError, match='bad filter'):
         make(tmp_path)
