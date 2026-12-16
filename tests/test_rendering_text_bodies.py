@@ -74,37 +74,6 @@ def test_capped_section_zero_and_negative_control():
         capped_section([1], -1, str)
 
 
-def test_deps_body_and_seam_preserve_errors_and_cuts(tmp_path, capsys):
-    from reveal.adapters.deps import DepsAdapter, DepsRenderer
-    from reveal.rendering.base import emit_rendered
-    (tmp_path / 'a.py').write_text('import b\nimport requests\n', encoding='utf-8')
-    (tmp_path / 'b.py').write_text('import a\nimport yaml\n', encoding='utf-8')
-    result = DepsAdapter(str(tmp_path)).get_structure()
-    body = DepsRenderer.render_structure(result, top=1)
-    assert isinstance(body, str) and '... and 1 more' in body
-    assert 'Circular dependencies' in body and 'Unused imports' in body
-    assert not capsys.readouterr().out
-    result.setdefault('meta', {})['errors'] = [{'message': 'recorded partial dependency scan'}]
-    emit_rendered(DepsRenderer.render_structure, result, 'text', top=1)
-    output = capsys.readouterr().out
-    assert output.count('recorded partial dependency scan') == 1
-    assert output.count('Dependencies:') == 1
-    # Explicit zero hides rows, retains exact remainder disclosures.
-    zero = DepsRenderer.render_structure(result, top=0)
-    assert '... and 2 more' in zero and 'requests ' not in zero
-
-
-def test_deps_subcommand_preserves_partial_diagnostics(tmp_path, capsys):
-    from functools import partial
-    from reveal.adapters.deps import DepsAdapter, DepsRenderer
-    from reveal.cli.routing.subcommand import emit_subcommand_result
-    result = DepsAdapter(str(tmp_path)).get_structure()
-    result.setdefault('meta', {})['errors'] = [{'message': 'partial deps scan'}]
-    emit_subcommand_result(result, Namespace(format='text'), name='deps', source=tmp_path,
-                           render=partial(DepsRenderer.render_structure, top=1))
-    assert capsys.readouterr().out.count('partial deps scan') == 1
-
-
 def test_shared_body_diagnostics_keep_grep_parseable(capsys):
     from reveal.rendering.base import emit_rendered
     result = {'meta': {'errors': [{'message': 'partial result'}]}}

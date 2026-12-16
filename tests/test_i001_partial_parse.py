@@ -110,21 +110,3 @@ class TestI001SkipsPartialParse:
         )
 
 
-class TestDependsKeepsEdgesFromPartialParse:
-    """BACK-1460 end-to-end: depends:// must report an importer whose
-    #include sits before an ERROR region (Redis samples/c/src/util.h: 4 -> 11)."""
-
-    def test_include_before_error_region_yields_dependent(self, tmp_path):
-        from reveal.adapters.depends import DependsAdapter
-
-        (tmp_path / '.git').mkdir()
-        (tmp_path / 'util.h').write_text('int u(void);\n', encoding='utf-8')
-        (tmp_path / 'clean.c').write_text('#include "util.h"\nint ok(void) { return 1; }\n',
-                                          encoding='utf-8')
-        (tmp_path / 'broken.c').write_text(
-            '#include "util.h"\nint x = FOO(( ;\nstatic int LIST_HEAD(a) { }} }\n',
-            encoding='utf-8')
-
-        r = DependsAdapter(str(tmp_path / 'util.h')).get_structure()
-
-        assert {Path(d['file']).name for d in r['dependents']} == {'clean.c', 'broken.c'}

@@ -154,15 +154,6 @@ def test_a_host_request_reuses_the_graph_with_the_disk_cache_off(fx, monkeypatch
 
 # ── the directory answer is depends://'s, as sets ──────────────────────────────────────────────
 
-def test_directory_importers_equal_the_depends_directory_summary_as_sets(fx):
-    from reveal.adapters.depends import DependsAdapter
-    mine = _structure(fx, 'importers')
-    depends = DependsAdapter(str(fx)).get_structure()
-    assert mine['type'] == 'importer_summary'
-    assert {e['file']: set(e['importers']) for e in mine['entries']} == \
-        {m['module']: set(m['dependents']) for m in depends['modules']}
-    assert all(e['fan_in'] == len(e['importers']) for e in mine['entries'])
-
 
 def test_importers_named_relative_to_the_requested_directory(fx):
     named = _structure(fx / 'pkg', 'importers=core.py')

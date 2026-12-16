@@ -10,7 +10,7 @@ from collections import Counter
 import pytest
 
 import reveal.analyzers  # noqa: F401  (registers every analyzer)
-from reveal.adapters.stats import StatsAdapter
+from reveal.adapters.stats import MetricsAdapter
 from reveal.cli.file_checker import check_and_collect_file
 from reveal.registry import get_analyzer
 from reveal.rules import RuleRegistry
@@ -28,7 +28,6 @@ def serial_pools(monkeypatch):
 
 FILLER = ''.join('x%d = %d\n' % (i, i) for i in range(520))   # > M101's 500-line floor
 TAIL = 'def tail():\n    return 1\n'
-
 
 
 def _spell(label):
@@ -54,7 +53,7 @@ def _line_counts(tmp_path, label):
     path.write_bytes((b'\xef\xbb\xbf' if bom else b'') + text.encode('utf-8'))
     analyzer = get_analyzer(str(path))(str(path))
     last_function_end = analyzer.get_structure()['functions'][-1]['line_end']
-    stats_total = StatsAdapter(str(path)).get_structure()['files'][0]['lines']['total']
+    stats_total = MetricsAdapter(str(path)).get_structure()['files'][0]['lines']['total']
     (detection,) = M101().check(str(path), None, analyzer.content)
     m101_total = int(re.search(r'([\d,]+) lines', detection.context).group(1).replace(',', ''))
     return last_function_end, stats_total, m101_total
@@ -71,7 +70,7 @@ def test_stats_m101_and_ast_agree_on_line_count(tmp_path, label):
 def test_empty_file_has_zero_lines_in_every_counter(tmp_path):
     path = tmp_path / 'empty.py'
     path.write_text('', encoding='utf-8')
-    assert StatsAdapter(str(path)).get_structure()['files'][0]['lines']['total'] == 0
+    assert MetricsAdapter(str(path)).get_structure()['files'][0]['lines']['total'] == 0
     assert M101().check(str(path), None, '') == []
 
 
@@ -226,7 +225,7 @@ def test_env_every_listed_variable_resolves_to_the_same_facts(monkeypatch):
     assert 'hunter2-secret' not in str(adapter.get_structure())
 
 
-# ------------------------------------------- imports:// vs depends:// edges
+# ------------------------------------------- imports file edges
 
 def _python_project(root, files):
     root.mkdir()
@@ -252,53 +251,23 @@ def _import_edges(root):
     return adapter, dependents
 
 
-def _depends_edges(root):
-    from reveal.adapters.depends import DependsAdapter
-    found = {}
-    for path in sorted(root.rglob('*.py')):
-        result = DependsAdapter(str(path)).get_structure()
-        found[path.relative_to(root).as_posix()] = {d['file'] for d in result['dependents']}
-    return found
-
-
-SHAPES = {
-    'absolute_and_relative': {
-        'pkg/__init__.py': '', 'pkg/a.py': 'import os\nfrom . import b\n',
-        'pkg/b.py': 'from .c import x\n', 'pkg/c.py': 'x = 1\n',
-        'main.py': 'import pkg.a\nimport requests\n', 'tool.py': 'from pkg.b import x\nimport pkg.c as cc\n'},
-}
-
-
-@pytest.mark.parametrize('shape', SHAPES)
-def test_imports_and_depends_agree_on_who_depends_on_whom(tmp_path, shape):
-    root = _python_project(tmp_path / shape, SHAPES[shape])
-    _, imports_edges = _import_edges(root)
-    depends_edges = _depends_edges(root)
-    assert sum(len(v) for v in depends_edges.values()) >= 5, 'positive control: edges exist'
-    for name, dependents in depends_edges.items():
-        assert imports_edges.get(name, set()) == dependents, name
-
-
 MEMBER_IMPORT = {
     'pkg/__init__.py': '', 'pkg/a.py': 'from pkg import b\n', 'pkg/b.py': 'import pkg.a\n',
 }
 
 
-def test_member_import_of_a_submodule_is_a_file_edge_in_both(tmp_path):
+def test_member_import_of_a_submodule_is_a_file_edge(tmp_path):
     root = _python_project(tmp_path / 'member', {
         **MEMBER_IMPORT, 'main.py': 'from pkg import b\n'})
     _, imports_edges = _import_edges(root)
-    depends_edges = _depends_edges(root)
-    assert 'main.py' in depends_edges['pkg/b.py'], 'positive control: depends:// sees the edge'
-    assert imports_edges.get('pkg/b.py', set()) == depends_edges['pkg/b.py']
+    assert 'main.py' in imports_edges['pkg/b.py'], 'a member import of a submodule is a file edge'
 
 
 def test_cycle_through_a_member_import_is_found_by_imports(tmp_path):
     root = _python_project(tmp_path / 'cycle', MEMBER_IMPORT)
-    depends_edges = _depends_edges(root)
-    assert 'pkg/a.py' in depends_edges['pkg/b.py'] and 'pkg/b.py' in depends_edges['pkg/a.py'], (
-        'positive control: depends:// sees a <-> b')
-    adapter, _ = _import_edges(root)
+    adapter, imports_edges = _import_edges(root)
+    assert 'pkg/a.py' in imports_edges['pkg/b.py'] and 'pkg/b.py' in imports_edges['pkg/a.py'], (
+        'positive control: imports sees a <-> b')
     assert len(adapter.analysis.graph.find_cycle_groups()) == 1
 
 

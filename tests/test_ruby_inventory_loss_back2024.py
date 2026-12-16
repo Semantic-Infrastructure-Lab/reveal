@@ -13,7 +13,6 @@ from reveal.analyzers.imports import build_cache
 
 from conftest import _run_reveal_direct as run
 from reveal.adapters import imports as imports_adapter
-from reveal.adapters.depends import DependsAdapter
 from reveal.analyzers.imports import generic, service
 from reveal.analyzers.imports.resolution import ProjectResolver
 from reveal.mcp_server import _ToolFailure, reveal_run
@@ -145,25 +144,6 @@ def test_actual_cached_inventory_loss_is_required_risk_with_main_and_load_roots_
     assert generic._ruby_gem_inventory.cache_info().misses == 1
     assert generic._ruby_gem_inventory.cache_info().hits >= 2
     assert without_execution(request(target)) == without_execution(clean)
-
-
-@pytest.mark.parametrize('module', ['retained/missing', 'external_gem', 'unknown_name'])
-def test_inventory_facts_are_consumed_independently_of_observed_verdict(tmp_path, module):
-    target = tree(tmp_path, requires=f'require "{module}"\n')
-    write(tmp_path / 'lib' / 'retained' / 'entry.rb', 'module Retained\nend\n')
-    # Keep the extra real source in the expected source census for this focused case.
-    with inventory_fault(tmp_path, 'manifest') as (events, discoveries, loads):
-        owner = DependsAdapter(str(target))
-        result = owner.get_structure()
-    assert events
-    assert result['_meta']['confidence'] == 'reduced' and result['undercount_possible'] is True
-    entries = [w for w in result.get('meta', {}).get('warnings', []) if w.get('type') == 'analysis_incomplete']
-    assert len(entries) == 1
-    assert owner._graph.traversal_failures
-    assert discoveries and all(not files.traversal_failures for files in discoveries)
-    assert result['metadata']['scan_budget']['exact'] is True
-    assert result['metadata']['scan_budget']['total'] == 3
-    assert all(tmp_path / 'core' / 'lib' in roots for roots in loads)
 
 
 @pytest.mark.parametrize('error_class', [PermissionError, FileNotFoundError, NotADirectoryError])

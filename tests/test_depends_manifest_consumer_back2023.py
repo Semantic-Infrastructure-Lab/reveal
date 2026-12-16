@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 from conftest import _run_reveal_direct as run
-from reveal.adapters import depends
 from reveal.analyzers.imports import resolution, service
 from reveal.utils.exclusions import exclusion_scope
 from reveal.utils.path_utils import to_posix
@@ -86,24 +85,6 @@ def healthy_census(state, count):
         assert 'core.gemspec' in files.index and 'helper.rb' in files.index
 
 
-@pytest.mark.parametrize('positive', [False, True])
-def test_real_manifest_loss_keeps_census_exact_and_qualifies_observed_results(tmp_path, monkeypatch, positive):
-    root = tmp_path / 'affected'; target = ruby(root, positive=positive)
-    owner = depends.DependsAdapter(str(target))
-    clean = owner.get_structure(); assert clean['count'] == 1 + int(positive)
-    with monkeypatch.context() as context:
-        state = fault(context, root)
-        result = owner.get_structure()
-        healthy_census(state, 2 + int(positive))
-        assert result['count'] == int(positive)
-        assert result['metadata']['scan_budget'] == clean['metadata']['scan_budget']
-        assert result['metadata']['scan_budget']['exact'] is True
-        assert owner._graph.traversal_failures
-        assert directory_warning(result)['directories'] == ['core']
-        assert result['_meta']['confidence'] == 'reduced' and result['undercount_possible']
-    assert owner.get_structure() == clean
-
-
 @pytest.mark.parametrize('fmt', ['text', 'json'])
 @pytest.mark.parametrize('positive', [False, True])
 def test_importers_view_discloses_manifest_loss(tmp_path, monkeypatch, positive, fmt):
@@ -122,68 +103,3 @@ def test_importers_view_discloses_manifest_loss(tmp_path, monkeypatch, positive,
         assert 'PermissionError' in result.stdout
 
 
-def test_main_and_manifest_actual_events_merge_without_fabricating_source_count(tmp_path, monkeypatch):
-    root = tmp_path / 'affected'; target = ruby(root)
-    state = fault(monkeypatch, root, combined=True)
-    owner = depends.DependsAdapter(str(target)); result = owner.get_structure()
-    assert {phase for phase, _ in state['events']} == {'source', 'manifest'}
-    assert {path for path, _ in owner._graph.traversal_failures} == {to_posix(root / 'core'), to_posix(root / 'api' / 'spec')}
-    assert directory_warning(result)['count'] == 2
-    assert result['metadata']['scan_budget'] == {'scope': 'scan', 'limit': 5000, 'total': 1, 'returned': 1, 'exact': False}
-
-
-def test_file_excluded_manifest_remains_required_but_hard_directory_does_not(tmp_path, monkeypatch):
-    root = tmp_path / 'affected'; target = ruby(root)
-    with exclusion_scope(root, ['core/core.gemspec']):
-        assert depends.DependsAdapter(str(target)).get_structure()['count'] == 1
-        with monkeypatch.context() as context:
-            fault(context, root)
-            result = depends.DependsAdapter(str(target)).get_structure()
-        assert result['count'] == 0 and directory_warning(result)
-    with exclusion_scope(root, ['core']):
-        clean = depends.DependsAdapter(str(target)).get_structure()
-        with monkeypatch.context() as context:
-            state = fault(context, root)
-            assert depends.DependsAdapter(str(target)).get_structure() == clean
-            assert not state['events']
-
-
-def test_unrelated_sibling_and_nonruby_do_not_acquire_manifest_loss(tmp_path, monkeypatch):
-    root = tmp_path / 'affected'; target = ruby(root)
-    sibling_target = ruby(tmp_path / 'sibling')
-    sibling = depends.DependsAdapter(str(sibling_target)); clean = sibling.get_structure()
-    pyroot = tmp_path / 'python'
-    python = write(pyroot / 'target.py', 'VALUE=1\n')
-    write(pyroot / 'consumer.py', 'import target\n')
-    (pyroot / '.git').mkdir()
-    original = resolution.load_path_manifests
-    calls = []
-
-    def loader(*args, **kwargs):
-        calls.append(args[0]); return original(*args, **kwargs)
-
-    with monkeypatch.context() as context:
-        fault(context, root)
-        assert sibling.get_structure() == clean
-    monkeypatch.setattr(resolution, 'load_path_manifests', loader)
-    assert depends.DependsAdapter(str(python)).get_structure()['count'] == 1
-    assert calls == []
-
-
-def test_project_under_cache_keeps_root_relative_noise_policy_exact(tmp_path, monkeypatch):
-    root = tmp_path / '.cache' / 'affected'; target = ruby(root)
-    noise = root / 'node_modules'
-    write(noise / 'unused' / 'unused.gemspec', '# omitted noise\n')
-    owner = depends.DependsAdapter(str(target)); clean = owner.get_structure()
-    real = os.scandir
-    attempts = []
-
-    def scandir(path):
-        if Path(path) == noise:
-            attempts.append(path)
-            raise PermissionError(13, 'noise must not be enumerated', str(path))
-        return real(path)
-
-    monkeypatch.setattr(os, 'scandir', scandir)
-    assert owner.get_structure() == clean and clean['count'] == 1
-    assert attempts == []

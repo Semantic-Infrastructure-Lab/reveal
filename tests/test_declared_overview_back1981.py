@@ -122,9 +122,10 @@ def test_flat_list_budgets_do_not_silently_cut_nested_map(project, flag, argv):
 
 
 def test_existing_static_sibling_hook_accepts_class_and_instance(tmp_path):
-    from reveal.adapters.deps import DepsAdapter
+    from reveal.adapters.ast import AstAdapter
     from reveal.cli.routing.declared import qualify_declared_answer
-    owner = DepsAdapter(str(tmp_path))
+    (tmp_path / 'a.py').write_text('def f():\n    return 1\n', encoding='utf-8')
+    owner = AstAdapter(str(tmp_path))
     result = owner.get_structure()
-    assert qualify_declared_answer(result, DepsAdapter, str(tmp_path), 'deps_scan') is result
-    assert qualify_declared_answer(result, owner, str(tmp_path), 'deps_scan') is result
+    assert qualify_declared_answer(result, AstAdapter, str(tmp_path), result['type']) is result
+    assert qualify_declared_answer(result, owner, str(tmp_path), result['type']) is result

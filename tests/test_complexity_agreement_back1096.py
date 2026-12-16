@@ -12,7 +12,7 @@ import pytest
 
 import reveal.analyzers  # noqa: F401  (registers every analyzer)
 from reveal.adapters.ast import AstAdapter
-from reveal.adapters.stats import StatsAdapter
+from reveal.adapters.stats import MetricsAdapter
 from reveal.cli.file_checker import check_and_collect_file
 from reveal.config import RevealConfig
 from reveal.registry import get_analyzer
@@ -63,7 +63,7 @@ def _ast_complexity(path):
 
 
 def _stats_complexity(path):
-    (entry,) = StatsAdapter(str(path)).get_structure()['files']
+    (entry,) = MetricsAdapter(str(path)).get_structure()['files']
     return {'max': entry['complexity']['max'], 'min': entry['complexity']['min']}
 
 

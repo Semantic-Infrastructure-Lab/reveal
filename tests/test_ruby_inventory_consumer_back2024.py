@@ -8,7 +8,6 @@ import pytest
 from reveal.analyzers.imports import build_cache
 
 from conftest import _run_reveal_direct as run
-from reveal.adapters import depends
 from reveal.adapters.imports import ImportsAdapter
 from reveal.analyzers.imports import generic, service
 from reveal.analyzers.imports.resolution import ProjectResolver
@@ -109,49 +108,6 @@ ROUTES = ['imports']
 def healthy_main(state, cores):
     assert state['main'] and all(not files.traversal_failures for files in state['main'])
     assert state['loads'] and all(set(core / 'lib' for core in cores) <= set(roots) for roots in state['loads'])
-
-
-@pytest.mark.parametrize('prefill', ['pair_helper', 'imports'])
-@pytest.mark.parametrize('mode', ['manifest', 'lib'])
-def test_cached_inventory_failure_prefilled_by_another_consumer_reaches_depends(tmp_path, monkeypatch, prefill, mode):
-    root = tmp_path / 'affected'; _, target, cores = ruby(root)
-    state = fault(monkeypatch, root, cores, mode)
-    if prefill == 'pair_helper':
-        local, external = generic._ruby_gem_inventory(root)
-        assert isinstance(local, frozenset) and isinstance(external, frozenset)
-        assert 'external_gem' in external
-    else:
-        imports = ImportsAdapter(str(root)).get_structure()
-        records = [row for rows in imports['files'].values() for row in rows]
-        assert next(row for row in records if row['module'] == 'spree0/missing')['classification'] == 'unresolved'
-    before = generic._ruby_gem_inventory.cache_info()
-    actual_errors = len(state['events']); assert actual_errors == 1
-    result = depends.DependsAdapter(str(target)).get_structure()
-    after = generic._ruby_gem_inventory.cache_info()
-    assert after.misses == before.misses and after.hits > before.hits
-    assert len(state['events']) == actual_errors  # only cache hits during Depends classification
-    assert result['count'] == 1  # observed relative edge survives
-    assert warning(result)['count'] == 1
-    assert result['undercount_possible'] and result['_meta']['confidence'] == 'reduced'
-    assert result['metadata']['scan_budget']['exact'] is True
-    healthy_main(state, cores)
-
-
-def test_two_real_unknown_events_replay_once_per_root_across_statements_and_builds(tmp_path, monkeypatch):
-    root = tmp_path / 'affected'; _, target, cores = ruby(root, roots=2)
-    state = fault(monkeypatch, root, cores, 'manifest', unknown=True)
-    generic._ruby_gem_inventory(root)
-    assert len(state['events']) == 2
-    first = depends.DependsAdapter(str(target))
-    for owner in (first, first, depends.DependsAdapter(str(target))):
-        result = owner.get_structure()
-        assert len(state['events']) == 2
-        entry = warning(result)
-        assert entry['count'] == 0 and entry['unknown_directory_events'] == 2
-        assert len(owner._graph.traversal_failures) == 2
-        assert all(path is None for path, _ in owner._graph.traversal_failures)
-        assert result['metadata']['scan_budget']['exact'] is True
-    healthy_main(state, cores)
 
 
 @pytest.mark.parametrize('route', ROUTES)

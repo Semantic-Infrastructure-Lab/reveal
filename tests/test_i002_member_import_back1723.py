@@ -7,7 +7,6 @@ search path at all, so both missed a <-> b cycles that depends:// reports.
 """
 import pytest
 
-from reveal.adapters.depends import DependsAdapter
 from reveal.adapters.imports import ImportsAdapter
 from reveal.analyzers.imports.types import LAZY_EXCLUDE
 from reveal.rules.imports.I002 import I002, _graph_cache
@@ -124,11 +123,3 @@ def test_deferred_member_import_is_not_a_startup_cycle(tmp_path, deferred):
     assert _i002_cycle_files(root) == set()
 
 
-def test_stdlib_named_member_import_stays_external(tmp_path):
-    """`from os import path` in a project holding an os/ package is still stdlib (BACK-1080)."""
-    root = _project(tmp_path / 'stdlib', {
-        'os/__init__.py': '', 'os/path.py': 'import pkg.a\n', 'pkg/a.py': 'from os import path\n'})
-    assert _imports_cycles(root) == []
-    assert _i002_cycle_files(root) == set()
-    dependents = DependsAdapter(str(root / 'os' / 'path.py')).get_structure()['dependents']
-    assert [d['file'] for d in dependents] == []

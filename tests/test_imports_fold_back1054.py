@@ -1,4 +1,4 @@
-"""depends:// reuses the per-file import cache when PHP's constant index cannot change a result
+"""``reveal imports --importers`` (once depends://) reuses the per-file import cache when PHP's constant index cannot change a result
 (BACK-1054 slice S1).
 
 The cascade (analyzers/imports/resolution.py) passes the project's PHP ``define()`` index to every
@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from reveal.adapters.depends import DependsAdapter
+from reveal.adapters.imports import ImportsAdapter
 from reveal.analyzers.imports import generic
 from reveal.analyzers.imports.base import ImportsDiskCache
 from reveal.core import disk_cache
@@ -50,14 +50,6 @@ def counted(monkeypatch, tmp_path):
     generic._IMPORTS_CACHE.clear()
 
 
-def _request(counts, target):
-    """One depends:// answer, with the counts it caused (the counters restart at each request)."""
-    for counter in counts.values():
-        counter.clear()
-    result = DependsAdapter(str(target)).get_structure()
-    return result, {name: dict(counter) for name, counter in counts.items()}
-
-
 def _write(path: Path, text: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
@@ -80,7 +72,15 @@ def _kotlin(root: Path) -> Path:
 
 
 def _dependents(result):
-    return sorted(Path(d["file"]).name for d in result["dependents"])
+    return sorted(Path(d["file"]).name for d in result["importers"])
+
+
+def _request(counts, target):
+    """One ``reveal imports --importers`` answer, with the counts it caused (the counters restart at each request)."""
+    for counter in counts.values():
+        counter.clear()
+    result = ImportsAdapter(str(target), 'importers').get_structure()
+    return result, {name: dict(counter) for name, counter in counts.items()}
 
 
 def test_a_second_request_on_a_tree_without_php_reads_every_file_from_the_cache(counted, tmp_path):
@@ -104,7 +104,6 @@ def test_php_without_any_define_also_hits_the_cache(counted, tmp_path):
     first, _ = _request(counted, target)
     second, warm = _request(counted, target)
     assert _dependents(first) == ["main.php"] and second == first
-    assert first["metadata"]["php_constants_indexed"] == 0
     assert warm["lookups"] == {"main.php": 1, "util.php": 1}
     assert warm["computed"] == {}
 
@@ -119,8 +118,8 @@ def test_a_language_that_never_reads_the_constant_index_hits_while_php_still_re_
     _write(root / "app.rb", "require_relative 'lib/helper'\n")
     first, _ = _request(counted, root)
     second, warm = _request(counted, root)
-    assert first["metadata"]["php_constants_indexed"] == 1 and second == first
-    modules = {m["module"]: m["dependents"] for m in first["modules"]}
+    assert second == first
+    modules = {m["file"]: m["importers"] for m in first["entries"]}
     assert modules["lib/helper.rb"] == ["app.rb"] and modules["lib/util.php"] == ["main.php"]
     # Ruby has no concatenation includes: the index cannot change its imports.
     assert {name: warm["lookups"].get(name) for name in ("app.rb", "helper.rb")} == {"app.rb": 1, "helper.rb": 1}

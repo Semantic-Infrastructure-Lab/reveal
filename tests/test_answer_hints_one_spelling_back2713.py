@@ -21,7 +21,6 @@ import pytest
 from teaching_patterns import retiring_lines
 from reveal.adapters.calls.adapter import CallsAdapter
 from reveal.adapters.overview import DIAGNOSTIC_CUT_HINT, _next_steps
-from reveal.rendering.adapters.deps import _render_circular, _render_next_steps, _render_unused
 from reveal.rendering.diff import _render_diff_breadcrumbs
 from reveal.utils import breadcrumbs
 from reveal.utils.results import note_truncation
@@ -185,14 +184,6 @@ def test_overview_next_steps_are_subcommands():
     ]
     assert "'my dir'" in _next_steps('my dir', [], True)[0]['command']  # a path with a space stays one word
     _assert_names_flags(DIAGNOSTIC_CUT_HINT, ['imports://'], ['reveal imports'])
-
-
-def test_deps_next_steps_are_subcommands():
-    text = '\n'.join(_render_next_steps(Path('src')) + _render_circular([['a.py', 'b.py']] * 2, 2, Path('src'), 1)
-                     + _render_unused([{'file': 'a.py', 'line': 1}] * 2, Path('src'), 1))
-    _assert_names_flags(text, ['imports://'], ['reveal imports src --circular', 'reveal imports src --unused',
-                                               'reveal imports src --violations'])
-    assert not retiring_lines(text)
 
 
 @pytest.fixture

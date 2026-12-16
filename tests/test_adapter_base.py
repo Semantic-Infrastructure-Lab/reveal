@@ -352,25 +352,6 @@ class TestComposedMetaConsuming(unittest.TestCase):
         self.assertEqual(len(meta['errors']), 1)
         self.assertIn('second', meta['errors'][0]['message'])
 
-    def test_healthy_scan_after_failed_scan_reports_no_errors(self):
-        """BACK-1019's own verified repro shape, generalized: a DepsAdapter-like
-        reused instance where compose() failed once, then succeeds — the
-        second, healthy call must not carry over the first call's error."""
-        from reveal.adapters.deps import DepsAdapter
-        from reveal.adapters.imports import ImportsAdapter
-        from unittest.mock import patch
-
-        adapter = DepsAdapter('reveal/utils', None)
-
-        with patch.object(ImportsAdapter, 'get_structure', side_effect=RuntimeError('boom')):
-            first = adapter.get_structure()
-        self.assertIsNotNone(first.get('meta'))
-        self.assertTrue(first['meta'].get('errors'))
-
-        second = adapter.get_structure()
-        self.assertEqual(second['meta']['errors'], [], "healthy re-scan must not re-report the prior call's errors")
-        self.assertEqual(second['meta']['warnings'], [])
-
 
 if __name__ == '__main__':
     unittest.main()

@@ -2189,13 +2189,6 @@ class TestUnusedNotChecked:
         assert _i001_not_checked_disclosures(files, None, ['I001']) == []
         assert _i001_not_checked_disclosures([tmp_path / "b.py"], None, None) == []
 
-    def test_deps_text_carries_the_note(self, tmp_path, capsys):
-        from reveal.adapters.deps import DepsAdapter, DepsRenderer
-        (tmp_path / "A.java").write_text(self.JAVA, encoding='utf-8')
-        from reveal.rendering.base import emit_rendered
-        emit_rendered(DepsRenderer.render_structure, DepsAdapter(str(tmp_path)).get_structure(), 'text')
-        assert 'Unused imports not checked' in capsys.readouterr().out
-
 
 class TestFanInEntrypointsRelativeDisplay:
     """BACK-1194: _render_fan_in/_render_entrypoints (and _render_components's
@@ -2332,10 +2325,10 @@ class TestRespectsRevealYamlIgnore:
         assert 'b.py' not in scanned
         assert 'a.py' in scanned
 
-    def test_ignored_directory_excluded_from_architecture_components(self, tmp_path):
-        from reveal.adapters.architecture import ArchitectureAdapter
+    def test_ignored_directory_excluded_from_overview_components(self, tmp_path):
+        from reveal.adapters.overview import OverviewAdapter
         root = self._tree(tmp_path)
-        result = ArchitectureAdapter(str(root)).get_structure()
+        result = OverviewAdapter(str(root)).get_structure()
         components = result['map']['components']['rows']
         assert not any(c.get('component', '').startswith('vendor') for c in components), (
-            f'ignore:-excluded vendor/ still appeared in architecture:// Components: {components}')
+            f'ignore:-excluded vendor/ still appeared in the overview Components: {components}')
