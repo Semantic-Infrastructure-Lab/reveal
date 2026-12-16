@@ -70,13 +70,19 @@ def _valid_lint_observations(result) -> bool:
 
 
 def _valid_graph_observations(result, proof) -> bool:
+    """The graph's rows account for the analyzed files and its edge count, before any --limit cut: a cut ``nodes`` list
+    is checked against the count it was cut from (``uncut_total``), its edges a part of ``total_edges`` (BACK-3000)."""
+    from ...utils.results import uncut_total
     nodes = result.get('nodes')
-    if not (isinstance(nodes, list) and proof['analyzed_files'] <= len(nodes) <= proof['candidate_files']
-            and all(isinstance(row, dict) and isinstance(row.get('file'), str)
-                    and _strings(row.get('links_to')) and _strings(row.get('linked_by')) for row in nodes)):
+    if not (isinstance(nodes, list) and all(isinstance(row, dict) and isinstance(row.get('file'), str)
+                                            and _strings(row.get('links_to')) and _strings(row.get('linked_by'))
+                                            for row in nodes)):
         return False
-    return (type(result.get('total_edges')) is int
-            and result['total_edges'] == sum(len(row['links_to']) for row in nodes)
+    total = uncut_total(result, 'nodes')
+    if not proof['analyzed_files'] <= total <= proof['candidate_files'] or len(nodes) > total:
+        return False
+    edges, shown = result.get('total_edges'), sum(len(row['links_to']) for row in nodes)
+    return (type(edges) is int and (edges == shown if len(nodes) == total else shown <= edges)
             and len({row['file'] for row in nodes}) == len(nodes))
 
 

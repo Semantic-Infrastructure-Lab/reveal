@@ -210,19 +210,13 @@ READS_LIMIT = {'git://proj?view=ownership', 'imports://proj?unused', 'imports://
 READS_OFFSET = {'git://proj?view=ownership', 'claude://sessions'}
 
 
-LINKS_EXITS_3 = 'markdown://proj?view=links'  # `reveal markdown proj --view links --limit 1` exits 3 (BACK-3000)
-
-
 def _not_read_cases():
     cases = []
     for noun, uri, sub, flags in NOT_READ:
         if uri == 'calls://proj?modules':  # retires itself (its row names imports --importers); no slice to compare
             continue
         for control in ('limit', 'offset'):
-            marks = [pytest.mark.xfail(strict=True, reason="markdown --view links --limit 1 exits 3, 'Markdown answer "
-                                       "missing consistent observations and match count' (BACK-3000)")] \
-                if uri == LINKS_EXITS_3 and control == 'limit' else []
-            cases.append(pytest.param(noun, uri, sub, control, id=f'{uri} {control}', marks=marks))
+            cases.append(pytest.param(noun, uri, sub, control, id=f'{uri} {control}'))
     return cases
 
 

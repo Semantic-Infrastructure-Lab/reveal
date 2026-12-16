@@ -20,7 +20,7 @@ def test_a_cut_link_graph_answers(tmp_path):
     assert result.returncode == 0, result.stderr
     answer = json.loads(result.stdout)
     assert len(answer['nodes']) == 1 and answer['total_edges'] == 3 and answer['total_files'] == 3
-    cut = [entry for entry in answer['meta']['truncated'] if entry['field'] == 'nodes']
+    cut = [entry for entry in answer['meta']['warnings'] if entry.get('type') == 'truncated' and entry['field'] == 'nodes']
     assert cut and cut[0]['total'] == 3
 
 
