@@ -18,6 +18,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Removed
 
+- **The retired nouns are removed: `trace`, `depends`, `deps`, `architecture`, `classify`, `stats`, `testability` and `scaffold`.** Each exits 2 naming its replacement, as a command and as a URI scheme, and `help://NAME` and `help://schemas/NAME` refuse the same way. Use `reveal calls PATH --callees FUNC --depth N --detail full`, `reveal imports PATH --importers|--external|--circular|--unused`, `reveal overview PATH`, `reveal metrics PATH [--view provenance]`, `reveal patches PATH --view pressure` or `reveal dev new-adapter` (BACK-2939).
+- **`help://adapters`, `reveal help://` and `help://schemas` no longer carry a "Retired adapters" group.** Nothing is left to list there, so `retired_adapters` and the `retired` and `replaced_by` markers are gone from their JSON; the testability pressure guide (`help://testability`) is part of `help://patches` (BACK-2939).
 - **`reveal hotspots` and `hotspots://` are removed.** Both exit 2 naming the replacements: `reveal metrics PATH --view hotspots` ranks files (and takes `--fail-on findings`), and `reveal ast PATH --where 'complexity>=10' --sort=-complexity` ranks functions. The `has_test_hint` field, an unmeasured test-name heuristic, has no replacement (BACK-2149).
 - **`reveal calls --uncalled` / `?uncalled` and `--type` / `?type=` are removed.** They exit 2: use `--callers NAME` for one function, and your language's own dead-code tool for a project-wide list. Bare-name matching measured too imprecise to list candidates. The `.reveal.yaml` key `adapters.calls.entry_points.decorators`, read only by that answer, no longer has an effect (BACK-2200).
 
