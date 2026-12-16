@@ -5,7 +5,6 @@ import sys
 from contextlib import contextmanager
 from contextvars import ContextVar
 from copy import deepcopy
-from urllib.parse import unquote
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Set, TextIO, Tuple, Union
 
@@ -86,9 +85,15 @@ def attach_input_warnings(result):
 def note_query_parsed(query: str) -> None:
     """Record every key of ``query`` as seen and used. Call from a filter parser: its filters
     are the adapter's reads, so parsing a key is using it."""
+    if query:
+        note_terms_parsed(query.split('&'))
+
+
+def note_terms_parsed(terms) -> None:
+    """``note_query_parsed`` for filter expressions given one per term (a ``--where`` list)."""
     log = _KEY_LOG.get()
-    if log is not None and query:
-        keys = {query_key(part) for part in query.split('&') if part.strip()}
+    if log is not None:
+        keys = {query_key(term) for term in terms if term.strip()}
         log.seen.update(keys)
         log.used.update(keys)
 
@@ -861,21 +866,23 @@ def parse_query_params(query: str, coerce: bool = False) -> QueryParams:
         return params
 
     for part in query.split('&'):
-        part = part.strip()
-        if not part:
-            continue
-
-        if '=' in part:
-            key, value_str = part.split('=', 1)
-            key = key.strip()
-            value_str = value_str.strip()
-            value: Union[bool, int, float, str] = coerce_value(value_str) if coerce else value_str
+        if part.strip():
+            key, value = parse_query_item(part, coerce)
             params[key] = value
-        else:
-            params[part] = True
 
     query_key_recorder(*dict.keys(params))
     return params
+
+
+def parse_query_item(part: str, coerce: bool = False) -> Tuple[str, Union[bool, int, float, str]]:
+    """One ``key=value`` part as ``(key, value)``; a part with no ``=`` is a bare key whose value is True.
+    The value keeps any ``&`` it holds: a ``--where`` term is one item (BACK-2945)."""
+    part = part.strip()
+    if '=' not in part:
+        return part, True
+    key, value_str = part.split('=', 1)
+    value_str = value_str.strip()
+    return key.strip(), coerce_value(value_str) if coerce else value_str
 
 
 def filter_expression(key: str, value: Any) -> str:
@@ -1006,10 +1013,9 @@ def _try_parse_negation_filter(part: str) -> Optional[QueryFilter]:
     return None
 
 
-def _filter_value(text: str, percent_decode_values: bool) -> str:
-    """Trim query spelling, then decode one value without touching query delimiters."""
-    value = text.strip()
-    return unquote(value, encoding='utf-8', errors='strict') if percent_decode_values else value
+def _filter_value(text: str) -> str:
+    """A filter value as typed, trimmed: never percent-decoded (BACK-2945)."""
+    return text.strip()
 
 
 def _equality_spelled_once(part: str) -> str:
@@ -1035,7 +1041,7 @@ def _refuse_bang_field(field: str, op: str) -> None:
 
 
 def _try_parse_two_char_operators(
-    part: str, coerce_numeric: bool, percent_decode_values: bool = False,
+    part: str, coerce_numeric: bool,
 ) -> Optional[QueryFilter]:
     """Try to parse two-character operators (>=, <=, !=, ~=, !~).
 
@@ -1049,7 +1055,7 @@ def _try_parse_two_char_operators(
             if field.endswith('='):
                 field = field[:-1].strip()
             _refuse_bang_field(field, op)
-            value_str = _filter_value(value_str, percent_decode_values)
+            value_str = _filter_value(value_str)
 
             value: Union[bool, int, float, str]
             if coerce_numeric and op not in ('~=', '!~'):
@@ -1073,7 +1079,7 @@ def _parse_equals_special_cases(field: str, value: str) -> Optional[QueryFilter]
 
 
 def _try_parse_single_char_operators(
-    part: str, coerce_numeric: bool, percent_decode_values: bool = False,
+    part: str, coerce_numeric: bool,
 ) -> Optional[QueryFilter]:
     """Try to parse single-character operators (>, <, =).
 
@@ -1085,7 +1091,7 @@ def _try_parse_single_char_operators(
         field, value = part.split(op, 1)
         field = field.strip()
         _refuse_bang_field(field, op)
-        value = _filter_value(value, percent_decode_values)
+        value = _filter_value(value)
         # Detect reversed-operator typos: field=>val or field=<val
         # The trailing = on the field means the user wrote => or =< instead of >= or <=
         if op in ('>', '<') and field.endswith('='):
@@ -1105,15 +1111,10 @@ def parse_query_filters(
     coerce_numeric: bool = True,
     support_existence: bool = True,
     record: bool = True,
-    *,
-    percent_decode_values: bool = False,
 ) -> List[QueryFilter]:
-    """Parse query string into list of QueryFilter objects.
+    """Parse an ``&``-separated filter string into QueryFilter objects (``parse_where_filters`` per part).
 
     Supports operators: >, <, >=, <=, =, ==, !=, ~=, .., ?, !
-
-    Optional percent decoding applies once to values after structural splitting;
-    fields and literal plus signs stay unchanged. The default retains raw values.
 
     Parsing a filter counts its key as used (the flag ledger). ``record=False`` marks the
     keys only as parsed, for an adapter that applies its filters to some targets and not
@@ -1122,39 +1123,40 @@ def parse_query_filters(
     """
     if not query:
         return []
+    return parse_where_filters(query.split('&'), coerce_numeric, support_existence, record)
+
+
+def parse_where_filters(
+    terms,
+    coerce_numeric: bool = True,
+    support_existence: bool = True,
+    record: bool = True,
+) -> List[QueryFilter]:
+    """One QueryFilter per term: a ``--where`` value is one predicate, its value the literal text after the
+    operator, so ``message=a&b=c`` compares ``a&b=c`` and ``%20`` is three characters (BACK-2945). Repeated terms AND.
+    ``record`` as in ``parse_query_filters``."""
+    terms = [term.strip() for term in terms if term and term.strip()]
     if record:
-        note_query_parsed(query)
+        note_terms_parsed(terms)
     else:
-        query_key_recorder(*(part for part in query.split('&') if part.strip()))
-
+        query_key_recorder(*terms)
     filters = []
-    parts = query.split('&')
-
-    for part in parts:
-        part = part.strip()
-        if not part:
-            continue
-
-        parsed_filter = None
-
-        if support_existence:
-            parsed_filter = _try_parse_negation_filter(part)
-            if parsed_filter:
-                filters.append(parsed_filter)
-                continue
-
-        part = _equality_spelled_once(part)
-        parsed_filter = _try_parse_two_char_operators(part, coerce_numeric, percent_decode_values)
-        if parsed_filter:
+    for term in terms:
+        parsed_filter = _parse_filter_term(term, coerce_numeric, support_existence)
+        if parsed_filter is not None:
             filters.append(parsed_filter)
-            continue
-
-        parsed_filter = _try_parse_single_char_operators(part, coerce_numeric, percent_decode_values)
-        if parsed_filter:
-            filters.append(parsed_filter)
-            continue
-
-        if support_existence:
-            filters.append(QueryFilter(part, '?', ''))
-
     return filters
+
+
+def _parse_filter_term(part: str, coerce_numeric: bool, support_existence: bool) -> Optional[QueryFilter]:
+    """One filter expression: ``!field``, ``field OP value`` or (with *support_existence*) a bare field."""
+    if support_existence:
+        parsed_filter = _try_parse_negation_filter(part)
+        if parsed_filter:
+            return parsed_filter
+    part = _equality_spelled_once(part)
+    parsed_filter = (_try_parse_two_char_operators(part, coerce_numeric)
+                     or _try_parse_single_char_operators(part, coerce_numeric))
+    if parsed_filter:
+        return parsed_filter
+    return QueryFilter(part, '?', '') if support_existence else None

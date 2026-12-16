@@ -79,7 +79,7 @@ def ast_query(params: QueryParams):
     its retired word (kind is type, nesting_depth is depth) joins that word's conditions. A filter that can never match
     is an invalid request."""
     try:
-        query = parse_query('&'.join(WHERE.read(params)))
+        query = parse_query(WHERE.read(params))
         for old, new in WHERE.field_words:
             if new in query:
                 _and_field(query, old, query.pop(new))

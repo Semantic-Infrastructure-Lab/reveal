@@ -205,7 +205,7 @@ reveal git://.@main --limit 100 --sort date
 
 Message filters search the complete commit subject and body. Listed commits still show a subject preview of at most 100 characters; matching text may therefore be absent from that preview.
 
-Commit-filter values are percent-decoded once after the query is split. Use `%20` for a space, `%26` for `&`, `%3D` for `=`, and `%25` for a literal percent sign. A literal `+` remains `+`; it is not a form-encoded space. Encoded glob and regex values keep their normal filter meaning.
+Each `--where` value is one filter, and its value is the text you typed: `--where 'message=a&b=c'` matches the message `a&b=c`, and `%20` is three characters, not a space. Quote the value for your shell.
 
 Repeated filters on the same field also use AND: `--view history --where 'message~=feat' --where 'message~=fix'` selects messages matching both patterns.
 

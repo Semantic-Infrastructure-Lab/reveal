@@ -14,24 +14,21 @@ def expressions(value: Any) -> list[str]:
 
 
 def predicates(value):
-    from ...utils.query_parser import parse_query_filters, query_key
+    from ...utils.query_parser import parse_where_filters, query_key
     terms = expressions(value)
     try:
-        for term in terms:
-            for part in term.split('&'):
-                if query_key(part) in QUERY_CONTROL_NAMES:
-                    raise ParamValueError('where cannot set query controls; use the named control outside where')
-                field, separator, text = part.partition('=')
-                if field.strip() in ('content', 'content~'):
-                    if not separator or not text.strip():
-                        raise ParamValueError('content predicate requires nonempty literal text')
-                else:
-                    for parsed in parse_query_filters(part, percent_decode_values=True, record=False):
-                        if parsed.field == 'content':  # any other operator, or none: content is a text match only
-                            raise ParamValueError(f"content is a changed-line text match: it takes only = or ~= "
-                                                  f"(content~=TEXT), not '{parsed.op}'")
-    except UnicodeDecodeError:
-        raise
+        for term in terms:  # one predicate per term, its value literal (BACK-2945)
+            if query_key(term) in QUERY_CONTROL_NAMES:
+                raise ParamValueError('where cannot set query controls; use the named control outside where')
+            field, separator, text = term.partition('=')
+            if field.strip() in ('content', 'content~'):
+                if not separator or not text.strip():
+                    raise ParamValueError('content predicate requires nonempty literal text')
+            else:
+                for parsed in parse_where_filters([term], record=False):
+                    if parsed.field == 'content':  # any other operator, or none: content is a text match only
+                        raise ParamValueError(f"content is a changed-line text match: it takes only = or ~= "
+                                              f"(content~=TEXT), not '{parsed.op}'")
     except ValueError as exc:
         raise ParamValueError(str(exc)) from exc
     return terms
@@ -106,7 +103,7 @@ VIEW = string('view', 'history, blame, diff or ownership; omitted preserves reso
               legacy=(LegacySpelling('type', rebinds=(('limit', 'scan-limit'),), rebinds_when=aggregate_selection),
                       LegacySpelling('view', value='log', codec=lambda _: 'history')),
               choices=('history', 'blame', 'diff', 'ownership'), role='operation')  # log: a value entry of history
-WHERE = ParamSpec('where', 'array', 'Existing commit predicates; repeat to AND (Git DSL percent-decodes values)',
+WHERE = ParamSpec('where', 'array', 'Existing commit predicates; repeat to AND (each value is literal text)',
                   [], predicates, ("--where 'message~=fix'",), role='filter-expression', repeatable=True,
                   cli=CliBinding(('--where',)), fields=tuple(COMMIT_FILTER_FIELDS), answers=_COMMITS)
 # Legacy raw is detail=raw (raw=false: the structure, the omitted level); summary is the older word for normal.
@@ -180,7 +177,7 @@ QUERY_CONTROL_NAMES = frozenset(name for spec in PARAM_SPECS for name in spec.sp
 
 def runtime_query(params):
     """Translate bound controls to the existing view readers without URI serialization."""
-    from ...utils.query_parser import QueryParams, peek_query_items, parse_query_params
+    from ...utils.query_parser import QueryParams, peek_query_items, parse_query_item, query_key_recorder
     values, aggregate_control = _aggregate_controls(params, dict(peek_query_items(params)))
     query = QueryParams({key: value for key, value in values.items()
                          if value is not None and value != []
@@ -193,11 +190,11 @@ def runtime_query(params):
     _runtime_merges(params, query)
     _runtime_ignore(params, query)
     items: list[tuple[str, Any]] = list(peek_query_items(query))
-    for expression in WHERE.read(params):
-        for part in expression.split('&'):
-            for key, value in peek_query_items(parse_query_params(part)):
-                query[key] = value
-                items.append((key, value))
+    for expression in WHERE.read(params):  # one item per term: a value keeps its & (BACK-2945)
+        key, value = parse_query_item(expression)
+        query_key_recorder(key)
+        query[key] = value
+        items.append((key, value))
     return query, items, aggregate_control
 
 
@@ -221,8 +218,7 @@ def validate_resource_controls(params, subpath):
 def _validate_content_scope(values, subpath):
     from ...errors import RequestValidationError
     view = values.get('view')
-    content = any(part.partition('=')[0].strip() in ('content', 'content~')
-                  for term in values.get('where', []) for part in term.split('&'))
+    content = any(term.partition('=')[0].strip() in ('content', 'content~') for term in values.get('where', []))
     if content and (values.get('bucket') or view == 'ownership'
                     or (subpath and view not in ('history', 'log'))):
         raise RequestValidationError('changed-line content predicates require flat history or repository recent commits')

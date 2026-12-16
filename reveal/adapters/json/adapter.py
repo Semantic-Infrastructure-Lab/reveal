@@ -8,13 +8,10 @@ from ..base import ResourceAdapter, register_adapter, register_renderer
 from ...utils.results import (AnalysisCompleteness, FailureCause, ResultBuilder, note_truncation,
                              note_warning, result_execution_facts)
 from ...utils.path_utils import to_posix
-from ...utils.query_parser import note_query_parsed, ResourceSpec, param_schema
+from ...utils.query_parser import note_terms_parsed, parse_where_filters, ResourceSpec, param_schema
 from ...utils.query_binding import bind_prepared_params, prepared_constructor_params, apply_declared_overrides
 from .params import (PARAM_SPECS, VIEW, WHERE, DETAIL, result_type, uri_result_type,
                      result_control, validate_request, DATA_ONLY, array_controls_unread_by_data)
-from ...utils.query import (
-    parse_query_filters
-)
 
 # Import modular functions
 from .renderer import JsonRenderer
@@ -30,16 +27,6 @@ from .queries import (
     navigate_to_path,
     slash_spelling,
 )
-def _parse_filters_safe(filter_query: str) -> list:
-    """Parse query filters. A key counts as used only when ``_process_value`` applies
-    the filters (an array), not when parsed (BACK-1542). A filter that doesn't parse
-    raises, as in every other adapter, rather than being dropped so the whole array
-    reads as the filtered answer (BACK-1614)."""
-    if not filter_query:
-        return []
-    return parse_query_filters(filter_query, record=False)
-
-
 from .introspection import (
     get_type_str,
     get_schema_result,
@@ -159,11 +146,15 @@ class JsonAdapter(ResourceAdapter):
         self.detail: str = DETAIL.read(params)
         self.data_only = bool(DATA_ONLY.read(params))  # given only to the flatten answer, which reads it
         self.query_filters = []
-        self._filter_query = ''
+        self._filter_terms: list = []
         self.result_control = result_control(params)
         if self.view == 'value':
-            self._filter_query = '&'.join(WHERE.read(params))
-            self.query_filters = _parse_filters_safe(self._filter_query)
+            # One filter per --where term (BACK-2945). A key counts as used only when _process_value applies the
+            # filters (an array), not when parsed (BACK-1542); a filter that doesn't parse raises rather than being
+            # dropped, so the whole array never reads as the filtered answer (BACK-1614).
+            self._filter_terms = list(WHERE.read(params))
+            self.query_filters = parse_where_filters(self._filter_terms, record=False)
+        self._filter_query = '&'.join(self._filter_terms)
         self.query_string = self._filter_query or ('view=' + self.view if self.view != 'value' else '')
 
     def get_structure(self) -> Dict[str, Any]:
@@ -372,7 +363,7 @@ class JsonAdapter(ResourceAdapter):
 
         # Apply filters
         if self.query_filters:
-            note_query_parsed(self._filter_query)
+            note_terms_parsed(self._filter_terms)
             original = value
             value = filter_array(value, self.query_filters, get_field_value, compare)
 

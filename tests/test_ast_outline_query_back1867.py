@@ -31,7 +31,7 @@ def _isolate_cache(tmp_path, monkeypatch):
 
 
 def _plan(query_string, sort=None):
-    return outline_plan(parse_query(query_string), sort)
+    return outline_plan(parse_query(query_string.split('&') if query_string else []), sort)
 
 
 @pytest.mark.parametrize("query,sort,expected", [

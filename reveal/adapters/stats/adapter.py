@@ -15,7 +15,6 @@ from ..base import ResourceAdapter, register_adapter, register_renderer
 from ..help_data import load_help_data
 from ...utils.filter_values import check_filter_value
 from ...utils.query import (
-    parse_query_filters,
     parse_result_control,
     unknown_sort_field_warning,
 )
@@ -23,7 +22,7 @@ from ...utils.query_control import sort_failed_warning, sort_nulls_last
 from ...utils.query_eval import find_unknown_filter_fields
 from ...utils.query_parser import (
     CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec, param_schema,
-    exclude_param, peek_query_items, split_exclude_param, where_param, whole_number,
+    exclude_param, parse_where_filters, peek_query_items, split_exclude_param, where_param, whole_number,
  legacy_slices)
 from ...utils.query_binding import (bound_constructor_params, boolean_value, given_controls, legacy_switch, switch_value,
                                    unread_by_data_warning)
@@ -267,7 +266,7 @@ def _validate_request(params: Any) -> None:
 def _check_where_values(terms: List[str]) -> None:
     """Every where field but the path is a number: a word compared with one matched no file and
     answered "Files: 0" (BACK-2943). Read uncoerced, so ``0`` and ``1`` stay numbers."""
-    for term in parse_query_filters('&'.join(terms), coerce_numeric=False) if terms else []:
+    for term in parse_where_filters(terms, coerce_numeric=False):
         try:
             check_filter_value(term.field, {'op': term.op, 'value': term.value},
                                numeric=term.field != 'file', help_topic='metrics')
@@ -534,7 +533,7 @@ class MetricsAdapter(ResourceAdapter):
         # here fails the query.
         # A bare declared field written FIELD=VALUE (?lines=5) is that where term too (rule 8, BACK-2654).
         terms = list(_WHERE.read(params))
-        self.query_filters = parse_query_filters('&'.join(terms)) if terms else []
+        self.query_filters = parse_where_filters(terms)
 
         # Load quality scoring config (with defaults)
         self._quality_config = get_quality_config(self.path)

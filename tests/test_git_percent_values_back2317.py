@@ -1,19 +1,22 @@
-"""Git percent-escaped filter values preserve delimiters and decode once."""
+"""Git --where values are literal text: delimiters and percent signs reach the comparison as typed.
+
+BACK-2317 made percent-escapes the way to write ``&``, ``=`` and spaces in a git URI query. Query strings
+are retired, and since BACK-2945 a ``--where`` value is one predicate whose value is the text after its
+operator: ``message=a&b=c`` compares ``a&b=c``, and ``%20`` is three characters.
+"""
 import json
-from urllib.parse import quote
 
 import pytest
 
 from conftest import _run_reveal_direct as run
 from reveal import api
-from reveal.adapters.git.adapter import GitAdapter
 
 pygit2 = pytest.importorskip('pygit2')
 MESSAGES = ['hello world', 'a&b=c', 'a+b', 'a b', 'literal %20', '100%', '✓ value', 'regex [x].', ' padded ']
 
 
 @pytest.fixture
-def encoded_repo(tmp_path):
+def repo_root(tmp_path):
     repo = pygit2.init_repository(str(tmp_path))
     parents = []
     for index, message in enumerate(MESSAGES):
@@ -24,69 +27,49 @@ def encoded_repo(tmp_path):
     return tmp_path
 
 
-def answer_for(root, query, entry):
-    """*query*'s ``&``-separated filters through one entry: each a ``--where`` value, or the retiring URI query."""
-    if entry == 'adapter':
-        return GitAdapter(str(root), f'type=history&{query}').get_structure()
-    if entry == 'uri-api':
-        return api.query(f'git://{root}?type=history&{query}')
+def messages(root, terms, entry='cli'):
+    """The history messages *terms* (each one ``--where`` value) select through one entry."""
     if entry == 'api':
-        return api.query(f'git://{root}', view='history', where=query.split('&'))
-    if entry == 'uri-cli':
-        result = run(f'git://{root}?type=history&{query}', '--format', 'json')
+        answer = api.query(f'git://{root}', view='history', where=list(terms))
     else:
-        terms = [word for term in query.split('&') for word in ('--where', term)]
-        result = run('git', root, '--view', 'history', *terms, '--format', 'json')
-    assert result.returncode == 0, result.stderr
-    return json.loads(result.stdout)
+        where = [word for term in terms for word in ('--where', term)]
+        result = run('git', root, '--view', 'history', *where, '--format', 'json')
+        assert result.returncode == 0, result.stderr
+        answer = json.loads(result.stdout)
+    return [row['message'] for row in answer['history']]
 
 
-EXACT = [message for message in MESSAGES if message != 'regex [x].']
-GLOB_QUERY = 'message=%2A%26%2A&message~=%3Dc'
-RANGE_QUERY = 'timestamp=1700000000%2E%2E1700000001'
+EXACT = [message for message in MESSAGES if message not in ('regex [x].', ' padded ')]
 
 
 @pytest.mark.parametrize('message', EXACT)
-@pytest.mark.parametrize('entry', ['adapter', 'api', 'cli'])
-def test_encoded_exact_values_match_source_messages(encoded_repo, message, entry):
-    answer = answer_for(encoded_repo, 'message=' + quote(message, safe=''), entry)
-    assert [row['message'] for row in answer['history']] == [message]
+@pytest.mark.parametrize('entry', ['api', 'cli'])
+def test_literal_exact_values_match_source_messages(repo_root, message, entry):
+    assert messages(repo_root, [f'message={message}'], entry) == [message]
 
 
-def test_regex_decodes_after_operators_and_validates_pattern(encoded_repo):
-    answer = answer_for(encoded_repo, 'message~=%5Eregex%20%5C%5Bx%5C%5D%5C%2E%24', 'adapter')
-    assert [row['message'] for row in answer['history']] == ['regex [x].']
-    with pytest.raises(ValueError):
-        GitAdapter(str(encoded_repo), 'type=history&message~=%5B')
+def test_percent_escapes_are_not_decoded(repo_root):
+    assert messages(repo_root, ['message=a%26b%3Dc']) == []
+    assert messages(repo_root, ['message~=literal %20']) == ['literal %20']
 
 
-def test_encoded_glob_and_repeated_filters_use_decoded_values(encoded_repo):
-    answer = answer_for(encoded_repo, GLOB_QUERY, 'cli')
-    assert [row['message'] for row in answer['history']] == ['a&b=c']
+def test_regex_value_is_literal_pattern(repo_root):
+    assert messages(repo_root, [r'message~=^regex \[x\]\.$']) == ['regex [x].']
+    result = run('git', repo_root, '--view', 'history', '--where', 'message~=[', '--format', 'json')
+    assert result.returncode == 2
 
 
-def test_encoded_bare_operator_and_author(encoded_repo):
-    answer = answer_for(encoded_repo, 'timestamp>170000000%35&timestamp<170000000%37&author=Jane%20Doe', 'adapter')
-    assert [row['message'] for row in answer['history']] == ['✓ value']
+def test_glob_with_ampersand_and_repeated_filters(repo_root):
+    assert messages(repo_root, ['message=*&*', 'message~==c']) == ['a&b=c']
 
 
-def test_encoded_inline_overlay(encoded_repo):
-    answer = GitAdapter(f'{encoded_repo}?type=history&message=nope', {'message': 'a%26b%3Dc'}).get_structure()
-    assert [row['message'] for row in answer['history']] == ['a&b=c']
+def test_bare_operators_and_author_with_a_space(repo_root):
+    assert messages(repo_root, ['timestamp>1700000005', 'timestamp<1700000007', 'author=Jane Doe']) == ['✓ value']
 
 
-def test_literal_plus_is_not_form_decoded_and_unencoded_sibling_keeps_meaning(encoded_repo):
-    answer = answer_for(encoded_repo, 'message=a+b', 'cli')
-    assert [row['message'] for row in answer['history']] == ['a+b']
-    answer = answer_for(encoded_repo, 'message=hello world&limit=1', 'adapter')
-    assert [row['message'] for row in answer['history']] == ['hello world']
+def test_literal_plus_stays_a_plus(repo_root):
+    assert messages(repo_root, ['message=a+b']) == ['a+b']
 
 
-def test_decoded_numeric_range_keeps_range_semantics(encoded_repo):
-    answer = answer_for(encoded_repo, RANGE_QUERY, 'cli')
-    assert [row['message'] for row in answer['history']] == ['a&b=c', 'hello world']
-
-
-def test_invalid_utf8_fails_instead_of_silently_missing(encoded_repo):
-    with pytest.raises(UnicodeDecodeError):
-        GitAdapter(str(encoded_repo), 'type=history&message=%FF')
+def test_numeric_range_keeps_range_semantics(repo_root):
+    assert messages(repo_root, ['timestamp=1700000000..1700000001']) == ['a&b=c', 'hello world']

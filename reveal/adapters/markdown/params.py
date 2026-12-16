@@ -5,7 +5,7 @@ from typing import Any, Tuple
 from ...utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, QueryParams, peek_query_items,
                                    legacy_slices, required_value)
 from ...utils.query_binding import boolean_value
-from ...utils.query import parse_query_filters
+from ...utils.query_parser import parse_where_filters
 from ...utils.query_control import declared_result_control as result_control
 
 
@@ -99,7 +99,7 @@ def result_type(params: Any) -> str:
 def filter_state(params: QueryParams) -> list:
     """The where terms as the shared filter parser reads them, one parser for every term (ruling Q6): ``F=V``
     case-insensitive, ``F=*V*`` a glob, a bare ``F`` exists, ``!F`` missing, and the comparison operators."""
-    return parse_query_filters('&'.join(WHERE.read(params)))
+    return parse_where_filters(WHERE.read(params))
 
 
 def describe_request(params: QueryParams) -> str:

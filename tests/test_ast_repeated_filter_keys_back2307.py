@@ -92,14 +92,14 @@ def test_three_conditions_on_one_key(tree):
 
 def test_single_condition_shape_is_unchanged():
     """Negative control: a key given once keeps the dict shape every reader expects."""
-    assert parse_query('type=function&lines>3') == {
+    assert parse_query(['type=function', 'lines>3']) == {
         'type': {'op': '==', 'value': 'function'},
         'lines': {'op': '>', 'value': 3},
     }
 
 
 def test_format_query_lists_every_condition():
-    assert format_query(parse_query('type!=method&type=function')) == 'type!=method AND type==function'
+    assert format_query(parse_query(['type!=method', 'type=function'])) == 'type!=method AND type==function'
 
 
 def test_outline_eligible_query_unchanged(tree):
@@ -140,5 +140,5 @@ def test_git_repeated_key_control(tmp_path):
 
 def test_unknown_repeated_key_is_hinted_once(capsys):
     from reveal.rendering.adapters.ast import _suggest_filter_correction
-    _suggest_filter_correction(format_query(parse_query('type=function&nmae=x&nmae!=y')))
+    _suggest_filter_correction(format_query(parse_query(['type=function', 'nmae=x', 'nmae!=y'])))
     assert capsys.readouterr().out.count("'nmae' is not a recognized filter key") == 1

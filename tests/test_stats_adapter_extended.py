@@ -22,15 +22,15 @@ class TestMetricsAdapterExceptionHandling:
     """Test exception handling in MetricsAdapter."""
 
     def test_query_filter_parsing_failure_fails_the_query(self):
-        """parse_query_filters exception fails the query (BACK-1059): empty filters would
+        """parse_where_filters exception fails the query (BACK-1059): empty filters would
         answer a filtered query with the unfiltered result."""
         with tempfile.TemporaryDirectory() as tmpdir:
             # Create a minimal test directory
             test_file = Path(tmpdir) / "test.py"
             test_file.write_text("print('hello')\n")
 
-            # Mock parse_query_filters to raise exception
-            with patch('reveal.adapters.stats.adapter.parse_query_filters') as mock_parse:
+            # Mock parse_where_filters to raise exception
+            with patch('reveal.adapters.stats.adapter.parse_where_filters') as mock_parse:
                 mock_parse.side_effect = ValueError("Invalid filter syntax")
 
                 with pytest.raises(ValueError, match="Invalid filter syntax"):

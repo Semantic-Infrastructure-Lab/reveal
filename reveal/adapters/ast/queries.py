@@ -2,7 +2,7 @@
 
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 from ...utils.filter_values import check_filter_value
-from ...utils.query import parse_query_filters
+from ...utils.query_parser import parse_where_filters
 from ...utils.query_parser import coerce_value
 
 
@@ -93,8 +93,8 @@ def _condition(op: str, value: Any) -> Dict[str, Any]:
     return {'op': op, 'value': value}
 
 
-def parse_query(query_string: str) -> Dict[str, Any]:
-    """Parse query string into filter conditions.
+def parse_query(terms) -> Dict[str, Any]:
+    """Parse where terms, one predicate each (BACK-2945), into filter conditions.
 
     Uses the unified query parser from utils.query and keys its conditions by field.
     A field given once maps to its condition; a field given more than once maps to an
@@ -102,16 +102,13 @@ def parse_query(query_string: str) -> Dict[str, Any]:
     replacing the rest (BACK-2307).
 
     Args:
-        query_string: URL query string (e.g., "lines>50&type=function")
+        terms: Filter expressions (e.g., ["lines>50", "type=function"])
 
     Returns:
         Dict of filter conditions
     """
-    if not query_string:
-        return {}
-
     by_key: Dict[str, List[Dict[str, Any]]] = {}
-    for qf in parse_query_filters(query_string, coerce_numeric=False):
+    for qf in parse_where_filters(terms, coerce_numeric=False):
         by_key.setdefault(qf.field, []).append(_condition(qf.op, qf.value))
     return {
         key: conditions[0] if len(conditions) == 1 else {'op': ALL_OP, 'value': conditions}

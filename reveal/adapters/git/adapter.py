@@ -11,14 +11,13 @@ from typing import Dict, Any, List, Optional, Set, Tuple, Union
 from ..base import ResourceAdapter, register_adapter, register_renderer
 from ...errors import MissingResourceError, NotApplicableError, RequestValidationError
 from ...utils.query import (
-    parse_query_filters,
     parse_query_params,
     parse_result_control,
     ResultControl
 )
 from ...utils.query_eval import find_unknown_filter_fields
 from ...utils.query_binding import bound_constructor_params
-from ...utils.query_parser import ResourceSpec, param_cli_flags, param_schema, QueryParams, filter_expression, mark_query_keys, peek_query_items, query_key
+from ...utils.query_parser import parse_where_filters, ResourceSpec, param_cli_flags, param_schema, QueryParams, filter_expression, mark_query_keys, peek_query_items, query_key
 from ...utils.results import note_warning
 from ...utils.time_window import resolve_today
 
@@ -376,12 +375,9 @@ class GitAdapter(ResourceAdapter):
         Args:
             filter_parts: List of filter parameter strings
         """
-        filter_query = '&'.join(filter_parts)
-        self.query_filters = []
-        if filter_query:
-            # No fallback to "no filters": that would answer an unfiltered query as if it
-            # were the filtered one (BACK-1059). A ValueError here fails the query.
-            self.query_filters = parse_query_filters(filter_query, percent_decode_values=True)
+        # One filter per part, its value literal (BACK-2945). No fallback to "no filters": that would answer
+        # an unfiltered query as if it were the filtered one (BACK-1059). A ValueError here fails the query.
+        self.query_filters = parse_where_filters(filter_parts)
 
     def __init__(self, resource: Optional[str] = None,
                  query: Optional[Union[str, Dict[str, Any]]] = None, *,

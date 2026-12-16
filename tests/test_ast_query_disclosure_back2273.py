@@ -15,19 +15,19 @@ from reveal.adapters.ast.queries import format_query, parse_query
     ('lines>=0&lines<=1', 'lines>=0 AND lines<=1'),
 ])
 def test_zero_one_query_literals_remain_numeric(query, expected):
-    assert format_query(parse_query(query)) == expected
+    assert format_query(parse_query(query.split('&'))) == expected
 
 
 @pytest.mark.parametrize('literal, expected', [('true', True), ('false', False)])
 def test_actual_boolean_literals_keep_their_meaning(literal, expected):
-    parsed = parse_query(f'has_annotations={literal}')
+    parsed = parse_query([f'has_annotations={literal}'])
     assert parsed['has_annotations']['value'] is expected
     assert format_query(parsed) == f'has_annotations=={expected}'
 
 
 @pytest.mark.parametrize('query, expected', [('name~=1', 'name~=1'), ('name=1*', 'name=1* (glob)')])
 def test_regex_and_glob_numeric_text_is_not_coerced(query, expected):
-    parsed = parse_query(query)
+    parsed = parse_query(query.split('&'))
     assert isinstance(parsed['name']['value'], str)
     assert format_query(parsed) == expected
 
