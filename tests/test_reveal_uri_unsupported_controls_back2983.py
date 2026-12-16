@@ -72,3 +72,16 @@ def test_an_undeclared_adapter_is_not_judged(undeclared_plugin):
     args = _default_args(depth=1, exclude=['x'], kind=['function'], view='flow')
     reject_unreceived_controls(get_adapter_class(undeclared_plugin), args)
     reject_unreceived_controls(get_adapter_class('imports'), _default_args(exclude=['x']))
+
+
+@pytest.mark.parametrize('flags', [['--depth', '2'], ['--kind', 'function'], ['--exclude', 'x'], ['--where', 'x=1']],
+                         ids=lambda f: f[0])
+@pytest.mark.parametrize('fmt', ['text', 'json'])
+def test_a_refused_control_is_exit_2_with_check_too(flags, fmt):
+    """D6: a refused control is an invalid request with or without --check (it exited 1, the findings code, because the
+    check route's failed-answer boundary classified the refusal as an analysis failure)."""
+    run = _run_reveal_direct('reveal://', '--check', *flags, '--format', fmt)
+    assert run.returncode == 2, (run.returncode, run.stdout[:200], run.stderr[:300])
+    assert 'supported controls: (none)' in run.stderr + run.stdout
+    if fmt == 'json':
+        assert json.loads(run.stdout)['meta']['errors'][0]['code'] == 'invalid_request'

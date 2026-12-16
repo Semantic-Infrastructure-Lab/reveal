@@ -493,7 +493,12 @@ def _preparation_answer(uri, element, args, exception) -> Optional[Answer]:
             return _answer(lambda: _fail(scheme, resource, _exception_message(exception), adapter_class=adapter_class,
                                          code='invalid_request', failure_cause=FailureCause.INVALID_REQUEST),
                            scheme, args)
-        # These modes keep the existing legacy failed-answer boundary.
+        # These modes keep the existing legacy failed-answer boundary, except that a refused request is an invalid one
+        # (exit 2, D6) here as everywhere: a control the noun does not read, with --check, exited 1 (BACK-2983).
+        if isinstance(exception, RequestValidationError):
+            return _answer(lambda: _fail(scheme, resource, _exception_message(exception), adapter_class=adapter_class,
+                                         code='invalid_request', failure_cause=FailureCause.INVALID_REQUEST),
+                           scheme, args)
         return _answer(lambda: _fail(scheme, resource, _exception_message(exception),
                                     adapter_class=adapter_class, exception=exception), scheme, args)
     path = resource.partition('?')[0]
