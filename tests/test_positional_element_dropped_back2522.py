@@ -85,11 +85,6 @@ def test_an_element_view_still_reports_a_miss_as_its_own_error(tree):
     _assert_element_miss('help://NO_SUCH_TOPIC_BACK2522')
 
 
-@pytest.mark.until_cut
-def test_a_positional_help_topic_miss_is_its_own_error(tree):
-    _assert_element_miss('help://', 'NO_SUCH_TOPIC_BACK2522')
-
-
 def _assert_element_miss(*argv):
     response = _run_reveal_direct(*argv, '--format', 'json')  # env:// is declared now
     assert response.returncode == 2

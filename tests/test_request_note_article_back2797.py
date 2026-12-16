@@ -5,7 +5,6 @@
 (``an ast://``, ``an imports://``, ``an overview://``) and ``a`` before the others (``a markdown://``), in the one wording
 every transport shows: CLI stderr, the JSON warning (``message`` and ``old``), ``api.query`` and MCP.
 """
-import json
 
 import pytest
 
@@ -37,10 +36,6 @@ def at_the_cut(monkeypatch):
     monkeypatch.setattr(invocation, 'REQUEST_STAGE', 'error')
 
 
-def _request_notes(warnings):
-    return [w for w in warnings if w.get('type') == 'retired_spelling' and str(w.get('field', '')).startswith('request:')]
-
-
 @pytest.mark.expects_refusal
 @pytest.mark.parametrize('scheme, opening', CASES)
 def test_the_refusal_takes_the_schemes_article_on_every_transport(project, at_the_cut, scheme, opening):
@@ -51,31 +46,6 @@ def test_the_refusal_takes_the_schemes_article_on_every_transport(project, at_th
     with pytest.raises(RequestValidationError, match=f'^{opening} is deprecated'):
         api.query(f'{scheme}://{project}')
     assert mcp_server.reveal_run([f'{scheme}://{project}']).startswith(f'[reveal error: {opening} is deprecated')
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('scheme, opening', CASES)
-def test_the_cli_note_takes_the_schemes_article(project, scheme, opening):
-    run = _run_reveal_direct(f'{scheme}://{project}')
-    assert run.returncode == 0, run.stderr
-    notes = [line for line in run.stderr.splitlines() if ':// request is deprecated' in line]
-    assert notes and all(line.startswith(f'note: {opening} is deprecated') for line in notes), notes
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('scheme, opening', CASES)
-def test_the_json_warning_takes_the_schemes_article(project, scheme, opening):
-    run = _run_reveal_direct(f'{scheme}://{project}', '--format', 'json')
-    [note] = _request_notes(json.loads(run.stdout)['meta']['warnings'])
-    assert note['old'] == opening and note['message'].startswith(f'{opening} is deprecated')
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('scheme, opening', CASES)
-def test_the_api_and_mcp_notes_take_the_schemes_article(project, scheme, opening):
-    [note] = _request_notes(api.query(f'{scheme}://{project}')['meta']['warnings'])
-    assert note['message'].startswith(f'{opening} is deprecated')
-    assert f'[note: {opening} is deprecated' in mcp_server.reveal_run([f'{scheme}://{project}'])
 
 
 @pytest.mark.expects_refusal

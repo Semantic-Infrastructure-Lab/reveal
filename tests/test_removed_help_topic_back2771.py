@@ -8,8 +8,7 @@ itself: exit 2 with the row's text, the invalid-request document under ``--forma
 ``RequestValidationError`` from ``api.query`` and a public tool error on MCP. ``help://python`` is the shipped case;
 ``review`` (a subcommand row) and ``stats`` (a scheme row) are removed here the way the cut will remove them.
 
-Controls: a live topic answers, a topic that names nothing keeps its own miss, and a retired noun that is not removed
-(``stats`` at the note stage) still answers its guide.
+Controls: a live topic answers and a topic that names nothing keeps its own miss.
 """
 import json
 from dataclasses import replace
@@ -138,13 +137,3 @@ def test_a_topic_that_names_nothing_keeps_its_own_miss(monkeypatch):
     result = _run_reveal_direct('help://schemas/nosuchtopic')
     assert result.returncode == 2
     assert "No adapter named 'nosuchtopic'" in result.stderr and 'was removed' not in result.stderr
-
-
-@pytest.mark.until_cut
-def test_a_retired_noun_that_is_not_removed_still_answers_its_guide():
-    """The note stage: ``help://stats`` and ``help://schemas/stats`` answer as before, with no retirement note (help
-    names the topic, it does not spell the scheme)."""
-    for uri in ('help://stats', 'help://schemas/stats', 'help://review'):
-        result = _run_reveal_direct(uri)
-        assert result.returncode == 0, (uri, result.stderr)
-        assert result.stdout and 'deprecated' not in result.stderr

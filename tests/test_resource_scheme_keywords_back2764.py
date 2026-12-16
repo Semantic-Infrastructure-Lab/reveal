@@ -6,8 +6,8 @@ bogus=1)`` answered, ``reveal 'reveal://config?bogus=1'`` exited 0 with an "has 
 exited 2 as "Element 'quick?bogus=1' not found" and ``diff://a:b?bogus=1`` as "File not found". COMMAND_MODEL "Applicability"
 and the exit-code rules: an unknown control is an invalid request, exit 2, naming it, on the CLI, the API and MCP.
 
-Their positional element (``reveal help:// quick``, ``reveal diff://a.py:b.py ok``, ``reveal reveal://FILE ELEMENT``) is a
-supported spelling: it keeps answering until the cut, with one generated note naming what replaces it (D5, D18, D20): the
+Their positional element (``reveal help:// quick``, ``reveal diff://a.py:b.py ok``, ``reveal reveal://FILE ELEMENT``) is
+refused with one generated text naming what replaces it (D5, D18, D20): the
 topic or the element in the URI (``help://quick``, ``diff://a.py:b.py/ok``), and for a reveal source file the path read of
 that file (``reveal reveal://FILE`` names its path). The API's ``diff://a.py:b.py/ok`` answers the element, as the CLI does.
 """
@@ -28,13 +28,6 @@ pytestmark = [pytest.mark.component]
 # help:// and reveal:// are declared nouns (BACK-2767), and diff:// since BACK-2214: an unknown key or keyword exits 2 /
 # raises naming it. diff's positional element is noted, since the embedded /NAME answers for git:// sides too
 # (BACK-2768).
-
-ELEMENT_FORMS = {
-    # key -> (CLI words, the answer's type, what the note names)
-    'target:help.element': (('help://', 'quick'), 'help_quick', 'help://TOPIC'),
-    'target:diff.element': (('diff://{a}:{b}', 'ok'), 'diff_element', 'diff://LEFT:RIGHT/ELEMENT'),
-    'target:reveal.element': (('reveal://adapters/env.py', 'EnvAdapter'), 'code_element', 'reveal PATH ELEMENT'),
-}
 
 
 @pytest.fixture
@@ -75,12 +68,6 @@ def test_api_refuses_an_unknown_keyword_beside_the_embedded_element(pair):
         api.query(f"diff://{pair['a']}:{pair['b']}/ok", bogus_kw=1)
 
 
-@pytest.mark.until_cut  # the positional element (target:diff.element)
-def test_api_refuses_an_unknown_keyword_beside_the_element_form(pair):
-    with pytest.raises(UnsupportedOverrideError, match='bogus_kw'):
-        api.query(f"diff://{pair['a']}:{pair['b']}", 'ok', bogus_kw=1)
-
-
 @pytest.mark.parametrize('scheme', ['help', 'diff', 'reveal'])
 def test_mcp_refuses_an_unknown_query_key(pair, scheme):
     from reveal.mcp_server import reveal_run, _ToolFailure
@@ -89,37 +76,7 @@ def test_mcp_refuses_an_unknown_query_key(pair, scheme):
     assert "unsupported control 'bogus'" in str(answer), (scheme, str(answer)[:300])
 
 
-# --- the element form: the same answer, plus one note naming the replacement (until the cut) --------------------------
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('key', sorted(ELEMENT_FORMS))
-def test_cli_element_form_answers_with_its_note(pair, key):
-    words, answer_type, replacement = ELEMENT_FORMS[key]
-    run = _run_reveal_direct(*(w.format(**pair) for w in words), '--format', 'json')
-    assert run.returncode == 0, (run.returncode, run.stderr)
-    doc = json.loads(run.stdout)
-    assert doc['type'] == answer_type
-    notes = _notes(doc)
-    assert [n['field'] for n in notes] == [key], notes
-    assert replacement in notes[0]['message'], notes[0]['message']
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('key', sorted(ELEMENT_FORMS))
-def test_api_element_form_answers_with_its_note(pair, key):
-    words, answer_type, replacement = ELEMENT_FORMS[key]
-    uri, element = (w.format(**pair) for w in words)
-    doc = api.query(uri, element)
-    assert doc['type'] == answer_type
-    assert [n['field'] for n in _notes(doc)] == [key], _notes(doc)
-
-
-@pytest.mark.until_cut
-def test_cli_element_form_text_prints_the_note_once(pair):
-    run = _run_reveal_direct('help://', 'quick')
-    assert run.returncode == 0
-    assert run.stderr.count('help://TOPIC') == 1, run.stderr
-
+# --- the element form: the replacement answers --------------------------------------------------------------------
 
 def test_api_diff_embedded_element_answers_the_element(pair):
     """The replacement the diff note names answers on the API as on the CLI (it answered the whole comparison)."""
@@ -134,7 +91,7 @@ def test_api_diff_embedded_element_not_found_is_an_invalid_request(pair):
         api.query(f"diff://{pair['a']}:{pair['b']}/nosuch")
 
 
-# --- controls: what already answered keeps answering, with no note -------------------------------------------------
+# --- controls: what already answered answers, with no note ---------------------------------------------------------
 
 def test_controls_answer_without_a_note(pair):
     for uri, answer_type in (('help://quick', 'help_quick'), ('reveal://config', 'reveal_structure'),
@@ -155,15 +112,3 @@ def test_help_search_binds_its_declared_flags_and_keywords(pair):
     typed = api.query('help://search', match='navigation', limit=2)
     assert typed['type'] == 'help_search' and typed['query'] == {'match': 'navigation'}, typed.get('error') or typed.get('message')
     assert typed['hits'] == doc['hits']
-
-
-@pytest.mark.until_cut  # ?search= / search= (param:help.search), ?top= / top= (param:help.top), a help:// query string
-def test_help_search_binds_its_declared_keys(pair):
-    run = _run_reveal_direct('help://search?search=navigation&top=2', '--format', 'json')
-    assert run.returncode == 0, run.stderr
-    doc = json.loads(run.stdout)
-    assert doc['type'] == 'help_search' and doc['query'] == {'match': 'navigation'}
-    assert len(doc['hits']) == 2
-    typed = api.query('help://search', search='navigation', top=2)
-    assert typed['type'] == 'help_search' and typed['query'] == {'match': 'navigation'}, typed.get('error') or typed.get('message')
-    assert typed['hits'] == doc['hits']  # was typed.get('results') == doc.get('results'): no such key, None == None

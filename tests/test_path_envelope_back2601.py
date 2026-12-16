@@ -134,18 +134,6 @@ def test_imports_analysis_metadata_has_one_canonical_meta_owner(tree):
     assert answer['metadata'] is answer['meta']
 
 
-@pytest.mark.until_cut
-def test_imports_metadata_alias_holds_when_the_uri_note_is_attached(tree):
-    from reveal.api import query
-    answer = query(f'imports://{tree}')
-    assert answer['meta']['total_imports'] >= 1
-    from conftest import is_request_note
-    assert [w for w in answer['meta']['warnings'] if not is_request_note(w)] == []  # the URI request's own note aside
-    assert [w for w in answer['meta']['warnings'] if is_request_note(w)] != []
-    # An additive-stage alias is not another mutable metadata store, also when a note is attached to meta (BACK-2716).
-    assert answer['metadata'] is answer['meta']
-
-
 def test_file_check_has_files_and_summary_like_directory_check(tree):
     single = _run_reveal_in(tree, 'check', 'a.py', '--select', 'E501', '--format', 'json')
     directory = _run_reveal_in(tree, 'check', '.', '--select', 'E501', '--format', 'json')

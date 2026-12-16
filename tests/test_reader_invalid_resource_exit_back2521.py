@@ -79,12 +79,6 @@ def test_sqlite_check_keeps_its_own_exit_convention(dbs):
     assert result.returncode == 0, result.stderr
 
 
-@pytest.mark.until_cut
-def test_sqlite_check_flag_keeps_the_health_exit(dbs):
-    result = _run_reveal_in(dbs, f'sqlite://{(dbs / "real.db").as_posix()}', '--check')
-    assert result.returncode == 0, result.stderr
-
-
 @pytest.mark.parametrize('argv', [('env://NO_SUCH_VAR_BACK2521',), ('env', 'NO_SUCH_VAR_BACK2521')])
 def test_env_missing_variable_exits_2(tmp_path, argv):
     """An invalid request on env's declared route (BACK-2626), the resource URI and the subcommand alike; env:// NAME,
@@ -112,12 +106,6 @@ def test_help_unknown_topic_exits_2_and_keeps_its_way_back(tmp_path):
 def test_mcp_reports_the_miss_with_its_message(dbs):
     from reveal import mcp_server
     _assert_mcp_reports_the_miss(dbs, lambda uri: mcp_server.reveal_run([uri]))
-
-
-@pytest.mark.until_cut
-def test_the_replaced_mcp_tool_reports_the_miss_with_its_message(dbs):
-    from reveal import mcp_server
-    _assert_mcp_reports_the_miss(dbs, mcp_server.reveal_query)
 
 
 def _assert_mcp_reports_the_miss(dbs, call):

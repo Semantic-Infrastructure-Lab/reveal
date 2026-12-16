@@ -8,7 +8,7 @@ from dataclasses import FrozenInstanceError
 from conftest import _run_reveal_direct
 
 from reveal.adapters.patches import PatchesAdapter, PatchesRenderer
-from reveal.cli.routing.uri import _emit_result, resolve_uri
+from reveal.cli.routing.uri import _emit_result
 from reveal.rendering.base import RenderOptions, capped_section
 
 pytestmark = pytest.mark.component
@@ -55,20 +55,6 @@ def test_real_failed_noun_answer_emits_no_domain_body(tmp_path, capsys):
     _assert_missing_path_is_one_error_line('patches', tmp_path / 'missing')
 
 
-@pytest.mark.until_cut
-def test_real_failed_answer_emits_no_domain_body(tmp_path, capsys):
-    # Router catches this adapter's actual missing-path exception.
-    answer = resolve_uri(f'patches://{tmp_path / "missing"}', Namespace(format='text'))
-    assert answer.result.get('error')
-    assert PatchesRenderer.render_structure(answer.result) is None
-    assert not capsys.readouterr().out
-    with pytest.raises(SystemExit) as exc:
-        answer.emit()
-    output = capsys.readouterr()
-    assert exc.value.code == 2 and not output.out  # a missing path is an invalid request, as on the direct command (D6)
-    assert output.err.count('Error (patches://)') == 1
-
-
 def test_examples_cap_is_disclosed_and_options_are_immutable(tmp_path, capsys):
     result = fixture_result(tmp_path)
     group = result['groups'][0]
@@ -106,20 +92,6 @@ def test_deps_body_and_seam_preserve_errors_and_cuts(tmp_path, capsys):
     # Explicit zero hides rows, retains exact remainder disclosures.
     zero = DepsRenderer.render_structure(result, top=0)
     assert '... and 2 more' in zero and 'requests ' not in zero
-
-
-@pytest.mark.until_cut
-def test_deps_real_missing_path_is_one_failed_answer(tmp_path, capsys):
-    from reveal.adapters.deps import DepsRenderer
-    answer = resolve_uri(f'deps://{tmp_path / "missing"}', Namespace(format='text'))
-    assert answer.result.get('error')
-    assert DepsRenderer.render_structure(answer.result) is None
-    assert not capsys.readouterr().out
-    with pytest.raises(SystemExit) as exc:
-        answer.emit()
-    output = capsys.readouterr()
-    assert exc.value.code == 2 and not output.out  # BACK-2533
-    assert output.err.count('Error (deps://)') == 1
 
 
 def test_deps_subcommand_preserves_partial_diagnostics(tmp_path, capsys):
@@ -175,19 +147,6 @@ def test_contracts_missing_path_noun_keeps_failure_details(tmp_path, capsys):
     _assert_missing_path_is_one_error_line('contracts', tmp_path / 'missing')
     capsys.readouterr()
     _assert_contracts_failure_details(result, capsys)
-
-
-@pytest.mark.until_cut
-def test_contracts_missing_path_keeps_failure_details(tmp_path, capsys):
-    answer = resolve_uri(f'contracts://{tmp_path / "missing"}', Namespace(format='text'))
-    answer.result['message'] = 'recorded contracts detail'
-    answer.result['next_steps'] = ['check the source path']
-    with pytest.raises(SystemExit) as exc:
-        answer.emit()
-    output = capsys.readouterr()
-    assert exc.value.code == 2 and not output.out  # BACK-2533
-    assert output.err.count('Error (contracts://)') == 1
-    _assert_contracts_failure_details(answer.result, capsys)
 
 
 def test_contracts_inline_notices_and_shared_errors_each_appear_once(tmp_path, capsys):

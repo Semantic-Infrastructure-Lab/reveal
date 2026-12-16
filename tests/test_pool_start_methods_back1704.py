@@ -238,10 +238,3 @@ def _check_stats_worker_death(work, method, argv, exit_code):
 @pytest.mark.parametrize('method', METHODS)
 def test_stats_worker_death_reports_the_lost_file_and_continues(work, method):
     _check_stats_worker_death(work, method, ('metrics', 'tree'), 3)
-
-
-# The retired stats:// spelling stays on the legacy URI route and keeps exit 0.
-@pytest.mark.until_cut
-@pytest.mark.parametrize('method', METHODS)
-def test_retired_stats_spelling_keeps_exit_0_on_a_worker_death(work, method):
-    _check_stats_worker_death(work, method, ('stats://tree',), 0)

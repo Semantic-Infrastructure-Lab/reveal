@@ -1461,16 +1461,5 @@ def test_help_search_match_is_counted_as_read():
     assert unknown.returncode == 2 and "unsupported control '--bogus'" in unknown.stderr
 
 
-@pytest.mark.until_cut
-def test_help_search_query_param_is_counted_as_read():
-    """BACK-1569 on the retiring ?search= spelling: it answers, is counted as read, and an unknown key
-    beside it is refused by name (declared since BACK-2767: exit 2, it was noted and ignored)."""
-    used = _run_help('help://search?search=progressive disclosure')
-    assert "Help Search: 'progressive disclosure'" in used.stdout
-    assert 'has no effect' not in used.stderr
-    unknown = _run_help('help://search?search=extract&bogus=1')
-    assert unknown.returncode == 2 and "unsupported control 'bogus'" in unknown.stderr
-
-
 if __name__ == '__main__':
     unittest.main()

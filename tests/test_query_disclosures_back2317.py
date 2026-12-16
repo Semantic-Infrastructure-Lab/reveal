@@ -45,13 +45,6 @@ def test_single_file_unknown_sort_warns_without_changing_answer(source, entry):
     _assert_unknown_sort_warned(answer)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('entry', ['api', 'cli'])
-def test_query_string_unknown_sort_warns_without_changing_answer(source, entry):
-    uri = f'metrics://{source}?sort=typo'
-    _assert_unknown_sort_warned(api.query(uri) if entry == 'api' else _cli_document(uri))
-
-
 def _assert_text_warns_once(*request):
     result = run(*request)
     assert result.returncode == 0, result.stderr
@@ -60,11 +53,6 @@ def _assert_text_warns_once(*request):
 
 def test_single_file_unknown_sort_text_warns_once(source):
     _assert_text_warns_once('metrics', str(source), '--sort', 'typo')
-
-
-@pytest.mark.until_cut
-def test_query_string_unknown_sort_text_warns_once(source):
-    _assert_text_warns_once(f'metrics://{source}?sort=typo')
 
 
 def test_single_file_summary_retains_warning(source):
@@ -114,12 +102,3 @@ def test_actual_ast_zero_result_keeps_valid_method_field_hint_honest(tmp_path):
         api.query('ast', str(path), where='method=false'),
         run('ast', str(path), '--where', 'method=false', '--where', 'name=absent'),
         api.query('ast', str(path), kind='method'))
-
-
-@pytest.mark.until_cut
-def test_query_string_method_field_hint_is_honest(tmp_path):
-    path = _rust_source(tmp_path)
-    _assert_method_field_is_honest(
-        api.query(f'ast://{path}?method=false'),
-        run(f'ast://{path}?method=false&name=absent'),
-        api.query(f'ast://{path}?type=method'))

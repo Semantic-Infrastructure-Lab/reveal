@@ -36,29 +36,10 @@ def _cli(*argv):
     return done.returncode, (json.loads(done.stdout) if done.stdout.strip().startswith('{') else None), done.stderr
 
 
-def _noted(doc, key):
-    return [w for w in doc['meta']['warnings'] if w.get('field') == key]
-
-
-def _strip_notes(doc):
-    doc = json.loads(json.dumps(doc))
-    doc['meta']['warnings'] = [w for w in doc['meta']['warnings'] if w.get('type') != 'retired_spelling']
-    return doc
-
-
 def test_the_grouping_is_a_view(proj):
     code, new, _ = _cli('patches', 'tests', '--view', 'file')
     assert code == 0 and {g['group_by'] for g in new['groups']} == {'file'}
     assert {g['group_by'] for g in _cli('patches', 'tests')[1]['groups']} == {'target'}  # omitted is the target grouping, as it was
-
-
-@pytest.mark.until_cut
-def test_group_is_the_views_noted_legacy_word(proj):
-    _, new, _ = _cli('patches', 'tests', '--view', 'file')
-    code, old, _ = _cli('patches', 'tests', '--group', 'file')
-    assert code == 0
-    assert [w['replacement'] for w in _noted(old, 'param:patches.group')] == ['--view MODE']
-    assert _strip_notes(old) == _strip_notes(new)
 
 
 def _io_noise(proj):
@@ -77,29 +58,12 @@ def test_suppress_is_a_switch(proj):
     assert _cli('patches', 'tests')[1] == on  # on is the default
 
 
-@pytest.mark.until_cut
-def test_no_suppress_is_the_switchs_noted_legacy_flag(proj):
-    _io_noise(proj)
-    _, off, _ = _cli('patches', 'tests', '--suppress', 'off')
-    code, old, _ = _cli('patches', 'tests', '--no-suppress')
-    assert code == 0 and [w['replacement'] for w in _noted(old, 'param:patches.no_suppress')] == ['--suppress off']
-    assert _strip_notes(old) == _strip_notes(off)
-
-
 def test_limit_caps_each_pressure_list(proj):
     code, whole, _ = _cli('patches', '.', '--view', 'pressure', '--limit', '0')
     assert code == 0
     code, two, _ = _cli('patches', '.', '--view', 'pressure', '--limit', '2')
     assert code == 0
     assert len(whole['patch_hotspots']) > 2 and len(two['patch_hotspots']) == 2
-
-
-@pytest.mark.until_cut
-def test_top_is_the_limits_noted_legacy_word(proj):
-    _, two, _ = _cli('patches', '.', '--view', 'pressure', '--limit', '2')
-    code, old, _ = _cli('patches', '.', '--view', 'pressure', '--top', '2')
-    assert code == 0 and [w['replacement'] for w in _noted(old, 'param:patches.top')] == ['--limit N; 0 is uncapped']
-    assert _strip_notes(old) == _strip_notes(two)
 
 
 def test_the_two_minimums_are_where_terms(proj):
@@ -114,33 +78,11 @@ def test_the_two_minimums_are_where_terms(proj):
     assert code == 0 and repeated == strict
 
 
-@pytest.mark.until_cut
-def test_the_minimums_old_words_and_the_bare_uri_key_are_the_same_terms(proj):
-    base = ('patches', '.', '--view', 'pressure')
-    _, strict, _ = _cli(*base, '--where', 'patches>=4')
-    code, old, _ = _cli(*base, '--min-patches', '4')
-    assert code == 0 and [w['replacement'] for w in _noted(old, 'param:patches.min_patches')] == ["--where 'patches>=N'"]
-    assert _strip_notes(old) == _strip_notes(strict)
-    _, categories, _ = _cli(*base, '--where', 'categories>=9')
-    _, old_categories, _ = _cli(*base, '--min-categories', '9')
-    assert _strip_notes(old_categories) == _strip_notes(categories)
-    assert _cli('patches://.?view=pressure&patches>=4')[1]['patch_hotspots'] == strict['patch_hotspots']
-
-
 @pytest.mark.parametrize('argv', [
     ['--where', 'patches<=2'], ['--where', 'lines>=2'], ['--where', 'patches>=x']])
 def test_where_on_the_pressure_view_takes_only_a_minimum_of_its_two_counts(proj, argv):
     code, _, err = _cli('patches', '.', '--view', 'pressure', *argv)
     assert code == 2 and ('patches>=N' in err or 'unsupported control' in err), err
-
-
-@pytest.mark.parametrize('argv,pressure', [
-    (['--view', 'pressure', '--group', 'file'], True), (['--view', 'test', '--group', 'file'], False),
-    (['--view', 'pressure', '--top', '1', '--limit', '2'], True), (['--suppress', 'on', '--no-suppress'], False)])
-@pytest.mark.until_cut  # each conflict pairs a current word with its legacy word
-def test_two_spellings_that_disagree_exit_2(proj, argv, pressure):
-    code, _, err = _cli('patches', '.' if pressure else 'tests', *argv)
-    assert code == 2 and 'conflict' in err, err
 
 
 def test_the_api_takes_the_canonical_words(proj):

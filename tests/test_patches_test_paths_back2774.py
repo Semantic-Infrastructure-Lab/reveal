@@ -3,14 +3,13 @@
 ``--tests`` is the shared test/support policy (``include|exclude``) on every noun that declares it. The pressure view's
 list of test roots, trusted as the suite, was also spelled ``--tests PATHS`` / ``?tests=``, so an agent taught
 ``--tests exclude`` by metrics or surface got "Test path not found: exclude". The roots are ``--test-paths``: one
-answer on the subcommand, the URI, ``api.query`` and MCP. The old spelling answers as ``--test-paths`` with its
-replaced-by note until the cut (note stage), on every transport and on the retired ``testability`` twin.
+answer on the subcommand, the URI, ``api.query`` and MCP. The old spelling is refused with its replaced-by
+text, on every transport and on the retired ``testability`` twin.
 
 Also here (ruling S4 on the V1 inventory): testability's ``limit`` takes patches' shape, so ``--limit -1`` is an
 invalid request (exit 2) as it is on patches, instead of reading a negative cap as uncapped.
 """
 import json
-import shlex
 from pathlib import Path
 
 import pytest
@@ -26,7 +25,6 @@ BOUNDARY = ("import subprocess\nimport requests\n\n\n"
 # The suite lives under a name the conventions do not find (qa/check_mod.py): only the named roots find its patch. The
 # conventional tests/ holds a test that patches nothing, so the default policy answers with no patch.
 REPO, QA = 'repo', str(Path('repo', 'qa'))
-NOTE = 'use --test-paths PATHS'
 
 
 def _w(path, text):
@@ -92,54 +90,6 @@ def test_test_paths_is_one_answer_on_every_transport(repo):
     assert {name: answer == expected for name, answer in answers.items()} == {name: True for name in answers}
 
 
-@pytest.mark.until_cut
-def test_the_patches_uri_answers_as_the_subcommand(repo):
-    """patches:// is an analysis-only request (request:patches): its URI answers until the cut."""
-    from reveal import api
-    expected = _answer(_doc(_cli('--test-paths', QA)))
-    uri = f'patches://{REPO}?view=pressure&test-paths={QA}'
-    assert _answer(_doc(run(uri, '--format', 'json'))) == expected
-    assert _answer(api.query(uri)) == expected
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun', ['patches', 'testability'])
-def test_the_old_spelling_answers_as_test_paths_with_its_note(repo, noun):
-    head = ['patches', REPO, '--view', 'pressure'] if noun == 'patches' else ['testability', REPO]
-    canonical = run(*head, '--test-paths', QA, '--format', 'json')
-    legacy = run(*head, '--tests', QA, '--format', 'json')
-    assert legacy.returncode == canonical.returncode == 0, legacy.stderr + canonical.stderr
-    text = run(*head, '--tests', QA)
-    assert text.returncode == 0 and NOTE in text.stderr, text.stderr
-    assert NOTE not in run(*head, '--test-paths', QA).stderr
-    legacy_doc = json.loads(legacy.stdout)
-    assert [w['field'] for w in _retired(legacy_doc) if NOTE in w['message']] == [f'param:{noun}.tests']
-    assert _answer(legacy_doc) == _answer(json.loads(canonical.stdout))
-
-
-@pytest.mark.until_cut
-def test_the_old_uri_key_and_keyword_answer_with_the_note(repo):
-    from reveal import api
-    expected = _answer(_doc(_cli('--test-paths', QA)))
-    spelled = f'patches://{REPO}?view=pressure&tests={QA}'
-    uri = run(spelled, '--format', 'json')
-    assert uri.returncode == 0, uri.stderr
-    text = run(spelled)  # the URI's request note spells the whole request, the roots as --test-paths
-    assert text.returncode == 0 and f'--test-paths {shlex.quote(QA)}' in text.stderr and 'tests=' not in text.stderr, text.stderr
-    keyword = api.query('patches', REPO, view='pressure', tests=[QA])
-    assert any(NOTE in w['message'] for w in _retired(keyword)), _retired(keyword)
-    assert _answer(json.loads(uri.stdout)) == _answer(keyword) == expected
-
-
-@pytest.mark.until_cut
-def test_the_old_and_new_spelling_with_different_roots_conflict(repo):
-    both = _cli('--tests', REPO, '--test-paths', QA)
-    assert both.returncode == 2 and '--tests' in both.stderr and '--test-paths' in both.stderr, both.stderr
-    same = _cli('--tests', QA, '--test-paths', QA)
-    assert same.returncode == 0, same.stderr
-    assert _answer(json.loads(same.stdout)) == _answer(_doc(_cli('--test-paths', QA)))
-
-
 def test_the_shared_tests_policy_keeps_its_meaning_on_its_nouns(repo):
     """Negative control: --tests include|exclude is the shared policy where it was; the rename touches patches only."""
     for noun in ('imports', 'surface'):
@@ -162,7 +112,7 @@ def test_the_test_scope_names_the_control_that_chose_the_files(repo):
     assert _doc(_cli())['test_scope']['rule'] == 'is_test_path'
 
 
-@pytest.mark.parametrize('noun', ['patches', pytest.param('testability', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('noun', ['patches'])
 def test_a_negative_limit_is_an_invalid_request(repo, noun):
     """S4: testability's cap takes patches' shape (minimum 0, zero is all); patches is the unaffected sibling."""
     head = ['patches', REPO, '--view', 'pressure'] if noun == 'patches' else ['testability', REPO]

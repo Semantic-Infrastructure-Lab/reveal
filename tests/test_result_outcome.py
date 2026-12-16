@@ -148,23 +148,10 @@ def test_the_error_is_reported_once_and_first(proj, uri, scheme):
     assert (r.stdout + r.stderr).count('Error') == 1, r.stdout + r.stderr
 
 
-@pytest.mark.until_cut
-def test_a_calls_uri_error_is_reported_once_and_first(proj):
-    test_the_error_is_reported_once_and_first(proj, 'calls://.', 'calls')
-
-
 @pytest.mark.parametrize('argv', [('calls', '.', '--callers', 'main'), ('json://data.json/a',), ('ast', '.')],
                          ids=['calls', 'json', 'ast'])
 @pytest.mark.parametrize('fmt', FORMATS)
 def test_a_real_answer_still_exits_zero(proj, fmt, argv):
     """Positive control: the seam only fires on a failed outcome."""
     r = _run_reveal_direct(*argv, '--format', fmt)
-    assert r.returncode == 0, r.stderr
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('uri', ['calls://.?target=main', 'ast://.'])
-@pytest.mark.parametrize('fmt', FORMATS)
-def test_a_real_uri_answer_still_exits_zero(proj, fmt, uri):
-    r = _run_reveal_direct(uri, '--format', fmt)
     assert r.returncode == 0, r.stderr

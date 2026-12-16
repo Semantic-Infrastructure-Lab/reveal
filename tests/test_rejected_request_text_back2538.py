@@ -28,22 +28,11 @@ REJECTED = [
     (['calls', 'proj/pkg', '--callers', 'nosuch'], 'Callers of'),
     (['imports', 'proj/pkg', '--importers', 'nosuch.py'], 'No module under this path has an importer'),
 ]
-# The URI spellings of the same requests, while they still answer.
-REJECTED_URI = [
-    (['calls://proj/pkg?callers=nosuch'], 'Callers of'),
-    (['imports://proj/pkg?importers=nosuch.py'], 'No module under this path has an importer'),
-]
 NO_GITIGNORE = ('--respect-gitignore', 'off')
 
 
 @pytest.mark.parametrize('argv,body', REJECTED)
 def test_text_rejection_prints_the_error_and_no_answer_body(project, argv, body):
-    _assert_text_rejection(argv, body)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('argv,body', REJECTED_URI)
-def test_uri_text_rejection_prints_the_error_and_no_answer_body(project, argv, body):
     _assert_text_rejection(argv, body)
 
 
@@ -60,12 +49,6 @@ def _assert_text_rejection(argv, body):
 
 @pytest.mark.parametrize('argv,body', REJECTED)
 def test_json_rejection_keeps_its_error_envelope(project, argv, body):
-    _assert_json_rejection(argv)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('argv,body', REJECTED_URI)
-def test_uri_json_rejection_keeps_its_error_envelope(project, argv, body):
     _assert_json_rejection(argv)
 
 

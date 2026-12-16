@@ -8,7 +8,6 @@ import pytest
 from conftest import _run_reveal_direct
 from reveal.adapters.pack import PackAdapter
 from reveal.cli.routing.subcommand import emit_subcommand_result
-from reveal.cli.routing.uri import resolve_uri
 from reveal.rendering.adapters.pack import PackRenderer, _format_architecture_brief
 from reveal.rendering.base import emit_rendered
 
@@ -67,24 +66,6 @@ def test_content_and_architecture_flags_reach_text(tmp_path):
     assert 'Architecture Hint' in body and 'CONTENT' in body and 'run' in body
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('fmt', ['text', 'json'])
-def test_real_missing_path_is_one_failed_answer(tmp_path, capsys, fmt):
-    answer = resolve_uri(f'pack://{tmp_path / "missing"}', Namespace(format=fmt))
-    assert answer.result.get('error')
-    answer.result['message'] = 'recorded failure detail'
-    answer.result['next_steps'] = ['check the source path']
-    with pytest.raises(SystemExit) as exc:
-        answer.emit()
-    output = capsys.readouterr()
-    assert exc.value.code == 2  # a missing path is an invalid resource (BACK-2533)
-    assert output.err.count('Error (pack://)') == 1
-    if fmt == 'text':
-        assert not output.out
-    else:
-        assert json.loads(output.out)['message'] == 'recorded failure detail'
-
-
 def test_content_error_is_preserved_in_text_and_json(tmp_path, capsys):
     result = pack_result(tmp_path)
     result['content'][0].update(content='', error='structure analysis failed: test defect')
@@ -101,15 +82,6 @@ def test_architecture_hints_disclose_exact_remainders(core, limit):
     assert f'... and {8-limit} more' in body
     assert f'file{limit-1}.py' in body
     assert f'file{limit}.py' not in body
-
-
-@pytest.mark.until_cut
-def test_uri_content_and_architecture_options_reach_text(tmp_path, capsys):
-    (tmp_path / 'main.py').write_text('def run():\n    return 42\n', encoding='utf-8')
-    answer = resolve_uri(f'pack://{tmp_path}?content=true&architecture=true', Namespace(format='text'))
-    answer.emit()
-    body = capsys.readouterr().out
-    assert 'Architecture Hint' in body and 'CONTENT' in body and 'run' in body
 
 
 def test_zero_budget_and_empty_content_are_honest(tmp_path):

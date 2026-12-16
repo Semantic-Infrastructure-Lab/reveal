@@ -18,7 +18,7 @@ import json
 
 import pytest
 
-from conftest import _run_reveal_direct, without_request_notes
+from conftest import _run_reveal_direct
 from reveal.utils.results import (
     note_truncation, outcome_of, relabel_truncations, truncations_of,
 )
@@ -165,8 +165,7 @@ def proj(tmp_path, monkeypatch):
     return tmp_path
 
 
-# (argv, field, shown, total): each was a silent cut in text before BACK-1059's slice 2. The URI and legacy-flag
-# spellings of the same requests answer until the cut.
+# (argv, field, shown, total): each was a silent cut in text before BACK-1059's slice 2.
 CUTS = [
     (['ast', '.', '--kind', 'function', '--max-items', '2'], 'results', 2, 9),
     (['ast', '.', '--kind', 'function', '--limit', '2'], 'results', 2, 9),
@@ -174,14 +173,7 @@ CUTS = [
     (['metrics', '.', '--limit', '1'], 'files', 1, 7),
     (['markdown', '.', '--limit', '1'], 'results', 1, 3),
     (['json', 'data.json', '--limit', '1'], 'value', 1, 4),
-] + [pytest.param(*case, marks=pytest.mark.until_cut) for case in [
-    (['ast://.?type=function', '--max-items', '2'], 'results', 2, 9),
-    (['ast://.?type=function&limit=2'], 'results', 2, 9),
-    (['ast://.?type=function', '--head', '1'], 'results', 1, 9),
-    (['stats://.?limit=1'], 'files', 1, 7),
-    (['markdown://.?limit=1'], 'results', 1, 3),
-    (['json://data.json?limit=1'], 'value', 1, 4),
-]]
+]
 
 
 @pytest.mark.parametrize('argv, field, shown, total', CUTS)
@@ -229,13 +221,7 @@ def test_grep_output_stays_parseable(proj):
     ['metrics', '.'],
     ['markdown', '.'],
     ['json', 'data.json'],
-] + [pytest.param(argv, marks=pytest.mark.until_cut) for argv in [
-    ['ast://.?type=function'],
-    ['ast://.?type=function', '--max-items', '50'],
-    ['stats://.'],
-    ['markdown://.'],
-    ['json://data.json'],
-]])
+])
 def test_an_uncut_answer_says_nothing(proj, argv):
     """Positive control: no cut, no line, outcome ok."""
     r = _run_reveal_direct(*argv)
@@ -290,20 +276,6 @@ def test_the_subcommand_states_its_bounded_map(proj):
     assert (fan_in['total'], fan_in['returned'], fan_in['omitted']) == (4, 1, 3)
 
 
-@pytest.mark.until_cut
-def test_the_subcommand_says_what_its_uri_form_says(proj):
-    """Both spellings print the same bounded map and expose the same JSON counts."""
-    _two_cycle_groups(proj)
-    command = ['overview', '.', '--top', '1']
-    uri = ['overview://.?top=1']
-    r, u = _run_reveal_direct(*command), _run_reveal_direct(*uri)
-    assert r.returncode == u.returncode == 0, (r.stderr, u.stderr)
-    assert r.stdout == u.stdout
-    assert r.stdout.count('Most imported files  (showing 1 of 4 observed)') == 1
-    assert json.loads(_run_reveal_direct(*command, '--format', 'json').stdout) == without_request_notes(json.loads(
-        _run_reveal_direct(*uri, '--format', 'json').stdout))  # the URI request's own note (BACK-2716)
-
-
 def test_a_subcommand_cut_is_printed_before_its_findings_exit(proj):
     """metrics --view hotspots exits 1 on findings when asked (--fail-on findings; default none); the cut line still
     prints first."""
@@ -343,7 +315,6 @@ def _two_hotspot_files(proj):
 
 # (argv, field): stats ranked every hotspot file, then kept ?top=N and dropped the total.
 OWN_CAPS = [
-    pytest.param(['stats://.?hotspots=true&top=1'], 'hotspots', marks=pytest.mark.until_cut),
     (['metrics', '.', '--view', 'hotspots', '--limit', '1'], 'hotspots'),
 ]
 
@@ -360,7 +331,6 @@ def test_an_adapters_own_cap_is_disclosed(proj, argv, field):
 
 
 @pytest.mark.parametrize('argv', [
-    pytest.param(['stats://.?hotspots=true&top=0'], marks=pytest.mark.until_cut),
     ['metrics', '.', '--view', 'hotspots', '--limit', '0'],
 ])
 def test_top_zero_lists_every_hotspot(proj, argv):
@@ -372,11 +342,9 @@ def test_top_zero_lists_every_hotspot(proj, argv):
     assert truncations_of(payload) == []
 
 
-# The overview cap is --limit; the URI's ?top= and the legacy --top answer the same until the cut.
-OVERVIEW_CAPS = {'cli': lambda n: ['overview', '.', '--limit', str(n)], 'uri': lambda n: [f'overview://.?top={n}'],
-                 'top': lambda n: ['overview', '.', '--top', str(n)]}
-OVERVIEW_SPELLINGS = ['cli', pytest.param('uri', marks=pytest.mark.until_cut),
-                      pytest.param('top', marks=pytest.mark.until_cut)]
+# The overview cap is --limit.
+OVERVIEW_CAPS = {'cli': lambda n: ['overview', '.', '--limit', str(n)]}
+OVERVIEW_SPELLINGS = ['cli']
 
 
 @pytest.mark.parametrize('spelling', OVERVIEW_SPELLINGS)
@@ -399,7 +367,7 @@ def test_overview_pages_keep_observed_totals_at_zero_and_one(proj, spelling, top
 
 
 @pytest.mark.parametrize('spelling', OVERVIEW_SPELLINGS)
-@pytest.mark.parametrize('flag', ['--all', pytest.param('--verbose', marks=pytest.mark.until_cut)])  # --verbose: --all
+@pytest.mark.parametrize('flag', ['--all'])  # --verbose: --all
 def test_expansion_reaches_nested_overview_data(proj, spelling, flag):
     _two_cycle_groups(proj)
     # A cap the flag must lift: --limit 1 (--limit 0 is uncapped already); the retired ?top=0 / --top 0 showed no rows.
@@ -416,8 +384,7 @@ def test_expansion_reaches_nested_overview_data(proj, spelling, flag):
     assert truncations_of(payload) == []
 
 
-@pytest.mark.parametrize('argv', [['overview', '.', '--limit', '0', '--imports', 'off'],
-                                  pytest.param(['overview://.?top=0&no_imports=true'], marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('argv', [['overview', '.', '--limit', '0', '--imports', 'off']])
 def test_scope_only_overview_does_not_manufacture_graph_cut_records(proj, argv):
     r = _run_reveal_direct(*argv, '--format', 'json')
     assert r.returncode == 0, r.stderr

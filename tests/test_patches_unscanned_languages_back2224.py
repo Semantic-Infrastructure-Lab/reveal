@@ -66,11 +66,6 @@ def test_the_pressure_view_names_the_same_language(go_tree):
     _assert_declines_naming_go('patches', str(go_tree), '--view', 'pressure')
 
 
-@pytest.mark.until_cut
-def test_testability_names_the_same_language(go_tree):
-    _assert_declines_naming_go(f'testability://{go_tree}')
-
-
 def test_a_mixed_tree_scans_the_python_and_discloses_the_go(tmp_path):
     root = tmp_path / 'mixed'
     _w(root / 'tests' / 'test_a.py', PATCH)
