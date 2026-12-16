@@ -2865,15 +2865,6 @@ class TestViewScopedParamApplicability:
     def test_merges_off_on_ownership_view_answers(self, git_repo_ownership):
         assert self._query(git_repo_ownership, view='ownership', merges='off')['type'] == 'git_ownership'
 
-    @pytest.mark.until_cut
-    @pytest.mark.skipif(not PYGIT2_AVAILABLE, reason="pygit2 not available")
-    def test_no_merges_on_ownership_view_is_merges_off(self, git_repo_ownership):
-        """Legacy no_merges is merges=off on every answer merges reaches, ownership included (BACK-2616 Q6); it was
-        refused there while no_merges was a control of its own read by commit lists only."""
-        legacy = self._query(git_repo_ownership, view='ownership', no_merges='1')
-        canonical = self._query(git_repo_ownership, view='ownership', merges='off')
-        assert {k: v for k, v in legacy.items() if k != 'meta'} == {k: v for k, v in canonical.items() if k != 'meta'}
-
     @pytest.mark.skipif(not PYGIT2_AVAILABLE, reason="pygit2 not available")
     def test_ownership_query_answers_without_inert_params(self, git_repo_ownership):
         r = self._query(git_repo_ownership, view='ownership')

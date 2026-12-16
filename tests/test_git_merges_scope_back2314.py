@@ -20,7 +20,7 @@ FLAGS = {'': [], 'type=history': ['--view', 'history'], 'type=history&bucket=mon
 
 
 @pytest.mark.parametrize('target,query', TARGETS)
-@pytest.mark.parametrize('entry', ['api', 'cli-on', 'cli-1', pytest.param('cli-query', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('entry', ['api', 'cli-on', 'cli-1'])
 def test_legacy_merges_answers_unchanged_outside_ownership(history_repo, target, query, entry, capsys):
     path = history_repo / 'sample.py' if target == 'file' else history_repo
     with_merges = query + ('&' if query else '') + 'merges=1'

@@ -42,8 +42,7 @@ def _argv(root, args):
     return [str(root / a) if a == 'proj' or a.startswith('proj/') else a for a in args]
 
 
-@pytest.mark.parametrize('name', [pytest.param(n, marks=pytest.mark.until_cut) if f'subcommand:{n}' in RETIREMENTS else n
-                                  for n in sorted(WALKERS)])
+@pytest.mark.parametrize('name', [n for n in sorted(WALKERS) if f'subcommand:{n}' not in RETIREMENTS])
 def test_a_gitignore_emptied_walk_is_never_a_silent_zero(hidden_tree, name, monkeypatch):
     monkeypatch.chdir(hidden_tree)
     run = _run_reveal_direct(name, *_argv(hidden_tree, WALKERS[name]), '--format', 'json')

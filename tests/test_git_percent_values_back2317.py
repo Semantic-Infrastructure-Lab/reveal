@@ -53,16 +53,6 @@ def test_encoded_exact_values_match_source_messages(encoded_repo, message, entry
     assert [row['message'] for row in answer['history']] == [message]
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query,messages', [
-    *(('message=' + quote(message, safe=''), [message]) for message in EXACT),
-    (GLOB_QUERY, ['a&b=c']), ('message=a+b', ['a+b']), (RANGE_QUERY, ['a&b=c', 'hello world'])])
-@pytest.mark.parametrize('entry', ['uri-api', 'uri-cli'])
-def test_encoded_query_string_values_match_source_messages(encoded_repo, query, messages, entry):
-    answer = answer_for(encoded_repo, query, entry)
-    assert [row['message'] for row in answer['history']] == messages
-
-
 def test_regex_decodes_after_operators_and_validates_pattern(encoded_repo):
     answer = answer_for(encoded_repo, 'message~=%5Eregex%20%5C%5Bx%5C%5D%5C%2E%24', 'adapter')
     assert [row['message'] for row in answer['history']] == ['regex [x].']

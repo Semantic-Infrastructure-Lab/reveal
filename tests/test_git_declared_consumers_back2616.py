@@ -11,8 +11,8 @@ from test_mcp_expected_errors_back1992 import _run, _text
 pytestmark = [pytest.mark.component, pytest.mark.mcp]
 
 
-# reveal_query and its query string answer until the cut; reveal_run with flags is the current spelling.
-@pytest.mark.parametrize('tool', ['reveal_run', pytest.param('reveal_query', marks=pytest.mark.until_cut)])
+# reveal_run with flags is the current spelling; reveal_query and its query string are refused.
+@pytest.mark.parametrize('tool', ['reveal_run'])
 def test_sdk_canonical_controls_and_fresh_followup(repo_path, tool):
     def request(target, *controls, provenance=False):
         """One history request with *controls* as (name, value) pairs, spelled for *tool*."""

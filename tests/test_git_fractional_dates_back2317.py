@@ -64,13 +64,6 @@ def test_fractional_date_queries_select_expected_commits(fractional_repo, query,
     assert [row['message'] for row in answer['history']] == expected
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query,flags,expected', BOUNDS)
-def test_fractional_date_query_strings_select_expected_commits(fractional_repo, query, flags, expected):
-    answer = _history(f'git://{fractional_repo}?type=history&{query}')
-    assert [row['message'] for row in answer['history']] == expected
-
-
 @pytest.mark.parametrize('fraction', ['500', '500000'])
 def test_previously_supported_fraction_widths_keep_same_instant(fraction):
     assert _date_bound(f'2026-01-15T12:00:00.{fraction}Z') == _date_bound('2026-01-15T12:00:00.500000Z')

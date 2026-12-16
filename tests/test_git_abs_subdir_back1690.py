@@ -27,9 +27,8 @@ pytestmark = [
 ]
 
 # Every git:// view that takes a path (help://schemas/git: --view history|blame|diff|ownership, the
-# log alias until the cut, the bucketed timeline and the default file-content view).
+# bucketed timeline and the default file-content view).
 VIEWS = [('--view', 'ownership'), ('--view', 'history'),
-         pytest.param(('--view', 'log'), marks=pytest.mark.until_cut),  # history's retiring alias
          ('--view', 'history', '--bucket', 'month'), ('--view', 'blame'), ('--view', 'diff'), ()]
 # The relative reference's exit per (subdirectory, view): a directory has no blame or file content, and an untracked
 # directory has no history at HEAD but an (empty) timeline. The equality below is only evidence when both answered.
@@ -110,17 +109,6 @@ def test_absolute_subdir_answers_like_the_relative_spelling(layout, sub, view):
     if reference[0]:
         assert sub in reference[1]['error'], reference
     assert _answer(absolute, typed) == reference
-
-
-@pytest.mark.until_cut  # git's ?type= query string retires (--view)
-@pytest.mark.parametrize('sub', ['sub', 'sub/deep'])
-def test_absolute_subdir_query_string_answers_like_the_relative_spelling(layout, sub):
-    parent, repo = layout
-    typed = f'{_abs(repo)}/{sub}?type=ownership'
-    relative = _reveal(repo, f'git://{sub}?type=ownership', '--format', 'json')
-    absolute = _reveal(parent, f'git://{typed}', '--format', 'json')
-    assert relative.returncode == 0
-    assert _answer(absolute, typed) == _answer(relative, f'{sub}?type=ownership')
 
 
 @pytest.mark.parametrize('sub, commits, messages', [

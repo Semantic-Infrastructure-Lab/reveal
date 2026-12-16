@@ -30,9 +30,6 @@ pytestmark = [
 # timeline and the default file-content view), as the flags after the URI.
 VIEW_FLAGS = [('--view', 'ownership'), ('--view', 'history'), ('--view', 'history', '--bucket', 'month'),
               ('--view', 'blame'), ('--view', 'diff'), ()]
-# The same views as the URI query string, with the log alias of history, until the cut.
-VIEWS = ['?type=ownership', '?type=history', '?type=log', '?type=history&bucket=month',
-         '?type=blame', '?type=diff', '']
 
 
 def _git(root: Path, *args: str, author: str = 'alice', date: str = '2026-01-01T12:00:00') -> None:
@@ -103,28 +100,6 @@ def test_dotdot_repo_root_answers_like_the_absolute_spelling(layout, flags):
     _, repo, other = layout
     expected = _reveal(other, f'git://{repo.as_posix()}', *flags, '--format', 'json')
     actual = _reveal(other, 'git://../repo', *flags, '--format', 'json')
-    assert _answer(actual) == _answer(expected)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('view', VIEWS)
-@pytest.mark.parametrize('spelling', ['repo', 'repo/', './repo'])
-def test_relative_repo_root_query_string_answers_like_the_absolute_spelling(layout, spelling, view):
-    parent, repo, _ = layout
-    absolute = f'{repo.as_posix()}{view}'
-    expected = _reveal(parent, f'git://{absolute}', '--format', 'json')
-    actual = _reveal(parent, f'git://{spelling}{view}', '--format', 'json')
-    assert _answer(actual) == _answer(expected)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('view', VIEWS)
-def test_dotdot_repo_root_query_string_answers_like_the_absolute_spelling(layout, view):
-    """``../other-repo`` from a sibling directory (the adapter's own parser comment)."""
-    _, repo, other = layout
-    absolute = f'{repo.as_posix()}{view}'
-    expected = _reveal(other, f'git://{absolute}', '--format', 'json')
-    actual = _reveal(other, f'git://../repo{view}', '--format', 'json')
     assert _answer(actual) == _answer(expected)
 
 

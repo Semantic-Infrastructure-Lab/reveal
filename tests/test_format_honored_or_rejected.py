@@ -112,20 +112,6 @@ def test_unrendered_format_is_rejected(argv):
     _assert_format_rejected(argv)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('argv', [
-    (DISPLAY, '--format', 'typed'),
-    (f'calls://{DISPLAY}?target=listed_item_line', '--format', 'grep'),
-    (f'imports://{DISPLAY}', '--format', 'grep'),
-    (f'stats://{DISPLAY}', '--format', 'grep'),
-    (f'ast://{DISPLAY}', '--format', 'typed'),
-    ('review', DISPLAY, '--format', 'grep'),
-    ('health', DISPLAY, '--format', 'typed'),
-], ids=_ids)
-def test_unrendered_format_of_a_retiring_spelling_is_rejected(argv):
-    _assert_format_rejected(argv)
-
-
 def _assert_renders(argv):
     result = _run_reveal_direct(*argv)
     assert 'is not supported by' not in result.stderr
@@ -139,13 +125,6 @@ def _assert_renders(argv):
     ('check', ELEMENT_PY, '--format', 'grep'),
 ], ids=_ids)
 def test_rendered_format_still_renders(outside, argv):
-    _assert_renders(outside(argv))
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('argv', [(ELEMENT_PY, '--format', 'typed'), (f'ast://{DISPLAY}', '--format', 'grep')],
-                         ids=_ids)
-def test_rendered_format_of_a_retiring_spelling_still_renders(outside, argv):
     _assert_renders(outside(argv))
 
 
@@ -172,22 +151,6 @@ def test_json_sink_is_written_or_rejected(tmp_path, outside, argv, honored):
     out = tmp_path / 'also.json'
     result = _run_reveal_direct(*outside(argv), '--output', f'json={out}')
     _assert_sink(result, out, honored, '--output json=PATH')
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('argv, honored', [
-    ((ELEMENT_PY,), False),
-    ((DISPLAY,), False),
-    ((ELEMENT_PY, '--grep', 'def'), False),
-    (('overview', DISPLAY), True),
-    ((f'ast://{DISPLAY}',), True),
-    ((DISPLAY, '--name', 'listed_item_line'), True),
-    (('check', ELEMENT_PY), True),
-], ids=_ids)
-def test_also_json_is_written_or_rejected(tmp_path, outside, argv, honored):
-    out = tmp_path / 'also.json'
-    result = _run_reveal_direct(*outside(argv), '--also-json', out)
-    _assert_sink(result, out, honored, '--also-json')
 
 
 def test_unsupported_also_json_is_rejected_even_with_json_primary(capsys):

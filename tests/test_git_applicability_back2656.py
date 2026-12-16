@@ -107,45 +107,6 @@ def test_git_refuses_a_control_its_answer_does_not_read(proj, argv, control, ans
     _assert_control_is_refused(argv, control, answer)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('argv,control,answer', [
-    (('git://proj/app.py?limit=1',), 'limit', _FILE),
-    (('git://proj/app.py?view=blame&sort=-date',), 'sort', _BLAME),
-    (('git://proj/app.py?view=diff&offset=1',), 'offset', _DIFF),
-    (('git://proj?context=1',), 'context', 'git_repository, default'),
-    (('git://proj/app.py?view=history&detail=full',), 'detail', 'git_file_history, view, view=history'),
-    (('git://proj/app.py?view=diff&bucket=week',), 'bucket', _DIFF),
-    (('git://proj?view=ownership&element=serve',), 'element', 'git_ownership, view, view=ownership'),
-    (('git://proj?view=ownership&since=2023-11-01',), 'since', 'git_ownership, view, view=ownership'),
-    (('git://proj/app.py?view=blame&until=2030-01-01',), 'until', _BLAME),
-    (('git://proj?view=diff&context=1',), 'context', 'git_ref, view, view=diff'),
-    (('git://proj?view=history&element=serve',), 'element', 'git_ref, view, view=history'),
-    # legacy no_merges and raw are spellings of merges and detail (BACK-2616): the refusal names the control
-    (('git://proj/app.py?view=blame&no_merges=1',), 'merges', _BLAME),
-    (('git://proj?raw=1',), 'detail', 'git_repository, default'),
-    # legacy ignore is ignore-commits, and ignore=off auto-ignore=off (BACK-2733): the refusal names the control
-    (('git://proj/app.py?ignore=abc',), 'ignore-commits', _FILE),
-    (('git://proj?view=blame&ignore=abc',), 'ignore-commits', 'git_ref, view, view=blame'),
-    (('git://proj/app.py?ignore=off',), 'auto-ignore', _FILE),
-    (('git://proj/app.py?ignore-commits=abc',), 'ignore-commits', _FILE),
-    (('git://proj/app.py?view=history&scan-limit=5',), 'scan-limit', 'git_file_history, view, view=history'),
-    (('git://proj/app.py?view=diff', '--limit', '1'), 'limit', _DIFF),                        # the URI and a flag
-])
-def test_git_refuses_a_query_control_its_answer_does_not_read(proj, argv, control, answer):
-    _assert_control_is_refused(argv, control, answer)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('uri,typed', [
-    ('git://proj?view=ownership&author=Bob', 'author=Bob'),  # ownership aggregates unfiltered (stderr note before)
-    ('git://proj/app.py?author=Bob', 'author=Bob'),          # a file's content reads no commit filter
-])
-def test_git_names_a_bare_filter_key_as_typed(proj, uri, typed):
-    run, _doc = _run(uri)
-    assert run.returncode == 2, (run.returncode, run.stderr)
-    assert f"control 'where' ({typed}) is not read by this answer" in run.stderr, run.stderr
-
-
 @pytest.mark.parametrize('path', ['', '/app.py'])
 def test_git_refuses_a_filter_its_answer_does_not_read(proj, path):
     """The flag spelling of the two query-string cases above."""
@@ -197,26 +158,6 @@ def test_git_answers_where_its_controls_are_read(proj, argv):
     _assert_answers(*argv)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('uri', [
-    'git://proj?author=Ann&since=2023-11-01&until=2030-01-01&sort=-date&limit=1&offset=0&merges=off',
-    'git://proj?view=history&author=Ann&no_merges=1&limit=1',
-    'git://proj/app.py?view=history&element=serve&author=Ann&since=2023-11-01&limit=1',
-    'git://proj/pkg?view=history&limit=1',
-    'git://proj/app.py?view=blame&detail=full&ignore=off&element=serve',
-    'git://proj/app.py?view=diff&context=1&element=serve',
-    'git://proj/app.py?raw=1',
-    'git://proj?view=ownership&no_merges=1',  # merges=off, which ownership reads (BACK-2616 Q6; refused before)
-    'git://proj/app.py?detail=raw',
-    'git://proj?view=ownership&merges=on&scan-limit=5&sort=-commits&limit=1',
-    'git://proj/app.py?view=history&bucket=week&element=serve&scan-limit=5&limit=1&author=Ann',
-    'git://proj?view=history&bucket=month&scan-limit=5&until=2030-01-01',
-    'markdown://proj?limit=1',
-])
-def test_git_answers_a_query_where_its_controls_are_read(proj, uri):
-    _assert_answers(uri)
-
-
 def _history(*flags):
     run, doc = _run('git', 'proj', '--view', 'history', *flags)
     assert run.returncode == 0, (run.returncode, run.stderr)
@@ -231,11 +172,3 @@ def test_git_legacy_merges_value_answers_as_its_switch_on_a_history(merged, lega
 def test_git_merge_policy_still_changes_a_history(merged):
     """Positive control: the fixture's merge commit is what merges=off drops."""
     assert 'merge' in _history() and 'merge' not in _history('--merges', 'off')
-
-
-@pytest.mark.until_cut
-def test_git_legacy_merges_beside_no_merges_is_a_conflicting_request(merged):
-    """Both now set the one merge policy of a history, as the canonical switch beside no_merges already did."""
-    run, _doc = _run('git://proj?view=history&merges=1&no_merges=1')
-    assert run.returncode == 2, (run.returncode, run.stderr)
-    assert 'merges' in run.stderr and 'no_merges' in run.stderr, run.stderr

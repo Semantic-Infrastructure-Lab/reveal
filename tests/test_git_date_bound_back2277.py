@@ -66,12 +66,6 @@ def test_bare_bound_alone_filters_the_repository_answer(repo, monkeypatch):
         _run_reveal_direct('git', '.', '--where', 'date>2026-02-01', '--format', 'json'))
 
 
-@pytest.mark.until_cut
-def test_bare_bound_alone_is_a_filter_not_a_ref(repo, monkeypatch):
-    monkeypatch.chdir(repo)
-    _assert_only_commits_after_the_bound(_run_reveal_direct('git://.?date>2026-02-01', '--format', 'json'))
-
-
 def test_router_constructor_takes_the_query_not_a_ref(repo):
     # factory._canonical_init is the router's path: adapter_class(path, query_string).
     adapter = _canonical_init(GitAdapter, f'{repo}?date<2026-02-01')

@@ -27,19 +27,6 @@ def _json(*args):
     return json.loads(_text(*args, '--format', 'json'))
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('flag, topic', [
-    (['--explain', 'B001'], 'help://rules/B001'),
-    (['--explain', 'C901'], 'help://rules/C901'),
-    (['--profiles'], 'help://profiles'),
-    (['--language-info', 'python'], 'help://languages/python'),
-    (['--language-info', '.rs'], 'help://languages/.rs'),
-    (['--help-all'], 'help://flags'),
-])
-def test_the_topic_prints_what_the_flag_prints(flag, topic):
-    assert _text(topic) == _text(*flag)
-
-
 def test_a_rule_topic_carries_the_rule_as_data():
     answer = _json('help://rules/C901')
     assert answer['type'] == 'help_rule'
@@ -53,15 +40,6 @@ def test_the_profiles_topic_carries_the_profiles_as_data():
     answer = _json('help://profiles')
     assert answer['type'] == 'help_profiles'
     assert answer['profiles'] == list_profiles()
-
-
-@pytest.mark.until_cut
-def test_the_capabilities_topic_answers_both_inspection_flags():
-    topic = f'help://capabilities/{_SOURCE}'
-    flag = json.loads(_text(_SOURCE, '--capabilities'))
-    flag.pop('meta', None)  # the flag's retirement note
-    assert _json(topic)['capabilities'] == flag
-    assert _text(topic).startswith(_text(_SOURCE, '--explain-file'))
 
 
 def test_the_capabilities_topic_takes_an_absolute_path():

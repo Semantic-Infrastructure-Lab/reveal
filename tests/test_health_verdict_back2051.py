@@ -218,13 +218,6 @@ def _cli(*args):
                           env=env, timeout=180, check=False, encoding='utf-8')
 
 
-@pytest.mark.until_cut
-def test_real_cli_code_path_exits_0(tmp_path):
-    clean = tmp_path / 'ok.py'
-    clean.write_text('def f(x):\n    return x\n', encoding='utf-8')
-    assert _cli('health', str(clean)).returncode == 0
-
-
 def test_real_cli_codes(tmp_path):
     database = tmp_path / 'ok.db'
     connection = sqlite3.connect(database)

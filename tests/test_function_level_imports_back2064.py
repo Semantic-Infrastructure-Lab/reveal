@@ -125,13 +125,6 @@ def _listed_importers(root, target):
     return sorted(to_posix(d['file']) for d in data['importers'])
 
 
-def _depends_importers(root, target):
-    """Files depends:// lists as importing ``target``; the scan root is pinned to the fixture."""
-    r = to_posix(root)
-    data = _json(f'depends://{r}/{target}?root={r}')
-    return sorted(to_posix(d['file']) for d in data['dependents'])
-
-
 def _fan_in(root):
     """{file: (fan_in, fan_out)} from imports --sort=-fan-in."""
     data = _json('imports', to_posix(root), '--sort=-fan-in')
@@ -179,22 +172,6 @@ def test_function_level_importer_is_found(tmp_path, lang, engine):
     root, target, top, lazy = _project(tmp_path, lang)
     assert lazy, 'positive control: the fixture has a function-level importer'
     assert ENGINES[engine](root, target) == sorted(top + lazy)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('lang', list(CASES))
-def test_depends_finds_the_file_scope_importer(tmp_path, lang):
-    root, target, top, _lazy = _project(tmp_path, lang)
-    found = _depends_importers(root, target)
-    assert set(top) <= set(found), found
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('lang', [lang for lang in CASES if lang not in NO_FUNCTION_SCOPE_IMPORT])
-def test_depends_finds_the_function_level_importer(tmp_path, lang):
-    root, target, top, lazy = _project(tmp_path, lang)
-    assert lazy, 'positive control: the fixture has a function-level importer'
-    assert _depends_importers(root, target) == sorted(top + lazy)
 
 
 # BACK-445: `a` imports `b` at module level; `b` imports `a` back inside a function. The

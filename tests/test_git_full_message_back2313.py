@@ -33,7 +33,7 @@ FLAGS = {'': [], 'type=history&': ['--view', 'history'],
                                        ('file', 'type=history&'), ('repo', 'type=history&bucket=month&'),
                                        ('file', 'type=history&bucket=month&')])
 @pytest.mark.parametrize('needle', ['LATE_SUBJECT', 'BODY_TOKEN'])
-@pytest.mark.parametrize('entry', ['api', 'cli', pytest.param('uri', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('entry', ['api', 'cli'])
 def test_message_matches_beyond_display_subject(message_repo, target, view, needle, entry):
     path = message_repo / 'sample.py' if target == 'file' else message_repo
     query = view + f'message~={needle}'

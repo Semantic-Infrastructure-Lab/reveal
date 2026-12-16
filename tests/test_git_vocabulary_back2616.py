@@ -5,7 +5,6 @@ package directory, so merge policy, input windows, deleted-file history and elem
 Every request runs from the repository root with relative targets, so no path spelling differs by platform.
 """
 import json
-import shlex
 
 import pytest
 
@@ -147,17 +146,6 @@ def test_scan_limit_bounds_the_timeline_input_and_discloses_the_loss(repo):
     assert any(w.get('code') == 'analysis_incomplete' for w in _warnings(doc))
 
 
-@pytest.mark.until_cut
-def test_legacy_type_with_a_limit_keeps_its_input_window(repo):
-    """The old aggregate limit was a commit-input window (exit 3 on loss); the package keeps that answer (Q1 A)."""
-    run, doc = _json(repo, 'git://.?type=ownership&limit=2')
-    assert run.returncode == 3, run.stderr
-    assert doc['total_commits'] == 2 and doc['scope']['history_window']['limit'] == 2
-    run, doc = _json(repo, 'git://.?type=history&bucket=month&limit=2')
-    assert run.returncode == 3, run.stderr
-    assert doc['commit_count'] == 2
-
-
 def test_an_equal_ref_given_twice_is_one_setting(repo):
     plain, a = _json(repo, 'git', 'code.py@HEAD~1')
     twice, b = _json(repo, 'git', 'code.py@HEAD~1', '--ref', 'HEAD~1')
@@ -167,41 +155,12 @@ def test_an_equal_ref_given_twice_is_one_setting(repo):
 
 # --- discriminating REDs: each fails on 6f1c40d8 for the reason in its docstring ----------------------------------
 
-def _notes(doc):
-    return [w for w in _warnings(doc) if w.get('code') == 'retired_spelling']
-
 
 def _without_notes(doc):
     import copy
     result = copy.deepcopy(doc)
     result['meta']['warnings'] = [w for w in _warnings(result) if w.get('code') != 'retired_spelling']
     return result
-
-
-def _round_trip(repo, *argv):
-    """The request's one note, and its replacement run as written: (legacy run, legacy doc, replacement, run, doc)."""
-    run, doc = _json(repo, *argv)
-    notes = _notes(doc)
-    assert len(notes) == 1, (run.returncode, run.stderr[-400:], notes)
-    replacement = notes[0]['replacement']
-    canonical, canonical_doc = _json(repo, *shlex.split(replacement)[1:])
-    return run, doc, replacement, canonical, canonical_doc
-
-
-def _assert_same_answer(run, doc, canonical, canonical_doc, replacement):
-    assert canonical.returncode == run.returncode, (replacement, run.returncode, canonical.returncode, canonical.stderr)
-    assert not _notes(canonical_doc), replacement
-    assert _without_notes(doc) == canonical_doc, replacement
-
-
-# B1 / Q1 (A): the legacy aggregate limit is the input budget, so the note must name --scan-limit and answer alike.
-@pytest.mark.until_cut
-@pytest.mark.parametrize('uri', ['git://.?type=ownership&limit=2', 'git://.?type=history&bucket=month&limit=2'])
-def test_legacy_aggregate_limit_note_names_scan_limit_and_answers_alike(repo, uri):
-    """RED: the note recommends --limit 2, a row cap over the whole history (exit 0), not the 2-commit window (exit 3)."""
-    run, doc, replacement, canonical, canonical_doc = _round_trip(repo, uri)
-    assert '--scan-limit 2' in replacement and '--limit' not in replacement.replace('--scan-limit', ''), replacement
-    _assert_same_answer(run, doc, canonical, canonical_doc, replacement)
 
 
 # B2 / Q1: one request, one answer on every transport (no override sniffing).
@@ -220,43 +179,11 @@ def test_ownership_answers_alike_on_cli_and_api(repo, monkeypatch, flags, typed,
     assert cli == api
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('uri,flags,typed', [
-    ('git://.?type=ownership&limit=2', ['--sort', 'name'], {'sort': 'name'}),
-    ('git://.?type=ownership', ['--limit', '2'], {'limit': 2}),
-])
-def test_legacy_aggregate_limit_answers_alike_on_cli_and_api(repo, monkeypatch, uri, flags, typed):
-    """RED: a typed override flips the API to the row cap while the CLI keeps the input window, and the CLI's
-    legacy path leaves --sort unread (the ledger's unused_flag warning, which must not fire on a declared noun)."""
-    from reveal.api import query
-    run, cli = _json(repo, uri, *flags)
-    monkeypatch.chdir(repo)
-    api = query(uri, **typed)
-    unread = [w for w in _warnings(cli) + _warnings(api) if w.get('type') in ('unused_flag', 'unused_query_param')]
-    assert not unread, unread
-    assert _without_notes(cli) == _without_notes(api), (run.returncode, cli.get('total_commits'), api.get('total_commits'))
-
-
-# Q1 (A): the legacy aggregate limit is a spelling of scan-limit, so scan-limit given too is one setting; its old zero
-# (no input window) is scan-limit's zero.
-@pytest.mark.until_cut
-def test_legacy_aggregate_limit_and_scan_limit_are_one_setting(repo):
-    run, doc = _json(repo, 'git://.?type=ownership&limit=2&scan-limit=2')
-    _, canonical = _json(repo, 'git://.', '--view', 'ownership', '--scan-limit', '2')
-    assert run.returncode == 3 and _without_notes(doc) == canonical
-    run, _ = _json(repo, 'git://.?type=ownership&limit=2&scan-limit=5')
-    assert run.returncode == 2 and 'scan-limit: conflicting spellings: limit, scan-limit' in run.stderr, run.stderr
-    run, doc, replacement, canonical, canonical_doc = _round_trip(repo, 'git://.?type=ownership&limit=0')
-    assert '--scan-limit 0' in replacement and run.returncode == 0 and doc['total_commits'] == 7, replacement
-    _assert_same_answer(run, doc, canonical, canonical_doc, replacement)
-
-
 # B5 / BACK-2729: --all binds the value --limit 0 binds on git's commit lists, so the two are one setting; a different
 # limit given with --all still names both. Git has no --all handling of its own.
 @pytest.mark.parametrize('argv', [
     ['git', '.', '--view', 'history'],
     ['git://.', '--view', 'history'],
-    pytest.param(['git://.?view=history'], marks=pytest.mark.until_cut),
 ])
 def test_all_and_limit_zero_are_one_setting(repo, argv):
     _, uncapped = _json(repo, *argv, '--limit', '0')
@@ -282,47 +209,6 @@ def test_typed_since_list_of_one_equal_value_is_that_value(repo, monkeypatch):
     monkeypatch.chdir(repo)
     listed = query('git', '.', view='history', limit=0, since=['2023-11-16', '2023-11-16'])
     assert listed == query('git', '.', view='history', limit=0, since='2023-11-16')
-
-
-@pytest.mark.until_cut
-def test_typed_since_list_of_one_value_is_that_value(repo, monkeypatch):
-    """RED: an equal list answers once, but its note renders since='D,D', which is not the request."""
-    from reveal.api import query
-    monkeypatch.chdir(repo)
-    listed = query('git://.?view=history&limit=0', since=['2023-11-16', '2023-11-16'])
-    single = query('git://.?view=history&limit=0', since='2023-11-16')
-    assert _without_notes(listed) == _without_notes(single)
-    replacements = [w['replacement'] for w in _notes(listed)]
-    assert replacements and all("since='2023-11-16')" in r for r in replacements), replacements
-
-
-# B6: a legacy spelling and its canonical control given with equal meaning are one setting.
-@pytest.mark.until_cut
-def test_no_merges_and_merges_off_together_are_one_setting(repo):
-    """RED: a hand-written check refuses them together (exit 2) though they agree."""
-    run, doc = _json(repo, 'git://.?view=history&limit=0&no_merges=1&merges=off')
-    _, canonical = _json(repo, 'git', '.', '--view', 'history', '--limit', '0', '--merges', 'off')
-    assert run.returncode == 0, run.stderr
-    assert _without_notes(doc)['history'] == canonical['history']
-
-
-@pytest.mark.until_cut
-def test_raw_and_detail_raw_together_are_one_setting(repo):
-    """RED: a hand-written check refuses them together (exit 2) though they agree."""
-    run, doc = _json(repo, 'git://code.py?raw=1&detail=raw')
-    _, canonical = _json(repo, 'git', 'code.py', '--detail', 'raw')
-    assert run.returncode == 0, run.stderr
-    assert _without_notes(doc) == canonical
-
-
-# Q6: no_merges is merges=off on every answer merges reaches, ownership included.
-@pytest.mark.until_cut
-def test_no_merges_on_ownership_answers_as_merges_off(repo):
-    """RED: ownership refuses no_merges (exit 2, not read by this answer)."""
-    run, doc = _json(repo, 'git://.?type=ownership&no_merges=1')
-    _, canonical = _json(repo, 'git', '.', '--view', 'ownership', '--merges', 'off')
-    assert run.returncode == 0, run.stderr
-    assert _without_notes(doc) == canonical
 
 
 # B7: a diff that did not run is not "no changes".
@@ -373,58 +259,10 @@ def test_a_path_never_in_history_exits_2_naming_it(repo):
     assert run.returncode == 2 and 'nosuch.py' in run.stderr, (run.returncode, run.stderr)
 
 
-# Conformance cell 24 (BACK-2716 step 4) and B20: every legacy spelling notes, on every transport, and its replacement
-# answers alike.
-@pytest.mark.until_cut
-@pytest.mark.parametrize('uri,replacement', [
-    ('git://.?view=history&limit=0&no_merges=true', '--merges off'),
-    ('git://code.py?raw=true', '--detail raw'),
-])
-def test_legacy_no_merges_and_raw_note_their_flag_and_answer_alike(repo, uri, replacement):
-    """RED: no flag spells them, so the request says no note (UnrenderableRequest) and would keep working at the cut."""
-    run, doc, rendered, canonical, canonical_doc = _round_trip(repo, uri)
-    assert replacement in rendered, rendered
-    _assert_same_answer(run, doc, canonical, canonical_doc, rendered)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('uri,typed,word', [
-    ('git://code.py', {'type': 'history'}, 'type'),
-    ('git://.', {'view': 'history', 'no_merges': True}, 'no_merges'),
-    ('git://code.py', {'raw': True}, 'raw'),
-])
-def test_typed_legacy_keywords_on_a_resource_uri_note(repo, monkeypatch, uri, typed, word):
-    """RED: api.query accepts these keywords on a resource URI with no note."""
-    from reveal.api import query
-    monkeypatch.chdir(repo)
-    notes = _notes(query(uri, **typed))
-    assert any(word in str(n.get('old', '')) + str(n.get('message', '')) for n in notes), notes
-
-
-@pytest.mark.until_cut
-def test_git_legacy_spellings_have_note_stage_rows():
-    """RED: type, no_merges and raw have no RETIREMENTS row (type was D18-deferred; D20 adopts it), nor detail=summary."""
-    from reveal.cli.invocation import RETIREMENTS
-    keys = ('param:git.type', 'param:git.no_merges', 'param:git.raw', 'value:git.detail=summary')
-    assert {key: RETIREMENTS[key].stage if key in RETIREMENTS else None for key in keys} == dict.fromkeys(keys, 'note')
-
-
-# Q4: summary is a legacy value of detail.
-@pytest.mark.until_cut
-def test_detail_summary_notes_detail_normal_and_answers_alike(repo):
-    """RED: --detail summary is silently normal, with no note."""
-    run, doc = _json(repo, 'git', 'code.py', '--view', 'blame', '--detail', 'summary')
-    _, canonical = _json(repo, 'git', 'code.py', '--view', 'blame', '--detail', 'normal')
-    assert run.returncode == 0, run.stderr
-    assert any('--detail normal' in str(n.get('replacement')) for n in _notes(doc)), _notes(doc)
-    assert _without_notes(doc) == canonical
-
-
 # Q5: F@REF and --ref / ?ref= are one setting.
 @pytest.mark.parametrize('argv', [
     ('git', 'code.py@HEAD~1', '--ref', 'HEAD~2'),
     ('git://code.py@HEAD~1', '--ref', 'HEAD~2'),
-    pytest.param(('git://code.py@HEAD~1?ref=HEAD~2',), marks=pytest.mark.until_cut),
 ])
 def test_a_different_ref_given_twice_exits_2_naming_both(repo, argv):
     """RED: --ref / ?ref= silently wins over @REF (exit 0 at HEAD~2)."""
@@ -481,16 +319,3 @@ def test_scan_limit_zero_is_declared_and_ownership_claims_no_confidence(repo):
     run, doc = _json(repo, 'git', '.', '--view', 'ownership', '--scan-limit', '0')
     assert run.returncode == 0 and doc['total_commits'] == 7
     assert 'confidence' not in doc['meta'], doc['meta']
-
-
-# The request note of a retired value names the canonical value, never a spelling that itself retires.
-@pytest.mark.until_cut
-@pytest.mark.parametrize('uri,replacement', [
-    ('git://code.py?type=log', '--view history'),
-    ('git://code.py?view=log', '--view history'),
-    ('git://code.py?view=blame&detail=summary', '--detail normal'),
-])
-def test_a_retired_value_request_note_renders_its_canonical_value(repo, uri, replacement):
-    run, doc, rendered, canonical, canonical_doc = _round_trip(repo, uri)
-    assert replacement in rendered and '--view log' not in rendered and 'summary' not in rendered, rendered
-    _assert_same_answer(run, doc, canonical, canonical_doc, rendered)
