@@ -2,7 +2,7 @@
 
 BACK-2980: a missing path, a URI or an unusable ``--changed`` range printed bare text under ``--format json`` where every
 noun prints the invalid-request document (COMMAND_MODEL "Transports"). BACK-2982: ``health TARGET --all`` replaced TARGET
-with what it detected, and at the cut was refused for a code path nobody named.
+with what it detected, and is now refused for a code path nobody named.
 """
 import json
 import sqlite3
@@ -68,13 +68,6 @@ def test_all_with_nothing_to_check_says_how_to_name_targets(tree):
     run = _run_reveal_in(tree, 'health', '--all')
     assert run.returncode == 2 and not run.stdout
     assert 'health.targets' in run.stderr and 'deprecated' not in run.stderr, run.stderr
-
-
-@pytest.mark.until_cut
-def test_all_alone_still_checks_the_detected_source_directory(tree):
-    run = _run_reveal_in(tree, 'health', '--all', '--format', 'json')
-    assert run.returncode == 0, run.stderr
-    assert _targets(run) == ['src']
 
 
 def test_the_usage_text_teaches_no_code_path(tree):

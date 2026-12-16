@@ -7,7 +7,7 @@ which retires the valueless ``detail``). Column 29 of the conformance test recor
 - ``--detail normal|full`` (default normal) answers equally on the CLI, the URI, ``api.query`` and MCP;
 - the valueless ``--detail``/``?detail``/``detail=True`` and ``true``/``false`` answer as ``full``/``normal`` with the
   generated replaced-by note (``value:calls.detail=true|false``; a URI request's one request note names ``--detail
-  full`` instead, BACK-2716), until the cut;
+  full`` instead, BACK-2716);
 - any other value exits 2 naming ``normal`` and ``full`` (``yes`` used to answer as true, ``bogus`` named a boolean);
 - the readers read the level: ``detail=normal`` with ``format=dot`` is the depth-1 list (no graph), as no detail is.
 """
@@ -20,15 +20,12 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 from conftest import _run_reveal_direct as run  # noqa: E402
-from conftest import is_request_note  # noqa: E402
 
 from reveal.adapters.calls.adapter import CallsAdapter  # noqa: E402
 from reveal.api import query  # noqa: E402
 from reveal.errors import RequestValidationError  # noqa: E402
 
 pytestmark = [pytest.mark.unit]
-
-LEVEL_OF = {'true': 'full', 'false': 'normal'}
 
 
 @pytest.fixture
@@ -98,10 +95,7 @@ def test_detail_is_the_string_control_normal_or_full():
 
 # --- the canonical levels: one answer on every transport ------------------------------------------------------------
 
-@pytest.mark.parametrize('transport', ['cli', 'api', 'mcp',
-                                       # the retiring URI request on each transport, which notes until the cut
-                                       *(pytest.param(t, marks=pytest.mark.until_cut)
-                                         for t in ('uri', 'api-uri', 'mcp-uri'))])
+@pytest.mark.parametrize('transport', ['cli', 'api', 'mcp'])
 @pytest.mark.parametrize('level', ['normal', 'full'])
 def test_a_level_answers_equally_on_every_transport(project, transport, level):
     expected = canonical(level)
@@ -141,53 +135,6 @@ def test_normal_text_prints_no_detail(project):
 
 # --- the retired spellings: the same answer with a replaced-by note -------------------------------------------------
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('flags,word', [(('--detail',), 'true'), (('--detail', 'true'), 'true'),
-                                        (('--detail=true',), 'true'), (('--detail', 'false'), 'false'),
-                                        (('--detail=false',), 'false')],
-                         ids=['bare', 'true', 'true-equals', 'false', 'false-equals'])
-def test_a_retired_cli_spelling_answers_as_its_level_with_its_note(project, flags, word):
-    result, answer = cli_json('calls', 'proj', '--callees', 'top', *flags)
-    assert result.returncode == 0, result.stderr
-    assert without_retired(answer) == without_retired(canonical(LEVEL_OF[word]))
-    notes = retired(answer)
-    assert [w['field'] for w in notes] == [f'value:calls.detail={word}']
-    assert notes[0]['replacement'].startswith(f'--detail {LEVEL_OF[word]}')
-    text = run('calls', 'proj', '--callees', 'top', *flags)
-    assert f'use --detail {LEVEL_OF[word]}' in text.stderr
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('controls,level', [('callees=top&detail', 'full'), ('callees=top&detail=true', 'full'),
-                                            ('callees=top&detail=false', 'normal')],
-                         ids=['bare', 'true', 'false'])
-def test_a_retired_uri_spelling_answers_as_its_level_and_its_request_note_names_the_level(project, controls, level):
-    expected = without_retired(canonical(level))
-    result, answer = cli_json(uri(controls))
-    assert result.returncode == 0, result.stderr
-    assert without_retired(answer) == expected
-    # Each transport's request note renders the request in its own form (BACK-2716): the CLI names the flag, api.query
-    # the Python call, MCP the reveal_run words.
-    for actual, full in ((answer, '--detail full'), (query(uri(controls)), "detail='full'"),
-                         (mcp_json(uri(controls)), '"--detail", "full"')):
-        assert without_retired(actual) == expected
-        notes = [w['message'] for w in retired(actual) if is_request_note(w)]
-        assert len(notes) == 1, retired(actual)
-        assert '--detail true' not in notes[0] and '--detail false' not in notes[0]
-        assert 'detail=True' not in notes[0] and "detail='true'" not in notes[0]
-        assert not notes[0].rstrip('.').endswith('--detail') and '"--detail"])' not in notes[0], notes[0]
-        if level == 'full':
-            assert full in notes[0], notes[0]
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('typed,level', [(True, 'full'), (False, 'normal'), ('true', 'full'), ('false', 'normal')])
-def test_a_retired_python_keyword_answers_as_its_level(project, typed, level):
-    actual = query(uri('callees=top'), detail=typed)
-    assert without_retired(actual) == without_retired(query(uri('callees=top'), detail=level))
-    notes = [w['message'] for w in retired(actual) if is_request_note(w)]
-    assert len(notes) == 1 and '--detail true' not in notes[0] and not notes[0].rstrip('.').endswith('--detail')
-
 
 # --- a value outside the scale exits 2 naming it ---------------------------------------------------------------------
 
@@ -198,16 +145,6 @@ def test_a_value_outside_normal_and_full_exits_2_naming_them(project, value):
     assert 'normal' in result.stderr and 'full' in result.stderr, result.stderr
     with pytest.raises(RequestValidationError, match='normal'):
         query('calls', 'proj', callees='top', detail=value)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('value', ['bogus', 'yes', '1', 'summary', 'raw'])
-def test_a_uri_value_outside_normal_and_full_exits_2_naming_them(project, value):
-    result = run(uri(f'callees=top&detail={value}'))
-    assert result.returncode == 2, (result.returncode, result.stdout[:200])
-    assert 'normal' in result.stderr and 'full' in result.stderr, result.stderr
-    with pytest.raises(RequestValidationError, match='normal'):
-        query(uri('callees=top'), detail=value)
 
 
 def test_detail_outside_callees_still_exits_2(project):

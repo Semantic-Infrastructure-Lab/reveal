@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from conftest import _run_reveal_in, without_request_notes
+from conftest import _run_reveal_in
 from reveal.api import query
 from reveal.errors import RequestValidationError
 from test_claude_source_evidence_back2617 import transcript
@@ -91,21 +91,6 @@ def test_presentation_cannot_erase_or_rewrite_page_receipt(transcript, monkeypat
     assert any(e['code'] == 'invalid_adapter_answer' for e in json.loads(result.stdout)['meta']['errors'])
 
 
-@pytest.mark.until_cut
-def test_legacy_tail_order_and_zero_are_unchanged(transcript):
-    original = query('claude://session/my-session', view='messages')
-    assert query('claude://session/my-session', tail=2)['messages'] == original['messages'][-2:]
-    assert query('claude://session/my-session', tail=0)['messages'] == []
-    with pytest.raises(RequestValidationError):
-        query('claude://session/my-session?limit=-1', limit=1)
-
-
-@pytest.mark.until_cut
-def test_canonical_page_rejects_conflicting_legacy_display_slice(transcript):
-    result = _run_reveal_in(transcript.parent, 'claude://session/my-session?view=messages&limit=1', '--head', '2', '--format', 'json')
-    assert result.returncode == 2
-
-
 @pytest.mark.mcp
 @pytest.mark.component
 def test_sdk_pages_keep_loss_and_fresh_followups(transcript, monkeypatch):
@@ -172,20 +157,6 @@ def test_supported_list_views_page_the_existing_observations(transcript, workspa
     assert json.loads(result.stdout)[field] == original[field][1:2]
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('legacy,resource,controls,field', [
-    ('session/my-session/prompts?raw', 'session/my-session/prompts', {'detail': 'raw'}, 'messages'),
-    ('session/my-session/messages?raw', 'session/my-session/messages', {'detail': 'raw'}, 'messages'),
-    ('session/my-session?tools=Bash', 'session/my-session', {'tools': 'Bash'}, 'calls'),
-    ('session/my-session?search=auth', 'session/my-session', {'match': ['auth']}, 'matches'),
-    ('session/my-session?errors&contains=failed', 'session/my-session', {'errors': True, 'match': ['failed']}, 'results'),
-    ('sessions?match=auth', 'sessions', {'match': ['auth']}, 'matches'),
-])
-def test_the_legacy_list_queries_list_what_their_flags_list(transcript, legacy, resource, controls, field):
-    old = query('claude://' + legacy)[field]
-    assert old and query('claude://' + resource, **controls)[field] == old
-
-
 def test_output_budget_can_cut_a_measured_page_without_losing_counts(transcript):
     rows = [json.loads(line) for line in transcript.read_text(encoding='utf-8').splitlines()]
     transcript.write_text(''.join(json.dumps(row) + '\n' for row in rows + [rows[4]] * 3), encoding='utf-8')
@@ -196,15 +167,6 @@ def test_output_budget_can_cut_a_measured_page_without_losing_counts(transcript)
     assert len(answer['results']) == 1
     assert answer['meta']['pagination']['shown'] == 3
     assert answer['displayed_count'] == 1
-
-
-@pytest.mark.until_cut
-def test_page_original_scope_validation_precedes_overlay_and_none_clears_valid_page(transcript):
-    with pytest.raises(RequestValidationError):
-        query('claude://session/my-session?view=messages&sort=invented', sort='message_index')
-    original = query('claude://session/my-session', view='messages')
-    cleared = query('claude://session/my-session?view=messages&limit=1', limit=None)
-    assert without_request_notes(cleared) == without_request_notes(original)  # each request's own note (BACK-2716)
 
 
 def test_invalid_uri_sort_is_an_answered_request_error(transcript):

@@ -52,23 +52,6 @@ def test_match_reaches_existing_population(transcript, workspace_home, monkeypat
     assert answer['type'] == kind and len(answer[rows]) == count
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('resource,term,legacy,kind,rows,count', MATCH_CASES)
-def test_match_answers_as_the_legacy_text_selector(transcript, workspace_home, monkeypatch, resource, term, legacy,
-                                                   kind, rows, count):
-    from reveal.adapters.claude.adapter import ClaudeAdapter
-    monkeypatch.setattr(ClaudeAdapter, 'CLAUDE_HOME', workspace_home)
-    canonical = query('claude://' + resource, match=term)
-    original = query('claude://' + resource, **{legacy: term})
-    assert canonical == original
-    assert canonical['type'] == kind
-    separator = '&' if '?' in resource else '?'
-    result = _run_reveal_in(transcript.parent, 'claude://' + resource + separator + 'match=' + term,
-                            '--format', 'json')
-    assert result.returncode == 0
-    assert json.loads(result.stdout)['type'] == kind
-
-
 @pytest.mark.parametrize('resource', ['settings', 'config', 'info', 'hooks', 'plans/gentle',
                                      'session/my-session/thinking', 'session/my-session/chain'])
 def test_match_rejects_resources_without_existing_text_matching(transcript, workspace_home, resource):
@@ -94,38 +77,11 @@ def test_match_is_literal(transcript):
     assert query('claude://session/my-session', match=None)['type'] == 'claude_session_overview'
 
 
-@pytest.mark.until_cut
-def test_quoted_uri_match_is_literal_and_none_clears_uri_match(transcript):
-    from urllib.parse import quote
-    _append_needle(transcript)
-    result = _run_reveal_in(transcript.parent, 'claude://session/my-session?match=' + quote(NEEDLE, safe=''),
-                            '--format', 'json')
-    assert result.returncode == 0
-    assert json.loads(result.stdout)['match_count'] == 1
-    assert query('claude://session/my-session?match=absent', match=None)['type'] == 'claude_session_overview'
-
-
 @pytest.mark.parametrize('resource,controls', [('session/my-session/messages', {'detail': 'raw'}),
                                                ('session/my-session', {'detail': 'summary'})])
 def test_match_rejects_shadowed_or_raw_population(transcript, resource, controls):
     with pytest.raises(RequestValidationError, match='match'):
         query('claude://' + resource, match='auth', **controls)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('resource', ['session/my-session/messages?raw', 'session/my-session?summary'])
-def test_match_rejects_shadowed_or_raw_legacy_population(transcript, resource):
-    with pytest.raises(RequestValidationError, match='match'):
-        query('claude://' + resource, match='auth')
-
-
-@pytest.mark.until_cut
-def test_match_conflicts_validate_before_api_override(transcript):
-    with pytest.raises(RequestValidationError, match='conflicts'):
-        query('claude://session/my-session?match=first&search=second', match='second')
-    assert query('claude://session/my-session?match=auth&search=auth')['type'] == 'claude_search_results'
-    with pytest.raises(UnicodeDecodeError):
-        query('claude://session/my-session?match=%FF', match='auth')
 
 
 def test_match_on_errors_uses_existing_error_content_filter(transcript):
@@ -135,14 +91,7 @@ def test_match_on_errors_uses_existing_error_content_filter(transcript):
     assert len(canonical['results']) == 1
 
 
-@pytest.mark.until_cut
-def test_match_on_errors_answers_as_the_legacy_error_content_filter(transcript):
-    canonical = query('claude://session/my-session/errors', match='failed')
-    original = query('claude://session/my-session', errors=True, contains='failed')
-    assert canonical == original
-
-
-# The MCP request per tool: reveal_run with the current flags; reveal_query's URI query string until the cut.
+# The MCP request per tool: reveal_run with the current flags; reveal_query's URI query string is refused.
 SDK_REQUESTS = {
     'reveal_run': {'args': ['claude://session/my-session', '--match', 'auth', '--format', 'json', '--provenance']},
     'reveal_query': {'uri': 'claude://session/my-session?match=auth', 'provenance': True},
@@ -151,7 +100,7 @@ SDK_REQUESTS = {
 
 @pytest.mark.mcp
 @pytest.mark.component
-@pytest.mark.parametrize('tool', ['reveal_run', pytest.param('reveal_query', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('tool', ['reveal_run'])
 def test_sdk_match_keeps_source_loss_and_fresh_followups(transcript, monkeypatch, tool):
     from test_mcp_expected_errors_back1992 import _run, _text
     monkeypatch.setenv('REVEAL_CLAUDE_DIR', str(transcript.parent.parent))

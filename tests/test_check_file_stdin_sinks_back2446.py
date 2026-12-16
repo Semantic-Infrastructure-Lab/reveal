@@ -137,12 +137,6 @@ def test_native_json_provenance_is_identical_in_primary_and_mirror(project, tmp_
     _assert_provenance_mirrored(project, tmp_path, source_kind, lambda path: ['--output', f'json={path}'])
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('source_kind', ['file', 'directory'])
-def test_also_json_mirrors_native_provenance(project, tmp_path, source_kind):
-    _assert_provenance_mirrored(project, tmp_path, source_kind, lambda path: ['--also-json', str(path)])
-
-
 def test_stdin_provenance_aggregate_is_frozen_once_without_per_file_schema_changes(project, tmp_path, monkeypatch):
     import reveal.checks as checks
     calls = []

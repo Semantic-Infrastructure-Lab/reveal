@@ -15,7 +15,7 @@
 
 Asked as the noun's flags (D20): ``calls proj --callees main --depth 2 --detail full`` (a bare ``detail`` is
 ``--detail full``, ``rank=callers`` is ``--sort=-callers``, ``builtins=true`` is ``--builtins``). The calls:// URI and
-``?target=`` retire at the cut: the tests about them carry ``until_cut``.
+``?target=`` are refused.
 """
 import json
 import os
@@ -26,7 +26,6 @@ from pathlib import Path
 import pytest
 
 from conftest import _run_reveal_direct as run
-from conftest import without_request_notes
 
 APP = '''\
 import os
@@ -105,22 +104,6 @@ def edge_set(levels):
 
 # --- callers: the new name for target -------------------------------------------------------
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('extra', ['', '&depth=2'])
-def test_callers_answers_exactly_like_target(project, extra):
-    new, new_json = jrun(f'calls://proj?callers=helper{extra}')
-    old, old_json = jrun(f'calls://proj?target=helper{extra}')
-    assert new.returncode == old.returncode == 0, (new.stderr, old.stderr)
-    # ?target= is retired (slice D), and a URI request says one request note (BACK-2716) that replaces its per-spelling note:
-    # both spellings render the same canonical request, so the whole answers are equal.
-    warnings = old_json['meta']['warnings']
-    notes = [w for w in warnings if w.get('code') == 'retired_spelling']
-    assert [w['field'] for w in notes] == ['request:calls']
-    assert f'--callers helper' in notes[0]['message']
-    assert new_json == old_json
-    assert new_json['type'] == 'calls_query' and new_json['total_callers'] == 2
-    assert old.stderr == new.stderr  # the JSON carries the note (BACK-2659)
-
 
 def test_callers_subcommand_flag_equals_the_api_noun_form(project):
     from reveal import api
@@ -132,36 +115,13 @@ def test_callers_subcommand_flag_equals_the_api_noun_form(project):
     assert cli_json == api.query('calls', 'proj', callers='helper', respect_gitignore='off')
 
 
-@pytest.mark.until_cut
-def test_callers_subcommand_flag_equals_the_uri(project):
-    cli, cli_json = jrun('calls', 'proj', '--callers', 'helper', '--provenance')
-    uri, uri_json = jrun('calls://proj?callers=helper', '--provenance')
-    assert cli.returncode == uri.returncode == 0, (cli.stderr, uri.stderr)
-    assert cli_json['execution'].pop('command').startswith('reveal calls proj --callers helper')
-    assert uri_json['execution'].pop('command').startswith('reveal calls://proj?callers=helper')
-    assert cli_json == without_request_notes(uri_json)  # the URI request's own note (BACK-2716)
-
-
 def test_callers_is_one_mode_selector(project):
     result, answer = jrun('calls', 'proj', '--callers', 'helper', '--callees', 'main')
     assert result.returncode == 2, result.stderr
     assert 'one answer per request' in answer['error'] and 'callers' in answer['error']  # BACK-2654 rule 17
 
 
-@pytest.mark.until_cut
-def test_target_is_callers_given_twice(project):
-    """BACK-2654 rule 16: target translates to callers (the same answer), so beside an equal callers it is one value
-    given twice (accepted once, noted) and beside a different one a conflict naming both (it was a second mode)."""
-    once, answer = jrun('calls://proj?callers=helper&target=helper')
-    alone, expected = jrun('calls://proj?callers=helper')
-    assert once.returncode == alone.returncode == 0
-    assert answer['total_callers'] == expected['total_callers'] and answer['target'] == expected['target']
-    clash, rejected = jrun('calls://proj?callers=helper&target=main')
-    assert clash.returncode == 2 and 'callers' in rejected['error'] and 'target' in rejected['error']
-
-
-@pytest.mark.parametrize('argv', [('calls', 'proj', '--callers', 'app.py:helper'),
-                                  pytest.param(('calls://proj?target=app.py:helper',), marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('argv', [('calls', 'proj', '--callers', 'app.py:helper')])
 def test_callers_rejects_a_file_selector(project, argv):
     result, answer = jrun(*argv)
     assert result.returncode == 2, result.stderr
@@ -169,7 +129,6 @@ def test_callers_rejects_a_file_selector(project, argv):
 
 
 @pytest.mark.parametrize('argv', [('calls', 'proj', '--callers', 'helper', '--detail', 'full'),
-                                  pytest.param(('calls://proj?target=helper&detail=true',), marks=pytest.mark.until_cut),
                                   ('calls', 'proj', '--sort=-callers', '--detail', 'full')])
 def test_detail_outside_callees_is_rejected(project, argv):
     # detail is declared read by the callees answer only (BACK-2656): the shared refusal names where it is read.
@@ -384,24 +343,6 @@ def test_mcp_run_answers_an_absent_name_as_the_cli_does_and_a_present_one_answer
     usage = reveal_run(['calls', project.as_posix(), '--callers', 'helper', '--detail', 'full'])
     assert isinstance(usage, _ToolFailure) and "control 'detail' is not read by this answer" in str(usage)
     present = reveal_run(['calls', project.as_posix(), '--callers', 'helper'])
-    assert not isinstance(present, _ToolFailure)
-    assert 'Callers of: helper' in present
-
-
-@pytest.mark.until_cut
-def test_mcp_absent_name_keeps_its_empty_answer_and_a_present_one_answers(project):
-    # reveal_query returned the empty answer for an absent name before exit 2 existed; the same
-    # compatibility trace's absence has keeps it (mcp_server._trace_absence_compatibility).
-    pytest.importorskip('mcp')
-    from reveal.mcp_server import _ToolFailure, reveal_query
-    absent = reveal_query(f'calls://{project.as_posix()}?callees=nothere')
-    assert not isinstance(absent, _ToolFailure)
-    assert "No definition of 'nothere' found" in absent
-    as_json = json.loads(reveal_query(f'calls://{project.as_posix()}?callers=nothere', provenance=True))
-    assert as_json['error'] == f"Function 'nothere' not found in {project.as_posix()}"
-    usage = reveal_query(f'calls://{project.as_posix()}?callers=helper&detail')
-    assert isinstance(usage, _ToolFailure) and "control 'detail' is not read by this answer" in str(usage)
-    present = reveal_query(f'calls://{project.as_posix()}?callers=helper')
     assert not isinstance(present, _ToolFailure)
     assert 'Callers of: helper' in present
 

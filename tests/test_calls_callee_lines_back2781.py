@@ -13,7 +13,6 @@ walk edge's ``caller_line``/``callee_line`` read as call lines but held definiti
 
 The lines come from the one call walk (the side table BACK-2714 stored with the structure).
 """
-import json
 import re
 
 import pytest
@@ -317,21 +316,3 @@ def test_api_query_and_cli_agree_on_the_callees(tmp_path):
 
 
 # 10. trace (deprecated, works until 1.0) reads the same definitions: `<module>`'s frame is line 1.
-
-def _frames(root, name):
-    result = _run_reveal_direct(f'trace://{root}?from={name}', '--format', 'json')
-    assert result.returncode == 0, result.stderr
-    return [(frame['name'], frame['line']) for frame in json.loads(result.stdout)['frames']]
-
-
-@pytest.mark.until_cut
-def test_trace_module_frame_is_line_one(tmp_path):
-    root, _, _ = _family(tmp_path, 'python')
-    assert _frames(root, '<module>')[0] == ('<module>', 1)
-
-
-@pytest.mark.until_cut
-def test_trace_function_frames_keep_their_definition_lines(tmp_path):
-    """Sibling: function frames already name their definition lines."""
-    root, _, _ = _family(tmp_path, 'python')
-    assert _frames(root, 'caller') == [('caller', 5), ('target', 1)]

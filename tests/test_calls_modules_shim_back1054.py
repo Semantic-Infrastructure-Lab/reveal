@@ -4,26 +4,25 @@ calls ?modules built its module graph from call resolution: an edge existed only
 file resolved, through that file's imports, to a definition in another. An import whose names were
 used without a call (a constant, an attribute, a class passed along) made no edge, so the graph was a
 subset of the import edges (79 of 1,453 on celery, every one an import edge) and every edge carried a
-call_count. Decision Q4 retires the mode to imports ?importers and drops call_count; Q8 keeps the old
-answer shape until the cut. So the edges are now imports' edges: one per (importer, imported file)
+call_count. Decision Q4 retires the mode to imports ?importers and drops call_count; Q8 kept the old
+answer shape. So the edges are now imports' edges: one per (importer, imported file)
 under the requested directory, resolved there (``imports://<dir>?importers&scope=path``);
 ``&external`` widens it to importers from the whole project root (``scope=root``, the imports
 default). Both spellings (``calls://P?modules``, ``reveal calls P --modules``) print the note naming
 the replacement, and keep calls ?modules' exit codes: 0 complete (a file parsed with errors is
 disclosed, not a loss, as before), 3 when a directory or file could not be read, 2 for a missing path.
 
-?modules is the retiring spelling itself (BACK-2938): every request that types it on the CLI, a URI or MCP is checked
-until the cut; the shim's engine is checked on the adapter directly.
+?modules is the retired spelling itself: every request that types it on the CLI, a URI or MCP is refused; the shim's
+engine is checked on the adapter directly.
 """
 import json
 import ntpath
 import os
-import sys
 from pathlib import Path
 
 import pytest
 
-from conftest import _run_reveal_direct, is_request_note, is_tool_note
+from conftest import _run_reveal_direct, is_request_note
 from reveal.adapters.calls import CallsAdapter
 from reveal.adapters.calls import index as calls_index
 from reveal.adapters.calls.renderer import render_calls_structure
@@ -59,14 +58,6 @@ OUTSIDE = {
     'pkg/core.py': 'def helper():\n    return 1\n',
     'pkg/a.py': 'from .core import helper\n\n\ndef run():\n    return helper()\n',
     'scripts/run.py': 'from pkg.core import helper\n\nhelper()\n',
-}
-
-# bad.js imports a.js and does not parse (the fixture tests/test_dd_call_exit_contract_back2181.py uses).
-PARTIAL = {
-    'package.json': '{"name": "fx"}\n',
-    'src/a.js': "import { b } from './b';\nexport const a = () => b;\n",
-    'src/b.js': "import { a } from './a';\nimport fs from 'fs';\nexport const b = 1;\n",
-    'src/bad.js': "import { a } from './a';\nfunction broken( {\n  return a;\n",
 }
 
 
@@ -211,106 +202,12 @@ def test_one_import_build_and_no_structure_walk(fx2, monkeypatch):
 
 # --- spellings, notes and exit codes ---------------------------------------------------------
 
-@pytest.mark.until_cut
-def test_both_spellings_answer_the_same_and_print_the_note(fx2):
-    uri, uri_doc = _json(f'calls://{fx2.as_posix()}?modules')
-    cli, cli_doc = _json('calls', str(fx2), '--modules')
-    for run, doc in ((uri, uri_doc), (cli, cli_doc)):
-        assert run.returncode == 0, run.stderr
-        assert run.stderr.count('deprecated') == 0, run.stderr  # the JSON carries the note (BACK-2659)
-        assert 'reveal imports <path> --importers' in _retired(doc)[0]['message']
-        assert [w['field'] for w in _retired(doc)] == ['param:calls.modules']
-    # ?modules has no canonical form (its replacement is another noun), so the URI says no request note either (BACK-2751)
-    assert not _request_notes(uri_doc) and not _request_notes(cli_doc)
-    strip = lambda doc: {k: v for k, v in doc.items() if k != 'meta'}  # noqa: E731
-    assert strip(uri_doc) == {**strip(cli_doc), 'source': uri_doc['source']}
-    assert len(uri_doc['edges']) == 3
-
-
-@pytest.mark.until_cut
-def test_external_prints_its_own_note(tmp_path):
-    root = _write(tmp_path / 'proj', OUTSIDE)
-    run, doc = _json(f'calls://{(root / "pkg").as_posix()}?modules&external')
-    assert run.returncode == 0, run.stderr
-    assert run.stderr.count('deprecated') == 0  # the JSON carries both notes (BACK-2659)
-    assert [w['field'] for w in _retired(doc)] == ['param:calls.modules', 'param:calls.external']
-    assert '--scope root' in _retired(doc)[1]['message']
-
 
 def test_other_calls_modes_print_no_note_and_keep_their_answer(fx2):
     """Negative control on a sibling path through the same adapter."""
     run, doc = _json('calls', str(fx2), '--callers', 'helper')
     assert run.returncode == 0 and 'deprecated' not in run.stderr and not _retired(doc)
     assert doc['type'] == 'calls_query' and doc['total_callers'] == 1
-
-
-@pytest.mark.until_cut
-def test_a_file_parsed_with_errors_is_disclosed_and_exits_3(tmp_path):
-    """calls ?modules exited 0 here while imports exits 3 (D6); a recovered file is degraded input on every
-    noun (BACK-2664), so the shim exits 3 too and names the file under the warning imports builds for it."""
-    root = _write(tmp_path / 'partial', PARTIAL)
-    run, doc = _json(f'calls://{(root / "src").as_posix()}?modules')
-    assert run.returncode == 3, run.stderr
-    (warning,) = [w for w in doc['meta']['warnings'] if w.get('type') == 'parse_recovered']
-    assert warning['files'] == ['bad.js'] and warning['count'] == 1
-    assert ('a.js', 'b.js') in {(Path(e['from']).name, Path(e['to']).name) for e in doc['edges']}
-    imports = _run_reveal_direct(f'imports://{(root / "src").as_posix()}?importers&scope=path', '--format', 'json')
-    assert imports.returncode == 3  # positive control: the fixture is partial for imports
-
-
-@pytest.mark.until_cut
-def test_an_unreadable_directory_exits_3_and_names_it(tmp_path, monkeypatch):
-    root = _write(tmp_path / 'affected', {'entry.py': 'from leaf import leaf\n\nleaf()\n',
-                                          'leaf.py': 'def leaf():\n    return 1\n',
-                                          'included_child/hidden.py': 'from leaf import leaf\n'})
-    child = root / 'included_child'
-    real = os.scandir
-
-    def scandir(directory):
-        if Path(directory) == child:
-            raise PermissionError(13, 'controlled included child loss', str(child))
-        return real(directory)
-
-    monkeypatch.setattr(os, 'scandir', scandir)
-    run, doc = _json(f'calls://{root.as_posix()}?modules')
-    assert run.returncode == 3, run.stderr
-    (warning,) = [w for w in doc['meta']['warnings'] if w.get('type') == 'analysis_incomplete']
-    assert warning['directories'] == ['included_child'] and warning['unit'] == 'directories'
-    assert _edges(doc, root) == {('entry.py', 'leaf.py')}
-
-
-@pytest.mark.until_cut
-@pytest.mark.skipif(sys.platform == 'win32' or os.geteuid() == 0, reason='chmod 000 denies reads on POSIX, not as root')
-def test_an_unreadable_file_exits_3_as_before(tmp_path):
-    """calls ?modules exited 3 for a file it could not read (analysis_failed); imports counts the file as
-    'parsed with errors'. The shim tells the two apart, so the old exit code holds (green on both)."""
-    root = _write(tmp_path / 'unr', {'entry.py': 'from leaf import leaf\n\nleaf()\n',
-                                     'leaf.py': 'def leaf():\n    return 1\n', 'secret.py': 'from leaf import leaf\n'})
-    (root / 'secret.py').chmod(0)
-    try:
-        run, doc = _json(f'calls://{root.as_posix()}?modules')
-    finally:
-        (root / 'secret.py').chmod(0o644)
-    assert run.returncode == 3, run.stderr
-    (warning,) = [w for w in doc['meta']['warnings'] if w.get('type') == 'analysis_failed']
-    assert warning['count'] == 1 and warning['files'][0].endswith('secret.py') and 'PermissionError' in warning['message']
-    assert _edges(doc, root) == {('entry.py', 'leaf.py')}
-
-
-@pytest.mark.until_cut
-def test_a_missing_path_exits_2(tmp_path):
-    run = _run_reveal_direct(f'calls://{(tmp_path / "nope").as_posix()}?modules', '--format', 'json')
-    assert run.returncode == 2
-
-
-@pytest.mark.until_cut
-def test_mcp_reveal_query_carries_the_note(fx2):
-    pytest.importorskip('mcp')
-    from reveal.mcp_server import reveal_query
-    out = reveal_query(f'calls://{fx2.as_posix()}?modules')
-    assert out.count('calls ?modules (--modules) is deprecated') == 1
-    doc = json.loads(reveal_query(f'calls://{fx2.as_posix()}?modules', provenance=True))
-    assert [w['field'] for w in _retired(doc) if not is_tool_note(w)] == ['param:calls.modules'] and len(doc['edges']) == 3
 
 
 # --- Windows output paths (BACK-2188) --------------------------------------------------------

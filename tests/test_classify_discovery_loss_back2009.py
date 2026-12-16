@@ -136,13 +136,6 @@ def test_cli_projection_retains_loss_json_artifact_and_incomplete_exit(tmp_path,
         tmp_path, monkeypatch, lambda root: ('metrics', root.as_posix(), '--view', 'provenance'), extra, 3)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('extra', [(), ('--head','1'), ('--fields','summary'), ('--exclude','visible.py')])
-def test_cli_projection_retains_loss_json_artifact_and_legacy_zero_exit(tmp_path, monkeypatch, extra):
-    _assert_projection_retains_loss(
-        tmp_path, monkeypatch, lambda root: (f'classify://{root.as_posix()}',), extra, 0)
-
-
 def test_clean_and_intentionally_excluded_siblings_are_exactly_unchanged(tmp_path, monkeypatch):
     root = tmp_path / 'affected'
     child = make_tree(root)

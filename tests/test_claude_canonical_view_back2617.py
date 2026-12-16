@@ -41,18 +41,11 @@ def test_search_view_uses_existing_content_search_and_match(transcript):
         query('claude://session/my-session', view='search')
 
 
-@pytest.mark.until_cut
-def test_legacy_search_word_is_the_search_view(transcript):
-    assert query('claude://session/my-session', view='search', match='auth') == query(
-        'claude://session/my-session', search='auth')
-
-
 @pytest.mark.parametrize('resource,kwargs', [
     ('info', {'view': 'messages'}),
     ('session/my-session', {'view': 'invented'}),
     ('session/my-session/messages', {'view': 'tools'}),
     ('session/my-session/unknown', {'view': 'messages'}),
-    pytest.param('session/my-session?tokens', {'view': 'messages'}, marks=pytest.mark.until_cut),
 ])
 def test_view_rejects_conflicting_or_unsupported_scope(transcript, resource, kwargs):
     with pytest.raises(RequestValidationError):
@@ -61,13 +54,6 @@ def test_view_rejects_conflicting_or_unsupported_scope(transcript, resource, kwa
 
 def test_view_naming_the_sub_resource_is_that_resource(transcript):
     assert query('claude://session/my-session/messages', view='messages')['type'] == 'claude_messages'
-
-
-@pytest.mark.until_cut
-def test_view_presence_overrides_and_original_validation(transcript):
-    assert query('claude://session/my-session?view=messages', view=None)['type'] == 'claude_session_overview'
-    with pytest.raises(RequestValidationError):
-        query('claude://session/my-session?view=invented', view='messages')
 
 
 @pytest.mark.parametrize('view,term', [('messages', 'Fixed'), ('errors', 'failed')])
@@ -82,9 +68,7 @@ def test_view_and_match_compose_at_existing_population(transcript, view, term):
 @pytest.mark.parametrize('tool,request_args', [
     ('reveal_run', {'args': ['claude', 'session/my-session', '--view', 'messages', '--format', 'json',
                              '--provenance']}),
-    pytest.param('reveal_query', {'uri': 'claude://session/my-session?view=messages', 'provenance': True},
-                 marks=pytest.mark.until_cut),
-], ids=['reveal_run', 'reveal_query'])
+], ids=['reveal_run'])
 def test_sdk_view_preserves_partial_failed_and_fresh_sources(transcript, monkeypatch, tool, request_args):
     from test_mcp_expected_errors_back1992 import _run, _text
     monkeypatch.setenv('REVEAL_CLAUDE_DIR', str(transcript.parent.parent))

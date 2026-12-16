@@ -168,14 +168,6 @@ def test_an_unsupported_sink_format_exits_2_before_the_scan(tree, tmp_path, scan
     assert not (tmp_path / 'o.dot').exists()
 
 
-@pytest.mark.until_cut
-def test_the_typed_sink_exits_2_before_the_scan(tree, tmp_path, scans):
-    result = run('check', str(tree), '--output', f'typed={tmp_path / "o.typed"}')
-    assert result.returncode == 2, result.stderr
-    assert scans == []
-    assert not (tmp_path / 'o.typed').exists()
-
-
 def _assert_the_single_file_sink(tree, out, argv):
     result = run(*argv(tree, out))
     assert result.returncode == run('check', str(tree / 'a.py')).returncode, result.stderr
@@ -190,12 +182,6 @@ def _assert_the_single_file_sink(tree, out, argv):
 def test_a_single_file_check_honors_text_and_grep_sinks(tree, tmp_path, argv):
     """The sibling file path now honors the same requested views (BACK-2446)."""
     _assert_the_single_file_sink(tree, tmp_path / 'o.out', argv)
-
-
-@pytest.mark.until_cut
-def test_the_file_check_flag_honors_a_text_sink(tree, tmp_path):
-    _assert_the_single_file_sink(tree, tmp_path / 'o.out',
-                                 lambda tree, out: [str(tree / 'a.py'), '--check', '--output', f'text={out}'])
 
 
 def test_a_single_file_check_keeps_its_json_sink(tree, tmp_path):

@@ -44,11 +44,6 @@ def _refused(argv, control, answer):
 
 # --- calls --------------------------------------------------------------------------------------------------------
 
-def _old(*values):
-    """A case in the older query-string (or legacy flag) spelling, deleted at the cut."""
-    return pytest.param(*values, marks=pytest.mark.until_cut)
-
-
 def _words(*values):
     return [(tuple(line.split()), control, answer) for line, control, answer in values]
 
@@ -60,18 +55,7 @@ def _words(*values):
     ('calls . --callees serve --test-framework', 'test-framework', 'calls_callees'),
     ('calls . --sort=-callers --format dot', 'format', 'calls_ranking'),
     ('calls . --sort=-callers --depth 2', 'depth', 'calls_ranking'),
-) + [
-    _old(('calls://.?callers=serve&external',), 'external', 'calls_query'),
-    _old(('calls://.?callers=serve&builtins',), 'builtins', 'calls_query'),
-    _old(('calls://.?callers=serve&detail',), 'detail', 'calls_query'),            # calls' own check before
-    _old(('calls://.?callers=serve&detail=false',), 'detail', 'calls_query'),      # given, though off
-    _old(('calls://.?callees=serve&test-framework',), 'test-framework', 'calls_callees'),
-    _old(('calls://.?sort=-callers&format=json',), 'format', 'calls_ranking'),
-    _old(('calls://.?sort=-callers&format=dot',), 'format', 'calls_ranking'),      # calls' dot check before
-    _old(('calls://.?modules&depth=2',), 'depth', 'calls_module_graph'),
-    _old(('calls://.?modules&limit=1',), 'limit', 'calls_module_graph'),
-    _old(('calls://.?callers=serve', '--builtins'), 'builtins', 'calls_query'),    # the URI and a flag
-])
+))
 def test_calls_refuses_a_control_its_answer_does_not_read(proj, argv, control, answer):
     _refused(argv, control, answer)
 
@@ -84,23 +68,10 @@ def test_calls_api_refuses_the_same_request(proj):
         api.query('calls', '.', sort='-callers', depth=2)
 
 
-@pytest.mark.until_cut
-def test_calls_uri_api_refuses_the_same_request(proj):
-    from reveal import api
-    with pytest.raises(RequestValidationError, match=r"control 'builtins' is not read by this answer \(calls_query"):
-        api.query('calls://.?callers=serve', builtins=True)
-    with pytest.raises(RequestValidationError, match=r"control 'depth' is not read by this answer \(calls_ranking"):
-        api.query('calls://.?sort=-callers&depth=2')
-
-
 @pytest.mark.parametrize('argv', [
     'calls . --callers serve --depth 2', 'calls . --callees serve --builtins --detail full --depth 2',
     'calls . --sort=-callers --limit 1 --builtins --test-framework',
     'calls . --callers serve --limit 1', 'calls . --callees serve --limit 2',  # refused before BACK-2986
-    _old('calls://.?callers=serve&limit=1'), _old('calls://.?callees=serve&limit=2'),
-    _old('calls://.?callers=serve&depth=2&format=json'), _old('calls://.?callees=serve&builtins&detail&depth=2'),
-    _old('calls://.?root=serve&depth=2&builtins'), _old('calls://.?sort=-callers&limit=1&builtins&test-framework'),
-    _old('calls://.?modules&external'),
 ])
 def test_calls_answers_where_its_controls_are_read(proj, argv):
     run, doc = _run(*argv.split())
@@ -119,17 +90,7 @@ def test_calls_answers_where_its_controls_are_read(proj, argv):
     ('imports . --format dot', 'format', 'imports, default'),
     ('imports . --circular --format dot', 'format', 'circular_dependencies'),
     ('imports . --entrypoints --detail full', 'detail', 'entrypoints'),
-) + [
-    _old(('imports://.?limit=1',), 'limit', 'imports, default'),
-    _old(('imports://.?detail=full',), 'detail', 'imports, default'),
-    _old(('imports://.?components&detail=full',), 'detail', 'components'),
-    _old(('imports://.?sort=-fan-in&detail=full',), 'detail', 'fan_in_ranking'),
-    _old(('imports://.?format=dot',), 'format', 'imports, default'),
-    _old(('imports://.?circular&format=dot',), 'format', 'circular_dependencies'),   # a no-op note before
-    _old(('imports://.?importers=b.py&format=json',), 'format', 'module_importers'),
-    _old(('imports', '.', '--verbose'), 'detail', 'imports, default'),            # verbose is detail's legacy word
-    _old(('imports://.', '--limit', '1'), 'limit', 'imports, default'),           # the URI and a flag
-])
+))
 def test_imports_refuses_a_control_its_answer_does_not_read(proj, argv, control, answer):
     _refused(argv, control, answer)
 
@@ -140,22 +101,10 @@ def test_imports_api_refuses_the_same_request(proj):
         api.query('imports', '.', detail='full')
 
 
-@pytest.mark.until_cut
-def test_imports_uri_api_refuses_the_same_request(proj):
-    from reveal import api
-    with pytest.raises(RequestValidationError, match=r"control 'detail' is not read by this answer \(imports"):
-        api.query('imports://.', detail='full')
-    with pytest.raises(RequestValidationError, match=r"control 'format' is not read by this answer \(imports"):
-        api.query('imports://.?format=dot')
-
-
 @pytest.mark.parametrize('argv', [
     'imports . --sort=-fan-in --limit 1', 'imports . --circular --detail full', 'imports . --unused --detail full',
     'imports . --circular --limit 1', 'imports . --unused --limit 1',  # refused before BACK-2947
     'imports . --importers', 'imports . --importers b.py --detail full', 'imports . --external --detail full',
-    _old('imports://.?sort=-fan-in&limit=1'), _old('imports://.?circular&detail=full'),
-    _old('imports://.?unused&detail=full'), _old('imports://.?importers&format=json'),
-    _old('imports://.?importers=b.py&detail=full'), _old('imports://.?external&detail=full'),
 ])
 def test_imports_answers_where_its_controls_are_read(proj, argv):
     run, doc = _run(*argv.split())
@@ -163,7 +112,7 @@ def test_imports_answers_where_its_controls_are_read(proj, argv):
     assert not _unread(doc), doc.get('meta')
 
 
-@pytest.mark.parametrize('argv', ['imports . --importers --format dot', _old('imports://.?importers&format=dot')])
+@pytest.mark.parametrize('argv', ['imports . --importers --format dot'])
 def test_imports_dot_still_draws_the_directory_importers(proj, argv):
     run = _run_reveal_direct(*argv.split())
     assert run.returncode == 0, run.stderr

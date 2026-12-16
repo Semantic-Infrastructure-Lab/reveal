@@ -4,8 +4,7 @@ For each probe URI (an analysis-only scheme with a query) the bound request is r
 ``reveal_run`` argv and the Python call; running each gives the JSON the URI form gives (only the echoed command
 differs) and the same exit. The rendering reads the noun's declarations, so a control no flag spells fails here.
 
-The URI forms retire (BACK-2938): the round trips through the URI and the note's wording are checked until the cut; what
-lasts is the rendering itself (pinned below, established by running it), each rendered line answering cleanly, the Python
+The URI forms are refused (BACK-2938); what is checked is the rendering itself (pinned below, established by running it), each rendered line answering cleanly, the Python
 call answering as the CLI line does, and the cut's refusal of the URI naming the rendered line.
 """
 import json
@@ -131,37 +130,11 @@ def test_at_the_cut_the_uri_is_refused_naming_its_line(project, at_the_cut, noun
     assert refused.stderr.strip() == _refusal(noun, query)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun,resource,query', PROBES)
-def test_the_cli_line_answers_as_the_uri_does(project, noun, resource, query):  # noqa: F811
-    line = render_request('cli', noun, resource, _bound(noun, query))
-    assert line.startswith(f'reveal {noun} {resource}')
-    expected = _uri_answer(noun, resource, query)
-    argv = shlex.split(line)[1:]
-    actual = _run_reveal_direct(*argv, '--format', 'json', '--respect-gitignore=off')
-    assert actual.returncode == expected.returncode
-    assert _without_command(_json(actual)) == _without_command(_json(expected))
-
-
 @pytest.mark.parametrize('noun,resource,query', PROBES)
 def test_the_mcp_argv_is_the_cli_argv(project, noun, resource, query):  # noqa: F811
     bound = _bound(noun, query)
     argv = json.loads(render_request('mcp', noun, resource, bound).removeprefix('reveal_run(').removesuffix(')'))
     assert argv == shlex.split(render_request('cli', noun, resource, bound))[1:]
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun,resource,query', PROBES)
-def test_the_python_call_answers_as_the_uri_does(project, noun, resource, query):  # noqa: F811
-    from reveal import api
-    # The URI answer below walks with --respect-gitignore=off; the call carries the same walk policy (overview's next
-    # steps repeat it).
-    call = canonical.render_request('python', noun, resource, _bound(noun, query), parser=create_declared_parser(noun),
-                                    adapter=declared_adapter_class(noun), walk_policy=False)
-    assert call.startswith(f'api.query("{noun}", "{resource}"') and "respect_gitignore='off'" in call
-    expected = _json(_uri_answer(noun, resource, query))
-    actual = eval(call, {'api': api})  # noqa: S307 (the rendering under test, with the one name it uses)
-    assert _without_command(json.loads(json.dumps(actual, default=str))) == _without_command(expected)
 
 
 def test_a_target_that_starts_with_a_dash_follows_the_double_dash():
@@ -198,27 +171,6 @@ def test_a_request_that_cannot_render_is_not_noted_and_keeps_its_own_error_answe
     assert _json(run)['type'] == 'overview_diff'
 
 
-@pytest.mark.until_cut
-def test_a_rejected_uri_request_does_not_recommend_the_command_it_spells(project):  # noqa: F811
-    """`callers` with a ranking sort is refused (exit 2); the one note would recommend `reveal calls proj --callers serve
-    --sort=-callers`, which fails the same way, so a rejected request says none."""
-    run = _run_reveal_direct('calls://proj?callers=serve&sort=-callers', '--format', 'json')
-    assert run.returncode == 2
-    assert 'request is deprecated' not in run.stderr
-    assert not [w for w in (_json(run).get('meta') or {}).get('warnings') or [] if w.get('field') == 'request:calls']
-
-
-@pytest.mark.until_cut
-def test_the_request_note_marks_no_control_as_read(project):  # noqa: F811
-    """Rendering the note must not hide the answer's own `control_unread_by_data` warning (patches on a tree with no
-    tests): the URI and the subcommand agree besides the note."""
-    uri = _run_reveal_direct('patches://proj?limit=0', '--format', 'json')
-    sub = _run_reveal_direct('patches', 'proj', '--limit', '0', '--format', 'json')
-    kinds = lambda run: sorted(w.get('type') for w in (_json(run).get('meta') or {}).get('warnings') or []  # noqa: E731
-                               if w.get('type') != 'retired_spelling')
-    assert kinds(uri) == kinds(sub)
-
-
 @pytest.mark.expects_refusal
 def test_at_the_error_stage_a_uri_request_is_refused_before_it_runs(project, monkeypatch):  # noqa: F811
     """The cut turns the note to an error: exit 2 naming the flag form, the same text (BACK-2718)."""
@@ -227,15 +179,6 @@ def test_at_the_error_stage_a_uri_request_is_refused_before_it_runs(project, mon
     run = _run_reveal_direct('calls://proj?callers=serve')
     assert run.returncode == 2
     assert 'reveal calls proj --callers serve' in run.stderr
-
-
-@pytest.mark.until_cut
-def test_a_note_attached_to_an_answer_keeps_metadata_the_same_object_as_meta(project):  # noqa: F811
-    """imports' `metadata` is an alias of `meta` (BACK-2601): attaching the request note rebuilds meta and must keep it."""
-    from reveal import api
-    answer = api.query(f'imports://{project}')
-    assert any(w.get('field') == 'request:imports' for w in answer['meta']['warnings'])
-    assert answer['metadata'] is answer['meta']
 
 
 # --- step 4: what the all-probe column (rule 24) found in the renderer -----------------------------------------------
@@ -273,17 +216,6 @@ def test_a_uri_format_is_the_format_flag_of_the_cli_and_mcp_forms_only(project):
     assert canonical_run.returncode == 0 and _json(canonical_run)['type'], canonical_run.stderr
 
 
-@pytest.mark.until_cut
-def test_a_uri_format_answers_as_its_format_flag(project):  # noqa: F811
-    line = _render_uri('cli', 'calls', 'proj', 'callers=serve&format=json')
-    uri = _run_reveal_direct('calls://proj?callers=serve&format=json')
-    canonical_run = _run_reveal_direct(*shlex.split(line)[1:])
-    assert canonical_run.returncode == uri.returncode
-    uri_doc = _without_command(_json(uri))
-    assert '_query_format' not in uri_doc  # the URI route's renderer-steering key stays out of the answer (BACK-2723)
-    assert _without_command(_json(canonical_run)) == uri_doc
-
-
 def test_a_dot_format_is_noted_as_its_format_flag(project):  # noqa: F811
     """calls:// answers ?format=dot (a Graphviz graph). It had no canonical form while the subcommand's --format offered
     no dot (no request note); --format dot is its flag form now (BACK-2722), so the note recommends it, and that command
@@ -292,16 +224,6 @@ def test_a_dot_format_is_noted_as_its_format_flag(project):  # noqa: F811
     assert shlex.split(line) == ['reveal', 'calls', 'proj', '--callers', 'serve', '--format', 'dot']
     canonical_run = _run_reveal_direct(*shlex.split(line)[1:])
     assert canonical_run.returncode == 0 and 'digraph' in canonical_run.stdout, canonical_run.stderr
-
-
-@pytest.mark.until_cut
-def test_a_dot_format_uri_is_noted_and_draws_what_its_flag_draws(project):  # noqa: F811
-    line = _render_uri('cli', 'calls', 'proj', 'callers=serve&format=dot')
-    run = _run_reveal_direct('calls://proj?callers=serve&format=dot')
-    assert run.returncode == 0 and 'digraph' in run.stdout
-    assert f'request is deprecated and works until 1.0; use {line}.' in run.stderr
-    canonical_run = _run_reveal_direct(*shlex.split(line)[1:])
-    assert (canonical_run.returncode, canonical_run.stdout) == (run.returncode, run.stdout)
 
 
 @pytest.mark.expects_refusal
@@ -328,32 +250,6 @@ def test_at_the_cut_the_walk_policy_a_uri_splits_off_is_named_in_its_refusal(pro
         (project / 'ignored.py').unlink(missing_ok=True)
 
 
-@pytest.mark.until_cut
-def test_the_walk_policy_a_uri_splits_off_is_repeated_as_its_flag(project):  # noqa: F811
-    """Every URI entry point splits ?respect_gitignore= off before binding, so the note never saw it: the recommended
-    command walked the ignored files away. With an ignored file the answers show it (the positive control: the
-    policy changes this answer)."""
-    gitignore = project / '.gitignore'
-    ignored = project / 'ignored.py'
-    gitignore.write_text('ignored.py\n', encoding='utf-8')
-    ignored.write_text('def ignored():\n    return 1\n', encoding='utf-8')
-    try:
-        uri = _run_reveal_direct('metrics://proj?respect_gitignore=off', '--format', 'json')
-        notes = [w['replacement'] for w in _json(uri)['meta']['warnings'] if w.get('field') == 'request:metrics']
-        assert notes == ['reveal metrics proj --respect-gitignore off']
-        canonical_run = _run_reveal_direct(*shlex.split(notes[0])[1:], '--format', 'json')
-        assert _without_command(_json(canonical_run)) == _without_command(_json(uri))
-        walked = _run_reveal_direct('metrics', 'proj', '--format', 'json')
-        assert _without_command(_json(walked)) != _without_command(_json(uri))
-        from reveal import api
-        answer = api.query('metrics://proj?respect_gitignore=off')
-        assert [w['replacement'] for w in answer['meta']['warnings'] if w.get('field') == 'request:metrics'] == [
-            'api.query("metrics", "proj", respect_gitignore=\'off\')']
-    finally:
-        gitignore.unlink(missing_ok=True)
-        ignored.unlink(missing_ok=True)
-
-
 def test_a_control_that_gained_a_flag_renders_it():
     """git ?raw had no flag and so no canonical form (recommending the request without it recommended a different
     answer) until it became a legacy spelling of --detail raw (BACK-2616); calls ?format=dot until --format dot
@@ -377,24 +273,8 @@ def test_api_query_of_a_uri_echoes_the_target_as_the_caller_named_it(project):  
         assert api.query(noun, 'proj')['source'] == 'proj'
 
 
-@pytest.mark.until_cut
-def test_api_query_of_a_retiring_uri_echoes_the_target_as_the_noun_form_does(project):  # noqa: F811
-    from reveal import api
-    for noun in ('imports', 'metrics'):
-        assert api.query(f'{noun}://proj')['source'] == 'proj' == api.query(noun, 'proj')['source']
-
-
 @pytest.mark.expects_refusal
 def test_at_the_cut_a_uri_format_a_typed_format_overrides_is_not_named(project, at_the_cut):  # noqa: F811
     from conftest import invalid_request_document
     run = _run_reveal_direct('calls://proj?callers=serve&format=text', '--format', 'json')
     assert invalid_request_document(run)['error'].endswith('; use reveal calls proj --callers serve.')
-
-
-@pytest.mark.until_cut
-def test_a_uri_format_a_typed_format_overrides_is_not_repeated(project):  # noqa: F811
-    """With --format json typed, a URI's ?format=text lost to it: the note names the request without it, since repeating
-    --format text beside the caller's --format json is a conflict (rule 18)."""
-    run = _run_reveal_direct('calls://proj?callers=serve&format=text', '--format', 'json')
-    assert [w['replacement'] for w in _json(run)['meta']['warnings'] if w.get('field') == 'request:calls'] == [
-        'reveal calls proj --callers serve']

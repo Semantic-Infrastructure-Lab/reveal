@@ -61,14 +61,6 @@ def test_graph_views_still_render_dot(root, flags):
     assert result.stdout.startswith('digraph ')
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query', ['root=a&format=dot', 'modules&format=dot'])
-def test_retiring_graph_views_still_render_dot(root, query):
-    result = run(f'calls://{root}?{query}')
-    assert result.returncode == 0, (result.stdout, result.stderr)
-    assert result.stdout.startswith('digraph ')
-
-
 def _assert_ranking_refuses_format(result):
     assert result.returncode == 2, (result.stdout, result.stderr)
     assert "control 'format' is not read by this answer (calls_ranking" in result.stderr
@@ -77,13 +69,6 @@ def _assert_ranking_refuses_format(result):
 
 def test_the_ranking_does_not_read_format_dot(root):
     _assert_ranking_refuses_format(run('calls', root, '--sort=-callers', '--format', 'dot'))
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query', ['rank=callers&format=dot', 'rank=callers&format=json'])
-def test_the_ranking_does_not_read_format(root, query):
-    # The ranking never read format (format=json answered as if unset): it is refused there (BACK-2656).
-    _assert_ranking_refuses_format(run(f'calls://{root}?{query}'))
 
 
 @pytest.mark.parametrize('flags', [[], ['--format', 'json'], ['--format', 'text']], ids=['plain', 'json', 'text'])

@@ -26,11 +26,6 @@ def test_summary_detail_uses_existing_analytics(transcript):
     assert answer == summary
 
 
-@pytest.mark.until_cut
-def test_summary_detail_answers_as_the_legacy_summary(transcript):
-    assert query('claude://session/my-session', detail='summary') == query('claude://session/my-session', summary=True)
-
-
 @pytest.mark.parametrize('view', ['messages', 'message', 'exchanges', 'workflow'])
 def test_full_detail_keeps_existing_body_and_marks_intent(transcript, view):
     answer = query('claude://session/my-session', view=view, detail='full')
@@ -51,17 +46,6 @@ def test_raw_detail_uses_existing_role_record_population(transcript, view, kind,
     assert all(isinstance(message['content'], list) for message in canonical['messages'])  # the raw record blocks
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('view,kind', [('messages', 'claude_assistant_messages'), ('prompts', 'claude_user_messages')])
-def test_raw_detail_answers_as_the_legacy_raw_records(transcript, view, kind):
-    canonical = query('claude://session/my-session', view=view, detail='raw')
-    # legacy full reads only the raw assistant records (the raw user records keep no truncation switch, BACK-2656)
-    original = query('claude://session/my-session/' + view, raw=True, **({'full': True} if view == 'messages' else {}))
-    assert canonical['type'] == original['type'] == kind
-    assert canonical['messages'] == original['messages']
-    assert canonical['full'] is True
-
-
 def test_full_tool_calls_and_indexed_message_use_existing_verbose_output(transcript):
     assert query('claude://session/my-session', tools='Bash', detail='full')['full'] is True
     assert query('claude://session/my-session/message/1', detail='full')['full'] is True
@@ -80,12 +64,6 @@ def test_detail_on_an_answer_without_levels_is_refused(transcript):
         query('claude://session/my-session', errors=True, match='failed', detail='normal')
 
 
-@pytest.mark.until_cut
-def test_detail_beside_legacy_contains_is_refused(transcript):
-    with pytest.raises(RequestValidationError, match="control 'detail' is not read by this answer"):
-        query('claude://session/my-session', errors=True, contains='failed', detail='normal')
-
-
 @pytest.mark.parametrize('resource,level', [('info', 'summary'), ('settings', 'raw'),
                                          ('session/my-session', 'raw'), ('session/my-session/thinking', 'full'),
                                          ('session/my-session/tools', 'full'),
@@ -93,13 +71,6 @@ def test_detail_beside_legacy_contains_is_refused(transcript):
 def test_unsupported_detail_scope_rejects(transcript, resource, level):
     with pytest.raises(RequestValidationError, match='detail'):
         query('claude://' + resource, detail=level)
-
-
-@pytest.mark.until_cut
-def test_detail_original_validation_and_none_override(transcript):
-    assert query('claude://session/my-session?detail=summary', detail=None)['type'] == 'claude_session_overview'
-    with pytest.raises(RequestValidationError):
-        query('claude://session/my-session?detail=invented', detail='normal')
 
 
 def test_presentation_cannot_drop_full_detail_intent(transcript, monkeypatch):
@@ -149,16 +120,7 @@ def test_raw_prompt_detail_exposes_existing_tool_result_body(transcript):
     assert marker not in normal.stdout and marker in raw.stdout
 
 
-@pytest.mark.until_cut
-def test_legacy_raw_prompts_keep_the_tool_result_body_truncated(transcript):
-    marker = _long_tool_result(transcript)
-    legacy = _run_reveal_in(transcript.parent, 'claude://session/my-session/prompts?raw')
-    raw = _run_reveal_in(transcript.parent, 'claude://session/my-session?view=prompts&detail=raw')
-    assert legacy.returncode == raw.returncode == 0
-    assert marker not in legacy.stdout and marker in raw.stdout
-
-
-# The MCP request per tool: reveal_run with the current flags; reveal_query's URI query string until the cut.
+# The MCP request per tool: reveal_run with the current flags; reveal_query's URI query string is refused.
 SDK_REQUESTS = {
     'reveal_run': {'args': ['claude://session/my-session', '--view', 'messages', '--detail', 'raw', '--format', 'json',
                             '--provenance']},
@@ -168,7 +130,7 @@ SDK_REQUESTS = {
 
 @pytest.mark.mcp
 @pytest.mark.component
-@pytest.mark.parametrize('tool', ['reveal_run', pytest.param('reveal_query', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('tool', ['reveal_run'])
 def test_sdk_detail_preserves_source_loss_and_full_intent(transcript, monkeypatch, tool):
     from test_mcp_expected_errors_back1992 import _run, _text
     monkeypatch.setenv('REVEAL_CLAUDE_DIR', str(transcript.parent.parent))

@@ -113,14 +113,3 @@ def test_text_output_names_the_file(tmp_path):
     result = _run_reveal_direct('calls', root.as_posix(), '--callers', 'b')
     assert result.returncode == 3
     assert 'could not read' in result.stdout + result.stderr and 'b.c' in result.stdout + result.stderr
-
-
-@pytest.mark.until_cut
-def test_modules_shim_names_the_recovered_file_and_exits_3(tmp_path):
-    # BACK-2664 (reversing the BACK-2181 exit 0): a recovered file is degraded input on every noun, the
-    # retired ?modules shim too, under the one warning type.
-    root = _tree(tmp_path, 'c', broken=True)
-    result = _run_reveal_direct(f'calls://{root.as_posix()}?modules', '--format', 'json')
-    code, answer = result.returncode, json.loads(result.stdout)
-    assert code == 3, result.stderr[-500:]
-    assert len(_warnings(answer, 'parse_recovered')) == 1
