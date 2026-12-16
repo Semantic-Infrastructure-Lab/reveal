@@ -411,6 +411,32 @@ def _cli_help():
     return out.stdout.partition('\n\n')[2]
 
 
+def _schema_descriptions():
+    """Every description and note on every adapter's ``help://schemas`` page: what an agent reads to learn an answer's
+    fields and how to ask for it (BACK-2995). One line each; a bare ``?key`` is the page's own noun's, so it is scanned
+    as ``SCHEME://?key``, the spelling the patterns know."""
+    from reveal.adapters.base import get_adapter_class, list_supported_schemes
+    lines = []
+
+    def walk(node, scheme):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key in ('description', 'note', 'notes') and isinstance(value, str):
+                    lines.extend(re.sub(r'(?<![\w:/?&])\?(?=[a-z_])', f'{scheme}://?', line)
+                                 for line in value.splitlines() if line.strip())
+                else:
+                    walk(value, scheme)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value, scheme)
+
+    for scheme in list_supported_schemes():
+        schema = getattr(get_adapter_class(scheme), 'get_schema', None)
+        if schema is not None:
+            walk(schema(), scheme)
+    return '\n\n'.join(lines)  # each its own unit: a 'retired' in one description excuses no other
+
+
 def _example_recipes():
     adapter = HelpAdapter()
     lines = []
@@ -428,6 +454,7 @@ SURFACES = {
     'help://quick': _help_quick,
     '--help': _cli_help,
     'help://examples': _example_recipes,
+    'help://schemas descriptions': _schema_descriptions,
 }
 
 
