@@ -771,39 +771,6 @@ class TestReviewAgainstRealRepo(unittest.TestCase):
         self.assertEqual(r.returncode, 2, r.stdout)
         self.assertIn("not inside a git repository", r.stderr)
 
-    @pytest.mark.until_cut
-    def test_unknown_revision_is_a_usage_error(self):
-        r = self._review('main..nonexistentbranch')
-        self.assertEqual(r.returncode, 2, r.stdout)
-        self.assertIn("unknown revision: 'nonexistentbranch'", r.stderr)
-        self.assertNotIn("Ready for review", r.stdout)
-
-    @pytest.mark.until_cut
-    def test_outside_a_repository_is_a_usage_error(self):
-        with tempfile.TemporaryDirectory() as not_a_repo:
-            env = {**os.environ, 'GIT_CEILING_DIRECTORIES': str(Path(not_a_repo).parent)}
-            r = subprocess.run([sys.executable, '-m', 'reveal', 'review', 'HEAD~1..HEAD'],
-                               cwd=not_a_repo, capture_output=True, text=True, env=env, timeout=120, check=False, encoding='utf-8')
-        self.assertEqual(r.returncode, 2, r.stdout)
-        self.assertIn("not inside a git repository", r.stderr)
-
-    @pytest.mark.until_cut
-    def test_text_headline_reports_the_real_structural_change(self):
-        self._commit('branchy.py', _MEDIUM_ONLY)
-        r = self._review('HEAD~1..HEAD')
-        self.assertIn("Structural changes: functions +1", r.stdout)
-        self.assertIn("quality: ", r.stdout)
-        self.assertNotIn("{'score'", r.stdout)
-
-    @pytest.mark.until_cut
-    def test_severity_decides_status_and_exit_code(self):
-        self._commit('branchy.py', _MEDIUM_ONLY)
-        warn = self._review('HEAD~1..HEAD', '--format', 'json')
-        self._commit('swallow.py', _HIGH)
-        fail = self._review('HEAD~1..HEAD', '--format', 'json')
-        self.assertEqual((json.loads(warn.stdout)['overall_status'], warn.returncode), ('warn', 1))
-        self.assertEqual((json.loads(fail.stdout)['overall_status'], fail.returncode), ('fail', 1))
-
     @unittest.skipUnless(shutil.which('jq'), 'jq not installed')
     @unittest.skipIf(sys.platform == 'win32', "the documented gates use POSIX-shell quoting")
     def test_documented_ci_gates_work(self):

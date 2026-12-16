@@ -51,10 +51,6 @@ MODES = [
     ['help://languages'],
 ]
 
-# The flags the help:// modes above replace; they go at the cut.
-RETIRING_MODES = [['a.py', '--capabilities'], ['a.py', '--explain-file'], ['--rules'], ['--discover'],
-                  ['--list-supported']]
-
 
 def _assert_quiet(tree, argv):
     code, err = _closed_pipe_run([sys.executable, '-m', 'reveal', *argv], tree)
@@ -64,12 +60,6 @@ def _assert_quiet(tree, argv):
 
 @pytest.mark.parametrize('argv', MODES, ids=[' '.join(m) for m in MODES])
 def test_a_closed_pipe_is_quiet(tree, argv):
-    _assert_quiet(tree, argv)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('argv', RETIRING_MODES, ids=[' '.join(m) for m in RETIRING_MODES])
-def test_a_closed_pipe_is_quiet_for_a_retiring_flag(tree, argv):
     _assert_quiet(tree, argv)
 
 

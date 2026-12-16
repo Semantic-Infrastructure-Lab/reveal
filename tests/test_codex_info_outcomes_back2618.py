@@ -106,8 +106,7 @@ def test_sqlite_close_failure_keeps_acquired_info_counts(codex, monkeypatch):
 @pytest.mark.component
 @pytest.mark.parametrize('tool,request_args', [
     ('reveal_run', {'args': ['codex://info', '--format', 'json', '--provenance']}),
-    pytest.param('reveal_query', {'uri': 'codex://info', 'provenance': True}, marks=pytest.mark.until_cut),
-], ids=['reveal_run', 'reveal_query'])
+], ids=['reveal_run'])
 def test_sdk_info_partial_loss_and_fresh_repair(codex, monkeypatch, tool, request_args):
     from test_mcp_expected_errors_back1992 import _run, _text
     path = codex / 'state_5.sqlite'

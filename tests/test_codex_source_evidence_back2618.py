@@ -24,12 +24,6 @@ def test_session_views_retain_object_record_decisions(codex, suffix, params):
     _assert_object_record_decisions(codex, suffix, **params)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('suffix', ['?last', '?tokens'])
-def test_query_string_views_retain_object_record_decisions(codex, suffix):
-    _assert_object_record_decisions(codex, suffix)
-
-
 def _assert_object_record_decisions(codex, suffix, **params):
     path = rollout(codex)
     count = len(path.read_text(encoding='utf-8').splitlines())

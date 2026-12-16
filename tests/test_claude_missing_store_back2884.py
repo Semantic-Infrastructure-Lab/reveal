@@ -44,11 +44,6 @@ def test_a_search_of_a_missing_store_is_refused_with_its_path(missing_store):
     _assert_refused_with_its_path(document, missing_store)
 
 
-@pytest.mark.until_cut
-def test_a_legacy_search_of_a_missing_store_is_refused_with_its_path(missing_store):
-    _assert_refused_with_its_path(refused_query('claude://sessions?search=auth'), missing_store)
-
-
 def test_empty_store_is_still_a_complete_empty_answer(tmp_path, monkeypatch):
     store = tmp_path / 'projects'
     store.mkdir()

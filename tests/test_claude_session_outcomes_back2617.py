@@ -21,13 +21,6 @@ VIEWS = [
     ('', ['--tools', 'Bash', '--errors'], 'claude_filtered_results'),
 ]
 
-QUERY_VIEWS = [
-    ('?summary', 'claude_analytics'), ('/messages?raw', 'claude_assistant_messages'),
-    ('/prompts?raw', 'claude_user_messages'), ('?tools=Bash', 'claude_tool_calls'),
-    ('?tokens', 'claude_token_breakdown'), ('?errors', 'claude_errors'),
-    ('?search=auth', 'claude_search_results'), ('?tools=Bash&errors', 'claude_filtered_results'),
-]
-
 
 def _assert_view_identity_and_source_loss(transcript, kind, *request):
     healthy = _run_reveal_in(transcript.parent, *request, '--format', 'json')
@@ -45,12 +38,6 @@ def _assert_view_identity_and_source_loss(transcript, kind, *request):
 @pytest.mark.parametrize('suffix,flags,kind', VIEWS)
 def test_direct_transcript_view_identity_and_source_loss(transcript, suffix, flags, kind):
     _assert_view_identity_and_source_loss(transcript, kind, 'claude://session/my-session' + suffix, *flags)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('suffix,kind', QUERY_VIEWS)
-def test_query_string_view_identity_and_source_loss(transcript, suffix, kind):
-    _assert_view_identity_and_source_loss(transcript, kind, 'claude://session/my-session' + suffix)
 
 
 def test_empty_source_request_and_output_failures_are_distinct(transcript):

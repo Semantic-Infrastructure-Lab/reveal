@@ -17,30 +17,10 @@ def test_session_predicate_matches_the_name_substring_in_any_case(transcript):
     assert query('claude://sessions', where='session~=my-session')['session_count'] == 0
 
 
-@pytest.mark.until_cut
-def test_session_predicate_retains_legacy_name_filter_population(transcript):
-    canonical = query('claude://sessions', where='session~=HOME-USER-PROJ')
-    original = query('claude://sessions', filter='HOME-USER-PROJ')
-    assert canonical['recent_sessions'] == original['recent_sessions']
-    assert canonical['session_count'] == original['session_count'] == 2
-    assert canonical['scope']['where'] == ['session~=HOME-USER-PROJ']
-    assert query('claude://sessions', where='session~=my-session')['session_count'] == 0
-
-
 def test_repeated_predicates_intersect(transcript):
     assert query('claude://sessions', where=['session~=home', 'session~=proj'])['session_count'] == 2
     result = _run_reveal_in(transcript.parent, 'claude://sessions', '--where', 'session~=home',
                             '--where', 'session~=proj', '--format', 'json')
-    assert result.returncode == 0
-    assert json.loads(result.stdout)['session_count'] == 2
-
-
-@pytest.mark.until_cut
-def test_repeated_predicates_and_legacy_filter_intersect(transcript):
-    answer = query('claude://sessions', where=['session~=home', 'session~=proj'], filter='HOME-')
-    assert answer['session_count'] == 2
-    result = _run_reveal_in(transcript.parent,
-                            'claude://sessions?where=session~=home&where=session~=proj', '--format', 'json')
     assert result.returncode == 0
     assert json.loads(result.stdout)['session_count'] == 2
 
@@ -57,14 +37,6 @@ def test_where_rejects_unsupported_scope_or_predicate(transcript, resource, cont
 def test_empty_predicates_narrow_nothing(transcript):
     assert query('claude://sessions', where=[])['session_count'] == 3
     assert query('claude://sessions', where=None)['session_count'] == 3
-
-
-@pytest.mark.until_cut
-def test_empty_predicates_and_none_override_are_distinct_from_invalid_original(transcript):
-    assert query('claude://sessions', where=[])['session_count'] == 3
-    assert query('claude://sessions?where=session~=absent', where=None)['session_count'] == 3
-    with pytest.raises(RequestValidationError):
-        query('claude://sessions?where=title~=auth', where='session~=my')
 
 
 @pytest.mark.parametrize('field', ['where', 'where_rule'])
@@ -91,18 +63,6 @@ def test_where_values_remain_literal_across_api_and_flag(transcript):
     api = query('claude://sessions', where=expression)
     assert api['session_count'] == 1
     result = _run_reveal_in(transcript.parent, 'claude://sessions', '--where', expression, '--format', 'json')
-    assert result.returncode == 0
-    answer = json.loads(result.stdout)
-    assert answer['session_count'] == 1 and answer['scope']['where'] == [expression]
-
-
-@pytest.mark.until_cut
-def test_where_values_remain_literal_across_api_and_uri(transcript):
-    from urllib.parse import quote
-    expression = _literal_predicate(transcript)
-    api = query('claude://sessions', where=expression)
-    assert api['session_count'] == 1
-    result = _run_reveal_in(transcript.parent, 'claude://sessions?where=' + quote(expression, safe=''), '--format', 'json')
     assert result.returncode == 0
     answer = json.loads(result.stdout)
     assert answer['session_count'] == 1 and answer['scope']['where'] == [expression]

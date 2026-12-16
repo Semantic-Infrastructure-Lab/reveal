@@ -9,8 +9,7 @@ from test_claude_source_evidence_back2617 import transcript, deny_scan
 
 
 @pytest.mark.parametrize('resource,controls', [
-    ('sessions', {}), ('sessions', {'match': 'auth'}), ('files//home/user/proj/auth.py', {}),
-    pytest.param('sessions?search=auth', {}, marks=pytest.mark.until_cut)])
+    ('sessions', {}), ('sessions', {'match': 'auth'}), ('files//home/user/proj/auth.py', {})])
 def test_project_enumeration_loss_survives_catalog_consumers(transcript, monkeypatch, resource, controls):
     blocked = transcript.parent.parent / 'blocked-project'
     blocked.mkdir()
@@ -54,8 +53,7 @@ def test_root_enumeration_loss_is_not_an_empty_catalog(transcript, monkeypatch):
 
 
 @pytest.mark.parametrize('argv', [
-    ('claude://sessions',), ('claude://sessions', '--where', 'session~=definitely-absent'),
-    pytest.param(('claude://sessions?filter=definitely-absent',), marks=pytest.mark.until_cut)])
+    ('claude://sessions',), ('claude://sessions', '--where', 'session~=definitely-absent')])
 def test_listing_outcome_uses_catalog_before_name_filter(transcript, monkeypatch, argv):
     from conftest import _run_reveal_in
     blocked = transcript.parent.parent / 'blocked-project'
@@ -92,7 +90,7 @@ def test_listing_presentation_cannot_erase_acquired_evidence(transcript, monkeyp
     assert any(e['code'] == 'invalid_adapter_answer' for e in json.loads(result.stdout)['meta']['errors'])
 
 
-@pytest.mark.parametrize('cut', ['--limit', pytest.param('--head', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('cut', ['--limit'])
 def test_listing_display_cut_retains_acquisition_receipt(transcript, cut):
     import json
     from conftest import _run_reveal_in

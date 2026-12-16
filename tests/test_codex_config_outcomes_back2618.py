@@ -159,16 +159,6 @@ def test_api_key_stays_literal_and_none_reads_the_whole_config(codex):
     assert not whole['meta']['installation_analysis']['request_rejected']
 
 
-@pytest.mark.until_cut
-def test_api_key_overrides_stay_literal_and_none_restores_whole_config(codex):
-    key = 'a&b=%26+雪'
-    (codex / 'config.toml').write_text(json.dumps(key, ensure_ascii=False) + ' = false\n', encoding='utf-8')
-    assert query('codex://config?key=absent', key=key)['value'] is False
-    whole = query('codex://config?key=absent', key=None)
-    assert whole['config'][key] is False and 'key' not in whole
-    assert not whole['meta']['installation_analysis']['request_rejected']
-
-
 def test_nested_boolean_cannot_be_replaced_by_equal_integer(codex, monkeypatch):
     from reveal.adapters.codex.adapter import CodexAdapter
     (codex / 'config.toml').write_text('enabled = false\n', encoding='utf-8')

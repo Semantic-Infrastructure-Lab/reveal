@@ -41,12 +41,6 @@ def test_full_text_cli_displays_complete_paired_prompt_and_answer(session):
     _assert_full_text(run(session, *FULL))
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query', ['full', 'full=1', 'full=true'])
-def test_full_text_query_strings_display_complete_paired_text(session, query):
-    _assert_full_text(run(f'{session}?{query}'))
-
-
 def _assert_full_text(result):
     assert result.returncode == 0, result.stderr
     assert PROMPT in result.stdout
@@ -59,12 +53,6 @@ def _assert_full_text(result):
 @pytest.mark.parametrize('flags', [(), NORMAL], ids=['default', 'detail-normal'])
 def test_default_and_explicit_normal_keep_bounded_actionable_previews(session, flags):
     _assert_bounded_previews(run(session, *flags))
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query', ['full=false', 'full=0'])
-def test_false_query_strings_keep_bounded_actionable_previews(session, query):
-    _assert_bounded_previews(run(session + '?' + query))
 
 
 def _assert_bounded_previews(result):
@@ -83,13 +71,6 @@ def _assert_bounded_previews(result):
 @pytest.mark.parametrize('detail,expected', [('full', True), ('normal', False)])
 def test_api_detail_preserves_complete_json_pairing(session, detail, expected):
     _assert_complete_pairing(api.query(session, detail=detail), expected)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query, expected', [('full', True), ('full=1', True),
-                                             ('full=true', True), ('full=false', False), ('full=0', False)])
-def test_api_control_preserves_complete_json_pairing(session, query, expected):
-    _assert_complete_pairing(api.query(f'{session}?{query}'), expected)
 
 
 def _assert_complete_pairing(answer, expected):
@@ -123,27 +104,9 @@ def test_invalid_detail_value_is_rejected(session):
         api.query(session, detail='invalid')
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query', ['full=invalid', 'full=2'])
-def test_invalid_full_boolean_is_rejected(session, query):
-    with pytest.raises(ValueError, match='full'):
-        api.query(session + '?' + query)
-
-
 def test_limit_zero_keeps_every_exchange(session):
     """Ruling Q6 (BACK-2598): list answers take the shared --limit, whose zero is uncapped."""
     result = run(session, '--limit', '0')
-    plain = run(session)
-    assert result.returncode == plain.returncode == 0, result.stderr
-    assert result.stdout == plain.stdout
-
-
-@pytest.mark.until_cut
-def test_limit_zero_query_string_keeps_every_exchange(session):
-    """Ruling Q6 (BACK-2598): list answers take the shared --limit, whose zero is uncapped, so ?limit=0 answers every
-    exchange as without it (BACK-2654 rule 3 refused it while codex declared no limit). It pages rows; it never
-    expands text."""
-    result = run(session + '?limit=0')
     plain = run(session)
     assert result.returncode == plain.returncode == 0, result.stderr
     assert result.stdout == plain.stdout
@@ -210,25 +173,6 @@ def test_detail_is_refused_when_selected_mode_does_not_use_it(session, view, ent
             api.query(f'codex://{resource}', detail='full')
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('view', ['messages', 'digest', 'sessions'])
-@pytest.mark.parametrize('entry', ['api', 'cli'])
-def test_full_is_refused_when_selected_mode_does_not_use_it(session, view, entry):
-    """BACK-2656: full is the paired exchanges' control (COMMAND_MODEL "Applicability"); on another answer the request
-    is refused before the adapter is built, on every transport, no longer answered with Codex's own warning. Since
-    BACK-2618 full is detail's legacy word, so the refusal names detail (full's note names the old spelling)."""
-    from reveal.errors import RequestValidationError
-    resource = 'sessions' if view == 'sessions' else f'{SESSION_UUID}/{view}'
-    uri = f'codex://{resource}?full'
-    if entry == 'cli':
-        result = run(uri)
-        assert result.returncode == 2, result.stderr
-        assert "control 'detail' is not read by this answer" in result.stderr
-    else:
-        with pytest.raises(RequestValidationError, match="control 'detail' is not read by this answer"):
-            api.query(uri)
-
-
 @pytest.mark.parametrize('view', ['last', 'tokens', 'goal'])
 def test_view_selection_refuses_detail(session, view):
     """last, tokens and goal select another answer than the exchanges, which detail is read by; beside the exchanges
@@ -238,18 +182,6 @@ def test_view_selection_refuses_detail(session, view):
         api.query(session.replace('/exchanges', ''), view=view, detail='full')
     with pytest.raises(RequestValidationError, match=f"view={view} and the resource's view exchanges"):
         api.query(session, view=view, detail='full')
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('override', ['last', 'tokens', 'goal'])
-def test_query_route_override_refuses_full(session, override):
-    """last, tokens and goal select another answer than the exchanges, which full is read by; beside the exchanges
-    path itself they are a second answer (ruling Q3, BACK-2618)."""
-    from reveal.errors import RequestValidationError
-    with pytest.raises(RequestValidationError, match="control 'detail' is not read by this answer"):
-        api.query(f"{session.replace('/exchanges', '')}?full&{override}")
-    with pytest.raises(RequestValidationError, match=f"{override} and the resource's view exchanges"):
-        api.query(f'{session}?full&{override}')
 
 
 def test_non_exchange_json_refuses_full_once(session):
@@ -278,26 +210,10 @@ def test_full_text_preserves_prompt_code_indentation_and_blank_lines(whitespace_
     assert api.query(uri, detail='full')['exchanges'][0]['prompt'] == prompt
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query', ['full', 'full=true'])
-def test_full_query_strings_preserve_prompt_whitespace(whitespace_prompt, query):
-    uri, prompt = whitespace_prompt
-    result = run(uri + '?' + query)
-    assert result.returncode == 0, result.stderr
-    assert f'Q: {prompt}\n' in result.stdout
-    assert api.query(uri + '?' + query)['exchanges'][0]['prompt'] == prompt
-
-
 @pytest.mark.parametrize('flags', [(), NORMAL], ids=['default', 'detail-normal'])
 def test_compact_text_keeps_existing_prompt_whitespace_normalization(whitespace_prompt, flags):
     uri, prompt = whitespace_prompt
     _assert_normalized(run(uri, *flags), prompt)
-
-
-@pytest.mark.until_cut
-def test_false_query_string_keeps_prompt_whitespace_normalization(whitespace_prompt):
-    uri, prompt = whitespace_prompt
-    _assert_normalized(run(uri + '?full=false'), prompt)
 
 
 def _assert_normalized(result, prompt):

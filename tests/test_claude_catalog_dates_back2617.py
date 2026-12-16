@@ -27,13 +27,6 @@ def _assert_cli_applies_the_date(transcript, expected, *args):
     assert answer['meta']['pagination']['total'] == expected
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('date_control,cutoff,expected', [('since', '2021-01-01', 2), ('until', '2021-01-01', 1)])
-def test_catalog_dates_reach_the_uri_query_form_before_paging(transcript, date_control, cutoff, expected):
-    os.utime(transcript, (1577836800, 1577836800))  # 2020-01-01 UTC
-    _assert_cli_applies_the_date(transcript, expected, 'claude://sessions?' + date_control + '=' + cutoff + '&limit=0')
-
-
 def test_presentation_cannot_remove_native_catalog_date_scope(transcript, monkeypatch):
     from reveal.adapters.claude.adapter import ClaudeAdapter
     def post_process(self, result, args):

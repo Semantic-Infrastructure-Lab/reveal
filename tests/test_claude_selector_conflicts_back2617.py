@@ -40,42 +40,6 @@ def test_invalid_selector_combination_rejects_in_api_and_cli(transcript, resourc
     assert any(e['code'] == 'invalid_request' for e in json.loads(result.stdout)['meta']['errors'])
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('resource,params', [
-    ('session/my-session', {'tokens': True, 'digest': True}),
-    ('session/my-session', {'tools': 'Bash', 'search': 'token'}),
-    ('session/my-session', {'errors': True, 'timeline': True}),
-    ('sessions', {'errors': True}),
-    ('plans', {'tools': 'Bash'}),
-    ('history', {'tokens': True}),
-    ('info', {'digest': True}),
-    ('settings', {'search': 'token'}),
-    ('plans/my-plan', {'search': 'token'}),
-])
-def test_invalid_selector_combination_rejects_in_api_and_uri(transcript, resource, params):
-    # the URI query-string form, and the legacy search selector: search on a resource whose path selects another kind
-    # of answer keeps its own selector message
-    with pytest.raises(RequestValidationError, match='selector|is not read by this answer'):
-        query('claude://' + resource, **params)
-    query_string = '&'.join(name + '=' + str(value).lower() for name, value in params.items())
-    result = _run_reveal_in(transcript.parent, 'claude://' + resource + '?' + query_string, '--format', 'json')
-    assert result.returncode == 2
-    assert any(e['code'] == 'invalid_request' for e in json.loads(result.stdout)['meta']['errors'])
-
-
-@pytest.mark.until_cut
-def test_tail_and_last_are_one_operation_with_two_spellings(transcript):
-    """BACK-2654 note #9 (Scott 2026-11-16): last is tail's other spelling (last == tail=1, last=N == tail=N), so an
-    equal pair answers once and two counts exit 2 naming both spellings."""
-    single = query('claude://session/my-session', tail=2)
-    assert query('claude://session/my-session', tail=2, last=2) == single
-    with pytest.raises(ValueError, match='conflicting spellings: tail, last'):
-        query('claude://session/my-session', tail=2, last=1)
-    result = _run_reveal_in(transcript.parent, 'claude://session/my-session?tail=2&last=1', '--format', 'json')
-    assert result.returncode == 2
-    assert any(e['code'] == 'invalid_request' for e in json.loads(result.stdout)['meta']['errors'])
-
-
 @pytest.mark.parametrize('params,applied', [
     ({'tools': 'Bash', 'errors': True}, ['tools', 'errors']),
     # match on tool results is the content filter the legacy contains named, and the answer keeps that name
@@ -85,13 +49,6 @@ def test_supported_tool_result_composites_remain_valid(transcript, params, appli
     answer = query('claude://session/my-session', **params)
     assert answer['type'] == 'claude_filtered_results'
     assert answer['filters_applied'] == applied
-
-
-@pytest.mark.until_cut
-def test_legacy_contains_composite_answers_as_match(transcript):
-    legacy = query('claude://session/my-session', tools='Bash', errors=True, contains='failed')
-    assert legacy['filters_applied'] == ['tools', 'errors', 'contains']
-    assert legacy == query('claude://session/my-session', tools='Bash', errors=True, match='failed')
 
 
 def test_named_command_rejects_competing_selectors(transcript):
@@ -122,7 +79,7 @@ def test_schema_publishes_selector_composition_rules():
 
 
 # The MCP requests per tool, (conflict, valid composite): reveal_run with flags; reveal_query's URI query strings
-# until the cut.
+# are refused.
 SDK_REQUESTS = {
     'reveal_run': ({'args': ['claude://session/my-session', '--tokens', '--digest']},
                    {'args': ['claude://session/my-session', '--tools', 'Bash', '--errors', '--format', 'json',
@@ -134,7 +91,7 @@ SDK_REQUESTS = {
 
 @pytest.mark.mcp
 @pytest.mark.component
-@pytest.mark.parametrize('tool', ['reveal_run', pytest.param('reveal_query', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('tool', ['reveal_run'])
 def test_sdk_rejects_conflict_then_accepts_a_valid_composite(transcript, monkeypatch, tool):
     from test_mcp_expected_errors_back1992 import _run, _text
     monkeypatch.setenv('REVEAL_CLAUDE_DIR', str(transcript.parent.parent))

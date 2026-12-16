@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from conftest import _run_reveal_in, without_request_notes
+from conftest import _run_reveal_in
 from reveal import query
 from reveal.errors import RequestValidationError
 from test_claude_source_evidence_back2617 import transcript
@@ -39,17 +39,6 @@ def test_api_selection_matches_the_cli_flags(transcript, params, legacy, tools):
     assert canonical['total_steps'] == 3
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('params,legacy,tools', SELECTIONS)
-def test_api_selection_matches_the_existing_cli_population(transcript, params, legacy, tools):
-    canonical = query('claude://session/my-session', view='workflow', **params)
-    old = _run_reveal_in(transcript.parent, 'claude://session/my-session/workflow', *legacy, '--format', 'json')
-    assert old.returncode == 0
-    assert canonical['workflow'] == json.loads(old.stdout)['workflow']
-    assert [step['tool'] for step in canonical['workflow']] == tools
-    assert canonical['total_steps'] == 3
-
-
 def test_selection_precedes_paging_on_the_api_and_the_cli(transcript):
     api = query('claude://session/my-session', view='workflow', where=['tool==Bash'], limit=1)
     assert [step['tool'] for step in api['workflow']] == ['Bash']
@@ -58,15 +47,6 @@ def test_selection_precedes_paging_on_the_api_and_the_cli(transcript):
     assert named.returncode == 0, named.stderr
     assert json.loads(named.stdout)['workflow'] == api['workflow']
     assert json.loads(named.stdout)['meta']['pagination']['total'] == 1
-
-
-@pytest.mark.until_cut
-def test_selection_precedes_paging_and_both_cli_spellings_agree(transcript):
-    named = _run_reveal_in(transcript.parent, 'claude', 'session/my-session', '--view', 'workflow',
-                           '--where', 'tool==Bash', '--limit', '1', '--format', 'json')
-    uri = _run_reveal_in(transcript.parent, 'claude://session/my-session?view=workflow&where=tool==Bash&limit=1', '--format', 'json')
-    assert named.returncode == uri.returncode == 0
-    assert json.loads(named.stdout) == without_request_notes(json.loads(uri.stdout))  # the URI request's own note (BACK-2716)
 
 
 def test_tool_predicate_is_equality_and_repeated_constraints_are_anded(transcript):
@@ -114,9 +94,7 @@ def test_filtering_all_known_steps_cannot_hide_source_loss(transcript):
 @pytest.mark.parametrize('tool,request_args', [
     ('reveal_run', {'args': ['claude', 'session/my-session', '--view', 'workflow', '--where', 'tool==Absent',
                              '--limit', '0', '--format', 'json', '--provenance']}),
-    pytest.param('reveal_query', {'uri': 'claude://session/my-session/workflow?where=tool==Absent&limit=0',
-                                  'provenance': True}, marks=pytest.mark.until_cut),
-], ids=['reveal_run', 'reveal_query'])
+], ids=['reveal_run'])
 def test_sdk_workflow_selection_preserves_partial_failed_and_fresh_sources(transcript, monkeypatch, tool, request_args):
     from test_mcp_expected_errors_back1992 import _run, _text
     monkeypatch.setenv('REVEAL_CLAUDE_DIR', str(transcript.parent.parent))
@@ -149,28 +127,7 @@ def test_workflow_predicate_and_match_keep_literal_values_on_the_api_and_the_cli
     assert json.loads(cli.stdout)['workflow'] == api['workflow']
 
 
-@pytest.mark.until_cut
-def test_workflow_predicate_and_match_codecs_keep_literal_api_values(transcript):
-    from urllib.parse import quote
-    tool = 'Bash&%41=+π'
-    transcript.write_text(transcript.read_text(encoding='utf-8').replace('"Bash"', json.dumps(tool)), encoding='utf-8')
-    expression = 'tool==' + tool
-    api = query('claude://session/my-session/workflow', where=[expression], match=tool)
-    uri = query('claude://session/my-session/workflow?where=' + quote(expression, safe='') + '&match=' + quote(tool, safe=''))
-    assert without_request_notes(api) == without_request_notes(uri)  # each request's own note (BACK-2716)
-    assert [step['tool'] for step in api['workflow']] == [tool]
-
-
 def test_workflow_none_controls_select_every_step(transcript):
     answer = query('claude://session/my-session/workflow', where=None, match=None)
     assert len(answer['workflow']) == 3
     assert 'workflow_selection' not in answer['meta']
-
-
-@pytest.mark.until_cut
-def test_workflow_none_omits_valid_controls_and_invalid_originals_still_reject(transcript):
-    answer = query('claude://session/my-session/workflow?where=tool==Bash&match=pytest', where=None, match=None)
-    assert len(answer['workflow']) == 3
-    assert 'workflow_selection' not in answer['meta']
-    with pytest.raises(RequestValidationError):
-        query('claude://session/my-session/workflow?where=tool~=Ba', where=None)

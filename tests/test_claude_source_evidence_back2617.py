@@ -34,11 +34,6 @@ def test_malformed_record_keeps_observations_with_source_evidence(transcript, su
     _check_malformed_record(transcript, suffix, **controls)
 
 
-@pytest.mark.until_cut
-def test_malformed_record_is_disclosed_by_the_legacy_summary(transcript):
-    _check_malformed_record(transcript, '?summary')
-
-
 def test_nonmapping_record_is_disclosed_without_erasing_valid_records(transcript):
     with transcript.open('a', encoding='utf-8') as handle:
         handle.write('["not", "an", "object"]\n')

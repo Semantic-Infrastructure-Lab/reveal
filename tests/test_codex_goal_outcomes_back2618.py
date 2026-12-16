@@ -184,17 +184,6 @@ def test_goal_selector_has_no_false_unused_warning_and_conflicts_with_last(codex
     assert 'last' in overridden.stderr and 'goal' in overridden.stderr
 
 
-@pytest.mark.until_cut
-def test_the_goal_words_of_the_uri_conflict(codex):
-    # last and goal are two spellings of one view (BACK-2618, ruling Q4): different views exit 2 naming both (last
-    # selected the messages over goal before, and goal was then a control that answer did not read, BACK-2656).
-    selected = _run_reveal_in(codex.parent, 'codex://' + DOC_SESSION_ID + '?goal', '--format', 'json')
-    assert selected.returncode == 0 and json.loads(selected.stdout)['type'] == 'codex_goal'
-    overridden = _run_reveal_in(codex.parent, 'codex://' + DOC_SESSION_ID + '?last&goal', '--format', 'json')
-    assert overridden.returncode == 2
-    assert 'last' in overridden.stderr and 'goal' in overridden.stderr
-
-
 def test_goal_fixture_releases_windows_sharing_lock(codex, monkeypatch):
     """Model Windows refusing unlink while the fixture creator still owns the file."""
     original_connect = sqlite3.connect

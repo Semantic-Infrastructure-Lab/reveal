@@ -32,29 +32,6 @@ def test_misplaced_modifier_rejects_in_api_and_cli_forms(transcript, resource, m
     assert json.loads(command.stdout)['meta']['errors'][0]['code'] == 'invalid_request'
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('resource,control,value,named', [
-    ('session/my-session', 'key', 'model', 'key'),
-    ('settings', 'project', 'proj', 'project'),
-    ('session/my-session/messages', 'patches', True, 'patches'),
-    ('sessions', 'word', True, 'word'),
-    ('session/my-session', 'snippet', 80, 'snippet'),
-    ('session/my-session/messages', 'since', '2026-01-01', 'since'),
-    ('history', 'until', '2026-01-01', 'until'),
-    # legacy filter is where=session~=TEXT (BACK-2654 note #9): the rejection names where, its note names filter
-    ('sessions?match=token', 'filter', 'my-session', 'where'),
-])
-def test_misplaced_modifier_rejects_in_the_query_string_form(transcript, resource, control, value, named):
-    uri = 'claude://' + resource
-    with pytest.raises(RequestValidationError, match=named):
-        query(uri, **{control: value})
-    separator = '&' if '?' in resource else '?'
-    encoded = str(value).lower() if isinstance(value, bool) else str(value)
-    result = _run_reveal_in(transcript.parent, uri + separator + control + '=' + encoded, '--format', 'json')
-    assert result.returncode == 2
-    assert json.loads(result.stdout)['meta']['errors'][0]['code'] == 'invalid_request'
-
-
 def test_original_modifier_scope_validates_before_api_overlays(transcript):
     with pytest.raises(RequestValidationError, match='key'):
         query('claude://session/my-session?key=model', key=None)
@@ -80,12 +57,6 @@ def test_invalid_scope_precedes_transcript_lookup(monkeypatch):
 ])
 def test_supported_modifiers_still_reach_existing_readers(transcript, resource, params, kind):
     assert query('claude://' + resource, **params)['type'] == kind
-
-
-@pytest.mark.until_cut
-def test_the_legacy_filter_still_reaches_the_session_list(transcript):
-    params = {'filter': 'my', 'since': 'today', 'until': 'today'}
-    assert query('claude://sessions', **params)['type'] == 'claude_session_list'
 
 
 def test_schema_publishes_the_enforced_modifier_scopes():

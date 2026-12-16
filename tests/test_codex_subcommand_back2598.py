@@ -44,7 +44,7 @@ def _answer(doc):
 
 # (subcommand argv after `codex`, the same request as a URI with its controls as flags), in the canonical spelling (the
 # legacy words and their old flags answer as these: tests/test_codex_vocabulary_back2618.py). The resource is the
-# subcommand's first word; a codex:// query string retires at the cut (LEGACY_PAIRS).
+# subcommand's first word; a codex:// query string is refused (LEGACY_PAIRS).
 PAIRS = [
     ([], 'codex://'),
     (['sessions'], 'codex://sessions'),
@@ -97,31 +97,12 @@ def test_the_subcommand_answers_as_the_uri(codex, argv, uri):
     assert _answer(cli_doc) == _answer(url_doc)
 
 
-@pytest.mark.until_cut  # a codex:// query string retires
-@pytest.mark.parametrize('argv,uri', LEGACY_PAIRS, ids=[' '.join(row[0]) or '(root)' for row in LEGACY_PAIRS])
-def test_the_subcommand_answers_as_the_query_string_uri(codex, argv, uri):
-    cli, cli_doc = _json('codex', *argv)
-    url, url_doc = _json(uri)
-    assert cli.returncode == url.returncode == 0, (cli.stderr, url.stderr)
-    assert _answer(cli_doc) == _answer(url_doc)
-
-
 @pytest.mark.parametrize('argv,uri', [PAIRS[2], PAIRS[5]], ids=['match', 'view last'])
 def test_text_output_matches(codex, argv, uri):
     cli = _run_reveal_direct('codex', *argv)
     url = _run_reveal_direct(uri, *_flags(argv, uri))
     assert cli.returncode == url.returncode == 0, (cli.stderr, url.stderr)
     assert cli.stdout and cli.stdout == url.stdout
-
-
-@pytest.mark.until_cut  # a codex:// query string retires
-@pytest.mark.parametrize('argv,uri', [LEGACY_PAIRS[0], LEGACY_PAIRS[2]], ids=['match', 'view last'])
-def test_text_output_matches_the_query_string_uri(codex, argv, uri):
-    from conftest import without_request_note_lines
-    cli = _run_reveal_direct('codex', *argv)
-    url = _run_reveal_direct(uri)
-    assert cli.returncode == url.returncode == 0
-    assert without_request_note_lines(cli.stdout) == without_request_note_lines(url.stdout)
 
 
 def test_the_typed_api_noun_form_answers_as_the_uri(codex):
@@ -153,12 +134,6 @@ def test_since_after_a_uri_binds_through_the_declarations(codex):
     assert (run.returncode, doc['type'], doc['total']) == (0, 'codex_session_list', 0)
     run, doc = _json('codex://sessions/', '--where', 'session~=auth', '--since', '2020-01-01')
     assert (run.returncode, doc['type'], doc['total']) == (0, 'codex_session_list', 1)  # control: since is what empties it
-
-
-@pytest.mark.until_cut  # a codex:// query string and ?filter= retire
-def test_since_after_a_query_string_uri_binds_through_the_declarations(codex):
-    run, doc = _json('codex://sessions/?filter=auth', '--since', '2027-01-01')
-    assert (run.returncode, doc['type'], doc['total']) == (0, 'codex_session_list', 0)
 
 
 # ---- ruling Q6: the shared --limit/--offset page list answers ----
@@ -197,35 +172,10 @@ def test_a_negative_limit_exits_2(codex):
 
 # ---- legacy modifiers: notes on both forms ----
 
-@pytest.mark.until_cut  # flag:codex.--head retires
-@pytest.mark.parametrize('form', ['subcommand', 'uri'])
-def test_head_slices_with_its_note_naming_limit(codex, form):
-    argv = ['codex', f'{S}/messages'] if form == 'subcommand' else [f'codex://{S}/messages']
-    run, doc = _json(*argv, '--head', '1')
-    assert run.returncode == 0, run.stderr
-    assert len(doc['messages']) == 1
-    notes = [w for w in doc['meta']['warnings'] if w.get('field') == 'flag:codex.--head']
-    assert [note['replacement'] for note in notes] == ['--limit N']
-
 
 def test_every_legacy_modifier_has_its_row():
     for flag in ('--head', '--tail', '--range', '--check', '--lint'):
         assert f'flag:codex.{flag}' in RETIREMENTS
-
-
-@pytest.mark.until_cut  # flag:codex.--head and --tail retire
-def test_two_slices_exit_2(codex):
-    run, _ = _json('codex', f'{S}/messages', '--head', '1', '--tail', '1')
-    assert run.returncode == 2 and 'deprecated' not in run.stderr, run.stderr
-
-
-@pytest.mark.until_cut  # flag:codex.--check retires
-def test_check_is_noted_and_changes_nothing(codex):
-    _, whole = _json('codex', f'{S}/messages')
-    run, doc = _json('codex', f'{S}/messages', '--check')
-    assert run.returncode == 0
-    assert doc['messages'] == whole['messages']
-    assert [w['field'] for w in doc['meta']['warnings'] if w.get('code') == 'retired_spelling'] == ['flag:codex.--check']
 
 
 def test_the_subcommand_help_lists_its_controls():
@@ -244,17 +194,9 @@ def test_the_subcommand_help_lists_its_controls():
 @pytest.mark.parametrize('uri,kind,field,rows', [
     (('codex://',), 'codex_session_list', 'sessions', 1),
     (('codex://sessions/', '--match', 'auth'), 'codex_content_search', 'sessions', 1),
-    pytest.param(('codex://sessions/?search=auth',), 'codex_content_search', 'sessions', 1, marks=pytest.mark.until_cut),
     ((f'codex://{S}/messages',), 'codex_messages', 'messages', 4),
     ((f'codex://{S}', '--view', 'last'), 'codex_messages', 'messages', 1),
-    pytest.param((f'codex://{S}?last',), 'codex_messages', 'messages', 1, marks=pytest.mark.until_cut),
-], ids=['root', 'match', 'search-query', 'messages', 'view-last', 'last-query'])
+], ids=['root', 'match', 'messages', 'view-last'])
 def test_uri_answers_are_unchanged(codex, uri, kind, field, rows):
     run, doc = _json(*uri)
     assert (run.returncode, doc['type'], len(doc[field])) == (0, kind, rows)
-
-
-@pytest.mark.until_cut  # flag:codex.--head retires
-def test_head_after_a_uri_still_slices(codex):
-    run, doc = _json(f'codex://{S}/messages', '--head', '1')
-    assert (run.returncode, len(doc['messages'])) == (0, 1)
