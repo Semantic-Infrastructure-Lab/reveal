@@ -69,6 +69,7 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **A subcommand's usage error names the subcommand.** `reveal ast src --limit 1 --limit 2`, `reveal metrics . extra` and their siblings said `Error (ast://): ...`, a URI nobody typed; they now say `Error (reveal ast): ...`, as every other refusal of a subcommand does. A URI request still says `Error (ast://)` (BACK-2957).
 - **`reveal reveal:// --max-items N` headers count every analyzer, adapter and rule.** With `--max-items 1` they read `Analyzers (1):` beside a note saying 37 were left out; a header now counts the whole list (BACK-2994).
 - **`reveal markdown DIR --view links --limit N` answers.** It printed the cut link graph, then reported an internal consistency error and exited 3; it now exits 0 and says how many documents it left out (BACK-3000).
 - **`reveal imports --violations` lists its rows in one order on every run.** The files one module imports were kept in a set, so two runs (or `--limit 0` beside the plain request) could list one importer's violations in a different order; rows are now ordered by importing file, then imported file (BACK-3007).

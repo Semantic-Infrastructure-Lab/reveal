@@ -789,7 +789,13 @@ def request_label(scheme: str) -> str:
     ``NAME://`` for the URI (a URI followed by flags included), as the deprecation note echoes it (BACK-2749, Scott
     2026-12-01). Outside a labelled request (a library caller) it is the scheme."""
     label = _REQUEST_LABEL.get()
-    return label if label is not None else f'{scheme}://'
+    if label is not None:
+        return label
+    # A usage error the subcommand's own parser raises comes before the request is labelled: the invocation's command
+    # says the caller typed the subcommand (BACK-2957). A URI request's invocation has no command.
+    from ..invocation import current_invocation
+    invocation = current_invocation()
+    return f'reveal {scheme}' if invocation is not None and invocation.command == scheme else f'{scheme}://'
 
 
 @contextmanager
