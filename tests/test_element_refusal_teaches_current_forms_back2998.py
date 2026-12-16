@@ -16,7 +16,7 @@ from conftest import _run_reveal_in
 from reveal.adapters.base import get_adapter_class, get_renderer_class, list_public_schemes, unread_element_message
 from reveal.adapters.factory import uses_bound_query_call
 from reveal.cli import invocation
-from reveal.cli.invocation import RETIREMENTS, element_retirement
+from reveal.cli.invocation import RETIREMENTS
 
 QUERY_FORM = re.compile(r'\?[\w<\[{]')  # ?key=, ?<query>, ?[param]: a URI query string
 FLAG = re.compile(r'(?<![\w-])--[a-z][a-z-]*')
@@ -26,7 +26,7 @@ def refuses_an_element(scheme):
     """Whether the URI route refuses ``scheme``'s positional element (``_resolve`` in ``cli/routing/uri.py``): a class
     that binds its query as a declared noun, or one with no element view and no legacy constructor."""
     adapter, renderer = get_adapter_class(scheme), get_renderer_class(scheme)
-    if element_retirement(scheme) is not None:  # help://, diff://, reveal:// still answer theirs until the cut
+    if f'target:{scheme}.element' in RETIREMENTS:  # help://, diff://, reveal:// answer theirs until the cut
         return False
     return uses_bound_query_call(adapter) or (
         renderer is not None and not hasattr(renderer, 'render_element') and not getattr(adapter, 'LEGACY_INIT', True))
