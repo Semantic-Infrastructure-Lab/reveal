@@ -2,8 +2,8 @@
 
 It has no subcommand, so the main parser reads its flags. ``--where``, ``--match``, ``--tests``, ``--limit``, ``--sort``
 and ``--since`` already exited 2 naming the supported controls, ``(none)``; ``--kind`` and ``--view`` (the element
-views' controls) were dropped without a word, and ``--depth``, ``--exclude`` and ``--no-gitignore`` exited 0 with a
-"has no effect" note. What it reads stays: ``--format``, ``--max-items``, ``--check``, ``--select``/``--ignore``.
+views' controls) were dropped without a word, and ``--depth``, ``--exclude`` and ``--respect-gitignore off`` exited 0
+with a "has no effect" note. What it reads stays: ``--format``, ``--max-items``, ``--check``, ``--select``/``--ignore``.
 """
 import json
 
@@ -19,7 +19,6 @@ REFUSED = [
     ('--view', 'flow'),
     ('--depth', '1'),
     ('--exclude', 'tests'),
-    ('--no-gitignore', None),
     ('--respect-gitignore', 'off'),
     ('--since', '2026-01-01'),
     ('--sort', 'name'),
@@ -58,6 +57,6 @@ def test_what_reveal_reads_still_answers(flags):
 
 
 def test_a_sibling_noun_that_declares_the_control_is_unchanged():
-    run = _run_reveal_direct('metrics://reveal/cli', '--exclude', 'routing', '--format', 'json')
+    run = _run_reveal_direct('help://adapters', '--limit', '2', '--format', 'json')
     assert run.returncode == 0, run.stderr[:300]
     assert 'unsupported control' not in run.stderr
