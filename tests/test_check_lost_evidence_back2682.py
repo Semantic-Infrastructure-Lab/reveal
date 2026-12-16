@@ -60,7 +60,8 @@ def test_directory_check_names_recovered_and_failed_files(tmp_path):
     code, answer = _check(root)
     assert code == 3
     lost = _lost(answer)
-    assert sorted(lost) == ['analysis_failed', 'parse_recovered'], answer['meta']['warnings']
+    # analysis_incomplete: the answer says it is incomplete itself, as every noun's does (BACK-3016).
+    assert sorted(lost) == ['analysis_failed', 'analysis_incomplete', 'parse_recovered'], answer['meta']['warnings']
     assert lost['parse_recovered']['files'] == ['bad.c']
     assert lost['analysis_failed']['files'] == ['nb.ipynb']
     [failure] = lost['analysis_failed']['failures']

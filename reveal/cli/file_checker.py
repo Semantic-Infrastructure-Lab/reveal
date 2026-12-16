@@ -16,7 +16,7 @@ from ..logging_setup import worker_init
 from ..utils.parallel import pool_worker_count, submit_each
 from ..errors import CONFIG_FAILURES
 from ..utils.json_utils import attach_provenance, file_sinks, write_also_json, write_requested_artifact, write_text_artifact
-from ..utils.results import note_truncation, note_warning
+from ..utils.results import AnalysisCompleteness, ExecutionFacts, note_incomplete, note_truncation, note_warning
 from ..utils.severity import check_exit_code, check_fail_on, check_gate_count, hidden_gate_warning, severity_counts
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -68,7 +68,7 @@ from reveal.rules.scan_caches import (  # noqa: E402
 # Single source of truth for severity icons, shared with Detection.__str__ so
 # the single-file and directory renderers cannot drift apart (BACK-857).
 from reveal.rules.base import SEVERITY_MARKERS  # noqa: E402
-from ..reveal_types import PathFailure
+from ..reveal_types import PathFailure, WarningEntry
 from ..utils.causes import failure_cause
 
 
@@ -1007,6 +1007,7 @@ def _check_report(
     fail_on: str = 'findings',
     coverage: Optional[dict] = None,
     rule_load_failures: Optional[List[dict]] = None,
+    discovery_loss: Optional[WarningEntry] = None,
 ) -> dict:
     """check's result as plain data; the subcommand seam (emit_subcommand_result /
     subcommand_json) adds the Output Contract envelope (BACK-1545).
@@ -1032,6 +1033,8 @@ def _check_report(
         ignore: Rule ignore filter actually applied to this run (see `select`).
         rule_load_failures: ``RuleRegistry.load_failures()``, configured rule modules that did not
             load (BACK-2668); the caller counts them in *scan_incomplete*.
+        discovery_loss: the ``analysis_incomplete`` warning naming the directories candidate discovery
+            could not list (``traversal_failed_warning``), for ``meta.warnings`` (BACK-3016).
         scan_disclosures: BACK-1051 — one-line skip reasons from any
             scan-capped rule (I002, D005, T006) whose own project/directory-wide
             index build was truncated by a safety ceiling. Distinct from
@@ -1068,6 +1071,13 @@ def _check_report(
         result["coverage"] = coverage
     for entry in check_loss_warnings(tally.recovered, tally.failed, tally.rules_failed, rule_load_failures):
         note_warning(result, entry)
+    if discovery_loss:
+        note_warning(result, dict(discovery_loss))
+    if tally.files_errored or tally.files_degraded or scan_incomplete:
+        # The answer says it is incomplete itself, as ast/metrics/imports do: MCP, file sinks and batches have no
+        # exit code, and --exit-zero changes only the exit (COMMAND_MODEL 'Transports', BACK-3016). A directory
+        # loss above is that warning already; note_incomplete keeps it rather than adding a second.
+        note_incomplete(result, ExecutionFacts(AnalysisCompleteness.INCOMPLETE))
     budget.note_cut(result)
     return result
 
@@ -1303,7 +1313,8 @@ def _hidden_gate(tally: _CheckTally, args: 'Namespace') -> Optional[Dict[str, An
 
 def _report_for(files: List[Path], collection: 'FileCollectionResult', args: 'Namespace',
                 select, ignore, disclosures: List[str], scan_incomplete: bool,
-                coverage: Optional[dict] = None, rule_load_failures: Optional[List[dict]] = None):
+                coverage: Optional[dict] = None, rule_load_failures: Optional[List[dict]] = None,
+                directory: Optional[Path] = None):
     """_check_report with this run's arguments, so --format json and both
     --also-json writers describe the run the same way (BACK-1248): same scope,
     same scan disclosures, same exit_zero and fail_on."""
@@ -1317,6 +1328,7 @@ def _report_for(files: List[Path], collection: 'FileCollectionResult', args: 'Na
             fail_on=check_fail_on(args),
             coverage=coverage,
             rule_load_failures=rule_load_failures,
+            discovery_loss=traversal_failed_warning(collection.traversal_failures, directory),
         )
         note_warning(result, _hidden_gate(tally, args))
         if collection.changed and 'scope' in result:
@@ -1353,7 +1365,8 @@ def _check_views(formats, checked: List[_CheckedFile], files: List[Path], direct
     # BACK-2668: a configured rule module that did not load checked no file, so the scan is incomplete.
     unloaded = RuleRegistry.load_failures()
     scan_incomplete = scan_incomplete or bool(unloaded)
-    report = _report_for(files, collection, args, select, ignore, disclosures, scan_incomplete, coverage, unloaded)
+    report = _report_for(files, collection, args, select, ignore, disclosures, scan_incomplete, coverage, unloaded,
+                         directory)
     views: dict = {}
     for fmt in formats:
         # Read a flag only in the view that applies it: the flag ledger reports a flag nobody read (grep never
