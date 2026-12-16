@@ -267,7 +267,7 @@ def test_typed_spellings_skip_a_value_and_read_attached_and_clustered_forms():
 @pytest.mark.parametrize('argv, says', [
     (['a.py', 'f', '-i'], 'Note: -i has no effect on the file view'),
     (['a.py', 'f', '-r'], 'Note: -r has no effect on the file view'),
-    (['a.py', 'f', '-v'], 'Note: -v has no effect on the file view'),
+    (['a.py', 'f', '-v'], "-v is --detail full: unsupported control 'detail'"),  # refused since BACK-2961
     (['undeclared://x', '-v'], 'Note: -v has no effect on undeclared:// queries'),  # a plugin (every core noun is declared)
     (['a.py', 'long.py', '--name', 'f'], "Error: --name answers for the whole of a.py"),  # the flag --search retires to
     (['a.py', 'f', '--lint'], 'Error: --lint reads no element'),

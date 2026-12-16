@@ -29,12 +29,13 @@ def test_help_of_a_rejecting_command_does_not_list_the_option():
 
 
 @pytest.mark.parametrize('name', HONORING)
-def test_help_of_a_command_that_writes_it_still_lists_it(name):
-    """Negative control: check (the one non-declared command that writes the artifact) keeps the
-    option and its text."""
+def test_help_of_a_command_that_writes_it_lists_the_current_spelling(name):
+    """check (the one non-declared command that writes the artifact) refuses --also-json since the cut (its
+    flag:--also-json row is at the error stage), so its help lists only the replacement, --output json=PATH
+    (BACK-2961)."""
     text = _help(name)
-    assert '--also-json PATH' in text
-    assert 'A write that fails exits 3' in text
+    assert '--also-json' not in text
+    assert '--output FORMAT[=PATH]' in text and 'json=PATH' in text
 
 
 def test_a_declared_noun_hides_it_from_help():
@@ -46,12 +47,12 @@ def test_the_main_help_hides_it():
 
 
 def test_one_declaration_decides_help_and_rejection():
-    """Every command's help lists the option exactly when its spec says it writes it, except a declared noun, whose
-    help hides it as a note-stage legacy flag (BACK-2755)."""
-    for name, spec in COMMANDS.items():
+    """No command's help lists the option: a declared noun hides it as a retired flag (BACK-2755), and since the cut
+    the row is at the error stage, so check hides it too (BACK-2961). While the row only noted, a command listed it
+    exactly when its spec said it writes it."""
+    assert RETIREMENTS['flag:--also-json'].stage == 'error'
+    for name in COMMANDS:
         retired = RETIREMENTS.get(f'subcommand:{name}')
         if retired is not None and retired.stage == 'error':  # refused: it has no help to read
             continue
-        listed = '--also-json' in _help(name)
-        expected = spec.also_json and not spec.declared_adapter
-        assert listed == expected, f'reveal {name}: help lists the option={listed}, expected {expected}'
+        assert '--also-json' not in _help(name), f'reveal {name}: help lists a removed option'

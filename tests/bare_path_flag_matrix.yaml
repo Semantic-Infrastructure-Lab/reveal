@@ -1,19 +1,18 @@
 # Hand-derived for tests/test_bare_path_flag_matrix.py (BACK-1362, bare-path dimension).
 # `review` is one of: honored (proven by PROBES), not-applicable (proven by
-# test_not_applicable_cell_output_is_identical, `reason` required), forwarded (a pure
+# test_not_applicable_cell_output_is_identical, `reason` required), refused (exit 2 naming the
+# flag, proven by test_refused_cell_exits_2, `reason` required), forwarded (a pure
 # passthrough into another invocation path already covered by a different matrix, `see`
 # required, no new classification here).
 shapes:
   dir_tree:
     verbose:
-      review: not-applicable
-      reason: bare directory-tree truncation is capped by --max-entries/--dir-limit, not
-        --verbose/--all (the tool's own overflow message says "use --max-entries 0", not
-        "use --verbose") -- same "different, already-declared escape hatch" shape as
-        contracts/health's --verbose in the subcommand matrix.
+      review: refused
+      reason: --verbose is --detail full (flag:--verbose, removed at the cut) and this view has no detail
+        levels, so it exits 2 saying so, as every noun and element view does (BACK-2961).
     all:
       review: not-applicable
-      reason: same as verbose -- --max-entries 0 is the unlimited escape hatch here, not --all.
+      reason: --max-entries 0 is the unlimited escape hatch here, not --all.
     since:
       review: not-applicable
       reason: a plain directory tree has no per-item timestamp filter surfaced anywhere in
@@ -25,11 +24,12 @@ shapes:
       review: honored
   dir_files:
     verbose:
-      review: not-applicable
-      reason: same as dir_tree -- --max-entries 0 is the escape hatch for --files' 200-entry cap.
+      review: refused
+      reason: --verbose is --detail full (flag:--verbose, removed at the cut) and this view has no detail
+        levels, so it exits 2 saying so, as every noun and element view does (BACK-2961).
     all:
       review: not-applicable
-      reason: same as verbose.
+      reason: --max-entries 0 is the escape hatch for --files' 200-entry cap, not --all.
     since:
       review: not-applicable
       reason: --files sorts by mtime but has no since/until filter; unlike git://, mtime-based
@@ -41,12 +41,12 @@ shapes:
       review: honored
   dir_meta:
     verbose:
-      review: not-applicable
-      reason: --meta is a fixed-shape aggregate summary (file count/size/mtime/extension
-        histogram) -- there is no truncated list for --verbose/--all to unlock.
+      review: refused
+      reason: --verbose is --detail full (flag:--verbose, removed at the cut) and this view has no detail
+        levels, so it exits 2 saying so, as every noun and element view does (BACK-2961).
     all:
       review: not-applicable
-      reason: same as verbose.
+      reason: --meta is a fixed-shape aggregate summary; there is no truncated list for --all to unlock.
     since:
       review: not-applicable
       reason: aggregate stats only report newest/oldest mtime, not a filterable per-item list.
@@ -61,9 +61,9 @@ shapes:
         (reveal/cli/routing/file.py, BACK-1581).'
   dir_grep:
     verbose:
-      review: not-applicable
-      reason: the text view's hit cap (BACK-1602) is lifted by --all and set by --max-items, which
-        its "Truncated hits" line names; --verbose adds no detail to a hit list.
+      review: refused
+      reason: --verbose is --detail full (flag:--verbose, removed at the cut) and this view has no detail
+        levels, so it exits 2 saying so, as every noun and element view does (BACK-2961).
     all:
       review: honored
     since:
@@ -76,13 +76,12 @@ shapes:
       review: honored
   file_default:
     verbose:
-      review: not-applicable
-      reason: 'a bare file''s structural outline already has its own truncation flag,
-        --max-items (BACK-1202), not --verbose/--all -- same "different, already-declared
-        escape hatch" shape as the directory views.'
+      review: refused
+      reason: --verbose is --detail full (flag:--verbose, removed at the cut) and this view has no detail
+        levels, so it exits 2 saying so, as every noun and element view does (BACK-2961).
     all:
       review: not-applicable
-      reason: same as verbose.
+      reason: a bare file's structural outline has its own truncation flag, --max-items (BACK-1202), not --all.
     since:
       review: not-applicable
       reason: no per-item date dimension in a single file's structural view.
@@ -94,8 +93,9 @@ shapes:
       reason: a single resolved file has no directory walk for .gitignore to apply to.
   file_grep:
     verbose:
-      review: not-applicable
-      reason: same as dir_grep -- --all and --max-items are the hit cap's knobs.
+      review: refused
+      reason: --verbose is --detail full (flag:--verbose, removed at the cut) and this view has no detail
+        levels, so it exits 2 saying so, as every noun and element view does (BACK-2961).
     all:
       # Honored: lifts the text view's hit cap. PROBES always target the probe directory, so
       # this cell is proven by tests/test_grep_handler.py::test_all_lifts_the_cap_on_one_file.

@@ -625,20 +625,41 @@ _ELEMENT_READS = frozenset({'fallback', 'respect_gitignore', 'stdin'})
 _ELEMENT_EXEMPT_GLOBALS = frozenset({'max_items', 'max_snippet_chars', 'breadcrumbs'})
 
 
+def _refuse_element_verbose(args: 'Namespace') -> None:
+    """An element read or view refuses the global ``--verbose`` (``--detail full``, which element views do not declare)
+    through the shared ``verbose_binding``, naming the flag as typed (BACK-2961)."""
+    from ...nav_params import ELEMENT_VIEW_SPECS
+    from ...errors import NavRequestValidationError, RequestValidationError
+    from ...utils.query_binding import verbose_binding
+    if getattr(args, 'verbose', False) is True:
+        try:
+            verbose_binding(ELEMENT_VIEW_SPECS, typed_spelling('verbose', '--verbose'))
+        except RequestValidationError as exc:  # the nav owner's bounded origin: exit 2 on every transport
+            raise NavRequestValidationError(str(exc)) from None
+
+
+def _refuse_path_read_verbose(path: Path, path_str: str, element: Optional[str], args: 'Namespace') -> None:
+    """A path read has no detail levels, so the global ``--verbose`` exits 2 as on every noun since the cut, instead of
+    a note (BACK-2961): an element read names the element views' controls; the file view and a listing say why."""
+    if getattr(args, 'verbose', False) is not True:
+        return
+    if element:
+        _refuse_element_verbose(args)
+    from ...utils.query_binding import verbose_without_detail
+    _refuse(path_str, args, ['Error: ' + verbose_without_detail(
+        'a directory listing' if path.is_dir() else 'the file view', typed_spelling('verbose', '--verbose'))])
+
+
 def _reject_unsupported_element_controls(args: 'Namespace') -> None:
     """D3/U1: an element request takes the global options, its own declarations and the measured reads; any other
     main-parser control it gives is an unsupported control (D18), exit 2, with the one shared message. The global
     ``--verbose`` is ``--detail full`` (rule 4), which element views do not declare: the shared ``verbose_binding``
     refuses it naming detail, as on a declared noun without detail."""
     from ...nav_params import ELEMENT_VIEW_SPECS
-    from ...errors import NavRequestValidationError, RequestValidationError
-    from ...utils.query_binding import legacy_flag_dests, unsupported_controls_message, verbose_binding
+    from ...errors import NavRequestValidationError
+    from ...utils.query_binding import legacy_flag_dests, unsupported_controls_message
     from ..parser import _build_global_options_parser
-    if getattr(args, 'verbose', False) is True:
-        try:
-            verbose_binding(ELEMENT_VIEW_SPECS)
-        except RequestValidationError as exc:  # the nav owner's bounded origin: exit 2 on every transport
-            raise NavRequestValidationError(str(exc)) from None
+    _refuse_element_verbose(args)
     accepted = ({action.dest for action in _build_global_options_parser(main_modes=False)._actions} | _ELEMENT_READS
                 | _ELEMENT_EXEMPT_GLOBALS)
     accepted |= {'path', 'element', 'outline'} | {dest for spec in ELEMENT_VIEW_SPECS
@@ -785,6 +806,7 @@ def _handle_file_or_directory(path_str: str, args: 'Namespace', answer_consumer=
         # D6: a path that is neither (a named pipe, a socket) is an invalid resource, 2, not the findings code 1.
         _refuse(path_str, args, [f"Error: {path_str} is neither file nor directory"])
     _reject_unread_element(path, path_str, element_from_path or getattr(args, 'element', None), args)
+    _refuse_path_read_verbose(path, path_str, element_from_path or getattr(args, 'element', None), args)
 
     # BACK-1634: a flag the file or directory view never reads gets one note, as on the URI
     # form. The guards above run on the untracked args: they only reject a flag that belongs

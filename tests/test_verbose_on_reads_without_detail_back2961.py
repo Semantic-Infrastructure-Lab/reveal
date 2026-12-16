@@ -39,7 +39,8 @@ def test_the_json_refusal_is_an_invalid_request(project, monkeypatch):
     monkeypatch.chdir(project)
     result = run('a.py', '--verbose', '--format', 'json')
     assert result.returncode == 2
-    assert json.loads(result.stdout)['type'] == 'invalid_request'
+    errors = json.loads(result.stdout)['meta']['errors']
+    assert errors[0]['code'] == 'invalid_request' and 'no detail levels' in errors[0]['message'], errors
 
 
 def test_control_the_reads_answer_without_it(project, monkeypatch):

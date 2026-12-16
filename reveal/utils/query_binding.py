@@ -66,16 +66,24 @@ def verbose_legacy(value: Any, replacement: str) -> LegacySpelling:
     return LegacySpelling('verbose', codec=codec)
 
 
-def verbose_binding(declarations: Iterable[ParamSpec]) -> tuple:
+def verbose_binding(declarations: Iterable[ParamSpec], spelled: str = '--verbose') -> tuple:
     """(key, value) the global ``--verbose`` binds on a declared noun (rule 4, BACK-2654 note #17): the noun's own
     spelling ``verbose`` where a control declares it, otherwise ``detail=full``. A noun without either declaration
-    rejects it, naming detail and its controls."""
+    rejects it, naming detail and its controls; *spelled* is the flag as typed (``-v``)."""
     declarations = tuple(declarations)
     if any('verbose' in spec.spellings for spec in declarations):
         return 'verbose', True
     if any(spec.name == 'detail' for spec in declarations):
         return 'detail', 'full'
-    raise RequestValidationError('--verbose is --detail full: ' + unsupported_controls_message(declarations, ['detail']))
+    raise RequestValidationError(f'{spelled} is --detail full: ' + unsupported_controls_message(declarations, ['detail']))
+
+
+def verbose_without_detail(answer: str, spelled: str = '--verbose') -> str:
+    """What refuses the global ``--verbose`` (*spelled* as typed) on an answer that has no detail levels and no
+    declarations to name: the file view, a directory listing, ``'reveal check'`` (BACK-2961); each route refuses with it
+    its own way. Since the cut it is a removed spelling everywhere; this says why it does not apply here instead of
+    naming a replacement that would not."""
+    return f'{spelled} is --detail full, and {answer} has no detail levels; drop {spelled}'
 
 
 def legacy_presence_value(value: Any) -> bool:

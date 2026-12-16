@@ -15,7 +15,7 @@ import argparse
 import textwrap
 from pathlib import Path
 from argparse import Namespace
-from ..routing.declared import CommandUsageParser
+from ..routing.declared import CommandUsageParser, hide_retired_flags
 from ..global_flags import (add_exclude_argument, add_gitignore_arguments, add_switch_argument, nonnegative_count,
                             rule_patterns, rule_selection, severity_level)
 from ...rules.base import category_legend
@@ -57,6 +57,7 @@ def create_check_parser() -> argparse.ArgumentParser:
         ),
     )
     add_arguments(parser)
+    hide_retired_flags(parser, 'check', ())  # its help lists current spellings only, as a declared noun's (BACK-2961)
     parser._option_string_actions['--fail-on'].help = (
         'Exit 1 at or above this severity (default: high); none disables findings only. '
         'findings gates on displayed findings before pagination. Incomplete analysis/output exits 3.')
@@ -211,6 +212,12 @@ def _require_single_file_sinks(args) -> None:
 
 def _answer_retired_flags(args: Namespace) -> bool:
     """Say each retired flag's note; True when the flag was the whole request (``--rules``, ``--explain``)."""
+    if getattr(args, 'verbose', False) is True:  # --detail full, which check has no levels of (BACK-2961)
+        from ..invocation import typed_spelling
+        from ..routing.declared import refuse_request
+        from ...utils.query_binding import verbose_without_detail
+        refuse_request('check', getattr(args, 'path', None) or '.',
+                       verbose_without_detail("'reveal check'", typed_spelling('verbose', '--verbose')), args)
     if getattr(args, 'config', None):  # never read (BACK-2885)
         retirement_note('flag:check.--config')
     if getattr(args, 'rules', False):

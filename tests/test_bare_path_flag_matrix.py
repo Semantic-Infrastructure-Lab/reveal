@@ -80,10 +80,10 @@ def test_every_cell_is_classified():
     for shape, cells in load_recorded().items():
         for flag, cell in cells.items():
             review = cell.get('review')
-            if review not in ('honored', 'not-applicable', 'forwarded'):
+            if review not in ('honored', 'not-applicable', 'refused', 'forwarded'):
                 bad.append((shape, flag, review))
-            elif review == 'not-applicable' and not cell.get('reason'):
-                bad.append((shape, flag, 'not-applicable needs a reason'))
+            elif review in ('not-applicable', 'refused') and not cell.get('reason'):
+                bad.append((shape, flag, f'{review} needs a reason'))
             elif review == 'forwarded' and not cell.get('see'):
                 bad.append((shape, flag, 'forwarded needs a `see` pointer to the other matrix'))
     assert not bad, f'unclassified cells: {bad}'
@@ -162,6 +162,27 @@ def _not_applicable_cases():
             if cell.get('review') == 'not-applicable':
                 cases.append((shape, flag))
     return cases
+
+
+def _refused_cases():
+    return sorted((shape, flag) for shape, cells in load_recorded().items() if shape in _NOT_APPLICABLE_ARGV
+                  for flag, cell in cells.items() if cell.get('review') == 'refused')
+
+
+@pytest.mark.parametrize('shape,flag', _refused_cases())
+def test_refused_cell_exits_2(shape, flag, probe_tree):
+    """A refused cell exits 2 naming the flag (BACK-2961: --verbose on a path read), with no answer on stdout."""
+    from reveal.cli.parser import create_argument_parser
+    from reveal.cli.routing.file import handle_file_or_directory
+    template = _NOT_APPLICABLE_ARGV[shape]
+    argv = [str(probe_tree), *template] if shape.startswith('dir_') else \
+        [a.replace('{file}', str(probe_tree / 'a.py')) for a in template]
+    args = create_argument_parser('test').parse_args([*argv, *_FLAG_TO_CLI[flag]])
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err), pytest.raises(SystemExit) as stopped:
+        handle_file_or_directory(args.path, args)
+    assert stopped.value.code == 2, (shape, flag, err.getvalue())
+    assert _FLAG_TO_CLI[flag][0] in err.getvalue() and not out.getvalue(), (out.getvalue(), err.getvalue())
 
 
 @pytest.mark.parametrize('shape,flag', sorted(_not_applicable_cases()))

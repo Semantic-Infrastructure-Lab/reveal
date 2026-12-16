@@ -94,11 +94,11 @@ subcommands:
       review: not-applicable
       via: []
     verbose:
-      reason: check has no truncated section for --verbose to expand -- its analog
-        is --max-items (opt-in, unbounded by default, BACK-1181), not a default cap
-      review: not-applicable
+      reason: 'BACK-2961: --verbose is --detail full and check has no detail levels, so it exits 2 saying so,
+        as a declared noun without detail does (contracts, health).'
+      review: honored
       via:
-      - declared-unused
+      - declared-read
   claude:
     all:
       reason: 'BACK-2654 item 1c: accepted as on the URI form; the shared post_process
