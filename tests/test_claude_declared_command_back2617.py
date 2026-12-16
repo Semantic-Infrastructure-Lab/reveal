@@ -113,12 +113,12 @@ def test_stats_rejects_non_listing_scope(transcript, command_home, form):
 def test_composite_receipt_reports_applied_api_keyword_values(transcript):
     from reveal.api import query
     result = query('claude://session/my-session', tools='Bash', match='failed')
-    # The receipt names the match control by its internal key, as the retiring ?contains= request did.
-    assert result['query'] == {'tools': 'Bash', 'contains': ['failed']}
+    # The receipt names the control by the word --match spells, not the retired ?contains= (BACK-2996).
+    assert result['query'] == {'tools': 'Bash', 'match': ['failed']}
 
 
 @pytest.mark.until_cut
 def test_composite_receipt_reports_applied_api_overlay_values(transcript):
     from reveal.api import query
     result = query('claude://session/my-session?tools=Read&contains=failed', tools='Bash')
-    assert result['query'] == {'tools': 'Bash', 'contains': ['failed']}
+    assert result['query'] == {'tools': 'Bash', 'match': ['failed']}

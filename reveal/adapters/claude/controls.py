@@ -135,8 +135,8 @@ def composite_query_receipt(params):
     """Describe the filters actually applied, including literal API overlays."""
     from ...utils.match_terms import match_terms, term_echo
     values = {name: params[name] for name in ('tools', 'errors', 'contains') if name in params}
-    if 'contains' in values:  # the terms as every claude echo shows them (rule 19)
-        values['contains'] = term_echo(match_terms(values['contains']))
+    if 'contains' in values:  # the terms as every claude echo shows them (rule 19), under the word --match spells
+        values['match'] = term_echo(match_terms(values.pop('contains')))
     return values
 
 

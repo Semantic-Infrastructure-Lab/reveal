@@ -2005,7 +2005,7 @@ message in a session search, per session across sessions, per turn, tool
 result, history entry, plan, agent, memory or workflow row):
 `reveal claude://history --match fix --match auth` keeps the entries holding both. JSON
 echoes the terms as a list, one term included (`term`, `search`, the composite
-`query` receipt's `contains`, `meta.workflow_selection.match`); text prints one
+`query` receipt's `match`, `meta.workflow_selection.match`); text prints one
 term as itself and several joined by `AND`. Raw records and views without an
 existing text matcher reject `match` with exit 2. Conflicting legacy `search`/`contains` controls also reject;
 equal controls for the same population coalesce. URI `match` values percent-decode
