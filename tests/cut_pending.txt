@@ -1,7 +1,2 @@
-tests/test_api_noun_form_back2717.py
-tests/test_api_typed_none_back2779.py
-tests/test_applicability_back2656.py
-tests/test_flags_after_uri_back2673.py
 tests/test_legacy_slice_flags_back2673.py
 tests/test_self_consistency_back2654.py
-tests/test_vocabulary_conformance_back2654.py
