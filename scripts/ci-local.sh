@@ -376,7 +376,7 @@ if command -v go >/dev/null 2>&1; then
 fi
 
 step "CLI basics"
-"$VENV/bin/reveal" --version >>"$LOG" 2>&1 && "$VENV/bin/reveal" --list-supported >>"$LOG" 2>&1 || fail "CLI basics"
+"$VENV/bin/reveal" --version >>"$LOG" 2>&1 && "$VENV/bin/reveal" help://languages >>"$LOG" 2>&1 || fail "CLI basics"
 
 if [[ $PRIMARY -eq 1 ]]; then
     # Independent read-only ratchets run in parallel with reveal://, mypy, doc-hygiene and pytest (BACK-2906).
