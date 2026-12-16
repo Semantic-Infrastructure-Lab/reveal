@@ -64,11 +64,6 @@ def _has_no_current_flag(noun, name):
     return f'param:{noun}.{name}' in RETIREMENTS or (noun, name) in QUERY_ONLY
 
 
-def _uri_request(noun, target, terms):
-    """``noun://target?a=1&b``: the retiring query-string spelling of a request."""
-    return [f'{noun}://{target}' + (f'?{"&".join(terms)}' if terms else '')]
-
-
 def _flag_request(noun, target, terms):
     """The same request as ``reveal NOUN TARGET --flags``, each term rendered by the noun's own keyword-to-flag mapping
     (``typed_words``, as ``api.query``); a noun with no subcommand keeps its resource URI and takes flags after it."""
@@ -136,19 +131,13 @@ def backstop_cases(noun, request=_flag_request):
     return cases
 
 
-# A noun whose own name is retired answers only its query-string spelling, until the cut.
+# A noun whose own name is retired is refused: the noun-form matrix judges the others.
 RETIRED_NOUNS = sorted(noun for noun in NOUNS if {f'scheme:{noun}', f'subcommand:{noun}'} & set(RETIREMENTS))
 
 
 @pytest.mark.parametrize('noun', sorted(set(NOUNS) - set(RETIRED_NOUNS)))
 def test_a_declared_read_is_never_reported_unread(workspace, noun):  # noqa: F811
     _check_backstop(noun, _flag_request)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun', sorted(NOUNS))
-def test_a_declared_query_read_is_never_reported_unread(workspace, noun):  # noqa: F811
-    _check_backstop(noun, _uri_request)
 
 
 def _check_backstop(noun, request):

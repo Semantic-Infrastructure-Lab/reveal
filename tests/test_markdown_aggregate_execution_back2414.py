@@ -22,11 +22,6 @@ pytestmark = pytest.mark.component
 AGGREGATE = {'view': 'aggregate', 'field': 'kind'}
 
 
-def uri(root, query='aggregate=kind'):
-    """The retiring URI spelling, for the query-string cases kept until the cut."""
-    return 'markdown://' + root.as_posix() + '?' + query
-
-
 def argv(root, **controls):
     """The markdown noun's command line for the aggregate with *controls* (``match``, ``where``, ``limit``, ...)."""
     words = ['markdown', root.as_posix()]
@@ -189,17 +184,6 @@ def test_invalid_controls_have_aggregate_identity_and_api_valueerror(tmp_path, c
     assert json.loads(response.stdout)['type'] == 'markdown_aggregate'
     with pytest.raises(RequestValidationError):
         ask(tmp_path, **controls)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query', ['aggregate=kind&limit=-1', 'aggregate=kind&offset=bad', 'aggregate=kind&kind~=['])
-def test_invalid_uri_controls_have_aggregate_identity_and_api_valueerror(tmp_path, query):
-    document(tmp_path)
-    response = run(uri(tmp_path, query), '--format', 'json')
-    assert response.returncode == 2
-    assert json.loads(response.stdout)['type'] == 'markdown_aggregate'
-    with pytest.raises(RequestValidationError):
-        api.query(uri(tmp_path, query))
 
 
 def test_missing_resource_precedes_invalid_control(tmp_path):

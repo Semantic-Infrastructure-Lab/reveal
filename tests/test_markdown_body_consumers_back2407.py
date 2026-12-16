@@ -1,8 +1,8 @@
 """Independent body-search answers across CLI, Python and registered SDK requests.
 
 The body search is asked as the noun's flags (D20): ``markdown ROOT --match needle`` on the CLI and MCP's reveal_run,
-``api.query('markdown', ROOT, match='needle')`` in Python. Its retired URI form (``markdown://ROOT?body-contains=needle``,
-refused at the cut) answered the same documents; only a bare ``?body-contains`` with no flag spelling stays, until the cut.
+``api.query('markdown', ROOT, match='needle')`` in Python. Its retired URI form (``markdown://ROOT?body-contains=needle``)
+is refused.
 """
 import builtins
 import errno
@@ -307,16 +307,6 @@ def test_sibling_views_retain_partial_results_with_incomplete_status(tmp_path, f
     answer = json.loads(response.stdout)
     assert answer['type'] == expected_type and answer['analysis']['failed_files'] == 1
     assert answer == api.query('markdown', tmp_path.as_posix(), **controls)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('suffix', ['?body-contains=', '?body-contains'])
-def test_a_body_search_with_no_term_is_an_invalid_request(tmp_path, suffix):
-    (tmp_path / 'good.md').write_bytes(b'---\ntitle: good\n---\nneedle\n')
-    request = 'markdown://' + tmp_path.as_posix() + suffix
-    assert run(request, '--format', 'json').returncode == 2
-    with pytest.raises(RequestValidationError):
-        api.query(request)
 
 
 def _tool_args(words, provenance):

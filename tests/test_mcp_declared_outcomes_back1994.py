@@ -144,18 +144,6 @@ def test_all_declared_consumers_keep_analysis_origin_across_repeated_calls(tmp_p
     _check_analysis_origin(tmp_path, classes, call)
 
 
-@pytest.mark.until_cut
-def test_the_retiring_consumers_keep_analysis_origin_through_the_query_tool(tmp_path):
-    classes = ('architecture.ArchitectureAdapter', 'contracts.ContractsAdapter',
-               'deps.DepsAdapter',
-               'overview.OverviewAdapter', 'surface.SurfaceAdapter')
-
-    def call(session, scheme, target, provenance):
-        return session.call_tool('reveal_query', {'uri': f'{scheme}://{target}', 'provenance': provenance})
-
-    _check_analysis_origin(tmp_path, classes, call)
-
-
 def _check_analysis_origin(tmp_path, classes, call):
     code = """
 from pathlib import Path
@@ -207,22 +195,6 @@ def test_declared_validation_freshness_and_legacy_siblings(tmp_path):
         assert not after.is_error
         assert 'AFTER_TOKEN' in json.dumps(json.loads(_text(after)))
         assert 'BEFORE_TOKEN' not in _text(after)
-
-    _run(tmp_path, scenario)
-
-
-@pytest.mark.until_cut
-def test_the_replaced_tools_keep_their_legacy_non_error_answers(tmp_path):
-    root = tmp_path / 'project'
-    root.mkdir()
-    (root / 'demo.py').write_text('VALUE = 1\n', encoding='utf-8')
-
-    async def scenario(session):
-        legacy = await session.call_tool('reveal_query', {'uri': 'no-such-adapter://x'})
-        assert not legacy.is_error
-        assert 'Unsupported URI scheme' in _text(legacy)
-        absent = await session.call_tool('reveal_trace', {'path': str(root), 'entry_point': 'absent'})
-        assert not absent.is_error
 
     _run(tmp_path, scenario)
 

@@ -227,17 +227,6 @@ def test_a_files_importers_print_their_rule(project):
     assert 'function-level (lazy) imports included' in rule['text']
 
 
-@pytest.mark.until_cut
-def test_depends_prints_its_rule(project):
-    r = to_posix(project)
-    data = _json([f'depends://{r}/core.py?root={r}'])
-    assert sorted(to_posix(d['file']) for d in data['dependents']) == ['both.py', 'eager.py', 'lazy.py']
-    rule = data['edge_rule']
-    assert (rule['lazy'], rule['type_checking'], rule['tests']) == ('include', 'excluded', 'included')
-    text = _run(f'depends://{r}/core.py?root={r}')
-    assert 'Rule:' in text and 'function-level (lazy) imports included' in text
-
-
 def test_unclassified_language_is_disclosed(tmp_path):
     """Unsupported Ruby block contexts remain disclosed beside qualified Python/JS edges."""
     root = _tree(tmp_path / 'mixed', {

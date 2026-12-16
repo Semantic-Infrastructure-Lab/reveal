@@ -76,8 +76,6 @@ def test_a_typed_view_answers_as_the_cli(fx, controls, flags):
 
 @pytest.mark.parametrize('controls, flags', [
     ({'view': 'flow', 'kind': ['if,try']}, ('--view', 'flow', '--kind', 'if,try')),  # one union syntax: repeat
-    pytest.param({'flag': 'boundary', 'view': 'flow'}, ('--boundary', '--view', 'flow'),  # two spellings of one control
-                 marks=pytest.mark.until_cut),
     ({'view': 'effects', 'transitive': True, 'depth': 9}, ('--view', 'effects', '--transitive', '--depth', '9')),
     ({'view': 'nope'}, ('--view', 'nope')),
     ({'view': 'boundary', 'depth': 1}, ('--view', 'boundary', '--depth', '1')),  # depth needs --transitive
@@ -88,22 +86,7 @@ def test_an_invalid_request_is_the_clis_refusal(fx, controls, flags):
     assert answer.is_error and refusal in _text(answer), _text(answer)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('flag, flag_value, controls, flags', [
-    ('flow', 'if,try', {}, ('--flow=if,try',)),  # the legacy comma union, noted as the CLI notes it
-    ('boundary', '', {}, ('--boundary',)),  # a view word in flag is the CLI's legacy flag, with its row's note
-    ('effects', '', {'mode': 'loops', 'depth': 8}, ('--effects', '--in-loops', '--depth', '8')),  # D10's call keeps its answer
-])
-def test_a_legacy_flag_is_the_clis_flag_with_its_note(fx, flag, flag_value, controls, flags):
-    expected = _cli(*flags)
-    assert not isinstance(expected, mcp_server._ToolFailure) and expected.count('deprecated') == 1, expected
-    answer = _sdk({'path': 'a.py', 'element': 'f', 'flag': flag, 'flag_value': flag_value, **controls})
-    assert not answer.is_error, _text(answer)
-    assert _text(answer) == expected
-
-
 @pytest.mark.parametrize('flag, flag_value, flags', [
-    pytest.param('sideeffects', '', ('--sideeffects',), marks=pytest.mark.until_cut),
     ('varflow', 'total', ('--varflow=total',)),
 ])
 def test_sibling_a_positional_flag_still_answers_as_the_cli(fx, flag, flag_value, flags):

@@ -1,13 +1,9 @@
 """--head/--tail/--range on a declared noun (Scott 2026-11-19, BACK-2706 and BACK-2708; COMMAND_MODEL "Flags after a
-URI", BACK-2673). After a URI they sliced a noun's rows with no note while the subcommand exited 2. Where they slice
-today they are a note-stage legacy modifier on both spellings, one RETIREMENTS row per flag per noun; an answer
-that does not read them exits 2 on both, as applicability rules; a JSON value only the data shows is not a list
-answers with the one shared warning. Claude --tail follows the same rules.
-
-Three kinds of test (BACK-2967 note 1, BACK-2938). Lasting: each slice the flag performed is answered by the
-replacement its row names (``test_the_replacement_...``), the refusal at the cut names the row's replacement
-(``expects_refusal``, which sets the stage itself), and the controls that replace the flags refuse what they must.
-``until_cut``: the note-stage behaviour of the flags themselves, deleted at the cut.
+URI", BACK-2673). After a URI they sliced a noun's rows with no note while the subcommand exited 2. They were a
+legacy modifier on both spellings, one RETIREMENTS row per flag per noun, and are refused now. Each slice the flag
+performed is answered by the replacement its row names (``test_the_replacement_...``), the refusal names the row's
+replacement (``expects_refusal``, which sets the stage itself), and the controls that replace the flags refuse what they
+must.
 """
 import json
 
@@ -71,101 +67,6 @@ def _retired(doc):
     return [w['message'] for w in doc['meta'].get('warnings', []) if w.get('code') == 'retired_spelling']
 
 
-def _slice_cases():
-    return [pytest.param(noun, uri, sub, field, flag, id=f'{uri} {flag}')
-            for noun, uri, sub, field, flags in SLICING for flag in flags]
-
-
-def _unread_cases():
-    return [pytest.param(noun, uri, sub, flag, id=f'{uri} {flag}') for noun, uri, sub, flags in NOT_READ for flag in flags]
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun,uri,sub,field,flag', _slice_cases())
-def test_a_slicing_flag_answers_alike_on_both_spellings_with_its_note(rich, noun, uri, sub, field, flag):  # noqa: F811
-    argv, cut = SLICE[flag]
-    base = json.loads(C._run(uri, '--format', 'json').out)
-    after_uri = C._run(uri, *argv, '--format', 'json')
-    on_sub = C._run(*sub, *argv, '--format', 'json')
-    assert after_uri.rc == 0, after_uri.brief()
-    assert on_sub.rc == 0, on_sub.brief()
-    doc = json.loads(after_uri.out)
-    assert _at(doc, field) == cut(_at(base, field))
-    notes = [message for message in _retired(doc) if message.startswith(f'{noun} {flag} is deprecated')]
-    assert len(notes) == 1, _retired(doc)
-    assert C._answer(on_sub, noun) == C._answer(after_uri, noun)
-    assert notes == [m for m in _retired(json.loads(on_sub.out)) if m.startswith(f'{noun} {flag} ')]
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun,uri,sub,field,flag', [case for case in _slice_cases() if case.values[0] in
-                                                    ('ast', 'claude', 'json')])
-def test_the_text_answer_prints_the_note_once_on_both_spellings(rich, noun, uri, sub, field, flag):  # noqa: F811
-    argv, _ = SLICE[flag]
-    for run in (C._run(uri, *argv), C._run(*sub, *argv)):
-        assert run.rc == 0, run.brief()
-        assert run.err.count(f'note: {noun} {flag} is deprecated') == 1, run.err
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun,uri,sub,flag', _unread_cases())
-def test_an_answer_that_does_not_read_the_flag_exits_2_on_both_spellings(rich, noun, uri, sub, flag):  # noqa: F811
-    argv, _ = SLICE[flag]
-    for run in (C._run(uri, *argv, '--format', 'json'), C._run(*sub, *argv, '--format', 'json')):
-        assert run.rc == 2, run.brief()
-        # A flag-only modifier has no URI key: the refusal names it by its flag, the only way to spell it (BACK-2709)
-        assert f"control '{flag}' is not read by this answer" in run.err + run.out, run.brief()
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('flag', ALL)
-def test_a_json_value_that_is_not_a_list_is_the_shared_data_warning(rich, flag):  # noqa: F811
-    argv, _ = SLICE[flag]
-    for run in (C._run('json://proj/data.json', *argv, '--format', 'json'),
-                C._run('json', 'proj/data.json', *argv, '--format', 'json')):
-        assert run.rc == 0, run.brief()
-        warnings = json.loads(run.out)['meta']['warnings']
-        assert [w['fields'] for w in warnings if w.get('code') == 'control_unread_by_data'] == [[flag[2:]]]
-        assert not [w for w in warnings if w.get('code') in ('unused_flag', 'unused_query_param')]
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('argv', [('--head', '1', '--tail', '1'), ('--range', '2-1'), ('--head', '-1')])
-def test_a_bad_slice_exits_2_on_both_spellings(rich, argv):  # noqa: F811
-    for run in (C._run('ast://proj', *argv), C._run('ast', 'proj', *argv)):
-        assert run.rc == 2, run.brief()
-
-
-@pytest.mark.until_cut
-def test_no_transport_gains_a_spelling(rich):  # noqa: F811  (negative controls)
-    from reveal import query
-    from reveal.errors import UnsupportedOverrideError
-    from reveal.mcp_server import reveal_query
-    # (AST's open field set folds a bare head=1 into where, as any element key: testability has no field filter)
-    run = C._run('testability://proj?head=1')
-    assert run.rc == 2 and "unsupported control 'head'" in run.err
-    with pytest.raises(UnsupportedOverrideError, match="unsupported control 'head'"):
-        query('ast://proj', head=1)
-    assert "unsupported control 'head'" in reveal_query('testability://proj?head=1')
-
-
-@pytest.mark.until_cut
-def test_a_noun_that_never_sliced_still_refuses_the_flags(rich):  # noqa: F811  (negative control)
-    for run in (C._run('overview://proj', '--head', '1'), C._run('overview', 'proj', '--head', '1')):
-        assert run.rc == 2 and "unsupported control '--head'" in run.err
-
-
-@pytest.mark.until_cut
-def test_claude_tail_reads_like_every_nouns_tail(rich):  # noqa: F811
-    """Scott 2026-11-19 (BACK-2709): claude --tail follows ruling 1, as on every other noun. It was held on the main
-    parser's route, where --view after the URI was refused and sessions and the overview ignored it in silence."""
-    query = C._run('claude://session/my-session?view=messages', '--tail', '1', '--format', 'json')
-    flag = C._run('claude://session/my-session', '--view', 'messages', '--tail', '1', '--format', 'json')
-    assert query.rc == flag.rc == 0, (query.err, flag.err)
-    assert json.loads(query.out)['messages'] == json.loads(flag.out)['messages'] and len(json.loads(flag.out)['messages']) == 1
-    assert [m for m in _retired(json.loads(flag.out)) if 'claude --tail' in m]
-
-
 # ---------------------------------------------------------------------------------------------------------------------
 # Lasting: the replacements the RETIREMENTS rows name (BACK-2967 note 1). Each case takes the replacement from the
 # flag's row: a control the row's text does not name is not used, and where the row says "no offset" or "no row slice"
@@ -175,8 +76,8 @@ PRESSURE = ['patches', 'proj', '--view', 'pressure', '--where', 'patches>=1', '-
             '--include-unresolved']
 # The noun testability retires into patches --view pressure (its rows name it): the same request on the replacement.
 CURRENT_SUB = {'testability': PRESSURE}
-# Answers whose URI form is not an analysis-only scheme's: it keeps answering at the cut, flags after it (the query
-# string retires, so the spelling is the URI of the resource and its --view). uri -> argv head of that form.
+# Answers whose URI form is not an analysis-only scheme's: it keeps answering, flags after it (the query
+# string is refused, so the spelling is the URI of the resource and its --view). uri -> argv head of that form.
 URI_THAT_STAYS = {
     'claude://sessions': ['claude://sessions'],
     'claude://session/my-session?view=messages': ['claude://session/my-session', '--view', 'messages'],
@@ -408,7 +309,7 @@ def test_claude_tail_reads_the_same_on_the_session_uri_and_the_subcommand(rich):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# The refusal at the cut: each flag, on every spelling and transport, exits 2 and names the row's replacement. These
+# The refusal: each flag, on every spelling and transport, exits 2 and names the row's replacement. These
 # set the stage themselves (every row and the request stage), so they hold on and off tests/cut_pending.txt.
 # ---------------------------------------------------------------------------------------------------------------------
 # Rows that are refused before the flag's own: the noun or the earlier flag the answer was spelled with retires itself.

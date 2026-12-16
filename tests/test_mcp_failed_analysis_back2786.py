@@ -71,13 +71,6 @@ def test_a_failed_analysis_is_a_tool_error_with_reveals_own_sentence(fx):
     _assert_tool_error_is_the_clis_sentence('reveal_run', {'args': ['ast', 'bad.xml']}, ('ast', 'bad.xml'))
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('tool, arguments', [('reveal_run', {'args': ['ast://bad.xml']}),
-                                             ('reveal_query', {'uri': 'ast://bad.xml'})], ids=['run-uri', 'query-uri'])
-def test_a_retiring_uri_request_fails_with_reveals_own_sentence(fx, tool, arguments):
-    _assert_tool_error_is_the_clis_sentence(tool, arguments, ('ast://bad.xml',))
-
-
 def test_in_json_mode_the_tool_error_is_the_clis_json_document(fx):
     code, document = _cli_json('ast', 'bad.xml')
     assert code == 3

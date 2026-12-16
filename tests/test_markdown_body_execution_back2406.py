@@ -365,25 +365,3 @@ def test_required_loss_diagnostic_is_visible_exactly_once(tmp_path, format, surv
         if format == 'grep':
             assert 'required document evidence is missing' in response.stderr
             assert 'bad.md' not in response.stdout
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query', ['body-contains=', 'body-contains'])
-def test_the_older_body_term_without_a_value_is_an_invalid_request(tmp_path, query):
-    document(tmp_path, 'good.md')
-    assert run(uri(tmp_path, query), '--format', 'json').returncode == 2
-    with pytest.raises(RequestValidationError):
-        api.query(uri(tmp_path, query))
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query', ['body-contains=needle', 'body-contains=needle&limit=0', 'link-graph', 'link_graph',
-                                   'lint'])
-def test_the_older_uri_words_answer_with_the_same_source_analysis(tmp_path, query):
-    document(tmp_path, 'good.md')
-    document(tmp_path, 'bad.md', b'needle caf\xe9\n')
-    response = run(uri(tmp_path, query), '--format', 'json')
-    assert response.returncode == 3
-    answer = json.loads(response.stdout)
-    assert answer['analysis']['failed_files'] == 1 and answer['analysis']['analyzed_files'] == 1
-    assert api.query(uri(tmp_path, query))['analysis'] == answer['analysis']

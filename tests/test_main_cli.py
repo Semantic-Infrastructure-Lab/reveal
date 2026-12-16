@@ -70,37 +70,6 @@ class TestCLIFlags(unittest.TestCase):
                           ".py", ".rs", ".gd"]:
             self.assertIn(file_type, result.stdout)
 
-    @pytest.mark.until_cut
-    def test_list_supported_flag(self):
-        """Should list supported file types with --list-supported."""
-        result = self.run_reveal("--list-supported")
-
-        self.assertEqual(result.returncode, 0)
-        self.assertIn("Supported File Types", result.stdout)
-        self.assertIn("Python", result.stdout)
-        self.assertIn(".py", result.stdout)
-        self.assertIn("GDScript", result.stdout)
-        self.assertIn(".gd", result.stdout)
-
-    @pytest.mark.until_cut
-    def test_list_supported_short_flag(self):
-        """Should work with -l short form."""
-        result = self.run_reveal("-l")
-
-        self.assertEqual(result.returncode, 0)
-        self.assertIn("Supported File Types", result.stdout)
-        self.assertIn("Total:", result.stdout)
-
-    @pytest.mark.until_cut
-    def test_list_supported_shows_all_types(self):
-        """Should show all 10+ supported file types."""
-        result = self.run_reveal("--list-supported")
-
-        self.assertEqual(result.returncode, 0)
-        # Check for key file types
-        for file_type in ["Python", "Rust", "Go", "GDScript", "Jupyter", "Markdown", "JSON", "YAML"]:
-            self.assertIn(file_type, result.stdout)
-
     def test_help_flag(self):
         """Should show help with --help."""
         result = self.run_reveal("--help")
@@ -195,18 +164,6 @@ class TestOutputFormats(unittest.TestCase):
             encoding='utf-8'
         )
         return result
-
-    @pytest.mark.until_cut
-    def test_list_supported_json_like_output(self):
-        """List supported should have clean, readable output."""
-        result = self.run_reveal("--list-supported")
-
-        self.assertEqual(result.returncode, 0)
-        # Should have core file types and extensions
-        self.assertIn(".py", result.stdout)
-        self.assertIn(".rs", result.stdout)
-        self.assertIn("Python", result.stdout)
-        self.assertIn("Rust", result.stdout)
 
     def test_provenance_flag_attaches_execution_block(self):
         """--provenance (BACK-881) adds an 'execution' block to JSON adapter output."""

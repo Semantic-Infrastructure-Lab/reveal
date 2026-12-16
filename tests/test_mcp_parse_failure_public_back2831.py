@@ -80,11 +80,6 @@ def test_json_parse_failure_is_reveals_sentence_on_mcp(fx):
     _assert_json_parse_failure_is_reveals_sentence('reveal_run', {'args': ['json://broken.json']})
 
 
-@pytest.mark.until_cut
-def test_json_parse_failure_is_reveals_sentence_on_the_replaced_tool(fx):
-    _assert_json_parse_failure_is_reveals_sentence('reveal_query', {'uri': 'json://broken.json'})
-
-
 def _assert_json_parse_failure_is_reveals_sentence(tool, arguments):
     cli = _cli('json://broken.json')
     assert cli.returncode == 3
@@ -106,11 +101,6 @@ def test_json_parse_failure_in_json_mode_is_the_clis_document(fx):
 
 def test_metrics_parse_failure_is_the_authored_analysis_failed_sentence(fx):
     _assert_metrics_parse_failure_is_authored('reveal_run', {'args': ['metrics', 'bad.xml']})
-
-
-@pytest.mark.until_cut
-def test_metrics_parse_failure_is_authored_on_the_replaced_tool(fx):
-    _assert_metrics_parse_failure_is_authored('reveal_query', {'uri': 'metrics://bad.xml'})
 
 
 def _assert_metrics_parse_failure_is_authored(tool, arguments):

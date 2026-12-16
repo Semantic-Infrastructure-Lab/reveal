@@ -7,7 +7,6 @@ from io import StringIO
 
 import pytest
 
-from conftest import without_request_note_lines, without_request_notes
 from reveal.main import main
 from reveal.cli.defaults import _default_args
 from reveal.cli.routing.ledger import FlagLedger
@@ -82,35 +81,6 @@ def test_cli_json_and_text_preserve_unknown_and_unused_inputs(resources):
     assert '--depth' in err and 'has no effect' in err, err
 
 
-@pytest.mark.until_cut
-def test_retiring_nouns_preserve_unknown_and_unused_inputs(resources):
-    """trace:// (declared) rejects the unknown key; depends:// (undeclared until its cut) discloses each ignored input
-    in the JSON answer, never on stderr, and on stderr in text."""
-    for fmt in ('json', 'text'):
-        code, out, err = _cli(f'trace://{resources}?from=main&bogus=1', '--format', fmt)
-        assert code == 2 and "unsupported control 'bogus'; supported controls: --from, --depth" in err, (fmt, err)
-    json_uri = f'json://{resources / "object.json"}?bogus=1'
-    code, out, err = _cli(json_uri, '--format', 'json')
-    assert code == 0 and not err, err
-    assert [(w['type'], w['fields']) for w in without_request_notes(json.loads(out))['meta']['warnings']] == [('control_unread_by_data',
-                                                                                        ['where'])]
-    code, out, err = _cli(json_uri, '--format', 'text')
-    assert code == 0 and "'where' (bogus=1) has no effect on this data" in out and 'bogus' not in without_request_note_lines(err), (out, err)  # BACK-2716
-    for uri, field, options in (
-        (f'depends://{resources}?bogus=1', 'bogus', ()),
-        (f'depends://{resources}?limit=1', 'limit', ()),
-        (f'depends://{resources}', '--depth', ('--depth', '4')),
-    ):
-        code, out, err = _cli(uri, '--format', 'json', *options)
-        assert code == 0, (uri, err)
-        answer = json.loads(out)
-        assert len(_ignored(answer, field)) == 1, (uri, answer)
-        assert field not in err and 'has no effect' not in err, (uri, err)
-        code, out, err = _cli(uri, '--format', 'text', *options)
-        assert code == 0 and out
-        assert field in err and ('ignored' in err or 'has no effect' in err)
-
-
 def test_json_writer_uses_live_accounting_without_mutation_or_context_leaks():
     ledger = FlagLedger(_default_args(format='json'))
     args = ledger.track(_default_args(format='json'))
@@ -151,15 +121,6 @@ def test_text_primary_keeps_warning_and_json_artifact_has_the_same_fact(resource
     code, out, err = _cli('reveal://', '--depth', '4', '--format', 'text', '--output', f'json={artifact}')
     assert code == 0 and out and '--depth' in err
     assert len(_ignored(json.loads(artifact.read_text(encoding='utf-8')), '--depth')) == 1
-
-
-@pytest.mark.until_cut
-def test_text_primary_keeps_a_query_key_warning_and_json_artifact_has_the_same_fact(resources):
-    """depends:// (undeclared until its cut) discloses an unknown URI key."""
-    artifact = resources / 'answer.json'
-    code, out, err = _cli(f'depends://{resources}?bogus=1', '--format', 'text', '--output', f'json={artifact}')
-    assert code == 0 and out and 'bogus' in err
-    assert len(_ignored(json.loads(artifact.read_text(encoding='utf-8')), 'bogus')) == 1
 
 
 def test_nested_and_failed_dispatches_restore_outer_warning_context():
@@ -208,36 +169,6 @@ def test_sdk_provenance_keeps_one_json_value_and_diagnostics_without_leaking(res
         assert not clean.is_error, _text(clean)
         assert not _ignored(json.loads(_text(clean)), 'bogus')
         sibling = await session.call_tool('reveal_run', {'args': ['calls', root, '--callees', 'main', '--detail', 'full']})
-        assert not sibling.is_error and 'bogus' not in _text(sibling)
-
-    _run(resources, scenario)
-
-
-@pytest.mark.until_cut
-def test_sdk_retiring_tools_keep_one_json_value_and_diagnostics_without_leaking(resources):
-    async def scenario(session):
-        # BACK-2654 rule 3: trace rejects the unknown key (it used to answer with it disclosed as ignored).
-        for uri in (f'trace://{resources}?from=main&bogus=1', f'trace://{resources}?from=absent&bogus=1'):
-            rejected = await session.call_tool('reveal_query', {'uri': uri, 'provenance': True})
-            assert rejected.is_error and "unsupported control 'bogus'" in _text(rejected), _text(rejected)
-        for uri, warning in ((f'json://{resources / "object.json"}?bogus=1', ('control_unread_by_data', ['where'])),
-                             (f'depends://{resources}?bogus=1', None)):  # undeclared: the key is disclosed as ignored
-            result = await session.call_tool('reveal_query', {'uri': uri, 'provenance': True})
-            assert not result.is_error, _text(result)
-            answer = json.loads(_text(result))
-            if warning:  # JSON: the data leaves the where filter unread (BACK-2656, Q2)
-                assert [(w['type'], w['fields']) for w in without_request_notes(answer)['meta']['warnings']] == [warning], answer  # BACK-2716
-            else:
-                assert len(_ignored(answer, 'bogus')) == 1, answer
-            assert answer['execution']['command']
-        # Text names the rejected input too. A later clean JSON answer has no stale warning.
-        text = await session.call_tool('reveal_query', {'uri': f'trace://{resources}?from=main&bogus=1'})
-        assert text.is_error and 'bogus' in _text(text)
-        clean = await session.call_tool('reveal_query', {
-            'uri': f'trace://{resources}?from=main', 'provenance': True})
-        assert not clean.is_error
-        assert not _ignored(json.loads(_text(clean)), 'bogus')
-        sibling = await session.call_tool('reveal_trace', {'path': str(resources), 'entry_point': 'main'})
         assert not sibling.is_error and 'bogus' not in _text(sibling)
 
     _run(resources, scenario)

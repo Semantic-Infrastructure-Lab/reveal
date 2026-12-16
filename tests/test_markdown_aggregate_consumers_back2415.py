@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 
 from conftest import _run_reveal_direct as run
-from conftest import without_request_notes
 from failed_answers import answered, failed_query
 from reveal import api
 from reveal.errors import RequestValidationError
@@ -84,25 +83,6 @@ def test_markdown_match_without_a_term_is_an_invalid_request(relative_docs):
         api.query('markdown', './docs', match='')
     response = run('markdown', './docs', '--match', '', '--format', 'json')
     assert response.returncode == 2 and '--match needs a term' in response.stderr
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query', [
-    'aggregate=kind', 'body-contains=needle', 'link-graph', 'lint',
-    'backlinks=good.md', 'body-contains=', 'body-contains',
-])
-def test_markdown_uri_api_preserves_requested_relative_source_spelling(relative_docs, query):
-    request = 'markdown://./docs?' + query
-    if query in ('body-contains', 'body-contains='):  # no term: an invalid request (an empty one since BACK-2736)
-        with pytest.raises(RequestValidationError):
-            api.query(request)
-        assert run(request, '--format', 'json').returncode == 2
-        return
-    answer = api.query(request)
-    assert answer['source'] == './docs'
-    response = run(request, '--format', 'json')
-    assert response.returncode == 0, response.stderr
-    assert without_request_notes(json.loads(response.stdout)) == without_request_notes(answer)  # each says its own form's note (BACK-2716)
 
 
 @pytest.mark.parametrize('good,bad,narrow,counts,matched,missing,values,code', [

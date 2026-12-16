@@ -48,8 +48,7 @@ def _tool_error(tool, **arguments):
 
 @pytest.mark.parametrize('tool, arguments', [
     ('reveal_run', {'args': ['calls', 'src', '--callers', 'x']}),
-    pytest.param('reveal_query', {'uri': 'calls://src?callers=x'}, marks=pytest.mark.until_cut),
-], ids=['run', 'query'])
+], ids=['run'])
 def test_calls_with_nothing_found_and_a_parse_gap_says_so(broken, tool, arguments):
     assert _run_reveal_direct('calls', 'src', '--callers', 'x').returncode == 3
     text = _tool_error(tool, **arguments)

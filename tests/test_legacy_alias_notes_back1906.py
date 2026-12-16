@@ -1,7 +1,7 @@
 """Legacy spellings disclose their replacement without changing the answer.
 
-The legacy spellings (``--search``, a file's ``--check``) retire at the cut: their tests carry ``until_cut``. Their
-replacements answer with no retirement note, which the tests without the mark keep.
+The legacy spellings (``--search``, a file's ``--check``) are refused now. Their replacements answer with no
+retirement note.
 """
 
 import json
@@ -49,42 +49,6 @@ def test_check_subcommand_answers_without_a_retirement_note(source, has_issue):
     assert doc['type'] == 'check' and retired == [] and 'deprecated' not in current.stderr
     assert [d['rule_code'] for d in doc['detections']] == (['B001'] if has_issue else [])
     assert doc['coverage']['rules'][0]['rule'] == 'B001' and doc['coverage']['rules'][0]['status'] == 'run'
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('spelling', ['--search', '--search=auth'])
-def test_search_alias_names_replacement_and_preserves_json(source, spelling):
-    flags = [spelling, 'auth'] if spelling == '--search' else [spelling]
-    legacy = _run_reveal_direct(source, *flags, '--format', 'json')
-    current = _run_reveal_direct(source, '--name', 'auth', '--format', 'json')
-    assert legacy.returncode == current.returncode == 0
-    (legacy_doc, legacy_retired), (current_doc, current_retired) = _answer(legacy.stdout), _answer(current.stdout)
-    assert legacy_doc == current_doc
-    assert legacy_retired == ['flag:--search'] and current_retired == []
-    assert 'deprecated' not in legacy.stderr  # the JSON carries the note (BACK-2659)
-    assert [w['replacement'] for w in json.loads(legacy.stdout)['meta']['warnings']
-            if w.get('code') == 'retired_spelling'] == ['--name PATTERN (regex)']
-    assert 'deprecated' not in current.stderr
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('has_issue', [False, True])
-def test_file_check_alias_names_replacement_and_preserves_findings(source, has_issue):
-    if has_issue:
-        source.write_text('try:\n    work()\nexcept:\n    pass\n', encoding='utf-8')
-    legacy = _run_reveal_direct(source, '--check', '--select', 'B001', '--format', 'json')
-    current = _run_reveal_direct('check', source, '--select', 'B001', '--format', 'json')
-    assert legacy.returncode == current.returncode == int(has_issue)
-    (legacy_doc, legacy_retired), (current_doc, current_retired) = _answer(legacy.stdout), _answer(current.stdout)
-    if 'meta' in legacy_doc and 'meta' not in current_doc:  # the warning created the only meta key
-        assert legacy_doc['meta'] == {'warnings': []}
-        del legacy_doc['meta']
-    assert legacy_doc == current_doc
-    assert legacy_retired == ['flag:--check'] and current_retired == []
-    if has_issue:
-        assert 'B001' in legacy.stdout
-    assert 'deprecated' not in legacy.stderr  # the JSON carries the note (BACK-2659)
-    assert 'deprecated' not in current.stderr
 
 
 def test_uri_check_is_not_the_deprecated_file_alias():

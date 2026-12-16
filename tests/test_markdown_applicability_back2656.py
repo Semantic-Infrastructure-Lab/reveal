@@ -62,38 +62,10 @@ def test_markdown_refuses_a_control_its_answer_does_not_read(docs, argv, control
     assert f'{control} is read by: ' in run.stderr, run.stderr
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('argv,control,answer', [
-    (('markdown://.?view=links&offset=1',), 'offset', f'{_LINKS}, view, view=links'),
-    (('markdown://.?view=lint&sort=title',), 'sort', f'{_LINT}, view, view=lint'),
-    (('markdown://.?view=aggregate&field=status&offset=1',), 'offset', 'markdown_aggregate, view, view=aggregate'),
-    (('markdown://.?backlinks=b.md&where=title=A',), 'where', 'markdown_backlinks, backlinks, backlinks=b.md'),
-    (('markdown://.?view=links&columns=title',), 'columns', f'{_LINKS}, view, view=links'),
-    (('markdown://.?lint&explain',), 'explain', f'{_LINT}, view, view=lint'),
-    (('markdown://.?view=list&lint-fields=title',), 'lint-fields', 'markdown_query, view, view=list'),
-    (('markdown://.?link-graph&match=Body',), 'match', f'{_LINKS}, view, view=links'),
-    (('markdown://.?view=links&where=title=A',), 'where', f'{_LINKS}, view, view=links'),
-    (('markdown://.?field=status',), 'field', 'markdown_query, default'),
-    (('markdown://.?view=links', '--offset', '1'), 'offset', f'{_LINKS}, view, view=links'),    # the URI and a flag
-])
-def test_markdown_uri_refuses_a_control_its_answer_does_not_read(docs, argv, control, answer):
-    run, _doc = _run(*argv)
-    assert run.returncode == 2, (run.returncode, run.stdout[:300], run.stderr)
-    assert f"control '{control}' is not read by this answer ({answer}" in run.stderr, run.stderr
-    assert f'{control} is read by: ' in run.stderr, run.stderr
-
-
 def test_markdown_api_refuses_the_same_request(docs):
     from reveal import api
     with pytest.raises(RequestValidationError, match=r"control 'offset' is not read by this answer \(markdown_link"):
         api.query('markdown', '.', view='links', offset=1)
-
-
-@pytest.mark.until_cut
-def test_markdown_api_refuses_the_same_uri_request(docs):
-    from reveal import api
-    with pytest.raises(RequestValidationError, match=r"control 'offset' is not read by this answer \(markdown_link"):
-        api.query('markdown://.?view=links', offset=1)
 
 
 def _assert_answers_without_unread_notes(docs, argv):
@@ -113,16 +85,3 @@ def _assert_answers_without_unread_notes(docs, argv):
 ], ids=['list', 'aggregate', 'lint', 'links', 'backlinks', 'json'])
 def test_markdown_answers_where_its_controls_are_read(docs, argv):
     _assert_answers_without_unread_notes(docs, argv)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('uri', [
-    'markdown://.?where=title=A&match=Body&columns=status&explain&sort=title&limit=1&offset=0',
-    'markdown://.?view=aggregate&field=status&where=title=A&match=Body',
-    'markdown://.?view=lint&lint-fields=title',
-    'markdown://.?view=links',
-    'markdown://.?backlinks=b.md',
-    'json://data.json?limit=1',  # a sibling noun's reading answer, unchanged
-])
-def test_markdown_uri_answers_where_its_controls_are_read(docs, uri):
-    _assert_answers_without_unread_notes(docs, (uri,))

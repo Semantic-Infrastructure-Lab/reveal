@@ -87,16 +87,6 @@ def test_mcp_run_calls_the_hook(monkeypatch, tree):
     assert seen == [True]
 
 
-@pytest.mark.until_cut
-def test_mcp_query_calls_the_hook(monkeypatch, tree):
-    from reveal import mcp_server
-
-    seen = []
-    monkeypatch.setattr(mcp_server, 'apply_global_flags', lambda a: seen.append(a.provenance))
-    mcp_server.reveal_query(f'stats://{tree}', provenance=True)
-    assert seen == [True]
-
-
 # ------------------------------------------------------------------------ --copy
 
 def test_copy_works_on_the_bare_path(monkeypatch, tree, clipboard):

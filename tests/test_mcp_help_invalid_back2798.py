@@ -47,12 +47,6 @@ def test_a_page_that_names_nothing_is_a_tool_error_with_the_clis_sentence(uri):
     _assert_tool_error_with_the_clis_sentence(uri, 'reveal_run', {'args': [uri]})
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('uri', PAGES)
-def test_the_replaced_query_tool_says_the_same_sentence(uri):
-    _assert_tool_error_with_the_clis_sentence(uri, 'reveal_query', {'uri': uri})
-
-
 def test_a_page_that_exists_answers():
     assert 'workflows' in _registered('reveal_run')(args=['help://ast']).lower()
 

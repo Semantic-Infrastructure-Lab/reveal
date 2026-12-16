@@ -45,11 +45,6 @@ TOTALS = {'ast': 230, 'git': 25, 'json': 7, 'markdown': 5}
 DEFAULT_CAPPED = {'ast': 200, 'git': 20}  # the default cap the fixture exceeds
 
 
-def _uri(noun, extra):
-    uri = CASES[noun][0]
-    return uri + ('&' if '?' in uri else '?') + extra
-
-
 def _typed(noun, *flags):
     return _cli(*CASES[noun][1], *flags)
 
@@ -87,14 +82,6 @@ def test_limit_zero_flag_is_every_row_on_the_resource_uri(tree, noun):
     assert _rows(_cli(RESOURCE_URIS[noun], *flags, '--limit', '0'), noun) == TOTALS[noun]
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun', sorted(CASES))
-def test_limit_zero_is_every_row_on_the_uri_forms(tree, noun):
-    uri_zero = _rows(_cli(_uri(noun, 'limit=0')), noun)
-    flag_zero = _rows(_cli(CASES[noun][0], '--limit', '0'), noun)
-    assert uri_zero == flag_zero == TOTALS[noun]
-
-
 @pytest.mark.parametrize('noun', sorted(CASES))
 def test_the_cap_binds_on_the_fixture(tree, noun):
     """Control: without limit=0 the default cap (or limit=1) cuts this fixture."""
@@ -103,36 +90,14 @@ def test_the_cap_binds_on_the_fixture(tree, noun):
     assert _rows(_typed(noun, '--limit', '1'), noun) == 1
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun', sorted(CASES))
-def test_the_cap_binds_on_the_uri(tree, noun):
-    if noun in DEFAULT_CAPPED:
-        assert _rows(_cli(CASES[noun][0]), noun) == DEFAULT_CAPPED[noun]
-    assert _rows(_cli(_uri(noun, 'limit=1')), noun) == 1
-
-
 @pytest.mark.parametrize('noun', sorted(CASES))
 def test_offset_pages_the_uncapped_answer(tree, noun):
     assert _rows(_typed(noun, '--limit', '0', '--offset', '2'), noun) == TOTALS[noun] - 2
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun', sorted(CASES))
-def test_offset_pages_the_uncapped_uri_answer(tree, noun):
-    assert _rows(_cli(_uri(noun, 'limit=0&offset=2')), noun) == TOTALS[noun] - 2
-
-
 @pytest.mark.parametrize('noun', sorted(CASES))
 def test_api_query_limit_zero_is_every_row(tree, noun):
     assert _rows(_api(noun, limit=0), noun) == TOTALS[noun]
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun', sorted(CASES))
-def test_api_query_uri_limit_zero_is_every_row(tree, noun):
-    from reveal import api
-    assert _rows(api.query(_uri(noun, 'limit=0')), noun) == TOTALS[noun]
-    assert _rows(api.query(CASES[noun][0], limit=0), noun) == TOTALS[noun]
 
 
 def test_max_items_zero_stays_an_empty_output_budget(tree):

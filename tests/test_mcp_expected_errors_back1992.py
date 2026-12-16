@@ -107,17 +107,6 @@ def test_expected_diagnostics_reach_stdio_client(tmp_path):
     _run(tmp_path, scenario)
 
 
-@pytest.mark.until_cut
-def test_reveal_trace_of_an_absent_entry_is_a_result_not_an_error(tmp_path):
-    (tmp_path / 'demo.py').write_text('def first():\n    return 1\n', encoding='utf-8')
-
-    async def scenario(session):
-        absent = await session.call_tool('reveal_trace', {'path': str(tmp_path), 'entry_point': 'absent'})
-        assert not absent.is_error
-
-    _run(tmp_path, scenario)
-
-
 def test_callees_success_and_fresh_result_after_edit_reach_stdio_client(tmp_path):
     path = tmp_path / 'app.py'
     path.write_text('def serve():\n    return helper_one()\n\n\ndef helper_one():\n    return 1\n\n\n'
@@ -223,17 +212,6 @@ def test_unknown_adapter_is_a_tool_error_over_reveal_run(tmp_path):
     async def scenario(session):
         result = await session.call_tool('reveal_run', {'args': ['no-such-adapter://x']})
         assert result.is_error
-        assert 'Unsupported URI scheme' in _text(result)
-
-    _run(tmp_path, scenario)
-
-
-@pytest.mark.until_cut
-def test_unknown_adapter_remains_nonerror_stdio_result(tmp_path):
-    async def scenario(session):
-        result = await session.call_tool('reveal_query', {'uri': 'no-such-adapter://x'})
-        assert not result.is_error
-        assert '[reveal exited with code 2]' in _text(result)  # D6 invalid invocation (BACK-2532)
         assert 'Unsupported URI scheme' in _text(result)
 
     _run(tmp_path, scenario)
