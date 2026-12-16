@@ -13,7 +13,6 @@ import pytest
 from conftest import _run_reveal_direct
 
 from reveal import api
-from reveal.errors import RequestValidationError
 
 
 @pytest.fixture
@@ -56,38 +55,3 @@ def test_a_noun_keyword_answers_as_its_flag(proj, noun, target, keywords, flags)
 def test_an_undeclared_noun_keyword_is_the_unsupported_control_error(proj, noun):
     with pytest.raises((TypeError, ValueError), match="unsupported control 'bogus'"):
         api.query(noun, '.', bogus=1)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('uri,keywords,query', [
-    ('deps://.', {'no_circular': True}, 'no_circular=true'),            # dropped in silence before
-    ('patches://tests', {'group': 'file'}, 'group=file'),               # dropped in silence before
-    ('pack://.', {'budget': 100}, 'budget=100'),                        # TypeError before
-    ('testability://.', {'test_paths': ['tests']}, 'test-paths=tests'),  # TypeError before (a typed array)
-])
-def test_a_typed_keyword_answers_as_its_uri_spelling(proj, uri, keywords, query):
-    keyword = _answer(uri, **keywords)
-    assert keyword == _answer(f'{uri}?{query}')
-    assert keyword != _answer(uri), 'the control must change this answer, or the comparison proves nothing'
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('uri,keywords,control', [
-    ('patches://tests', {'min_patches': 2}, 'where'),  # the legacy word is where's term (BACK-2625)
-])
-def test_a_typed_keyword_meets_the_applicability_check(proj, uri, keywords, control):
-    with pytest.raises(RequestValidationError, match=f"control '{control}' is not read by this answer"):
-        api.query(uri, **keywords)
-
-
-@pytest.mark.until_cut
-def test_a_second_view_is_a_conflict_not_an_unread_control(proj):
-    with pytest.raises(ValueError, match='view: conflicting spellings'):
-        api.query('patches://.', view='pressure', group='file')
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('uri', ['deps://.', 'patches://tests', 'pack://.', 'testability://.'])
-def test_an_undeclared_keyword_is_still_the_unsupported_control_error(proj, uri):
-    with pytest.raises((TypeError, ValueError), match="unsupported control 'bogus'"):
-        api.query(uri, bogus=1)

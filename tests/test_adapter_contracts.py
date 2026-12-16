@@ -458,10 +458,6 @@ class TestHelpSystemContracts(unittest.TestCase):
         """Every help://schemas/<adapter> must render to text without raising."""
         self._assert_schemas_render(retiring=False)
 
-    @pytest.mark.until_cut
-    def test_retiring_adapter_schemas_render_without_error(self):
-        self._assert_schemas_render(retiring=True)
-
     def _assert_schemas_render(self, retiring):
         import io
         from contextlib import redirect_stdout

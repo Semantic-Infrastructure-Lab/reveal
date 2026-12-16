@@ -40,15 +40,5 @@ def test_a_failed_analysis_raises_and_prints_nothing(bad, capfd):
     _assert_raises_and_prints_nothing(capfd, lambda: api.query('ast', 'bad.xml'))
 
 
-@pytest.mark.until_cut
-def test_a_failed_uri_analysis_raises_and_prints_nothing(bad, capfd):
-    _assert_raises_and_prints_nothing(capfd, lambda: api.query('ast://bad.xml'))
-
-
 def test_a_clean_answer_prints_nothing(bad, capfd):
     _assert_clean_and_prints_nothing(capfd, lambda: api.query('ast', 'proj'))
-
-
-@pytest.mark.until_cut
-def test_a_clean_uri_answer_prints_nothing(bad, capfd):
-    _assert_clean_and_prints_nothing(capfd, lambda: api.query('ast://proj'))

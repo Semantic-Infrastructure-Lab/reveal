@@ -32,17 +32,6 @@ def _cli(*argv):
     return json.loads(run.stdout)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('target', ['ok.py', 'd'])
-def test_the_api_says_the_clis_search_note_in_its_document(fx, target, capsys):
-    document = api.analyze(target, search='foo')
-    assert capsys.readouterr().err == ''
-    cli = _cli(target, '--search', 'foo')
-    assert [note['field'] for note in _notes(cli)] == ['flag:--search']
-    assert _notes(document) == _notes(cli)
-    assert document == cli
-
-
 @pytest.mark.parametrize('target', ['ok.py', 'd'])
 def test_sibling_the_replacement_says_no_note(fx, target):
     document = api.analyze(target, name='foo')

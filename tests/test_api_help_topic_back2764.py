@@ -18,8 +18,7 @@ from conftest import _run_reveal_direct  # noqa: E402
 from reveal import api  # noqa: E402
 from reveal.errors import RequestValidationError  # noqa: E402
 
-TOPICS = ['quick', 'ast', 'ast/workflows', 'schemas/ast', 'examples',
-          pytest.param('search?search=nav&top=3', marks=pytest.mark.until_cut)]
+TOPICS = ['quick', 'ast', 'ast/workflows', 'schemas/ast', 'examples']
 
 
 def _cli(uri):
@@ -58,8 +57,3 @@ def test_a_topic_that_does_not_exist_is_an_invalid_request():
 
 def test_the_bare_uri_is_still_the_index():
     assert api.query('help://')['type'] == 'help'
-
-
-@pytest.mark.until_cut
-def test_the_element_argument_form_still_answers_the_topic():
-    assert api.query('help://', 'quick')['type'] == 'help_quick'

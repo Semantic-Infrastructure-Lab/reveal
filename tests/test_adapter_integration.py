@@ -645,17 +645,6 @@ class TestImportsAdapterIntegration(unittest.TestCase):
         )
 
 
-@pytest.mark.until_cut
-def test_ast_and_imports_query_strings_answer(tmp_path):
-    (tmp_path / 'test.py').write_text('def hello():\n    return "world"\n', encoding='utf-8')
-    functions = _run_reveal_direct(f"ast://{tmp_path}?type=function")
-    assert functions.returncode == 0, functions.stderr
-    assert 'hello' in functions.stdout
-    scoped = _run_reveal_direct("imports://reveal?scope=path")
-    assert scoped.returncode == 0, scoped.stderr
-    assert 'import' in scoped.stdout.lower()
-
-
 @pytest.mark.integration
 class TestDiffAdapterIntegration(unittest.TestCase):
     """Integration tests for diff:// adapter."""

@@ -24,7 +24,6 @@ MISSING = [
     ('json://nope.json', 'nope.json'),
     ('xlsx://nope.xlsx', 'nope.xlsx'),
 ]
-PRESENT = ['ast://d', 'calls://d?callers=f', 'imports://d', 'markdown://d', 'metrics://d', 'json://d.json']
 # The same requests on the nouns: (noun, path, keywords). json and xlsx are resources and keep their URIs.
 MISSING_NOUNS = [('ast', 'nope', {}), ('calls', 'nope', {'callers': 'f'}), ('imports', 'nope', {}),
                  ('markdown', 'nope', {}), ('metrics', 'nope', {})]
@@ -65,21 +64,9 @@ def test_a_resource_uri_raises_a_missing_path_as_path_not_found(fx, uri, path):
     _assert_path_not_found(path, lambda: api.query(uri))
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('uri, path', MISSING)
-def test_the_uri_form_raises_a_missing_path_as_path_not_found(fx, uri, path):
-    _assert_path_not_found(path, lambda: api.query(uri))
-
-
 def test_another_keyword_does_not_hide_the_missing_path(fx):
     with pytest.raises(PathNotFoundError, match='^Path not found: nope$'):
         api.query('ast', 'nope', kind='function')
-
-
-@pytest.mark.until_cut
-def test_a_typed_keyword_does_not_hide_the_missing_path(fx):
-    with pytest.raises(PathNotFoundError, match='^Path not found: nope$'):
-        api.query('ast://nope', kind='function')
 
 
 @pytest.mark.parametrize('noun, path, keywords', MISSING_NOUNS)
@@ -93,12 +80,6 @@ def test_sibling_a_resource_uri_exits_2_with_that_message(fx, uri, path):
     _assert_cli_exits_2(path, uri)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('uri, path', MISSING)
-def test_sibling_the_cli_exits_2_with_that_message(fx, uri, path):
-    _assert_cli_exits_2(path, uri)
-
-
 @pytest.mark.parametrize('noun, path, keywords', PRESENT_NOUNS)
 def test_control_an_existing_path_answers_the_noun(fx, noun, path, keywords):
     assert isinstance(api.query(noun, path, **keywords), dict)
@@ -108,20 +89,7 @@ def test_control_an_existing_resource_answers(fx):
     assert isinstance(api.query('json://d.json'), dict)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('uri', PRESENT)
-def test_control_an_existing_path_answers(fx, uri):
-    assert isinstance(api.query(uri), dict)
-
-
 def test_control_an_unknown_keyword_stays_the_request_error(fx):
     with pytest.raises(RequestValidationError, match="unsupported control 'bogus'") as raised:
         api.query('calls', 'd', bogus=1)
-    assert not isinstance(raised.value, FileNotFoundError)
-
-
-@pytest.mark.until_cut
-def test_control_an_unknown_query_key_stays_the_request_error(fx):
-    with pytest.raises(RequestValidationError, match="unsupported control 'bogus'") as raised:
-        api.query('calls://d?bogus=1')
     assert not isinstance(raised.value, FileNotFoundError)

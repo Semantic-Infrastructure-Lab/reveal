@@ -16,15 +16,15 @@ from reveal.cli.invocation import RETIREMENTS
 from reveal.errors import RequestValidationError
 from test_vocabulary_conformance_back2654 import NOUNS, TARGETS, _adapter, workspace  # noqa: F401
 
-# help:// and reveal:// keep their positional element, noted, until the cut (their target:SCHEME.element rows; BACK-2767:
-# tests/test_resource_scheme_keywords_back2764.py pins that), so they refuse no element yet.
+# help:// and reveal:// keep their positional element, noted (their target:SCHEME.element rows; BACK-2767:
+# tests/test_resource_scheme_keywords_back2764.py pins that), so they refuse no element.
 KEEPS_ELEMENT = {noun for noun in NOUNS if f'target:{noun}.element' in RETIREMENTS}
-# A whole scheme that retires (architecture://, deps://, ...) answers its retirement before the element: until the cut.
+# A whole scheme that retired (architecture://, deps://, ...) answers its retirement before the element: not swept here.
 RETIRING = {noun for noun in NOUNS if f'scheme:{noun}' in RETIREMENTS}
 
 
 def _nouns(nouns):
-    return [pytest.param(noun, marks=pytest.mark.until_cut) if noun in RETIRING else noun for noun in sorted(nouns)]
+    return [noun for noun in sorted(nouns) if noun not in RETIRING]
 
 
 def _uri(noun):
@@ -75,13 +75,6 @@ def test_an_existing_element_is_refused_and_no_longer_skips_the_unsupported_cont
 
 def test_no_element_answers_as_before(workspace):  # noqa: F811
     assert api.query('json://proj/data.json', element_name=None)['type'] == api.query('json://proj/data.json')['type']
-
-
-@pytest.mark.until_cut  # help:// TOPIC is help's retiring positional element (target:help.element)
-def test_an_undeclared_adapter_still_answers_an_element(monkeypatch):
-    # help:// is undeclared; env:// is declared since BACK-2626 and refuses an element as every declared noun does
-    answer = api.query('help://', element_name='env')
-    assert answer['topic'] == 'env' and 'Env Adapter Guide' in answer['content'], answer
 
 
 def test_a_plugin_subclass_of_a_declared_noun_still_forwards_its_element(monkeypatch, tmp_path):

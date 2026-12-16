@@ -79,13 +79,6 @@ def test_all_never_refuses_or_notes_an_answer(workspace, noun, target, parts):  
     _assert_all_is_quiet(*_argv(noun, target, parts))
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun,target,parts', list(_cases()))
-def test_all_never_refuses_or_notes_a_query_string_answer(workspace, noun, target, parts):  # noqa: F811
-    """The same on the retiring URI request, which is also the one spelling of the retiring answers."""
-    _assert_all_is_quiet(f'{noun}://{target}' + (f"?{'&'.join(parts)}" if parts else ''))
-
-
 # --- positive controls: a capped answer has its cap lifted ------------------------------------------------------
 
 @pytest.fixture
@@ -124,26 +117,9 @@ def test_all_lifts_the_calls_ranking_cap(many):
     _assert_lifts_the_ranking_cap('calls', '.', '--sort=-callers')
 
 
-@pytest.mark.until_cut
-def test_all_lifts_the_calls_ranking_cap_of_the_query_string(many):
-    _assert_lifts_the_ranking_cap('calls://.?sort=-callers')
-
-
 @pytest.mark.parametrize('form', [('calls', '.', '--callers', 'f01'), ('calls', '.', '--callees', 'main')])
 def test_all_is_quiet_on_a_short_calls_answer(many, form):
     _assert_same_answer_with_all(*form)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('form, rows', [('calls://.?callers=f01', 'levels'), ('calls://.?callees=main', 'matches'),
-                                        ('calls://.?modules', None)])
-def test_all_is_quiet_on_a_short_query_string_calls_answer(many, form, rows):
-    """Callers and callees read --limit (BACK-2986), so their request note names the --limit 0 that --all binds: their
-    rows are compared. The module graph has no cap: the whole answer is."""
-    if rows is None:
-        _assert_same_answer_with_all(form)
-    else:
-        assert _rows(form, '--all')[rows] == _rows(form)[rows] != []
 
 
 def _assert_all_on_imports(*form):
@@ -160,12 +136,6 @@ def test_all_on_imports_answers_every_row_quietly(many, form):
     _assert_all_on_imports(*form)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('form', [('imports://.?sort=-fan-in',), ('imports://.',)])
-def test_all_on_a_query_string_imports_answers_every_row_quietly(many, form):
-    _assert_all_on_imports(*form)
-
-
 @pytest.fixture
 def json_files(tmp_path, monkeypatch):
     (tmp_path / 'data.json').write_text('{"a": 1}', encoding='utf-8')
@@ -177,11 +147,6 @@ def json_files(tmp_path, monkeypatch):
                                   ('json', 'rows.json', '--view', 'keys')])
 def test_all_is_quiet_on_json(json_files, form):
     _assert_same_answer_with_all(*form)
-
-
-@pytest.mark.until_cut
-def test_all_is_quiet_on_a_query_string_json_answer(json_files):
-    _assert_same_answer_with_all('json://rows.json?view=keys')
 
 
 def test_all_beside_a_different_cap_still_conflicts(many):

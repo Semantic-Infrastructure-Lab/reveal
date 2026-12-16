@@ -55,11 +55,3 @@ def test_a_note_stage_row_is_not_a_removal(database, monkeypatch):
     """Only a removed row refuses: a note-stage legacy word keeps answering with its note (a test-owned sqlite --check row)."""
     monkeypatch.setitem(RETIREMENTS, 'param:sqlite.check', Retirement('sqlite --check', '--view health', stage='note'))
     assert api.query(f'sqlite://{database}', check=True)['type'] == 'sqlite_health'
-
-
-@pytest.mark.until_cut
-def test_the_shipped_sqlite_check_row_is_a_note_not_a_removal(database):
-    """Until the cut the real row is a note-stage legacy word that still answers."""
-    row = RETIREMENTS['param:sqlite.check']
-    assert row.stage == 'note' and not row.removed
-    assert api.query(f'sqlite://{database}', check=True)['type'] == 'sqlite_health'

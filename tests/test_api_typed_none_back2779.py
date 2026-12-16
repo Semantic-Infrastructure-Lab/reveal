@@ -10,15 +10,14 @@ Measured on every declared noun (``test_vocabulary_conformance_back2654.NOUNS``)
 file's workspace and default request; a plain parametrized test (manager ruling 1 on the P1 inventory), no new
 conformance column. Measured on each current form of the request (BACK-2965: the noun form ``api.query(NOUN, T)`` and a
 resource's ``api.query(URI)``, the conformance file's FORMS), whose answer without the keyword must answer; the query
-string forms (an analysis-only scheme's URI, the URI's own ``?control=1``) run until the cut.
+string forms (an analysis-only scheme's URI, the URI's own ``?control=1``) are refused.
 """
 import json
 
 import pytest
 
-from test_vocabulary_conformance_back2654 import (FORMS, NOUNS, _api_call, _requests, _specs, _uri,  # noqa: F401
+from test_vocabulary_conformance_back2654 import (FORMS, NOUNS, _api_call, _requests, _specs,  # noqa: F401
                                                   workspace)  # (workspace: fixture)
-from reveal import api
 
 CONTROLS = ('limit', 'offset')
 LEGACY_CASES = [(noun, control) for noun in NOUNS for control in CONTROLS
@@ -54,21 +53,3 @@ def test_a_typed_none_answers_as_the_request_without_it(workspace, noun, control
         without = _outcome(_api_call(noun, form, request))
         assert without[0] == 'answer', (form, request, without)
         assert _outcome(_api_call(noun, form, request, **{control: None})) == without, (form, request)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun, control', LEGACY_CASES)
-def test_a_typed_none_answers_as_the_query_string_uri_without_it(workspace, noun, control):
-    """As it stood before BACK-2965, until the cut: the noun's query-string URI (an analysis-only scheme's included)."""
-    uri = _uri(noun, control=control)
-    assert _outcome(lambda: api.query(uri, **{control: None})) == _outcome(lambda: api.query(uri))
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun, control', LEGACY_CASES)
-def test_a_typed_none_clears_the_uris_own_value(workspace, noun, control):
-    """``None`` over the URI's own ``?control=1`` is the default again (the documented override rule), so the answer is
-    the request without either, its retirement notes aside (the typed URI query notes; the bare URI may not)."""
-    uri, given = _uri(noun, control=control), _uri(noun, f'{control}=1', control=control)
-    assert (_outcome(lambda: api.query(given, **{control: None}), notes=False)
-            == _outcome(lambda: api.query(uri), notes=False))

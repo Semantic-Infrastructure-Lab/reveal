@@ -52,11 +52,8 @@ ALL_PUBLIC_ADAPTERS = tuple(sorted(
     name for name, cls in _ADAPTER_REGISTRY.items()
     if not getattr(cls, "internal", False)
 ))
-# A retiring scheme's help://schemas/<name> is its scheme's request: it answers until the cut (BACK-2938).
-_PUBLIC_ADAPTER_PARAMS = [
-    pytest.param(name, marks=pytest.mark.until_cut) if f"scheme:{name}" in RETIREMENTS else name
-    for name in ALL_PUBLIC_ADAPTERS
-]
+# A retired scheme's help://schemas/<name> is its scheme's request: refused, so only the lasting schemes are swept.
+_PUBLIC_ADAPTER_PARAMS = [name for name in ALL_PUBLIC_ADAPTERS if f"scheme:{name}" not in RETIREMENTS]
 
 # The query adapters an agent builds URIs against.
 QUERY_ADAPTERS = ("ast", "calls", "imports", "metrics", "git", "diff")
@@ -119,7 +116,6 @@ def test_agent_help_routes_to_discovery():
 # answer is the same adapter_count and adapters (checked by running both).
 DISCOVERY = [
     pytest.param(("help://schemas/all", "--format=json"), id="schemas-all"),
-    pytest.param(("--discover", "--format=json"), marks=pytest.mark.until_cut, id="discover"),
 ]
 
 
@@ -299,18 +295,10 @@ _EXECUTABLE_QUERY = {
     "imports": lambda: ["imports", str(FIXTURE_FILE), "--scope", "path"],
     "metrics": lambda: ["metrics", str(CONFORMANCE_DIR)],
 }
-_EXECUTABLE_URI = {
-    "ast": lambda: [f"ast://{CONFORMANCE_DIR}?type=function"],
-    "calls": lambda: [f"calls://{FIXTURE_FILE}?target=process_order"],
-    "imports": lambda: [f"imports://{FIXTURE_FILE}?scope=path"],
-    "metrics": lambda: [f"metrics://{CONFORMANCE_DIR}"],
-}
 
 
 @pytest.mark.parametrize("built", [
     *(pytest.param(_EXECUTABLE_QUERY[name], id=name) for name in sorted(_EXECUTABLE_QUERY)),
-    *(pytest.param(_EXECUTABLE_URI[name], marks=pytest.mark.until_cut, id=f"{name}-uri")
-      for name in sorted(_EXECUTABLE_URI)),
 ])
 def test_schema_built_query_executes_and_returns_json(built):
     """The failure class BACK-434 exists to catch: an advertised query shape that
@@ -337,15 +325,8 @@ def _capabilities():
     return json.loads(result.stdout)
 
 
-def _capabilities_flag():
-    result = _run("--capabilities", str(FIXTURE_FILE))
-    _assert_sane(result, "--capabilities")
-    return {"capabilities": json.loads(result.stdout)}
-
-
 @pytest.mark.parametrize("answer", [
     pytest.param(_capabilities, id="help-capabilities"),
-    pytest.param(_capabilities_flag, marks=pytest.mark.until_cut, id="capabilities-flag"),
 ])
 def test_capabilities_advertises_extractable_elements_that_extract(answer):
     """`help://capabilities/<file>` tells an agent what it can pull from a file. Those
@@ -379,19 +360,4 @@ def test_the_capabilities_explanation_names_its_analyzer():
     analyzer_name = answer["capabilities"]["analyzer"]["name"]  # e.g. "Python"
     assert analyzer_name in answer["explanation"], (
         f"the explanation does not name the {analyzer_name!r} analyzer that the capabilities report"
-    )
-
-
-@pytest.mark.until_cut  # --capabilities and --explain-file retire to help://capabilities/PATH (the test above)
-def test_explain_file_agrees_with_capabilities():
-    """`--explain-file` (human) and `--capabilities` (machine) must name the same
-    analyzer — an agent that reads one and a human that reads the other should not
-    get different answers about how a file is analyzed."""
-    caps = json.loads(_run("--capabilities", str(FIXTURE_FILE)).stdout)
-    explain = _run("--explain-file", str(FIXTURE_FILE))
-    _assert_sane(explain, "--explain-file")
-    analyzer_name = caps["analyzer"]["name"]  # e.g. "Python"
-    assert analyzer_name in explain.stdout, (
-        f"--explain-file does not name the {analyzer_name!r} analyzer that "
-        f"--capabilities reports"
     )

@@ -96,11 +96,6 @@ def test_an_answer_is_freed_when_the_request_ends(project, uri):
     _assert_a_uri_answer_is_freed(uri)
 
 
-@pytest.mark.until_cut
-def test_a_declared_noun_uri_answer_is_freed_when_the_request_ends(project):
-    _assert_a_uri_answer_is_freed('ast://proj')
-
-
 def test_a_noun_answer_is_freed_when_the_request_ends(project, monkeypatch):
     answers = []
     emit = Answer.emit

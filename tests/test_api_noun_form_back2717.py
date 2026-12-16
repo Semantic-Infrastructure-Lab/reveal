@@ -11,7 +11,7 @@ import sys
 import pytest
 
 from conftest import _run_reveal_direct
-from test_declared_parity_back2053 import (CASES, CURRENT_NOUNS, RETIRED_NOUNS, argv_for,  # noqa: F401
+from test_declared_parity_back2053 import (CASES, CURRENT_NOUNS, argv_for,  # noqa: F401
                                            project)  # (project is a fixture)
 from reveal import api
 from reveal.cli.invocation import COMMANDS
@@ -43,10 +43,8 @@ def app(tmp_path, monkeypatch):
     return tmp_path
 
 
-# Every noun with a current form; a retired twin's subcommand is refused at the cut (its subcommand: row), so it runs
-# until then (BACK-2965).
-@pytest.mark.parametrize('noun', [*CURRENT_NOUNS, *(pytest.param(noun, marks=pytest.mark.until_cut)
-                                                   for noun in RETIRED_NOUNS)])
+# Every noun with a current form; a retired twin's subcommand is refused (its subcommand: row), so it is not run.
+@pytest.mark.parametrize('noun', CURRENT_NOUNS)
 def test_the_answer_is_the_clis_json_document_on_every_declared_noun(project, noun):  # noqa: F811
     argv = argv_for(noun, 'cli')
     walk = ['--respect-gitignore=off'] if _walk(noun) else []
@@ -106,24 +104,6 @@ def test_a_target_keeps_every_character_a_uri_would_split_or_read_as_a_flag(app)
         assert [row['name'] for row in answer['results']] == ['f'], name
 
 
-@pytest.mark.until_cut
-def test_a_retired_noun_notes_as_its_subcommand_does(app):
-    code, expected, _ = _cli_json('trace', '.', '--from', 'main')
-    assert code == 0
-    answer = api.query('trace', '.', **{'from': 'main'})
-    assert answer == expected
-    assert any(w.get('code') == 'retired_spelling' for w in answer['meta']['warnings'])
-
-
-@pytest.mark.until_cut
-def test_a_legacy_flag_keyword_notes_as_its_flag_does(app):
-    code, expected, _ = _cli_json('metrics', '.', '--summary-only')
-    assert code == 0
-    answer = api.query('metrics', '.', summary_only=True)
-    assert answer == expected
-    assert any(w.get('code') == 'retired_spelling' for w in answer['meta']['warnings'])
-
-
 @pytest.mark.parametrize('noun,target,controls,exception', [
     ('calls', '.', {'callers': 'no_such_fn'}, RequestValidationError),   # a target that matches nothing
     ('calls', 'no_such_dir', {'callers': 'main'}, RequestValidationError),  # a path that does not exist
@@ -131,9 +111,6 @@ def test_a_legacy_flag_keyword_notes_as_its_flag_does(app):
     ('imports', '.', {'detail': 'nope'}, RequestValidationError),         # a value outside the choices
     ('metrics', '.', {'churn': 'off'}, RequestValidationError),           # a control this answer does not read
     ('metrics', '.', {'all': True, 'limit': 2}, RequestValidationError),  # two spellings of limit (--all is limit 0)
-    # the legacy word top, refused at the cut (BACK-2965): until then, unread and beside its control
-    pytest.param('metrics', '.', {'top': 1}, RequestValidationError, marks=pytest.mark.until_cut),
-    pytest.param('metrics', '.', {'top': 1, 'limit': 2}, RequestValidationError, marks=pytest.mark.until_cut),
 ])
 def test_a_request_the_cli_exits_2_on_raises_with_the_clis_message(app, capsys, noun, target, controls, exception):
     flags = [word for key, value in controls.items() for word in
@@ -220,12 +197,3 @@ def test_a_resource_uri_answers_through_the_uri_path_and_reads_no_element(app):
     assert api.query('json://data.json')['type'] == 'json_value'
     with pytest.raises(RequestValidationError, match='takes no positional element'):
         api.query('json://data.json', 'x')
-
-
-@pytest.mark.until_cut
-def test_the_uri_form_is_unchanged(app):
-    """A resource URI and the older query spelling still answer through the URI path, with its element argument."""
-    answer = api.query('calls://.?callers=process_order')
-    assert answer['type'] == 'calls_query'
-    with pytest.raises(RequestValidationError):
-        api.query('calls://.', 'process_order')  # a declared noun reads no element (BACK-2687)

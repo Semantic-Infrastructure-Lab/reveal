@@ -12,15 +12,6 @@ from conftest import _run_reveal_direct
 from reveal import api
 from reveal.errors import RequestValidationError, UnreadControlError
 
-CASES = [
-    ('metrics', {'top': 1}, 'metrics://pkg?top=1'),
-    ('imports', {'limit': 2}, 'imports://pkg?limit=2'),
-    ('calls', {'callers': 'x', 'builtins': True}, 'calls://pkg?callers=x&builtins'),
-    ('metrics', {'view': 'hotspots', 'churn': 'off', 'since': '2020-01-01'},
-     'metrics://pkg?view=hotspots&churn=off&since=2020-01-01'),
-    ('imports', {'scope': 'path', 'root': '.'}, 'imports://pkg?scope=path&root=.'),
-]
-
 
 @pytest.fixture
 def proj(tmp_path, monkeypatch):
@@ -56,28 +47,11 @@ def test_the_noun_form_raises_the_unread_control_class_with_the_clis_message(pro
     assert cli.returncode == 2 and str(by_noun) in cli.stderr, (str(by_noun), cli.stderr)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun,controls,uri', CASES)
-def test_the_noun_form_raises_the_uri_forms_class_and_message(proj, noun, controls, uri):
-    by_uri = _raised(lambda: api.query(uri))
-    by_noun = _raised(lambda: api.query(noun, 'pkg', **controls))
-    assert type(by_uri) is UnreadControlError
-    assert type(by_noun) is UnreadControlError, (type(by_noun), str(by_noun))
-    assert str(by_noun) == str(by_uri)
-
-
 def test_another_invalid_request_keeps_its_own_class(proj):
     # Control: a value outside a control's choices is a RequestValidationError, not an unread control.
     by_noun = _raised(lambda: api.query('imports', 'pkg', scope='both'))
     assert type(by_noun) is RequestValidationError
     assert str(by_noun) == "scope must be one of root, path, got 'both'"
-
-
-@pytest.mark.until_cut
-def test_another_invalid_request_keeps_its_own_class_on_the_uri_form(proj):
-    by_noun = _raised(lambda: api.query('imports', 'pkg', scope='both'))
-    by_uri = _raised(lambda: api.query('imports://pkg?scope=both'))
-    assert type(by_noun) is type(by_uri) is RequestValidationError
 
 
 def test_the_cli_and_mcp_answers_are_unchanged(proj):

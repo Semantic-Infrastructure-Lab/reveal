@@ -42,11 +42,6 @@ def _at_error_stage(monkeypatch, key):
         monkeypatch.setitem(RETIREMENTS, key, replace(RETIREMENTS[key], stage='error'))
 
 
-def _noted_fields(document):
-    return [w.get('field') for w in (document.get('meta') or {}).get('warnings') or []
-            if w.get('code') == 'retired_spelling']
-
-
 @pytest.mark.expects_refusal
 @pytest.mark.parametrize('key', sorted(CASES))
 def test_an_error_stage_row_raises_request_validation_error_with_its_text(proj, monkeypatch, key):
@@ -59,12 +54,6 @@ def test_an_error_stage_row_raises_request_validation_error_with_its_text(proj, 
     assert str(caught.value) == cause.entry.text
     if key != REQUEST:  # the request note's text is generated per request; a row's is the table's
         assert str(caught.value) == RETIREMENTS[key].text
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('key', sorted(CASES))
-def test_at_the_note_stage_the_same_call_answers_with_its_note(proj, key):
-    assert key in _noted_fields(CASES[key]())
 
 
 @pytest.mark.expects_refusal

@@ -86,20 +86,6 @@ def test_the_element_reads_slices_are_its_keywords_too(fx):
     assert api.element('m.py', 'Store.save', head=2) == _cli('m.py', 'Store.save', '--head', '2')
 
 
-LEGACY = [({'boundary': True}, ['--boundary'], 'flag:--boundary'),
-          ({'sideeffects': True}, ['--sideeffects'], 'flag:--sideeffects'),
-          ({'flow': 'if,try'}, ['--flow=if,try'], 'flag:--flow'),
-          ({'deps': True}, ['--deps'], 'flag:--deps')]
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('controls, flags, field', LEGACY, ids=[field for *_, field in LEGACY])
-def test_a_legacy_element_keyword_answers_with_its_note_as_its_flag_does(fx, controls, flags, field):
-    answer = api.element('m.py', 'Store.save', **controls)
-    assert answer == _cli('m.py', 'Store.save', *flags)
-    assert field in [w.get('field') for w in answer['meta']['warnings'] if w.get('type') == 'retired_spelling']
-
-
 INVALID = [({'view': 'nope'}, ['--view', 'nope']),
            ({'view': 'boundary', 'head': 2}, ['--view', 'boundary', '--head', '2']),
            ({'view': 'flow', 'kind': 'if,try'}, ['--view', 'flow', '--kind', 'if,try']),
@@ -154,13 +140,6 @@ def test_element_type_beside_a_control_is_refused_naming_element_type(fx):
 
 def test_sibling_the_bare_element_is_unchanged(fx):
     assert api.element('m.py', 'Store.save') == _cli('m.py', 'Store.save')
-
-
-@pytest.mark.until_cut
-def test_sibling_element_type_is_unchanged(fx):
-    typed = api.element('m.py', 'helper', element_type='function')
-    assert typed['name'] == 'helper'
-    assert 'python:element.element_type' in [w.get('field') for w in typed['meta']['warnings']]
 
 
 def test_control_analyze_still_refuses_an_elements_controls(fx):

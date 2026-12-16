@@ -54,22 +54,10 @@ def test_the_catalogs_teach_the_subcommand(scheme):
     _assert_teaches_the_subcommand('help://adapters', scheme)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('scheme', ['imports', 'metrics'])
-def test_the_adapters_flag_teaches_the_subcommand(scheme):
-    _assert_teaches_the_subcommand('--adapters', scheme)
-
-
 @pytest.mark.parametrize('scheme', ['ast', 'calls'])
 def test_sibling_nouns_already_teach_the_subcommand(scheme):
     """Negative control: nouns whose help data was migrated before keep their lines."""
     _assert_teaches_no_retiring_line('help://adapters', scheme)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('scheme', ['ast', 'calls'])
-def test_sibling_nouns_under_the_adapters_flag(scheme):
-    _assert_teaches_no_retiring_line('--adapters', scheme)
 
 
 def test_the_help_adapters_json_example_is_the_subcommand():
