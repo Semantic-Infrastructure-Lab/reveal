@@ -439,6 +439,7 @@ def flag_probe_corpus(tmp_path_factory) -> Path:
 # Test markers (also defined in pyproject.toml)
 def pytest_configure(config):
     """Register custom markers."""
+    config.pluginmanager.register(_UntilCutDeselection(), "reveal-until-cut-deselection")
     config.addinivalue_line("markers", "unit: fast unit tests (< 0.1s each)")
     config.addinivalue_line("markers", "integration: integration tests (subprocess-based, slower)")
     config.addinivalue_line("markers", "slow: tests taking > 1s each")
@@ -479,6 +480,19 @@ def shard_files(files, total, costs):
         assignment[name] = lightest
         load[lightest] += costs.get(name, default)
     return assignment
+
+
+class _UntilCutDeselection:
+    """`until_cut` tests checked a retired spelling while it still answered. Since the cut (BACK-2718) it is refused, so
+    they are deselected until BACK-2939 deletes them with the code they exercised. A plugin of its own, so the shard
+    hook below stays a pure partition of what it is given."""
+
+    @staticmethod
+    def pytest_collection_modifyitems(config, items):
+        retired = [item for item in items if item.get_closest_marker("until_cut")]
+        if retired:
+            config.hook.pytest_deselected(items=retired)
+            items[:] = [item for item in items if not item.get_closest_marker("until_cut")]
 
 
 def pytest_collection_modifyitems(config, items):
@@ -728,7 +742,7 @@ def pytest_runtest_makereport(item, call):
 # The one note of a retiring URI request (BACK-2716): only the URI spelling carries it, so a parity check between a URI
 # request and its subcommand twin compares everything else.
 import re as _re
-_REQUEST_NOTE_TEXT = _re.compile(r'^(?:note: )?an? \w+:// (?:request|query string) is deprecated(?: and works until 1\.0)?; use ')
+_REQUEST_NOTE_TEXT = _re.compile(r'^(?:note: )?an? \w+:// (?:request|query string) is deprecated(?: and works until \d+\.0)?; use ')
 
 
 def is_request_note(entry) -> bool:
@@ -805,10 +819,10 @@ def twin_stderr(text: str) -> str:
                    if not covered_note_text(line))
 
 
-_MCP_REQUEST_NOTE = _re.compile(r'\[note: an? \w+:// (?:request|query string) is deprecated(?: and works until 1\.0)?; use [^\n]*\]\n?')
+_MCP_REQUEST_NOTE = _re.compile(r'\[note: an? \w+:// (?:request|query string) is deprecated(?: and works until \d+\.0)?; use [^\n]*\]\n?')
 
 
-_MCP_TOOL_NOTE = _re.compile(r'\n?\[note: reveal_(?:query|trace|review) is deprecated(?: and works until 1\.0)?; use [^\n]*\]')
+_MCP_TOOL_NOTE = _re.compile(r'\n?\[note: reveal_(?:query|trace|review) is deprecated(?: and works until \d+\.0)?; use [^\n]*\]')
 
 
 def without_mcp_tool_note(text: str) -> str:

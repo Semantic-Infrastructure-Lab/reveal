@@ -1385,7 +1385,7 @@ def _retired_fields(doc):
             if w.get('code') == 'retired_spelling']
 
 
-_REQUEST_NOTE = re.compile(r'an? \w+:// (?:request|query string) is deprecated(?: and works until 1\.0)?; use ')
+_REQUEST_NOTE = re.compile(r'an? \w+:// (?:request|query string) is deprecated(?: and works until \d+\.0)?; use ')
 
 
 def _noted_as(key, entry, argv):
@@ -3026,7 +3026,7 @@ def _request_replacements(doc, noun):
             if w.get('code') == 'retired_spelling' and w.get('field') == f'request:{noun}']
 
 
-_MCP_REQUEST = re.compile(r'(?:request|query string) is deprecated and works until 1\.0; use reveal_run\((\[.*\])\)\.')
+_MCP_REQUEST = re.compile(r'(?:request|query string) is deprecated and works until \d+\.0; use reveal_run\((\[.*\])\)\.')
 
 
 def _at_stage(stage, call):

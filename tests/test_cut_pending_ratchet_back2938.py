@@ -15,7 +15,7 @@ from reveal.cli import invocation
 CEILING = 0
 # `until_cut` marks in the tests, decorators and `pytest.param(marks=...)` alike: change it with the batch that marks them, so each new one shows in the diff.
 # The cut deletes the marked tests.
-MARKS = 1667
+MARKS = 1666
 _MARK = re.compile(r'pytest\.mark\.until_cut\b')
 
 
@@ -61,6 +61,7 @@ def test_the_rows_are_restored_after_the_tests_own_undo():
     assert invocation.RETIREMENTS[key] == before[key]
 
 
-@pytest.mark.until_cut
-def test_a_marked_test_keeps_the_shipped_stages():
-    assert invocation.REQUEST_STAGE == 'note'
+def test_the_shipped_stages_are_the_cuts():
+    # Since the flip (BACK-2718) every row ships at the error stage, and the request note is refused too.
+    assert invocation.REQUEST_STAGE == 'error'
+    assert invocation.Retirement('old', 'new').stage == 'error'

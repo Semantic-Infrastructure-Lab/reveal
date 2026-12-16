@@ -60,7 +60,7 @@ How options work (every noun):
   Filters and selections repeat and combine; settings take one value (twice, differently: exit 2).
   One answer per request; an option the selected answer does not use exits 2 and names the ones it does.
   An unknown option or field exits 2 naming the ones the noun takes (a field the data defines warns).
-  Old spellings still work until 1.0 and print their replacement.
+  Old spellings exit 2 and name their replacement.
   Config files and environment set defaults; what you pass overrides them (config ignore always applies).
   Config that cannot be used fails the request: missing or invalid exits 2, unreadable exits 3.
 

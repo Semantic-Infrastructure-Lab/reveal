@@ -580,8 +580,8 @@ def test_a_python_row_at_the_error_stage_raises_its_text(monkeypatch, source, ke
 
 
 def test_a_removed_row_says_removed_and_is_an_error_from_the_start():
-    # A note-stage row says how long it works (agent help: old spellings still work until 1.0, BACK-2716).
-    assert Retirement('old://', 'new://', 'note').text == 'old:// is deprecated and works until 1.0; use new://.'
+    # A note-stage row says how long it works: since 1.0 a deprecation answers until the next major version (D13/D14).
+    assert Retirement('old://', 'new://', 'note').text == 'old:// is deprecated and works until 2.0; use new://.'
     # The cut wording of a renamed spelling does not change; only a removed one says so.
     assert Retirement('old://', 'new://', 'error').text == 'old:// is deprecated; use new://.'
     assert Retirement('old://', 'new://', 'error', removed=True).text == 'old:// was removed; use new://.'

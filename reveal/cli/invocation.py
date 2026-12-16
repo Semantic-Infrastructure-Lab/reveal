@@ -281,7 +281,7 @@ class Retirement:
     ``removed`` marks a spelling deleted outright (no adapter answers it any more)."""
     old: str
     replacement: str
-    stage: str = 'note'
+    stage: str = 'error'
     removed: bool = False
     # The replacement is another noun or nothing, or answers differently (a legacy operation: Calls root, Claude
     # tail, Metrics hotspots; or a legacy cap or detail level: Metrics top, Claude full/raw): the spelling stays a
@@ -302,7 +302,7 @@ class Retirement:
         """The one wording, for the note, the error and the JSON warning."""
         state = 'was removed' if self.removed else 'is deprecated'
         if self.stage == 'note' and not self.removed:
-            state += ' and works until 1.0'  # the agent-help line: old spellings still work until 1.0 (BACK-2716)
+            state += ' and works until 2.0'  # a deprecation after 1.0 answers until the next major version (D13/D14)
         return f'{self.old} {state}; use {self.replacement}.'
 
 
@@ -971,8 +971,8 @@ def retirement_note(key: str) -> Optional[Retirement]:
 
 
 # The stage of the one request note (``request_note``): a URI request to an analysis-only scheme, or a URI with a query
-# string, is a retiring spelling of its canonical request (D20). The cut turns it to 'error' (BACK-2718).
-REQUEST_STAGE = 'note'
+# string, is a retired spelling of its canonical request (D20): refused since the cut (BACK-2718).
+REQUEST_STAGE = 'error'
 REQUEST_FORMS = ('cli', 'mcp', 'python')
 _FORM: ContextVar[str] = ContextVar('reveal_request_form', default='cli')
 
