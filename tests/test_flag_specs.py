@@ -53,7 +53,7 @@ def test_every_declaration_has_a_spec():
 def test_declarations_exist():
     assert {(s, d) for s, d, _ in _declarations()} >= {
         ('git', 'since'), ('git', 'until'),
-        ('overview', 'respect_gitignore'), ('stats', 'respect_gitignore')}
+        ('overview', 'respect_gitignore'), ('metrics', 'respect_gitignore')}
 
 
 def _workbook(directory):
@@ -149,7 +149,7 @@ def test_note_lists_every_declaring_scheme(undeclared_plugin):
     from reveal.errors import RequestValidationError
     with pytest.raises(RequestValidationError, match=r"unsupported control '--no-gitignore'; supported controls: "):
         _inject('.', 'env', respect_gitignore=False)
-    assert 'overview://' in err and 'stats://' in err and 'ast://' in err
+    assert 'overview://' in err and 'metrics://' in err and 'ast://' in err
 
 
 def test_all_and_verbose_stay_silent_on_adapters_without_a_declaration(undeclared_plugin):
@@ -159,7 +159,7 @@ def test_all_and_verbose_stay_silent_on_adapters_without_a_declaration(undeclare
 
 
 def test_all_injects_where_declared():
-    assert _inject('.', 'testability', all=True)[0] == '.?limit=0'  # testability's cap is limit (BACK-2673), --all its 0 (BACK-2729)
+    assert _inject('.', 'patches', all=True)[0] == '.?limit=0'  # patches' cap is limit (BACK-2673), --all its 0 (BACK-2729)
 
 
 def test_namespace_missing_the_flags_is_tolerated():

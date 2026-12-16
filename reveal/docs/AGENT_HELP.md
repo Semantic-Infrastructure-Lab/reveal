@@ -186,14 +186,11 @@ Reveal has both a **path-based interface** (`reveal <path>` + flags) and a set o
 | `reveal claude [RESOURCE] [--view VIEW] [--match TEXT]` | Inspect Claude sessions and installation resources through declared controls | `reveal claude --help` |
 | `reveal codex [RESOURCE] [--since DATE] [--limit N]` | Inspect Codex CLI sessions and installation resources through declared controls | `reveal codex --help` |
 | `reveal overview [path]` | Compact project map: scope, components, import relationships | `reveal overview --help` |
-| `reveal architecture [path] [--against REF]` | Retired: use reveal overview [path] [--against REF] | `reveal architecture --help` |
 | `reveal imports [path]` | Import graph: who imports what (--importers), fan-in, cycles, unused imports, layer violations | `reveal imports --help` |
-| `reveal deps [path]` | Retired: use reveal imports <path> --external, --circular or --unused (one graph build); dependency health: external packages, circular deps, unused imports | `reveal deps --help` |
 | `reveal metrics [path]` | Per-file lines, complexity and quality; --view hotspots ranks files; --view provenance tags every file | `reveal metrics --help` |
 | `reveal contracts [path]` | Architectural seams: ABCs, Protocols/interfaces, TypedDicts, dataclasses *(11 languages: Python, TypeScript, Java, C#, PHP, Swift, Kotlin, Ruby, Go, Rust, C++)* | `reveal contracts --help` |
 | `reveal surface [path]` | External surfaces: CLI commands, HTTP routes, env vars, network calls, FS writes, subprocess calls *(11 languages: Python, TypeScript, Java, C#, PHP, Swift, Kotlin, Ruby, Go, Rust, C++)* | `reveal surface --help` |
 | `reveal patches [path]` | Mock/patch pressure in tests, grouped by target; --view pressure joins it with production boundary fan-out *(Python and TS/JS test suites)* | `reveal patches --help` |
-| `reveal testability [path]` | Retired: use reveal patches <path> --view pressure (the same answer); test patch pressure joined with production boundary fan-out | `reveal testability --help` |
 | `reveal calls --callers FUNC` | Call graph: callers, callees (--depth N, --detail full), --sort=-callers | `reveal calls --help` |
 | `reveal diff LEFT RIGHT[/ELEMENT]` | Compare the structure of two files, directories or git versions, or one element across them | `reveal diff --help` |
 | `reveal check <path>` | Run quality rules on a file or directory | `reveal check --help` |
@@ -202,7 +199,6 @@ Reveal has both a **path-based interface** (`reveal <path>` + flags) and a set o
 | `reveal pack <path>` | Token-budgeted context snapshot for LLM consumption (use `--budget`, `--focus`, `--against`) | `reveal pack --help` |
 | `reveal help [TOPIC] [--match TEXT] [--limit N]` | Reveal's own help: a guide, an adapter or a topic (help://TOPIC), or a full-text search with --match | `reveal help --help` |
 | `reveal dev <command>` | Scaffold adapters/analyzers/rules; inspect effective `.reveal.yaml` config | `reveal dev --help` |
-| `reveal scaffold <kind>` | Retired: use `reveal dev new-*` (compatibility reference) | `reveal scaffold --help` |
 | `reveal offline` | Pre-download tree-sitter grammars for offline/air-gapped use | `reveal offline --help` |
 
 **Rule of thumb:**

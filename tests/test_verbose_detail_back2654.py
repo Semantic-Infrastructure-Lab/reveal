@@ -16,8 +16,8 @@ from reveal.adapters.base import get_adapter_class
 from reveal.cli.invocation import COMMANDS, RETIREMENTS
 from reveal.cli.routing.declared import declared_adapter_class
 
-NOUNS = ('architecture', 'ast', 'calls', 'claude', 'codex', 'contracts', 'deps', 'git', 'imports', 'json',
-         'markdown', 'metrics', 'overview', 'pack', 'patches', 'surface', 'testability', 'trace')
+NOUNS = ('ast', 'calls', 'claude', 'codex', 'contracts', 'git', 'imports', 'json',
+         'markdown', 'metrics', 'overview', 'pack', 'patches', 'surface')
 
 
 def _adapter(noun):
@@ -35,8 +35,7 @@ def test_one_declared_path_carries_the_global_verbose():
 
 # (noun, the control declaring the legacy word verbose, what verbose=true translates to)
 OWNERS = [('imports', 'detail', 'full'), ('git', 'detail', 'full'), ('pack', 'detail', 'full'),
-          ('overview', 'all', True), ('architecture', 'all', True),
-          ('testability', 'limit', 0), ('deps', 'top', 0)]  # limit is their cap (BACK-2673)
+          ('overview', 'all', True)]
 
 
 @pytest.mark.parametrize('noun,owner,value', OWNERS)

@@ -152,12 +152,12 @@ def test_adopter_callable_and_class_local_capability():
     from reveal.adapters.base import get_adapter_class
     adopted = {get_adapter_class(scheme) for scheme in BUILTIN_SCHEMES
                if uses_bound_query_call(get_adapter_class(scheme))}
-    assert adopted == {SurfaceAdapter, get_adapter_class('contracts'), get_adapter_class('trace'),
-                       get_adapter_class('overview'), get_adapter_class('architecture'), get_adapter_class('calls'),
+    assert adopted == {SurfaceAdapter, get_adapter_class('contracts'),
+                       get_adapter_class('overview'), get_adapter_class('calls'),
                        *(get_adapter_class(s) for s in ('ast', 'markdown', 'json', 'git', 'claude', 'codex', 'imports',
-                                                        'metrics', 'stats',
+                                                        'metrics',
                                                         # their own PARAM_SPECS adopt it (BACK-2656)
-                                                        'deps', 'pack', 'patches', 'testability',
+                                                        'pack', 'patches',
                                                         'sqlite', 'xlsx', 'env',  # BACK-2626
                                                         'help', 'reveal',  # BACK-2767
                                                         'diff'))}  # BACK-2214

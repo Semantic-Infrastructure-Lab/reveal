@@ -1,9 +1,7 @@
 {
  "argv": {},
  "bare-get-structure-kwargs": {
-  "reveal/adapters/classify.py": 1,
   "reveal/adapters/demo.py": 1,
-  "reveal/adapters/depends.py": 1,
   "reveal/adapters/domain/adapter.py": 1,
   "reveal/adapters/mysql/adapter.py": 1
  },
@@ -59,7 +57,6 @@
   "reveal/adapters/domain/adapter.py": 1,
   "reveal/adapters/nginx/adapter.py": 1,
   "reveal/adapters/ssl/probe.py": 1,
-  "reveal/adapters/trace.py": 11,
   "reveal/checks.py": 21,
   "reveal/config.py": 2,
   "reveal/diff/architecture_diff.py": 1,

@@ -125,7 +125,7 @@ target is read from an object, a dict or a dynamic expression).
 
 ## Combined Workflow
 
-Use `--view pressure` (it was `testability://`, removed at the cut) when you want patch pressure joined with
+Use `--view pressure` (it replaced the retired `testability://`) when you want patch pressure joined with
 source boundary profiles, so a patch-heavy production function that also mixes business decisions with network
 clients, persistence, sleeps, environment, filesystem state or global state shows up as a review target. The goal
 is not to say "mocking is bad": mocking external boundaries is often correct. The report ranks places where

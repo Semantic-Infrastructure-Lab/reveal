@@ -49,14 +49,11 @@ def test_a_command_word_is_a_command_or_a_removed_subcommand_row(monkeypatch):
     from dataclasses import replace
 
     from reveal.cli.invocation import RETIREMENTS, is_command_word
-    assert is_command_word('overview') and is_command_word('hotspots')  # live, and retired but still answering
+    assert is_command_word('overview') and is_command_word('hotspots')  # live, and removed with its row marked
+    assert is_command_word('trace') and is_command_word('deps') and 'trace' not in COMMANDS  # removed at the cut
     assert not is_command_word('nosuchnoun') and not is_command_word('stats')  # unknown; a scheme row only
-    monkeypatch.delitem(COMMANDS, 'trace')
+    monkeypatch.setitem(RETIREMENTS, 'subcommand:trace', replace(RETIREMENTS['subcommand:trace'], removed=False))
     assert not is_command_word('trace')  # deleted without marking its row removed
-    monkeypatch.delitem(COMMANDS, 'deps')
-    monkeypatch.setitem(RETIREMENTS, 'subcommand:deps', replace(RETIREMENTS['subcommand:deps'], stage='error',
-                                                                 removed=True))
-    assert is_command_word('deps')
 
 
 def test_a_refused_noun_row_is_an_error_stage_scheme_or_subcommand_row_scheme_first(monkeypatch):
@@ -67,7 +64,7 @@ def test_a_refused_noun_row_is_an_error_stage_scheme_or_subcommand_row_scheme_fi
 
     from reveal.cli.invocation import RETIREMENTS, refused_noun_row
     for key in ('scheme:stats', 'subcommand:review'):
-        monkeypatch.setitem(RETIREMENTS, key, replace(RETIREMENTS[key], stage='note'))
+        monkeypatch.setitem(RETIREMENTS, key, replace(RETIREMENTS[key], stage='note', removed=False))
     assert refused_noun_row('python') == 'scheme:python'  # shipped: removed outright
     assert refused_noun_row('stats') is None and refused_noun_row('review') is None  # note stage: still answering
     assert refused_noun_row('nosuchnoun') is None and refused_noun_row('env') is None
@@ -84,9 +81,7 @@ def test_a_removed_command_word_is_still_the_command_and_dot_slash_still_the_pat
     from dataclasses import replace
 
     from reveal.cli.invocation import RETIREMENTS
-    monkeypatch.delitem(COMMANDS, 'deps')
-    monkeypatch.setitem(RETIREMENTS, 'subcommand:deps', replace(RETIREMENTS['subcommand:deps'], stage='error',
-                                                                 removed=True))
+    assert 'deps' not in COMMANDS and RETIREMENTS['subcommand:deps'].removed  # removed at the cut
     assert Invocation.parse(['reveal', 'deps', '.']).command == 'deps'
     assert Invocation.parse(['reveal', '--format', 'json', 'deps', '.']).command == 'deps'
     assert Invocation.parse(['reveal', './deps']).command is None

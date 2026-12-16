@@ -202,9 +202,9 @@ def _markdown_adapter(tmp_path):
 
 
 def _stats_adapter(tmp_path):
-    from reveal.adapters.stats.adapter import StatsAdapter
+    from reveal.adapters.stats.adapter import MetricsAdapter
     (tmp_path / 'a.py').write_text('x = 1\n', encoding='utf-8')
-    return StatsAdapter(str(tmp_path), 'lines>0')
+    return MetricsAdapter(str(tmp_path), 'lines>0')
 
 
 _FILTER_ADAPTERS = [
@@ -392,10 +392,10 @@ def _warnings(result):
 
 
 def test_stats_discloses_files_whose_check_rules_could_not_run(tmp_path, monkeypatch):
-    from reveal.adapters.stats.adapter import StatsAdapter
+    from reveal.adapters.stats.adapter import MetricsAdapter
     from reveal.rules import RuleRegistry
     monkeypatch.setattr(RuleRegistry, 'check_file', staticmethod(_raise_bug))
-    result = StatsAdapter(str(_py_tree(tmp_path))).get_structure()
+    result = MetricsAdapter(str(_py_tree(tmp_path))).get_structure()
     found = [w for w in _warnings(result) if w['type'] == 'check_rules_failed']
     assert len(found) == 1 and found[0]['count'] == 1
     assert 'a.py' in found[0]['message']
@@ -403,8 +403,8 @@ def test_stats_discloses_files_whose_check_rules_could_not_run(tmp_path, monkeyp
 
 
 def test_stats_without_a_rule_failure_carries_no_check_warning(tmp_path):
-    from reveal.adapters.stats.adapter import StatsAdapter
-    result = StatsAdapter(str(_py_tree(tmp_path))).get_structure()
+    from reveal.adapters.stats.adapter import MetricsAdapter
+    result = MetricsAdapter(str(_py_tree(tmp_path))).get_structure()
     assert not [w for w in _warnings(result) if w['type'] == 'check_rules_failed']
 
 

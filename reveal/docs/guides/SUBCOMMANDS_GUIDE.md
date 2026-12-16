@@ -854,7 +854,7 @@ Joins test patch usage with production boundary fan-out to find review targets
 where repeated mocking and runtime-boundary complexity overlap — not "mocking
 is bad," but where patching and boundary fan-out compound.
 
-`reveal patches PATH --view pressure` and `patches://PATH?view=pressure` return `patches_pressure`; `reveal testability` and `testability://` were removed at the cut and exit 2 naming this command. Direct requests reject
+`reveal patches PATH --view pressure` and `patches://PATH?view=pressure` return `patches_pressure`; The retired `reveal testability` and `testability://` were replaced by this command and exit 2 naming it. Direct requests reject
 missing explicit test roots before scanning (exit 2), retain required evidence
 loss before display cuts (exit 3), and keep genuine clean zero results and
 omitted-tests non-applicability at exit 0. Only `--fail-on none` is supported.

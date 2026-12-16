@@ -62,13 +62,13 @@ def test_catalog_gate_bites():
     """Negative control: a dropped doc row, a renamed usage, a drifted summary, and an
     entry with no summary are each reported."""
     rows = _doc_rows(AGENT_HELP.read_text(encoding='utf-8'))
-    dropped = {k: v for k, v in rows.items() if k != 'deps'}
-    assert any('deps' in p for p in _catalog_problems(COMMANDS, EPILOG_ORDER, dropped))
-    renamed = {**rows, 'deps': ('reveal deps <path>', rows['deps'][1])}
+    dropped = {k: v for k, v in rows.items() if k != 'calls'}
+    assert any('calls' in p for p in _catalog_problems(COMMANDS, EPILOG_ORDER, dropped))
+    renamed = {**rows, 'calls': ('reveal calls <path>', rows['calls'][1])}
     assert any('usage' in p for p in _catalog_problems(COMMANDS, EPILOG_ORDER, renamed))
-    drifted = {**rows, 'deps': (rows['deps'][0], 'Something else entirely')}
+    drifted = {**rows, 'calls': (rows['calls'][0], 'Something else entirely')}
     assert any('one-liner' in p for p in _catalog_problems(COMMANDS, EPILOG_ORDER, drifted))
-    blank = {**COMMANDS, 'deps': COMMANDS['deps']._replace(summary='')}
+    blank = {**COMMANDS, 'calls': COMMANDS['calls']._replace(summary='')}
     assert any('no usage/summary' in p for p in _catalog_problems(blank, EPILOG_ORDER, rows))
 
 
@@ -143,5 +143,5 @@ def test_every_documented_subcommand_has_a_help_topic():
 
 def test_documented_subcommand_gate_bites():
     """Negative control: a documented subcommand whose topic does not open is reported."""
-    guide = '## reveal deps — Dependency Health\n'
-    assert _unreachable_subcommand_sections(COMMANDS, guide, lambda name: None) == ['deps']
+    guide = '## reveal calls — Cross-File Call Graph\n'
+    assert _unreachable_subcommand_sections(COMMANDS, guide, lambda name: None) == ['calls']

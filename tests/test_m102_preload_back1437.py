@@ -168,8 +168,8 @@ def _stats_project(tmp_path, n=25):
 
 
 def _run_stats(tmp_path):
-    from reveal.adapters.stats.adapter import StatsAdapter
-    return StatsAdapter(str(tmp_path)).get_structure()
+    from reveal.adapters.stats.adapter import MetricsAdapter
+    return MetricsAdapter(str(tmp_path)).get_structure()
 
 
 class TestStatsPoolPreloads:

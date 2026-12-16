@@ -18,11 +18,10 @@ from reveal.errors import UnsupportedOverrideError
 
 BOUND_SCHEMES = [scheme for scheme in BUILTIN_SCHEMES if uses_bound_query_call(get_adapter_class(scheme))]
 
-# Still counted by the boundary ratchet until they go: classify and depends are retired (deleted at the cut), domain
-# and mysql leave core with the ops family (D4/D13), demo is the scaffold example and the ratchet's positive control.
+# Still counted by the boundary ratchet until they go: domain and mysql leave core with the ops family (D4/D13), demo is
+# the scaffold example and the ratchet's positive control.
 EXCLUDED_SITES = {
-    'reveal/adapters/classify.py', 'reveal/adapters/demo.py', 'reveal/adapters/depends.py',
-    'reveal/adapters/domain/adapter.py', 'reveal/adapters/mysql/adapter.py',
+    'reveal/adapters/demo.py', 'reveal/adapters/domain/adapter.py', 'reveal/adapters/mysql/adapter.py',
 }
 
 
@@ -54,14 +53,14 @@ def _components(root, count=7):
 @pytest.mark.parametrize('scheme', BOUND_SCHEMES)
 def test_every_bound_noun_takes_no_structure_keywords(scheme):
     # The AST ratchet counts only a bare (self, **kwargs); this sees named and inherited parameters too
-    # (ast's structures, overview's and architecture's all).
+    # (ast's structures, overview's all).
     cls = get_adapter_class(scheme)
     assert list(inspect.signature(cls.get_structure).parameters) == ['self'], cls.__qualname__
 
 
 @pytest.mark.parametrize('scheme,resource', [
-    ('ast', 'a.py'), ('deps', '.'), ('diff', 'a.py:b.py'), ('git', '.'), ('help', ''), ('json', 'd.json'),
-    ('markdown', 'docs'), ('overview', '.'), ('architecture', '.'), ('patches', 'tests'), ('reveal', ''),
+    ('ast', 'a.py'), ('diff', 'a.py:b.py'), ('git', '.'), ('help', ''), ('json', 'd.json'),
+    ('markdown', 'docs'), ('overview', '.'), ('patches', 'tests'), ('reveal', ''),
     # already (self): the siblings this must not change
     ('env', ''), ('surface', '.'),
 ])
@@ -83,7 +82,7 @@ def test_diff_element_answers_with_an_api_keyword(project):
     assert api.query('diff://a.py:b.py/f', exclude='zz')['name'] == plain['name'] == 'f'
 
 
-@pytest.mark.parametrize('scheme', ['overview', 'architecture'])
+@pytest.mark.parametrize('scheme', ['overview'])
 def test_all_is_a_constructor_control(tmp_path, scheme):
     _components(tmp_path)
     cls = get_adapter_class(scheme)
