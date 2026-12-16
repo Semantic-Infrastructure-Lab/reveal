@@ -19,6 +19,14 @@ producers, never from a hand list:
   caller typed), so they are judged at the one binder every declared noun goes through: a request typed canonically
   must bind no legacy spelling.
 
+Requests are built from the declarations' current forms (the conformance file's ``FORMS`` and ``_requests``: the
+subcommand for every noun that has one, ``NOUN://T --flags`` for a resource), never as ``NOUN://TARGET?query``, and
+nothing that retires is collected: a retired noun, a legacy control and a retiring flag leave the surfaces at the cut. A
+request the cut refuses is never a source: a collected surface that is refused fails by name, a judged command counts only
+when it answers (exit 0, 1 or 3), and a retirement refusal is a fault that no exemption excuses. What a refusal teaches
+is judged apart (``test_a_refusal_teaches_a_command_that_answers``). The old spellings are the subject of the
+``until_cut`` tests only.
+
 A retired scheme's own help and answers may name that scheme, and a legacy control's own example may spell it (each is
 that row's note); the other exemptions are written below with their reasons. The generated row family for bare
 shared-control keys on the open-field nouns (``param:NOUN.NAME``: ``markdown://docs?kind=guide`` now notes
@@ -34,11 +42,12 @@ import pytest
 
 from conftest import is_request_note
 from test_example_recipes_run import PLACEHOLDERS, harness  # noqa: F401  (the module-scoped fixture)
+from test_vocabulary_conformance_back2654 import FORMS, TARGETS, _answers, _requests, at_the_cut  # noqa: F401
 from claude_session_fixture import SESSION_NAMES
 from reveal.adapters.base import get_adapter_class, list_supported_schemes
 from reveal.adapters.factory import uses_bound_query_call
 from reveal.adapters.help import _EXAMPLE_RECIPES
-from reveal.cli.invocation import COMMANDS, RETIREMENTS, SWITCHES
+from reveal.cli.invocation import COMMANDS, RETIREMENTS, SWITCHES, refused_noun_row
 from reveal.cli.routing.declared import declared_adapter_class
 
 pytestmark = pytest.mark.contract
@@ -63,24 +72,29 @@ URI_COMMAND = re.compile(rf"(?:(?<![\w/.-])reveal\s+'?|^|(?<=\"))((?:{_SCHEMES})
                          rf"[^\n`|#\\\"]*")
 # Prose that ends a command quoted in a sentence: "reveal calls <path> --callers NAME - CLI subcommand form". A shell
 # redirection ends a command as a pipe does (``reveal metrics src --format=json > stats.json``; BACK-2726).
-_PROSE_END = re.compile(r'\s(?:[-\u2014]|or|and|instead|then)(?:\s|$)|\s\(|\s{2,}\S|[,;](?:\s|$)|\.\s|\.$|\s>>?\s')
+_PROSE_END = re.compile(r'\s(?:[-\u2014]|or|and|instead|then|for)(?:\s|$)|\s\(|\s{2,}\S|[,;](?:\s|$)|\.\s|\.$|\s>>?\s')
 # A sentence that shows a request in order to say it is refused: its exit 2 is the point, not a fault.
 _REFUSED = re.compile(r'\bexits? 2\b')
 
-_ANSWER_TARGETS = {'claude': 'sessions', 'codex': '', 'env': '', 'json': 'proj/data.json', 'sqlite': 'proj/app.db',
+_ANSWER_TARGETS = {'claude': 'sessions', 'codex': '', 'env': '', 'git': 'proj/app.py', 'json': 'proj/data.json',
+                   'sqlite': 'proj/app.db',
                    'xlsx': 'proj/sheets.xlsx'}
-_DEFAULT_ARGS = {'calls': ('--callers', 'main'), 'trace': ('--from', 'main')}
-_DEFAULT_QUERY = {'calls': 'callers=main', 'trace': 'from=main'}
+_DEFAULT_ARGS = {'calls': ('--callers', 'main')}
 # Requests that make a noun print its cut hints ("... 45 more chars, use ... for the full text"): a low snippet budget,
-# and every session view of a session whose texts outgrow each fixed display cut (``long_session``).
-_LONG_VIEWS = ('', '/messages', '/message/0', '/message/1', '/message/2', '/exchanges', '/prompts', '/thinking',
-               '/tools', '/errors', '/workflow', '/timeline', '/digest', '?tools=Bash', '/messages?detail=raw',
-               '/prompts?detail=raw', '/message')
+# and every session view of a session whose texts outgrow each fixed display cut (``long_session``): (resource, flags).
+_LONG_VIEWS = tuple((view, ()) for view in ('', '/messages', '/message/0', '/message/1', '/message/2', '/exchanges',
+                                            '/prompts', '/thinking', '/tools', '/errors', '/workflow', '/timeline',
+                                            '/digest', '/message')) + (
+    ('', ('--tools', 'Bash')), ('/messages', ('--detail', 'raw')), ('/prompts', ('--detail', 'raw')))
 _CUT_SURFACES = (('claude://session/infernal-earth-0118/messages', '--max-snippet-chars', '10'),
-                 ('claude://session/infernal-earth-0118?tools=Bash', '--max-snippet-chars', '10'),
-                 *((f'claude://session/long-session{view}',) for view in _LONG_VIEWS))
+                 ('claude://session/infernal-earth-0118', '--tools', 'Bash', '--max-snippet-chars', '10'),
+                 *((f'claude://session/long-session{view}', *flags) for view, flags in _LONG_VIEWS))
+# ``reveal check FILE`` is the file route's lint (``FILE --check`` retires, row ``flag:--check``).
 _FILE_ROUTE = (('proj/app.py',), ('proj/app.py', 'main'), ('proj/README.md',), ('proj/data.json',), ('proj',),
-               ('proj/app.py', '--check'))
+               ('check', 'proj/app.py'))
+# A refusal of a retired spelling (its row's text), as against an invalid request: the first is never a source of hints
+# and never excused (the same pattern as cut_vacuous_probe).
+REFUSAL = re.compile(r'(?:request|query string) is deprecated|:// is deprecated|is deprecated; use|was removed; use')
 
 @pytest.fixture(scope='module', autouse=True)
 def sheets_workbook(harness):
@@ -163,55 +177,67 @@ def _add(found, text, surface):
 
 def _collect(harness, surfaces):
     """{printed command: [(a surface that printed it, its line), ...]} for each argv in *surfaces*."""
-    found = {}
+    found, refused = {}, []
     for argv in surfaces:
-        _, out, err, _ = harness.run_subcommand(argv[0], *argv[1:])
+        code, out, err, _ = harness.run_subcommand(argv[0], *argv[1:])
+        if code == 2 and REFUSAL.search(out + err):
+            refused.append(f"{' '.join(argv)}: {(err or out).strip()[:120]}")
+            continue  # the refusal's text teaches the replacement, which is judged by its own test
         for text in _texts(out, err):
             _add(found, text, ' '.join(argv))
+    assert not refused, 'a surface the cut refuses is no source of hints:\n' + '\n'.join(refused)
     return found
 
 
-def _operation_requests(noun):
-    """The noun's canonical answers beside its default: each view value and each boolean operation control."""
-    adapter = declared_adapter_class(noun) if noun in COMMANDS else get_adapter_class(noun)
-    queries = []
-    sharing = [scheme for scheme in list_supported_schemes()
-               if getattr(get_adapter_class(scheme), 'PARAM_SPECS', None) is adapter.PARAM_SPECS] or [noun]
-    for spec in adapter.PARAM_SPECS:
-        if spec.role != 'operation' or any(f'param:{s}.{spec.name}' in RETIREMENTS for s in (noun, *sharing)):
+def _answer_requests():
+    """[(noun, label, form, argv)] for each current form of each declared noun's default answer and each operation
+    selection, as the conformance file builds them (``_answers`` and ``_requests``: ``reveal NOUN T --flags`` and
+    ``NOUN://T --flags``). A noun with no current form (retired) has none; an answer only a retiring flag spells
+    (calls ``root``, claude ``tail``) has none either."""
+    found = []
+    for noun in NOUNS:
+        if not FORMS[noun]:
             continue
-        if spec.choices:
-            queries.extend(f'{spec.name}={choice}' for choice in spec.choices)
-        elif spec.type == 'boolean':
-            queries.append(spec.name)
-    return queries
+        target = _ANSWER_TARGETS.get(noun, TARGETS.get(noun, 'proj'))
+        for label, parts in _answers(noun):
+            parts = [part.replace('=serve', '=main') for part in parts]  # the recipe fixture's function is main
+            for form, argv in _requests(noun, target=target, selection=parts).items():
+                found.append((noun, label, form, argv))
+    return found
+
+
+def _typo_surfaces():
+    """The teaching of a refused current request: an unknown flag, field and view value print the noun's supported
+    controls and a "did you mean" hint (exit 2, by design: not a retirement refusal)."""
+    surfaces = []
+    for noun in SUBCOMMANDS:
+        if not FORMS[noun]:
+            continue
+        head = (noun, *_cli_target(noun, _ANSWER_TARGETS.get(noun, TARGETS.get(noun, 'proj'))), *_DEFAULT_ARGS.get(noun, ()))
+        names = {spec.name for spec in declared_adapter_class(noun).PARAM_SPECS}
+        surfaces.append((*head, '--nosuchflag'))
+        if 'where' in names:
+            surfaces.append((*head, '--where', 'nosuchfield=1'))
+        if 'view' in names:
+            surfaces.append((*head, '--view', 'nosuchview'))
+    return surfaces
 
 
 def _answer_surfaces():
     surfaces = []
-    for noun in NOUNS:
-        target = _ANSWER_TARGETS.get(noun, 'proj')
-        base = _DEFAULT_QUERY.get(noun)
-        uri = f'{noun}://{target}' + (f'?{base}' if base else '')
-        surfaces += [(uri,), (uri, '--format', 'json')]
-        for query in _operation_requests(noun):
-            surfaces.append((f'{noun}://{target}?' + '&'.join(filter(None, (base, query))), '--format', 'json'))
-        if noun in COMMANDS:
-            argv = (noun, *_cli_target(noun, target), *_DEFAULT_ARGS.get(noun, ()))
-            surfaces += [argv, (*argv, '--format', 'json'), (*argv, '--nosuchflag')]
-        # A refused or typo'd request prints the noun's teaching: the supported controls, a "did you mean" hint.
-        for typo in ('nosuchkey=1', 'functions'):
-            surfaces.append((f'{noun}://{target}?' + '&'.join(filter(None, (base, typo))),))
-    return surfaces + list(_CUT_SURFACES) + list(_FILE_ROUTE)
+    for _noun, _label, _form, argv in _answer_requests():
+        surfaces += [tuple(argv), (*argv, '--format', 'json')]
+    return surfaces + _typo_surfaces() + list(_CUT_SURFACES) + list(_FILE_ROUTE)
 
 
 def _help_surfaces():
-    surfaces = [('--help',), ('--help-all',), ('--agent-help',), ('help://',), ('help://quick',), ('help://examples',)]
+    surfaces = [('--help',), ('help://flags',), ('--agent-help',), ('help://',), ('help://quick',), ('help://examples',)]
     surfaces += [(f'help://examples/{task}',) for task in sorted(_EXAMPLE_RECIPES)]
     for noun in NOUNS:
-        surfaces += [(f'help://{noun}',), (f'help://{noun}', '--format', 'json'),
-                     (f'help://schemas/{noun}', '--format', 'json')]
-    return surfaces + [(noun, '--help') for noun in SUBCOMMANDS]
+        if FORMS[noun]:  # a retired noun's page is refused at the cut
+            surfaces += [(f'help://{noun}',), (f'help://{noun}', '--format', 'json'),
+                         (f'help://schemas/{noun}', '--format', 'json')]
+    return surfaces + [(noun, '--help') for noun in SUBCOMMANDS if FORMS[noun]]
 
 
 # Where a control example's flags or fragment run: Codex's examples are a session's controls; Claude's carry their own
@@ -221,8 +247,9 @@ _EXAMPLE_TARGETS = {'codex': '019e5cc5', 'claude': '', 'help': 'search'}  # help
 
 def _example_request(noun, example):
     """The request a control's example stands for: a whole request as printed (a URI, a ``reveal`` command); flags
-    (``--depth 2``) on the noun's subcommand; a Claude resource (``/messages --detail raw``) on the fixture's session;
-    a query fragment (``depth=2``, the spelling D20 retires) on the noun's URI."""
+    (``--depth 2``) on the noun's subcommand; a Claude resource (``/messages --detail raw``) on the fixture's session.
+    A bare query fragment (``depth=2``, the spelling D20 retires) is no current example: it fails here, so a control that
+    teaches one is found."""
     if example.startswith('reveal '):
         return example
     if '://' in example.split()[0]:  # a URI, or a resource URI with its flags
@@ -234,18 +261,22 @@ def _example_request(noun, example):
         return f'reveal {noun} {session} {flags}' if flags.startswith('-') else f'{noun}://{session}'
     if example.startswith('-'):
         return ' '.join(filter(None, ('reveal', noun, target, example)))
-    return f"{noun}://{target}?{example.lstrip('?')}"
+    raise AssertionError(f'{noun}: the control example {example!r} is a query fragment, which no surface teaches')
 
 
 def _spec_examples():
     """Each declared control's ``examples`` (shown in help://schemas), as the request each stands for."""
     found = {}
     for noun in NOUNS:
+        if not FORMS[noun]:
+            continue  # a retired noun's controls go with it
         adapter = declared_adapter_class(noun) if noun in COMMANDS else get_adapter_class(noun)
         if noun not in COMMANDS and any(declared_adapter_class(name).PARAM_SPECS is adapter.PARAM_SPECS
                                         for name in SUBCOMMANDS):
             continue  # a retired twin with no subcommand (stats): its controls are its successor's, judged there
         for spec in adapter.PARAM_SPECS:
+            if f'param:{noun}.{spec.name}' in RETIREMENTS:
+                continue  # a legacy control: its example is its own row's, deleted with it
             for example in spec.examples:
                 found.setdefault(_example_request(noun, example), []).append(
                     (f'help://schemas/{noun} {spec.name}', example))
@@ -490,9 +521,9 @@ def _read_only_under(noun, surface, operation):
     return bool(control and control.answers and selected and set(control.answers) == {selected({operation: True})})
 
 
-def _raw_problems(harness, argv):
-    """(kind, field, message) for each fault of the answer to *argv*: an invalid request, a retirement note."""
-    code, out, _, _ = harness.run_subcommand(*_json_argv(argv))
+def _faults(code, out):
+    """(kind, field, message) for each fault of an answer with exit *code* and stdout *out*: a refusal of a retired
+    spelling (its row's text), an invalid request, a retirement note."""
     try:
         doc = json.loads(out)
     except ValueError:
@@ -501,12 +532,24 @@ def _raw_problems(harness, argv):
     problems = []
     errors = [e for e in meta.get('errors') or [] if isinstance(e, dict)]
     if code == 2 and any(e.get('code') == 'invalid_request' for e in errors):
-        problems.append(('invalid request', '', str(doc.get('error'))))
+        message = str(doc.get('error'))
+        problems.append(('refused' if REFUSAL.search(message) else 'invalid request', '', message))
     for warning in meta.get('warnings') or []:
         if isinstance(warning, dict) and warning.get('code') == 'retired_spelling':
             kind = 'request note' if is_request_note(warning) else 'note'
             problems.append((kind, warning.get('field', ''), str(warning.get('message'))))
     return problems
+
+
+def _answer(harness, argv):
+    """(exit code, faults) of the answer to *argv*."""
+    code, out, _, _ = harness.run_subcommand(*_json_argv(argv))
+    return code, _faults(code, out)
+
+
+def _raw_problems(harness, argv):
+    """(kind, field, message) for each fault of the answer to *argv*."""
+    return _answer(harness, argv)[1]
 
 
 # Every surface reveal prints teaches one spelling (BACK-2713): the first screens, every answer's hints, the help pages
@@ -517,7 +560,16 @@ _RETIRED_NOUNS = sorted(_RETIRED_SCHEMES | {name.partition(':')[2] for name in R
 # A retired noun's own help page (``help://hotspots``, ``help://schemas/trace``, ``testability --help``) is deleted
 # with its noun at the cut, and until then it describes that noun's own requests, URI forms included: rewriting a page
 # that goes away teaches nothing, and the noun's own scheme/subcommand note already tells its reader the replacement.
-_RETIRED_PAGE = re.compile(rf"^(?:help://(?:schemas/)?(?:{'|'.join(_RETIRED_NOUNS)})\b|(?:{'|'.join(_RETIRED_NOUNS)}) --help$)")
+def _retired_page(nouns):
+    """The pattern of the surfaces that are a retired noun's own pages: it matches nothing when there are no such nouns
+    (an empty alternation would match every ``help://`` page and excuse them all once the rows are deleted)."""
+    if not nouns:
+        return re.compile(r'(?!)')
+    names = '|'.join(map(re.escape, nouns))
+    return re.compile(rf"^(?:help://(?:schemas/)?(?:{names})\b|(?:{names}) --help$)")
+
+
+_RETIRED_PAGE = _retired_page(_RETIRED_NOUNS)
 
 
 def _excused(problem, surface):
@@ -538,8 +590,8 @@ _CLAUDE_RESOURCES = ('session/infernal-earth-0118', 'sessions', 'search', 'histo
                      'session/infernal-earth-0118/files')
 # A control example of a noun that needs an operation runs beside one of its operations (calls ``detail`` reads
 # callees only, ``limit`` the ranking).
-# Every calls mode: a control example runs on the first answer that reads it (BACK-2656 refuses it elsewhere).
-_OPERATIONS = {'calls': ('callers=main', 'callees=main', 'sort=-callers', 'uncalled', 'modules'), 'trace': ('from=main',)}
+# Every current calls mode: a control example runs on the first answer that reads it (BACK-2656 refuses it elsewhere).
+_OPERATIONS = {'calls': ('callers=main', 'callees=main', 'sort=-callers')}
 
 
 def _operation_flags(operation):
@@ -589,24 +641,28 @@ def _candidates(printed, examples=False):
 
 
 def _judge(harness, found, examples=False):
-    """The problems of every printed command in *found*, one line each, and how many ran. A resource-less query
-    is judged on the first resource that takes it."""
-    failures, ran = [], {}
+    """The problems of every printed command in *found*, one line each, and how many ran AND answered (exit 0, 1 or 3):
+    a command that exits 2 is a fault, never a pass, and never counts toward a test's floor. A resource-less query is
+    judged on the first resource that takes it."""
+    failures, ran, answered = [], {}, set()
     for printed, sources in sorted(found.items()):
         candidates = _candidates(printed, examples)
         for argv in candidates:  # each request runs once; every printed spelling of it is judged
             if tuple(argv) not in ran:
-                ran[tuple(argv)] = _raw_problems(harness, argv)
+                code, ran[tuple(argv)] = _answer(harness, argv)
+                if code in (0, 1, 3):
+                    answered.add(tuple(argv))
         for surface, line in sources if candidates else ():
             failures.extend(_verdict(printed, surface, line, candidates, ran))
-    return failures, len(ran)
+    return failures, len(answered)
 
 
 def _verdict(printed, surface, line, candidates, ran):
     """The failure lines of one printed command on one surface."""
     judged = [(argv, [f'{p[0]}: {p[2]}' for p in ran[tuple(argv)] if not _excused(p, surface)])
               for argv in candidates]
-    argv, problems = next(((a, p) for a, p in judged if not any(x.startswith('invalid') for x in p)), judged[0])
+    argv, problems = next(((a, p) for a, p in judged if not any(x.startswith(('invalid', 'refused')) for x in p)),
+                          judged[0])
     return [f'{surface} prints {printed!r} (ran {" ".join(argv)}): {problem}' for problem in problems
             if not (problem.startswith('invalid request') and _REFUSED.search(line))]
 
@@ -616,27 +672,42 @@ def _verdict(printed, surface, line, candidates, ran):
 def test_hints_and_lines_in_every_declared_answer_follow_the_rules(long_session):
     """Next steps, breadcrumbs and every other command a declared noun's answer prints (and the file route's)."""
     failures, ran = _judge(long_session, _collect(long_session, _answer_surfaces()))
-    assert ran >= 18, f'the inventory went vacuous: {ran} commands'
+    assert ran >= 18, f'the inventory went vacuous: {ran} commands answered'
     assert not failures, '\n'.join(failures)
 
 
 def test_help_examples_follow_the_rules(harness):
     """Every command a help page prints: --agent-help, help://, help://<noun> and its schema, each --help."""
     failures, ran = _judge(harness, _collect(harness, _help_surfaces()))
-    assert ran >= 200, f'the inventory went vacuous: {ran} commands'
+    assert ran >= 200, f'the inventory went vacuous: {ran} commands answered'
     assert not failures, '\n'.join(failures)
 
 
 def test_control_examples_follow_the_rules(harness):
     """Each declared control's examples (help://schemas shows them under query_params)."""
     failures, ran = _judge(harness, _spec_examples(), examples=True)
-    assert ran >= 100, f'the inventory went vacuous: {ran} commands'
+    assert ran >= 100, f'the inventory went vacuous: {ran} commands answered'
     assert not failures, '\n'.join(failures)
+
+
+def test_every_current_noun_answers_its_default_request(long_session):
+    """Positive control for the collection: each current form of each declared noun's default request answers (exit 0, 1
+    or 3), so the surfaces above are answers, not refusals, and a noun cannot drop out of them unseen."""
+    seen, failing = set(), []
+    for noun, label, form, argv in _answer_requests():
+        if label != 'default':
+            continue
+        code, _, err, _ = long_session.run_subcommand(argv[0], *argv[1:])
+        seen.add(noun)
+        if code not in (0, 1, 3):
+            failing.append(f'{" ".join(argv)} exits {code}: {err.strip()[:100]}')
+    assert seen == {noun for noun in NOUNS if FORMS[noun]}
+    assert not failing, '\n'.join(failing)
 
 
 def test_mcp_descriptions_follow_the_rules(harness):
     failures, ran = _judge(harness, _mcp_descriptions())
-    assert ran >= 4, f'the inventory went vacuous: {ran} commands'
+    assert ran >= 4, f'the inventory went vacuous: {ran} commands answered'
     assert not failures, '\n'.join(failures)
 
 
@@ -652,7 +723,7 @@ def _retired_spellings(noun):
     ``--group off``, never ``--no-group``; the rows are generated from SWITCHES)."""
     spellings = {'--verbose', *(switch.legacy_flag for switch in SWITCHES.values())}
     for key, row in RETIREMENTS.items():
-        if key.startswith(f'param:{noun}.') and row.stage == 'note':
+        if key.startswith(f'param:{noun}.') and row.stage in ('note', 'error'):
             spellings.update(re.findall(r'(?<![\w-])--[\w-]+', row.old))
             spellings.add('?' + key.partition('.')[2])
     return {(rf'(?<![\w-]){re.escape(s)}(?![\w-])' if s.startswith('--') else rf'[?&]{re.escape(s[1:])}(?![\w-])'): s
@@ -694,22 +765,33 @@ def test_no_hint_or_help_page_names_a_retired_flag_of_its_noun(long_session):
     """A bare flag in a hint or a help line ("use --verbose for the full text") is not a command the judge can run:
     each declared noun's answers and help page, and the shared pages' lines that name a noun, must not name a retired
     CLI spelling of that noun outside a sentence that says it is retired. Declarations are not teaching: each
-    subcommand's ``--help`` option list and the schemas' ``cli_flags`` list every flag the parser still accepts."""
+    subcommand's ``--help`` option list, ``help://flags`` and the schemas' ``cli_flags`` list every flag the parser
+    still accepts. A noun's retired spellings are every row of RETIREMENTS (note or error stage): the set must not
+    shrink to nothing when the rows move to the error stage."""
     pages = [argv for argv in _help_surfaces() if argv[-1] != '--help' and not argv[0].startswith('help://schemas/')
-             and argv[-1] != 'json']
+             and argv[-1] != 'json' and argv != ('help://flags',)]  # help://flags lists every flag the parser accepts
     failures = _retired_flag_lines(long_session, _answer_surfaces() + pages)
     assert not failures, '\n'.join(failures)
 
 
-def _flag_values():
-    """Each global flag that injects a query fragment, with a value it takes (FLAG_SPECS is the producer)."""
+def _flag_values(retiring=False):
+    """Each global flag that injects a query fragment, with a value it takes (FLAG_SPECS is the producer). A flag with
+    a RETIREMENTS row (``--verbose``, ``--hotspots``, ``--no-gitignore``) is a retired spelling noted as typed: it is
+    the subject of the ``until_cut`` test (*retiring*), never of the current ones."""
     from reveal.cli.routing.flag_specs import FLAG_SPECS
     samples = {'since': '2020-01-01', 'until': '2030-01-01', 'sort': 'name', 'limit': '2'}
     for spec in FLAG_SPECS:
-        if spec.option in ('--verbose', '--hotspots'):  # each is a retired spelling with its own row: noted as typed
+        retired = f'flag:{spec.option}' in RETIREMENTS or spec.option in ('--verbose', '--hotspots')
+        if retired != retiring or (retiring and spec.option in ('--verbose', '--hotspots')):
             continue
         value = samples.get(spec.dest)
         yield (spec.option, value) if value else (spec.option,)
+
+
+def _retiring_for(noun, flag):
+    """Whether *noun* retires the global flag as its own word (pack's ``--since``, row ``param:pack.since``)."""
+    return any(key.startswith(f'param:{noun}.') and key.endswith(f'.{flag[0][2:].replace("-", "_")}')
+               for key in RETIREMENTS)
 
 
 def _legacy_key(declarations, key, scheme):
@@ -787,23 +869,57 @@ def _built_legacy(bindings, harness, requests):
     return sorted(set(failures))
 
 
+@pytest.mark.until_cut
 def test_the_binding_recorder_sees_a_legacy_spelling(bindings, harness):
     """Positive control: a legacy spelling typed by the caller is seen at the binder."""
     assert _built_legacy(bindings, harness, [('ast://proj?type=function', '--format', 'json')])
     assert _built_legacy(bindings, harness, [('ast://proj?kind=function', '--format', 'json')]) == []
 
 
-def test_injected_flag_fragments_are_canonical(bindings, harness):
-    """A global flag reaching a declared noun's URI is injected as the control's canonical spelling: the request
-    answers, or is refused for the flag the user typed, and never binds a legacy spelling reveal built."""
+def test_the_binding_recorder_sees_a_canonical_spelling_and_the_judge_of_keys_bites(bindings, harness):
+    """The recorder sees the keys a current request binds (so a zero above means no legacy key, not no binding), and
+    ``_legacy_key`` calls a declared legacy entry, a row and a bare shared name legacy and a canonical key not."""
+    from types import SimpleNamespace
+    start = len(bindings)
+    assert _built_legacy(bindings, harness, [('ast', 'proj', '--kind', 'function', '--format', 'json')]) == []
+    assert 'kind' in [key for _, scheme, keys in bindings[start:] for key in keys if scheme == 'ast']
+    declared = (SimpleNamespace(legacy=(SimpleNamespace(name='old', value=None), SimpleNamespace(name='mode', value='x'))),)
+    assert _legacy_key(declared, 'old', 'zz') == 'param:zz.old'
+    assert _legacy_key(declared, 'mode', 'zz') is None  # a value-keyed entry retires a value, not its key
+    assert _legacy_key(declared, 'new', 'zz') is None
+
+
+def _injection_requests(retiring):
+    """Each current form of each declared noun's default request, with each global flag that injects a fragment.
+    *retiring*: the retiring global flags on every noun, and the current ones on the noun that retires that word."""
     requests = []
     for noun in NOUNS:
-        target = _ANSWER_TARGETS.get(noun, 'proj')
-        base = _DEFAULT_QUERY.get(noun)
-        uri = f'{noun}://{target}' + (f'?{base}' if base else '')
-        requests += [(uri, *flag, '--format', 'json') for flag in _flag_values()]
-    assert len(requests) >= 5 * len(NOUNS)
+        if not FORMS[noun]:
+            continue
+        target = _ANSWER_TARGETS.get(noun, TARGETS.get(noun, 'proj'))
+        for form in FORMS[noun]:
+            head = [noun, *_cli_target(noun, target), *_DEFAULT_ARGS.get(noun, ())] if form == 'subcommand' \
+                else [f'{noun}://{target}']
+            flags = [*(_flag_values(True) if retiring else ()),
+                     *(flag for flag in _flag_values() if _retiring_for(noun, flag) == retiring)]
+            requests += [(*head, *flag, '--format', 'json') for flag in flags]
+    return requests
+
+
+def test_injected_flag_fragments_are_canonical(bindings, harness):
+    """A global flag reaching a declared noun's request is injected as the control's canonical spelling: the request
+    answers, or is refused for the flag the user typed, and never binds a legacy spelling reveal built."""
+    requests = _injection_requests(retiring=False)
+    assert len(requests) >= 5 * len([noun for noun in NOUNS if FORMS[noun]])
     failures = _built_legacy(bindings, harness, requests)
+    assert not failures, '\n'.join(failures)
+
+
+@pytest.mark.until_cut
+def test_injected_retiring_flag_fragments_are_canonical(bindings, harness):
+    """The retiring global flags (``--no-gitignore``, and each noun's own word for one: pack's ``--since``) typed on the
+    same requests: noted as typed, bound canonically."""
+    failures = _built_legacy(bindings, harness, _injection_requests(retiring=True))
     assert not failures, '\n'.join(failures)
 
 
@@ -815,11 +931,12 @@ def test_composed_queries_are_canonical(bindings, harness):
     assert not failures, '\n'.join(failures)
 
 
+@pytest.mark.until_cut
 def test_review_compositions_are_canonical(bindings, harness):
     """``reveal review`` and the MCP tool ``reveal_review`` are no declared noun, so the sweep above never runs them, yet
-    both rank files through metrics in-process. The cut deletes metrics' legacy hotspots and top, and reveal_review
-    keeps its name and answer past it (BACK-2071), so each review, whole tree and diff-scoped, binds metrics' declared
-    controls only (BACK-2149)."""
+    both rank files through metrics in-process. Both retire together (rows ``subcommand:review`` and ``mcp:reveal_review``,
+    each refused at the cut), so this holds only until then; the compositions that stay (overview, pack, ...) are the
+    sweep's. Each review, whole tree and diff-scoped, binds metrics' declared controls only (BACK-2149)."""
     from reveal import mcp_server
     # The harness root is the repository: wide/app.py changed after the branch ``first``.
     targets = ['proj'] + (['first..HEAD'] if (harness.root / '.git').exists() else [])
@@ -849,11 +966,15 @@ def test_the_collector_reads_hints_and_maps_placeholders():
     assert 'reveal calls <path> --callers NAME' in found
     assert _argv('reveal calls <path> --callers NAME') == ['calls', 'proj', '--callers', 'main']
     assert _argv('reveal hotspots is deprecated') is None
+    # prose after a git hint ("... --detail full for line-by-line view") is not part of the command
+    assert 'reveal git://f.py --view blame --detail full' in _found_in(
+        'Next: reveal git://f.py --view blame --detail full for line-by-line view')
     assert _argv('ast://src/?depth>N') == ['ast://proj?depth>2']
     assert _argv('claude://session/NAME/messages?limit=3') == ['claude://session/infernal-earth-0118/messages?limit=3']
-    # a control example in flags runs on the subcommand; a fragment, the spelling D20 retires, on the URI (BACK-2713)
-    assert _example_request('metrics', '--view hotspots --top 25') == 'reveal metrics src --view hotspots --top 25'
-    assert _example_request('metrics', 'view=hotspots&top=25') == 'metrics://src?view=hotspots&top=25'
+    # a control example in flags runs on the subcommand; a query fragment, the spelling D20 retires, is no example
+    assert _example_request('metrics', '--view hotspots --limit 25') == 'reveal metrics src --view hotspots --limit 25'
+    with pytest.raises(AssertionError, match='query fragment'):
+        _example_request('metrics', 'view=hotspots&limit=25')
     assert _example_request('claude', '/messages --detail raw') == \
         'reveal claude session/infernal-earth-0118/messages --detail raw'
     assert _example_request('imports', 'reveal imports src --unused') == 'reveal imports src --unused'
@@ -866,8 +987,52 @@ def test_the_collector_reads_hints_and_maps_placeholders():
         'session/infernal-earth-0118', 'sessions', 'search', 'history', 'config', 'session/infernal-earth-0118/files']
 
 
-def test_the_judge_bites(harness):
-    """Positive controls: a legacy spelling and a rejected key are problems; a canonical spelling is not."""
+def _doc(*, errors=(), warnings=()):
+    return json.dumps({'meta': {'errors': list(errors), 'warnings': list(warnings)}, 'error': (errors or [{}])[0].get('message')})
+
+
+_REQUEST_NOTE = {'code': 'retired_spelling', 'field': 'scheme:ast',
+                 'message': 'an ast:// request is deprecated and works until 1.0; use reveal ast proj --kind function.'}
+_NOTE = {'code': 'retired_spelling', 'field': 'param:ast.type', 'message': 'ast ?type= is deprecated; use --kind.'}
+
+
+def test_the_classifier_bites():
+    """Positive controls on the answer's faults, from hand-made answers (so they hold at both stages): a retirement
+    refusal, an invalid request, a request note and a note are faults; a clean answer is none."""
+    invalid = {'code': 'invalid_request', 'message': "unsupported control '--bogus'; supported controls: --view"}
+    refusal = {'code': 'invalid_request', 'message': 'ast:// is deprecated; use reveal ast <path>.'}
+    assert [kind for kind, _, _ in _faults(2, _doc(errors=[invalid]))] == ['invalid request']
+    assert [kind for kind, _, _ in _faults(2, _doc(errors=[refusal]))] == ['refused']
+    assert [kind for kind, _, _ in _faults(0, _doc(warnings=[_REQUEST_NOTE]))] == ['request note']
+    assert [kind for kind, _, _ in _faults(0, _doc(warnings=[_NOTE]))] == ['note']
+    assert _faults(0, _doc()) == [] and _faults(0, 'not json') == []
+    # a refusal is never excused, whatever page prints it; a request note is excused only on a retired noun's page
+    assert not _excused(('refused', '', ''), 'help://trace')
+    assert _excused(('request note', '', ''), 'help://trace') == bool(_RETIRED_PAGE.match('help://trace'))
+
+
+def test_the_judge_bites_on_a_current_invalid_request(harness):
+    """A real exit 2 on a current spelling is a fault, a clean answer is not, on every surface (BACK-2713)."""
+    assert any(p.startswith('invalid request') for p in _problems(harness, ['metrics', 'proj', '--bogus', '1'], 'test'))
+    for surface in ('test', '--agent-help', 'help://quick', 'MCP reveal_run', 'help://schemas/ast --format json',
+                    'help://examples/quality', 'help://schemas/metrics view', 'calls --help'):
+        assert _problems(harness, ['ast', 'proj', '--kind', 'function'], surface) == []
+    assert _problems(harness, ['imports', 'proj'], 'help://schemas/imports --format json') == []
+
+
+def test_the_retired_page_pattern_matches_nothing_without_nouns():
+    """An empty noun list (the rows deleted) must excuse no page: an empty alternation would match every ``help://``."""
+    assert _retired_page(()).match('help://quick') is None and _retired_page(()).match('calls --help') is None
+    pattern = _retired_page(['zzz'])
+    assert pattern.match('help://zzz') and pattern.match('zzz --help') and pattern.match('help://schemas/zzz')
+    assert not pattern.match('help://quick') and not pattern.match('ast --help')
+    rows = [key for key in RETIREMENTS if key.startswith(('scheme:', 'subcommand:'))]
+    assert _RETIRED_NOUNS or not rows, 'rows exist but no retired noun was read from them'
+
+
+@pytest.mark.until_cut
+def test_the_judge_bites_on_retired_spellings(harness):
+    """Positive controls on the retired spellings themselves, while they answer with a note."""
     # (a standalone legacy row keeps its own note; a covered one is the URI request's one note, BACK-2716)
     assert any(p.startswith('note:') for p in _problems(harness, ['ast://proj?calls=helper'], 'test'))
     assert any('invalid request' in p for p in _problems(harness, ['metrics://proj?bogus=1'], 'test'))
@@ -877,12 +1042,10 @@ def test_the_judge_bites(harness):
                     'help://examples/quality', 'help://schemas/metrics view', 'calls --help'):
         assert any(p.startswith('request note:') for p in _problems(harness, ['ast://proj?kind=function'], surface))
         assert any(p.startswith('request note:') for p in _problems(harness, ['ast://proj?type=function'], surface))
-        assert _problems(harness, ['ast', 'proj', '--kind', 'function'], surface) == []
     # an analysis noun's bare URI is a fault on its own schema page too: example_queries and uri_syntax teach the
     # subcommand (BACK-2769, ruled option A: the bare URI exits 2 at the cut, D20)
     assert any(p.startswith('request note:')
                for p in _problems(harness, ['imports://proj'], 'help://schemas/imports --format json'))
-    assert _problems(harness, ['imports', 'proj'], 'help://schemas/imports --format json') == []
     # the generated family: a bare shared-control key on an open-field noun notes where= (now the URI request's one
     # note, which names --where, BACK-2716)
     _, out, _, _ = harness.run_subcommand(*_json_argv(['ast://proj?depth>1']))
@@ -894,3 +1057,42 @@ def test_the_judge_bites(harness):
     # a retired scheme's own help may name it; another surface may not
     assert _problems(harness, ['deps://proj'], 'help://deps') == []
     assert _problems(harness, ['deps://proj'], 'overview://proj')
+
+
+# --- what a refusal teaches --------------------------------------------------------------------------------------
+
+def _refusal_rows():
+    """{row key: Retirement} of each removed or retired noun's own row: a ``scheme:`` or ``subcommand:`` row."""
+    return {key: row for key, row in RETIREMENTS.items() if key.startswith(('scheme:', 'subcommand:'))}
+
+
+def _refusal_requests(key):
+    """The requests whose refusal carries the row's text: its help topic, and the noun itself."""
+    kind, _, word = key.partition(':')
+    requests = [[f'help://{word}']]
+    requests.append([f'{word}://proj'] if kind == 'scheme' else [word, 'proj'])
+    return requests
+
+
+@pytest.mark.expects_refusal
+def test_a_refusal_teaches_a_command_that_answers(harness, at_the_cut):
+    """A retired noun's refusal is teaching text (the cut: every ``scheme:`` and ``subcommand:`` row at the error stage,
+    and the request note too): each such noun's help topic and request exits 2 with the row's text, and each ``reveal ...``
+    command that text names runs on the fixture and answers with no note and no refusal. The conformance file's
+    ``test_at_the_cut_a_retiring_request_teaches_the_flag_request`` keeps the other half: the flag-only replacements of
+    the param and flag rows, per (noun, answer, control). A replacement that names no reveal command (``python -m site``)
+    has nothing to run."""
+    taught, failures = {}, []
+    for key, row in sorted(_refusal_rows().items()):
+        for argv in _refusal_requests(key):
+            # help://NOUN answers with the noun's scheme row first, then its subcommand row (refused_noun_row)
+            wanted = RETIREMENTS[refused_noun_row(key.partition(':')[2])] if argv[0].startswith('help://') else row
+            code, out, err, _ = harness.run_subcommand(*argv)
+            if code != 2 or wanted.text not in err + out:
+                failures.append(f'{key}: {" ".join(argv)} exits {code} (wants exit 2 with the row text {wanted.text[:60]!r})')
+        for command in _found_in(row.text):
+            taught.setdefault(command.rstrip('.:;,)'), []).append((f'refusal of {key}', row.text))
+    problems, answered = _judge(harness, taught)
+    failures += problems
+    assert answered >= 8, f'the refusals taught {answered} commands that answer: the inventory went vacuous'
+    assert not failures, '\n'.join(failures)
