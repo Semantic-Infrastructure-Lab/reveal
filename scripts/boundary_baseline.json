@@ -74,12 +74,8 @@
  },
  "silent-except": {},
  "splitlines": {},
- "subcommand-output": {
-  "reveal/cli/commands/review.py": 1
- },
- "transport-second-route": {
-  "reveal/mcp_server.py": 3
- },
+ "subcommand-output": {},
+ "transport-second-route": {},
  "tree-sitter-import": {},
  "walker": {}
 }

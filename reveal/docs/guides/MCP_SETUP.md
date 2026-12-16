@@ -7,7 +7,7 @@ beth_topics:
   - claude-code
   - agent-integration
 help_topic: mcp
-help_description: "MCP server setup — 11 tools for Claude Code, Cursor, Windsurf"
+help_description: "MCP server setup — 8 tools for Claude Code, Cursor, Windsurf"
 help_category: ai_guides
 ---
 
@@ -135,14 +135,12 @@ mode; findings (exit 1) and an incomplete answer that says so in itself are resu
 is read-only: `--stdin`, `--copy`, file sinks (`--output FORMAT=PATH`) and the `dev` and
 `offline` commands are refused.
 
-### `reveal_query(uri, provenance=False)` (deprecated)
-
-Deprecated, works until 1.0: `reveal_query` is replaced by `reveal_run([URI])`, which answers the same; the examples below use it.
-
-Read one resource URI: a help topic, a git object, a session, a database table or a host.
-Analysis nouns (call graphs, imports, metrics, AST queries, the overview) and every option go
-through `reveal_run`, the same command line as the CLI. A query string on a noun's URI still
-answers until 1.0, with a note naming its `reveal_run` form.
+Resource URIs and analysis nouns take the same flags (`--limit N`, `--sort [-]FIELD`, `--offset M`,
+`--format json`); each noun lists its own with `reveal_run(["NOUN", "--help"])`, and
+`reveal_run(['help://schemas/<adapter>'])` gives them as machine data. A declared noun refuses a flag it
+does not take, or one its selected answer does not read
+(`reveal_run(["git", "FILE", "--view", "blame", "--limit", "5"])`), naming its controls (exit 2). For
+severity/select filtering use the typed tool (`reveal_check` has `severity`/`select`/`ignore`).
 
 ```
 reveal_run(["ssl://api.example.com"])
@@ -150,25 +148,20 @@ reveal_run(["domain://example.com"])
 reveal_run(["diff://git://main/.:git://HEAD/."])
 reveal_run(["help://quick"])
 reveal_run(["ast", "src/", "--where", "complexity>10", "--sort=-complexity"])
-reveal_run(["calls", "src/", "--callers", "validate_token", "--depth", "3"])
 reveal_run(["imports", "src/", "--unused"])
 reveal_run(["xlsx", "model.xlsx", "--powerpivot", "tables"])
 reveal_run(["git://src/auth.py@HEAD~1", "--format", "json", "--provenance"])
+reveal_run(["calls", "src/", "--callees", "process_order", "--depth", "2", "--detail", "full"])
 ```
 
-Options are flags on `reveal_run` (`--limit N`, `--sort [-]FIELD`, `--offset M`, `--format json`);
-each noun lists its own with `reveal_run(["NOUN", "--help"])`, and `reveal_run(['help://schemas/<adapter>'])`
-gives them as machine data. A declared noun refuses a flag it does not take, or one its
-selected answer does not read (`reveal_run(["git", "FILE", "--view", "blame", "--limit", "5"])`),
-naming its controls (exit 2). For severity/select filtering use the typed tool
-(`reveal_check` has `severity`/`select`/`ignore`).
+`--provenance` attaches a manifest (git state, command, timestamp) to dict results only, so ask for it only
+when the caller needs it (e.g. a finding that must cite evidence). Unknown or unused query inputs are
+retained in `meta.warnings` in the JSON answer, with the input names in `fields`. Text queries retain their
+warning notes. See the [ignored-input contract](../development/OUTPUT_CONTRACT.md#ignored-inputs).
 
-The deprecated `reveal_query` takes the URI alone; its `provenance=True` is `"--format", "json",
-"--provenance"` on `reveal_run`. A provenance manifest (git state, command, timestamp) attaches to
-dict results only, so ask for it only when the caller needs it (e.g. a finding that must cite evidence).
-Unknown or unused query inputs are retained in `meta.warnings` in the JSON answer,
-with the input names in `fields`. Text queries retain their warning notes.
-See the [ignored-input contract](../development/OUTPUT_CONTRACT.md#ignored-inputs).
+A call walk that finds no function of the name is an invalid request (exit 2): a tool error naming it.
+Incomplete evidence cannot prove absence; required analysis or output failure is a tool error, and usable
+partial answers disclose their incompleteness.
 
 ### `reveal_pack(path, budget, since, content, focus, architecture)`
 
@@ -239,27 +232,6 @@ reveal_grep("src/", "API_TIMEOUT")
 reveal_grep("src/auth.py", "validate_.*token", ignore_case=True)
 ```
 
-### `reveal_trace(path, entry_point, depth)` (deprecated)
-
-Deprecated, works until 1.0: `reveal_trace` is replaced by `reveal_run(["calls", PATH, "--callees", FUNC, "--depth", N, "--detail", "full"])`.
-
-Depth-indented call-graph narrative from one entry point — each frame shows
-location, parameters, classified side effects, and what it calls next. It is
-the same callee walk as `reveal_run(["calls", "src/", "--callees", "process_order", "--depth", "2", "--detail", "full"])`,
-which replaces it: the CLI's `reveal trace` and `trace://` are retired and print a
-replaced-by note, as this tool does.
-Both trace spellings retain a normal MCP response when canonical evidence proves the
-entry point is absent; CLI/URI shell invocations use exit 2 for that request.
-Incomplete evidence cannot prove absence. Required analysis/output failure remains
-an MCP error, while usable partial narratives disclose incompleteness. For proven absence, provenance
-JSON retains the structured error without a duplicate stderr echo. Ignored-input
-diagnostics are included in `meta.warnings`, keeping the response parseable as one
-JSON value. Other captured stderr keeps its existing behavior.
-
-```
-reveal_run(["calls", "src/", "--callees", "process_order", "--depth", "2", "--detail", "full"])
-```
-
 ### `reveal_health(target, select)`
 
 Unified PASS/WARN/FAIL health check for a path (code quality) or a URI
@@ -272,18 +244,15 @@ reveal_health("ssl://api.example.com")
 reveal_health("mysql://prod")
 ```
 
-### `reveal_review(target, select)` (deprecated)
+### Removed tools
 
-Deprecated, works until 1.0: `reveal_review` is replaced by `reveal_run(["check", "--changed", RANGE])` (a git range), `reveal_run(["check", PATH])` and `reveal_run(["diff", "git://A/.", "git://B/."])`.
+`reveal_query`, `reveal_trace` and `reveal_review` were retired and removed at 1.0; `reveal_run` replaces each:
 
-PR-merge quality assessment: violations, hotspots, and complexity spikes in
-one report. A git range (`"main..feature"`) scopes analysis to only the
-changed files; a directory reviews the whole tree.
-
-```
-reveal_run(["check", "--changed", "main..feature"])
-reveal_run(["check", "src/", "--select", "B,S"])
-```
+| Retired tool | Replaced by |
+|---|---|
+| `reveal_query(URI)` | `reveal_run([URI])`; `provenance=True` is `"--format", "json", "--provenance"` |
+| `reveal_trace(PATH, FUNC, N)` | `reveal_run(["calls", PATH, "--callees", FUNC, "--depth", N, "--detail", "full"])` |
+| `reveal_review(RANGE)` | `reveal_run(["check", "--changed", RANGE])`, `reveal_run(["check", PATH])` and `reveal_run(["diff", "git://A/.", "git://B/."])` |
 
 ## Request freshness and incomplete scans
 
@@ -295,7 +264,7 @@ request. Disk and grammar
 caches retain their own validation, and other manifest/schema/deep-call caches
 have separate freshness scope.
 
-`reveal_check` and `reveal_review` disclose scan caps and parse losses for the
+`reveal_check` discloses scan caps and parse losses for the
 projects reached by that request. An incomplete zero-result scan says no findings
 in the checked population, rather than claiming a clean scan. D005 shows the total
 failed-file count, up to five examples, and the remaining count.

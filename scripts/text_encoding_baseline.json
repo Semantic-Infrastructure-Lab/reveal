@@ -59,7 +59,6 @@
  "tests/test_cli_health.py": 3,
  "tests/test_cli_introspection.py": 8,
  "tests/test_cli_pack.py": 70,
- "tests/test_cli_review.py": 2,
  "tests/test_cli_routing_coverage.py": 13,
  "tests/test_cli_surface.py": 1,
  "tests/test_cli_trace.py": 1,

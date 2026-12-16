@@ -66,13 +66,11 @@ def test_a_refused_noun_row_is_an_error_stage_scheme_or_subcommand_row_scheme_fi
     from dataclasses import replace
 
     from reveal.cli.invocation import RETIREMENTS, refused_noun_row
-    for key in ('scheme:stats', 'subcommand:review'):
-        monkeypatch.setitem(RETIREMENTS, key, replace(RETIREMENTS[key], stage='note'))
+    monkeypatch.setitem(RETIREMENTS, 'scheme:stats', replace(RETIREMENTS['scheme:stats'], stage='note'))
     assert refused_noun_row('python') == 'scheme:python'  # shipped: removed outright
-    assert refused_noun_row('stats') is None and refused_noun_row('review') is None  # note stage: still answering
+    assert refused_noun_row('review') == 'subcommand:review'  # shipped: removed at the cut (BACK-2939)
+    assert refused_noun_row('stats') is None  # note stage: still answering
     assert refused_noun_row('nosuchnoun') is None and refused_noun_row('env') is None
-    monkeypatch.setitem(RETIREMENTS, 'subcommand:review', replace(RETIREMENTS['subcommand:review'], stage='error'))
-    assert refused_noun_row('review') == 'subcommand:review'
     for key in ('subcommand:hotspots', 'scheme:hotspots'):
         monkeypatch.setitem(RETIREMENTS, key, replace(RETIREMENTS[key], stage='error', removed=True))
     assert refused_noun_row('hotspots') == 'scheme:hotspots'  # both rows at error: the scheme's, what help:// names

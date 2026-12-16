@@ -78,7 +78,7 @@ def test_mcp_instructions_teach_one_spelling(mcp_server):
 
 def test_every_mcp_tool_description_teaches_one_spelling(mcp_server):
     tools = asyncio.run(mcp_server.mcp.list_tools())
-    assert len(tools) >= 10, f'the tool inventory went vacuous: {[t.name for t in tools]}'
+    assert len(tools) >= 8, f'the tool inventory went vacuous: {[t.name for t in tools]}'
     failures = [f'{tool.name}: {line}' for tool in tools for line in retiring_lines(tool.description or '')]
     assert not failures, '\n'.join(failures)
 

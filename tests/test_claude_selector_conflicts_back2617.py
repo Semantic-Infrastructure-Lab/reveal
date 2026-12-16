@@ -78,14 +78,11 @@ def test_schema_publishes_selector_composition_rules():
     assert 'claude_settings' not in rules['search_populations']
 
 
-# The MCP requests per tool, (conflict, valid composite): reveal_run with flags; reveal_query's URI query strings
-# are refused.
+# The MCP requests per tool, (conflict, valid composite): reveal_run with flags.
 SDK_REQUESTS = {
     'reveal_run': ({'args': ['claude://session/my-session', '--tokens', '--digest']},
                    {'args': ['claude://session/my-session', '--tools', 'Bash', '--errors', '--format', 'json',
                              '--provenance']}),
-    'reveal_query': ({'uri': 'claude://session/my-session?tokens&digest'},
-                     {'uri': 'claude://session/my-session?tools=Bash&errors', 'provenance': True}),
 }
 
 

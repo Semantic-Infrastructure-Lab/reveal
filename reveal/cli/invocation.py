@@ -94,8 +94,8 @@ _SUBCOMMANDS_GUIDE = 'guides/SUBCOMMANDS_GUIDE.md'
 
 
 # Every subcommand. help://schemas/<name> also reads this table to tell a CLI-only command
-# from an unknown name (BACK-1028). health and review have no same-named adapter, and their
-# runners render only these formats (measured: grep/typed output matched text byte for byte).
+# from an unknown name (BACK-1028). health has no same-named adapter, and its
+# runner renders only these formats (measured: grep/typed output matched text byte for byte).
 COMMANDS: Dict[str, CommandSpec] = {
     'ast':         _declared('ast', 'reveal ast [path] [--where EXPR] [--kind KIND]',
                      'Find code elements by properties; repeated --where expressions are ANDed',
@@ -177,10 +177,6 @@ COMMANDS: Dict[str, CommandSpec] = {
                      'reveal patches [path]',
                      'Mock/patch pressure in tests, grouped by target; --view pressure joins it with production boundary fan-out',
                      role='noun', rung=5, starter='reveal patches tests/'),
-    'review':       _spec('review',
-                     'reveal review <path>',
-                     'Retired: use reveal check --changed RANGE and reveal diff',
-                     ('text', 'json'), help_guide=_SUBCOMMANDS_GUIDE),
     'scaffold':     _spec('scaffold',
                      'reveal scaffold <kind>',
                      'Retired: use `reveal dev new-*`',
@@ -212,7 +208,7 @@ COMMANDS: Dict[str, CommandSpec] = {
 
 # Order of the `--help-all` subcommand listing: task entry points first, tooling last.
 EPILOG_ORDER = ('ast', 'overview', 'imports', 'deps', 'git', 'claude', 'codex', 'json', 'sqlite', 'xlsx', 'env', 'markdown', 'metrics', 'contracts', 'surface',
-                'patches', 'testability', 'calls', 'trace', 'diff', 'check', 'review', 'health', 'pack', 'help', 'dev',
+                'patches', 'testability', 'calls', 'trace', 'diff', 'check', 'health', 'pack', 'help', 'dev',
                 'scaffold', 'offline', 'architecture')
 
 
@@ -229,10 +225,6 @@ EXIT_CODE_WORDING: Dict[str, Dict[int, str]] = {
               1: 'findings at or above --fail-on (default: high)',
               3: 'scan incomplete (a file could not be parsed/checked), or a requested '
                  '--output json=PATH artifact could not be written'},
-    'review': {0: 'pass',
-               1: 'findings (warnings, or a blocking high/critical issue, told apart by overall_status)',
-               2: 'invalid target',
-               3: 'incomplete (some files could not be checked or ranked; beats findings)'},
     'health': {0: 'all pass', 1: 'findings (warnings or failing checks)', 2: 'usage error (no target)',
                3: 'a check failed, could not reach its target (a missing local path included), '
                   'or was incomplete'},
@@ -243,7 +235,7 @@ EXIT_CODE_WORDING: Dict[str, Dict[int, str]] = {
                    'above 20 matched --fail-on findings (default: none)'},
 }
 # Commands whose findings gate is on unless --fail-on none says otherwise.
-FINDINGS_BY_DEFAULT = ('check', 'review', 'health')
+FINDINGS_BY_DEFAULT = ('check', 'health')
 
 # The retired spellings (surface program ground rule 7, release strategy D5): the one table every
 # kind of retired name goes into, so a later phase adds a row instead of a print. A key is
@@ -451,13 +443,15 @@ RETIREMENTS: Dict[str, Retirement] = {
     **{f'flag:{noun}.{flag}': Retirement(f'{noun} {flag}', replacement, standalone=True)
        for noun, flags in LEGACY_CLI_MODIFIERS.items() for flag, replacement in flags.items()},
     # MCP tools reveal_run replaces (D20, plan W7; BACK-2872).
+    # The three tools are deleted (BACK-2939); the rows stay as the migration table.
     'mcp:reveal_query': Retirement('reveal_query', "reveal_run([URI]), the same URI as its one word "
-                                   "(reveal_run(['help://quick'])); provenance=True is '--format', 'json', '--provenance'"),
+                                   "(reveal_run(['help://quick'])); provenance=True is '--format', 'json', '--provenance'",
+                                   stage='error', removed=True),
     'mcp:reveal_trace': Retirement('reveal_trace', "reveal_run(['calls', PATH, '--callees', 'FUNC', '--depth', 'N', "
-                                   "'--detail', 'full'])"),
+                                   "'--detail', 'full'])", stage='error', removed=True),
     'mcp:reveal_review': Retirement('reveal_review', "reveal_run(['check', PATH, '--select', RULES]) for a path, "
                                     "reveal_run(['check', '--changed', RANGE]) for a git range, and reveal_run(['diff', "
-                                    "'git://A/.', 'git://B/.']) for the structural diff"),
+                                    "'git://A/.', 'git://B/.']) for the structural diff", stage='error', removed=True),
     # check's own spelling of two discovery flags (BACK-2874): the same help:// pages as --rules and --explain.
     'flag:check.--rules': Retirement('check --rules', 'reveal help://rules', standalone=True),
     'flag:check.--explain': Retirement('check --explain', 'reveal help://rules/CODE', standalone=True),
@@ -506,11 +500,11 @@ RETIREMENTS: Dict[str, Retirement] = {
     # Switches (COMMAND_MODEL "Switches", BACK-2654 rule 15): each switch's legacy off flag (--no-NAME, or the one its
     # declaration names) is --NAME off, one row per SWITCHES entry, generated. A short spelling of off (-q): no row.
     **{f'flag:{switch.legacy_flag}': Retirement(switch.legacy_flag, f'--{switch.name} off') for switch in SWITCHES.values()},
-    # review folded into check --changed plus the diff:// adapter (D3, BACK-2068 slice 3b): it answers as before until the
-    # cut. Its hotspots and complexity sections have no new home until stats becomes metrics (BACK-2069);
-    # the MCP tool reveal_review keeps its name until Phase 7.
+    # review folded into check --changed plus the diff:// adapter (D3, BACK-2068 slice 3b) and was deleted at the cut
+    # (BACK-2939); its hotspots section is metrics --view hotspots.
     'subcommand:review': Retirement('reveal review', 'reveal check --changed RANGE (rules) and '
-                                    'reveal diff git://A/. git://B/. (structure); a directory: reveal check DIR'),
+                                    'reveal diff git://A/. git://B/. (structure); a directory: reveal check DIR',
+                                    stage='error', removed=True),
     # health is the ops entry point (P3-1, BACK-2068 slice 3c): a local code target still answers until the cut
     # (D5), but code quality is check's. An .conf nginx file is an ops target and stays.
     'target:health.code': Retirement('reveal health on a code path', 'reveal check <path>; health keeps ssl://, '
@@ -530,7 +524,7 @@ RETIREMENTS: Dict[str, Retirement] = {
     # for plain-file and git:// sides alike, so the positional element after it is the older spelling.
     'target:diff.element': Retirement('diff://LEFT:RIGHT ELEMENT', 'diff://LEFT:RIGHT/ELEMENT'),
     # trace merged into calls (BACK-2066): both spellings keep trace's frames shape until the cut
-    # (decision c); the MCP tool reveal_trace keeps its name until Phase 7 (decision g).
+    # (decision c).
     'subcommand:trace': Retirement('reveal trace', 'reveal calls <path> --callees FUNC --depth N --detail full (resolves across the project)'),
     'scheme:trace': Retirement('trace://', 'reveal calls <path> --callees FUNC --depth N --detail full (resolves across the project)'),
     'param:calls.root': Retirement('calls ?root= (--root)',
@@ -754,11 +748,11 @@ RETIREMENTS: Dict[str, Retirement] = {
     # old shapes and exit codes until the cut, which waits on a due-diligence consumer moving first (BACK-2153).
     'subcommand:deps': Retirement('reveal deps', 'reveal imports <path> --external, --circular or --unused'),
     'scheme:deps': Retirement('deps://', 'reveal imports <path> --external, --circular or --unused'),
-    # api.element's kind keyword (BACK-2325, ruling S2): no element spelling of the CLI names a kind and a name together,
-    # so it keeps its earlier lookup until the cut, noted; the cut refuses it through this row.
+    # api.element's kind keyword (BACK-2325, ruling S2) was deleted at the cut (BACK-2939): api.element refuses it with
+    # this row's text, as api.query refuses a removed control.
     'python:element.element_type': Retirement('api.element(PATH, NAME, element_type=KIND)',
                                               'api.element(PATH, NAME), which names the element as reveal PATH NAME '
-                                              'does (Class.method for a method)'),
+                                              'does (Class.method for a method)', stage='error', removed=True),
     # python:// was removed outright, not moved (D4, BACK-2225, Scott 2026-10-25): no reveal scheme answers its
     # questions, so the row names the interpreter's own tools and starts at the error stage.
     'scheme:python': Retirement('python://', 'python -m site (sys.path), python -m pip list or python -m pip show NAME '

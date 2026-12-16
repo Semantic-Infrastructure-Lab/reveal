@@ -20,7 +20,7 @@ from reveal.adapters.base import get_adapter_class
 from reveal.cli import invocation
 from reveal.cli.invocation import (LEGACY_CLI_MODIFIERS, RETIREMENT_KEY, RETIREMENTS, STAGES, RetiredSpellingError,
                                    Retirement, uri_retirement_keys)
-from reveal.errors import RequestValidationError
+from reveal.errors import RequestValidationError, UnsupportedOverrideError
 
 SOURCE = 'def auth_gate(value):\n    return value\n'
 
@@ -460,7 +460,7 @@ def test_every_production_row_is_well_formed():
         assert entry.stage in STAGES, key
 
 
-MCP_TOOL_ROWS = {'mcp:reveal_query', 'mcp:reveal_review', 'mcp:reveal_trace'}  # test_mcp_tool_retirements_back2872
+MCP_TOOL_ROWS = {'mcp:reveal_query', 'mcp:reveal_review', 'mcp:reveal_trace'}  # test_cut_removed_surface_back2939
 
 
 def test_every_production_row_has_a_case():
@@ -468,14 +468,13 @@ def test_every_production_row_has_a_case():
     assert set(RETIREMENTS) == set(PRODUCTION_CASES) | set(PYTHON_CASES) | MCP_TOOL_ROWS | {'subcommand:scaffold'}
 
 
-@pytest.mark.expects_refusal  # the test sets the row to the error stage itself
+@pytest.mark.expects_refusal  # a removed keyword: being refused is the subject
 @pytest.mark.parametrize('key', sorted(PYTHON_CASES))
-def test_a_python_row_at_the_error_stage_raises_its_text(monkeypatch, source, key):
-    monkeypatch.setitem(RETIREMENTS, key, replace(RETIREMENTS[key], stage='error'))
-    # The API raises RequestValidationError for every exit 2, the retirement its cause (BACK-2803).
-    with pytest.raises(RequestValidationError, match=re.escape(RETIREMENTS[key].text)) as caught:
+def test_a_python_row_is_removed_and_raises_its_text(source, key):
+    # A removed keyword is an unsupported control, in the row's words, as api.query's removed controls are (BACK-2939).
+    assert RETIREMENTS[key].removed
+    with pytest.raises(UnsupportedOverrideError, match=re.escape(RETIREMENTS[key].text)):
         PYTHON_CASES[key](str(source))
-    assert isinstance(caught.value.__cause__, RetiredSpellingError)
 
 
 def test_a_removed_row_says_removed_and_is_an_error_from_the_start():
@@ -487,8 +486,9 @@ def test_a_removed_row_says_removed_and_is_an_error_from_the_start():
     with pytest.raises(ValueError):
         Retirement('old://', 'new://', 'note', removed=True)
     assert sorted(k for k, row in RETIREMENTS.items() if row.removed) == [
-        'param:calls.type', 'param:calls.uncalled',
-        'param:env.show_secrets', 'scheme:hotspots', 'scheme:python', 'subcommand:hotspots',
+        'mcp:reveal_query', 'mcp:reveal_review', 'mcp:reveal_trace', 'param:calls.type', 'param:calls.uncalled',
+        'param:env.show_secrets', 'python:element.element_type', 'scheme:hotspots', 'scheme:python',
+        'subcommand:hotspots', 'subcommand:review',
     ]
     assert RETIREMENTS['scheme:python'].stage == RETIREMENTS['param:env.show_secrets'].stage == 'error'
     assert RETIREMENTS['scheme:python'].text.startswith('python:// was removed; use python -m site')
@@ -544,18 +544,6 @@ def test_the_log_is_per_invocation_on_a_subcommand(monkeypatch, source):
         result = _run_reveal_direct('check', str(source), '--select', 'B001')
         assert _notes(result.stderr, text) == 1
     assert not invocation.noted_retirements()
-
-
-def test_mcp_tool_names_are_a_kind_of_spelling(monkeypatch, source):
-    pytest.importorskip('mcp')
-    from reveal.mcp_server import reveal_trace
-    monkeypatch.delitem(RETIREMENTS, 'mcp:reveal_trace')  # the unretired control
-    base = reveal_trace(str(source.parent), 'auth_gate')
-    text = _retire(monkeypatch, 'mcp:reveal_trace', 'reveal_trace', stage='phase7')
-    assert reveal_trace(str(source.parent), 'auth_gate') == base
-    text = _retire(monkeypatch, 'mcp:reveal_trace', 'reveal_trace', stage='note')
-    out = reveal_trace(str(source.parent), 'auth_gate')
-    assert out.count(text) == 1 and out.startswith(base.rstrip('\n'))
 
 
 # Rows whose request also spells another retiring row (the testability noun, a retired value's parameter): that other

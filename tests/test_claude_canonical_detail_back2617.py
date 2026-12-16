@@ -120,11 +120,10 @@ def test_raw_prompt_detail_exposes_existing_tool_result_body(transcript):
     assert marker not in normal.stdout and marker in raw.stdout
 
 
-# The MCP request per tool: reveal_run with the current flags; reveal_query's URI query string is refused.
+# The MCP request per tool: reveal_run with the current flags.
 SDK_REQUESTS = {
     'reveal_run': {'args': ['claude://session/my-session', '--view', 'messages', '--detail', 'raw', '--format', 'json',
                             '--provenance']},
-    'reveal_query': {'uri': 'claude://session/my-session?view=messages&detail=raw', 'provenance': True},
 }
 
 

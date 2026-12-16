@@ -72,11 +72,10 @@ def test_required_config_syntax_failure_remains_operational(project, request_, s
     assert 'ParserError' in result.stderr
 
 
-# The MCP scenario's requests: (reveal_run args after the path, the retired reveal_query URI's scheme and query string).
-_MCP_REQUESTS = [(['patches'], 'patches', ''), (['patches', '--view', 'pressure'], 'testability', ''),
-                 (['surface', '--tests', 'exclude'], 'surface', 'source_only=true'),
-                 (['metrics', '--view', 'hotspots', '--tests', 'exclude', '--churn', 'off'], 'metrics',
-                  'hotspots=true&tests=exclude&churn=false')]
+# The MCP scenario's requests: (reveal_run args after the path, the kind of answer it must give).
+_MCP_REQUESTS = [(['patches'], 'patches'), (['patches', '--view', 'pressure'], 'testability'),
+                 (['surface', '--tests', 'exclude'], 'surface'),
+                 (['metrics', '--view', 'hotspots', '--tests', 'exclude', '--churn', 'off'], 'metrics')]
 
 
 @pytest.mark.parametrize('spelling', SPELLINGS)
@@ -90,16 +89,14 @@ def test_registered_mcp_keeps_selected_policy_and_failure_diagnostics(project, s
     (project / 'helpers' / 'probe.py').write_text(
         'from unittest.mock import patch\npatch("app.target")\n', encoding='utf-8')
 
-    async def ask(session, args, scheme, params):
-        if spelling == 'uri':
-            return await session.call_tool('reveal_query', {'uri': f'{scheme}://{project}?{params}', 'provenance': True})
+    async def ask(session, args):
         noun, *flags = args
         return await session.call_tool('reveal_run', {'args': [noun, str(project), *flags, '--format', 'json',
                                                                '--provenance']})
 
     async def scenario(session):
-        for args, scheme, params in _MCP_REQUESTS:
-            supported = await ask(session, args, scheme, params)
+        for args, scheme in _MCP_REQUESTS:
+            supported = await ask(session, args)
             assert not supported.is_error, _text(supported)
             payload = json.loads(_text(supported))
             assert payload['test_scope']['additional_paths'] == ['helpers']
@@ -108,10 +105,10 @@ def test_registered_mcp_keeps_selected_policy_and_failure_diagnostics(project, s
             elif scheme == 'testability':
                 assert payload['summary']['total_patch_uses'] == payload['test_scope']['files_scanned'] == 1
         (project / '.reveal.yaml').write_text('test_layout:\n  additional_paths: [../escape]\n', encoding='utf-8')
-        invalid = await ask(session, ['imports'], 'imports', '')
+        invalid = await ask(session, ['imports'])
         assert invalid.is_error and 'test_layout' in _text(invalid)
         (project / '.reveal.yaml').write_text('test_layout: [\n', encoding='utf-8')
-        failed = await ask(session, ['imports'], 'imports', '')
+        failed = await ask(session, ['imports'])
         assert failed.is_error and 'ParserError' in _text(failed)
 
     _run(project, scenario)
@@ -140,10 +137,7 @@ def test_configured_overview_map_counts_and_diagnostics_match_cli_api_mcp(projec
     assert json.loads(cli.stdout)['map'] == expected['map']
 
     async def scenario(session):
-        if spelling == 'uri':
-            result = await session.call_tool('reveal_query', {'uri': words[0], 'provenance': True})
-        else:
-            result = await session.call_tool('reveal_run', {'args': [*words, '--format', 'json', '--provenance']})
+        result = await session.call_tool('reveal_run', {'args': [*words, '--format', 'json', '--provenance']})
         assert not result.is_error, _text(result)
         payload = json.loads(_text(result))
         assert payload['map'] == expected['map']

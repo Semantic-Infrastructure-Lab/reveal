@@ -194,14 +194,11 @@ def test_clean_inferred_and_cap_only_dot_keep_exact_legacy_bytes(tmp_path, monke
 @pytest.mark.parametrize('route', ROUTES)
 @pytest.mark.parametrize('provenance', [False, True])
 def test_decorated_mcp_retains_normal_answer_with_loss(tmp_path, monkeypatch, provenance, route):
-    from reveal.mcp_server import _ToolFailure, reveal_query, reveal_run
+    from reveal.mcp_server import _ToolFailure, reveal_run
     target, child = tree(tmp_path)
     deny(monkeypatch, [child])
-    if route == 'depends':
-        answer = reveal_query(f'depends://{target}', provenance=provenance)
-    else:
-        flags = ['--format', 'json', '--provenance'] if provenance else []
-        answer = reveal_run(['imports', str(target), '--importers', *flags])
+    flags = ['--format', 'json', '--provenance'] if provenance else []
+    answer = reveal_run(['imports', str(target), '--importers', *flags])
     assert isinstance(answer, str) and not isinstance(answer, _ToolFailure)
     if provenance:
         result = json.loads(answer)

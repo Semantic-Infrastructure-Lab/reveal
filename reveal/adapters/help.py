@@ -862,7 +862,7 @@ class HelpAdapter(ResourceAdapter):
         # Phase 4 (BACK-931): mark every topic but one canonical per file as an
         # alias. Prefer the topic with a non-empty category — that's already
         # the frontmatter-declared `help_topic` winner (e.g. 'tricks' over
-        # 'recipes', 'subcommands' over 'dev'/'health'/'pack'/'review').
+        # 'recipes', 'subcommands' over 'dev'/'health'/'pack').
         # Files with no help_topic frontmatter at all (most auto-discovered
         # *_GUIDE.md doubles, e.g. 'ast' vs 'ast-adapter') leave every topic
         # uncategorized, so fall back to the shortest name — the same
@@ -1016,7 +1016,7 @@ class HelpAdapter(ResourceAdapter):
             'schemas/index': partial(self._get_schema_all, thin=True),
             'search': self._search_bound,
             # BACK-846: --rules and --languages were flag-only, so MCP clients
-            # (whose only introspection channel is reveal_query(uri)) could not
+            # (whose introspection channel is reveal_run(['help://...'])) could not
             # reach the catalogs at all.
             'rules': self._get_rules_catalog,
             'rules/': self._get_rules_catalog,
@@ -2087,9 +2087,9 @@ class HelpAdapter(ResourceAdapter):
     def _own_section(self, entry: GuideEntry, lines: list[str]) -> Optional[str]:
         """The section an alias topic names in a shared guide, with a footer.
 
-        help://pack, help://health, help://review and help://dev are aliases of
+        help://pack, help://health and help://dev are aliases of
         SUBCOMMANDS_GUIDE.md. The generic first-screen cut showed whichever
-        sections come first (dev and review), so help://pack never showed pack
+        sections come first (dev), so help://pack never showed pack
         (BACK-1609). An alias whose guide has a level-2 heading ``reveal <topic>``
         opens on that section instead. None when the topic is canonical or the
         guide has no such heading.
@@ -2421,7 +2421,7 @@ class HelpAdapter(ResourceAdapter):
         _refuse_retired_noun(adapter_name)
         adapter_class: Optional[type[Any]] = _ADAPTER_REGISTRY.get(adapter_name)
         if not adapter_class:
-            # BACK-1028: a CLI-only subcommand (e.g. 'check', 'review') has no
+            # BACK-1028: a CLI-only subcommand (e.g. 'check', 'health') has no
             # URI adapter and never will, so the generic "no adapter" dead end
             # below is actively wrong for it — redirect to --help instead,
             # mirroring main.py's _check_ghost_flags() redirect at the CLI

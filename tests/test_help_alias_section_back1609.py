@@ -1,7 +1,7 @@
 """BACK-1609: help://pack and help://health opened on the wrong section.
 
 They are aliases of SUBCOMMANDS_GUIDE.md, whose first-screen cut shows the
-dev and review sections; the pack and health sections were reachable only via
+dev section; the pack and health sections were reachable only via
 /full. An alias topic whose guide has a ``## reveal <topic>`` heading now
 opens on that section.
 """
@@ -20,7 +20,7 @@ def adapter():
 def test_alias_opens_on_its_own_section(adapter, topic):
     content = adapter.get_element(topic)['content']
     assert content.lstrip().startswith(f'## reveal {topic} ')
-    others = {'pack', 'health', 'review', 'dev'} - {topic}
+    others = {'pack', 'health', 'dev'} - {topic}
     assert not any(f'## reveal {o} ' in content for o in others)
     assert f'help://{topic}/full' in content
     assert 'help://subcommands' in content

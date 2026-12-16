@@ -1,7 +1,7 @@
 """cli/defaults.py::_default_args must be derived from the parser, not a hand-kept copy.
 
 The hand-written dict had drifted: 36 parser dests missing, and `depth` defaulting to 3
-where the parser says None -- which made every internal caller (MCP reveal_query, tests)
+where the parser says None -- which made every internal caller (MCP tool calls, tests)
 print a false "--depth has no effect on <scheme>://" note. BACK-1362.
 """
 

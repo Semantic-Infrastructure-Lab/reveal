@@ -14,7 +14,7 @@ from reveal.adapters.architecture import ArchitectureAdapter
 from reveal.adapters.deps import DepsAdapter
 from reveal.adapters.overview import OverviewAdapter
 from reveal.analyzers.imports import file_index
-from reveal.mcp_server import _ToolFailure, reveal_query, reveal_run
+from reveal.mcp_server import _ToolFailure, reveal_run
 from reveal.utils.request_cache import reset_request_caches
 from reveal.utils.results import AnalysisCompleteness
 
@@ -83,9 +83,7 @@ def invoke(name, root, transport=None, *extra):
 
 
 def mcp(name, root):
-    if name == 'overview':
-        return reveal_run([name, str(root), '--format', 'json', '--provenance'])
-    return reveal_query(uri(name, root), provenance=True)
+    return reveal_run([name, str(root), '--format', 'json', '--provenance'])
 
 
 @pytest.mark.parametrize('name,transport', [('overview', 'command')])

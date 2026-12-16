@@ -53,7 +53,6 @@ except ModuleNotFoundError as missing:
     sys.exit(1)
 
 from .cli.defaults import _default_args
-from .cli.global_flags import apply_global_flags
 from .utils.path_utils import failure_of
 from .utils.results import NavSourceFailure
 from .errors import (ConfigLoadError, ConfigValidationError, InputParseError, NavRequestValidationError,
@@ -61,9 +60,9 @@ from .errors import (ConfigLoadError, ConfigValidationError, InputParseError, Na
 
 # All reveal-mcp tools are read-only (no writes, no side effects) and
 # idempotent (same args -> same result, modulo underlying files changing).
-# reveal_query is the exception for openWorldHint: several of its adapters
-# (ssl://, domain://, mysql://) reach external network services, while the
-# rest of the tools only ever touch the local filesystem/git repo.
+# reveal_run and reveal_health are the exceptions for openWorldHint: a resource
+# URI they take can reach an external network service (ssl://, domain://,
+# mysql://), while the rest of the tools only ever touch the local filesystem/git repo.
 _LOCAL_READONLY = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False)
 _OPEN_WORLD_READONLY = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=True)
 
@@ -167,14 +166,13 @@ mcp = MCPServer(
 # (serialized by construction). _run_and_capture mutates process-global
 # sys.stdout/sys.stderr, so concurrent calls must be serialized here or
 # they race and cross-attribute output between callers. BACK-898.
-# Reentrant (not plain Lock): reveal_query's provenance param (BACK-1135)
-# also mutates a process-global (utils.json_utils's provenance-enabled
-# flag) and needs to hold this same lock across its own call into
-# _run_and_capture, which re-acquires it internally.
+# Reentrant (not plain Lock): reveal_run's request also mutates a process-global
+# (utils.json_utils's provenance-enabled flag) and holds this same lock across its
+# own call into _capture, which re-acquires it internally.
 _capture_lock = threading.RLock()
 
 
-def _run_and_capture(fn, *args, capture_stderr: bool = True, **kwargs) -> str:
+def _run_and_capture(fn, *args, **kwargs) -> str:
     """Run fn with stdout+stderr captured; return captured text.
 
     Used only for tools where the underlying display layer prints rather than
@@ -182,13 +180,10 @@ def _run_and_capture(fn, *args, capture_stderr: bool = True, **kwargs) -> str:
     process-global sys.stdout/sys.stderr and tool calls are not guaranteed
     sequential under sse/streamable-http transports.
     Swallows SystemExit(0) (reveal uses it for clean exit on some paths).
-    Stderr is appended so MCP clients see error messages instead of silence,
-    unless the caller passes capture_stderr=False (e.g. reveal_review, whose
-    stderr is pure progress/duplicate-header noise once captured to a buffer
-    instead of a live TTY -- BACK-REVEAL-3).
+    Stderr is appended so MCP clients see error messages instead of silence.
 
     Nonzero exit is reveal's normal convention for "the target has a negative
-    verdict" (reveal_health FAIL, reveal_review violations found), not just a
+    verdict" (reveal_health FAIL, reveal_check findings), not just a
     crash -- real stdout content always wins over the exit-code sentinel, even
     on nonzero exit; the sentinel is only a fallback when there is no stdout
     at all (a genuine crash with nothing rendered).
@@ -199,11 +194,11 @@ def _run_and_capture(fn, *args, capture_stderr: bool = True, **kwargs) -> str:
         return raised
     out, err, exit_code = captured.out, captured.err, captured.exit_code
     if out.strip():
-        return _with_stderr(out, err) if capture_stderr else out
+        return _with_stderr(out, err)
     if exit_code not in (0, None):
         msg = f"[reveal exited with code {exit_code}]"
         return f"{msg}: {err}" if err else msg
-    if capture_stderr and err:
+    if err:
         return f"[stderr: {err}]"
     return out
 
@@ -294,25 +289,13 @@ def _raise_if_tool_failure(result: str, tool_name: str) -> str:
     return result
 
 
-def _trace_absence_compatibility(answer) -> bool:
-    """Only owner-qualified trace absence retains the historical MCP nonerror; so does a calls
-    name answer's (exit 2 on the CLI, BACK-2066), which reveal_query returned as an empty answer."""
-    from .utils.results import AnalysisCompleteness, FailureCause
-    return (answer.result.get('type') in ('trace', 'calls_query', 'calls_callees')
-            and answer.public_diagnostic is not None
-            and answer.execution_facts.completeness is AnalysisCompleteness.COMPLETE
-            and answer.execution_facts.failures == frozenset({FailureCause.INVALID_REQUEST}))
-
-
 def _declared_failure(answer) -> str | None:
     """Consume owner facts and diagnostic origin, never rendered result text. A failed analysis (exit 3) with no
     authored public diagnostic is given in reveal's own words, the text the Python API raises for the same answer
     (``analysis_failure_text``, BACK-2786); a failure with no authored text stays masked."""
-    from .utils.results import FailureCause, analysis_failure_text, execution_exit_code, execution_failed
+    from .utils.results import analysis_failure_text, execution_exit_code, execution_failed
     facts = answer.execution_facts
     if facts is None:
-        return None
-    if FailureCause.OUTPUT not in facts.failures and _trace_absence_compatibility(answer):
         return None
     if not execution_failed(facts):
         return None
@@ -368,39 +351,6 @@ def _with_invocation_notes(output: str) -> str:
     if not lines or not isinstance(output, str) or isinstance(output, _ToolFailure) or _is_json_document(output):
         return output
     return output.rstrip('\n') + ''.join(f'\n{line}' for line in lines) + '\n'
-
-
-def _run_declared_tool(fn, *args, quiet_usage: bool = False, render=None, **kwargs) -> str:
-    """Capture one qualified consumer while retaining canonical outcome evidence.
-
-    ``render`` replaces the answer's own emission for a tool with a specialized text layout;
-    the outcome policy above it is unchanged."""
-    answers = []
-    rendered: list[str] = []
-
-    def consume(answer):
-        from .utils.results import AnalysisCompleteness, note_incomplete
-        answers.append(answer)
-        if _declared_failure(answer) is not None:
-            return
-        partial = answer.execution_facts.completeness is AnalysisCompleteness.INCOMPLETE
-        if render is not None:
-            # A specialized layout skips the emit boundary that marks an incomplete answer, so mark it here.
-            note_incomplete(answer.result, answer.execution_facts)
-            rendered.append(render(answer.result))
-        elif partial or (quiet_usage and _trace_absence_compatibility(answer)):
-            answer.emit(announce_error=False)
-        else:
-            answer.emit()
-
-    output = _run_and_capture(fn, *args, answer_consumer=consume, **kwargs)
-    if answers:
-        failure = _declared_failure(answers[-1])
-        if failure is not None:
-            return failure
-    if rendered:
-        return rendered[-1]
-    return output
 
 
 def mcp_tool(*, annotations: ToolAnnotations | None = None, title: str | None = None):
@@ -638,74 +588,6 @@ def reveal_nav(path: str, element: str, flag: str = '', flag_value: str = '', *,
     return _run_command(['--format', 'text', *words, '--', os.fspath(path), element])
 
 
-def _replaced_tool(tool: str) -> Optional[str]:
-    """Note that reveal_run replaces *tool* (``mcp:<tool>`` in RETIREMENTS), or the refusal once that row is an error."""
-    from .cli.invocation import RetiredSpellingError, retirement_note
-    try:
-        retirement_note(f'mcp:{tool}')
-    except RetiredSpellingError as exc:
-        return _tool_failure(f'error: {exc.entry.text}')
-    return None
-
-
-@mcp_tool(annotations=_OPEN_WORLD_READONLY, title='Reveal: URI Query')
-def reveal_query(uri: str, provenance: bool = False) -> str:
-    """Read one reveal resource URI (``scheme://resource``): a help topic, a git object, a session, a table.
-
-    Deprecated, works until 1.0: use reveal_run(['<uri>']), which answers the same.
-
-    A resource URI names what a path cannot: help://TOPIC, git://FILE@REF,
-    claude://session/NAME, sqlite://DB/TABLE, json://FILE/KEY, ssl://HOST,
-    diff://LEFT:RIGHT. Analysis (call graphs, imports, metrics, AST queries,
-    the project overview) is a subcommand, and every option is a flag: use
-    reveal_run, e.g. reveal_run(['imports', '.', '--unused']) or
-    reveal_run(['git', '<file>', '--view', 'history', '--limit', '5']).
-
-    Lost, or need an adapter you don't know the name of? Start with
-    reveal_run(['help://quick']) — a map of every adapter and common task.
-
-    This tool takes the URI alone: no CLI flags (--format, --limit, --severity)
-    pass through it, since there's no argv for them to come from here;
-    reveal_run takes the same command line as the CLI. A query string on a
-    noun's URI still answers until 1.0, with a note naming its reveal_run
-    form. Each adapter's controls are listed by reveal_run(['help://schemas/<adapter>']).
-    For severity/select filtering, use a dedicated typed tool instead
-    (reveal_check has severity/select/ignore).
-
-    Args:
-        uri: Full reveal resource URI, e.g. 'help://quick' or 'git://<file>@HEAD~1'
-        provenance: When true, attach a '--provenance' execution manifest
-            (git state, command, timestamp) to the result, for callers that
-            need to cite evidence provenance (e.g. a DD finding contract).
-            Forces JSON output (provenance only attaches to dict results),
-            so the response shape differs from a plain-text query — only set
-            this when the caller actually needs the manifest.
-    """
-    from .cli.invocation import Invocation, invocation_scope
-    from .cli.routing import handle_uri
-    from .utils.json_utils import set_provenance_enabled
-
-    args = _default_args(path=uri, provenance=provenance, format='json' if provenance else 'text')
-    # The CLI command equivalent to this call: what a provenance manifest records as the
-    # command, instead of the server's own argv (BACK-1058).
-    invocation = Invocation.parse(['reveal', uri] + (['--format', 'json', '--provenance'] if provenance else []))
-    # Holds _capture_lock across the whole provenance-flag lifecycle (not just
-    # inside _run_and_capture) because set_provenance_enabled is a second
-    # process-global, independent of the stdout/stderr one _run_and_capture
-    # already serializes -- a concurrent call with provenance=False must not
-    # observe this call's flag mid-flight. _capture_lock is an RLock so
-    # _run_and_capture's own internal acquisition below doesn't deadlock.
-    with _capture_lock, invocation_scope(invocation, retirements_to_stderr=False, form='mcp'):
-        apply_global_flags(args)
-        try:
-            refused = _replaced_tool('reveal_query')
-            if refused is not None:
-                return refused
-            return _run_declared_tool(handle_uri, uri, None, args, quiet_usage=provenance)
-        finally:
-            set_provenance_enabled(False)
-
-
 class _RunRefused(Exception):
     """A reveal_run request this read-only server will not run; the message says why and what to use."""
 
@@ -731,7 +613,7 @@ def _admit_run(args, command) -> None:
 
 def _run_outcome(captured: _Captured, answer=None) -> str:
     """The CLI's own outcome as an MCP result (COMMAND_MODEL "Transports"): the answer as the CLI prints it, or a
-    tool error when the CLI's request failed. An emitted answer's execution facts decide, as reveal_query's do;
+    tool error when the CLI's request failed. An emitted answer's execution facts decide, as the CLI's do;
     otherwise the exit code does: 2 (an invalid request) and an exit with no answer printed are errors. In JSON
     mode a public failure's text is the CLI's JSON document exactly."""
     if isinstance(captured.exception, _RunRefused):
@@ -803,7 +685,7 @@ def _run_command(args: list[str]) -> str:
             log = current_log()
             answer = log.last_answer if log is not None else None
         finally:
-            # The request's process-global flags end with it (reveal_query's own reset, plus --no-gitignore).
+            # The request's process-global flags end with it (the provenance flag's reset, plus --no-gitignore).
             set_provenance_enabled(False)
             set_gitignore_enabled(True)
     return _run_outcome(captured, answer)
@@ -911,32 +793,6 @@ def reveal_health(target: str, select: str = '') -> str:
     return _run_command(argv)
 
 
-@mcp_tool(annotations=_LOCAL_READONLY, title='Reveal: Pre-Merge Review')
-def reveal_review(target: str, select: str = 'B,S,I,C,M') -> str:
-    """Assess code quality before a PR merge — violations, hotspots, complexity spikes.
-
-    Deprecated, works until 1.0: use reveal_run(['check', '--changed', '<range>']) for a git range,
-    reveal_run(['check', '<path>']) for a path, and reveal_run(['diff', 'git://<base>/.', 'git://<head>/.']) for the diff.
-
-    For a git range (e.g. 'main..feature'), scopes analysis to only the
-    changed files. For a directory, reviews the whole tree.
-
-    Args:
-        target: Path to review, or a git range like 'main..feature'
-        select: Rule categories (default: 'B,S,I,C,M')
-    """
-    from .cli.commands.review import run_review
-
-    refused = _replaced_tool('reveal_review')
-    if refused is not None:
-        return refused
-    args = _default_args(target=target, select=select)
-    # BACK-REVEAL-3: run_review's progress lines + a duplicated "Review: <target>"
-    # header go to stderr; captured to a buffer instead of a live TTY they're
-    # pure noise -- the real report is entirely on stdout.
-    return _run_and_capture(run_review, args, capture_stderr=False)
-
-
 @mcp_tool(annotations=_LOCAL_READONLY, title='Reveal: Structural Grep')
 def reveal_grep(path: str, pattern: str, ignore_case: bool = False) -> str:
     """Search text or an identifier across a file or directory, grouped by enclosing function.
@@ -961,43 +817,6 @@ def reveal_grep(path: str, pattern: str, ignore_case: bool = False) -> str:
     return _run_command(argv)
 
 
-@mcp_tool(annotations=_LOCAL_READONLY, title='Reveal: Call-Graph Trace')
-def reveal_trace(path: str, entry_point: str, depth: int = 2) -> str:
-    """Walk the call graph from a named entry point as a depth-indented execution narrative.
-
-    Deprecated, works until 1.0: use reveal_run(['calls', '<path>', '--callees', 'FUNC', '--depth', 'N',
-    '--detail', 'full']), the same walk. Each frame shows the function's location, parameters, classified side effects
-    (db/http/log/file/...), and what it calls next — useful for "walk me through what happens
-    when X runs."
-
-    Args:
-        path: Source directory to analyse
-        entry_point: Entry-point function name to start the trace from; use
-            'path/to/file.py:name' to pick one of several same-named definitions
-        depth: Call levels to expand, 1-5 (default 2)
-    """
-    from pathlib import Path
-    from .cli.routing.declared import run_declared_command
-    from .cli.invocation import Invocation, invocation_scope
-    from .utils.json_utils import set_provenance_enabled
-
-    p = Path(path)
-    if not p.exists():
-        return _tool_failure(f"path not found: {path}")
-
-    args = _default_args(path=str(p), root=entry_point, depth=depth, format='text')
-    invocation = Invocation.parse(['reveal', 'trace', str(p), '--from', entry_point, '--depth', str(depth)])
-    with _capture_lock, invocation_scope(invocation, retirements_to_stderr=False, form='mcp'):
-        apply_global_flags(args)
-        refused = _replaced_tool('reveal_trace')
-        if refused is not None:
-            return refused
-        try:
-            return _run_declared_tool(run_declared_command, 'trace', args)
-        finally:
-            set_provenance_enabled(False)
-
-
 # ---------------------------------------------------------------------------
 # MCP Resources — self-description surface (BACK-1171)
 #
@@ -1006,7 +825,7 @@ def reveal_trace(path: str, entry_point: str, depth: int = 2) -> str:
 # no side effects, doesn't change mid-session, and a host can cache it
 # (ttlMs) instead of spending a model-decided tool call every time an agent
 # needs to check valid syntax. All four are thin wrappers over the same
-# handle_uri() dispatch reveal_query already uses for these same 'help://'
+# handle_uri() dispatch reveal_run uses for these same 'help://'
 # URIs — this just exposes them via the protocol-native primitive too.
 # ---------------------------------------------------------------------------
 

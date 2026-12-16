@@ -2,8 +2,8 @@
 
 Tests verify that each tool returns plausible output for real inputs.
 They do NOT test the MCP protocol itself (that's the SDK's job) — they
-test reveal_structure, reveal_element, reveal_nav, reveal_query, reveal_pack,
-reveal_check, reveal_grep, and reveal_trace as callable Python functions.
+test reveal_structure, reveal_element, reveal_nav, reveal_run, reveal_pack,
+reveal_check and reveal_grep as callable Python functions.
 """
 
 import json
@@ -260,7 +260,7 @@ class TestRevealNavTool(unittest.TestCase):
 
 
 class TestRevealRunResourceRequests(unittest.TestCase):
-    """What reveal_query answered, through reveal_run."""
+    """Resource URIs and analysis nouns, through reveal_run."""
 
     def setUp(self):
         from reveal.mcp_server import reveal_run
@@ -453,7 +453,7 @@ class TestRevealHealthTool(unittest.TestCase):
 
 
 class TestRevealRunReplacesReviewAndTrace(unittest.TestCase):
-    """The reveal_run requests that replaced reveal_review and reveal_trace."""
+    """The reveal_run requests that answer what the removed reveal_review and reveal_trace did."""
 
     def setUp(self):
         from reveal.mcp_server import reveal_run
@@ -609,7 +609,7 @@ class TestCaptureHelper(unittest.TestCase):
     def test_stdout_preserved_on_nonzero_exit_with_stderr(self):
         """Regression: real stdout content must not be discarded just because
         the CLI's normal FAIL/issues-found convention also exits nonzero and
-        something was printed to stderr (found live via reveal_review)."""
+        something was printed to stderr (found live via the review report)."""
         def fn():
             print("REAL REPORT: 1 violation found")
             print("progress noise", file=sys.stderr)
@@ -624,23 +624,6 @@ class TestCaptureHelper(unittest.TestCase):
         result = self._capture(fn)
         self.assertIn("[reveal exited with code 2]", result)
         self.assertIn("crash detail", result)
-
-    def test_capture_stderr_false_drops_stderr_on_success(self):
-        def fn():
-            print("real output")
-            print("noise", file=sys.stderr)
-        result = self._capture(fn, capture_stderr=False)
-        self.assertEqual(result, "real output\n")
-        self.assertNotIn("noise", result)
-
-    def test_capture_stderr_false_drops_stderr_on_nonzero_exit_with_stdout(self):
-        def fn():
-            print("real report")
-            print("progress noise", file=sys.stderr)
-            raise SystemExit(1)
-        result = self._capture(fn, capture_stderr=False)
-        self.assertEqual(result, "real report\n")
-        self.assertNotIn("progress noise", result)
 
     def test_concurrent_calls_do_not_cross_attribute_output(self):
         """BACK-898: concurrent _run_and_capture calls must not race on
@@ -763,7 +746,6 @@ class TestMcpToolErrorSignaling(unittest.TestCase):
             'reveal_pack': {'path': '/nonexistent/path/xyz'},
             'reveal_check': {'path': '/nonexistent/path/xyz'},
             'reveal_grep': {'path': '/nonexistent/path/xyz', 'pattern': 'x'},
-            'reveal_trace': {'path': '/nonexistent/path/xyz', 'entry_point': 'main'},
         }
         for tool_name, kwargs in cases.items():
             with self.subTest(tool=tool_name):
@@ -795,18 +777,15 @@ class TestMcpServerRegistration(unittest.TestCase):
         self.assertIn('reveal_structure', tool_names)
         self.assertIn('reveal_element', tool_names)
         self.assertIn('reveal_nav', tool_names)
-        self.assertIn('reveal_query', tool_names)
         self.assertIn('reveal_pack', tool_names)
         self.assertIn('reveal_check', tool_names)
         self.assertIn('reveal_grep', tool_names)
-        self.assertIn('reveal_trace', tool_names)
         self.assertIn('reveal_health', tool_names)
-        self.assertIn('reveal_review', tool_names)
         self.assertIn('reveal_run', tool_names)
 
     def test_tool_count(self):
         from reveal.mcp_server import mcp
-        self.assertEqual(len(mcp._tool_manager._tools), 11)
+        self.assertEqual(len(mcp._tool_manager._tools), 8)
 
     def test_every_tool_has_a_title(self):
         # BACK-1143: purely cosmetic (client display name), but every tool

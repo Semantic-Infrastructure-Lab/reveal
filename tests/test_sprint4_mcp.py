@@ -97,11 +97,8 @@ def test_cap_is_disclosed_and_does_not_leak_to_second_project(tmp_path, monkeypa
     assert 'No issues found' in clean and 'skipping circular-dependency' not in clean
 
 
-@pytest.mark.parametrize('tool', ['reveal_run'])
-def test_review_does_not_borrow_another_projects_disclosure(tmp_path, tool):
+def test_review_does_not_borrow_another_projects_disclosure(tmp_path):
     def review(root):
-        if tool == 'reveal_review':
-            return m.reveal_review(str(root), select='D005')
         return m.reveal_run(['check', str(root), '--select', 'D005'])
     roots = [tmp_path / name for name in ('broken', 'clean')]
     for root in roots:

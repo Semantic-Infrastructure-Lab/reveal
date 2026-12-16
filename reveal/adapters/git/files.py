@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 # Seconds a `git diff` child may run before it is abandoned. The git subprocess calls
 # elsewhere in the tree use 30 (utils/gitignore.py _GIT_TIMEOUT_S, `git ls-files`), 10
-# (adapters/pack.py, cli/commands/review.py) and 5 (utils/provenance.py); none exist
+# (adapters/pack.py) and 5 (utils/provenance.py); none exist
 # in adapters/git/. A whole-commit diff is the heavy one, so it takes 30 (BACK-1762).
 _GIT_DIFF_TIMEOUT_S = 30
 

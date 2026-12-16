@@ -343,17 +343,6 @@ def test_a_filter_on_the_old_field_name_is_honoured_and_says_it_is_deprecated(tm
     assert 'deprecated_field' not in warning_types(new)
 
 
-def test_review_hotspot_rows_use_the_new_field(monkeypatch):
-    from unittest.mock import patch
-    from reveal.cli.commands.review import _run_hotspots
-    row = {'files': [{'file': 'q60.py', 'quality': {'score': 60.0, 'local_check_issues': 4},
-                      'complexity': {'average': 31, 'max': 31, 'min': 31}}]}
-    with patch('reveal.adapters.stats.adapter.MetricsAdapter') as adapter:
-        adapter.return_value.get_structure.return_value = row
-        (found,) = _run_hotspots(None, files=[Path('a.py')])
-    assert found['local_check_issues'] == 4 and 'check_issues' not in found
-
-
 def run_with_every_rule(monkeypatch):
     """The pre-BACK-1884 behavior: check_file is asked for every registered rule."""
     real = RuleRegistry.check_file.__func__

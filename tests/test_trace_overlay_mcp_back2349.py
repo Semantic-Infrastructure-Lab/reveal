@@ -55,12 +55,12 @@ mcp_server.main()
 # tool -> (the renderer module and class the server breaks for the output failure, the answer's type)
 _SPELLINGS = {'calls': ('reveal.adapters.calls.adapter', 'CallsRenderer', 'calls_callees'),
               'trace': ('reveal.adapters.trace', 'TraceRenderer', 'trace')}
-# The sibling requests: (current reveal_run args, retired reveal_query URI query string), on the project root.
-_SIBLINGS = ((['surface', '--kind', 'env', '--limit', '0'], 'surface', 'type=env&top=0'),
-             (['contracts', '--implementations-limit', '0'], 'contracts', 'impls=0'),
-             (['ast', '--where', 'name=absent'], 'ast', 'name=absent'),
-             (['ast', '--view', 'dict-heatmap'], 'ast', 'show=dict-heatmap'),
-             (['ast', '--view', 'dict-schemas'], 'ast', 'show=dict-schemas'))
+# The sibling requests (reveal_run args), on the project root.
+_SIBLINGS = (['surface', '--kind', 'env', '--limit', '0'],
+             ['contracts', '--implementations-limit', '0'],
+             ['ast', '--where', 'name=absent'],
+             ['ast', '--view', 'dict-heatmap'],
+             ['ast', '--view', 'dict-schemas'])
 
 
 def _restamp(root, step):
@@ -95,13 +95,9 @@ def test_trace_depth_absence_actual_source_loss_recovery_and_siblings_through_st
 
     async def scenario(session):
         async def query(function='main', path=root, depth=None):
-            if tool == 'calls':
-                walk = ['--depth', depth] if depth is not None else []
-                return await session.call_tool('reveal_run', {'args': [
-                    'calls', path.as_posix(), '--callees', function, *walk, '--detail', 'full', *_proof(provenance)]})
-            query_string = f'from={function}' + (f'&depth={depth}' if depth is not None else '')
-            return await session.call_tool('reveal_query', {
-                'uri': f'trace://{path.as_posix()}?{query_string}', 'provenance': provenance})
+            walk = ['--depth', depth] if depth is not None else []
+            return await session.call_tool('reveal_run', {'args': [
+                'calls', path.as_posix(), '--callees', function, *walk, '--detail', 'full', *_proof(provenance)]})
         for depth in (1, 3):
             answer = await query(depth=str(depth))
             assert not answer.is_error
@@ -173,17 +169,14 @@ def test_trace_depth_absence_actual_source_loss_recovery_and_siblings_through_st
             failure = await query(path=path, depth=depth)
             assert failure.is_error and _text(failure).strip()
 
-        async def sibling_request(args, scheme, query_string):
-            if tool == 'calls':
-                return await session.call_tool('reveal_run', {'args': [
-                    args[0], root.as_posix(), *args[1:], *_proof(provenance)]})
-            return await session.call_tool('reveal_query', {
-                'uri': f'{scheme}://{root.as_posix()}?{query_string}', 'provenance': provenance})
-        for request in _SIBLINGS:
-            sibling = await sibling_request(*request)
+        async def sibling_request(args):
+            return await session.call_tool('reveal_run', {'args': [
+                args[0], root.as_posix(), *args[1:], *_proof(provenance)]})
+        for args in _SIBLINGS:
+            sibling = await sibling_request(args)
             assert not sibling.is_error and 'incomplete' not in _text(sibling).lower()
         # a variable a complete search finds nowhere is rule 9's usage error, never lost evidence (BACK-2613 Q6)
-        absent = await sibling_request(['ast', '--reveal-type', 'absent'], 'ast', 'reveal_type=absent')
+        absent = await sibling_request(['ast', '--reveal-type', 'absent'])
         assert absent.is_error and 'incomplete' not in _text(absent).lower()
 
     _run(tmp_path, scenario, _SERVER.replace('RENDERER_MODULE', module).replace('RENDERER', renderer))

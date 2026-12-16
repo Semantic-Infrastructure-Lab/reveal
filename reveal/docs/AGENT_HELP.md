@@ -198,7 +198,6 @@ Reveal has both a **path-based interface** (`reveal <path>` + flags) and a set o
 | `reveal trace --from FUNC` | Retired: use reveal calls --callees FUNC --depth N --detail full (the same walk); depth-indented narrative with side effects | `reveal trace --help` |
 | `reveal diff LEFT RIGHT[/ELEMENT]` | Compare the structure of two files, directories or git versions, or one element across them | `reveal diff --help` |
 | `reveal check <path>` | Run quality rules on a file or directory | `reveal check --help` |
-| `reveal review <path>` | Retired: use reveal check --changed RANGE and reveal diff (structure: reveal diff git://A/. git://B/.); still answers and prints a replaced-by note | `reveal review --help` |
 | `reveal health [URI...]` | Ops health: SSL + databases + DNS + nginx | `reveal health --help` |
 | `reveal pack <path>` | Token-budgeted context snapshot for LLM consumption (use `--budget`, `--focus`, `--against`) | `reveal pack --help` |
 | `reveal help [TOPIC] [--match TEXT] [--limit N]` | Reveal's own help: a guide, an adapter or a topic (help://TOPIC), or a full-text search with --match | `reveal help --help` |
@@ -1075,7 +1074,7 @@ json.database.credentials.user = "admin"
 
 ### Task: "Review pull request / git changes"
 
-**Pattern (`reveal review` is retired into `check --changed` plus `reveal diff`):**
+**Pattern (`reveal review` was removed: `check --changed` plus `reveal diff`):**
 ```bash
 # Rules on the files a range changed
 reveal check --changed main..feature
@@ -1435,7 +1434,7 @@ and names the file on each row, as JSON does).
 heuristic, not coverage; use the language's coverage tool.
 See the [metrics guide](adapters/METRICS_ADAPTER_GUIDE.md#findings-gate).
 
-**Use case:** Identify the 10 worst files in a codebase — start technical debt work here. Output is the data behind the Hotspots section of the retired `reveal review`.
+**Use case:** Identify the 10 worst files in a codebase — start technical debt work here. Output is the data behind the Hotspots section of the removed `reveal review`.
 
 ---
 
@@ -3507,7 +3506,6 @@ reveal deep_dir/
 | Command | `0` | `1` | `2` | `3` |
 |---------|-----|-----|-----|-----|
 | `reveal check` (also `--changed RANGE`) / `<path> --check` | no issues | issues found | request rejected before scanning (bad arguments, missing path, URI given as a path, unknown `--profile`, unusable `--changed` range) | scan incomplete — a file could not be parsed or checked, or a requested `--output json=PATH` artifact could not be written (the report is still printed; beats findings and `--exit-zero`) |
-| `reveal review` (retired; prints a note) | pass | findings — warnings, or a blocking `high`/`critical` issue (`overall_status` says which) | invalid target (unknown revision, not a git repo) | incomplete — a check crashed or skipped files; beats findings |
 | `reveal health` | all targets pass | findings (warnings or failing checks, severe ones included) | usage error (no target) | a check failed, could not reach its target (a missing local path included) or was incomplete (a skipped oversized directory, a degraded parse) |
 | `ssl://… --check`, `domain://… --check` | pass | warning (e.g. cert expiring <30 days) | critical/failure (expired, <7 days, DNS/HTTP failure) | — |
 | nginx `--validate-nginx-acme` / `--check-acl` / `--cpanel-certs`, `cpanel://USER/full-audit`, `nginx:// --audit` | pass | — | failure / gaps found | — |
@@ -3517,8 +3515,6 @@ reveal deep_dir/
 | The retired `stats://` and `classify://`, and `diff://`, given a path that doesn't exist | — | `Error: … not found` | — | — |
 | `reveal FILE`, `reveal FILE NAME` with its element flags, `reveal FILE --grep`, `--stdin` | answered | — | missing path or element, a file no analyzer reads, an invalid `--grep` pattern, a flag for another kind of file (`--related` or `--section` on a file that is not Markdown, an adapter's flag such as `--check-acl` on a plain file) | the file exists but could not be read, or an element flag could not follow code nested too deeply (`--stdin`: a listed file could not be read; the others are still answered, and a listed path that no longer exists is skipped with a warning and exit `0`) |
 | An argument the run would ignore: a path given to a mode that reads none (`reveal a.py --rules`, `--adapters`, `--languages`, `--list-schemas`, `--explain`, `--stdin`, ...), a second path given to a flag that reads no element (`reveal a.py b.py --check`, `reveal a.html b.html --metadata`, `--links`, `--typed`), an element beside `--section` (`reveal a.md b.md --section X`), an element no view reads (`reveal DIR NAME`, `reveal FILE NAME` beside `--grep`/`--name`/`--type`/`--sort`, `reveal sqlite://x.db TABLE` on an adapter with no element view: name it in the URI), `--stdin` beside `--section`, or `--stdin` beside `--decorator-stats`/`--explain-file`/`--capabilities`/`--show-ast` (those read one path; loop over the paths instead) | — | — | usage error: stderr names the flag and the ignored argument, nothing runs | — |
-
-The retired `reveal review --format json` also carries the verdict in the payload (`overall_status` + `exit_code`), so a gate can read either the exit code or the JSON.
 
 **`reveal check --exit-zero`** always exits 0 once the scan completed — findings and unparseable files move into the output only (a genuine usage error still exits 2). Use it to drop `check` into a `set -e` / CI pipeline.
 

@@ -210,8 +210,7 @@ class TestPreservation:
             bad = await session.call_tool('reveal_run', {'args': ['calls', str(project), '--callers', 'sink',
                                                                   '--detail', 'full']})
             assert bad.is_error and 'callees' in _text(bad)
-            # reveal_run has the CLI's exit meaning: an absent name (exit 2) is a tool error naming it, where
-            # reveal_query kept its old empty answer (mcp_server._trace_absence_compatibility).
+            # reveal_run has the CLI's exit meaning: an absent name (exit 2) is a tool error naming it.
             absent = await session.call_tool('reveal_run', {'args': ['calls', str(project), '--callers', 'not_present']})
             assert absent.is_error and 'not found' in _text(absent)
         _run(project, scenario)

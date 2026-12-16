@@ -278,7 +278,7 @@ def test_registered_sdk_partial_failed_empty_and_fresh_repair(tmp_path, provenan
     bad.write_bytes(b'caf\xe9\n')
 
     async def scenario(client):
-        # reveal_query(uri, provenance=True) is reveal_run's command line with --format json --provenance
+        # provenance is the command line's --format json --provenance
         async def request(narrow=''):
             return await client.call_tool('reveal_run', {
                 'args': _argv(tmp_path, narrow) + (['--format', 'json', '--provenance'] if provenance else [])})

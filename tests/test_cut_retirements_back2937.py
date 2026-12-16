@@ -38,8 +38,7 @@ TARGET_REQUESTS = {
     'target:help.search-term': ['help://search/ast'], 'target:reveal.element': ['reveal://adapters/help.py', 'HelpAdapter'],
     'target:diff.element': ['diff://proj/a.py:proj/a.py', 'serve'],
 }
-MCP_CALLS = {'mcp:reveal_query': ('reveal_query', ('help://quick',)), 'mcp:reveal_trace': ('reveal_trace', ('proj', 'serve')),
-             'mcp:reveal_review': ('reveal_review', ('proj',))}
+MCP_TOOLS = {'mcp:reveal_query': 'reveal_query', 'mcp:reveal_trace': 'reveal_trace', 'mcp:reveal_review': 'reveal_review'}
 PYTHON_KEYS = {'python:element.element_type'}
 
 
@@ -130,22 +129,22 @@ def test_the_python_api_refuses_a_retired_uri(cut, key):
 
 def test_every_row_has_a_request():
     """A new row needs a way to type it here, or nothing checks that the cut refuses it."""
-    covered = {key for key in ROWS if _requests(key)} | set(MCP_CALLS) | PYTHON_KEYS
+    covered = {key for key in ROWS if _requests(key)} | set(MCP_TOOLS) | PYTHON_KEYS
     assert set(ROWS) == covered, sorted(set(ROWS) ^ covered)
 
 
-@pytest.mark.parametrize('key', list(MCP_CALLS))
-def test_a_replaced_mcp_tool_is_refused(cut, key):
+@pytest.mark.parametrize('key', list(MCP_TOOLS))
+def test_a_removed_mcp_tool_is_not_served_and_its_row_names_reveal_run(cut, key):
     from reveal import mcp_server
-    tool, args = MCP_CALLS[key]
-    said = str(getattr(mcp_server, tool)(*args))
-    assert 'error:' in said and 'reveal_run(' in said, said[:400]
+    tool = MCP_TOOLS[key]
+    assert tool not in mcp_server.mcp._tool_manager._tools and not hasattr(mcp_server, tool)
+    assert 'reveal_run(' in invocation.RETIREMENTS[key].text and 'was removed; use' in invocation.RETIREMENTS[key].text
 
 
 def test_the_python_element_kind_keyword_is_refused(cut):
     from reveal import api
-    from reveal.errors import RequestValidationError
-    with pytest.raises(RequestValidationError, match='is deprecated; use'):
+    from reveal.errors import UnsupportedOverrideError
+    with pytest.raises(UnsupportedOverrideError, match='was removed; use'):
         api.element('proj/a.py', 'serve', element_type='function')
 
 
