@@ -4304,8 +4304,8 @@ def test_claude_one_match_term_answers_as_before_even_repeated(claude_home, reso
 MATCH_ECHO = [
     ((_SESSION,), lambda d: d['term'], 'validate'),
     ((f'{_SESSION}/messages',), lambda d: d['search'], 'validate'),
-    ((_SESSION, '--tools', 'Read,Bash,Edit'), lambda d: d['query']['contains'], 'file'),
-    ((_SESSION, '--errors'), lambda d: d['query']['contains'], 'error'),
+    ((_SESSION, '--tools', 'Read,Bash,Edit'), lambda d: d['query']['match'], 'file'),
+    ((_SESSION, '--errors'), lambda d: d['query']['match'], 'error'),
     (('claude://history',), lambda d: d['search'], 'fix'),
     (('claude://search',), lambda d: d['term'], 'validate'),
     (('claude://sessions',), lambda d: d['term'], 'validate'),
