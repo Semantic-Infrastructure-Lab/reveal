@@ -39,29 +39,6 @@ def test_current_navigation_answers_its_view(source, view):
 
 
 # An abbreviation (--outl, --ifm, --flowt) is an unknown option since BACK-2705 (tests/test_flag_abbreviation_back2705.py).
-@pytest.mark.until_cut
-@pytest.mark.parametrize('old,view,field', [
-    ('--outline', 'flow', 'target:nav.outline'),
-    ('--ifmap', 'if', 'flag:--ifmap'),
-    ('--loopmap', 'loop', 'flag:--loopmap'),
-    ('--catchmap', 'try', 'flag:--catchmap'),
-    ('--returns', 'exits', 'flag:--returns'),
-    ('--flowto', 'exits', 'flag:--flowto'),
-])
-def test_old_navigation_answers_canonically_and_corrects_once(source, old, view, field):
-    old_run = _run_reveal_direct(source, 'work', old, '--format', 'json')
-    new_run = _run_reveal_direct(source, 'work', *CURRENT[view][0].split(), '--format', 'json')
-    old_answer, new_answer = json.loads(old_run.stdout), json.loads(new_run.stdout)
-    assert old_run.returncode == new_run.returncode == 0
-    assert old_answer['findings'] == new_answer['findings']
-    assert old_answer['meta']['flag'] == new_answer['meta']['flag']
-    warnings = old_answer['meta']['warnings']
-    assert [w['field'] for w in warnings if w['type'] == 'retired_spelling'] == [field]
-    assert old_run.stderr.count('deprecated') == 0  # the JSON carries the note (BACK-2659)
-    if old == '--flowto':
-        assert 'reachability verdict is retired' in [w for w in warnings if w['type'] == 'retired_spelling'][0]['message']
-        assert 'BLOCKED' not in old_run.stdout
-
 
 def test_outline_context_is_resolved_before_correction(source, tmp_path):
     doc = tmp_path / 'guide.md'
@@ -142,16 +119,6 @@ def test_inline_file_line_binding_answers_the_flow_view(source):
     assert result.returncode == 0, result.stderr
     answer = json.loads(result.stdout)
     assert (answer['meta']['flag'], _findings(answer)) == ('flow', FLOW)
-
-
-@pytest.mark.until_cut
-def test_inline_file_line_binding_receives_runtime_contextual_correction(source):
-    result = _run_reveal_direct(str(source) + ':2', '--outline', '--format', 'json')
-    assert result.returncode == 0, result.stderr
-    answer = json.loads(result.stdout)
-    assert answer['meta']['flag'] == 'flow'
-    assert [w['field'] for w in answer['meta']['warnings'] if w['type'] == 'retired_spelling'] == [
-        'target:nav.outline']
 
 
 def test_registered_mcp_contextual_error_names_replacement(source, tmp_path):

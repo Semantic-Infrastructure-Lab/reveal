@@ -119,23 +119,6 @@ def test_adapter_without_offset_keeps_the_returned_count(py_tree):
 
 # The query-string spellings of the same requests: the offset is read from the URI.
 
-@pytest.mark.until_cut
-def test_query_string_offsets_are_added_to_the_cursor(py_tree, md_tree, tmp_path):
-    assert _budget(2, f'ast://{py_tree.as_posix()}?type=function&offset=3')['next_cursor'] == 'offset=5'
-    assert _budget(2, f'markdown://{md_tree.as_posix()}?offset=2')['next_cursor'] == 'offset=4'
-    for i in range(6):
-        (py_tree / f'extra{i}.py').write_text(f'X = {i}\n', encoding='utf-8')
-    assert _budget(3, f'metrics://{py_tree.as_posix()}?offset=1')['next_cursor'] == 'offset=4'
-    root = _log_repo(tmp_path)
-    assert _budget(3, f'git://{root.as_posix()}?type=log&offset=2')['next_cursor'] == 'offset=5'
-
-
-@pytest.mark.until_cut
-def test_appending_the_cursor_to_a_query_string_reaches_the_next_page(py_tree):
-    uri = f'ast://{py_tree.as_posix()}?type=function&sort=name'
-    _assert_cursor_reaches_the_next_page([uri], lambda cursor: [f'{uri}&{cursor}'])
-
-
 def test_budget_limits_offset_unit():
     items = [{'n': n} for n in range(10)]
     assert apply_budget_limits(items, max_items=3)['meta']['next_cursor'] == 'offset=3'

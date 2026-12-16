@@ -15,18 +15,17 @@ from test_mcp_expected_errors_back1992 import _run as _stdio, _text
 from test_nav_traversal_loss_back2025 import fault
 
 pytestmark = [pytest.mark.mcp, pytest.mark.component]
-# How the tool is asked: the views and the inputs operation are current; `flag` naming a retiring CLI flag (--effects,
-# --sideeffects, --boundary) answers with its note until the cut (BACK-2938).
+# How the tool is asked: the views and the inputs operation (`flag` naming a CLI flag (--effects, --sideeffects,
+# --boundary) is refused since BACK-2938).
 CURRENT = [{'view': 'effects'}, {'view': 'boundary'}, {'flag': 'inputs'}]
-LEGACY = [{'flag': 'effects'}, {'flag': 'sideeffects'}, {'flag': 'boundary'}]
+LEGACY = [{'flag': 'effects'}, {'flag': 'sideeffects'}, {'flag': 'boundary'}]  # refused: no case asks them now
 
 
 def _id(how):
     return '-'.join(f'{key}={value}' for key, value in how.items())
 
 
-HOWS = [pytest.param(how, id=_id(how)) for how in CURRENT] + [
-    pytest.param(how, id=_id(how), marks=pytest.mark.until_cut) for how in LEGACY]
+HOWS = [pytest.param(how, id=_id(how)) for how in CURRENT]
 
 
 @pytest.fixture
@@ -199,8 +198,7 @@ mcp_server.main()
 '''
 
 
-@pytest.mark.parametrize('hows', [pytest.param(CURRENT, id='current'),
-                                  pytest.param(LEGACY, id='legacy', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('hows', [pytest.param(CURRENT, id='current')])
 def test_stdio_source_failures_recovery_ranges_and_private_masking(tmp_path, source, hows):
     # The server's stubbed analyzer fails these two by name; they exist, so the CLI's route reaches it (BACK-2627 X13).
     for name in ('denied.py', 'crash.py'):

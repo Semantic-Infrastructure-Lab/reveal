@@ -92,24 +92,3 @@ def test_a_query_that_matches_never_warns(tree, monkeypatch):
     files, unknown = _run(tree, monkeypatch, _where('lines<5'))
     assert files == 1 and unknown == []
 
-
-# The query-string spelling, until the cut.
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('scheme, query', [*(('metrics', query) for query in TYPOS), ('stats', 'complxity>5')])
-def test_a_query_string_filter_on_a_field_no_file_has_is_refused(tree, monkeypatch, scheme, query):
-    _assert_typo_refused(_rejected(tree, monkeypatch, (f'{scheme}://.?{query}',)))
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query, expected', [*REAL_FIELDS, ('lines<5', 1)])
-def test_a_query_string_field_that_exists_does_not_warn(tree, monkeypatch, query, expected):
-    files, unknown = _run(tree, monkeypatch, (f'metrics://.?{query}',))
-    assert files == expected
-    assert unknown == []
-
-
-@pytest.mark.until_cut
-def test_only_the_unknown_query_string_field_is_named(tree, monkeypatch):
-    stderr = _rejected(tree, monkeypatch, ('metrics://.?lines>1&complxity>1',))
-    assert "'complxity'" in stderr and "'lines'" not in stderr

@@ -123,18 +123,6 @@ def test_cli_noun_and_text_state_selected_ranking(project):
     assert '3 files excluded' in text.stdout
 
 
-@pytest.mark.until_cut
-def test_cli_uri_and_legacy_noun_flags_state_selected_ranking(project):
-    uri = _run_reveal_direct(f'metrics://{project}?{OPTIONS}', '--format', 'json')
-    noun = _run_reveal_direct('metrics', str(project), '--hotspots', '--tests', 'exclude', '--no-churn', '--top', '0', '--code-only', '--format', 'json')
-    assert uri.returncode == noun.returncode == 0, (uri.stderr, noun.stderr)
-    assert ranked(json.loads(uri.stdout)) == ranked(json.loads(noun.stdout)) == {'app.py', 'helpersish/probe.py', 'src/supportive.py'}
-    text = _run_reveal_direct(f'metrics://{project}?{OPTIONS}')
-    assert text.returncode == 0
-    assert 'ranking only' in text.stdout and 'declared additional paths' in text.stdout
-    assert '3 files excluded' in text.stdout
-
-
 def test_alias_selector_does_not_relabel_physical_target(project):
     alias = project / 'helpers' / 'linked'
     try:

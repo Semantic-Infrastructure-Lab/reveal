@@ -49,15 +49,6 @@ def test_a_single_file_lower_bound_is_applied(tree, monkeypatch):
     assert data['files'] == []
 
 
-@pytest.mark.until_cut
-def test_a_single_file_legacy_bound_is_applied(tree, monkeypatch):
-    # The min_lines parameter, through the same matches_filters as a directory.
-    monkeypatch.chdir(tree)
-    result = _run_reveal_direct('metrics://small.py?min_lines=5', '--format', 'json')
-    assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)['files'] == []
-
-
 def test_a_single_file_unknown_filter_field_warns(tree, monkeypatch):
     # BACK-2654 rule 3 (note #15): an undeclared field exits 2 naming the supported fields (it was a warning).
     monkeypatch.chdir(tree)

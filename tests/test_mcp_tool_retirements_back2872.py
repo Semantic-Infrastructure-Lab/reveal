@@ -3,7 +3,6 @@
 Before: reveal_trace consulted a RETIREMENTS row that did not exist, reveal_review and reveal_query consulted none, so
 an MCP client heard nothing before the cut removes the tools.
 """
-import json
 import subprocess
 
 import pytest
@@ -45,16 +44,6 @@ def _call(tool):
     return reveal_review('HEAD~1..HEAD')
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('tool', TOOLS)
-def test_a_replaced_tool_answers_with_one_note_naming_reveal_run(repo, tool):
-    row = invocation.RETIREMENTS[f'mcp:{tool}']
-    assert row.stage == 'note' and 'reveal_run(' in row.replacement
-    shown = str(_call(tool))
-    assert shown.count(row.text) == 1, shown[-600:]
-    assert len(shown) > len(row.text) + 100  # the answer is still there
-
-
 @pytest.mark.expects_refusal
 @pytest.mark.parametrize('tool', TOOLS)
 def test_at_the_error_stage_the_tool_refuses_with_the_same_text(repo, monkeypatch, tool):
@@ -64,13 +53,6 @@ def test_at_the_error_stage_the_tool_refuses_with_the_same_text(repo, monkeypatc
     monkeypatch.setitem(invocation.RETIREMENTS, f'mcp:{tool}', row)
     shown = _call(tool)
     assert row.text in shown and len(shown) < len(row.text) + 40, shown[:600]
-
-
-@pytest.mark.until_cut
-def test_a_json_answer_carries_the_note_in_meta_warnings(repo):
-    document = json.loads(reveal_query('help://quick', provenance=True))
-    fields = [w.get('field') for w in document['meta']['warnings'] if w.get('type') == 'retired_spelling']
-    assert fields == ['mcp:reveal_query']
 
 
 @pytest.mark.parametrize('args', [

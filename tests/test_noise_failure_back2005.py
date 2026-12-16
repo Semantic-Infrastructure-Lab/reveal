@@ -61,18 +61,6 @@ def test_actual_callee_walk_preserves_persistent_noise_inspection_loss(tmp_path,
     _check_persistent_loss(monkeypatch, child, walk(tmp_path, entry), name, "Function 'hidden' not found", output)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('name', ['build', 'dist'])
-@pytest.mark.parametrize('entry', ['visible', 'hidden'])
-@pytest.mark.parametrize('form', ['uri', 'command'])
-@pytest.mark.parametrize('output', ['text', 'json'])
-def test_actual_trace_preserves_persistent_noise_inspection_loss(tmp_path, monkeypatch, name, entry, form, output):
-    child = tree(tmp_path, name)
-    argv = ([f'trace://{tmp_path}?from={entry}'] if form == 'uri'
-            else ['trace', str(tmp_path), '--from', entry])
-    _check_persistent_loss(monkeypatch, child, argv, child.as_posix(), "Entry point 'hidden' not found", output)
-
-
 def _check_persistent_loss(monkeypatch, child, argv, directory, not_found, output):
     clean = run(*argv, '--format', output)
     assert clean.returncode == 0
@@ -192,24 +180,6 @@ def test_a_file_callee_walk_discloses_a_lost_sibling(tmp_path, monkeypatch):
     assert failed.returncode == 3
     diagnostic, = warning(json.loads(failed.stdout))
     assert diagnostic['count'] == 1 and diagnostic['directories'] == ['build']
-
-
-@pytest.mark.until_cut
-def test_single_file_and_explicit_exclusion_siblings_are_exactly_unchanged(tmp_path, monkeypatch):
-    # Still trace: ``calls FILE --callees`` walks the whole project, so it exits 3 here where ``trace FILE`` exits 0.
-    child = tree(tmp_path)
-    single = [f'trace://{tmp_path / "visible.py"}?from=visible']
-    scoped = [f'trace://{tmp_path}?from=hidden']
-    before_single = run(*single, '--format', 'json')
-    before_excluded = run(*scoped, '--exclude', 'build', '--format', 'json')
-    # Both comparisons would also hold between two refusals: the clean answers are pinned first.
-    assert before_single.returncode == 0, before_single.stderr
-    assert "Entry point 'hidden' not found" in before_excluded.stdout + before_excluded.stderr
-    denial(monkeypatch, child)
-    after_single = run(*single, '--format', 'json')
-    after_excluded = run(*scoped, '--exclude', 'build', '--format', 'json')
-    for before, after in [(before_single, after_single), (before_excluded, after_excluded)]:
-        assert (before.returncode, before.stdout, before.stderr) == (after.returncode, after.stdout, after.stderr)
 
 
 def test_evidence_ignores_exclusion_but_analysis_and_resolution_keep_policy(tmp_path, monkeypatch):

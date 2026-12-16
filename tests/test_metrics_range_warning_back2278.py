@@ -48,31 +48,6 @@ def test_equality_filter_applied_beside_an_operator_does_not_warn(tree, monkeypa
     assert not [w for w in warnings if w['type'] == 'unknown_query_param']
 
 
-@pytest.mark.until_cut
-def test_a_range_in_the_query_string_is_applied_without_an_ignored_warning(tree, monkeypatch):
-    # The reported bug: the range keeps its operator in the value, and the query string named it "ignored".
-    assert _run(tree, monkeypatch, 'metrics://.?lines=1&functions>=0')[0] == ['small.py']
-    names, stderr, warnings = _run(tree, monkeypatch, 'metrics://.?lines=1..5')
-    assert names == ['small.py']
-    assert 'Unknown query param' not in stderr
-    assert not [w for w in warnings if w['type'] == 'unknown_query_param']
-
-
-@pytest.mark.until_cut
-def test_a_bare_declared_field_alone_is_the_where_filter(tree, monkeypatch):
-    # BACK-2654 rule 8: lines=1 alone is the where filter lines=1 (it was warned "unknown" and ignored).
-    names, stderr, warnings = _run(tree, monkeypatch, 'metrics://.?lines=1')
-    assert names == ['small.py'] == _run(tree, monkeypatch, 'metrics://.?where=lines=1')[0]
-    assert not [w for w in warnings if w['type'] == 'unknown_query_param']
-    assert 'Unknown query param' not in stderr
-    # bogus is no declared field: exit 2 naming the supported fields (BACK-2654 rule 3, note #15; it was warned).
-    rejected = _run_reveal_direct('metrics://.?bogus=1', '--format', 'json')
-    assert rejected.returncode == 2 and "unsupported control 'bogus'" in rejected.stderr and 'lines' in rejected.stderr
-    text = _run_reveal_direct('metrics://.?lines=1')
-    assert text.returncode == 0, text.stderr
-    assert 'Unknown query param' not in text.stderr
-
-
 def test_direct_adapter_construction_agrees(tree, capsys):
     from reveal.adapters.stats.adapter import StatsAdapter
     StatsAdapter(str(tree), 'complexity=0..15')

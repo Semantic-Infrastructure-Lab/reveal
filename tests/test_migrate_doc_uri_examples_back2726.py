@@ -4,10 +4,9 @@ The script (``scripts/migrate_doc_uri_examples.py``) finds examples with the exe
 (``scripts/doc_examples.py``) and renders them with ``canonical.render_request`` (a plain path) or
 ``render_uri_request`` (an address). These tests hold its edges on synthetic docs: what it rewrites, and what it must
 leave (a sentence or comment naming a retired spelling, a resource URI with no options, a request with no canonical
-form, a twin scheme), and they run each rewrite the script would make in the shipped docs beside its
-original on the named doc fixture: same JSON (the echoed command and the request note aside) and same exit. The finished
-nouns' guides were proved that way before they were written (150 pairs at 92b92e42); the docs still to migrate keep the
-proof populated until the last lane writes its guides.
+form, a twin scheme), and they run each rewrite the script would make in the shipped docs on the named doc fixture and
+check its answer. The finished nouns' guides were proved against the original spellings before they were written (150
+pairs at 92b92e42).
 """
 import json
 import shlex
@@ -75,14 +74,6 @@ def test_a_plain_path_teaches_the_subcommand_and_an_address_keeps_the_resource_u
     assert [e.form for e in planned.values()] == [form for _, _, form in FORM_PROBES]
 
 
-@pytest.mark.until_cut  # each original is a URI query string that retires (request:json, request:git, ...)
-@pytest.mark.parametrize('original,rewritten,form', FORM_PROBES, ids=[o for o, _, _ in FORM_PROBES])
-def test_each_form_answers_as_its_original_on_the_fixture(named_harness, original, rewritten, form):  # noqa: F811
-    assert _answer(named_harness, shlex.split(rewritten)) == _as_uri_answers(_answer(named_harness,
-                                                                                      shlex.split(original)))
-    assert _text(named_harness, shlex.split(rewritten)) == _text(named_harness, shlex.split(original))
-
-
 def _facts(doc):
     """The fields that tell the FORM_PROBES answers apart."""
     facts = {'type': doc['type']}
@@ -98,8 +89,7 @@ def _facts(doc):
 
 
 _HISTORY = ['fix bug in parser', 'Initial commit']
-# What each rewritten form answers on the named fixture, established by running it: the parity above, the only other
-# check on these answers, ends at the cut. The keys --limit example is an invalid request on both spellings.
+# What each rewritten form answers on the named fixture, established by running it. The keys --limit example is an invalid request.
 FORM_ANSWERS = {
     'reveal json config.json --view schema': (0, {
         'type': 'json_schema', 'path': '(root)',

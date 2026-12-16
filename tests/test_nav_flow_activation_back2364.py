@@ -59,16 +59,6 @@ def test_invalid_selector_rejects_before_resource_acquisition(tmp_path, value):
     assert 'not found' not in result.stderr
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('value', SELECTORS)
-def test_invalid_legacy_flow_selector_rejects_before_resource_acquisition(tmp_path, value):
-    result = _run_reveal_direct(tmp_path / 'missing.py', 'work', '--flow=' + value, '--format', 'json')
-    assert result.returncode == 2
-    assert invalid_request_document(result) is not None  # the refusal's document, no answer (BACK-2756)
-    assert 'selector' in result.stderr
-    assert 'not found' not in result.stderr
-
-
 @pytest.mark.parametrize('depth', ['0', '-1'])
 def test_flow_uses_qualified_positive_depth(tmp_path, depth):
     path = tmp_path / 'work.py'
@@ -76,16 +66,6 @@ def test_flow_uses_qualified_positive_depth(tmp_path, depth):
     result = _run_reveal_direct(path, 'work', '--view', 'flow', '--nesting-depth', depth)
     assert result.returncode == 2
     assert f'nesting-depth must be a positive integer, got {depth!r}' in result.stderr
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('depth', ['0', '-1'])
-def test_legacy_flow_uses_qualified_positive_depth(tmp_path, depth):
-    path = tmp_path / 'work.py'
-    path.write_text('def work():\n return 1\n', encoding='utf-8')
-    result = _run_reveal_direct(path, 'work', '--flow', '--depth', depth)
-    assert result.returncode == 2
-    assert 'positive integer' in result.stderr
 
 
 def test_file_only_flow_uses_literal_source_scope_and_preserves_file_outline(tmp_path):
@@ -246,24 +226,9 @@ def test_flow_and_exits_refuse_the_typed_answer(tmp_path, view, fmt):
         assert result.stdout == ''
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('flag', ['--flow', '--exits'])
-@pytest.mark.parametrize('fmt', ['grep', 'typed'])
-def test_legacy_flow_and_exits_reject_unsupported_formats(tmp_path, flag, fmt):
-    path = tmp_path / 'work.py'
-    path.write_text('def work():\n return 1\n', encoding='utf-8')
-    result = _run_reveal_direct(path, 'work', flag, '--format', fmt)
-    assert result.returncode == 2
-    assert result.stdout == ''
-    assert 'supported: text, json' in result.stderr
-
-
-# (reveal_nav's arguments, the text its answer names): the views, and until the cut the old flags that answer them.
+# (reveal_nav's arguments, the text its answer names): the views.
 NAV_TEXT = [pytest.param({'view': 'flow'}, 'Navigation depth', id='flow'),
-            pytest.param({'view': 'exits'}, 'Exit sites (static)', id='exits')] + [
-    pytest.param({'flag': flag}, text, id=f'flag-{flag}', marks=pytest.mark.until_cut)
-    for flag, text in (('flow', 'Navigation depth'), ('exits', 'Exit sites (static)'),
-                       ('returns', 'Exit sites (static)'), ('outline', 'Navigation depth'))]
+            pytest.param({'view': 'exits'}, 'Exit sites (static)', id='exits')]
 
 
 @pytest.mark.parametrize('request_args, expected', NAV_TEXT)

@@ -66,31 +66,3 @@ def test_limit_cuts_the_ranking_and_says_so(project):
 
 def ranked(doc):
     return [(h['file'], h['hotspot_score']) for h in doc['hotspots']]
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('paging', ['sort=lines&limit=1', 'sort=lines&limit=1&offset=1', 'sort=lines&offset=2', 'sort=-lines&limit=1'])
-def test_paging_the_files_does_not_change_the_hotspot_ranking(project, paging):
-    whole = answer('hotspots=true')
-    assert [file for file, _ in ranked(whole)] == ['busy.py'], 'positive control: the tree has a hotspot'
-    page = answer(f'hotspots=true&{paging}')
-    assert len(page['files']) < len(whole['files']), 'the paging control cut the files'
-    assert ranked(page) == ranked(whole)
-
-
-@pytest.mark.until_cut
-def test_the_page_is_still_cut_and_said_so(project):
-    """Negative control: limit still pages the files list and records the cut."""
-    page = answer('hotspots=true&sort=lines&limit=1')
-    assert [row['file'] for row in page['files']] == ['tiny.py']
-    cuts = [w for w in page['meta']['warnings'] if w.get('type') == 'truncated' or w.get('field') == 'files']
-    assert cuts and cuts[0]['field'] == 'files'
-
-
-@pytest.mark.until_cut
-def test_top_still_cuts_the_ranking_and_says_so(project):
-    """Negative control: the ranking's own cap is unchanged."""
-    (project / 'busy2.py').write_text(BUSY.replace('busy', 'busy2'), encoding='utf-8')
-    capped = answer('hotspots=true&top=1')
-    assert len(capped['hotspots']) == 1
-    assert any(w.get('field') == 'hotspots' for w in capped['meta']['warnings'])

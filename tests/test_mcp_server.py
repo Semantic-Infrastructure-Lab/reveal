@@ -241,27 +241,6 @@ class TestRevealNavTool(unittest.TestCase):
         self.assertIsInstance(result, str)
         self.assertNotIn('[reveal error', result)
 
-    @pytest.mark.until_cut
-    def test_every_dispatch_boolean_flag_is_reachable(self):
-        # BACK-457 regression: every no-value element flag declared in nav_params
-        # must actually work through reveal_nav, not just appear in a
-        # hand-maintained list that can silently drift (as loopmap/fanout/
-        # statewrites/writes previously did). Exercises the real declarations
-        # instead of a copy, so a newly added flag can't be forgotten here.
-        from reveal.nav_params import ELEMENT_VIEW_SPECS, KIND, VIEW
-        no_value_words = {
-            entry.name for spec in (VIEW, KIND) for entry in spec.legacy if not entry.flag_optional
-        } | {
-            word for spec in ELEMENT_VIEW_SPECS if spec.role == 'operation' and spec.type == 'boolean'
-            for word in (spec.name, *spec.legacy_words)
-        }
-        for flag in sorted(no_value_words - {'scope'}):
-            result = self.reveal_nav('reveal/adapters/ast/nav_exits.py', 'collect_gate_chains', flag)
-            self.assertNotIn(
-                '[reveal error: unknown nav flag', result,
-                f"flag '{flag}' from nav_params declarations is not dispatched by reveal_nav",
-            )
-
     def test_every_current_view_and_boolean_operation_is_reachable(self):
         from reveal.cli.invocation import RETIREMENTS
         from reveal.nav_params import ELEMENT_VIEW_SPECS, VIEW
@@ -276,14 +255,6 @@ class TestRevealNavTool(unittest.TestCase):
 
     def test_outputs_reachable_via_mcp(self):
         result = self.reveal_nav('reveal/adapters/ast/nav_exits.py', 'collect_gate_chains', 'outputs')
-        self.assertIsInstance(result, str)
-        self.assertNotIn('[reveal error', result)
-
-    @pytest.mark.until_cut
-    def test_writes_alias_reachable_via_mcp(self):
-        # 'writes' is the CLI's documented alias for 'mutations' but was missing
-        # from the old hand-maintained MCP boolean-flag set entirely.
-        result = self.reveal_nav('reveal/adapters/ast/nav_exits.py', 'collect_gate_chains', 'writes')
         self.assertIsInstance(result, str)
         self.assertNotIn('[reveal error', result)
 
@@ -342,60 +313,6 @@ class TestRevealRunResourceRequests(unittest.TestCase):
     def test_provenance_flag_does_not_leak_to_next_call(self):
         self.reveal_run(['ast', 'reveal/utils/query.py', '--format', 'json', '--provenance'])
         result = self.reveal_run(['ast', 'reveal/utils/query.py', '--format', 'json'])
-        self.assertNotIn('"execution"', result)
-
-
-@pytest.mark.until_cut
-class TestRevealQueryTool(unittest.TestCase):
-
-    def setUp(self):
-        from reveal.mcp_server import reveal_query
-        self.reveal_query = reveal_query
-        self._orig_dir = os.getcwd()
-        os.chdir(Path(__file__).parent.parent)
-
-    def tearDown(self):
-        os.chdir(self._orig_dir)
-
-    def test_ast_query_returns_functions(self):
-        result = self.reveal_query('ast://reveal/utils/query.py')
-        self.assertIsInstance(result, str)
-        self.assertIn('parse_query_params', result)
-
-    def test_calls_uncalled_query(self):
-        result = self.reveal_query('calls://reveal/utils/?uncalled')
-        self.assertIsInstance(result, str)
-        # Should get some output without crashing
-        self.assertGreater(len(result), 0)
-
-    def test_invalid_scheme_returns_error(self):
-        result = self.reveal_query('notascheme://something')
-        self.assertIsInstance(result, str)
-        # Should gracefully return error, not crash
-
-    def test_help_quick_uri(self):
-        result = self.reveal_query('help://quick')
-        self.assertIsInstance(result, str)
-        # help://quick should return the quick help
-        self.assertGreater(len(result), 0)
-
-    def test_imports_unused_query(self):
-        result = self.reveal_query('imports://reveal/utils/query.py?unused&scope=path')
-        self.assertIsInstance(result, str)
-
-    def test_provenance_attaches_execution_block(self):
-        result = self.reveal_query('ast://reveal/utils/query.py', provenance=True)
-        self.assertIsInstance(result, str)
-        self.assertIn('"execution"', result)
-
-    def test_provenance_default_omits_execution_block(self):
-        result = self.reveal_query('ast://reveal/utils/query.py')
-        self.assertIsInstance(result, str)
-        self.assertNotIn('"execution"', result)
-
-    def test_provenance_flag_does_not_leak_to_next_call(self):
-        self.reveal_query('ast://reveal/utils/query.py', provenance=True)
-        result = self.reveal_query('ast://reveal/utils/query.py')
         self.assertNotIn('"execution"', result)
 
 
@@ -524,21 +441,6 @@ class TestRevealHealthTool(unittest.TestCase):
         from reveal.mcp_server import reveal_health
         self.reveal_health = reveal_health
 
-    @pytest.mark.until_cut
-    def test_healthy_code_target_passes(self):
-        with tempfile.TemporaryDirectory() as d:
-            (Path(d) / 'app.py').write_text("x = 1\n")
-            result = self.reveal_health(d)
-            self.assertIsInstance(result, str)
-            self.assertIn('PASS', result)
-
-    @pytest.mark.until_cut
-    def test_select_filter_accepted(self):
-        with tempfile.TemporaryDirectory() as d:
-            (Path(d) / 'app.py').write_text("x = 1\n")
-            result = self.reveal_health(d, select='B,S')
-            self.assertIsInstance(result, str)
-
     def test_missing_target_returns_error_string(self):
         result = self.reveal_health('/nonexistent/path/xyz')
         self.assertIsInstance(result, str)
@@ -611,113 +513,6 @@ class TestRevealRunReplacesReviewAndTrace(unittest.TestCase):
             self.assertIn('not found', result)
 
 
-@pytest.mark.until_cut
-class TestRevealReviewTool(unittest.TestCase):
-
-    def setUp(self):
-        from reveal.mcp_server import reveal_review
-        self.reveal_review = reveal_review
-        # BACK-1152: isolate the structure disk cache. Without this,
-        # test_git_range_target_does_not_crash resolves 'HEAD..HEAD' as a
-        # whole-repo directory listing (~900+ files) and each file's
-        # disk_cache.put() call prunes against the real, shared
-        # ~/.reveal/cache -- which accumulates tens of thousands of entries
-        # over normal use. _prune() globs+stats the whole namespace dir on
-        # every put, so a cache-warm run of this one test took 10+ minutes;
-        # cache-cold (this fixture) it's sub-second. Matches the isolation
-        # pattern already used in test_structure_disk_cache.py etc.
-        self._cache_dir = tempfile.mkdtemp()
-        self._old_cache_dir = os.environ.get('REVEAL_CACHE_DIR')
-        os.environ['REVEAL_CACHE_DIR'] = self._cache_dir
-
-    def tearDown(self):
-        if self._old_cache_dir is None:
-            os.environ.pop('REVEAL_CACHE_DIR', None)
-        else:
-            os.environ['REVEAL_CACHE_DIR'] = self._old_cache_dir
-        shutil.rmtree(self._cache_dir, ignore_errors=True)
-
-    def test_directory_target_returns_report(self):
-        with tempfile.TemporaryDirectory() as d:
-            (Path(d) / 'app.py').write_text("def run():\n    pass\n")
-            result = self.reveal_review(d)
-            self.assertIsInstance(result, str)
-            self.assertIn('Review:', result)
-
-    def test_select_filter_accepted(self):
-        with tempfile.TemporaryDirectory() as d:
-            (Path(d) / 'app.py').write_text("def run():\n    pass\n")
-            result = self.reveal_review(d, select='B,S')
-            self.assertIsInstance(result, str)
-
-    def test_git_range_target_does_not_crash(self):
-        """A git-range target (diff-scoped review) should not raise, even on a
-        range with 0 changed files -- also exercises the argument-injection
-        fix (BACK-1141) via a target that would otherwise be a single-token
-        git-diff argv element.
-
-        BACK-1152: 'HEAD..HEAD' resolves as a whole-directory listing (not
-        "0 changed files"), so this used to run against whatever the test
-        process's cwd happened to be -- the real reveal checkout (~934
-        files), turning one assertion into a full-tree parse (~29s cache-cold,
-        10+ min cache-warm before the isolation fix in setUp). A one-file
-        synthetic repo exercises the identical code path for a fraction of
-        the cost.
-        """
-        import pygit2
-
-        with tempfile.TemporaryDirectory() as d:
-            repo = pygit2.init_repository(d)
-            (Path(d) / 'app.py').write_text("def run():\n    pass\n")
-            author = pygit2.Signature("Test", "test@example.com")
-            index = repo.index
-            index.add_all()
-            index.write()
-            tree_oid = index.write_tree()
-            repo.create_commit("HEAD", author, author, "initial", tree_oid, [])
-
-            orig_dir = os.getcwd()
-            os.chdir(d)
-            try:
-                result = self.reveal_review('HEAD..HEAD')
-            finally:
-                os.chdir(orig_dir)
-
-        self.assertIsInstance(result, str)
-
-    def test_target_with_violations_returns_real_report_not_exit_code_sentinel(self):
-        """Regression (found live): run_review exits nonzero whenever it finds
-        any violation -- its normal, most-common outcome. _run_and_capture used
-        to discard the real rendered report in that case and return only
-        '[reveal exited with code 1]: <stderr progress noise>'."""
-        with tempfile.TemporaryDirectory() as d:
-            (Path(d) / 'app.py').write_text(
-                "def f(a,b,c,d,e,f,g,h):\n"
-                "    if a:\n"
-                "        if b:\n"
-                "            if c:\n"
-                "                if d:\n"
-                "                    if e:\n"
-                "                        return 1\n"
-                "    return 0\n"
-            )
-            result = self.reveal_review(d)
-            self.assertNotIn('[reveal exited with code', result)
-            self.assertIn('Review:', result)
-            self.assertIn('Recommendation', result)
-
-    def test_no_progress_noise_or_duplicate_header(self):
-        """BACK-REVEAL-3: run_review's stderr progress lines + duplicated
-        header must not leak into the MCP response."""
-        with tempfile.TemporaryDirectory() as d:
-            (Path(d) / 'app.py').write_text("def run():\n    pass\n")
-            result = self.reveal_review(d)
-            self.assertNotIn('Checking quality rules', result)
-            self.assertNotIn('Analyzing hotspots', result)
-            self.assertNotIn('Scanning complexity', result)
-            self.assertEqual(result.count('Review:'), 1)
-
-
 class TestRevealGrepTool(unittest.TestCase):
 
     def setUp(self):
@@ -755,36 +550,6 @@ class TestRevealGrepTool(unittest.TestCase):
 
     def test_missing_path_returns_error_string(self):
         result = self.reveal_grep('/nonexistent/path/xyz', 'pattern')
-        self.assertIsInstance(result, str)
-        self.assertIn('not found', result)
-
-
-@pytest.mark.until_cut
-class TestRevealTraceTool(unittest.TestCase):
-
-    def setUp(self):
-        from reveal.mcp_server import reveal_trace
-        self.reveal_trace = reveal_trace
-
-    def test_trace_from_entry_point(self):
-        with tempfile.TemporaryDirectory() as d:
-            (Path(d) / 'app.py').write_text(
-                "def helper():\n    pass\n\n"
-                "def main():\n    helper()\n"
-            )
-            result = self.reveal_trace(d, 'main', depth=2)
-            self.assertIsInstance(result, str)
-            self.assertIn('main', result)
-
-    def test_unresolved_entry_point_returns_error_string(self):
-        with tempfile.TemporaryDirectory() as d:
-            (Path(d) / 'app.py').write_text("def main():\n    pass\n")
-            result = self.reveal_trace(d, 'does_not_exist_xyz')
-            self.assertIsInstance(result, str)
-            self.assertIn('not found', result)
-
-    def test_missing_path_returns_error_string(self):
-        result = self.reveal_trace('/nonexistent/path/xyz', 'main')
         self.assertIsInstance(result, str)
         self.assertIn('not found', result)
 

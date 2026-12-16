@@ -66,15 +66,6 @@ def test_the_tag_does_not_depend_on_how_the_target_is_spelled(project, monkeypat
     assert _tags('metrics', target, '--view', 'hotspots', '--limit', '0') == FILES
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('spelling', SPELLINGS)
-def test_the_tag_does_not_depend_on_how_the_uri_target_is_spelled(project, monkeypatch, spelling):
-    target = _spelled_target(project, monkeypatch, spelling)
-    if spelling == 'absolute':
-        target = project.as_posix()
-    assert _tags(f'metrics://{target}?hotspots=true&top=0') == FILES
-
-
 def test_a_single_file_target_is_tagged_from_its_own_name(project):
     """The display path of a file target is its name, so an ancestor `tests/` does not make it a test."""
     assert _tags('metrics', os.path.join('tests', 'proj', 'src', 'core.py'), '--view', 'hotspots') == {'core.py': 'first_party'}
@@ -93,12 +84,6 @@ def test_the_page_and_the_view_keep_their_own_shapes(project):
     rows = _view()['files']
     assert len(rows) == len(FILES) and all('provenance' not in row for row in rows)
     assert {row['file']: row['provenance'] for row in _view('--view', 'provenance')['files']}['src/core.py'] == 'first_party'
-
-
-@pytest.mark.until_cut
-def test_the_hotspots_flag_page_keeps_untagged_file_rows(project):
-    doc = _view('--hotspots')
-    assert doc['hotspots'] and doc['files'] and all('provenance' not in row for row in doc['files'])
 
 
 def test_text_appends_the_tag_to_tagged_files_only(project):

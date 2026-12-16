@@ -12,7 +12,7 @@ merge that quietly drops a field fails here (Phase 3 plan, step 5; preflight sec
 - the file hotspot ranking (``--view hotspots``).
 
 ``reveal metrics`` is the spelling of all three (D2); ``metrics://``, ``stats://`` and ``classify://`` are
-retired spellings that answer the same and print a replaced-by note until the cut (D5).
+retired spellings, refused with a replaced-by text (D5).
 """
 import json
 
@@ -21,7 +21,6 @@ import pytest
 from conftest import _run_reveal_direct as run
 from reveal.adapters.stats.issue_count import COUNTING_RULE, COUNT_FIELD
 from reveal.rules import RuleRegistry
-from reveal.cli.invocation import Retirement
 
 pytestmark = pytest.mark.component
 
@@ -71,27 +70,13 @@ def project(tmp_path):
     return _project(tmp_path / 'proj')
 
 
-# The spellings that answer each question. Each is a function of the project directory; the retired ones answer
-# until the cut.
+# The spellings that answer each question. Each is a function of the project directory.
 PROVENANCE_SPELLINGS = [
     pytest.param(lambda d: ['metrics', str(d), '--view', 'provenance'], id='reveal metrics --view provenance'),
-    pytest.param(lambda d: [f'metrics://{d}?view=provenance'], id='metrics://?view=provenance',
-                 marks=pytest.mark.until_cut),
-    pytest.param(lambda d: [f'classify://{d}'], id='classify://', marks=pytest.mark.until_cut),
 ]
 METRICS_SPELLINGS = [
     pytest.param(lambda d: ['metrics', str(d)], id='reveal metrics'),
-    pytest.param(lambda d: [f'metrics://{d}'], id='metrics://', marks=pytest.mark.until_cut),
-    pytest.param(lambda d: [f'stats://{d}'], id='stats://', marks=pytest.mark.until_cut),
 ]
-# Each retired spelling, the note it prints, and the new spelling whose answer it must equal.
-RETIRED = {
-    # The hotspot ranking's canonical spelling (BACK-2621): hotspots=true is itself retired.
-    'stats://': ('stats://', 'reveal metrics <path> (the same figures; exits 3 on a partial scan)',
-                 lambda d: [f'stats://{d}?view=hotspots'], lambda d: ['metrics', str(d), '--view', 'hotspots']),
-    'classify://': ('classify://', 'reveal metrics <path> --view provenance (the same figures; exits 3 on a partial scan)',
-                    lambda d: [f'classify://{d}'], lambda d: ['metrics', str(d), '--view', 'provenance']),
-}
 
 
 def _json(argv):
@@ -140,13 +125,6 @@ def test_provenance_population_is_the_metrics_population(project, spelling):
     assert tagged == analyzed == set(EXPECTED_TAGS)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('argv', [lambda d: [f'metrics://{d}'], lambda d: [f'stats://{d}']],
-                         ids=['metrics://', 'stats://'])
-def test_the_retired_metrics_spellings_analyze_the_same_population(project, argv):
-    assert {row['file'] for row in _json(argv(project))['files']} == set(EXPECTED_TAGS)
-
-
 @pytest.mark.parametrize('spelling', PROVENANCE_SPELLINGS)
 def test_provenance_text_states_the_counts_and_the_exclusions(project, spelling):
     result = run(*spelling(project))
@@ -189,48 +167,7 @@ def test_file_hotspots_rank_the_complex_file_with_its_reason(project):
     assert doc['meta']['issue_count']['rule'] == COUNTING_RULE
 
 
-def _answer(doc):
-    """The answer without the retirement fact and without the echoed source spelling."""
-    doc = dict(doc)
-    doc.pop('source', None)
-    meta = dict(doc.get('meta') or {})
-    warnings = [w for w in meta.get('warnings', []) if w.get('code') != 'retired_spelling']
-    if warnings:
-        meta['warnings'] = warnings
-    else:
-        meta.pop('warnings', None)
-    if meta:
-        doc['meta'] = meta
-    else:
-        doc.pop('meta', None)
-    if isinstance(doc.get('files'), list):
-        doc['files'] = sorted(doc['files'], key=lambda row: row['file'])
-    return doc
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('retired', RETIRED)
-def test_a_retired_spelling_prints_its_replacement_and_answers_like_metrics(project, retired):
-    old, replacement, old_argv, new_argv = RETIRED[retired]
-    note = f'note: {Retirement(old, replacement).text}'
-
-    as_old = run(*old_argv(project), '--format', 'json')
-    as_new = run(*new_argv(project), '--format', 'json')
-    assert as_old.returncode == as_new.returncode == 0, as_old.stderr + as_new.stderr
-    assert as_old.stderr.count(note) == 0  # the JSON carries it, below (BACK-2659)
-    assert 'deprecated' not in as_new.stderr, 'the new spelling prints no note'
-
-    old_doc, new_doc = json.loads(as_old.stdout), json.loads(as_new.stdout)
-    retirement = [w for w in old_doc['meta']['warnings'] if w.get('code') == 'retired_spelling']
-    assert [(w['old'], w['replacement'], w['stage']) for w in retirement] == [(old, replacement, 'note')]
-    assert _answer(old_doc) == _answer(new_doc)
-
-    text = run(*old_argv(project))
-    assert text.returncode == 0 and text.stderr.count(note) == 1
-
-
 @pytest.mark.parametrize('argv', [
-    pytest.param(lambda d: [f'metrics://{d}?view=everything'], id='metrics://', marks=pytest.mark.until_cut),
     pytest.param(lambda d: ['metrics', str(d), '--view', 'everything'], id='reveal metrics'),
 ])
 def test_an_unknown_metrics_view_is_rejected(project, argv):
@@ -240,33 +177,3 @@ def test_an_unknown_metrics_view_is_rejected(project, argv):
     assert result.returncode == 2, (result.returncode, result.stdout, result.stderr)
     assert "view must be one of provenance, hotspots, got 'everything'" in result.stderr  # BACK-2621
     assert json.loads(result.stdout)['error']
-
-
-@pytest.mark.until_cut
-def test_an_unknown_view_on_the_retired_stats_scheme_is_the_invalid_request(project):
-    """stats:// stays on the legacy URI route until the cut, but a value its bound constructor refuses is the invalid
-    request, exit 2, as on metrics:// (BACK-2767; it exited 1, an adapter error)."""
-    result = run(f'stats://{project}?view=everything', '--format', 'json')
-    assert result.returncode == 2, (result.returncode, result.stdout, result.stderr)
-    # The raw-query constructor binds through PARAM_SPECS (BACK-2621): the declared view check words it.
-    assert "got 'everything'" in result.stderr and 'provenance' in result.stderr, result.stderr
-    assert json.loads(result.stdout)['error']
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('scheme', ['stats', 'metrics'])
-def test_health_answers_a_retired_uri_target_and_notes_it_once(tmp_path, scheme):
-    """`reveal health stats://DIR` reads its child's JSON: the child's retired_spelling warning is
-    a fact about the spelling, not an incomplete answer, so the target stays ok (it was 'partial',
-    exit 3, before health learned that). health says the note itself, once: stats:// its scheme's row, metrics:// the
-    request note every analysis URI says (BACK-2955).
-    A clean tree: any other child warning (an excluded extension) makes health 'partial' anyway."""
-    _write(tmp_path / 'clean' / 'ok.py', 'value = 1\n')
-    result = run('health', f'{scheme}://{tmp_path / "clean"}', '--format', 'json')
-    assert result.returncode == 0, (result.stdout, result.stderr)
-    assert json.loads(result.stdout)['results'][0]['outcome'] == 'ok'
-    # The JSON answer carries the note (BACK-2659), never stderr beside it.
-    assert 'deprecated' not in result.stderr
-    fields = [w['field'] for w in json.loads(result.stdout).get('meta', {}).get('warnings', [])
-              if w.get('code') == 'retired_spelling']
-    assert fields == (['scheme:stats'] if scheme == 'stats' else ['request:metrics'])

@@ -38,11 +38,6 @@ def test_a_missing_path_exits_2(outside, noun):
         _assert_missing_exits_2(['markdown', missing], 'reveal markdown')
 
 
-@pytest.mark.until_cut
-def test_a_missing_path_exits_2_from_the_markdown_uri(outside):
-    _assert_missing_exits_2([f"markdown://{(outside / 'no_such_zz_2533').as_posix()}"], 'markdown://')
-
-
 def test_an_existing_directory_outside_a_repository_still_declines(outside):
     """Control: the genuine not-applicable answer for a real directory with no repository stays exit 0."""
     result = _run_reveal_direct(f"git://{(outside / 'plain').as_posix()}")

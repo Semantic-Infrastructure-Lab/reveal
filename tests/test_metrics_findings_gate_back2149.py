@@ -168,52 +168,6 @@ def test_a_single_file_target_gates_on_the_same_predicate(make):
     assert code == 0 and doc['summary']['has_findings'] is False
 
 
-def _both(target, cli=(), query='', fail_on='findings'):
-    """The --hotspots switch and the URI spelling, JSON: the same exit and the same has_findings."""
-    gate = ['--fail-on', fail_on] if fail_on else []
-    a = run('metrics', target, '--hotspots', *cli, *gate, '--format', 'json', '--no-gitignore')
-    b = run(f'metrics://{target}?hotspots=true{query}', *gate, '--format', 'json', '--no-gitignore')
-    assert a.returncode == b.returncode, (a.stderr, b.stderr)
-    da, db = json.loads(a.stdout), json.loads(b.stdout)
-    assert da['summary'].get('has_findings') == db['summary'].get('has_findings')
-    return a.returncode, da
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('names, cli, query, fail_on, expected, ranked, files', [
-    (('clean.py',), (), '', 'findings', 0, None, None),
-    (('clean.py', 'complex.py'), (), '', 'findings', 1, [], ['clean.py', 'complex.py']),
-    (('clean.py', 'complex.py', 'poor.py'), (), '', None, 0, None, None),
-    (('clean.py', 'complex.py', 'poor.py'), (), '', 'none', 0, None, None),
-    (('longs.py', 'ranked_complex.py'), ('--top', '1'), '&top=1', 'findings', 1, ['longs.py'], None),
-    (('longs.py', 'clean.py'), ('--top', '1'), '&top=1', 'findings', 0, ['longs.py'], None),
-    # a files page or filter that hides the offending file still gates
-    (('clean.py', 'complex.py'), ('--limit', '1', '--sort', 'lines'), '&limit=1&sort=lines', 'findings', 1, None,
-     ['clean.py']),
-    (('clean.py', 'complex.py'), ('--limit', '1', '--offset', '0', '--sort', 'lines'), '&limit=1&offset=0&sort=lines',
-     'findings', 1, None, ['clean.py']),
-    (('clean.py', 'complex.py'), ('--offset', '1', '--sort', '-lines'), '&offset=1&sort=-lines', 'findings', 1, None,
-     ['clean.py']),
-    (('clean.py', 'complex.py'), ('--min-complexity', '100'), '&min_complexity=100', 'findings', 1, None, []),
-    (('clean.py', 'complex.py'), ('--max-complexity', '1'), '&max_complexity=1', 'findings', 1, None, ['clean.py']),
-    (('clean.py', 'complex.py'), ('--min-complexity', '0'), '&min_complexity=0', 'findings', 1, None,
-     ['clean.py', 'complex.py']),
-    (('clean.py', 'edge.py'), ('--min-complexity', '0'), '&min_complexity=0', 'findings', 0, None, None),
-])
-def test_the_legacy_hotspots_spellings_gate_and_keep_their_file_rows(make, names, cli, query, fail_on, expected,
-                                                                     ranked, files):
-    code, doc = _both(make(*names), cli, query, fail_on)
-    assert code == expected
-    if fail_on == 'findings':
-        assert doc['summary']['has_findings'] is bool(expected)
-    else:
-        assert doc['summary']['has_findings'] is True
-    if ranked is not None:
-        assert _ranked(doc) == ranked
-    if files is not None:
-        assert sorted(f['file'] for f in doc['files']) == files
-
-
 def _assert_nothing_to_gate(argv):
     result = run(*argv, '--fail-on', 'findings', '--format', 'json', *KEEP_IGNORED)
     assert result.returncode == 2, result.stderr
@@ -233,13 +187,6 @@ def test_views_without_the_ranking_have_nothing_to_gate(make, argv):
     """The findings verdict belongs to the hotspots view; asking another view to gate is refused, exit 2
     naming the view that gates, since the gate could never fire (BACK-2528: it exited 0, a false green
     for a CI run that forgot --hotspots). Without --fail-on the view answers, with no has_findings."""
-    make('clean.py', 'complex.py', 'poor.py')
-    _assert_nothing_to_gate(argv)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('argv', [['metrics://proj'], ['metrics://proj?view=provenance']])
-def test_uri_views_without_the_ranking_have_nothing_to_gate(make, argv):
     make('clean.py', 'complex.py', 'poor.py')
     _assert_nothing_to_gate(argv)
 
@@ -271,11 +218,3 @@ def _assert_text_states_the_verdict(argv, verdict):
     assert rule == ('a file below quality 70 or a function above complexity 20, '
                     'over every analysed file before filters and cuts'), argv
     assert rule not in result.stdout, argv
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('names, verdict', [(('clean.py', 'complex.py'), 'yes'), (('clean.py', 'edge.py'), 'none')])
-def test_text_states_the_verdict_in_the_legacy_spellings(make, names, verdict):
-    target = make(*names)
-    for argv in (['metrics', target, '--hotspots'], [f'metrics://{target}?hotspots=true']):
-        _assert_text_states_the_verdict(argv, verdict)

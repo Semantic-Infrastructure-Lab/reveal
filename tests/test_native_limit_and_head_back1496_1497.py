@@ -168,36 +168,11 @@ class TestLimitLive:
         text = run_reveal(*argv).stdout
         assert 'Modules with importers: 2' in text and 'showing 1 of 2' in text
 
-    @pytest.mark.until_cut
-    def test_depends_file_mode_honors_limit_and_keeps_the_total(self, imported):
-        proc = run_reveal(f'depends://{imported}/lib.py', '--limit', '2', '--format', 'json')
-        assert proc.returncode == 0, proc.stderr
-        data = _json(proc.stdout)
-        assert len(data['dependents']) == 2 and data['count'] == 5
-        text = run_reveal(f'depends://{imported}/lib.py', '--limit', '2').stdout
-        assert '5 file(s) import this module (showing 2)' in text
-
-    @pytest.mark.until_cut
-    def test_depends_summary_says_top_n_of_total(self, imported):
-        (imported / 'm.py').write_text('import a\n', encoding='utf-8')
-        text = run_reveal(f'depends://{imported}', '--limit', '1').stdout
-        assert 'Top 1 of 2 module(s) imported internally' in text
-
     def test_a_negative_limit_is_rejected(self, tree):
         # A declared control's value (the cap since BACK-2673): the binder refuses it as an invalid request, exit 2.
         proc = run_reveal('metrics', str(tree), '--view', 'hotspots', '--limit', '-1')
         assert proc.returncode == 2
         assert 'limit must be >= 0' in proc.stderr
-
-    @pytest.mark.until_cut
-    @pytest.mark.parametrize('flag,said', [('--limit', 'limit must be >= 0'), ('--head', 'head must be >= 0'),
-                                           ('--tail', 'tail must be >= 0')])
-    def test_negative_counts_are_rejected(self, tree, flag, said):
-        # A declared control's value (the cap since BACK-2673; --head/--tail as flag-only modifiers): the binder
-        # refuses it as an invalid request, exit 2, on the URI form as on the subcommand.
-        proc = run_reveal(f'metrics://{tree}?view=hotspots', flag, '-1')
-        assert proc.returncode == 2
-        assert said in proc.stderr
 
 
 class _TwoListAdapter:
@@ -282,17 +257,6 @@ class TestHeadTailRangeOnSeveralLists:
         assert proc.returncode == 0, proc.stderr
         assert _lists(proc.stdout)['results'] == 1
 
-    @pytest.mark.until_cut
-    def test_live_ast_head(self, tree):
-        proc = run_reveal('ast', str(tree), '--head', '1', '--format', 'json')
-        assert proc.returncode == 0, proc.stderr
-        assert _lists(proc.stdout)['results'] == 1
-
     def test_live_calls_ranking_header_counts_what_a_limit_shows(self, imported):
         text = run_reveal('calls', str(imported), '--sort=-callers', '--limit', '1').stdout
-        assert 'Showing:               1 of ' in text
-
-    @pytest.mark.until_cut
-    def test_live_calls_ranking_header_counts_what_it_shows(self, imported):
-        text = run_reveal(f'calls://{imported}?rank=callers', '--head', '1').stdout
         assert 'Showing:               1 of ' in text

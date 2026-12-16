@@ -80,12 +80,6 @@ def test_stdio_clean_loss_repair_and_unaffected_sibling(tmp_path):
     _check_stdio_loss_and_repair(tmp_path, 'reveal_run')
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('tool', ['reveal_trace', 'reveal_query'])
-def test_stdio_retiring_tools_observe_loss_and_repair(tmp_path, tool):
-    _check_stdio_loss_and_repair(tmp_path, tool)
-
-
 def _check_direct_partial_and_failed(tmp_path, monkeypatch, tool):
     from reveal import mcp_server
     root, child = project(tmp_path)
@@ -111,9 +105,3 @@ def _check_direct_partial_and_failed(tmp_path, monkeypatch, tool):
 
 def test_direct_mcp_partial_and_failed_call_walk_are_distinct(tmp_path, monkeypatch):
     _check_direct_partial_and_failed(tmp_path, monkeypatch, 'reveal_run')
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('tool', ['reveal_trace', 'reveal_query'])
-def test_direct_mcp_partial_and_failed_trace_are_distinct(tmp_path, monkeypatch, tool):
-    _check_direct_partial_and_failed(tmp_path, monkeypatch, tool)

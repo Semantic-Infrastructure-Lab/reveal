@@ -14,12 +14,12 @@ import pytest
 
 pytest.importorskip('mcp')
 
-from conftest import _run_reveal_direct, without_mcp_tool_note  # noqa: E402
+from conftest import _run_reveal_direct  # noqa: E402
 from test_declared_parity_back2053 import NOUNS, argv_for, project  # noqa: E402,F401  (project is a fixture)
 from reveal import mcp_server  # noqa: E402
 from reveal.cli.invocation import RETIREMENTS  # noqa: E402
 from reveal.cli.routing.declared import declared_adapter_class  # noqa: E402
-from reveal.mcp_server import _ToolFailure, reveal_query, reveal_run  # noqa: E402
+from reveal.mcp_server import _ToolFailure, reveal_run  # noqa: E402
 
 
 RETIRING_NOUNS = [noun for noun in NOUNS if f'subcommand:{noun}' in RETIREMENTS]
@@ -63,12 +63,6 @@ def test_json_answer_is_the_clis_json_exactly_on_every_declared_noun(project, no
     _assert_json_is_the_clis(noun)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun', RETIRING_NOUNS)
-def test_json_answer_is_the_clis_json_exactly_on_a_retiring_noun(project, noun):  # noqa: F811
-    _assert_json_is_the_clis(noun)
-
-
 def _assert_json_is_the_clis(noun):
     argv = [*_cli_argv(noun, 'cli'), '--format', 'json']
     cli = _run_reveal_direct(*argv)
@@ -78,13 +72,6 @@ def _assert_json_is_the_clis(noun):
     result = reveal_run(argv)
     assert not _failed(result), str(result)[:300]
     assert json.loads(result) == expected
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun', NOUNS)
-def test_a_uri_through_reveal_run_answers_as_reveal_query_does(project, noun):  # noqa: F811
-    uri = argv_for(noun, 'query')[0]  # the URI with its query string: reveal_query takes no flags
-    assert reveal_run([uri]).rstrip('\n') == without_mcp_tool_note(reveal_query(uri)).rstrip('\n')
 
 
 def test_text_mode_is_the_clis_stdout(app):
@@ -140,12 +127,6 @@ def test_findings_are_a_result_not_an_error(app):
 ])
 def test_writing_requests_are_refused_before_anything_runs(app, argv, cause):
     _assert_refused_without_writing(app, argv, cause)
-
-
-@pytest.mark.until_cut
-def test_also_json_is_refused_by_reveal_runs_admission(app):
-    """At the cut the retirement table refuses --also-json first, naming --output json=PATH."""
-    _assert_refused_without_writing(app, ['app.py', '--also-json', 'out.json'], '--output FORMAT=PATH')
 
 
 def _assert_refused_without_writing(app, argv, cause):

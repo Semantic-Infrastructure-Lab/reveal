@@ -96,14 +96,6 @@ def test_two_view_values_are_refused_naming_both(python_file):
     assert '--view exits' in result.stderr and '--view flow' in result.stderr
 
 
-@pytest.mark.until_cut
-def test_two_views_are_refused_naming_both(python_file):
-    """BACK-2627 E6/D2: --exits and --loopmap are two values of the one view control (exits won by dispatch order)."""
-    result = _run_reveal_direct(python_file, 'work', '--exits', '--loopmap', '--depth', '0', '--format', 'json')
-    assert result.returncode == 2
-    assert 'conflicting spellings' in result.stderr and '--exits' in result.stderr and '--loopmap' in result.stderr
-
-
 def test_default_structural_depth_is_still_three(python_file):
     result = _run_reveal_direct(python_file, 'work', '--view', 'flow', '--format', 'json')
     assert result.returncode == 0, result.stderr
