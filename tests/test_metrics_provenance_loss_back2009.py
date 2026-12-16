@@ -1,4 +1,4 @@
-"""Classify must qualify required directory loss without changing population policy."""
+"""metrics --view provenance must qualify required directory loss without changing population policy."""
 
 import json
 import os
@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from conftest import _run_reveal_direct
-from reveal.adapters.classify import ClassifyAdapter, ClassifyRenderer
+from reveal.adapters.stats.adapter import MetricsAdapter
 from reveal.adapters.stats.provenance import classify_directory as _classify_directory
 from reveal.utils.exclusions import exclusion_scope
 
@@ -30,7 +30,7 @@ def deny(monkeypatch, children, *, unknown=False):
             attempts.append(Path(path))
             if unknown:
                 raise PermissionError('controlled unknown enumeration location')
-            raise PermissionError(13, 'controlled Classify child denial', str(path))
+            raise PermissionError(13, 'controlled provenance child denial', str(path))
         return real(path)
 
     monkeypatch.setattr(os, 'scandir', scandir)
@@ -49,9 +49,9 @@ def warning(result):
 def test_real_loss_is_qualified_and_same_adapter_recovers(tmp_path, monkeypatch, survivors, file_request):
     root = tmp_path / 'affected'
     child = make_tree(root, survivors=survivors)
-    # A file request analyzes its parent just like the existing Classify owner.
+    # A file request analyzes its parent just like the provenance owner.
     selected = root / 'visible.py' if file_request and survivors else root
-    adapter = ClassifyAdapter(str(selected))
+    adapter = MetricsAdapter(str(selected), 'view=provenance')
     clean = adapter.get_structure()
     with monkeypatch.context() as context:
         attempts = deny(context, {child})
@@ -71,22 +71,21 @@ def test_real_loss_is_qualified_and_same_adapter_recovers(tmp_path, monkeypatch,
 
 
 @pytest.mark.parametrize('survivors', [False, True])
-def test_real_loss_text_warning_is_visible_once(tmp_path, monkeypatch, capsys, survivors):
+def test_real_loss_text_warning_is_visible_once(tmp_path, monkeypatch, survivors):
     root = tmp_path / 'affected'
     child = make_tree(root, survivors=survivors)
     deny(monkeypatch, {child})
-    result = ClassifyAdapter(str(root)).get_structure()
-    ClassifyRenderer.render_structure(result)
-    output = capsys.readouterr()
-    assert (output.out + output.err).count('missing file population is unknown') == 1
-    assert 'PermissionError' in output.out + output.err
+    output = _run_reveal_direct('metrics', root.as_posix(), '--view', 'provenance')
+    assert output.returncode == 3
+    assert (output.stdout + output.stderr).count('missing file population is unknown') == 1
+    assert 'PermissionError' in output.stdout + output.stderr
 
 
 def test_unknown_location_remains_loss_with_zero_identified_directories(tmp_path, monkeypatch):
     root = tmp_path / 'affected'
     child = make_tree(root)
     deny(monkeypatch, {child}, unknown=True)
-    loss = warning(ClassifyAdapter(str(root)).get_structure())
+    loss = warning(MetricsAdapter(str(root), 'view=provenance').get_structure())
     assert loss['count'] == 0
     assert loss['directories'] == []
     assert loss['unknown_directory_events'] == 1
@@ -101,7 +100,7 @@ def test_multiple_failed_directories_keep_shared_display_bound(tmp_path, monkeyp
         child.mkdir()
         (child / 'hidden.py').write_text('x = 1\n', encoding='utf-8')
     deny(monkeypatch, children)
-    result = ClassifyAdapter(str(root)).get_structure()
+    result = MetricsAdapter(str(root), 'view=provenance').get_structure()
     assert result['summary']['total'] == 0
     loss = warning(result)
     assert loss['count'] == 7
@@ -141,20 +140,20 @@ def test_clean_and_intentionally_excluded_siblings_are_exactly_unchanged(tmp_pat
     child = make_tree(root)
     sibling = tmp_path / 'healthy'
     make_tree(sibling)
-    baseline = ClassifyAdapter(str(sibling)).get_structure()
+    baseline = MetricsAdapter(str(sibling), 'view=provenance').get_structure()
     with exclusion_scope(root, ['included_child/']):
-        excluded = ClassifyAdapter(str(root)).get_structure()
+        excluded = MetricsAdapter(str(root), 'view=provenance').get_structure()
         attempts = deny(monkeypatch, {child})
-        assert ClassifyAdapter(str(root)).get_structure() == excluded
+        assert MetricsAdapter(str(root), 'view=provenance').get_structure() == excluded
         assert attempts == []
-    assert ClassifyAdapter(str(sibling)).get_structure() == baseline
+    assert MetricsAdapter(str(sibling), 'view=provenance').get_structure() == baseline
     assert 'meta' not in baseline
     assert baseline['contract_version'] == '1.0'
 
 
 def test_unsupported_files_remain_policy_exclusions_not_operational_loss(tmp_path):
     (tmp_path / 'style.css').write_text('body {}\n', encoding='utf-8')
-    result = ClassifyAdapter(str(tmp_path)).get_structure()
+    result = MetricsAdapter(str(tmp_path), 'view=provenance').get_structure()
     assert result['files'] == []
     assert result['summary']['excluded'] == 1
     assert result['summary']['excluded_by_extension'] == {'.css':1}
