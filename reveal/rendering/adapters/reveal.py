@@ -4,6 +4,7 @@ from collections import defaultdict
 from typing import Any, Dict, List, Optional, Sequence, Union
 
 from reveal.utils import print_json_result
+from reveal.utils.results import uncut_total
 
 
 def _plural(n: int, noun: str) -> str:
@@ -207,7 +208,7 @@ def _render_analyzers_section(data: Dict[str, Any]) -> None:
         return
 
     analyzers = data['analyzers']
-    print(f"Analyzers ({len(analyzers)}):")
+    print(f"Analyzers ({uncut_total(data, 'analyzers')}):")  # the uncut count (BACK-2994)
     for analyzer in analyzers:
         print(f"  * {analyzer['name']:<20} ({analyzer['path']})")
     if 'adapters' in data or 'rules' in data:
@@ -220,7 +221,7 @@ def _render_adapters_section(data: Dict[str, Any]) -> None:
         return
 
     adapters = data['adapters']
-    print(f"Adapters ({len(adapters)}):")
+    print(f"Adapters ({uncut_total(data, 'adapters')}):")
     for adapter in adapters:
         help_marker = '*' if adapter.get('has_help') else ' '
         print(f"  {help_marker} {adapter['scheme'] + '://':<15} ({adapter['class']})")
@@ -234,7 +235,7 @@ def _render_rules_section(data: Dict[str, Any]) -> None:
         return
 
     rules = data['rules']
-    print(f"Rules ({len(rules)}):")
+    print(f"Rules ({uncut_total(data, 'rules')}):")
 
     # Group by category using defaultdict
     by_category = defaultdict(list)
