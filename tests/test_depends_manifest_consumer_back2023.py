@@ -104,41 +104,6 @@ def test_real_manifest_loss_keeps_census_exact_and_qualifies_observed_results(tm
     assert owner.get_structure() == clean
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('view', ['file', 'summary', 'top', 'dot', 'json', 'artifact'])
-@pytest.mark.parametrize('positive', [False, True])
-def test_public_uri_manifest_diagnostics_survive_existing_views(tmp_path, monkeypatch, view, positive):
-    root = tmp_path / 'affected'; target = ruby(root, positive=positive)
-    state = fault(monkeypatch, root)
-    uri = 'depends://' + str(target if view in {'file', 'json', 'artifact'} else root)
-    if view == 'top':
-        uri += '?top=1'
-    elif view == 'dot':
-        uri += '?format=dot'
-    flags = ['--format', 'json'] if view == 'json' else []
-    artifact = tmp_path / 'manifest.json'
-    if view == 'artifact':
-        flags += ['--also-json', str(artifact)]
-    result = run(uri, *flags)
-    assert result.returncode == 0  # BACK-2019 legacy Depends exit policy
-    healthy_census(state, 2 + int(positive))
-    if view in {'json', 'artifact'}:
-        payload = json.loads(result.stdout if view == 'json' else artifact.read_text(encoding='utf-8'))
-        assert directory_warning(payload)['count'] == 1
-        assert payload['metadata']['scan_budget']['exact'] is True
-        assert payload['undercount_possible'] and payload['_meta']['confidence'] == 'reduced'
-    else:
-        assert result.stdout.count('identified directory enumeration(s) failed') == 1
-        assert 'PermissionError' in result.stdout
-        assert 'nothing imports this module' not in result.stdout
-        assert 'No internal imports found.' not in result.stdout
-        if view == 'dot':
-            assert result.stdout.startswith('digraph depends {\n')
-            assert any(line.lstrip().startswith('//') and 'PermissionError' in line for line in result.stdout.splitlines())
-        elif positive:
-            assert 'observed' in result.stdout.lower()
-
-
 @pytest.mark.parametrize('fmt', ['text', 'json'])
 @pytest.mark.parametrize('positive', [False, True])
 def test_importers_view_discloses_manifest_loss(tmp_path, monkeypatch, positive, fmt):
@@ -155,26 +120,6 @@ def test_importers_view_discloses_manifest_loss(tmp_path, monkeypatch, positive,
     else:
         assert result.stdout.count('identified directory enumeration(s) failed') == 1
         assert 'PermissionError' in result.stdout
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('provenance', [False, True])
-def test_decorated_mcp_manifest_loss_retains_legacy_result_with_attribution(tmp_path, monkeypatch, provenance):
-    pytest.importorskip('mcp')
-    from reveal.mcp_server import _ToolFailure, reveal_query
-    root = tmp_path / 'affected'; target = ruby(root)
-    state = fault(monkeypatch, root, unknown=True)
-    result = reveal_query('depends://' + str(target), provenance=provenance)
-    assert type(result) is str and not isinstance(result, _ToolFailure)
-    assert 'unknown directory' in result and 'nothing imports this module' not in result
-    healthy_census(state, 2)
-    if provenance:
-        data = json.loads(result)
-        assert directory_warning(data)['count'] == 0
-        assert directory_warning(data)['unknown_directory_events'] > 0
-        assert data['metadata']['scan_budget']['exact'] is True
-        assert data['undercount_possible'] and data['_meta']['confidence'] == 'reduced'
-        assert data['execution']['command'].startswith('reveal depends://')
 
 
 def test_main_and_manifest_actual_events_merge_without_fabricating_source_count(tmp_path, monkeypatch):

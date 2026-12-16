@@ -47,10 +47,10 @@ def deny(monkeypatch, children, *, unknown=False):
     return attempts
 
 
-# imports --importers is the current route; depends:// answers until the cut. BACK-2944 accepted what differs: the
+# imports --importers is the current route; depends:// is refused. BACK-2944 accepted what differs: the
 # replacement exits 3 on a partial scan, has no _meta.confidence or undercount_possible (meta.warnings says it) and
 # writes a dot answer's warning to stderr.
-ROUTES = ['imports', pytest.param('depends', marks=pytest.mark.until_cut)]
+ROUTES = ['imports']
 PARTIAL_EXIT = {'imports': 3, 'depends': 0}
 
 

@@ -17,8 +17,8 @@ from conftest import _run_reveal_direct, without_request_note_lines, without_req
 from reveal.cli.invocation import COMMANDS, RETIREMENTS
 from reveal.cli.routing.declared import declared_adapter_class
 
-# noun -> (CLI argv after the noun, URI query suffix after `noun://proj`). The query suffix is the retiring spelling:
-# only argv_for(noun, 'query') reads it, for until_cut cases (D20: a resource URI takes the CLI's flags).
+# noun -> (CLI argv after the noun, URI query suffix after `noun://proj`). The query suffix is the retired spelling:
+# only argv_for(noun, 'query') reads it (D20: a resource URI takes the CLI's flags).
 CASES = {
     'ast': ([], ''),
     'architecture': ([], ''),
@@ -50,7 +50,7 @@ NOUNS = sorted(CASES)
 def _forms(noun):
     """The current spellings of a noun's request, from its declarations (never hand-typed)."""
     if f'subcommand:{noun}' in RETIREMENTS:
-        return ()  # a retired noun: refused at the cut, deleted by BACK-2939
+        return ()  # a retired noun: refused
     return ('cli',) if declared_adapter_class(noun).ANALYSIS_ONLY else ('cli', 'uri')
 
 
@@ -168,15 +168,6 @@ def project(_parity_project_dir, monkeypatch):
     return base / 'proj'
 
 
-@pytest.fixture
-def retired_project(project):
-    """The parity tree for an until_cut case of a retired noun: its rows must still note, or the case compares refusals."""
-    for noun in RETIRED_NOUNS:
-        for key in (f'subcommand:{noun}', f'scheme:{noun}'):
-            assert RETIREMENTS[key].stage == 'note', (key, RETIREMENTS[key].stage)
-    return project
-
-
 def resource_for(noun, resource='proj'):
     """The noun's resource standing for the project: each noun names its own kind of thing."""
     if resource == 'proj':
@@ -190,8 +181,8 @@ def resource_for(noun, resource='proj'):
 
 
 def argv_for(noun, spelling, resource='proj'):
-    """``cli``: ``reveal NOUN T --flags``; ``uri``: ``NOUN://T --flags`` (resource nouns only); ``query``: the retiring
-    ``NOUN://T?query`` spelling, for until_cut cases."""
+    """``cli``: ``reveal NOUN T --flags``; ``uri``: ``NOUN://T --flags`` (resource nouns only); ``query``: the retired
+    ``NOUN://T?query`` spelling."""
     cli, query = CASES[noun]
     resource = resource_for(noun, resource)
     if spelling == 'cli':
@@ -199,7 +190,7 @@ def argv_for(noun, spelling, resource='proj'):
     if spelling == 'query':
         return [f'{noun}://{resource}{query}']
     if spelling != 'uri' or declared_adapter_class(noun).ANALYSIS_ONLY:
-        raise ValueError(f'{noun} has no {spelling!r} form')  # an analysis noun's URI retires at the cut
+        raise ValueError(f'{noun} has no {spelling!r} form')  # an analysis noun's URI is refused
     return [f'{noun}://{resource}', *cli]
 
 
@@ -349,13 +340,6 @@ def test_failed_artifact_write_keeps_the_answer_and_exits_three(project, tmp_pat
     _assert_failed_write(noun, ['--output', f'json={tmp_path}'], current=True)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun', CURRENT_NOUNS)
-def test_failed_also_json_write_keeps_the_answer_and_exits_three(project, tmp_path, noun):
-    """--also-json is --output json=PATH until the cut (flag:--also-json)."""
-    _assert_failed_write(noun, ['--also-json', str(tmp_path)], current=False)
-
-
 @pytest.mark.parametrize('fmt', ['text', 'json'])
 @pytest.mark.parametrize('noun', CURRENT_NOUNS)
 def test_missing_resource_is_rejected_alike(project, noun, fmt):
@@ -455,30 +439,11 @@ def test_option_values_are_read_alike(project, noun, flags):
         assert parser_errors(a.stderr) == parser_errors(b.stderr)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun', CURRENT_NOUNS)
-def test_verbose_is_read_alike_until_the_cut(project, noun):
-    """--verbose is --detail full (flag:--verbose): the request answers, or is rejected alike where the answer reads no
-    detail (rule 4; BACK-2654). The Detail rule on --detail lives in the conformance file (column 4)."""
-    results = {form: run(noun, form, '--verbose') for form in FORMS[noun]}
-    for form, result in results.items():
-        if result.returncode == 2:
-            assert not result.stdout and rejection(result.stderr), (form, result.stderr)
-        else:
-            assert result.returncode == 0 and result.stdout.strip(), (form, result.stderr)
-    if len(results) == 2:
-        a, b = results['cli'], results['uri']
-        assert a.returncode == b.returncode, (a.stderr, b.stderr)
-        assert_equal_stdout(noun, a.stdout, b.stdout)
-        assert rejection(a.stderr) == rejection(b.stderr)
-
-
-@pytest.mark.parametrize('legacy', [False, pytest.param(True, marks=pytest.mark.until_cut)],
-                         ids=['metrics-view', 'metrics-legacy-hotspots'])
+@pytest.mark.parametrize('legacy', [False], ids=['metrics-view'])
 def test_all_lifts_the_cap_the_selected_answer_reads(project, legacy):
     """BACK-2654 item 1c: `reveal metrics PATH --all` answers (the subcommand used to exit 2 "unsupported control
     '--all'"), and the cap it lifts is the one the selected answer reads: the hotspots ranking's 10 rows. The legacy
-    --hotspots spelling and its query URI are compared until the cut."""
+    --hotspots spelling and its query URI are refused."""
     branches = ''.join(f'    if x == {i}:\n        return {i}\n' for i in range(12))
     created = [project / f'hot_{n}.py' for n in range(14)]
     for path in created:
@@ -554,45 +519,6 @@ def test_a_harmless_warning_is_shown_and_never_makes_a_complete_answer_fail(proj
 
 # The retired nouns (BACK-2939 deletes them, their CASES rows and everything below this line).
 
-def retirement_record(noun, spelling):
-    key = f'{"subcommand" if spelling == "cli" else "scheme"}:{noun}'
-    entry = RETIREMENTS[key]
-    return {'type': 'retired_spelling', 'code': 'retired_spelling', 'message': entry.text,
-            'field': key, 'old': entry.old, 'replacement': entry.replacement, 'stage': entry.stage}
-
-
-def without_retirement_note(noun, answer, spelling):
-    """Validate the spelling's one complete retirement record before removing exactly that record."""
-    result = without_request_notes(copy.deepcopy(answer))  # the URI request's own note (BACK-2716)
-    warnings = result['meta']['warnings']
-    expected = retirement_record(noun, spelling)
-    assert [w for w in warnings if w.get('code') == 'retired_spelling' or w.get('type') == 'retired_spelling'] == [
-        expected]
-    warnings.remove(expected)
-    return result
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun', RETIRED_NOUNS)
-def test_a_retired_nouns_spellings_differ_only_by_their_own_note(retired_project, noun):
-    """architecture, trace (BACK-2066 slice D), testability (BACK-2160) and deps (BACK-1054 S4): each spelling
-    carries its own complete retired_spelling record and note; without them the two answers are equal."""
-    a, b = run(noun, 'cli', '--format', 'json'), run(noun, 'query', '--format', 'json')
-    assert a.returncode == b.returncode == 0, (a.stderr, b.stderr)
-    left = without_retirement_note(noun, json.loads(a.stdout), 'cli')
-    right = without_retirement_note(noun, json.loads(b.stdout), 'query')
-    assert left.get('type'), 'an empty answer would compare equal vacuously'
-    assert_equal_answers(noun, left, right)
-    # The JSON answers carry the notes, so neither is also on stderr (BACK-2659); text prints each.
-    assert [[line for line in without_request_note_lines(r.stderr).splitlines() if 'deprecated' in line]
-            for r in (a, b)] == [[], []]
-    a, b = run(noun, 'cli'), run(noun, 'query')
-    assert a.returncode == b.returncode == 0, (a.stderr, b.stderr)
-    assert without_request_note_lines(a.stdout) == without_request_note_lines(b.stdout)
-    notes = [[line for line in without_request_note_lines(r.stderr).splitlines() if 'deprecated' in line]
-             for r in (a, b)]
-    assert notes == [[f'note: {RETIREMENTS[f"subcommand:{noun}"].text}'], [f'note: {RETIREMENTS[f"scheme:{noun}"].text}']]
-
 
 def test_the_comparison_fails_on_a_changed_count_or_dropped_diagnostic():
     answer = {'type': 'x', 'total': 2, 'meta': {'warnings': [{'message': 'incomplete'}]}}
@@ -616,43 +542,3 @@ def test_a_current_form_with_a_retirement_note_is_caught():
         assert_current(Result('plain\n', 'note: an ast:// request is deprecated and works until 1.0; use reveal ast .\n'))
     with pytest.raises(AssertionError):
         assert_current(Result(json.dumps({'type': 'x', 'meta': {'warnings': [{'code': 'retired_spelling'}]}})))
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('field', ['type', 'code', 'message', 'field', 'old', 'replacement', 'stage'])
-@pytest.mark.parametrize('mutation', ['missing', 'changed'])
-def test_a_retirement_note_must_match_the_complete_central_record(field, mutation):
-    warning = retirement_record('architecture', 'cli')
-    if mutation == 'missing':
-        del warning[field]
-    else:
-        warning[field] = 'corrupted'
-    answer = {'meta': {'warnings': [warning]}}
-    with pytest.raises(AssertionError):
-        without_retirement_note('architecture', answer, 'cli')
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('copies', [0, 2])
-def test_a_retirement_note_must_appear_exactly_once(copies):
-    answer = {'meta': {'warnings': [retirement_record('architecture', 'cli')] * copies}}
-    with pytest.raises(AssertionError):
-        without_retirement_note('architecture', answer, 'cli')
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('change', ['count', 'diagnostic'])
-def test_removing_the_note_still_rejects_analysis_and_diagnostic_loss(change):
-    left = {'type': 'overview', 'total': 2, 'meta': {'warnings': [
-        retirement_record('architecture', 'cli'), {'type': 'informational', 'message': 'keep me'}]}}
-    right = copy.deepcopy(left)
-    right['meta']['warnings'][0] = retirement_record('architecture', 'query')
-    assert_equal_answers('architecture', without_retirement_note('architecture', left, 'cli'),
-                         without_retirement_note('architecture', right, 'query'))
-    if change == 'count':
-        right['total'] = 1
-    else:
-        right['meta']['warnings'].pop()
-    with pytest.raises(AssertionError):
-        assert_equal_answers('architecture', without_retirement_note('architecture', left, 'cli'),
-                             without_retirement_note('architecture', right, 'query'))

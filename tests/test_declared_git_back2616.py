@@ -1,7 +1,7 @@
 """Git command adoption must respect the repository namespace and existing view owners.
 
-A git:// query string retires at the cut (the resource URI stays and takes flags): requests are spelled
-``reveal git PATH --flags`` here, and the URI-query comparisons are checked until the cut (BACK-2938)."""
+A git:// query string is refused (the resource URI stays and takes flags): requests are spelled
+``reveal git PATH --flags`` here."""
 import json
 
 import pytest
@@ -37,8 +37,7 @@ def test_cli_answers_the_existing_view_identity(repo_path, suffix, controls, que
     assert not [w for w in answer['meta']['warnings'] if w.get('code') == 'retired_spelling']
 
 
-@pytest.mark.parametrize('suffix,controls,query,kind', [
-    pytest.param(*case, marks=pytest.mark.until_cut) if case[2] else case for case in VIEW_IDENTITY])
+@pytest.mark.parametrize('suffix,controls,query,kind', [case for case in VIEW_IDENTITY if not case[2]])
 def test_cli_uri_share_existing_view_identity(repo_path, suffix, controls, query, kind):
     path = str(repo_path) + suffix
     cli = _run_reveal_in(repo_path, 'git', path, *controls, '--format', 'json')
@@ -249,15 +248,6 @@ def test_scan_limit_is_distinct_from_rows(repo_path):
     assert data['scope']['history_window']['complete'] is False
 
 
-@pytest.mark.until_cut
-def test_scan_limit_keeps_legacy_window(repo_path):
-    from reveal.api import query
-    legacy = query(f'git://{repo_path}?type=ownership&limit=1')
-    assert legacy['total_commits'] == 1 and len(legacy['authors']) == 1
-    modern = query(f'git://{repo_path}?type=ownership&limit=1', limit=0)
-    assert modern['total_commits'] == 3 and len(modern['authors']) == 1
-
-
 def test_scan_limit_rejects_a_view_without_an_input_budget(repo_path):
     result = git(repo_path, repo_path, '--view', 'history', '--scan-limit', '1')
     assert result.returncode == 2
@@ -285,13 +275,6 @@ def test_typed_resource_keeps_literal_namespace_punctuation(repo_path, mark):
 def test_raw_detail_rejects_views_without_raw_content(repo_path, suffix, flags):
     result = git(repo_path, str(repo_path) + suffix, *flags, '--detail', 'raw')
     assert result.returncode == 2
-
-
-@pytest.mark.until_cut
-def test_original_resource_control_scope_is_validated_before_overrides(repo_path):
-    from reveal.api import query
-    with pytest.raises(ValueError, match='raw'):
-        query(f'git://{repo_path}?detail=raw', detail=None)
 
 
 @pytest.mark.parametrize('view,extra', [('ownership', []), ('history', ['--bucket', 'month']), ('blame', [])])
@@ -324,25 +307,6 @@ def test_row_sort_and_offset_apply_after_aggregation(repo_path):
     from reveal.api import query
     overlay = query('git', str(repo_path), view='ownership', limit=1, sort='name', offset=1)
     assert overlay['total_commits'] == 5 and [a['name'] for a in overlay['authors']] == ['Scott']
-
-
-@pytest.mark.until_cut
-def test_legacy_type_limit_stays_its_scan_limit_under_overrides(repo_path):
-    import pygit2
-    repo = pygit2.Repository(str(repo_path))
-    for name, timestamp, value in [('Amy', 1702680000, 3), ('Zed', 1705358400, 4)]:
-        (repo_path / 'code.py').write_text(f'def answer():\n    return {value}\n', encoding='utf-8')
-        repo.index.add('code.py')
-        repo.index.write()
-        sig = pygit2.Signature(name, name.lower() + '@example.com', timestamp, 0)
-        repo.create_commit('HEAD', sig, sig, name, repo.index.write_tree(), [repo.head.target])
-    from reveal.api import query
-    overlay = query(f'git://{repo_path}?view=ownership&limit=1', sort='name', offset=1)
-    assert overlay['total_commits'] == 5 and [a['name'] for a in overlay['authors']] == ['Scott']
-    # A legacy type= request's limit is its scan-limit whatever else is typed (ruling Q1 A; it flipped to a row cap
-    # when any override was given).
-    legacy = query(f'git://{repo_path}?type=ownership&limit=1', sort='name', offset=1)
-    assert legacy['total_commits'] == 1 and legacy['scope']['history_window']['limit'] == 1
 
 
 @pytest.mark.parametrize('expression', ['limit=0', 'type=history', 'ref=HEAD~1'])
@@ -423,17 +387,6 @@ def test_global_all_lifts_the_declared_limit(repo_path):
     assert len(json.loads(every.stdout)['history']) == 28 > len(json.loads(capped.stdout)['history'])
 
 
-@pytest.mark.until_cut
-def test_global_all_reaches_the_same_declared_limit_as_the_uri(repo_path):
-    _more_commits(repo_path)
-    cli = _run_reveal_in(repo_path, 'git', str(repo_path), '--view', 'history', '--all', '--format', 'json')
-    uri = _run_reveal_in(repo_path, f'git://{repo_path}?view=history', '--all', '--format', 'json')
-    assert cli.returncode == uri.returncode == 0
-    a, b = without_covered_notes(json.loads(cli.stdout)), without_request_notes(json.loads(uri.stdout))  # BACK-2716
-    assert len(a['history']) == len(b['history']) == 28
-    assert a == b
-
-
 @pytest.mark.parametrize('name,value', [('since', '2100-01-01'), ('until', '1900-01-01')])
 def test_date_flags_reach_the_history_owner(repo_path, name, value):
     from reveal.api import query
@@ -444,33 +397,9 @@ def test_date_flags_reach_the_history_owner(repo_path, name, value):
     assert query('git', str(repo_path), view='history', **{name: value})['history'] == []
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('name,value', [('since', '2100-01-01'), ('until', '1900-01-01')])
-def test_declared_date_flags_reach_the_existing_history_owner(repo_path, name, value):
-    from reveal.api import query
-    resource = f'git://{repo_path}?view=history'
-    assert len(query(resource)['history']) == 3
-    cli = _run_reveal_in(repo_path, 'git', str(repo_path), '--view', 'history', '--' + name, value, '--format', 'json')
-    uri = _run_reveal_in(repo_path, resource + '&' + name + '=' + value, '--format', 'json')
-    assert cli.returncode == uri.returncode == 0
-    a, b = without_covered_notes(json.loads(cli.stdout)), without_request_notes(json.loads(uri.stdout))  # BACK-2716
-    assert a == b and a['history'] == []
-    assert query(resource, **{name: value})['history'] == []
-
-
 def test_full_detail_reaches_full_blame(repo_path):
     target = repo_path / 'code.py'
     cli = git(repo_path, target, '--view', 'blame', '--detail', 'full')
     assert cli.returncode == 0, cli.stderr
     full, normal = json.loads(cli.stdout), json.loads(git(repo_path, target, '--view', 'blame').stdout)
     assert full['detail'] is True and normal['detail'] is not True
-
-
-@pytest.mark.until_cut
-def test_declared_verbose_reaches_full_blame(repo_path):
-    target = str(repo_path / 'code.py')
-    cli = _run_reveal_in(repo_path, 'git', target, '--view', 'blame', '--verbose', '--format', 'json')
-    uri = _run_reveal_in(repo_path, f'git://{target}?view=blame', '--verbose', '--format', 'json')
-    assert cli.returncode == uri.returncode == 0
-    a, b = json.loads(cli.stdout), without_request_notes(json.loads(uri.stdout))  # the flag keeps its own note beside the request note (BACK-2716)
-    assert a == b and a['detail'] is True

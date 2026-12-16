@@ -48,25 +48,7 @@ def test_bounded_map_and_provenance(project, cli, count, provenance):
     assert not answer['meta'].get('warnings')
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('cli,query,count', [([], '', 5), (['--top', '0'], 'top=0', 0),
-    (['--top', '3.0'], 'top=3.0', 3), (['--top', '3e0'], 'top=3e0', 3)])
-@pytest.mark.parametrize('provenance', [False, True])
-def test_exact_parity_bounded_map_and_provenance(project, cli, query, count, provenance):
-    flags = ['--format', 'json'] + (['--provenance'] if provenance else [])
-    left, right = requests(cli, query)
-    a, b = run(*left, *flags), run(*right, *flags)
-    assert a.returncode == b.returncode == 0, (a.stderr, b.stderr)
-    first, second = json.loads(a.stdout), json.loads(b.stdout)
-    assert first['map']['components']['returned'] == count
-    assert first['map']['components']['total'] == 7
-    if provenance:
-        assert first['execution']['command'] == ' '.join(['reveal', *left, *flags])
-        assert second['execution']['command'] == ' '.join(['reveal', *right, *flags])
-    equal_answers(first, second)
-
-
-@pytest.mark.parametrize('transport', ['command', pytest.param('uri', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('transport', ['command'])
 def test_artifacts_and_fields_keep_canonical_identity(project, transport):
     argv = requests()[transport == 'uri']
     artifact = project / 'answer.json'
@@ -109,18 +91,6 @@ def test_owner_answer_requirement_does_not_consume_bound_query(project, skip):
         assert keys.used == before
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('skip', [False, True])
-def test_owner_answer_requirement_does_not_consume_bound_legacy_query(project, skip):
-    from reveal.utils.query_parser import collect_query_keys
-    result = OverviewAdapter(str(project), 'no_imports=true' if skip else '').get_structure()
-    with collect_query_keys() as keys:
-        adapter = OverviewAdapter(str(project), params={'no_imports': skip})
-        before = set(keys.used)
-        assert adapter.answer_requirement_error(result, 'overview') is None
-        assert keys.used == before
-
-
 def test_defaults_match_and_missing_limit_value_is_usage(project, monkeypatch):
     monkeypatch.chdir(project)
     a, b = run('overview', '--format', 'json'), run('overview', '.', '--format', 'json')
@@ -129,16 +99,6 @@ def test_defaults_match_and_missing_limit_value_is_usage(project, monkeypatch):
     assert first['map']['components']['returned'] == 5 and first['map']['components']['total'] == 7
     equal_answers(first, json.loads(b.stdout))
     invalid = run('overview', '--limit')
-    assert invalid.returncode == 2 and 'usage:' in invalid.stderr
-
-
-@pytest.mark.until_cut
-def test_defaults_match_and_missing_top_value_is_usage(project, monkeypatch):
-    monkeypatch.chdir(project)
-    a, b = run('overview', '--format', 'json'), run('overview://', '--format', 'json')
-    assert a.returncode == b.returncode == 0
-    equal_answers(json.loads(a.stdout), json.loads(b.stdout))
-    invalid = run('overview', '--top')
     assert invalid.returncode == 2 and 'usage:' in invalid.stderr
 
 
@@ -151,7 +111,7 @@ def test_path_read_flags_after_the_uri_are_refused_as_on_the_subcommand(project,
         assert result.returncode == 2 and f"unsupported control '{flag}'" in json.loads(result.stdout)['error']
 
 
-@pytest.mark.parametrize('argv', [('overview', 'proj'), pytest.param(('overview://proj',), marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('argv', [('overview', 'proj')])
 @pytest.mark.parametrize('flag', ['--max-items'])
 def test_flat_list_budgets_do_not_silently_cut_nested_map(project, flag, argv):
     result = run(*argv, flag, '1', '--format', 'json')

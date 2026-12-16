@@ -72,15 +72,6 @@ def test_cli_embedded_element_on_a_git_side_answers_the_element(repo, form):
     assert _element_facts(answer) == ('diff_element', element, 'modified', ['body']), answer.get('error')
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('form', sorted(FORMS))
-def test_cli_positional_element_answers_as_the_embedded_one(repo, form):
-    embedded, element = FORMS[form]
-    positional = _json(f'diff://{embedded.rpartition("/")[0]}', element)
-    answer = _json(f'diff://{embedded}')
-    assert _element_facts(answer) == _element_facts(positional), (answer.get('error'), positional.get('error'))
-
-
 @pytest.mark.parametrize('form', sorted(FORMS))
 def test_api_embedded_element_on_a_git_side_answers_the_element(repo, form):
     embedded, element = FORMS[form]

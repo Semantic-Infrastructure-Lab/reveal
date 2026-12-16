@@ -1,12 +1,10 @@
 """Surface's two spellings share answers, diagnostics and D6 outcomes.
 
-At the cut ``surface://`` is a retiring request and ``--type``/``--source-only``/``--by``/``--depth``/``--top`` retire into
-``--kind``/``--tests exclude``/``--view dir``/``--dir-depth``/``--limit``: the URI cases are checked until the cut, and
-``CURRENT`` holds what each current spelling answers on the fixture, established by running it (BACK-2938)."""
+``surface://`` is a refused request and ``--type``/``--source-only``/``--by``/``--depth``/``--top`` are refused for
+``--kind``/``--tests exclude``/``--view dir``/``--dir-depth``/``--limit``: ``CURRENT`` holds what each current spelling answers on the fixture, established by running it (BACK-2938)."""
 
 import copy
 import json
-from urllib.parse import quote
 
 import pytest
 
@@ -77,33 +75,6 @@ def test_current_spelling_answers(project, cli, total, categories, env, by_dir, 
         assert answer == json.loads(run(*argv[:-1]).stdout)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('cli,query', [
-    ([], ''),
-    (['--type', 'env'], '?type=env'),
-    (['--source-only'], '?source_only=true'),
-    (['--by', 'dir', '--depth', '1'], '?by=dir&depth=1'),
-    (['--by', 'dir', '--depth', '0'], '?by=dir&depth=0'),
-    (['--top', '0'], '?top=0'),
-])
-@pytest.mark.parametrize('provenance', [False, True])
-def test_parity(project, cli, query, provenance):
-    extra = ['--provenance'] if provenance else []
-    cli_argv = ['surface', 'proj', *cli, '--format', 'json', '--respect-gitignore=off', *extra]
-    uri_argv = ['surface://proj' + query, '--format', 'json', '--respect-gitignore=off', *extra]
-    a = run(*cli_argv)
-    b = run(*uri_argv)
-    assert a.returncode == b.returncode == 0, (a.stderr, b.stderr)
-    left, right = json.loads(a.stdout), json.loads(b.stdout)
-    assert left['type'] == right['type'] == 'surface_scan'
-    assert left['total'] > 0
-    if provenance:
-        assert left['execution']['command'] == ' '.join(['reveal', *cli_argv])
-        assert right['execution']['command'] == ' '.join(['reveal', *uri_argv])
-    assert_equal_answers(left, right)
-    assert 'has no effect' not in a.stderr + b.stderr
-
-
 def test_equivalence_guard_detects_lost_facts():
     result = {'total': 2, 'meta': {'warnings': [{'message': 'incomplete'}]}}
     changed = copy.deepcopy(result)
@@ -116,7 +87,7 @@ def test_equivalence_guard_detects_lost_facts():
         assert_equal_answers(result, changed)
 
 
-@pytest.mark.parametrize('spelling', ['surface', pytest.param('uri', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('spelling', ['surface'])
 def test_unparsed_input_is_incomplete(project, spelling):
     (project / 'broken.py').write_text('def broken(:\n', encoding='utf-8')
     argv = ['surface', 'proj'] if spelling == 'surface' else ['surface://proj']
@@ -128,7 +99,7 @@ def test_unparsed_input_is_incomplete(project, spelling):
     assert answer['unparsed_files']
 
 
-@pytest.mark.parametrize('spelling', ['surface', pytest.param('uri', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('spelling', ['surface'])
 def test_missing_resource_is_structured_usage(project, spelling):
     argv = ['surface', 'absent'] if spelling == 'surface' else ['surface://absent']
     result = run(*argv, '--format', 'json')
@@ -138,7 +109,7 @@ def test_missing_resource_is_structured_usage(project, spelling):
     assert 'Traceback' not in result.stderr
 
 
-@pytest.mark.parametrize('spelling', ['surface', pytest.param('uri', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('spelling', ['surface'])
 def test_human_primary_artifact(project, tmp_path, spelling):
     argv = ['surface', 'proj'] if spelling == 'surface' else ['surface://proj']
     artifact = tmp_path / (spelling + '.json')
@@ -149,7 +120,7 @@ def test_human_primary_artifact(project, tmp_path, spelling):
     assert json.loads(artifact.read_text(encoding='utf-8')) == json.loads(primary.stdout)
 
 
-@pytest.mark.parametrize('spelling', ['surface', pytest.param('uri', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('spelling', ['surface'])
 def test_failed_requested_artifact_is_three(project, tmp_path, spelling):
     argv = ['surface', 'proj'] if spelling == 'surface' else ['surface://proj']
     result = run(*argv, '--output', f'json={tmp_path}', '--respect-gitignore=off')
@@ -180,20 +151,6 @@ def test_literal_cli_path(project, name):
     assert answer['total'] == 3 and answer['path'] == renamed.name
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('name', ['src & data,plus+%26', 'src?literal%26'])
-def test_encoded_resource_and_literal_cli_path(project, name):
-    if '?' in name:
-        import sys
-        if sys.platform == 'win32':
-            pytest.skip('Windows filenames cannot contain question marks')
-    renamed = project.rename(project.parent / name)
-    a = run('surface', renamed.name, '--format', 'json', '--respect-gitignore=off')
-    b = run('surface://' + quote(renamed.name, safe=''), '--format', 'json', '--respect-gitignore=off')
-    assert a.returncode == b.returncode == 0, (a.stderr, b.stderr)
-    assert_equal_answers(json.loads(a.stdout), json.loads(b.stdout))
-
-
 def test_unsupported_findings_gate_is_usage(project):
     result = run('surface', 'proj', '--fail-on', 'findings')
     assert result.returncode == 2
@@ -214,7 +171,7 @@ def test_sibling_uri_remains_unchanged(monkeypatch):
     assert 'present' in result.stdout
 
 
-@pytest.mark.parametrize('spelling', ['surface', pytest.param('uri', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('spelling', ['surface'])
 @pytest.mark.parametrize('kind', ['returned', 'raised', 'postprocess', 'malformed', 'postprocess_malformed', 'empty', 'bare_error', 'wrong_error_type', 'invalid_scope'])
 def test_required_failure_preserves_identity(project, monkeypatch, spelling, kind):
     from reveal.adapters.surface import SurfaceAdapter
@@ -256,7 +213,7 @@ def test_required_failure_preserves_identity(project, monkeypatch, spelling, kin
     assert 'Traceback' not in result.stderr
 
 
-@pytest.mark.parametrize('spelling', ['surface', pytest.param('uri', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('spelling', ['surface'])
 def test_projection_cannot_hide_incompleteness(project, spelling):
     (project / 'broken.py').write_text('def broken(:\n', encoding='utf-8')
     argv = ['surface', 'proj'] if spelling == 'surface' else ['surface://proj']
@@ -265,8 +222,8 @@ def test_projection_cannot_hide_incompleteness(project, spelling):
     assert json.loads(result.stdout)['total'] > 0
 
 
-@pytest.mark.parametrize('special', [pytest.param('--rules', marks=pytest.mark.until_cut),
-                                     pytest.param('--discover', marks=pytest.mark.until_cut), '--stdin'])
+@pytest.mark.parametrize('special', [
+                                     '--stdin'])
 def test_policy_cannot_be_smuggled_into_special_mode(project, special):
     result = run(special, 'surface://proj', '--fail-on', 'none')
     assert result.returncode == 2
@@ -281,17 +238,6 @@ def test_format_validation_precedes_analysis(project, monkeypatch):
     result = run('surface', 'proj', '--format', 'grep')
     assert result.returncode == 2
     assert result.stdout == '' and '--format grep is not supported by reveal surface' in result.stderr
-
-
-@pytest.mark.until_cut
-def test_uri_format_validation_precedes_analysis(project, monkeypatch):
-    from reveal.adapters.surface import SurfaceAdapter
-    def unexpected(self, **kwargs):
-        pytest.fail('unsupported format reached analysis')
-    monkeypatch.setattr(SurfaceAdapter, 'get_structure', unexpected)
-    result = run('surface://proj', '--format', 'grep')
-    assert result.returncode == 2
-    assert result.stdout == ''
 
 
 def test_render_output_failure_is_three(project, monkeypatch):
@@ -319,19 +265,6 @@ def test_runtime_artifact_failure_preserves_primary_json(project, monkeypatch):
     assert answer['meta']['output_errors'][0]['code'] == 'artifact_write_failed'
 
 
-@pytest.mark.until_cut
-def test_tilde_uri_uses_one_resolved_path(project, monkeypatch):
-    # A fresh HOME has no update-check cache, so an installed-metadata version older than
-    # the release feed prints an update notice ahead of the JSON (BACK-2331).
-    monkeypatch.setenv('REVEAL_NO_UPDATE_CHECK', '1')
-    monkeypatch.setenv('HOME', str(project.parent))
-    monkeypatch.setenv('USERPROFILE', str(project.parent))
-    a = run('surface://' + project.as_posix(), '--format', 'json', '--respect-gitignore=off')
-    b = run('surface://~/proj', '--format', 'json', '--respect-gitignore=off')
-    assert a.returncode == b.returncode == 0
-    assert without_request_notes(json.loads(a.stdout)) == without_request_notes(json.loads(b.stdout))
-
-
 @pytest.mark.parametrize('incomplete,artifact_failure,expected', [
     (False, False, 0), (True, False, 3), (False, True, 3),
 ])
@@ -353,7 +286,7 @@ def test_closed_pipe_preserves_independent_failures(project, incomplete, artifac
     assert 'Traceback' not in errors
 
 
-@pytest.mark.parametrize('spelling', ['surface', pytest.param('uri', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('spelling', ['surface'])
 def test_legitimate_decline_is_complete(project, monkeypatch, spelling):
     from reveal.adapters.surface import SurfaceAdapter
     from reveal.errors import NotApplicableError

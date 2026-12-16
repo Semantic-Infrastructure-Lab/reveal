@@ -26,7 +26,6 @@ from reveal.errors import MissingResourceError
 
 pytestmark = [pytest.mark.component]
 
-ROW = 'target:diff.element'
 H_OLD = 'def h():\n    return 1\n'
 H_NEW = 'def h(x, y):\n    return 3\n'
 
@@ -83,9 +82,7 @@ def _noted(doc):
     (('diff', 'dA', 'dB/h'), []),
     (('diff://dA:dB/h',), []),
     (('diff://dA/:dB//h',), []),
-    pytest.param(('diff://dA:dB', 'h'), [ROW], marks=pytest.mark.until_cut),
-    pytest.param(('diff://dA/:dB/', 'h'), [ROW], marks=pytest.mark.until_cut),
-], ids=['subcommand', 'uri-embedded', 'uri-embedded-trailing-slashes', 'uri-positional', 'uri-positional-trailing-slashes'])
+], ids=['subcommand', 'uri-embedded', 'uri-embedded-trailing-slashes'])
 def test_cli_element_of_a_directory_pair(dirs, argv, noted):
     code, doc, stderr = _run(*argv)
     assert code == 0, (stderr, doc)
@@ -131,21 +128,13 @@ def test_api_embedded_element_equals_the_cli(dirs):
     assert api.query('diff://dA:dB/h') == cli
 
 
-@pytest.mark.until_cut  # target:diff.element: the positional element retires
-def test_api_positional_element_equals_the_cli(dirs):
-    code, cli, stderr = _run('diff://dA:dB', 'h')
-    assert code == 0, stderr
-    assert api.query('diff://dA:dB', 'h') == cli
-
-
 # --- other sides: a git tree, a file:// side -----------------------------------------------------------------------
 
 @pytest.mark.parametrize('argv,noted', [
     (('diff', 'git://HEAD~1/pkg', 'pkg/h'), []),
     (('diff', 'git://HEAD~1/pkg', 'git://HEAD/pkg/h'), []),
-    pytest.param(('diff://git://HEAD~1/pkg:git://HEAD/pkg', 'h'), [ROW], marks=pytest.mark.until_cut),
     (('diff://git://HEAD~1/pkg:git://HEAD/pkg/h',), []),
-], ids=['tree-and-work-tree', 'two-trees', 'uri-positional', 'uri-embedded'])
+], ids=['tree-and-work-tree', 'two-trees', 'uri-embedded'])
 def test_cli_element_of_a_git_tree_pair(tree, argv, noted):
     code, doc, stderr = _run(*argv)
     assert code == 0, (stderr, doc)
@@ -153,10 +142,9 @@ def test_cli_element_of_a_git_tree_pair(tree, argv, noted):
     assert _noted(doc) == noted, doc
 
 
-@pytest.mark.parametrize('argv', [pytest.param(('diff://a.py:file://b.py', 'f'), marks=pytest.mark.until_cut),
-                                  ('diff://a.py:file://b.py/f',), ('diff', 'a.py', 'file://b.py/f'),
+@pytest.mark.parametrize('argv', [('diff://a.py:file://b.py/f',), ('diff', 'a.py', 'file://b.py/f'),
                                   ('diff://file://dA:file://dB/h',)],
-                         ids=['uri-positional', 'uri-embedded', 'subcommand', 'directories'])
+                         ids=['uri-embedded', 'subcommand', 'directories'])
 def test_cli_element_after_a_file_uri_side(dirs, argv):
     code, doc, stderr = _run(*argv)
     assert code == 0, (stderr, doc)

@@ -40,11 +40,6 @@ def test_the_runner_asks_for_the_type_with_the_bound_path_and_qualifies_against_
     _check_hook_is_asked(monkeypatch, ['surface', 'proj'])
 
 
-@pytest.mark.until_cut
-def test_the_runner_asks_for_the_type_from_the_uri_spelling(project, monkeypatch):
-    _check_hook_is_asked(monkeypatch, ['surface://proj'])
-
-
 def _check_no_hook(argv):
     assert not hasattr(SurfaceAdapter, 'result_type_at')
     result = run(*argv, '--format', 'json')
@@ -55,11 +50,6 @@ def _check_no_hook(argv):
 def test_an_adapter_without_the_hook_is_unchanged(project):
     """Negative control: no hook, the declared RESULT_TYPE qualifies the answer as before."""
     _check_no_hook(['surface', 'proj'])
-
-
-@pytest.mark.until_cut
-def test_the_uri_spelling_without_the_hook_is_unchanged(project):
-    _check_no_hook(['surface://proj'])
 
 
 def test_a_hook_on_one_adapter_leaves_a_sibling_alone(project, monkeypatch):

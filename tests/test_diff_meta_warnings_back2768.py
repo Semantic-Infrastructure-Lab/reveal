@@ -56,12 +56,6 @@ def test_a_config_warning_is_in_the_json_and_not_on_stderr(project, argv, answer
     _assert_config_warning_in_json(project, argv, answer_type)
 
 
-@pytest.mark.cli
-@pytest.mark.until_cut
-def test_the_positional_element_carries_the_warning(project):
-    _assert_config_warning_in_json(project, ('diff://a.py:b.py', 'ok'), 'diff_element')
-
-
 def _assert_config_warning_in_json(project, argv, answer_type):
     (project / '.reveal.yaml').write_text('root: true\nbogus_top: 3\n', encoding='utf-8')
     result = _cli(project, *argv, '--format', 'json')

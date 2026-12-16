@@ -46,27 +46,7 @@ def test_api_element_uri_answers_without_exclude(dirs):
     assert (doc['type'], doc['name'], doc['change']) == ('diff_element', 'h', 'modified'), doc
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('uri,keywords', [('diff://dA:dB', {'exclude': 'skip.py'}),
-                                          ('diff://dA:dB?exclude=skip.py', {})], ids=['keyword', 'uri-query'])
-def test_api_element_form_applies_exclude(dirs, uri, keywords):
-    with pytest.raises(ElementNotFoundError, match="Element 'h' not found"):
-        api.query(uri, 'h', **keywords)
-
-
-@pytest.mark.until_cut
-def test_api_element_form_equals_the_cli_on_a_file_pair(dirs):
-    run = _run_reveal_direct('diff://a.py:b.py', 'f', '--format', 'json')
-    assert run.returncode == 0, run.stderr
-    assert api.query('diff://a.py:b.py', 'f') == json.loads(run.stdout)
-
-
 # --- siblings: green before and after the fix ------------------------------------------------------------------------------
-
-@pytest.mark.until_cut
-def test_api_element_form_answers_without_exclude(dirs):
-    doc = api.query('diff://dA:dB', 'h')
-    assert (doc['type'], doc['name'], doc['change']) == ('diff_element', 'h', 'modified'), doc
 
 
 def test_api_comparison_applies_exclude(dirs):

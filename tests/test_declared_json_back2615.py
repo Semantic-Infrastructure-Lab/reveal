@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from conftest import _run_reveal_in, without_covered_notes, without_request_notes
+from conftest import _run_reveal_in
 
 
 @pytest.fixture
@@ -31,31 +31,9 @@ def test_cli_and_api_filter_and_zero_is_every_row(data):
     assert len(query('json', items, limit=1)['value']) == 1
 
 
-@pytest.mark.until_cut
-def test_cli_uri_api_filter_and_zero_overrides(data):
-    from reveal.api import query
-    a = answer(data, 'json', 'data.json/items', '--where', 'n>1', '--sort=-n')
-    b = answer(data, 'json://data.json/items?where=n%3E1&sort=-n')
-    a, b = without_covered_notes(a), without_request_notes(b)  # the URI request's own note (BACK-2716)
-    assert a == b and a['value'] == [{'type': 'photo', 'n': 3}]
-    uri = f'json://{data / "data.json"}/items?limit=1'
-    # limit=0 overrides the URI's limit=1 and is no cap (Caps row, BACK-2654; it was an empty page)
-    assert query(uri, limit=0)['value'] == query(f'json://{data / "data.json"}/items')['value'] != []
-    assert len(query(uri)['value']) == 1
-
-
 def test_type_field_where_filter_answers_the_value(data):
     b = answer(data, 'json', 'data.json/items', '--where', 'type=book')
     assert b['type'] == 'json_value' and b['value'] == [{'type': 'book', 'n': 1}]
-
-
-@pytest.mark.until_cut
-def test_type_field_filter_is_not_a_view_selector(data):
-    a = answer(data, 'json://data.json/items?type=book')
-    b = answer(data, 'json', 'data.json/items', '--where', 'type=book')
-    a, b = without_request_notes(a), without_covered_notes(b)  # a is the URI (BACK-2716)
-    assert a == b and a['type'] == 'json_value'
-    assert a['value'] == [{'type': 'book', 'n': 1}]
 
 
 @pytest.mark.parametrize('view', ['schema', 'flatten', 'type', 'keys', 'length'])
@@ -63,23 +41,6 @@ def test_inspection_views_answer_the_same_on_the_subcommand_and_the_uri(data, vi
     a = answer(data, 'json', 'data.json', '--view', view)
     b = answer(data, 'json://data.json', '--view', view)
     assert a == b and a['type'] == 'json_' + view
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('view', ['schema', 'flatten', 'type', 'keys', 'length'])
-def test_existing_inspection_views_share_generated_bindings(data, view):
-    a = answer(data, 'json', 'data.json', '--view', view)
-    b = answer(data, 'json://data.json?view=' + view)
-    a, b = without_covered_notes(a), without_request_notes(b)  # the URI request's own note (BACK-2716)
-    assert a == b and a['type'] == 'json_' + view
-
-
-@pytest.mark.until_cut
-def test_first_bare_legacy_selector_and_type_field_stay_distinct(data):
-    inspection = answer(data, 'json://data.json/items?type')
-    assert inspection['type'] == 'json_type'
-    filtered = answer(data, 'json://data.json/items?type=book')
-    assert filtered['type'] == 'json_value' and len(filtered['value']) == 1
 
 
 def test_invalid_inspection_target_is_usage_and_bad_bytes_are_analysis(data):
@@ -103,18 +64,6 @@ def test_raw_flatten_answers_the_lines_in_the_canonical_envelope(data):
     text = _run_reveal_in(data, 'json', 'data.json', '--view', 'flatten', '--detail', 'raw')
     assert text.returncode == 0 and '# File:' not in text.stdout
     assert text.stdout.splitlines() == FLAT
-
-
-@pytest.mark.until_cut
-def test_raw_flatten_preserves_legacy_array_and_canonical_envelope(data):
-    sink = data / 'legacy-output.json'
-    legacy = answer(data, 'json://data.json?flatten&data-only', '--also-json', str(sink))
-    assert isinstance(legacy, list) and legacy == json.loads(sink.read_text(encoding='utf-8'))
-    canonical = answer(data, 'json', 'data.json', '--view', 'flatten', '--detail', 'raw')
-    assert canonical['lines'] == legacy and canonical['type'] == 'json_flatten'
-    text = _run_reveal_in(data, 'json', 'data.json', '--view', 'flatten', '--detail', 'raw')
-    assert text.returncode == 0 and '# File:' not in text.stdout
-    assert text.stdout.splitlines() == legacy
 
 
 @pytest.mark.parametrize('spelling', ['cli', 'uri'])
@@ -141,17 +90,6 @@ def test_api_inspection_view_refuses_array_controls(data):
     assert query('json', str(data / 'data.json'), view='keys')['keys'] == ['items', 'flag', 'nothing']
     with pytest.raises(RequestValidationError, match=r"control 'limit' is not read by this answer \(json_keys"):
         query('json', str(data / 'data.json'), view='keys', limit=1)
-
-
-@pytest.mark.until_cut
-def test_api_legacy_inspection_refuses_array_controls(data):
-    """A legacy first-word selector selects the same answer as its view, so an array control it does not read is
-    refused as on ?view=keys (BACK-2656, COMMAND_MODEL "Applicability"); it used to be dropped unread."""
-    from reveal.api import query
-    from reveal.errors import RequestValidationError
-    assert query(f'json://{data / "data.json"}?keys')['keys'] == ['items', 'flag', 'nothing']
-    with pytest.raises(RequestValidationError, match=r"control 'limit' is not read by this answer \(json_keys"):
-        query(f'json://{data / "data.json"}?keys&limit=1')
 
 
 @pytest.mark.parametrize('view,field', [('schema', 'schema'), ('flatten', 'line_count'),
@@ -184,10 +122,3 @@ def test_an_invalid_typed_predicate_is_refused(data):
     from reveal.api import query
     with pytest.raises(ValueError, match='regular expression'):
         query('json', f'{data / "data.json"}/items', where=['n~=['])
-
-
-@pytest.mark.until_cut
-def test_typed_override_cannot_hide_an_invalid_original_predicate(data):
-    from reveal.api import query
-    with pytest.raises(ValueError, match='regular expression'):
-        query(f'json://{data / "data.json"}/items?n~=[', where=['n>1'])

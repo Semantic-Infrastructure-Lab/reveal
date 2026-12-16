@@ -16,7 +16,7 @@ import shutil
 
 import pytest
 
-from conftest import _run_reveal_direct, without_request_notes
+from conftest import _run_reveal_direct
 from reveal import api
 from reveal.errors import MissingResourceError, RequestValidationError, UnsupportedOverrideError
 
@@ -124,14 +124,6 @@ def test_mcp_refuses_an_unknown_flag(pair):
     assert not isinstance(control, _ToolFailure) and json.loads(control)['type'] == 'diff_comparison', control[:300]
 
 
-@pytest.mark.until_cut
-def test_mcp_refuses_an_unknown_key(pair):
-    from reveal.mcp_server import reveal_query, _ToolFailure
-    answer = reveal_query('diff://a.py:b.py?bogus=1')
-    assert isinstance(answer, _ToolFailure) and "unsupported control 'bogus'" in str(answer), str(answer)[:300]
-    assert not isinstance(reveal_query('diff://a.py:b.py'), _ToolFailure)  # control: the pair still answers
-
-
 # --- the typed binding: api.query's noun form and the (resource, query, params=) construction ----------------------
 
 def test_the_noun_form_is_the_subcommand(pair):
@@ -201,14 +193,6 @@ def test_exclude_prunes_both_sides_alike_on_every_spelling(trees):
     assert code == 0 and flagged['type'] == 'diff_comparison', stderr
     assert 'extra' not in _names(flagged)
     assert api.query('diff', 'left:right', exclude='sub') == flagged
-
-
-@pytest.mark.until_cut
-def test_exclude_as_a_uri_key_answers_as_the_flag(trees):
-    _, flagged, _ = _json('diff', 'left', 'right', '--exclude', 'sub')
-    code, keyed, stderr = _json('diff://left:right?exclude=sub')
-    assert code == 0 and 'extra' not in _names(keyed), stderr
-    assert flagged == without_request_notes(keyed)  # a URI query string is a retiring request: its one note
 
 
 def test_the_walk_policy_reaches_a_directory_pair(trees):

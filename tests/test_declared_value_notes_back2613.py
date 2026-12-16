@@ -32,7 +32,6 @@ def _fields(tree, *argv):
 @pytest.mark.parametrize('argv,key', [
     (['--kind', 'class'], 'value:ast.kind=class'), (['--kind=class'], 'value:ast.kind=class'),
     # an old flag spells its legacy word, as ?type=class does
-    pytest.param(['--type', 'class'], 'value:ast.type=class', marks=pytest.mark.until_cut),
 ])
 def test_a_typed_value_notes_its_value_row(tree, monkeypatch, argv, key):
     monkeypatch.setitem(RETIREMENTS, key, Retirement('VALUE', 'NEW', standalone=True, stage='note'))
@@ -45,26 +44,8 @@ def test_another_value_notes_nothing(tree, monkeypatch):
     assert _fields(tree, 'ast', 'pkg', '--kind', 'function') == (0, [])
 
 
-@pytest.mark.until_cut  # --show and ast:// both retire; the calls value with them
-@pytest.mark.parametrize('argv', [['ast', 'pkg', '--show', 'calls'], ['ast://pkg', '--show', 'calls']])
-def test_the_retired_calls_value_notes_on_the_subcommand(tree, argv):
-    code, fields = _fields(tree, *argv)
-    assert code == 0 and 'value:ast.show=calls' in fields, fields
-    assert 'reveal calls' in _run_reveal_in(tree, *argv).stderr
-
-
-@pytest.mark.until_cut
-def test_the_retired_calls_value_notes_on_python_and_mcp(tree):
-    from reveal import api
-    from reveal.mcp_server import reveal_run
-    answer = api.query('ast', str(tree / 'pkg'), show='calls')
-    assert 'value:ast.show=calls' in [w.get('field') for w in answer['meta']['warnings']]
-    assert 'reveal calls' in reveal_run(['ast', str(tree / 'pkg'), '--show', 'calls'])
-
-
 @pytest.mark.parametrize('argv', [
     ['ast', 'pkg', '--view', 'dict-heatmap'], ['json', 'rows.json', '--view', 'keys'],
-    pytest.param(['ast', 'pkg', '--show', 'dict-heatmap'], marks=pytest.mark.until_cut),  # the retiring flag's value
     ['metrics', 'pkg', '--view', 'hotspots'], ['calls', 'pkg', '--sort=-callers'],
 ])
 def test_values_without_a_row_note_nothing(tree, argv):

@@ -143,50 +143,6 @@ def test_empty_importers_text_and_decorated_mcp_disclose_the_loss(tmp_path, monk
     assert provenance['execution']['command'].startswith('reveal imports ')
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('view', ['file', 'summary', 'top', 'dot', 'json'])
-def test_actual_public_cli_views_disclose_loss_once(tmp_path, monkeypatch, view):
-    root = tmp_path / 'affected'; target, child = project(root, survivor=True)
-    deny(monkeypatch, {child})
-    uri = 'depends://' + str(target if view in {'file', 'json'} else root)
-    if view == 'top':
-        uri += '?top=1'
-    elif view == 'dot':
-        uri += '?format=dot'
-    result = run(uri, *(['--format', 'json'] if view == 'json' else []))
-    assert result.returncode == 0  # existing Depends exit contract
-    if view == 'json':
-        payload = json.loads(result.stdout)
-        assert warning(payload)['count'] == 1
-    else:
-        assert result.stdout.count('identified directory enumeration(s) failed') == 1
-        assert 'PermissionError' in result.stdout
-        if view == 'dot':
-            assert result.stdout.startswith('digraph depends {\n')
-            assert any(line.lstrip().startswith('//') and 'PermissionError' in line for line in result.stdout.splitlines())
-            assert '"visible.py" -> "target.py";' in result.stdout
-        else:
-            assert 'observed' in result.stdout.lower()
-
-
-@pytest.mark.until_cut
-def test_actual_empty_public_text_and_decorated_mcp_do_not_assert_clean(tmp_path, monkeypatch):
-    pytest.importorskip('mcp')
-    from reveal.mcp_server import reveal_query
-    target, child = project(tmp_path / 'affected')
-    deny(monkeypatch, {child})
-    uri = 'depends://' + str(target)
-    cli = run(uri)
-    plain = reveal_query(uri)
-    for text in (cli.stdout, plain):
-        assert 'nothing imports this module' not in text
-        assert 'may be incomplete' in text
-        assert text.count('identified directory enumeration(s) failed') == 1
-    provenance = json.loads(reveal_query(uri, provenance=True))
-    assert warning(provenance)['count'] == 1
-    assert provenance['execution']['command'].startswith('reveal depends://')
-
-
 def test_same_adapter_repair_and_clean_sibling_exact(tmp_path, monkeypatch):
     target, child = project(tmp_path / 'affected')
     sibling, _ = project(tmp_path / 'sibling')

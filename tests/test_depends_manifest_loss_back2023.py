@@ -147,23 +147,6 @@ def test_importers_command_discloses_missing_manifest_population(tmp_path, outpu
         assert 'nothing imports this module' not in response.stdout
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('output_format', ['text', 'json'])
-def test_public_cli_preserves_legacy_exit_and_discloses_missing_manifest_population(tmp_path, output_format):
-    target, _, _ = tree(tmp_path)
-    with manifest_fault(tmp_path) as (events, discoveries):
-        response = run(f'depends://{target}', '--format', output_format, '--provenance')
-    assert events and response.returncode == 0
-    if output_format == 'json':
-        result = json.loads(response.stdout)
-        warning(result)
-        assert_manifest_only_source_population(result, discoveries)
-        assert result['_meta']['confidence'] == 'reduced'
-    else:
-        assert response.stdout.count('missing file population is unknown') == 1
-        assert 'nothing imports this module' not in response.stdout
-
-
 @pytest.mark.parametrize('provenance', [False, True])
 def test_mcp_importers_run_discloses_missing_manifest_population(tmp_path, provenance):
     from reveal.mcp_server import reveal_run
@@ -177,22 +160,6 @@ def test_mcp_importers_run_discloses_missing_manifest_population(tmp_path, prove
         result = json.loads(answer[answer.index('{'):answer.rindex('}') + 1])
         warning_entry(result)
         assert_importers_source_population(result, discoveries)
-    else:
-        assert answer.count('missing file population is unknown') == 1
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('provenance', [False, True])
-def test_decorated_mcp_retains_normal_legacy_result_with_manifest_disclosure(tmp_path, provenance):
-    from reveal.mcp_server import _ToolFailure, reveal_query
-    target, _, _ = tree(tmp_path)
-    with manifest_fault(tmp_path) as (events, discoveries):
-        answer = reveal_query(f'depends://{target}', provenance=provenance)
-    assert events and isinstance(answer, str) and not isinstance(answer, _ToolFailure)
-    if provenance:
-        result = json.loads(answer)
-        warning(result)
-        assert_manifest_only_source_population(result, discoveries)
     else:
         assert answer.count('missing file population is unknown') == 1
 
@@ -216,29 +183,6 @@ def test_importer_summary_dot_and_sidecar_keep_surviving_edges_and_single_warnin
     assert 'missing file population is unknown' not in silent
     if dot:
         assert '"api/spec/consumer.rb" -> "api/spec/local.rb";' in response.stdout
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('dot', [False, True])
-def test_summary_dot_and_sidecar_keep_surviving_edges_and_single_warning(tmp_path, dot):
-    root = tmp_path / 'project'
-    tree(root, positive_other=True)
-    sidecar = tmp_path / 'answer.json'
-    query = 'format=dot&top=1' if dot else 'top=1'
-    with manifest_fault(root) as (events, discoveries):
-        response = run(f'depends://{root}?{query}', '--provenance', '--also-json', sidecar)
-    assert response.returncode == 0 and events
-    result = json.loads(sidecar.read_text(encoding='utf-8'))
-    warning(result)
-    assert_manifest_only_source_population(result, discoveries, 3)
-    assert result['total_modules'] == 1 and result['modules'][0]['dependent_count'] == 1
-    assert response.stdout.count('missing file population is unknown') == 1
-    if dot:
-        lines = [line for line in response.stdout.splitlines() if 'missing file population is unknown' in line]
-        assert lines[0].lstrip().startswith('//')
-        assert '"api/spec/consumer.rb" -> "api/spec/local.rb";' in response.stdout
-    else:
-        assert 'observed' in response.stdout.lower()
 
 
 @pytest.mark.parametrize('policy', ['file_excluded', 'gitignored_manifest'])

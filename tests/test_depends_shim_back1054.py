@@ -2,7 +2,7 @@
 
 The graph depends answers from is the imports:// engine's build (``ImportsAdapter``: its walk,
 per-file extraction, cascade and caches), under depends' own scan root, file cap and extension
-family, and the answer keeps depends' shapes, warnings and exit code until the cut. The exit code
+family, and the answer keeps depends' shapes, warnings and exit code. The exit code
 contract itself (0 where imports exits 3, BACK-2181) is pinned in
 tests/test_dd_call_exit_contract_back2181.py.
 """
@@ -19,7 +19,6 @@ from reveal.analyzers.imports import service as import_service
 from reveal.analyzers.imports import extraction as import_extraction
 
 from conftest import _run_reveal_direct
-from reveal.cli.invocation import RETIREMENTS
 from reveal.adapters.depends import DependsAdapter
 from reveal.adapters.imports import ImportsAdapter
 from reveal.analyzers.imports.resolution import ProjectResolution
@@ -27,8 +26,6 @@ from reveal.analyzers.imports.types import ImportAnalysis, ImportExtraction, Imp
 from reveal.utils import path_utils
 
 pytestmark = [pytest.mark.component]
-
-NOTE = f"note: {RETIREMENTS['scheme:depends'].text}"
 
 
 def _write(root: Path, files: dict) -> Path:
@@ -115,21 +112,6 @@ def test_the_dependents_are_the_imports_importers(mixed):
     assert [(Path(d['file']).name, *(d[f] for f in fields)) for d in depends['dependents']] == \
         [(Path(r['file']).name, *(r[f] for f in fields)) for r in imports['importers']]
     assert depends['count'] == imports['count'] == 2
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('rel', ['pkg/core.py', 'pkg'])
-def test_each_spelling_prints_one_note_and_carries_the_warning(mixed, rel):
-    text = _run_reveal_direct(f'depends://{mixed}/{rel}')
-    assert text.returncode == 0, text.stderr
-    assert text.stderr.count(NOTE) == 1, text.stderr
-    out = _run_reveal_direct(f'depends://{mixed}/{rel}', '--format', 'json')
-    assert out.returncode == 0, out.stderr
-    doc = json.loads(out.stdout)
-    retired = [w for w in doc['meta']['warnings'] if w.get('code') == 'retired_spelling']
-    assert [(w['field'], w['old']) for w in retired] == [('scheme:depends', 'depends://')]
-    assert 'reveal imports <path> --importers' in retired[0]['replacement']
-    assert doc['type'] == ('module_dependents' if rel.endswith('.py') else 'dependency_summary')
 
 
 def test_imports_prints_no_depends_note(mixed):
