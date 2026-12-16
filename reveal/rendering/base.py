@@ -200,14 +200,12 @@ class BaseRenderer(ABC, RendererMixin):
     """
 
     @classmethod
-    def render_structure(cls, result: dict, format: str = 'text', **render_kwargs: Any) -> Optional[str]:
+    def render_structure(cls, result: dict, format: str = 'text') -> Optional[str]:
         """Render adapter structure results.
 
         Args:
             result: Result dictionary from adapter
             format: Output format ('text' or 'json')
-            render_kwargs: the request settings the router forwards to a renderer that declares them
-                (``ACCEPTS_DISPLAY``); a renderer that declares none is never handed any
         """
         if cls.should_render_json(format):
             cls.render_json(result)
@@ -224,7 +222,7 @@ class BaseRenderer(ABC, RendererMixin):
                 for step in result['next_steps']:
                     print(f"  • {step}", file=sys.stderr)
             return None
-        return cls._render_text(result, **render_kwargs)
+        return cls._render_text(result)
 
     @classmethod
     def _failure_detail(cls, result: dict) -> List[str]:

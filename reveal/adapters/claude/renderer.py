@@ -1,8 +1,9 @@
 """Claude adapter renderer for text output."""
 
-from typing import Any
+from typing import Any, Mapping
 
 from ...rendering import TypeDispatchRenderer
+from ...utils.results import outcome_of
 from ...utils.warning_render import render_meta_warnings
 
 from .render_sessions import (
@@ -16,6 +17,7 @@ from .render_sessions import (
     _render_claude_search_results,
 )
 from .render_messages import (
+    NO_DISPLAY,
     _tool_summary,
     _parse_assistant_blocks,
     _format_tool_params,
@@ -73,7 +75,7 @@ class ClaudeRenderer(TypeDispatchRenderer):
         return {'max_snippet_chars': getattr(args, 'max_snippet_chars', None), 'range': getattr(args, 'range', None)}
 
     @classmethod
-    def render_structure(cls, result: dict, format: str = 'text', **render_kwargs: Any) -> str | None:
+    def render_structure(cls, result: dict, format: str = 'text', display: Mapping[str, Any] = NO_DISPLAY) -> str | None:
         from ...utils.results import AnalysisCompleteness
         from .history import history_execution_facts
         from .info import info_execution_facts
@@ -86,7 +88,9 @@ class ClaudeRenderer(TypeDispatchRenderer):
                 or (result.get('type') in ('claude_plan', 'claude_agent', 'claude_plans', 'claude_agents', 'claude_memory', 'claude_hooks')
                     and workspace_execution_facts(result).completeness is AnalysisCompleteness.INCOMPLETE))):
             return cls._render_text(result)
-        return super().render_structure(result, format, **render_kwargs)
+        if format == 'json' or outcome_of(result) == 'failed':
+            return super().render_structure(result, format)  # the base owns the JSON document and the failure detail
+        return cls._render_text(result, display)
 
     # Session renderers
     _render_claude_session_list = staticmethod(_render_claude_session_list)
@@ -137,7 +141,7 @@ class ClaudeRenderer(TypeDispatchRenderer):
     _render_claude_context = staticmethod(_render_claude_context)
 
     @classmethod
-    def _render_text(cls, result: dict, display: dict | None = None) -> None:
+    def _render_text(cls, result: dict, display: Mapping[str, Any] = NO_DISPLAY) -> None:
         """Dispatch to type-specific renderer with custom fallback. A view marked ``takes_display`` is handed the
         request's display settings."""
         result_type = result.get('type', 'default')
@@ -147,7 +151,7 @@ class ClaudeRenderer(TypeDispatchRenderer):
 
         if method and callable(method):
             if getattr(method, 'takes_display', False):
-                method(result, display or {})
+                method(result, display)
             else:
                 method(result)
         else:

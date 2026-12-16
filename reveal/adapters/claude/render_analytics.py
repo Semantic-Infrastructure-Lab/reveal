@@ -1,5 +1,7 @@
 """Analytics and workflow renderers for the Claude adapter."""
-from .render_messages import _full_output, takes_display
+from typing import Any, Mapping
+
+from .render_messages import NO_DISPLAY, _full_output, takes_display
 
 
 def _render_claude_analytics(result: dict) -> None:
@@ -95,9 +97,8 @@ def _render_claude_errors(result: dict) -> None:
 
 
 @takes_display
-def _render_claude_workflow(result: dict, display: dict | None = None) -> None:
+def _render_claude_workflow(result: dict, display: Mapping[str, Any] = NO_DISPLAY) -> None:
     """Render workflow sequence."""
-    display = display or {}
     session = result.get('session', 'unknown')
     total = result.get('total_steps', 0)
     displayed = result.get('displayed_steps', None)

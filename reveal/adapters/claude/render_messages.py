@@ -1,12 +1,17 @@
 """Message-level renderers for the Claude adapter."""
 import json
-from typing import Optional
+from types import MappingProxyType
+from typing import Any, Mapping, Optional
 
 from ...utils.match_terms import term_label
 
 
 def _full_output(result):
     return bool(result.get('full'))
+
+
+# What a view reads when its caller hands it no display settings (a test, a library call).
+NO_DISPLAY: Mapping[str, Any] = MappingProxyType({})
 
 
 def takes_display(render):
@@ -138,9 +143,8 @@ def _render_raw_block(block: dict, max_chars: Optional[int] = 500) -> None:
 
 
 @takes_display
-def _render_claude_tool_calls(result: dict, display: dict | None = None) -> None:
+def _render_claude_tool_calls(result: dict, display: Mapping[str, Any] = NO_DISPLAY) -> None:
     """Render tool calls with clear command display for Bash."""
-    display = display or {}
     tool_name = result.get('tool_name', 'unknown')
     call_count = result.get('call_count', 0)
     session = result.get('session', 'unknown')
@@ -393,9 +397,8 @@ def _render_claude_assistant_messages(result: dict) -> None:
 
 
 @takes_display
-def _render_claude_message(result: dict, display: dict | None = None) -> None:
+def _render_claude_message(result: dict, display: Mapping[str, Any] = NO_DISPLAY) -> None:
     """Render a single message by index."""
-    display = display or {}
     session = result.get('session', 'unknown')
     msg_idx = result.get('message_index', '?')
     role = result.get('message_type', '?')
@@ -480,9 +483,8 @@ def _render_user_message(content: list, full: bool, msg_idx: object) -> None:
 
 
 @takes_display
-def _render_claude_message_range(result: dict, display: dict | None = None) -> None:
+def _render_claude_message_range(result: dict, display: Mapping[str, Any] = NO_DISPLAY) -> None:
     """Render interleaved user+assistant messages (range slice)."""
-    display = display or {}
     session = result.get('session', 'unknown')
     displayed = result.get('displayed', len(result.get('messages', [])))
     filtered_from = result.get('filtered_from')
@@ -548,9 +550,8 @@ def _render_claude_filtered_results(result: dict) -> None:
 
 
 @takes_display
-def _render_claude_messages(result: dict, display: dict | None = None) -> None:
+def _render_claude_messages(result: dict, display: Mapping[str, Any] = NO_DISPLAY) -> None:
     """Render assistant narrative turns (text only, no tool calls)."""
-    display = display or {}
     session = result.get('session', 'unknown')
     total = result.get('total_turns', 0)
     search = term_label(result.get('search'))
