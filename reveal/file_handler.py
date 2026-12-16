@@ -123,14 +123,14 @@ def _get_analyzer_or_exit(path: str, allow_fallback: bool, unreadable_exit_code:
         2 if no analyzer reads the path or the file vanished before the read, 3 if it
         exists but cannot be read (BACK-2527), unless *unreadable_exit_code* is given
     """
-    from .registry import get_analyzer  # noqa: I006 — circular avoidance
+    from .registry import get_analyzer, not_analyzed  # noqa: I006 — circular avoidance
     from .errors import AnalyzerNotFoundError  # noqa: I006 — circular avoidance
 
     analyzer_class = get_analyzer(path, allow_fallback=allow_fallback)
     if not analyzer_class:
         # No "similar extensions" hint: a substring match named another language
         # ('.rs' for '.rst') and the reader cannot act on it (BACK-2492).
-        error = AnalyzerNotFoundError(path=path, allow_fallback=allow_fallback)
+        error = AnalyzerNotFoundError(path=path, allow_fallback=allow_fallback, not_analyzed=not_analyzed(path))
         # D6: a file no analyzer reads is an invalid resource (2), not findings (1).
         _refuse_or_exit(path, str(error), 2, refusal_args)
 

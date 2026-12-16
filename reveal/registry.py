@@ -463,6 +463,8 @@ def get_analyzer(path: str, allow_fallback: bool = True) -> Optional[type]:
         Analyzer class or None if not found
     """
     discover_plugins()
+    if not_analyzed(path):
+        return None  # a Helm chart template: skipped and disclosed with its reason (BACK-2902)
     file_path = Path(path)
     ext = file_path.suffix.lower()
 

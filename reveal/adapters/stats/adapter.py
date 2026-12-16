@@ -791,7 +791,7 @@ class MetricsAdapter(ResourceAdapter):
             note_warning(result, {
                 'type': 'unsupported_extensions', 'count': count,
                 'excluded_by_extension': excluded,
-                'message': (f"{count} file(s) excluded because no analyzer is registered: "
+                'message': (f"{count} file(s) excluded because reveal does not analyze them: "
                             + ', '.join(f'{ext} ({n})' for ext, n in excluded.items())
                             + '; totals describe only the analyzed population'),
             })

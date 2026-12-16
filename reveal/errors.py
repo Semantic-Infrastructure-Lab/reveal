@@ -7,8 +7,11 @@ This module provides error classes that include:
 - Consistent formatting
 """
 
-from typing import List, Optional, Dict, Any
+from typing import TYPE_CHECKING, List, Optional, Dict, Any
 from pathlib import Path
+
+if TYPE_CHECKING:
+    from .registry import NotAnalyzed
 
 
 class RequestValidationError(ValueError):
@@ -184,11 +187,22 @@ class AnalyzerNotFoundError(RevealError):
         self,
         path: str,
         allow_fallback: bool = True,
-        similar_extensions: Optional[List[str]] = None
+        similar_extensions: Optional[List[str]] = None,
+        not_analyzed: Optional['NotAnalyzed'] = None,
     ):
         file_path = Path(path)
         ext = file_path.suffix or '(no extension)'
         file_name = file_path.name
+
+        if not_analyzed is not None:
+            # A file reveal could parse but deliberately does not (registry.not_analyzed,
+            # BACK-2902): say why, and do not invite a support request for its extension.
+            super().__init__(
+                message=f"'{file_name}' is not analyzed: {not_analyzed.reason}",
+                suggestions=["Read the rendered output instead (for a chart: helm template CHART)"],
+                context={'file': path, 'extension': ext, 'not_analyzed': not_analyzed.label},
+            )
+            return
 
         message = f"No analyzer found for file '{file_name}' (extension: {ext})"
 

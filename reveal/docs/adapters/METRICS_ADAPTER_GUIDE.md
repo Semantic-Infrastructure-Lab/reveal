@@ -1847,7 +1847,9 @@ the CLI says so. A file path lists its whole parent directory, not just that fil
 `summary.by_provenance` is a count per tag, so `summary.by_provenance.first_party /
 summary.total` answers "what fraction of this codebase is first-party". `summary.total`
 counts files with a registered analyzer; unsupported extensions are counted separately under
-`summary.excluded` and `summary.excluded_by_extension`. If directory enumeration fails, text
+`summary.excluded` and `summary.excluded_by_extension`, where a file skipped for a stated reason
+is counted under that reason rather than its extension (a Helm chart's `templates/` files:
+`"Helm chart template"`). If directory enumeration fails, text
 and JSON disclose the directory and cause; the observed fractions then do not describe the
 complete target.
 

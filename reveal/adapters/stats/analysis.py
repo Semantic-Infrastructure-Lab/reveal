@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Callable, Dict, Any, Optional, List, Iterator, cast
 
-from ...registry import DECLARATION_ONLY_EXTENSIONS, get_analyzer
+from ...registry import DECLARATION_ONLY_EXTENSIONS, get_analyzer, not_analyzed
 from ...utils.path_utils import OnHidden, _walk_code_files
 from ...utils.results import PARSE_RECOVERED, outcome_of
 
@@ -76,8 +76,11 @@ def find_analyzable_files(
         if (file_path.suffix.lower() in DECLARATION_ONLY_EXTENSIONS
                 or not get_analyzer(str(file_path))):
             if excluded_by_extension is not None:
-                ext = file_path.suffix.lower() or '(no extension)'
-                excluded_by_extension[ext] = excluded_by_extension.get(ext, 0) + 1
+                # A file skipped for a stated reason is counted under it ("Helm chart template"),
+                # not its extension, which would read as "no YAML analyzer" (BACK-2902).
+                reason = not_analyzed(str(file_path))
+                key = reason.label if reason else (file_path.suffix.lower() or '(no extension)')
+                excluded_by_extension[key] = excluded_by_extension.get(key, 0) + 1
             continue
 
         # Apply code_only filter
