@@ -1781,7 +1781,6 @@ class HelpAdapter(ResourceAdapter):
                         ('metrics', 'ast', '--view hotspots ranks files; ast\'s complexity sort ranks the functions inside them'),
                         ('overview', 'ast', 'comparison composes AST complexity; ordinary maps use imports and census only'),
                         ('overview', 'imports', 'bounded map facts use the shared import service and counting rules'),
-                        ('testability', 'patches', 'testability joins the same patch scan against production boundary fan-out'),
                         ('pack', 'imports', '--architecture/--focus ranking is built on the same import/dependency graph'),
                     ],
                 },

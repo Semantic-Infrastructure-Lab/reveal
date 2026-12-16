@@ -191,17 +191,12 @@ COMMANDS: Dict[str, CommandSpec] = {
                      'reveal surface [path]',
                      'External surfaces: CLI commands, HTTP routes, env vars, network calls, FS writes, subprocess calls',
                      role='noun', rung=5, starter='reveal surface src/'),
-    'testability':  _declared('testability',
-                     'reveal testability [path]',
-                     'Retired: use reveal patches <path> --view pressure (the same answer); '
-                     'test patch pressure joined with production boundary fan-out',
-                     help_guide='guides/TESTABILITY_GUIDE.md'),
 }
 
 
 # Order of the `--help-all` subcommand listing: task entry points first, tooling last.
 EPILOG_ORDER = ('ast', 'overview', 'imports', 'git', 'claude', 'codex', 'json', 'sqlite', 'xlsx', 'env', 'markdown', 'metrics', 'contracts', 'surface',
-                'patches', 'testability', 'calls', 'diff', 'check', 'review', 'health', 'pack', 'help', 'dev',
+                'patches', 'calls', 'diff', 'check', 'review', 'health', 'pack', 'help', 'dev',
                 'scaffold', 'offline')
 
 
@@ -377,9 +372,6 @@ LEGACY_CLI_MODIFIERS: Dict[str, Dict[str, str]] = {
     'patches': {'--head': '--limit N',
                 '--tail': '--limit N, which keeps the first N groups (the groups are ranked)',
                 '--range': '--limit N, which caps the groups (patches has no offset)'},
-    'testability': {'--head': 'reveal patches <path> --view pressure --limit N',
-                    '--tail': 'reveal patches <path> --view pressure --limit N, which keeps the first N (each list is ranked)',
-                    '--range': 'reveal patches <path> --view pressure --limit N, which caps each list (no offset)'},
 }
 
 
@@ -610,10 +602,6 @@ RETIREMENTS: Dict[str, Retirement] = {
     'param:surface.top': Retirement('surface ?top=N (--top N)',
                                     '--limit N, which caps each category in JSON and text; 0 is uncapped',
                                     standalone=True),
-    'param:testability.top': Retirement('testability ?top=N (--top N)', '--limit N, which caps each list; 0 is uncapped'),
-    'param:testability.tests': Retirement('testability ?tests=PATHS (--tests PATHS)', '--test-paths PATHS'),
-    'param:testability.verbose': Retirement('testability ?verbose (--verbose)',
-                                            'reveal patches <path> --view pressure --limit 0, every group'),
     # Metrics' vocabulary (BACK-2621, Scott 2026-11-15): the hotspot ranking is a view whose rows limit caps,
     # filters are where (the complexity pair is the file average, avg_complexity), switches take on|off.
     # The row names the parameter, not one value: ?hotspots=false is noted too (it answers as if omitted).
@@ -732,10 +720,11 @@ RETIREMENTS: Dict[str, Retirement] = {
                                   "reveal ast <path> --where 'complexity>=10' --sort=-complexity --limit 10 (functions); has_test_hint, "
                                   'an unmeasured test-name heuristic, has no replacement field (use a coverage tool)',
                                   stage='error', removed=True),
-    # testability became patches ?view=pressure (D2, Q-P4-2, BACK-2160): the old scheme answers from the patches owner,
-    # unchanged, until the cut.
-    'subcommand:testability': Retirement('reveal testability', 'reveal patches <path> --view pressure (the same answer)'),
-    'scheme:testability': Retirement('testability://', 'reveal patches <path> --view pressure (the same answer)'),
+    # testability became patches ?view=pressure (D2, Q-P4-2, BACK-2160); its adapter was deleted at the cut (BACK-2939).
+    'subcommand:testability': Retirement('reveal testability', 'reveal patches <path> --view pressure (the same answer)',
+                                         stage='error', removed=True),
+    'scheme:testability': Retirement('testability://', 'reveal patches <path> --view pressure (the same answer)',
+                                     stage='error', removed=True),
     'scheme:classify': Retirement('classify://', 'reveal metrics <path> --view provenance (the same figures; exits 3 on a partial scan)',
                                   stage='error', removed=True),
     # depends folded into imports (BACK-1054 slice S6, Q8); its adapter was deleted at the cut (BACK-2939).

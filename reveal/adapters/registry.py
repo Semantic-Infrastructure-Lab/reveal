@@ -33,7 +33,7 @@ BUILTIN_SCHEMES = (
     'markdown', 'mysql', 'reveal', 'sqlite', 'metrics', 'xlsx', 'cpanel',
     'autossl', 'letsencrypt', 'nginx', 'calls', 'patches',
     'codex', 'surface', 'contracts', 'git',
-    'overview', 'testability', 'pack',
+    'overview', 'pack',
 )
 # Absent without their optional dependency; every other import failure is a bug.
 _OPTIONAL_SCHEMES = frozenset({'git'})

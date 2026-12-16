@@ -79,6 +79,16 @@ monkeypatch.setattr(adapter, "_load_state", fake_loader)
 patch.dict(os.environ, {"FEATURE": "1"})
 ```
 
+The scan also detects `patch.multiple(target, **kwargs)` (one target per patched attribute),
+`monkeypatch.setitem(mapping, key, value)` / `delitem(mapping, key)`, `monkeypatch.delattr(obj, "attr")` and
+`monkeypatch.setenv(name, value)` / `delenv(name)`.
+
+TypeScript/JavaScript files selected by the default project test/support policy, or recognized test files
+(`.test.ts`/`.spec.ts`/`__tests__/`) in explicit suites, are scanned with tree-sitter and detect
+`jest.mock`/`vi.mock`, `jest.spyOn`/`vi.spyOn`, `jest.fn`/`vi.fn`, and `jest.replaceProperty`/`vi.replaceProperty`.
+All of these forms are measured against an independent ground-truth oracle (100% recall on both languages); see
+[VALIDATION.md](../../../VALIDATION.md).
+
 Dynamic targets are retained with lower confidence instead of being silently
 dropped.
 
@@ -115,8 +125,11 @@ target is read from an object, a dict or a dynamic expression).
 
 ## Combined Workflow
 
-Use `--view pressure` (was `testability://`) when you want patch pressure joined with
-source boundary profiles. The path bounds source analysis; default test discovery
+Use `--view pressure` (it was `testability://`, removed at the cut) when you want patch pressure joined with
+source boundary profiles, so a patch-heavy production function that also mixes business decisions with network
+clients, persistence, sleeps, environment, filesystem state or global state shows up as a review target. The goal
+is not to say "mocking is bad": mocking external boundaries is often correct. The report ranks places where
+repeated patching and boundary fan-out overlap. The path bounds source analysis; default test discovery
 also considers conventional sibling suites and declared project paths. Explicit
 `--test-paths` overrides this default selection:
 
@@ -130,19 +143,122 @@ reveal patches src --view pressure --limit 20 --where 'patches>=3' --where 'cate
 The pressure view answers type `patches_pressure`. Its own parameters are `test-paths`, `limit`
 (maximum groups per hotspot list, default 20), `where` and `include_unresolved`; `where` takes
 only `patches>=N` (target groups with N or more patches, default 3) and `categories>=N`
-(boundary profiles with N or more categories, default 3), repeated terms ANDed. `min`,
-`target`, `private` and `suppress` belong to the default scan. A parameter given to the view
+(boundary profiles with N or more categories, default 3), repeated terms ANDed; thresholds clamp to one.
+`min`, `target`, `private` and `suppress` belong to the default scan. A parameter given to the view
 that does not read it exits 2 naming the ones that view reads, and `--all` lifts the pressure
-view's `limit`. The earlier spellings of the grouping, the cap, the two minimums and
-`--no-suppress` still answer until 1.0 with a replaced-by note.
-`testability://` and `reveal testability` are the retired spellings of this view.
+view's `limit`. The earlier spellings of the grouping, the cap, the two minimums, `--tests PATHS` and
+`--no-suppress` are refused (exit 2) naming their replacements; `--tests` is now the shared `include|exclude`
+test policy of the other nouns, and the test roots are `--test-paths`.
+
+### Reading The Pressure Report
+
+Read the output as a ranked review queue:
+
+- a high repeated patch count means tests often replace the same target
+- private target patches can mean tests are reaching through internals
+- boundary categories show runtime effects in related production functions
+- suggestions are advisory, not automatic refactor instructions
+
+Each production function's categories come from its own calls, classified by the same per-language taxonomy as
+`--view effects`:
+
+- `network_client` -- HTTP calls
+- `persistence` -- database, cache and session calls
+- `filesystem` -- file I/O
+- `event_telemetry` -- logging calls
+- `clock_sleep` -- sleeps (not clock reads)
+- `env_config` -- environment reads
+- `process_global` -- process exits (`sys.exit`, PHP `exit`/`die`)
+- `mutation` -- in-place collection writes (`append`, `update`, `pop`, ...)
+
+Good interpretation:
+
+```text
+This target is patched 25 times because it is a genuine external certificate
+boundary. A fake checker might reduce repeated setup, but patching is normal.
+```
+
+Good interpretation:
+
+```text
+This private helper is patched repeatedly and the related function touches
+persistence, clock_sleep, and mutation boundaries. Extracting the pure
+decision step may make tests simpler.
+```
+
+Bad interpretation:
+
+```text
+There are mocks, therefore the design is wrong.
+```
+
+Follow-up commands for a patch-heavy production function:
+
+```bash
+reveal src/module.py function_name --view boundary
+reveal src/module.py function_name --view effects
+reveal ast src --where 'complexity>10' --sort=-complexity --limit 20
+reveal calls src --callees function_name
+reveal calls src --callers function_name
+reveal surface src
+```
+
+### Test Roots And Scope
+
+Explicit test roots are checked before analysis: every requested path must exist (exit 2, `Test path not found`).
+Paths are relative to the working directory, and CLI path arguments stay literal. An existing empty explicit tests
+directory is valid. Omitting `--test-paths` uses one selected project test/support policy over the target (its parent
+for a file), conventional sibling candidates for directory targets, and literal declared additional paths. The raw
+patches view stays within its target. Narrowed targets retain the selected project's file roles. Markerless targets
+use a disclosed scan-root fallback.
+
+`test_scope` records policy basis, anchor, candidate suite roots and scanned-file count. Candidate roots include
+optional missing declarations, so `tests` and `suite_roots` do not prove presence or runner collection. Existing
+sibling suites outside the selected anchor use conventional names without loading their config. Explicit
+`--test-paths` bypasses default policy selection, trusts all Python files and retains JS/TS recognized test-name
+rules. Source boundary profiles remain a separate population and include test functions when they lie under the
+source target. Configured selectors follow the
+[shared declaration contract](CONFIGURATION_GUIDE.md#project-test-and-support-paths).
+
+Healthy default discovery with no scannable tests returns not-applicable (exit 0). Directory or root-stat loss
+retains analysis diagnostics instead; useful source profiles survive with an incomplete outcome.
+
+In a URI list, percent-encode each path before joining with commas: `test-paths=tests%2Cextra,integration_tests`
+names two roots, the first of which contains a comma. Whole decimal controls such as `3.0` are accepted; fractions,
+booleans, exponent spellings and nonfinite values are usage errors. `--limit 0` is every group; a negative limit is a
+usage error.
+
+### Pressure JSON And Exit Codes
+
+```bash
+reveal patches src --view pressure --test-paths tests --format json
+```
+
+The JSON output includes confidence metadata because static target resolution is best-effort. Do not treat the
+report as a precise runtime call graph. The raw scan (`reveal patches tests`, type `patches_scan`) reports
+`total_uses`, `total_targets` and `displayed_groups` at the top level; the pressure view (type `patches_pressure`)
+carries a `summary` object. `summary.total_patch_uses` and `summary.total_boundary_profiles` count observations before
+grouping thresholds and display cuts. A pure function with no boundary categories still contributes a profile, so empty
+hotspot arrays do not establish that no observations were collected. `--max-items` cuts both hotspot lists; JSON
+`--fields` projects the primary answer. Text `--output json=PATH` saves the full answer after cuts, including its
+summary and diagnostics.
+
+| Exit | Meaning |
+|------|---------|
+| `0` | Complete analysis, including genuine zero observations, or omitted-tests not-applicable |
+| `2` | Invalid request, including an empty `--test-paths` value or a test root that does not exist |
+| `3` | Required evidence loss, malformed analysis, operational failure, or requested output failure |
+
+Known required loss with a surviving patch use or function profile is incomplete; without either it is failed. This
+deliberately treats constant-only source plus an entirely failed test scan as failed analysis. Clean-file
+availability is not inferred from an empty ranking. Advisory warnings alone do not cause failure. Only
+`--fail-on none` is supported; it does not suppress analysis or output failure. Generic MCP queries use the same
+evidence: useful partial answers remain ordinary results with an incomplete-analysis note, while failed analysis is a
+tool error.
 
 The source boundary-profile population is unchanged by test-support policy and can
 include test functions when they are under the source target. The report supplies
-static review hints, not proof of runtime behavior. Candidate test roots can include
-optional missing declarations. Existing outside-anchor sibling suites use disclosed
-conventions only. Explicit suites trust all Python files but retain JS/TS test-name
-recognition; an existing empty explicit suite remains valid.
+static review hints, not proof of runtime behavior.
 
 ## Limits
 
@@ -157,6 +273,10 @@ recognition; an existing empty explicit suite remains valid.
 - `patch.object(adapter, "name")` can identify the patched symbol but may not
   always know the concrete production module.
 - The adapter reports review signals, not CI-failing policy.
+- Actual source and test directory enumeration failures are retained separately from file failures, including events
+  with no identified directory. The missing file population is unknown; diagnostic path samples do not count unseen
+  files. Dynamic patch targets are preserved but may have lower confidence, and project-specific boundary words may need
+  future config.
 
 ## See Also
 

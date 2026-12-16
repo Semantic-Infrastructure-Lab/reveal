@@ -22,11 +22,12 @@ from reveal.utils.validation import require_path_exists
 
 from ...rendering.adapters.patches import PatchesRenderer
 from ...errors import NotApplicableError
-from ..testability import PRESSURE_SPECS, TestabilityAdapter, _report_error, testability_report
+from . import pressure
+from .pressure import PRESSURE_SPECS, pressure_report, report_error
 
 
 # The declaration `reveal patches` and patches:// are both generated from (BACK-2160). The default view is the raw
-# scan of a test root; ?view=pressure is testability's report (was testability://), whose path is the production
+# scan of a test root; ?view=pressure is the pressure report (was testability://), whose path is the production
 # root and whose test files are chosen by the shared is_test_path rule or the explicit --test-paths roots.
 GROUPS = ('target', 'test', 'file')
 VIEWS = (*GROUPS, 'pressure')  # the raw scan's grouping is a view (D20, BACK-2625); omitted is the target grouping
@@ -52,10 +53,10 @@ def _whole(value: Any) -> int:
 
 
 # The answers each control is read by (COMMAND_MODEL "Applicability", BACK-2656): the raw scan's grouping controls, and
-# the pressure report's own, which are testability's.
-_SCAN, _PRESSURE = ('patches_scan',), (TestabilityAdapter.RESULT_TYPE,)
+# the pressure report's own (declared in pressure.py).
+_SCAN, _PRESSURE = ('patches_scan',), (pressure.RESULT_TYPE,)
 _VIEW = ParamSpec('view', 'string', 'target, test or file: the raw patch scan of a test root grouped that way (default target; '
-                  'was group); pressure: testability\'s report (was testability://), patch hotspots joined with production '
+                  'was group); pressure: the pressure report (was testability://), patch hotspots joined with production '
                   'boundary fan-out; the path is then the production root',
                   None, _text, ('--view test', '--view pressure'), choices=VIEWS, role='operation',
                   cli=CliBinding(('--view',), metavar='VIEW'), cap='limit',  # --all lifts the report's group cap
@@ -77,7 +78,7 @@ _SUPPRESS = ParamSpec('suppress', 'boolean', 'Stdlib I/O noise (sys.stdout/stder
                       ('--suppress off',), role='analysis', cli=CliBinding(('--suppress',), metavar='on|off'),
                       legacy=(LegacySpelling('no_suppress', codec=legacy_switch('no_suppress', 'off', 'on'),
                                              flag='--no-suppress', flag_value=True),), answers=_SCAN)
-# The pressure view's own parameters are testability's, declared once there; here only the pressure report reads them.
+# The pressure view's own parameters are declared once in pressure.py; here only the pressure report reads them.
 # The cap is limit (declared above), and the two thresholds are where terms: min_patches is patches>=N, min_categories
 # categories>=N (COMMAND_MODEL "Filters"; D20, BACK-2625).
 _PRESSURE_FIELDS = ('patches', 'categories')
@@ -156,9 +157,9 @@ class PatchesAdapter(ResourceAdapter):
     ANALYSIS_ONLY = True
     HELP_CLUSTER = 'Code Analysis'
 
-    # ?view=pressure answers testability's report, so its lists and counts are testability's (BACK-2667)
-    BUDGET_LIST_FIELD = ('groups', *TestabilityAdapter.BUDGET_LIST_FIELD)
-    BUDGET_COUNT_FIELDS = {'groups': ('displayed_groups',), **TestabilityAdapter.BUDGET_COUNT_FIELDS}  # BACK-2653
+    # ?view=pressure answers the pressure report, so its lists and counts are the report's (BACK-2667)
+    BUDGET_LIST_FIELD = ('groups', *pressure.BUDGET_LIST_FIELD)
+    BUDGET_COUNT_FIELDS = {'groups': ('displayed_groups',), **pressure.BUDGET_COUNT_FIELDS}  # BACK-2653
     LEGACY_INIT = False  # canonical (resource, query) signature — BACK-907
     RESULT_TYPE = 'patches_scan'
     FINDINGS_POLICIES = ('none',)  # patch pressure is advisory; there is no findings gate
@@ -174,24 +175,24 @@ class PatchesAdapter(ResourceAdapter):
     @staticmethod
     def result_type_for(params) -> str:
         """The answer type the selected view produces, from key presence before conversion."""
-        return TestabilityAdapter.RESULT_TYPE if dict(peek_query_items(params)).get('view') == 'pressure' else 'patches_scan'
+        return pressure.RESULT_TYPE if dict(peek_query_items(params)).get('view') == 'pressure' else 'patches_scan'
 
     @staticmethod
     def validate_request(params, args):
         if dict(peek_query_items(params)).get('view') == 'pressure':
-            TestabilityAdapter.validate_request(params, args)
+            pressure.validate_request(params, args)
 
     def answer_requirement_error(self, result, expected_type, prior_facts=None):
-        if expected_type == TestabilityAdapter.RESULT_TYPE:
-            return _report_error(result, initial=prior_facts is None)
+        if expected_type == pressure.RESULT_TYPE:
+            return report_error(result, initial=prior_facts is None)
         return None
 
     @staticmethod
     def execution_facts(result):
-        """The report view is testability's. A scan that lost test files (unparsable, unreadable, an unwalkable
+        """The report view is the pressure report's. A scan that lost test files (unparsable, unreadable, an unwalkable
         directory) is incomplete: its totals leave out uses it could not read."""
-        if isinstance(result, dict) and result.get('type') == TestabilityAdapter.RESULT_TYPE:
-            return TestabilityAdapter.execution_facts(result)
+        if isinstance(result, dict) and result.get('type') == pressure.RESULT_TYPE:
+            return pressure.execution_facts(result)
         meta = result.get('meta') or {} if isinstance(result, dict) else {}
         lost = lost_evidence(meta.get('warnings'))
         return result_execution_facts(
@@ -286,7 +287,7 @@ class PatchesAdapter(ResourceAdapter):
 
     def get_structure(self) -> Dict[str, Any]:
         if _VIEW.read(self.query_params) == 'pressure':
-            return testability_report(self.path, self.query_params, _LIMIT, pressure_thresholds(self.query_params))
+            return pressure_report(self.path, self.query_params, _LIMIT, pressure_thresholds(self.query_params))
         # BACK-1250: scan_patches() silently accepted a nonexistent path and
         # returned a clean, successful-looking empty result (total_uses: 0,
         # errors: [], source_type mislabeled 'file') -- indistinguishable
@@ -300,7 +301,7 @@ class PatchesAdapter(ResourceAdapter):
         # The target bounds discovery; narrowing it retains the selected project's file-role policy.
         patches = scan_patches([self.path], by_test_path=True, test_layout=layout)
         # A tree with no test file the scan reads has no answer: 0 uses would mean 'not scanned', not 'none'
-        # (BACK-2224). The same decision testability makes. A walk that lost directories is reported below instead.
+        # (BACK-2224). The same decision the pressure report makes. A walk that lost directories is reported below instead.
         if not patches.files_scanned and not patches.traversal_failures:
             raise NotApplicableError(no_scannable_tests_reason(self.path, patches.unscanned_languages))
         # BACK-1211: query_parser.coerce_value() turns a literal '0'/'1'

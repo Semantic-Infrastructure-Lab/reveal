@@ -876,11 +876,11 @@ Joins test patch usage with production boundary fan-out to find review targets
 where repeated mocking and runtime-boundary complexity overlap — not "mocking
 is bad," but where patching and boundary fan-out compound.
 
-`reveal patches PATH --view pressure` and `patches://PATH?view=pressure` return `patches_pressure`; `reveal testability` and `testability://` are retired spellings of the same answer and print a replaced-by note. Direct requests reject
+`reveal patches PATH --view pressure` and `patches://PATH?view=pressure` return `patches_pressure`; `reveal testability` and `testability://` were removed at the cut and exit 2 naming this command. Direct requests reject
 missing explicit test roots before scanning (exit 2), retain required evidence
 loss before display cuts (exit 3), and keep genuine clean zero results and
 omitted-tests non-applicability at exit 0. Only `--fail-on none` is supported.
-See the full guide for uncapped observation counts, path encoding and artifacts.
+See the [patches guide](../adapters/PATCHES_ADAPTER_GUIDE.md#combined-workflow) for uncapped observation counts, path encoding and artifacts.
 
 ### Usage
 
@@ -892,7 +892,7 @@ reveal patches [PATH] --view pressure [--test-paths PATHS...] [--limit N] [--whe
 
 | Flag | Description |
 |------|-------------|
-| `--test-paths PATHS...` | Test roots trusted as the suite (default: the project test/support policy over the source root and its sibling suites; `--tests PATHS` is its old spelling, noted until 1.0) |
+| `--test-paths PATHS...` | Test roots trusted as the suite (default: the project test/support policy over the source root and its sibling suites; `--tests PATHS` is its old spelling, refused naming `--test-paths`) |
 | `--limit N` | Maximum patch and boundary groups to show (default: 20; 0 is all) |
 | `--where 'patches>=N'` | Minimum patches for a target group to be reported (default: 3) |
 | `--where 'categories>=N'` | Minimum boundary categories for unpatched functions to be reported (default: 3) |

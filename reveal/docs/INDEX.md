@@ -32,7 +32,6 @@ Line counts and file totals are deliberately not listed here; they drift.
 | [NAV_GUIDE.md](guides/NAV_GUIDE.md) | Deep-dive code navigation flags: `--view boundary`, `--varflow`, `--view effects` |
 | [UX_GUIDE.md](guides/UX_GUIDE.md) | CLI flags vs URI query parameters: when to use each |
 | [SUBCOMMANDS_GUIDE.md](guides/SUBCOMMANDS_GUIDE.md) | Reference for the subcommands (`check`, `health`, `pack`, `dev`, and the retired names that map to new ones) |
-| [TESTABILITY_GUIDE.md](guides/TESTABILITY_GUIDE.md) | Test patch pressure joined with production boundary fan-out (`reveal patches --view pressure`) |
 
 ## Adapter guides
 
@@ -58,7 +57,7 @@ They live in the `adapters/` directory.
 | [METRICS_ADAPTER_GUIDE.md](adapters/METRICS_ADAPTER_GUIDE.md) | Codebase metrics, file hotspots and provenance (replaces `stats://` and `classify://`) |
 | [MYSQL_ADAPTER_GUIDE.md](adapters/MYSQL_ADAPTER_GUIDE.md) | MySQL introspection and schema analysis |
 | [OVERVIEW_ADAPTER_GUIDE.md](adapters/OVERVIEW_ADAPTER_GUIDE.md) | Compact project map and Git-ref comparison: scope, components, import relationships |
-| [PATCHES_ADAPTER_GUIDE.md](adapters/PATCHES_ADAPTER_GUIDE.md) | Test patch pressure: repeated mocks, private patches |
+| [PATCHES_ADAPTER_GUIDE.md](adapters/PATCHES_ADAPTER_GUIDE.md) | Test patch pressure: repeated mocks, private patches, and `--view pressure` (patch pressure joined with production boundary fan-out) |
 | [REVEAL_ADAPTER_GUIDE.md](adapters/REVEAL_ADAPTER_GUIDE.md) | Reveal introspection (analyzers, adapters, config); reference implementation |
 | [SQLITE_ADAPTER_GUIDE.md](adapters/SQLITE_ADAPTER_GUIDE.md) | SQLite introspection and schema analysis |
 | [SSL_ADAPTER_GUIDE.md](adapters/SSL_ADAPTER_GUIDE.md) | SSL/TLS certificate analysis and validation |
@@ -66,8 +65,6 @@ They live in the `adapters/` directory.
 | [XLSX_ADAPTER_GUIDE.md](adapters/XLSX_ADAPTER_GUIDE.md) | Excel file analysis and data extraction |
 
 **Pointer stubs** (kept because rule V024 requires a guide file for every registered adapter):
-[CLASSIFY](adapters/CLASSIFY_ADAPTER_GUIDE.md) and [STATS](adapters/STATS_ADAPTER_GUIDE.md) are retired into `metrics://`;
-[TESTABILITY](adapters/TESTABILITY_ADAPTER_GUIDE.md) into `patches://`;
 [PACK](adapters/PACK_ADAPTER_GUIDE.md) points at the `pack` section of the Subcommands guide.
 
 **Adapters without a dedicated guide:** `markdown://` ([MARKDOWN_GUIDE.md](adapters/MARKDOWN_GUIDE.md)),
