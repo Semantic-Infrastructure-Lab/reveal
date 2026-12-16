@@ -1076,7 +1076,7 @@ class TestMetricsAdapterSchema:
         assert schema['adapter'] == 'metrics'
         assert 'description' in schema
         assert 'uri_syntax' in schema
-        assert 'stats://' in schema['uri_syntax']
+        assert 'metrics' in schema['uri_syntax']
 
     def test_schema_query_params(self):
         """Schema should document query parameters."""

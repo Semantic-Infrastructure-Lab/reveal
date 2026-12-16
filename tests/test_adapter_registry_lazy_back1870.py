@@ -62,7 +62,7 @@ def test_order_is_canonical_after_partial_load():
     got = json.loads(_run(
         "import json\n"
         "from reveal.adapters.registry import _ADAPTER_REGISTRY as A\n"
-        "A['trace']; A['env']\n"
+        "A['calls']; A['env']\n"
         "print(json.dumps(list(A)))"))
     assert got == list(BUILTIN_SCHEMES)
 

@@ -79,8 +79,3 @@ def test_the_default_request_constructs_bound_parsed_and_as_its_uri(workspace, n
     assert _outcome(lambda: adapter(_target(noun), base)) == ('constructed', '')
 
 
-def test_trace_destination_key_root_stays_an_accepted_constructor_key(workspace):
-    """TRACE_ADAPTER_GUIDE teaches ``TraceAdapter(path, params={"root": ...})``: ``root`` is ``from``'s CLI destination
-    (ruling S9: accepted until Trace retires at the cut)."""
-    adapter = _adapter('trace')('proj', params={'root': 'serve', 'depth': 2})
-    assert adapter.query_params['from'] == 'serve' and adapter.query_params['depth'] == 2

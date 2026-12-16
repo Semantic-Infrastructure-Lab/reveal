@@ -107,8 +107,6 @@ _PAGE_CASES = {
     'imports': ('entries', lambda p, n: ('imports', (p / 'pkg').as_posix(), '--sort=-fan-in', '--limit', str(n))),
     'calls': ('entries', lambda p, n: ('calls', (p / 'pkg').as_posix(), '--sort=-callers', '--limit', str(n))),
     'patches': ('groups', lambda p, n: ('patches', p.as_posix(), '--limit', str(n))),
-    # Testability does not page its patch groups; its threshold changes how many it reports.
-    'testability': ('patch_hotspots', lambda p, n: _testability(p, min_patches=4 if n == 2 else 1)),
 }
 
 

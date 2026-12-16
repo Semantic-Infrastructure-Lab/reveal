@@ -26,7 +26,7 @@ from conftest import production_schemes
 from reveal.adapters.base import get_adapter_class, get_renderer_class, list_supported_schemes, list_renderer_schemes
 from reveal.adapters import (
     env, ast, help, json, git, mysql, sqlite,
-    imports, diff, reveal, stats, markdown, claude
+    imports, diff, reveal, metrics, markdown, claude
 )
 from reveal.adapters.autossl.adapter import AutosslAdapter  # noqa: F401
 from reveal.adapters.calls.adapter import CallsAdapter  # noqa: F401
@@ -48,7 +48,7 @@ class TestAdapterContracts(unittest.TestCase):
         # Expected adapters (21 total as of v0.60.x)
         self.expected_schemes = {
             'env', 'ast', 'help', 'json', 'git', 'mysql', 'sqlite',
-            'imports', 'diff', 'reveal', 'stats', 'markdown', 'claude',
+            'imports', 'diff', 'reveal', 'metrics', 'markdown', 'claude',
             'autossl', 'cpanel', 'domain', 'nginx', 'ssl', 'xlsx', 'calls',
         }
 
@@ -117,7 +117,7 @@ class TestAdapterContracts(unittest.TestCase):
         known_issues = {
             'json': ['FileNotFoundError', 'IsADirectoryError'],
             'ast': ['FileNotFoundError', 'IsADirectoryError'],
-            'stats': ['FileNotFoundError'],
+            'metrics': ['FileNotFoundError'],
             'diff': ['FileNotFoundError'],
         }
 
@@ -167,10 +167,10 @@ class TestAdapterContracts(unittest.TestCase):
     def test_resource_adapters_accept_strings(self):
         """Verify resource-based adapters accept string parameters."""
         # Adapters that take resource strings
-        resource_adapters = {'help', 'ast', 'json', 'reveal', 'markdown', 'diff', 'stats'}
+        resource_adapters = {'help', 'ast', 'json', 'reveal', 'markdown', 'diff', 'metrics'}
 
         # Known issues: adapters that raise unexpected exceptions for valid paths
-        known_file_issues = {'json', 'ast', 'diff', 'stats'}
+        known_file_issues = {'json', 'ast', 'diff', 'metrics'}
 
         for scheme in resource_adapters:
             with self.subTest(scheme=scheme):

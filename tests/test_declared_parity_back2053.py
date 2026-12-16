@@ -21,12 +21,10 @@ from reveal.cli.routing.declared import declared_adapter_class
 # only argv_for(noun, 'query') reads it (D20: a resource URI takes the CLI's flags).
 CASES = {
     'ast': ([], ''),
-    'architecture': ([], ''),
     'calls': (['--callers', 'serve'], '?callers=serve'),
     'claude': ([], ''),
     'codex': ([], ''),
     'contracts': ([], ''),
-    'deps': ([], ''),
     'diff': ([], ''),
     'env': ([], ''),
     'help': (['--match', 'callers'], '?match=callers'),  # the search (BACK-2773); its resource is the search topic
@@ -41,22 +39,17 @@ CASES = {
     'sqlite': ([], ''),
     'xlsx': ([], ''),
     'surface': ([], ''),
-    'testability': ([], ''),
-    'trace': (['--from', 'serve'], '?from=serve'),
 }
 NOUNS = sorted(CASES)
 
 
 def _forms(noun):
     """The current spellings of a noun's request, from its declarations (never hand-typed)."""
-    if f'subcommand:{noun}' in RETIREMENTS:
-        return ()  # a retired noun: refused
     return ('cli',) if declared_adapter_class(noun).ANALYSIS_ONLY else ('cli', 'uri')
 
 
 FORMS = {noun: _forms(noun) for noun in NOUNS}
-CURRENT_NOUNS = [noun for noun in NOUNS if FORMS[noun]]
-RETIRED_NOUNS = [noun for noun in NOUNS if not FORMS[noun]]
+CURRENT_NOUNS = NOUNS  # every noun left is current: the retired ones were removed at the cut (BACK-2939)
 
 # env's resource: a variable the fixture sets, never one the host owns (V042, BACK-2678).
 ENV_VARIABLE = 'REVEAL_PARITY_VARIABLE'
@@ -272,8 +265,8 @@ def test_the_forms_split_the_nouns_by_their_declarations():
     """Each class is present, so a derivation that put every noun in one class cannot pass the rest vacuously."""
     analysis = [n for n in CURRENT_NOUNS if FORMS[n] == ('cli',)]
     resource = [n for n in CURRENT_NOUNS if FORMS[n] == ('cli', 'uri')]
-    assert analysis and resource and RETIRED_NOUNS
-    assert sorted(analysis + resource + RETIRED_NOUNS) == NOUNS
+    assert analysis and resource
+    assert sorted(analysis + resource) == NOUNS
     assert all(declared_adapter_class(n).ANALYSIS_ONLY for n in analysis)
     assert not any(declared_adapter_class(n).ANALYSIS_ONLY for n in resource)
     with pytest.raises(ValueError):
@@ -515,9 +508,6 @@ def test_a_harmless_warning_is_shown_and_never_makes_a_complete_answer_fail(proj
         assert warnings[-1]['message'] == 'harmless observation'
     assert len(calls) == len(FORMS[noun]), 'the patched entry point was not the one the noun runs'
     assert_forms_alike(noun, results)
-
-
-# The retired nouns (BACK-2939 deletes them, their CASES rows and everything below this line).
 
 
 def test_the_comparison_fails_on_a_changed_count_or_dropped_diagnostic():

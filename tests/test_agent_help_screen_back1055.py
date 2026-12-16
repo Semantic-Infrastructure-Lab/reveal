@@ -24,7 +24,7 @@ pytestmark = pytest.mark.contract
 
 BUDGET = 150  # COMMAND_MODEL rule 6
 LIVE = sorted(name for name in COMMANDS if f'subcommand:{name}' not in RETIREMENTS)
-RETIRED = sorted(name for name in COMMANDS if f'subcommand:{name}' in RETIREMENTS)
+RETIRED = sorted(key.split(':', 1)[1] for key in RETIREMENTS if key.startswith('subcommand:'))  # removed ones too
 OPTIONS_HEADING = 'How options work (every noun):'
 # Words the model and the options block use as placeholders; a command naming one is a template, not a call.
 PLACEHOLDERS = {'PATH', 'ELEMENT', 'NOUN', 'VERB', 'TARGET', 'TOPIC', 'TEXT', 'FIELD', 'FILE', 'NAME', 'V'}

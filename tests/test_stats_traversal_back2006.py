@@ -8,7 +8,7 @@ import pytest
 
 from conftest import _run_reveal_direct as run
 from reveal.adapters.ast import AstAdapter
-from reveal.adapters.stats import StatsAdapter
+from reveal.adapters.stats import MetricsAdapter
 
 
 def tree(root, *, survivor=True):
@@ -63,7 +63,7 @@ def warnings(result):
 @pytest.mark.parametrize('query', ['', 'min_lines=999', 'limit=1&offset=1', 'summary_only=true'])
 def test_stats_actual_discovery_loss_survives_zero_and_filtered_rows(tmp_path, monkeypatch, survivor, query):
     child = tree(tmp_path, survivor=survivor)
-    adapter = StatsAdapter(str(tmp_path), query)
+    adapter = MetricsAdapter(str(tmp_path), query)
     clean = adapter.get_structure()
     assert not warnings(clean)
     with monkeypatch.context() as context:
@@ -82,7 +82,7 @@ def test_stats_actual_discovery_loss_survives_zero_and_filtered_rows(tmp_path, m
 @pytest.mark.parametrize('survivor', [True, False])
 def test_required_owner_facts_retain_stats_loss_with_clean_ast(tmp_path, monkeypatch, survivor):
     child = tree(tmp_path, survivor=survivor)
-    adapter = StatsAdapter(str(tmp_path), params={'view': 'hotspots'})
+    adapter = MetricsAdapter(str(tmp_path), params={'view': 'hotspots'})
     clean_ast = AstAdapter(str(tmp_path), 'complexity>9').get_structure()
     with monkeypatch.context() as context:
         deny_stats(context, {child})
@@ -149,9 +149,9 @@ def _assert_discloses_and_exits(tmp_path, monkeypatch, argv, output, exit_code):
 
 def test_directory_file_and_element_transitions_cannot_leak_loss(tmp_path, monkeypatch):
     child = tree(tmp_path)
-    adapter = StatsAdapter(str(tmp_path))
+    adapter = MetricsAdapter(str(tmp_path))
     file = tmp_path / 'visible.py'
-    clean_file = StatsAdapter(str(file)).get_structure()
+    clean_file = MetricsAdapter(str(file)).get_structure()
     with monkeypatch.context() as context:
         deny_stats(context, {child})
         assert warnings(adapter.get_structure())
@@ -160,7 +160,7 @@ def test_directory_file_and_element_transitions_cannot_leak_loss(tmp_path, monke
         adapter.path = tmp_path
         assert not warnings(adapter.get_element('visible.py'))
         # get_structure takes no flag parameters (BACK-2621): the summary request is its own adapter.
-        assert warnings(StatsAdapter(str(tmp_path), 'summary_only=true').get_structure())
+        assert warnings(MetricsAdapter(str(tmp_path), 'summary_only=true').get_structure())
     adapter.path = file
     assert adapter.get_structure() == clean_file
     adapter.path = tmp_path
@@ -176,14 +176,14 @@ def test_unknown_directory_and_capped_known_directory_counts_are_separate(tmp_pa
         directories.add(child)
     with monkeypatch.context() as context:
         deny_stats(context, directories)
-        result = StatsAdapter(str(tmp_path)).get_structure()
+        result = MetricsAdapter(str(tmp_path)).get_structure()
     diagnostic, = warnings(result)
     assert diagnostic['count'] == 7 and diagnostic['unit'] == 'directories'
     # BACK-2249: the cause no longer carries the path, so five directories lost to one error are one cause
     assert len(diagnostic['directories']) == 5 and diagnostic['causes'] == ['PermissionError: controlled Stats child traversal failure']
     with monkeypatch.context() as context:
         deny_stats(context, directories, named=False)
-        unknown, = warnings(StatsAdapter(str(tmp_path)).get_structure())
+        unknown, = warnings(MetricsAdapter(str(tmp_path)).get_structure())
     assert unknown['count'] == 0 and unknown['directories'] == []
     assert unknown['unknown_directory_events'] == 7
     assert 'files' not in unknown
@@ -205,7 +205,7 @@ def test_clean_zero_and_excluded_single_file_siblings_are_exactly_unchanged(tmp_
         ('metrics', str(file)), ('metrics', str(tmp_path), '--exclude', 'included_child')])
     empty = tmp_path / 'empty'
     empty.mkdir()
-    result = StatsAdapter(str(empty)).get_structure()
+    result = MetricsAdapter(str(empty)).get_structure()
     assert result['summary']['total_files'] == 0 and not warnings(result)
 
 
@@ -231,7 +231,7 @@ def test_finder_keeps_old_positional_controls_and_optional_error_callback(tmp_pa
 def test_root_loss_is_distinct_from_clean_empty(tmp_path, monkeypatch):
     tree(tmp_path)
     deny_stats(monkeypatch, {tmp_path})
-    result = StatsAdapter(str(tmp_path)).get_structure()
+    result = MetricsAdapter(str(tmp_path)).get_structure()
     assert result['summary']['total_files'] == 0
     diagnostic, = warnings(result)
     assert diagnostic['count'] == 1 and diagnostic['unit'] == 'directories'
@@ -241,21 +241,21 @@ def test_root_loss_is_distinct_from_clean_empty(tmp_path, monkeypatch):
 def test_gitignore_policy_skips_do_not_become_io_loss(tmp_path, monkeypatch):
     child = tree(tmp_path)
     (tmp_path / '.gitignore').write_text('included_child/\n', encoding='utf-8')
-    clean = StatsAdapter(str(tmp_path)).get_structure()
+    clean = MetricsAdapter(str(tmp_path)).get_structure()
     with monkeypatch.context() as context:
         attempts = deny_stats(context, {child})
-        assert StatsAdapter(str(tmp_path)).get_structure() == clean
+        assert MetricsAdapter(str(tmp_path)).get_structure() == clean
     assert attempts == []
     with monkeypatch.context() as context:
         deny_stats(context, {child})
-        included = StatsAdapter(str(tmp_path), 'respect_gitignore=false').get_structure()
+        included = MetricsAdapter(str(tmp_path), 'respect_gitignore=false').get_structure()
     assert warnings(included)
 
 
 def test_single_file_error_return_resets_directory_state(tmp_path, monkeypatch):
     from reveal.adapters.stats import adapter as stats_module
     child = tree(tmp_path)
-    adapter = StatsAdapter(str(tmp_path))
+    adapter = MetricsAdapter(str(tmp_path))
     with monkeypatch.context() as context:
         deny_stats(context, {child})
         assert warnings(adapter.get_structure())

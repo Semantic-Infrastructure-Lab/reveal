@@ -156,8 +156,8 @@ def test_xlsx_unsearched_sheet_is_listed_with_its_reason(tmp_path):
 
 
 def test_metrics_failures_list_every_file(tmp_path):
-    from reveal.adapters.stats.adapter import StatsAdapter
-    adapter = StatsAdapter(str(tmp_path))
+    from reveal.adapters.stats.adapter import MetricsAdapter
+    adapter = MetricsAdapter(str(tmp_path))
     adapter._traversal_failures = []
     adapter._analysis_failures = (
         [{'file': f'p{n}.py', 'parse_recovered': True, 'parse_error_line': n + 1} for n in range(7)]

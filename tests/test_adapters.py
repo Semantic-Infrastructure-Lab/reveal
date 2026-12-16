@@ -580,10 +580,10 @@ class TestHelpAdapter(unittest.TestCase):
     def test_search_name_match_outranks_description_only_match(self):
         """A query matching an adapter's own scheme name ranks above one that
         only matches inside its description."""
-        result = _search('deps')
+        result = _search('imports')
         schemes = [h.get('scheme') for h in result['hits'] if h['type'] == 'adapter']
-        self.assertIn('deps', schemes)
-        self.assertEqual(schemes[0], 'deps')
+        self.assertIn('imports', schemes)
+        self.assertEqual(schemes[0], 'imports')
 
     def test_search_hits_capped_at_20(self):
         """A broad term (many matches) is capped, not an unbounded dump."""
