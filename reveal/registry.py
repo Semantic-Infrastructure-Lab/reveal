@@ -14,9 +14,10 @@ Design:
 
 import functools
 import logging
+import os
 import re
 from pathlib import Path
-from typing import FrozenSet, Optional, Dict, Any
+from typing import FrozenSet, NamedTuple, Optional, Dict, Any
 
 from .utils.causes import failure_cause
 from .utils.plugin_warnings import DiscoveryNotes, plugin_warning
@@ -420,6 +421,35 @@ def _try_fallback_lookup(ext: str, allow_fallback: bool, path: str) -> Optional[
             logger.debug(f"Using tree-sitter fallback for {path}")
         return fallback
     return None
+
+
+class NotAnalyzed(NamedTuple):
+    """Why a file with a parser for its extension is still not analyzed (BACK-2902)."""
+
+    label: str   # what a count of such files is called: "Helm chart template (3)"
+    reason: str  # the clause a refusal of a direct read gives: "'deploy.yaml' is not analyzed: <reason>"
+
+
+HELM_TEMPLATE = NotAnalyzed(
+    'Helm chart template',
+    "it is a Helm chart template (Go template text that 'helm template' renders, not YAML)")
+
+
+def _in_helm_templates(file_path: Path) -> bool:
+    """Helm's own definition of a template: a file under a ``templates/`` directory whose parent
+    holds ``Chart.yaml`` (a subchart's ``charts/NAME/templates/`` too). Layout only, never the
+    file's content, so a broken plain YAML file still fails as broken (plan rule 12)."""
+    return any(parent.name == 'templates' and os.path.isfile(parent.parent / 'Chart.yaml')
+               for parent in file_path.parents)
+
+
+def not_analyzed(path: str) -> Optional[NotAnalyzed]:
+    """The reason reveal deliberately reads no analyzer for *path*, or None.
+
+    get_analyzer answers None for such a file, so every walk skips it through its existing
+    no-analyzer path; a disclosure or refusal that wants to say why asks this.
+    """
+    return HELM_TEMPLATE if _in_helm_templates(Path(path)) else None
 
 
 def get_analyzer(path: str, allow_fallback: bool = True) -> Optional[type]:
