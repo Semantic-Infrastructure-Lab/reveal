@@ -1035,13 +1035,6 @@ class ClaudeAdapter(ResourceAdapter):
         if not result_type.startswith('claude_'):
             return result
 
-        result['_display'] = {
-            'max_snippet_chars': getattr(args, 'max_snippet_chars', None),
-            'head': getattr(args, 'head', None),
-            'tail': getattr(args, 'tail', None),
-            'range': getattr(args, 'range', None),
-        }
-
         from .pagination import page_requested, validate_page_display_args, update_display_counts
         if page_requested(self.query_params):
             validate_page_display_args(self.query_params, args)

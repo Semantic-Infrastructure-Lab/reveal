@@ -1623,7 +1623,8 @@ def _structure_answer(adapter, renderer_class: type[Any], args: 'Namespace',
                                          execution_facts=facts, execution_answer=answer, announce_error=announce_error,
                                          default_fail_on=default_fail_on,
                                          json_document=getattr(renderer_class, 'json_document', None),
-                                         **_render_structure_top_kwargs(renderer_class, args, adapter)),
+                                         **_render_structure_top_kwargs(renderer_class, args, adapter),
+                                         **_render_structure_display_kwargs(renderer_class, args)),
                     execution_facts=facts, private_diagnostic=private_diagnostic, public_diagnostic=public_diagnostic)
 
 
@@ -1715,6 +1716,15 @@ def _render_structure_detail_kwargs(renderer_class: type, adapter: Any) -> dict:
             if spec.name == 'detail':
                 return {'detail': spec.read(adapter.query_params)}
     return {}
+
+
+def _render_structure_display_kwargs(renderer_class: type, args: 'Namespace') -> dict:
+    """The request's display settings for a renderer that declares ``ACCEPTS_DISPLAY`` (Claude's snippet width and
+    message range, BACK-2996): the renderer's own ``display_of(args)`` reads them from the request, so the answer's JSON
+    never carries them. A renderer that declares none is handed none."""
+    if getattr(renderer_class, 'ACCEPTS_DISPLAY', False) is not True:
+        return {}
+    return {'display': renderer_class.display_of(args)}  # type: ignore[attr-defined]
 
 
 def _render_structure_top_kwargs(renderer_class: type, args: 'Namespace', adapter: Any = None) -> dict:

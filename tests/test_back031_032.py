@@ -462,7 +462,6 @@ class TestRendererWorkflowCollapsed:
             'collapsed_steps': 1,
             'displayed_steps': None,
             'filtered_from': None,
-            '_display': {},
             'workflow': [
                 {'step': 1, 'tool': 'Edit', 'detail': 'README.md', 'run_count': 5},
             ],
@@ -479,7 +478,6 @@ class TestRendererWorkflowCollapsed:
             'collapsed_steps': 4,
             'displayed_steps': None,
             'filtered_from': None,
-            '_display': {},
             'workflow': [],
         }
         out = _capture_render(ClaudeRenderer._render_claude_workflow, result)
@@ -494,7 +492,6 @@ class TestRendererWorkflowCollapsed:
             'collapsed_steps': 1,
             'displayed_steps': None,
             'filtered_from': None,
-            '_display': {},
             'workflow': [
                 {
                     'step': 1, 'tool': 'Edit', 'detail': 'x.py',
@@ -514,7 +511,6 @@ class TestRendererWorkflowCollapsed:
             'collapsed_steps': 1,
             'displayed_steps': None,
             'filtered_from': None,
-            '_display': {},
             'workflow': [
                 {'step': 1, 'tool': 'Edit', 'detail': 'a.py', 'run_count': 1},
             ],
@@ -531,7 +527,6 @@ class TestRendererWorkflowCollapsed:
             'collapsed_steps': 3,
             'displayed_steps': None,
             'filtered_from': None,
-            '_display': {},
             'workflow': [],
         }
         out = _capture_render(ClaudeRenderer._render_claude_workflow, result)

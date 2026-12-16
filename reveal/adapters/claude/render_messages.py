@@ -9,6 +9,13 @@ def _full_output(result):
     return bool(result.get('full'))
 
 
+def takes_display(render):
+    """Mark a view renderer that reads the request's display settings (``display``, from
+    ``ClaudeRenderer.display_of``), which the answer does not carry (BACK-2996)."""
+    render.takes_display = True
+    return render
+
+
 def _tool_summary(name: str, inp: dict) -> str:
     """One-line summary of a tool call: ToolName → key param."""
     if name in ('Write', 'Edit', 'Read', 'NotebookEdit'):
@@ -130,13 +137,14 @@ def _render_raw_block(block: dict, max_chars: Optional[int] = 500) -> None:
         print(f"[{btype}]")
 
 
-def _render_claude_tool_calls(result: dict) -> None:
+@takes_display
+def _render_claude_tool_calls(result: dict, display: dict | None = None) -> None:
     """Render tool calls with clear command display for Bash."""
+    display = display or {}
     tool_name = result.get('tool_name', 'unknown')
     call_count = result.get('call_count', 0)
     session = result.get('session', 'unknown')
 
-    display = result.get('_display', {})
     verbose = _full_output(result)
     explicit_max = display.get('max_snippet_chars', None)
     if verbose:
@@ -384,8 +392,10 @@ def _render_claude_assistant_messages(result: dict) -> None:
         print()
 
 
-def _render_claude_message(result: dict) -> None:
+@takes_display
+def _render_claude_message(result: dict, display: dict | None = None) -> None:
     """Render a single message by index."""
+    display = display or {}
     session = result.get('session', 'unknown')
     msg_idx = result.get('message_index', '?')
     role = result.get('message_type', '?')
@@ -400,7 +410,6 @@ def _render_claude_message(result: dict) -> None:
     print(f"Role: {role}  |  {ts}")
     print()
 
-    display = result.get('_display', {})
     verbose = _full_output(result)
     explicit_max = display.get('max_snippet_chars', None)
     if verbose:
@@ -470,14 +479,16 @@ def _render_user_message(content: list, full: bool, msg_idx: object) -> None:
         print("  [no text content]")
 
 
-def _render_claude_message_range(result: dict) -> None:
+@takes_display
+def _render_claude_message_range(result: dict, display: dict | None = None) -> None:
     """Render interleaved user+assistant messages (range slice)."""
+    display = display or {}
     session = result.get('session', 'unknown')
     displayed = result.get('displayed', len(result.get('messages', [])))
     filtered_from = result.get('filtered_from')
     full = result.get('full', False)
 
-    rng = result.get('_display', {}).get('range')
+    rng = display.get('range')
     if rng:
         start, end = rng
         end_str = str(end) if end is not None else 'end'
@@ -536,13 +547,14 @@ def _render_claude_filtered_results(result: dict) -> None:
         print(f"  ... and {len(results) - 25} more results")
 
 
-def _render_claude_messages(result: dict) -> None:
+@takes_display
+def _render_claude_messages(result: dict, display: dict | None = None) -> None:
     """Render assistant narrative turns (text only, no tool calls)."""
+    display = display or {}
     session = result.get('session', 'unknown')
     total = result.get('total_turns', 0)
     search = term_label(result.get('search'))
 
-    display = result.get('_display', {})
     verbose = result.get('full', False)
     max_chars = display.get('max_snippet_chars', None)
     if verbose:

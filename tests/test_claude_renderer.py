@@ -1395,7 +1395,7 @@ class TestFindConversationSuffixMatch:
 class TestClaudeMessageRangeRenderer:
     """Tests for _render_claude_message_range."""
 
-    def _result(self, messages=None, rng=None, full=False, session='my-session'):
+    def _result(self, messages=None, full=False, session='my-session'):
         result = {
             'type': 'claude_message_range',
             'session': session,
@@ -1403,16 +1403,18 @@ class TestClaudeMessageRangeRenderer:
             'total_messages': len(messages or []),
             'displayed': len(messages or []),
             'full': full,
-            '_display': {},
         }
-        if rng:
-            result['_display']['range'] = rng
         return result
+
+    @staticmethod
+    def _display(rng=None):
+        # The request's range reaches the renderer beside the answer, never inside it (BACK-2996).
+        return {'range': rng} if rng else {}
 
     def test_header_with_range(self, capsys):
         from reveal.adapters.claude.renderer import ClaudeRenderer
-        result = self._result(rng=(5, 10))
-        ClaudeRenderer._render_claude_message_range(result)
+        result = self._result()
+        ClaudeRenderer._render_claude_message_range(result, self._display((5, 10)))
         out = capsys.readouterr().out
         assert 'Messages 5' in out
         assert '10' in out
@@ -1428,8 +1430,8 @@ class TestClaudeMessageRangeRenderer:
 
     def test_header_open_ended_range(self, capsys):
         from reveal.adapters.claude.renderer import ClaudeRenderer
-        result = self._result(rng=(300, None))
-        ClaudeRenderer._render_claude_message_range(result)
+        result = self._result()
+        ClaudeRenderer._render_claude_message_range(result, self._display((300, None)))
         out = capsys.readouterr().out
         assert '300' in out
         assert 'end' in out
@@ -1493,8 +1495,7 @@ class TestClaudeMessageRangeRenderer:
         messages = [{'turn': 1, 'message_index': 0, 'role': 'user', 'timestamp': '',
                      'content': [{'type': 'text', 'text': long_text}]}]
         result = self._result(messages=messages)
-        result['_display']['verbose'] = True
-        ClaudeRenderer._render_claude_message_range(result)
+        ClaudeRenderer._render_claude_message_range(result, {'verbose': True})
         out = capsys.readouterr().out
         assert 'more chars' in out
 

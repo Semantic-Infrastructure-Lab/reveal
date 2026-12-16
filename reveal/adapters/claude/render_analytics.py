@@ -1,5 +1,5 @@
 """Analytics and workflow renderers for the Claude adapter."""
-from .render_messages import _full_output
+from .render_messages import _full_output, takes_display
 
 
 def _render_claude_analytics(result: dict) -> None:
@@ -94,14 +94,15 @@ def _render_claude_errors(result: dict) -> None:
         print(f"  ... and {len(errors) - 20} more errors")
 
 
-def _render_claude_workflow(result: dict) -> None:
+@takes_display
+def _render_claude_workflow(result: dict, display: dict | None = None) -> None:
     """Render workflow sequence."""
+    display = display or {}
     session = result.get('session', 'unknown')
     total = result.get('total_steps', 0)
     displayed = result.get('displayed_steps', None)
     filtered_from = result.get('filtered_from', None)
 
-    display = result.get('_display', {})
     verbose = _full_output(result)
     max_chars = display.get('max_snippet_chars', None)
     if verbose:

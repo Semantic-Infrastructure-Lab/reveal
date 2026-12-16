@@ -597,11 +597,11 @@ class TestPostProcess:
         result = adapter.post_process({'type': 'other_type', 'data': 1}, self._args())
         assert result['type'] == 'other_type'
 
-    def test_claude_type_gets_display_block(self, tmp_path):
+    def test_claude_type_carries_no_display_block(self, tmp_path):
         with patch.object(ClaudeAdapter, 'CONVERSATION_BASE', tmp_path):
             adapter = ClaudeAdapter('')
         result = adapter.post_process({'type': 'claude_session_list', 'recent_sessions': []}, self._args())
-        assert '_display' in result
+        assert '_display' not in result  # the renderer's request settings are not an answer field (BACK-2996)
 
     def test_post_process_workflow_result(self, tmp_path):
         with patch.object(ClaudeAdapter, 'CONVERSATION_BASE', tmp_path):
@@ -614,7 +614,7 @@ class TestPostProcess:
             {'type': 'claude_workflow', 'workflow': workflow, 'total_steps': 2, 'collapsed_steps': 2},
             self._args()
         )
-        assert '_display' in result
+        assert '_display' not in result  # the renderer's request settings are not an answer field (BACK-2996)
         assert 'workflow' in result
 
     def test_post_process_messages_result(self, tmp_path):
@@ -625,7 +625,7 @@ class TestPostProcess:
             {'type': 'claude_messages', 'messages': msgs},
             self._args()
         )
-        assert '_display' in result
+        assert '_display' not in result  # the renderer's request settings are not an answer field (BACK-2996)
 
 
 # ─── _slice_list ──────────────────────────────────────────────────────────────
@@ -1261,11 +1261,11 @@ class TestPostProcessSearchResults:
         result = adapter.post_process(self._result(0), self._args())
         assert result['displayed_count'] == 0
 
-    def test_post_process_attaches_display_block(self, tmp_path):
+    def test_post_process_carries_no_display_block(self, tmp_path):
         with patch.object(ClaudeAdapter, 'CONVERSATION_BASE', tmp_path):
             adapter = ClaudeAdapter('')
         result = adapter.post_process(self._result(5), self._args())
-        assert '_display' in result
+        assert '_display' not in result  # the renderer's request settings are not an answer field (BACK-2996)
 
     def test_missing_matches_key_no_crash(self, tmp_path):
         with patch.object(ClaudeAdapter, 'CONVERSATION_BASE', tmp_path):

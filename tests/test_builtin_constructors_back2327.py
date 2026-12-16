@@ -106,7 +106,6 @@ def test_real_factory_answers_match_direct_construction(session_adapter, kind):
     assert not actual.get('error')
     if scheme == 'claude':
         # BACK-2921: api.query(URI) runs through the CLI declared route (including ClaudeAdapter.post_process).
-        actual.pop('_display', None)
         actual.pop('displayed_count', None)
         if 'recent_sessions' in actual and 'recent_sessions' in expected:
             assert {s['session'] for s in actual['recent_sessions']} == {s['session'] for s in expected['recent_sessions']}
@@ -138,7 +137,6 @@ def test_real_factory_flag_answers_match_direct_construction(session_adapter, ki
         # consumes the display counters and notes the --limit cut a second time with the same cause: the merged
         # entry gains causes == [cause], which says nothing new.
         for answer in (actual, expected):
-            answer.pop('_display', None)
             answer.pop('displayed_count', None)
         for warning in actual['meta']['warnings']:
             if warning.get('causes') == [warning.get('cause')]:
