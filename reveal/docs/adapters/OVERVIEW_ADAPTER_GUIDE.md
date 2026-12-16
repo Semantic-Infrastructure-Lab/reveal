@@ -34,8 +34,9 @@ These controls describe the ordinary map; comparison controls are listed below.
 | `respect_gitignore` | True by default. False or `--respect-gitignore off` includes ignored candidates subject to other scope exclusions; tracked files remain eligible. |
 | `--all` | Expand map rows, overriding `--limit`. It does not request quality or history analysis. The legacy `--verbose` is the same, with a note. |
 
-`no_git` and `tests` were dashboard controls and now reject with a correction.
-Use Git queries for history and metrics/AST queries for assessment rankings.
+`no_git` and `tests` were dashboard controls and now reject with a correction, and the
+list of supported controls in a refusal leaves them out.
+Use `reveal git PATH --view history` for history and metrics/AST queries for assessment rankings.
 They do not change the map's import counting rules.
 
 ## Reading the Map
