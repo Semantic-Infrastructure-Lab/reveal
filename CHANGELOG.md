@@ -69,6 +69,7 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **`reveal markdown DIR --view links --limit N` answers.** It printed the cut link graph, then failed with "Markdown answer missing consistent observations and match count" and exit 3; it now exits 0 and says how many documents it left out (BACK-3000).
 - **`reveal imports --violations` lists its rows in one order on every run.** The files one module imports were kept in a set, so two runs (or `--limit 0` beside the plain request) could list one importer's violations in a different order; rows are now ordered by importing file, then imported file (BACK-3007).
 - **`reveal check`, `health`, `dev` and `offline` refuse an unknown flag with the sentence every noun uses,** `unsupported control '--against'; supported controls: ...`, exit 2, in text and in `--format json`, not argparse's usage block. `check --against RANGE` also names `--changed RANGE`, check's own flag for the files a git range changed; `--agent-help` now says so where it teaches check (BACK-3004).
 - **`reveal surface src --view env` names the control it meant.** `view must be one of dir, got 'env'` now continues `; 'env' is a --kind value: use --kind env`, for every noun whose `--view` and `--kind` share a word (BACK-3005).
