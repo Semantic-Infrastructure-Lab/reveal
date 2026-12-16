@@ -598,7 +598,6 @@ class HelpAdapter(ResourceAdapter):
         'stats': 'adapters/STATS_ADAPTER_GUIDE.md',
         'metrics': 'adapters/METRICS_ADAPTER_GUIDE.md',
         'surface': 'adapters/SURFACE_ADAPTER_GUIDE.md',
-        'trace': 'adapters/TRACE_ADAPTER_GUIDE.md',
         'xlsx': 'adapters/XLSX_ADAPTER_GUIDE.md',
         # User guides (reveal/docs/guides/)
         'ci': 'guides/CI_RECIPES.md',
@@ -1793,7 +1792,6 @@ class HelpAdapter(ResourceAdapter):
                         ('overview', 'ast', 'comparison composes AST complexity; ordinary maps use imports and census only'),
                         ('overview', 'imports', 'bounded map facts use the shared import service and counting rules'),
                         ('testability', 'patches', 'testability joins the same patch scan against production boundary fan-out'),
-                        ('trace', 'calls', 'trace is retired: its frames come from the reveal calls --callees NAME --depth N callee walk that replaces it'),
                         ('pack', 'imports', '--architecture/--focus ranking is built on the same import/dependency graph'),
                     ],
                 },

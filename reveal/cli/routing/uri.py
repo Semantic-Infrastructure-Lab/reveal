@@ -1741,7 +1741,7 @@ def _render_structure_top_kwargs(renderer_class: type, args: 'Namespace', adapte
 
     Scoped to renderers that declare ACCEPTS_TOP (overview, deps, architecture) rather than fixed generically:
     sibling renderers declare differently-typed/shaped 'top' params or none at all
-    (hotspots.py, contracts.py, trace.py) that were never designed to receive a value
+    (contracts.py) that were never designed to receive a value
     from here, and forwarding blind would either crash them or silently change
     behavior nobody asked this ticket to touch.
     """

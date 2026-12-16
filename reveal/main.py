@@ -462,7 +462,7 @@ def _prepare_declared_uri(invocation: Invocation, noun: str, parser: Any, argv: 
 
     def parse():
         # A retired scheme's row is read before its parser, as a retired subcommand's is: the parser's own required
-        # options (trace --from) must not answer for a spelling that is refused (BACK-2937).
+        # options (a required flag) must not answer for a spelling that is refused (BACK-2937).
         if refused_noun_row(noun) is not None:
             retirement_note(f'scheme:{noun}')
         return parse_declared_uri_args(parser, argv)

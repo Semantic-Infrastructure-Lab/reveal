@@ -195,7 +195,6 @@ Reveal has both a **path-based interface** (`reveal <path>` + flags) and a set o
 | `reveal patches [path]` | Mock/patch pressure in tests, grouped by target; --view pressure joins it with production boundary fan-out *(Python and TS/JS test suites)* | `reveal patches --help` |
 | `reveal testability [path]` | Retired: use reveal patches <path> --view pressure (the same answer); test patch pressure joined with production boundary fan-out | `reveal testability --help` |
 | `reveal calls --callers FUNC` | Call graph: callers, callees (--depth N, --detail full), --sort=-callers | `reveal calls --help` |
-| `reveal trace --from FUNC` | Retired: use reveal calls --callees FUNC --depth N --detail full (the same walk); depth-indented narrative with side effects | `reveal trace --help` |
 | `reveal diff LEFT RIGHT[/ELEMENT]` | Compare the structure of two files, directories or git versions, or one element across them | `reveal diff --help` |
 | `reveal check <path>` | Run quality rules on a file or directory | `reveal check --help` |
 | `reveal review <path>` | Retired: use reveal check --changed RANGE and reveal diff (structure: reveal diff git://A/. git://B/.); still answers and prints a replaced-by note | `reveal review --help` |
@@ -1303,8 +1302,8 @@ definition is expanded once, at the shallowest level it is reached; a later edge
 caller's file, then the one the caller imports; otherwise it is ambiguous and not expanded. Walks
 beyond depth 1 and `--detail full` are not measured (W-CALLS-9).
 
-`reveal trace --from FUNC` and `trace://<path>?from=FUNC` are retired: they still print trace's
-frames (the same walk), with a note naming `reveal calls --callees FUNC --depth N --detail full`.
+`reveal trace --from FUNC` and `trace://<path>?from=FUNC` are retired and removed: both exit 2 naming
+`reveal calls --callees FUNC --depth N --detail full`.
 
 ---
 

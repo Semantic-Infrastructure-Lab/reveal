@@ -751,7 +751,7 @@ def join_uri_and_flags(declarations: Iterable[ParamSpec], uri_params: QueryParam
 
 def _typed_keys(declarations: tuple) -> set:
     """Every key a typed source may give: each control's spellings (flag-only modifiers included) and its CLI
-    destination (Trace's ``root``: accepted until Trace retires at the cut, ruling S9 of BACK-2772)."""
+    destination (a control whose flag's destination differs from its name, such as imports' ``--limit`` into ``top``)."""
     return {key for spec in declarations
             for key in (*spec.spellings, *((spec.cli.dest,) if spec.cli is not None and spec.cli.dest else ()))}
 

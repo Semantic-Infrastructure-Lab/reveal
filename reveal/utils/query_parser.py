@@ -773,7 +773,7 @@ WALK_DEPTH = (1, 5)
 
 def depth_param(description: str, *, default: Any = None, answers: Tuple[str, ...] = (),
                 requires: Tuple[str, ...] = (), examples: Tuple[str, ...] = ()) -> ParamSpec:
-    """The one declaration of a walk depth (calls, trace, the element views' ``--transitive``): graph hops
+    """The one declaration of a walk depth (calls, the element views' ``--transitive``): graph hops
     ``WALK_DEPTH``, refused outside it by ``ParamSpec.validate`` with ``depth must be 1..5, got N`` on every transport,
     never clamped. *description* says what the hops walk; the range from ``WALK_DEPTH`` leads it (``1..5 levels``)."""
     low, high = WALK_DEPTH

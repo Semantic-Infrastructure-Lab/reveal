@@ -47,7 +47,7 @@ def option_defaults_of(parser: ArgumentParser) -> dict:
     """dest -> default of each option ``parser`` defines (positionals are not flags).
 
     For a subcommand's own parser, where ``parse_args([])`` may fail on a required
-    argument (``reveal trace --from``).
+    argument (a required flag).
     """
     return {action.dest: action.default for action in parser._actions
             if action.option_strings and action.dest != 'help'}

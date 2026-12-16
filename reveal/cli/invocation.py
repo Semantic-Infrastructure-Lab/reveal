@@ -203,16 +203,12 @@ COMMANDS: Dict[str, CommandSpec] = {
                      'Retired: use reveal patches <path> --view pressure (the same answer); '
                      'test patch pressure joined with production boundary fan-out',
                      help_guide='guides/TESTABILITY_GUIDE.md'),
-    'trace':        _declared('trace',
-                     'reveal trace --from FUNC',
-                     'Retired: use reveal calls --callees FUNC --depth N --detail full (the same walk); '
-                     'depth-indented narrative with side effects'),
 }
 
 
 # Order of the `--help-all` subcommand listing: task entry points first, tooling last.
 EPILOG_ORDER = ('ast', 'overview', 'imports', 'deps', 'git', 'claude', 'codex', 'json', 'sqlite', 'xlsx', 'env', 'markdown', 'metrics', 'contracts', 'surface',
-                'patches', 'testability', 'calls', 'trace', 'diff', 'check', 'review', 'health', 'pack', 'help', 'dev',
+                'patches', 'testability', 'calls', 'diff', 'check', 'review', 'health', 'pack', 'help', 'dev',
                 'scaffold', 'offline', 'architecture')
 
 
@@ -529,10 +525,12 @@ RETIREMENTS: Dict[str, Retirement] = {
     # diff:// names its element in the URI (rule 1 composes addresses; BACK-2768): diff://LEFT:RIGHT/ELEMENT answers
     # for plain-file and git:// sides alike, so the positional element after it is the older spelling.
     'target:diff.element': Retirement('diff://LEFT:RIGHT ELEMENT', 'diff://LEFT:RIGHT/ELEMENT'),
-    # trace merged into calls (BACK-2066): both spellings keep trace's frames shape until the cut
-    # (decision c); the MCP tool reveal_trace keeps its name until Phase 7 (decision g).
-    'subcommand:trace': Retirement('reveal trace', 'reveal calls <path> --callees FUNC --depth N --detail full (resolves across the project)'),
-    'scheme:trace': Retirement('trace://', 'reveal calls <path> --callees FUNC --depth N --detail full (resolves across the project)'),
+    # trace merged into calls (BACK-2066) and its adapter was deleted at the cut (BACK-2939); the MCP tool reveal_trace
+    # keeps its name until Phase 7 (decision g).
+    'subcommand:trace': Retirement('reveal trace', 'reveal calls <path> --callees FUNC --depth N --detail full (resolves across the project)',
+                                   stage='error', removed=True),
+    'scheme:trace': Retirement('trace://', 'reveal calls <path> --callees FUNC --depth N --detail full (resolves across the project)',
+                               stage='error', removed=True),
     'param:calls.root': Retirement('calls ?root= (--root)',
                                    '--callees FUNC --depth N, the same walk', standalone=True),
     # Decision (a): an alias that answers identically until the cut.

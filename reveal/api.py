@@ -443,7 +443,7 @@ def query(
             ``UnreadControlError`` (OUTPUT_CONTRACT, "Ignored inputs"). Plugins and undeclared adapters
             forward them to ``get_structure()`` or ``get_element()``.
             Surface accepts type, source_only, by, depth and top; Contracts accepts
-            abstract_only, implementations and implementations_limit; Trace accepts from and depth.
+            abstract_only, implementations and implementations_limit.
             AST accepts where (a string or list of ANDed expressions), kind, view,
             builtins, reveal-type, sort, limit and offset, using the existing AST parser.
             Calls accepts its declared mode and analysis/presentation controls; mode
@@ -452,8 +452,7 @@ def query(
             Metrics accepts its declared controls (view, hotspots, top, code_only, the min_/max_
             thresholds, churn, since, no_merges, tests, summary_only, sort, limit and offset);
             operator filters such as lines>50 stay in the URI.
-            Trace requires a valid URI from selector first; use dictionary expansion
-            for its canonical from keyword. Explicit values override
+            Explicit values override
             validated URI controls; None selects the declared default.
 
     Each call is one host request with the MCP server's evidence lifetime: an edit
@@ -494,7 +493,7 @@ def query(
 
     scheme, resource = uri.split("://", 1)
     # A scheme at the error stage is refused before its parser or binder reads the rest, as on the CLI: their own
-    # complaints (trace --from, an unknown key) must not answer for a retired spelling (BACK-2937).
+    # complaints (a required flag, an unknown key) must not answer for a retired spelling (BACK-2937).
     from .cli.invocation import refused_noun_row, retirement_note
     if refused_noun_row(scheme.lower()) is not None:
         retirement_note(f"scheme:{scheme.lower()}")

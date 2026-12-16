@@ -512,7 +512,7 @@ def declared_uri_request(argv, main_modes=()) -> Optional[tuple]:
 def parse_declared_uri_args(parser, argv):
     """(args, element) for a URI request read by its noun's parser: a positional after the URI's path is an element
     (refused by the runner, naming the URI form, as before), any other leftover the parser's usage error. A control
-    the subcommand requires as a flag (Trace's ``--from``) is given by the URI's query too, and an element is refused
+    the subcommand requires as a flag (a required ``ParamSpec``) is given by the URI's query too, and an element is refused
     before a missing one is named."""
     required = [action for action in parser._actions if action.required and action.option_strings]
     for action in required:

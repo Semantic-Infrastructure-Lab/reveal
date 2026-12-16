@@ -906,7 +906,7 @@ result). At the cut the same text becomes an exit-2 error.
 |---------|-------------|
 | `calls://<path>?target=NAME`, `reveal calls --target NAME` | `--callers NAME` (the same answer) |
 | `calls://<path>?root=NAME[&depth=N]`, `reveal calls --root NAME` | `--callees NAME --depth N` (the same walk; `?root` defaulted to depth 2) |
-| `reveal trace PATH --from FUNC`, `trace://PATH?from=FUNC` | `reveal calls PATH --callees FUNC --depth N --detail full` (the same walk; trace keeps its frames output until the cut; see [TRACE_ADAPTER_GUIDE.md](TRACE_ADAPTER_GUIDE.md)) |
+| `reveal trace PATH --from FUNC`, `trace://PATH?from=FUNC` | `reveal calls PATH --callees FUNC --depth N --detail full` (the same walk; both were removed at the cut) |
 | `ast://<path>?calls=NAME` | `reveal calls <path> --callers NAME`; a pattern (`calls=*send*`) is a `reveal <path> --grep 'send'` text search |
 | `ast://<path>?callee_of=NAME` | `reveal calls <path> --callees NAME` |
 | `ast://<path>?show=calls` | `reveal calls <path> --callers NAME` or `--callees NAME` |
