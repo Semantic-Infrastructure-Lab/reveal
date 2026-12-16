@@ -30,7 +30,6 @@ def _load(name):
     return module
 
 
-_load('imports_fold_snapshot')  # the runner imports it by name, as when run from scripts/
 _load('recall_oracles')  # the package_wildcards invariant blanks literals with its jvm_strip_noise
 inv = _load('graph_invariants')
 

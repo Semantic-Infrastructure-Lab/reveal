@@ -688,60 +688,27 @@ See the [overview guide](../adapters/OVERVIEW_ADAPTER_GUIDE.md).
 
 ---
 
-## reveal deps — Dependency Health Dashboard (retired: use reveal imports)
+## reveal deps — Retired and removed (use `reveal imports`)
 
-`reveal deps` and `deps://` are retired spellings: each prints a replaced-by note and still answers with its
-old shape (`deps_scan`) and exit codes until the cut. Their sections are imports views: `reveal imports PATH
---external` (the package table, now JSON too), `--circular` and `--unused`; `reveal imports PATH --circular
---fail-on findings` is the gate. The dashboard reads all three from one import graph build of the requested
-path (`&scope=path`): external package count, circular dependency detection, unused imports, top importers. The circular verdict counts
-load-time edges only; the text prints that rule under the Health line (`Rule:`, `circular.edge_rule` in JSON).
+`reveal deps`, `deps://` and `depends://` are retired and removed: each exits 2 naming the `reveal imports` view
+that replaces it. The dashboard's sections are imports views over one import graph build.
 
-### Usage
-
-```
-reveal deps [PATH] [--top N] [--no-unused] [--no-circular]   # retired: reveal imports PATH --external | --circular | --unused
-```
-
-### CLI Flags
-
-| Flag | Description |
-|------|-------------|
-| `--top N` | Items per text section (default: 10; `0` = all) |
-| `--no-unused` | Skip unused imports section (Health says "not checked"; JSON `skipped`) |
-| `--no-circular` | Skip circular dependency section (Health says "not checked", not ✅; JSON `skipped`) |
-| `--summary-only` | Primary JSON only: replace `base.files` with counts, keeping analysis/findings evidence |
-| `--fail-on none\|findings` | Default none; opt into the circular/unused findings gate |
-| `--format json` | Machine-readable output |
-
-### Exit Codes
-
-| Code | Meaning |
-|------|---------|
-| 0 | Requested analysis completed; no enabled findings gate matched |
-| 1 | `--fail-on findings` matched circular groups or unused imports |
-| 2 | Invalid request/resource/parameter |
-| 3 | Required analysis or requested output failed or remained incomplete |
-
-Use `--fail-on findings` to retain the previous text-mode findings gate. Both
-spellings and formats now use this policy and `deps_scan` identity. Summary and
-text caps preserve full analysis/gate counts. `--top 0` (legacy `--verbose`) expands
-text in both forms, and so does `--all`.
-
-### Examples
+| Retired | Use instead |
+|---------|-------------|
+| `reveal deps PATH` (external packages) | `reveal imports PATH --external` (the package table, JSON too) |
+| `reveal deps PATH` (circular dependencies) | `reveal imports PATH --circular`; `--fail-on findings` is the gate |
+| `reveal deps PATH` (unused imports) | `reveal imports PATH --unused` |
+| `--no-unused`, `--no-circular` | ask for the one view you want |
+| `reveal 'depends://PATH'` (who imports a module) | `reveal imports PATH --importers` (one file: `--importers FILE`) |
 
 ```bash
-reveal imports . --external                     # The package table (deps' Unresolved/stdlib sections)
+reveal imports . --external                     # The package table
 reveal imports ./src --circular                 # Circular dependency groups
 reveal imports . --unused --format json         # Unused imports, machine-readable for CI
 reveal imports . --circular --fail-on findings  # Gate on complete circular findings
 ```
 
-### See Also
-
-- `imports://` — Full import graph queries (`?external`, `?circular`, `?unused`)
-- `reveal overview` — Includes dependency summary
-- `reveal imports --help` — Full flag reference
+See the [imports guide](../adapters/IMPORTS_ADAPTER_GUIDE.md) for the views, exit codes and `edge_rule`.
 
 ---
 

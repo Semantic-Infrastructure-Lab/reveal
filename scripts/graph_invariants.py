@@ -71,8 +71,8 @@ evaluated, and the row is labelled partial with the reason.
   scripts/graph_invariants.py --corpus lua --corpus zig --only calls_inverse
   scripts/graph_invariants.py --cache-dir ~/.cache/reveal-inv-cache   # warm structure/graph cache
 
-Default corpora: every import population scripts/recall_gate.py scores plus UNGATED (the same
-set as scripts/imports_fold_snapshot.py). ``--cache-dir`` turns the disk cache on in that
+Default corpora: every import population scripts/recall_gate.py scores (scan root from
+tests/corpus/manifest.yaml) plus UNGATED, the import languages with no recall oracle yet. ``--cache-dir`` turns the disk cache on in that
 directory (later requests of a corpus reuse its parsed files); the default is
 REVEAL_DISK_CACHE=0. Wall times are measured on whatever else the machine runs (contended).
 Exits 1 if any row is red or errored, else 0.
@@ -80,11 +80,13 @@ Exits 1 if any row is red or errored, else 0.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import platform
 import re
 import shlex
+import signal
 import subprocess
 import sys
 import time
@@ -93,11 +95,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
-from imports_fold_snapshot import (UNGATED, _git_head, _representative_file, corpus_root, gated_corpora,
-                                   parse_corpus_spec, request_env, reveal_location, run_request, scan_spelling,
-                                   source_digest)
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
+MANIFEST = REPO_ROOT / 'tests' / 'corpus' / 'manifest.yaml'
+# Languages with import support but no recall oracle yet: the engines differ most here.
+UNGATED = ('kotlin', 'scala', 'scala-cats-effect', 'csharp', 'swift', 'php', 'dart', 'lua',
+           'gdscript', 'zig', 'ruby')
 FORMAT_VERSION = 2
 INVARIANTS = ('fan_in_total', 'importers_resolved', 'importer_citations', 'local_units_resolved', 'package_wildcards',
               'calls_inverse', 'callers_view', 'call_targets', 'no_match')
@@ -110,6 +112,114 @@ NO_MATCH_VALUES = {'file': '__no_such_file_zz__.zzz', 'symbol': '__no_such_symbo
 PLAIN_IDENTIFIER = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
 
 Edge = Tuple[str, str]  # (importer, imported), both relative to the scan directory
+
+
+# ── corpora and public requests ──────────────────────────────────────────────
+
+def corpus_root() -> Path:
+    return Path(os.environ.get('REVEAL_CORPUS_DIR', Path.home() / '.cache' / 'reveal-corpus'))
+
+
+def gated_corpora(manifest_path: Path = MANIFEST) -> List[Tuple[str, str]]:
+    """(id, scan root) of every import population the recall gate scores."""
+    import yaml
+    manifest = yaml.safe_load(manifest_path.read_text(encoding='utf-8'))
+    return [(entry.get('id', entry['language']), entry['recall'].get('scan_root', '.'))
+            for entry in manifest['corpora'] if 'recall' in entry]
+
+
+def parse_corpus_spec(spec: str) -> Tuple[str, str]:
+    name, _, scan_root = spec.partition('=')
+    return name, scan_root or '.'
+
+
+def scan_spelling(corpus: str, scan_root: str) -> str:
+    """The scan directory as typed, relative to the corpus root (the requests' cwd)."""
+    return corpus if scan_root in ('', '.') else f'{corpus}/{scan_root.strip("/")}'
+
+
+# ── requests ──────────────────────────────────────────────────────────────────
+
+def request_env(src: Path, disk_cache: bool) -> Dict[str, str]:
+    env = dict(os.environ)
+    env['PYTHONPATH'] = str(src) + (os.pathsep + env['PYTHONPATH'] if env.get('PYTHONPATH') else '')
+    env['PYTHONHASHSEED'] = '0'
+    env['PYTHONIOENCODING'] = 'utf-8'
+    env['REVEAL_NO_CONFIG'] = '1'
+    env.pop('PYTHONPYCACHEPREFIX', None)  # a mirrored pycache can serve another checkout's bytecode
+    if not disk_cache:
+        env['REVEAL_DISK_CACHE'] = '0'
+    return env
+
+
+def reveal_location(env: Dict[str, str], cwd: Path) -> str:
+    """The directory ``python -m reveal`` imports reveal from under this env and cwd."""
+    probe = 'import os, reveal; print(os.path.dirname(os.path.dirname(os.path.abspath(reveal.__file__))))'
+    out = subprocess.run([sys.executable, '-c', probe], env=env, cwd=str(cwd), capture_output=True,
+                         timeout=120, check=True)
+    return out.stdout.decode('utf-8').strip()
+
+
+def _kill(proc: subprocess.Popen) -> None:
+    if hasattr(os, 'killpg'):
+        os.killpg(proc.pid, signal.SIGKILL)  # pool workers too
+    else:
+        proc.kill()
+
+
+def run_request(argv: List[str], env: Dict[str, str], cwd: Path, timeout: float) -> Dict[str, Any]:
+    """One public request; the row records what came back, whatever came back."""
+    started = time.monotonic()
+    proc = subprocess.Popen([sys.executable, '-m', 'reveal', *argv], env=env, cwd=str(cwd),
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            start_new_session=hasattr(os, 'killpg'))
+    try:
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        _kill(proc)
+        proc.communicate()
+        return {'argv': argv, 'status': 'timeout', 'exit_code': None,
+                'wall_s_contended': round(time.monotonic() - started, 2)}
+    row: Dict[str, Any] = {'argv': argv, 'exit_code': proc.returncode,
+                           'wall_s_contended': round(time.monotonic() - started, 2),
+                           'stdout_sha256': hashlib.sha256(out).hexdigest(), 'stdout_bytes': len(out),
+                           'stderr': err.decode('utf-8', 'replace')}
+    try:
+        row['json'] = json.loads(out.decode('utf-8'))
+        row['status'] = 'ok'
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        row['status'] = 'no_json'
+        row['stdout_head'] = out[:400].decode('utf-8', 'replace')
+    return row
+
+
+def _representative_file(directory: Path) -> Optional[Path]:
+    """A package directory's first file of its most common suffix (Go answers per package)."""
+    files = sorted(p for p in directory.iterdir() if p.is_file() and not p.name.startswith('.'))
+    if not files:
+        return None
+    suffixes: Dict[str, int] = {}
+    for p in files:
+        suffixes[p.suffix] = suffixes.get(p.suffix, 0) + 1
+    best = sorted(suffixes.items(), key=lambda item: (-item[1], item[0]))[0][0]
+    return next(p for p in files if p.suffix == best)
+
+
+def _git_head(path: Path) -> Optional[str]:
+    try:
+        out = subprocess.run(['git', '-C', str(path), 'rev-parse', 'HEAD'], capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.stdout.decode('ascii', 'replace').strip() if out.returncode == 0 else None
+
+
+def source_digest(src: Path) -> str:
+    """sha256 over every reveal/ source file of ``src``: which code answered, git or not."""
+    hasher = hashlib.sha256()
+    for path in sorted((src / 'reveal').rglob('*.py')):
+        hasher.update(path.relative_to(src).as_posix().encode('utf-8') + b'\0')
+        hasher.update(path.read_bytes() + b'\0')
+    return hasher.hexdigest()
 
 
 # ── a row ─────────────────────────────────────────────────────────────────────

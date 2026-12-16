@@ -123,10 +123,6 @@ COMMANDS: Dict[str, CommandSpec] = {
                      'reveal contracts [path]',
                      'Architectural seams: ABCs, Protocols/interfaces, TypedDicts, dataclasses',
                      role='noun', rung=5, starter='reveal contracts src/'),
-    'deps':         _declared('deps',
-                     'reveal deps [path]',
-                     'Retired: use reveal imports <path> --external, --circular or --unused (one graph build); '
-                     'dependency health: external packages, circular deps, unused imports'),
     'diff':         _declared('diff', 'reveal diff LEFT RIGHT[/ELEMENT]',
                      'Compare the structure of two files, directories or git versions, or one element across them',
                      role='verb', rung=5, starter='reveal diff v1.py v2.py'),
@@ -207,7 +203,7 @@ COMMANDS: Dict[str, CommandSpec] = {
 
 
 # Order of the `--help-all` subcommand listing: task entry points first, tooling last.
-EPILOG_ORDER = ('ast', 'overview', 'imports', 'deps', 'git', 'claude', 'codex', 'json', 'sqlite', 'xlsx', 'env', 'markdown', 'metrics', 'contracts', 'surface',
+EPILOG_ORDER = ('ast', 'overview', 'imports', 'git', 'claude', 'codex', 'json', 'sqlite', 'xlsx', 'env', 'markdown', 'metrics', 'contracts', 'surface',
                 'patches', 'testability', 'calls', 'diff', 'check', 'review', 'health', 'pack', 'help', 'dev',
                 'scaffold', 'offline', 'architecture')
 
@@ -232,7 +228,6 @@ EXIT_CODE_WORDING: Dict[str, Dict[int, str]] = {
     'health': {0: 'all pass', 1: 'findings (warnings or failing checks)', 2: 'usage error (no target)',
                3: 'a check failed, could not reach its target (a missing local path included), '
                   'or was incomplete'},
-    'deps': {1: 'circular dependencies or unused imports matched --fail-on findings (default: none)'},
     'imports': {1: 'the --circular, --unused or --violations view had a row and --fail-on findings was given '
                    '(default: none)'},
     'metrics': {1: 'with --view hotspots, an analysed file with quality below 70 or a function with complexity '
@@ -622,7 +617,6 @@ RETIREMENTS: Dict[str, Retirement] = {
     'param:testability.tests': Retirement('testability ?tests=PATHS (--tests PATHS)', '--test-paths PATHS'),
     'param:testability.verbose': Retirement('testability ?verbose (--verbose)',
                                             'reveal patches <path> --view pressure --limit 0, every group'),
-    'param:deps.verbose': Retirement('deps ?verbose (--verbose)', '--top 0, every text section uncapped'),
     # Metrics' vocabulary (BACK-2621, Scott 2026-11-15): the hotspot ranking is a view whose rows limit caps,
     # filters are where (the complexity pair is the file average, avg_complexity), switches take on|off.
     # The row names the parameter, not one value: ?hotspots=false is noted too (it answers as if omitted).
@@ -745,13 +739,14 @@ RETIREMENTS: Dict[str, Retirement] = {
     'subcommand:testability': Retirement('reveal testability', 'reveal patches <path> --view pressure (the same answer)'),
     'scheme:testability': Retirement('testability://', 'reveal patches <path> --view pressure (the same answer)'),
     'scheme:classify': Retirement('classify://', 'reveal metrics <path> --view provenance (the same figures; exits 3 on a partial scan)'),
-    # depends folded into imports (BACK-1054 slice S6, Q8): it answers from the imports:// engine's build with its old
-    # shapes and exit code (0 on a partial answer, BACK-2181) until the cut, which waits on BACK-2153.
-    'scheme:depends': Retirement('depends://', 'reveal imports <path> --importers (one file: --importers FILE; exits 3 on a partial scan)'),
-    # deps folded into imports (BACK-1054 slice S4, Q5/Q8): both spellings answer from one imports:// build with deps'
-    # old shapes and exit codes until the cut, which waits on a due-diligence consumer moving first (BACK-2153).
-    'subcommand:deps': Retirement('reveal deps', 'reveal imports <path> --external, --circular or --unused'),
-    'scheme:deps': Retirement('deps://', 'reveal imports <path> --external, --circular or --unused'),
+    # depends folded into imports (BACK-1054 slice S6, Q8); its adapter was deleted at the cut (BACK-2939).
+    'scheme:depends': Retirement('depends://', 'reveal imports <path> --importers (one file: --importers FILE; exits 3 on a partial scan)',
+                                 stage='error', removed=True),
+    # deps folded into imports (BACK-1054 slice S4, Q5/Q8); its adapter was deleted at the cut (BACK-2939).
+    'subcommand:deps': Retirement('reveal deps', 'reveal imports <path> --external, --circular or --unused',
+                                  stage='error', removed=True),
+    'scheme:deps': Retirement('deps://', 'reveal imports <path> --external, --circular or --unused',
+                              stage='error', removed=True),
     # api.element's kind keyword (BACK-2325, ruling S2): no element spelling of the CLI names a kind and a name together,
     # so it keeps its earlier lookup until the cut, noted; the cut refuses it through this row.
     'python:element.element_type': Retirement('api.element(PATH, NAME, element_type=KIND)',
