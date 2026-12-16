@@ -194,7 +194,7 @@ class TestHandleUriExclude:
         assert 'flag_pattern' not in resource_arg
 
     def test_exclude_warns_on_non_supporting_scheme(self, capsys):
-        mock_adapter_cls = MagicMock(RESOURCE_SPEC=None, resource_path=None)
+        mock_adapter_cls = MagicMock(RESOURCE_SPEC=None, resource_path=None, PARAM_SPECS=None)  # an undeclared adapter (a MagicMock has every attribute)
         mock_renderer_cls = MagicMock()
         mock_renderer_cls.exit_code.return_value = 0  # a renderer's findings exit (BACK-916)
         with patch('reveal.adapters.base.get_adapter_class', return_value=mock_adapter_cls):
@@ -209,7 +209,7 @@ class TestHandleUriExclude:
         assert '--exclude has no effect on ast://' in captured.err
 
     def test_no_exclude_flag_no_injection_no_warning(self, capsys):
-        mock_adapter_cls = MagicMock(RESOURCE_SPEC=None, resource_path=None)
+        mock_adapter_cls = MagicMock(RESOURCE_SPEC=None, resource_path=None, PARAM_SPECS=None)  # an undeclared adapter (a MagicMock has every attribute)
         mock_renderer_cls = MagicMock()
         mock_renderer_cls.exit_code.return_value = 0  # a renderer's findings exit (BACK-916)
         with patch('reveal.adapters.base.get_adapter_class', return_value=mock_adapter_cls):

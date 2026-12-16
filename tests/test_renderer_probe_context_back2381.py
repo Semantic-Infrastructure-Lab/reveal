@@ -68,15 +68,19 @@ def test_probe_preserves_outer_diagnostics_and_final_writer_still_discloses_them
 
 @pytest.mark.parametrize('format', ['text', 'json'])
 def test_self_check_still_discloses_actual_unused_outer_input(format):
-    response = run('reveal://', '--check', '--select', 'V035', '--depth', '2', '--format', format)
+    # --max-snippet-chars is a global presentation flag the self-check reads nothing of: disclosed, not refused.
+    response = run('reveal://', '--check', '--select', 'V035', '--max-snippet-chars', '80', '--format', format)
     assert response.returncode == 0, (response.stdout, response.stderr)
     if format == 'json':
         answer = json.loads(response.stdout)
         assert answer['detections'] == []
         assert [warning['fields'] for warning in answer['meta']['warnings']
-                if warning['type'] == 'unused_flag'] == [['--depth']]
+                if warning['type'] == 'unused_flag'] == [['--max-snippet-chars']]
     else:
-        assert '--depth' in response.stderr and 'has no effect' in response.stderr
+        assert '--max-snippet-chars' in response.stderr and 'has no effect' in response.stderr
+    # --depth is a control reveal:// does not read: refused, exit 2, with --check too (BACK-2983)
+    refused = run('reveal://', '--check', '--select', 'V035', '--depth', '2', '--format', format)
+    assert refused.returncode == 2, (refused.stdout, refused.stderr)
 
 
 def test_provenance_enabled_probe_never_launches_a_subprocess(monkeypatch):
