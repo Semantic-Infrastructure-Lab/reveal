@@ -29,7 +29,7 @@ from ...utils.results import (ExecutionFacts, FailureCause, Outcome, ResultBuild
                              dotted_holder, failure_execution_facts, grouped_rows, note_truncation, outcome_of, regroup_rows,
                              restate_shown_counts, slice_items, text_view, truncations_of)
 from ..invocation import RetiredSpellingError, uri_retirement_keys
-from .flag_specs import exclude_fragment, inject_query_flags, strip_result_control_keys
+from .flag_specs import exclude_fragment, inject_query_flags, reject_unreceived_controls, strip_result_control_keys
 from .ledger import FlagLedger, complete, delegate, ledger_of, mark, peek
 from .formats import declared_output_formats, require_supported_format
 from reveal.utils.lines import split_lines
@@ -608,6 +608,7 @@ def _dispatch(uri: str, element: Optional[str], args: 'Namespace',
     from ...utils.exclusions import clear_active_exclusions
     from ...utils.gitignore import gitignore_scope, split_respect_gitignore
     try:
+        reject_unreceived_controls(adapter_class, args)
         resource = _inject_exclude_flag(resource, scheme, args, adapter_class=adapter_class)
         resource = inject_query_flags(resource, scheme, args)
         from ...adapters.base import get_renderer_class

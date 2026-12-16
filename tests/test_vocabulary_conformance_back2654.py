@@ -409,17 +409,9 @@ RULED_EXEMPT_NOUNS = {'stats': 'rule 9: the retired stats:// scheme is deleted a
 # legacy flags are flag-only modifiers of the declarations (--head, --check, Claude --type, Claude --tail since
 # BACK-2709), and an equal repeated term is one term (BACK-2715), so rule 23 conforms on every declared noun.
 # Rule 24 (BACK-2716 step 4) at fbf7715a plus the step-4 renderer fixes:
-NOT_YET: dict = {
-    # BACK-2965 L1 (column 3 on the current forms, which first gives reveal:// flags after its URI): reveal:// has no
-    # subcommand, so the main parser reads them, and three shared controls it does not declare answer instead of exit 2
-    # naming the supported controls ((none)): `reveal reveal://analyzers --kind function` exits 0 with no note (the
-    # element views' --kind, silently dropped); --depth 1 and --exclude tests exit 0 with "has no effect" notes. --where,
-    # --match, --tests, --sort, --since and --limit are refused as the rule says.
-    ('reveal', '3'): 'reveal://analyzers --kind function exits 0 silently; --depth 1 and --exclude tests exit 0 noted '
-                     '"has no effect" (wants exit 2: unsupported control, supported controls: (none))',
-}
+NOT_YET: dict = {}
 
-NOT_YET_BASELINE = {'1a': 0, '1b': 0, '1c': 0, '1d': 0, '2': 0, '3': 1, '3b': 0, '4': 0, '5': 0, '6': 0,
+NOT_YET_BASELINE = {'1a': 0, '1b': 0, '1c': 0, '1d': 0, '2': 0, '3': 0, '3b': 0, '4': 0, '5': 0, '6': 0,
                     '8a': 0, '8b': 0, '10': 0, '12': 0, '16': 0, '17': 0, '18': 0, '20': 0, '14': 0, '21j': 0, '22': 0,
                     '23': 0, '24': 0, '28': 0, '25': 0, '27': 0, '26': 0, '29': 0, '30': 0,
                     '31': 0}

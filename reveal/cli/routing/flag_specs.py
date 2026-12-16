@@ -94,7 +94,7 @@ def typed_option(spec: FlagSpec) -> str:
 FLAG_SPECS: tuple[FlagSpec, ...] = (
     FlagSpec('since', '--since', _typed('since'), warn_unsupported=True, already_scoped=('date>',), control=True),
     FlagSpec('until', '--until', _typed('until'), warn_unsupported=True, already_scoped=('date<',), control=True),
-    FlagSpec('respect_gitignore', '--no-gitignore', _no_gitignore, warn_unsupported=True),
+    FlagSpec('respect_gitignore', '--no-gitignore', _no_gitignore, warn_unsupported=True, control=True),
     # --verbose / --all: undeclared adapters honor them without a query fragment (nginx),
     # so a missing declaration is not evidence of a dropped flag.
     # --verbose is --detail full on a declared noun, or the noun's own legacy word verbose (rule 4, note #17).
@@ -232,6 +232,28 @@ def _reject_unreceived_control(adapter_class: Any, spec: FlagSpec) -> None:
         from ...errors import RequestValidationError
         from ...utils.query_binding import unsupported_controls_message
         raise RequestValidationError(unsupported_controls_message(declarations, [typed_option(spec)]))
+
+
+def reject_unreceived_controls(adapter_class: Any, args: Any) -> None:
+    """Rule 3 for the shared controls the main parser reads that no FlagSpec injects (``--depth``, ``--exclude``, the
+    element views' ``--kind`` and ``--view``): a declared noun that does not take one exits 2 naming its controls, as
+    ``_reject_unreceived_control`` does for the injected ones. Only ``reveal://`` reaches it, the one declared noun
+    without a subcommand (every other noun's flags are read by its own parser); it said "has no effect" for ``--depth``
+    and ``--exclude`` and nothing for ``--kind`` and ``--view`` (BACK-2983). A walking noun carries ``--exclude``
+    whether it declares it (rule 26); a flag a noun's CLI_QUERY_FLAGS receives is its own."""
+    declarations = getattr(adapter_class, 'PARAM_SPECS', None)
+    if declarations is None:
+        return
+    from ...errors import RequestValidationError
+    from ...utils.query_binding import declared_spelling, unsupported_controls_message
+    from ...utils.query_parser import SHARED_CONTROL_NAMES
+    injected = {spec.dest for spec in FLAG_SPECS} | set(getattr(adapter_class, 'CLI_QUERY_FLAGS', None) or ())
+    walks = getattr(getattr(adapter_class, 'RESOURCE_SPEC', None), 'walks', False)
+    given = [typed_spelling(name, '--' + name) for name in SHARED_CONTROL_NAMES
+             if name not in injected and not (name == 'exclude' and walks)
+             and peek(args, name) not in (None, [], ()) and declared_spelling(declarations, name) is None]
+    if given:
+        raise RequestValidationError(unsupported_controls_message(declarations, given))
 
 
 def _declared_fragment(args: Any, spec: FlagSpec, binding: Callable[[Any], tuple], declarations: Any,

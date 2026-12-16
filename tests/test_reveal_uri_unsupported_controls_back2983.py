@@ -57,6 +57,6 @@ def test_what_reveal_reads_still_answers(flags):
 
 
 def test_a_sibling_noun_that_declares_the_control_is_unchanged():
-    run = _run_reveal_direct('help://adapters', '--limit', '2', '--format', 'json')
+    run = _run_reveal_direct('help://adapters', '--where', 'internal=false', '--format', 'json')
     assert run.returncode == 0, run.stderr[:300]
     assert 'unsupported control' not in run.stderr
