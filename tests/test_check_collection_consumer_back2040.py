@@ -218,7 +218,7 @@ def test_explicit_legacy_flag_limits_are_preserved(project, observed, flags):
     response = _run(root, *flags)
     if '--fields' in flags:
         assert response.returncode == 2 and observed['collections'] == []
-        assert 'unrecognized arguments' in response.stderr
+        assert "unsupported control '--fields'" in response.stderr
     else:
         assert response.returncode == 1
         assert ':E501:' in response.stdout

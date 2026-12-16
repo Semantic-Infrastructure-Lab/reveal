@@ -85,3 +85,11 @@ def test_a_value_error_keeps_argparse(project):
     """Negative control: a bad value (not an unknown flag) is still argparse's own error."""
     run = _run_reveal_direct('check', str(project), '--fail-on', 'zzz')
     assert run.returncode == 2 and 'unsupported control' not in run.stderr
+
+
+def test_agent_help_teaches_check_changed_range():
+    """The screen lists --against among the shared options and shows how check takes a git range."""
+    from reveal.cli.help_screen import render_agent_help
+    screen = render_agent_help()
+    assert '--changed RANGE' in screen
+    assert len(screen.splitlines()) <= 150

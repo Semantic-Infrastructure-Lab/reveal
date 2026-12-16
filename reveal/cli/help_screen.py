@@ -56,6 +56,7 @@ How options work (every noun):
   reveal NOUN TARGET --option value; a resource URI takes the same flags (git://FILE --view history --limit 5)
   One name per idea: --limit/--offset (0 = no cap), --sort [-]FIELD, --where 'FIELD OP VALUE',
     --match TEXT, --detail LEVEL, --view NAME, --since/--until DATE, --against REF, --tests MODE
+    (check takes a git range as --changed RANGE, not --against)
   Switches take on/off: --churn off.
   Filters and selections repeat and combine; settings take one value (twice, differently: exit 2).
   One answer per request; an option the selected answer does not use exits 2 and names the ones it does.

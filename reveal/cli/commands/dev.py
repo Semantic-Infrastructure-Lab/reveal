@@ -3,12 +3,12 @@
 import argparse
 from argparse import Namespace
 from typing import Any, Dict
-from ..argparsing import RevealArgumentParser
+from ..routing.declared import CommandUsageParser
 
 
 def create_dev_parser() -> argparse.ArgumentParser:
     """Create and return the argument parser for 'reveal dev'."""
-    parser = RevealArgumentParser(
+    parser = CommandUsageParser(
         prog='reveal dev',
         description='Developer tooling: scaffold adapters, analyzers, and rules; inspect config.',
         formatter_class=argparse.RawDescriptionHelpFormatter,

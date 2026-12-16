@@ -53,3 +53,10 @@ def test_a_value_that_is_neither_keeps_the_plain_message(project):
 def test_the_right_spelling_still_answers(project):
     run = _run_reveal_direct('surface', '.', '--kind', 'env', '--format', 'json')
     assert run.returncode in (0, 1), run.stderr
+
+
+def test_a_noun_whose_kind_has_no_declared_choices_is_unchanged(project):
+    """Sibling control: ast's --kind is open, so a --view value that looks like a kind keeps the plain sentence."""
+    run = _run_reveal_direct('ast', '.', '--view', 'function', '--format', 'json')
+    assert run.returncode == 2
+    assert json.loads(run.stdout)['error'] == 'view must be one of dict-heatmap, dict-schemas, got \'function\''

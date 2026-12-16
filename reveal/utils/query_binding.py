@@ -518,6 +518,29 @@ def _shared_name_clause(declarations: tuple[ParamSpec, ...], unknown: list) -> s
     return f"; a shared control name is never a bare field: filter on a field so named with {terms}"
 
 
+# A flag another noun spells that a noun without it can be asked for by habit: the flag this noun spells for the same
+# job (``--against REF`` compares with a ref on pack and overview; check's own range flag is ``--changed RANGE``).
+_NEIGHBOUR_FLAGS = {'--against': ('--changed', 'RANGE')}
+
+
+def _neighbour_flag_clause(controls: Iterable[str], unknown: Iterable[str]) -> str:
+    """Name the flag of this noun that does the job an unknown flag does on another (``_NEIGHBOUR_FLAGS``)."""
+    controls = list(controls)
+    named = [f'{flag} {metavar}' for key in unknown for flag, metavar in [_NEIGHBOUR_FLAGS.get(key, ('', ''))]
+             if flag in controls]
+    return f"; for the same job here use {', '.join(named)}" if named else ''
+
+
+def unsupported_flags_message(controls: Iterable[str], unknown: Iterable[str]) -> str:
+    """Rule 3's sentence for a command that is no declared noun (``check``, ``health``, ``dev``, ``offline``): the
+    flags a request named that the command's parser does not spell, then every flag it does, as
+    ``unsupported_controls_message`` says them for a noun's declarations."""
+    controls = list(controls)
+    unknown = list(dict.fromkeys(unknown))
+    return (f"unsupported control{'s' if len(unknown) > 1 else ''} {', '.join(repr(key) for key in unknown)}; "
+            f"supported controls: {', '.join(controls) or '(none)'}{_neighbour_flag_clause(controls, unknown)}")
+
+
 def unsupported_controls_message(declarations: Iterable[ParamSpec], unknown: Iterable[str]) -> str:
     """Rule 3's teaching (COMMAND_MODEL "Unsupported controls", BACK-2654): the keys a request named that the noun
     does not declare, then every control it does declare, its where fields and its per-symbol lookup. Each is named
@@ -525,11 +548,12 @@ def unsupported_controls_message(declarations: Iterable[ParamSpec], unknown: Ite
     declarations = tuple(declarations)
     unknown = list(dict.fromkeys(unknown))
     retired = _retired_controls(declarations)
-    controls = ', '.join(control_flag(spec) for spec in declarations
-                         if not spec.flag_only and not spec.removed and spec.name not in retired) or '(none)'
+    flags = [control_flag(spec) for spec in declarations
+             if not spec.flag_only and not spec.removed and spec.name not in retired]
+    controls = ', '.join(flags) or '(none)'
     return (f"unsupported control{'s' if len(unknown) > 1 else ''} {', '.join(repr(key) for key in unknown)}; "
             f"supported controls: {controls}{_fields_clause(declarations)}{_symbol_clause(declarations)}"
-            f"{_shared_name_clause(declarations, unknown)}")
+            f"{_shared_name_clause(declarations, unknown)}{_neighbour_flag_clause(flags, unknown)}")
 
 
 def declared_spelling(declarations: Iterable[ParamSpec], word: str) -> Optional[str]:
@@ -784,7 +808,16 @@ def _prepare_typed_params(declarations: tuple, source: Mapping[str, Any],
     return params
 
 
-def _validate_binding(spec: ParamSpec, raw: Any, transport: str) -> Any:
+def _sibling_choice_clause(spec: ParamSpec, value: Any, declarations: tuple) -> str:
+    """When *value* is refused for *spec*'s declared choices but is a choice of another control the noun declares
+    (``--view env`` on surface, where ``env`` is a ``--kind``), name that control (BACK-3005)."""
+    for other in declarations:
+        if other is not spec and not other.flag_only and not other.removed and value in (other.choices or ()):
+            return f"; {value!r} is a {control_flag(other)} value: use {control_flag(other)} {value}"
+    return ''
+
+
+def _validate_binding(spec: ParamSpec, raw: Any, transport: str, declarations: tuple = ()) -> Any:
     decoded = _decode_value(spec, raw) if transport == 'uri' else raw
     if spec.uri_codec == 'comma-percent':
         if isinstance(decoded, str) or not isinstance(decoded, (list, tuple)):
@@ -796,7 +829,8 @@ def _validate_binding(spec: ParamSpec, raw: Any, transport: str) -> Any:
     except UnicodeDecodeError:
         raise
     except ValueError as exc:
-        raise RequestValidationError(str(exc)) from exc
+        clause = _sibling_choice_clause(spec, decoded, declarations) if spec.choices else ''
+        raise RequestValidationError(str(exc) + (clause if ' must be one of ' in str(exc) else '')) from exc
 
 
 def bind_declared_params(specs: Iterable[ParamSpec], source: Union[str, Mapping[str, Any]],
@@ -1199,7 +1233,7 @@ def apply_declared_overrides(declarations: Iterable[ParamSpec], params: QueryPar
                 _omit(params, spec.name)
                 continue
             params._given.add(spec.name)
-            params.set_normalized(spec, _validate_binding(spec, raw, 'typed'))
+            params.set_normalized(spec, _validate_binding(spec, raw, 'typed', declarations))
         _rebind_overrides(declarations, params, overrides, supplied)
         reject_unknown_where_fields(declarations, params)
     return params
@@ -1217,6 +1251,7 @@ def _rebind_overrides(declarations: tuple, params: QueryParams, overrides: Mappi
 def bind_prepared_params(declarations: Iterable[ParamSpec], params: QueryParams, *,
                          transport: str) -> QueryParams:
     """Convert a prepared source once, after its operation identity is resolved."""
+    declarations = tuple(declarations)
     supplied = dict(peek_query_items(params))
     for spec in declarations:
         if spec.name not in supplied:
@@ -1227,7 +1262,7 @@ def bind_prepared_params(declarations: Iterable[ParamSpec], params: QueryParams,
             params._given.discard(spec.name)
             params.set_normalized(spec, spec.validate(None))
             continue
-        value = _validate_binding(spec, supplied[spec.name], transport)
+        value = _validate_binding(spec, supplied[spec.name], transport, declarations)
         if spec.repeatable and isinstance(value, list):
             value = _distinct(value)  # an equal repeated term is one term (BACK-2715)
         params.set_normalized(spec, value)

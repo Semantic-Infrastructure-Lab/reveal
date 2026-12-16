@@ -183,15 +183,37 @@ class JsonUsageParser(RevealArgumentParser):
 
 
 class CommandUsageParser(JsonUsageParser):
-    """The parser of a command that is no declared noun (``check``, ``health``): in JSON mode its usage errors are the
-    invalid-request document of the command's own result type (BACK-2808); in text mode argparse's error stands. The
+    """The parser of a command that is no declared noun (``check``, ``health``, ``dev``, ``offline``): an unknown flag
+    gets rule 3's sentence over the flags the parser itself spells (COMMAND_MODEL "Unsupported controls"), not
+    argparse's usage block, and in JSON mode its usage errors are the invalid-request document of the command's own
+    result type (BACK-2808). Another usage error (a bad value, a missing argument) is argparse's own in text. The
     command is the last word of ``prog`` (``reveal check``)."""
 
     def error(self, message: str):
         self.stop_tolerant_reread(message)
+        flags = [token for token in message.partition(':')[2].split() if token.startswith('-')]
+        teaching = message.startswith('unrecognized arguments:') and bool(flags)
+        if teaching:
+            from ...utils.query_binding import unsupported_flags_message
+            message = unsupported_flags_message(self._spelled_flags(), flags)
         self.raise_if_asked(message)
         self.answer_in_json(message)
+        if teaching:
+            self._print_message(f'{self.prog}: error: {message}\n', sys.stderr)
+            self.exit(2)
         super().error(message)
+
+    def _spelled_flags(self) -> list:
+        """Every long flag the request's parser spells, in declaration order: this parser's, or the one of the
+        subcommand the request names (``reveal dev new-rule``); not ``--help`` nor a suppressed flag."""
+        parser = self
+        for action in self._actions:
+            choices = getattr(action, 'choices', None)
+            if isinstance(action, argparse._SubParsersAction) and choices:
+                named = next((word for word in self._argv or () if word in choices), None)
+                parser = choices[named] if named else self
+        return [flag for action in parser._actions if action.help != argparse.SUPPRESS
+                for flag in action.option_strings if flag.startswith('--') and flag != '--help']
 
     def invalid_request(self, message: str, args, error: Optional[BaseException] = None):
         target = getattr(args, 'path', None) or getattr(args, 'targets', None) or '.'

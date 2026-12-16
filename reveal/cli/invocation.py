@@ -106,7 +106,7 @@ COMMANDS: Dict[str, CommandSpec] = {
                      role='noun', rung=3, starter='reveal calls src/ --callers main'),
     'check':        _spec('check',
                      'reveal check <path>',
-                     'Run quality rules on a file or directory',
+                     'Run quality rules on a file or directory (--changed RANGE: only the files a git range changed)',
                      ('text', 'json', 'grep'),  # also PATH --check (BACK-1644)
                      help_guide=_SUBCOMMANDS_GUIDE, also_json=True,
                      role='verb', rung=5, starter='reveal check src/'),

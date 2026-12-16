@@ -1,6 +1,6 @@
 """Query and filtering functions for JSON adapter."""
 
-from typing import Any, List, Dict
+from typing import Any, List, Dict, Optional
 
 from ...utils.query import compare_values, ResultControl, unknown_sort_field_warning
 from ...utils.query_control import sort_failed_warning, sort_nulls_last
@@ -157,6 +157,33 @@ def apply_result_control(
         metadata['total_matches'] = total_matches
 
     return controlled, metadata
+
+
+def slash_spelling(data: Any, json_path: List[str | int]) -> Optional[List[str]]:
+    """The path spelled with slashes where *json_path* has a missing key written with dots (``service.mode`` for
+    ``service/mode``), or None when it names none: the walk is ``navigate_to_path``'s, and the dotted key must be missing
+    at its level and every part of it present, one level under the other (BACK-3006). The path means what it did."""
+    current = data
+    for index, key in enumerate(json_path):
+        if isinstance(current, dict) and str(key) not in current:
+            parts = str(key).split('.')
+            node = current
+            for part in parts:
+                if isinstance(node, dict) and part in node:
+                    node = node[part]
+                elif isinstance(node, list) and part.lstrip('-').isdigit() and -len(node) <= int(part) < len(node):
+                    node = node[int(part)]
+                else:
+                    return None
+            slashed = (*json_path[:index], *parts, *json_path[index + 1:])
+            return [str(item) for item in slashed] if len(parts) > 1 else None
+        if isinstance(current, dict):
+            current = current[str(key)]
+        elif isinstance(current, list) and isinstance(key, int) and -len(current) <= key < len(current):
+            current = current[key]
+        else:
+            return None
+    return None
 
 
 def navigate_to_path(data: Any, json_path: List[str | int], slice_spec: tuple | None) -> Any:

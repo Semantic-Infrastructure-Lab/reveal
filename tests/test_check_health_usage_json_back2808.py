@@ -37,11 +37,11 @@ def test_a_bad_severity_is_the_document(project):
 
 
 @pytest.mark.parametrize('command', ['check', 'health'])
-def test_text_mode_keeps_argparse_usage(project, command):
-    """Negative control: without a JSON request nothing goes to stdout."""
+def test_text_mode_has_no_stdout(project, command):
+    """Negative control: without a JSON request nothing goes to stdout; the refusal is the shared sentence (BACK-3004)."""
     run = _run_reveal_direct(command, str(project), '--bogus')
     assert run.returncode == 2 and run.stdout == ''
-    assert 'unrecognized arguments: --bogus' in run.stderr
+    assert "unsupported control '--bogus'" in run.stderr
 
 
 @pytest.mark.parametrize('config, code, cause', [
