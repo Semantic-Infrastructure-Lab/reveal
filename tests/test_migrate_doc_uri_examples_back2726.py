@@ -163,12 +163,10 @@ def test_a_dot_graph_request_teaches_its_format_flag(tmp_path):
         'rewrite', 'reveal imports src --scope path --importers --format dot')
 
 
-def test_twin_schemes_and_other_nouns_are_left_with_their_reason_and_ops_schemes_are_no_example(tmp_path):
+def test_other_nouns_are_left_with_their_reason_and_ops_schemes_are_no_example(tmp_path):
     # An ops scheme's query string never retires (D13): it is no example at all, not a left one
-    stats, ops, ast = ("reveal 'stats://src?hotspots=true'", "reveal 'letsencrypt://?check-orphans&check-duplicates'",
-                       "reveal 'ast://src?kind=function'")
-    planned, _ = _planned(tmp_path, _fenced(stats, ops, ast), nouns=['calls'])
-    assert planned[stats].reason == migrate.NO_REQUEST_NOTE_TWIN
+    ops, ast = "reveal 'letsencrypt://?check-orphans&check-duplicates'", "reveal 'ast://src?kind=function'"
+    planned, _ = _planned(tmp_path, _fenced(ops, ast), nouns=['calls'])
     assert ops not in planned
     assert planned[ast].reason == migrate.OTHER_NOUN
     planned, _ = _planned(tmp_path / 'all', _fenced(ast))
@@ -183,7 +181,7 @@ def test_the_doc_uri_count_holds_the_spellings_that_retire_and_no_ops_scheme(tmp
     assert retiring_uri_index(['reveal', 'ast://src?kind=function']) == 1  # a noted noun's query string
     assert retiring_uri_index(['reveal', 'claude://session/abc?errors', '--format', 'json']) == 1
     assert retiring_uri_index(['reveal', 'metrics://src']) == 1  # an analysis-only scheme without a query
-    assert retiring_uri_index(['reveal', 'stats://src?hotspots=true']) == 1  # a twin: its scheme: row notes
+    assert retiring_uri_index(['reveal', 'stats://src?hotspots=true']) is None  # a removed scheme: no request to retire
     assert retiring_uri_index(['reveal', 'claude://session/abc']) is None  # a resource with no query string
     for ops in ("letsencrypt://?check-orphans", 'cpanel://user?check', 'ssl://example.com?expiring-within=30',
                 'mysql://localhost?view=health'):

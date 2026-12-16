@@ -72,7 +72,8 @@ def test_no_listed_page_points_at_a_refused_topic():
 
 
 def test_help_patches_does_not_promise_a_removed_noun_still_answers():
-    text = ' '.join(_run_reveal_direct('help://patches', '--format', 'json').stdout.split())
+    # The guide is longer than a screen since the testability pressure guide was folded in (BACK-2939): the whole text is /full.
+    text = ' '.join(_run_reveal_direct('help://patches/full', '--format', 'json').stdout.split())
     assert 'still answer, with a replaced-by note, until the cut release' not in text
     assert 'help://testability' not in text
     assert 'help://schemas/patches' in text  # sibling pointer stays

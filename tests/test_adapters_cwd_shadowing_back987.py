@@ -25,7 +25,7 @@ import reveal
 
 ADAPTERS = Path(reveal.__file__).resolve().parent / 'adapters'
 PACKAGE_ROOT = ADAPTERS.parent.parent
-SHADOWING = ('ast', 'json', 'reveal', 'ssl', 'trace')
+SHADOWING = ('ast', 'json', 'reveal', 'ssl')
 GUARD = "if '.' not in __name__:"
 DIAGNOSTIC = re.compile(r"was imported as the top-level module '(\w+)': the current directory is "
                         r"reveal/adapters and it is on sys.path")

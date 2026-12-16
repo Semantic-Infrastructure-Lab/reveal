@@ -10,34 +10,6 @@ flags:
 paths:
 - subcommand
 subcommands:
-  architecture:
-    all:
-      reason: 'BACK-2654 item 1c: the declared runner binds --all through the URI form''s own --all declaration (all=true, the map expansion); test_declared_parity_back2053.py::test_option_values_are_read_alike compares both forms.'
-      review: honored
-      via:
-      - declared-read
-    respect_gitignore:
-      reason: 'BACK-1386: applied to every walker by apply_global_flags; PROBES entry
-        proves an output diff'
-      review: honored
-      via:
-      - declared-global
-    since:
-      reason: --since is not declared on `reveal architecture`'s own parser -- argparse
-        rejects it loudly (unrecognized arguments), not a silent gap
-      review: not-applicable
-      via: []
-    until:
-      reason: --until is not declared on `reveal architecture`'s own parser -- argparse
-        rejects it loudly (unrecognized arguments), not a silent gap
-      review: not-applicable
-      via: []
-    verbose:
-      reason: 'BACK-1362: fixed this session -- lifts --top to UNLIMITED_TOP; PROBES
-        entry proves an output diff'
-      review: honored
-      via:
-      - declared-read
   ast:
     all:
       reason: Declared legacy limit value shared with URI forwarding; test_global_all_reaches_the_same_declared_limit_as_the_uri
@@ -62,15 +34,17 @@ subcommands:
       review: not-applicable
       via: []
     verbose:
-      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the
-        declarations; this noun declares no detail, so it exits 2 naming detail and its
-        controls.'
+      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the declarations;
+        this noun declares no detail, so it exits 2 naming detail and its controls.'
       review: honored
       via:
       - declared-read
   calls:
     all:
-      reason: 'BACK-2654 item 1c: the declared runner binds --all through the URI form''s own --all declaration (limit=1000000); test_declared_parity_back2053.py::test_option_values_are_read_alike compares both forms; test_all_beside_a_different_limit_is_one_invalid_request_on_both_forms covers the conflict.'
+      reason: 'BACK-2654 item 1c: the declared runner binds --all through the URI
+        form''s own --all declaration (limit=1000000); test_declared_parity_back2053.py::test_option_values_are_read_alike
+        compares both forms; test_all_beside_a_different_limit_is_one_invalid_request_on_both_forms
+        covers the conflict.'
       review: honored
       via:
       - declared-read
@@ -91,9 +65,9 @@ subcommands:
       review: not-applicable
       via: []
     verbose:
-      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the
-        declarations; it answers on callees and exits 2 naming detail where the view
-        has no full level.'
+      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the declarations;
+        it answers on callees and exits 2 naming detail where the view has no full
+        level.'
       review: honored
       via:
       - declared-read
@@ -127,7 +101,9 @@ subcommands:
       - declared-unused
   claude:
     all:
-      reason: 'BACK-2654 item 1c: accepted as on the URI form; the shared post_process lifts the session-list display cap (claude/pagination.py) on both forms, compared by test_declared_parity_back2053.py::test_option_values_are_read_alike'
+      reason: 'BACK-2654 item 1c: accepted as on the URI form; the shared post_process
+        lifts the session-list display cap (claude/pagination.py) on both forms, compared
+        by test_declared_parity_back2053.py::test_option_values_are_read_alike'
       review: honored
       via:
       - declared-read
@@ -137,24 +113,28 @@ subcommands:
       review: not-applicable
       via: []
     since:
-      reason: Positive Claude output probe compares the flag with the same hermetic store.
+      reason: Positive Claude output probe compares the flag with the same hermetic
+        store.
       review: honored
       via:
       - declared-read
     until:
-      reason: Positive Claude output probe compares the flag with the same hermetic store.
+      reason: Positive Claude output probe compares the flag with the same hermetic
+        store.
       review: honored
       via:
       - declared-read
     verbose:
-      reason: Positive Claude output probe compares the flag with the same hermetic store.
+      reason: Positive Claude output probe compares the flag with the same hermetic
+        store.
       review: honored
       via:
       - declared-read
   codex:
     all:
-      reason: 'BACK-2654 item 1c: accepted as on the URI form; codex declares no --all and no default cap (--limit is
-        unset unless given), so the flag lifts no cap and both forms answer as without it'
+      reason: 'BACK-2654 item 1c: accepted as on the URI form; codex declares no --all
+        and no default cap (--limit is unset unless given), so the flag lifts no cap
+        and both forms answer as without it'
       review: not-applicable
       via:
       - declared-unused
@@ -164,27 +144,28 @@ subcommands:
       review: not-applicable
       via: []
     since:
-      reason: The filtered or searched catalog reads it on both forms; tests/test_codex_subcommand_back2598.py compares
-        the flag with the URI key on the same fixture home.
+      reason: The filtered or searched catalog reads it on both forms; tests/test_codex_subcommand_back2598.py
+        compares the flag with the URI key on the same fixture home.
       review: honored
       via:
       - declared-read
     until:
-      reason: The filtered or searched catalog reads it on both forms; tests/test_codex_subcommand_back2598.py compares
-        the flag with the URI key on the same fixture home.
+      reason: The filtered or searched catalog reads it on both forms; tests/test_codex_subcommand_back2598.py
+        compares the flag with the URI key on the same fixture home.
       review: honored
       via:
       - declared-read
     verbose:
-      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the
-        declarations; this noun declares no detail, so it exits 2 naming detail and its
-        controls.'
+      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the declarations;
+        this noun declares no detail, so it exits 2 naming detail and its controls.'
       review: honored
       via:
       - declared-read
   contracts:
     all:
-      reason: 'BACK-2654 item 1c: accepted as on the URI form; contracts declares no --all (no cap it lifts), so the flag ledger names it unused on both forms (unused_flag), compared by test_declared_parity_back2053.py::test_option_values_are_read_alike'
+      reason: 'BACK-2654 item 1c: accepted as on the URI form; contracts declares
+        no --all (no cap it lifts), so the flag ledger names it unused on both forms
+        (unused_flag), compared by test_declared_parity_back2053.py::test_option_values_are_read_alike'
       review: not-applicable
       via:
       - declared-unused
@@ -205,37 +186,8 @@ subcommands:
       review: not-applicable
       via: []
     verbose:
-      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the
-        declarations; this noun declares no detail, so it exits 2 naming detail and its
-        controls.'
-      review: honored
-      via:
-      - declared-read
-  deps:
-    all:
-      reason: 'BACK-2654 item 1c: accepted as on the URI form; deps declares no --all fragment, and its ACCEPTS_TOP renderer lifts the text display cap on both forms (TEXT_ONLY_EFFECT in test_flag_ledger.py); test_declared_parity_back2053.py::test_option_values_are_read_alike compares both forms.'
-      review: honored
-      via:
-      - declared-read
-    respect_gitignore:
-      reason: 'BACK-1386: applied to every walker by apply_global_flags; PROBES entry
-        proves an output diff'
-      review: honored
-      via:
-      - declared-global
-    since:
-      reason: --since is not declared on `reveal deps`'s own parser -- argparse rejects
-        it loudly (unrecognized arguments), not a silent gap
-      review: not-applicable
-      via: []
-    until:
-      reason: --until is not declared on `reveal deps`'s own parser -- argparse rejects
-        it loudly (unrecognized arguments), not a silent gap
-      review: not-applicable
-      via: []
-    verbose:
-      reason: 'BACK-1362: fixed this session -- lifts --top to UNLIMITED_TOP; PROBES
-        entry proves an output diff'
+      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the declarations;
+        this noun declares no detail, so it exits 2 naming detail and its controls.'
       review: honored
       via:
       - declared-read
@@ -267,14 +219,16 @@ subcommands:
       via: []
   diff:
     all:
-      reason: 'BACK-2654 item 1c: accepted as on the URI form; diff declares no --all (no cap it lifts: the comparison
-        lists every change), so the flag ledger names it unused on both forms (unused_flag)'
+      reason: 'BACK-2654 item 1c: accepted as on the URI form; diff declares no --all
+        (no cap it lifts: the comparison lists every change), so the flag ledger names
+        it unused on both forms (unused_flag)'
       review: not-applicable
       via:
       - declared-unused
     respect_gitignore:
-      reason: 'BACK-1386: a directory pair walks both sides through the shared walk, which reads the policy
-        (declared since BACK-2214); tests/test_diff_vocabulary_back2214.py proves an output diff'
+      reason: 'BACK-1386: a directory pair walks both sides through the shared walk,
+        which reads the policy (declared since BACK-2214); tests/test_diff_vocabulary_back2214.py
+        proves an output diff'
       review: honored
       via:
       - declared-global
@@ -289,16 +243,16 @@ subcommands:
       review: not-applicable
       via: []
     verbose:
-      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the
-        declarations; this noun declares no detail, so it exits 2 naming detail and its
-        controls.'
+      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the declarations;
+        this noun declares no detail, so it exits 2 naming detail and its controls.'
       review: honored
       via:
       - declared-read
   env:
     all:
-      reason: 'BACK-2654 item 1c: accepted as on the URI form; env declares no --all and no cap (the listing is
-        every variable), so the flag lifts nothing and both forms answer as without it'
+      reason: 'BACK-2654 item 1c: accepted as on the URI form; env declares no --all
+        and no cap (the listing is every variable), so the flag lifts nothing and
+        both forms answer as without it'
       review: not-applicable
       via:
       - declared-unused
@@ -318,9 +272,8 @@ subcommands:
       review: not-applicable
       via: []
     verbose:
-      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the
-        declarations; this noun declares no detail, so it exits 2 naming detail and its
-        controls.'
+      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the declarations;
+        this noun declares no detail, so it exits 2 naming detail and its controls.'
       review: honored
       via:
       - declared-read
@@ -387,8 +340,9 @@ subcommands:
       - declared-unused
   help:
     all:
-      reason: 'BACK-2773: the declared runner binds --all through the URI form''s own --all declaration (limit=0, every
-        search hit); a page with no cap answers as without it; test_help_match_back2773.py compares it with --limit 0.'
+      reason: 'BACK-2773: the declared runner binds --all through the URI form''s
+        own --all declaration (limit=0, every search hit); a page with no cap answers
+        as without it; test_help_match_back2773.py compares it with --limit 0.'
       review: honored
       via:
       - declared-read
@@ -408,15 +362,16 @@ subcommands:
       review: not-applicable
       via: []
     verbose:
-      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the
-        declarations; this noun declares no detail, so it exits 2 naming detail and its
-        controls.'
+      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the declarations;
+        this noun declares no detail, so it exits 2 naming detail and its controls.'
       review: honored
       via:
       - declared-read
   imports:
     all:
-      reason: 'BACK-2654 item 1c: accepted as on the URI form; imports declares no --all (no cap it lifts), so the flag ledger names it unused on both forms (unused_flag), compared by test_declared_parity_back2053.py::test_option_values_are_read_alike'
+      reason: 'BACK-2654 item 1c: accepted as on the URI form; imports declares no
+        --all (no cap it lifts), so the flag ledger names it unused on both forms
+        (unused_flag), compared by test_declared_parity_back2053.py::test_option_values_are_read_alike'
       review: not-applicable
       via:
       - declared-unused
@@ -437,15 +392,17 @@ subcommands:
       review: not-applicable
       via: []
     verbose:
-      reason: 'BACK-1054: --verbose expands the ?unused, ?circular, ?violations and ?importers
-        views, read where they apply it; on any other view the flag ledger names it as
-        a no-op; PROBES entry proves an output diff'
+      reason: 'BACK-1054: --verbose expands the ?unused, ?circular, ?violations and
+        ?importers views, read where they apply it; on any other view the flag ledger
+        names it as a no-op; PROBES entry proves an output diff'
       review: honored
       via:
       - declared-read
   json:
     all:
-      reason: 'BACK-2654 item 1c: accepted as on the URI form; json declares no --all (no cap it lifts), so the flag ledger names it unused on both forms (unused_flag), compared by test_declared_parity_back2053.py::test_option_values_are_read_alike'
+      reason: 'BACK-2654 item 1c: accepted as on the URI form; json declares no --all
+        (no cap it lifts), so the flag ledger names it unused on both forms (unused_flag),
+        compared by test_declared_parity_back2053.py::test_option_values_are_read_alike'
       review: not-applicable
       via:
       - declared-unused
@@ -465,15 +422,16 @@ subcommands:
       review: not-applicable
       via: []
     verbose:
-      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the
-        declarations; it answers on the flatten view and exits 2 naming detail
-        elsewhere.'
+      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the declarations;
+        it answers on the flatten view and exits 2 naming detail elsewhere.'
       review: honored
       via:
       - declared-read
   markdown:
     all:
-      reason: 'BACK-2654 item 1c: accepted as on the URI form; markdown declares no --all (no cap it lifts), so the flag ledger names it unused on both forms (unused_flag), compared by test_declared_parity_back2053.py::test_option_values_are_read_alike'
+      reason: 'BACK-2654 item 1c: accepted as on the URI form; markdown declares no
+        --all (no cap it lifts), so the flag ledger names it unused on both forms
+        (unused_flag), compared by test_declared_parity_back2053.py::test_option_values_are_read_alike'
       review: not-applicable
       via:
       - declared-unused
@@ -494,15 +452,18 @@ subcommands:
       review: not-applicable
       via: []
     verbose:
-      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the
-        declarations; this noun declares no detail, so it exits 2 naming detail and its
-        controls.'
+      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the declarations;
+        this noun declares no detail, so it exits 2 naming detail and its controls.'
       review: honored
       via:
       - declared-read
   metrics:
     all:
-      reason: 'BACK-2654 item 1c: the declared runner binds --all through the URI form''s own --all declaration (limit=1000000, top=1000000 under the legacy hotspots ranking); test_declared_parity_back2053.py::test_option_values_are_read_alike compares both forms; test_all_lifts_the_same_cap_on_both_forms proves 10 -> 14 ranked files on --hotspots and --view hotspots.'
+      reason: 'BACK-2654 item 1c: the declared runner binds --all through the URI
+        form''s own --all declaration (limit=1000000, top=1000000 under the legacy
+        hotspots ranking); test_declared_parity_back2053.py::test_option_values_are_read_alike
+        compares both forms; test_all_lifts_the_same_cap_on_both_forms proves 10 ->
+        14 ranked files on --hotspots and --view hotspots.'
       review: honored
       via:
       - declared-read
@@ -513,22 +474,21 @@ subcommands:
       via:
       - declared-global
     since:
-      reason: 'BACK-2146: --since bounds the churn walk behind --hotspots (get_churn_counts); no
-        PROBES entry because the probe tree''s one commit is below the churn threshold, so
-        no output difference is observable on it'
+      reason: 'BACK-2146: --since bounds the churn walk behind --hotspots (get_churn_counts);
+        no PROBES entry because the probe tree''s one commit is below the churn threshold,
+        so no output difference is observable on it'
       review: honored
       via:
       - declared-read
     until:
-      reason: 'BACK-2654 rule 7: --until is not declared on `reveal metrics`''s own parser; the
-        declared parser rejects it from the shared list (exit 2 naming the supported controls).
-        since bounds churn input and there is no time window'
+      reason: 'BACK-2654 rule 7: --until is not declared on `reveal metrics`''s own
+        parser; the declared parser rejects it from the shared list (exit 2 naming
+        the supported controls). since bounds churn input and there is no time window'
       review: not-applicable
       via: []
     verbose:
-      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the
-        declarations; metrics'' levels are normal and summary, so it exits 2 naming
-        them.'
+      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the declarations;
+        metrics'' levels are normal and summary, so it exits 2 naming them.'
       review: honored
       via:
       - declared-read
@@ -566,8 +526,8 @@ subcommands:
       via:
       - declared-read
     respect_gitignore:
-      reason: 'The declared runner applies the existing global gitignore scope;
-        the retained PROBES entry proves ignored files change the population.'
+      reason: The declared runner applies the existing global gitignore scope; the
+        retained PROBES entry proves ignored files change the population.
       review: honored
       via:
       - declared-global
@@ -589,7 +549,9 @@ subcommands:
       - declared-read
   pack:
     all:
-      reason: 'BACK-2654 item 1c: accepted as on the URI form; pack declares no --all (no cap it lifts), so the flag ledger names it unused on both forms (unused_flag), compared by test_declared_parity_back2053.py::test_option_values_are_read_alike'
+      reason: 'BACK-2654 item 1c: accepted as on the URI form; pack declares no --all
+        (no cap it lifts), so the flag ledger names it unused on both forms (unused_flag),
+        compared by test_declared_parity_back2053.py::test_option_values_are_read_alike'
       review: not-applicable
       via:
       - declared-unused
@@ -600,8 +562,8 @@ subcommands:
       via:
       - declared-global
     since:
-      reason: 'BACK-2871: the retired spelling of --against, a generated legacy flag of that declaration; test_pack_against_back2871
-        compares both'
+      reason: 'BACK-2871: the retired spelling of --against, a generated legacy flag
+        of that declaration; test_pack_against_back2871 compares both'
       review: not-applicable
       via: []
     until:
@@ -616,7 +578,9 @@ subcommands:
       - declared-read
   patches:
     all:
-      reason: 'BACK-2654 item 1c: the declared runner binds --all through the URI form''s own --all declaration (limit=1000000); test_declared_parity_back2053.py::test_option_values_are_read_alike compares both forms.'
+      reason: 'BACK-2654 item 1c: the declared runner binds --all through the URI
+        form''s own --all declaration (limit=1000000); test_declared_parity_back2053.py::test_option_values_are_read_alike
+        compares both forms.'
       review: honored
       via:
       - declared-read
@@ -638,9 +602,8 @@ subcommands:
       review: not-applicable
       via: []
     verbose:
-      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the
-        declarations; this noun declares no detail, so it exits 2 naming detail and its
-        controls.'
+      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the declarations;
+        this noun declares no detail, so it exits 2 naming detail and its controls.'
       review: honored
       via:
       - declared-read
@@ -672,36 +635,11 @@ subcommands:
       review: honored
       via:
       - declared-read
-  scaffold:
-    all:
-      reason: --all is not declared on `reveal scaffold`'s own parser -- argparse
-        rejects it loudly (unrecognized arguments), not a silent gap
-      review: not-applicable
-      via: []
-    respect_gitignore:
-      reason: --respect_gitignore is not declared on `reveal scaffold`'s own parser
-        -- argparse rejects it loudly (unrecognized arguments), not a silent gap
-      review: not-applicable
-      via: []
-    since:
-      reason: --since is not declared on `reveal scaffold`'s own parser -- argparse
-        rejects it loudly (unrecognized arguments), not a silent gap
-      review: not-applicable
-      via: []
-    until:
-      reason: --until is not declared on `reveal scaffold`'s own parser -- argparse
-        rejects it loudly (unrecognized arguments), not a silent gap
-      review: not-applicable
-      via: []
-    verbose:
-      reason: --verbose is not declared on `reveal scaffold`'s own parser -- argparse
-        rejects it loudly (unrecognized arguments), not a silent gap
-      review: not-applicable
-      via: []
   sqlite:
     all:
-      reason: 'BACK-2654 item 1c: accepted as on the URI form; sqlite declares no --all and no cap (no answer lists
-        rows), so the flag lifts nothing and both forms answer as without it'
+      reason: 'BACK-2654 item 1c: accepted as on the URI form; sqlite declares no
+        --all and no cap (no answer lists rows), so the flag lifts nothing and both
+        forms answer as without it'
       review: not-applicable
       via:
       - declared-unused
@@ -721,9 +659,8 @@ subcommands:
       review: not-applicable
       via: []
     verbose:
-      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the
-        declarations; this noun declares no detail, so it exits 2 naming detail and its
-        controls.'
+      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the declarations;
+        this noun declares no detail, so it exits 2 naming detail and its controls.'
       review: honored
       via:
       - declared-read
@@ -753,66 +690,8 @@ subcommands:
       review: not-applicable
       via: []
     verbose:
-      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the
-        declarations; this noun declares no detail, so it exits 2 naming detail and its
-        controls.'
-      review: honored
-      via:
-      - declared-read
-  testability:
-    all:
-      reason: 'BACK-2654 item 1c: the declared runner binds --all through the URI form''s own --all declaration (top=1000000); test_declared_parity_back2053.py::test_option_values_are_read_alike compares both forms.'
-      review: honored
-      via:
-      - declared-read
-    respect_gitignore:
-      reason: 'BACK-1386: applied to every walker by apply_global_flags; PROBES entry
-        proves an output diff'
-      review: honored
-      via:
-      - declared-global
-    since:
-      reason: --since is not declared on `reveal testability`'s own parser -- argparse
-        rejects it loudly (unrecognized arguments), not a silent gap
-      review: not-applicable
-      via: []
-    until:
-      reason: --until is not declared on `reveal testability`'s own parser -- argparse
-        rejects it loudly (unrecognized arguments), not a silent gap
-      review: not-applicable
-      via: []
-    verbose:
-      reason: 'BACK-1362: fixed this session -- lifts --top to UNLIMITED_TOP; PROBES
-        entry proves an output diff'
-      review: honored
-      via:
-      - declared-read
-  trace:
-    all:
-      reason: 'BACK-2654 item 1c: accepted as on the URI form; trace declares no --all (no cap it lifts), so the flag ledger names it unused on both forms (unused_flag), compared by test_declared_parity_back2053.py::test_option_values_are_read_alike'
-      review: not-applicable
-      via:
-      - declared-unused
-    respect_gitignore:
-      reason: 'BACK-1386: applied to every walker by apply_global_flags; PROBES entry
-        proves an output diff'
-      review: honored
-      via:
-      - declared-global
-    since:
-      reason: --since is not declared on `reveal trace`'s own parser -- argparse rejects
-        it loudly (unrecognized arguments), not a silent gap
-      review: not-applicable
-      via: []
-    until:
-      reason: --until is not declared on `reveal trace`'s own parser -- argparse rejects
-        it loudly (unrecognized arguments), not a silent gap
-      review: not-applicable
-      via: []
-    verbose:
-      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the
-        declarations; this noun declares no detail, so it exits 2 naming detail and its
-        controls.'
+      reason: 'BACK-2654 rule 4: --verbose is --detail full, bound from the declarations;
+        this noun declares no detail, so it exits 2 naming detail and its controls.'
       review: honored
       via:
       - declared-read

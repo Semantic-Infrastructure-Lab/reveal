@@ -36,8 +36,8 @@ def test_the_supported_list_leaves_out_the_removed_controls(project):
     assert {'--limit', '--imports', '--all', '--against', '--exclude'} <= set(names), names  # negative control
 
 
-def test_the_message_function_agrees_for_both_declaring_nouns():
-    for scheme in ('overview', 'architecture'):
+def test_the_message_function_agrees_with_the_declaring_noun():
+    for scheme in ('overview',):
         message = unsupported_controls_message(get_adapter_class(scheme).PARAM_SPECS, ['--bogus'])
         assert '--no-git' not in message and '--tests' not in message and '--limit' in message, (scheme, message)
 
@@ -51,7 +51,7 @@ def test_no_declared_noun_lists_a_removed_control():
         for name in removed[scheme]:
             assert f"--{name.replace('_', '-')}" not in listed.partition(';')[0], (scheme, name)
     assert {scheme: names for scheme, names in removed.items() if names} == {
-        'overview': ['no_git', 'tests'], 'architecture': ['no_git', 'tests']}
+        'overview': ['no_git', 'tests']}
 
 
 def test_the_refusal_keeps_its_teaching_and_names_the_command_that_answers(project):

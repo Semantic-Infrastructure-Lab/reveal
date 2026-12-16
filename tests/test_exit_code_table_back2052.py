@@ -60,11 +60,11 @@ def test_retirement_inventory_matches_the_shipped_migrations():
                                    'flag:--effects', 'flag:--exits', 'flag:--fanout', 'flag:--flow', 'flag:--flowto', 'flag:--ifmap', 'flag:--loopmap', 'flag:--mutations',
                                    'flag:--no-breadcrumbs', 'flag:--no-fallback', 'flag:--no-gitignore', 'flag:--no-group', 'flag:--no-snippets',
                                    'flag:--returns', 'flag:--search', 'flag:--sideeffects', 'flag:--statewrites',
-                                   'flag:--verbose', 'flag:--writes', 'param:architecture.verbose', 'param:ast.callee_of', 'param:ast.calls', 'param:ast.depth', 'param:ast.show', 'param:ast.type',
+                                   'flag:--verbose', 'flag:--writes', 'param:ast.callee_of', 'param:ast.calls', 'param:ast.depth', 'param:ast.show', 'param:ast.type',
                                    'param:calls.external', 'param:calls.modules', 'param:calls.rank', 'param:calls.root', 'param:calls.target', 'param:calls.top', 'param:calls.type', 'param:calls.uncalled',
                                    'param:contracts.impls', 'param:patches.group', 'param:patches.min_categories', 'param:patches.min_patches', 'param:patches.no_suppress', 'param:patches.tests', 'param:patches.top', 'param:contracts.no_implementations', 'param:sqlite.check', 'param:xlsx.range', 'param:xlsx.search', 'param:env.show_secrets', 'param:help.search', 'param:help.top', 'param:surface.by', 'param:surface.depth', 'param:surface.source_only', 'param:surface.top', 'param:surface.type', 'python:element.element_type', 'param:claude.contains', 'param:claude.filter', 'param:claude.full', 'param:claude.last', 'param:claude.raw', 'param:claude.search', 'param:claude.summary', 'param:claude.tail',
                                    'param:codex.filter', 'param:codex.full', 'param:codex.goal', 'param:codex.last', 'param:codex.search', 'param:codex.tokens',
-                                   'param:deps.verbose', 'param:git.ignore', 'param:git.no_merges', 'param:git.raw', 'param:git.type', 'param:git.verbose',
+                                   'param:git.ignore', 'param:git.no_merges', 'param:git.raw', 'param:git.type', 'param:git.verbose',
                                    'param:json.data-only', 'param:json.flatten', 'param:json.gron', 'param:json.keys', 'param:json.length', 'param:json.schema', 'param:json.type',
                                    'param:imports.max_files', 'param:imports.rank', 'param:imports.top', 'param:imports.verbose',
                                    'param:markdown.aggregate', 'param:markdown.body-contains', 'param:markdown.fields', 'param:markdown.link-graph',
@@ -74,12 +74,11 @@ def test_retirement_inventory_matches_the_shipped_migrations():
                                    'param:metrics.no_churn', 'param:metrics.no_merges', 'param:metrics.summary_only',
                                    'param:metrics.top', 'param:overview.no_imports', 'param:overview.top', 'param:overview.verbose', 'param:pack.since', 'param:pack.verbose',
                                    'mcp:reveal_query', 'mcp:reveal_review', 'mcp:reveal_trace', 'flag:check.--config', 'flag:check.--explain', 'flag:check.--rules',
-                                   'param:testability.tests', 'param:testability.verbose', 'scheme:architecture', 'scheme:classify', 'scheme:depends', 'scheme:deps', 'scheme:hotspots', 'scheme:python', 'scheme:stats', 'scheme:testability', 'scheme:trace', 'subcommand:architecture', 'subcommand:deps', 'subcommand:hotspots', 'subcommand:review', 'subcommand:scaffold', 'subcommand:testability',
+                                   'scheme:architecture', 'scheme:classify', 'scheme:depends', 'scheme:deps', 'scheme:hotspots', 'scheme:python', 'scheme:stats', 'scheme:testability', 'scheme:trace', 'subcommand:architecture', 'subcommand:deps', 'subcommand:hotspots', 'subcommand:review', 'subcommand:scaffold', 'subcommand:testability',
                                    'subcommand:trace', 'target:diff.element', 'target:health.code', 'target:help.element', 'target:help.search-term', 'target:nav.outline',
                                    'target:reveal.element', 'value:ast.show=calls', 'value:ast.view=calls',
                                    'value:calls.detail=false', 'value:calls.detail=true',
-                                    'value:git.detail=summary', 'value:git.view=log',
-                                   'param:testability.top'])
+                                    'value:git.detail=summary', 'value:git.view=log'])
 
 
 def test_table_covers_the_four_codes_and_commands_only_reword_them():
@@ -91,7 +90,7 @@ def test_table_covers_the_four_codes_and_commands_only_reword_them():
 def test_a_command_without_a_findings_gate_never_documents_exit_1():
     text = exit_codes_text('pack', ('none',))
     assert '  1  ' not in text and '--fail-on none reports' not in text
-    assert '  1  ' in exit_codes_text('deps', ('none', 'findings'))
+    assert '  1  ' in exit_codes_text('imports', ('none', 'findings'))
 
 
 @pytest.mark.parametrize('command', _current(_FILE_COMMANDS))

@@ -2,7 +2,7 @@
 
 Phase 2b merged trace into calls. The older spellings go through the one ``RETIREMENTS`` table:
 
-- ``reveal trace`` and ``trace://`` -> ``calls ?callees=FUNC&depth=N&detail`` (trace keeps its
+- ``reveal trace`` and ``trace://`` (removed at the cut, BACK-2939) -> ``calls ?callees=FUNC&depth=N&detail`` (they kept their
   frames shape until the cut, decision c);
 - ``calls ?root=`` / ``--root`` -> ``?callees=FUNC&depth=N``;
 - ``calls ?target=`` / ``--target`` -> ``?callers=FUNC`` (an alias with a note, decision a);
@@ -17,6 +17,7 @@ The MCP tool ``reveal_trace`` keeps its name and prints no note until Phase 7 (d
 Each of them is refused with its row's text (``test_at_the_cut_each_spelling_exits_2_with_its_text``).
 """
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -115,7 +116,7 @@ def test_at_the_cut_each_spelling_exits_2_with_its_text(monkeypatch, project, ca
     refused = REFUSED_BY.get(case, key)
     for row in {key, refused}:
         entry = RETIREMENTS[row]
-        monkeypatch.setitem(RETIREMENTS, row, Retirement(entry.old, entry.replacement, 'error'))
+        monkeypatch.setitem(RETIREMENTS, row, replace(entry, stage='error'))  # keeps `removed` (trace's rows are)
     result = run(*argv(project), '--format', 'json')
     assert result.returncode == 2
     assert f'error: {RETIREMENTS[refused].text}' in result.stderr  # the patched, error-stage row's wording

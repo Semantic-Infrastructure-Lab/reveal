@@ -36,7 +36,6 @@ CASES = {
                          ['calls://.?sort=-callers&limit=1&limit=2']),
     'subcommand': ('subcommand:deps', ['deps', '.'], ['deps', '.', '--top', 'x']),
     'declared scheme': ('scheme:deps', ['deps://.'], ['deps://.?top=x']),
-    'scheme on the URI route': ('scheme:stats', ['stats://.'], ['stats://.', '--limit', 'x']),
 }
 
 
@@ -110,6 +109,16 @@ def test_a_removed_scheme_answers_the_document_typed_by_its_scheme(proj):
     text = RETIREMENTS['scheme:python'].text
     doc = _assert_document(_run_reveal_in(proj, 'python://version', '--format', 'json'), text)
     assert (doc['type'], doc['source']) == ('python', 'version')
+
+
+@pytest.mark.expects_refusal
+@pytest.mark.parametrize('scheme', ['stats', 'trace', 'deps', 'depends', 'classify', 'architecture', 'testability'])
+def test_a_scheme_removed_at_the_cut_answers_the_document_typed_by_its_scheme(proj, scheme):
+    """BACK-2939: each removed analysis scheme is refused as python:// is: its row's text, typed by the scheme it spelled."""
+    row = RETIREMENTS[f'scheme:{scheme}']
+    assert row.removed
+    doc = _assert_document(_run_reveal_in(proj, f'{scheme}://.', '--format', 'json'), row.text)
+    assert (doc['type'], doc['source']) == (scheme, '.')
 
 
 @pytest.mark.expects_refusal

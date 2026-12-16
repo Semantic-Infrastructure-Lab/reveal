@@ -103,7 +103,7 @@ def test_every_other_bound_noun_has_no_row():
     from reveal.adapters.base import get_adapter_class, list_supported_schemes
     from reveal.adapters.factory import uses_bound_query_call
     bound = [s for s in list_supported_schemes() if uses_bound_query_call(get_adapter_class(s))]
-    assert {'env', 'stats', 'metrics', 'json', 'sqlite'} <= set(bound)
+    assert {'env', 'metrics', 'json', 'sqlite'} <= set(bound)
     assert [s for s in bound if s not in ('help', 'reveal', 'diff') and element_retirement(s)] == []
 
 

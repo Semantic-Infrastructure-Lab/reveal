@@ -60,39 +60,27 @@ PROBES = {
     ('overview', 'verbose'): ('overview://{pkg}', True),
     ('git', 'since'): ('git://{tree}', '2099-01-01'),
     ('git', 'until'): ('git://{tree}', '1970-01-02'),
-    ('stats', 'respect_gitignore'): ('stats://{tree}', False),
     ('metrics', 'respect_gitignore'): ('metrics://{tree}', False),
     ('overview', 'respect_gitignore'): ('overview://{tree}', False),
     # BACK-1379: adapters whose --all now lifts a real default cap.
     ('ast', 'all'): ('ast://{pkg}', True),
     ('calls', 'all'): ('calls://{pkg}?rank=callers', True),
     ('patches', 'all'): ('patches://{tests}', True),
-    ('testability', 'all'): ('testability://{pkg}', True),
-    ('stats', 'all'): ('stats://{pkg}?hotspots=true', True),
     ('metrics', 'all'): ('metrics://{pkg}?hotspots=true', True),
-    ('architecture', 'all'): ('architecture://{pkg}', True),
-    ('deps', 'all'): ('deps://{pkg}', True),
     ('git', 'all'): ('git://{tree}?type=log', True),
     # BACK-1379: --verbose slice.
     ('git', 'verbose'): ('git://{tree}/a.py?type=blame', True),
-    ('depends', 'verbose'): ('depends://{pkg}', True),
     ('pack', 'verbose'): ('pack://{pkg}', True),
     # BACK-1379: respect_gitignore slice.
-    ('classify', 'respect_gitignore'): ('classify://{tree}', False),
     # BACK-1386: every walker honors it (probe_tree's *ignored* files).
-    ('architecture', 'respect_gitignore'): ('architecture://{tree}', False),
     ('ast', 'respect_gitignore'): ('ast://{tree}', False),
     ('calls', 'respect_gitignore'): ('calls://{tree}?sort=-callers', False),
     ('contracts', 'respect_gitignore'): ('contracts://{tree}', False),
-    ('depends', 'respect_gitignore'): ('depends://{tree}/a.py', False),
-    ('deps', 'respect_gitignore'): ('deps://{tree}', False),
     ('imports', 'respect_gitignore'): ('imports://{tree}', False),
     ('markdown', 'respect_gitignore'): ('markdown://{tree}', False),
     ('pack', 'respect_gitignore'): ('pack://{tree}', False),
     ('patches', 'respect_gitignore'): ('patches://{tree}', False),
     ('surface', 'respect_gitignore'): ('surface://{tree}', False),
-    ('testability', 'respect_gitignore'): ('testability://{tree}', False),
-    ('trace', 'respect_gitignore'): ('trace://{tree}?from=a', False),
     ('diff', 'respect_gitignore'): ('diff://{tree}:{churn_tree}', False),
     # BACK-1379/BACK-1388: since/until slice. Originally pointed at a real repo file
     # (reveal/adapters/stats) on the theory that a future since= excludes every real
@@ -107,11 +95,9 @@ PROBES = {
     # No probe for codex/since+until: its only fixture path is monkeypatching
     # CODEX_HOME/CODEX_DB (see tests/adapters/test_codex_adapter.py), which a
     # (uri, value) PROBES tuple can't express.
-    ('stats', 'since'): ('stats://{churn_tree}?hotspots=true', '2099-01-01'),
     ('metrics', 'since'): ('metrics://{churn_tree}?hotspots=true', '2099-01-01'),
     # BACK-2621: metrics' global switches, declared instead of matched to get_structure parameters.
     ('metrics', 'hotspots'): ('metrics://{pkg}', True),
-    ('stats', 'hotspots'): ('stats://{pkg}', True),
 }
 
 

@@ -43,9 +43,9 @@ def test_regex_control_still_matches(repo):
 
 
 def test_metrics_not_regex_filters_files(tmp_path):
-    from reveal.adapters.stats.adapter import StatsAdapter
+    from reveal.adapters.stats.adapter import MetricsAdapter
     for name in ('keep_me.py', 'drop_me.py'):
         (tmp_path / name).write_text('def f():\n    return 1\n', encoding='utf-8')
-    files = StatsAdapter(str(tmp_path), 'file!~drop').get_structure().get('files', [])
+    files = MetricsAdapter(str(tmp_path), 'file!~drop').get_structure().get('files', [])
     names = sorted(os.path.basename(f['file']) for f in files)
     assert names == ['keep_me.py']

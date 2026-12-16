@@ -105,10 +105,10 @@ def test_bound_with_another_filter_still_works(repo):
 
 def test_metrics_bound_params_still_rebuild_bare_filters(tmp_path):
     # Sibling consumer of the shared bare-key rebuild: a bound metrics:// request.
-    from reveal.adapters.stats.adapter import StatsAdapter
+    from reveal.adapters.stats.adapter import MetricsAdapter
     from reveal.utils.query_parser import parse_query_params
     (tmp_path / 'small.py').write_text('x = 1\n', encoding='utf-8')
     (tmp_path / 'big.py').write_text(''.join(f'x{i} = {i}\n' for i in range(20)), encoding='utf-8')
-    adapter = StatsAdapter(str(tmp_path), params=parse_query_params('lines>5'))
+    adapter = MetricsAdapter(str(tmp_path), params=parse_query_params('lines>5'))
     files = adapter.get_structure().get('files', [])
     assert sorted(f['file'].replace('\\', '/').rsplit('/', 1)[-1] for f in files) == ['big.py']

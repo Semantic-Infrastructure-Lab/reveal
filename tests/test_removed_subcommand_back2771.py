@@ -194,9 +194,11 @@ def test_every_subcommand_and_scheme_row_names_live_code_or_is_removed():
 
 
 def test_the_guard_names_each_kind_of_orphan(monkeypatch):
-    from reveal.cli.invocation import orphaned_retirements
-    monkeypatch.delitem(COMMANDS, 'trace')  # code deleted, row not marked removed
-    monkeypatch.setitem(RETIREMENTS, 'subcommand:deps',  # row marked removed, code still there
-                        replace(RETIREMENTS['subcommand:deps'], stage='error', removed=True))
-    monkeypatch.setitem(RETIREMENTS, 'scheme:stats', replace(RETIREMENTS['scheme:stats'], stage='error', removed=True))
-    assert orphaned_retirements() == ['scheme:stats', 'subcommand:deps', 'subcommand:trace']
+    from reveal.cli.invocation import Retirement, orphaned_retirements
+    monkeypatch.setitem(RETIREMENTS, 'subcommand:trace',  # code deleted, row not marked removed
+                        replace(RETIREMENTS['subcommand:trace'], removed=False))
+    monkeypatch.setitem(RETIREMENTS, 'subcommand:ast',  # row marked removed, code still there
+                        Retirement('reveal ast', 'reveal ast PATH', stage='error', removed=True))
+    monkeypatch.setitem(RETIREMENTS, 'scheme:ast',  # a scheme row marked removed whose adapter still answers
+                        Retirement('ast://', 'reveal ast PATH', stage='error', removed=True))
+    assert orphaned_retirements() == ['scheme:ast', 'subcommand:ast', 'subcommand:trace']
