@@ -58,11 +58,6 @@ def test_a_legacy_failed_entry_exits_as_its_uri_form():
     _assert_legacy_failed_entry_exits_as_its_uri_form('nginx://nosuch.example', 1)
 
 
-@pytest.mark.until_cut
-def test_a_retired_stats_failed_entry_exits_as_its_uri_form():
-    _assert_legacy_failed_entry_exits_as_its_uri_form('stats://proj/nosuch', 1)
-
-
 def test_a_reveal_section_entry_exits_as_its_uri_form():
     """reveal:// carries its invalid-request facts since BACK-2761, so its entry already matched; a control here."""
     assert _direct('reveal://no-such') == 2

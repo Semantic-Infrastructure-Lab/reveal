@@ -125,15 +125,6 @@ def test_depth_detail_file_filter_and_root_walk_share_one_collection(tmp_path, c
     assert counts.collections == ['shared'], counts.collections
 
 
-@pytest.mark.until_cut
-def test_the_root_walk_shares_the_callees_collection(tmp_path, counts):
-    """The older ``?root=`` spelling of the walk reads the same stored artifact."""
-    root = make_tree(tmp_path / 'root')
-    api.query(f'calls://{root.as_posix()}?callees=run')
-    api.query(f'calls://{root.as_posix()}?root=run&depth=3')
-    assert counts.collections == ['root'], counts.collections
-
-
 # ------------------------------------------------------------- controls
 
 def test_a_different_root_misses(tmp_path, counts):

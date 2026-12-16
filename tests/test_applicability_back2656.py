@@ -308,11 +308,8 @@ def project(tmp_path, monkeypatch):
 # The subcommand lasts; imports:// is an analysis-only scheme and --top a legacy word, both refused at the cut
 # (BACK-2965): they run until then.
 @pytest.mark.parametrize('argv,spelled', [
-    pytest.param(('imports://.?limit=1',), 'limit', marks=pytest.mark.until_cut),         # the URI
-    pytest.param(('imports://.', '--limit', '1'), 'limit', marks=pytest.mark.until_cut),  # the URI and a flag
     (('imports', '.', '--limit', '1'), 'limit'),                                          # the subcommand
     # a legacy spelling, named as its control
-    pytest.param(('imports', '.', '--top', '1'), 'limit', marks=pytest.mark.until_cut),
 ])
 def test_a_declared_noun_refuses_on_every_cli_form(project, argv, spelled):
     run = _run_reveal_direct(*argv, '--format', 'json')
@@ -334,19 +331,7 @@ def test_a_declared_noun_refuses_on_the_api_and_mcp(project):
     assert "'limit' is not read by this answer" in reveal_run(['imports', '.', '--limit', '1'])
 
 
-@pytest.mark.until_cut
-def test_a_declared_noun_refuses_on_the_api_and_mcp_by_its_uri(project):
-    """As it stood, until the cut: the analysis URI on api.query and the MCP query tool."""
-    from reveal import api
-    for call in (lambda: api.query('imports://.?limit=1'), lambda: api.query('imports://.', limit=1)):
-        with pytest.raises(RequestValidationError, match=r"'limit' is not read by this answer \(imports, default\)"):
-            call()
-    pytest.importorskip('mcp')
-    from reveal.mcp_server import reveal_query
-    assert "'limit' is not read by this answer" in reveal_query('imports://.?limit=1')
-
-
-@pytest.mark.parametrize('argv', [pytest.param(('imports://.?sort=-fan-in&limit=1',), marks=pytest.mark.until_cut),
+@pytest.mark.parametrize('argv', [
                                   ('imports', '.', '--sort=-fan-in', '--limit', '1')])
 def test_a_declared_noun_answers_where_the_control_is_read(project, argv):
     run = _run_reveal_direct(*argv, '--format', 'json')
@@ -357,7 +342,7 @@ def test_a_declared_noun_answers_where_the_control_is_read(project, argv):
 # Every declared noun refuses before its adapter is built: one control per noun is given a test-only declaration that
 # no answer matches. JSON reads its source before its controls bind (SOURCE_BEFORE_CONTROLS), so its constructor runs
 # first; no noun answers (get_structure) either way. The value is one each noun accepts on its default request.
-from test_vocabulary_conformance_back2654 import (BASE, FORMS, NOUNS, TARGETS, _adapter, _api_call,  # noqa: E402,F401
+from test_vocabulary_conformance_back2654 import (FORMS, NOUNS, _adapter, _api_call,  # noqa: E402,F401
                                                   _flags, _keyword, _request, _spec_for, workspace)
 
 REFUSED_CONTROL = {'architecture': ('top', '2'), 'ast': ('limit', '2'), 'calls': ('limit', '2'),
@@ -417,29 +402,6 @@ def test_every_declared_noun_refuses_on_each_current_form_before_construction(wo
             _api_call(noun, form, request, **{keyword: value})()
         assert calls == before * 2, (form, calls)
         calls.clear()
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('noun', sorted(REFUSED_CONTROL))
-def test_every_declared_noun_refuses_before_its_adapter_is_built(workspace, monkeypatch, noun):  # noqa: F811
-    from reveal import api
-    adapter = _adapter(noun)
-    control, value = REFUSED_CONTROL[noun]
-    monkeypatch.setattr(adapter, 'PARAM_SPECS', tuple(
-        replace(spec, answers=('no-such-answer',)) if spec.name == control else spec for spec in adapter.PARAM_SPECS))
-    calls = []
-    for method in ('__init__', 'get_structure'):
-        original = getattr(adapter, method)
-        monkeypatch.setattr(adapter, method, lambda *a, _m=method, _o=original, **k: (calls.append(_m), _o(*a, **k))[1])
-    base = BASE[noun][1].lstrip('?')
-    uri = f"{noun}://{TARGETS.get(noun, 'proj')}?" + '&'.join(part for part in (base, f'{control}={value}') if part)
-    run = _run_reveal_direct(uri, '--format', 'json')
-    assert run.returncode == 2 and f"control '{control}' is not read by this answer" in run.stderr, (run.returncode,
-                                                                                                    run.stderr)
-    with pytest.raises(RequestValidationError, match=f"'{control}' is not read by this answer"):
-        api.query(uri)
-    before = ['__init__'] * 2 if getattr(adapter, 'SOURCE_BEFORE_CONTROLS', False) else []
-    assert calls == before, calls
 
 
 def test_the_rule_20_probe_counts_a_refusal_as_conforming(workspace, monkeypatch):  # noqa: F811
@@ -511,17 +473,3 @@ def test_a_retired_spelling_that_adopts_its_parents_declaration_is_judged_by_it(
         api.query('applicability-retired://r', alpha=1)
     assert built == [], built
     assert _run_reveal_direct('applicability-retired://r?view=a&alpha=1', '--format', 'json').returncode == 0
-
-
-@pytest.mark.until_cut
-def test_stats_adopts_metrics_declaration_and_refuses_the_same_control(monkeypatch, tmp_path):
-    """Until the cut (stats:// and metrics:// URIs, and Metrics' legacy top, are refused then): the retired scheme
-    adopts its parent's declaration, so the same control is refused on both, and read on the answer that reads it."""
-    (tmp_path / 'a.py').write_text('def f():\n    return 1\n', encoding='utf-8')
-    monkeypatch.chdir(tmp_path)
-    for scheme in ('metrics', 'stats'):  # stats:// is metrics' retired spelling: one answer, one refusal
-        run = _run_reveal_direct(f'{scheme}://.?top=3', '--format', 'json')
-        assert run.returncode == 2 and "control 'top' is not read by this answer" in run.stderr, (scheme,
-                                                                                                   run.returncode,
-                                                                                                   run.stderr)
-        assert _run_reveal_direct(f'{scheme}://.?view=hotspots&top=3', '--format', 'json').returncode == 0

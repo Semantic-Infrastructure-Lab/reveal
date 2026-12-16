@@ -33,14 +33,6 @@ def test_calls_depth_on_rank_is_refused(pkg):
         api.query('calls', str(pkg), sort='-callers', depth=3)
 
 
-@pytest.mark.until_cut
-def test_calls_depth_on_a_uri_rank_query_is_refused(pkg):
-    from reveal import api
-    from reveal.errors import RequestValidationError
-    with pytest.raises(RequestValidationError, match="control 'depth' is not read by this answer"):
-        api.query(f'calls://{pkg}?rank=callers&depth=3')
-
-
 @pytest.mark.parametrize('query', ['target=leaf&depth=2', 'root=top&depth=2', 'callees=top',
                                    'callees=top&depth=3'])
 def test_calls_depth_where_it_applies_is_silent(pkg, capsys, query):
@@ -83,26 +75,8 @@ def test_git_file_filter_without_history_is_refused(repo, monkeypatch):
         api.query('git://a.py', where='message~=fix')
 
 
-@pytest.mark.until_cut
-def test_git_uri_file_filter_without_history_is_refused(repo, monkeypatch):
-    from reveal import api
-    from reveal.errors import RequestValidationError
-    monkeypatch.chdir(repo)
-    with pytest.raises(RequestValidationError,
-                       match=r"control 'where' \(message~=fix\) is not read by this answer \(git_file_structure"):
-        api.query('git://a.py?message~=fix')
-
-
 def test_git_file_filter_with_history_answers(repo, monkeypatch):
     from reveal import api
     monkeypatch.chdir(repo)
     result = api.query('git://a.py', view='history', where='message~=fix')
-    assert result['type'] == 'git_file_history' and [row['message'] for row in result['commits']] == ['fix: first']
-
-
-@pytest.mark.until_cut
-def test_git_uri_file_filter_with_history_answers(repo, monkeypatch):
-    from reveal import api
-    monkeypatch.chdir(repo)
-    result = api.query('git://a.py?view=history&message~=fix')
     assert result['type'] == 'git_file_history' and [row['message'] for row in result['commits']] == ['fix: first']

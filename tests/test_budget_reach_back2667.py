@@ -100,14 +100,6 @@ def test_git_repository_view_limit_is_the_head(repo):
     assert len(uncut) > 2 and head == uncut[:2]
 
 
-@pytest.mark.until_cut
-def test_git_repository_view_head_and_tail(repo):
-    uncut = _json(f'git://{repo.as_posix()}')['commits']['recent']
-    head = _json(f'git://{repo.as_posix()}', '--head', '2')['commits']['recent']
-    tail = _json(f'git://{repo.as_posix()}', '--tail', '1')['commits']['recent']
-    assert head == uncut[:2] and tail == uncut[-1:]
-
-
 def test_git_repository_view_other_lists_stay_whole(repo):
     """Control: branch and tag lists are not paged by ``?limit``, so the budget leaves them alone."""
     uncut = _json(f'git://{repo.as_posix()}')
@@ -133,12 +125,6 @@ def test_json_value_limit_then_max_items_restates_displayed_results(proj):
 
 def test_json_value_last_row_by_descending_sort(proj):
     answer = _json(f'json://{(proj / "data.json").as_posix()}/items', '--sort=-id', '--limit', '1')
-    assert [row['id'] for row in answer['value']] == [7]
-
-
-@pytest.mark.until_cut
-def test_json_value_tail(proj):
-    answer = _json(f'json://{(proj / "data.json").as_posix()}/items', '--tail', '1')
     assert [row['id'] for row in answer['value']] == [7]
 
 
@@ -201,14 +187,3 @@ def test_every_list_the_cap_shapes_is_reachable_by_the_budget(request, case):
     small, large = _at(_json(*uri(proj, 2)), path), _at(_json(*uri(proj, 5)), path)
     assert len(small) == 2 and len(large) > 2, 'the list must follow the cap'
     assert len(_at(_json(*uri(proj, 5), '--max-items', '1'), path)) == 1
-
-
-@pytest.mark.until_cut
-@pytest.mark.xfail(strict=True, reason=_MAP_SECTIONS_REASON)
-@pytest.mark.parametrize('section', ['fan_in', 'entrypoints'])
-def test_the_architecture_uri_map_cap_is_reachable_by_the_budget(proj, section):
-    uri = f'architecture://{proj.as_posix()}'
-    path = f'map.{section}.rows'
-    small, large = _at(_json(f'{uri}?top=2'), path), _at(_json(f'{uri}?top=5'), path)
-    assert len(small) == 2 and len(large) > 2, 'the list must follow the cap'
-    assert len(_at(_json(f'{uri}?top=5', '--max-items', '1'), path)) == 1

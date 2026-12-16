@@ -110,12 +110,6 @@ def test_an_unknown_api_keyword_stays_refused(project, uri):
         api.query(uri, bogus_kw=1)
 
 
-@pytest.mark.until_cut
-def test_an_unknown_api_keyword_stays_refused_by_deps(project):
-    with pytest.raises(UnsupportedOverrideError):
-        api.query('deps://.', bogus_kw=1)
-
-
 def _counted_files():
     from scripts.check_boundaries import ROOT, find_sites
     counted = set()

@@ -33,10 +33,3 @@ def _check_absence(tmp_path, monkeypatch, incomplete, *request):
 @pytest.mark.parametrize('incomplete', [False, True])
 def test_windows_spelling_preserves_absence_and_incomplete_exits(tmp_path, monkeypatch, selector, incomplete):
     _check_absence(tmp_path, monkeypatch, incomplete, 'calls', '.', *selector)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('selector', ['callers=missing', 'callees=missing', 'target=missing&depth=2', 'root=missing'])
-@pytest.mark.parametrize('incomplete', [False, True])
-def test_a_query_string_preserves_absence_and_incomplete_exits(tmp_path, monkeypatch, selector, incomplete):
-    _check_absence(tmp_path, monkeypatch, incomplete, 'calls://.?' + selector)

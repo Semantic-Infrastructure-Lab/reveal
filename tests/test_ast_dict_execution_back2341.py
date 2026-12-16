@@ -121,23 +121,6 @@ def test_mode_identity_before_construction_on_flags(tmp_path, flags, kind):
     assert data['type'] == kind
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query,kind,qualified', [
-    ('show=dict-heatmap', 'ast_dict_heatmap', True),
-    ('show=dict-schemas&reveal_type=x', 'ast_dict_schemas', True),
-    ('show=dict-heatmap&show=functions', 'ast_query', True),
-    ('show=functions&show=dict-schemas', 'ast_query', True),  # rejected when it binds: no mode beyond the default
-    ('show=dict%2Dheatmap', 'ast_query', True),
-    ('show=&reveal_type=', 'ast_query', True),
-    ('reveal_type=x', 'ast_reveal_type', True),
-])
-def test_mode_identity_before_construction(tmp_path, query, kind, qualified):
-    response = _run_reveal_direct(f'ast://{tmp_path / "absent"}?{query}', '--format', 'json')
-    data = json.loads(response.stdout)
-    assert response.returncode == (2 if qualified else 1)
-    assert data['type'] == (kind if qualified else 'ast')
-
-
 @pytest.mark.parametrize('mode', MODES)
 @pytest.mark.parametrize('malformed', [
     {}, {'results': [], 'total_results': 0},

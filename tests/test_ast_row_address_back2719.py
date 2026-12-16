@@ -99,14 +99,6 @@ def test_the_text_and_grep_rows_print_it(tmp_path, monkeypatch):
     assert 'n.py:6:Outer.Inner.deep' in grep.stdout.splitlines()
 
 
-@pytest.mark.until_cut
-def test_the_call_graph_rows_print_it(tmp_path, monkeypatch):
-    name, source, _ = SAMPLES['python']
-    _write(tmp_path, monkeypatch, name, source)
-    graph = _run_reveal_direct('ast', name, '--view', 'calls')
-    assert 'Outer.Inner.deep' in graph.stdout.splitlines()
-
-
 def test_control_a_free_function_and_an_unnested_language_are_unchanged(tmp_path, monkeypatch):
     _write(tmp_path, monkeypatch, 'free.py', 'def free():\n    return 1\n')
     [row] = _rows('free.py')

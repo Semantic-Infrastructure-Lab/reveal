@@ -57,11 +57,6 @@ def test_metrics_displayed_files_follows_the_router_cut(proj, cut):
     _check_metrics_cut(proj, cut)
 
 
-@pytest.mark.until_cut
-def test_metrics_displayed_files_follows_a_head_cut(proj):
-    _check_metrics_cut(proj, ['--head', '1'])
-
-
 def test_metrics_without_a_limit_too(proj):
     answer = _json('metrics', (proj / 'pkg').as_posix(), '--max-items', '2')
     assert len(answer['files']) == answer['population']['displayed_files'] == 2
@@ -76,11 +71,6 @@ def _check_patches_cut(proj, cut):
 @pytest.mark.parametrize('cut', [['--max-items', '1'], ['--max-items', '0']])
 def test_patches_displayed_groups_follows_the_router_cut(proj, cut):
     _check_patches_cut(proj, cut)
-
-
-@pytest.mark.until_cut
-def test_patches_displayed_groups_follows_a_tail_cut(proj):
-    _check_patches_cut(proj, ['--tail', '2'])
 
 
 def test_calls_rank_top_follows_the_router_cut(proj):

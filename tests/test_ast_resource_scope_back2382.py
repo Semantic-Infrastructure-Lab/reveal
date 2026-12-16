@@ -10,8 +10,8 @@ from conftest import _run_reveal_direct as run
 from reveal.adapters.base import get_adapter_class
 from reveal.adapters.factory import _canonical_init
 from reveal.errors import RequestValidationError
-from reveal.cli.routing.uri import _preparation_answer, resolve_uri
-from reveal.utils.results import AnalysisCompleteness, FailureCause
+from reveal.cli.routing.uri import _preparation_answer
+from reveal.utils.results import FailureCause
 
 
 @pytest.fixture
@@ -36,20 +36,6 @@ def test_resource_with_a_space_uses_actual_exclusion_scope(project, policy):
                    '--format', 'json')
     assert response.returncode == 0, (response.stdout, response.stderr)
     assert {row['name'] for row in json.loads(response.stdout)['results']} == {'keep'}
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('policy', ['flag', 'config'])
-def test_encoded_resource_uses_actual_exclusion_scope(project, policy):
-    flags = _exclusion_flags(project, policy)
-    answers = []
-    for path in (project.as_posix(), quote(project.as_posix(), safe='/:' )):
-        response = run('ast://' + path + '?type=function', *flags, '--format', 'json')
-        assert response.returncode == 0, (response.stdout, response.stderr)
-        answer = json.loads(response.stdout)
-        assert {row['name'] for row in answer['results']} == {'keep'}
-        answers.append(answer)
-    assert answers[0] == answers[1]
 
 
 @pytest.mark.parametrize('scheme', ['ast', 'surface', 'contracts', 'trace', 'overview',
@@ -79,17 +65,6 @@ def test_undeclared_raw_and_bound_typed_resources_remain_literal(project):
     literal = project.as_posix() + '/question?name.py'
     typed = _canonical_init(Raw, literal, params={'top': 0})
     assert typed.path == literal and typed.params == {'top': 0}
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('encoding', ['%FF', '%00'])
-def test_resolve_uri_returns_qualified_invalid_answer_before_analysis(tmp_path, encoding):
-    answer = resolve_uri('ast://' + tmp_path.as_posix() + '/' + encoding,
-                         Namespace(format='json'))
-    assert answer.result['type'] == 'ast_query'
-    assert ('UTF-8' if encoding == '%FF' else 'NUL') in answer.result['error']
-    assert answer.execution_facts.completeness is AnalysisCompleteness.NOT_STARTED
-    assert answer.execution_facts.failures == frozenset({FailureCause.INVALID_REQUEST})
 
 
 @pytest.mark.parametrize('error,expected', [

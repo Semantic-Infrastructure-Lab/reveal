@@ -125,12 +125,6 @@ def test_head_resolution_loss_rejects_deltas_with_healthy_base_and_structures(tm
     _assert_head_loss_rejects_deltas(tmp_path, monkeypatch, survivors, transport)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('survivors', [False, True])
-def test_head_resolution_loss_rejects_deltas_from_the_uri(tmp_path, monkeypatch, survivors):
-    _assert_head_loss_rejects_deltas(tmp_path, monkeypatch, survivors, 'uri')
-
-
 def test_actual_base_resolution_warning_does_not_leak_materialization_path(tmp_path, monkeypatch):
     root = tmp_path / 'affected'
     base = make_repo(root)
@@ -236,10 +230,3 @@ def _assert_failed_comparison_survives(tmp_path, monkeypatch, command, artifact_
 def test_failed_comparison_survives_text_json_provenance_projections_and_artifact(tmp_path, monkeypatch, extra):
     _assert_failed_comparison_survives(
         tmp_path, monkeypatch, 'overview', lambda path: ('--output', f'json={path}'), 'command', extra)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('extra', [(), ('--fields','analysis'), ('--top','0')])
-def test_failed_comparison_survives_the_retiring_spellings(tmp_path, monkeypatch, extra):
-    _assert_failed_comparison_survives(
-        tmp_path, monkeypatch, 'architecture', lambda path: ('--also-json', str(path)), 'uri', extra)

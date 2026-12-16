@@ -149,14 +149,6 @@ def test_claude_tokens_flag_given_twice_answers_as_tokens(claude):
     assert (twice.returncode, _answer(twice_doc)) == (0, _answer(once_doc)), twice.stderr
 
 
-@pytest.mark.until_cut
-def test_claude_tokens_given_bare_and_true_answers_as_tokens(claude):
-    once, once_doc = _json('claude://session/my-session?tokens')
-    twice, twice_doc = _json('claude://session/my-session?tokens&tokens=true')
-    assert once.returncode == 0, once.stderr
-    assert (twice.returncode, _answer(twice_doc)) == (0, _answer(once_doc)), twice.stderr
-
-
 @pytest.fixture
 def project(tmp_path, monkeypatch):
     root = tmp_path / 'proj'
@@ -175,19 +167,3 @@ def test_imports_circular_flag_given_twice_answers_as_circular(project):
     twice, twice_doc = _json('imports', project.as_posix(), '--circular', '--circular')
     assert once.returncode == 0, once.stderr
     assert (twice.returncode, _answer(twice_doc)) == (0, _answer(once_doc)), twice.stderr
-
-
-@pytest.mark.until_cut
-def test_imports_circular_given_bare_and_true_answers_as_circular(project):
-    base = f'imports://{project.as_posix()}'
-    once, once_doc = _json(f'{base}?circular')
-    twice, twice_doc = _json(f'{base}?circular&circular=true')
-    assert once.returncode == 0, once.stderr
-    assert (twice.returncode, _answer(twice_doc)) == (0, _answer(once_doc)), twice.stderr
-
-
-@pytest.mark.until_cut
-def test_imports_circular_true_and_false_still_exit_2(project):
-    run, _ = _json(f'imports://{project.as_posix()}?circular=true&circular=false')
-    assert run.returncode == 2
-    assert 'circular is given twice with different values' in run.stdout + run.stderr

@@ -57,13 +57,6 @@ def test_identical_tree_centroids_are_unmeasured(tmp_path, provenance, limit, po
     _assert_identical_tree_is_unmeasured(tmp_path, 'command', provenance, limit, population)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('provenance', [False, True])
-@pytest.mark.parametrize('top,population', [(0, 4), (5, 20)])
-def test_identical_tree_centroids_are_unmeasured_from_the_uri(tmp_path, provenance, top, population):
-    _assert_identical_tree_is_unmeasured(tmp_path, 'uri', provenance, top, population)
-
-
 def _assert_centroids_are_measured(tmp_path, transport, provenance, base, head, change):
     _repo(tmp_path, _source(base) if base else 'VALUE = 1\n')
     # A tracked edit forces normal snapshots, including the unchanged and zero controls.
@@ -92,13 +85,6 @@ def test_analyzed_centroids_remain_measurements(tmp_path, provenance, base, head
     _assert_centroids_are_measured(tmp_path, 'command', provenance, base, head, change)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('provenance', [False, True])
-@pytest.mark.parametrize('base,head,change', CENTROIDS)
-def test_analyzed_centroids_remain_measurements_from_the_uri(tmp_path, provenance, base, head, change):
-    _assert_centroids_are_measured(tmp_path, 'uri', provenance, base, head, change)
-
-
 def _assert_missing_evidence_rejects_deltas(tmp_path, transport, provenance):
     _repo(tmp_path, _source(13))
     (tmp_path / 'app.py').write_text('def broken(\n', encoding='utf-8')
@@ -116,12 +102,6 @@ def test_missing_snapshot_evidence_still_rejects_deltas(tmp_path, provenance):
     _assert_missing_evidence_rejects_deltas(tmp_path, 'command', provenance)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('provenance', [False, True])
-def test_missing_snapshot_evidence_still_rejects_deltas_from_the_uri(tmp_path, provenance):
-    _assert_missing_evidence_rejects_deltas(tmp_path, 'uri', provenance)
-
-
 def _assert_invalid_ref_exits_two(tmp_path, transport):
     _repo(tmp_path, _source(13))
     response = _invoke(tmp_path, transport, ref='missing-centroid-ref')
@@ -135,11 +115,6 @@ def test_invalid_ref_still_exits_two(tmp_path):
     _assert_invalid_ref_exits_two(tmp_path, 'command')
 
 
-@pytest.mark.until_cut
-def test_invalid_ref_still_exits_two_from_the_uri(tmp_path):
-    _assert_invalid_ref_exits_two(tmp_path, 'uri')
-
-
 def _assert_identical_text_explains(tmp_path, transport):
     _repo(tmp_path, _source(13))
     response = _invoke(tmp_path, transport, format='text')
@@ -150,8 +125,3 @@ def _assert_identical_text_explains(tmp_path, transport):
 
 def test_identical_text_explains_unmeasured_snapshots(tmp_path):
     _assert_identical_text_explains(tmp_path, 'command')
-
-
-@pytest.mark.until_cut
-def test_identical_text_explains_unmeasured_snapshots_from_the_uri(tmp_path):
-    _assert_identical_text_explains(tmp_path, 'uri')

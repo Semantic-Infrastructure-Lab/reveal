@@ -126,19 +126,6 @@ def test_preconstruction_identity_and_missing_resource(tmp_path, flags, kind):
     assert json.loads(response.stdout)['type'] == kind
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query,kind', [
-    # two different values are an invalid request the binder rejects: no mode beyond the default (BACK-2613)
-    ('reveal_type=config', 'ast_reveal_type'), ('reveal_type=other&reveal_type=config', 'ast_query'),
-    ('reveal_type=config&reveal_type=', 'ast_query'), ('reveal_type%3Dconfig', 'ast_query'),
-    ('show=dict-heatmap&reveal_type=config', 'ast_dict_heatmap'),
-])
-def test_uri_preconstruction_identity_and_missing_resource(tmp_path, query, kind):
-    response = _run_reveal_direct(f'ast://{tmp_path / "absent"}?{query}', '--format', 'json')
-    assert response.returncode == 2
-    assert json.loads(response.stdout)['type'] == kind
-
-
 @pytest.mark.parametrize('proof', [None, [], 'invalid', {},
     dict(candidate_files=True, analyzed_files=1, failed_files=0, recovered_files=0, unsupported_files=0, discovery_failures=0),
     dict(candidate_files=1, analyzed_files=0, failed_files=0, recovered_files=0, unsupported_files=0, discovery_failures=0),
@@ -187,17 +174,6 @@ def test_validation_api_and_output_failures(tmp_path, monkeypatch):
     monkeypatch.setattr(AstRenderer, 'render_structure', fail)
     output = run(tmp_path)
     assert output.returncode == 3 and 'Requested output failed: TYPE_OUTPUT_FAILED' in output.stderr
-
-
-@pytest.mark.until_cut
-def test_uri_validation_and_legacy_artifact_flag(tmp_path):
-    (tmp_path / 'source.py').write_text(SOURCE, encoding='utf-8')
-    invalid = _run_reveal_direct(f'ast://{tmp_path}?reveal_type=config&limit=-1', '--format', 'json')
-    assert invalid.returncode == 2 and json.loads(invalid.stdout)['type'] == 'ast_reveal_type'
-    with pytest.raises(ValueError):
-        api.query(f'ast://{tmp_path}?reveal_type=config&limit=-1')
-    artifact = _run_reveal_direct(f'ast://{tmp_path}?reveal_type=config', '--also-json', str(tmp_path))
-    assert artifact.returncode == 3
 
 
 def test_foreign_language_and_optional_error_stay_advisory(tmp_path, monkeypatch):

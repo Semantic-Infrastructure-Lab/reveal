@@ -87,11 +87,6 @@ def test_complexity_caveat_is_the_pointer_in_text(tree):
     _assert_complexity_caveat_is_the_pointer(tree, ('ast', 'pkg', '--where', 'complexity>1'))
 
 
-@pytest.mark.until_cut
-def test_complexity_caveat_is_the_pointer_for_a_uri_query(tree):
-    _assert_complexity_caveat_is_the_pointer(tree, ('ast://pkg?complexity>1',))
-
-
 def test_complexity_caveat_full_text_stays_in_json(tree):
     document = answer(tree, 'ast', 'pkg', '--where', 'complexity>1')
     caveat = [w for w in document['meta']['warnings'] if w.get('type') == 'complexity_is_unweighted']
@@ -177,11 +172,6 @@ def _assert_sorted_text_follows_the_answer(tree, argv):
 
 def test_sorted_text_prints_rows_in_the_answer_order(tree):
     _assert_sorted_text_follows_the_answer(tree, ('ast', 'pkg', '--sort=-name', '--kind', 'function'))
-
-
-@pytest.mark.until_cut
-def test_sorted_uri_query_text_prints_rows_in_the_answer_order(tree):
-    _assert_sorted_text_follows_the_answer(tree, ('ast://pkg?sort=-name&kind=function',))
 
 
 def test_sorted_text_names_the_file_on_each_row(tree):

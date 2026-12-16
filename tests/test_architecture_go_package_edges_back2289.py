@@ -52,7 +52,7 @@ def test_a_package_import_is_outgoing_at_the_importer_and_incoming_at_the_packag
     assert _fan_in(go_tree)['pkg/b'] == comps['pkg/b']['incoming'] == 1
 
 
-@pytest.mark.parametrize('command', ['overview', pytest.param('architecture', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('command', ['overview'])
 def test_overview_and_architecture_components_agree_with_imports(go_tree, command):
     expected = {name: _counts(row) for name, row in _components(go_tree).items()}
     assert expected == {'pkg/a': (1, 0, 1, 0), 'pkg/b': (1, 0, 0, 1)}
