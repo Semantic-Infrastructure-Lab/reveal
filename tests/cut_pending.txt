@@ -1,2 +1,1 @@
-tests/test_legacy_slice_flags_back2673.py
 tests/test_self_consistency_back2654.py
