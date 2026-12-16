@@ -63,8 +63,7 @@ def test_a_refused_noun_row_is_an_error_stage_scheme_or_subcommand_row_scheme_fi
     from dataclasses import replace
 
     from reveal.cli.invocation import RETIREMENTS, refused_noun_row
-    for key in ('scheme:stats', 'subcommand:review'):
-        monkeypatch.setitem(RETIREMENTS, key, replace(RETIREMENTS[key], stage='note', removed=False))
+    monkeypatch.setitem(RETIREMENTS, 'scheme:stats', replace(RETIREMENTS['scheme:stats'], stage='note', removed=False))
     assert refused_noun_row('python') == 'scheme:python'  # shipped: removed outright
     assert refused_noun_row('review') == 'subcommand:review'  # shipped: removed at the cut (BACK-2939)
     assert refused_noun_row('stats') is None  # note stage: still answering
