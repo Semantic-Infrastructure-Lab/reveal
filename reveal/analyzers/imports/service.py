@@ -610,22 +610,6 @@ def architecture_edge_rules(fan_in: Dict[str, Any], entrypoints: Dict[str, Any],
                            'fan_in')
 
 
-def edge_rule_lines(result: Dict[str, Any]) -> List[str]:
-    """The text lines that state an answer's counting rule: the one renderer of ``edge_rule``.
-
-    Every consumer of the edge-derived graph prints through this (imports, depends and the
-    commands that rank by the same edges), so the JSON objects and the text cannot drift.
-    A section's rule is labelled with the section it governs.
-    """
-    rule = result.get('edge_rule')
-    if not rule:
-        return []
-    lines = [rule['text']]
-    for name, section in (result.get('edge_rule_sections') or {}).items():
-        lines.append(_section_line(name, rule, section))
-    return lines
-
-
 def edge_rule_fields(result: Dict[str, Any], prefix: str = '') -> Tuple[str, ...]:
     """The JSON paths of an answer's counting-rule sentences (``edge_rule.text``, then each section's), which a text
     answer names in its one ``Rules:`` pointer (``utils.warning_render.rule_text_lines``, BACK-2599/BACK-2685).
@@ -634,19 +618,3 @@ def edge_rule_fields(result: Dict[str, Any], prefix: str = '') -> Tuple[str, ...
         return ()
     sections = result.get('edge_rule_sections') or {}
     return (f'{prefix}edge_rule.text', *(f'{prefix}edge_rule_sections.{name}.text' for name in sections))
-
-
-def _section_line(name: str, head: Dict[str, Any], section: Dict[str, Any]) -> str:
-    """A section's rule line: its subject, then only the clauses that differ from the headline
-    rule printed above it (the other clauses are the same sentence, stated once). A section
-    that carries more than the shared clauses (its own resolution fields) prints in full."""
-    label = f"Rule ({name.replace('_', ' ')}):"
-    if 'subject' not in section or 'root' in section or section['scope'] != head['scope']:
-        return str(section['text']).replace('Rule:', label, 1)
-    differs = []
-    if section['tests'] != head['tests']:
-        differs.append(_tests_phrase(section['tests'] == 'included')[2:])
-    if (section['lazy'], section['lazy_source']) != (head['lazy'], head['lazy_source']):
-        differs.append(f"{_LAZY_PHRASES[section['lazy']]} ({section['lazy_source']})")
-    line = f"{label} {section['subject']} {_where_phrase(section['scope'])}"
-    return line + (f"; differs from the rule above: {'; '.join(differs)}." if differs else '; no other difference.')
