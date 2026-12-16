@@ -141,10 +141,14 @@ def test_unsupported_flag_gets_a_note_naming_the_supporting_schemes(undeclared_p
         _inject('.', 'ast', since='2026-01-01')
 
 
-def test_note_lists_every_declaring_scheme():
-    # BACK-1386: every walking adapter declares --no-gitignore; env:// walks nothing.
-    _, err = _inject('.', 'env', respect_gitignore=False)
-    assert '--no-gitignore has no effect on env://' in err
+def test_note_lists_every_declaring_scheme(undeclared_plugin):
+    # BACK-1386: every walking adapter declares --no-gitignore; a plugin that walks nothing keeps the note. A declared
+    # noun that does not take it (env://, reveal://) exits 2 naming its controls (BACK-2983; env's own parser already did).
+    _, err = _inject('.', undeclared_plugin, respect_gitignore=False)
+    assert '--no-gitignore has no effect on undeclared://' in err
+    from reveal.errors import RequestValidationError
+    with pytest.raises(RequestValidationError, match=r"unsupported control '--no-gitignore'; supported controls: "):
+        _inject('.', 'env', respect_gitignore=False)
     assert 'overview://' in err and 'stats://' in err and 'ast://' in err
 
 
