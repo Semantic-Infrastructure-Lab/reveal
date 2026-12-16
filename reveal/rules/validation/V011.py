@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import List, Dict, Any, Optional
 
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
-from .utils import find_reveal_root, is_dev_checkout
+from .utils import RELEASE_VERSION, find_reveal_root, is_dev_checkout
 
 
 class V011(BaseRule):
@@ -128,10 +128,8 @@ class V011(BaseRule):
         """Extract version from pyproject.toml."""
         try:
             content = pyproject_file.read_text(encoding='utf-8')
-            # Match: version = "X.Y.Z"
-            pattern = (
-                r'^version\s*=\s*["\']([0-9]+\.[0-9]+\.[0-9]+)["\']'
-            )
+            # Match: version = "X.Y.Z" or a pre-release, version = "X.Y.ZrcN"
+            pattern = rf'^version\s*=\s*["\']({RELEASE_VERSION})["\']'
             match = re.search(pattern, content, re.MULTILINE)
             if match:
                 return match.group(1)
@@ -205,8 +203,8 @@ class V011(BaseRule):
                 shipped_section = content[shipped_start:]
 
             # Check if version appears in shipped section
-            # Look for: ### v0.28.0 or ### v0.28.0 - Title
-            version_pattern = rf'###\s*v?{re.escape(version)}'
+            # Look for: ### v0.28.0 or ### v0.28.0 - Title; ### v1.0.0rc1 is not v1.0.0 (BACK-3012)
+            version_pattern = rf'###\s*v?{re.escape(version)}(?![\w.])'
             if re.search(version_pattern, shipped_section):
                 return True
 

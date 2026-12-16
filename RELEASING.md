@@ -15,6 +15,7 @@ date: 2026-03-28
 
 ```bash
 ./scripts/release.sh X.Y.Z
+./scripts/release.sh X.Y.ZrcN    # a pre-release; see "Pre-releases" below
 ```
 
 The script handles:
@@ -241,7 +242,7 @@ The script polls PyPI automatically. If it times out, check manually:
 gh run list --limit 5
 
 # Check PyPI
-pip index versions reveal-cli
+pip index versions --pre reveal-cli
 
 # Test installation
 pip install --upgrade reveal-cli
@@ -388,6 +389,25 @@ Follow [Semantic Versioning](https://semver.org/):
 
 **Current status:** Pre-1.0 (breaking changes allowed in minor versions)
 
+### Pre-releases
+
+A release candidate uses the PEP 440 spelling `X.Y.ZrcN` (`1.0.0rc1`; `aN` and `bN` work the
+same way), never `X.Y.Z-rc1`. `release.sh`, V007, V011 and `check_changelog_coverage.py` all
+read the one grammar, `RELEASE_VERSION` in `reveal/rules/validation/utils.py` (BACK-3012).
+What differs from a final release:
+
+- The prep commit is the same four files with `1.0.0rc1` in each: a `## [1.0.0rc1] - YYYY-MM-DD`
+  CHANGELOG heading, `**Version:** 1.0.0rc1` in AGENT_HELP.md, `### v1.0.0rc1` under ROADMAP's
+  "What We've Shipped", and pyproject.toml.
+- `release.sh` creates a GitHub *pre-release* (`gh release create --prerelease`), so GitHub does not
+  mark it Latest. The publish and Windows-binary workflows still run (they trigger on `published`).
+- PyPI holds it, but `pip install reveal-cli` and `--upgrade` skip it; the release notes and the
+  script print `pip install reveal-cli==1.0.0rc1`. Polls and checks use `pip index versions --pre`.
+- The final `1.0.0` gets its own `## [1.0.0]` heading above `## [1.0.0rc1]` (every tag needs a
+  heading, `tests/test_changelog_release_headings.py`): the rc tag counts as the last release, so
+  the coverage check asks only for what changed after it. Open `[1.0.0]` with a line pointing at
+  `[1.0.0rc1]`, since an upgrader from 0.x needs both sections.
+
 ### When to Bump the Version
 
 > ⚠️ **Only bump the version as part of a PyPI release.** Never bump it mid-session as part of bug fixes or feature work.
@@ -424,7 +444,7 @@ Bumping mid-session causes the doc validation test (`test_agent_help_is_current_
 - [ ] Verify tag points to correct commit: `git show vX.Y.Z:.github/workflows/publish-to-pypi.yml | head -5`
 
 **After release:**
-- [ ] Script confirms PyPI publish (or check manually with `pip index versions reveal-cli`)
+- [ ] Script confirms PyPI publish (or check manually with `pip index versions --pre reveal-cli`)
 - [ ] `pip install --upgrade reveal-cli` works
 - [ ] `reveal --version` shows correct version
 
@@ -447,7 +467,7 @@ Bumping mid-session causes the doc validation test (`test_agent_help_is_current_
 ./scripts/release.sh X.Y.Z --dry-run
 
 # Check versions on PyPI
-pip index versions reveal-cli
+pip index versions --pre reveal-cli
 
 # View releases
 gh release list

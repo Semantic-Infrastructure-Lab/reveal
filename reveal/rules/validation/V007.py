@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import List, Dict, Any, Optional
 
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
-from .utils import find_reveal_root, is_dev_checkout
+from .utils import RELEASE_VERSION, find_reveal_root, is_dev_checkout
 
 
 class V007(BaseRule):
@@ -185,8 +185,8 @@ class V007(BaseRule):
         """Extract version from pyproject.toml."""
         try:
             content = pyproject_file.read_text(encoding='utf-8')
-            # Match: version = "X.Y.Z"
-            pattern = r'^version\s*=\s*["\']([0-9]+\.[0-9]+\.[0-9]+)["\']'
+            # Match: version = "X.Y.Z" or a pre-release, version = "X.Y.ZrcN"
+            pattern = rf'^version\s*=\s*["\']({RELEASE_VERSION})["\']'
             match = re.search(pattern, content, re.MULTILINE)
             if match:
                 return match.group(1)
@@ -214,7 +214,7 @@ class V007(BaseRule):
         try:
             content = md_file.read_text(encoding='utf-8')
             # Match only: **Version:** X.Y.Z (bold format, not plain text)
-            match = re.search(r'\*\*Version:\*\*\s*([0-9]+\.[0-9]+\.[0-9]+)', content)
+            match = re.search(rf'\*\*Version:\*\*\s*({RELEASE_VERSION})\b', content)
             if match:
                 return match.group(1)
         except OSError:
@@ -232,11 +232,11 @@ class V007(BaseRule):
         try:
             content = readme_file.read_text(encoding='utf-8')
             # Match shield.io badge with version
-            match = re.search(r'badge/version-v?([0-9]+\.[0-9]+\.[0-9]+)', content)
+            match = re.search(rf'badge/version-v?({RELEASE_VERSION})', content)
             if match:
                 return match.group(1)
             # Match PyPI version badge
-            match = re.search(r'pypi/v/reveal-cli.*?([0-9]+\.[0-9]+\.[0-9]+)', content)
+            match = re.search(rf'pypi/v/reveal-cli.*?({RELEASE_VERSION})', content)
             if match:
                 return match.group(1)
         except OSError:

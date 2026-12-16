@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from reveal.rules.validation.utils import RELEASE_VERSION, release_sort_key
+
 ROOT = Path(__file__).resolve().parent.parent
 
 # Tags before v0.26.0 predate the maintained changelog.
@@ -27,8 +29,8 @@ def _release_tags():
         return []
     versions = []
     for tag in out.split():
-        match = re.fullmatch(r'v(\d+)\.(\d+)\.(\d+)', tag)
-        if match and tuple(map(int, match.groups())) >= _FIRST_MAINTAINED:
+        # A pre-release tag (v1.0.0rc1) needs its own heading too (BACK-3012).
+        if re.fullmatch('v' + RELEASE_VERSION, tag) and release_sort_key(tag[1:])[:3] >= _FIRST_MAINTAINED:
             versions.append(tag[1:])
     return versions
 
@@ -38,7 +40,7 @@ def test_every_release_tag_has_a_changelog_heading():
     if not versions:
         pytest.skip('no release tags in this checkout (shallow clone)')
     changelog = (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8')
-    headed = set(re.findall(r'^## \[(\d+\.\d+\.\d+)\]', changelog, re.MULTILINE))
+    headed = set(re.findall(rf'^## \[({RELEASE_VERSION})\]', changelog, re.MULTILINE))
     missing = sorted(set(versions) - headed)
     assert not missing, (
         f'release tags with no "## [X.Y.Z]" CHANGELOG heading: {missing} -- '

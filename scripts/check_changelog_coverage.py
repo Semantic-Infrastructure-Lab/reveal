@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Fail when the CHANGELOG misses a shipped task, or is not written for its readers.
 
-Every `feat`/`fix`/`perf` commit since the last `vX.Y.Z` tag names its tasks as BACK-N
-in the subject. Each of those ids must appear in the `## [Unreleased]` section of
-CHANGELOG.md, or in scripts/changelog_coverage_skip.txt with a reason (internal work a
+Every `feat`/`fix`/`perf` commit since the last release tag (`vX.Y.Z`, or a pre-release such
+as `v1.0.0rc1`) names its tasks as BACK-N in the subject. Each of those ids must appear in the
+`## [Unreleased]` section of CHANGELOG.md, or in scripts/changelog_coverage_skip.txt with a reason (internal work a
 user never sees: CI, ratchets, test harnesses). A commit of those types with no id at
 all is listed as a warning: nothing can be matched against it, so give it an id.
 
@@ -28,6 +28,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from reveal.rules.validation.utils import RELEASE_VERSION, release_sort_key  # noqa: E402
+
 SKIP_FILE = Path(__file__).with_name('changelog_coverage_skip.txt')
 USER_VISIBLE = re.compile(r'^(feat|fix|perf)(\([^)]*\))?!?:')
 TASK_ID = re.compile(r'BACK-\d+')
@@ -43,15 +48,18 @@ def _git(*args):
 
 
 def last_release_tag():
-    tags = [t for t in _git('tag', '-l', 'v*').split() if re.fullmatch(r'v\d+\.\d+\.\d+', t)]
-    return max(tags, key=lambda t: tuple(int(n) for n in t[1:].split('.')), default=None)
+    """The newest release tag; a pre-release counts (1.0.0's section starts after 1.0.0rc1's)."""
+    tags = [t for t in _git('tag', '-l', 'v*').split() if re.fullmatch('v' + RELEASE_VERSION, t)]
+    return max(tags, key=lambda t: release_sort_key(t[1:]), default=None)
 
 
 def unreleased_section(since=None):
     """Everything above the last release's heading: [Unreleased], and at release time the
     new `## [X.Y.Z]` section the prep commit moved those entries under."""
     text = (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8')
-    release = re.escape(since[1:]) if since and re.fullmatch(r'v\d+\.\d+\.\d+', since) else r'\d'
+    # The heading's closing bracket keeps [1.0.0] from stopping at [1.0.0rc1].
+    named = since and re.fullmatch('v' + RELEASE_VERSION, since)
+    release = re.escape(since[1:]) + r'\]' if named else r'\d'
     match = re.search(r'^## \[Unreleased\]\n(.*?)(?=^## \[' + release + r')', text, re.S | re.M)
     return match.group(1) if match else ''
 

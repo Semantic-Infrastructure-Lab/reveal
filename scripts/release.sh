@@ -4,6 +4,10 @@
 #
 # Usage: ./scripts/release.sh <version> [--resume] [--dry-run]
 # Example: ./scripts/release.sh 0.10.0
+#          ./scripts/release.sh 1.0.0rc1   (a PEP 440 pre-release: aN, bN or rcN)
+#
+# A pre-release becomes a GitHub pre-release, which still publishes to PyPI; pip installs it
+# only when asked (pip install reveal-cli==1.0.0rc1, or --pre), so users on X.Y.Z stay put.
 #
 # Flags:
 #   --resume   Tag exists but no GitHub release (interrupted release). Moves
@@ -81,9 +85,25 @@ if [ -z "$NEW_VERSION" ]; then
     error "Usage: $0 <version> [--resume] [--dry-run]\nExample: $0 0.10.0"
 fi
 
-# Validate version format (semantic versioning)
-if ! [[ "$NEW_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    error "Invalid version format: $NEW_VERSION\nMust be semantic versioning (e.g., 0.10.0)"
+# Validate version format: X.Y.Z or a PEP 440 pre-release X.Y.ZaN/bN/rcN. The same grammar as
+# RELEASE_VERSION in reveal/rules/validation/utils.py (V007/V011); a test holds the two equal (BACK-3012).
+if ! [[ "$NEW_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$ ]]; then
+    error "Invalid version format: $NEW_VERSION\nMust be X.Y.Z (e.g., 0.10.0) or a pre-release X.Y.ZrcN (e.g., 1.0.0rc1)"
+fi
+
+IS_PRERELEASE=false
+[[ "$NEW_VERSION" =~ (a|b|rc)[0-9]+$ ]] && IS_PRERELEASE=true
+
+# A CHANGELOG heading for exactly this version: [1.0.0] must not match [1.0.0rc1].
+VERSION_HEADING_RE="^## \[?${NEW_VERSION//./\\.}(\]| |$)"
+
+# pip lists pre-releases only with --pre, so the poll and the hints ask for them; an exact entry
+# match keeps 1.0.0 from being "found" as the prefix of an already published 1.0.0rc1.
+PYPI_HAS_VERSION_RE="Available versions:(.*[ ,])? ?${NEW_VERSION//./\\.}(,|$)"
+if $IS_PRERELEASE; then
+    INSTALL_CMD="pip install reveal-cli==$NEW_VERSION"
+else
+    INSTALL_CMD="pip install --upgrade reveal-cli"
 fi
 
 DRY_RUN_PREFIX=""
@@ -92,6 +112,7 @@ $DRY_RUN && DRY_RUN_PREFIX="[DRY RUN] "
 echo "=========================================="
 echo "  Reveal Release Script"
 echo "  Version: $NEW_VERSION"
+$IS_PRERELEASE && echo "  Kind: PRE-RELEASE (GitHub pre-release; pip installs it only when asked)"
 $DRY_RUN && echo "  Mode: DRY RUN — no git/push/release ops"
 $RESUME_MODE && echo "  Mode: RESUME — will retag and create release"
 echo "=========================================="
@@ -128,7 +149,7 @@ if git rev-parse "v$NEW_VERSION" >/dev/null 2>&1; then
         if gh release view "v$NEW_VERSION" >/dev/null 2>&1; then
             warn "Tag AND GitHub release for v$NEW_VERSION already exist."
             warn "If publish failed, check: gh run list"
-            error "Release appears complete. Verify PyPI: pip index versions reveal-cli"
+            error "Release appears complete. Verify PyPI: pip index versions --pre reveal-cli"
         fi
         warn "Tag v$NEW_VERSION exists but no GitHub release — resuming interrupted release"
         warn "Will move tag to HEAD, then create GitHub release"
@@ -216,7 +237,7 @@ echo
 
 info "Checking CHANGELOG.md..."
 
-if ! grep -q "## \[$NEW_VERSION\]" CHANGELOG.md && ! grep -q "## $NEW_VERSION" CHANGELOG.md; then
+if ! grep -qE "$VERSION_HEADING_RE" CHANGELOG.md; then
     warn "CHANGELOG.md does not contain an entry for version $NEW_VERSION"
     echo
     echo "Please add a CHANGELOG entry with the following format:"
@@ -389,7 +410,8 @@ echo
 info "Creating GitHub release..."
 
 # Extract CHANGELOG section for this version
-CHANGELOG_SECTION=$(awk "/## \[?${NEW_VERSION//./\\.}\]?/{found=1; next} found && /## \[/{exit} found{print}" CHANGELOG.md)
+# The pattern goes in through ENVIRON: awk -v would turn its backslashes into escape sequences.
+CHANGELOG_SECTION=$(HEADING="$VERSION_HEADING_RE" awk '$0 ~ ENVIRON["HEADING"] {found=1; next} found && /^## \[/{exit} found{print}' CHANGELOG.md)
 
 if [ -z "$CHANGELOG_SECTION" ]; then
     warn "Could not extract CHANGELOG section for v$NEW_VERSION"
@@ -405,16 +427,17 @@ $CHANGELOG_SECTION
 
 **Install/Upgrade:**
 \`\`\`bash
-pip install --upgrade reveal-cli
+$INSTALL_CMD
 \`\`\`
 
 **Documentation:** https://github.com/Semantic-Infrastructure-Lab/reveal
 **Full Changelog:** https://github.com/Semantic-Infrastructure-Lab/reveal/blob/master/CHANGELOG.md"
 
-# Create GitHub release (this triggers the publish-to-pypi workflow)
-gh release create "v$NEW_VERSION" \
-    --title "v$NEW_VERSION" \
-    --notes "$RELEASE_NOTES" \
+# Create GitHub release (this triggers the publish-to-pypi workflow; a pre-release publishes too,
+# and --prerelease keeps GitHub from marking it Latest)
+GH_RELEASE_ARGS=(--title "v$NEW_VERSION" --notes "$RELEASE_NOTES")
+$IS_PRERELEASE && GH_RELEASE_ARGS+=(--prerelease)
+gh release create "v$NEW_VERSION" "${GH_RELEASE_ARGS[@]}" \
     || error "Failed to create GitHub release"
 
 success "GitHub release created: https://github.com/Semantic-Infrastructure-Lab/reveal/releases/tag/v$NEW_VERSION"
@@ -429,7 +452,7 @@ info "Waiting for PyPI publish (usually 1-2 minutes)..."
 PYPI_CONFIRMED=false
 for i in {1..18}; do
     sleep 10
-    if pip index versions reveal-cli 2>/dev/null | grep -q "Available versions:.*$NEW_VERSION"; then
+    if pip index versions --pre reveal-cli 2>/dev/null | grep -qE "$PYPI_HAS_VERSION_RE"; then
         PYPI_CONFIRMED=true
         break
     fi
@@ -452,11 +475,11 @@ if $PYPI_CONFIRMED; then
 else
     warn "PyPI publish not confirmed after 3 minutes — check Actions:"
     echo "  gh run list --limit 5"
-    echo "  pip index versions reveal-cli"
+    echo "  pip index versions --pre reveal-cli"
 fi
 
 echo
 echo "Monitor: https://github.com/Semantic-Infrastructure-Lab/reveal/actions"
 echo "PyPI:    https://pypi.org/project/reveal-cli/$NEW_VERSION/"
-echo "Install: pip install --upgrade reveal-cli"
+echo "Install: $INSTALL_CMD"
 echo

@@ -65,6 +65,66 @@ def test_release_sh_marks_a_prerelease_and_polls_pypi_for_it():
         'pip index versions hides pre-releases unless --pre is given'
 
 
+_CHANGELOG = """# Changelog
+
+## [Unreleased]
+
+- next
+
+## [1.0.0] - 2026-12-28
+
+- final entry
+
+## [1.0.0rc1] - 2026-12-21
+
+- rc entry
+
+## [0.136.0] - 2026-12-07
+
+- old
+"""
+
+
+def _release_sh_lines(*prefixes):
+    lines = (ROOT / 'scripts' / 'release.sh').read_text(encoding='utf-8').splitlines()
+    found = [line for line in lines if line.startswith(prefixes)]
+    assert len(found) == len(prefixes), f'release.sh lost one of {prefixes}'
+    return '\n'.join(found)
+
+
+def _bash(script, version, cwd):
+    return subprocess.run(['bash', '-c', 'set -euo pipefail; NEW_VERSION=$1\n' + script, '_', version],
+                          cwd=cwd, capture_output=True, text=True, encoding='utf-8', timeout=30)
+
+
+@pytest.mark.skipif(shutil.which('bash') is None or shutil.which('awk') is None
+                    or sys.platform == 'win32', reason='needs bash and awk')
+@pytest.mark.parametrize('version, notes', [('1.0.0', '- final entry'), ('1.0.0rc1', '- rc entry'),
+                                            ('0.136.0', '- old'), ('1.0.1', '')])
+def test_release_sh_finds_exactly_its_own_changelog_section(tmp_path, version, notes):
+    (tmp_path / 'CHANGELOG.md').write_text(_CHANGELOG, encoding='utf-8')
+    script = _release_sh_lines('VERSION_HEADING_RE=', 'CHANGELOG_SECTION=') + '\n' + \
+        'grep -qE "$VERSION_HEADING_RE" CHANGELOG.md && echo HEADED\nprintf "%s" "$CHANGELOG_SECTION"'
+    out = _bash(script, version, tmp_path)
+    assert out.returncode == 0 and 'warning' not in out.stderr, out.stderr
+    assert out.stdout.startswith('HEADED') == bool(notes)
+    assert out.stdout.removeprefix('HEADED\n').strip() == notes
+
+
+@pytest.mark.skipif(shutil.which('bash') is None or sys.platform == 'win32', reason='needs bash')
+@pytest.mark.parametrize('version, listing, live', [
+    ('1.0.0rc1', 'Available versions: 1.0.0rc1, 0.136.0', True),
+    ('1.0.0', 'Available versions: 1.0.0rc1, 0.136.0', False),   # rc1 is not 1.0.0
+    ('1.0.0', 'Available versions: 1.0.0, 1.0.0rc1, 0.136.0', True),
+    ('0.136.0', 'Available versions: 1.0.0rc1, 0.136.0', True),
+    ('1.0.0rc1', 'Available versions: 0.136.0', False),
+])
+def test_release_sh_pypi_poll_matches_the_exact_version(tmp_path, version, listing, live):
+    script = _release_sh_lines('PYPI_HAS_VERSION_RE=') + '\n' + \
+        f'echo {listing!r} | grep -qE "$PYPI_HAS_VERSION_RE"'
+    assert (_bash(script, version, tmp_path).returncode == 0) == live
+
+
 def _project(tmp_path, pyproject_version, changelog_heading, agent_help_version=None):
     reveal_root = tmp_path / 'reveal'
     (reveal_root / 'docs').mkdir(parents=True)
@@ -112,6 +172,16 @@ def test_v011_checks_a_prerelease_changelog_date(tmp_path):
 
 def test_v011_accepts_a_dated_prerelease(tmp_path):
     root = _project(tmp_path, '1.0.0rc1', '## [1.0.0rc1] - 2026-12-21')
+    assert [d.message for d in _run(V011, root)] == []
+
+
+def test_v011_roadmap_rc_heading_is_not_the_final_release(tmp_path):
+    root = _project(tmp_path, '1.0.0', '## [1.0.0] - 2026-12-28')
+    roadmap = "# Roadmap\n\n## What We've Shipped\n\n### v1.0.0rc1 - Release candidate\n\n## Next\n"
+    (tmp_path / 'ROADMAP.md').write_text(roadmap, encoding='utf-8')
+    assert [d.message for d in _run(V011, root)] == ["ROADMAP.md doesn't mention v1.0.0 in 'What We've Shipped'"]
+    (tmp_path / 'ROADMAP.md').write_text(roadmap.replace('### v1.0.0rc1', '### v1.0.0 - Stable\n\n### v1.0.0rc1'),
+                                         encoding='utf-8')
     assert [d.message for d in _run(V011, root)] == []
 
 
