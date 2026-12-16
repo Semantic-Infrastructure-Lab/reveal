@@ -10,6 +10,7 @@ import json
 import pytest
 
 from conftest import _run_reveal_direct
+from undeclared_plugin import undeclared_plugin  # noqa: F401  (a fixture)
 
 pytestmark = [pytest.mark.unit]
 
@@ -60,3 +61,14 @@ def test_a_sibling_noun_that_declares_the_control_is_unchanged():
     run = _run_reveal_direct('help://adapters', '--where', 'internal=false', '--format', 'json')
     assert run.returncode == 0, run.stderr[:300]
     assert 'unsupported control' not in run.stderr
+
+
+def test_an_undeclared_adapter_is_not_judged(undeclared_plugin):
+    """Negative control on the seam: a plugin that declares nothing reads whatever it is given (it keeps the ledger's
+    note), and a walking declared noun carries ``--exclude`` as its parser does (rule 26)."""
+    from reveal.adapters.base import get_adapter_class
+    from reveal.cli.defaults import _default_args
+    from reveal.cli.routing.flag_specs import reject_unreceived_controls
+    args = _default_args(depth=1, exclude=['x'], kind=['function'], view='flow')
+    reject_unreceived_controls(get_adapter_class(undeclared_plugin), args)
+    reject_unreceived_controls(get_adapter_class('imports'), _default_args(exclude=['x']))
