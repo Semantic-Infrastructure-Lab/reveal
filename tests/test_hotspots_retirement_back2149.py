@@ -8,7 +8,7 @@ import json
 
 import pytest
 
-from conftest import _run_reveal_direct as run
+from conftest import _run_reveal_direct as run, said_row
 from reveal.cli.invocation import RETIREMENTS
 
 pytestmark = pytest.mark.component
@@ -60,7 +60,7 @@ def test_each_row_is_removed_and_names_a_replacement():
 def test_removed_hotspots_spellings_exit_2_with_replacement(project, argv, key):
     result = run(*argv)
     assert result.returncode == 2, result.stdout[:300]
-    assert RETIREMENTS[key].text in result.stderr, result.stderr
+    assert said_row(RETIREMENTS[key], result.stderr), result.stderr
 
 
 def test_the_file_replacement_gives_the_ranking_and_gate(project):

@@ -51,6 +51,11 @@ def _at_error(monkeypatch, key):
     return row
 
 
+def _said(row, argv):
+    """*row*'s refusal of *argv*: it names the target '.', and a URI request's says the URI key it typed (BACK-2971)."""
+    return replace(row.with_target('.'), via_uri='://' in argv[0]).text
+
+
 def _error_lines(stderr):
     return [line for line in stderr.splitlines() if line.startswith('error:')]
 
@@ -77,7 +82,7 @@ def test_an_error_stage_row_answers_json_with_the_routes_invalid_request_documen
     key, argv, refusal = CASES[case]
     row = _at_error(monkeypatch, key)
     sibling = _run_reveal_in(proj, *refusal, '--format', 'json')
-    _assert_document(_run_reveal_in(proj, *argv, '--format', 'json'), row.text, sibling)
+    _assert_document(_run_reveal_in(proj, *argv, '--format', 'json'), _said(row, argv), sibling)
 
 
 @pytest.mark.expects_refusal
@@ -89,7 +94,7 @@ def test_text_mode_keeps_its_one_error_line_and_no_answer(proj, monkeypatch, cas
     result = _run_reveal_in(proj, *argv)
     assert result.returncode == 2
     assert result.stdout == ''
-    assert _error_lines(result.stderr) == [f'error: {row.text}'], result.stderr
+    assert _error_lines(result.stderr) == [f'error: {_said(row, argv)}'], result.stderr
 
 
 @pytest.mark.expects_refusal
@@ -117,7 +122,7 @@ def test_a_scheme_removed_at_the_cut_answers_the_document_typed_by_its_scheme(pr
     """BACK-2939: each removed analysis scheme is refused as python:// is: its row's text, typed by the scheme it spelled."""
     row = RETIREMENTS[f'scheme:{scheme}']
     assert row.removed
-    doc = _assert_document(_run_reveal_in(proj, f'{scheme}://.', '--format', 'json'), row.text)
+    doc = _assert_document(_run_reveal_in(proj, f'{scheme}://.', '--format', 'json'), row.with_target('.').text)
     assert (doc['type'], doc['source']) == (scheme, '.')
 
 

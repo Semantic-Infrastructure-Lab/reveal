@@ -4,6 +4,8 @@ After 1.0 the refusal is the migration guide for an agent that learned an old wo
 ``stats://src`` says ``use reveal metrics src``, not ``use reveal metrics <path>``. A row that names both an old URI key
 and its flag (``calls ?top=N (--top N)``) shows the flag on the CLI, where only the flag reaches it.
 """
+import shlex
+
 import pytest
 
 from conftest import _run_reveal_direct as run
@@ -27,14 +29,19 @@ def refusal(*argv):
 def test_removed_scheme_names_the_path_quoted(project):
     text = refusal(f'stats://{project}')
     assert '<path>' not in text
-    assert f"use reveal metrics '{project}' (" in text
+    assert f"use reveal metrics {shlex.quote(str(project))} (" in text
 
 
 @pytest.mark.expects_refusal
 def test_removed_subcommand_names_the_path(project):
     text = refusal('trace', project, '--from', 'main')
     assert '<path>' not in text
-    assert f"use reveal calls '{project}' --callees" in text
+    assert f"use reveal calls {shlex.quote(str(project))} --callees" in text
+
+
+@pytest.mark.expects_refusal
+def test_health_on_a_code_path_names_that_path(project):
+    assert f"use reveal check {shlex.quote(str(project / 'a.py'))};" in refusal('health', project / 'a.py')
 
 
 @pytest.mark.expects_refusal

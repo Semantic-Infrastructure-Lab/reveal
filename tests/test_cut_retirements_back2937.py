@@ -10,7 +10,7 @@ import re
 
 import pytest
 
-from conftest import _run_reveal_direct
+from conftest import _run_reveal_direct, said_row
 from reveal.cli import invocation
 
 pytestmark = pytest.mark.expects_refusal  # every test here is about the refusal
@@ -101,7 +101,7 @@ def test_a_retired_spelling_is_refused_naming_its_replacement(cut, key):
             # A retired noun's own row answers before any flag of it is read.
             own = f'subcommand:{noun}' if key.startswith('flag:') and f'subcommand:{noun}' in ROWS else key
             row = invocation.RETIREMENTS[own]
-            assert row.text in said or (key.startswith('scheme:') and ROWS[f'scheme:{key[7:]}'].replacement in said), (
+            assert said_row(row, said) or (key.startswith('scheme:') and ROWS[f'scheme:{key[7:]}'].replacement in said), (
                 argv, row.text, said[:400])
 
 

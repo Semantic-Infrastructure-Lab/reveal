@@ -20,7 +20,7 @@ from dataclasses import replace
 
 import pytest
 
-from conftest import _run_reveal_direct as run
+from conftest import _run_reveal_direct as run, refusal_pattern, said_row
 from conftest import invalid_request_document
 from reveal.cli.invocation import RETIREMENTS, Retirement
 
@@ -118,8 +118,8 @@ def test_at_the_cut_each_spelling_exits_2_with_its_text(monkeypatch, project, ca
         monkeypatch.setitem(RETIREMENTS, row, replace(entry, stage='error'))  # keeps `removed` (trace's rows are)
     result = run(*argv(project), '--format', 'json')
     assert result.returncode == 2
-    assert f'error: {RETIREMENTS[refused].text}' in result.stderr  # the patched, error-stage row's wording
-    assert (invalid_request_document(result) or {}).get('error') == RETIREMENTS[refused].text  # BACK-2627 item 3
+    assert said_row(RETIREMENTS[refused], result.stderr)  # the patched, error-stage row's wording, naming the target
+    assert refusal_pattern(RETIREMENTS[refused]).fullmatch((invalid_request_document(result) or {}).get('error', ''))  # BACK-2627 item 3
     if refused != key:
         assert 'reveal calls' in RETIREMENTS[refused].text
 

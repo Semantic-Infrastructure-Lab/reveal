@@ -14,7 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from conftest import (_run_reveal_direct, invalid_request_document, is_request_note, without_request_note_lines)
+from conftest import (_run_reveal_direct, invalid_request_document, is_request_note, without_request_note_lines,
+                      refusal_pattern, said_row)
 from reveal import api
 from reveal.adapters.base import get_adapter_class
 from reveal.cli import invocation
@@ -559,11 +560,11 @@ def test_a_production_row_at_the_error_stage_exits_2_with_its_text(monkeypatch, 
     argv = PRODUCTION_CASES[key](str(source))
     result = _run_reveal_direct(*argv, *([] if '--format' in argv else ['--format', 'json']))
     assert result.returncode == 2
-    assert f'error: {RETIREMENTS[key].text}' in result.stderr
+    assert said_row(RETIREMENTS[key], result.stderr)  # the row's text, naming the target (BACK-2971)
     if _undeclared_commands_own_spelling(key, argv) or key in _NO_REFUSAL_DOCUMENT:  # no route document: the command answers none of its refusals
         assert result.stdout == ''
         return
-    assert (invalid_request_document(result) or {}).get('error') == RETIREMENTS[key].text, result.stdout[:300]
+    assert refusal_pattern(RETIREMENTS[key]).fullmatch((invalid_request_document(result) or {}).get('error', '')), result.stdout[:300]
 
 
 # Requests with no refusal document: --format typed cannot be typed beside --format json.

@@ -472,9 +472,12 @@ def query(
     scheme, resource = uri.split("://", 1)
     # A scheme at the error stage is refused before its parser or binder reads the rest, as on the CLI: their own
     # complaints (a required flag, an unknown key) must not answer for a retired spelling (BACK-2937).
-    from .cli.invocation import refused_noun_row, retirement_note
+    from .cli.invocation import RetiredSpellingError, refused_noun_row, retirement_note
     if refused_noun_row(scheme.lower()) is not None:
-        retirement_note(f"scheme:{scheme.lower()}")
+        try:
+            retirement_note(f"scheme:{scheme.lower()}")
+        except RetiredSpellingError as exc:  # name the caller's resource, not <path> (BACK-2971)
+            raise exc.naming(resource.split('?', 1)[0]) from None
     # BACK-1386: same ?respect_gitignore= handling as the CLI's handle_uri.
     resource, respect_gitignore = split_respect_gitignore(resource)
     adapter_class = get_adapter_class(scheme)

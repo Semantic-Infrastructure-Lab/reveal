@@ -42,7 +42,7 @@ def test_mcp_says_an_error_stage_scheme_on_the_uri_route_with_one_label(proj, mo
     row = replace(RETIREMENTS['scheme:stats'], stage='error')
     monkeypatch.setitem(RETIREMENTS, 'scheme:stats', row)
     monkeypatch.chdir(proj)
-    assert _shown(['stats://.']) == f'[reveal error: {row.text}]'
+    assert _shown(['stats://.']) == f"[reveal error: {row.with_target('.').text}]"
 
 
 @pytest.mark.expects_refusal

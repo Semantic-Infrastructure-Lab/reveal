@@ -11,6 +11,8 @@ from dataclasses import replace
 
 import pytest
 
+from conftest import refusal_pattern
+
 from reveal import api
 from reveal.cli import invocation
 from reveal.cli.invocation import RETIREMENTS, RetiredSpellingError

@@ -162,10 +162,14 @@ def run_health(args: Namespace) -> None:
     results = []
     checked = []
 
-    from ..invocation import retirement_note
+    from ..invocation import RetiredSpellingError, retirement_note
     from ..routing.declared import note_uri_target
-    if any(_is_code_target(t) for t in targets):
-        retirement_note('target:health.code')
+    code_targets = [t for t in targets if _is_code_target(t)]
+    if code_targets:
+        try:
+            retirement_note('target:health.code')
+        except RetiredSpellingError as exc:  # name the code path given, not <path> (BACK-2971)
+            raise exc.naming(code_targets[0]) from None
     # A retired URI spelling (metrics://, BACK-2955) is refused here, where the target is
     # read; the child that answers it says so in its own meta, which is not a fact about the target.
     for target in targets:

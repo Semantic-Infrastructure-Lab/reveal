@@ -660,20 +660,29 @@ def validate_execution_policy(args, command: str | None = None) -> None:
         sys.exit(2)
 
 
-def _note_retired_flags(name: str, adapter) -> None:
+def _note_retired_flags(name: str, adapter, target: Optional[str] = None) -> None:
     """The subcommand route's retirement hook: a declared parameter typed as its flag
     (``reveal calls --target``) is the spelling ``calls://?target=`` is, so it is looked up under
     the same ``param:<name>.<param>`` key, in the order typed (a URI's are in query order). The URI
     route's hook is ``_note_retired_spellings``. A hyphenated flag names its underscore alias
     (``--max-files`` is ``max_files``). A flag-only modifier has no URI key: its row is keyed by the flag,
     ``flag:<name>.<flag>`` (``ParamSpec.flag_only``). The value a flag carries is looked up as the URI's
-    ``value:<name>.<param>=<value>`` key is (``--show calls`` is ``?show=calls``, BACK-2613; ``_typed_flag_value``)."""
-    from ..invocation import current_invocation, retirement_note
+    ``value:<name>.<param>=<value>`` key is (``--show calls`` is ``?show=calls``, BACK-2613; ``_typed_flag_value``).
+    A refusal names *target*, the request's resource, in place of ``<path>`` (BACK-2971)."""
+    from ..invocation import RetiredSpellingError, current_invocation
     invocation = current_invocation()
     if invocation is None:
         return
+    try:
+        _note_typed_flag_rows(name, adapter, invocation.command_argv)
+    except RetiredSpellingError as exc:
+        raise exc.naming(target) from None
+
+
+def _note_typed_flag_rows(name: str, adapter, argv) -> None:
+    """``_note_retired_flags``'s walk over the typed words."""
+    from ..invocation import retirement_note
     flags = {flag: spec for spec in adapter.PARAM_SPECS if spec.cli is not None for flag in spec.flags}
-    argv = invocation.command_argv
     for index, token in enumerate(argv):
         if token == '--':
             break
@@ -860,7 +869,7 @@ def _run_declared_command(name: str, args, *, answer_consumer, uri_query: Option
     if resource is None:
         resource = typed_resource(adapter.RESOURCE_SPEC, args)
     try:
-        _note_retired_flags(name, adapter)
+        _note_retired_flags(name, adapter, None if resource is None else str(resource))
         convert_flag_only(adapter.PARAM_SPECS, args)
         source, spelled = typed_source(
             adapter.PARAM_SPECS, args,
@@ -1129,11 +1138,15 @@ def note_uri_target(uri: str) -> None:
     """The retirement notes of a URI that a command takes as a target and another process answers (``reveal health
     metrics://src``): the ones the URI route says for the same URI. Its retired spellings, then the one request note
     naming the canonical request; at the ``error`` stage either raises RetiredSpellingError, before anything runs."""
-    from ..invocation import REQUEST_STAGE, begin_uri_request, note_uri_spelling, request_noted, uri_retirement_keys
+    from ..invocation import (REQUEST_STAGE, RetiredSpellingError, begin_uri_request, note_uri_spelling, request_noted,
+                              uri_retirement_keys)
     from ...utils.query_binding import bind_declared_params
     begin_uri_request()
-    for key in uri_retirement_keys(uri):
-        note_uri_spelling(key)
+    try:
+        for key in uri_retirement_keys(uri):
+            note_uri_spelling(key)
+    except RetiredSpellingError as exc:  # name the user's resource, not <path> (BACK-2971)
+        raise exc.naming(uri.partition('://')[2].partition('?')[0], via_uri=True) from None
     scheme, _, rest = uri.partition('://')
     scheme = scheme.lower()
     if not request_noted(scheme):

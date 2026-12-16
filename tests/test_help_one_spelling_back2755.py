@@ -108,7 +108,7 @@ def test_a_switchs_short_off_and_its_legacy_off_flag_are_two_arguments():
     parser = _switch_parser()
     short, legacy = parser._option_string_actions['-q'], parser._option_string_actions['--no-breadcrumbs']
     assert short is not legacy and short.option_strings == ['-q'] and legacy.option_strings == ['--no-breadcrumbs']
-    assert 'deprecated' in legacy.help and 'deprecated' not in short.help
+    assert legacy.help.startswith('Removed: use --breadcrumbs off') and 'Removed' not in short.help
 
 
 def test_the_switchs_spellings_still_share_one_conflict_box():

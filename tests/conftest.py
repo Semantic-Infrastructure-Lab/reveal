@@ -75,6 +75,21 @@ def invalid_request_document(result):
     return document if [error.get('code') for error in errors] == ['invalid_request'] and document.get('error') else None
 
 
+def refusal_pattern(row):
+    """*row*'s refusal text as a pattern in which ``<path>`` stands for the target the user named, shell-quoted or not:
+    a removed noun's refusal names that target, and says the URI key when the request spelled one (BACK-2971)."""
+    import re
+    from dataclasses import replace
+    path = r"(?:'[^']*'|[^\s;]+)"
+    spellings = {row.text, replace(row, via_uri=True).text}  # a URI request's refusal also names the URI key it typed
+    return re.compile('|'.join(re.escape(text).replace(re.escape('<path>'), path) for text in sorted(spellings)))
+
+
+def said_row(row, text) -> bool:
+    """*text* says *row*'s refusal (``refusal_pattern``)."""
+    return refusal_pattern(row).search(text) is not None
+
+
 def refused_without_answer(result, fmt: str) -> bool:
     """A refused request printed no answer: empty stdout in text mode, the invalid-request document alone in JSON."""
     return result.stdout == '' if fmt != 'json' else invalid_request_document(result) is not None

@@ -360,13 +360,16 @@ def _note_retired_spellings(uri: str) -> None:
     """The URI route's retirement hook: the scheme, each query parameter and each parameter
     value the URI spells, looked up after parsing and before anything runs (ground rule 7).
     A spelling at the ``error`` stage raises RetiredSpellingError (exit 2, the note's text)."""
-    from ..invocation import begin_uri_request, note_uri_spelling, request_noted, retirement_note
+    from ..invocation import RetiredSpellingError, begin_uri_request, note_uri_spelling, request_noted, retirement_note
     begin_uri_request()
     # A covered row is said once, after binding, by the request note (or its own row). Only a scheme that says the
     # request note covers anything; any other says each row now, as api.query says them (BACK-2898).
     say = note_uri_spelling if request_noted(uri.partition('://')[0].lower()) else retirement_note
-    for key in uri_retirement_keys(uri):
-        say(key)
+    try:
+        for key in uri_retirement_keys(uri):
+            say(key)
+    except RetiredSpellingError as exc:  # name the user's resource, not <path> (BACK-2971)
+        raise exc.naming(uri.partition('://')[2].partition('?')[0], via_uri=True) from None
     _note_retired_uri_flags(uri.partition('://')[0].lower())
 
 

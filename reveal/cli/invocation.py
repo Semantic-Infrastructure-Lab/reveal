@@ -20,11 +20,12 @@ from __future__ import annotations
 
 import importlib
 import re
+import shlex
 import sys
 from argparse import ArgumentParser, Namespace
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Dict, Iterator, NamedTuple, Optional, Sequence, Tuple
 
 from ..utils.invocation_log import current_log, log_scope, noted_for_json
@@ -246,6 +247,10 @@ RETIREMENT_KEY = re.compile(
     r'|python:[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)$')
 
 
+# ``NOUN ?key... (--flag ...)``: a row that names an old URI key and the flag that spelled the same control.
+_URI_AND_FLAG = re.compile(r'^(?P<noun>\S+) \?\S+ \((?P<flag>--[^)]+)\)$')
+
+
 @dataclass(frozen=True)
 class Retirement:
     """One retired spelling: *old* as the user types it, what replaces it, and its stage.
@@ -259,6 +264,8 @@ class Retirement:
     # parameter of its own rather than a legacy entry on a canonical control (COMMAND_MODEL "Retirement
     # notes", "Legacy operations", BACK-2654).
     standalone: bool = False
+    # The refusal came from a URI query string: it says the URI key the user typed (``spelled_old``), not only the flag.
+    via_uri: bool = field(default=False, compare=False)
 
     def __post_init__(self) -> None:
         if not self.old or not self.replacement:
@@ -275,7 +282,22 @@ class Retirement:
         # working (BACK-3008). A deprecation after 1.0 answers until the next major version (D13/D14).
         state = 'is deprecated and works until 2.0' if self.stage == 'note' else 'was removed'
         # A replacement ending in a path such as '.' takes no second full stop ('use reveal ast .', not '..').
-        return f'{self.old} {state}; use {self.replacement}' + ('' if self.replacement.endswith('.') else '.')
+        return f'{self.spelled_old} {state}; use {self.replacement}' + ('' if self.replacement.endswith('.') else '.')
+
+    @property
+    def spelled_old(self) -> str:
+        """*old* as a refusal says it: a row naming an old URI key and its flag (``calls ?top=N (--top N)``) says
+        ``calls --top N`` to someone who typed the flag (BACK-2971), and both to a URI request (``via_uri``). The table
+        keeps both for the migration table."""
+        both = _URI_AND_FLAG.match(self.old)
+        return f'{both["noun"]} {both["flag"]}' if both and not self.via_uri else self.old
+
+    def with_target(self, target: Optional[str]) -> 'Retirement':
+        """This row with ``<path>`` in its replacement filled by the target the user named, shell-quoted, so a refusal is
+        a command to run (BACK-2971); unchanged when no target was named."""
+        if not target or '<path>' not in self.replacement:
+            return self
+        return replace(self, replacement=self.replacement.replace('<path>', shlex.quote(target)))
 
 
 @dataclass(frozen=True)
@@ -757,6 +779,14 @@ class RetiredSpellingError(Exception):
         super().__init__(entry.text)
         self.key = key
         self.entry = entry
+
+    def naming(self, target: Optional[str], *, via_uri: bool = False) -> 'RetiredSpellingError':
+        """This refusal with the user's *target* in place of ``<path>`` (``Retirement.with_target``, BACK-2971); *via_uri*:
+        it refuses a URI request, so it says the URI key the user typed (``Retirement.spelled_old``)."""
+        entry = self.entry.with_target(target)
+        if via_uri and not entry.via_uri:
+            entry = replace(entry, via_uri=True)
+        return self if entry is self.entry else RetiredSpellingError(self.key, entry)
 
 
 def effects_requested(args) -> bool:

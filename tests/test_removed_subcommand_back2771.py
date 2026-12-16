@@ -53,7 +53,7 @@ def _mcp(call):
 @pytest.mark.expects_refusal
 @pytest.mark.parametrize('noun', RETIRED_NOUNS)
 def test_a_removed_subcommand_exits_2_with_its_rows_text(proj, monkeypatch, noun):
-    row = _remove(monkeypatch, noun)
+    row = _remove(monkeypatch, noun).with_target('.')  # the refusal names its target (BACK-2971)
     assert row.text.startswith(f'reveal {noun} was removed; use ')
     result = _run_reveal_in(proj, noun, '.')
     assert result.returncode == 2, result.stdout[:300]
@@ -65,7 +65,7 @@ def test_a_removed_subcommand_exits_2_with_its_rows_text(proj, monkeypatch, noun
 @pytest.mark.expects_refusal
 def test_the_dead_nouns_own_flags_do_not_reach_the_main_parser(proj, monkeypatch):
     """``trace --from`` is a flag only the deleted parser knew: the word is refused before any parser reads it."""
-    row = _remove(monkeypatch, 'trace')
+    row = _remove(monkeypatch, 'trace').with_target('.')  # the refusal names its target (BACK-2971)
     result = _run_reveal_in(proj, 'trace', '.', '--from', 'main', '--depth', '2')
     assert result.returncode == 2
     assert _error_lines(result.stderr) == [f'error: {row.text}'], result.stderr
@@ -74,7 +74,7 @@ def test_the_dead_nouns_own_flags_do_not_reach_the_main_parser(proj, monkeypatch
 
 @pytest.mark.expects_refusal  # a removed spelling: being refused is the subject
 def test_global_options_before_a_removed_word_keep_it_a_command(proj, monkeypatch):
-    row = _remove(monkeypatch, 'hotspots')
+    row = _remove(monkeypatch, 'hotspots').with_target('.')  # the refusal names its target (BACK-2971)
     result = _run_reveal_in(proj, '--format', 'text', 'hotspots', '.')
     assert result.returncode == 2
     assert _error_lines(result.stderr) == [f'error: {row.text}'], result.stderr
@@ -83,7 +83,7 @@ def test_global_options_before_a_removed_word_keep_it_a_command(proj, monkeypatc
 @pytest.mark.expects_refusal
 def test_json_mode_also_names_the_rows_text(proj, monkeypatch):
     """The JSON document of an error-stage retirement is step R3 (BACK-2627 item 3); here only the meaning."""
-    row = _remove(monkeypatch, 'deps')
+    row = _remove(monkeypatch, 'deps').with_target('.')  # the refusal names its target (BACK-2971)
     result = _run_reveal_in(proj, 'deps', '.', '--format', 'json')
     assert result.returncode == 2
     assert row.text in result.stdout + result.stderr
@@ -127,10 +127,11 @@ def test_the_shadow_hint_prints_before_a_retired_subcommands_error(proj, monkeyp
     (proj / 'deps' / 'inner.py').write_text('def inner():\n    return 1\n', encoding='utf-8')
     key = 'subcommand:deps'
     if removed:
-        row = _remove(monkeypatch, 'deps')
+        row = _remove(monkeypatch, 'deps').with_target('.')  # the refusal names its target (BACK-2971)
     else:
         row = replace(RETIREMENTS[key], stage='error')
         monkeypatch.setitem(RETIREMENTS, key, row)
+    row = row.with_target('.')  # the refusal names its target (BACK-2971)
     result = _run_reveal_in(proj, 'deps', '.')
     assert result.returncode == 2, result.stdout[:300]
     lines = result.stderr.splitlines()
@@ -146,7 +147,7 @@ def test_the_shadow_hint_prints_before_a_retired_subcommands_error(proj, monkeyp
 def test_mcp_reveal_run_refuses_a_removed_subcommand_with_its_rows_text(proj, monkeypatch, noun):
     pytest.importorskip('mcp')
     from reveal.mcp_server import reveal_run
-    row = _remove(monkeypatch, noun)
+    row = _remove(monkeypatch, noun).with_target('.')  # the refusal names its target (BACK-2971)
     monkeypatch.chdir(proj)
     shown = _mcp(lambda: reveal_run([noun, '.']))
     assert 'reveal error' in shown and row.text in shown, shown[:300]
@@ -167,7 +168,7 @@ def test_mcp_reveal_run_answers_a_live_noun_beside_a_removed_one(proj, monkeypat
 @pytest.mark.expects_refusal
 @pytest.mark.parametrize('noun', RETIRED_NOUNS)
 def test_a_stdin_line_naming_a_removed_subcommand_exits_2_with_its_text(proj, monkeypatch, noun):
-    row = _remove(monkeypatch, noun)
+    row = _remove(monkeypatch, noun).with_target('.')  # the refusal names its target (BACK-2971)
     batch = _run_reveal_in(proj, '--stdin', stdin=f'{noun} .\ndeleted.py\n')
     assert batch.returncode == 2, batch.stderr
     assert f'error: {row.text}' in batch.stderr.splitlines(), batch.stderr

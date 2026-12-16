@@ -306,7 +306,7 @@ def test_claude_tail_reads_the_same_on_the_session_uri_and_the_subcommand(rich):
 # set the stage themselves (every row and the request stage), so they hold whatever stage the table holds.
 # ---------------------------------------------------------------------------------------------------------------------
 # Rows that are refused before the flag's own: the noun or the earlier flag the answer was spelled with retires itself.
-REFUSED_FIRST = {'calls://proj?modules': 'reveal imports <path> --importers --scope path'}
+REFUSED_FIRST = {'calls://proj?modules': 'reveal imports proj --importers --scope path'}  # names its target (BACK-2971)
 
 
 @pytest.fixture
@@ -336,7 +336,7 @@ def test_at_the_cut_each_flag_exits_2_naming_its_replacement_on_both_spellings(r
         assert run.rc == 2, run.brief()
         assert (named in run.err) if named else (f'error: {row.text}' in run.err), run.brief()
         document = json.loads(run.out)  # the JSON error document says it too
-        assert document['error'] in run.err and 'deprecated' in document['error'], document
+        assert document['error'] in run.err and 'was removed' in document['error'], document
 
 
 @pytest.mark.expects_refusal

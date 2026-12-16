@@ -39,7 +39,7 @@ import shlex
 
 import pytest
 
-from conftest import is_request_note
+from conftest import is_request_note, said_row
 from test_example_recipes_run import PLACEHOLDERS, harness  # noqa: F401  (the module-scoped fixture)
 from test_vocabulary_conformance_back2654 import FORMS, TARGETS, _answers, _requests, at_the_cut  # noqa: F401
 from claude_session_fixture import SESSION_NAMES
@@ -1018,7 +1018,7 @@ def test_a_refusal_teaches_a_command_that_answers(harness, at_the_cut):
             # help://NOUN answers with the noun's scheme row first, then its subcommand row (refused_noun_row)
             wanted = RETIREMENTS[refused_noun_row(key.partition(':')[2])] if argv[0].startswith('help://') else row
             code, out, err, _ = harness.run_subcommand(*argv)
-            if code != 2 or wanted.text not in err + out:
+            if code != 2 or not said_row(wanted, err + out):  # naming the target, not <path> (BACK-2971)
                 failures.append(f'{key}: {" ".join(argv)} exits {code} (wants exit 2 with the row text {wanted.text[:60]!r})')
         for command in _found_in(row.text):
             taught.setdefault(command.rstrip('.:;,)'), []).append((f'refusal of {key}', row.text))

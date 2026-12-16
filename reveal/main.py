@@ -446,8 +446,10 @@ def _answer_retired_command(name: str, invocation: Invocation, error: RetiredSpe
     parser = spec.load()[0] if spec is not None else None
     if isinstance(parser, JsonUsageParser):
         declared = parser.typed_request(invocation.command_argv)
+        error = error.naming(getattr(declared, 'path', None))  # the user's target, not <path> (BACK-2971)
         answer_retired_spelling(error, declared, lambda text: parser.invalid_request(text, declared))
     args = cast(JsonUsageParser, create_argument_parser(__version__)).typed_request(invocation.command_argv)
+    error = error.naming(getattr(args, 'path', None))
     answer_retired_spelling(error, args, lambda text: _invalid_answer(
         None, name, getattr(args, 'path', None) or '.', text, args, result_type=name, default_fail_on='none'))
 
@@ -464,7 +466,10 @@ def _prepare_declared_uri(invocation: Invocation, noun: str, parser: Any, argv: 
         # A retired scheme's row is read before its parser, as a retired subcommand's is: the parser's own required
         # options (a required flag) must not answer for a spelling that is refused (BACK-2937).
         if refused_noun_row(noun) is not None:
-            retirement_note(f'scheme:{noun}')
+            try:
+                retirement_note(f'scheme:{noun}')
+            except RetiredSpellingError as exc:  # name the user's resource, not <path> (BACK-2971)
+                raise exc.naming(uri.split('://', 1)[-1].split('?', 1)[0]) from None
         return parse_declared_uri_args(parser, argv)
 
     args, element = _parse_answering_retired(parser, argv, parse)
