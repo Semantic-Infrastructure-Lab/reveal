@@ -32,8 +32,7 @@ specifically where text doesn't expose structure you need — e.g. `check`'s
 per-rule-code tally isn't in its text summary, only in `detections[]`.
 
 **The `meta` trust envelope** — read this before treating a clean/empty
-result as "nothing found." A composite adapter (`overview`, `architecture`,
-`hotspots`, `deps` — anything built from several sub-scans via
+result as "nothing found." A composite adapter (`overview` — anything built from several sub-scans via
 `ResourceAdapter.compose()`) attributes a failed sub-scan to `meta.errors`
 instead of silently rendering an empty section. `meta.confidence`
 on a composite result is the *minimum* of all its parts — a composite is

@@ -1940,7 +1940,7 @@ reveal git://src/app.py@v1.0.0
 
 - **AST Adapter**: `AST_ADAPTER_GUIDE.md` - Code structure analysis (find complex functions)
 - **Diff Adapter**: `DIFF_ADAPTER_GUIDE.md` - Compare files/directories across refs
-- **Stats Adapter**: `STATS_ADAPTER_GUIDE.md` - Codebase metrics and hotspots
+- **Metrics Adapter**: `METRICS_ADAPTER_GUIDE.md` - Codebase metrics and hotspots
 - **Reveal Overview**: `../README.md` - Full reveal documentation
 
 ---

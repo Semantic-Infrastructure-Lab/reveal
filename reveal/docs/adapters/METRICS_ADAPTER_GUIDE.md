@@ -1830,7 +1830,7 @@ done
 
 `--view provenance` tags every analyzable file under a directory with its provenance
 (`first_party`, `test`, `vendor`, `minified`): one row per file, over the **full, unranked**
-population. It is what `classify://` answered (`classify://` was removed at the cut). It
+population. It is what the retired `classify://` answered (removed at the cut). It
 is the full-population counterpart to the `provenance` field of `view=hotspots` entries and `pack`, which only tag the ranked or capped subset each of them selects.
 
 ```bash

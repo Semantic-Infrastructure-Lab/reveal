@@ -712,11 +712,9 @@ apply after this legacy outcome handling:
 
 ## Declared execution policy
 
-Direct surface, architecture, contracts, deps, hotspots, overview and trace subcommands and their URI equivalents share declared
+Direct surface, contracts and overview subcommands and their URI equivalents share declared
 parameter binding and one answer/emission path. Surface retains `surface_scan`;
-Architecture is a deprecated alias of Overview and returns the canonical
-`overview` or `overview_diff` identity, with one central retirement note.
-Contracts retains `contracts`; overview selects `overview` or `overview_diff`.
+contracts retains `contracts`; overview selects `overview` or `overview_diff`.
 Their execution policy
 uses explicit completeness and failure causes from the analysis owner, independently
 of `outcome_of()`'s legacy rendering categories:

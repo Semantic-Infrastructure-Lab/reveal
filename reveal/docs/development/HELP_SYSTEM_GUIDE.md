@@ -163,7 +163,7 @@ reveal/docs/
 ├── adapters/                              # Per-adapter guides (help://ast, help://markdown, …)
 │   ├── AST_ADAPTER_GUIDE.md
 │   ├── CALLS_ADAPTER_GUIDE.md
-│   ├── DEPENDS_ADAPTER_GUIDE.md
+│   ├── IMPORTS_ADAPTER_GUIDE.md
 │   ├── NGINX_GUIDE.md
 │   └── ...  (27 adapter guides total)
 ├── guides/                                # Feature and workflow guides
