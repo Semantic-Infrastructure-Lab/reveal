@@ -51,11 +51,6 @@ def test_real_external_trait_implementations_are_visible_without_changing_contra
     _assert_implementations_visible(implementation_tree, entrypoint)
 
 
-@pytest.mark.until_cut
-def test_the_uri_spelling_shows_external_trait_implementations(implementation_tree):
-    _assert_implementations_visible(implementation_tree, 'uri')
-
-
 def _assert_filtered_text_is_empty(response):
     assert response.returncode == 0, response.stderr
     assert 'No contracts or seams found.' in response.stdout
@@ -69,12 +64,6 @@ def test_requested_filters_retain_genuinely_empty_result(implementation_tree, qu
     assert result['total_contracts'] == 0
     assert rust_group(result)['dataclasses'] == []
     _assert_filtered_text_is_empty(_run_reveal_direct('contracts', str(implementation_tree), *flags))
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query', ['abstract_only=true', 'implementations=false'])
-def test_uri_query_filters_retain_genuinely_empty_result(implementation_tree, query):
-    _assert_filtered_text_is_empty(_run_reveal_direct(f'contracts://{implementation_tree.as_posix()}?{query}'))
 
 
 @pytest.mark.parametrize('language,source', [('python', 'VALUE = 1\n'), ('lua', 'local value = 1\n')])

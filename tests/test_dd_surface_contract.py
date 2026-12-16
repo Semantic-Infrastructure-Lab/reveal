@@ -101,16 +101,6 @@ def test_overview_maps_the_fixture_before_deeper_assessment():
 # Step 2 — Map what the system is / touches
 # --------------------------------------------------------------------------- #
 
-@pytest.mark.until_cut
-def test_architecture_alias_emits_canonical_map_shape():
-    d = _json("architecture", "architecture", REPO_STR, "--format", "json")
-    _assert_keys(d, ("path", "map"), "architecture alias")
-    _assert_keys(
-        d["map"],
-        ("entrypoints", "fan_in", "components"),
-        "overview.map",
-    )
-
 
 def test_surface_emits_surfaces_taxonomy():
     d = _json("surface", "surface", REPO_STR, "--format", "json")

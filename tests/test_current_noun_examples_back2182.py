@@ -4,7 +4,6 @@ import shlex
 
 import pytest
 
-from conftest import without_request_notes
 import test_example_recipes_run as recipes
 from test_example_recipes_run import named_harness
 
@@ -64,12 +63,6 @@ def test_metrics_noun_reports_the_existing_fixture(named_harness):
     assert payload['summary']['total_files'] > 0
     assert any(row['file'] == 'validators.py' and row['elements']['functions'] > 0
                for row in payload['files'])
-
-
-@pytest.mark.until_cut  # metrics://src is the retiring URI request (request:metrics)
-def test_metrics_uri_answers_as_the_noun(named_harness):
-    noun = _metrics(named_harness, 'metrics', 'src')
-    assert noun == without_request_notes(_metrics(named_harness, 'metrics://src'))  # the URI's own note (BACK-2716)
 
 
 def test_current_nouns_analyze_real_calls_and_test_scope(named_harness):

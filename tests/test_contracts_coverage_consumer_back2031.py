@@ -168,7 +168,7 @@ def test_malformed_required_native_group_cannot_be_rescued_by_healthy_python_sib
     assert (text.stdout + text.stderr).count('identified directory enumeration(s) failed') == 1
 
 
-@pytest.mark.parametrize('transport', ['command', pytest.param('uri', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('transport', ['command'])
 def test_presentation_cannot_manufacture_availability_after_real_coverage_zero_failure(tmp_path, monkeypatch, fault, transport):
     root = tmp_path / 'empty'
     root.mkdir()

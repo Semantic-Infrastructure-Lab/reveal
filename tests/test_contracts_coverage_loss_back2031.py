@@ -114,7 +114,7 @@ def _domain(answer):
     return {key: value for key, value in answer.items() if key not in ('meta', 'coverage', 'error')}
 
 
-@pytest.mark.parametrize('spelling', ['command', pytest.param('uri', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('spelling', ['command'])
 @pytest.mark.parametrize('case', ['child', 'root', 'unknown', 'go', 'rust', 'constant', 'empty', 'unsupported'])
 def test_actual_coverage_loss_classifies_requested_rows_without_losing_healthy_source(tmp_path, fault, spelling, case):
     root = tmp_path / 'project'

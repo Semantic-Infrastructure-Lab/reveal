@@ -373,16 +373,6 @@ class TestNameFlagAlias(unittest.TestCase):
         self.assertIn('alpha_function', result.stdout)
         self.assertNotIn('beta_function', result.stdout)
 
-    @pytest.mark.until_cut
-    def test_name_and_search_produce_identical_output(self):
-        """--name and --search (alias) must produce byte-identical output."""
-        r_name = self.run_reveal(self.tmpfile.name, '--name', 'alpha')
-        r_search = self.run_reveal(self.tmpfile.name, '--search', 'alpha')
-        self.assertEqual(r_name.returncode, 0)
-        self.assertEqual(r_search.returncode, 0)
-        self.assertEqual(r_name.stdout, r_search.stdout,
-                         "--name and --search produced different output")
-
     def test_name_flag_no_matches(self):
         """--name with no matches should return empty results."""
         result = self.run_reveal(self.tmpfile.name, '--name', 'nonexistent')
@@ -395,13 +385,6 @@ class TestNameFlagAlias(unittest.TestCase):
         self.assertEqual(result.returncode, 0, f"Failed with: {result.stderr}")
         self.assertIn('alpha_function', result.stdout)
         self.assertNotIn('beta_function', result.stdout)
-
-    @pytest.mark.until_cut
-    def test_name_and_search_regex_identical(self):
-        """--name and --search with regex must produce identical output."""
-        r_name = self.run_reveal(self.tmpfile.name, '--name', '^alpha')
-        r_search = self.run_reveal(self.tmpfile.name, '--search', '^alpha')
-        self.assertEqual(r_name.stdout, r_search.stdout)
 
 
 if __name__ == '__main__':

@@ -29,8 +29,7 @@ def non_ascii_py(tmp_path):
     return f
 
 
-@pytest.mark.parametrize('args', [['--help'], ['check', '--help'], ['calls', '--help'],
-                                  pytest.param(['trace', '--help'], marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('args', [['--help'], ['check', '--help'], ['calls', '--help']])
 def test_help_survives_ascii_locale(args):
     r = _reveal(args)
     assert r.returncode == 0, r.stderr.decode('utf-8', 'replace')

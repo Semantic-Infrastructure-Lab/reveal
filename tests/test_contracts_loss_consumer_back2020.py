@@ -93,7 +93,7 @@ def directory_warning(result):
     return warnings[0]
 
 
-@pytest.mark.parametrize('transport', ['command', pytest.param('uri', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('transport', ['command'])
 @pytest.mark.parametrize('family,mode', [('py', 'activation'), ('py', 'shared'), ('go', 'native'), ('py', 'all')])
 @pytest.mark.parametrize('useful', [False, True])
 def test_actual_loss_public_json_and_text_keep_domain_outcome(tmp_path, monkeypatch, transport, family, mode, useful):
@@ -123,7 +123,7 @@ def test_actual_loss_public_json_and_text_keep_domain_outcome(tmp_path, monkeypa
 
 
 @pytest.mark.parametrize('useful', [False, True])
-@pytest.mark.parametrize('transport', ['command', pytest.param('uri', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('transport', ['command'])
 def test_facts_survive_projection_and_json_artifact(tmp_path, monkeypatch, useful, transport):
     root = tmp_path / 'affected'; child = fixture(root, useful=useful)
     fault(monkeypatch, child)

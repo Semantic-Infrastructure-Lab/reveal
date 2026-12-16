@@ -91,20 +91,6 @@ def test_handler_branch_context_and_sibling_exits(tmp_path, language, source, ex
     assert json.loads(result.stdout)['findings'] == findings
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('language,source,expected', HANDLER_CASES)
-def test_legacy_exit_flags_answer_the_exits_view(tmp_path, language, source, expected):
-    path = tmp_path / f'control.{language}'
-    path.write_text(source, encoding='utf-8')
-    answers = []
-    for flags in (['--view', 'exits'], ['--returns'], ['--exits']):
-        result = _run_reveal_direct(path, *flags, '--format', 'json')
-        assert result.returncode == 0, result.stderr
-        answers.append(json.loads(result.stdout)['findings'])
-    assert [f['line'] for f in answers[0]] == [line for line, _gates in expected]
-    assert answers[1] == answers[2] == answers[0]
-
-
 def test_zig_loop_taxonomy_fanout_and_ordinary_binary_control():
     source = '''fn f(items: []const i32) i32 {
   const x = 1 + 2;

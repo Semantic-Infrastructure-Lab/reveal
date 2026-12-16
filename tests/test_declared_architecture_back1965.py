@@ -2,12 +2,11 @@
 
 The current spelling is the overview subcommand (``reveal overview PATH [--against REF]``) and ``api.query('overview',
 ...)``. Its retired alias, the architecture subcommand and ``architecture://`` URI (the same answer, a subclass of
-OverviewAdapter), answers each request too until the cut; so do the ``surface://`` URI and the legacy flags.
+OverviewAdapter), is refused, as are the ``surface://`` URI and the legacy flags.
 """
 import copy
 import json
 import sys
-from urllib.parse import quote
 
 import pytest
 
@@ -15,10 +14,10 @@ from conftest import _run_reveal_direct as run
 from reveal import api
 from reveal.adapters.overview import OverviewAdapter
 
-# overview: the current subcommand; architecture: its retired subcommand and URI, which answer until the cut.
-NOUNS = ['overview', pytest.param('architecture', marks=pytest.mark.until_cut)]
-# cli: the subcommand; uri: the noun's URI (architecture:// for overview's answers, surface://), until the cut.
-TRANSPORTS = ['cli', pytest.param('uri', marks=pytest.mark.until_cut)]
+# overview: the current subcommand (architecture, its retired subcommand and URI, is refused).
+NOUNS = ['overview']
+# cli: the subcommand (the noun's URI, architecture:// for overview's answers or surface://, is refused).
+TRANSPORTS = ['cli']
 
 
 def forms(noun, cli=(), query=''):
@@ -90,32 +89,6 @@ def test_exact_json_parity_of_the_subcommand_and_the_api(project, cli, controls,
     assert 'has no effect' not in a.stderr and 'deprecated' not in a.stderr
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('cli,query,identity', [
-    ([], '', 'overview'),
-    (['--top', '0'], '?top=0', 'overview'),
-    (['--top', '2', '--no-imports'], '?top=2&no_imports=true', 'overview'),
-    (['--against', 'HEAD'], '?against=HEAD', 'overview_diff'),
-    (['--against', 'HEAD', '--top', '0'], '?against=HEAD&top=0', 'overview_diff'),
-    (['--against', 'base+%26=é'], '?against=base%2B%2526%3D%C3%A9', 'overview_diff'),
-])
-@pytest.mark.parametrize('provenance', [False, True])
-def test_exact_json_parity(project, cli, query, identity, provenance):
-    flags = ['--provenance'] if provenance else []
-    a = run('architecture', 'proj', *cli, '--format', 'json', *flags)
-    b = run('architecture://proj' + query, '--format', 'json', *flags)
-    assert a.returncode == b.returncode == 0, (a.stderr, b.stderr)
-    left, right = json.loads(a.stdout), json.loads(b.stdout)
-    assert left['type'] == right['type'] == identity
-    if provenance:
-        assert left['execution']['command'] == ' '.join(
-            ['reveal', 'architecture', 'proj', *cli, '--format', 'json', *flags])
-        assert right['execution']['command'] == ' '.join(
-            ['reveal', 'architecture://proj' + query, '--format', 'json', *flags])
-    equal_answers(left, right)
-    assert 'has no effect' not in a.stderr + b.stderr
-
-
 @pytest.mark.parametrize('mode', ['ordinary', 'diff'])
 def test_text_and_artifact_agree_with_the_json_answer(project, mode):
     cli = ['--against', 'HEAD'] if mode == 'diff' else []
@@ -126,18 +99,6 @@ def test_text_and_artifact_agree_with_the_json_answer(project, mode):
     artifact = json.loads((project.parent / 'a.json').read_text(encoding='utf-8'))
     assert artifact['type'] == ('overview_diff' if cli else 'overview')
     assert artifact == json.loads(run('overview', 'proj', *cli, '--format', 'json').stdout)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('mode', ['', '?against=HEAD'])
-def test_text_and_artifact_parity(project, mode):
-    cli = ['--against', 'HEAD'] if mode else []
-    a = run('architecture', 'proj', *cli, '--also-json', 'a.json')
-    b = run('architecture://proj' + mode, '--also-json', 'b.json')
-    assert a.returncode == b.returncode == 0, (a.stderr, b.stderr)
-    assert a.stdout == b.stdout
-    equal_answers(json.loads((project.parent / 'a.json').read_text(encoding='utf-8')),
-                  json.loads((project.parent / 'b.json').read_text(encoding='utf-8')))
 
 
 @pytest.mark.parametrize('cli', [
@@ -155,29 +116,6 @@ def test_invalid_diff_keeps_resolved_identity_on_the_subcommand(project, cli):
     assert answer['error']
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query,cli', [
-    ('against=', ['--against', '']),
-    ('against', None),
-    ('against=%FF', None),
-    ('against=HEAD&top=-1', ['--against', 'HEAD', '--top', '-1']),
-    ('against=HEAD&no_imports=false', None),
-    ('against=HEAD&no_imports=true', ['--against', 'HEAD', '--no-imports']),
-    ('against=HEAD&verbose=true', None),  # verbose=false is the default, not a given control (BACK-2701)
-    ('against=no-such-ref', ['--against', 'no-such-ref']),
-])
-def test_invalid_diff_keeps_resolved_identity(project, query, cli):
-    cases = [['architecture://proj?' + query]]
-    if cli is not None:
-        cases.append(['architecture', 'proj', *cli])
-    for args in cases:
-        result = run(*args, '--format', 'json')
-        assert result.returncode == 2, result.stderr
-        answer = json.loads(result.stdout)
-        assert answer['type'] == 'overview_diff'
-        assert answer['error']
-
-
 @pytest.mark.parametrize('kind', ['missing', 'nonrepo'])
 def test_diff_request_rejection_before_analysis_on_the_subcommand(project, kind):
     path = 'missing' if kind == 'missing' else '.'
@@ -189,7 +127,7 @@ def test_diff_request_rejection_before_analysis_on_the_subcommand(project, kind)
 def test_all_is_satisfied_quietly_on_the_comparison(project):
     """--all on an answer with no cap to lift is satisfied quietly: exit 0, no note, the same answer (COMMAND_MODEL
     "Applicability"; BACK-2656 note #23). Its retired spelling --verbose binds as the all control and is refused as
-    unread on the comparison until the cut (test_diff_request_rejection_before_analysis)."""
+    unread on the comparison (test_diff_request_rejection_before_analysis)."""
     plain = run('overview', 'proj', '--against', 'HEAD', '--format', 'json')
     expanded = run('overview', 'proj', '--against', 'HEAD', '--all', '--format', 'json')
     assert plain.returncode == expanded.returncode == 0, (plain.stderr, expanded.stderr)
@@ -198,19 +136,6 @@ def test_all_is_satisfied_quietly_on_the_comparison(project):
     assert not any(w.get('code') == 'retired_spelling' for w in answer['meta'].get('warnings', []))
     assert 'deprecated' not in expanded.stderr
     assert answer == json.loads(plain.stdout)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('spelling', ['cli', 'uri'])
-@pytest.mark.parametrize('kind', ['missing', 'nonrepo', 'verbose'])
-def test_diff_request_rejection_before_analysis(project, spelling, kind):
-    path = 'missing' if kind == 'missing' else '.' if kind == 'nonrepo' else 'proj'
-    argv = ['architecture', path, '--against', 'HEAD'] if spelling == 'cli' else [f'architecture://{path}?against=HEAD']
-    if kind == 'verbose':
-        argv.append('--verbose')
-    result = run(*argv, '--format', 'json')
-    assert result.returncode == 2
-    assert json.loads(result.stdout)['type'] == 'overview_diff'
 
 
 @pytest.mark.parametrize('noun', NOUNS)
@@ -273,21 +198,6 @@ def test_regular_file_answers_alike_on_the_subcommand_and_the_api(project, filen
     assert json.loads(a.stdout) == api.query('overview', str(target))
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('filename', [
-    'literal%26,é&=.py',
-    pytest.param('literal?%26,é.py', marks=pytest.mark.skipif(
-        sys.platform == 'win32', reason='Windows filenames cannot contain question marks')),
-])
-def test_regular_file_and_encoded_resource(project, filename):
-    target = project / filename
-    target.write_text('import os\n', encoding='utf-8')
-    a = run('architecture', str(target), '--format', 'json')
-    b = run('architecture://' + quote(str(target), safe='/'), '--format', 'json')
-    assert a.returncode == b.returncode == 0
-    equal_answers(json.loads(a.stdout), json.loads(b.stdout))
-
-
 def test_comparison_guard_rejects_dropped_diagnostic():
     with pytest.raises(AssertionError):
         equal_answers({'meta': {'errors': [{'message': 'lost'}]}}, {'meta': {'errors': []}})
@@ -304,25 +214,6 @@ def test_invalid_request_text_and_artifact_failure_on_the_subcommand(project, mo
     assert result.returncode == 3
     assert 'artifact failed' in result.stderr
     result = run('overview', 'proj', *cli, '--format', 'json', '--output', f'json={project}')
-    assert result.returncode == 3
-    answer = json.loads(result.stdout)
-    assert answer['type'].startswith('overview')
-    assert answer['meta']['output_errors'][0]['code'] == 'artifact_write_failed'
-    assert result.stderr.count('Requested JSON artifact failed') == 1
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('mode', ['ordinary', 'diff'])
-def test_invalid_request_text_and_artifact_failure(project, mode):
-    cli = ['--against', 'no-such-ref'] if mode == 'diff' else ['--top', '-1']
-    result = run('architecture', 'proj', *cli)
-    assert result.returncode == 2
-    assert 'Traceback' not in result.stderr
-    cli = ['--against', 'HEAD'] if mode == 'diff' else []
-    result = run('architecture', 'proj', *cli, '--also-json', str(project))
-    assert result.returncode == 3
-    assert 'artifact failed' in result.stderr
-    result = run('architecture', 'proj', *cli, '--format', 'json', '--also-json', str(project))
     assert result.returncode == 3
     answer = json.loads(result.stdout)
     assert answer['type'].startswith('overview')
@@ -353,15 +244,6 @@ def test_all_is_the_uncapped_map_on_the_subcommand_and_the_api(project):
     assert json.loads(a.stdout) == json.loads(run('overview', 'proj', '--limit', '0', '--format', 'json').stdout)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('flag', ['--verbose'])
-def test_ordinary_global_controls_have_exact_parity(project, flag):
-    a = run('architecture', 'proj', flag, '--format', 'json')
-    b = run('architecture://proj', flag, '--format', 'json')
-    assert a.returncode == b.returncode == 0, (a.stderr, b.stderr)
-    equal_answers(json.loads(a.stdout), json.loads(b.stdout))
-
-
 @pytest.mark.parametrize('flags,controls', [([], {}), (['--exclude', 'b.py'], {'exclude': 'b.py'}),
                                             (['--respect-gitignore=off'], {'respect_gitignore': 'off'})])
 def test_diff_actual_scope_and_fast_proof_on_the_subcommand_and_the_api(project, flags, controls):
@@ -378,23 +260,6 @@ def test_diff_actual_scope_and_fast_proof_on_the_subcommand_and_the_api(project,
             assert left['analysis']['basis'] == 'identical_tree'
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('flags', [[], ['--exclude', 'b.py'], ['--no-gitignore']])
-def test_diff_actual_scope_and_fast_proof(project, flags):
-    # Dirty contents exercise snapshots; a restored tree exercises the unchanged proof.
-    for dirty in (True, False):
-        if not dirty:
-            (project / 'a.py').write_text('import os\n', encoding='utf-8')
-        a = run('architecture', 'proj', '--against', 'HEAD', '--format', 'json', *flags)
-        b = run('architecture://proj?against=HEAD', '--format', 'json', *flags)
-        assert a.returncode == b.returncode == 0
-        left, right = json.loads(a.stdout), json.loads(b.stdout)
-        equal_answers(left, right)
-        assert left['analysis']['complete']
-        if not flags and not dirty:
-            assert left['analysis']['basis'] == 'identical_tree'
-
-
 def test_all_expands_the_map_on_the_subcommand(project):
     for number in range(6):
         folder = project / f'component{number}'
@@ -405,23 +270,6 @@ def test_all_expands_the_map_on_the_subcommand(project):
     assert ordinary.returncode == expanded.returncode == 0
     assert json.loads(ordinary.stdout)['map']['components']['returned'] == 5
     assert json.loads(expanded.stdout)['map']['components']['returned'] == 7
-
-
-@pytest.mark.until_cut
-def test_all_expands_the_map_alike_on_both_forms(project):
-    for number in range(6):
-        folder = project / f'component{number}'
-        folder.mkdir()
-        (folder / 'value.py').write_text('VALUE=1\n', encoding='utf-8')
-    ordinary = run('architecture://proj', '--format', 'json')
-    expanded = run('architecture://proj', '--all', '--format', 'json')
-    assert ordinary.returncode == expanded.returncode == 0
-    assert json.loads(ordinary.stdout)['map']['components']['returned'] == 5
-    assert json.loads(expanded.stdout)['map']['components']['returned'] == 7
-    # BACK-2654 item 1c: the subcommand takes the global --all as the URI form does (it used to exit 2)
-    typed = run('architecture', 'proj', '--all', '--format', 'json')
-    assert typed.returncode == 0, typed.stderr
-    equal_answers(json.loads(typed.stdout), json.loads(expanded.stdout))
 
 
 @pytest.mark.parametrize('transport', TRANSPORTS)

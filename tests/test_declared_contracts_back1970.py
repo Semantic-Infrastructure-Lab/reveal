@@ -4,7 +4,6 @@ import json
 import os
 import subprocess
 import sys
-from urllib.parse import quote
 
 import pytest
 
@@ -27,8 +26,8 @@ def project(tmp_path, monkeypatch):
     return root
 
 
-# The two transports of one request: the subcommand, and the retiring contracts:// URI until the cut.
-TRANSPORTS = ['cli', pytest.param('uri', marks=pytest.mark.until_cut)]
+# The transport of one request: the subcommand (the contracts:// URI is refused).
+TRANSPORTS = ['cli']
 
 
 def _target(transport, target='proj'):
@@ -64,32 +63,6 @@ def test_ordered_polyglot_implementers_and_provenance(project, cli, cap, provena
         assert [row['name'] for row in implementations] == [f'Impl{i}' for i in range(8)]
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('cli,query,cap', [
-    ([], '', 5), (['--abstract-only'], '?abstract_only=true', 5),
-    (['--implementations', 'off'], '?implementations=off', 5),
-    (['--implementations-limit', '0'], '?implementations_limit=0', 0), (['--implementations-limit', '3.0'], '?implementations_limit=3.0', 3),
-    (['--implementations-limit', '20'], '?implementations_limit=20', 20),
-])
-@pytest.mark.parametrize('provenance', [False, True])
-def test_exact_json_parity_including_ordered_polyglot_implementers(project, cli, query, cap, provenance):
-    flags = ['--provenance'] if provenance else []
-    left_argv = ['contracts', 'proj', *cli, '--format', 'json', *flags]
-    right_argv = ['contracts://proj'+query, '--format', 'json', *flags]
-    a, b = run(*left_argv), run(*right_argv)
-    assert a.returncode == b.returncode == 0, (a.stderr, b.stderr)
-    left, right = json.loads(a.stdout), json.loads(b.stdout)
-    assert left['type'] == right['type'] == 'contracts'
-    assert left['impls_cap'] == right['impls_cap'] == cap
-    if provenance:
-        assert left['execution']['command'] == ' '.join(['reveal', *left_argv])
-        assert right['execution']['command'] == ' '.join(['reveal', *right_argv])
-    equal_answers(left, right)
-    assert 'has no effect' not in a.stderr+b.stderr
-    if '--implementations' not in cli:
-        assert len(left['by_language']['python']['abcs'][0]['implementations']) == 8
-
-
 @pytest.mark.parametrize('cli,cut', [([], True), (['--implementations-limit', '3.0'], True),
                                     (['--implementations-limit', '0'], False)])
 def test_text_caps_and_human_artifacts_keep_full_arrays(project, cli, cut):
@@ -101,21 +74,6 @@ def test_text_caps_and_human_artifacts_keep_full_arrays(project, cli, cut):
     assert saved == json.loads(run('contracts', 'proj', *cli, '--format', 'json').stdout)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('cli,query,cut', [([], '', True), (['--implementations-limit', '3.0'], '?implementations_limit=3.0', True),
-                                          (['--implementations-limit', '0'], '?implementations_limit=0', False)])
-def test_text_caps_and_human_artifacts_keep_full_arrays_on_both_spellings(project, cli, query, cut):
-    a = run('contracts', 'proj', *cli, '--also-json', 'a.json')
-    b = run('contracts://proj'+query, '--also-json', 'b.json')
-    assert a.returncode == b.returncode == 0, (a.stderr, b.stderr)
-    assert a.stdout == b.stdout
-    assert ('more' in a.stdout) is cut
-    left = json.loads((project.parent/'a.json').read_text(encoding='utf-8'))
-    right = json.loads((project.parent/'b.json').read_text(encoding='utf-8'))
-    equal_answers(left, right)
-    assert len(left['by_language']['python']['abcs'][0]['implementations']) == 8
-
-
 @pytest.mark.parametrize('cli', [['--implementations-limit', '-1'], ['--implementations-limit', '1.5'],
                                  ['--implementations-limit', '1e3'], ['--implementations-limit', 'true'],
                                  ['--implementations', 'garbage']])
@@ -124,23 +82,6 @@ def test_resolved_parameter_rejection_is_canonical_usage(project, cli):
     assert result.returncode == 2, result.stderr
     answer = json.loads(result.stdout)
     assert answer['type'] == 'contracts' and answer['error']
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query,cli', [
-    ('implementations_limit=-1', ['--implementations-limit', '-1']), ('implementations_limit=1.5', ['--implementations-limit', '1.5']),
-    ('implementations_limit=1e3', ['--implementations-limit', '1e3']), ('implementations_limit=true', ['--implementations-limit', 'true']),
-    ('implementations_limit', None), ('abstract_only=garbage', None), ('implementations=garbage', None),
-])
-def test_uri_parameter_rejection_is_canonical_usage(project, query, cli):
-    requests = [['contracts://proj?'+query]]
-    if cli is not None:
-        requests.append(['contracts', 'proj', *cli])
-    for argv in requests:
-        result = run(*argv, '--format', 'json')
-        assert result.returncode == 2, result.stderr
-        answer = json.loads(result.stdout)
-        assert answer['type'] == 'contracts' and answer['error']
 
 
 def test_parser_rejection_has_usage_and_empty_stdout(project):
@@ -157,15 +98,6 @@ def test_explicit_boolean_controls_match_default(project, value):
     assert json.loads(a.stdout) == json.loads(b.stdout)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('query', ['abstract_only=false', 'abstract_only=0', 'implementations=true', 'implementations=1'])
-def test_explicit_uri_boolean_controls_match_default(project, query):
-    a = run('contracts', 'proj', '--format', 'json')
-    b = run('contracts://proj?'+query, '--format', 'json')
-    assert a.returncode == b.returncode == 0
-    equal_answers(json.loads(a.stdout), json.loads(b.stdout))
-
-
 @pytest.mark.parametrize('filename', ['literal%26,é&=.py', pytest.param('literal?%26,é.py', marks=
     pytest.mark.skipif(sys.platform == 'win32', reason='Windows filenames cannot contain question marks'))])
 def test_regular_file_resource_with_uri_metacharacters(project, filename):
@@ -173,19 +105,6 @@ def test_regular_file_resource_with_uri_metacharacters(project, filename):
     target.write_text('from abc import ABC\nclass Contract(ABC): pass\n', encoding='utf-8')
     a = run('contracts', str(target), '--format', 'json')
     assert a.returncode == 0, a.stderr
-    assert json.loads(a.stdout)['total_contracts'] == 1
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('filename', ['literal%26,é&=.py', pytest.param('literal?%26,é.py', marks=
-    pytest.mark.skipif(sys.platform == 'win32', reason='Windows filenames cannot contain question marks'))])
-def test_encoded_regular_file_resource(project, filename):
-    target = project/filename
-    target.write_text('from abc import ABC\nclass Contract(ABC): pass\n', encoding='utf-8')
-    a = run('contracts', str(target), '--format', 'json')
-    b = run('contracts://'+quote(str(target), safe='/'), '--format', 'json')
-    assert a.returncode == b.returncode == 0, (a.stderr, b.stderr)
-    equal_answers(json.loads(a.stdout), json.loads(b.stdout))
     assert json.loads(a.stdout)['total_contracts'] == 1
 
 
@@ -200,19 +119,6 @@ def test_literal_percent_directory_is_the_path_as_typed(project):
     assert json.loads(run('contracts', str(decoded), '--format', 'json').stdout)['total_contracts'] == 0
 
 
-@pytest.mark.until_cut
-def test_literal_percent_resource_has_existing_path_precedence(project):
-    literal, decoded = project.parent/'literal%26', project.parent/'literal&'
-    literal.mkdir()
-    decoded.mkdir()
-    (literal/'contract.py').write_text('from abc import ABC\nclass Contract(ABC): pass\n', encoding='utf-8')
-    a = run('contracts', str(literal), '--format', 'json')
-    b = run('contracts://'+str(literal), '--format', 'json')
-    assert a.returncode == b.returncode == 0
-    equal_answers(json.loads(a.stdout), json.loads(b.stdout))
-    assert json.loads(a.stdout)['total_contracts'] == 1
-
-
 @pytest.mark.parametrize('flags,total', [([], 2), (['--exclude', 'contract.go'], 1), (['--respect-gitignore=off'], 3)])
 def test_real_scope_and_gitignore(project, flags, total):
     (project/'.gitignore').write_text('ignored.py\n', encoding='utf-8')
@@ -220,18 +126,6 @@ def test_real_scope_and_gitignore(project, flags, total):
     a = run('contracts', 'proj', '--format', 'json', *flags)
     assert a.returncode == 0, a.stderr
     assert json.loads(a.stdout)['total_contracts'] == total
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('flags', [[], ['--exclude', 'contract.go'], ['--no-gitignore']])
-def test_real_scope_and_gitignore_parity(project, flags):
-    (project/'.gitignore').write_text('ignored.py\n', encoding='utf-8')
-    (project/'ignored.py').write_text('from abc import ABC\nclass Ignored(ABC): pass\n', encoding='utf-8')
-    a = run('contracts', 'proj', '--format', 'json', *flags)
-    b = run('contracts://proj', '--format', 'json', *flags)
-    assert a.returncode == b.returncode == 0
-    equal_answers(json.loads(a.stdout), json.loads(b.stdout))
-    assert json.loads(a.stdout)['total_contracts'] == (3 if '--no-gitignore' in flags else 1 if '--exclude' in flags else 2)
 
 
 @pytest.mark.parametrize('kind', ['clean', 'empty', 'unsupported'])
@@ -246,22 +140,6 @@ def test_default_resource_and_disclosed_empty_inventory_are_complete(project, mo
     b = run('contracts', '.', '--format', 'json', '--fail-on', 'none')
     assert a.returncode == b.returncode == 0, (a.stderr, b.stderr)
     assert json.loads(a.stdout) == json.loads(b.stdout)
-    assert json.loads(a.stdout)['total_contracts'] == (2 if kind == 'clean' else 0)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('kind', ['clean', 'empty', 'unsupported'])
-def test_default_uri_resource_and_disclosed_empty_inventory_are_complete(project, monkeypatch, kind):
-    if kind != 'clean':
-        for file in project.iterdir():
-            file.unlink()
-    if kind == 'unsupported':
-        (project/'source.lua').write_text('local value = 1\n', encoding='utf-8')
-    monkeypatch.chdir(project)
-    a = run('contracts', '--format', 'json', '--fail-on', 'none')
-    b = run('contracts://', '--format', 'json', '--fail-on', 'none')
-    assert a.returncode == b.returncode == 0, (a.stderr, b.stderr)
-    equal_answers(json.loads(a.stdout), json.loads(b.stdout))
     assert json.loads(a.stdout)['total_contracts'] == (2 if kind == 'clean' else 0)
 
 
@@ -307,7 +185,7 @@ def test_required_answer_failures_keep_identity(project, monkeypatch, kind, tran
     assert json.loads(result.stdout)['type'] == 'contracts'
 
 
-@pytest.mark.parametrize('sink', [['--output', 'json={}'], pytest.param(['--also-json', '{}'], marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('sink', [['--output', 'json={}']])
 @pytest.mark.parametrize('spelling', TRANSPORTS)
 def test_artifact_failure_preserves_json_primary(project, spelling, sink):
     argv = _target(spelling)
@@ -398,21 +276,6 @@ def test_stdin_command_line_reports_partial_input_like_the_request(project, monk
     assert json.loads(result.stdout)['recovered_files'] == json.loads(direct.stdout)['recovered_files']
 
 
-@pytest.mark.until_cut
-def test_stdin_batch_reports_partial_input_like_the_request(project, monkeypatch):
-    """A recovered parse is partial input: the batch entry says so and the batch exits 3, as the
-    direct request does (COMMAND_MODEL 'Transports', BACK-2325; was legacy 'success', exit 0)."""
-    from io import StringIO
-    (project/'broken.py').write_text('def broken(:\n', encoding='utf-8')
-    assert run('contracts://proj', '--format', 'json').returncode == 3
-    monkeypatch.setattr(sys, 'stdin', StringIO('contracts://proj\n'))
-    result = run('--stdin', '--batch', '--format', 'json')
-    assert result.returncode == 3
-    entry, = json.loads(result.stdout)['results']
-    assert entry['status'] == 'incomplete' and entry['exit_code'] == 3
-    assert entry['data']['recovered_files']
-
-
 @pytest.mark.parametrize('transport', TRANSPORTS)
 def test_harmless_warning_does_not_make_completed_scan_fail(project, monkeypatch, transport):
     original = ContractsAdapter.get_structure
@@ -458,21 +321,3 @@ def test_flat_single_language_answer_and_arrays(project, provenance):
     assert [row['name'] for row in answer['abcs'][0]['implementations']] == [f'Impl{i}' for i in range(8)]
     if provenance:
         assert answer['execution']['command'] == ' '.join(['reveal', *argv])
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('provenance', [False, True])
-def test_flat_single_language_exact_parity_and_arrays(project, provenance):
-    (project/'contract.go').unlink()
-    flags = ['--provenance'] if provenance else []
-    left_argv = ['contracts', 'proj', '--format', 'json', *flags]
-    right_argv = ['contracts://proj', '--format', 'json', *flags]
-    a, b = run(*left_argv), run(*right_argv)
-    assert a.returncode == b.returncode == 0, (a.stderr, b.stderr)
-    left, right = json.loads(a.stdout), json.loads(b.stdout)
-    assert 'by_language' not in left and 'by_language' not in right
-    assert len(left['abcs'][0]['implementations']) == 8
-    if provenance:
-        assert left['execution']['command'] == ' '.join(['reveal', *left_argv])
-        assert right['execution']['command'] == ' '.join(['reveal', *right_argv])
-    equal_answers(left, right)

@@ -9,7 +9,7 @@ import pytest
 from conftest import _run_reveal_direct
 from reveal.adapters import contracts
 from reveal.adapters.ast import analysis
-from reveal.mcp_server import _ToolFailure, reveal_query, reveal_run
+from reveal.mcp_server import _ToolFailure, reveal_run
 from reveal.utils.results import AnalysisCompleteness
 
 
@@ -123,14 +123,6 @@ def test_public_text_json_and_mcp_share_required_loss_policy(tmp_path, monkeypat
     root = tmp_path / 'root'
     _check_public_loss_policy(tmp_path, monkeypatch, ['contracts', str(root)],
                               lambda: reveal_run(['contracts', root.as_posix()]), survives)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('survives', [False, True])
-def test_the_uri_form_and_query_tool_share_required_loss_policy(tmp_path, monkeypatch, survives):
-    root = tmp_path / 'root'
-    _check_public_loss_policy(tmp_path, monkeypatch, [f'contracts://{root.as_posix()}'],
-                              lambda: reveal_query(f'contracts://{root.as_posix()}'), survives)
 
 
 def _check_public_loss_policy(tmp_path, monkeypatch, argv, call_tool, survives):

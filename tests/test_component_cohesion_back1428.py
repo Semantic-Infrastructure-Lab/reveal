@@ -119,14 +119,6 @@ def test_imports_components_text_shows_n_a_not_zero_percent(go_tree):
     assert 'n/a' in out
 
 
-@pytest.mark.until_cut
-def test_architecture_brief_declines_too(go_tree):
-    out = run('architecture', str(go_tree)).stdout
-    section = out.split('Major components', 1)[1]
-    assert '0.00' not in section.split('\n\n', 1)[0]
-    assert 'n/a' in section
-
-
 def test_python_overview_preserves_component_numbers(py_tree):
     out = run('overview', str(py_tree)).stdout
     assert 'Major components  (showing 2 of 2 observed)' in out

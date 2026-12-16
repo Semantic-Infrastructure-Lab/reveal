@@ -43,33 +43,12 @@ def test_since_and_merges_with_churn_off_conflict(proj, argv, control, given):
     _assert_conflict(proj, argv, control, given)
 
 
-@pytest.mark.until_cut
-@pytest.mark.parametrize('argv,control,given', [
-    (('metrics://.?view=hotspots&churn=off&since=2020-01-01',), 'since', 'churn=off'),
-    (('metrics://.?view=hotspots&churn=off&merges=off',), 'merges', 'churn=off'),
-    (('metrics://.?hotspots&no_churn=true&since=2020-01-01',), 'since', 'churn=off'),   # the legacy spelling
-    ((*HOTSPOTS, '--no-churn', '--merges', 'on'), 'merges', 'churn=off'),
-    (('metrics://.?view=hotspots&churn=off', '--since', '2020-01-01'), 'since', 'churn=off'),
-])
-def test_retiring_spellings_of_the_same_conflict(proj, argv, control, given):
-    _assert_conflict(proj, argv, control, given)
-
-
 def test_the_api_refuses_the_same_request(proj):
     from reveal import api
     with pytest.raises(RequestValidationError, match=r"control 'since' requires churn=on"):
         api.query('metrics', '.', view='hotspots', churn=False, since='2020-01-01')
     with pytest.raises(RequestValidationError, match=r"control 'merges' requires churn=on"):
         api.query('metrics', '.', view='hotspots', churn=False, merges=False)
-
-
-@pytest.mark.until_cut
-def test_the_api_refuses_the_uri_spelling_of_the_same_request(proj):
-    from reveal import api
-    with pytest.raises(RequestValidationError, match=r"control 'since' requires churn=on"):
-        api.query('metrics://.?view=hotspots&churn=off&since=2020-01-01')
-    with pytest.raises(RequestValidationError, match=r"control 'merges' requires churn=on"):
-        api.query('metrics://.?view=hotspots', churn=False, merges=False)
 
 
 def _assert_answers(proj, argv):
@@ -83,15 +62,6 @@ def _assert_answers(proj, argv):
                                   (*HOTSPOTS, '--churn', 'off')])                 # churn off alone
 def test_churn_on_with_its_bounds_and_churn_off_alone_answer(proj, argv):
     _assert_answers(proj, argv)
-
-
-@pytest.mark.until_cut
-@pytest.mark.parametrize('uri', ['metrics://.?view=hotspots&since=2020-01-01',
-                                 'metrics://.?view=hotspots&churn=on&since=2020-01-01&merges=off',
-                                 'metrics://.?view=hotspots&churn=off',
-                                 'metrics://.?hotspots&no_churn=true'])
-def test_retiring_spellings_of_the_answering_requests(proj, uri):
-    _assert_answers(proj, (uri,))
 
 
 # --- the shared declaration (unit) ---------------------------------------------------------------------------------
