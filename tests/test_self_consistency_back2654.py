@@ -24,8 +24,7 @@ subcommand for every noun that has one, ``NOUN://T --flags`` for a resource), ne
 nothing that retires is collected: a retired noun, a legacy control and a retiring flag leave the surfaces at the cut. A
 request the cut refuses is never a source: a collected surface that is refused fails by name, a judged command counts only
 when it answers (exit 0, 1 or 3), and a retirement refusal is a fault that no exemption excuses. What a refusal teaches
-is judged apart (``test_a_refusal_teaches_a_command_that_answers``). The old spellings are the subject of the
-``until_cut`` tests only.
+is judged apart (``test_a_refusal_teaches_a_command_that_answers``).
 
 A retired scheme's own help and answers may name that scheme, and a legacy control's own example may spell it (each is
 that row's note); the other exemptions are written below with their reasons. The generated row family for bare
@@ -777,7 +776,7 @@ def test_no_hint_or_help_page_names_a_retired_flag_of_its_noun(long_session):
 def _flag_values(retiring=False):
     """Each global flag that injects a query fragment, with a value it takes (FLAG_SPECS is the producer). A flag with
     a RETIREMENTS row (``--verbose``, ``--hotspots``, ``--no-gitignore``) is a retired spelling noted as typed: it is
-    the subject of the ``until_cut`` test (*retiring*), never of the current ones."""
+    left out unless *retiring* asks for them."""
     from reveal.cli.routing.flag_specs import FLAG_SPECS
     samples = {'since': '2020-01-01', 'until': '2030-01-01', 'sort': 'name', 'limit': '2'}
     for spec in FLAG_SPECS:
@@ -869,13 +868,6 @@ def _built_legacy(bindings, harness, requests):
     return sorted(set(failures))
 
 
-@pytest.mark.until_cut
-def test_the_binding_recorder_sees_a_legacy_spelling(bindings, harness):
-    """Positive control: a legacy spelling typed by the caller is seen at the binder."""
-    assert _built_legacy(bindings, harness, [('ast://proj?type=function', '--format', 'json')])
-    assert _built_legacy(bindings, harness, [('ast://proj?kind=function', '--format', 'json')]) == []
-
-
 def test_the_binding_recorder_sees_a_canonical_spelling_and_the_judge_of_keys_bites(bindings, harness):
     """The recorder sees the keys a current request binds (so a zero above means no legacy key, not no binding), and
     ``_legacy_key`` calls a declared legacy entry, a row and a bare shared name legacy and a canonical key not."""
@@ -915,44 +907,11 @@ def test_injected_flag_fragments_are_canonical(bindings, harness):
     assert not failures, '\n'.join(failures)
 
 
-@pytest.mark.until_cut
-def test_injected_retiring_flag_fragments_are_canonical(bindings, harness):
-    """The retiring global flags (``--no-gitignore``, and each noun's own word for one: pack's ``--since``) typed on the
-    same requests: noted as typed, bound canonically."""
-    failures = _built_legacy(bindings, harness, _injection_requests(retiring=True))
-    assert not failures, '\n'.join(failures)
-
-
 def test_composed_queries_are_canonical(bindings, harness):
     """The queries and typed parameters a noun builds for the nouns it runs in-process (its compositions) spell each
     control canonically: no note is printed for them today, and each legacy spelling is deleted at the cut, so a
     composed one would break the parent then."""
     failures = _built_legacy(bindings, harness, _answer_surfaces())
-    assert not failures, '\n'.join(failures)
-
-
-@pytest.mark.until_cut
-def test_review_compositions_are_canonical(bindings, harness):
-    """``reveal review`` and the MCP tool ``reveal_review`` are no declared noun, so the sweep above never runs them, yet
-    both rank files through metrics in-process. Both retire together (rows ``subcommand:review`` and ``mcp:reveal_review``,
-    each refused at the cut), so this holds only until then; the compositions that stay (overview, pack, ...) are the
-    sweep's. Each review, whole tree and diff-scoped, binds metrics' declared controls only (BACK-2149)."""
-    from reveal import mcp_server
-    # The harness root is the repository: wide/app.py changed after the branch ``first``.
-    targets = ['proj'] + (['first..HEAD'] if (harness.root / '.git').exists() else [])
-    failures = []
-    for target in targets:
-        start = len(bindings)
-        failures += _built_legacy(bindings, harness, [('review', target), ('review', target, '--format', 'json')])
-        mcp_start = len(bindings)
-        with harness._hermetic():
-            assert mcp_server.reveal_review(target).lstrip().startswith(f'Review: {target}')
-        failures += sorted({f'reveal_review({target!r}) binds {key!r} ({row}) on {scheme}'
-                            for declarations, scheme, keys in bindings[mcp_start:] for key in keys
-                            if (row := _legacy_key(declarations, key, scheme or '?'))})
-        # Positive control: the recorder saw metrics composed by the CLI and by the MCP tool for this target.
-        assert {scheme for _, scheme, _ in bindings[start:mcp_start]} & {'metrics', 'stats'}, target
-        assert {scheme for _, scheme, _ in bindings[mcp_start:]} & {'metrics', 'stats'}, target
     assert not failures, '\n'.join(failures)
 
 
@@ -1028,35 +987,6 @@ def test_the_retired_page_pattern_matches_nothing_without_nouns():
     assert not pattern.match('help://quick') and not pattern.match('ast --help')
     rows = [key for key in RETIREMENTS if key.startswith(('scheme:', 'subcommand:'))]
     assert _RETIRED_NOUNS or not rows, 'rows exist but no retired noun was read from them'
-
-
-@pytest.mark.until_cut
-def test_the_judge_bites_on_retired_spellings(harness):
-    """Positive controls on the retired spellings themselves, while they answer with a note."""
-    # (a standalone legacy row keeps its own note; a covered one is the URI request's one note, BACK-2716)
-    assert any(p.startswith('note:') for p in _problems(harness, ['ast://proj?calls=helper'], 'test'))
-    assert any('invalid request' in p for p in _problems(harness, ['metrics://proj?bogus=1'], 'test'))
-    # every surface teaches one spelling (BACK-2713): the URI request's note is a fault on each, a help page and a
-    # control's schema example included, and the subcommand spelling of the same request is not
-    for surface in ('test', '--agent-help', 'help://quick', 'MCP reveal_query', 'help://schemas/ast --format json',
-                    'help://examples/quality', 'help://schemas/metrics view', 'calls --help'):
-        assert any(p.startswith('request note:') for p in _problems(harness, ['ast://proj?kind=function'], surface))
-        assert any(p.startswith('request note:') for p in _problems(harness, ['ast://proj?type=function'], surface))
-    # an analysis noun's bare URI is a fault on its own schema page too: example_queries and uri_syntax teach the
-    # subcommand (BACK-2769, ruled option A: the bare URI exits 2 at the cut, D20)
-    assert any(p.startswith('request note:')
-               for p in _problems(harness, ['imports://proj'], 'help://schemas/imports --format json'))
-    # the generated family: a bare shared-control key on an open-field noun notes where= (now the URI request's one
-    # note, which names --where, BACK-2716)
-    _, out, _, _ = harness.run_subcommand(*_json_argv(['ast://proj?depth>1']))
-    assert any(is_request_note(w) and '--where' in w['message'] for w in json.loads(out)['meta']['warnings'])
-    # ... except on a retired noun's own pages, which go with it at the cut
-    for surface in ('help://hotspots', 'help://schemas/trace --format json', 'testability --help', 'help://deps'):
-        assert _problems(harness, ['metrics://proj?view=hotspots'], surface) == []
-    assert any(p.startswith('request note:') for p in _problems(harness, ['metrics://proj?view=hotspots'], 'help://metrics'))
-    # a retired scheme's own help may name it; another surface may not
-    assert _problems(harness, ['deps://proj'], 'help://deps') == []
-    assert _problems(harness, ['deps://proj'], 'overview://proj')
 
 
 # --- what a refusal teaches --------------------------------------------------------------------------------------

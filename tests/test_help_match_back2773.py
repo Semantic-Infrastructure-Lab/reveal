@@ -39,8 +39,7 @@ def _noted(doc, field):
 
 @pytest.fixture
 def canonical():
-    """The search as the one spelling names it, run at the stage of the test that reads it (a module-scoped copy made
-    for an ``until_cut`` test lists a topic the cut refuses, BACK-2968)."""
+    """The search as the one spelling names it, run per test (function-scoped since BACK-2968)."""
     run, doc = _json('help://search', '--match', TERM)
     assert run.returncode == 0, run.stderr
     assert doc['type'] == 'help_search' and doc['query'] == {'match': TERM} and doc['hits']

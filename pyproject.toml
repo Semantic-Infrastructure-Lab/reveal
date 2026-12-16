@@ -151,8 +151,7 @@ markers = [
     "compat: dependency-version compatibility tests (e.g. tree-sitter-language-pack pinning)",
     "disk_cache: reads reveal's disk cache back; runs with REVEAL_DISK_CACHE unset whatever the ambient env says (BACK-1677)",
     "scans_checkout: resolves an imports/depends scan root at the checkout (or above) on purpose; every other test must scope to its fixture (BACK-2159)",
-    "until_cut: checks a retiring spelling while it still answers; keeps the shipped stages and is deleted at the 1.0 cut (BACK-2938)",
-    "expects_refusal: means to be refused a retiring spelling; without it a refusal fails a migrated test (BACK-2938)",
+    "expects_refusal: means to be refused a retired spelling; without it an in-process refusal fails the test (BACK-2718)",
     "external_fixture: depends on real external state (a live repo, network, or another host) beyond tmp_path fixtures",
 ]
 filterwarnings = [

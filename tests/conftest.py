@@ -439,7 +439,6 @@ def flag_probe_corpus(tmp_path_factory) -> Path:
 # Test markers (also defined in pyproject.toml)
 def pytest_configure(config):
     """Register custom markers."""
-    config.pluginmanager.register(_UntilCutDeselection(), "reveal-until-cut-deselection")
     config.addinivalue_line("markers", "unit: fast unit tests (< 0.1s each)")
     config.addinivalue_line("markers", "integration: integration tests (subprocess-based, slower)")
     config.addinivalue_line("markers", "slow: tests taking > 1s each")
@@ -480,19 +479,6 @@ def shard_files(files, total, costs):
         assignment[name] = lightest
         load[lightest] += costs.get(name, default)
     return assignment
-
-
-class _UntilCutDeselection:
-    """`until_cut` tests checked a retired spelling while it still answered. Since the cut (BACK-2718) it is refused, so
-    they are deselected until BACK-2939 deletes them with the code they exercised. A plugin of its own, so the shard
-    hook below stays a pure partition of what it is given."""
-
-    @staticmethod
-    def pytest_collection_modifyitems(config, items):
-        retired = [item for item in items if item.get_closest_marker("until_cut")]
-        if retired:
-            config.hook.pytest_deselected(items=retired)
-            items[:] = [item for item in items if not item.get_closest_marker("until_cut")]
 
 
 def pytest_collection_modifyitems(config, items):
@@ -658,21 +644,17 @@ def _reset_provenance_state():
     set_provenance_enabled(False)
 
 
-# Test files that still type a retiring spelling (BACK-2938), one path per line. Every other file, a new one included,
-# runs with the retirement table as the cut leaves it, so a retiring spelling there is refused. The list only shrinks
-# (tests/test_cut_pending_ratchet_back2938.py). A test in an unlisted file that checks a retiring spelling itself carries
-# `@pytest.mark.until_cut`. An unlisted test that is refused a spelling fails even if its assertions pass (a test that
-# compares answers, or returns early on a non-zero exit, would pass on the refusal): one that means to be refused carries
-# `@pytest.mark.expects_refusal`. In-process only: a `reveal` subprocess keeps the shipped stages.
-CUT_PENDING_FILE = Path(__file__).parent / 'cut_pending.txt'
-CUT_PENDING = frozenset(CUT_PENDING_FILE.read_text(encoding='utf-8').split())
-_CUT_REFUSED = pytest.StashKey[list]()  # the spellings an unlisted test was refused without meaning to be
-_CUT_SHIPPED = pytest.StashKey[dict]()  # the retirement rows to put back after an unlisted test
+# Since the 1.0 cut every retired spelling exits 2 naming its replacement (BACK-2718). A test that is refused one
+# in-process fails even if its assertions pass (a test that compares two answers, or returns early on a non-zero exit,
+# would pass on two refusals); a test that means to be refused carries `@pytest.mark.expects_refusal`. In-process only:
+# a `reveal` subprocess is not seen.
+_REFUSED = pytest.StashKey[list]()  # the spellings a test was refused without meaning to be
 
 
 @pytest.fixture(scope='session')
 def _cut_table():
-    """The rows as shipped, the same rows at the error stage, and the generated-row hook at the error stage."""
+    """The rows as shipped, the same rows at the error stage, and the generated-row hook at the error stage (tests that
+    put a row back at the note stage, as a future deprecation would be, start from the shipped rows)."""
     from reveal.cli import invocation
     shipped = dict(invocation.RETIREMENTS)
     errored = {key: dataclasses.replace(row, stage='error') for key, row in shipped.items()}
@@ -685,54 +667,33 @@ def _cut_table():
 
 
 @pytest.fixture(autouse=True)
-def _cut_stage(request, monkeypatch, _cut_table):
-    listed = request.path.relative_to(request.config.rootpath).as_posix() in CUT_PENDING
-    if listed or request.node.get_closest_marker('until_cut'):
+def _refusal_guard(request, monkeypatch):
+    if request.node.get_closest_marker('expects_refusal'):
         yield
         return
     from reveal.cli import invocation
-    shipped, errored, generated_at_error = _cut_table
-    request.node.stash[_CUT_SHIPPED] = shipped
-    invocation.RETIREMENTS.update(errored)  # in place: other modules hold the dict itself
-    monkeypatch.setattr(invocation, 'REQUEST_STAGE', 'error')
-    monkeypatch.setattr(invocation, '_shared_name_retirement', generated_at_error)
     refused = []
     build_error = invocation.RetiredSpellingError.__init__
 
     def record(error, key, entry):
-        if key not in shipped or shipped[key].stage != 'error':  # already refused as shipped: not a pending spelling
-            refused.append(key)
+        refused.append(key)
         build_error(error, key, entry)
     monkeypatch.setattr(invocation.RetiredSpellingError, '__init__', record)
-    if not request.node.get_closest_marker('expects_refusal'):
-        request.node.stash[_CUT_REFUSED] = refused
+    request.node.stash[_REFUSED] = refused
     yield
-    if refused and not request.node.get_closest_marker('expects_refusal'):
+    if refused:
         pytest.fail(_refusal_message(refused), pytrace=False)
 
 
 def _refusal_message(refused):
-    return f'retiring spelling refused during this test: {sorted(set(refused))}'
-
-
-@pytest.hookimpl(wrapper=True)
-def pytest_runtest_teardown(item):
-    """Restore the rows after every fixture has finished: a test's own `monkeypatch.setitem` on the table saves
-    an errored row and puts it back when it is undone, which leaked into later tests on the same worker."""
-    try:
-        return (yield)
-    finally:
-        shipped = item.stash.get(_CUT_SHIPPED, None)
-        if shipped is not None:
-            from reveal.cli import invocation
-            invocation.RETIREMENTS.update(shipped)
+    return f'retired spelling refused during this test: {sorted(set(refused))}'
 
 
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_makereport(item, call):
     """An `xfail` mark absorbs the teardown failure above, so the refusal is put back as an error."""
     report = yield
-    refused = item.stash.get(_CUT_REFUSED, None)
+    refused = item.stash.get(_REFUSED, None)
     if refused and report.when == 'teardown' and hasattr(report, 'wasxfail'):
         del report.wasxfail
         report.outcome, report.longrepr = 'failed', _refusal_message(refused)

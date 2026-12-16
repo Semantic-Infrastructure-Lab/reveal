@@ -4,8 +4,7 @@ A noun whose ``scheme:`` or ``subcommand:`` row is at the error stage is refused
 text (BACK-2771, BACK-2937). From the cut ``help://`` still listed seven such topics ("Details: reveal help://trace"), and
 ``help://patches`` pointed at ``help://testability``: each printed command is refused when a reader runs it. The one filter
 is ``HelpAdapter._listable`` (adapters, topics and guides; the search reads the last two); the two guide lines that pointed at the
-retired guide were rewritten. A test file off ``cut_pending.txt`` runs with every row at the error stage, so the tests
-below are the cut's output; the ``until_cut`` one pins today's note-stage index, which must not change.
+retired guide were rewritten. Since the cut every row ships at the error stage, so the tests below are its output.
 
 Controls: a live topic stays listed and its pointers stay (sibling path); a retired noun still at the note stage keeps its
 index entry.
@@ -78,16 +77,3 @@ def test_help_patches_does_not_promise_a_removed_noun_still_answers():
     assert 'help://testability' not in text
     assert 'help://schemas/patches' in text  # sibling pointer stays
 
-
-@pytest.mark.until_cut
-def test_at_the_note_stage_the_index_still_lists_the_retired_adapters():
-    """Today's output is unchanged: a retired noun that still answers keeps its index entry and pointer."""
-    assert not refused_noun_row('testability')
-    data = _index_json()
-    listed = {a['scheme']: a for a in data['adapters']}
-    assert {'testability', 'trace', 'stats'} <= set(listed)
-    assert listed['testability'].get('retired')
-    text = _run_reveal_direct('help://').stdout
-    assert 'Details: reveal help://testability' in text
-    assert 'still answer, with a note, until the cut release' in text
-    assert 'testability' in data['available_topics']

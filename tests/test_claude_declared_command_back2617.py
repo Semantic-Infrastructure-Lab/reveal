@@ -1,7 +1,6 @@
 """The named Claude command and URI share bound controls and one answer owner.
 
-A claude:// query string retires at the cut and ``claude://PATH --flags`` stays: each URI case runs on flags, and the
-query-string spelling of it carries ``until_cut``.
+A claude:// query string is refused since the cut and ``claude://PATH --flags`` stays: each URI case runs on flags.
 """
 import json
 
@@ -20,8 +19,8 @@ def command_home(transcript, workspace_home, monkeypatch):
     return workspace_home
 
 
-# The URI forms: the URI with the command's own flags (it stays), and the retiring query string.
-URI_FORMS = ['uri', pytest.param('uri-query', marks=pytest.mark.until_cut)]
+# The URI form: the URI with the command's own flags.
+URI_FORMS = ['uri']
 
 
 def _uri_args(resource, options, query, form):
@@ -116,9 +115,3 @@ def test_composite_receipt_reports_applied_api_keyword_values(transcript):
     # The receipt names the control by the word --match spells, not the retired ?contains= (BACK-2996).
     assert result['query'] == {'tools': 'Bash', 'match': ['failed']}
 
-
-@pytest.mark.until_cut
-def test_composite_receipt_reports_applied_api_overlay_values(transcript):
-    from reveal.api import query
-    result = query('claude://session/my-session?tools=Read&contains=failed', tools='Bash')
-    assert result['query'] == {'tools': 'Bash', 'match': ['failed']}

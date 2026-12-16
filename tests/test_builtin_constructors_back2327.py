@@ -90,8 +90,7 @@ def test_real_session_resources_construct_once_without_legacy_warning(session_ad
             assert result._session_view() == 'messages'
 
 
-@pytest.mark.parametrize('kind', ['bare', pytest.param('query-only', marks=pytest.mark.until_cut), 'session',
-                                  pytest.param('session-query', marks=pytest.mark.until_cut)])
+@pytest.mark.parametrize('kind', ['bare', 'session'])
 def test_real_factory_answers_match_direct_construction(session_adapter, kind):
     from reveal.api import query
 
