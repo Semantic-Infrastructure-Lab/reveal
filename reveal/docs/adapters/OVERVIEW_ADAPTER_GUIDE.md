@@ -159,9 +159,8 @@ facts and failure diagnostics still determine exits and MCP error state.
 
 ## Retired Architecture Spelling
 
-`architecture` and `architecture://` are retired aliases. Until the cut they emit
-a replaced-by note and return the same canonical `overview` or `overview_diff`
-answer. The old risks and next-commands report is removed. `pack --architecture`
+`architecture` and `architecture://` were retired aliases of overview; both were removed
+and exit 2 naming `reveal overview`. The old risks and next-commands report is removed too. `pack --architecture`
 retains its separate context-selection behavior.
 
 ## See Also

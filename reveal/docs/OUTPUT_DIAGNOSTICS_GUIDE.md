@@ -26,7 +26,7 @@ superset of the others.
 
 **`--format json`** — when a downstream script/agent needs to parse the
 result, not just read it. Text stays the better default for anything a human
-reads directly (`overview`/`architecture`/`hotspots`/`ast`/`calls`/`stats`/
+reads directly (`overview`/`metrics`/`ast`/`calls`/
 `git` ownership all have well-organized text renderers). JSON earns its keep
 specifically where text doesn't expose structure you need — e.g. `check`'s
 per-rule-code tally isn't in its text summary, only in `detections[]`.

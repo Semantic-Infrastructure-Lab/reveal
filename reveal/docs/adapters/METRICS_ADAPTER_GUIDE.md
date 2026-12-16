@@ -320,8 +320,7 @@ Exit codes: 0 when every file was counted, 1 with `--view hotspots --fail-on fin
 ranking), 3 when files were lost or not analyzed (an `analysis_failed`, `parse_recovered`,
 `check_rules_failed` or unreadable-directory warning in `meta.warnings`). A file the parser read only
 through error recovery is `parse_recovered`, as on every noun; one its analyzer could not read at all
-(a notebook that is not JSON) is `analysis_failed` with the analyzer's cause. The retired `stats://` spelling
-keeps its older exit 0 on those until the cut.
+(a notebook that is not JSON) is `analysis_failed` with the analyzer's cause.
 
 A `.py` file Python's parser rejects carries `parse_error` on its row (`invalid syntax (line 4)`): the
 check rules that read it with Python skipped it, so its `local_check_issues` is a lower bound. The same
@@ -1831,8 +1830,8 @@ done
 
 `--view provenance` tags every analyzable file under a directory with its provenance
 (`first_party`, `test`, `vendor`, `minified`): one row per file, over the **full, unranked**
-population. It is what `classify://` answered (`classify://` is a retired spelling of it). It
-is the full-population counterpart to the `provenance` field of `view=hotspots` entries (and the retired `hotspots`) and `pack`, which only tag the ranked or capped subset each of them selects.
+population. It is what `classify://` answered (`classify://` was removed at the cut). It
+is the full-population counterpart to the `provenance` field of `view=hotspots` entries and `pack`, which only tag the ranked or capped subset each of them selects.
 
 ```bash
 reveal metrics src --view provenance
@@ -1868,9 +1867,7 @@ directory such as `config/locales/`). It is not general generated-code detection
 | `reveal 'stats://src?view=hotspots'` | `reveal metrics src --view hotspots` |
 | `reveal 'classify://src'` | `reveal metrics src --view provenance` |
 
-Both retired spellings still answer exactly as before, with one
-`note: ... is deprecated; use ...` line on stderr and a `retired_spelling` entry in JSON
-`meta.warnings`. At the cut release the same text becomes an exit-2 error.
+Both retired spellings were removed at the cut: each exits 2 naming its replacement.
 
 ## Related Documentation
 

@@ -604,7 +604,7 @@ reveal ast src/auth.py --kind function --format json
 
 ### Trace module-level dependencies (reverse import graph)
 
-`reveal imports <path> --importers` answers "what imports *this*?" (`depends://` is its retired spelling: a note, the old answer, until the cut).
+`reveal imports <path> --importers` answers "what imports *this*?".
 
 ```bash
 # Who imports this module?

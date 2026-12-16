@@ -96,8 +96,8 @@ right-sized semantic context are the product.
    flags, with the same answer and exit code. Old names, query-string options included, keep
    working with a note until the cut. Counting rules already print as one pointer line in
    text, with the full text in the JSON, and element views already take one `--view` option.
-2. **One import graph.** The retired `depends`, `deps` and `calls ?modules` already answer
-   through `imports`; finish per-language parity before the old names stop working (BACK-2079, BACK-2063);
+2. **One import graph.** The retired `depends`, `deps` and `calls ?modules` were removed and answer
+   through `imports`; finish per-language parity (BACK-2079, BACK-2063);
    the public-path recall gate and the oracle-free graph invariants run in CI and stay green
    in every language.
 3. **One quality family.** `metrics` has absorbed the retired `hotspots` noun. Compact overview

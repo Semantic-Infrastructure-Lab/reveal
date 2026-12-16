@@ -1090,7 +1090,7 @@ line number. `edge_rule` states which edges were counted (abridged above).
 
 **Use case**: Which third-party and stdlib packages the code imports, and how often (`--external`,
 `reveal imports PATH --external`). This is the package table the retired `deps://` dashboard printed in
-text only; `deps://` read it at `--scope path`, so add that for its numbers.
+text only; that dashboard read it at `--scope path`, so add that for the same numbers.
 
 ```json
 {

@@ -137,8 +137,7 @@ comes first. This compatibility chain does not select builtin construction.
 ### Constructor-bound structure calls
 
 Every declared noun is constructor-bound: a class's own `PARAM_SPECS` with the canonical
-constructor, or a class-local `BOUND_QUERY_CALL = True` on a class that inherits its declarations
-(the retired `stats://` and `architecture://`). Their real `get_structure(self)` methods receive
+constructor, or a class-local `BOUND_QUERY_CALL = True` on a class that inherits its declarations. Their real `get_structure(self)` methods receive
 already-bound controls, and the shared structure boundary bypasses signature-name keyword
 forwarding. API structure queries bind typed keyword overrides through the same `ParamSpec`
 declarations, and the same checks (unsupported, unread and element refusals), before analysis.

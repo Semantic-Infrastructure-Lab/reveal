@@ -629,7 +629,7 @@ the complete `ImportAnalysis` artifact, fresh discovery facts (`ImportFileSet`),
 optional structures. Shared scan inputs live in `analyzers/imports/inputs.py` and
 remain available through the service. Discovery uses the existing file-index walker;
 the cascade in `resolution.py` retains namespace, member, Swift module, Zeitwerk,
-PHP-constant and gemspec resolution and their diagnostics. `imports://` (and retired `depends://`) use this build; I002 retains its existing `resolve_graph` operation.
+PHP-constant and gemspec resolution and their diagnostics. `imports://` uses this build; I002 retains its existing `resolve_graph` operation.
 
 Use `analyzers/imports/views.py`'s `ImportView` for shared fan-in, entry-point,
 component, cycle and metadata projections. Resource adapters retain query validation,

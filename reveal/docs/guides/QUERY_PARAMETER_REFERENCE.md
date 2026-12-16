@@ -28,7 +28,6 @@ flag until 1.0, then exits 2. The keys stay listed here so an old spelling can b
 | **calls** | `callers`, `callees`, `detail`, `rank`, `top`, `depth`, `format`, `builtins`, `modules`, `external`, `exclude` (retired, with a note: `target`, `root`) | `reveal calls src --callers fn` |
 | **claude://** | `view`, `detail`, `errors`, `tools`, `match`, `where`, `sort`, `offset`, `limit`, `tokens` | `reveal claude://session/NAME --detail summary` |
 | **codex://** | `where` (`session~=TEXT`), `match`, `matches`, `since`, `until`, `view`, `detail`, `key`, `limit`, `offset` (retired, with a note: `filter`, `search`, `full`, `last`, `tokens`, `goal`) | `reveal codex://sessions/ --match auth-refactor` |
-| **depends://** (retired, with a note: use `reveal imports PATH --importers`) | `top`, `format` | `depends://src?top=10` |
 | **xlsx** | `--sheet`, `--cells`, `--match`, `--limit`, `--formulas`, `--powerpivot`, `--powerquery`, `--names`, `--connections` (`?range`, `?search` legacy) | `reveal xlsx model.xlsx --sheet Sales` |
 | **help://** | `--match`, `--limit` (the search only: `reveal help://search --match TEXT`, or `reveal help --match TEXT`; another topic exits 2 naming them; `--limit` caps hits, default 20, `0` = all; `?search`, `?top` and `help://search/TERM` are deprecated) | `reveal help://search --match 'find callers' --limit 50` |
 | **cpanel://** | `domain_type`, `dns-verified`, `check-live` | `cpanel://USER/ssl?domain_type=addon` |
@@ -48,7 +47,7 @@ flag until 1.0, then exits 2. The keys stay listed here so an old spelling can b
 `--sort` and `--limit N` for their ranking, `--limit N` caps callers and callees rows too, and both reject `--offset` (`top` is calls' legacy spelling of `limit`, with a note).
 Metrics' `--view hotspots` ranking caps with `--limit N` too (`top=N` is their legacy
 spelling, with a note), and so does `reveal patches PATH --view pressure` (`top=N` is its legacy spelling); the retired
-`depends://` caps with `top=N` (its `--limit N` flag maps to it). A declared noun rejects an option it does not
+A declared noun rejects an option it does not
 take (exit 2, naming its controls), and one its selected answer does not read (`--sort`, `--limit` and `--offset`
 on a Git blame, a Markdown link view or a JSON key listing) exits 2 naming the answers that read it
 ([output contract](../development/OUTPUT_CONTRACT.md#ignored-inputs)); other adapters answer
@@ -569,29 +568,6 @@ site). A scanned call-source language with no recall snapshot (Elixir, Objective
   ```bash
   reveal claude://my-session --tokens
   ```
-
----
-
-### depends:// (retired) - Inverse Dependency Graph
-
-**Purpose**: Find all files that import a given module ("what depends on this?")
-
-**Retired spelling**: `depends://` prints a note and answers as before until the cut; the
-replacement is `reveal imports PATH --importers` (one file: `reveal imports PATH/FILE --importers`):
-```bash
-reveal imports src --importers            # every module under src with its sorted importers
-reveal imports src --importers utils.py   # one file's importers, each with its import line
-```
-
-**Options**:
-
-- **`top=N`** (integer) - Limit to the N most-imported modules (directory) or the first N importers (file); `--limit N` maps here. The ranking's replacement:
-  ```bash
-  reveal imports src --sort=-fan-in --limit 10
-  ```
-
-- **`format=dot`** (string) - Output GraphViz DOT format for visualization (directory mode only — single-file
-  targets ignore this param and return plain text): retired `depends://src?format=dot` is replaced by `reveal imports src --importers --format dot`
 
 ---
 

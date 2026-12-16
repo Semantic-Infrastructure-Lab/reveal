@@ -1374,7 +1374,7 @@ reveal imports src --importers --format dot | dot -Tsvg > deps.svg
 | `reveal imports src` | What does each file import? | Forward, all files |
 | `reveal calls src/ --callers fn` | Who calls this function? | Function level |
 
-Use the three `reveal imports` views for orientation; `--importers` for targeted impact analysis before a specific change. `depends://` is the retired spelling of `--importers`: it prints a note and answers as before (its shapes, exit 0 on a partial answer) until the cut.
+Use the three `reveal imports` views for orientation; `--importers` for targeted impact analysis before a specific change. `depends://` was the retired spelling of `--importers`; it was removed and exits 2 naming it.
 
 **Which edges count:** every view counts function-level (lazy) imports except `--circular` (and `metadata.has_cycles`), where a lazy back-edge is not an import-time cycle. `--lazy exclude` gives the load-time (architecture) view, `--lazy include` makes `--circular` count lazy edges, `--lazy only` shows only them. Each answer prints its rule: a `Rule:` line in text, `edge_rule` in JSON. Python, PHP, JavaScript, TypeScript, TSX and Rust record import scope (a Rust `use` in a closure outside every `fn` stays unclassified). Ruby qualifies a bounded [literal-loader subset](adapters/IMPORTS_ADAPTER_GUIDE.md#which-edges-count-lazy); unsupported and convention edges remain unclassified and disclosed, retained by `exclude` and omitted by `only`.
 
@@ -1481,9 +1481,8 @@ ordinary-only imports/all/verbose controls, even explicitly false values. URI re
 plus; encode literal percent as `%25`. See the
 [overview guide](adapters/OVERVIEW_ADAPTER_GUIDE.md) for controls and limits.
 
-`architecture` and `architecture://` are retired aliases returning canonical
-`overview`/`overview_diff` answers with a replaced-by note. The old risks and
-next-commands brief is removed. Use the compact map above for pre-edit orientation,
+`architecture` and `architecture://` were retired aliases of `overview`; both were removed
+and exit 2 naming it. The old risks and next-commands brief is removed too. Use the compact map above for pre-edit orientation,
 then gather targeted import, metrics, AST, check and history evidence.
 
 ---
@@ -1521,9 +1520,9 @@ reveal imports . --unused                       # Unused imports with file:line
 reveal imports . --circular --fail-on findings  # CI gate: exit 1 on a cycle
 ```
 
-**Output:** `--external` is the package table (`external_packages` in JSON: uses per package and the languages importing it) · `--circular` the cycle groups, with the rule they count (`Rule:` line, `edge_rule` in JSON) · `--unused` each unused import with file:line. `reveal deps` and `deps://` are retired spellings that still print the one-page dashboard of all three (`deps_scan`, from one graph build) with a replaced-by note until the cut.
+**Output:** `--external` is the package table (`external_packages` in JSON: uses per package and the languages importing it) · `--circular` the cycle groups, with the rule they count (`Rule:` line, `edge_rule` in JSON) · `--unused` each unused import with file:line. `reveal deps` and `deps://` were the retired one-page dashboard of all three; they were removed and exit 2 naming `reveal imports`.
 
-**Exit codes:** 0 (completed, default `--fail-on none`) · 1 (`--fail-on findings` and the `--circular`, `--unused` or `--violations` answer has a row; `reveal deps` gates cycles or unused imports) · 2 (invalid request) · 3 (required analysis/output incomplete or failed, before any gate). Gates use full counts before text or JSON projection.
+**Exit codes:** 0 (completed, default `--fail-on none`) · 1 (`--fail-on findings` and the `--circular`, `--unused` or `--violations` answer has a row) · 2 (invalid request) · 3 (required analysis/output incomplete or failed, before any gate). Gates use full counts before text or JSON projection.
 
 **Use case:** Before a release or major refactor — confirm no accidental circular imports crept in, surface unused imports to clean up, see dependency surface area at a glance.
 
@@ -3506,10 +3505,10 @@ reveal deep_dir/
 | `reveal health` | all targets pass | findings (warnings or failing checks, severe ones included) | usage error (no target) | a check failed, could not reach its target (a missing local path included) or was incomplete (a skipped oversized directory, a degraded parse) |
 | `ssl://… --check`, `domain://… --check` | pass | warning (e.g. cert expiring <30 days) | critical/failure (expired, <7 days, DNS/HTTP failure) | — |
 | nginx `--validate-nginx-acme` / `--check-acl` / `--cpanel-certs`, `cpanel://USER/full-audit`, `nginx:// --audit` | pass | — | failure / gaps found | — |
-| Direct `deps` / `hotspots` / `imports` / `metrics` (subcommand or URI) | complete without an enabled gate matching | explicit `--fail-on findings` matches (imports: the `--circular`, `--unused` or `--violations` answer has a row; metrics: the `--view hotspots` answer has `summary.has_findings`) | invalid request, including `--fail-on findings` on a view with no findings verdict (imports without `--circular`/`--unused`/`--violations`, metrics without `--view hotspots` or with `--view provenance`) | incomplete analysis/output failure |
-| Direct `surface` / `contracts` / `overview` / `pack` / `testability` / `trace`, including retired aliases (subcommand or URI) | completed requested analysis | — | invalid resource/parameter or unsupported gate | required analysis/output incomplete or failed |
+| Direct `imports` / `metrics` (subcommand or URI) | complete without an enabled gate matching | explicit `--fail-on findings` matches (imports: the `--circular`, `--unused` or `--violations` answer has a row; metrics: the `--view hotspots` answer has `summary.has_findings`) | invalid request, including `--fail-on findings` on a view with no findings verdict (imports without `--circular`/`--unused`/`--violations`, metrics without `--view hotspots` or with `--view provenance`) | incomplete analysis/output failure |
+| Direct `surface` / `contracts` / `overview` / `pack` / `patches` (subcommand or URI) | completed requested analysis | — | invalid resource/parameter or unsupported gate | required analysis/output incomplete or failed |
 | Other commands given a path that doesn't exist (`reveal markdown`, `json://`, `git://` outside every repository, ...) | — | — | `Error: … Path not found` (a directory that exists outside a repository is `git://`'s not-applicable answer, exit `0`); inside a repository, `git://` on a file not in the tree at the ref (`File not found at <ref>`) or an unknown ref (`Cannot resolve ref`); `reveal markdown DIR --backlinks DOC` for a doc no document in DIR is (`backlinks target … is not a document under DIR`) | — |
-| The retired `stats://` and `classify://`, and `diff://`, given a path that doesn't exist | — | `Error: … not found` | — | — |
+| `diff://`, given a path that doesn't exist | — | `Error: … not found` | — | — |
 | `reveal FILE`, `reveal FILE NAME` with its element flags, `reveal FILE --grep`, `--stdin` | answered | — | missing path or element, a file no analyzer reads, an invalid `--grep` pattern, a flag for another kind of file (`--related` or `--section` on a file that is not Markdown, an adapter's flag such as `--check-acl` on a plain file) | the file exists but could not be read, or an element flag could not follow code nested too deeply (`--stdin`: a listed file could not be read; the others are still answered, and a listed path that no longer exists is skipped with a warning and exit `0`) |
 | An argument the run would ignore: a path given to a mode that reads none (`reveal a.py --rules`, `--adapters`, `--languages`, `--list-schemas`, `--explain`, `--stdin`, ...), a second path given to a flag that reads no element (`reveal a.py b.py --check`, `reveal a.html b.html --metadata`, `--links`, `--typed`), an element beside `--section` (`reveal a.md b.md --section X`), an element no view reads (`reveal DIR NAME`, `reveal FILE NAME` beside `--grep`/`--name`/`--type`/`--sort`, `reveal sqlite://x.db TABLE` on an adapter with no element view: name it in the URI), `--stdin` beside `--section`, or `--stdin` beside `--decorator-stats`/`--explain-file`/`--capabilities`/`--show-ast` (those read one path; loop over the paths instead) | — | — | usage error: stderr names the flag and the ignored argument, nothing runs | — |
 
@@ -3752,7 +3751,7 @@ def process():
 **I001: Unused import**
 - Import is never referenced in the file
 - Applies to Python, JS/TS, Rust, Go (multi-language)
-- Other languages with an import extractor (Java, C#, Kotlin, PHP, ...) are not checked: `reveal imports --unused`/`deps` say "Unused imports not checked", `check` (single-file and recursive) adds a W-CAP-2 note
+- Other languages with an import extractor (Java, C#, Kotlin, PHP, ...) are not checked: `reveal imports --unused` says "Unused imports not checked", `check` (single-file and recursive) adds a W-CAP-2 note
 
 **I002: Circular dependency**
 - Module A imports B which imports A (directly or transitively)
@@ -4164,7 +4163,7 @@ Measure the command on your own target; runtime and output size depend on the re
   this tree, timed in one real pass (not a diff of two runs). Use this once
   `--perf` has told you `check` is the slow step and you need to know why.
 - Neither currently breaks down time *inside* a composite command like
-  `overview`/`deps` (which call
+  `overview` (which calls
   several sub-adapters internally) — `--perf` gives you the total for the
   whole call, not a per-sub-adapter split. If you need that level of detail
   today, bisect manually with `--select`/scoped sub-calls.

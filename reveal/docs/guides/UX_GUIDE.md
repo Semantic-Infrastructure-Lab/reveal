@@ -235,11 +235,11 @@ reveal ast file.py --where 'name~=auth' --format json | jq -r '.results[].file' 
 | `ast` | Rich filtering: `--where`, `--kind`, `--sort`, `--limit` | `reveal ast src --kind function --where 'lines>50'` |
 | `json` | Field filters, `--view schema\|flatten\|keys\|...` | `reveal json data.json --view schema` |
 | `markdown` | Frontmatter filtering, body text | `reveal markdown docs --where status=draft --match X` |
-| `metrics` | Metric filtering, hotspots | `reveal metrics src --view hotspots`, `--where 'avg_complexity>=10'` (`stats://` is a deprecated alias: it still answers, with a note) |
+| `metrics` | Metric filtering, hotspots | `reveal metrics src --view hotspots`, `--where 'avg_complexity>=10'` |
 | `git` | Commit filtering, views | `reveal git . --where author=Alice --since 2024-01-01`, `reveal git app.py --view history` |
 | `calls` | Call graph | `reveal calls src --callers fn`, `reveal calls src --sort=-callers --limit 10` |
 | `patches` | Test patch pressure | `reveal patches src --view target --min 3 --limit 20` |
-| `imports` | Import graph | `--unused`, `--circular`, `--importers` (`depends://` is deprecated: it still answers, with a note; use `reveal imports PATH --importers`) |
+| `imports` | Import graph | `--unused`, `--circular`, `--importers` |
 | `claude://` | Session filtering (a session is an address, so the URI stays) | `reveal claude://session/NAME --errors`, `--detail summary`, `--match TEXT` |
 | `xlsx` | Sheet/cells | `reveal xlsx model.xlsx --sheet Sales --cells A1:D10` |
 | `ssl://` (ops) | Expiry/summary query options | `?expiring-within=30` (implies `--check`), `?summary` (batch and nginx views) |
