@@ -735,7 +735,8 @@ RETIREMENTS: Dict[str, Retirement] = {
     # unchanged, until the cut.
     'subcommand:testability': Retirement('reveal testability', 'reveal patches <path> --view pressure (the same answer)'),
     'scheme:testability': Retirement('testability://', 'reveal patches <path> --view pressure (the same answer)'),
-    'scheme:classify': Retirement('classify://', 'reveal metrics <path> --view provenance (the same figures; exits 3 on a partial scan)'),
+    'scheme:classify': Retirement('classify://', 'reveal metrics <path> --view provenance (the same figures; exits 3 on a partial scan)',
+                                  stage='error', removed=True),
     # depends folded into imports (BACK-1054 slice S6, Q8); its adapter was deleted at the cut (BACK-2939).
     'scheme:depends': Retirement('depends://', 'reveal imports <path> --importers (one file: --importers FILE; exits 3 on a partial scan)',
                                  stage='error', removed=True),

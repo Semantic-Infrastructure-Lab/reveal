@@ -31,7 +31,7 @@ OPS_SCHEMES = ('autossl', 'cpanel', 'domain', 'letsencrypt', 'mysql', 'nginx', '
 BUILTIN_SCHEMES = (
     'env', 'ast', 'claude', 'diff', 'ssl', 'domain', 'help', 'imports', 'json',
     'markdown', 'mysql', 'reveal', 'sqlite', 'metrics', 'stats', 'xlsx', 'cpanel',
-    'autossl', 'letsencrypt', 'nginx', 'calls', 'classify', 'patches',
+    'autossl', 'letsencrypt', 'nginx', 'calls', 'patches',
     'codex', 'surface', 'contracts', 'git',
     'overview', 'testability', 'pack',
 )

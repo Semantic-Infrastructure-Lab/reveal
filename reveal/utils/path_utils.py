@@ -128,7 +128,7 @@ def is_test_dir(name: str) -> bool:
     (``Tests/``), not lowercase like every other ecosystem's convention
     this set already covers — confirmed live: `is_test_dir('Tests')` was
     `False` before this fix, silently exempting Swift's entire test tree
-    from every classify:///surface:// consumer of this function. Project-scoped
+    from every provenance and surface consumer of this function. Project-scoped
     file-role consumers use TestLayout for this convention plus explicitly
     configured nonstandard test/support paths.
     """
@@ -388,7 +388,7 @@ def is_minified_filename(filename: str) -> bool:
     suffixes, which missed content-hashed build output (``app.min.1a2b3c.js``),
     ESM/CJS extensions, and any capitalization. Those all returned False, so a
     vendored bundle could rank #1 in hotspots tagged ``null`` while
-    ``classify://`` called the same file ``first_party``.
+    ``metrics --view provenance`` called the same file ``first_party``.
     """
     return bool(MINIFIED_FILENAME_RE.search(filename))
 
@@ -489,10 +489,10 @@ def classify_path_provenance(parts: Iterable[str], filename: str) -> str:
 # classify_path_provenance() above rather than folded into it. That function
 # is shared by hotspots:// and pack:// — ranking adapters that
 # tag only the handful of entries they already select, on a signature that
-# doesn't even require a real filesystem path. classify://'s full-population
+# doesn't even require a real filesystem path. metrics --view provenance's full-population
 # walk already opens every file path it visits (find_analyzable_files), so the extra read here is close to
-# free for that one caller — see the ticket's scope note. Only classify.py
-# calls this; the ranked callers stay path-only.
+# free for that one caller — see the ticket's scope note. Only
+# adapters/stats/provenance.py calls this; the ranked callers stay path-only.
 #
 # A "bang comment" -- `/*!` or `//!` -- is a minifier-preservation convention
 # (UglifyJS/Terser/cssnano strip normal comments but keep these) used almost
@@ -510,7 +510,7 @@ def looks_vendored_by_banner(file_path: Path, max_lines: int = 5) -> bool:
     e.g. ``/*! moment.js v2.29.4 ... */``.
 
     Reads at most *max_lines* lines, not the whole file — bounded cost for
-    classify://'s full-population walk. Any read failure (binary file,
+    the provenance view's full-population walk. Any read failure (binary file,
     permissions, encoding) is treated as "no signal", not an error — this is
     an additive heuristic layered on top of classify_path_provenance()'s
     path-only result, not a required check.
