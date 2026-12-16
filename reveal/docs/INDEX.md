@@ -41,7 +41,6 @@ They live in the `adapters/` directory.
 
 | File | Description |
 |------|-------------|
-| [ARCHITECTURE_ADAPTER_GUIDE.md](adapters/ARCHITECTURE_ADAPTER_GUIDE.md) | Retired alias: use overview for the compact map and Git-ref comparison |
 | [AST_ADAPTER_GUIDE.md](adapters/AST_ADAPTER_GUIDE.md) | Code analysis with complexity and size filtering |
 | [AUTOSSL_ADAPTER_GUIDE.md](adapters/AUTOSSL_ADAPTER_GUIDE.md) | cPanel AutoSSL run logs: per-domain TLS outcomes, DCV failures |
 | [CALLS_ADAPTER_GUIDE.md](adapters/CALLS_ADAPTER_GUIDE.md) | Cross-file call graph: callers, callees, coupling |
@@ -67,9 +66,7 @@ They live in the `adapters/` directory.
 | [XLSX_ADAPTER_GUIDE.md](adapters/XLSX_ADAPTER_GUIDE.md) | Excel file analysis and data extraction |
 
 **Pointer stubs** (kept because rule V024 requires a guide file for every registered adapter):
-[ARCHITECTURE](adapters/ARCHITECTURE_ADAPTER_GUIDE.md) is retired into `overview://`;
 [CLASSIFY](adapters/CLASSIFY_ADAPTER_GUIDE.md) and [STATS](adapters/STATS_ADAPTER_GUIDE.md) are retired into `metrics://`;
-[DEPS](adapters/DEPS_ADAPTER_GUIDE.md) and [DEPENDS](adapters/DEPENDS_ADAPTER_GUIDE.md) into `imports://` (`?external`, `?circular`, `?unused`, `?importers`);
 [TESTABILITY](adapters/TESTABILITY_ADAPTER_GUIDE.md) into `patches://`;
 [PACK](adapters/PACK_ADAPTER_GUIDE.md) points at the `pack` section of the Subcommands guide.
 

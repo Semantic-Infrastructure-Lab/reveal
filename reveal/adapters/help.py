@@ -568,7 +568,6 @@ class HelpAdapter(ResourceAdapter):
         'benchmarks': 'BENCHMARKS.md',
         'output-diagnostics': 'OUTPUT_DIAGNOSTICS_GUIDE.md',
         # Adapter guides (reveal/docs/adapters/)
-        'architecture': 'adapters/ARCHITECTURE_ADAPTER_GUIDE.md',
         'ast': 'adapters/AST_ADAPTER_GUIDE.md',
         'autossl': 'adapters/AUTOSSL_ADAPTER_GUIDE.md',
         'calls': 'adapters/CALLS_ADAPTER_GUIDE.md',
@@ -1784,7 +1783,6 @@ class HelpAdapter(ResourceAdapter):
                         ('metrics', 'ast', '--view hotspots ranks files; ast\'s complexity sort ranks the functions inside them'),
                         ('classify', 'metrics', 'classify is retired: reveal metrics --view provenance gives the same report'),
                         ('stats', 'metrics', 'stats is retired: metrics is the same adapter under its new name'),
-                        ('architecture', 'overview', 'architecture is retired: overview owns the compact map and Git-ref comparison'),
                         ('overview', 'ast', 'comparison composes AST complexity; ordinary maps use imports and census only'),
                         ('overview', 'imports', 'bounded map facts use the shared import service and counting rules'),
                         ('testability', 'patches', 'testability joins the same patch scan against production boundary fan-out'),

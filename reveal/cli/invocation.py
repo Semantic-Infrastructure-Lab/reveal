@@ -100,9 +100,6 @@ COMMANDS: Dict[str, CommandSpec] = {
     'ast':         _declared('ast', 'reveal ast [path] [--where EXPR] [--kind KIND]',
                      'Find code elements by properties; repeated --where expressions are ANDed',
                      role='noun', rung=1, starter="reveal ast src/ --where 'complexity>10' --sort=-complexity --limit 10"),
-    'architecture': _declared('architecture',
-                     'reveal architecture [path] [--against REF]',
-                     'Retired: use reveal overview [path] [--against REF]'),
     'calls':        _declared('calls',
                      'reveal calls --callers FUNC',
                      'Call graph: callers, callees (--depth N, --detail full), --sort=-callers',
@@ -205,7 +202,7 @@ COMMANDS: Dict[str, CommandSpec] = {
 # Order of the `--help-all` subcommand listing: task entry points first, tooling last.
 EPILOG_ORDER = ('ast', 'overview', 'imports', 'git', 'claude', 'codex', 'json', 'sqlite', 'xlsx', 'env', 'markdown', 'metrics', 'contracts', 'surface',
                 'patches', 'testability', 'calls', 'diff', 'check', 'review', 'health', 'pack', 'help', 'dev',
-                'scaffold', 'offline', 'architecture')
+                'scaffold', 'offline')
 
 
 # What each exit code means for a command on the D6 outcome policy (the exit-code contract). The one
@@ -463,8 +460,10 @@ RETIREMENTS: Dict[str, Retirement] = {
         ('--range', '--max-items N, which keeps the first N of each list (reveal:// has no offset)'))},
     'subcommand:scaffold': Retirement('reveal scaffold', 'reveal dev new-adapter NAME (or new-analyzer/new-rule)'),
     # D9: one compact map and comparison owner; pack --architecture is a separate live control.
-    'subcommand:architecture': Retirement('reveal architecture', 'reveal overview <path> [--against REF]'),
-    'scheme:architecture': Retirement('architecture://', 'reveal overview <path> [--against REF]'),
+    'subcommand:architecture': Retirement('reveal architecture', 'reveal overview <path> [--against REF]',
+                                          stage='error', removed=True),
+    'scheme:architecture': Retirement('architecture://', 'reveal overview <path> [--against REF]',
+                                      stage='error', removed=True),
     'flag:--deps': Retirement('--deps', '--inputs'),
     'flag:--mutations': Retirement('--mutations', '--outputs'),
     'flag:--writes': Retirement('--writes', '--outputs'),
@@ -611,8 +610,6 @@ RETIREMENTS: Dict[str, Retirement] = {
     'param:surface.top': Retirement('surface ?top=N (--top N)',
                                     '--limit N, which caps each category in JSON and text; 0 is uncapped',
                                     standalone=True),
-    'param:architecture.verbose': Retirement('architecture ?verbose (--verbose)',
-                                             'reveal overview <path> --all, the same uncapped map'),
     'param:testability.top': Retirement('testability ?top=N (--top N)', '--limit N, which caps each list; 0 is uncapped'),
     'param:testability.tests': Retirement('testability ?tests=PATHS (--tests PATHS)', '--test-paths PATHS'),
     'param:testability.verbose': Retirement('testability ?verbose (--verbose)',

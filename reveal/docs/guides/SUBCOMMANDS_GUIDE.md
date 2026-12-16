@@ -675,11 +675,10 @@ limits, comparison controls and drill-down examples.
 
 ---
 
-## reveal architecture — Retired: use reveal overview
+## reveal architecture — Retired and removed: use reveal overview
 
-`architecture` and `architecture://` are retired aliases. They emit a replaced-by
-note and return canonical `overview` or, with `against`, `overview_diff` answers.
-Use `reveal overview PATH` for the compact map and `reveal overview PATH --against REF`
+`reveal architecture` and `architecture://` are retired and removed: both exit 2 naming
+`reveal overview`. Use `reveal overview PATH` for the compact map and `reveal overview PATH --against REF`
 for comparison with the live working tree. The former risks/next-commands brief
 is removed; follow the map's imports, metrics, AST and check drill-downs instead.
 See the [overview guide](../adapters/OVERVIEW_ADAPTER_GUIDE.md).
