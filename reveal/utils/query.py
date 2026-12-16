@@ -12,9 +12,8 @@ from .query_parser import (  # noqa: F401
     warn_unknown_query_params,
     QueryFilter,
     _try_parse_negation_filter,
-    _try_parse_two_char_operators,
+    _parse_operator_term,
     _parse_equals_special_cases,
-    _try_parse_single_char_operators,
     parse_query_filters,
 )
 from .query_eval import (  # noqa: F401

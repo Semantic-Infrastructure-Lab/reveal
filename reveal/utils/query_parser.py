@@ -1040,30 +1040,28 @@ def _refuse_bang_field(field: str, op: str) -> None:
                               f"or {name}!=VALUE for 'is not equal to'")
 
 
-def _try_parse_two_char_operators(
-    part: str, coerce_numeric: bool,
-) -> Optional[QueryFilter]:
-    """Try to parse two-character operators (>=, <=, !=, ~=, !~).
+# Spellings tried at each position of a term, longest first, with the operator each one means. The reversed forms
+# (``=>``, ``=<`` and the doubled ``=>=``, ``=<=``) read as ``>=``/``<=``.
+_OPERATOR_SPELLINGS: Tuple[Tuple[str, str], ...] = (
+    ('=>=', '>='), ('=<=', '<='),
+    ('>=', '>='), ('<=', '<='), ('!=', '!='), ('~=', '~='), ('!~', '!~'), ('=>', '>='), ('=<', '<='),
+    ('>', '>'), ('<', '<'), ('=', '='),
+)
 
-    Also handles reversed/doubled forms: => -> >=, =< -> <=, =>= -> >=, =<= -> <=.
+
+def _first_operator(part: str) -> Optional[Tuple[int, int, str]]:
+    """``(start, end, op)`` of the first operator in *part*, or None (BACK-3009).
+
+    A field name holds no operator and a value is the literal text after it (BACK-2945), so the leftmost operator is
+    the split: ``n=a>b`` compares ``n`` with ``a>b``. ``!~=`` is read as the field's ``!`` followed by ``~=``, so
+    ``_refuse_bang_field`` names the operator that was meant (BACK-2746).
     """
-    for op in ['>=', '<=', '!=', '~=', '!~']:
-        if op in part:
-            field, value_str = part.split(op, 1)
-            field = field.strip()
-            # Strip a spurious trailing = left by =>=, =<= patterns (e.g. field=>=10 -> field>=10)
-            if field.endswith('='):
-                field = field[:-1].strip()
-            _refuse_bang_field(field, op)
-            value_str = _filter_value(value_str)
-
-            value: Union[bool, int, float, str]
-            if coerce_numeric and op not in ('~=', '!~'):
-                value = coerce_value(value_str)
-            else:
-                value = value_str
-
-            return QueryFilter(field, op, value)
+    for index in range(len(part)):
+        if part.startswith('!~=', index):
+            return index + 1, index + 3, '~='
+        for spelling, op in _OPERATOR_SPELLINGS:
+            if part.startswith(spelling, index):
+                return index, index + len(spelling), op
     return None
 
 
@@ -1078,32 +1076,22 @@ def _parse_equals_special_cases(field: str, value: str) -> Optional[QueryFilter]
     return None
 
 
-def _try_parse_single_char_operators(
-    part: str, coerce_numeric: bool,
-) -> Optional[QueryFilter]:
-    """Try to parse single-character operators (>, <, =).
-
-    Also handles reversed forms: => -> >=, =< -> <= (field=trailing-= stripped, op promoted).
-    """
-    for op in ['>', '<', '=']:
-        if op not in part:
-            continue
-        field, value = part.split(op, 1)
-        field = field.strip()
-        _refuse_bang_field(field, op)
-        value = _filter_value(value)
-        # Detect reversed-operator typos: field=>val or field=<val
-        # The trailing = on the field means the user wrote => or =< instead of >= or <=
-        if op in ('>', '<') and field.endswith('='):
-            field = field[:-1].strip()
-            op = '>=' if op == '>' else '<='
-        if op == '=':
-            special_filter = _parse_equals_special_cases(field, value)
-            if special_filter:
-                return special_filter
-        final_value: Union[bool, int, float, str] = coerce_value(value) if coerce_numeric else value
-        return QueryFilter(field, op, final_value)
-    return None
+def _parse_operator_term(part: str, coerce_numeric: bool) -> Optional[QueryFilter]:
+    """``field OP value`` split at the first operator; None when *part* has no operator."""
+    found = _first_operator(part)
+    if found is None:
+        return None
+    start, end, op = found
+    field = part[:start].strip()
+    _refuse_bang_field(field, op)
+    value = _filter_value(part[end:])
+    if op == '=':
+        special_filter = _parse_equals_special_cases(field, value)
+        if special_filter:
+            return special_filter
+    if coerce_numeric and op not in ('~=', '!~'):
+        return QueryFilter(field, op, coerce_value(value))
+    return QueryFilter(field, op, value)
 
 
 def parse_query_filters(
@@ -1155,8 +1143,7 @@ def _parse_filter_term(part: str, coerce_numeric: bool, support_existence: bool)
         if parsed_filter:
             return parsed_filter
     part = _equality_spelled_once(part)
-    parsed_filter = (_try_parse_two_char_operators(part, coerce_numeric)
-                     or _try_parse_single_char_operators(part, coerce_numeric))
+    parsed_filter = _parse_operator_term(part, coerce_numeric)
     if parsed_filter:
         return parsed_filter
     return QueryFilter(part, '?', '') if support_existence else None
