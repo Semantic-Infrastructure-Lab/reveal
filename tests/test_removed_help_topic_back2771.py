@@ -23,13 +23,13 @@ NOUNS = ['python', 'review', 'stats']
 
 
 def _remove(monkeypatch, noun):
-    """*noun* removed as the cut removes it, returning its row: python already is; review loses its CommandSpec,
-    stats its adapter, each row at error and removed."""
+    """*noun* removed as the cut removes it, returning its row: python and review already are; stats loses its
+    adapter, its row at error and removed."""
     if noun == 'python':
         return RETIREMENTS['scheme:python']
     if noun == 'review':
-        key = 'subcommand:review'
-        monkeypatch.delitem(COMMANDS, 'review')
+        assert 'review' not in COMMANDS
+        return RETIREMENTS['subcommand:review']
     else:
         from reveal.adapters.registry import _ADAPTER_REGISTRY
         key = f'scheme:{noun}'

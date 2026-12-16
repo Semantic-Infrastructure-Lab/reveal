@@ -40,10 +40,6 @@ def project(tmp_path, monkeypatch):
     return root
 
 
-def uri(controls):
-    return f'calls://proj?{controls}'
-
-
 def cli_json(*args):
     result = run(*args, '--format', 'json')
     return result, (json.loads(result.stdout) if result.stdout.strip() else None)
@@ -60,15 +56,8 @@ def without_retired(answer):
     return result
 
 
-def mcp_json(address):
-    from reveal.mcp_server import _ToolFailure, reveal_query
-    result = reveal_query(address, provenance=True)
-    assert not isinstance(result, _ToolFailure), result
-    return json.loads(result)
-
-
 def mcp_run_json(*words):
-    """reveal_run's answer to ``reveal WORDS --format json --provenance`` (reveal_query's provenance answer)."""
+    """reveal_run's answer to ``reveal WORDS --format json --provenance``."""
     from reveal.mcp_server import _ToolFailure, reveal_run
     result = reveal_run([*words, '--format', 'json', '--provenance'])
     assert not isinstance(result, _ToolFailure), result
@@ -108,13 +97,8 @@ def test_a_level_answers_equally_on_every_transport(project, transport, level):
     elif transport == 'mcp':
         actual = mcp_run_json('calls', 'proj', '--callees', 'top', '--detail', level)
         assert not retired(actual) and actual['execution']
-    elif transport == 'uri':
-        result, actual = cli_json(uri(f'callees=top&detail={level}'))
-        assert result.returncode == 0, result.stderr
-    elif transport == 'api-uri':
-        actual = query(uri('callees=top'), detail=level)
     else:
-        actual = mcp_json(uri(f'callees=top&detail={level}'))
+        raise AssertionError(transport)
     assert without_retired(actual) == without_retired(expected)
 
 

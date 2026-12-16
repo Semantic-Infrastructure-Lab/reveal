@@ -1841,7 +1841,6 @@ def probe_alias_notes(noun, sample=None):
 def legacy_alias_notes(noun, sample):
     """Rule 6 as it stood before BACK-2965, until the cut: each alias as a query key, its note on every transport."""
     from reveal import api
-    from reveal.mcp_server import reveal_query
     cases = []
     for spec in _specs(noun):
         for alias in _other_spellings(spec):
@@ -1879,11 +1878,6 @@ def legacy_alias_notes(noun, sample):
             except Exception as exc:  # recorded as evidence, never a pass
                 fields = [f'raised {type(exc).__name__}: {str(exc)[:100]}']
             cases.append(Case(f'?{alias}= api.query', _noted(key, fields), f'api.query({uri!r}): {fields}'))
-            try:
-                out = reveal_query(uri)
-            except Exception as exc:  # a ToolError is a failed call: evidence, not a pass
-                out = f'raised {type(exc).__name__}: {str(exc)[:100]}'
-            cases.append(Case(f'?{alias}= MCP', row.text in out or (_noted(key, [f'request:{noun}']) and bool(_REQUEST_NOTE.search(out))), f'reveal_query({uri!r}): {out[-120:]!r}'))
     return cases
 
 

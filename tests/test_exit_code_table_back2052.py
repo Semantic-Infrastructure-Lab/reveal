@@ -15,7 +15,7 @@ from reveal.cli.invocation import (COMMANDS, EXIT_CODES, EXIT_CODE_WORDING, LEGA
 from reveal.cli.routing.declared import declared_adapter_class
 
 _DECLARED = sorted(n for n, spec in COMMANDS.items() if spec.declared_adapter)
-_FILE_COMMANDS = ('check', 'review', 'health')
+_FILE_COMMANDS = ('check', 'health')
 
 
 def _current(commands):

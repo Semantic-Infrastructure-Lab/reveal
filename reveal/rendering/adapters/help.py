@@ -899,7 +899,7 @@ def _render_adapter_schema_all(data: Dict[str, Any]) -> None:
 
     Same payload build_discover_payload()/--discover already produces; this is
     its text-format rendering so the aggregate view is reachable from the URI
-    tier (and therefore from MCP's reveal_query), not just the --discover flag.
+    tier (and therefore from MCP's reveal_run), not just the --discover flag.
     """
     adapters = data.get('adapters', {})
     thin = data.get('thin', False)

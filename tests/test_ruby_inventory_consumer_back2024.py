@@ -164,15 +164,12 @@ def test_public_inventory_loss_views_retain_risk_and_healthy_source_budget(tmp_p
 def test_normal_decorated_requests_repair_without_clears_and_keep_sibling_exact(tmp_path, monkeypatch, provenance,
                                                                                route):
     pytest.importorskip('mcp')
-    from reveal.mcp_server import _ToolFailure, reveal_query, reveal_run
+    from reveal.mcp_server import _ToolFailure, reveal_run
     root = tmp_path / 'affected'; _, target, cores = ruby(root)
     _, sibling, _ = ruby(tmp_path / 'sibling')
     def query(path):
-        if route == 'depends':
-            result = reveal_query(f'depends://{path}', provenance=provenance)
-        else:
-            flags = ['--format', 'json', '--provenance'] if provenance else []
-            result = reveal_run(['imports', str(path), '--importers', *flags])
+        flags = ['--format', 'json', '--provenance'] if provenance else []
+        result = reveal_run(['imports', str(path), '--importers', *flags])
         assert type(result) is str and not isinstance(result, _ToolFailure)
         return result
     def stable(text):

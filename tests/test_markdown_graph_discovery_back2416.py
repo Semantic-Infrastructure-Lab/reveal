@@ -204,7 +204,7 @@ mcp_server.main()
 
     async def scenario(client):
         for mode in ('links', 'backlinks=target.md'):
-            # reveal_query(uri, provenance=True) is reveal_run's command line with --format json --provenance
+            # provenance is the command line's --format json --provenance
             async def request():
                 return await client.call_tool('reveal_run', {
                     'args': _argv(docs, mode) + (['--format', 'json', '--provenance'] if provenance else [])})

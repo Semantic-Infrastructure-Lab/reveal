@@ -607,34 +607,6 @@ subcommands:
       review: honored
       via:
       - declared-read
-  review:
-    all:
-      reason: --all is not declared on `reveal review`'s own parser -- argparse rejects
-        it loudly (unrecognized arguments), not a silent gap
-      review: not-applicable
-      via: []
-    respect_gitignore:
-      reason: 'BACK-1386: applied by apply_global_flags; review collects its files
-        with collect_files_to_check, which follows the switch (test_gitignore_oracle.py,
-        test_cli_health.py)'
-      review: honored
-      via:
-      - declared-global
-    since:
-      reason: --since is not declared on `reveal review`'s own parser -- argparse
-        rejects it loudly (unrecognized arguments), not a silent gap
-      review: not-applicable
-      via: []
-    until:
-      reason: --until is not declared on `reveal review`'s own parser -- argparse
-        rejects it loudly (unrecognized arguments), not a silent gap
-      review: not-applicable
-      via: []
-    verbose:
-      reason: 'pre-existing: passed through to _render_report/_render_violations_section'
-      review: honored
-      via:
-      - declared-read
   sqlite:
     all:
       reason: 'BACK-2654 item 1c: accepted as on the URI form; sqlite declares no

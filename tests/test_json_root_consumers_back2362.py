@@ -121,8 +121,6 @@ def test_a_failed_api_request_keeps_the_error_of_the_view_it_asked_for(tmp_path)
 
 def _tool_request(tool, uri, provenance):
     """reveal_run takes the URI as its one word, and provenance as '--format json --provenance' (D20)."""
-    if tool == 'reveal_query':
-        return {'uri': uri, 'provenance': provenance}
     return {'args': [uri, *(('--format', 'json', '--provenance') if provenance else ())]}
 
 

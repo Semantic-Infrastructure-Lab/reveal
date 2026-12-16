@@ -37,10 +37,8 @@ def project(tmp_path):
 
 
 def arguments(tool, root, entry):
-    if tool == 'reveal_run':
-        return {'args': ['calls', str(root), '--callees', entry, '--detail', 'full', '--format', 'json']}
-    return ({'path': str(root), 'entry_point': entry} if tool == 'reveal_trace'
-            else {'uri': f'trace://{root}?from={entry}', 'provenance': True})
+    assert tool == 'reveal_run'
+    return {'args': ['calls', str(root), '--callees', entry, '--detail', 'full', '--format', 'json']}
 
 
 def _check_stdio_loss_and_repair(tmp_path, tool):
@@ -57,12 +55,10 @@ def _check_stdio_loss_and_repair(tmp_path, tool):
         assert not partial.is_error
         assert 'controlled included child enumeration failure' in _text(partial)
         assert 'incomplete' in _text(partial).lower()
-        if tool != 'reveal_trace':
-            answer = json.loads(_text(partial))
-            warning, = [w for w in answer['meta']['warnings'] if w.get('unit') == 'directories']
-            # calls names the directory relative to its target; trace:// named it absolutely
-            named = child.name if tool == 'reveal_run' else child.as_posix()
-            assert warning['count'] == 1 and warning['directories'] == [named]
+        answer = json.loads(_text(partial))
+        warning, = [w for w in answer['meta']['warnings'] if w.get('unit') == 'directories']
+        # calls names the directory relative to its target
+        assert warning['count'] == 1 and warning['directories'] == [child.name]
         failed = await session.call_tool(tool, arguments(tool, root, 'hidden'))
         assert failed.is_error  # Cannot use clean absence's historical MCP exception.
         after = await session.call_tool('reveal_element', {'path': str(root / 'visible.py'), 'element': 'visible'})

@@ -91,10 +91,9 @@ def test_match_on_errors_uses_existing_error_content_filter(transcript):
     assert len(canonical['results']) == 1
 
 
-# The MCP request per tool: reveal_run with the current flags; reveal_query's URI query string is refused.
+# The MCP request per tool: reveal_run with the current flags.
 SDK_REQUESTS = {
     'reveal_run': {'args': ['claude://session/my-session', '--match', 'auth', '--format', 'json', '--provenance']},
-    'reveal_query': {'uri': 'claude://session/my-session?match=auth', 'provenance': True},
 }
 
 

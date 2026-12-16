@@ -14,7 +14,7 @@ is cut freely because every fixture score is distinct.
 native ``str(project)`` and the URI, API and MCP addresses ``project.as_posix()``, so
 comparisons normalize ``source`` with ``to_posix``.
 
-The metrics:// URI, MCP ``reveal_query`` and the legacy words (``hotspots``, ``top``, ``min_lines`` and the other
+The metrics:// URI and the legacy words (``hotspots``, ``top``, ``min_lines`` and the other
 thresholds, ``summary_only``, ``no_churn``, ``no_merges``, ``--verbose``) are refused (BACK-2938). Each pin is held on the
 current spelling (``api.query('metrics', PATH, **keywords)``, ``reveal metrics PATH --flags``, MCP ``reveal_run``).
 """
@@ -191,20 +191,6 @@ def mcp_run(project, *flags):
         return None, str(result)
     answer = json.loads(result)
     answer.pop('execution', None)
-    return answer, None
-
-
-def mcp_answer(address):
-    """The MCP JSON answer, or the tool failure text (MCP has no exit code)."""
-    from reveal.mcp_server import _ToolFailure, reveal_query
-    result = reveal_query(address, provenance=True)
-    if isinstance(result, _ToolFailure):
-        return None, str(result)
-    answer = json.loads(result)
-    answer.pop('execution', None)  # provenance is requested only because this tool has no format argument
-    meta = answer.get('meta', {})
-    if 'warnings' in meta:  # the replaced tool's own note, which only this transport says (BACK-2872)
-        meta['warnings'] = [w for w in meta['warnings'] if not is_tool_note(w)]
     return answer, None
 
 
@@ -474,9 +460,6 @@ class TestProposedChanges:
             assert result.returncode == 0, result.stderr[-300:]
         elif transport == 'api-uri-where':
             answer = query(uri(project, 'where=lines>=15&sort=file'))
-        elif transport == 'mcp':
-            answer, failure = mcp_answer(uri(project, 'where=lines>=15&sort=file'))
-            assert failure is None, failure
         elif transport == 'mcp-run':
             answer, failure = mcp_run(project, '--where', 'lines>=15', '--sort', 'file')
             assert failure is None, failure
@@ -696,9 +679,6 @@ class TestCodeOnlySpelling:
         elif transport == 'uri':
             result, answer = cli_json(uri(project, 'code-only=true'))
             assert result.returncode == 0, result.stderr[-300:]
-        elif transport == 'mcp':
-            answer, failure = mcp_answer(uri(project, 'code-only=true'))
-            assert failure is None, failure
         else:
             answer = query(uri(project), **{'code-only': True})
         assert_equal_answer(answer, expected)

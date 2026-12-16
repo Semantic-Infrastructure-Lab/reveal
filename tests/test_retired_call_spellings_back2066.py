@@ -11,8 +11,7 @@ Phase 2b merged trace into calls. The older spellings go through the one ``RETIR
 - ``calls ?modules`` / ``--modules`` -> ``imports ?importers&scope=path`` (BACK-1054 slice S5: the module
   graph already answers from it, so the answer with and without the row is the same).
 
-The MCP tool ``reveal_trace`` keeps its name and prints no note until Phase 7 (decision g);
-``depends://?root=`` is another parameter and is untouched.
+The MCP tool ``reveal_trace`` was removed (BACK-2939); ``depends://?root=`` is another parameter and is untouched.
 
 Each of them is refused with its row's text (``test_at_the_cut_each_spelling_exits_2_with_its_text``).
 """
@@ -125,14 +124,12 @@ def test_at_the_cut_each_spelling_exits_2_with_its_text(monkeypatch, project, ca
         assert 'reveal calls' in RETIREMENTS[refused].text
 
 
-# --- MCP: the note is in the tool result; reveal_trace keeps its name (decision g) -------------
+# --- MCP: the server instructions teach the call walk as reveal_run ----------------------------
 
 
-def test_mcp_reveal_trace_and_the_server_instructions_point_at_calls():
+def test_the_server_instructions_point_at_calls():
     pytest.importorskip('mcp')
-    from reveal.mcp_server import mcp, reveal_trace
-    doc = reveal_trace.__doc__ or ''
+    from reveal.mcp_server import mcp
     # BACK-2713: taught as the subcommand on reveal_run, the one spelling (D20), not as a calls:// query.
-    assert "reveal_run(['calls'" in doc and "'--callees'" in doc, doc
     item6 = next(line for line in mcp.instructions.split('\n') if line.startswith('6. '))
     assert "reveal_run(['calls'" in item6 and "'--callees'" in item6, item6

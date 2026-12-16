@@ -1,8 +1,8 @@
 """BACK-2094: a command's --help lists --also-json only when the command writes it.
 
-`reveal health` and `reveal review` inherit the global output options, so their help listed
+`reveal health` inherits the global output options, so its help listed
 --also-json (with text saying it works with `check` and declared adapter commands only)
-while both rejected it with exit 2. Whether a command takes the option is one declaration,
+while it rejected it with exit 2. Whether a command takes the option is one declaration,
 which the rejection and the help both read.
 """
 

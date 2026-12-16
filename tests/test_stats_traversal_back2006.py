@@ -268,13 +268,3 @@ def test_single_file_error_return_resets_directory_state(tmp_path, monkeypatch):
     assert adapter._traversal_failures == []
     adapter.path = tmp_path
     assert not warnings(adapter.get_structure())
-
-
-def test_review_hotspots_sibling_folds_directory_warning(tmp_path, monkeypatch):
-    from reveal.cli.commands.review import _run_hotspots
-    child = tree(tmp_path)
-    notes = []
-    deny_stats(monkeypatch, {child})
-    assert _run_hotspots(tmp_path, warnings=notes) == []  # no serious observations
-    diagnostic, = [note for note in notes if note.get('type') == 'analysis_incomplete']
-    assert diagnostic['count'] == 1 and diagnostic['message'].startswith('hotspots: ')

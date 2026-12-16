@@ -2,7 +2,7 @@
 title: "reveal Subcommands"
 type: guide
 help_topic: subcommands
-help_description: "High-level workflow subcommands (dev, health, pack, review, ...)"
+help_description: "High-level workflow subcommands (dev, health, pack, ...)"
 help_category: feature_guides
 ---
 
@@ -62,10 +62,9 @@ Rules are added to `reveal/rules/`.
 
 ## reveal review — Retired
 
-`reveal review` is folded into `reveal check --changed RANGE` (the rule pass) and the
-`diff://` adapter (the structural diff). It still answers as before, prints a
-replaced-by note on stderr, and carries a `retired_spelling` entry in JSON
-`meta.warnings`, until the cut release.
+`reveal review` is retired and was removed at 1.0: it exits 2 and names `reveal check --changed RANGE` (the rule pass)
+and `reveal diff` (the structural diff). `reveal check --changed` uses `check`'s exit table: `0` clean, `1` any
+finding, `2` an unusable range, `3` incomplete; `--fail-on none` reports findings without failing.
 
 ### Replacements
 
@@ -76,17 +75,6 @@ replaced-by note on stderr, and carries a `retired_spelling` entry in JSON
 | the structural changes section | `reveal 'diff://git://main/.:git://feature/.'` |
 | the hotspots section | `reveal metrics <path> --view hotspots` |
 | the complex-functions section | `reveal ast '<path>' --where 'complexity>10' --sort=-complexity` |
-
-### Exit Codes
-
-The retired command keeps its own table until the cut: `0` pass, `1` findings
-(`overall_status` tells `warn` from `fail`: a `high`/`critical` violation is `fail`),
-`2` an invalid target (unknown revision, not a git repository, missing path), `3` incomplete (a
-check crashed or skipped files, or the hotspot step could not rank some files). JSON
-carries `overall_status` (`pass` / `warn` / `fail` / `incomplete` / `error`) and
-`exit_code`. `reveal check --changed` uses `check`'s table instead: `0` clean, `1` any
-finding, `2` an unusable range, `3` incomplete; `--fail-on none` reports findings
-without failing.
 
 ### CI/CD Integration
 
@@ -485,8 +473,8 @@ With `--detail full` each reached definition lists its classified side effects:
 ## reveal trace — Retired and removed (use `reveal calls --callees`)
 
 `reveal trace` and `trace://` are retired and removed: trace merged into `reveal calls`, whose callee
-walk it answered from. Both exit 2 naming the replacement. The MCP tool `reveal_trace` is deprecated
-the same way, replaced by `reveal_run`.
+walk it answered from. Both exit 2 naming the replacement. The MCP tool `reveal_trace` was removed;
+`reveal_run` replaces it.
 
 | Retired | Use instead |
 |---------|-------------|
@@ -835,7 +823,7 @@ A requested `--output json=PATH` that cannot be written (the path is a directory
 
 ### See Also
 
-- `reveal check --changed RANGE` — Rules on the files a PR changed (replaces the retired review)
+- `reveal check --changed RANGE` — Rules on the files a PR changed (replaces the removed review)
 - `reveal metrics --view hotspots` — Complexity- and quality-ranked files
 - `reveal check --help` — Full flag reference
 

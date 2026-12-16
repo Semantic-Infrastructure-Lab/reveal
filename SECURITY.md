@@ -62,7 +62,7 @@ Reveal's output routinely embeds raw source text — comments, docstrings,
 string literals, identifier names — verbatim: in CLI stdout (element
 extraction, `--show-ast`, etc.), in `--format json` structure fields, and as
 the return value of every `reveal-mcp` tool (`reveal_structure`,
-`reveal_element`, `reveal_query`, `reveal_check`, `reveal_grep`, ...). When
+`reveal_element`, `reveal_run`, `reveal_check`, `reveal_grep`, ...). When
 an LLM-driven pipeline (a due-diligence review agent, `reveal-mcp` in an
 agent harness, a CI bot) consumes that output, a malicious or compromised
 target repository can plant text designed to look like an instruction rather

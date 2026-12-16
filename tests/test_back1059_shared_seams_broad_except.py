@@ -211,26 +211,26 @@ def test_at_file_does_not_swallow_a_bug(tmp_path, monkeypatch):
         main_mod._handle_at_file(str(f), SimpleNamespace())
 
 
-# -- review changed files --------------------------------------------------------------
+# -- changed files of a git range (check --changed) --------------------------------------------------------------
 
 def test_changed_files_git_missing_is_empty_with_a_warning(monkeypatch, capsys):
-    from reveal.cli.commands import review
-    monkeypatch.setattr(review.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError("git")))
-    assert review._changed_files("a..b") == []
+    from reveal.utils import git_range
+    monkeypatch.setattr(git_range.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError("git")))
+    assert git_range.changed_files("a..b") == []
     assert "could not determine changed files" in capsys.readouterr().err
 
 
 def test_changed_files_timeout_is_empty_with_a_warning(monkeypatch, capsys):
-    from reveal.cli.commands import review
+    from reveal.utils import git_range
 
     def slow(*a, **k):
         raise subprocess.TimeoutExpired("git", 10)
-    monkeypatch.setattr(review.subprocess, "run", slow)
-    assert review._changed_files("a..b") == []
+    monkeypatch.setattr(git_range.subprocess, "run", slow)
+    assert git_range.changed_files("a..b") == []
 
 
 def test_changed_files_does_not_swallow_a_bug(monkeypatch):
-    from reveal.cli.commands import review
-    monkeypatch.setattr(review.subprocess, "run", _raise_bug)
+    from reveal.utils import git_range
+    monkeypatch.setattr(git_range.subprocess, "run", _raise_bug)
     with pytest.raises(_Bug):
-        review._changed_files("a..b")
+        git_range.changed_files("a..b")

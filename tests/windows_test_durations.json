@@ -3,7 +3,7 @@
   "what": "Windows CI worker-seconds per test file; used by tests/conftest.py to balance REVEAL_TEST_SHARD. Regenerate with scripts/windows_test_durations.py (see its docstring).",
   "source_run": "48269090159",
   "logs": 6,
-  "total_seconds": 7647.8
+  "total_seconds": 7285.2
  },
  "files": {
   "tests/adapters/test_adapter_plugins.py": 0.14,
@@ -90,7 +90,6 @@
   "tests/test_api_declared_legacy_element_back2813.py": 0.9,
   "tests/test_api_element_back2325.py": 0.49,
   "tests/test_api_element_refusal_back2656.py": 15.21,
-  "tests/test_api_element_type_note_back2325.py": 0.04,
   "tests/test_api_element_views_back2627.py": 1.21,
   "tests/test_api_help_invalid_back2787.py": 1.78,
   "tests/test_api_help_topic_back2764.py": 2.06,
@@ -371,7 +370,6 @@
   "tests/test_cli_offline.py": 0.06,
   "tests/test_cli_overview.py": 0.06,
   "tests/test_cli_pack.py": 2.32,
-  "tests/test_cli_review.py": 7.0,
   "tests/test_cli_routing_coverage.py": 1.83,
   "tests/test_cli_surface.py": 3.07,
   "tests/test_cli_workflow_smoke.py": 0.23,
@@ -962,7 +960,6 @@
   "tests/test_mcp_server.py": 13.8,
   "tests/test_mcp_stdio_encoding.py": 5.46,
   "tests/test_mcp_structure_failures_back2762.py": 12.94,
-  "tests/test_mcp_tool_retirements_back2872.py": 10.05,
   "tests/test_mcp_traversal_evidence_back1988.py": 4.35,
   "tests/test_metrics_acceptance_back2069.py": 10.55,
   "tests/test_metrics_empty_population_back2850.py": 0.55,
@@ -1217,8 +1214,6 @@
   "tests/test_reveal_only_rules_back2253.py": 2.15,
   "tests/test_reveal_unknown_section_back2761.py": 0.27,
   "tests/test_reverse_definition_identity_back2607.py": 1.34,
-  "tests/test_review_analysis_failed_back1852.py": 0.19,
-  "tests/test_review_structural_categories_back1732.py": 0.01,
   "tests/test_router_failure_seam_back1553.py": 0.34,
   "tests/test_routing.py": 9.97,
   "tests/test_row_cap_zero_policy_back2654.py": 0.05,

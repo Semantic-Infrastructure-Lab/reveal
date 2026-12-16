@@ -22,7 +22,6 @@ CASES = {
     REQUEST: lambda: api.query('ast://proj'),
     'param:calls.top': lambda: api.query('calls', 'proj', top=3, sort='-callers'),
     'flag:--search': lambda: api.analyze('proj/app.py', search='main'),
-    'python:element.element_type': lambda: api.element('proj/app.py', 'main', element_type='function'),
 }
 
 

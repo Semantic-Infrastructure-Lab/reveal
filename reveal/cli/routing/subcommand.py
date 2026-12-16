@@ -44,9 +44,8 @@ def dispatch_subcommand(name: str, parser: ArgumentParser,
     """Run ``reveal <name>`` with the flag ledger and the dispatch walk scope.
 
     Flags are judged against ``parser``'s own defaults. The scope is ``--exclude`` plus
-    REVEAL_IGNORE, rooted at the subcommand's ``path`` (``review``: ``target``) when that is
-    an existing path. A ``review`` git range, ``health``'s several targets or a ``scaffold``
-    name has no walk root, so nothing is published. A runner that exits after producing its
+    REVEAL_IGNORE, rooted at the subcommand's ``path`` when that is an existing path.
+    ``health``'s several targets or a ``scaffold`` name has no walk root, so nothing is published. A runner that exits after producing its
     result (a findings exit code) calls ``ledger.complete(args)`` first; an error exit reports
     nothing, since the flags never got the chance to apply. *resource*: ``?QUERY`` of the URI a declared noun's
     request was typed as (BACK-2673), so the ledger tracks its keys as the URI route's does.

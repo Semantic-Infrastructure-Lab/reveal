@@ -1,24 +1,9 @@
 """BACK-1614: fallbacks that used to be silent now say what they fell back from."""
 
 import logging
-import subprocess
 
 from reveal import grep_handler, tree_view
-from reveal.cli.commands import health, review
-
-
-def test_review_names_why_the_structural_diff_fell_back(monkeypatch):
-    import reveal.adapters.diff.adapter as diff_adapter
-
-    def _boom(*args, **kwargs):
-        raise ValueError('bad range')
-
-    monkeypatch.setattr(diff_adapter, 'DiffAdapter', _boom)
-    monkeypatch.setattr(review.subprocess, 'run', lambda *a, **k: subprocess.CompletedProcess(
-        a, 0, stdout='a.py\n', stderr=''))
-    result = review._run_diff('main..HEAD')
-    assert result['changed_files'] == ['a.py']
-    assert result['structural_diff_error'] == 'ValueError: bad range'
+from reveal.cli.commands import health
 
 
 def test_tree_json_entry_carries_the_error(tmp_path, monkeypatch):

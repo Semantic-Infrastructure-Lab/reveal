@@ -22,7 +22,7 @@ def _git_state(cwd: Path) -> Optional[Dict[str, Any]]:
     Shells out to git rather than depending on pygit2 here -- this runs on
     every --provenance invocation regardless of target, so it should stay a
     lightweight, best-effort lookup (same subprocess+timeout pattern already
-    used by cli/commands/review.py and pack.py for git root detection).
+    used by pack.py for git root detection).
     """
     try:
         commit = subprocess.run(

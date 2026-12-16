@@ -598,7 +598,7 @@ class TestSchemasAggregateView(unittest.TestCase):
 
 
 class TestFlagOnlySurfacesReachableByUri(unittest.TestCase):
-    """BACK-846: MCP clients can only call reveal_query(uri), so any surface
+    """BACK-846: MCP clients can only read a resource URI, so any surface
     implemented solely as a global CLI flag is unreachable for them. --rules
     and --languages had no URI equivalent."""
 

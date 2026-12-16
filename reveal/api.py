@@ -104,7 +104,6 @@ def analyze(path: str, **kwargs: Any) -> Dict[str, Any]:
 def element(
     path: str,
     name: str,
-    element_type: Optional[str] = None,
     **kwargs: Any,
 ) -> Optional[Dict[str, Any]]:
     """The JSON document ``reveal PATH NAME --format json`` prints: one element of a file, or one view of it.
@@ -118,11 +117,6 @@ def element(
     Args:
         path: Path to the file.
         name: The element, as ``reveal PATH NAME`` names it.
-        element_type: Deprecated, works until 1.0: a kind (``"function"``, ``"class"``, ...) to look *name* up as,
-            with its earlier lookup (None when nothing of that kind has that name). The answer's ``meta.warnings``
-            carries the ``retired_spelling`` note; name the element as ``reveal PATH NAME`` does instead. At the cut
-            it raises ``RequestValidationError`` with the note's text. Given beside any other keyword it raises
-            ``UnsupportedOverrideError``: no element syntax of the CLI names a kind and a view.
         **kwargs: The flags of ``reveal PATH NAME`` with ``-`` as ``_``, as :func:`analyze` takes the path read's:
             the element views (``view="effects"``, ``in_loops=True``, ``kind=["if", "loop"]``, ``transitive=True``,
             ``depth=3``, ``nesting_depth=1``, ``range="9-14"``), the standalone operations (``inputs=True``,
@@ -143,7 +137,7 @@ def element(
         RequestValidationError: Every other request the CLI exits 2 on, with its message: no analyzer reads the file,
             a directory, a file that is not the document its type needs (a ``.docx`` that is not a zip), an invalid
             or unread control (``view="nope"``, ``head=2`` beside a view).
-        UnsupportedOverrideError: An unknown keyword (also a ``TypeError``), or ``element_type`` beside a keyword.
+        UnsupportedOverrideError: An unknown keyword (also a ``TypeError``); a removed one says so in its RETIREMENTS row's words.
         AnalysisFailedError: The file's parse failed (an XML or notebook parse error), where the CLI exits 3; its
             ``result`` is the CLI's document. A file that could not be read raises its ``OSError``.
 
@@ -153,39 +147,23 @@ def element(
         print(func["content"])
     """
     from .cli.routing.typed import answer_path_read
-    from .errors import UnsupportedOverrideError
     from .utils.invocation_log import log_scope
     from .utils.request_cache import host_request
-    if element_type is not None and kwargs:
-        raise UnsupportedOverrideError(
-            f"element_type does not combine with {', '.join(map(repr, kwargs))}: no element syntax of reveal PATH NAME "
-            'names a kind and a view; drop element_type (deprecated) and name the element as reveal PATH NAME does')
+    _refuse_removed_keywords('element', kwargs)
     with host_request(), log_scope(to_stderr=False):
-        if element_type is not None:
-            return _typed_element(path, name, element_type)
         return answer_path_read(path, kwargs, name)
 
 
-def _typed_element(path: str, name: str, element_type: str) -> Optional[Dict[str, Any]]:
-    """``element_type``'s earlier lookup (the analyzer's ``extract_element(type, name)``), unchanged until the cut: no
-    element syntax of the CLI names a kind and a name together, so it has no CLI request to answer through (BACK-2325,
-    ruling S2). Its RETIREMENTS row notes it in the invocation's log: in the returned document's ``meta.warnings``, and
-    for a None in the log a host (an MCP tool call, the caller's own scope) keeps; at the cut the row raises."""
-    from .cli.invocation import Invocation, invocation_scope, retirement_note
-    from .registry import get_analyzer
-    from .utils.json_utils import attach_invocation_warnings
-    from .utils.results import ResultBuilder
-
-    with invocation_scope(Invocation.parse(['reveal', path]), retirements_to_stderr=False, form='python'):
-        retirement_note('python:element.element_type')
-        file_path = Path(path)
-        if not file_path.exists():
-            raise FileNotFoundError(f"File not found: {path}")
-        analyzer_class = get_analyzer(str(file_path))
-        if analyzer_class is None:
-            raise ValueError(f"No analyzer available for: {path}")
-        result = analyzer_class(str(file_path)).extract_element(element_type, name)
-        return attach_invocation_warnings(dict(ResultBuilder.element(result, file_path))) if result is not None else None
+def _refuse_removed_keywords(function: str, keywords: Dict[str, Any]) -> None:
+    """A keyword whose ``python:<function>.<keyword>`` RETIREMENTS row says it was removed raises
+    ``UnsupportedOverrideError`` in the row's words, as :func:`query` refuses a removed control
+    (``_refuse_removed_controls``): the generic unknown-keyword list never stands in for the reason."""
+    from .cli.invocation import RETIREMENTS
+    from .errors import UnsupportedOverrideError
+    for word in keywords:
+        entry = RETIREMENTS.get(f'python:{function}.{word}')
+        if entry is not None and entry.removed:
+            raise UnsupportedOverrideError(f'unsupported control {word!r}: {entry.text}')
 
 
 def _noted_answer(scheme: str, uri: str, overrides: Dict[str, Any], answer, element_note: Optional[str] = None):
