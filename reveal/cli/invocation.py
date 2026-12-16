@@ -716,7 +716,8 @@ RETIREMENTS: Dict[str, Retirement] = {
                                        standalone=True),
     # stats became metrics and absorbed classify (D2, BACK-2069): both old schemes answer from the
     # metrics owner, unchanged, until the cut. File hotspots are metrics' --view hotspots ranking.
-    'scheme:stats': Retirement('stats://', 'reveal metrics <path> (the same figures; exits 3 on a partial scan)'),
+    'scheme:stats': Retirement('stats://', 'reveal metrics <path> (the same figures; exits 3 on a partial scan)',
+                               stage='error', removed=True),
     # hotspots retired into two commands (BACK-2149, Scott 2026-11-06): files and the --fail-on findings gate are
     # metrics' hotspots ranking, functions are ast's complexity sort. Both spellings answer as before until the
     # cut, which waits on the due-diligence script moving off hotspots:// (BACK-2770). has_test_hint is retired
@@ -1094,26 +1095,14 @@ def retirement_warnings() -> list:
 _QUERY_OPERATOR = re.compile(r'!=|~=|>=|<=|=|>|<')
 
 
-# Retired schemes that answer from another noun unchanged ("the same answer"): their query keys are that noun's keys, so
-# each one notes that noun's row. The scheme's own note alone named `reveal metrics <path>` and dropped the options
-# (stats://P?min_lines=3, BACK-2898).
-_PARAMS_OF = {'stats': 'metrics', 'classify': 'metrics'}
-
-
-def param_scheme(scheme: str) -> str:
-    """The scheme whose ``param:``/``value:`` rows a request to *scheme* spells."""
-    scheme = scheme.lower()
-    return _PARAMS_OF.get(scheme, scheme)
-
-
 def uri_retirement_keys(uri: str) -> list:
     """The table keys a URI spells: its scheme, each query parameter, each parameter value."""
     from urllib.parse import unquote_plus
     scheme, sep, rest = uri.partition('://')
     if not sep:
         return []
-    keys = [f'scheme:{scheme.lower()}']
-    scheme = param_scheme(scheme)
+    scheme = scheme.lower()
+    keys = [f'scheme:{scheme}']
     for pair in rest.partition('?')[2].partition('#')[0].split('&'):
         if not pair:
             continue

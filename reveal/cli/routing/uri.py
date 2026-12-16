@@ -363,8 +363,7 @@ def _note_retired_spellings(uri: str) -> None:
     from ..invocation import begin_uri_request, note_uri_spelling, request_noted, retirement_note
     begin_uri_request()
     # A covered row is said once, after binding, by the request note (or its own row). Only a scheme that says the
-    # request note covers anything: stats:// spells metrics' rows (param_scheme) but says no request note, so each is
-    # said now, as api.query says them (BACK-2898).
+    # request note covers anything; any other says each row now, as api.query says them (BACK-2898).
     say = note_uri_spelling if request_noted(uri.partition('://')[0].lower()) else retirement_note
     for key in uri_retirement_keys(uri):
         say(key)
@@ -810,8 +809,7 @@ def _resolve(adapter_class: type, renderer_class: type[Any], scheme: str, resour
     from ...adapters.base import _default_from_uri
     _reject_missing_path(adapter_class, scheme, resource, classify_validation=facts_of is not None)
     # Canonical construction ignores the element; the legacy try-chain may still read it (BACK-948). A class that binds
-    # its query as a declared noun reads none, whatever its renderer offers: the retired stats:// refuses as metrics://
-    # and api.query do (BACK-2694).
+    # its query as a declared noun reads none, whatever its renderer offers (BACK-2694).
     from ...adapters.factory import uses_bound_query_call
     from ..invocation import element_retirement
     # A scheme whose element is a legacy spelling answers it with its note until the cut, whether or not it binds its

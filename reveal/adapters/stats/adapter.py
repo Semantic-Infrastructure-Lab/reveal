@@ -1,12 +1,10 @@
 """metrics:// -- per-file lines, complexity, quality and churn, file hotspots, and provenance.
 
 stats became metrics (BACK-2069, surface program D2) and absorbed classify:// (``?view=provenance``)
-and the file hotspot ranking (``?hotspots=true``, which the hotspots noun's file section reads).
-``stats://`` stays registered as a retired spelling of the same adapter: it answers the same and
-prints the replaced-by note from the RETIREMENTS table until the cut (D5).
+and the file hotspot ranking (``--view hotspots``). The package keeps its ``stats`` name; the ``stats://``
+scheme and the ``classify://`` scheme were removed at the cut (BACK-2939).
 """
 
-import shlex
 import os
 from dataclasses import replace
 from pathlib import Path
@@ -372,7 +370,7 @@ _SCHEMA_NOTES = [
     'where filters the files (FIELD OP VALUE, repeatable, ANDed); avg_complexity is the file average (complexity is its alias) and max_complexity the most complex function. Legacy min_lines/max_lines/min_functions and min_complexity/max_complexity are those where terms (the complexity pair on avg_complexity)',
     'quality.local_check_issues counts the findings of file-local check rules only, so a file has one count whatever else is in the tree; meta.issue_count names the rule and the rule set. Cross-file rules (import cycles, duplicate literals, ...) run under reveal check.',
     'Both files and directories are supported; directories show aggregate + per-file breakdown',
-    'view=provenance answers what classify:// did: every analyzable file tagged first_party/test/vendor/minified, without analysis or rules; stats:// and classify:// are retired spellings that answer the same',
+    'view=provenance answers what classify:// did: every analyzable file tagged first_party/test/vendor/minified, without analysis or rules (stats:// and classify:// were removed at the cut)',
     'On large repos, an unscoped call returns one entry per file (can reach tens of MB) — use detail=summary when only the aggregate summary is needed',
 ]
 
@@ -812,7 +810,7 @@ class MetricsAdapter(ResourceAdapter):
         Fails open (returns None) whenever git isn't available or usable —
         churn is an optional scoring signal, not a hard requirement, so any
         error here degrades to today's complexity-only hotspot behavior
-        rather than breaking `stats://`/`reveal hotspots`.
+        rather than breaking `metrics --view hotspots`.
 
         BACK-1166: "not a git repo" is a legitimate, silent None (nothing to
         disclose). An actual failure (pygit2 missing, walk error) instead
@@ -1077,48 +1075,3 @@ class MetricsAdapter(ResourceAdapter):
             'is_directory': self.path.is_dir(),
             'exists': self.path.exists(),
         }
-
-
-def _stats_spelling(example: str) -> str:
-    """A metrics example as the retired stats:// spells it: ``reveal metrics ./src --view hotspots --limit 0`` is
-    ``stats://./src?view=hotspots&limit=0``, a bare flag ``--code-only`` is ``code-only=true``."""
-    _reveal, _noun, path, *words = shlex.split(example)
-    pairs = []
-    while words:
-        key = words.pop(0)[2:]
-        pairs.append(f'{key}={words.pop(0)}' if words and not words[0].startswith('--') else f'{key}=true')
-    return 'stats://' + path + ('?' + '&'.join(pairs) if pairs else '')
-
-
-@register_adapter('stats')
-@register_renderer(StatsRenderer)
-class StatsAdapter(MetricsAdapter):
-    """stats://, the retired spelling of metrics:// (BACK-2069): the same adapter and answer.
-
-    The note naming metrics:// comes from the ``scheme:stats`` row of the RETIREMENTS table
-    (cli/invocation.py), printed where the URI is parsed; nothing here prints it.
-    """
-    # The opt-in is class-local (factory.uses_bound_query_call): the retired spelling binds typed
-    # keywords as metrics:// does, since get_structure takes none (BACK-2621).
-    BOUND_QUERY_CALL = True
-
-    @staticmethod
-    def get_help() -> Dict[str, Any]:
-        help_data = dict(MetricsAdapter.get_help())
-        help_data.update(
-            name='stats',
-            description=help_data.get('description', ''),
-            syntax='stats://<path>[?<filters>]',
-        )
-        return help_data
-
-    @staticmethod
-    def get_schema() -> Dict[str, Any]:
-        schema = dict(MetricsAdapter.get_schema())
-        # The schema of the stats:// spelling, so its examples spell it too (as trace:// keeps its own), as a query
-        # string: the retired stats:// route takes no flags (metrics' examples teach them, BACK-2713).
-        examples = [{**ex, 'uri': _stats_spelling(ex['uri'])} for ex in schema['example_queries']]
-        schema.update(adapter='stats', uri_syntax='stats://<path>?<filter1>&<filter2>&...', example_queries=examples,
-                      notes=['Retired spelling of metrics:// (the same figures; metrics exits 3 on a partial scan); stats:// prints a '
-                             'replaced-by note until the cut release.', *schema['notes']])
-        return schema

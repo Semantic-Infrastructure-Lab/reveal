@@ -782,11 +782,11 @@ def run_declared_uri_command(name: str, uri: str, element: Optional[str], args, 
     try:
         _note_retired_spellings(uri)
         if api_overrides:
-            from ..invocation import note_uri_spelling, param_scheme, request_noted, retirement_note
+            from ..invocation import note_uri_spelling, request_noted, retirement_note
             says_request = bool(query) or bool(getattr(adapter, 'ANALYSIS_ONLY', False))
             say = note_uri_spelling if request_noted(name) and says_request else retirement_note
             for key in api_overrides:
-                say(f'param:{param_scheme(name)}.{key}')
+                say(f'param:{name.lower()}.{key}')
         if element:  # a positional element's own row (target:NOUN.element) notes here
             legacy = legacy_element_resource(name, resource, element)
             if legacy is None:

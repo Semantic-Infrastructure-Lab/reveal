@@ -1,6 +1,6 @@
-"""metrics:// (and its retired spelling stats://) -- modularized for maintainability."""
+"""metrics:// -- modularized for maintainability."""
 
-from .adapter import MetricsAdapter, StatsAdapter
+from .adapter import MetricsAdapter
 from .renderer import StatsRenderer
 
-__all__ = ['MetricsAdapter', 'StatsAdapter', 'StatsRenderer']
+__all__ = ['MetricsAdapter', 'StatsRenderer']

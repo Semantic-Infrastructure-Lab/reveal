@@ -166,7 +166,7 @@ def run_health(args: Namespace) -> None:
     from ..routing.declared import note_uri_target
     if any(_is_code_target(t) for t in targets):
         retirement_note('target:health.code')
-    # A retiring URI spelling (stats://, BACK-2069; metrics://, BACK-2955) is noted here, where the target is
+    # A retiring URI spelling (metrics://, BACK-2955) is noted here, where the target is
     # read; the child that answers it says so in its own meta, which is not a fact about the target.
     for target in targets:
         if '://' in target:
@@ -445,7 +445,7 @@ def _failing_check_result(scheme: str, output: str) -> Optional[HealthResult]:
 
 
 def _answer_warnings(meta: dict) -> list:
-    """The child's warnings about its answer. A retired spelling (stats://) is noted by run_health, and
+    """The child's warnings about its answer. A retired spelling is noted by run_health, and
     a config warning is relayed into this run's answer (``_relay_config_warnings``); neither says
     anything about the answer's completeness, so neither entry is one."""
     return [w for w in meta.get('warnings') or []

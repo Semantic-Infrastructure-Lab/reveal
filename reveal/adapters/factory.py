@@ -117,7 +117,7 @@ def uses_bound_query_call(adapter_class: type) -> bool:
     class's own ``PARAM_SPECS`` with the canonical constructor is that declaration: its typed ``api.query`` keywords
     bind through the same binder and checks as its URI query (BACK-2656; a noun that declared its controls without the
     flag dropped or crashed on every keyword). ``BOUND_QUERY_CALL`` adopts it for a class that inherits its
-    declaration (the retired ``stats://``, Architecture). Only a class's own declaration counts: a plugin subclass
+    declaration (a subclass of a declared noun). Only a class's own declaration counts: a plugin subclass
     that inherits ``PARAM_SPECS`` keeps forwarding keywords to its structure call."""
     if not isinstance(adapter_class, type):
         return False
@@ -315,8 +315,7 @@ def _built(adapter_class: type, path: str, bound: Callable[[], Any], construct: 
 
 def _declares_applicability(adapter_class: type) -> bool:
     """A noun's own ``PARAM_SPECS`` (as ``api.query``'s unsupported-control check reads it), or the declaration a
-    retired spelling adopts with a class-local ``BOUND_QUERY_CALL`` (``uses_bound_query_call``: ``stats://``,
-    Architecture), with a control that names its answers or the values of others it requires: only then is there an
+    subclass adopts with a class-local ``BOUND_QUERY_CALL`` (``uses_bound_query_call``), with a control that names its answers or the values of others it requires: only then is there an
     applicability check to run. A plugin subclass that inherits the declaration keeps its own behaviour."""
     if not isinstance(adapter_class, type):
         return False

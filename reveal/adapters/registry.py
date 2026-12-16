@@ -30,7 +30,7 @@ OPS_SCHEMES = ('autossl', 'cpanel', 'domain', 'letsencrypt', 'mysql', 'nginx', '
 # tuple against what a full import registers, so it cannot drift.
 BUILTIN_SCHEMES = (
     'env', 'ast', 'claude', 'diff', 'ssl', 'domain', 'help', 'imports', 'json',
-    'markdown', 'mysql', 'reveal', 'sqlite', 'metrics', 'stats', 'xlsx', 'cpanel',
+    'markdown', 'mysql', 'reveal', 'sqlite', 'metrics', 'xlsx', 'cpanel',
     'autossl', 'letsencrypt', 'nginx', 'calls', 'patches',
     'codex', 'surface', 'contracts', 'git',
     'overview', 'testability', 'pack',
