@@ -241,7 +241,7 @@ class TestArchitectureDiffIntegration(unittest.TestCase):
             src = repo_path / "src"
             real_pkg = src / "venv"
             real_pkg.mkdir(parents=True)
-            (real_pkg / "main.py").write_text("x = 1\n")
+            (real_pkg / "main.py").write_text("x = 1\n", encoding='utf-8')
             repo = pygit2.init_repository(str(repo_path))
             commit = _commit_all(repo, "add real venv/ source package")
 
@@ -268,17 +268,17 @@ def _arch_diff_repo_fixture(dirty=True):
     src.mkdir(parents=True)
     repo = pygit2.init_repository(str(repo_path))
 
-    (src / "a.py").write_text("import b\n\ndef foo():\n    return b.bar()\n")
-    (src / "b.py").write_text("def bar():\n    return 1\n")
+    (src / "a.py").write_text("import b\n\ndef foo():\n    return b.bar()\n", encoding='utf-8')
+    (src / "b.py").write_text("def bar():\n    return 1\n", encoding='utf-8')
     commit_no_cycle = _commit_all(repo, "initial: no cycle")
 
-    (src / "b.py").write_text("import a\n\ndef bar():\n    return a.foo()\n")
+    (src / "b.py").write_text("import a\n\ndef bar():\n    return a.foo()\n", encoding='utf-8')
     commit_with_cycle = _commit_all(repo, "introduce circular import")
 
     if dirty:
-        (src / "c.py").write_text("def util():\n    return 42\n")
-        (src / "d.py").write_text("import c\n\ndef use_c():\n    return c.util()\n")
-        (src / "e.py").write_text("import c\n\ndef use_c2():\n    return c.util()\n")
+        (src / "c.py").write_text("def util():\n    return 42\n", encoding='utf-8')
+        (src / "d.py").write_text("import c\n\ndef use_c():\n    return c.util()\n", encoding='utf-8')
+        (src / "e.py").write_text("import c\n\ndef use_c2():\n    return c.util()\n", encoding='utf-8')
 
     return {
         'repo_path': repo_path,
