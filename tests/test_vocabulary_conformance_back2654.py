@@ -436,6 +436,9 @@ def workspace(_conformance_workspace_dir, monkeypatch):
     claude_adapter = declared_adapter_class('claude')
     monkeypatch.setattr(claude_adapter, 'CLAUDE_HOME', claude)
     monkeypatch.setattr(claude_adapter, 'CONVERSATION_BASE', claude / 'projects')
+    # The fixture's own install config, never the user's ~/.claude.json: claude://config reads it (--key), and a probe
+    # that found it only in a real home passed on a developer's machine and failed in the gate's fresh home.
+    monkeypatch.setattr(claude_adapter, 'CLAUDE_JSON', claude.parent / '.claude.json')
     codex_adapter = get_adapter_class('codex')
     monkeypatch.setattr(codex_adapter, 'CODEX_HOME', codex)
     monkeypatch.setattr(codex_adapter, 'CODEX_DB', codex / 'state_5.sqlite')
