@@ -159,30 +159,36 @@ def apply_result_control(
     return controlled, metadata
 
 
+def _step(node: Any, key: str | int) -> Any:
+    """One level down *node* by *key* (a dict key, or a list index in range), or ``_ABSENT``."""
+    if isinstance(node, dict):
+        return node.get(str(key), _ABSENT)
+    index = int(key) if str(key).lstrip('-').isdigit() else None
+    if isinstance(node, list) and index is not None and -len(node) <= index < len(node):
+        return node[index]
+    return _ABSENT
+
+
+_ABSENT = object()
+
+
 def slash_spelling(data: Any, json_path: List[str | int]) -> Optional[List[str]]:
     """The path spelled with slashes where *json_path* has a missing key written with dots (``service.mode`` for
     ``service/mode``), or None when it names none: the walk is ``navigate_to_path``'s, and the dotted key must be missing
     at its level and every part of it present, one level under the other (BACK-3006). The path means what it did."""
     current = data
     for index, key in enumerate(json_path):
-        if isinstance(current, dict) and str(key) not in current:
-            parts = str(key).split('.')
-            node = current
-            for part in parts:
-                if isinstance(node, dict) and part in node:
-                    node = node[part]
-                elif isinstance(node, list) and part.lstrip('-').isdigit() and -len(node) <= int(part) < len(node):
-                    node = node[int(part)]
-                else:
-                    return None
-            slashed = (*json_path[:index], *parts, *json_path[index + 1:])
-            return [str(item) for item in slashed] if len(parts) > 1 else None
-        if isinstance(current, dict):
-            current = current[str(key)]
-        elif isinstance(current, list) and isinstance(key, int) and -len(current) <= key < len(current):
-            current = current[key]
-        else:
-            return None
+        below = _step(current, key)
+        if below is not _ABSENT:
+            current = below
+            continue
+        parts = str(key).split('.')
+        node = current
+        for part in parts:
+            node = _step(node, part) if isinstance(current, dict) else _ABSENT
+            if node is _ABSENT:
+                return None
+        return [str(item) for item in (*json_path[:index], *parts, *json_path[index + 1:])] if len(parts) > 1 else None
     return None
 
 
