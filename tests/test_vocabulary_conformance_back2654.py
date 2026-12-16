@@ -1445,11 +1445,11 @@ def _mcp_refused(shown):
 
 def _taught_controls(noun):
     """The controls rule 3's message names: each current control by its flag, none a RETIREMENTS row retires (its own
-    note teaches it; D20, BACK-2855)."""
+    note teaches it; D20, BACK-2855) and none a removed control (BACK-2977)."""
     from reveal.cli.invocation import retired_control_names
     from reveal.utils.query_binding import control_flag
     retired = retired_control_names(tuple(_adapter(noun).PARAM_SPECS))
-    return [control_flag(spec) for spec in _specs(noun) if spec.name not in retired]
+    return [control_flag(spec) for spec in _specs(noun) if spec.name not in retired and not spec.removed]
 
 
 def _teaches(run, noun, control):
