@@ -440,11 +440,13 @@ _FIRST_SCREEN_DOCS = {'README.md', 'ROADMAP.md', 'reveal/docs/AGENT_HELP.md'}
 
 
 def shipped_docs():
-    """Top-level and reveal/docs/ Markdown, minus the CHANGELOG (a record of what each release did)."""
+    """Top-level and reveal/docs/ Markdown, minus the CHANGELOG (a record of what each release did) and the 1.0 migration
+    table (generated from RETIREMENTS: every line names a retired spelling on purpose, BACK-2718)."""
     docs = [*ROOT.glob('*.md'), *(ROOT / 'reveal' / 'docs').rglob('*.md')]
     return sorted(
         path.relative_to(ROOT).as_posix() for path in docs
         if not _SKIP_PARTS & set(path.relative_to(ROOT).parts) and 'CHANGELOG' not in path.name
+        and path.name != 'MIGRATING_TO_1.0.md'
     )
 
 

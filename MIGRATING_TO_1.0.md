@@ -1,0 +1,426 @@
+# Migrating to reveal 1.0
+
+Every spelling below exits 2 at 1.0 and names its replacement, so a script that still uses one fails with the answer to this table in its error. The table is generated from the retirement table (`python scripts/retirement_table.py --format markdown`); `tests/test_migration_doc_back2718.py` keeps this file equal to it.
+
+| Old spelling | Use instead | Stage |
+|---|---|---|
+| `--adapters` | `reveal help://adapters (per-adapter detail: reveal help://schemas/all)` | error |
+| `--discover` | `reveal help://schemas/all` | error |
+| `--languages` | `reveal help://languages` | error |
+| `--list-supported` | `reveal help://languages` | error |
+| `--language-info` | `reveal help://languages/LANG` | error |
+| `--rules` | `reveal help://rules` | error |
+| `--explain` | `reveal help://rules/CODE` | error |
+| `--profiles` | `reveal help://profiles` | error |
+| `--schema` | `reveal help://output` | error |
+| `--list-schemas` | `reveal help://schema` | error |
+| `--explain-file` | `reveal help://capabilities/PATH` | error |
+| `--capabilities` | `reveal help://capabilities/PATH` | error |
+| `--help-all` | `reveal help://flags` | error |
+| `--rules --all` | `reveal help://rules --where internal=true (the internal rules --all added) and reveal help://rules` | error |
+| `--adapters --all` | `reveal help://adapters --where internal=true (the internal adapter --all added) and reveal help://adapters` | error |
+| `--discover --all` | `reveal help://schemas/reveal (the internal adapter --all added) and reveal help://schemas/all` | error |
+| `--format typed` | `--typed --format json, the same answer` | error |
+| `--output typed=PATH` | `--typed --output json=PATH, the same answer` | error |
+| `ast --head` | `--limit N` | error |
+| `ast --tail` | `a descending --sort with --limit N (the last N rows have no spelling of their own)` | error |
+| `ast --range` | `--offset START-1 --limit END-START+1` | error |
+| `markdown --head` | `--limit N` | error |
+| `markdown --tail` | `a descending --sort with --limit N (the last N rows have no spelling of their own)` | error |
+| `markdown --range` | `--offset START-1 --limit END-START+1` | error |
+| `metrics --head` | `--limit N` | error |
+| `metrics --tail` | `a descending --sort with --limit N (the last N rows have no spelling of their own)` | error |
+| `metrics --range` | `--offset START-1 --limit END-START+1` | error |
+| `git --head` | `--limit N` | error |
+| `git --tail` | `a descending --sort with --limit N (the last N rows have no spelling of their own)` | error |
+| `git --range` | `--offset START-1 --limit END-START+1` | error |
+| `git --check` | `reveal check <path> to check files (the flag never changed a git:// answer)` | error |
+| `git --lint` | `reveal check <path> to check files (the flag never changed a git:// answer)` | error |
+| `json --head` | `--limit N` | error |
+| `json --tail` | `a descending --sort with --limit N (the last N rows have no spelling of their own)` | error |
+| `json --range` | `--offset START-1 --limit END-START+1` | error |
+| `json --check` | `reveal check <path> to check files (the flag never changed a json:// answer)` | error |
+| `json --lint` | `reveal check <path> to check files (the flag never changed a json:// answer)` | error |
+| `xlsx --check` | `reveal check <path> to check files (the flag never changed a xlsx:// answer)` | error |
+| `xlsx --lint` | `reveal check <path> to check files (the flag never changed a xlsx:// answer)` | error |
+| `env --check` | `reveal check <path> to check files (the flag never changed a env:// answer)` | error |
+| `env --lint` | `reveal check <path> to check files (the flag never changed a env:// answer)` | error |
+| `calls --head` | `--limit N on a ranking (--sort=-callers --limit N); --depth N on a callers or callees walk` | error |
+| `calls --tail` | `a descending --sort with --limit N on a ranking (the last N rows have no spelling of their own)` | error |
+| `calls --range` | `--limit N on a ranking (calls has no offset)` | error |
+| `claude --head` | `--limit N` | error |
+| `claude --tail` | `a descending --sort with --limit N (the last N rows have no spelling of their own)` | error |
+| `claude --range` | `--offset START-1 --limit END-START+1` | error |
+| `claude --type` | `--where tool==TYPE on the workflow view` | error |
+| `claude --name` | `--match TEXT on the workflow view and history; --where session~=TEXT on the session list` | error |
+| `claude --search` | `--match TEXT on the workflow view and history; --where session~=TEXT on the session list` | error |
+| `claude --check` | `reveal check <path> to check files (the flag never changed a claude:// answer)` | error |
+| `claude --lint` | `reveal check <path> to check files (the flag never changed a claude:// answer)` | error |
+| `codex --head` | `--limit N` | error |
+| `codex --range` | `--offset START-1 --limit END-START+1` | error |
+| `codex --tail` | `--offset TOTAL-N --limit N (the last N rows have no spelling of their own)` | error |
+| `codex --check` | `reveal check <path> to check files (the flag never changed a codex:// answer)` | error |
+| `codex --lint` | `reveal check <path> to check files (the flag never changed a codex:// answer)` | error |
+| `imports --head` | `--limit N on a ranking or the entrypoints` | error |
+| `imports --tail` | `a descending --sort with --limit N (the last N rows have no spelling of their own)` | error |
+| `imports --range` | `--limit N on a ranking (imports has no offset)` | error |
+| `pack --head` | `--budget N, which sizes the pack (it has no row slice)` | error |
+| `pack --tail` | `--budget N, which sizes the pack (it has no row slice)` | error |
+| `pack --range` | `--budget N, which sizes the pack (it has no row slice)` | error |
+| `patches --head` | `--limit N` | error |
+| `patches --tail` | `--limit N, which keeps the first N groups (the groups are ranked)` | error |
+| `patches --range` | `--limit N, which caps the groups (patches has no offset)` | error |
+| `reveal_query` | `reveal_run([URI]), the same URI as its one word (reveal_run(['help://quick'])); provenance=True is '--format', 'json', '--provenance'` | error |
+| `reveal_trace` | `reveal_run(['calls', PATH, '--callees', 'FUNC', '--depth', 'N', '--detail', 'full'])` | error |
+| `reveal_review` | `reveal_run(['check', PATH, '--select', RULES]) for a path, reveal_run(['check', '--changed', RANGE]) for a git range, and reveal_run(['diff', 'git://A/.', 'git://B/.']) for the structural diff` | error |
+| `check --rules` | `reveal help://rules` | error |
+| `check --explain` | `reveal help://rules/CODE` | error |
+| `check --config` | `REVEAL_CONFIG=FILE reveal check` | error |
+| `reveal:// --head` | `--max-items N, which cuts each list` | error |
+| `reveal:// --tail` | `--max-items N, which keeps the first N of each list (the last N rows have no spelling of their own)` | error |
+| `reveal:// --range` | `--max-items N, which keeps the first N of each list (reveal:// has no offset)` | error |
+| `reveal scaffold` | `reveal dev new-adapter NAME (or new-analyzer/new-rule)` | error |
+| `reveal architecture` | `reveal overview <path> [--against REF]` | error |
+| `architecture://` | `reveal overview <path> [--against REF]` | error |
+| `--deps` | `--inputs` | error |
+| `--mutations` | `--outputs` | error |
+| `--writes` | `--outputs` | error |
+| `--calls` | `--callsites` | error |
+| `code-element --outline` | `--view flow (its --depth is --nesting-depth); file and Markdown outlines remain --outline` | error |
+| `--ifmap` | `--view flow --kind if (its --depth is --nesting-depth)` | error |
+| `--loopmap` | `--view flow --kind loop (its --depth is --nesting-depth)` | error |
+| `--catchmap` | `--view flow --kind try (its --depth is --nesting-depth)` | error |
+| `--returns` | `--view exits` | error |
+| `--sideeffects` | `--view effects` | error |
+| `--fanout` | `--view effects --in-loops (its --depth is --nesting-depth)` | error |
+| `--statewrites` | `--view effects --state` | error |
+| `--flowto` | `--view exits for static exit sites; the former reachability verdict is retired` | error |
+| `--boundary` | `--view boundary` | error |
+| `--effects` | `--view effects (with --in-loops its --depth is --nesting-depth)` | error |
+| `--flow` | `--view flow; selectors are --kind if\|loop\|try, repeated to combine; its --depth is --nesting-depth` | error |
+| `--exits` | `--view exits` | error |
+| `--search` | `--name PATTERN (regex)` | error |
+| `file --check/--lint` | `reveal check <path>` | error |
+| `--also-json PATH` | `--output json=PATH` | error |
+| `--verbose` | `--detail full` | error |
+| `--no-breadcrumbs` | `--breadcrumbs off` | error |
+| `--no-fallback` | `--fallback off` | error |
+| `--no-group` | `--group off` | error |
+| `--no-snippets` | `--snippets off` | error |
+| `--no-gitignore` | `--respect-gitignore off` | error |
+| `reveal review` | `reveal check --changed RANGE (rules) and reveal diff git://A/. git://B/. (structure); a directory: reveal check DIR` | error |
+| `reveal health on a code path` | `reveal check <path>; health keeps ssl://, domain://, mysql://, sqlite:// and nginx .conf targets` | error |
+| `help:// TOPIC` | `help://TOPIC` | error |
+| `help ?search=TEXT (--search TEXT)` | `--match TEXT` | error |
+| `help ?top=N (--top N)` | `--limit N; 0 is uncapped` | error |
+| `help://search/TERM` | `reveal help://search --match TERM` | error |
+| `reveal://FILE ELEMENT` | `reveal PATH ELEMENT on that source file (reveal reveal://FILE names its path)` | error |
+| `diff://LEFT:RIGHT ELEMENT` | `diff://LEFT:RIGHT/ELEMENT` | error |
+| `reveal trace` | `reveal calls <path> --callees FUNC --depth N --detail full (resolves across the project)` | error |
+| `trace://` | `reveal calls <path> --callees FUNC --depth N --detail full (resolves across the project)` | error |
+| `calls ?root= (--root)` | `--callees FUNC --depth N, the same walk` | error |
+| `calls ?target= (--target)` | `--callers FUNC, the same answer` | error |
+| `calls ?rank=callers (--rank callers)` | `--sort=-callers` | error |
+| `calls ?top=N (--top N)` | `--limit N; 0 is uncapped` | error |
+| `calls ?type=KIND (--type KIND)` | `--callers NAME for one function (uncalled was removed; D8)` | error |
+| `calls valueless --detail (?detail, --detail true)` | `--detail full, the same answer` | error |
+| `calls --detail false (?detail=false)` | `--detail normal, the same answer` | error |
+| `imports ?rank=fan-in (--rank fan-in)` | `--sort=-fan-in` | error |
+| `imports ?top=N (--top N)` | `--limit N; 0 is uncapped` | error |
+| `imports ?verbose (--verbose)` | `--detail full; JSON keeps "verbose": true` | error |
+| `imports ?max_files=N (--max-files N)` | `--scan-limit N, the same input budget` | error |
+| `git ?verbose (--verbose)` | `--detail full` | error |
+| `git ?type=VIEW` | `--view VIEW, the same answer` | error |
+| `git ?no_merges (--no-merges)` | `--merges off` | error |
+| `git ?raw=1` | `--detail raw, the historical file text` | error |
+| `git ?ignore=SHAS\|off (--ignore)` | `--ignore-commits SHAS; ignore=off is --auto-ignore off, the same answer` | error |
+| `git --view log (?type=log)` | `--view history, the same answer` | error |
+| `git --detail summary` | `--detail normal, the same answer` | error |
+| `pack ?verbose (--verbose)` | `--detail full; JSON keeps "verbose": true` | error |
+| `pack ?since=REF (--since REF)` | `--against REF` | error |
+| `overview ?verbose (--verbose)` | `--all, the same uncapped map` | error |
+| `overview ?top=N (--top N)` | `--limit N, which caps each map section; 0 is uncapped` | error |
+| `overview ?no_imports (--no-imports)` | `--imports off` | error |
+| `patches ?group=MODE (--group MODE)` | `--view MODE` | error |
+| `the pressure report ?top=N (--top N)` | `--limit N; 0 is uncapped` | error |
+| `the pressure report ?tests=PATHS (--tests PATHS)` | `--test-paths PATHS` | error |
+| `patches --no-suppress` | `--suppress off` | error |
+| `the pressure report ?min_patches=N (--min-patches N)` | `--where 'patches>=N'` | error |
+| `the pressure report ?min_categories=N (--min-categories N)` | `--where 'categories>=N'` | error |
+| `json ?schema (first bare selector)` | `--view schema` | error |
+| `json ?flatten (first bare selector)` | `--view flatten` | error |
+| `json ?gron (first bare selector)` | `--view flatten` | error |
+| `json ?type (first bare selector)` | `--view type` | error |
+| `json ?keys (first bare selector)` | `--view keys` | error |
+| `json ?length (first bare selector)` | `--view length` | error |
+| `json ?data-only (with ?gron or ?flatten)` | `--view flatten --detail raw, the same lines inside the JSON envelope` | error |
+| `sqlite --check (?check)` | `--view health` | error |
+| `xlsx ?range=RANGE` | `--cells RANGE` | error |
+| `xlsx ?search=TEXT` | `--match TEXT` | error |
+| `env:// show_secrets` | `reveal env NAME, which shows a sensitive value as *** (secret values are redacted on every output; no control discloses them)` | error |
+| `contracts ?impls=N (--impls N)` | `--implementations-limit N` | error |
+| `contracts --no-implementations` | `--implementations off` | error |
+| `surface ?type=KIND (--type KIND)` | `--kind KIND` | error |
+| `surface ?source_only (--source-only)` | `--tests exclude` | error |
+| `surface ?by=dir (--by dir)` | `--view dir` | error |
+| `surface ?depth=N (--depth N)` | `--dir-depth N` | error |
+| `surface ?top=N (--top N)` | `--limit N, which caps each category in JSON and text; 0 is uncapped` | error |
+| `metrics ?hotspots (--hotspots)` | `--view hotspots: the ranked files are the rows; hotspots false is the default, so omit it` | error |
+| `metrics ?top=N (--top N)` | `--limit N in --view hotspots; 0 is uncapped` | error |
+| `metrics ?min_lines=N (--min-lines N)` | `--where 'lines>=N'` | error |
+| `metrics ?max_lines=N (--max-lines N)` | `--where 'lines<=N'` | error |
+| `metrics ?min_functions=N (--min-functions N)` | `--where 'functions>=N'` | error |
+| `metrics ?min_complexity=N (--min-complexity N)` | `--where 'avg_complexity>=N', the file average` | error |
+| `metrics ?max_complexity=N (--max-complexity N)` | `--where 'avg_complexity<=N', the file average` | error |
+| `metrics --no-churn` | `--churn off` | error |
+| `metrics ?no_merges (--no-merges)` | `--merges off` | error |
+| `metrics ?summary_only (--summary-only)` | `--detail summary` | error |
+| `calls ?modules (--modules)` | `reveal imports <path> --importers --scope path, the same import edges as each module's importers` | error |
+| `calls ?external (--external)` | `reveal imports <path> --importers (--scope root, the default), importers from the whole project root` | error |
+| `calls ?uncalled (--uncalled)` | `--callers NAME for one function, or the language's own dead-code tool (vulture, knip, staticcheck/deadcode, rustc dead_code, Roslyn IDE0051, Periphery, Psalm)` | error |
+| `claude ?summary` | `claude://session/NAME --detail summary on the session overview; on a session sub-resource summary answered the overview analytics, and --detail summary there exits 2` | error |
+| `claude ?search` | `claude://session/NAME --match TEXT on the session overview for the session-wide search, or --match TEXT on sessions, history and search; on a session sub-resource --match filters that view or exits 2` | error |
+| `claude ?contains` | `--match TEXT on /messages for narrative text, or with --tools/--errors for tool-result text; where --match is unsupported the request exits 2` | error |
+| `claude ?filter` | `sessions --where session~=TEXT, a case-insensitive session-name substring` | error |
+| `claude ?tail` | `--view messages --sort=-message_index --limit N selects latest-first; the legacy slice stays chronological, zero is empty and negative counts retain all turns; canonical limit=0 is uncapped` | error |
+| `claude ?last` | `--view messages --sort=-message_index --limit N selects latest-first; the legacy slice stays chronological, bare last or zero selects one; canonical limit=0 is uncapped` | error |
+| `claude ?full` | `--detail full on a supported expanding view; unsupported views reject` | error |
+| `claude ?raw` | `--view messages or --view prompts with --detail raw; canonical raw also expands the text display` | error |
+| `codex ?filter=TEXT` | `--where 'session~=TEXT', the same title or first-message substring` | error |
+| `codex ?search=TEXT` | `--match TEXT, the same content search, whose JSON query is a list of terms; repeated terms AND per session` | error |
+| `codex ?full` | `--detail full` | error |
+| `codex ?last` | `--view last` | error |
+| `codex ?tokens` | `--view tokens` | error |
+| `codex ?goal` | `--view goal` | error |
+| `ast://?calls=` | `reveal calls <path> --callers NAME, or --grep 'PATTERN' for a pattern` | error |
+| `ast ?type=KIND (--type KIND, or the where field type)` | `--kind KIND, or the where field kind (--where 'kind!=KIND'), the same element kind` | error |
+| `ast ?show=VIEW (--show VIEW)` | `--view VIEW, the same answer (dict-heatmap or dict-schemas; the calls view retired to reveal calls)` | error |
+| `ast ?depth OP N (bare, or the where field depth)` | `--where 'nesting_depth OP N', the same nesting-depth filter` | error |
+| `markdown ?body-contains=TEXT (--body-contains TEXT)` | `--match TEXT, the same body match; repeats AND` | error |
+| `markdown ?fields=A,B` | `--columns A,B, the same frontmatter columns` | error |
+| `markdown ?link-graph (--link-graph)` | `--view links, the same link graph` | error |
+| `markdown ?lint (--lint)` | `--view lint, the same front-matter queue` | error |
+| `markdown ?aggregate=FIELD (--aggregate FIELD)` | `--view aggregate --field FIELD, the same frequency table` | error |
+| `ast://?callee_of=` | `reveal calls <path> --callees NAME` | error |
+| `ast ?show=calls (--show calls)` | `reveal calls <path> --callers NAME or --callees NAME, or --grep 'PATTERN'` | error |
+| `ast ?view=calls (--view calls)` | `reveal calls <path> --callers NAME or --callees NAME, or --grep 'PATTERN'` | error |
+| `stats://` | `reveal metrics <path> (the same figures; exits 3 on a partial scan)` | error |
+| `reveal hotspots` | `reveal metrics <path> --view hotspots [--fail-on findings] (files) and reveal ast <path> --where 'complexity>=10' --sort=-complexity --limit 10 (functions); has_test_hint, an unmeasured test-name heuristic, has no replacement field (use a coverage tool)` | error |
+| `hotspots://` | `reveal metrics <path> --view hotspots (files) and reveal ast <path> --where 'complexity>=10' --sort=-complexity --limit 10 (functions); has_test_hint, an unmeasured test-name heuristic, has no replacement field (use a coverage tool)` | error |
+| `reveal testability` | `reveal patches <path> --view pressure (the same answer)` | error |
+| `testability://` | `reveal patches <path> --view pressure (the same answer)` | error |
+| `classify://` | `reveal metrics <path> --view provenance (the same figures; exits 3 on a partial scan)` | error |
+| `depends://` | `reveal imports <path> --importers (one file: --importers FILE; exits 3 on a partial scan)` | error |
+| `reveal deps` | `reveal imports <path> --external, --circular or --unused` | error |
+| `deps://` | `reveal imports <path> --external, --circular or --unused` | error |
+| `api.element(PATH, NAME, element_type=KIND)` | `api.element(PATH, NAME), which names the element as reveal PATH NAME does (Class.method for a method)` | error |
+| `python://` | `python -m site (sys.path), python -m pip list or python -m pip show NAME (packages); no reveal scheme replaces it` | error |
+| `ast bare ?match (a shared control name)` | `--where 'match OP VALUE', the same field filter` | error |
+| `ast bare ?detail (a shared control name)` | `--where 'detail OP VALUE', the same field filter` | error |
+| `ast bare ?tests (a shared control name)` | `--where 'tests OP VALUE', the same field filter` | error |
+| `ast bare ?since (a shared control name)` | `--where 'since OP VALUE', the same field filter` | error |
+| `ast bare ?until (a shared control name)` | `--where 'until OP VALUE', the same field filter` | error |
+| `ast bare ?against (a shared control name)` | `--where 'against OP VALUE', the same field filter` | error |
+| `ast bare ?exclude (a shared control name)` | `--where 'exclude OP VALUE', the same field filter` | error |
+| `json bare ?match (a shared control name)` | `--where 'match OP VALUE', the same field filter` | error |
+| `json bare ?kind (a shared control name)` | `--where 'kind OP VALUE', the same field filter` | error |
+| `json bare ?depth (a shared control name)` | `--where 'depth OP VALUE', the same field filter` | error |
+| `json bare ?tests (a shared control name)` | `--where 'tests OP VALUE', the same field filter` | error |
+| `json bare ?since (a shared control name)` | `--where 'since OP VALUE', the same field filter` | error |
+| `json bare ?until (a shared control name)` | `--where 'until OP VALUE', the same field filter` | error |
+| `json bare ?against (a shared control name)` | `--where 'against OP VALUE', the same field filter` | error |
+| `json bare ?exclude (a shared control name)` | `--where 'exclude OP VALUE', the same field filter` | error |
+| `markdown bare ?detail (a shared control name)` | `--where 'detail OP VALUE', the same field filter` | error |
+| `markdown bare ?kind (a shared control name)` | `--where 'kind OP VALUE', the same field filter` | error |
+| `markdown bare ?depth (a shared control name)` | `--where 'depth OP VALUE', the same field filter` | error |
+| `markdown bare ?tests (a shared control name)` | `--where 'tests OP VALUE', the same field filter` | error |
+| `markdown bare ?since (a shared control name)` | `--where 'since OP VALUE', the same field filter` | error |
+| `markdown bare ?until (a shared control name)` | `--where 'until OP VALUE', the same field filter` | error |
+| `markdown bare ?against (a shared control name)` | `--where 'against OP VALUE', the same field filter` | error |
+| `markdown bare ?exclude (a shared control name)` | `--where 'exclude OP VALUE', the same field filter` | error |
+| `ast://PATH` | `reveal ast PATH` | error |
+| `ast://PATH?where=V` | `reveal ast PATH --where V` | error |
+| `ast://PATH?kind=V` | `reveal ast PATH --kind V` | error |
+| `ast://PATH?view=V` | `reveal ast PATH --view V` | error |
+| `ast://PATH?builtins=true` | `reveal ast PATH --builtins` | error |
+| `ast://PATH?reveal-type=V` | `reveal ast PATH --reveal-type V` | error |
+| `ast://PATH?sort=V` | `reveal ast PATH --sort V` | error |
+| `ast://PATH?limit=V` | `reveal ast PATH --limit V` | error |
+| `ast://PATH?offset=V` | `reveal ast PATH --offset V` | error |
+| `calls://PATH` | `reveal calls PATH` | error |
+| `calls://PATH?callers=V` | `reveal calls PATH --callers V` | error |
+| `calls://PATH?callees=V` | `reveal calls PATH --callees V` | error |
+| `calls://PATH?root=V` | `--callees FUNC --depth N, the same walk` | error |
+| `calls://PATH?depth=V` | `reveal calls PATH --depth V` | error |
+| `calls://PATH?detail=V` | `reveal calls PATH --detail V` | error |
+| `calls://PATH?sort=V` | `reveal calls PATH --sort V` | error |
+| `calls://PATH?limit=V` | `reveal calls PATH --limit V` | error |
+| `calls://PATH?modules=true` | `reveal imports <path> --importers --scope path, the same import edges as each module's importers` | error |
+| `calls://PATH?external=true` | `reveal imports <path> --importers (--scope root, the default), importers from the whole project root` | error |
+| `calls://PATH?builtins=true` | `reveal calls PATH --builtins` | error |
+| `calls://PATH?test-framework=true` | `reveal calls PATH --test-framework` | error |
+| `calls://PATH?tests=V` | `reveal calls PATH --tests V` | error |
+| `calls://PATH?format=V` | `reveal calls PATH --format V` | error |
+| `calls://PATH?exclude=V` | `reveal calls PATH --exclude V` | error |
+| `claude://RESOURCE?summary=V` | `claude://session/NAME --detail summary on the session overview; on a session sub-resource summary answered the overview analytics, and --detail summary there exits 2` | error |
+| `claude://RESOURCE?errors=true` | `reveal claude://RESOURCE --errors` | error |
+| `claude://RESOURCE?tools=V` | `reveal claude://RESOURCE --tools V` | error |
+| `claude://RESOURCE?contains=V` | `--match TEXT on /messages for narrative text, or with --tools/--errors for tool-result text; where --match is unsupported the request exits 2` | error |
+| `claude://RESOURCE?search=V` | `claude://session/NAME --match TEXT on the session overview for the session-wide search, or --match TEXT on sessions, history and search; on a session sub-resource --match filters that view or exits 2` | error |
+| `claude://RESOURCE?since=V` | `reveal claude://RESOURCE --since V` | error |
+| `claude://RESOURCE?until=V` | `reveal claude://RESOURCE --until V` | error |
+| `claude://RESOURCE?word=true` | `reveal claude://RESOURCE --word` | error |
+| `claude://RESOURCE?snippet=V` | `reveal claude://RESOURCE --snippet V` | error |
+| `claude://RESOURCE?project=V` | `reveal claude://RESOURCE --project V` | error |
+| `claude://RESOURCE?key=V` | `reveal claude://RESOURCE --key V` | error |
+| `claude://RESOURCE?tail=V` | `--view messages --sort=-message_index --limit N selects latest-first; the legacy slice stays chronological, zero is empty and negative counts retain all turns; canonical limit=0 is uncapped` | error |
+| `claude://RESOURCE?tokens=true` | `reveal claude://RESOURCE --tokens` | error |
+| `claude://RESOURCE?patches=V` | `reveal claude://RESOURCE --patches V` | error |
+| `claude://RESOURCE?digest=true` | `reveal claude://RESOURCE --digest` | error |
+| `claude://RESOURCE?full=V` | `--detail full on a supported expanding view; unsupported views reject` | error |
+| `claude://RESOURCE?raw=V` | `--view messages or --view prompts with --detail raw; canonical raw also expands the text display` | error |
+| `claude://RESOURCE?limit=V` | `reveal claude://RESOURCE --limit V` | error |
+| `claude://RESOURCE?offset=V` | `reveal claude://RESOURCE --offset V` | error |
+| `claude://RESOURCE?sort=V` | `reveal claude://RESOURCE --sort V` | error |
+| `claude://RESOURCE?where=V` | `reveal claude://RESOURCE --where V` | error |
+| `claude://RESOURCE?timeline=true` | `reveal claude://RESOURCE --timeline` | error |
+| `claude://RESOURCE?detail=V` | `reveal claude://RESOURCE --detail V` | error |
+| `claude://RESOURCE?view=V` | `reveal claude://RESOURCE --view V` | error |
+| `claude://RESOURCE?match=V` | `reveal claude://RESOURCE --match V` | error |
+| `codex://RESOURCE?where=V` | `reveal codex://RESOURCE --where V` | error |
+| `codex://RESOURCE?search=V` | `--match TEXT, the same content search, whose JSON query is a list of terms; repeated terms AND per session` | error |
+| `codex://RESOURCE?match=V` | `reveal codex://RESOURCE --match V` | error |
+| `codex://RESOURCE?since=V` | `reveal codex://RESOURCE --since V` | error |
+| `codex://RESOURCE?until=V` | `reveal codex://RESOURCE --until V` | error |
+| `codex://RESOURCE?key=V` | `reveal codex://RESOURCE --key V` | error |
+| `codex://RESOURCE?view=V` | `reveal codex://RESOURCE --view V` | error |
+| `codex://RESOURCE?detail=V` | `reveal codex://RESOURCE --detail V` | error |
+| `codex://RESOURCE?matches=V` | `reveal codex://RESOURCE --matches V` | error |
+| `codex://RESOURCE?limit=V` | `reveal codex://RESOURCE --limit V` | error |
+| `codex://RESOURCE?offset=V` | `reveal codex://RESOURCE --offset V` | error |
+| `contracts://PATH` | `reveal contracts PATH` | error |
+| `contracts://PATH?abstract_only=true` | `reveal contracts PATH --abstract-only` | error |
+| `contracts://PATH?implementations=V` | `reveal contracts PATH --implementations V` | error |
+| `contracts://PATH?implementations_limit=V` | `reveal contracts PATH --implementations-limit V` | error |
+| `contracts://PATH?limit=V` | `reveal contracts PATH --limit V` | error |
+| `contracts://PATH?exclude=V` | `reveal contracts PATH --exclude V` | error |
+| `diff://RESOURCE?exclude=V` | `reveal diff://RESOURCE --exclude V` | error |
+| `git://RESOURCE?view=V` | `reveal git://RESOURCE --view V` | error |
+| `git://RESOURCE?where=V` | `reveal git://RESOURCE --where V` | error |
+| `git://RESOURCE?detail=V` | `reveal git://RESOURCE --detail V` | error |
+| `git://RESOURCE?merges=V` | `reveal git://RESOURCE --merges V` | error |
+| `git://RESOURCE?sort=V` | `reveal git://RESOURCE --sort V` | error |
+| `git://RESOURCE?limit=V` | `reveal git://RESOURCE --limit V` | error |
+| `git://RESOURCE?scan-limit=V` | `reveal git://RESOURCE --scan-limit V` | error |
+| `git://RESOURCE?offset=V` | `reveal git://RESOURCE --offset V` | error |
+| `git://RESOURCE?context=V` | `reveal git://RESOURCE --context V` | error |
+| `git://RESOURCE?ref=V` | `reveal git://RESOURCE --ref V` | error |
+| `git://RESOURCE?element=V` | `reveal git://RESOURCE --element V` | error |
+| `git://RESOURCE?bucket=V` | `reveal git://RESOURCE --bucket V` | error |
+| `git://RESOURCE?ignore-commits=V` | `reveal git://RESOURCE --ignore-commits V` | error |
+| `git://RESOURCE?auto-ignore=V` | `reveal git://RESOURCE --auto-ignore V` | error |
+| `git://RESOURCE?since=V` | `reveal git://RESOURCE --since V` | error |
+| `git://RESOURCE?until=V` | `reveal git://RESOURCE --until V` | error |
+| `help://RESOURCE?match=V` | `reveal help://RESOURCE --match V` | error |
+| `help://RESOURCE?limit=V` | `reveal help://RESOURCE --limit V` | error |
+| `help://RESOURCE?where=V` | `reveal help://RESOURCE --where V` | error |
+| `imports://PATH` | `reveal imports PATH` | error |
+| `imports://PATH?unused=true` | `reveal imports PATH --unused` | error |
+| `imports://PATH?circular=true` | `reveal imports PATH --circular` | error |
+| `imports://PATH?violations=true` | `reveal imports PATH --violations` | error |
+| `imports://PATH?sort=V` | `reveal imports PATH --sort V` | error |
+| `imports://PATH?limit=V` | `reveal imports PATH --limit V` | error |
+| `imports://PATH?entrypoints=true` | `reveal imports PATH --entrypoints` | error |
+| `imports://PATH?components=true` | `reveal imports PATH --components` | error |
+| `imports://PATH?external=true` | `reveal imports PATH --external` | error |
+| `imports://PATH?detail=V` | `reveal imports PATH --detail V` | error |
+| `imports://PATH?lazy=V` | `reveal imports PATH --lazy V` | error |
+| `imports://PATH?scope=V` | `reveal imports PATH --scope V` | error |
+| `imports://PATH?tests=V` | `reveal imports PATH --tests V` | error |
+| `imports://PATH?root=V` | `reveal imports PATH --root V` | error |
+| `imports://PATH?scan-limit=V` | `reveal imports PATH --scan-limit V` | error |
+| `imports://PATH?importers=V` | `reveal imports PATH --importers V` | error |
+| `imports://PATH?format=V` | `reveal imports PATH --format V` | error |
+| `imports://PATH?exclude=V` | `reveal imports PATH --exclude V` | error |
+| `json://RESOURCE?view=V` | `reveal json://RESOURCE --view V` | error |
+| `json://RESOURCE?where=V` | `reveal json://RESOURCE --where V` | error |
+| `json://RESOURCE?detail=V` | `reveal json://RESOURCE --detail V` | error |
+| `json://RESOURCE?sort=V` | `reveal json://RESOURCE --sort V` | error |
+| `json://RESOURCE?limit=V` | `reveal json://RESOURCE --limit V` | error |
+| `json://RESOURCE?offset=V` | `reveal json://RESOURCE --offset V` | error |
+| `json://RESOURCE?data-only=V` | `--view flatten --detail raw, the same lines inside the JSON envelope` | error |
+| `markdown://PATH` | `reveal markdown PATH` | error |
+| `markdown://PATH?where=V` | `reveal markdown PATH --where V` | error |
+| `markdown://PATH?match=V` | `reveal markdown PATH --match V` | error |
+| `markdown://PATH?view=V` | `reveal markdown PATH --view V` | error |
+| `markdown://PATH?field=V` | `reveal markdown PATH --field V` | error |
+| `markdown://PATH?backlinks=V` | `reveal markdown PATH --backlinks V` | error |
+| `markdown://PATH?lint-fields=V` | `reveal markdown PATH --lint-fields V` | error |
+| `markdown://PATH?columns=V` | `reveal markdown PATH --columns V` | error |
+| `markdown://PATH?explain=true` | `reveal markdown PATH --explain` | error |
+| `markdown://PATH?sort=V` | `reveal markdown PATH --sort V` | error |
+| `markdown://PATH?limit=V` | `reveal markdown PATH --limit V` | error |
+| `markdown://PATH?offset=V` | `reveal markdown PATH --offset V` | error |
+| `metrics://PATH` | `reveal metrics PATH` | error |
+| `metrics://PATH?view=V` | `reveal metrics PATH --view V` | error |
+| `metrics://PATH?where=V` | `reveal metrics PATH --where V` | error |
+| `metrics://PATH?hotspots=true` | `--view hotspots: the ranked files are the rows; hotspots false is the default, so omit it` | error |
+| `metrics://PATH?top=V` | `--limit N in --view hotspots; 0 is uncapped` | error |
+| `metrics://PATH?code-only=true` | `reveal metrics PATH --code-only` | error |
+| `metrics://PATH?churn=V` | `reveal metrics PATH --churn V` | error |
+| `metrics://PATH?since=V` | `reveal metrics PATH --since V` | error |
+| `metrics://PATH?merges=V` | `reveal metrics PATH --merges V` | error |
+| `metrics://PATH?tests=V` | `reveal metrics PATH --tests V` | error |
+| `metrics://PATH?detail=V` | `reveal metrics PATH --detail V` | error |
+| `metrics://PATH?sort=V` | `reveal metrics PATH --sort V` | error |
+| `metrics://PATH?limit=V` | `reveal metrics PATH --limit V` | error |
+| `metrics://PATH?offset=V` | `reveal metrics PATH --offset V` | error |
+| `metrics://PATH?exclude=V` | `reveal metrics PATH --exclude V` | error |
+| `metrics://PATH?respect_gitignore=V` | `reveal metrics PATH --respect-gitignore V` | error |
+| `overview://PATH` | `reveal overview PATH` | error |
+| `overview://PATH?limit=V` | `reveal overview PATH --limit V` | error |
+| `overview://PATH?top=V` | `--limit N, which caps each map section; 0 is uncapped` | error |
+| `overview://PATH?no_git=true` | `removed: use Git queries for history` | error |
+| `overview://PATH?imports=V` | `reveal overview PATH --imports V` | error |
+| `overview://PATH?tests=V` | `removed: use metrics or AST for test-filtered rankings` | error |
+| `overview://PATH?all=true` | `reveal overview PATH --all` | error |
+| `overview://PATH?against=V` | `reveal overview PATH --against V` | error |
+| `overview://PATH?exclude=V` | `reveal overview PATH --exclude V` | error |
+| `pack://PATH` | `reveal pack PATH` | error |
+| `pack://PATH?budget=V` | `reveal pack PATH --budget V` | error |
+| `pack://PATH?focus=V` | `reveal pack PATH --focus V` | error |
+| `pack://PATH?against=V` | `reveal pack PATH --against V` | error |
+| `pack://PATH?content=true` | `reveal pack PATH --content` | error |
+| `pack://PATH?architecture=true` | `reveal pack PATH --architecture` | error |
+| `pack://PATH?detail=V` | `reveal pack PATH --detail V` | error |
+| `pack://PATH?exclude=V` | `reveal pack PATH --exclude V` | error |
+| `patches://PATH` | `reveal patches PATH` | error |
+| `patches://PATH?view=V` | `reveal patches PATH --view V` | error |
+| `patches://PATH?limit=V` | `reveal patches PATH --limit V` | error |
+| `patches://PATH?min=V` | `reveal patches PATH --min V` | error |
+| `patches://PATH?target=V` | `reveal patches PATH --target V` | error |
+| `patches://PATH?private=true` | `reveal patches PATH --private` | error |
+| `patches://PATH?suppress=V` | `reveal patches PATH --suppress V` | error |
+| `patches://PATH?where=V` | `reveal patches PATH --where V` | error |
+| `patches://PATH?test-paths=V` | `reveal patches PATH --test-paths V` | error |
+| `patches://PATH?include_unresolved=true` | `reveal patches PATH --include-unresolved` | error |
+| `patches://PATH?exclude=V` | `reveal patches PATH --exclude V` | error |
+| `sqlite://RESOURCE?view=V` | `reveal sqlite://RESOURCE --view V` | error |
+| `surface://PATH` | `reveal surface PATH` | error |
+| `surface://PATH?kind=V` | `reveal surface PATH --kind V` | error |
+| `surface://PATH?tests=V` | `reveal surface PATH --tests V` | error |
+| `surface://PATH?view=V` | `reveal surface PATH --view V` | error |
+| `surface://PATH?dir-depth=V` | `reveal surface PATH --dir-depth V` | error |
+| `surface://PATH?limit=V` | `reveal surface PATH --limit V` | error |
+| `surface://PATH?top=V` | `--limit N, which caps each category in JSON and text; 0 is uncapped` | error |
+| `surface://PATH?exclude=V` | `reveal surface PATH --exclude V` | error |
+| `xlsx://RESOURCE?sheet=V` | `reveal xlsx://RESOURCE --sheet V` | error |
+| `xlsx://RESOURCE?cells=V` | `reveal xlsx://RESOURCE --cells V` | error |
+| `xlsx://RESOURCE?match=V` | `reveal xlsx://RESOURCE --match V` | error |
+| `xlsx://RESOURCE?format=V` | `reveal xlsx://RESOURCE --format V` | error |
+| `xlsx://RESOURCE?limit=V` | `reveal xlsx://RESOURCE --limit V` | error |
+| `xlsx://RESOURCE?formulas=V` | `reveal xlsx://RESOURCE --formulas V` | error |
+| `xlsx://RESOURCE?powerpivot=V` | `reveal xlsx://RESOURCE --powerpivot V` | error |
+| `xlsx://RESOURCE?powerquery=V` | `reveal xlsx://RESOURCE --powerquery V` | error |
+| `xlsx://RESOURCE?names=V` | `reveal xlsx://RESOURCE --names V` | error |
+| `xlsx://RESOURCE?connections=V` | `reveal xlsx://RESOURCE --connections V` | error |
