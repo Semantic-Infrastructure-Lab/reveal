@@ -14,7 +14,7 @@ import pytest
 
 from test_vocabulary_conformance_back2654 import BASE, NOUNS, TARGETS, _adapter, workspace  # noqa: F401 -- the fixture
 from reveal.errors import UnsupportedOverrideError
-from reveal.utils.query_binding import bind_declared_params, unsupported_controls_message
+from reveal.utils.query_binding import bind_declared_params, typed_unsupported_message, unsupported_controls_message
 from reveal.utils.query_parser import parse_query_params
 
 UNKNOWN = 'zz_unknown'
@@ -41,7 +41,7 @@ def test_an_unknown_key_in_a_params_mapping_is_refused_with_the_shared_message(w
     adapter = _adapter(noun)
     with pytest.raises(UnsupportedOverrideError) as raised:
         adapter(_target(noun), params={UNKNOWN: '1'})
-    assert str(raised.value) == unsupported_controls_message(adapter.PARAM_SPECS, [UNKNOWN])
+    assert str(raised.value) == typed_unsupported_message(adapter.PARAM_SPECS, [UNKNOWN])
     assert isinstance(raised.value, TypeError)  # still what an unexpected keyword is to a library caller
 
 

@@ -10,7 +10,7 @@ from reveal.adapters.stats.adapter import MetricsAdapter
 from reveal.errors import RequestValidationError, UnsupportedOverrideError
 from reveal.utils.query_binding import (bind_declared_params, bound_constructor_params, join_uri_and_flags,
                                         prepare_declared_params, prepared_constructor_params,
-                                        unsupported_controls_message)
+                                        typed_unsupported_message, unsupported_controls_message)
 from reveal.utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, QueryParams, parse_query_params,
                                        whole_number)
 
@@ -102,7 +102,7 @@ SPELLED = (ParamSpec('sort', 'string', 'Order', None, str, aliases=('sort_by',),
 def test_a_typed_key_no_declaration_spells_is_refused_with_the_shared_message(prepare):
     with pytest.raises(UnsupportedOverrideError) as raised:
         prepare({'limit': 1, 'bogus': 1, 'other': 2})
-    assert str(raised.value) == unsupported_controls_message(SPECS, ['bogus', 'other'])
+    assert str(raised.value) == typed_unsupported_message(SPECS, ['bogus', 'other'])
     assert isinstance(raised.value, TypeError)  # what an unexpected keyword is to a library caller
 
 

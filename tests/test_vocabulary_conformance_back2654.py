@@ -1448,8 +1448,8 @@ def _typed_override_cases(noun):
     RequestValidationError that is still the TypeError an unexpected keyword is to a library caller."""
     from reveal import api
     from reveal.errors import RequestValidationError
-    from reveal.utils.query_binding import unsupported_controls_message
-    wanted = {unsupported_controls_message(specs, ['zz_unknown']) for specs in (_specs(noun), _adapter(noun).PARAM_SPECS)}
+    from reveal.utils.query_binding import typed_unsupported_message
+    wanted = {typed_unsupported_message(specs, ['zz_unknown']) for specs in (_specs(noun), _adapter(noun).PARAM_SPECS)}
     cases = []
     for form, request in _requests(noun).items():
         if form == 'subcommand':
@@ -1528,8 +1528,8 @@ def _typed_override_case(noun):
     every transport) that is still the TypeError an unexpected keyword is to a library caller."""
     from reveal import api
     from reveal.errors import RequestValidationError
-    from reveal.utils.query_binding import unsupported_controls_message
-    wanted = unsupported_controls_message(_specs(noun), ['zz_unknown'])
+    from reveal.utils.query_binding import typed_unsupported_message
+    wanted = typed_unsupported_message(_specs(noun), ['zz_unknown'])
     try:
         api.query(_uri(noun), zz_unknown='1')
     except Exception as exc:  # the raised class and its message are the measured outcome

@@ -541,6 +541,20 @@ def unsupported_flags_message(controls: Iterable[str], unknown: Iterable[str]) -
             f"supported controls: {', '.join(controls) or '(none)'}{_neighbour_flag_clause(controls, unknown)}")
 
 
+def typed_unsupported_message(declarations: Iterable[ParamSpec], unknown: Iterable[str]) -> str:
+    """``unsupported_controls_message`` for a Python keyword request (``api.query``): the same sentence, then the
+    controls as the keywords the API takes, its flag's words joined by underscores (Scott 2026-12-15, BACK-2959), and
+    which keyword a hyphenated one meant (``'code-only' is code_only=``)."""
+    declarations, unknown = tuple(declarations), list(dict.fromkeys(unknown))
+    retired = _retired_controls(declarations)
+    keywords = [spec.name.replace('-', '_') for spec in declarations  # the API answers a document: no presentation
+                if not spec.flag_only and not spec.removed and spec.name not in retired and spec.role != 'presentation']
+    meant = [f"{key!r} is {key.replace('-', '_')}=" for key in unknown
+             if '-' in key and key.replace('-', '_') in keywords]
+    return (unsupported_controls_message(declarations, unknown) + (f" ({', '.join(meant)})" if meant else '')
+            + (f"; as Python keywords: {', '.join(keyword + '=' for keyword in keywords)}" if keywords else ''))
+
+
 def unsupported_controls_message(declarations: Iterable[ParamSpec], unknown: Iterable[str]) -> str:
     """Rule 3's teaching (COMMAND_MODEL "Unsupported controls", BACK-2654): the keys a request named that the noun
     does not declare, then every control it does declare, its where fields and its per-symbol lookup. Each is named
@@ -790,7 +804,7 @@ def _prepare_typed_params(declarations: tuple, source: Mapping[str, Any],
     known = _typed_keys(declarations)
     unknown = [key for key, _value in peek_query_items(source) if key not in known]
     if unknown:
-        raise UnsupportedOverrideError(unsupported_controls_message(declarations, unknown))
+        raise UnsupportedOverrideError(typed_unsupported_message(declarations, unknown))
     params = QueryParams()
     params._implied_by = implied_by  # control -> the legacy word that set it (a join names the word's flag)
     params._aliases = {spec.name: spec.spellings[1:] for spec in declarations}
@@ -1205,7 +1219,7 @@ def reject_unsupported_overrides(declarations: Iterable[ParamSpec], overrides: M
     keys = {key.replace('-', '_') for key in _declared_keys(declarations)}
     unknown = [key for key in overrides if str(key).replace('-', '_') not in keys]
     if unknown:
-        raise UnsupportedOverrideError(unsupported_controls_message(declarations, unknown))
+        raise UnsupportedOverrideError(typed_unsupported_message(declarations, unknown))
 
 
 def apply_declared_overrides(declarations: Iterable[ParamSpec], params: QueryParams,
@@ -1222,7 +1236,7 @@ def apply_declared_overrides(declarations: Iterable[ParamSpec], params: QueryPar
         names = {spec.name for spec in declarations if not spec.flag_only}
         unknown = [key for key in supplied if key not in names]
         if unknown:
-            raise UnsupportedOverrideError(unsupported_controls_message(declarations, unknown))
+            raise UnsupportedOverrideError(typed_unsupported_message(declarations, unknown))
         from .query_parser import query_key_recorder
         query_key_recorder(*supplied)
         for spec in declarations:

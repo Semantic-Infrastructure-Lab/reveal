@@ -450,8 +450,8 @@ subcommand flag or filter field (on a noun with a fixed field list), a shared co
 take, a value outside a control's choices, one setting given twice with different values, two
 controls that select different answers (BACK-2654), or a control the selected answer does not read
 ("Ignored inputs", BACK-2656). The message names what was typed and, for an
-unknown name, the supported controls and fields. In text mode it is one `Error (NOUN://): ...` line on
-stderr and stdout is empty. With `--format json` (or `--output json=PATH`) stdout is the invalid-request
+unknown name, the supported controls and fields. In text mode it is one `Error (reveal NOUN): ...` line on
+stderr (`Error (NOUN://): ...` for the URI spelling) and stdout is empty. With `--format json` (or `--output json=PATH`) stdout is the invalid-request
 document, on the subcommand and the URI form alike and for the argument parser's own usage errors too
 (an unknown flag, a missing value, an extra argument); the message is also on stderr:
 
@@ -468,7 +468,9 @@ missing path, a file no analyzer reads, a directory's element, an element that m
 invalid `--range`/`--head`/`--tail`; stderr keeps its text lines (BACK-2756, BACK-2325).
 `reveal.api.analyze` and `reveal.api.element` raise as the noun form below does ("Path reads and
 element content"). `reveal.api.query` raises the same message as `UnsupportedOverrideError`
-for an unknown typed keyword ("Declared parameter bindings") and as `UnreadControlError` for an unread one.
+for an unknown typed keyword ("Declared parameter bindings"), followed by the controls as the Python keywords it
+takes: a keyword is its flag's words joined by underscores (`code_only=True`, `scan_limit=50`), and a hyphenated
+keyword is refused naming that keyword (`'code-only' is code_only=`, BACK-2959); `UnreadControlError` for an unread one.
 Its noun form, `reveal.api.query('calls', 'src', callers='main')`, runs the subcommand's own dispatch: every
 request the subcommand exits 2 on raises `RequestValidationError` with the message above (an unknown keyword
 `UnsupportedOverrideError`), a failed analysis raises its cause or `reveal.errors.AnalysisFailedError` (exit 3,

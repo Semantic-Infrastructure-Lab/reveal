@@ -91,8 +91,8 @@ def typed_words(parser: argparse.ArgumentParser, adapter: Any, controls: Mapping
     unknown = [keyword for keyword in controls if keyword not in options]
     if unknown:
         from ...errors import UnsupportedOverrideError
-        from ...utils.query_binding import unsupported_controls_message
-        raise UnsupportedOverrideError(unsupported_controls_message(adapter.PARAM_SPECS, unknown))
+        from ...utils.query_binding import typed_unsupported_message
+        raise UnsupportedOverrideError(typed_unsupported_message(adapter.PARAM_SPECS, unknown))
     words: List[str] = []
     for keyword, value in controls.items():
         flag, action = options[keyword]
