@@ -29,6 +29,7 @@ def _shown(argv):
         return f'[reveal error: {exc}]'
 
 
+@pytest.mark.expects_refusal  # a removed spelling: being refused is the subject
 @pytest.mark.parametrize('uri', ['python://', 'python://version'])
 def test_mcp_says_a_removed_schemes_text_with_one_label(proj, monkeypatch, uri):
     monkeypatch.chdir(proj)
@@ -52,6 +53,7 @@ def test_control_a_declared_nouns_error_stage_flag_already_says_one_label(proj, 
     assert _shown(['calls', '.', '--sort=-callers', '--top', '3']) == f'[reveal error: {row.text}]'
 
 
+@pytest.mark.expects_refusal  # a removed spelling: being refused is the subject
 def test_control_the_cli_prints_one_error_line(proj):
     result = _run_reveal_in(proj, 'python://')
     assert result.returncode == 2 and result.stdout == ''

@@ -48,6 +48,7 @@ def test_each_row_is_removed_and_names_a_replacement():
         assert 'no replacement field' in text, text
 
 
+@pytest.mark.expects_refusal  # a removed spelling: being refused is the subject
 @pytest.mark.parametrize('argv, key', [
     (['hotspots', 'proj'], 'subcommand:hotspots'),
     (['hotspots://proj'], 'scheme:hotspots'),

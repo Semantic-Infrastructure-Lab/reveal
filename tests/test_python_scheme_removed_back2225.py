@@ -20,6 +20,7 @@ def _error_lines(stderr):
     return [line for line in stderr.splitlines() if line.startswith('error:')]
 
 
+@pytest.mark.expects_refusal  # a removed spelling: being refused is the subject
 @pytest.mark.parametrize('uri', ['python://', 'python://doctor', 'python://packages/pytest',
                                  'python://module/reveal', 'python://debug/bytecode', 'PYTHON://version'])
 def test_every_python_uri_exits_2_with_one_removal_line(uri):
@@ -31,6 +32,7 @@ def test_every_python_uri_exits_2_with_one_removal_line(uri):
     assert 'no reveal scheme replaces it' in errors[0]
 
 
+@pytest.mark.expects_refusal  # a removed spelling: being refused is the subject
 def test_json_format_is_refused_with_the_invalid_request_document():
     """A refusal answers JSON with the invalid-request document (BACK-2627 item 3), typed by the scheme it spelled:
     no adapter is left to predict one."""
@@ -42,12 +44,14 @@ def test_json_format_is_refused_with_the_invalid_request_document():
     assert REMOVED in result.stderr
 
 
+@pytest.mark.expects_refusal  # a removed spelling: being refused is the subject
 def test_health_refuses_a_python_target():
     result = _run_reveal_direct('health', 'python://')
     assert result.returncode == 2
     assert REMOVED in result.stderr
 
 
+@pytest.mark.expects_refusal  # a removed spelling: being refused is the subject
 def test_the_mcp_tool_returns_the_removal_as_an_error():
     pytest.importorskip('mcp')
     from reveal.mcp_server import reveal_run

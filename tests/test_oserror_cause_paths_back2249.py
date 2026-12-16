@@ -67,7 +67,7 @@ def test_importers_name_error_does_not_name_the_root(locked):
 @pytest.mark.parametrize('command', [
     ('overview', 'proj/src'),
     ('check', 'proj/src', '--format', 'json'),
-    ('hotspots', 'proj/src'),
+    ('metrics', 'proj/src', '--view', 'hotspots'),  # hotspots was removed (BACK-2149); its replacement
 ])
 def test_other_commands_do_not_print_the_host_path(locked, command):
     _run(locked, *command)

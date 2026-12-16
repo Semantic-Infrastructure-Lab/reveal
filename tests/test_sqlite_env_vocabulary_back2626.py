@@ -302,6 +302,7 @@ def test_env_typed_api_refuses_show_secrets_naming_the_redaction_rule(variables)
         assert 'fixture-secret-value' not in message
 
 
+@pytest.mark.expects_refusal  # a removed spelling: being refused is the subject
 def test_env_show_secrets_uri_key_is_refused_naming_the_redaction_rule(variables):
     """The URI key never disclosed anything (it was read as a variable name, B3), but it names the removed control on
     the CLI, MCP and the API alike."""

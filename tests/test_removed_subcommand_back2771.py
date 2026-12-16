@@ -72,6 +72,7 @@ def test_the_dead_nouns_own_flags_do_not_reach_the_main_parser(proj, monkeypatch
     assert 'usage:' not in result.stderr
 
 
+@pytest.mark.expects_refusal  # a removed spelling: being refused is the subject
 def test_global_options_before_a_removed_word_keep_it_a_command(proj, monkeypatch):
     row = _remove(monkeypatch, 'hotspots')
     result = _run_reveal_in(proj, '--format', 'text', 'hotspots', '.')

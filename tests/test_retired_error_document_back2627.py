@@ -104,6 +104,7 @@ def test_the_request_note_at_the_error_stage_answers_the_document(proj, monkeypa
     _assert_document(result, text, sibling)
 
 
+@pytest.mark.expects_refusal  # a removed spelling: being refused is the subject
 def test_a_removed_scheme_answers_the_document_typed_by_its_scheme(proj):
     """python:// ships removed (BACK-2225): no adapter is left, so its document is typed by the scheme it spelled."""
     text = RETIREMENTS['scheme:python'].text

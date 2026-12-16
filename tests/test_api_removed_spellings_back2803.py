@@ -49,6 +49,7 @@ def test_a_live_noun_still_answers_beside_a_removed_one(proj, monkeypatch):
     assert document['type'] == 'ast_query'
 
 
+@pytest.mark.expects_refusal  # a removed spelling: being refused is the subject
 def test_a_removed_scheme_names_its_row():
     with pytest.raises(RequestValidationError) as caught:
         api.query('python://')
