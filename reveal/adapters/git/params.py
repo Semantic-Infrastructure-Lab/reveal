@@ -111,7 +111,11 @@ DETAIL = ParamSpec('detail', 'string', 'normal, full blame, or raw historical fi
                    ('reveal git src/app.py --view blame --detail full',), choices=('normal', 'full', 'raw'),
                    cli=CliBinding(('--detail',)),
                    legacy=(verbose_legacy('full', 'detail=full (--detail full)'), LegacySpelling('raw', codec=raw_detail),
-                           LegacySpelling('detail', value='summary', codec=lambda _: 'normal')),
+                           LegacySpelling('detail', value='summary', codec=lambda _: 'normal'),
+                           # The old two-level spelling (a typed True/False, --detail true/false) is refused on every form
+                           # under value:git.detail=true|false, as calls' is (BACK-2737, BACK-2774).
+                           LegacySpelling('detail', value='true'),
+                           LegacySpelling('detail', value='false')),
                    answers=(_BLAME, 'git_file'))
 # One on/off switch on every view (COMMAND_MODEL "Switches"): a legacy boolean spelling (merges=0/1) is its value, and
 # legacy no_merges is merges=off (the Metrics declaration, BACK-2621).

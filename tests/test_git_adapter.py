@@ -2841,8 +2841,9 @@ class TestViewScopedParamApplicability:
 
     @pytest.mark.skipif(not PYGIT2_AVAILABLE, reason="pygit2 not available")
     @pytest.mark.parametrize('controls', [
-        {'view': 'history', 'element': 'app'}, {'view': 'log', 'element': 'app'},
-        {'view': 'diff', 'element': 'app'}, {'view': 'log', 'bucket': 'month'},
+        # view=log is retired at error stage (value:git.view=log); a typed keyword is refused like the flag (BACK-2737).
+        {'view': 'history', 'element': 'app'},
+        {'view': 'diff', 'element': 'app'}, {'view': 'history', 'bucket': 'month'},
     ], ids=lambda q: '&'.join(f'{k}={v}' for k, v in q.items()))
     def test_param_on_a_view_that_reads_it_answers(self, git_repo_ownership, controls):
         """BACK-1604: history/log narrow to an element's commits and diff to its hunks."""

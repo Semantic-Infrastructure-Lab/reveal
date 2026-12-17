@@ -308,6 +308,8 @@ PRODUCTION_CASES = {
     'value:git.view=log': lambda f: ['git', f, '--view', 'log'],
     'param:git.ignore': lambda f: ['git', f, '--view', 'blame', '--ignore', 'off'],  # BACK-2733
     'value:git.detail=summary': lambda f: ['git', f, '--view', 'blame', '--detail', 'summary'],
+    'value:git.detail=true': lambda f: ['git', f, '--view', 'blame', '--detail', 'true'],
+    'value:git.detail=false': lambda f: ['git', f, '--view', 'blame', '--detail', 'false'],
     'param:pack.verbose': lambda f: [f'pack://{Path(f).parent}?verbose'],
     'param:overview.verbose': lambda f: [f'overview://{Path(f).parent}?verbose'],
     'flag:check.--rules': lambda f: ['check', '--rules'],

@@ -78,7 +78,8 @@ def test_retirement_inventory_matches_the_shipped_migrations():
                                    'subcommand:trace', 'target:diff.element', 'target:health.code', 'target:help.element', 'target:help.search-term', 'target:nav.outline',
                                    'target:reveal.element', 'value:ast.show=calls', 'value:ast.view=calls',
                                    'value:calls.detail=false', 'value:calls.detail=true',
-                                    'value:git.detail=summary', 'value:git.view=log'])
+                                    'value:git.detail=false', 'value:git.detail=summary', 'value:git.detail=true',
+                                    'value:git.view=log'])
 
 
 def test_table_covers_the_four_codes_and_commands_only_reword_them():

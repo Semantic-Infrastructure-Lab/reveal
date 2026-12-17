@@ -564,6 +564,8 @@ RETIREMENTS: Dict[str, Retirement] = {
                                    '--ignore-commits SHAS; ignore=off is --auto-ignore off, the same answer'),
     'value:git.view=log': Retirement('git --view log (?type=log)', '--view history, the same answer'),
     'value:git.detail=summary': Retirement('git --detail summary', '--detail normal, the same answer'),
+    'value:git.detail=true': Retirement('git --detail true (detail=True)', '--detail full, the same answer'),
+    'value:git.detail=false': Retirement('git --detail false (detail=False)', '--detail normal, the same answer'),
     'param:pack.verbose': Retirement('pack ?verbose (--verbose)',
                                      '--detail full; JSON keeps "verbose": true'),
     'param:pack.since': Retirement('pack ?since=REF (--since REF)', '--against REF'),

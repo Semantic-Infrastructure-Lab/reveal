@@ -136,6 +136,8 @@ Every spelling below exits 2 at 1.0 and names its replacement, so a script that 
 | `git ?ignore=SHAS\|off (--ignore)` | `--ignore-commits SHAS; ignore=off is --auto-ignore off, the same answer` | error |
 | `git --view log (?type=log)` | `--view history, the same answer` | error |
 | `git --detail summary` | `--detail normal, the same answer` | error |
+| `git --detail true (detail=True)` | `--detail full, the same answer` | error |
+| `git --detail false (detail=False)` | `--detail normal, the same answer` | error |
 | `pack ?verbose (--verbose)` | `--detail full; JSON keeps "verbose": true` | error |
 | `pack ?since=REF (--since REF)` | `--against REF` | error |
 | `overview ?verbose (--verbose)` | `--all, the same uncapped map` | error |

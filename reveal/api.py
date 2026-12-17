@@ -286,6 +286,24 @@ def _refuse_removed_controls(scheme: str, uri: str, overrides: Dict[str, Any]) -
         entry = RETIREMENTS.get(key)
         if entry is not None and entry.removed:
             raise error(f"unsupported control {key.partition('.')[2]!r}: {entry.text}")
+    _refuse_retired_typed_values(scheme, overrides)
+
+
+def _refuse_retired_typed_values(scheme: str, overrides: Dict[str, Any]) -> None:
+    """A typed keyword whose value a ``value:`` RETIREMENTS row retires answers as that row does on the CLI (git
+    ``detail=True`` is ``--detail true``: refused naming ``--detail full``; BACK-2737), so the URI form and the noun form
+    agree. A boolean is spelled as the word the CLI flag would carry."""
+    from .cli.invocation import RETIREMENTS, retirement_note
+    for word, value in overrides.items():
+        if isinstance(value, bool):
+            spelled = 'true' if value else 'false'
+        elif isinstance(value, str):
+            spelled = value
+        else:
+            continue
+        key = f'value:{scheme.lower()}.{word}={spelled}'
+        if key in RETIREMENTS:
+            retirement_note(key)
 
 
 def _walk_scope(adapter_class: Any, resource: str, bound: Any):
