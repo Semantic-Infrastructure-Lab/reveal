@@ -1109,6 +1109,29 @@ def _spelled_query(uri_query: Optional[str], transport: str, source: Any) -> boo
     return transport == 'uri' and bool(source)
 
 
+def _invalid_request(adapter, path: str, params, transport: str) -> bool:
+    """Whether the prepared *params* bind to an invalid request: a value out of range, two controls that each select the
+    answer, a path and a view that select different answers. The replacement the request note would name fails the same
+    way, so the refusal must not recommend it. Applicability is not judged: the flag form may read a control the URI
+    form refuses (``all`` beside ``against``). Binds a copy; a request that is not prepared (a typed mapping) is not
+    judged here."""
+    from copy import deepcopy
+    from ...adapters.factory import scope_path_of
+    from ...utils.query_binding import bind_prepared_params, reject_selection_conflict, reject_two_answers
+    from ...utils.query_parser import QueryParams
+    if not isinstance(params, QueryParams):
+        return False
+    try:
+        bound = bind_prepared_params(adapter.PARAM_SPECS, deepcopy(params), transport=transport)
+        reject_two_answers(adapter.PARAM_SPECS, bound)
+        path_selection = getattr(adapter, 'path_selection', None)
+        if callable(path_selection):  # a path and a view that select different answers
+            reject_selection_conflict(adapter.PARAM_SPECS, bound, path_selection(scope_path_of(adapter, path)))
+    except ValueError:
+        return True
+    return False
+
+
 def _note_uri_request(name: str, adapter, path: str, params, transport: str, spelled_query: bool, *,
                       early: bool = False, answer=None, walk_policy: Optional[bool] = None) -> None:
     """The one note of a retired URI request (BACK-2716 step 3), rendered from what was bound: an analysis-only scheme
@@ -1131,6 +1154,8 @@ def _note_uri_request(name: str, adapter, path: str, params, transport: str, spe
         if facts is not None and FailureCause.INVALID_REQUEST in facts.failures:
             return
     from .canonical import render_uri_request
+    if early and _invalid_request(adapter, path, params, transport):
+        return  # refused before anything runs, and invalid: the answer's own validation says why (BACK-2999)
     parser = create_declared_parser(name)
     try:
         request_note(name, lambda form: render_uri_request(form, name, path, params, parser=parser, adapter=adapter,
