@@ -103,7 +103,16 @@ def test_family_rows_keep_ops_and_sessions_one_hop_away():
     printed = {row['noun'] for row in page['decision_tree']}
     assert not printed & ({*OPS_SCHEMES, 'claude', 'codex'})
     family = [row for row in page['decision_tree'] if row['want'].startswith('Other resources')]
-    assert [row['example'] for row in family] == ['reveal help://adapters'] * 2
+    assert [row['example'] for row in family] == ['reveal help://adapters', 'reveal help://examples/sessions']
+
+
+def test_session_row_target_is_a_page_with_the_prompts_recipe():
+    # BACK-3029: the row must name a page that exists and teaches /prompts (what the human typed).
+    from reveal.adapters.help import HelpAdapter
+    row = next(r for r in _page()['decision_tree'] if r['want'].endswith('Claude and Codex sessions'))
+    assert row['use'] == 'help://examples/sessions'
+    queries = [r['query'] for r in HelpAdapter().get_element('examples/sessions')['recipes']]
+    assert 'reveal claude://session/my-session/prompts' in queries
 
 
 def test_a_missing_row_gets_one_gap_row(monkeypatch):

@@ -249,6 +249,7 @@ _EXAMPLE_RECIPES: Dict[str, Dict[str, Any]] = {
             {'goal': 'Session tool usage', 'query': 'reveal claude://session/my-session/tools', 'description': 'Tool call counts and success rates', 'output_type': 'claude_tool_summary'},
             {'goal': 'Files touched in a session', 'query': 'reveal claude://session/my-session/files', 'description': 'All Read/Write/Edit operations', 'output_type': 'claude_files'},
             {'goal': 'Session errors', 'query': 'reveal claude://session/my-session --errors', 'description': 'All errors with context', 'output_type': 'claude_errors'},
+            {'goal': 'Only what the human typed in a session', 'query': 'reveal claude://session/my-session/prompts', 'description': 'The human prompts alone, in order, without the assistant turns or tool results; read this, not the raw history file', 'output_type': 'claude_user_prompts'},
             {'goal': 'Prompt/answer pairs for a session', 'query': 'reveal claude://session/my-session/exchanges', 'description': 'Each human prompt paired with the assistant\'s final answer, skipping thinking-only and tool-only turns in between', 'output_type': 'claude_exchanges'},
             {'goal': 'Codex session overview', 'query': 'reveal codex://SESSION-ID', 'description': 'Turns, tools, tokens, duration for a Codex CLI session', 'output_type': 'codex_session_overview'},
             {'goal': 'Filter Codex sessions by title', 'query': "reveal codex://sessions/ --where 'session~=validate_token'", 'description': 'Metadata filter by title or first message (SQLite index, no JSONL scan)', 'output_type': 'codex_session_list'},
@@ -1677,9 +1678,11 @@ class HelpAdapter(ResourceAdapter):
     ]
 
     # Rows naming these nouns stay one hop away, behind a family row (BACK-2587: code before other resources).
-    _FAMILY_ROWS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
-        ('Other resources: hosting operations', OPS_SCHEMES),
-        ('Other resources: Claude and Codex sessions', ('claude', 'codex')),
+    # Each row keeps one line and names where to go next: the session row points at the
+    # recipes that run (BACK-3029), not at the full adapter list (~2,200 tokens).
+    _FAMILY_ROWS: Tuple[Tuple[str, Tuple[str, ...], str], ...] = (
+        ('Other resources: hosting operations', OPS_SCHEMES, 'help://adapters'),
+        ('Other resources: Claude and Codex sessions', ('claude', 'codex'), 'help://examples/sessions'),
     )
 
     def _decision_tree_coverage_gaps(self, shown: List[str]) -> List[Dict[str, str]]:
@@ -1692,7 +1695,7 @@ class HelpAdapter(ResourceAdapter):
         # 'help' is the page being read — pointing help://quick at itself
         # via help://relationships is circular, not a useful discovery path.
         mentioned.add('help')
-        for _want, nouns in self._FAMILY_ROWS:
+        for _want, nouns, _target in self._FAMILY_ROWS:
             mentioned.update(nouns)
 
         # One row, not one per cluster: a row naming a cluster's leftovers ("other Self-Describing
@@ -1736,10 +1739,10 @@ class HelpAdapter(ResourceAdapter):
 
     def _core_decision_tree(self) -> List[Dict[str, str]]:
         """Keep family discovery one step away from the core task ladder."""
-        behind = {noun for _want, nouns in self._FAMILY_ROWS for noun in nouns}
+        behind = {noun for _want, nouns, _target in self._FAMILY_ROWS for noun in nouns}
         rows = [row for row in self._CURATED_DECISION_TREE if row['noun'] not in behind]
-        return rows + [{'want': want, 'use': 'help://adapters', 'example': 'reveal help://adapters', 'noun': 'help'}
-                       for want, _nouns in self._FAMILY_ROWS]
+        return rows + [{'want': want, 'use': target, 'example': f'reveal {target}', 'noun': 'help'}
+                       for want, _nouns, target in self._FAMILY_ROWS]
 
     def _get_adapter_relationships(self) -> Dict[str, Any]:
         """Return the adapter ecosystem map (help://relationships)."""

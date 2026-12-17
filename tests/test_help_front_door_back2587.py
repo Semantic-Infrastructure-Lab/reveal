@@ -87,7 +87,10 @@ def test_first_screen_routes_code_before_other_resources():
         assert f'reveal {noun} ' in commands
     other = [row for row in page['decision_tree'] if row['want'].startswith('Other resources')]
     assert len(other) == 2
-    assert all(row['use'] == 'help://adapters' for row in other)
+    # BACK-3029: one line each; sessions point at the recipes, not at the full adapter list.
+    assert {row['want']: row['use'] for row in other} == {
+        'Other resources: hosting operations': 'help://adapters',
+        'Other resources: Claude and Codex sessions': 'help://examples/sessions'}
 
 
 def test_help_subcommands_teach_current_names_only():
