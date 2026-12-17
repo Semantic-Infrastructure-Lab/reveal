@@ -1416,8 +1416,6 @@ reveal domain://example.com
 reveal domain://example.com --check
 ```
 
-**Token savings**: ~70% (200 tokens vs 800 tokens)
-
 ---
 
 #### 2. Batch Processing

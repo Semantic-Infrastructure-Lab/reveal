@@ -55,17 +55,27 @@ _MULTIPLIER = re.compile(r'\b\d+(?:\.\d+)?(?:\s*[-–]\s*\d+(?:\.\d+)?)?\s*[x×]
 _SAVINGS_WORD = re.compile(r'token|fewer|less than|reduction|smaller|saving|cheaper', re.IGNORECASE)
 
 
+# BACK-3031: the same claim without an 'Nx': '~100 tokens vs ~5000 tokens', '~150 tokens
+# instead of ~1,800'. An absolute size ('~1,500 tokens') stays allowed.
+_TOKEN_COMPARISON = re.compile(
+    r'~?\d[\d,]*\+?\s*tokens?\s+(?:vs\.?|versus|instead of|compared (?:to|with))\s+~?\d', re.IGNORECASE)
+
+
 def _claims_savings_ratio(line):
-    return bool(_MULTIPLIER.search(line) and _SAVINGS_WORD.search(line))
+    return bool((_MULTIPLIER.search(line) and _SAVINGS_WORD.search(line))
+                or _TOKEN_COMPARISON.search(line))
 
 
 def test_savings_ratio_pattern_matches_the_retired_claims():
     """Positive control: the scan would have caught every withdrawn copy."""
     for line in ('typically 3.9-15x fewer tokens', '**Savings**: **25-100x fewer tokens**',
                  'why: "50x fewer tokens, structured output"', '3.9× less than cat',
-                 '(5-10x token reduction)', 'about 6x smaller'):
+                 '(5-10x token reduction)', 'about 6x smaller',
+                 'in ~100 tokens vs ~5000 tokens for the full file', '- **Token efficiency:** ~150 tokens instead of ~1,800',
+                 '**Token savings**: ~70% (200 tokens vs 800 tokens)', "- 'DBA snapshot (~100 tokens vs 5000+ for raw SQL)'"):
         assert _claims_savings_ratio(line), line
-    for line in ('requires Python 3.10', 'reveal file.py --format json', '~1,500 tokens'):
+    for line in ('requires Python 3.10', 'reveal file.py --format json', '~1,500 tokens',
+                 'the page is ~1,500 tokens; help://quick is ~1,650 tokens'):
         assert not _claims_savings_ratio(line), line
 
 

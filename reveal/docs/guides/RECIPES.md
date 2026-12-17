@@ -871,8 +871,6 @@ reveal json api-response.json --view schema      # Understand structure
 reveal json://api-response.json/data/0      # First result
 ```
 
-**Token savings:** For AI agents, `reveal json FILE --view schema` gives structure understanding in ~100 tokens vs ~5000 tokens for the full file.
-
 ---
 
 ## Database Operations
@@ -1380,7 +1378,7 @@ reveal ast ./src --where 'complexity>10'  # Just complex ones (~100 tokens)
 # First 5 elements of each section (imports, functions, classes)
 reveal large_module.py --head 5
 
-# Last 3 elements of each section (bugs cluster at the bottom!)
+# Last 3 elements of each section
 reveal large_module.py --tail 3
 
 # Specific range
@@ -1651,8 +1649,6 @@ find src/ -name "*.py" | reveal --stdin --check --select=B,S > due_diligence/sec
 reveal mysql://prod > due_diligence/db_health.txt
 reveal git://.
 ```
-
-**Risk score**: hotspots × 10 + circular deps × 20 + security issues × 50 + (100 − quality_score) × 2
 
 ### Scenario: Performance Optimization
 

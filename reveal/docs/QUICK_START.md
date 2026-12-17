@@ -177,7 +177,7 @@ reveal src/app.py handle_request
 ```
 
 **Why this matters:**
-- **Token efficiency:** ~150 tokens instead of ~1,800
+- **Small output:** one function, not the whole file
 - **Cognitive clarity:** See structure before details
 - **Time savings:** Find what you need without reading everything
 

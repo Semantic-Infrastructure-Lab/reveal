@@ -48,7 +48,7 @@ flags:
   --batch: 'Batch mode with aggregated results (works with --stdin) [Universal flag]'
 
 features:
-  - 'DBA health snapshot (~100 tokens vs 5000+ for raw SQL)'
+  - 'DBA health snapshot'
   - 'Progressive disclosure (structure → element → detail)'
   - 'Industry-standard tuning ratios (table scans, thread cache, temp tables, etc.)'
   - 'Time context accuracy (uses MySQL clock, not local machine)'
