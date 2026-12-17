@@ -729,9 +729,28 @@ def legacy_check() -> ParamSpec:
                      False, bool, flag_only='inert', cli=CliBinding(('--check', '--lint'), action='store_true'))
 
 
+def _no_retired_names(declarations: tuple) -> frozenset:
+    return frozenset()
+
+
+# The controls of a noun's declarations a RETIREMENTS row retires; cli.invocation installs the answer through
+# query_binding.install_retired_controls (the table lives in a layer this one cannot import, BACK-2215).
+_retired_names: Callable[[tuple], frozenset] = _no_retired_names
+
+
+def install_retired_names(resolver: Callable[[tuple], frozenset]) -> None:
+    """Set the function ``param_schema`` asks which declared controls a RETIREMENTS row retires."""
+    global _retired_names
+    _retired_names = resolver
+
+
 def param_schema(specs: Iterable[ParamSpec]) -> Dict[str, Any]:
-    """The query parameters: a flag-only modifier is none (``ParamSpec.flag_only``)."""
-    return {spec.name: spec.schema() for spec in specs if not spec.flag_only}
+    """The query parameters: a flag-only modifier is none (``ParamSpec.flag_only``), and neither is a control a
+    RETIREMENTS row retires, which the refusal already leaves out of its supported list (BACK-2855): its example would
+    teach a spelling that exits 2 (BACK-3018)."""
+    specs = tuple(specs)
+    retired = _retired_names(specs)
+    return {spec.name: spec.schema() for spec in specs if not spec.flag_only and spec.name not in retired}
 
 
 def expression_list(value: Any) -> List[str]:

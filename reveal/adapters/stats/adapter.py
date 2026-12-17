@@ -289,7 +289,7 @@ _SCHEMA_OUTPUT_TYPES = [
                                    'description': 'Function-weighted average complexity; null when no function was analyzed'},
                 'avg_quality_score': {'type': ['number', 'null'],
                                       'description': 'Average file quality score (0-100); null when no file was analyzed'},
-                'has_findings': {'type': 'boolean', 'description': 'Present with hotspots=true: an analysed file has quality below 70 or a function with complexity above 20, over every analysed file before filters and cuts; --fail-on findings exits 1 on it'},
+                'has_findings': {'type': 'boolean', 'description': 'Present with --view hotspots: an analysed file has quality below 70 or a function with complexity above 20, over every analysed file before filters and cuts; --fail-on findings exits 1 on it'},
                 'findings_rule': {'type': 'string', 'description': 'Present with has_findings: the sentence stating its rule, which the text answer points at'},
             }},
             'hotspots': {'type': 'array', 'items': {'type': 'object', 'properties': {

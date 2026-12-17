@@ -289,7 +289,6 @@ _SCHEMA: Dict[str, Any] = {
                   '             reveal calls <path>:<name>  # shorthand for --callers <name>',
     'resource': _RESOURCE.schema(),
     'execution_policy': {'default_fail_on': 'none', 'fail_on': ['none']},
-    'query_params': param_schema(_PARAM_SPECS),
     'elements': {},
     'supports_batch': False,
     'supports_advanced': False,
@@ -676,8 +675,9 @@ class CallsAdapter(ResourceAdapter):
 
     @staticmethod
     def get_schema() -> Dict[str, Any]:
-        """Get machine-readable schema for calls:// adapter."""
-        return _SCHEMA
+        """Get machine-readable schema for calls:// adapter. The parameters are read per call: the retired controls the
+        table names are installed after this module loads (BACK-3018)."""
+        return {**_SCHEMA, 'query_params': param_schema(_PARAM_SPECS)}
 
     def __init__(self, resource: str, query: Optional[str] = None, *,
                  params: Optional[Dict[str, Any]] = None):
