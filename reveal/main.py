@@ -227,10 +227,20 @@ def _copy_scope(enabled: bool) -> Iterator[None]:
         _handle_clipboard_copy(captured_output, original_stdout)
 
 
+def _begin_invocation_caches() -> None:
+    """Each ``main()`` is one invocation: outside a host request, drop what an earlier invocation in this process built
+    (a caller outside a host request always computes; MAINTAINER_WORKFLOW). Inside a host request (MCP's ``reveal_run``)
+    the request owns the caches, so leave them. A fresh process has nothing to drop (BACK-2523, BACK-2054)."""
+    from .utils.request_cache import in_host_request, reset_request_caches
+    if not in_host_request():
+        reset_request_caches()
+
+
 def main(argv: Optional[Sequence[str]] = None) -> None:
     """Main CLI entry point. ``argv`` defaults to the process's own (``argv[0]`` is the program)."""
     _configure_stderr_logging()
     _setup_console()
+    _begin_invocation_caches()
     invocation = Invocation.parse(sys.argv if argv is None else argv)
 
     perf_enabled = invocation.perf or os.environ.get('REVEAL_PERF_LOG') == '1'

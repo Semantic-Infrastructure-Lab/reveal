@@ -67,6 +67,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **Calling `reveal.main.main()` twice in one process answers from the current files.** A second `check DIR --select I002` after an edit still reported the import cycle the first run found, because the rule kept its import graph for the life of the process; MCP and a fresh `reveal` were already correct. Each `main()` call now starts from fresh caches (BACK-2523).
+
 - **`pack` no longer leads with `__init__.py` files.** With no `--focus`, `--architecture` or `--since`, a package's `__init__.py` outranked the modules beside it; it now comes after them at an equal score (BACK-2993).
 - **An import is not an input.** `--view boundary`, `--inputs` and `--varflow` read every name in an import as an undefined read: a function's own `import subprocess`, the module path (`json`, `xml.etree`), the name behind an alias, a Rust `use` path. An import now binds its names (the alias if any) and reads nothing, in Python, Rust and JS/TS (BACK-2970).
 - **A dotted key path reads a nested key, as the help teaches.** `reveal config.json service.mode`, `reveal config.yaml service.limits.cpu` and `reveal pyproject.toml project.version` exited 2, though `--agent-help` lists `key.path` as an element; they now return that key's lines, and a key holding a dot (`"a.b"`) is still read whole first (BACK-3011).

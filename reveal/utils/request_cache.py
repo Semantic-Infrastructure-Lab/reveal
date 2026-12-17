@@ -82,10 +82,10 @@ def reset_request_caches() -> None:
     seen: Dict[Path, Optional[str]] = {}
     for name, (cache, evict) in tuple(_VALIDATED.items()):
         for root in tuple(cache):
-            path = Path(root)
-            if path not in seen:
-                seen[path] = _tree_stamp(path)
             recorded = _STAMPS.get((name, root))
+            path = Path(root)
+            if recorded is not None and path not in seen:  # an unstamped entry is dropped without walking its tree
+                seen[path] = _tree_stamp(path)
             if recorded is None or recorded != seen[path]:
                 evict(root)
                 _STAMPS.pop((name, root), None)
