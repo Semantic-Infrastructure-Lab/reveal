@@ -1040,7 +1040,10 @@ class ImportsRenderer:
         outside = result.get('count_outside_path') or 0
         split = (f" ({result.get('count_under_path', 0)} under {result.get('source', resource)}, {outside} outside it)"
                  if outside else '')
-        print(f"\nImporters of {result.get('target', resource)}: {result.get('count', len(rows))}{split}")
+        # A directory the walk could not read may hold more importers: the count is a floor, as the warning above it says.
+        floor = 'at least ' if any(isinstance(w, dict) and w.get('type') == 'analysis_incomplete'
+                                   for w in (result.get('meta') or {}).get('warnings') or ()) else ''
+        print(f"\nImporters of {result.get('target', resource)}: {floor}{result.get('count', len(rows))}{split}")
         print()
         ImportsRenderer._render_edge_rule(result)
         for row in rows:
