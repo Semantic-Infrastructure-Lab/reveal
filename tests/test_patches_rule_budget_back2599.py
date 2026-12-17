@@ -32,12 +32,13 @@ def _emitted(result, capsys):
 @pytest.mark.parametrize('query,standing', [('', [_ADVISORY]), ('view=pressure', [_BEST_EFFORT, _ADVISORY])])
 def test_standing_caveats_are_one_pointer_and_request_warnings_stay(tmp_path, capsys, query, standing):
     result = _result(tmp_path, query)
-    assert [w['message'] for w in result['meta']['warnings']] == standing  # the premise: the JSON carries them
+    # The premise: the JSON carries them, as known limits, never as request warnings (BACK-3023).
+    assert result['meta']['known_limits'] == standing and result['meta']['warnings'] == []
     result['meta']['warnings'].append({'type': 'analysis_failed', 'message': '1 file failed to parse'})
     result['meta']['errors'] = [{'message': 'recorded partial scan'}]
     text = _emitted(result, capsys)
     rules = [line.strip() for line in text.splitlines() if line.strip().startswith('Rules: ')]
-    assert len(rules) == 1 and rules[0].endswith('meta.warnings)'), rules
+    assert len(rules) == 1 and rules[0].endswith('meta.known_limits)'), rules
     for sentence in standing:
         assert sentence not in text
     assert text.count('1 file failed to parse') == 1  # request-specific: stays visible, once
@@ -58,7 +59,7 @@ def test_basis_with_no_project_boundary_stays_visible(tmp_path, capsys, query):
     text = _emitted(result, capsys)
     assert 'Test scope: is_test_path (1 test files scanned)' in text
     assert 'paths relative to the selected project' not in text
-    assert 'Rules: --format json (test_scope.basis, meta.warnings)' in text
+    assert 'Rules: --format json (test_scope.basis, meta.known_limits)' in text
 
 
 @pytest.mark.parametrize('query', ['', 'view=pressure'])

@@ -8,15 +8,16 @@
     ],
     "exit": 0,
     "fields": {
-      "walk_rule.text": "Rule: callers whose body calls helper by bare name or import alias, except a call its imports bind to no file defining helper (json.loads is no caller of a project loads); level k+1 looks each caller up by name carrying its definition site; explicit imports label module-level function targets without filtering candidates, same-named candidates still join; each (file, caller) once; depth 1 (1..5). Measured: levels 1 and 2."
+      "walk_rule.text": "Rule: callers whose body calls helper by bare name or import alias, except a call its imports bind to no file defining helper (json.loads is no caller of a project loads); level k+1 looks each caller up by name carrying its definition site; explicit imports label module-level function targets without filtering candidates, same-named candidates still join; each (file, caller) once; depth 1 (1..5). Measured: levels 1 and 2.",
+      "meta.known_limits": [
+        "Dynamic dispatch (getattr/setattr, importlib, eval/exec) is not resolved.",
+        "Method resolution order (MRO) is not considered.",
+        "Calls via importlib/dynamic imports are not tracked.",
+        "Calls inside string-evaluated code (eval/exec) are not detected.",
+        "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers, extensionless Ruby DSL files and top-level scopes in other languages are outside this relationship scope."
+      ]
     },
-    "standing": [
-      "Dynamic dispatch (getattr/setattr, importlib, eval/exec) is not resolved.",
-      "Method resolution order (MRO) is not considered.",
-      "Calls via importlib/dynamic imports are not tracked.",
-      "Calls inside string-evaluated code (eval/exec) are not detected.",
-      "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers, extensionless Ruby DSL files and top-level scopes in other languages are outside this relationship scope."
-    ],
+    "standing": [],
     "detail_supported": false
   },
   "not-found": {
@@ -28,15 +29,16 @@
     ],
     "exit": 2,
     "fields": {
-      "walk_rule.text": "Rule: callers whose body calls missing by bare name or import alias, except a call its imports bind to no file defining missing (json.loads is no caller of a project loads); level k+1 looks each caller up by name carrying its definition site; explicit imports label module-level function targets without filtering candidates, same-named candidates still join; each (file, caller) once; depth 1 (1..5). Measured: levels 1 and 2."
+      "walk_rule.text": "Rule: callers whose body calls missing by bare name or import alias, except a call its imports bind to no file defining missing (json.loads is no caller of a project loads); level k+1 looks each caller up by name carrying its definition site; explicit imports label module-level function targets without filtering candidates, same-named candidates still join; each (file, caller) once; depth 1 (1..5). Measured: levels 1 and 2.",
+      "meta.known_limits": [
+        "Dynamic dispatch (getattr/setattr, importlib, eval/exec) is not resolved.",
+        "Method resolution order (MRO) is not considered.",
+        "Calls via importlib/dynamic imports are not tracked.",
+        "Calls inside string-evaluated code (eval/exec) are not detected.",
+        "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers, extensionless Ruby DSL files and top-level scopes in other languages are outside this relationship scope."
+      ]
     },
-    "standing": [
-      "Dynamic dispatch (getattr/setattr, importlib, eval/exec) is not resolved.",
-      "Method resolution order (MRO) is not considered.",
-      "Calls via importlib/dynamic imports are not tracked.",
-      "Calls inside string-evaluated code (eval/exec) are not detected.",
-      "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers, extensionless Ruby DSL files and top-level scopes in other languages are outside this relationship scope."
-    ],
+    "standing": [],
     "detail_supported": false
   },
   "callees": {
@@ -48,15 +50,16 @@
     ],
     "exit": 0,
     "fields": {
-      "walk_rule.text": "Rule: callees by definition: each definition of the name, then each definition a call reaches, is expanded once, at its shallowest level; every call site of an expanded definition is an edge (call text de-duplicated per definition); a call resolves within the caller's language family to its one definition, except that a call through an import that resolves to no project file is external; else a same-file one or the one its imports name, else it is ambiguous and not expanded; builtins hidden (--builtins shows them); depth 1 (1..5). Measured: depth-1 call lists only."
+      "walk_rule.text": "Rule: callees by definition: each definition of the name, then each definition a call reaches, is expanded once, at its shallowest level; every call site of an expanded definition is an edge (call text de-duplicated per definition); a call resolves within the caller's language family to its one definition, except that a call through an import that resolves to no project file is external; else a same-file one or the one its imports name, else it is ambiguous and not expanded; builtins hidden (--builtins shows them); depth 1 (1..5). Measured: depth-1 call lists only.",
+      "meta.known_limits": [
+        "Dynamic dispatch (getattr/setattr, importlib, eval/exec) is not resolved.",
+        "Method resolution order (MRO) is not considered.",
+        "Calls via importlib/dynamic imports are not tracked.",
+        "Calls inside string-evaluated code (eval/exec) are not detected.",
+        "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers, extensionless Ruby DSL files and top-level scopes in other languages are outside this relationship scope."
+      ]
     },
-    "standing": [
-      "Dynamic dispatch (getattr/setattr, importlib, eval/exec) is not resolved.",
-      "Method resolution order (MRO) is not considered.",
-      "Calls via importlib/dynamic imports are not tracked.",
-      "Calls inside string-evaluated code (eval/exec) are not detected.",
-      "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers, extensionless Ruby DSL files and top-level scopes in other languages are outside this relationship scope."
-    ],
+    "standing": [],
     "detail_supported": true
   },
   "walk": {
@@ -70,14 +73,16 @@
     ],
     "exit": 0,
     "fields": {
-      "walk_rule.text": "Rule: callees by definition: each definition of the name, then each definition a call reaches, is expanded once, at its shallowest level; every call site of an expanded definition is an edge (call text de-duplicated per definition); a call resolves within the caller's language family to its one definition, except that a call through an import that resolves to no project file is external; else a same-file one or the one its imports name, else it is ambiguous and not expanded; builtins hidden (--builtins shows them); depth 2 (1..5). Measured: depth-1 call lists only."
+      "walk_rule.text": "Rule: callees by definition: each definition of the name, then each definition a call reaches, is expanded once, at its shallowest level; every call site of an expanded definition is an edge (call text de-duplicated per definition); a call resolves within the caller's language family to its one definition, except that a call through an import that resolves to no project file is external; else a same-file one or the one its imports name, else it is ambiguous and not expanded; builtins hidden (--builtins shows them); depth 2 (1..5). Measured: depth-1 call lists only.",
+      "meta.known_limits": [
+        "Dynamic dispatch (getattr/setattr, importlib, eval/exec) is not resolved.",
+        "Method resolution order (MRO) is not considered.",
+        "Calls via importlib/dynamic imports are not tracked.",
+        "Calls inside string-evaluated code (eval/exec) are not detected.",
+        "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers, extensionless Ruby DSL files and top-level scopes in other languages are outside this relationship scope."
+      ]
     },
     "standing": [
-      "Dynamic dispatch (getattr/setattr, importlib, eval/exec) is not resolved.",
-      "Method resolution order (MRO) is not considered.",
-      "Calls via importlib/dynamic imports are not tracked.",
-      "Calls inside string-evaluated code (eval/exec) are not detected.",
-      "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers, extensionless Ruby DSL files and top-level scopes in other languages are outside this relationship scope.",
       "Callee walks beyond depth 1 and --detail params/effects are not measured in any language: the callees snapshot scores depth-1 call lists only."
     ],
     "detail_supported": true
@@ -95,14 +100,16 @@
     ],
     "exit": 0,
     "fields": {
-      "walk_rule.text": "Rule: callees by definition: each definition of the name, then each definition a call reaches, is expanded once, at its shallowest level; every call site of an expanded definition is an edge (call text de-duplicated per definition); a call resolves within the caller's language family to its one definition, except that a call through an import that resolves to no project file is external; else a same-file one or the one its imports name, else it is ambiguous and not expanded; builtins hidden (--builtins shows them); depth 2 (1..5). Measured: depth-1 call lists only."
+      "walk_rule.text": "Rule: callees by definition: each definition of the name, then each definition a call reaches, is expanded once, at its shallowest level; every call site of an expanded definition is an edge (call text de-duplicated per definition); a call resolves within the caller's language family to its one definition, except that a call through an import that resolves to no project file is external; else a same-file one or the one its imports name, else it is ambiguous and not expanded; builtins hidden (--builtins shows them); depth 2 (1..5). Measured: depth-1 call lists only.",
+      "meta.known_limits": [
+        "Dynamic dispatch (getattr/setattr, importlib, eval/exec) is not resolved.",
+        "Method resolution order (MRO) is not considered.",
+        "Calls via importlib/dynamic imports are not tracked.",
+        "Calls inside string-evaluated code (eval/exec) are not detected.",
+        "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers, extensionless Ruby DSL files and top-level scopes in other languages are outside this relationship scope."
+      ]
     },
     "standing": [
-      "Dynamic dispatch (getattr/setattr, importlib, eval/exec) is not resolved.",
-      "Method resolution order (MRO) is not considered.",
-      "Calls via importlib/dynamic imports are not tracked.",
-      "Calls inside string-evaluated code (eval/exec) are not detected.",
-      "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers, extensionless Ruby DSL files and top-level scopes in other languages are outside this relationship scope.",
       "Callee walks beyond depth 1 and --detail params/effects are not measured in any language: the callees snapshot scores depth-1 call lists only."
     ],
     "detail_supported": true
@@ -115,15 +122,16 @@
     ],
     "exit": 0,
     "fields": {
-      "rule": "unique callers of each function, method or class defined under the path, matched by name as --callers NAME counts them (a name shared with a library method also counts its calls); names defined elsewhere are not ranked (--builtins ranks them)"
+      "rule": "unique callers of each function, method or class defined under the path, matched by name as --callers NAME counts them (a name shared with a library method also counts its calls); names defined elsewhere are not ranked (--builtins ranks them)",
+      "meta.known_limits": [
+        "Dynamic dispatch (getattr/setattr, importlib, eval/exec) is not resolved.",
+        "Method resolution order (MRO) is not considered.",
+        "Calls via importlib/dynamic imports are not tracked.",
+        "Calls inside string-evaluated code (eval/exec) are not detected.",
+        "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers, extensionless Ruby DSL files and top-level scopes in other languages are outside this relationship scope."
+      ]
     },
-    "standing": [
-      "Dynamic dispatch (getattr/setattr, importlib, eval/exec) is not resolved.",
-      "Method resolution order (MRO) is not considered.",
-      "Calls via importlib/dynamic imports are not tracked.",
-      "Calls inside string-evaluated code (eval/exec) are not detected.",
-      "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers, extensionless Ruby DSL files and top-level scopes in other languages are outside this relationship scope."
-    ],
+    "standing": [],
     "detail_supported": false
   }
 }

@@ -17,7 +17,7 @@ from reveal.utils.query_binding import bound_constructor_params, boolean_value, 
 from reveal.utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, QueryParams, ResourceSpec,
                                        exclude_param, expression_list, legacy_slices, param_schema, peek_query_items,
                                        whole_number, where_param)
-from reveal.utils.results import lost_evidence, loss_completeness, ResultBuilder, note_truncation, result_execution_facts
+from reveal.utils.results import lost_evidence, loss_completeness, note_known_limits, split_standing_limits, ResultBuilder, note_truncation, result_execution_facts
 from reveal.utils.validation import require_path_exists
 
 from ...rendering.adapters.patches import PatchesRenderer
@@ -352,6 +352,7 @@ class PatchesAdapter(ResourceAdapter):
             recovered['message'] += ' Patch uses may be incomplete.'
             warnings.append(recovered)
 
+        warnings, known_limits = split_standing_limits(warnings)
         result = ResultBuilder.create(
             result_type='patches_scan',
             source=self.path,
@@ -382,4 +383,5 @@ class PatchesAdapter(ResourceAdapter):
         # BACK-1543: '?limit=3&group=file' showed 3 of 124 groups as all of them.
         note_truncation(result, 'groups', len(groups), len(ranked), 'limit', hint='raise --limit N')
         result['meta']['capability_tier'] = _patch_capability_tier(patches)
+        note_known_limits(result, known_limits)
         return result

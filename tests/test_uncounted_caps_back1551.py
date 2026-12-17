@@ -95,7 +95,8 @@ def test_testability_text_carries_the_result_warnings(tmp_path, spelling):
     argv = ('patches', tmp_path / 'pkg', '--view', 'pressure', '--test-paths', tmp_path / 'tests') if spelling == 'command' \
         else (f'testability://{tmp_path / "pkg"}?test-paths={tmp_path / "tests"}',)
     out = _run_reveal_direct(*argv).stdout
-    # The standing best-effort caveat is the one Rules pointer since BACK-2599; JSON keeps its sentence.
-    assert 'Summary' in out and 'Rules: --format json (meta.warnings)' in out
+    # The standing best-effort caveat is the one Rules pointer since BACK-2599; JSON keeps its sentence as a known
+    # limit (BACK-3023).
+    assert 'Summary' in out and 'Rules: --format json (meta.known_limits)' in out
     payload = json.loads(_run_reveal_direct(*argv, '--format', 'json').stdout)
-    assert 'Static target resolution is best-effort.' in [w['message'] for w in payload['meta']['warnings']]
+    assert 'Static target resolution is best-effort.' in payload['meta']['known_limits']

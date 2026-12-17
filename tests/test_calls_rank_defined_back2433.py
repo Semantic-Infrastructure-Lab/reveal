@@ -79,7 +79,7 @@ def test_text_output_states_the_rule(tmp_path):
     (tmp_path / 'app.py').write_text(SOURCE, encoding='utf-8')
     response = _run_reveal_direct('calls', tmp_path.as_posix(), '--sort=-callers')
     assert response.returncode == 0
-    assert 'Rules: --format json (rule, meta.warnings)' in response.stdout
+    assert 'Rules: --format json (rule, meta.known_limits)' in response.stdout  # standing limits (BACK-3023)
     answer = json.loads(_run_reveal_direct('calls', tmp_path.as_posix(), '--sort=-callers', '--format', 'json').stdout)
     assert 'defined under the path' in answer['rule']
     assert 'Not ranked:' in response.stdout and 'defined elsewhere' in response.stdout

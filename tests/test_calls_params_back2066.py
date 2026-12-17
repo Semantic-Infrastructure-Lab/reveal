@@ -202,7 +202,9 @@ def test_callees_depth_text_is_a_tree_with_its_rule(project):
     result = run('calls', 'proj', '--callees', 'main', '--depth', '2', '--respect-gitignore=off')
     assert result.returncode == 0, result.stderr
     lines = result.stdout.splitlines()
-    assert any(line.startswith('Rules: --format json (walk_rule.text, meta.warnings)') for line in lines), result.stdout
+    # The walk's not-measured decline is a request warning; the standing limits are known limits (BACK-3023).
+    assert any(line.startswith('Rules: --format json (walk_rule.text, meta.known_limits, meta.warnings)')
+               for line in lines), result.stdout
     assert any('helper' in line and '(expanded above)' in line for line in lines), result.stdout
     assert any('os.getenv' in line and '[external]' in line for line in lines), result.stdout
     walked = jrun('calls', 'proj', '--callees', 'main', '--depth', '2')[1]
@@ -397,13 +399,15 @@ def test_walk_rule_states_the_callers_walk(project, flags):
     assert rule['measured'] == {'depth_1': True, 'depth_2': True, 'beyond_depth_2': False}
     assert rule['text'].startswith('Rule: callers whose body calls helper by bare name or import alias')
     text = run('calls', 'proj', *flags, '--respect-gitignore=off')
-    assert [line for line in text.stdout.splitlines() if line.startswith('Rules: ')] == ['Rules: --format json (walk_rule.text, meta.warnings)']
+    assert [line for line in text.stdout.splitlines() if line.startswith('Rules: ')] == [
+        'Rules: --format json (walk_rule.text, meta.known_limits)']  # standing limits (BACK-3023)
 
 
 def test_depth_one_callees_text_states_its_rule_and_every_warning(project):
     text = run('calls', 'proj', '--callees', 'main', '--respect-gitignore=off')
-    assert any(line.startswith('Rules: --format json (walk_rule.text, meta.warnings)') for line in text.stdout.splitlines())
-    assert 'meta.warnings' in text.stdout  # W-CALLS-1 stays in JSON at the named location
+    assert any(line.startswith('Rules: --format json (walk_rule.text, meta.known_limits)')
+               for line in text.stdout.splitlines())
+    assert 'meta.known_limits' in text.stdout  # the dispatch limit stays in JSON at the named location (BACK-3023)
 
 
 # --- W-CALLS-10 names only languages that produce call sources ------------------------------

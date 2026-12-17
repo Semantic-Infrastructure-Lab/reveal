@@ -70,4 +70,5 @@ def test_an_empty_ranking_prints_the_caveats_an_empty_callers_view_does(tmp_path
     ranking = _text(corpus, RANK)
     # An absent name is a usage error (exit 2), but the view still prints its caveats.
     callers = _calls(corpus, ('--callers', 'b'))
-    assert 'meta.warnings' in callers.stdout + callers.stderr and 'meta.warnings' in ranking
+    # The pointer names where the standing limits are (meta.known_limits since BACK-3023).
+    assert 'meta.known_limits' in callers.stdout + callers.stderr and 'meta.known_limits' in ranking

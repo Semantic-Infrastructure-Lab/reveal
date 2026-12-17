@@ -10,9 +10,10 @@ from reveal.utils.warning_render import meta_warning_lines, rule_text_lines
 
 from .caps import row_cuts
 
-_STANDING_RULE_TYPES = frozenset({'analysis_limit', 'scope_limit', 'derived_signal',
-                                   'implicit_exclusion', 'not_measured'})
-_RULE_FIELDS = ('walk_rule.text', 'rule', 'edge_rule.text')
+# Standing limits (analysis_limit, scope_limit) are meta.known_limits, a rule field (BACK-3023); the caveats left in
+# meta.warnings that this pointer still covers are the measurement declines.
+_STANDING_RULE_TYPES = frozenset({'derived_signal', 'implicit_exclusion', 'not_measured'})
+_RULE_FIELDS = ('walk_rule.text', 'rule', 'edge_rule.text', 'meta.known_limits')
 # The languages actually encountered are request-specific uncertainty, not boilerplate.
 _REQUEST_WARNING_CODES = frozenset({'W-CALLS-10', 'W-CALLS-12'})
 

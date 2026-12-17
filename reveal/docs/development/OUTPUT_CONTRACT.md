@@ -265,12 +265,15 @@ quality and confidence fields remain optional and require their own evidence.
   - `< 0.50` - Low confidence, results may be unreliable
 
 **`meta.warnings`** (optional, array of dicts)
-- **Purpose**: Non-fatal issues encountered during parsing. `type` is the key every reader uses (`outcome_of`, the truncation and sort notes, the renderers' skip lists). `ResultBuilder`, prepared metadata and `note_warning` reject a warning without a nonempty string `type` with `ValueError`; `code` remains optional. `meta.errors` has a separate contract and does not require `type`.
+- **Purpose**: Non-fatal issues encountered on this request (loss, cuts, declines about this input, unread controls),
+  so a healthy answer has none. A caveat true of every answer of its kind (what call-graph analysis never resolves,
+  that patch pressure is advisory: `results.STANDING_LIMIT_TYPES`) is a `meta.known_limits` sentence instead
+  (`results.split_standing_limits`, COMMAND_MODEL "Standing limits", BACK-3023). `type` is the key every reader uses (`outcome_of`, the truncation and sort notes, the renderers' skip lists). `ResultBuilder`, prepared metadata and `note_warning` reject a warning without a nonempty string `type` with `ValueError`; `code` remains optional. `meta.errors` has a separate contract and does not require `type`.
 - **Schema**:
   ```python
   {
       'type': str,         # Kind of warning, snake_case (e.g., 'encoding_uncertain'); required
-      'code': str,         # (optional) Stable catalog id (e.g., 'W001', 'W-CALLS-1')
+      'code': str,         # (optional) Stable catalog id (e.g., 'W001', 'W-CALLS-9')
       'message': str,      # Human-readable message
       'file': str,         # (optional) Affected file
       'line': int,         # (optional) Line number

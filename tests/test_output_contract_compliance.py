@@ -876,8 +876,11 @@ def test_the_warning_type_invariant_bites(harness):
                                      {'type': '', 'message': 'm'},
                                      {'type': 'k', 'code': 'W-X-2', 'message': 'm'}]}}
     assert [w['message'] for w in _untyped_warnings(untyped)] == ['m', 'm']
-    for label in ('calls', 'calls-ranking', 'patches-pressure-home'):
-        _, payload, _ = harness.answer(_WARNING_TYPE_REQUESTS[label])
+    # Requests whose answers carry request warnings (a healthy answer has none since standing caveats became
+    # meta.known_limits, BACK-3023): the callee walk's not-measured decline and the pressure report's decline.
+    for label, argv in (('calls-walk', _RULE_BUDGET_CASES['calls']['walk']['argv']),
+                        ('patches-pressure-home', _WARNING_TYPE_REQUESTS['patches-pressure-home'])):
+        _, payload, _ = harness.answer(argv)
         assert payload['meta']['warnings'], f'the {label} request carries no warnings'
 
 
@@ -1446,9 +1449,10 @@ def test_rule_budget_patches_text_points_and_json_keeps_the_rule(harness, noun, 
     expected = _RULE_BUDGET_CASES[noun][case]
     _, payload, _ = harness.answer(expected['argv'])
     _, text, _ = harness.text(expected['argv'])
-    for path, sentence in expected['fields'].items():
-        assert _rule_value(payload, path) == sentence, f'full JSON rule changed: {path}'
-        assert sentence not in text, f'{case}: default text repeats the rule: {sentence}'
+    for path, value in expected['fields'].items():
+        assert _rule_value(payload, path) == value, f'full JSON rule changed: {path}'
+        for sentence in value if isinstance(value, list) else [value]:
+            assert sentence not in text, f'{case}: default text repeats the rule: {sentence}'
     standing = [w['message'] for w in payload['meta']['warnings'] if w.get('type') in _RULE_BUDGET_STANDING]
     assert standing == expected['standing'], 'full standing caveats must remain verbatim in JSON'
     for sentence in standing:
@@ -1593,7 +1597,8 @@ def test_patches_pressure_header_names_no_retiring_noun(harness):
 def test_rule_budget_default_omits_long_sentences(harness, case):
     expected = _RULE_BUDGET_CASES['calls'][case]
     _, text, _ = harness.text(expected['argv'])
-    for sentence in list(expected['fields'].values()) + expected['standing']:
+    values = [v for value in expected['fields'].values() for v in (value if isinstance(value, list) else [value])]
+    for sentence in values + expected['standing']:
         assert sentence not in text, f'default text repeats the full standing rule: {sentence}'
 
 
@@ -1611,7 +1616,8 @@ def test_rule_budget_detail_keeps_full_sentences(harness):
     expected = _RULE_BUDGET_CASES['calls']['detail']
     code, text, _ = harness.text(expected['argv'])
     assert code == 0
-    for sentence in list(expected['fields'].values()) + expected['standing']:
+    values = [v for value in expected['fields'].values() for v in (value if isinstance(value, list) else [value])]
+    for sentence in values + expected['standing']:
         assert sentence in text, f'detail lost the full standing rule: {sentence}'
 
 
@@ -1620,7 +1626,7 @@ def test_rule_budget_guard_bites(harness, damage):
     expected = _RULE_BUDGET_CASES['calls']['callers']
     _, text, _ = harness.text(expected['argv'])
     _, payload, _ = harness.answer(expected['argv'])
-    fields = ('walk_rule.text', 'meta.warnings')
+    fields = ('walk_rule.text', 'meta.known_limits')  # the standing caveats are known limits (BACK-3023)
     _assert_rule_pointer(text, payload, fields, False)  # positive control first
     broken = copy.deepcopy(payload)
     if damage == 'drop-pointer':

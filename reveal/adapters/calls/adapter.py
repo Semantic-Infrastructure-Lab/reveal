@@ -45,7 +45,7 @@ from ...registry import get_code_extensions
 from ...errors import RequestValidationError
 
 TEST_CHOICES = ('include', 'exclude')
-from ...utils.results import LOST_EVIDENCE, NOTHING_ANALYZED, TEXT_ROWS, ResultBuilder, note_truncation
+from ...utils.results import LOST_EVIDENCE, NOTHING_ANALYZED, TEXT_ROWS, ResultBuilder, note_known_limits, note_truncation
 
 
 def _name_value(name: str):
@@ -826,6 +826,7 @@ class CallsAdapter(ResourceAdapter):
                                 traversal_failures=data.pop('analysis_traversal_failures', ()),
                                 recovered=data.pop('analysis_recovered', ()), census=census, dropped=dropped)
         analyzed = _analyzed_files(data.pop('analysis_files_walked', None), meta.pop('analyzed_files', None), skipped)
+        known_limits = meta.pop('known_limits', [])
         meta['warnings'].extend(_unread_callers(result_type, self.path))
         if analysis_capped:  # not a loss of evidence: what the answer's resolution did not cover (BACK-2570)
             meta['warnings'].append({'type': 'analysis_capped', 'code': 'W-CALLS-13', 'message': analysis_capped})
@@ -851,6 +852,7 @@ class CallsAdapter(ResourceAdapter):
         )
         if capability_tier is not None:
             result['meta']['capability_tier'] = capability_tier
+        note_known_limits(result, known_limits)  # build_meta always names the dispatch limit
         return result
 
     def _module_graph(self) -> RevealResult:
@@ -937,7 +939,8 @@ class CallsAdapter(ResourceAdapter):
             data={'path': self.path, 'error': message,
                   'example': f"reveal calls {shlex.quote(str(self.path))} --callers my_function"},
             errors=[{'code': 'invalid_request', 'message': message}],
-            **{key: value for key, value in _call_graph_meta(self.path).items() if key != 'analyzed_files'},
+            **{key: value for key, value in _call_graph_meta(self.path).items()
+               if key not in ('analyzed_files', 'known_limits')},
         )
 
     def _directory(self) -> Path:

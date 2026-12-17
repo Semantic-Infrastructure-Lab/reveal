@@ -142,7 +142,8 @@ def test_output_owners_join_exact_failure_and_recovery_counts(tmp_path, owner):
     assert len(patch_recovery['files']) == 5
     assert len(recovered) == (2 if owner == 'testability' else 1)
     assert result['meta']['errors'] == []
-    assert any(w.get('code') == ('W-TESTABILITY-2' if owner == 'testability' else 'W-PATCHES-1') for w in result['meta']['warnings'])
+    # The advisory is a standing known limit, not a request warning (BACK-3023).
+    assert 'Patch pressure is advisory; mocking external boundaries can be correct.' in result['meta']['known_limits']
 
 
 def _lost_test_file(tmp_path):

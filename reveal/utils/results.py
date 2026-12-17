@@ -553,6 +553,18 @@ def _validate_meta_diagnostics(meta: Dict[str, Any], *, optional: bool = False) 
             _validate_diagnostic_entries(meta[kind], kind)
 
 
+# Caveat types that state what a method never does, true of every answer of its kind: they live in ``meta.known_limits``,
+# never ``meta.warnings``, which holds only what happened on this request (COMMAND_MODEL 'Standing limits', BACK-3023).
+STANDING_LIMIT_TYPES: frozenset = frozenset({'analysis_limit', 'scope_limit', 'advisory'})
+
+
+def split_standing_limits(warnings: Sequence[Any]) -> Tuple[List[Any], List[str]]:
+    """*warnings* split into (what happened on this request, the standing limits' sentences for ``note_known_limits``)."""
+    standing = [w for w in warnings if isinstance(w, dict) and w.get('type') in STANDING_LIMIT_TYPES]
+    return ([w for w in warnings if not (isinstance(w, dict) and w.get('type') in STANDING_LIMIT_TYPES)],
+            [str(w['message']) for w in standing if w.get('message')])
+
+
 def note_known_limits(result: Any, limits: Sequence[str], *, analysis_kind: Optional[str] = None) -> Any:
     """Put an answer's standing limits (and the kind of analysis they qualify) in the envelope's ``meta``: the one home
     for them, never a payload ``_meta`` beside it (BACK-2991). Returns *result*."""

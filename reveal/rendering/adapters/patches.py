@@ -9,8 +9,8 @@ from ...utils.warning_render import meta_warning_lines, rule_text_lines
 # Caveats true of every patches and pressure answer (W-PATCHES-1, W-TESTABILITY-1/2) and a selected project's test-path
 # basis print as the one Rules pointer; their full text stays in JSON (BACK-2599). Request-specific warnings (failed,
 # skipped or unscanned files) stay in the warning block.
-STANDING_RULE_TYPES = frozenset({'advisory', 'analysis_limit'})
-RULE_FIELDS = ('test_scope.basis',)
+STANDING_RULE_TYPES: frozenset = frozenset()  # standing limits are meta.known_limits, a rule field (BACK-3023)
+RULE_FIELDS = ('test_scope.basis', 'meta.known_limits')
 
 
 def patch_hotspot_lines(rows: List[Dict[str, Any]], note: str = '') -> List[str]:

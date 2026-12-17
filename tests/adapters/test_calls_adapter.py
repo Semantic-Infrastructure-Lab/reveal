@@ -2040,7 +2040,7 @@ class TestCallGraphMeta(unittest.TestCase):
         _write(rb_dir, 'main.rb', 'def f\nend\n')
 
         meta = build_meta(rb_dir)
-        dispatch_warning = meta['warnings'][0]['message']
+        dispatch_warning = meta['known_limits'][0]  # a standing limit, not a request warning (BACK-3023)
         self.assertIn('method_missing', dispatch_warning)
         self.assertNotIn('getattr', dispatch_warning)
 

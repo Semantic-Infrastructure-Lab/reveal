@@ -24,6 +24,7 @@ from ...utils.path_utils import HiddenTally, OnHidden, census_for_path, hidden_e
 from ..ast.analysis import (analysis_skipped_warning, function_values_dropped_warning, recovered_files_warning,
                             traversal_failed_warning)
 from ...reveal_types import PathFailure
+from ...utils.results import split_standing_limits
 
 # Capability metadata for v1.1 contract (BACK-307).
 # Call-graph analysis is static — these limitations are universal across queries.
@@ -162,7 +163,8 @@ def build_meta(path: str, *, unmeasured_walk: bool = False,
     *recovered* names the files tree-sitter read only through error recovery: partial input on every
     noun (COMMAND_MODEL 'Degraded input', BACK-2658), so it is known loss like a skipped file.
 
-    ``analyzed_files`` is not an envelope field: callers pop it before building the answer.
+    ``analyzed_files`` and ``known_limits`` are not ``ResultBuilder`` arguments: callers pop them before building the
+    answer, and the limits go to ``note_known_limits``.
     """
     census_failures: List[PathFailure] = []
     census_unavailable: List[PathFailure] = []
@@ -225,11 +227,14 @@ def build_meta(path: str, *, unmeasured_walk: bool = False,
     warnings.extend(w for w in (failed, recovered_files_warning(recovered), traversal_warning, scope_hidden, left_out)
                     if w)
 
+    warnings, known_limits = split_standing_limits(warnings)
     return {
         'parse_mode': 'tree_sitter_partial' if known_loss else 'tree_sitter_full',
         'confidence': _reported_confidence(confidence, known_loss, declines),
         'capability_tier': capability_tiers_summary('calls', per_language.keys()),
         'warnings': warnings,
+        # What call-graph analysis never resolves, for ``note_known_limits`` (BACK-3023); not an envelope argument.
+        'known_limits': known_limits,
         # Source files the census counted, less those the index could not read or parse (None: no census was taken).
         # Not an answer field: the caller pops it to judge total loss (COMMAND_MODEL 'Total loss', BACK-3019).
         'analyzed_files': None if census_unavailable else max(0, total - len(skipped)),

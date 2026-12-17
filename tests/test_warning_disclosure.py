@@ -126,10 +126,10 @@ def test_patches_prints_its_own_advisory_warning(tmp_path):
     (tmp_path / 'tests').mkdir()
     (tmp_path / 'tests' / 'test_a.py').write_text("def test_a():\n    assert 1\n", encoding='utf-8')
     as_json = json.loads(_run(tmp_path, 'patches', '.', '--format', 'json').stdout)
-    codes = [w.get('code') for w in as_json.get('meta', {}).get('warnings', [])]
-    assert 'W-PATCHES-1' in codes, as_json.get('meta')
-    # Rendered as the one Rules pointer to meta.warnings since BACK-2599 (a standing caveat of every answer).
-    assert 'Rules: --format json (test_scope.basis, meta.warnings)' in _run(tmp_path, 'patches', '.').stdout
+    # A standing caveat of every answer: a known limit since BACK-3023, never a request warning.
+    assert 'Patch pressure is advisory; mocking external boundaries can be correct.' in as_json['meta']['known_limits']
+    # Rendered as the one Rules pointer since BACK-2599.
+    assert 'Rules: --format json (test_scope.basis, meta.known_limits)' in _run(tmp_path, 'patches', '.').stdout
 
 
 def _rails_tree(root):

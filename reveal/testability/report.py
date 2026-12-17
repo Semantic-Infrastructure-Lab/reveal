@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from .boundaries import BoundaryProfile, collect_boundary_profiles, module_name_from_file, profile_score
 from ..reveal_types import CONTRACT_VERSION
-from ..utils.results import note_truncation
+from ..utils.results import note_truncation, split_standing_limits
 from ..utils.path_utils import TestLayout
 from .patches import (PatchGroup, PatchUse, PatchUses, group_patches, language_not_scanned_warning,
                       no_scannable_tests_reason, scan_patches)
@@ -144,6 +144,7 @@ def build_testability_report(
     target_rows = target_rows[:top] if top > 0 else target_rows
     profile_rows = profile_rows[:top] if top > 0 else profile_rows
 
+    warnings, known_limits = split_standing_limits(warnings)
     report = {
         'contract_version': CONTRACT_VERSION,
         'type': 'patches_pressure',
@@ -169,6 +170,7 @@ def build_testability_report(
             'parse_mode': 'python_ast',
             'confidence': 0.75,
             'warnings': warnings,
+            'known_limits': known_limits,  # what the report never resolves (BACK-3023)
             'errors': [],
         },
     }
