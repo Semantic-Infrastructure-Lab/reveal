@@ -32,8 +32,10 @@ def test_mcp_names_the_extra(no_pygit2):
 
 
 @pytest.mark.parametrize('argv', [('git', '.'), ('git', 'a.py', '--view', 'blame')])
-def test_git_names_the_extra_in_one_line(no_pygit2, argv):
+def test_git_names_the_extra_in_one_line(no_pygit2, monkeypatch, argv):
     """BACK-2320 (Scott 2026-12-17): pygit2 stays optional; reveal git says how to install it, in one line."""
+    from reveal.adapters.git import adapter as git_adapter
+    monkeypatch.setattr(git_adapter, 'PYGIT2_AVAILABLE', False)  # the module may have imported pygit2 already
     run = _run_reveal_direct(*argv)
     assert run.returncode == 3
     assert run.stderr == f'Error (reveal git): reveal git requires pygit2, the git extra: {HINT}\n', run.stderr

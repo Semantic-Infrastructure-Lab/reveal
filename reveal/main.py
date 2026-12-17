@@ -228,12 +228,13 @@ def _copy_scope(enabled: bool) -> Iterator[None]:
 
 
 def _begin_invocation_caches() -> None:
-    """Each ``main()`` is one invocation: outside a host request, drop what an earlier invocation in this process built
-    (a caller outside a host request always computes; MAINTAINER_WORKFLOW). Inside a host request (MCP's ``reveal_run``)
-    the request owns the caches, so leave them. A fresh process has nothing to drop (BACK-2523, BACK-2054)."""
-    from .utils.request_cache import in_host_request, reset_request_caches
+    """Each ``main()`` is one invocation: outside a host request, drop the validated (tree-stamped) entries an earlier
+    invocation built without a stamp, which nothing would revalidate (the I002 graph served a removed cycle). Inside a
+    host request (MCP's ``reveal_run``) the request owns the caches. A fresh process has nothing to drop
+    (BACK-2523, BACK-2054)."""
+    from .utils.request_cache import drop_unstamped_validated, in_host_request
     if not in_host_request():
-        reset_request_caches()
+        drop_unstamped_validated()
 
 
 def main(argv: Optional[Sequence[str]] = None) -> None:

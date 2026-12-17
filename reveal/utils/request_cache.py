@@ -93,6 +93,16 @@ def reset_request_caches() -> None:
             del _STAMPS[key]
 
 
+def drop_unstamped_validated() -> None:
+    """Drop every validated entry no request stamped: one built outside a host request (a CLI ``main()``, a direct
+    library call), which nothing revalidates, so the next invocation in this process must not read it (BACK-2523).
+    A stamped entry stays for the next host request to revalidate; the plain request caches are not touched."""
+    for name, (cache, evict) in tuple(_VALIDATED.items()):
+        for root in tuple(cache):
+            if (name, root) not in _STAMPS:
+                evict(root)
+
+
 def seal_request_caches(started_ns: int) -> None:
     """Record the stamp of every validated entry built during the request that began at
     *started_ns*. Entries whose tree changed since the request began stay unstamped, so

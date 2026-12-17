@@ -26,7 +26,7 @@ OK_PY = ('import os\n\n\ndef foo():\n    return 1\n\n\ndef bar():\n    return 2\
 def fx(tmp_path, monkeypatch):
     """A1's fixture set, in the current directory."""
     files = {'ok.py': OK_PY, 'syn.py': 'def ok():\n    pass\n\ndef bad(:\n    pass\n', 'bad.xml': '<a><b></a>\n',
-             'bad.ipynb': 'nope', 'shape.ipynb': '[1, 2, 3]\n', 'bad.docx': 'notzip', 'README.rst': 'Title\n=====\n\ntext\n',
+             'bad.ipynb': 'nope', 'shape.ipynb': '[1, 2, 3]\n', 'bad.docx': 'notzip', 'README.rst': 'Title\x00\n=====\n\ntext\n',
              'd/a.py': OK_PY, 'd/sub/b.py': 'x = 1\n'}
     for name, text in files.items():
         path = tmp_path / name

@@ -13,7 +13,7 @@ def test_projection_context_is_not_recreated_for_every_source(tmp_path, monkeypa
         (tmp_path / f'm{number}.py').write_text(content, encoding='utf-8')
     if query == 'violations':
         (tmp_path / '.reveal.yaml').write_text(
-            'root: true\narchitecture:\n  layers:\n    - name: all\n      paths: ["*.py"]\n'
+            'root: true\narchitecture:\n  layers:\n    - name: all\n      paths: [m]\n'
             '      deny_imports: [never]\n', encoding='utf-8')
     calls = []
     original = ImportsAdapter._analysis_view
