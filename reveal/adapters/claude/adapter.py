@@ -443,7 +443,9 @@ class ClaudeAdapter(ResourceAdapter):
         if result_type == 'claude_files':  # its text prints per-file counts, not the operations list: nothing to cut
             return {}
         field = PAGE_SPECS.get(result_type, (None,))[0]
-        return {} if field in (None, self.BUDGET_LIST_FIELD) else {field: None}
+        if field is None or field == self.BUDGET_LIST_FIELD:
+            return {}
+        return {field: None}
 
     # ~/.claude/ config directory — all non-session resources (settings, plans, history, etc.)
     # Override with REVEAL_CLAUDE_HOME env var.

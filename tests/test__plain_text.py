@@ -14,7 +14,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent))
 from conftest import _run_reveal_direct as run  # noqa: E402
 
-from reveal.analyzers.plain_text import is_plain_text  # noqa: E402
+from reveal.analyzers._plain_text import is_plain_text  # noqa: E402
 from reveal.api import analyze  # noqa: E402
 from reveal.registry import get_analyzer  # noqa: E402
 

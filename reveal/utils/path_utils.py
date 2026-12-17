@@ -961,27 +961,34 @@ def failure_of(error: BaseException) -> PathFailure:
     return PathFailure(path, failure_cause(error))
 
 
-def traversal_failed_warning(failures: Sequence[PathFailure],
-                             base: Optional[Path] = None) -> Optional[WarningEntry]:
-    """Unique identified directories, plus unlocated enumeration error events."""
-    if not failures:
-        return None
+def _failures_by_directory(failures: Sequence[PathFailure]) -> Tuple[Dict[str, set], List[str]]:
+    """Causes per lost directory, one entry per directory however it was spelled, plus the causes with no directory.
+
+    Two walks may spell one directory two ways ('./src/x' and its absolute path): one loss, shown as the request
+    spelled it, a relative spelling winning over an absolute one (BACK-3026)."""
     by_directory: Dict[str, set] = {}
-    unknown = []
-    spelled: Dict[str, str] = {}  # what a directory names -> the spelling shown (BACK-3026)
+    unknown: List[str] = []
+    spelled: Dict[str, str] = {}  # what a directory names -> the spelling shown
     for path, cause in failures:
         if path is None:
             unknown.append(cause)
             continue
         identity = os.path.normcase(os.path.abspath(path))
         shown_as = spelled.get(identity)
-        # Two walks may spell one directory two ways ('./src/x' and its absolute path): one loss, shown as the
-        # request spelled it (a relative spelling wins over an absolute one).
         if shown_as is None or (os.path.isabs(shown_as) and not os.path.isabs(path)):
             if shown_as is not None:
                 by_directory[path] = by_directory.pop(shown_as)
             spelled[identity] = shown_as = path
         by_directory.setdefault(shown_as, set()).add(cause)
+    return by_directory, unknown
+
+
+def traversal_failed_warning(failures: Sequence[PathFailure],
+                             base: Optional[Path] = None) -> Optional[WarningEntry]:
+    """Unique identified directories, plus unlocated enumeration error events."""
+    if not failures:
+        return None
+    by_directory, unknown = _failures_by_directory(failures)
     failures = [PathFailure(path, cause) for path, causes in by_directory.items() for cause in causes] + \
         [PathFailure(None, cause) for cause in unknown]
     paths = sorted(by_directory)

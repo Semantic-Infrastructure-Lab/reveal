@@ -1147,6 +1147,12 @@ def _no_findings_verdict(incomplete: bool, findings_hidden: bool, noted: bool) -
     return "✅ No issues found (some rules skip these languages; see notes above)" if noted else "✅ No issues found"
 
 
+def _not_analyzed_clause(count: int) -> str:
+    """The files the walk found and no analyzer reads (scope.skipped_no_analyzer in JSON), said in the text too
+    (BACK-3014)."""
+    return f"; {count} other file{'s' if count != 1 else ''} not analyzed (no analyzer reads them)" if count else ''
+
+
 def _print_text_summary(
     files_checked: int, files_with_issues: int, total_issues: int, directory: Path, config,
     files_errored: int = 0, files_degraded: int = 0, scan_disclosures: Optional[List[str]] = None,
@@ -1176,10 +1182,7 @@ def _print_text_summary(
             language gap alone stays a note above a ✅.
     """
     print(f"\n{'='*60}")
-    # The files the walk found and no analyzer reads (scope.skipped_no_analyzer in JSON), said in the text too (BACK-3014).
-    not_read = (f"; {skipped_no_analyzer} other file{'s' if skipped_no_analyzer != 1 else ''} not analyzed "
-                "(no analyzer reads them)") if skipped_no_analyzer else ''
-    print(f"Checked {files_checked} files{not_read}")
+    print(f"Checked {files_checked} files{_not_analyzed_clause(skipped_no_analyzer)}")
     _print_changed_scope(changed)
     if files_errored:
         print(f"⚠️  {files_errored} file{'s' if files_errored != 1 else ''} could not be checked (see warnings above)")

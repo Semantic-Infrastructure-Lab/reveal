@@ -130,7 +130,7 @@ def _get_analyzer_or_exit(path: str, allow_fallback: bool, unreadable_exit_code:
     if not analyzer_class and allow_fallback and not not_analyzed(path):
         # A text file reveal has no analyzer for still reads as lines (BACK-3027); binary keeps the refusal below, and so
         # does --fallback off (only explicit analyzers).
-        from .analyzers.plain_text import PlainTextAnalyzer, is_plain_text  # noqa: I006 — circular avoidance
+        from .analyzers._plain_text import PlainTextAnalyzer, is_plain_text  # noqa: I006 — circular avoidance
         if is_plain_text(path):
             analyzer_class = PlainTextAnalyzer
     if not analyzer_class:
