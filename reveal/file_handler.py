@@ -127,8 +127,9 @@ def _get_analyzer_or_exit(path: str, allow_fallback: bool, unreadable_exit_code:
     from .errors import AnalyzerNotFoundError  # noqa: I006 — circular avoidance
 
     analyzer_class = get_analyzer(path, allow_fallback=allow_fallback)
-    if not analyzer_class and not not_analyzed(path):
-        # A text file reveal has no analyzer for still reads as lines (BACK-3027); binary keeps the refusal below.
+    if not analyzer_class and allow_fallback and not not_analyzed(path):
+        # A text file reveal has no analyzer for still reads as lines (BACK-3027); binary keeps the refusal below, and so
+        # does --fallback off (only explicit analyzers).
         from .analyzers.plain_text import PlainTextAnalyzer, is_plain_text  # noqa: I006 — circular avoidance
         if is_plain_text(path):
             analyzer_class = PlainTextAnalyzer

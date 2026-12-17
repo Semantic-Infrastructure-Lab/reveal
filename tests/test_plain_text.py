@@ -80,3 +80,9 @@ def test_the_sniff_tolerates_a_character_cut_at_its_window(tmp_path):
     path = tmp_path / 'edge.txt'
     path.write_bytes(b'a' * 8191 + '\u00e9'.encode('utf-8'))  # the 2-byte character straddles the 8 KB window
     assert is_plain_text(path.as_posix())
+
+
+@pytest.mark.expects_refusal
+def test_fallback_off_reads_only_with_an_explicit_analyzer(files):
+    result = run((files / 'notes.txt').as_posix(), '--fallback', 'off')
+    assert result.returncode == 2 and 'No analyzer found' in result.stderr
