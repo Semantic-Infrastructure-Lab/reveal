@@ -68,6 +68,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **A glob in an architecture layer's `paths` is refused instead of matching nothing.** `.reveal.yaml` layer paths are directory prefixes (`src/app`, or `src/app/**`); a path such as `s*/**` or `**/core` matched no file, so `reveal imports DIR --violations` reported no violation for that layer. It now exits 2 naming the layer and path (BACK-2989).
+
 - **`reveal check DIR` says how many files it did not analyze.** The summary read `Checked 2 files` with no word about the files no analyzer reads (an unknown extension, a Helm chart template), which only the JSON's `scope.skipped_no_analyzer` counted. It now reads `Checked 2 files; 3 other files not analyzed (no analyzer reads them)` (BACK-3014).
 
 - **An unreadable directory is counted and named once.** `reveal patches . --view pressure` reported `2 identified directory enumeration(s) failed` for one locked directory, naming it as `./src/locked` and again by its absolute path, because its two walks spelled it differently. Every answer's loss warning now counts a directory once, in the spelling relative to your request (BACK-3026).

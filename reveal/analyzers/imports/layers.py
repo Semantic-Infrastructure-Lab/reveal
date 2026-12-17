@@ -61,6 +61,15 @@ def _check_layer_identity(layer: Dict[str, Any], where: str) -> None:
     paths = layer.get("paths")
     if not isinstance(paths, list) or not paths or not all(isinstance(item, str) and item for item in paths):
         raise LayerConfigError(f"{where}.paths must be a non-empty list of path patterns")
+    for index, path in enumerate(paths):
+        # A path is a directory prefix, optionally ending in /** (matches_file); any other glob matched nothing,
+        # silently (BACK-2989).
+        stem = path[:-2] if path.endswith("**") else path
+        if any(char in stem for char in "*?["):
+            raise LayerConfigError(
+                f"{where}.paths[{index}] {path!r} is a glob; layer paths are directory prefixes "
+                "(src/app or src/app/**)"
+            )
 
 
 def _reject_unknown_keys(mapping: Dict[str, Any], known: Tuple[str, ...], where: str) -> None:

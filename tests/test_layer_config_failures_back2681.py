@@ -24,6 +24,11 @@ _INVALID = {
     'layers_not_a_list': ('architecture:\n  layers: 5\n', "'architecture.layers' must be a list"),
     'layer_not_a_mapping': ('architecture:\n  layers:\n    - 7\n', 'architecture.layers[0]'),
     'unknown_architecture_key': ('architecture:\n  layerz: []\n', 'unknown key'),
+    # A glob other than a trailing /** matched nothing, silently: layer paths are prefixes (BACK-2989).
+    'glob_path': ('architecture:\n  layers:\n    - name: core\n      paths: [\"c*/**\"]\n      allow_imports: []\n',
+                  "architecture.layers[0].paths[0] 'c*/**' is a glob"),
+    'mid_path_double_star': ('architecture:\n  layers:\n    - name: core\n      paths: [\"**/core\"]\n'
+                             '      allow_imports: []\n', "paths[0] '**/core' is a glob"),
 }
 
 
@@ -103,3 +108,13 @@ def test_a_view_that_reads_no_layers_ignores_an_invalid_layer_setting(tmp_path):
     root = _project(tmp_path, _INVALID['layers_not_a_list'][0])
     run = _run_reveal_direct('imports', root.as_posix(), '--sort=-fan-in', '--format', 'json')
     assert run.returncode == 0, run.stderr[-400:]
+
+
+def test_a_trailing_double_star_is_still_a_prefix(tmp_path):
+    """The supported form (src/app/**) still names the layer's directory (BACK-2989 control)."""
+    root = _project(tmp_path, 'architecture:\n  layers:\n    - name: core\n      paths: [\"core/**\"]\n'
+                              '      allow_imports: [app]\n    - name: app\n      paths: [app/]\n'
+                              '      allow_imports: []\n')
+    run = _violations(root)
+    assert run.returncode in (0, 1), (run.returncode, run.stderr[-400:])
+    assert 'is a glob' not in run.stdout + run.stderr
