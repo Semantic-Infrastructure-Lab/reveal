@@ -582,7 +582,11 @@ _CATEGORY_FORMATTERS = {
 def _render_single_category(category: str, items: Any, path: Path, output_format: str,
                              heading_depth: Optional[int] = None,
                              total: Optional[int] = None) -> None:
-    """Render a single category."""
+    """Render a single category. ``--format grep`` prints only its ``path:line:name`` rows: no section titles or
+    blank lines between them, and no key/value sections, which have no line (BACK-2281)."""
+    grep = output_format == 'grep'
+    if grep and not isinstance(items, list):
+        return
     # Handle dict-type metadata specially (HTML metadata as dict, not list)
     if category == 'metadata' and isinstance(items, dict):
         print("Metadata:")
@@ -610,7 +614,9 @@ def _render_single_category(category: str, items: Any, path: Path, output_format
 
     count = len(items)
 
-    if total is not None:
+    if grep:
+        pass
+    elif total is not None:
         print(f"{category.capitalize()} ({count} of {total} shown):")
     else:
         print(f"{category.capitalize()} ({count}):")
@@ -621,7 +627,8 @@ def _render_single_category(category: str, items: Any, path: Path, output_format
         formatter = _CATEGORY_FORMATTERS.get(category, _format_standard_items)
         formatter(items, path, output_format)
 
-    print()
+    if not grep:
+        print()
 
 
 def _render_text_categories(structure: Dict[str, List[Dict[str, Any]]],
@@ -813,8 +820,9 @@ def _handle_standard_output(analyzer: FileAnalyzer, structure: Dict[str, List[Di
             _print_coverage_warning(analyzer, structure)
         return
 
-    # Text output: show header, categories, and navigation hints
-    _print_file_header(path, is_fallback, fallback_lang)
+    # Text output: show header, categories, and navigation hints (grep: rows only, BACK-2281)
+    if output_format != 'grep':
+        _print_file_header(path, is_fallback, fallback_lang)
     _render_text_categories(structure, path, output_format, heading_depth=heading_depth)
     _print_coverage_warning(analyzer, structure)
 
