@@ -1151,7 +1151,7 @@ def _print_text_summary(
     files_checked: int, files_with_issues: int, total_issues: int, directory: Path, config,
     files_errored: int = 0, files_degraded: int = 0, scan_disclosures: Optional[List[str]] = None,
     scan_incomplete: bool = False, changed: Optional[Dict[str, object]] = None,
-    hidden: Optional[Dict[str, Any]] = None,
+    hidden: Optional[Dict[str, Any]] = None, skipped_no_analyzer: int = 0,
 ) -> None:
     """Print text summary with breadcrumbs.
 
@@ -1176,7 +1176,10 @@ def _print_text_summary(
             language gap alone stays a note above a ✅.
     """
     print(f"\n{'='*60}")
-    print(f"Checked {files_checked} files")
+    # The files the walk found and no analyzer reads (scope.skipped_no_analyzer in JSON), said in the text too (BACK-3014).
+    not_read = (f"; {skipped_no_analyzer} other file{'s' if skipped_no_analyzer != 1 else ''} not analyzed "
+                "(no analyzer reads them)") if skipped_no_analyzer else ''
+    print(f"Checked {files_checked} files{not_read}")
     _print_changed_scope(changed)
     if files_errored:
         print(f"⚠️  {files_errored} file{'s' if files_errored != 1 else ''} could not be checked (see warnings above)")
@@ -1392,7 +1395,7 @@ def _check_views(formats, checked: List[_CheckedFile], files: List[Path], direct
                     files_errored=tally.files_errored, files_degraded=tally.files_degraded,
                     scan_disclosures=disclosures,
                     scan_incomplete=scan_incomplete, changed=collection.changed,
-                    hidden=_hidden_gate(tally, args),
+                    hidden=_hidden_gate(tally, args), skipped_no_analyzer=collection.skipped_no_analyzer,
                 )
             views[fmt] = (report(text.tally, text.budget), render_text)
         elif fmt == 'grep':
