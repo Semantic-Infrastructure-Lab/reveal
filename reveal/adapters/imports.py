@@ -2197,6 +2197,11 @@ class ImportsAdapter(ResourceAdapter):
                 family_for_path(str(stmt.file_path)), self._get_local_names(),
                 is_intra=stmt.intra_verdict,
             ),
+            # BACK-2091: why an edge is lazy. lazy: the import sits in a function or lambda body (--lazy counts it
+            # as function-level); loader: it is a loader call (import(), require(), PHP require). None: the
+            # language does not record it.
+            'lazy': None if stmt.scope is None else stmt.scope == 'local',
+            'loader': stmt.dynamic,
         }
 
 

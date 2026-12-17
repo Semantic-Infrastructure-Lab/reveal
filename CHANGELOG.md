@@ -68,6 +68,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **Each `reveal imports FILE --format json` record says why its edge is lazy.** Records gain `lazy` (the import sits in a function or lambda body, which `--lazy` counts as function-level) and `loader` (a loader call: `import()`, `require()`, PHP `require`), each `null` where the language does not record it (BACK-2091).
+
 - **`reveal pack DIR --against REF` marks a changed file whose name is not valid UTF-8.** Such a name was read from git as `�` and matched no file, so the file was never listed as changed (Linux; other systems refuse such names) (BACK-1763).
 
 - **`reveal diff git://DIR@REF DIR` compares a directory at a ref.** A `git://PATH@REF` side that named a directory exited 2 `Path is not a file`; it now compares the directory as it was at that ref, as `diff DIR_A DIR_B` does for two working-tree directories (BACK-2825).
