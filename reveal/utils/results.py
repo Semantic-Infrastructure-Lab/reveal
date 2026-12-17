@@ -382,9 +382,12 @@ TEXT_ROWS = 100
 LIMIT_HINT = '--limit N sets the cap, --limit 0 shows all'
 
 
-def text_view(result: Any, caps: Mapping[str, int], row_keys: Mapping[str, Sequence[str]]) -> Any:
+def text_view(result: Any, caps: Mapping[str, int], row_keys: Mapping[str, Sequence[str]],
+              cause: str = 'auto_cap') -> Any:
     """A copy of *result* holding at most ``caps[field]`` rows of each list, each cut recorded: what the text sink prints
-    when the request named no cap. *result* itself, which JSON prints, keeps every row."""
+    when the request named no cap, or ``--max-items N`` (*cause* ``max_items``, BACK-2689). *result* itself, which JSON
+    prints, keeps every row."""
+    hint = _TRUNCATION_HINTS['max_items'] if cause == 'max_items' else LIMIT_HINT
     meta = result.get('meta') or {}
     view = {**result, 'meta': {**meta, 'warnings': list(meta.get('warnings') or ())}}
     for field, cap in caps.items():
@@ -395,9 +398,9 @@ def text_view(result: Any, caps: Mapping[str, int], row_keys: Mapping[str, Seque
             holder[step] = dict(holder[step])
             holder = holder[step]
         if field in row_keys:
-            cap_grouped_rows(view, field, row_keys[field], cap, LIMIT_HINT, 'auto_cap')
+            cap_grouped_rows(view, field, row_keys[field], cap, hint, cause)
         else:
-            cap_list(view, field, cap, LIMIT_HINT, cause='auto_cap')
+            cap_list(view, field, cap, hint, cause=cause)
     return view
 
 

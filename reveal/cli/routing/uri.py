@@ -1557,14 +1557,26 @@ def _bound_text_view(render: Callable, adapter: Any, args: 'Namespace') -> Calla
     from ...adapters.base import ResourceAdapter
     from ...utils.query_parser import peek_query_items
     caps_of = getattr(type(adapter), 'text_row_caps', None)
-    if caps_of is None or caps_of is ResourceAdapter.text_row_caps or peek(args, 'max_items') is not None:
+    if caps_of is None or caps_of is ResourceAdapter.text_row_caps:
         return render
-    if 'limit' in dict(peek_query_items(getattr(adapter, 'query_params', None) or {})):
-        return render
-    if peek(args, 'all', False):  # every row, on a noun with no cap for --all to bind too
-        return render
+    max_items = peek(args, 'max_items')
+    if max_items is None:
+        if 'limit' in dict(peek_query_items(getattr(adapter, 'query_params', None) or {})):
+            return render
+        if peek(args, 'all', False):  # every row, on a noun with no cap for --all to bind too
+            return render
+
+    def view(result: dict) -> Any:
+        caps = adapter.text_row_caps(result)
+        if max_items is not None and caps:
+            # --max-items N cuts each list the text view prints to N rows (BACK-2689): it was noted unused and
+            # lifted the default cap instead, so --max-items 1 printed every row.
+            mark(args, 'max_items')
+            return text_view(result, {key: max_items for key in caps}, type(adapter).BUDGET_ROW_KEYS, 'max_items')
+        return text_view(result, caps, type(adapter).BUDGET_ROW_KEYS)
+
     bound = partial(render)  # a partial takes an attribute, and emit_body looks through it for the renderer's class
-    setattr(bound, 'text_view', lambda result: text_view(result, adapter.text_row_caps(result), type(adapter).BUDGET_ROW_KEYS))
+    setattr(bound, 'text_view', view)
     return bound
 
 

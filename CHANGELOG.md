@@ -68,6 +68,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **`--max-items N` cuts the text lists of `imports`, `markdown`, `metrics`, `calls` and `contracts` answers.** `reveal imports DIR --unused --max-items 1` printed every row and noted `--max-items has no effect`; the flag now cuts each list the text prints to N rows and the cut says `raise --max-items`. JSON keeps every row, as before (BACK-2689).
+
 - **`reveal calls FILE` on a file calls does not analyze exits 2.** `reveal calls notes.md --callers f` searched the file's whole directory, answered from the source files beside it, and exited 3 when an unrelated file there was unreadable. A non-source file target is now refused before any walk: name a source file or a directory (BACK-2807).
 
 - **A crash inside an import extractor is no longer remembered as the file's answer.** If extracting a file's imports failed inside reveal (not because of the file), the outline's "imports failed" was stored in the disk cache and served again for the unchanged file, and I007 kept a project scan that missed that file's imports, reporting a used dependency as unused until the cache expired. Such a failure is now reported and recomputed next time (BACK-2475).
