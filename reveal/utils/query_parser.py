@@ -729,28 +729,38 @@ def legacy_check() -> ParamSpec:
                      False, bool, flag_only='inert', cli=CliBinding(('--check', '--lint'), action='store_true'))
 
 
-def _no_retired_names(declarations: tuple) -> frozenset:
-    return frozenset()
+def _no_retired_rows(declarations: tuple) -> Mapping[str, Any]:
+    return {}
 
 
-# The controls of a noun's declarations a RETIREMENTS row retires; cli.invocation installs the answer through
-# query_binding.install_retired_controls (the table lives in a layer this one cannot import, BACK-2215).
-_retired_names: Callable[[tuple], frozenset] = _no_retired_names
+# The RETIREMENTS rows of the controls of a noun's declarations (name -> row); cli.invocation installs the answer (the
+# table lives in a layer this one cannot import, BACK-2215).
+_retired_rows: Callable[[tuple], Mapping[str, Any]] = _no_retired_rows
 
 
-def install_retired_names(resolver: Callable[[tuple], frozenset]) -> None:
-    """Set the function ``param_schema`` asks which declared controls a RETIREMENTS row retires."""
-    global _retired_names
-    _retired_names = resolver
+def install_retired_rows(resolver: Callable[[tuple], Mapping[str, Any]]) -> None:
+    """Set the function ``param_schema`` asks which declared controls a RETIREMENTS row retires, and the row."""
+    global _retired_rows
+    _retired_rows = resolver
 
 
 def param_schema(specs: Iterable[ParamSpec]) -> Dict[str, Any]:
-    """The query parameters: a flag-only modifier is none (``ParamSpec.flag_only``), and neither is a control a
-    RETIREMENTS row retires, which the refusal already leaves out of its supported list (BACK-2855): its example would
-    teach a spelling that exits 2 (BACK-3018)."""
+    """The query parameters: a flag-only modifier is none (``ParamSpec.flag_only``). A control a RETIREMENTS row retires
+    stays listed, as ``Removed: use <replacement>`` with no example: its example would teach a spelling that exits 2
+    (BACK-3018), and a reader who finds the name in an old guide learns what replaced it."""
     specs = tuple(specs)
-    retired = _retired_names(specs)
-    return {spec.name: spec.schema() for spec in specs if not spec.flag_only and spec.name not in retired}
+    retired = _retired_rows(specs)
+    schema: Dict[str, Any] = {}
+    for spec in specs:
+        if spec.flag_only:
+            continue
+        entry = spec.schema()
+        row = retired.get(spec.name)
+        if row is not None:
+            entry = {key: value for key, value in entry.items() if key != 'examples'}
+            entry['description'] = f'Removed: use {row.replacement}'
+        schema[spec.name] = entry
+    return schema
 
 
 def expression_list(value: Any) -> List[str]:

@@ -153,8 +153,8 @@ def test_public_inventory_loss_views_retain_risk_and_healthy_source_budget(tmp_p
             else:
                 assert '"api/consumer.rb" -> "api/local.rb";' in response.stdout
         elif route == 'imports':
-            # The replacement does not call the count "observed": its warning stands above the count.
-            assert response.stdout.index('directory enumeration') < response.stdout.index('Importers of local.rb: 1')
+            # The warning stands above the count, and the count is a floor: "at least" (BACK-2952).
+            assert response.stdout.index('directory enumeration') < response.stdout.index('Importers of local.rb: at least 1')
         else:
             assert 'observed' in response.stdout
 

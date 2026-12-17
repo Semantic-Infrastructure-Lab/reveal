@@ -26,12 +26,19 @@ def test_surface_declaration_exports_complete_binding_schema():
     assert specs['top'].role == 'presentation' and specs['top'].default is None
     schema = SurfaceAdapter.get_schema()
     assert schema['resource'] == SurfaceAdapter.RESOURCE_SPEC.schema()
+    from reveal.cli.invocation import retired_control_rows
+    retired = retired_control_rows(tuple(SurfaceAdapter.PARAM_SPECS))
+    assert set(retired) == {'top'}  # --top was removed: its entry says so and teaches no example (BACK-3018)
     for name, declaration in specs.items():
-        assert schema['query_params'][name] == declaration.schema()
+        if name in retired:
+            assert schema['query_params'][name]['description'] == f'Removed: use {retired[name].replacement}'
+            assert 'examples' not in schema['query_params'][name]
+        else:
+            assert schema['query_params'][name] == declaration.schema()
     assert specs['dir-depth'].minimum == 0 and 'env' in specs['kind'].choices
-    assert {name: schema['query_params'][name]['examples'] for name in specs} == {
+    assert {name: schema['query_params'][name]['examples'] for name in specs if name not in retired} == {
         'kind': ['--kind env'], 'tests': ['--tests exclude'], 'view': ['--view dir'], 'dir-depth': ['--view dir --dir-depth 2'],
-        'limit': ['--limit 20'], 'top': ['--top 20'], 'exclude': [],
+        'limit': ['--limit 20'], 'exclude': [],
     }  # D20 words, as flags (BACK-2713); type, source_only, by and depth are their legacy words (BACK-2623); exclude: the shared walk control
 
 

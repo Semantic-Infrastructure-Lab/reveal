@@ -30,6 +30,7 @@ from typing import Any, Callable, Dict, Iterator, NamedTuple, Optional, Sequence
 
 from ..utils.invocation_log import current_log, log_scope, noted_for_json
 from ..utils.query_binding import install_retired_controls
+from ..utils.query_parser import install_retired_rows
 
 
 class CommandSpec(NamedTuple):
@@ -901,12 +902,10 @@ def _shared_name_retirement(key: str) -> Optional[Retirement]:
                       f"--where '{name} OP VALUE', the same field filter")
 
 
-def retired_control_names(declarations: tuple) -> frozenset:
-    """The controls of a noun's *declarations* that a note- or error-stage ``param:NOUN.NAME`` row retires, under any
-    registered noun that declares exactly these controls (a retired twin such as ``architecture`` shares
-    ``overview``'s). The unsupported-control refusal leaves them out of its supported list: each one is refused with
-    its own text, which teaches its replacement (BACK-2855). Empty when no registered noun declares them (element views,
-    a plugin)."""
+def retired_control_rows(declarations: tuple) -> Dict[str, 'Retirement']:
+    """The controls of a noun's *declarations* that a note- or error-stage ``param:NOUN.NAME`` row retires, each with its
+    row, under any registered noun that declares exactly these controls (a retired twin such as ``architecture`` shares
+    ``overview``'s). Empty when no registered noun declares them (element views, a plugin)."""
     from ..adapters.registry import get_adapter_class, list_supported_schemes
     declared = {scheme: getattr(get_adapter_class(scheme), 'PARAM_SPECS', None) or ()
                 for scheme in list_supported_schemes()}
@@ -915,11 +914,23 @@ def retired_control_names(declarations: tuple) -> frozenset:
     schemes = ([scheme for scheme, specs in declared.items() if specs == declarations]
                or [scheme for scheme, specs in declared.items()
                    if declarations and given <= {id(spec) for spec in specs}])
-    return frozenset(spec.name for spec in declarations for scheme in schemes
-                     if getattr(RETIREMENTS.get(f'param:{scheme}.{spec.name}'), 'stage', None) in ('note', 'error'))
+    rows: Dict[str, 'Retirement'] = {}
+    for spec in declarations:
+        for scheme in schemes:
+            row = RETIREMENTS.get(f'param:{scheme}.{spec.name}')
+            if row is not None and row.stage in ('note', 'error'):
+                rows.setdefault(spec.name, row)
+    return rows
+
+
+def retired_control_names(declarations: tuple) -> frozenset:
+    """The names of ``retired_control_rows``. The unsupported-control refusal leaves them out of its supported list: each
+    one is refused with its own text, which teaches its replacement (BACK-2855)."""
+    return frozenset(retired_control_rows(declarations))
 
 
 install_retired_controls(retired_control_names)
+install_retired_rows(retired_control_rows)
 
 
 def generated_retirements() -> Dict[str, Retirement]:

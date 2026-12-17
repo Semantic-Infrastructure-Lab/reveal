@@ -12,7 +12,7 @@ from urllib.parse import quote, unquote
 from ..errors import RequestValidationError, UnreadControlError, UnsupportedOverrideError
 from .match_terms import PATTERN_EXAMPLES, TERM_EXAMPLES, TermValue, empty_term_error, is_blank_term
 from .query_parser import (SHARED_CONTROL_NAMES, CliBinding, LegacySpelling, ParamSpec, ParamValueError, QueryParams,
-                           ResourceSpec, exclude_param, filter_expression, install_retired_names, mark_query_keys, nonempty_scalar, parse_query_params,
+                           ResourceSpec, exclude_param, filter_expression, mark_query_keys, nonempty_scalar, parse_query_params,
                            peek_query_items, _spelling_variants, query_key, query_key_recorder, whole_number)
 
 
@@ -493,7 +493,6 @@ def install_retired_controls(resolver: Callable[[tuple], frozenset]) -> None:
     """Set the function that names the controls of a noun's declarations a RETIREMENTS row retires (cli.invocation)."""
     global _retired_controls
     _retired_controls = resolver
-    install_retired_names(resolver)  # the schema lists what the refusal lists
 
 
 def control_flag(spec: ParamSpec) -> str:
