@@ -791,6 +791,7 @@ class CallsAdapter(ResourceAdapter):
         if self._shorthand_conflict:
             return self._usage(f'calls://{self._shorthand_conflict} is shorthand for callers=NAME, so with '
                                f'{_selected_modes(params)[0]}= it names two modes: calls takes one mode per request')
+        self._refuse_a_file_calls_does_not_read()
         if modules:
             return self._module_graph()
         if rank == '-callers':
@@ -929,6 +930,18 @@ class CallsAdapter(ResourceAdapter):
         data['path'] = self.path
         return self._answer('calls_callees_recursive', data, query_format=_FORMAT.read(params) or '',
                             census=source.language_census(self.path), absent=lambda: not walk.roots)
+
+    def _refuse_a_file_calls_does_not_read(self) -> None:
+        """A file target calls cannot analyze (XML, Markdown, data) is an invalid resource, refused before the walk of
+        its directory: it answered from its source siblings and could fail on an unreadable one (BACK-2807)."""
+        if not os.path.isfile(self.path):
+            return
+        from ...registry import get_analyzer
+        analyzer = get_analyzer(self.path)
+        if analyzer is None or getattr(analyzer, 'CATEGORY', 'code') != 'code':
+            raise RequestValidationError(
+                f"calls reads source code, and {to_posix(self.path)} is not a source file it analyzes: name a source "
+                "file or a directory")
 
     def _usage(self, message: str) -> RevealResult:
         """Usage, not analysis: D6 exits 2 (it exited 1 before calls was declared, BACK-2066)."""
