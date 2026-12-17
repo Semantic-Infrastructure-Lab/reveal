@@ -29,3 +29,11 @@ def test_mcp_names_the_extra(no_pygit2):
     with pytest.raises(ToolError) as raised:
         mcp_server.mcp._tool_manager._tools['reveal_run'].fn(args=['overview', '.', '--against', 'main'])
     assert HINT in str(raised.value), raised.value
+
+
+@pytest.mark.parametrize('argv', [('git', '.'), ('git', 'a.py', '--view', 'blame')])
+def test_git_names_the_extra_in_one_line(no_pygit2, argv):
+    """BACK-2320 (Scott 2026-12-17): pygit2 stays optional; reveal git says how to install it, in one line."""
+    run = _run_reveal_direct(*argv)
+    assert run.returncode == 3
+    assert run.stderr == f'Error (reveal git): reveal git requires pygit2, the git extra: {HINT}\n', run.stderr

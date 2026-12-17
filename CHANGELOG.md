@@ -67,6 +67,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **`reveal git` without the git extra says how to install it in one line.** It printed `git:// adapter requires pygit2` and the install command over five lines; it now prints `reveal git requires pygit2, the git extra: pip install "reveal-cli[git]"` (exit 3, as before). pygit2 stays an optional extra (BACK-2320).
+
 - **Calling `reveal.main.main()` twice in one process answers from the current files.** A second `check DIR --select I002` after an edit still reported the import cycle the first run found, because the rule kept its import graph for the life of the process; MCP and a fresh `reveal` were already correct. Each `main()` call now starts from fresh caches (BACK-2523).
 
 - **`pack` no longer leads with `__init__.py` files.** With no `--focus`, `--architecture` or `--since`, a package's `__init__.py` outranked the modules beside it; it now comes after them at an equal score (BACK-2993).

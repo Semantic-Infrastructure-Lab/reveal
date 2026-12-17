@@ -540,11 +540,8 @@ class GitAdapter(ResourceAdapter):
     def _check_pygit2(self):
         """Check if pygit2 is available and provide helpful error."""
         if not PYGIT2_AVAILABLE:
-            raise ImportError(
-                "git:// adapter requires pygit2\n\n"
-                'Install with: pip install "reveal-cli[git]"\n\n'
-                "For more info: reveal help://git"
-            )
+            # One line (BACK-2320, Scott 2026-12-17: pygit2 stays the optional git extra for 1.0).
+            raise ImportError('reveal git requires pygit2, the git extra: pip install "reveal-cli[git]"')
 
     def _open_repository(self) -> 'pygit2.Repository':
         """Open pygit2 repository. Lazy initialization."""
