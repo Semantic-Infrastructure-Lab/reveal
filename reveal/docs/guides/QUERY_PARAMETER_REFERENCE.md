@@ -301,7 +301,7 @@ reveal markdown primitives/ --where type=framework --columns book,cohort  # Appe
   ```
   Shows files with lowest quality scores (most in need of refactoring). Replaces `hotspots=true`.
 
-- **`--where`** - Field filters, repeatable (`--where 'lines>50'`, `--where 'avg_complexity>=5'`; the old keys `?lines>50` and `?where=lines>50` are the same)
+- **`--where`** - Field filters, repeatable (`--where 'lines>50'`, `--where 'avg_complexity>=5'`; the old URI keys `?lines>50` and `?where=lines>50` were removed and exit 2 naming this form)
 
 - **`--code-only`** - Exclude data/config files from analysis (`code_only` is its alias)
   ```bash
