@@ -78,7 +78,8 @@ def _check_persistent_loss(monkeypatch, child, argv, directory, not_found, outpu
         assert (failed.stdout + failed.stderr).count('identified directory enumeration(s) failed') == 1
 
 
-@pytest.mark.parametrize('entry,state', [('visible', 'incomplete'), ('hidden', 'failed')])
+# visible.py is read either way, so a lost root's entry is not established absent: incomplete (BACK-3019).
+@pytest.mark.parametrize('entry,state', [('visible', 'incomplete'), ('hidden', 'incomplete')])
 def test_adapter_reuse_keeps_survivor_and_lost_root_facts_honest(tmp_path, monkeypatch, entry, state):
     child = tree(tmp_path)
     adapter = CallsAdapter(str(tmp_path), f'callees={entry}&depth=2&detail=full')

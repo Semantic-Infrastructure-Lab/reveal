@@ -204,13 +204,16 @@ def test_patches_empty_text_describes_available_observations(tmp_path, filename,
     result = _run_reveal_direct('patches', str(target), '--format', 'text')
     assert result.returncode == (3 if target.suffix == '.py' else 0)  # the unparsable file is a lost observation
     if target.suffix == '.py':
-        assert 'No patch pressure groups in the available observations.' in result.stdout
+        # The one test file could not be parsed: nothing analyzed, so the failed outcome, its reason on stderr
+        # (COMMAND_MODEL 'Total loss', BACK-3019).
+        assert 'Required analysis failed: no required input could be analyzed' in result.stderr
+        assert 'could not be analyzed' in result.stderr
         assert 'No patch pressure groups found.' not in result.stdout
     else:
         assert 'No patch pressure groups found.' in result.stdout
         assert 'available observations' not in result.stdout
-    assert 'JS/TS (jest/vitest)' in result.stdout
-    assert ('could not be analyzed' in result.stdout) == (target.suffix == '.py')
+        assert 'JS/TS (jest/vitest)' in result.stdout
+        assert 'could not be analyzed' not in result.stdout
 
 
 @pytest.mark.parametrize('owner', ['testability', 'patches'])

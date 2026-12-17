@@ -136,7 +136,9 @@ def _check_population_loss(tmp_path, fault, spelling, case):
     if fault['unknown']:
         assert note['unknown_directory_events'] == 1
     assert 'confidence' not in answer['meta']
-    partial = useful and case != 'source-root'
+    # visible.py is analyzed input whether or not it holds a surface: only losing the root (nothing read) fails
+    # (COMMAND_MODEL 'Total loss', Scott 2026-12-16, BACK-3019).
+    partial = case != 'source-root'
     assert bool(answer.get('error')) is (not partial)
     expected = AnalysisCompleteness.INCOMPLETE if partial else AnalysisCompleteness.FAILED
     assert surface.SurfaceAdapter.execution_facts(answer).completeness is expected
@@ -180,11 +182,11 @@ def _check_both_populations(tmp_path, fault, spelling):
     fault['denied'] = {('source', child.resolve()), ('census', child.resolve())}
     run, answer = _cli(tmp_path, spelling)
     assert set(fault['attempts']) == fault['denied']
+    # Both walks lost the same directory: one loss, named once by the scan's warning (BACK-3019). A census loss of a
+    # directory the scan read is still its own warning (_check_population_loss, census cases).
     notes = _directory_warnings(answer)
-    assert len(notes) == 2, answer
-    assert any('census' in note['message'].lower() for note in notes)
-    assert any('source' in note['message'].lower() for note in notes)
-    assert notes[0]['message'] != notes[1]['message']
+    assert len(notes) == 1, answer
+    assert 'source' in notes[0]['message'].lower() and notes[0]['directories'] == ['included_child']
     assert answer['total'] == 1 and run.returncode == 3 and not answer.get('error')
 
 
@@ -214,14 +216,12 @@ def test_decorated_generic_mcp_retains_existing_partial_vs_private_failure(tmp_p
     fault['unknown'] = True
     result = reveal_run(['surface', str(tmp_path), '--format', 'json', '--provenance'])
     assert fault['attempts']
-    assert isinstance(result, _ToolFailure) is (not useful)
-    if useful:
-        answer = json.loads(result)
-        assert len(_directory_warnings(answer)) == 1
-        assert 'unknown directory' in result
-        assert not answer.get('error')
-    else:
-        assert 'reveal error:' in result
+    # visible.py is read either way, so both are partial answers, never a tool failure (BACK-3019).
+    assert not isinstance(result, _ToolFailure)
+    answer = json.loads(result)
+    assert len(_directory_warnings(answer)) == 1
+    assert 'unknown directory' in result
+    assert not answer.get('error')
 
 
 @pytest.mark.parametrize('case', ['zero', 'parse-only', 'unsupported', 'source-only', 'noise', 'excluded', 'sibling', 'file'])

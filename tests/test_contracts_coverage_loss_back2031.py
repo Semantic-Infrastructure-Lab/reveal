@@ -152,7 +152,8 @@ def test_actual_coverage_loss_classifies_requested_rows_without_losing_healthy_s
     if case == 'unknown':
         assert warnings[0]['unknown_directory_events'] == 1
     assert 'confidence' not in answer['meta']
-    useful = case not in ('constant', 'empty', 'unsupported')
+    # A file a scanner read is analyzed input, whatever it holds: only nothing read fails (BACK-3019).
+    useful = case not in ('empty', 'unsupported')
     assert bool(answer.get('error')) is (not useful)
     expected = AnalysisCompleteness.INCOMPLETE if useful else AnalysisCompleteness.FAILED
     assert contracts.ContractsAdapter.execution_facts(answer).completeness is expected
@@ -172,16 +173,17 @@ def test_actual_coverage_loss_classifies_requested_rows_without_losing_healthy_s
 @pytest.mark.parametrize('source,suffix,query', [(DATA, 'py', '?abstract_only=true'),
     (RUST, 'rs', '?abstract_only=true'), (RUST, 'rs', '?implementations=false')],
     ids=['dataclass-abstract', 'rust-abstract', 'rust-noimpl'])
-def test_requested_filters_cannot_be_rescued_by_hidden_unrequested_observations(tmp_path, fault, source, suffix, query):
+def test_requested_filters_select_no_row_of_analyzed_input(tmp_path, fault, source, suffix, query):
     _project(tmp_path, source, suffix)
     clean = contracts.ContractsAdapter(str(tmp_path), query.lstrip('?')).get_structure()
     assert clean['total_contracts'] == 0
     fault['denied'] = {tmp_path.resolve()}
     run, answer = _cli(tmp_path, query=query)
     assert fault['events'] and answer['total_contracts'] == 0
-    assert run.returncode == 3 and answer.get('error'), answer
+    # The scanner read the file; the filter selecting none of its rows does not make the loss total (BACK-3019).
+    assert run.returncode == 3 and not answer.get('error'), answer
     assert len(_directory_warnings(answer)) == 1
-    assert contracts.ContractsAdapter.execution_facts(answer).completeness is AnalysisCompleteness.FAILED
+    assert contracts.ContractsAdapter.execution_facts(answer).completeness is AnalysisCompleteness.INCOMPLETE
 
 
 @pytest.mark.parametrize('malformed', ['name', 'nested-line'])
@@ -202,23 +204,28 @@ def test_source_error_precedence_and_source_diagnostic_stay_exact_with_coverage_
     _write(child / 'hidden.py', ABC)
     fault['source_denied'] = {child.resolve()}
     source_run, source = _cli(tmp_path)
-    assert source_run.returncode == 3 and source.get('error')
+    # plain.py was read, so the source loss is incomplete, not failed (BACK-3019).
+    assert source_run.returncode == 3 and not source.get('error')
     original_warning, = _directory_warnings(source)
     fault['denied'] = {child.resolve()}
     run, answer = _cli(tmp_path)
     assert fault['events'] and run.returncode == 3
-    assert answer['error'] == source['error']
+    assert answer.get('error') == source.get('error')
     assert answer['meta']['errors'] == source['meta']['errors']
+    # The census lost the directory the scan lost: one loss, named once (BACK-3019).
     warnings = _directory_warnings(answer)
-    assert len(warnings) == 2, answer
-    assert original_warning in warnings
+    assert warnings == [original_warning], answer
 
 
 @pytest.mark.parametrize('useful', [False, True])
 def test_generic_decorated_mcp_keeps_partial_answer_or_existing_private_failure(tmp_path, fault, useful):
     pytest.importorskip('mcp')
     from reveal.mcp_server import _ToolFailure, reveal_run
-    _project(tmp_path, ABC if useful else 'value=1\n')
+    # Without a useful file nothing is read at all: the census and the scan both lose the root (BACK-3019).
+    if useful:
+        _project(tmp_path, ABC)
+    else:
+        tmp_path.mkdir(exist_ok=True)
     fault.update(denied={tmp_path.resolve()}, unknown=True)
     response = reveal_run(['contracts', tmp_path.as_posix(), '--format', 'json', '--provenance'])
     assert fault['events']

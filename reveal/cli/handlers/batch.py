@@ -470,8 +470,8 @@ def _collect_batch_result(uri: str, args: 'Namespace') -> dict:
         return {'uri': uri, 'scheme': scheme, 'status': 'error', 'exit_code': e.exit_code, 'error': e.message}
     except RetiredSpellingError as e:  # an error-stage spelling is this line's refusal, as alone (BACK-2810)
         return {'uri': uri, 'scheme': scheme, 'status': 'error', 'exit_code': 2, 'error': e.entry.text}
-    from ...utils.results import note_incomplete
-    note_incomplete(answer.result, answer.execution_facts)  # what the emit boundary adds to the same answer alone
+    from ...utils.results import note_completeness
+    note_completeness(answer.result, answer.execution_facts)  # what the emit boundary adds to the same answer alone
     entry = {'uri': uri, 'scheme': scheme, 'status': _batch_status(answer), 'data': answer.result,
              'exit_code': _entry_exit(answer, scheme, args)}
     if entry['status'] == 'error':

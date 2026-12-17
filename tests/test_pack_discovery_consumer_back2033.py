@@ -195,7 +195,8 @@ def _check_projection_and_artifact(tmp_path, fault, spelling, root_loss):
     run = _once(fault, lambda: _run_reveal_direct(*args, *projection, '--format', 'json', '--provenance'))
     assert run.returncode == 3 and fault['events'], run.stderr
     result = json.loads(run.stdout)
-    assert result['files'] == [] and not result.get('error')
+    # A lost root leaves nothing: the failed outcome's shared error (BACK-3019); a lost child is partial.
+    assert result['files'] == [] and bool(result.get('error')) is root_loss
     assert result['meta']['total_candidates'] == (0 if root_loss else 3)
     assert result['meta']['budget_tokens'] == budget
     _warning(result)
@@ -210,10 +211,13 @@ def _check_projection_and_artifact(tmp_path, fault, spelling, root_loss):
     saved = json.loads(artifact.read_text(encoding='utf-8'))
     _warning(saved)
     assert (text.stdout + text.stderr).count('identified directory enumeration(s) failed') == 1
-    assert 'observed' in text.stdout.lower()
     if root_loss:
-        assert 'unavailable' in text.stdout.lower() and 'No files fit within budget.' not in text.stdout
+        # Nothing survived: the failed outcome, its reason under the error line on stderr (BACK-3019).
+        combined = (text.stdout + text.stderr).lower()
+        assert 'observed' in combined and 'population is unknown' in combined
+        assert 'No files fit within budget.' not in text.stdout
     else:
+        assert 'observed' in text.stdout.lower()
         assert 'budget' in text.stdout.lower() and 'unavailable' not in text.stdout.lower()
 
 

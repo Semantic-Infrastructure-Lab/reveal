@@ -85,8 +85,9 @@ def request(name, root, query=''):
 @pytest.mark.parametrize('name,kind,expected', [
     ('imports', 'import', 'incomplete'), ('imports', 'edge', 'incomplete'),
     ('imports', 'target', 'incomplete'), ('imports', 'recovered', 'incomplete'),
-    # deps said 'failed' when no observation survived; imports says 'incomplete' (exit 3 either way, BACK-2939 note)
-    ('imports', 'zero', 'incomplete'), ('imports', 'broken', 'incomplete'), ('imports', 'lost', 'incomplete'),
+    # A visible file read (even one with no import, or parsed only through recovery) is analyzed input; nothing read
+    # is total loss, failed on both nouns (COMMAND_MODEL 'Total loss', Scott 2026-12-16, BACK-3019/3001).
+    ('imports', 'zero', 'incomplete'), ('imports', 'broken', 'incomplete'), ('imports', 'lost', 'failed'),
     ('overview', 'edge', 'incomplete'), ('overview', 'ast', 'incomplete'),
     ('overview', 'import', 'incomplete'), ('overview', 'zero', 'incomplete'),
     ('overview', 'broken', 'incomplete'), ('overview', 'lost', 'failed'),

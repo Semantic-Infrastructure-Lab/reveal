@@ -41,6 +41,13 @@ def collect_meta_warnings(result: Dict[str, Any]) -> List[Dict[str, Any]]:
     return warnings
 
 
+def _not_repeating_error(result: Dict[str, Any], entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """*entries* less any that repeats the answer's ``error``: the router prints a failed answer's error once, on
+    stderr (announce_outcome), and the loss warnings that explain it are printed here (BACK-3019)."""
+    error = result.get('error')
+    return [entry for entry in entries if not (error and entry.get('message') == error)]
+
+
 def meta_warning_lines(
     result: Dict[str, Any],
     *,
@@ -65,6 +72,7 @@ def meta_warning_lines(
     # A partial scan's errors are as material as its warnings.
     meta = result.get('meta') or {}
     warnings.extend(e for e in meta.get('errors', []) if isinstance(e, dict))
+    warnings = _not_repeating_error(result, warnings)
     if not warnings:
         return []
     lines = [f"\n{heading}"] if heading else []

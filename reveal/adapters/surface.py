@@ -283,27 +283,53 @@ def _scan_collected_surface(
     return surfaces, scanned_languages, unparsed, recovered, route_classes, error
 
 
+def _scanned_files(collected: Dict[_SurfaceScanner, List[Path]], unparsed: List[str]) -> int:
+    """Files the scanners read and parsed (COMMAND_MODEL 'Total loss'): the census is a separate walk, so it can count
+    a file the scan never reached and cannot say whether anything was analyzed."""
+    return sum(len(files) for files in collected.values()) - len(unparsed)
+
+
 def _surface_discovery_error(
-    surfaces: Dict[str, List[Dict[str, Any]]], source_failures: List[PathFailure],
+    analyzed: int, source_failures: List[PathFailure],
     census_failures: List[PathFailure], malformed: Optional[str],
 ) -> Optional[str]:
+    """Lost discovery fails the answer only when no source file was analyzed (COMMAND_MODEL 'Total loss'): a file
+    read with no surface in it is evidence, so the answer is then incomplete, not failed."""
     if not source_failures and not census_failures:
         return None
     population = 'Surface source discovery' if source_failures else 'Required scope/coverage census'
     if malformed:
         return f'{population} failed and requested surface observations are invalid: {malformed}'
-    if not any(surfaces.values()):
-        return f'{population} failed and no requested surface observations survived'
+    if analyzed <= 0:
+        return f'{population} failed{_NOTHING_ANALYZED_SUFFIX}'
     return None
+
+
+_NOTHING_ANALYZED_SUFFIX = ' and no source file could be analyzed'
+
+
+def _discovery_errors(report: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The scan's discovery failure as its ``meta.errors`` entry. Invalid requested observations also fail the answer
+    in surface's words; nothing analyzed is the shared total loss, whose one ``error`` sentence the shared seam writes
+    (COMMAND_MODEL 'Total loss', BACK-3019)."""
+    discovery_error = report.pop('_discovery_error', None)
+    if not discovery_error:
+        return []
+    if not discovery_error.endswith(_NOTHING_ANALYZED_SUFFIX):
+        report['error'] = discovery_error
+    return [{'code': 'E_SURFACE_DISCOVERY', 'message': discovery_error}]
 
 
 def _surface_traversal_warnings(
     source_failures: List[PathFailure], census_failures: List[PathFailure], path: Path,
 ) -> List[WarningEntry]:
     warnings: List[WarningEntry] = []
+    # The census walks the tree the scan walked: a directory both lost is one loss, named once (BACK-3019).
+    lost_to_scan = {failure.path for failure in source_failures}
     for failures, attribution in (
         (source_failures, 'Surface source discovery is incomplete'),
-        (census_failures, 'Required scope/coverage census is incomplete; counts reflect only observed files'),
+        ([f for f in census_failures if f.path not in lost_to_scan],
+         'Required scope/coverage census is incomplete; counts reflect only observed files'),
     ):
         warning = traversal_failed_warning(failures, path)
         if warning:
@@ -357,7 +383,8 @@ def _scan_surface(
     if type_filter:
         surfaces = {k: v for k, v in surfaces.items() if k == type_filter}
 
-    discovery_error = _surface_discovery_error(surfaces, source_failures, census_failures, malformed)
+    discovery_error = _surface_discovery_error(_scanned_files(collected, unparsed), source_failures, census_failures,
+                                               malformed)
 
     # BACK-1332: which of the 0s above are "not implemented" rather than "found none".
     matrix = coverage_matrix(scanned_languages, tuple(surfaces))
@@ -525,13 +552,15 @@ class SurfaceAdapter(ResourceAdapter):
     @staticmethod
     def execution_facts(result):
         """The scan owner supplies completeness; scope limitations are not failures."""
-        from ..utils.results import AnalysisCompleteness, result_execution_facts
-        incomplete = isinstance(result, dict) and bool(
+        from ..utils.results import loss_completeness, result_execution_facts
+        meta = (result.get('meta') or {}) if isinstance(result, dict) else {}
+        lost = isinstance(result, dict) and bool(
             result.get('unparsed_files') or result.get('recovered_files') or
             any(w.get('type') == 'analysis_incomplete' and w.get('unit') == 'directories'
-                for w in (result.get('meta') or {}).get('warnings', [])))
-        state = AnalysisCompleteness.INCOMPLETE if incomplete else AnalysisCompleteness.COMPLETE
-        return result_execution_facts(result, completeness=state)
+                for w in meta.get('warnings', [])))
+        # The scan owner records 'nothing analyzed' as its discovery error (COMMAND_MODEL 'Total loss', BACK-3019).
+        total = any(e.get('code') == 'E_SURFACE_DISCOVERY' for e in meta.get('errors', []))
+        return result_execution_facts(result, completeness=loss_completeness(lost or total, 0 if total else 1))
 
     @staticmethod
     def get_help() -> Dict[str, Any]:
@@ -621,11 +650,7 @@ class SurfaceAdapter(ResourceAdapter):
         scope_hidden = report.pop('_scope_hidden', None)
         if scope_hidden:
             warnings.append(scope_hidden)
-        errors = []
-        discovery_error = report.pop('_discovery_error', None)
-        if discovery_error:
-            report['error'] = discovery_error
-            errors.append({'code': 'E_SURFACE_DISCOVERY', 'message': discovery_error})
+        errors = _discovery_errors(report)
         # A walk that lost directories is reported as incomplete instead: the lost part may hold a
         # language that has the detector (the same order patches uses, BACK-2224).
         no_detector = None if (source_failures or census_failures) else _no_detector_reason(

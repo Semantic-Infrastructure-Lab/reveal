@@ -52,7 +52,9 @@ def answer(root, budget='8000', extra=''):
     return pack.PackAdapter(str(root), f'budget={budget}&content=true'+extra).get_structure()
 
 
-def directory_warning(result):
+def directory_warning(result, *, failed=False):
+    """The one candidate-discovery loss warning. *failed*: nothing survived, so the answer is the failed outcome with
+    the shared error (COMMAND_MODEL 'Total loss', BACK-3019); otherwise a partial answer with no error."""
     warnings = [w for w in result['meta'].get('warnings', [])
                 if w.get('type') == 'analysis_incomplete' and w.get('unit') == 'directories']
     assert len(warnings) == 1
@@ -61,7 +63,7 @@ def directory_warning(result):
     assert 'candidate' in message and 'observed' in message
     assert 'missing file population is unknown' in message
     assert 'import graph failed' not in message
-    assert outcome_of(result) != 'failed' and not result.get('error')
+    assert (outcome_of(result) == 'failed') is failed and bool(result.get('error')) is failed
     return warning
 
 
@@ -104,8 +106,10 @@ def test_empty_selection_discloses_budget_vs_unavailable_candidate_population(tm
     state = fault(monkeypatch, {root if lost == 'root' else child})
     response = run('pack', str(root), '--budget', budget, '--format', 'text')
     assert state['events'] and response.returncode == 3
-    assert response.stdout.count('missing file population is unknown') == 1
-    text = response.stdout.lower()
+    # A failed answer (root lost: nothing survived) says why under its error line on stderr (BACK-3019).
+    combined = response.stdout + response.stderr
+    assert combined.count('missing file population is unknown') == 1
+    text = combined.lower()
     if lost == 'root':
         assert 'population' in text and ('unavailable' in text or 'unknown' in text)
         assert 'No files fit within budget.' not in response.stdout
@@ -129,9 +133,9 @@ def _assert_route_discloses(tmp_path, monkeypatch, route, format):
         result = json.loads(response.stdout)
         assert result['meta']['total_candidates'] == 0 and result['files'] == []
         assert result['execution']
-        directory_warning(result)
+        directory_warning(result, failed=True)  # the root was lost: nothing survived (BACK-3019)
     else:
-        assert response.stdout.count('missing file population is unknown') == 1
+        assert (response.stdout + response.stderr).count('missing file population is unknown') == 1
         assert 'No files fit within budget.' not in response.stdout
 
 

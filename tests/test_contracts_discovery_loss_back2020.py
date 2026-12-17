@@ -100,8 +100,9 @@ def test_actual_owned_loss_classifies_domain_rows_and_same_owner_repairs(tmp_pat
         assert lost['coverage']['total_code_files'] == 2
     # Activation can lose language discovery while the later Python collection recovers Hidden.
     recovered_observation = mode == 'activation'
-    expected = AnalysisCompleteness.INCOMPLETE if survives or recovered_observation else AnalysisCompleteness.FAILED
-    assert owner.execution_facts(lost).completeness is expected
+    # The visible file is analyzed input whether or not it holds a contract, so the loss is incomplete, never failed
+    # (COMMAND_MODEL 'Total loss', Scott 2026-12-16, BACK-3019).
+    assert owner.execution_facts(lost).completeness is AnalysisCompleteness.INCOMPLETE
     if recovered_observation and not survives:
         assert lost['abcs'][0]['name'] == 'Hidden'
     warning = directory_warning(lost)
@@ -139,12 +140,12 @@ def _check_public_loss_policy(tmp_path, monkeypatch, argv, call_tool, survives):
     combined = text.stdout + text.stderr
     assert combined.count('missing file population is unknown') == 1
     assert 'included_child' in combined
-    assert 'No contracts or seams found.' not in combined
+    # A visible file was analyzed, contract or not: an incomplete answer on every transport (BACK-3019).
     response = call_tool()
-    assert isinstance(response, str if survives else _ToolFailure)
+    assert isinstance(response, str) and not isinstance(response, _ToolFailure)
+    assert response.count('missing file population is unknown') == 1
     if survives:
         assert 'Visible' in response
-        assert response.count('missing file population is unknown') == 1
     assert attempts
 
 
@@ -157,7 +158,8 @@ def test_activation_loss_without_any_active_scanner_is_not_clean_zero(tmp_path, 
     result = contracts.ContractsAdapter(str(root)).get_structure()
     assert attempts and result['total_contracts'] == 0
     assert contracts.ContractsAdapter.execution_facts(result).completeness is AnalysisCompleteness.FAILED
-    assert result['error']
+    # The owner records nothing-analyzed in meta.errors; the shared seam writes the answer's one error (BACK-3019).
+    assert [e['code'] for e in result['meta']['errors']] == ['E_CONTRACTS_DISCOVERY']
     assert directory_warning(result)['count'] == 1
 
 
@@ -172,18 +174,19 @@ def test_unknown_directory_event_with_zero_identified_paths_still_loses_confiden
     assert warning['count'] == 0 and warning['directories'] == []
     assert warning['unknown_directory_events'] == 1
     assert 'confidence' not in result['meta']
-    expected = AnalysisCompleteness.INCOMPLETE if survives else AnalysisCompleteness.FAILED
-    assert contracts.ContractsAdapter.execution_facts(result).completeness is expected
+    # The visible file is analyzed input either way (BACK-3019).
+    assert contracts.ContractsAdapter.execution_facts(result).completeness is AnalysisCompleteness.INCOMPLETE
 
 
 @pytest.mark.parametrize('query', ['abstract_only=true', 'implementations=false'])
-def test_filtered_out_rust_implementation_does_not_prove_availability(tmp_path, monkeypatch, query):
+def test_filtered_out_rust_implementation_is_still_analyzed_input(tmp_path, monkeypatch, query):
     root = tmp_path / 'root'
     make_tree(root, 'rs', True)
     attempts = lose_child(monkeypatch, root, 'native')
     result = contracts.ContractsAdapter(str(root), query).get_structure()
     assert attempts and result['dataclasses'] == [] and result['total_contracts'] == 0
-    assert contracts.ContractsAdapter.execution_facts(result).completeness is AnalysisCompleteness.FAILED
+    # The filter selects no row, but the Rust file was read: analyzed input, so incomplete (BACK-3019).
+    assert contracts.ContractsAdapter.execution_facts(result).completeness is AnalysisCompleteness.INCOMPLETE
 
 
 @pytest.mark.parametrize('kind', ['name', 'line', 'bases', 'abstract_methods', 'implementations'])

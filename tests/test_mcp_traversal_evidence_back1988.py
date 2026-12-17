@@ -59,8 +59,11 @@ def _check_stdio_loss_and_repair(tmp_path, tool):
         warning, = [w for w in answer['meta']['warnings'] if w.get('unit') == 'directories']
         # calls names the directory relative to its target
         assert warning['count'] == 1 and warning['directories'] == [child.name]
-        failed = await session.call_tool(tool, arguments(tool, root, 'hidden'))
-        assert failed.is_error  # Cannot use clean absence's historical MCP exception.
+        # visible.py was read, so an entry only the lost directory defines is an incomplete answer, not a failure
+        # and not a proof of absence (COMMAND_MODEL 'Total loss', BACK-3019).
+        unestablished = await session.call_tool(tool, arguments(tool, root, 'hidden'))
+        assert not unestablished.is_error and 'incomplete' in _text(unestablished).lower()
+        assert 'controlled included child enumeration failure' in _text(unestablished)
         after = await session.call_tool('reveal_element', {'path': str(root / 'visible.py'), 'element': 'visible'})
         assert after.model_dump() == sibling.model_dump()
         marker.unlink()
@@ -92,8 +95,15 @@ def _check_direct_partial_and_failed(tmp_path, monkeypatch, tool):
         partial = fn(**arguments(tool, root, 'visible'))
         assert not isinstance(partial, mcp_server._ToolFailure)
         assert 'controlled included child enumeration failure' in partial
+        # visible.py was read: the lost root's entry is unestablished, an incomplete answer (BACK-3019).
+        unestablished = fn(**arguments(tool, root, 'hidden'))
+        assert not isinstance(unestablished, mcp_server._ToolFailure) and 'incomplete' in unestablished.lower()
+    with monkeypatch.context() as context:
+        context.setattr(os, 'scandir', lambda path: denied(child) if Path(path) == root else real(path))
+        # Nothing read at all is total loss: a public tool failure in reveal's words (BACK-3019, BACK-3020).
         failed = fn(**arguments(tool, root, 'hidden'))
-        assert isinstance(failed, mcp_server._ToolFailure)
+        assert isinstance(failed, mcp_server._ToolFailure) and failed.public
+        assert 'Required analysis failed' in failed and 'PermissionError' in failed
     repaired = fn(**arguments(tool, root, 'hidden'))
     assert not isinstance(repaired, mcp_server._ToolFailure)
     assert 'incomplete' not in repaired.lower()

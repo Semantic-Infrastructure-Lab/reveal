@@ -17,7 +17,7 @@ from reveal.utils.query_binding import bound_constructor_params, boolean_value, 
 from reveal.utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, QueryParams, ResourceSpec,
                                        exclude_param, expression_list, legacy_slices, param_schema, peek_query_items,
                                        whole_number, where_param)
-from reveal.utils.results import AnalysisCompleteness, lost_evidence, ResultBuilder, note_truncation, result_execution_facts
+from reveal.utils.results import lost_evidence, loss_completeness, ResultBuilder, note_truncation, result_execution_facts
 from reveal.utils.validation import require_path_exists
 
 from ...rendering.adapters.patches import PatchesRenderer
@@ -190,13 +190,13 @@ class PatchesAdapter(ResourceAdapter):
     @staticmethod
     def execution_facts(result):
         """The report view is the pressure report's. A scan that lost test files (unparsable, unreadable, an unwalkable
-        directory) is incomplete: its totals leave out uses it could not read."""
+        directory) is incomplete: its totals leave out uses it could not read; one that read no test file at all is
+        failed (COMMAND_MODEL 'Total loss')."""
         if isinstance(result, dict) and result.get('type') == pressure.RESULT_TYPE:
             return pressure.execution_facts(result)
         meta = result.get('meta') or {} if isinstance(result, dict) else {}
-        lost = lost_evidence(meta.get('warnings'))
         return result_execution_facts(
-            result, completeness=AnalysisCompleteness.INCOMPLETE if lost else AnalysisCompleteness.COMPLETE)
+            result, completeness=loss_completeness(lost_evidence(meta.get('warnings')), pressure.test_files_scanned(result)))
 
     @staticmethod
     def get_help() -> Dict[str, Any]:

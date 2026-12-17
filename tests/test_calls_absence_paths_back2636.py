@@ -14,6 +14,8 @@ def _check_absence(tmp_path, monkeypatch, incomplete, *request):
         data['path'] = r'C:\fixture\src'
         if incomplete:
             data['analysis_skipped'] = [('lost.py', 'PermissionError: denied')]
+            # A skipped file is one the walk kept: count it, so app.py stays analyzed input (BACK-3019).
+            data['analysis_files_walked'] = data.get('analysis_files_walked', 1) + 1
         return original(self, result_type, data, **kwargs)
     monkeypatch.setattr(CallsAdapter, '_answer', answer)
     result = _run_reveal_in(tmp_path, *request, '--format', 'json')

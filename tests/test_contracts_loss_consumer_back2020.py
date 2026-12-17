@@ -161,13 +161,15 @@ def test_decorated_generic_query_distinguishes_useful_partial_and_failed(tmp_pat
         assert 'reveal error:' in result
 
 
-@pytest.mark.parametrize('query,flags,expected', [
-    ('', (), AnalysisCompleteness.INCOMPLETE),
-    ('impls=0', ('--implementations-limit', '0'), AnalysisCompleteness.INCOMPLETE),
-    ('abstract_only=true', ('--abstract-only',), AnalysisCompleteness.FAILED),
-    ('implementations=false', ('--implementations', 'off'), AnalysisCompleteness.FAILED)])
+# visible.rs is read in every case, so the loss is incomplete whether or not the request's filter keeps its row
+# (COMMAND_MODEL 'Total loss': analyzed input, never the rows a filter selects, decides; Scott 2026-12-16, BACK-3019).
+@pytest.mark.parametrize('query,flags,listed', [
+    ('', (), True),
+    ('impls=0', ('--implementations-limit', '0'), True),
+    ('abstract_only=true', ('--abstract-only',), False),
+    ('implementations=false', ('--implementations', 'off'), False)])
 def test_zero_total_external_rust_implementer_is_requested_domain_evidence(tmp_path, monkeypatch, query, flags,
-                                                                           expected):
+                                                                           listed):
     root = tmp_path / 'affected'
     child = root / 'included_child'
     write(child / 'hidden.py', PYTHON)
@@ -176,11 +178,12 @@ def test_zero_total_external_rust_implementer_is_requested_domain_evidence(tmp_p
     owner = contracts.ContractsAdapter(str(root), query)
     result = owner.get_structure()
     assert result['total_contracts'] == 0
-    assert owner.execution_facts(result).completeness is expected
+    assert owner.execution_facts(result).completeness is AnalysisCompleteness.INCOMPLETE
     response = run('contracts', str(root), *flags)
     assert response.returncode == 3
-    assert 'No contracts or seams found.' not in response.stdout + response.stderr
-    if expected is AnalysisCompleteness.INCOMPLETE:
+    assert 'missing file population is unknown' in response.stdout + response.stderr
+    if listed:
+        assert 'No contracts or seams found.' not in response.stdout + response.stderr
         assert 'Implementing Types' in response.stdout and 'Visible' in response.stdout
 
 

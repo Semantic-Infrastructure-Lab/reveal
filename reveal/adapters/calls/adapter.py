@@ -22,7 +22,7 @@ import shlex
 import os
 from pathlib import Path
 from dataclasses import replace
-from typing import Any, Callable, Dict, List, Optional, Tuple, cast
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, cast
 from reveal.reveal_types import CONTRACT_VERSION, ErrorEntry, RevealResult, WarningEntry
 
 from ..base import ResourceAdapter, register_adapter, register_renderer
@@ -45,7 +45,7 @@ from ...registry import get_code_extensions
 from ...errors import RequestValidationError
 
 TEST_CHOICES = ('include', 'exclude')
-from ...utils.results import LOST_EVIDENCE, TEXT_ROWS, ResultBuilder, analysis_failure_text, note_truncation
+from ...utils.results import LOST_EVIDENCE, NOTHING_ANALYZED, TEXT_ROWS, ResultBuilder, note_truncation
 
 
 def _name_value(name: str):
@@ -521,20 +521,6 @@ def _calls_absence_message(result: Dict[str, Any]) -> str:
     return f"Function '{result.get('target', result.get('root'))}' not found in {result['path']}"
 
 
-def _unestablished_text(result: Any) -> Optional[str]:
-    """reveal's sentence for an answer that found nothing while evidence is missing, so it establishes nothing
-    (BACK-2878): it quotes the lost-evidence warnings, which reveal writes. None for any other answer, and where an
-    ``analysis_failed`` warning already gives the shared text (``analysis_failure_text``)."""
-    if (_calls_proof_error(result) or not _calls_missing_evidence(result) or _calls_observations(result)
-            or analysis_failure_text(result)):
-        return None
-    lost = [w['message'] for w in (result.get('meta') or {}).get('warnings', [])
-            if w.get('type') in LOST_EVIDENCE and w.get('message')]
-    if not lost:
-        return None
-    return 'nothing was found, but the analysis is incomplete, so that is not established: ' + '; '.join(lost)
-
-
 def _calls_proof_error(result: Any) -> Optional[str]:
     if not isinstance(result, dict):
         return 'Calls required answer must be an object'
@@ -558,9 +544,27 @@ def _calls_depth_or_error(result: Dict[str, Any]) -> Optional[str]:
     low, high = WALK_DEPTH
     if 'depth' in result and not (type(result['depth']) is int and low <= result['depth'] <= high):
         return 'Calls required depth is missing or malformed'
-    if result.get('error') and not _calls_absence_claimed(result):
+    if result.get('error') and not (_calls_absence_claimed(result) or _calls_total_loss_claimed(result)):
         return 'Calls answer is not a completed calls result'
     return None
+
+
+def _analyzed_files(walked: Optional[int], census_analyzed: Optional[int], skipped: Sequence[Any]) -> Optional[int]:
+    """Files the collection parsed, less those it could not analyze; the census count only when the collection did not
+    say (an index built before it was carried). None: not known (COMMAND_MODEL 'Total loss', BACK-3019)."""
+    return census_analyzed if walked is None else walked - len(skipped)
+
+
+def _total_loss(result_type: str, data: Dict[str, Any], warnings: List[Any], analyzed: Optional[int]) -> bool:
+    """Evidence was lost and the index read no source file at all, so nothing was found: the shared failed outcome."""
+    return (analyzed == 0 and any(w.get('type') in LOST_EVIDENCE for w in warnings)
+            and _calls_observations({**data, 'type': result_type}) == 0)
+
+
+def _calls_total_loss_claimed(result: Dict[str, Any]) -> bool:
+    """The answer says nothing was analyzed: the shared failed sentence, on an empty answer whose evidence is missing."""
+    return (result.get('error') == NOTHING_ANALYZED and _calls_missing_evidence(result)
+            and _calls_observations(result) == 0)
 
 
 def _answer_fields(result: Dict[str, Any]) -> Optional[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]]]:
@@ -738,23 +742,21 @@ class CallsAdapter(ResourceAdapter):
     def public_diagnostic(result: Dict[str, Any]) -> Optional[str]:
         if _calls_usage_rejection(result) or _calls_absent(result):
             return str(result['error'])
-        return _unestablished_text(result)
+        return None
 
     @staticmethod
     def execution_facts(result: Any):
         from ...utils.results import (AnalysisCompleteness, ExecutionFacts, FailureCause, failure_execution_facts,
-                                      result_execution_facts)
+                                      loss_completeness, result_execution_facts)
         if _calls_proof_error(result):
             return failure_execution_facts(FailureCause.ANALYSIS)
         if _calls_usage_rejection(result):
             return failure_execution_facts(FailureCause.INVALID_REQUEST)
         if _calls_absent(result):
             return ExecutionFacts(AnalysisCompleteness.COMPLETE, failures=frozenset({FailureCause.INVALID_REQUEST}))
-        state = AnalysisCompleteness.COMPLETE
-        if _calls_missing_evidence(result):
-            # The answer is a lower bound: usable when it still lists something, failed when not.
-            state = (AnalysisCompleteness.INCOMPLETE if _calls_observations(result)
-                     else AnalysisCompleteness.FAILED)
+        # The answer is a lower bound under loss: usable when a source file was read, even one with no caller; failed
+        # when the owner found none read (COMMAND_MODEL 'Total loss', the total-loss claim set in _answer).
+        state = loss_completeness(_calls_missing_evidence(result), 0 if _calls_total_loss_claimed(result) else 1)
         return result_execution_facts(result, completeness=state)
 
     @staticmethod
@@ -818,10 +820,12 @@ class CallsAdapter(ResourceAdapter):
             data['_query_format'] = query_format
         dropped = data.pop('function_values_dropped', None)
         analysis_capped = data.pop('import_analysis_capped', None)
+        skipped = data.pop('analysis_skipped', ())
         meta = _call_graph_meta(self.path, unmeasured_walk=unmeasured_walk,
-                                skipped=data.pop('analysis_skipped', ()),
+                                skipped=skipped,
                                 traversal_failures=data.pop('analysis_traversal_failures', ()),
                                 recovered=data.pop('analysis_recovered', ()), census=census, dropped=dropped)
+        analyzed = _analyzed_files(data.pop('analysis_files_walked', None), meta.pop('analyzed_files', None), skipped)
         meta['warnings'].extend(_unread_callers(result_type, self.path))
         if analysis_capped:  # not a loss of evidence: what the answer's resolution did not cover (BACK-2570)
             meta['warnings'].append({'type': 'analysis_capped', 'code': 'W-CALLS-13', 'message': analysis_capped})
@@ -835,6 +839,8 @@ class CallsAdapter(ResourceAdapter):
             data['path'] = to_posix(data['path'])
         if absent is not None and clean and absent():
             data['error'] = _calls_absence_message(data)
+        elif _total_loss(result_type, data, meta['warnings'], analyzed):
+            data['error'] = NOTHING_ANALYZED
         capability_tier = meta.pop('capability_tier', None)
         result = ResultBuilder.create(
             result_type=result_type,
@@ -880,6 +886,10 @@ class CallsAdapter(ResourceAdapter):
         warnings: List[WarningEntry] = list(composed.get('warnings', [])) if composed else []
         errors: List[ErrorEntry] = list(composed.get('errors', [])) if composed else []
         lost = bool(errors) or any(w.get('type') in LOST_EVIDENCE for w in warnings)
+        from ..imports import analyzed_import_files
+        if lost and not (isinstance(answer, dict) and answer and analyzed_import_files(answer) > 0):
+            # The imports build read no file (or failed outright): total loss, the shared failed outcome (BACK-3019).
+            data['error'] = NOTHING_ANALYZED
         return ResultBuilder.create(
             result_type='calls_module_graph',
             source=self.path,
@@ -927,7 +937,7 @@ class CallsAdapter(ResourceAdapter):
             data={'path': self.path, 'error': message,
                   'example': f"reveal calls {shlex.quote(str(self.path))} --callers my_function"},
             errors=[{'code': 'invalid_request', 'message': message}],
-            **_call_graph_meta(self.path),
+            **{key: value for key, value in _call_graph_meta(self.path).items() if key != 'analyzed_files'},
         )
 
     def _directory(self) -> Path:

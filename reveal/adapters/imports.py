@@ -53,7 +53,7 @@ from ..utils.path_utils import (TestLayout, hidden_entries_warning, to_posix, to
                                 named_path_candidates as _named_candidates)
 from ..utils.exclusions import reroot_exclusions
 from ..utils.query_control import ScanBudget
-from ..utils.results import TEXT_ROWS, ResultBuilder, cap_list, lost_evidence, note_truncation, uncut_total
+from ..utils.results import PARSE_RECOVERED, TEXT_ROWS, ResultBuilder, cap_list, lost_evidence, note_truncation, uncut_total
 from ..utils.warning_render import meta_warning_lines
 
 def _qualified(result: Dict[str, Any]) -> bool:
@@ -1450,6 +1450,20 @@ def _selected_views(params: Any) -> List[str]:
 _BUILD_KEYS = (_SCOPE.name, _ROOT.name, _SCAN_LIMIT.name)
 
 
+def analyzed_import_files(result: Dict[str, Any]) -> int:
+    """Files the scan read and analyzed (COMMAND_MODEL 'Total loss'): scanned, less those lost to a dead worker and
+    those that failed outright (unreadable). A file parsed only through error recovery is also in ``files_failed`` but
+    was read: partial input, counted as analyzed ('Degraded input')."""
+    meta = result.get('meta') or {}
+    scanned = meta.get('scanned_files')
+    if not isinstance(scanned, int):
+        return 0
+    recovered = sum(int(w.get('count') or 0) for w in meta.get('warnings') or []
+                    if isinstance(w, dict) and w.get('type') == PARSE_RECOVERED)
+    unread = max(0, int(meta.get('files_failed_count') or 0) - recovered)
+    return scanned - int(meta.get('files_lost_count') or 0) - unread
+
+
 def _incomplete(result: Dict[str, Any]) -> bool:
     """Whether an imports answer is short of its input: a file parsed with errors or lost to a dead
     worker, a walk the file cap cut short, a directory it could not list (D6: exit 3)."""
@@ -1571,12 +1585,13 @@ class ImportsAdapter(ResourceAdapter):
 
     @staticmethod
     def execution_facts(result: Any):
-        from ..utils.results import AnalysisCompleteness, FailureCause, failure_execution_facts, result_execution_facts
+        from ..utils.results import (AnalysisCompleteness, FailureCause, failure_execution_facts, loss_completeness,
+                                     result_execution_facts)
         if not isinstance(result, dict):
             return result_execution_facts(result, completeness=AnalysisCompleteness.FAILED)
         if _usage_rejection(result):
             return failure_execution_facts(FailureCause.INVALID_REQUEST)
-        state = AnalysisCompleteness.INCOMPLETE if _incomplete(result) else AnalysisCompleteness.COMPLETE
+        state = loss_completeness(_incomplete(result), analyzed_import_files(result))
         findings = result.get('type') in _FINDINGS_VIEWS and bool(result.get('count'))
         return result_execution_facts(result, completeness=state, findings=findings)
 

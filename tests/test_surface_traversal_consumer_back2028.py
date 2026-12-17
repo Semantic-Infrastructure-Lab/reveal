@@ -200,15 +200,17 @@ def _check_domain_facts(tmp_path, fault, transport, useful):
     assert result['total'] == int(useful)
     assert _warnings(result) and 'confidence' not in result['meta']
     assert result['execution']['command'].startswith('reveal ')
-    assert bool(result.get('error')) is (not useful)
+    # The visible file was read whether or not the kind filter keeps a row: incomplete, never failed (BACK-3019).
+    assert not result.get('error')
     saved = json.loads(artifact.read_text(encoding='utf-8'))
-    assert _warnings(saved) and bool(saved.get('error')) is (not useful)
+    assert _warnings(saved) and not saved.get('error')
     assert saved == result
     text = run(*_args(root, transport, query), '--output', f'json={artifact}')
     assert text.returncode == 3 and artifact.exists()
     saved = json.loads(artifact.read_text(encoding='utf-8'))
-    _loss(saved, AnalysisCompleteness.INCOMPLETE if useful else AnalysisCompleteness.FAILED)
-    assert 'No external surfaces detected.' not in text.stdout + text.stderr
+    _loss(saved, AnalysisCompleteness.INCOMPLETE)
+    if useful:
+        assert 'No external surfaces detected.' not in text.stdout + text.stderr
     assert (text.stdout + text.stderr).count('identified directory enumeration(s) failed') == 1
 
 

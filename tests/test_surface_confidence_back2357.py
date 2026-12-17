@@ -69,8 +69,8 @@ def test_existing_loss_repair_reuse_and_sibling_evidence_is_preserved(tmp_path, 
     warning, = [w for w in answer['meta']['warnings'] if w.get('unit') == 'directories']
     assert warning['count'] == 1 and 'missing file population is unknown' in warning['message']
     assert answer['scope']['total_code_files'] == (2 if stage == 'source' else 1)
-    expected = AnalysisCompleteness.INCOMPLETE if useful else AnalysisCompleteness.FAILED
-    assert surface.SurfaceAdapter.execution_facts(answer).completeness is expected
+    # The visible file is analyzed input whether or not it holds a surface (BACK-3019).
+    assert surface.SurfaceAdapter.execution_facts(answer).completeness is AnalysisCompleteness.INCOMPLETE
     assert surface.SurfaceAdapter(str(sibling)).get_structure() == sibling_clean
     fault['denied'].clear()
     assert adapter.get_structure() == clean

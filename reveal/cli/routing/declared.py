@@ -1567,13 +1567,13 @@ def emit_declared_result(result, args, scheme, render, facts, *, execution_answe
     """
     from ...utils.json_utils import attach_provenance, write_also_json, write_requested_artifact
     from ...utils.results import (FailureCause, execution_exit_code,
-                                 failure_execution_facts, merge_execution_facts, note_incomplete)
+                                 failure_execution_facts, merge_execution_facts, note_completeness)
     from .uri import announce_outcome
     if default_fail_on is None:
         default_fail_on = declared_adapter_class(scheme).DEFAULT_FAIL_ON
     policy = getattr(args, 'fail_on', None) or default_fail_on
     output_format = args.format
-    note_incomplete(result, facts)
+    note_completeness(result, facts)
     if json_document is None and not renderer_owns_json:  # else the document built from *result* carries it (BACK-2976)
         result = attach_provenance(result)
     if announce_error:

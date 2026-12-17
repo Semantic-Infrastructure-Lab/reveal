@@ -9,7 +9,7 @@ import pytest
 from conftest import _run_reveal_direct as run, _assert_same_answer_source_spelling
 from reveal import api
 from reveal.adapters.surface import SurfaceAdapter
-from reveal.utils.results import AnalysisCompleteness, note_incomplete
+from reveal.utils.results import AnalysisCompleteness, note_completeness
 from test_surface_parse_recovery import _BROKEN
 from test_surface_traversal_consumer_back2028 import fault, _project
 
@@ -57,7 +57,7 @@ def test_complete_baseline_answer_survives_estimate_omission(tmp_path, case):
     result = api.query('surface', str(tmp_path), respect_gitignore='off')
     # The API answer is the CLI's: the native answer plus the incomplete marker when it is incomplete (BACK-2650).
     expected_answer = copy.deepcopy(native)
-    note_incomplete(expected_answer, adapter.execution_facts(native))
+    note_completeness(expected_answer, adapter.execution_facts(native))
     # source echoes the URI's spelling (POSIX separators on Windows, BACK-1366/BACK-2716); every other field is exact.
     _assert_same_answer_source_spelling(expected_answer, result)
     legacy = copy.deepcopy(native)

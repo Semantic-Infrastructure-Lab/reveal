@@ -309,6 +309,8 @@ class CallersIndex(Dict[str, List[Dict[str, Any]]]):
     dropped: Optional[Dict[str, Any]] = None
     # Files tree-sitter read only through error recovery (BACK-2658): partial input, cached with the index.
     recovered: Tuple[str, ...] = ()
+    # Code files the collection walked and parsed (StructureList.walked); None for an index built without it.
+    walked: Optional[int] = None
     # Lookup keys of the functions, methods and classes the indexed files define (BACK-2433).
     defined: FrozenSet[str] = frozenset()
     # Each of those keys -> the files defining it (BACK-2567): what bound_view asks a binding about.
@@ -324,13 +326,17 @@ def _disclose_skipped(result: Dict[str, Any], skipped: Sequence[Tuple[str, str]]
                       traversal_failures: Sequence[PathFailure] = (),
                       recovered: Sequence[str] = (),
                       dropped: Optional[Dict[str, Any]] = None,
-                      analysis_capped: Optional[str] = None) -> Dict[str, Any]:
+                      analysis_capped: Optional[str] = None,
+                      walked: Optional[int] = None) -> Dict[str, Any]:
     """Carry file and directory loss separately for adapter metadata construction, the files read only
     through error recovery (``recovered``, BACK-2658: partial input), and the function values the JS rule
     left out (``dropped``, BACK-2229: not a loss, a statement of scope).
 
-    Private carriers are absent when empty and consumed before building the envelope.
+    Private carriers are absent when empty and consumed before building the envelope. ``walked`` (the code files
+    the collection parsed) tells total loss from partial loss (COMMAND_MODEL 'Total loss', BACK-3019).
     """
+    if walked is not None:
+        result['analysis_files_walked'] = walked
     if recovered:
         result['analysis_recovered'] = list(recovered)
     if dropped:
@@ -454,6 +460,7 @@ def build_callers_index(path: str, structures: Optional[StructureList] = None, *
     index.dropped = dropped_values_summary(structures)
     index.traversal_failures = list(getattr(structures, 'traversal_failures', ()))
     index.recovered = recovered_files(structures)
+    index.walked = getattr(structures, 'walked', None)
     defined, definitions, sites = _definition_tables(structures)
 
     for file_struct in structures:
@@ -731,7 +738,8 @@ def find_callees(
         'builtins_hidden': builtins_hidden,
     }
     return _disclose_skipped(result, source.skipped, traversal_failures=source.traversal_failures,
-                             recovered=getattr(source, 'recovered', ()), dropped=getattr(source, 'dropped', None))
+                             recovered=getattr(source, 'recovered', ()), dropped=getattr(source, 'dropped', None),
+                             walked=getattr(source, 'walked', None))
 
 
 # Root selection and per-definition detail for the forward walk (moved from trace.py).
@@ -820,14 +828,15 @@ class CalleeSource:
     only through error recovery (BACK-2658); ``scope`` is the walk scope a cached one was collected under
     (``CalleeScope``), None when uncached."""
 
-    __slots__ = ('definitions', 'skipped', 'traversal_failures', 'recovered', 'scope', 'dropped', '_census',
+    __slots__ = ('definitions', 'skipped', 'traversal_failures', 'recovered', 'scope', 'dropped', 'walked', '_census',
                  '_census_walked')
 
     def __init__(self, definitions: Tuple[CallSource, ...], skipped: Sequence[Tuple[str, str]] = (),
                  traversal_failures: Sequence[PathFailure] = (),
                  scope: Optional['CalleeScope'] = None, dropped: Optional[Dict[str, Any]] = None,
-                 recovered: Sequence[str] = ()) -> None:
+                 recovered: Sequence[str] = (), walked: Optional[int] = None) -> None:
         self.definitions = definitions
+        self.walked = walked  # code files the collection walked and parsed (StructureList.walked)
         self.skipped: Tuple[Tuple[str, str], ...] = tuple(skipped)
         self.traversal_failures: Tuple[PathFailure, ...] = tuple(traversal_failures)
         self.recovered: Tuple[str, ...] = tuple(recovered)
@@ -858,7 +867,8 @@ class CalleeSource:
             call_lines=elem.get('call_lines'))
             for file_path, name, elem in _call_definitions(structures))
         return cls(definitions, getattr(structures, 'skipped', ()), getattr(structures, 'traversal_failures', ()),
-                   scope, dropped_values_summary(structures), recovered_files(structures))
+                   scope, dropped_values_summary(structures), recovered_files(structures),
+                   getattr(structures, 'walked', None))
 
     def language_census(self, path: str) -> Optional[Dict[str, int]]:
         """The per-language file counts ``confidence.build_meta`` weights an answer by, walked at
@@ -1034,6 +1044,7 @@ class CalleeWalk:
     dropped: Optional[Dict[str, Any]] = None
     analysis_capped: Optional[str] = None
     recovered: Tuple[str, ...] = ()
+    walked: Optional[int] = None
 
 
 def _callee_node(record: Dict[str, Any], name: str, level: int, depth: int) -> CalleeNode:
@@ -1132,7 +1143,8 @@ def walk_callees(path: str, root: str, depth: int = 2, include_builtins: bool = 
             break
     return CalleeWalk(root=root, root_name=root_name, depth=depth, roots=roots, levels=levels,
                       skipped=list(source.skipped), traversal_failures=list(source.traversal_failures),
-                      dropped=source.dropped, analysis_capped=resolver.capped_note(), recovered=source.recovered)
+                      dropped=source.dropped, analysis_capped=resolver.capped_note(), recovered=source.recovered,
+                      walked=getattr(source, 'walked', None))
 
 
 def callee_levels(walk: CalleeWalk) -> Dict[str, Any]:
@@ -1150,7 +1162,7 @@ def callee_levels(walk: CalleeWalk) -> Dict[str, Any]:
         'total_edges': len(edges),
         'total_ambiguous': sum(1 for edge in edges if edge.get('ambiguous')),
     }, walk.skipped, traversal_failures=walk.traversal_failures, recovered=walk.recovered, dropped=walk.dropped,
-        analysis_capped=walk.analysis_capped)
+        analysis_capped=walk.analysis_capped, walked=walk.walked)
 
 
 def _definitions_note(index: CallersIndex, target: str) -> Dict[str, Any]:
@@ -1216,7 +1228,7 @@ def find_callers(
     result.update(_definitions_note(index, target))
     _disclose_skipped(result, index.skipped, traversal_failures=getattr(index, 'traversal_failures', ()),
                       recovered=getattr(index, 'recovered', ()), dropped=getattr(index, 'dropped', None),
-                      analysis_capped=notes[0] if notes else None)
+                      analysis_capped=notes[0] if notes else None, walked=getattr(index, 'walked', None))
 
     if total == 0:
         _parent_callers_hint(result, path, target)
@@ -1374,7 +1386,8 @@ def rank_by_callers(
         'rule': _RANK_RULE_ALL if include_builtins else _RANK_RULE,
         'entries': entries[:shown],
     }, index.skipped, traversal_failures=getattr(index, 'traversal_failures', ()), recovered=getattr(index, 'recovered', ()),
-        dropped=getattr(index, 'dropped', None), analysis_capped=notes[0] if notes else None)
+        dropped=getattr(index, 'dropped', None), analysis_capped=notes[0] if notes else None,
+        walked=getattr(index, 'walked', None))
 
 
 def _posix_absolute(path: str) -> bool:

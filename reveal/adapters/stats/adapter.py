@@ -30,7 +30,7 @@ from ...utils.gitignore import respect_gitignore_param
 from ...utils.time_window import bound_start, time_window_param
 from ...utils.path_utils import (HiddenTally, TestLayout, analysis_skipped_warning, failure_of, failure_records,
                                  hidden_entries_warning, provenance_for_display_path, to_relative_display)
-from ...utils.results import (PARSE_RECOVERED, AnalysisCompleteness, lost_evidence, LIMIT_HINT, ResultBuilder, TEXT_ROWS, cap_list, note_truncation,
+from ...utils.results import (PARSE_RECOVERED, AnalysisCompleteness, lost_evidence, loss_completeness, LIMIT_HINT, ResultBuilder, TEXT_ROWS, cap_list, note_truncation,
                               note_warning, result_execution_facts)
 from ...utils.validation import require_path_exists
 from ...utils.parallel import pool_worker_count, submit_each
@@ -387,8 +387,23 @@ def _requests(value: Any) -> bool:
         return True
 
 
+def _analyzed_files(result: Dict[str, Any]) -> int:
+    """Files the scan measured (COMMAND_MODEL 'Total loss'): the population's analyzed files, else the summary's count;
+    a file answer that measured its file is one."""
+    population = result.get('population')
+    counts = [population.get('analyzed_files')] if isinstance(population, dict) else []
+    summary = result.get('summary')
+    if isinstance(summary, dict):
+        counts += [summary.get('total_files'), summary.get('total')]  # summary, provenance
+    for count in counts:
+        if isinstance(count, int):
+            return int(count)
+    return 1 if result.get('source_type') == 'file' else 0
+
+
 @register_adapter('metrics')
 @register_renderer(StatsRenderer)
+
 class MetricsAdapter(ResourceAdapter):
     """Codebase metrics, file hotspots and provenance (was stats:// and classify://)."""
 
@@ -495,10 +510,9 @@ class MetricsAdapter(ResourceAdapter):
         meta = result.get('meta') or {}
         if result.get('error') or meta.get('errors'):
             return result_execution_facts(result, completeness=AnalysisCompleteness.FAILED)
-        lost = lost_evidence(meta.get('warnings'))
         summary = result.get('summary')
         return result_execution_facts(
-            result, completeness=AnalysisCompleteness.INCOMPLETE if lost else AnalysisCompleteness.COMPLETE,
+            result, completeness=loss_completeness(lost_evidence(meta.get('warnings')), _analyzed_files(result)),
             findings=isinstance(summary, dict) and summary.get('has_findings') is True)
 
     def __init__(self, resource: str, query: Optional[str] = None, *, params: Optional[Dict[str, Any]] = None):

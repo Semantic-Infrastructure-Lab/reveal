@@ -381,13 +381,13 @@ def _listing_answer(path: str, output_format: str, build, listing: dict, failure
     (BACK-2325: the Python API reads the document the CLI prints). *failures*: the files *build* could not read (the
     tree's line counts); *lost_dirs*: the directories it could not list (BACK-3015). A listing that lost either says
     so in itself and is incomplete, exit 3, as ``--grep`` on the same tree is (BACK-2520)."""
-    from ...utils.results import AnalysisCompleteness, ExecutionFacts, execution_exit_code, note_incomplete
+    from ...utils.results import AnalysisCompleteness, ExecutionFacts, execution_exit_code, note_completeness
     from .uri import Answer
     built = build(path, **listing)
     # The text listing is its own walk and rendering, a string; an Answer's result is a dict (MCP reads its type).
     result = built if output_format == 'json' else {'text': built}
     facts = ExecutionFacts(AnalysisCompleteness.INCOMPLETE if failures or lost_dirs else AnalysisCompleteness.COMPLETE)
-    note_incomplete(result, facts)
+    note_completeness(result, facts)
     code = execution_exit_code(facts)
 
     def printer(_answer, **_options):

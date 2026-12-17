@@ -77,8 +77,10 @@ os.scandir = scandir
         answer = inspect(partial, 1)
         if answer:
             assert any(w.get('unit') == 'directories' for w in answer['meta']['warnings'])
-        refused = await request('full')
-        assert refused.is_error and _text(refused).strip()
+        # app.py holds no env surface but was read: an incomplete zero, not a failure (BACK-3019).
+        zero = await request('full')
+        assert not zero.is_error and 'incomplete' in _text(zero).lower()
+        inspect(zero, 0)
         marker.unlink()
         repaired = await request()
         assert not repaired.is_error and 'incomplete' not in _text(repaired).lower()

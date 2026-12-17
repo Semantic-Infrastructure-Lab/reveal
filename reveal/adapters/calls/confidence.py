@@ -161,6 +161,8 @@ def build_meta(path: str, *, unmeasured_walk: bool = False,
 
     *recovered* names the files tree-sitter read only through error recovery: partial input on every
     noun (COMMAND_MODEL 'Degraded input', BACK-2658), so it is known loss like a skipped file.
+
+    ``analyzed_files`` is not an envelope field: callers pop it before building the answer.
     """
     census_failures: List[PathFailure] = []
     census_unavailable: List[PathFailure] = []
@@ -228,4 +230,7 @@ def build_meta(path: str, *, unmeasured_walk: bool = False,
         'confidence': _reported_confidence(confidence, known_loss, declines),
         'capability_tier': capability_tiers_summary('calls', per_language.keys()),
         'warnings': warnings,
+        # Source files the census counted, less those the index could not read or parse (None: no census was taken).
+        # Not an answer field: the caller pops it to judge total loss (COMMAND_MODEL 'Total loss', BACK-3019).
+        'analyzed_files': None if census_unavailable else max(0, total - len(skipped)),
     }

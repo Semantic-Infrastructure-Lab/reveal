@@ -73,6 +73,8 @@ def _domain(data):
     return {key: value for key, value in data.items() if key not in ('coverage', 'meta')}
 
 
+# `listed`: the request's filter keeps visible.rs's row. The file is read either way, so the census loss is
+# incomplete in every case (COMMAND_MODEL 'Total loss': analyzed input decides, not selected rows; BACK-3019).
 @pytest.mark.parametrize('controls,useful', [((), True), (('--implementations', 'off'), False),
                                              (('--abstract-only',), False)], ids=['all', 'noimpl', 'abstract'])
 def test_actual_rust_header_zero_requested_rows_control_outcome_before_caps_and_artifact(tmp_path, fault, controls,
@@ -92,19 +94,18 @@ def test_actual_rust_header_zero_requested_rows_control_outcome_before_caps_and_
     data = json.loads(result.stdout)
     assert data['total_contracts'] == 0
     _warning(data)
-    assert bool(data.get('error')) is (not useful)
+    assert not data.get('error')
     assert data['execution']['command'].startswith('reveal contracts ')
     artifact = tmp_path / 'mirror.json'
     text = run(*argv, '--output', f'json={artifact}')
     assert text.returncode == 3 and artifact.exists()
     saved = json.loads(artifact.read_text(encoding='utf-8'))
     _warning(saved)
-    assert contracts.ContractsAdapter.execution_facts(saved).completeness is (
-        AnalysisCompleteness.INCOMPLETE if useful else AnalysisCompleteness.FAILED)
+    assert contracts.ContractsAdapter.execution_facts(saved).completeness is AnalysisCompleteness.INCOMPLETE
     assert (text.stdout + text.stderr).count('identified directory enumeration(s) failed') == 1
-    assert 'No contracts or seams found.' not in text.stdout + text.stderr
     assert 'Requested output failed' not in text.stderr
     if useful:
+        assert 'No contracts or seams found.' not in text.stdout + text.stderr
         assert 'Visible' in text.stdout
     assert fault['native'] and not fault['shared']
 

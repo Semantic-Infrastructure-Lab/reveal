@@ -21,13 +21,10 @@ from reveal.utils.results import AnalysisCompleteness
 OWNERS = {'imports': ImportsAdapter, 'overview': OverviewAdapter}
 # Both answer as commands: `reveal imports ROOT` (what deps was) and `reveal overview ROOT` (what architecture was).
 NAMES = ['overview', 'imports']
-# What a lost directory with nothing else usable is: overview says failed; imports says incomplete (exit 3 for both).
-# imports' total loss is a usable-looking `incomplete` answer, so the MCP host returns it where overview's `failed` is a
-# tool error: a disagreement between the two consumers, reported with BACK-2939 (strict xfail until it is settled).
-MCP_FAILS = [pytest.param('imports', marks=pytest.mark.xfail(
-    strict=True, reason='BACK-2939: imports reports total directory loss as incomplete, so reveal_run returns the answer')),
-    'overview']
-TOTAL_LOSS = {'overview': AnalysisCompleteness.FAILED, 'imports': AnalysisCompleteness.INCOMPLETE}
+# A lost directory with nothing else read is total loss: failed on both (exit 3), so the MCP host reports a tool error
+# for both (COMMAND_MODEL 'Total loss', Scott 2026-12-16; BACK-3001 settled by BACK-3019).
+MCP_FAILS = ['imports', 'overview']
+TOTAL_LOSS = {'overview': AnalysisCompleteness.FAILED, 'imports': AnalysisCompleteness.FAILED}
 
 
 def write(path, source):

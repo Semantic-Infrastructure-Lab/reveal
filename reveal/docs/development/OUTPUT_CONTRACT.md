@@ -698,6 +698,17 @@ apply after this legacy outcome handling:
 - **Problems inside an answer are not a failure.** Per-file parse failures in a result that
   was still produced go in `meta.errors` (v1.1). An error on one item of a list stays on that
   item. Neither changes the outcome.
+- **Total loss is a failure; partial loss is not (COMMAND_MODEL "Total loss", BACK-3019).** When
+  required evidence is lost (a directory not listed, a file not read or parsed), a walking noun
+  answers *incomplete* if it analyzed at least one required input, whatever that input holds, and
+  *failed* if it analyzed none. Exit 3 either way. A failed answer carries one shared top-level
+  `error`, `Required analysis failed: no required input could be analyzed` (`results.NOTHING_ANALYZED`,
+  written by `note_completeness` from the owner's `ExecutionFacts`; owners decide with
+  `results.loss_completeness(lost, analyzed)`). The noun's own explanation stays in `meta.errors`
+  and the lost-evidence warnings name what was lost: text prints them once under the error line,
+  and MCP and the Python API give `analysis_failure_text` (that sentence plus the warnings'
+  messages) as a public failure. An owner's own `error` (which may quote an exception) stays
+  private. `tests/test_total_loss_conformance_back3019.py` holds every walking noun to this.
 - **A subcommand passes its result to `emit_subcommand_result`; it doesn't print its own
   JSON.** That function adds the envelope (the subcommand's name as `type`, the adapter's
   `contract_version` and `meta` kept) and acts on the outcome. `scripts/check_boundaries.py`

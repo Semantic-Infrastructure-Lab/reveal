@@ -107,6 +107,13 @@ def _has_files(path: Path, matches: Callable[[Path], bool], *,
     return next(_walk_matching(path, matches, on_error=on_error), None) is not None
 
 
+def _recorded(paths: List[Path], read: Optional[List[str]]) -> List[Path]:
+    """*paths*, each also recorded in *read* (the files a scanner read; COMMAND_MODEL 'Total loss', BACK-3019)."""
+    if read is not None:
+        read.extend(str(path) for path in paths)
+    return paths
+
+
 def _collect_files(path: Path, matches: Callable[[Path], bool], *,
                    on_error: Optional[Callable[[OSError], None]] = None) -> List[Path]:
     """Files a scanner reads (an explicitly named single file is never excluded)."""
@@ -142,7 +149,9 @@ def _discovery_warnings(scope_hidden: Optional[WarningEntry], traversal_failures
     traversal_warning = traversal_failed_warning(traversal_failures, path)
     if traversal_warning:
         warnings.append(traversal_warning)
-    census_warning = traversal_failed_warning(coverage_failures, path)
+    # The census walks the tree the scan walked: a directory both lost is one loss, named once (BACK-3019).
+    lost_to_scan = {failure.path for failure in traversal_failures}
+    census_warning = traversal_failed_warning([f for f in coverage_failures if f.path not in lost_to_scan], path)
     if census_warning:
         census_warning['message'] = ('Required language-coverage census is incomplete; '
                                      'counts reflect only observed files: ' + census_warning['message'])
@@ -202,6 +211,10 @@ def _scan_contracts(
     traversal_failures: List[PathFailure] = []
     on_error = partial(_record_traversal_error, traversal_failures)
     active = [name for name, matches in _CONTRACT_LANGUAGES if _has_files(path, matches, on_error=on_error)]
+    # The source files a scanner actually read (COMMAND_MODEL 'Total loss'): the independent coverage census can count
+    # a file no scanner reached, so it cannot say whether anything was analyzed.
+    read: List[str] = []  # files a native scanner read
+    walked: List[int] = []  # files the shared structure walk parsed
 
     unsupported_language = detect_non_python_language(path) if not active else ''
 
@@ -237,6 +250,7 @@ def _scan_contracts(
             'coverage': coverage_dict,
             '_traversal_failures': traversal_failures,
             '_coverage_failures': coverage_failures,
+            '_files_read': 0,
         }
 
     # collect_structures parses every tree-sitter-supported file in `path` in
@@ -255,6 +269,7 @@ def _scan_contracts(
             structures_loaded = True
             traversal_failures.extend(collected.traversal_failures)
             structures_cache.extend(collected)
+            walked.append(collected.walked)  # every code file it parsed, a file with no structure included
             analysis_skipped.extend((file, cause) for file, cause in collected.skipped
                                     if _uses_shared_structures(file))
             recovered_files.extend(item['file'] for item in collected
@@ -265,13 +280,13 @@ def _scan_contracts(
         if name == 'ts':
             return _scan_contracts_ts(path, _structures(), abstract_only, show_implementations)
         if name == 'ruby':
-            return _scan_contracts_ruby(path, abstract_only, show_implementations, on_error=on_error)
+            return _scan_contracts_ruby(path, abstract_only, show_implementations, on_error=on_error, read=read)
         if name == 'go':
-            return _scan_contracts_go(path, abstract_only, show_implementations, on_error=on_error)
+            return _scan_contracts_go(path, abstract_only, show_implementations, on_error=on_error, read=read)
         if name == 'rust':
-            return _scan_contracts_rust(path, abstract_only, show_implementations, on_error=on_error)
+            return _scan_contracts_rust(path, abstract_only, show_implementations, on_error=on_error, read=read)
         if name == 'cpp':
-            return _scan_contracts_cpp(path, abstract_only, show_implementations, on_error=on_error)
+            return _scan_contracts_cpp(path, abstract_only, show_implementations, on_error=on_error, read=read)
         return _scan_contracts_python(path, _structures(), abstract_only, show_implementations)
 
     if len(active) == 1:
@@ -279,6 +294,7 @@ def _scan_contracts(
         result['coverage'] = coverage_dict
         result['_traversal_failures'] = traversal_failures
         result['_coverage_failures'] = coverage_failures
+        result['_files_read'] = len(set(read)) + sum(walked)
         return _with_analysis_skipped(result, analysis_skipped, recovered=recovered_files)
 
     by_language = {name: _run(name) for name in active}
@@ -293,6 +309,7 @@ def _scan_contracts(
         'by_language': by_language,
         '_traversal_failures': traversal_failures,
         '_coverage_failures': coverage_failures,
+        '_files_read': len(set(read)) + sum(walked),
     }
     # BACK-1588: only the tree-sitter scanners (Go/Rust/Ruby/C++) have an unparsed
     # channel, so the key is present only when one of them ran.
@@ -500,6 +517,7 @@ def _scan_contracts_ruby(
     abstract_only: bool,
     show_implementations: bool,
     *, on_error: Optional[Callable[[OSError], None]] = None,
+    read: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """Ruby-specific contract scanner — the mixin model.
 
@@ -515,7 +533,7 @@ def _scan_contracts_ruby(
     unparsed: List[str] = []
     recovered: List[str] = []
     skipped: List[Tuple[str, str]] = []
-    for file_path in _collect_files(path, _is_ruby_file, on_error=on_error):
+    for file_path in _recorded(_collect_files(path, _is_ruby_file, on_error=on_error), read):
         scanned = scan_file_contracts_ruby(str(file_path), on_error=partial(_record_scan_error, skipped))
         modules.extend(scanned['modules'])
         classes.extend(scanned['classes'])
@@ -553,6 +571,7 @@ def _scan_contracts_go(
     abstract_only: bool,
     show_implementations: bool,
     *, on_error: Optional[Callable[[OSError], None]] = None,
+    read: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """Go-specific contract scanner — interfaces + structural implementers.
 
@@ -577,7 +596,7 @@ def _scan_contracts_go(
     unparsed: List[str] = []
     recovered: List[str] = []
     skipped: List[Tuple[str, str]] = []
-    for file_path in _collect_files(path, _is_go_file, on_error=on_error):
+    for file_path in _recorded(_collect_files(path, _is_go_file, on_error=on_error), read):
         scanned = scan_file_contracts_go(str(file_path), on_error=partial(_record_scan_error, skipped))
         interfaces.extend(scanned['interfaces'])
         structs.extend(scanned['structs'])
@@ -657,6 +676,7 @@ def _scan_contracts_rust(
     abstract_only: bool,
     show_implementations: bool,
     *, on_error: Optional[Callable[[OSError], None]] = None,
+    read: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """Rust-specific contract scanner — traits + explicit implementors.
 
@@ -671,7 +691,7 @@ def _scan_contracts_rust(
     unparsed: List[str] = []
     recovered: List[str] = []
     skipped: List[Tuple[str, str]] = []
-    for file_path in _collect_files(path, _is_rust_file, on_error=on_error):
+    for file_path in _recorded(_collect_files(path, _is_rust_file, on_error=on_error), read):
         scanned = scan_file_contracts_rust(str(file_path), on_error=partial(_record_scan_error, skipped))
         traits.extend(scanned['interfaces'])
         impls.extend(scanned['impls'])
@@ -728,6 +748,7 @@ def _scan_contracts_cpp(
     abstract_only: bool,
     show_implementations: bool,
     *, on_error: Optional[Callable[[OSError], None]] = None,
+    read: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """C++-specific contract scanner — abstract classes + subclasses.
 
@@ -742,7 +763,7 @@ def _scan_contracts_cpp(
     unparsed: List[str] = []
     recovered: List[str] = []
     skipped: List[Tuple[str, str]] = []
-    for file_path in _collect_files(path, _is_cpp_file, on_error=on_error):
+    for file_path in _recorded(_collect_files(path, _is_cpp_file, on_error=on_error), read):
         scanned = scan_file_contracts_cpp(str(file_path), on_error=partial(_record_scan_error, skipped))
         classes.extend(scanned['classes'])
         unparsed.extend(scanned.get(UNPARSED_KEY, []))
@@ -951,18 +972,22 @@ def _kind_fields(result: Any) -> List[str]:
 
 def _discovery_error(
     report: Dict[str, Any], failures: List[PathFailure], *,
-    coverage_only: bool = False,
+    coverage_only: bool = False, analyzed: int = 0,
 ) -> Optional[str]:
     if not failures:
         return None
     context = 'Required language-coverage census' if coverage_only else 'Required directory discovery'
     try:
-        usable = _contract_observations(report)
+        _contract_observations(report)
     except ValueError as exc:
         return f'{context} failed and the contract report is invalid: {exc}'
-    if not usable:
-        return f'{context} failed and no contract or implementation observations survived'
+    # A file read with no contract in it is evidence: only nothing analyzed fails (COMMAND_MODEL 'Total loss').
+    if analyzed <= 0:
+        return f'{context} failed{_NOTHING_ANALYZED_SUFFIX}'
     return None
+
+
+_NOTHING_ANALYZED_SUFFIX = ' and no source file could be analyzed'
 
 
 # Implementers listed under each contract in the text view; JSON always carries
@@ -1023,15 +1048,17 @@ class ContractsAdapter(ResourceAdapter):
     @staticmethod
     def execution_facts(result):
         """Only the contracts producers identify missing required input evidence."""
-        from ..utils.results import AnalysisCompleteness, result_execution_facts
+        from ..utils.results import loss_completeness, result_execution_facts
+        errors = (result.get('meta') or {}).get('errors', []) if isinstance(result, dict) else []
         incomplete = isinstance(result, dict) and bool(
             result.get('recovered_files') or result.get('unparsed_files') or
             any(w.get('type') == 'analysis_incomplete' and w.get('unit') == 'directories'
                 for w in (result.get('meta') or {}).get('warnings', [])) or
-            any(error.get('code') == 'E_CONTRACTS_ANALYSIS'
-                for error in (result.get('meta') or {}).get('errors', [])))
-        state = AnalysisCompleteness.INCOMPLETE if incomplete else AnalysisCompleteness.COMPLETE
-        return result_execution_facts(result, completeness=state)
+            any(error.get('code') == 'E_CONTRACTS_ANALYSIS' for error in errors))
+        # The scan owner records a failed discovery (nothing analyzed, or an invalid report that also sets ``error``)
+        # as its discovery error (COMMAND_MODEL 'Total loss', BACK-3019).
+        total = any(error.get('code') in ('E_CONTRACTS_DISCOVERY', 'E_CONTRACTS_COVERAGE') for error in errors)
+        return result_execution_facts(result, completeness=loss_completeness(incomplete or total, 0 if total else 1))
 
     @staticmethod
     def get_help() -> Dict[str, Any]:
@@ -1128,11 +1155,16 @@ class ContractsAdapter(ResourceAdapter):
             {'code': 'E_CONTRACTS_ANALYSIS', 'file': file, 'message': cause}
             for file, cause in skipped]
 
+        # Files a scanner read and analyzed: read, less those it could not parse or analyze.
+        analyzed = report.pop('_files_read', 0) - len(unparsed | {file for file, _cause in skipped})
         discovery_error = _discovery_error(
             report, traversal_failures or coverage_failures,
-            coverage_only=not traversal_failures)
+            coverage_only=not traversal_failures, analyzed=analyzed)
         if discovery_error:
-            report['error'] = discovery_error
+            # An invalid report fails in contracts' words; nothing analyzed is the shared total loss, whose one
+            # ``error`` sentence the shared seam writes (COMMAND_MODEL 'Total loss', BACK-3019).
+            if not discovery_error.endswith(_NOTHING_ANALYZED_SUFFIX):
+                report['error'] = discovery_error
             errors.append({'code': 'E_CONTRACTS_DISCOVERY' if traversal_failures else 'E_CONTRACTS_COVERAGE',
                            'message': discovery_error})
 

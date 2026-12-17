@@ -174,12 +174,22 @@ def test_an_incomplete_answer_returns_marked_and_a_failed_one_raises_with_the_cl
         assert answer == expected
         assert any(w.get('type') == 'analysis_incomplete' for w in answer['meta']['warnings'])
         code, expected, _ = _cli_json('calls', '.', '--callers', 'main')
-        assert code == 3  # calls fails the query on a failed read (plan section 2.1)
+        assert code == 3  # a failed read is lost evidence (plan section 2.1)
+        # The other files were read: an incomplete answer, returned marked (COMMAND_MODEL 'Total loss', BACK-3019).
+        answer = api.query('calls', '.', callers='main')
+        assert answer == expected
+        assert any('locked.py' in w.get('message', '') for w in answer['meta']['warnings'])
+        for path in app.rglob('*.py'):
+            path.chmod(0)
+        code, expected, _ = _cli_json('calls', '.', '--callers', 'main')
+        assert code == 3
+        # Nothing readable: total loss, raised with the CLI's document (BACK-3019).
         with pytest.raises(AnalysisFailedError, match='locked.py') as raised:
             api.query('calls', '.', callers='main')
         assert raised.value.result == expected
     finally:
-        locked.chmod(0o644)
+        for path in app.rglob('*.py'):
+            path.chmod(0o644)
 
 
 def test_each_call_is_one_host_request_so_an_edit_between_calls_is_seen(app):

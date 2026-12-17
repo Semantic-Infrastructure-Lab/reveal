@@ -68,7 +68,7 @@ def _analysis_failure(answer: Any, facts: Any) -> Exception:
     """Exit 3: the analysis's cause, else ``AnalysisFailedError`` with the answer's failure warnings and the answer
     itself, built inside the request's invocation scope so it carries its notes as the CLI's document does."""
     from ...errors import AnalysisFailedError
-    from ...utils.results import analysis_failure_text, note_incomplete
+    from ...utils.results import analysis_failure_text, note_completeness
     exc: Optional[Exception] = answer.exception or getattr(answer, 'request_error', None)
     if exc is not None:
         return exc
@@ -77,7 +77,7 @@ def _analysis_failure(answer: Any, facts: Any) -> Exception:
                or 'Required analysis or output failed')
     if not result:
         return AnalysisFailedError(message)
-    note_incomplete(result, facts)
+    note_completeness(result, facts)
     return AnalysisFailedError(message, result=_answer_document(answer))
 
 
@@ -142,7 +142,7 @@ def answer_typed_request(noun: str, target: Optional[str], controls: Mapping[str
     from ..invocation import Invocation, invocation_scope, record_typed_spellings, retirement_note
     from ...utils.invocation_log import answer_is_json
     from ...utils.json_utils import json_answer
-    from ...utils.results import execution_failed, note_incomplete
+    from ...utils.results import execution_failed, note_completeness
     from .declared import create_declared_parser, run_declared_command
     from .subcommand import dispatch_subcommand
     adapter_name, adapter = _noun_adapter(noun)
@@ -163,7 +163,7 @@ def answer_typed_request(noun: str, target: Optional[str], controls: Mapping[str
             raise _failure(answer, facts)
         # The document is read where the CLI prints it, inside the dispatch: the flag ledger's unused-input facts reach
         # its meta.warnings and the ledger prints no stderr note (BACK-2742, as answer_path_read).
-        note_incomplete(answer.result, facts)
+        note_completeness(answer.result, facts)
         documents.append(json_answer(answer.result))
 
     with invocation_scope(invocation, retirements_to_stderr=False, form='python'):
@@ -203,7 +203,7 @@ def answer_declared_uri(uri: str, element_name: Optional[str], controls: Mapping
     from ..invocation import Invocation, invocation_scope, record_typed_spellings
     from ...utils.invocation_log import answer_is_json
     from ...utils.json_utils import json_answer
-    from ...utils.results import execution_failed, note_incomplete
+    from ...utils.results import execution_failed, note_completeness
     from .declared import create_declared_parser, declared_adapter_class, parse_declared_uri_args, run_declared_uri_command
     from .subcommand import dispatch_subcommand
     scheme, _, rest = uri.partition('://')
@@ -223,7 +223,7 @@ def answer_declared_uri(uri: str, element_name: Optional[str], controls: Mapping
         facts = answer.execution_facts
         if facts is not None and execution_failed(facts):
             raise _failure(answer, facts)
-        note_incomplete(answer.result, facts)
+        note_completeness(answer.result, facts)
         documents.append(json_answer(answer.result))
 
     overrides = dict(controls)
@@ -357,7 +357,7 @@ def answer_path_read(path: Any, controls: Mapping[str, Any], element: Optional[s
     from ...errors import RequestValidationError
     from ...utils.gitignore import gitignore_scope
     from ...utils.invocation_log import answer_is_json
-    from ...utils.results import NavSourceFailure, execution_failed, note_incomplete
+    from ...utils.results import NavSourceFailure, execution_failed, note_completeness
     from ..invocation import Invocation, invocation_scope, note_path_read_flags, record_typed_spellings
     from ..parser import check_navigation_args, create_argument_parser
     from .declared import JsonUsageParser
@@ -384,7 +384,7 @@ def answer_path_read(path: Any, controls: Mapping[str, Any], element: Optional[s
             raise _Failed()
         # The document is read where the CLI prints it, inside the dispatch: the flag ledger's unused-input facts reach
         # its meta.warnings and the ledger prints no stderr note (ruling STOP 2 (a)).
-        note_incomplete(answer.result, answer.execution_facts)  # as the CLI's JSON says it (a listing did)
+        note_completeness(answer.result, answer.execution_facts)  # as the CLI's JSON says it (a listing did)
         documents.append(_answer_document(answer))
 
     with invocation_scope(invocation, retirements_to_stderr=False, form='python'):

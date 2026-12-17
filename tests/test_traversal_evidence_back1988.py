@@ -40,7 +40,9 @@ def traversal_warning(result):
     return [w for w in warnings if w.get('type') == 'analysis_incomplete']
 
 
-@pytest.mark.parametrize('entry,state', [('visible', 'incomplete'), ('hidden', 'failed')])
+# visible.py was read in both cases: an entry defined only in the lost directory is not established absent, and the
+# answer is incomplete, never a proof (COMMAND_MODEL 'Total loss': analyzed input decides; BACK-3019).
+@pytest.mark.parametrize('entry,state', [('visible', 'incomplete'), ('hidden', 'incomplete')])
 def test_callee_walk_never_proves_absence_after_included_child_loss(tree, monkeypatch, entry, state):
     root, child = tree
     adapter = CallsAdapter(str(root), f'callees={entry}&depth=2&detail=full')
@@ -211,12 +213,13 @@ def test_text_walk_discloses_directory_failure_once(tree, monkeypatch, entry, co
     assert (result.stdout + result.stderr).count('directory enumeration(s) failed') == 1
 
 
-def test_empty_patches_text_qualifies_directory_loss(tree, monkeypatch):
+def test_patches_text_with_every_test_file_lost_is_a_failure_naming_the_loss(tree, monkeypatch):
     root, child = tree
     deny(monkeypatch, child)
     result = _run_reveal_direct('patches', str(root))
     assert result.returncode == 3  # an unwalkable directory is a lost observation (D6)
-    assert 'No patch pressure groups in the available observations.' in result.stdout
+    # Every test file was in the lost directory: no required input read, so failed, with the loss named once (BACK-3019).
+    assert 'Required analysis failed: no required input could be analyzed' in result.stderr
     assert 'No patch pressure groups found.' not in result.stdout
     assert (result.stdout + result.stderr).count('directory enumeration(s) failed') == 1
 

@@ -584,15 +584,56 @@ def note_warning(result: Any, entry: Optional[Dict[str, Any]]) -> None:
         meta['warnings'].append(entry)
 
 
-def note_incomplete(result: Any, facts: Optional[ExecutionFacts]) -> None:
-    """Say in the answer itself that it was built from partial input (exit 3, plan 2.1 kind 3).
+def loss_completeness(lost: bool, analyzed: int) -> AnalysisCompleteness:
+    """The cross-noun total-loss rule (COMMAND_MODEL 'Total loss', Scott 2026-12-16, BACK-2960/3019).
 
-    The exit code is the CLI's only other carrier, and MCP, file sinks and batches have none, so
-    every transport's answer carries one ``analysis_incomplete`` warning (COMMAND_MODEL
-    'Transports', BACK-2650). An owner's own ``analysis_incomplete`` entry (directory loss) is kept
-    and its message is made to say so, instead of adding a second entry.
+    *lost*: required evidence is missing (a directory not listed, a file not read or parsed, a worker lost).
+    *analyzed*: how many required inputs the noun analyzed. A read that found nothing still counts, so the
+    outcome never depends on what the code contains. No loss is complete; loss with something analyzed is
+    incomplete (the answer is usable and says what is missing); loss with nothing analyzed is failed.
     """
-    if facts is None or facts.completeness is not AnalysisCompleteness.INCOMPLETE or not isinstance(result, dict):
+    if not lost:
+        return AnalysisCompleteness.COMPLETE
+    return AnalysisCompleteness.INCOMPLETE if analyzed > 0 else AnalysisCompleteness.FAILED
+
+
+NOTHING_ANALYZED = 'Required analysis failed: no required input could be analyzed'
+
+
+def lost_evidence_messages(result: Any) -> List[str]:
+    """The authored ``message`` of each distinct lost-evidence warning (``LOST_EVIDENCE``) on *result*. These name
+    paths and the class of each cause, never an exception's text (``failure_message``, ``PathFailure``)."""
+    return list(dict.fromkeys(w['message'] for w in _meta_warnings_of(result, LOST_EVIDENCE) if w.get('message')))
+
+
+def lost_evidence_text(result: Any) -> Optional[str]:
+    """reveal's own sentence for the evidence an answer lost: ``lost_evidence_messages`` joined with ``'; '``; None
+    when there is none."""
+    return '; '.join(lost_evidence_messages(result)) or None
+
+
+def note_completeness(result: Any, facts: Optional[ExecutionFacts]) -> None:
+    """Say in the answer itself what its required analysis came to (COMMAND_MODEL 'Transports' and 'Total loss').
+
+    The exit code is the CLI's only other carrier, and MCP, file sinks and batches have none, so the
+    answer itself says it:
+
+    - incomplete (built from partial input, exit 3): one ``analysis_incomplete`` warning (BACK-2650). An
+      owner's own ``analysis_incomplete`` entry (directory loss) is kept and its message is made to say
+      so, instead of adding a second entry.
+    - failed (required loss and nothing analyzed, exit 3): the contract's failed outcome, a top-level
+      ``error`` (OUTPUT_CONTRACT 'Outcomes'), unless the owner wrote one. The lost-evidence warnings keep
+      the detail, so text prints it once; ``analysis_failure_text`` joins both for MCP and the Python API
+      (BACK-3020).
+    """
+    if facts is None or not isinstance(result, dict):
+        return
+    if facts.completeness is AnalysisCompleteness.FAILED and FailureCause.OUTPUT not in facts.failures:
+        # One short sentence: the lost evidence's own warnings, printed once beside it, say what was lost.
+        if not result.get('error'):
+            result['error'] = NOTHING_ANALYZED
+        return
+    if facts.completeness is not AnalysisCompleteness.INCOMPLETE:
         return
     meta = result.get('meta')
     warnings = meta.get('warnings') if isinstance(meta, dict) else None
@@ -613,10 +654,17 @@ def _meta_warnings_of(result: Any, kinds: frozenset) -> List[Dict[str, Any]]:
 def analysis_failure_text(result: Any) -> Optional[str]:
     """reveal's own sentence for an answer whose analysis failed: the authored ``message`` of each ``analysis_failed``
     warning on *result* (it names the files and the class of each cause, never a parser's text), joined with ``'; '``;
-    None when it has none. One text for every host that returns a failure instead of exiting: the Python API's
-    ``AnalysisFailedError`` and MCP's tool error for the same answer (BACK-2786)."""
+    else, for a total-loss answer (its ``error`` is the shared ``NOTHING_ANALYZED``), that sentence followed by the
+    lost-evidence warnings' own messages
+    (``lost_evidence_text``). Never the answer's raw ``error``: a producer's own text can be private. None when it has
+    neither. One text for every host that returns a failure instead of exiting: the Python API's
+    ``AnalysisFailedError`` and MCP's tool error for the same answer (BACK-2786, BACK-3020)."""
     failed = [w['message'] for w in _meta_warnings_of(result, frozenset({'analysis_failed'})) if w.get('message')]
-    return '; '.join(failed) or None
+    if failed:
+        return '; '.join(failed)
+    # Only the shared failed sentence: an owner's own ``error`` may quote an exception's text, so it stays private.
+    lost = lost_evidence_text(result) if isinstance(result, dict) and result.get('error') == NOTHING_ANALYZED else None
+    return f'{NOTHING_ANALYZED}; {lost}' if lost else None
 
 
 def truncations_of(result: Any) -> List[Dict[str, Any]]:

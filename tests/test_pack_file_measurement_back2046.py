@@ -170,8 +170,10 @@ def test_all_stat_loss_public_answer_explains_measurement_unavailability(measure
         file_note(result)
         assert result['meta']['total_candidates'] == 0
     else:
-        assert 'fit within budget' not in response.stdout.lower()
-        assert 'unavailable' in response.stdout.lower() and 'PermissionError' in response.stdout
+        # Nothing could be measured: the failed outcome, its reasons under the error line on stderr (BACK-3019).
+        combined = response.stdout + response.stderr
+        assert 'fit within budget' not in combined.lower()
+        assert 'unavailable' in combined.lower() and 'PermissionError' in combined
 
 
 def test_supported_uri_artifact_and_global_cut_retain_pre_cut_file_disclosure(measured, tmp_path):
@@ -219,7 +221,8 @@ def test_file_and_directory_measurement_failures_remain_distinct(measured):
     file_note(result)
     directory = [n for n in result['meta']['warnings'] if n.get('unit') == 'directories']
     assert len(directory) == 1 and directory[0]['directories'] == ['included']
-    text = run('pack', root).stdout
+    response = run('pack', root)
+    text = response.stdout + response.stderr
     assert text.count('PermissionError') >= 2 and 'fit within budget' not in text.lower()
 
 

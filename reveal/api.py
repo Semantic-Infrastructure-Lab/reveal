@@ -540,8 +540,8 @@ def _query_undeclared_uri(
                     result = bound.get_structure()
                 facts_of = getattr(type(bound), 'execution_facts', None)
                 if callable(facts_of) and isinstance(result, dict):
-                    from .utils.results import note_incomplete
-                    note_incomplete(result, facts_of(result))
+                    from .utils.results import note_completeness
+                    note_completeness(result, facts_of(result))
                 return result
             bound_result: Dict[str, Any] = _noted_answer(scheme, uri, kwargs, bound_answer, element_note)
             return _spelled(bound_result)

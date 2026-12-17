@@ -89,11 +89,23 @@ def test_an_unreadable_file_names_its_cause_class_not_the_os_text(fx):
     try:
         code, document = _cli_json('calls', 'proj', '--callers', 'main')
         assert code == 3
-        text = _tool_error('reveal_run', args=['calls', 'proj', '--callers', 'main'])
+        # app.py was read, so this is an incomplete answer, not a failure (COMMAND_MODEL 'Total loss', BACK-3019);
+        # its warning names locked.py by its cause class, never the OS text with the absolute path.
+        text = _registered('reveal_run')(args=['calls', 'proj', '--callers', 'main'])
+        assert not isinstance(text, Exception) and 'Internal error' not in text
+        assert 'locked.py' in text and 'PermissionError' in text and str(fx) not in text
+        locked.unlink()
+        (fx / 'proj' / 'app.py').chmod(0)
+        code, document = _cli_json('calls', 'proj', '--callers', 'main')
+        assert code == 3
+        # Nothing readable: total loss, a tool error in reveal's own words (BACK-3020).
+        failed = _tool_error('reveal_run', args=['calls', 'proj', '--callers', 'main'])
     finally:
-        locked.chmod(0o644)
-    _assert_authored(text, document)
-    assert 'PermissionError' in text and 'Permission denied' not in text
+        if locked.exists():
+            locked.chmod(0o644)
+        (fx / 'proj' / 'app.py').chmod(0o644)
+    _assert_authored(failed, document)
+    assert 'PermissionError' in failed and 'Permission denied' not in failed
 
 
 def test_a_direct_call_returns_the_same_sentence_as_a_public_failure(fx):

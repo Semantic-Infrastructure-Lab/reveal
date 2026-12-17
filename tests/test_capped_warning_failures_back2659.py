@@ -188,7 +188,9 @@ def test_ast_json_answer_names_every_failed_file_and_its_full_reason(tmp_path):
     """Seven failed files: the JSON names all seven and the full reason the text answer's lines print."""
     root = _bom_files(tmp_path / 'proj', 7)
     result = _cli(tmp_path, 'ast', root.as_posix(), '--format', 'json')
-    assert result.stderr == ''
+    # Every file failed, so nothing was analyzed: the failed outcome's one error line, and no warning repeated on stderr
+    # (COMMAND_MODEL 'Total loss', BACK-3019).
+    assert result.stderr == 'Error (reveal ast): Required analysis failed: no required input could be analyzed\n'
     (warning,) = [w for w in json.loads(result.stdout)['meta']['warnings'] if w['type'] == 'analysis_failed']
     spelled = [(root / f'b{n}.py').as_posix() for n in range(7)]
     _assert_capped_and_complete(warning, 7, spelled)

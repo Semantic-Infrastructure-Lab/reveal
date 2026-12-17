@@ -16,7 +16,7 @@ from ..logging_setup import worker_init
 from ..utils.parallel import pool_worker_count, submit_each
 from ..errors import CONFIG_FAILURES
 from ..utils.json_utils import attach_provenance, file_sinks, write_also_json, write_requested_artifact, write_text_artifact
-from ..utils.results import AnalysisCompleteness, ExecutionFacts, note_incomplete, note_truncation, note_warning
+from ..utils.results import AnalysisCompleteness, ExecutionFacts, note_completeness, note_truncation, note_warning
 from ..utils.severity import check_exit_code, check_fail_on, check_gate_count, hidden_gate_warning, severity_counts
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -1076,8 +1076,8 @@ def _check_report(
     if tally.files_errored or tally.files_degraded or scan_incomplete:
         # The answer says it is incomplete itself, as ast/metrics/imports do: MCP, file sinks and batches have no
         # exit code, and --exit-zero changes only the exit (COMMAND_MODEL 'Transports', BACK-3016). A directory
-        # loss above is that warning already; note_incomplete keeps it rather than adding a second.
-        note_incomplete(result, ExecutionFacts(AnalysisCompleteness.INCOMPLETE))
+        # loss above is that warning already; note_completeness keeps it rather than adding a second.
+        note_completeness(result, ExecutionFacts(AnalysisCompleteness.INCOMPLETE))
     budget.note_cut(result)
     return result
 

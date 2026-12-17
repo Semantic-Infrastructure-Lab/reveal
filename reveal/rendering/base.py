@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Sequence, TypeVar
 
 from reveal.utils.json_utils import print_json_result
-from reveal.utils.results import outcome_of
+from reveal.utils.results import lost_evidence_messages, outcome_of
 from reveal.utils.query_control import BudgetAccounting, omitted_line
 from reveal.utils.warning_render import meta_warning_lines
 
@@ -65,8 +65,8 @@ def emit_body(body: Optional[str], result: dict, render, format: str = 'text') -
     if body:
         print(body, end="" if body.endswith("\n") else "\n")
     owner = getattr(getattr(render, 'func', render), '__self__', None)
-    if (format != 'json' and outcome_of(result) != 'failed'
-            and not getattr(owner, 'RENDERS_META_WARNINGS', False)):
+    # A failed answer's warnings are its detail (what was lost); the error line itself is the router's, printed once.
+    if format != 'json' and not getattr(owner, 'RENDERS_META_WARNINGS', False):
         for line in meta_warning_lines(result):
             print(line, file=sys.stderr if format == 'grep' else sys.stdout)
 
@@ -215,8 +215,15 @@ class BaseRenderer(ABC, RendererMixin):
             detail = result.get('message')
             if detail and detail != result.get('error'):
                 print(detail, file=sys.stderr)
-            for line in cls._failure_detail(result):
+            details = cls._failure_detail(result)
+            for line in details:
                 print(line, file=sys.stderr)
+            # What the analysis lost is why it failed: each lost-evidence warning once, under the error, unless the
+            # renderer's own detail already said it (BACK-3019).
+            printed = {line.strip() for line in details}
+            for message in lost_evidence_messages(result):
+                if message != result.get('error') and f'⚠ {message}' not in printed:
+                    print(f"  ⚠ {message}", file=sys.stderr)
             if result.get('next_steps'):
                 print("Next Steps:", file=sys.stderr)
                 for step in result['next_steps']:

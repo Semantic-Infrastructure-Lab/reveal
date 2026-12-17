@@ -16,8 +16,8 @@ from ...errors import NotApplicableError
 from ...utils.path_utils import TestLayout, is_test_dir
 from ...utils.query_binding import boolean_value
 from ...utils.query_parser import CliBinding, LegacySpelling, ParamSpec, peek_query_items
-from ...utils.results import (AnalysisCompleteness, FailureCause, failure_execution_facts, lost_evidence,
-                              result_execution_facts)
+from ...utils.results import (FailureCause, failure_execution_facts, lost_evidence,
+                              loss_completeness, result_execution_facts)
 
 RESULT_TYPE = 'patches_pressure'
 BUDGET_LIST_FIELD = ('patch_hotspots', 'boundary_hotspots')
@@ -136,12 +136,19 @@ def validate_request(params, args):
 def execution_facts(result):
     if report_error(result):
         return failure_execution_facts(FailureCause.ANALYSIS)
-    state = AnalysisCompleteness.COMPLETE
-    if _required_loss(result):
-        summary = result.get('summary', {})
-        usable = summary.get('total_patch_uses', 0) or summary.get('total_boundary_profiles', 0)
-        state = AnalysisCompleteness.INCOMPLETE if usable else AnalysisCompleteness.FAILED
-    return result_execution_facts(result, completeness=state)
+    # Analyzed input (COMMAND_MODEL 'Total loss'): the test files scanned, plus the production functions profiled.
+    profiled = (result.get('summary') or {}).get('total_boundary_profiles', 0)
+    analyzed = test_files_scanned(result) + (profiled if isinstance(profiled, int) else 0)
+    return result_execution_facts(result, completeness=loss_completeness(_required_loss(result), analyzed))
+
+
+def test_files_scanned(result: Dict[str, Any]) -> int:
+    """The test files a patches answer read and analyzed: ``test_scope.files_scanned`` less those whose analysis
+    failed outright (the ``analysis_failed`` warning's count; unparsable or unreadable)."""
+    scanned = (result.get('test_scope') or {}).get('files_scanned')
+    failed = sum(int(w.get('count') or 0) for w in (result.get('meta') or {}).get('warnings') or []
+                 if isinstance(w, dict) and w.get('type') == 'analysis_failed')
+    return max(0, scanned - failed) if isinstance(scanned, int) else 0
 
 
 def pressure_report(resource: str, query_params: Any, cap: ParamSpec, thresholds: Tuple[int, int]) -> Dict[str, Any]:
