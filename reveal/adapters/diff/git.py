@@ -189,6 +189,13 @@ def resolve_git_adapter(resource: str) -> Dict[str, Any]:
             f"Got: '{resource}'. Example: 'main.py@HEAD' or '.@main'"
         )
 
+    if '@' in resource:
+        path, git_ref = resource.rsplit('@', 1)
+        # A directory at the ref is compared as a directory, as the legacy REF/path form already was; GitAdapter reads
+        # a file's content and refused one with "Path is not a file" (BACK-2825). The root keeps its repository view.
+        if path not in ('', '.') and git_entry_kind(resource) == 'tree':
+            return resolve_git_directory(git_ref, path)
+
     try:
         # GitAdapter will parse the resource (handles path@REF format)
         adapter = GitAdapter(resource=resource)

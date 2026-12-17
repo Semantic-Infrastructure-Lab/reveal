@@ -68,6 +68,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **`reveal diff git://DIR@REF DIR` compares a directory at a ref.** A `git://PATH@REF` side that named a directory exited 2 `Path is not a file`; it now compares the directory as it was at that ref, as `diff DIR_A DIR_B` does for two working-tree directories (BACK-2825).
+
 - **`reveal FILE --format grep` prints only `path:line:name` rows.** The file outline in grep format put `File: ...`, `Functions (2):` and blank lines between its rows, so a tool reading `path:line` lines got junk; it now prints rows only, as `reveal ast FILE --format grep` does (BACK-2281).
 
 - **A retired URI query key teaches its replacement in either spelling.** `metrics://D?respect-gitignore=true` and `surface://D?source-only=true` (the hyphenated, canonical key spelling) said `unsupported control` with no replacement, while the underscore spellings named it. Both now give the same refusal with the replacement (BACK-2743).
