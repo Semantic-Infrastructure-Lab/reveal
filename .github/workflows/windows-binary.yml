@@ -62,9 +62,21 @@ jobs:
             --collect-all jsonschema_specifications \
             pyinstaller_entry.py
 
+      # --version loads no grammar, so it passes on a bundle whose tree-sitter grammars are missing. An outline and an
+      # element read of a JavaScript file load the bundled grammar (Python can parse through the stdlib), and
+      # help://quick reads the bundled help data (BACK-3022). Each command's exit code is checked.
       - name: Smoke test the binary
-        shell: cmd
-        run: dist\reveal\reveal.exe --version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Assert-Exit($label) { if ($LASTEXITCODE -ne 0) { throw "$label exited $LASTEXITCODE" } }
+          dist\reveal\reveal.exe --version; Assert-Exit '--version'
+          Set-Content -Path smoke.js -Value 'function add(a, b) { return a + b; }' -Encoding utf8
+          $outline = dist\reveal\reveal.exe smoke.js | Out-String; Assert-Exit 'outline'
+          if ($outline -notmatch 'add\(a, b\)') { throw "the outline does not list add(a, b): $outline" }
+          $element = dist\reveal\reveal.exe smoke.js add | Out-String; Assert-Exit 'element read'
+          if ($element -notmatch 'return a \+ b') { throw "the element read does not return add's body: $element" }
+          dist\reveal\reveal.exe help://quick | Out-Null; Assert-Exit 'help://quick'
 
       - name: Package as zip
         shell: pwsh
