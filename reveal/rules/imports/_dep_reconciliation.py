@@ -205,6 +205,8 @@ def _scan_project_imports_uncached(
         except Exception as e:  # boundary-ok: broad-except -- the extractor walks tree-sitter nodes of arbitrary user source (native binding, no enumerable error set); one file must not end the project scan, and the file is returned in ProjectImports.skipped for the rule to report
             logger.warning("_dep_reconciliation.py: skipped %s after %s: %s", file_path, type(e).__name__, e)
             skipped.add(str(file_path))
+            if on_transient is not None:  # not proven content-caused: the scan is not kept across requests (BACK-2475)
+                on_transient(str(file_path))
             continue
         analysis = getattr(extractor, 'analysis', None)
         if on_transient is not None and analysis is not None and not analysis.cacheable:

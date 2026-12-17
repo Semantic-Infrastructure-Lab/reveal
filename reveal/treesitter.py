@@ -947,6 +947,8 @@ class TreeSitterAnalyzer(FileAnalyzer):
         except Exception as e:  # boundary-ok: broad-except -- an extractor is arbitrary per-language code and must not hide the rest of the outline; the failure is kept in _imports_failure, which _get_or_build_structure publishes as structure['_imports_failed'] so the outline says its imports are missing (BACK-1852)
             logger.debug("imports extractor failed for %s: %s", path, e)
             self._imports_failure = f"{failure_cause(e)}"
+            # An escaped exception (reveal's machinery, memory) is not proven content-caused: never cache it (BACK-2475).
+            self._imports_uncacheable = True
             return []
         analysis = extractor.analysis
         if not analysis.cacheable:

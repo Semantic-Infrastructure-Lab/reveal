@@ -68,6 +68,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **A crash inside an import extractor is no longer remembered as the file's answer.** If extracting a file's imports failed inside reveal (not because of the file), the outline's "imports failed" was stored in the disk cache and served again for the unchanged file, and I007 kept a project scan that missed that file's imports, reporting a used dependency as unused until the cache expired. Such a failure is now reported and recomputed next time (BACK-2475).
+
 - **A glob in an architecture layer's `paths` is refused instead of matching nothing.** `.reveal.yaml` layer paths are directory prefixes (`src/app`, or `src/app/**`); a path such as `s*/**` or `**/core` matched no file, so `reveal imports DIR --violations` reported no violation for that layer. It now exits 2 naming the layer and path (BACK-2989).
 
 - **`reveal check DIR` says how many files it did not analyze.** The summary read `Checked 2 files` with no word about the files no analyzer reads (an unknown extension, a Helm chart template), which only the JSON's `scope.skipped_no_analyzer` counted. It now reads `Checked 2 files; 3 other files not analyzed (no analyzer reads them)` (BACK-3014).
