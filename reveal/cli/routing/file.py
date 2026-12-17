@@ -671,7 +671,22 @@ def _reject_unsupported_element_controls(args: 'Namespace') -> None:
     given = [typed_spelling(dest, '--' + dest.replace('_', '-')) for dest, value in vars(args).items()
              if dest in defaults and dest not in accepted and value not in (None, defaults[dest])]
     if given:
+        if _is_markdown_file(getattr(args, 'path', None)):
+            raise NavRequestValidationError(_markdown_file_refusal(given))
         raise NavRequestValidationError(unsupported_controls_message(ELEMENT_VIEW_SPECS, given))
+
+
+def _is_markdown_file(path: Any) -> bool:
+    """Whether *path* names a markdown file (not a directory, not a code file)."""
+    return isinstance(path, str) and os.path.isfile(path) and Path(path).suffix.lower() in get_markdown_extensions()
+
+
+def _markdown_file_refusal(given: list) -> str:
+    """The refusal of a control a markdown file does not read (BACK-3010): the code-element controls are none of its
+    reads, so name its own, and where the link graph is (the markdown noun's ``--view links``)."""
+    return (f"unsupported control{'s' if len(given) > 1 else ''} {', '.join(repr(key) for key in given)}; "
+            "a markdown file reads --section NAME, --links, --code, --frontmatter and --grep PATTERN; "
+            "the link graph of a directory is reveal markdown DIR --view links")
 
 
 def _note_element_retirements() -> None:

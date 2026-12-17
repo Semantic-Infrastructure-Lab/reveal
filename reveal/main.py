@@ -23,7 +23,7 @@ from .registry import FALLBACK_SUPPORT_NOTE, display_name_for_extension, fallbac
 from . import __version__
 from .utils import copy_to_clipboard, check_for_updates
 from .cli.global_flags import apply_global_flags
-from .cli.routing.formats import OutputSinkError, apply_output_sinks, drop_file_sinks, exit_on_sink_error
+from .cli.routing.formats import OutputSinkError, apply_output_sinks, drop_file_sinks, exit_on_sink_error, show_subcommand_formats
 from .cli.invocation import (COMMANDS, Invocation, RetiredSpellingError, invocation_scope, note_discovery_flags,
                              refused_noun_row,
                              note_path_read_flags, record_typed_spellings, retirement_note)
@@ -149,20 +149,6 @@ def _subcommand_formats(name: str) -> Optional[Tuple[str, ...]]:
     adapter_class = get_adapter_class(name)
     return (declared_output_formats(adapter_class) if adapter_class is not None
             else COMMANDS[name].formats)
-
-
-def _show_subcommand_formats(parser: Any, formats: Optional[Tuple[str, ...]]) -> None:
-    """Usage and --help list the formats the subcommand renders, from the same source the
-    check below enforces. Every subcommand inherited the global {text,json,typed,grep}, so
-    10 usage lines advertised two values that exit 2 (BACK-1606). The choices stay wide so
-    an unsupported value gets the error that names the supported list."""
-    if formats is None:
-        return
-    for action in parser._actions:
-        if '--format' in action.option_strings:
-            action.metavar = '{' + ','.join(formats) + '}'
-            action.help = (f"Output format: {', '.join(formats)}. Another value exits 2. "
-                           "Defaults to $REVEAL_FORMAT if set.")
 
 
 def _show_subcommand_options(parser: Any, name: str) -> None:
@@ -399,7 +385,7 @@ def _prepare(invocation: Invocation) -> Tuple[Namespace, Callable[[], None], Opt
         _answer_retired_command(name, invocation, exc)
     sub_parser, runner = COMMANDS[name].load()
     formats = _subcommand_formats(name)
-    _show_subcommand_formats(sub_parser, formats)
+    show_subcommand_formats(sub_parser, formats)
     _show_subcommand_options(sub_parser, name)
     sub_args = _parse_answering_retired(sub_parser, invocation.command_argv,
                                         lambda: sub_parser.parse_args(invocation.command_argv))

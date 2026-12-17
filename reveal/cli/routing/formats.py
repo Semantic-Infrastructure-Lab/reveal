@@ -39,6 +39,20 @@ def declared_output_formats(adapter_class: Any) -> Optional[Tuple[str, ...]]:
     return tuple(formats) if isinstance(formats, (list, tuple)) else None
 
 
+def show_subcommand_formats(parser: Any, formats: Optional[Tuple[str, ...]]) -> None:
+    """Usage and --help list the formats the subcommand renders, from the same source the
+    check below enforces. Every subcommand inherited the global {text,json,typed,grep}, so
+    10 usage lines advertised two values that exit 2 (BACK-1606). The choices stay wide so
+    an unsupported value gets the error that names the supported list."""
+    if formats is None:
+        return
+    for action in parser._actions:
+        if '--format' in action.option_strings:
+            action.metavar = '{' + ','.join(formats) + '}'
+            action.help = (f"Output format: {', '.join(formats)}. Another value exits 2. "
+                           "Defaults to $REVEAL_FORMAT if set.")
+
+
 def noun_formats(adapter_class: Any) -> Tuple[str, ...]:
     """The output formats *adapter_class* declares that the presentation layer does not render itself (calls and
     imports ``dot``, Graphviz): only the noun's answer can draw them, so its ``--format`` offers them and a typed one is

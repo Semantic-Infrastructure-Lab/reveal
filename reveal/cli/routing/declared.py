@@ -593,6 +593,8 @@ def create_declared_parser(name: str, *, uri_request: bool = False) -> '_Declare
     add_declared_arguments(parser, adapter.PARAM_SPECS, adapter.RESOURCE_SPEC, joined=uri_request)
     add_declared_presentation_options(parser, getattr(adapter, 'CLI_PRESENTATION_FLAGS', ()))
     _offer_noun_formats(parser, adapter)
+    from .formats import declared_output_formats, show_subcommand_formats
+    show_subcommand_formats(parser, declared_output_formats(adapter))  # usage of the URI request and the subcommand agree (BACK-2972)
     if callable(getattr(adapter, 'reconfigure_base_path', None)):
         _add_base_path_option(parser)
     _add_universal_filter_flags(shared, compact=True)
