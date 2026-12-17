@@ -68,6 +68,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **`reveal calls --callees` no longer prints an anonymous class's whole body as a callee name.** A call on an anonymous-class or lambda receiver printed `→ new Thread(new Runnable() { public void run() { ... } }).start`; a label longer than 80 characters now prints its argument lists as `(...)` (`→ new Thread(...).start`). JSON keeps the exact text (BACK-3003).
+
 - **`reveal claude ... --max-items N` cuts the rows of every session answer.** It cut only search `results`: messages, timeline, errors, prompts, thinking, workflow, context, exchanges, tokens and the session list printed every row and noted `--max-items has no effect`. Each now prints N rows and says how many it left out; without the flag the text is unchanged, and JSON keeps every row (BACK-2670).
 
 - **`--max-items N` cuts the text lists of `imports`, `markdown`, `metrics`, `calls` and `contracts` answers.** `reveal imports DIR --unused --max-items 1` printed every row and noted `--max-items has no effect`; the flag now cuts each list the text prints to N rows and the cut says `raise --max-items`. JSON keeps every row, as before (BACK-2689).

@@ -22,6 +22,30 @@ _REQUEST_WARNING_CODES = frozenset({'W-CALLS-10', 'W-CALLS-12'})
 _ALWAYS_SHOWN = LOST_EVIDENCE | {'not_measured', 'function_values_dropped', 'analysis_capped', 'excluded_unread'}
 
 
+
+_LABEL_WIDTH = 80
+
+
+def short_callee(callee: str) -> str:
+    """A callee label for the text view: past 80 characters, each outermost argument list prints as ``(...)``, so a call
+    on an anonymous-class or lambda receiver reads ``new Thread(...).start``, not its whole body (BACK-3003). JSON keeps
+    the exact text, which the call index matches on."""
+    if len(callee) <= _LABEL_WIDTH:
+        return callee
+    out, depth = [], 0
+    for char in callee:
+        if char == '(':
+            if depth == 0:
+                out.append('(...')
+            depth += 1
+        elif char == ')' and depth:
+            depth -= 1
+            if depth == 0:
+                out.append(')')
+        elif depth == 0:
+            out.append(char)
+    return ''.join(out)
+
 def _no_callers_line(data: Dict[str, Any], target: str) -> str:
     """The empty callers verdict, qualified when ``--exclude`` left files unread (BACK-2949)."""
     if any(w.get('type') == 'excluded_unread' for w in data.get('meta', {}).get('warnings', [])):
@@ -263,7 +287,7 @@ def _render_callees_text(data: Dict[str, Any]) -> None:
                           else ' (includes JSX reference)' if callee in references else '')
                 sites = _callee_sites(match.get('call_lines_by_callee', {}).get(callee, []),
                                       sorted({r['line'] for r in match.get('references', []) if r['callee'] == callee}))
-                print(f"    → {callee}{suffix}{sites}")
+                print(f"    → {short_callee(callee)}{suffix}{sites}")
         else:
             print(f"    (no calls detected)")
         print()
@@ -326,7 +350,7 @@ class _WalkTree:
         return out
 
     def _edge_lines(self, edge: Dict[str, Any], pad: str) -> List[str]:
-        label = '→ ' + edge['callee'] + {'jsx_reference': ' (JSX reference)', 'call_and_jsx_reference':
+        label = '→ ' + short_callee(edge['callee']) + {'jsx_reference': ' (JSX reference)', 'call_and_jsx_reference':
                                           ' (includes JSX reference)'}.get(edge.get('relationship', ''), '')
         label += _callee_sites(edge.get('call_lines', []), edge.get('reference_lines', []))
         if edge.get('ambiguous'):
@@ -418,7 +442,7 @@ def _render_callees_recursive_text(data: Dict[str, Any]) -> None:
                 where = ', '.join(f"{os.path.basename(c['file'])}:{c['line']}" for c in entry['candidates'][:5])
                 status = f"? [ambiguous: {len(entry['candidates'])} definitions -- {where}]"
             loc = f"  {file_path}:{line}" if file_path else ''
-            print(f"  {caller} → {callee}  {status}{loc}")
+            print(f"  {caller} → {short_callee(callee)}  {status}{loc}")
         print()
 
 
