@@ -48,7 +48,7 @@ def test_json_keeps_one_entry_per_cut_field(broken_tree):
 
 def test_the_hint_is_true_imports_json_names_every_file(broken_tree):
     result = _run_reveal_direct('imports', '.', '--respect-gitignore', 'off', '--format', 'json')
-    assert len(json.loads(result.stdout)['metadata']['files_failed']) == 13
+    assert len(json.loads(result.stdout)['meta']['files_failed']) == 13
 
 
 def test_unlabelled_cuts_of_different_lists_each_print(capsys):

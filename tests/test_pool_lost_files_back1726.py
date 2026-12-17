@@ -120,7 +120,7 @@ def test_imports_reports_files_the_broken_pool_refused_and_keeps_the_run(tmp_pat
     assert len(analysis.scanned_files) == N_FILES, 'every file is still in the scan'
     lost = {fp.name for fp in analysis.files_failed}
     assert 1 <= len(lost) <= N_FILES - 1  # the first chunk ran
-    meta = result['metadata']
+    meta = result['meta']
     assert meta['files_failed_count'] == len(lost)
     reasons = [d['parse']['reason'] for d in meta['extraction_diagnostics'].values()]
     assert reasons and all('BrokenProcessPool' in r for r in reasons)
@@ -133,7 +133,7 @@ def test_imports_negative_control_a_healthy_pool_fails_nothing(tmp_path, pools):
     pools.setattr('concurrent.futures.ProcessPoolExecutor', _Healthy)
     adapter, result = _imports_run(root)
     assert adapter.analysis.files_failed == []
-    assert result['metadata']['files_failed_count'] == 0
+    assert result['meta']['files_failed_count'] == 0
     assert len(adapter.analysis.symbols_by_file) == N_FILES
 
 
@@ -277,8 +277,8 @@ def test_imports_real_dying_worker_costs_only_lost_files(tmp_path, pools):
     lost = {fp.name for fp in adapter.analysis.files_failed}
     assert DYING in lost and len(lost) <= N_FILES
     assert len(adapter.analysis.scanned_files) == N_FILES
-    assert result['metadata']['files_failed_count'] == len(lost)
-    reasons = [d['parse']['reason'] for d in result['metadata']['extraction_diagnostics'].values()]
+    assert result['meta']['files_failed_count'] == len(lost)
+    reasons = [d['parse']['reason'] for d in result['meta']['extraction_diagnostics'].values()]
     assert reasons and all('BrokenProcessPool' in r for r in reasons)
 
 

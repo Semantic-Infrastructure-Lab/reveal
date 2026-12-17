@@ -218,10 +218,10 @@ def test_root_param_pins_the_root_and_a_refused_one_says_why(fx, tmp_path_factor
 
 def test_scan_limit_is_one_disclosed_budget(fx):
     capped = _structure(fx / 'pkg', 'sort=-fan-in&scan-limit=3')
-    budget = capped['metadata']['scan_budget']
+    budget = capped['meta']['scan_budget']
     assert budget['limit'] == 3 and budget['capped'] is True
     assert any(w.get('type') == 'scan_capped' for w in capped['meta']['warnings'])
-    whole = _structure(fx / 'pkg', 'sort=-fan-in')['metadata']['scan_budget']
+    whole = _structure(fx / 'pkg', 'sort=-fan-in')['meta']['scan_budget']
     assert whole['limit'] == 20000 and whole['capped'] is False
 
 
@@ -383,11 +383,11 @@ def test_the_memo_never_keeps_a_build_that_lost_a_file(fx, monkeypatch, extracti
     monkeypatch.setattr(reveal_base.FileAnalyzer, '_read_file', read)  # noqa: V036 reviewed: serial
     with request_cache.host_request():
         lost = _structure(fx / 'pkg' / 'core.py', 'importers')
-    assert lost['metadata']['files_failed_count'] == 1
+    assert lost['meta']['files_failed_count'] == 1
     denied.clear()
     with request_cache.host_request():
         healthy = _structure(fx / 'pkg' / 'core.py', 'importers')
-    assert healthy['metadata']['files_failed_count'] == 0
+    assert healthy['meta']['files_failed_count'] == 0
     assert 'a.py' in {row['file'] for row in healthy['importers']}
 
 

@@ -23,7 +23,7 @@ def test_single_file_policy_binding_does_not_freeze_later_directory_ignore(tmp_p
     monkeypatch.setenv('REVEAL_IGNORE', 'included_child/')
     result = ImportsAdapter(str(tmp_path)).get_structure()
     assert set(result['files']) == {'visible.py'}
-    assert result['metadata']['scanned_files'] == 1
+    assert result['meta']['scanned_files'] == 1
 
 
 def test_only_actual_loader_environment_inputs_change_config_identity(tmp_path, monkeypatch):

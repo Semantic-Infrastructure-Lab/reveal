@@ -95,7 +95,7 @@ def assert_importers_source_population(result, discoveries, expected=2):
     """The ``imports --importers`` spelling of the population: same census, under the imports scan cap."""
     assert discoveries and all(not files.traversal_failures for files in discoveries)
     assert all(len(files.candidates) == expected for files in discoveries)
-    accounting = result['metadata']['scan_budget']
+    accounting = result['meta']['scan_budget']
     assert accounting['total'] == accounting['returned'] == expected
     assert accounting['exact'] is True and accounting['capped'] is False
 
@@ -103,10 +103,10 @@ def assert_importers_source_population(result, discoveries, expected=2):
 def assert_manifest_only_source_population(result, discoveries, expected=2):
     assert discoveries and all(not files.traversal_failures for files in discoveries)
     assert all(len(files.candidates) == expected for files in discoveries)
-    accounting = result['metadata']['scan_budget']
+    accounting = result['meta']['scan_budget']
     assert accounting['total'] == accounting['returned'] == expected
     assert accounting['exact'] is True
-    assert result['metadata']['scan_capped'] is False
+    assert result['meta']['scan_capped'] is False
 
 
 @pytest.mark.parametrize('output_format', ['text', 'json'])

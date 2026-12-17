@@ -222,7 +222,7 @@ def _importers_request(target: Path, scan: Path, cap: int | None, lazy: str = 'i
     argv.append('--importers')  # last: its value is optional
     with _engine_uncached():
         result = _cli_json(argv, target.name, incomplete_ok=True)
-    if (result.get('metadata', {}).get('scan_budget') or {}).get('capped'):
+    if (result.get('meta', {}).get('scan_budget') or {}).get('capped'):
         raise RuntimeError('Reveal scan was capped; measurement unavailable')
     rule = result.get('edge_rule') or {}
     scored = {**SCORED_RULE, 'lazy': lazy, 'tests': 'importers_not_counted' if tests == 'exclude' else 'included'}
@@ -265,7 +265,7 @@ def _partial_files(result: dict[str, Any]) -> int:
     """Files parsed with errors, from the metadata ``imports://`` prints them from (failed minus lost, as
     its own summary computes it). A file lost to a dead worker or unreadable is not a partial parse:
     the answer is smaller than the tree's, so the gate refuses it."""
-    metadata = result.get('metadata') or {}
+    metadata = result.get('meta') or {}
     lost, failed = metadata.get('files_lost_count'), metadata.get('files_failed_count')
     if not isinstance(lost, int) or not isinstance(failed, int):
         raise RuntimeError('imports:// answer carries no files_failed_count/files_lost_count; cannot qualify it')

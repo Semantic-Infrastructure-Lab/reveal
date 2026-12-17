@@ -40,14 +40,14 @@ def break_outside(app):
 def test_lost_outside_cycle_is_unknown_without_changing_any_unused_row(project):
     healthy = query(project)
     before = json.loads(healthy.stdout)
-    assert healthy.returncode == 0 and before['metadata']['has_cycles'] is True
+    assert healthy.returncode == 0 and before['meta']['has_cycles'] is True
     break_outside(project)
     damaged = query(project)
     after = json.loads(damaged.stdout)
     assert damaged.returncode == 0
     assert after['unused'] == before['unused']
     assert sorted(row['unused_names'] for row in after['unused']) == [['os'], ['outside']]
-    metadata = after['metadata']
+    metadata = after['meta']
     assert metadata['has_cycles'] is None
     assert metadata['files_failed_count'] == metadata['files_lost_count'] == 0
     assert metadata['files_failed'] == metadata['files_lost'] == []
@@ -62,8 +62,8 @@ def test_observed_cycle_survives_unrelated_outside_loss(project):
     response = query(project)
     body = json.loads(response.stdout)
     assert response.returncode == 0
-    assert body['metadata']['has_cycles'] is True
-    assert body['metadata']['files_failed_outside_target_count'] == 1
+    assert body['meta']['has_cycles'] is True
+    assert body['meta']['files_failed_outside_target_count'] == 1
     assert body['count'] == 2
 
 
@@ -83,8 +83,8 @@ def test_output_projections_preserve_target_completeness(project, flags, locatio
     assert response.returncode == expected
     assert body['type'] == 'unused_imports'
     if 'metadata' in body:
-        assert body['metadata']['has_cycles'] is None
-        assert body['metadata']['files_failed_count'] == (0 if location == 'outside' else 1)
+        assert body['meta']['has_cycles'] is None
+        assert body['meta']['files_failed_count'] == (0 if location == 'outside' else 1)
     if 'unused' in body:
         assert body['unused']
         assert all(row['unused_names'] in (['os'], ['outside']) for row in body['unused'])
@@ -103,13 +103,13 @@ def test_whole_graph_consumers_still_require_outside_files(project, mode):
     break_outside(project)
     response = query(project, mode)
     assert response.returncode == 3
-    assert json.loads(response.stdout)['metadata']['files_failed_count'] == 1
+    assert json.loads(response.stdout)['meta']['files_failed_count'] == 1
 
 
 def test_scan_cap_is_not_mistaken_for_outside_only_failure(project):
     response = query(project, 'unused&max_files=1')
     assert response.returncode == 3
-    assert json.loads(response.stdout)['metadata']['scan_budget']['capped']
+    assert json.loads(response.stdout)['meta']['scan_budget']['capped']
 
 
 @pytest.mark.parametrize('format', ['text', 'json'])
@@ -120,8 +120,8 @@ def test_requested_json_output_keeps_scope_and_write_failure_policy(project, tmp
     response = run(*request, '--format', format, '--output', f'json={artifact}')
     body = json.loads(artifact.read_text(encoding='utf-8'))
     assert response.returncode == 0
-    assert body['metadata']['has_cycles'] is None
-    assert body['metadata']['files_failed_outside_target_count'] == 1
+    assert body['meta']['has_cycles'] is None
+    assert body['meta']['files_failed_outside_target_count'] == 1
     if format == 'json':
         assert body == json.loads(response.stdout)
     else:
@@ -143,8 +143,8 @@ def test_scan_wide_unchecked_language_census_remains_disclosed(project):
     response = query(project)
     body = json.loads(response.stdout)
     assert response.returncode == 0
-    assert body['metadata']['unused_not_checked_extensions'] == {'.java': 1}
-    assert body['metadata']['scanned_files'] == 1
+    assert body['meta']['unused_not_checked_extensions'] == {'.java': 1}
+    assert body['meta']['scanned_files'] == 1
     assert body['count'] == 2
 
 
@@ -189,7 +189,7 @@ def test_worker_loss_is_scoped_without_disappearing_from_diagnostics(project, mo
     response = query(project)
     body = json.loads(response.stdout)
     assert response.returncode == (3 if inside else 0)
-    metadata = body['metadata']
+    metadata = body['meta']
     assert metadata['files_lost_count'] == metadata['files_failed_count'] == int(inside)
     assert metadata['files_failed_outside_target_count'] == int(not inside)
     assert metadata['has_cycles'] is None
@@ -212,7 +212,7 @@ def test_api_and_cli_use_the_same_unprojected_completeness_facts(project, inside
     assert facts.findings
     response = query(project)
     cli = json.loads(response.stdout)
-    assert cli['metadata'] == body['metadata']
+    assert cli['meta'] == body['meta']
     assert cli['unused'] == body['unused']
 
 

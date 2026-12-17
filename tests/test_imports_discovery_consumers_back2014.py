@@ -101,7 +101,7 @@ def test_all_imports_text_modes_disclose_loss_without_clean_claim(tmp_path, monk
     machine = run(*argv, '--format', 'json')
     assert machine.returncode == 3, machine.stderr  # D6: a lost directory is incomplete analysis (BACK-1054)
     result = json.loads(machine.stdout)
-    assert result['metadata']['scanned_files'] == (2 if survivors else 0)
+    assert result['meta']['scanned_files'] == (2 if survivors else 0)
     traversal_warning(result)
     human = run(*argv)
     assert human.returncode == 3, human.stderr
@@ -137,7 +137,7 @@ def test_incomplete_graph_bypasses_real_disk_get_and_put_but_clean_reuse_survive
         deny(context, child)
         with patch.object(disk_cache, 'get', wraps=disk_cache.get) as get, patch.object(disk_cache, 'put', wraps=disk_cache.put) as put:
             partial = ImportsAdapter(str(root)).get_structure()
-        assert partial['metadata']['scanned_files'] == 2
+        assert partial['meta']['scanned_files'] == 2
         assert not [c for c in get.call_args_list if c.args[0] == _ADAPTER_IMPORT_GRAPH_NAMESPACE]
         assert not [c for c in put.call_args_list if c.args[0] == _ADAPTER_IMPORT_GRAPH_NAMESPACE]
     recovered = ImportsAdapter(str(root)).get_structure()

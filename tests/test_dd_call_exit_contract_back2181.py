@@ -59,7 +59,7 @@ def test_imports_exits_3_on_the_partial_fixture(partial):
     result = _run_reveal_direct('imports', str(partial / 'src' / 'a.js'), '--importers', '--format', 'json')
     assert result.returncode == 3, result.stderr
     doc = json.loads(result.stdout)
-    assert doc['metadata']['files_failed_count'] == 1
+    assert doc['meta']['files_failed_count'] == 1
     assert sorted(row['file'] for row in doc['importers']) == ['b.js', 'bad.js']
     assert 'parse_recovered' in _warning_types(doc)
 
@@ -79,5 +79,5 @@ def test_imports_exits_3_on_a_capped_walk(clean):
                                 '--format', 'json')
     assert engine.returncode == 3, engine.stderr
     doc = json.loads(engine.stdout)
-    assert doc['metadata']['scan_budget']['capped'] is True and doc['metadata']['scan_budget']['limit'] == 1
+    assert doc['meta']['scan_budget']['capped'] is True and doc['meta']['scan_budget']['limit'] == 1
     assert 'scan_capped' in _warning_types(doc)

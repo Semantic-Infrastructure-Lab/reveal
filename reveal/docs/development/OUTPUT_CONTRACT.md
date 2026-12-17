@@ -47,8 +47,8 @@ Navigation keeps its selection in `meta` and its existing `findings` payload.
 Check JSON uses `files` and `summary` for both file and directory targets; the
 single-file `detections`, `total` and `file` aliases remain during the additive
 stage. Imports keeps analysis counts and trust diagnostics together in `meta`;
-`metadata` is a compatibility alias of that same object. Use `meta`
-in new consumers. These shape changes do not establish analysis completeness:
+its `metadata` alias of that object was removed before 1.0 froze payload keys
+(BACK-3021): read `meta`. These shape changes do not establish analysis completeness:
 the producer's execution facts still determine failures and exit codes.
 
 JSON's declared file reads and inspection views carry the current envelope and

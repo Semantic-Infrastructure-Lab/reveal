@@ -1205,11 +1205,11 @@ def test_partial_parse_is_counted_and_a_lost_file_is_refused():
     # BACK-2062: imports:// exits 3 for a file parsed with errors (a complete answer, an incomplete
     # analysis); the gate counts it as failed minus lost, as the CLI's own summary does. A file lost
     # to a dead worker or an unreadable path makes the answer smaller than the tree's: refuse it.
-    assert gate._partial_files({'metadata': {'files_failed_count': 3, 'files_lost_count': 0}}) == 3
+    assert gate._partial_files({'meta': {'files_failed_count': 3, 'files_lost_count': 0}}) == 3
     with pytest.raises(RuntimeError, match='lost 1 file'):
-        gate._partial_files({'metadata': {'files_failed_count': 3, 'files_lost_count': 1}})
+        gate._partial_files({'meta': {'files_failed_count': 3, 'files_lost_count': 1}})
     with pytest.raises(RuntimeError, match='cannot qualify'):
-        gate._partial_files({'metadata': {}})
+        gate._partial_files({'meta': {}})
 
 
 # BACK-2079: the scala-declared oracle labels function-level imports from braces and indentation alone.

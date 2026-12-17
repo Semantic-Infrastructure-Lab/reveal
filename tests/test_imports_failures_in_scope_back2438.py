@@ -35,9 +35,9 @@ def _query(sub, view):
 
 def test_external_table_ignores_failures_outside_the_path(project):
     code, result = _query(project, '--external')
-    assert code == 0, result.get('metadata')
+    assert code == 0, result.get('meta')
     assert [p['package'] for p in result['external_packages']] == ['react']
-    metadata = result['metadata']
+    metadata = result['meta']
     assert metadata['files_failed_count'] == 0 and metadata['files_failed'] == []
     assert metadata['files_failed_outside_target_count'] == 1
 
@@ -46,16 +46,16 @@ def test_external_table_still_reports_a_failure_inside_the_path(project):
     (project / 'c.ts').write_text(BROKEN, encoding='utf-8')
     code, result = _query(project, '--external')
     assert code == 3
-    assert result['metadata']['files_failed_count'] == 1
-    assert result['metadata']['files_failed_outside_target_count'] == 1
+    assert result['meta']['files_failed_count'] == 1
+    assert result['meta']['files_failed_outside_target_count'] == 1
 
 
 @pytest.mark.parametrize('view', ['--importers', '--circular'])
 def test_whole_graph_views_keep_outside_failures_as_incomplete(project, view):
     code, result = _query(project, view)
-    assert code == 3, result['metadata']
-    assert result['metadata']['files_failed_count'] == 1
-    assert 'files_failed_outside_target_count' not in result['metadata']
+    assert code == 3, result['meta']
+    assert result['meta']['files_failed_count'] == 1
+    assert 'files_failed_outside_target_count' not in result['meta']
 
 
 def test_external_text_names_the_failed_file_under_the_path_and_counts_the_outside_one(project):

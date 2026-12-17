@@ -39,7 +39,7 @@ def _run(tmp_path, path, *args, code=3):
 
 
 def _metadata(tmp_path, path, *flags, code=3):
-    return json.loads(_run(tmp_path, path, *flags, '--format', 'json', code=code))['metadata']
+    return json.loads(_run(tmp_path, path, *flags, '--format', 'json', code=code))['meta']
 
 
 def test_files_failed_and_diagnostics_are_spelled_from_the_requested_directory(tmp_path):

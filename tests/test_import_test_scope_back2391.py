@@ -129,7 +129,7 @@ def test_scanned_population_and_diagnostics_do_not_depend_on_test_filter(tmp_pat
     exclude = adapter.get_view('importers&tests=exclude')
     assert adapter.analysis.graph is graph
     assert adapter.analysis.scanned_files == scanned
-    assert exclude['metadata'] == include['metadata']
+    assert exclude['meta'] == include['meta']
 
 
 @pytest.mark.parametrize('aliased', [False, True])
@@ -229,7 +229,7 @@ def test_a_selected_project_basis_is_the_standing_rule_behind_the_pointer(tmp_pa
 def test_fallback_basis_is_visible_in_both_text_and_json(tmp_path, view):
     root = _write(tmp_path / 'tests', {'runner.py': 'import core\n', 'core.py': 'VALUE=1\n'})
     result = _cli(root, f'--{view}', '--tests', 'exclude')
-    scope = (result['metadata'] if view == 'external' else result['edge_rule'])['test_scope']
+    scope = (result['meta'] if view == 'external' else result['edge_rule'])['test_scope']
     assert scope['anchor'] == '.' and scope['include_anchor_name'] is True
     assert scope['source'] == 'scan_root_fallback'
     rendered = _run_reveal_direct('imports', str(root), f'--{view}', '--tests', 'exclude')

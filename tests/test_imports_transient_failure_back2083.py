@@ -81,8 +81,8 @@ def _fan_in(root):
     result = _run_reveal_direct('imports', str(root), '--sort=-fan-in', '--format', 'json')
     data = json.loads(result.stdout)
     # D6 (BACK-1054): a file whose imports may be incomplete makes the answer incomplete: exit 3.
-    assert result.returncode == (3 if data['metadata']['files_failed_count'] else 0), result.stderr
-    return data['metadata']['files_failed_count'], {e['file']: e['fan_in'] for e in data['entries']}
+    assert result.returncode == (3 if data['meta']['files_failed_count'] else 0), result.stderr
+    return data['meta']['files_failed_count'], {e['file']: e['fan_in'] for e in data['entries']}
 
 
 HEALTHY = (0, {'bb.py': 1, 'a.py': 0})

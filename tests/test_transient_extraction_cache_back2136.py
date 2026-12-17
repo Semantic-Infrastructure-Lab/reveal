@@ -203,7 +203,7 @@ def test_a_transient_failure_is_disclosed_then_read_again(proj, cache, extractio
 
 def _fan_in(root):
     data = json.loads(_run_reveal_direct('imports', str(root), '--sort=-fan-in', '--format', 'json').stdout)
-    return data['metadata']['files_failed_count'], sum(entry['fan_in'] for entry in data['entries'])
+    return data['meta']['files_failed_count'], sum(entry['fan_in'] for entry in data['entries'])
 
 
 def test_imports_graph_layer_does_not_store_a_transient_failure(proj, disk_on, lookup_fails):

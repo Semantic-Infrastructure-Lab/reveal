@@ -225,7 +225,7 @@ reveal imports src --unused --format=json
       "alias": null
     }
   ],
-  "metadata": {
+  "meta": {
     "total_imports": 238,
     "total_files": 45,
     "has_cycles": true,
@@ -316,7 +316,7 @@ reveal imports src --circular --format=json
     ["src/api/routes.py", "src/handlers/users.py"],
     ["src/db/base.py", "src/db/models.py", "src/db/session.py"]
   ],
-  "metadata": {
+  "meta": {
     "total_imports": 238,
     "total_files": 45,
     "has_cycles": true,
@@ -425,7 +425,7 @@ reveal imports src --sort=-fan-in --format=json
     { "file": "db/session.py", "fan_in": 18, "fan_out": 2 },
     { "file": "utils/__init__.py", "fan_in": 15, "fan_out": 3 }
   ],
-  "metadata": { "total_imports": 238, "total_files": 45, "has_cycles": false }
+  "meta": { "total_imports": 238, "total_files": 45, "has_cycles": false }
 }
 ```
 
@@ -454,7 +454,7 @@ counted by, as a `Rule:` line in text and an `edge_rule` object in JSON (`lazy`,
 | `--lazy` | Edges counted | Default for |
 |----------|---------------|-------------|
 | `include` | every edge | fan-in, `--entrypoints`, `--components`, `--violations` |
-| `exclude` | load-time edges only (the architecture view) | `--circular`, `meta.has_cycles` (`metadata.cycles_lazy` says which) |
+| `exclude` | load-time edges only (the architecture view) | `--circular`, `meta.has_cycles` (`meta.cycles_lazy` says which) |
 | `only` | function-level edges only | none |
 
 `exclude` and `only` split the edges: per file, fan-in under `include` is the sum of the other
@@ -670,7 +670,7 @@ angle-bracket includes.
 > prints a "code file(s) skipped — no import support for: …" note so a low count
 > is never mistaken for a clean result. Likewise `--unused`, `--external`, and `check`
 > (W-CAP-2, single-file and recursive) say "Unused imports not checked" for the 📦/📝 languages
-> instead of reporting ✅ (metadata field `unused_not_checked_extensions`).
+> instead of reporting ✅ (field `meta.unused_not_checked_extensions`).
 
 ### Language-Specific Examples
 
@@ -734,7 +734,7 @@ If no project boundary is found, classification uses a disclosed scan-root fallb
 that retains the root name, so directly inspecting a markerless `tests` directory
 still recognizes unnamed helpers. This fallback cannot establish project scope
 invariance across narrower scans. The counting rule reports the effective basis in
-text and JSON `edge_rule.test_scope`; package tables use `metadata.test_scope`.
+text and JSON `edge_rule.test_scope`; package tables use `meta.test_scope`.
 Entrypoint `is_test` labels retain that basis after paths are shortened for display.
 Project-local `test_layout.additional_paths` adds literal files and component-bounded
 subtrees to conventions. The same selected policy governs importer exclusions,
@@ -795,7 +795,7 @@ own package is one of them: importers and fan-in are then lower bounds for those
 External wildcards (`java.util.*`) are not counted.
 
 **How paths are spelled**: every path in an answer (rows, `resolved`, cycle members, components,
-`metadata.files_failed`, `files_lost` and `extraction_diagnostics`, failed-directory warnings) is relative to
+`meta.files_failed`, `files_lost` and `extraction_diagnostics`, failed-directory warnings) is relative to
 the requested directory, which for a file target is the file's own directory: `reveal imports pkg/a.py` names
 itself `a.py`, a sibling `b.py` and a module above it `../top.py`. A file outside the requested path is
 spelled with `../`, including a target outside a pinned `--root` or a `--scope path` root
@@ -850,7 +850,7 @@ reveal imports src --unused | grep "api/"
   "source": "src",
   "source_type": "directory",
   "files": {"src/app.py": [{"module": "os", "line": 1}]},
-  "metadata": {
+  "meta": {
     "total_files": 45,
     "total_imports": 238,
     "has_cycles": true,
@@ -862,7 +862,7 @@ reveal imports src --unused | grep "api/"
 **Input failure and cycle metadata.** The scan covers the whole project root, but the default listing,
 `--external` package table and `--unused` verdicts describe files under the requested path. These views
 count parse/read failures and worker losses under that path as required input failures (exit 3).
-Failures elsewhere in the scan are counted in `metadata.files_failed_outside_target_count` and do
+Failures elsewhere in the scan are counted in `meta.files_failed_outside_target_count` and do
 not make these local answers incomplete. They can hide a cycle, so when any file failed and no cycle was seen,
 `has_cycles` is `null` and the default listing's text says `Cycles Found:  Unknown`;
 a cycle that was found stays `true`.
@@ -897,7 +897,7 @@ selection and list caps do not change the execution decision.
       "alias": null
     }
   ],
-  "metadata": {
+  "meta": {
     "total_imports": 238,
     "total_files": 45,
     "has_cycles": true
@@ -929,7 +929,7 @@ imports, `TYPE_CHECKING` imports and names re-exported via `__all__` or an `__in
     ["src/models/user.py", "src/services/auth.py"],
     ["src/db/base.py", "src/db/models.py", "src/db/session.py"]
   ],
-  "metadata": {
+  "meta": {
     "total_imports": 238,
     "total_files": 45,
     "has_cycles": true
@@ -962,7 +962,7 @@ last node. `count` = number of distinct groups, not simple paths.
   ],
   "count": 1,
   "edge_rule": {"lazy": "include", "tests": "included", "text": "Rule: violations check static imports ..."},
-  "metadata": {
+  "meta": {
     "total_imports": 238,
     "total_files": 45,
     "has_cycles": true
@@ -990,7 +990,7 @@ line number. `edge_rule` states which edges were counted (abridged above).
     { "file": "utils/__init__.py", "fan_in": 15, "fan_out": 3 },
     { "file": "main.py", "fan_in": 0, "fan_out": 3 }
   ],
-  "metadata": {
+  "meta": {
     "total_imports": 238,
     "total_files": 45,
     "has_cycles": false
@@ -1023,7 +1023,7 @@ line number. `edge_rule` states which edges were counted (abridged above).
     { "file": "legacy_util.py", "fan_out": 0, "is_test": false, "test_only_importers": 0 }
   ],
   "edge_rule": {"lazy": "include", "tests": "importers_not_counted", "text": "Rule: fan-in counts static imports ..."},
-  "metadata": {"total_files": 40, "scanned_files": 45}
+  "meta": {"total_files": 40, "scanned_files": 45}
 }
 ```
 
@@ -1031,7 +1031,7 @@ line number. `edge_rule` states which edges were counted (abridged above).
 - `total_scanned` — total files analyzed (entrypoints are a subset)
 - `entries[].is_test` — the file itself sits under a test path
 - `entries[].test_only_importers` — how many files under test paths import it (they are not counted as importers, which is why a tested-only file still lists as an entry point)
-- `metadata.total_files` counts files with an import extractor; `metadata.scanned_files` and `total_scanned` count every scanned code file, so the two differ on a tree with files in languages without import support
+- `meta.total_files` counts files with an import extractor; `meta.scanned_files` and `total_scanned` count every scanned code file, so the two differ on a tree with files in languages without import support
 - `entries[].fan_out` — how many files this entry point imports (high = real entry point; zero = likely dead code or test scaffold)
 
 **Note**: Files loaded via dynamic dispatch (plugin registries, `importlib`, etc.) appear here as false positives — they have fan-in=0 statically but are actively loaded at runtime.
@@ -1264,7 +1264,7 @@ cat > import_health_report.md <<EOF
 # Import Health Report - $(date +%Y-%m-%d)
 
 ## Overview
-$(reveal imports src --format=json | jq '.metadata')
+$(reveal imports src --format=json | jq '.meta')
 
 ## Unused Imports
 $(reveal imports src --unused --format=json | jq '.count')
@@ -1516,7 +1516,7 @@ def generate_report(path='src'):
     circular = get_circular_dependencies(path)
 
     report = {
-        'summary': health['metadata'],
+        'summary': health['meta'],
         'issues': {
             'unused_count': unused['count'],
             'circular_count': circular['count']
@@ -1528,7 +1528,7 @@ def generate_report(path='src'):
 
 def calculate_health_score(health, unused, circular):
     """Calculate health score (0-100)."""
-    total_imports = health['metadata']['total_imports']
+    total_imports = health['meta']['total_imports']
     unused_count = unused['count']
     circular_count = circular['count']
 
@@ -1734,7 +1734,7 @@ reveal imports /absolute/path/to/src
 **Solution**:
 ```bash
 # Check file is being analyzed
-reveal imports src --format=json | jq '.metadata.total_files'
+reveal imports src --format=json | jq '.meta.total_files'
 
 # Verify import is actually unused (not in __all__)
 grep -n "from module import unused" src/file.py
@@ -1901,7 +1901,7 @@ reveal imports src --unused --detail full
 ```bash
 # Daily import health snapshot
 reveal imports src --format=json | \
-  jq '{date: now, files: .metadata.total_files, imports: .metadata.total_imports, cycles: .meta.has_cycles}' \
+  jq '{date: now, files: .meta.total_files, imports: .meta.total_imports, cycles: .meta.has_cycles}' \
   >> import_metrics.jsonl
 ```
 

@@ -421,7 +421,7 @@ _SCHEMA_OUTPUT_TYPES = [
                 'source': {'type': 'string'},
                 'source_type': {'type': 'string'},
                 'files': {'type': 'object'},
-                'metadata': {
+                'meta': {
                     'type': 'object',
                     'properties': {
                         'total_files': {'type': 'integer'},
@@ -1848,8 +1848,6 @@ class ImportsAdapter(ResourceAdapter):
         from ..capabilities import capability_tiers_for_files
         response['meta']['capability_tier'] = capability_tiers_for_files(
             'imports', getattr(self.analysis, 'scanned_files', ()))
-        # Additive-stage compatibility alias: one owner, not a second metadata store.
-        response['metadata'] = response['meta']
         failed = metadata.get('files_failed')
         if isinstance(failed, list):
             # get_metadata keeps the first 50 paths; the count is exact (BACK-1551).

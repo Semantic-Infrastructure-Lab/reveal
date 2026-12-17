@@ -136,8 +136,8 @@ def test_cycles_by_lazy_mode(project, lazy):
     assert data['count'] == len(CYCLES[mode])
     assert data['edge_rule']['lazy'] == mode
     assert data['edge_rule']['lazy_default'] is (lazy is None)
-    assert data['metadata']['has_cycles'] is bool(CYCLES[mode])
-    assert data['metadata']['cycles_lazy'] == mode
+    assert data['meta']['has_cycles'] is bool(CYCLES[mode])
+    assert data['meta']['cycles_lazy'] == mode
 
 
 def test_lazy_exclude_equals_the_circular_default(project):
@@ -162,9 +162,9 @@ def test_has_cycles_in_the_fan_in_view_keeps_the_cycle_rule(project):
     rings = _tree(project.parent / 'rings', {k: FILES[k] for k in ('ring_a.py', 'ring_b.py')})
     data = _json(_imports(rings, FAN_IN_VIEW))
     assert _ranks(data)[0] == {'ring_a.py': 1, 'ring_b.py': 1}
-    assert data['metadata']['has_cycles'] is False
-    assert data['metadata']['cycles_lazy'] == 'exclude'
-    assert _json(_imports(rings, FAN_IN_VIEW, '--lazy', 'include'))['metadata']['has_cycles'] is True
+    assert data['meta']['has_cycles'] is False
+    assert data['meta']['cycles_lazy'] == 'exclude'
+    assert _json(_imports(rings, FAN_IN_VIEW, '--lazy', 'include'))['meta']['has_cycles'] is True
 
 
 def test_entrypoints_and_components_count_lazy_edges(project):

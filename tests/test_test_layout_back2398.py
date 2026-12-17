@@ -130,8 +130,8 @@ def test_configured_importer_exclusion_entrypoint_and_external_agree(tmp_path):
     exclude = adapter.get_view('importers&tests=exclude')
     assert adapter.analysis.graph is graph
     assert adapter.analysis.scanned_files == scanned
-    assert include['metadata'] == exclude['metadata']
-    assert include['metadata']['extraction_diagnostics']
+    assert include['meta'] == exclude['meta']
+    assert include['meta']['extraction_diagnostics']
     core = next(row for row in exclude['entries'] if row['file'] == 'pkg/core.py')
     assert core['importers'] == ['t/unitized/app.py']
     assert next(row for row in exclude['entries'] if row['file'] == 'src/helper.py')['importers'] == ['pkg/app.py']

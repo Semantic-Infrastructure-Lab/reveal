@@ -48,17 +48,17 @@ def test_outside_parse_loss_does_not_change_local_unused_answer(tmp_path, langua
     _write(tmp_path, 'lib.js', 'export const used = 1; export const spare = 2;\n')
     good_code, good = _query(target)
     assert good_code == 0
-    assert good['metadata']['has_cycles'] is False
+    assert good['meta']['has_cycles'] is False
     assert [name for row in good['unused'] for name in row['unused_names']] == names
     _write(tmp_path, broken_name, broken_source)
     bad_code, bad = _query(target)
     assert bad_code == 0
-    assert bad['metadata']['files_failed_count'] == 0
-    assert bad['metadata']['files_failed_outside_target_count'] == 1
+    assert bad['meta']['files_failed_count'] == 0
+    assert bad['meta']['files_failed_outside_target_count'] == 1
     assert bad['unused'] == good['unused']
     listing_code, listing = _query(target, '')
     assert listing_code == 0
-    assert listing['metadata']['files_failed_outside_target_count'] == 1
+    assert listing['meta']['files_failed_outside_target_count'] == 1
 
 
 def test_python_reexports_and_package_initializer_are_local_decisions(tmp_path):
@@ -73,7 +73,7 @@ def test_python_reexports_and_package_initializer_are_local_decisions(tmp_path):
     outside.write_text('import os\nx = (\n', encoding='utf-8')
     code, after = _query(target)
     assert code == 0
-    assert after['metadata']['files_failed_outside_target_count'] == 1
+    assert after['meta']['files_failed_outside_target_count'] == 1
     assert _verdicts(after) == _verdicts(before)
 
 
@@ -88,7 +88,7 @@ def test_javascript_barrel_export_is_not_unused_even_if_outside_target_fails(tmp
     outside.write_text('import { x ;\n const = ;;; }{\n', encoding='utf-8')
     code, after = _query(target)
     assert code == 0
-    assert after['metadata']['files_failed_outside_target_count'] == 1
+    assert after['meta']['files_failed_outside_target_count'] == 1
     assert _verdicts(after) == _verdicts(before)
 
 
@@ -99,7 +99,7 @@ def test_in_target_parse_loss_remains_incomplete(tmp_path):
     _write(target, 'broken.py', 'import os\nx = (\n')
     code, result = _query(target)
     assert code == 3
-    assert result['metadata']['files_failed_count'] == 1
+    assert result['meta']['files_failed_count'] == 1
     assert sorted((r['file'], r['unused_names']) for r in result['unused']) == [
         ('a.py', ['os']), ('broken.py', ['os'])]
 
@@ -110,7 +110,7 @@ def test_unsupported_unused_language_is_disclosed(tmp_path):
     code, result = _query(tmp_path)
     assert code == 0
     assert result['unused'] == []
-    assert result['metadata']['unused_not_checked_extensions'] == {'.java': 1}
+    assert result['meta']['unused_not_checked_extensions'] == {'.java': 1}
 
 
 @pytest.mark.parametrize('location', ['outside', 'inside'])
@@ -134,12 +134,12 @@ def test_injected_source_read_loss_keeps_scoped_failure_visible(tmp_path, monkey
     monkeypatch.setattr(FileAnalyzer, '_read_file', read)  # noqa: V036 reviewed: serial
     code, result = _query(target)
     assert code == (3 if location == 'inside' else 0)
-    assert result['metadata']['files_failed_count'] == int(location == 'inside')
-    assert result['metadata']['files_failed_outside_target_count'] == int(location == 'outside')
+    assert result['meta']['files_failed_count'] == int(location == 'inside')
+    assert result['meta']['files_failed_outside_target_count'] == int(location == 'outside')
     assert [r['unused_names'] for r in result['unused']] == [['os']]
     assert any(detail['parse']['status'] == 'unavailable'
                and 'Permission denied' in detail['parse']['reason']
-               for detail in result['metadata']['extraction_diagnostics'].values())
+               for detail in result['meta']['extraction_diagnostics'].values())
     listing_code, listing = _query(target, '')
     assert listing_code == (3 if location == 'inside' else 0)
-    assert listing['metadata']['files_failed_outside_target_count'] == (0 if location == 'inside' else 1)
+    assert listing['meta']['files_failed_outside_target_count'] == (0 if location == 'inside' else 1)

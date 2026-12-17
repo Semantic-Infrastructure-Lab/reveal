@@ -27,7 +27,7 @@ def test_projection_context_is_not_recreated_for_every_source(tmp_path, monkeypa
     answer = adapter.get_structure()
     assert len(adapter.analysis.scanned_files) == 401
     assert adapter.analysis.graph.get_import_count() == 400
-    assert answer['metadata']['scanned_files'] == 401
+    assert answer['meta']['scanned_files'] == 401
     if query == 'violations':
         assert 'note' not in answer and answer['count'] == 0
     assert len(calls) <= 4, f'{len(calls)} contexts for 401 sources in {query!r}'

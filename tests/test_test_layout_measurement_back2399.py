@@ -353,7 +353,7 @@ def test_configured_policy_does_not_mask_missing_loss_diagnostics(nonstandard_co
     with gate._test_policy_config(path):
         healthy = gate._importers_request(root, root, None, tests='exclude', policy=policy)
     broken = copy.deepcopy(healthy)
-    del broken['metadata'][damage]
+    del broken['meta'][damage]
     monkeypatch.setattr(gate, '_cli_json', lambda *args, **kwargs: broken)
     with pytest.raises(RuntimeError, match='files_failed_count/files_lost_count'):
         gate.rendered_reverse_graph(root, None, tests='exclude', policy=policy)

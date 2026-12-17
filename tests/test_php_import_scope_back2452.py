@@ -129,7 +129,7 @@ def test_partial_input_stays_incomplete_and_no_match_stays_invalid(tmp_path, mod
     result = _run_reveal_direct('imports', to_posix(root), '--sort=-fan-in', '--lazy', mode, '--format', 'json')
     assert result.returncode == 3, result.stderr
     answer = json.loads(result.stdout)
-    assert answer['metadata']['files_failed_count'] == 1
+    assert answer['meta']['files_failed_count'] == 1
     missing = _run_reveal_direct('imports', to_posix(root), '--importers', 'missing.php', '--lazy', mode,
                                  '--format', 'json')
     assert missing.returncode == 2

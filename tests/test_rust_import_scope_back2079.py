@@ -281,7 +281,7 @@ def test_partial_input_stays_incomplete(tmp_path, mode):
     (root / 'src' / 'broken.rs').write_text('fn broken( {{{\n', encoding='utf-8')
     out, partial = _query(root, '--importers', '--lazy', mode)
     assert out.returncode == 3, out.stderr
-    assert partial['metadata']['files_failed_count'] == 1
+    assert partial['meta']['files_failed_count'] == 1
 
 
 def test_a_cycle_closed_only_by_a_fn_local_use_leaves_the_default_cycle_view(tmp_path):

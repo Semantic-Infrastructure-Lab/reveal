@@ -69,10 +69,10 @@ def _warnings(result, kind):
 @pytest.mark.parametrize('view', VIEWS, ids=_ids)
 def test_json_names_the_partial_parse_once_in_meta_warnings(broken_project, view):
     code, result = _json(broken_project, *view)
-    assert code == 3, result.get('metadata')
+    assert code == 3, result.get('meta')
     partial = _warnings(result, 'parse_recovered')
     assert len(partial) == 1, result.get('meta')
-    assert partial[0]['count'] == result['metadata']['files_failed_count'] == 1
+    assert partial[0]['count'] == result['meta']['files_failed_count'] == 1
     assert [f.rsplit('/', 1)[-1] for f in partial[0]['files']] == ['broken.py']
 
 
@@ -114,17 +114,17 @@ def outside_failure(tmp_path):
 def test_a_failure_outside_the_path_is_no_warning_where_it_cannot_change_the_answer(outside_failure, view):
     """Control for scoping (BACK-2438): passes before and after the fix."""
     code, result = _json(outside_failure, *view, '--scope', 'root')
-    assert code == 0, result.get('metadata')
-    assert result['metadata']['files_failed_count'] == 0
-    assert result['metadata']['files_failed_outside_target_count'] == 1
+    assert code == 0, result.get('meta')
+    assert result['meta']['files_failed_count'] == 0
+    assert result['meta']['files_failed_outside_target_count'] == 1
     assert not _warnings(result, 'parse_recovered')
 
 
 @pytest.mark.parametrize('view', WHOLE_GRAPH_VIEWS, ids=_ids)
 def test_a_failure_outside_the_path_is_named_where_it_can_hide_an_importer(outside_failure, view):
     code, result = _json(outside_failure, *view, '--scope', 'root')
-    assert code == 3, result.get('metadata')
-    assert result['metadata']['files_failed_count'] == 1
+    assert code == 3, result.get('meta')
+    assert result['meta']['files_failed_count'] == 1
     assert len(_warnings(result, 'parse_recovered')) == 1, result.get('meta')
 
 

@@ -67,7 +67,7 @@ def _dir_check(root):
 
 def _circular(root):
     run = _run_reveal_direct('imports', str(root), '--circular', '--format', 'json')
-    return run.returncode, json.loads(run.stdout)['metadata']
+    return run.returncode, json.loads(run.stdout)['meta']
 
 
 def _i002_parse_disclosures(disclosures):

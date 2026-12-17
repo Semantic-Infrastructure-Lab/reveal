@@ -130,8 +130,8 @@ def test_imports_analysis_metadata_has_one_canonical_meta_owner(tree):
     answer = query('imports', str(tree))
     assert answer['meta']['total_imports'] >= 1
     assert answer['meta']['warnings'] == []
-    # An additive-stage alias is not another mutable metadata store.
-    assert answer['metadata'] is answer['meta']
+    # The additive-stage `metadata` alias is gone before 1.0 freezes payload keys (BACK-3021).
+    assert 'metadata' not in answer
 
 
 def test_file_check_has_files_and_summary_like_directory_check(tree):

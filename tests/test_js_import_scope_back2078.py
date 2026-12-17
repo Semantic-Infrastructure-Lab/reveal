@@ -150,7 +150,7 @@ EAGER_BACK_EDGE = {
 
 def _cycles(root, *extra):
     data = _json('imports', to_posix(root), '--circular', *extra)
-    return data['count'], data['metadata']['has_cycles']
+    return data['count'], data['meta']['has_cycles']
 
 
 @pytest.mark.parametrize('language', sorted(LANGUAGES))

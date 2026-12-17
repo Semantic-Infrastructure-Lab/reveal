@@ -155,13 +155,13 @@ def test_middle_damage_retains_known_claims_and_discloses_at_result_boundary(tmp
     path.write_text(before + broken + after, encoding='utf-8')
     _assert_middle_damage_claims(path, expected)
     result = ImportsAdapter(str(path)).get_structure()
-    assert result['metadata']['files_failed_count'] == 1
-    assert result['metadata']['extraction_diagnostics'][path.name]['parse']['status'] == 'partial'
+    assert result['meta']['files_failed_count'] == 1
+    assert result['meta']['extraction_diagnostics'][path.name]['parse']['status'] == 'partial'
     for fmt in ('json', 'text'):
         output = _run_reveal_direct('imports', str(path), '--format', fmt)
         if fmt == 'json':
             answer = json.loads(output.stdout)
-            assert answer['metadata']['files_failed_count'] == 1
+            assert answer['meta']['files_failed_count'] == 1
             assert {row['module'] for rows in answer['files'].values() for row in rows} == expected
         else:
             assert '1 file(s) parsed with errors' in output.stdout + output.stderr

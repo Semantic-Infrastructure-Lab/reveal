@@ -146,7 +146,7 @@ def test_imports_text_carries_the_autoload_disclosure(tmp_path, view):
     _rails_tree(tmp_path)
 
     as_json = json.loads(_run(tmp_path, 'imports', '.', *view, '--format', 'json').stdout)
-    regime = as_json['metadata']['autoload_regime']
+    regime = as_json['meta']['autoload_regime']
 
     text = _text(tmp_path, 'imports', '.', *view)
     assert regime['framework'] in text
@@ -217,7 +217,7 @@ class TestEntrypointsTestFanIn:
 
     def test_test_share_is_disclosed(self, tree):
         out = _run(tree, 'imports', '.', '--entrypoints', '--format', 'json')
-        meta = json.loads(out.stdout).get('metadata', {})
+        meta = json.loads(out.stdout).get('meta', {})
         types = {w.get('type') for w in meta.get('warnings', [])}
         assert 'test_files_in_entrypoints' in types, meta
 

@@ -35,7 +35,7 @@ def isolated(monkeypatch):
 
 def _imports_unused(path):
     result = ImportsAdapter(resource=str(path), query='unused').get_structure()
-    return {u['line'] for u in result['unused']}, result['metadata']
+    return {u['line'] for u in result['unused']}, result['meta']
 
 
 def _i001_unused(path):

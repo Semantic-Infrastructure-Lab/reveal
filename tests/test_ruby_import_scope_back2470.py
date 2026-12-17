@@ -151,14 +151,14 @@ def test_partial_no_match_and_cap_disclosures_survive(tmp_path, mode):
     })
     out, partial = _query(root, '--importers', '--lazy', mode)
     assert out.returncode == 3, out.stderr
-    assert partial['metadata']['files_failed_count'] == 1
+    assert partial['meta']['files_failed_count'] == 1
     out, empty = _query(root, '--importers', 'unused.rb', '--lazy', mode)
     assert out.returncode == 3 and empty['count'] == 0 and empty['importers'] == []
     out = _run_reveal_direct('imports', to_posix(root), '--importers', 'missing.rb', '--scope', 'path', '--lazy', mode,
                              '--format', 'json')
     assert out.returncode == 2
     out, capped = _query(root, '--importers', '--lazy', mode, '--scan-limit', '1')
-    assert out.returncode == 3 and capped['metadata']['scan_budget']['capped']
+    assert out.returncode == 3 and capped['meta']['scan_budget']['capped']
     assert any(row['type'] == 'scan_capped' for row in capped['meta']['warnings'])
 
 

@@ -176,7 +176,7 @@ def test_required_loss_in_combined_request_cannot_be_scored(combined, monkeypatc
     def lost(argv, label, *, incomplete_ok=False):
         result = real(argv, label, incomplete_ok=incomplete_ok)
         if {'--lazy=only', '--tests=exclude'} <= set(argv):
-            result['metadata'].update(files_lost_count=1, files_failed_count=1)
+            result['meta'].update(files_lost_count=1, files_failed_count=1)
         return result
     monkeypatch.setattr(gate, '_cli_json', lost)
     with pytest.raises(RuntimeError, match='lost 1 file'):

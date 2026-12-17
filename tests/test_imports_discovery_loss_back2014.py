@@ -71,13 +71,13 @@ def test_actual_source_discovery_loss_reaches_public_and_integrity_answers(tmp_p
         deny_child(context, child)
         adapter = ImportsAdapter(str(root))
         result = adapter.get_structure()
-        assert result['metadata']['scanned_files'] == int(survivors)
-        assert result['metadata']['total_imports'] == int(survivors)
+        assert result['meta']['scanned_files'] == int(survivors)
+        assert result['meta']['total_imports'] == int(survivors)
         assert ImportsAdapter(str(sibling)).get_structure() == clean_sibling
         warning = assert_loss(result)
         assert warning in adapter.integrity_warnings(root)
     repaired = adapter.get_structure()
-    assert repaired['metadata']['total_imports'] == 1 + int(survivors)
+    assert repaired['meta']['total_imports'] == 1 + int(survivors)
     assert not any(w.get('type') == 'analysis_incomplete' for w in repaired.get('meta', {}).get('warnings', []))
 
 
@@ -90,8 +90,8 @@ def test_actual_target_only_loss_keeps_source_counts_but_qualifies_missing_edge(
     deny_child(monkeypatch, child)
     adapter = ImportsAdapter(str(root))
     result = adapter.get_structure()
-    assert result['metadata']['scanned_files'] == clean_result['metadata']['scanned_files'] == 1
-    assert result['metadata']['total_imports'] == clean_result['metadata']['total_imports'] == 1
+    assert result['meta']['scanned_files'] == clean_result['meta']['scanned_files'] == 1
+    assert result['meta']['total_imports'] == clean_result['meta']['total_imports'] == 1
     assert not adapter.analysis.graph.dependencies
     assert_loss(result)
 
@@ -215,7 +215,7 @@ def test_unknown_and_bounded_directory_disclosures(tmp_path, monkeypatch, unknow
     assert len(warning['directories']) == (0 if unknown else 5)
     assert warning.get('unknown_directory_events', 0) == (7 if unknown else 0)
     assert len(adapter.analysis.graph.traversal_failures) == 7
-    assert result['metadata']['scanned_files'] == 0
+    assert result['meta']['scanned_files'] == 0
 
 
 def test_discovery_service_and_private_tuple_compatibility(tmp_path, monkeypatch):
@@ -278,7 +278,7 @@ def test_soft_excluded_resolution_target_loss_remains_required(tmp_path, monkeyp
         deny_child(monkeypatch, child)
         partial = ImportsAdapter(str(root))
         result = partial.get_structure()
-        assert result['metadata']['scanned_files'] == 1
+        assert result['meta']['scanned_files'] == 1
         assert not partial.analysis.graph.dependencies
         assert_loss(result)
 

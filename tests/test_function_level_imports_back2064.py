@@ -192,7 +192,7 @@ def _cycles(root):
     r = to_posix(root)
     circular = _json('imports', r, '--circular')
     ranked = _json('imports', r, '--sort=-fan-in')
-    return circular['count'], circular['metadata']['has_cycles'], ranked['metadata']['has_cycles']
+    return circular['count'], circular['meta']['has_cycles'], ranked['meta']['has_cycles']
 
 
 def test_lazy_back_edge_is_not_a_cycle(tmp_path):

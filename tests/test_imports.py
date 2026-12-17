@@ -1718,7 +1718,7 @@ class TestImportsRenderer:
 
         adapter = ImportsAdapter(str(test_file), 'unused')
         result = adapter.get_structure()
-        assert result['metadata']['unsupported_extensions'] == {'.hs': 1}
+        assert result['meta']['unsupported_extensions'] == {'.hs': 1}
 
         old_stdout = sys.stdout
         sys.stdout = captured_output = StringIO()
@@ -1750,9 +1750,9 @@ class TestImportsRenderer:
 
         adapter = ImportsAdapter(str(test_file), 'unused')
         result = adapter.get_structure()
-        assert result['metadata']['unsupported_extensions'] == {}
-        assert result['metadata']['total_files'] == 0
-        assert result['metadata']['scanned_files'] == 1
+        assert result['meta']['unsupported_extensions'] == {}
+        assert result['meta']['total_files'] == 0
+        assert result['meta']['scanned_files'] == 1
 
         old_stdout = sys.stdout
         sys.stdout = captured_output = StringIO()
@@ -2160,7 +2160,7 @@ class TestUnusedNotChecked:
     def test_java_only_declines_instead_of_clean(self, tmp_path, capsys):
         (tmp_path / "A.java").write_text(self.JAVA, encoding='utf-8')
         result = ImportsAdapter(str(tmp_path), 'unused').get_structure()
-        assert result['metadata']['unused_not_checked_extensions'] == {'.java': 1}
+        assert result['meta']['unused_not_checked_extensions'] == {'.java': 1}
         out = self._render(result, capsys)
         assert '✅' not in out
         assert 'not checked' in out and '.java (1 file)' in out
@@ -2176,7 +2176,7 @@ class TestUnusedNotChecked:
     def test_detecting_language_has_no_not_checked_entry(self, tmp_path):
         (tmp_path / "b.py").write_text("import os\nprint(os.name)\n", encoding='utf-8')
         result = ImportsAdapter(str(tmp_path), 'unused').get_structure()
-        assert result['metadata']['unused_not_checked_extensions'] == {}
+        assert result['meta']['unused_not_checked_extensions'] == {}
 
     def test_check_discloses_i001_gap_unless_deselected(self, tmp_path):
         from reveal.checks import _i001_not_checked_disclosures
