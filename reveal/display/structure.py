@@ -738,7 +738,9 @@ def _print_structureless_body(analyzer: FileAnalyzer, path: Path,
         print(analyzer.format_with_lines(analyzer.content, 1))
     else:
         print(f"No structure available ({lines_label(line_count)})")
-        print(f"  Hint: reveal \"{to_posix(path)}\" --grep 'pattern'  |  reveal \"{to_posix(path)}\" --show-ast")
+        # Plain text (BACK-3027) has no syntax tree to show: offer a line range instead.
+        second = ':1-50' if getattr(analyzer, 'type_name', '') == 'Text' else '--show-ast'
+        print(f"  Hint: reveal \"{to_posix(path)}\" --grep 'pattern'  |  reveal \"{to_posix(path)}\" {second}")
 
 
 def _handle_outline_mode(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[str, Any]]],

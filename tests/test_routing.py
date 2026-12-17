@@ -1081,7 +1081,7 @@ class TestHandleFile(unittest.TestCase):
         # Create temp file with unsupported extension
         with tempfile.NamedTemporaryFile(delete=False, suffix='.xyz123') as f:
             temp_path = f.name
-            f.write(b"test content")
+            f.write(b"\x00binary\x00")  # binary: a text file reads as plain text (BACK-3027)
 
         try:
             with patch('sys.stderr'), \
@@ -1297,7 +1297,7 @@ class TestHandleFile(unittest.TestCase):
         from reveal import registry
 
         with tempfile.NamedTemporaryFile(delete=False, suffix='.txt') as f:
-            f.write(b"test content")
+            f.write(b"\x00binary\x00")  # binary: a text file reads as plain text (BACK-3027)
             temp_path = f.name
 
         try:

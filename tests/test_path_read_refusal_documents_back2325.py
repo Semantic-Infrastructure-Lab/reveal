@@ -32,7 +32,7 @@ SITES = [
 @pytest.fixture
 def fx(tmp_path, monkeypatch):
     (tmp_path / 'ok.py').write_text(OK_PY, encoding='utf-8')
-    (tmp_path / 'README.rst').write_text('Title\n=====\n', encoding='utf-8')
+    (tmp_path / 'README.rst').write_text('Title\x00\n=====\n', encoding='utf-8')  # binary (BACK-3027)
     (tmp_path / 'd').mkdir()
     (tmp_path / 'd' / 'a.py').write_text(OK_PY, encoding='utf-8')
     monkeypatch.chdir(tmp_path)

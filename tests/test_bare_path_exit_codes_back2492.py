@@ -63,14 +63,14 @@ def test_missing_element_exits_2_and_lists_names(tmp_path):
 
 
 def test_unsupported_file_exits_2(tmp_path):
-    _write(tmp_path, 'README.rst', 'Title\n=====\n')
+    _write(tmp_path, 'README.rst', 'Title\x00\n=====\n')  # binary (BACK-3027)
     result = _run_reveal_in(tmp_path, 'README.rst')
     assert result.returncode == 2
     assert 'No analyzer found' in result.stderr
 
 
 def test_unsupported_file_names_no_other_language(tmp_path):
-    _write(tmp_path, 'README.rst', 'Title\n=====\n')
+    _write(tmp_path, 'README.rst', 'Title\x00\n=====\n')  # binary (BACK-3027)
     result = _run_reveal_in(tmp_path, 'README.rst')
     assert 'Similar supported extensions' not in result.stderr
     assert '.rs' not in result.stderr.replace('.rst', '')

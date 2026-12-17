@@ -18,7 +18,7 @@ from reveal.utils.results import execution_exit_code
 def fx(tmp_path, monkeypatch):
     (tmp_path / 'ok.py').write_text('def foo():\n    return 1\n', encoding='utf-8')
     (tmp_path / 'bad.xml').write_text('<a><b></a>\n', encoding='utf-8')
-    (tmp_path / 'README.rst').write_text('Title\n=====\n', encoding='utf-8')
+    (tmp_path / 'README.rst').write_text('Title\x00\n=====\n', encoding='utf-8')  # binary (BACK-3027)
     monkeypatch.chdir(tmp_path)
     return tmp_path
 

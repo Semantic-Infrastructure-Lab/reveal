@@ -67,7 +67,7 @@ class TestAnalyze:
 
     def test_no_analyzer_raises(self, tmp_path):
         f = tmp_path / "data.unknownext12345"
-        f.write_text("nothing")
+        f.write_bytes(b"\x00binary\x00")  # binary: a text file reads as plain text (BACK-3027)
         # A RequestValidationError (still a ValueError) with the CLI's message (BACK-2325)
         with pytest.raises(ValueError, match="No analyzer found for file"):
             analyze(str(f))
@@ -99,7 +99,7 @@ class TestElement:
 
     def test_no_analyzer_raises(self, tmp_path):
         f = tmp_path / "data.unknownext12345"
-        f.write_text("nothing")
+        f.write_bytes(b"\x00binary\x00")  # binary: a text file reads as plain text (BACK-3027)
         with pytest.raises(ValueError, match="No analyzer found for file"):  # the CLI's RequestValidationError
             element(str(f), "foo")
 

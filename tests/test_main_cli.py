@@ -129,8 +129,8 @@ class TestErrorMessages(unittest.TestCase):
         import os
 
         # Create temporary file with unsupported extension
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.xyz', delete=False) as f:
-            f.write("test content")
+        with tempfile.NamedTemporaryFile(mode='wb', suffix='.xyz', delete=False) as f:
+            f.write(b"\x00binary\x00")  # binary: a text file reads as plain text (BACK-3027)
             temp_file = f.name
 
         try:

@@ -21,7 +21,7 @@ OK_PY = 'import os\n\n\ndef foo():\n    return 1\n\n\nclass K:\n    def m(self):
 @pytest.fixture
 def fx(tmp_path, monkeypatch):
     files = {'ok.py': OK_PY, 'bad.xml': '<a><b></a>\n', 'bad.ipynb': 'nope', 'shape.ipynb': '[1, 2, 3]\n',
-             'bad.docx': 'notzip', 'README.rst': 'Title\n=====\n'}
+             'bad.docx': 'notzip', 'README.rst': 'Title\x00\n=====\n'}
     for name, text in files.items():
         (tmp_path / name).write_text(text, encoding='utf-8')
     (tmp_path / 'd').mkdir()

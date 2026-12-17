@@ -19,7 +19,7 @@ OK_PY = ('import os\n\n\ndef foo():\n    return 1\n\n\ndef bar():\n    return 2\
 
 @pytest.fixture
 def fx(tmp_path, monkeypatch):
-    files = {'ok.py': OK_PY, 'README.rst': 'Title\n=====\n\ntext\n', 'd/a.py': OK_PY}
+    files = {'ok.py': OK_PY, 'README.rst': 'Title\x00\n=====\n\ntext\n', 'd/a.py': OK_PY}
     for name, text in files.items():
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
