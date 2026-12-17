@@ -68,6 +68,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **`reveal claude ... --max-items N` cuts the rows of every session answer.** It cut only search `results`: messages, timeline, errors, prompts, thinking, workflow, context, exchanges, tokens and the session list printed every row and noted `--max-items has no effect`. Each now prints N rows and says how many it left out; without the flag the text is unchanged, and JSON keeps every row (BACK-2670).
+
 - **`--max-items N` cuts the text lists of `imports`, `markdown`, `metrics`, `calls` and `contracts` answers.** `reveal imports DIR --unused --max-items 1` printed every row and noted `--max-items has no effect`; the flag now cuts each list the text prints to N rows and the cut says `raise --max-items`. JSON keeps every row, as before (BACK-2689).
 
 - **`reveal calls FILE` on a file calls does not analyze exits 2.** `reveal calls notes.md --callers f` searched the file's whole directory, answered from the source files beside it, and exited 3 when an unrelated file there was unreadable. A non-source file target is now refused before any walk: name a source file or a directory (BACK-2807).

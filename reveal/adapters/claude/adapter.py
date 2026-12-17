@@ -435,6 +435,16 @@ class ClaudeAdapter(ResourceAdapter):
     STABILITY = Stability.PROJECT
     BUDGET_LIST_FIELD = 'results'
 
+    def text_row_caps(self, result: Dict[str, Any]) -> Dict[str, Optional[int]]:
+        """Each answer's row list (``PAGE_SPECS``), declared with no default text cap: the text prints every row as
+        before, and ``--max-items N`` cuts it (BACK-2670; it cut only ``results``, which the budget owns)."""
+        from .pagination import PAGE_SPECS
+        result_type = str(result.get('type'))
+        if result_type == 'claude_files':  # its text prints per-file counts, not the operations list: nothing to cut
+            return {}
+        field = PAGE_SPECS.get(result_type, (None,))[0]
+        return {} if field in (None, self.BUDGET_LIST_FIELD) else {field: None}
+
     # ~/.claude/ config directory — all non-session resources (settings, plans, history, etc.)
     # Override with REVEAL_CLAUDE_HOME env var.
     CLAUDE_HOME: Path = Path(os.environ['REVEAL_CLAUDE_HOME']) if os.environ.get('REVEAL_CLAUDE_HOME') else _resolve_claude_home_dir()

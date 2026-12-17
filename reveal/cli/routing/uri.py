@@ -1567,13 +1567,13 @@ def _bound_text_view(render: Callable, adapter: Any, args: 'Namespace') -> Calla
             return render
 
     def view(result: dict) -> Any:
-        caps = adapter.text_row_caps(result)
+        caps = adapter.text_row_caps(result)  # a None cap: a list with no default cut, which --max-items still reaches
         if max_items is not None and caps:
             # --max-items N cuts each list the text view prints to N rows (BACK-2689): it was noted unused and
             # lifted the default cap instead, so --max-items 1 printed every row.
             mark(args, 'max_items')
             return text_view(result, {key: max_items for key in caps}, type(adapter).BUDGET_ROW_KEYS, 'max_items')
-        return text_view(result, caps, type(adapter).BUDGET_ROW_KEYS)
+        return text_view(result, {key: cap for key, cap in caps.items() if cap is not None}, type(adapter).BUDGET_ROW_KEYS)
 
     bound = partial(render)  # a partial takes an attribute, and emit_body looks through it for the renderer's class
     setattr(bound, 'text_view', view)

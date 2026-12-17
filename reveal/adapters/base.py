@@ -116,12 +116,13 @@ class ResourceAdapter(ABC):
     # callers passed any cap whole and nothing said the flag did nothing (BACK-2986).
     BUDGET_ROW_KEYS: Mapping[str, Tuple[str, ...]] = {}
 
-    def text_row_caps(self, result: Dict[str, Any]) -> Mapping[str, int]:
+    def text_row_caps(self, result: Dict[str, Any]) -> Mapping[str, Optional[int]]:
         """The rows of each list (by dotted field) this answer's text view prints when the request names no cap.
 
         The router cuts a copy for the text sinks and prints the cut; JSON keeps every row, and a request that names
         --limit, --all or --max-items gets what it asked for (BACK-2988). A view that lists one row per file or
-        definition declares one: its text otherwise grows with the tree."""
+        definition declares one: its text otherwise grows with the tree. A cap of None declares a list with no default
+        cut, which ``--max-items N`` still cuts (BACK-2670)."""
         return {}
 
     # Set True in subclasses where scheme://RESOURCE means "get element RESOURCE"
