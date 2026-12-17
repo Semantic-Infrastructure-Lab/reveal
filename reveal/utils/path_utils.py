@@ -968,11 +968,22 @@ def traversal_failed_warning(failures: Sequence[PathFailure],
         return None
     by_directory: Dict[str, set] = {}
     unknown = []
+    spelled: Dict[str, str] = {}  # what a directory names -> the spelling shown (BACK-3026)
     for path, cause in failures:
         if path is None:
             unknown.append(cause)
-        else:
-            by_directory.setdefault(path, set()).add(cause)
+            continue
+        identity = os.path.normcase(os.path.abspath(path))
+        shown_as = spelled.get(identity)
+        # Two walks may spell one directory two ways ('./src/x' and its absolute path): one loss, shown as the
+        # request spelled it (a relative spelling wins over an absolute one).
+        if shown_as is None or (os.path.isabs(shown_as) and not os.path.isabs(path)):
+            if shown_as is not None:
+                by_directory[path] = by_directory.pop(shown_as)
+            spelled[identity] = shown_as = path
+        by_directory.setdefault(shown_as, set()).add(cause)
+    failures = [PathFailure(path, cause) for path, causes in by_directory.items() for cause in causes] + \
+        [PathFailure(None, cause) for cause in unknown]
     paths = sorted(by_directory)
     shown = [to_relative_display(p, base) if base else to_posix(p) for p in paths[:5]]
     details = [f"{display} ({'; '.join(sorted(by_directory[path]))})"
