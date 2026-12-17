@@ -52,3 +52,10 @@ def test_a_file_name_is_not_read_as_uri_text(database, name):
     before = sorted(p.name for p in database.parent.iterdir())
     assert tables('sqlite', str(target)) == ['things']
     assert sorted(p.name for p in database.parent.iterdir()) == before, 'reveal created a file'
+
+
+@pytest.mark.parametrize('windows,expected', [(True, 'C:/data/app.db'), (False, '/C:/data/app.db')])
+def test_the_slash_before_a_windows_drive_is_the_uris(windows, expected):
+    """sqlite:///C:/data/app.db names C:/data/app.db on Windows, as file:///C:/ does; on POSIX /C:/ is a path."""
+    from reveal.adapters.sqlite.adapter import _split_connection_string
+    assert _split_connection_string('sqlite:///C:/data/app.db/things', windows=windows) == (expected, 'things')

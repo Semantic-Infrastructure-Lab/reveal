@@ -20,7 +20,7 @@ from .capabilities import (
     CONFORMANCE_SMOKE_TESTED, CONFORMANCE_STRUCTURE_ONLY, CONFORMANCE_TIER1_VERIFIED,
     CONFORMANCE_UNTESTED, get_capability,
 )
-from .utils.path_utils import failure_of
+from .utils.path_utils import failure_of, to_posix
 
 _CAPABILITY_METHODS = [
     ('get_functions', 'Functions'),
@@ -696,14 +696,14 @@ def get_capabilities(path: str) -> Dict[str, Any]:
     result["flags"] = {
         "supported": flags,
         "examples": [
-            f"reveal {shlex.quote(str(path))}",
-            f"reveal {shlex.quote(str(path))} --format json",
+            f"reveal {shlex.quote(to_posix(path))}",
+            f"reveal {shlex.quote(to_posix(path))} --format json",
         ]
     }
 
     if extractable_types:
         result["flags"]["examples"].append(
-            f"reveal {shlex.quote(str(path))} <{extractable_types[0]}_name>"
+            f"reveal {shlex.quote(to_posix(path))} <{extractable_types[0]}_name>"
         )
 
     return result

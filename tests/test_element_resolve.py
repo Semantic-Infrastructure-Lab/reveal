@@ -13,6 +13,7 @@ import pytest
 
 from reveal.display.element import _extract_by_syntax, _parse_element_syntax, extract_element
 from reveal.registry import get_analyzer
+from reveal.utils.path_utils import to_posix
 
 pytestmark = pytest.mark.component
 
@@ -331,7 +332,7 @@ class TestSurfaces:
         extract_element(analyzer, "pop", "text")
         out, err = capsys.readouterr()
         assert "matches 2 definitions" in err
-        assert f"reveal {analyzer.path} B.pop" in err
+        assert f"reveal {to_posix(analyzer.path)} B.pop" in err  # POSIX separators on every platform (BACK-2978)
         assert "matches" not in out
         assert "def pop(self): return 1" in out
 
@@ -355,4 +356,4 @@ class TestSurfaces:
         text = reveal_element(str(path), "pop")
         assert "def pop(self): return 1" in text
         assert "matches 2 definitions" in text
-        assert f"reveal {path} B.pop" in text
+        assert f"reveal {to_posix(path)} B.pop" in text

@@ -32,6 +32,7 @@ from .core.node_taxonomy import (
     is_local_scope,
 )
 from .treesitter import CHILD_NODE_TYPES, FUNCTION_NODE_TYPES, is_definition
+from .utils.path_utils import to_posix
 
 # Bare-name tier for type declarations. Kept ahead of functions (display's
 # long-standing order) so `reveal A.java Foo` is the class, not its
@@ -525,12 +526,13 @@ def ambiguity_note(path: str, element: str, candidates: Sequence[dict]) -> List[
         # An address that is the name itself, shell-quoted or not, needs no label beyond the line.
         named = address in (c['name'], shlex.quote(c['name']))
         label = f"line {c['line_start']}" if named else f"{c['name']}, line {c['line_start']}"
-        lines.append(f"  reveal {shlex.quote(str(path))} {address}   # {label}")
+        # POSIX separators, as every other suggested command: a Windows path stays one unquoted word (BACK-2978).
+        lines.append(f"  reveal {shlex.quote(to_posix(path))} {address}   # {label}")
     # A changelog repeats '### Fixed' per release (124 in reveal's own); the
     # note stays readable, JSON `candidates` keeps every one.
     if len(candidates) > _NOTE_MAX_ADDRESSES:
         lines.append(f"  ... and {len(candidates) - _NOTE_MAX_ADDRESSES} more "
-                     f"(all of them: reveal {shlex.quote(str(path))} {shlex.quote(element)} --format json)")
+                     f"(all of them: reveal {shlex.quote(to_posix(path))} {shlex.quote(element)} --format json)")
     return lines
 
 

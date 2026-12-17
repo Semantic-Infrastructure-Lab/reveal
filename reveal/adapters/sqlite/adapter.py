@@ -1,6 +1,7 @@
 """SQLite database adapter (sqlite://)."""
 
 import os
+import re
 import sqlite3
 from pathlib import Path
 from typing import Dict, Any, List, NoReturn, Optional
@@ -25,15 +26,22 @@ class NotADatabaseError(RequestValidationError, OSError):
     """The file is not a SQLite database (or is encrypted): an invalid resource (D6 exit 2), still an OSError."""
 
 
-def _split_connection_string(uri: str) -> tuple[str, Optional[str]]:
+_DRIVE_AFTER_SLASH = re.compile(r'/[A-Za-z]:[/\\]')
+
+
+def _split_connection_string(uri: str, *, windows: bool = os.name == 'nt') -> tuple[str, Optional[str]]:
     """``[sqlite://]path/to/db.db[/table]`` -> (database path, table or None).
 
-    The first segment ending in .db/.sqlite/.sqlite3 is the database; the rest is the table.
+    The first segment ending in .db/.sqlite/.sqlite3 is the database; the rest is the table. On Windows the slash
+    before a drive letter is the URI's, not the path's: ``sqlite:///C:/x.db`` names ``C:/x.db``, as ``file:///C:/``
+    does (BACK-2953).
     """
     if not uri or uri == "sqlite://":
         raise RequestValidationError("SQLite URI requires database path: sqlite:///path/to/db.db")
     if uri.startswith("sqlite://"):
         uri = uri[9:]
+    if windows and _DRIVE_AFTER_SLASH.match(uri):
+        uri = uri[1:]
     parts = uri.split('/')
     for i, part in enumerate(parts):
         if part.endswith(('.db', '.sqlite', '.sqlite3')):
