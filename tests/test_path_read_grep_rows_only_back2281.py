@@ -14,7 +14,7 @@ from conftest import _run_reveal_direct as run  # noqa: E402
 
 pytestmark = [pytest.mark.unit]
 
-_ROW = re.compile(r'^[^:]+:\d+:.+$')
+_ROW = re.compile(r'^.+:\d+:.+$')  # the path may hold a drive colon (C:/...)
 
 
 @pytest.mark.parametrize('name,source', [
