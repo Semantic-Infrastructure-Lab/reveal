@@ -130,7 +130,8 @@ def test_raw_string_and_path_owners_share_one_stamp_including_none(tmp_path, mon
         assert request_cache._STAMPS == {}
     stamps.clear()
     request_cache.reset_request_caches()
-    assert stamps == [(root, None)]
+    # An unstamped entry is dropped without walking its tree (BACK-2523): only a recorded stamp is compared.
+    assert stamps == ([] if failed else [(root, None)])
     if not failed:
         assert evicted == []
         write(root / 'source.py', 'value = 2\n', age=30)
