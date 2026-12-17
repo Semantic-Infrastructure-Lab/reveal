@@ -525,12 +525,12 @@ def ambiguity_note(path: str, element: str, candidates: Sequence[dict]) -> List[
         # An address that is the name itself, shell-quoted or not, needs no label beyond the line.
         named = address in (c['name'], shlex.quote(c['name']))
         label = f"line {c['line_start']}" if named else f"{c['name']}, line {c['line_start']}"
-        lines.append(f"  reveal {path} {address}   # {label}")
+        lines.append(f"  reveal {shlex.quote(str(path))} {address}   # {label}")
     # A changelog repeats '### Fixed' per release (124 in reveal's own); the
     # note stays readable, JSON `candidates` keeps every one.
     if len(candidates) > _NOTE_MAX_ADDRESSES:
         lines.append(f"  ... and {len(candidates) - _NOTE_MAX_ADDRESSES} more "
-                     f"(all of them: reveal {path} {shlex.quote(element)} --format json)")
+                     f"(all of them: reveal {shlex.quote(str(path))} {shlex.quote(element)} --format json)")
     return lines
 
 

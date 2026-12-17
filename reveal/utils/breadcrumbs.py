@@ -2,6 +2,7 @@
 import contextvars
 import json
 import re
+import shlex
 
 from .formatting import lines_label
 from .path_utils import to_posix
@@ -648,7 +649,8 @@ def print_breadcrumbs(context, path, file_type=None, config=None, **kwargs):
     token = _block.set(block)
     try:
         # A suggested command names the file with '/' on every OS (str(Path) is '\\' on Windows).
-        handler(to_posix(path) if path is not None else path, file_type, **kwargs)
+        # and shell-quoted: a path with a space or '&' is one word in the command it suggests (BACK-2978)
+        handler(shlex.quote(to_posix(path)) if path is not None else path, file_type, **kwargs)
     finally:
         _block.reset(token)
     if any(line.strip() for line in block):

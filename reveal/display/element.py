@@ -74,6 +74,12 @@ _HIERARCHICAL_PATH = (
 )
 
 
+
+def _single_quoted(text: str) -> str:
+    """*text* as one shell word in single quotes, as the hints always wrote a search pattern (an embedded quote closes,
+    escapes and reopens), so a pattern with a quote or a space still pastes (BACK-2978)."""
+    return "'" + text.replace("'", "'\\''") + "'"
+
 def _parse_element_syntax(element: str):
     """Parse element syntax to determine extraction type.
 
@@ -480,16 +486,16 @@ def extraction_error_text(analyzer, element: str, syntax: dict) -> str:
         if '|' in element:
             lines.append(
                 "Hint: '|' pattern matches headings only. "
-                f"For table or body content, use: reveal {shown} --grep '{element.split('|')[0].strip()}'")
+                f"For table or body content, use: reveal {shlex.quote(shown)} --grep {_single_quoted(element.split('|')[0].strip())}")
         elif _is_markdown(analyzer):
             lines.append(
                 "Hint: a section name matches a heading exactly or as a substring, ignoring case. "
-                f"List the headings: reveal {shown}   "
-                f"Search the text: reveal {shown} --grep '{element}'")
+                f"List the headings: reveal {shlex.quote(shown)}   "
+                f"Search the text: reveal {shlex.quote(shown)} --grep {_single_quoted(element)}")
         elif isinstance(getattr(analyzer, 'EXTRACT_BY_NAME_HINT', None), str):
-            lines.append(f"{analyzer.EXTRACT_BY_NAME_HINT} For content search, use: reveal {shown} --grep '{element}'")
+            lines.append(f"{analyzer.EXTRACT_BY_NAME_HINT} For content search, use: reveal {shlex.quote(shown)} --grep {_single_quoted(element)}")
         else:
-            lines.append(f"Hint: Code extraction matches exact names. For content search, use: reveal {shown} --grep '{element}'")
+            lines.append(f"Hint: Code extraction matches exact names. For content search, use: reveal {shlex.quote(shown)} --grep {_single_quoted(element)}")
         lines.extend(_did_you_mean_lines(analyzer, element))
         lines.extend(_available_names_lines(analyzer))
     return ''.join(f'{line}\n' for line in lines)
@@ -601,7 +607,7 @@ def collapse_large_section(analyzer, result: dict) -> None:
                   line_end=start + max(len(body), 1) - 1)
     note_truncation(result, 'source', len(body), len(lines), 'collapse',
                     hint=f'own body and subsection outline; whole section: '
-                         f'reveal {to_posix(analyzer.path)} :{start}-{end}')
+                         f'reveal {shlex.quote(to_posix(analyzer.path))} :{start}-{end}')
 
 
 def cut_element(result: dict, head: Optional[int] = None, tail: Optional[int] = None,
@@ -656,7 +662,7 @@ def _output_section_outline(analyzer, result, element: str, output_format: str,
     print(f"Headings ({len(result['headings'])}):")
     _format_markdown_headings(result['headings'], Path(analyzer.path), output_format,
                               depth_override=depth)
-    print(f"\n      reveal {to_posix(analyzer.path)} {shlex.quote(element)}  # Extract the full section")
+    print(f"\n      reveal {shlex.quote(to_posix(analyzer.path))} {shlex.quote(element)}  # Extract the full section")
 
 
 def _extract_hierarchical_element(analyzer, element: str):

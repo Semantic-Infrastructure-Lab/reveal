@@ -75,12 +75,12 @@ def _validate_path_exists(path: Path, path_str: str, element: Optional[str] = No
         if ':' in path_str and re.search(r':\d+', path_str):
             base_path = path_str.rsplit(':', 1)[0]
             lines = [f"Error: {path_str} not found",
-                     f"Hint: If extracting lines, use: reveal {base_path} :{path_str.rsplit(':', 1)[1]}"]
+                     f"Hint: If extracting lines, use: reveal {shlex.quote(base_path)} :{path_str.rsplit(':', 1)[1]}"]
         else:
             abs_suggestion = os.path.join(cwd, path_str)
             lines = [f"Error: {path_str} not found", f"Hint: Running from {cwd}"]
             if abs_suggestion != path_str and os.path.exists(abs_suggestion):
-                lines.append(f"      Try: reveal {abs_suggestion}")
+                lines.append(f"      Try: reveal {shlex.quote(abs_suggestion)}")
         # D6: a missing path is an invalid resource (2), as in `reveal check` (BACK-2492).
         _refuse(path_str, args, lines, missing=True)
 
@@ -581,8 +581,8 @@ def _handle_file_path(path: Path, element_from_path: Optional[str], args: 'Names
         else:
             _refuse(args.path if is_path_read(getattr(args, 'path', None)) else to_posix(path), args, [
                 "❌ Error: --section only works with markdown files (.md, .markdown)", '', "Examples:",
-                f"  reveal {to_posix(path)}.md --section 'Heading Name'   # markdown section extraction",
-                f"  reveal {to_posix(path)} \"element_name\"                # for non-markdown, use element syntax", '',
+                f"  reveal {shlex.quote(to_posix(path) + '.md')} --section 'Heading Name'   # markdown section extraction",
+                f"  reveal {shlex.quote(to_posix(path))} \"element_name\"                # for non-markdown, use element syntax", '',
                 "Learn more: reveal help://ux"])
     reject_unhonored_also_json(args, 'the file view')
     handle_file(str(path), element, args.meta, args.format, args, element_request=request,
@@ -732,8 +732,8 @@ def _reject_unread_element(path: Path, path_str: str, element: Optional[str], ar
         return
     if path.is_dir():
         _refuse(path_str, args, [f"Error: {path_str} is a directory; it has no element '{element}'",
-                                 f"Hint: name a file (reveal {path_str.rstrip('/')}/FILE {element}) or filter by name "
-                                 f"(reveal {path_str} --name {element})"])
+                                 f"Hint: name a file (reveal {shlex.quote(path_str.rstrip('/') + '/')}FILE {shlex.quote(element)}) or filter by name "
+                                 f"(reveal {shlex.quote(path_str)} --name {shlex.quote(element)})"])
     flag = next((typed_spelling(dest, spelling) for dest, spelling in _WHOLE_FILE_FLAGS
                  if getattr(args, dest, None)), None)
     if flag:

@@ -6,6 +6,7 @@ The CLI flags and the help:// topics share these producers:
 - get_language_info_detailed(): Show detailed language capabilities
 """
 
+import shlex
 from pathlib import Path
 from typing import Optional, Dict, Any, List, Tuple
 
@@ -695,14 +696,14 @@ def get_capabilities(path: str) -> Dict[str, Any]:
     result["flags"] = {
         "supported": flags,
         "examples": [
-            f"reveal {path}",
-            f"reveal {path} --format json",
+            f"reveal {shlex.quote(str(path))}",
+            f"reveal {shlex.quote(str(path))} --format json",
         ]
     }
 
     if extractable_types:
         result["flags"]["examples"].append(
-            f"reveal {path} <{extractable_types[0]}_name>"
+            f"reveal {shlex.quote(str(path))} <{extractable_types[0]}_name>"
         )
 
     return result
@@ -784,7 +785,7 @@ _EXTRACTABLE_BY_EXTENSION: Dict[str, List[str]] = {
 _ELEMENT_TYPE_EXAMPLES = {
     "function": ["{f} main"],
     "class": ["{f} MyClass", "{f} MyClass.method"],  # includes hierarchical
-    "section": ['"{f}" "Installation"'],
+    "section": ['{f} "Installation"'],
     "key": ["{f} database.host"],
     "struct": ["{f} Config"],
     "resource": ["{f} aws_instance.main"],
@@ -802,7 +803,7 @@ def _get_extraction_examples(path: str, element_types: list) -> list:
     examples = []
     for etype in element_types:
         for template in _ELEMENT_TYPE_EXAMPLES.get(etype, []):
-            examples.append("reveal " + template.replace("{f}", file_name))
+            examples.append("reveal " + template.replace("{f}", shlex.quote(file_name)))
             if len(examples) >= 3:
                 return examples
     return examples

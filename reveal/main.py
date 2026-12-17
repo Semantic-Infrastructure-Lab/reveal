@@ -4,6 +4,7 @@ import sys
 import os
 import io
 import re
+import shlex
 import json
 import time
 try:
@@ -611,7 +612,7 @@ def _check_ghost_flags(invocation: Invocation) -> None:
             elif i < len(argv) - 1 and not argv[i + 1].startswith('-'):
                 range_val = argv[i + 1]
             hint = f" {range_val}" if range_val else " N-M"
-            path_hint = argv[0] if argv and not argv[0].startswith('-') else "file.py"
+            path_hint = shlex.quote(argv[0]) if argv and not argv[0].startswith('-') else "file.py"
             print(
                 f"reveal: unknown flag --lines. Did you mean:\n"
                 f"  reveal {path_hint}:{hint.strip()}    (line range extraction)\n"
