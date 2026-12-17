@@ -1118,6 +1118,17 @@ def retirement_warnings() -> list:
 _QUERY_OPERATOR = re.compile(r'!=|~=|>=|<=|=|>|<')
 
 
+def _row_spelling(scheme: str, name: str) -> str:
+    """*name* as the RETIREMENTS rows spell it: a key's hyphen and underscore spellings are one key (COMMAND_MODEL
+    'Key spelling'), so ``?source-only`` meets the ``param:surface.source_only`` row and gets its teaching (BACK-2743)."""
+    if f'param:{scheme}.{name}' in RETIREMENTS:
+        return name
+    for other in (name.replace('-', '_'), name.replace('_', '-')):
+        if f'param:{scheme}.{other}' in RETIREMENTS:
+            return other
+    return name
+
+
 def uri_retirement_keys(uri: str) -> list:
     """The table keys a URI spells: its scheme, each query parameter, each parameter value."""
     from urllib.parse import unquote_plus
@@ -1133,7 +1144,7 @@ def uri_retirement_keys(uri: str) -> list:
         # ``calls`` as ``calls=x`` does; only ``=`` names a value.
         match = _QUERY_OPERATOR.search(pair)
         name, op, value = (pair[:match.start()], match.group(0), pair[match.end():]) if match else (pair, '', '')
-        name = unquote_plus(name)
+        name = _row_spelling(scheme, unquote_plus(name))
         keys.append(f'param:{scheme}.{name}')
         if op == '=':
             keys.append(f'value:{scheme}.{name}={unquote_plus(value)}')

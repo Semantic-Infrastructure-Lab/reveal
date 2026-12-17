@@ -599,7 +599,7 @@ def split_respect_gitignore(resource: str) -> Tuple[str, Optional[bool]]:
     kept, value = [], None
     for part in query.split('&'):
         key, _, val = part.partition('=')
-        if key == 'respect_gitignore':
+        if key in ('respect_gitignore', 'respect-gitignore'):  # either key spelling (COMMAND_MODEL 'Key spelling')
             value = parse_respect_gitignore(val)
         elif part:
             kept.append(part)
