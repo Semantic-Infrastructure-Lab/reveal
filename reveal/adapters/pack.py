@@ -98,8 +98,10 @@ _DATA_MARKUP_EXTENSIONS = {
 
 def _run_git(args: List[str], cwd: str) -> 'subprocess.CompletedProcess[str]':
     try:
+        # surrogateescape, as os.fsdecode does: a non-UTF-8 file name decodes to the same str the walk produces for that
+        # file, so it is marked changed; errors='replace' turned it into U+FFFD, which no file is (BACK-1763).
         return subprocess.run(['git', *args], capture_output=True, text=True, cwd=cwd, timeout=10,
-                              encoding='utf-8', errors='replace')
+                              encoding='utf-8', errors='surrogateescape')
     except FileNotFoundError as error:
         raise AnalysisFailedError('--against: git not found') from error
     except subprocess.TimeoutExpired as error:
@@ -133,6 +135,7 @@ def _get_changed_files(path: Path, since_ref: str) -> Set[str]:
         if named.returncode != 0:
             raise MissingResourceError(f"--against: Cannot resolve ref: {since_ref}")
         reason = diff_result.stderr.strip().split('\n')[0] or f'exit {diff_result.returncode}'
+        reason = reason.encode('utf-8', 'replace').decode('utf-8')  # a message, not a path: printable
         raise AnalysisFailedError(f"--against: git diff {since_ref}...HEAD failed: {reason}")
 
     changed: Set[str] = set()
@@ -295,7 +298,7 @@ def _get_file_raw_content(file_path: str, max_lines: int = 500) -> str:
     see exactly what changed, not just the structural outline. Raises OSError
     when the file can't be read; _tiered_content records it.
     """
-    text = Path(file_path).read_text(encoding='utf-8', errors='replace')
+    text = Path(file_path).read_text(encoding='utf-8', errors='surrogateescape')
     lines = split_lines(text, keepends=True)
     if len(lines) > max_lines:
         truncated = ''.join(lines[:max_lines])
