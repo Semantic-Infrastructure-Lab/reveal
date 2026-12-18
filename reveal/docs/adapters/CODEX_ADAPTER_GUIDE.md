@@ -31,19 +31,18 @@ The **codex://** adapter navigates and analyzes [OpenAI Codex CLI](https://githu
 
 ## Quick Start
 
-Python callers can override declared controls at the existing query owner:
+From Python, pass the options as keywords:
 
 ```python
 from reveal.api import query
 answer = query("codex", "sessions", match="authentication", matches=0)
 ```
 
-Overrides apply after original-input validation; strings remain literal and `None`
-restores omission. `matches=0` keeps every snippet per matching session; it does not cap
-session input. `detail="normal"` or `detail=None` restores bounded exchange text while JSON
-retains the complete strings. `reveal codex [RESOURCE]` takes the same controls as flags, with
-the same answer and exit as the URI. Direct transcript URI execution, optional goals and SQLite
-catalog reads are qualified below; memory and workspace resource policies remain separate.
+Keywords are checked as the flags are; strings stay literal and `None` leaves an option out.
+`matches=0` keeps every snippet of each matching session (it does not limit how many sessions
+are searched). On exchanges, `detail="normal"` shortens long text in the text view while JSON
+keeps the full strings. `reveal codex [RESOURCE]` takes the same options as flags, with the
+same answer and exit code.
 
 Each control is read by the answers that use it, and a control on another answer is refused
 before any session is read, naming where it is read. The catalog reads `--where 'session~=TEXT'`

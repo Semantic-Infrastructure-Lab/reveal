@@ -40,21 +40,16 @@ Each control is read by the answers it applies to: the listing reads `where`, `m
 `sort`, `limit` and `offset`; `view=aggregate` reads `field`, `where` and `match`; lint reads `lint-fields`; the link
 graph and backlinks read none of them. Any other answer exits 2 naming the controls it reads.
 
-`--fields` keeps its shared JSON projection meaning; `--columns` adds frontmatter
-columns. A bare `body-contains` is rejected because it supplies no search term;
-`body-contains=` retains the empty-term listing behavior. Nonempty `body-contains=`
-values remain aliases for `match=`. Canonical `match=` and `where=` values decode
-percent escapes once and keep `+` literal; legacy inline filters retain their codec.
-Typed API overrides now apply, including empty lists, zero and false, after the URI
-controls validate. The directory is validated before controls; a missing API resource
-still raises `FileNotFoundError`. Typed paths preserve literal `?` and percent signs;
-URI paths use existing-path-first decoding.
+`--fields` picks JSON fields, as on every command; `--columns` adds frontmatter columns to the
+listing. `--match TEXT` searches the body (it replaced `body-contains`, which exits 2 naming it);
+repeated `--match` values are ANDed. From Python, the same options are keywords, and empty lists,
+zero and `False` count as given. A missing directory exits 2 (the Python API raises
+`FileNotFoundError`), and paths are taken literally, `?` and `%` included.
 
-Every direct directory query view records `analysis` source decisions before
-selection or pagination. Required source loss exits 3 while partial results remain
-visible. Registered MCP retains partial evidence and marks a fully failed scan as
-an error. Existing lint findings remain data in this legacy view; migration to Check
-is separate from these declaration and source-completeness changes.
+Each answer records which files it read. A file that could not be read makes the answer exit 3
+with the rest still shown; over MCP a partial answer comes back with its warning and a scan
+that read nothing is an error. Lint findings are data in `--view lint`, not `reveal check`
+findings.
 
 ## Overview
 

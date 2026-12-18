@@ -34,25 +34,16 @@ reveal contracts . --implementations off
 | `implementations` | `on` (default), `off` | Show which classes/types implement each contract; `true`/`false` are accepted too. |
 | `implementations_limit` | whole number >= 0, default `5` | Implementers listed per contract in text output; `0` lists all. JSON always carries every implementer. |
 | `limit` | whole number >= 0, default all | Contracts of each kind to show, in text and JSON (`--limit 20`); `0` is all. `total_contracts` and the group headings keep the uncut count, and the cut is a `truncated` entry in `meta.warnings`. |
-| `exclude` | pattern, repeatable (comma-separated, `.gitignore` syntax) | The the walk's scope, the same as `--exclude PATTERN`: matching files and directories are not scanned, combined with `REVEAL_IGNORE` and config `ignore`; a file target needs no pruning and answers as without it; an empty pattern exits 2. |
+| `exclude` | pattern, repeatable (comma-separated, `.gitignore` syntax) | The walk's scope, the same as `--exclude PATTERN`: matching files and directories are not scanned, combined with `REVEAL_IGNORE` and config `ignore`; a file target needs no pruning and answers as without it; an empty pattern exits 2. |
 
-Both spellings use the same declarations. `--abstract-only` sets
-`abstract_only=true`; `--implementations off` sets `implementations=off`.
-`--implementations-limit N` accepts `3.0` as the whole number 3.
-Negative values, fractions, scientific notation and boolean values for `implementations_limit`
-are rejected. The earlier spellings of both exit 2 naming the canonical one;
-one that disagrees with its canonical spelling exits 2 too. Boolean query controls accept `true`/`false`, `yes`/`no` and
-`1`/`0`; bare presence means true, and other spellings are rejected.
-
-Omitting the resource defaults to the current directory in both forms. URI
-resources decode percent escapes once when the literal path does not exist;
-an existing literal percent path takes precedence. Plus signs stay literal.
-Encode URI filename delimiters such as `?` as `%3F`; direct CLI paths accept
-the filename as an argument.
+`--implementations-limit N` accepts `3.0` as the whole number 3; negative values, fractions,
+scientific notation and booleans exit 2. Earlier spellings of these options exit 2 naming the
+current one. Omitting the path checks the current directory. (The `contracts://` resource form
+was removed: it exits 2 naming the `reveal contracts` command.)
 
 ### Python API controls
 
-`reveal.api.query` accepts the declared controls as typed keywords:
+`reveal.api.query` takes the same options as keywords:
 
 ```python
 from reveal import api
@@ -60,21 +51,17 @@ from reveal import api
 report = api.query("contracts", "./src", abstract_only=True, implementations=False, implementations_limit=0)
 ```
 
-Explicit keywords override validated URI values, including `False` and zero.
-`None` selects the declared default; omission leaves the URI value intact. The URI
-validates first, so a URI value of `implementations_limit=-1` still rejects when a typed override supplies `implementations_limit=0`.
-Invalid typed values raise `ValueError` before scanning, and unsupported API keywords
-raise `TypeError`. Unknown URI keys keep their warning behavior. API resource strings
-keep their existing literal-path and `?` splitting behavior.
+`False` and zero count as given; `None` leaves an option at its default. An invalid value raises
+`ValueError` before scanning, and an unknown keyword raises an error that is both a `ValueError`
+and a `TypeError`, naming the options there are.
 
-`implementations_limit` keeps its existing metadata contract: results contain the validated
-`impls_cap`, and implementation arrays stay complete. A cap of one cuts text with a
-remainder notice; zero displays every implementer. `implementations=False` instead
-removes implementation observations from the analysis.
+`implementations_limit` cuts only the text view (a cut says how many were left out); JSON
+keeps every implementer and records the cap as `impls_cap`. Zero shows every implementer.
+`implementations=False` leaves implementations out of the analysis altogether.
 
-Direct adapter calls bind declared controls in constructor `params=` and then call
-`get_structure()`. Method keywords such as `get_structure(abstract_only=True)` now
-raise `TypeError`; previously they were ignored.
+Direct adapter calls pass the options in the constructor's `params=` and then call
+`get_structure()`; keywords on `get_structure()` itself (`get_structure(abstract_only=True)`)
+raise `TypeError`.
 
 ## Per-Language Contract Shapes
 

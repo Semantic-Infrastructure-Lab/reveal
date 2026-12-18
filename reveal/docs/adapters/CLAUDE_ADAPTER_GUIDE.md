@@ -4,20 +4,23 @@ category: guide
 ---
 # Claude Adapter Guide (claude://)
 
-**Last Updated**: 2026-11-12
-**Version**: 1.1
-**Adapter Version**: reveal 0.68.0+
+## Start here
 
----
+```bash
+reveal claude://sessions --limit 10                          # recent sessions, newest first
+reveal claude://sessions --match "auth bug"                  # search every session's text
+reveal claude://session/my-session-name                      # one session: messages, tools, duration
+reveal claude://session/my-session-name/prompts              # what the human asked
+reveal claude://session/my-session-name/exchanges --limit 3  # each prompt with the answer it got
+reveal claude://session/my-session-name/files                # files read, written and edited
+reveal claude://session/my-session-name/errors               # tool errors, with context
+```
 
-Options are flags after the resource (`reveal claude://sessions --match auth`). The old query names `summary`,
-`search`, `contains`, `filter`, `tail`, `last`, `full` and `raw`, and any `claude://` query string, were removed:
-each exits 2 naming its replacement (`--detail`, `--match`, `--where`, `--view`, `--sort`, `--limit`). Latest-turn
-examples below use `--sort=-message_index`, so they display latest-first; `--limit 0` is uncapped. Raw detail also
-expands text display. Select one session view per request: competing selectors reject instead of selecting by branch
-order. The `tools` + `errors` composite remains supported (with optional `--match`). Session selectors reject on
-catalog and installation resources; text search rejects on resources without a text-search reader. The schema
-publishes `selector_rules`. Sections headed "legacy" name a removed spelling and its replacement.
+Replace `my-session-name` with a name from the session list. Options are flags after the resource:
+`reveal help://schemas/claude` lists every option and the views that read it, and an option a view does not
+read exits 2 naming the views that do. Old query-string spellings also exit 2 naming their replacement
+([Removed spellings](#removed-spellings)). `--base-path DIR` points at another Claude install's `projects`
+directory.
 
 ## Table of Contents
 
@@ -39,27 +42,11 @@ publishes `selector_rules`. Sections headed "legacy" name a removed spelling and
 16. [Tips & Best Practices](#tips--best-practices)
 17. [Integration Examples](#integration-examples)
 18. [Install Introspection Resources](#install-introspection-resources)
-19. [Related Documentation](#related-documentation)
-20. [FAQ](#faq)
+19. [Removed spellings](#removed-spellings)
+20. [Related Documentation](#related-documentation)
+21. [FAQ](#faq)
 
 ---
-
-Each control declares the answers that read it (`help://schemas/claude`,
-`query_params.<name>.answers`); on any other answer it exits 2 before analysis,
-naming the answers that read it and the controls this answer reads,
-rather than answering unchanged: `key` belongs to settings/config, `project`
-to history, `patches` to the session files view, and `word`/`snippet` to
-cross-session content search. `filter` is catalog-name filtering only. `since`
-applies to catalog listing/search, file tracking and history; `until` applies
-to catalog listing/search. `contains` reads `/messages` (not the `tail` slice)
-and the filtered tool results; `full` the exchanges, the turn range and raw
-assistant records; `raw` the `/prompts` and `/messages` role records; `detail`
-the answers that have levels. A selector (`errors`, `tools`, `tokens`, `digest`,
-`timeline`) reads the answer it selects, so beside another selector or an
-operation (`summary`, `search`, `tail`) that picks another answer it exits 2;
-only `tools` and `errors` combine.
-`None` API overrides omit a control; invalid original URI scope still rejects
-before an override can hide it.
 
 ## Overview
 
@@ -130,19 +117,17 @@ and `--view exchanges`.
 
 ## Quick Start
 
-Python callers can bind the existing query controls without constructing a URI query:
+From Python, pass options as keywords instead of building a query string:
 
 ```python
 from reveal.api import query
 calls = query("claude://session/my-session", tools="Bash")
 ```
 
-Typed overrides apply after the original controls validate. Strings stay literal;
-`None` restores omission, and typed `False` disables a presence flag. Legacy URI
-flags retain presence semantics (`?summary=false` still selects the summary).
-Legacy `tail=0` selects no turns. `--snippet` takes a whole number from 60 to 500
-(default 120); anything else exits 2 naming the range. The named command and URI share one declared owner; the qualified execution-policy scope is described
-under [Malformed transcript lines](#malformed-transcript-lines).
+Keywords are checked as the flags are: a bad value raises the error the CLI would print. Strings stay literal,
+`None` leaves an option out, and `False` turns a switch off. `--snippet` takes a whole number from 60 to 500
+(default 120); anything else exits 2 naming the range. How a session file with malformed lines is reported:
+[Malformed transcript lines](#malformed-transcript-lines).
 
 
 ### 1. Session Overview
@@ -2894,6 +2879,27 @@ Hook storage can be either:
 **Common event names** (when a file or directory is named after one): `PreToolUse`, `PostToolUse`, `Stop`, `SubagentStop`, `Notification`.
 
 ---
+
+## Removed spellings
+
+Each of these exits 2 and names its replacement, so a script that still uses one fails loudly instead of
+answering something else:
+
+| Removed | Use |
+|---|---|
+| any `claude://...?key=value` query string | the same option as a flag after the resource |
+| `summary` | `--detail summary` on the session overview |
+| `search`, `contains` | `--match TEXT` |
+| `filter` | `--where 'session~=TEXT'` on the session list |
+| `tail`, `last` | `--view messages --sort=-message_index --limit N` (latest first) |
+| `full`, `raw` | `--detail full` on a view that expands, `--detail raw` on `--view messages` or `--view prompts` |
+
+Sections below headed "legacy" name a removed spelling and its replacement.
+
+Which views read which option: `key` reads settings and config, `project` reads history, `patches` the session
+files view, `word` and `snippet` the cross-session search; `since` and `until` the session list and search (`since`
+also file tracking and history). A view selector (`errors`, `tools`, `tokens`, `digest`, `timeline`) picks one
+view, so two of them in one request exit 2; only `tools` and `errors` combine (with an optional `--match`).
 
 ## Related Documentation
 

@@ -40,7 +40,7 @@ category: guide
 
 ## Quick Start
 
-The generated CLI, URI spelling and typed API use the same existing Git owners:
+The command, the `git://` resource and the Python API answer the same way:
 
 ```bash
 reveal git . --view history --where 'author~=Scott' --limit 5
@@ -53,17 +53,16 @@ reveal git . --view history --bucket month --scan-limit 1000 --limit 6
 Git resources belong to the repository namespace. A file deleted from the working
 tree can still be read at an earlier ref. Named semantic blame resolves bounds
 from that revision, and element-history parser loss is never treated as absence.
-Typed CLI paths are passed literally, including supported filesystem punctuation;
-URI resource bytes retain their legacy codec. Directory-walking flags do not apply.
+Paths are passed literally, punctuation included. Directory-walking flags (`--exclude`,
+`--respect-gitignore`) do not apply.
 
-All direct views carry execution evidence. Invalid requests exit 2; required source
-or output loss exits 3. Recovered structures, replacement decoding, unreadable
-enumerated refs and failed changed-content searches retain useful observations with
-an incomplete diagnostic. Missing analyzer support is distinct from a measured
-empty structure. Registered MCP retains partial evidence, rejects fully failed
-required work, and keeps a healthy followup independent of earlier failures.
+An invalid request exits 2; a lost source or output exits 3. When part of the work fails (a
+file that only parsed with recovery, an unreadable ref, a changed-content search that could
+not read a commit), the answer keeps what was read and says it is incomplete. "No analyzer
+for this language" is reported as such, never as an empty structure. Over MCP a partial
+answer is returned with its warning and a fully failed one is an error.
 
-Python `query()` binds declared controls before calling the existing Git owners:
+From Python, pass the options as keywords:
 
 ```python
 from reveal.api import query
@@ -73,16 +72,12 @@ everything = query("git://.", view="history", limit=0)  # limit=0 is no cap
 raw_file = query("git://src/app.py@HEAD~1", detail="raw")
 ```
 
-`where` repeats to AND predicates and retains the existing Git predicate language,
-including percent-decoded commit-metadata predicate values. `content~=TEXT` retains
-literal changed-line substring matching, separate from metadata regex predicates.
-That predicate is supported by flat history and repository recent-commit views;
-aggregate, blame, diff and file-content requests reject it. `since` and `until` also preserve repeated
-bounds. Typed overrides validate the original URI first; `None` restores omitted
-control defaults. `view` is an alias of the existing `type` selector, with `log`
-retained as history. URI `view=history&where=author%3DScott` uses the same owner.
+Repeated `--where` expressions are ANDed. Commit-metadata predicates (`author~=`,
+`message~=`, `timestamp>`) are regular expressions or comparisons; `content~=TEXT` matches
+TEXT literally in the changed lines, on history and the repository's recent commits only
+(other views exit 2). `None` leaves an option at its default.
 
-Typed `merges=True/False` and URI `merges=on/off` explicitly include/exclude merge
+`--merges on|off` (Python `merges=True/False`) includes or excludes merge
 commits. Omission preserves each view's default (ownership excludes merges, every other
 commit list includes them). A numeric/string boolean (`merges=1`, `merges=0`) is the same
 switch on every view.
@@ -94,17 +89,13 @@ read `where`, `since`, `until`, `sort`, `limit`, `offset`, `merges` and `no_merg
 reads `sort`, `limit`, `offset`, `merges` and `scan-limit` (it aggregates unfiltered); a
 timeline also reads `scan-limit`; blame reads `detail`, `ignore-commits` and `auto-ignore`, a diff `context`; `element`
 narrows a file's history, blame, diff or timeline (a repository has none: exit 2); a file's
-content reads `raw` (or `detail=raw`). So a row cap on a file's content, or a commit filter
+content reads `--detail raw`. So a row cap on a file's content, or a commit filter
 on ownership, exits 2 rather than answering with a note.
-Canonical `limit` and `offset` cap returned authors or time buckets after aggregation;
-aggregate totals retain the input population. `scan-limit` bounds aggregate commit
-input (timeline default 20,000; ownership default unbounded). A known input-window
-cut exits 3; a display page remains complete. Python also accepts `scan_limit`.
-Legacy `type=ownership&limit=N` and `type=history&bucket=...&limit=N` still bound the
-commit input: that `limit` binds as `scan-limit` on every transport (its note names
-`--scan-limit N`), so `scan-limit` given too is one setting, and legacy zero is
-`scan-limit` zero, unbounded. Final help compression remains part of the pre-1.0
-command migration.
+On ownership and a timeline, `--limit` and `--offset` page the authors or time buckets after
+counting, and the totals still count every commit read. `--scan-limit N` bounds how many
+commits are read (timeline default 20,000; ownership reads all); when that cut leaves commits
+unread the answer exits 3, while a page of the rows is still complete. Python spells it
+`scan_limit` too.
 
 
 ```bash
