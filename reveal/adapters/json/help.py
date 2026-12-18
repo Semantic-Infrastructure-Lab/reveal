@@ -55,9 +55,8 @@ _SCHEMA_NOTES = [
     'naming them; on a value that is not a list the answer says they had no effect (control_unread_by_data)',
     '--detail belongs to the flatten view; any other view exits 2 naming it',
     'Array slices use Python-style [start:end] syntax — end index is exclusive',
-    'Ordinary values, filters and navigation exit 0 when complete, 2 for invalid requests or missing files, '
-    'and 3 for required read/parse/output failures; failed answers retain type json_value',
-    'Introspection (schema/flatten/gron/type/keys/length), element/check and stdin/batch modes retain their legacy exit policies',
+    'Every view exits 0 when complete, 2 for an invalid request or a missing file, and 3 when the file cannot be read '
+    'or parsed or a requested output fails; --stdin batches keep their own exit rules',
 ]
 
 _SCHEMA_EXAMPLE_QUERIES = [

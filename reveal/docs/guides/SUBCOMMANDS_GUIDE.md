@@ -205,36 +205,18 @@ which the text names in its `Rules:` line under the header; neither flag given, 
 `TYPE_CHECKING` ones counts, function-level imports and test importers included. `pack` takes no `--lazy`;
 `reveal imports <dir> --sort=-fan-in --lazy exclude` is the load-time view.
 
-### Discovery evidence
+### Discovery evidence and exit codes
 
-Actual candidate-directory enumeration failures appear in `meta.warnings` and in
-human output for the CLI, URI and specialized MCP tool. Counts and rankings then
-cover observed eligible files; the missing file population is unknown. Surviving
-selected files and content remain available.
+A directory pack could not list is an `analysis_incomplete` warning, in text and JSON and on
+MCP: counts and rankings then cover the files pack saw, and the number it missed is unknown.
+The files it did select are still shown. When nothing was found at all, the text says the
+candidate population is unavailable rather than blaming the budget; an empty selection from a
+healthy scan is a plain empty answer.
 
-An empty selection with observed candidates can still reflect the budget. If no
-candidates were observed under discovery loss, the text says the candidate population
-is unavailable instead of attributing the empty result to the budget. This decision
-uses candidate counts before budget and presentation cuts. Healthy empty scans and
-intentional exclusions keep their existing behavior.
-
-Pack retains its legacy exits and ordinary MCP responses, including under discovery
-loss; inspect the warnings to distinguish that uncertainty. This disclosure does not
-establish completeness of optional import-graph ranking or file reads and parsing.
-URI requests support `--output json=PATH` artifacts and global field/item cuts; the native
-Pack subcommand retains its existing supported flags.
-
-### File measurements and budgets
-
-Candidate stat or line-count read failures appear separately in `meta.warnings`
-as `file_measurement_failed`, with file paths, operations and causes. A candidate
-whose stat cannot be measured is omitted while healthy siblings remain available.
-Counts then describe observed measured eligible candidates. If none can be
-measured, text reports unavailable measurements rather than budget exclusion.
-Independent directory and file-measurement warnings remain visible together.
-
-A readable stat still supplies the approximate token cost when the line count
-is unavailable. Machine consumers should handle these loss-only values:
+A file whose size or line count cannot be read is a `file_measurement_failed` warning naming the
+file and the cause. A file whose size cannot be read is left out; a file whose size is known but
+whose lines are not can still be selected by a token budget, from its size. Under such loss
+these JSON values are `null` instead of a guess:
 
 | Field | Meaning under measurement loss |
 |-------|--------------------------------|
@@ -242,17 +224,13 @@ is unavailable. Machine consumers should handle these loss-only values:
 | `meta.used_lines: null` | A token-budget selection contains an unknown line count; no complete selected line total is available. |
 | `meta.line_budget_incomplete: true` | Line-budget selection omitted candidates whose line costs were unavailable. |
 
-Token budgets can still select a file with unknown lines using its stat-derived
-cost. If the token budget omits that file, it does not make the selected healthy
-files' line total unknown. Line budgets conservatively skip unknown costs and
-retain the exact line total of the known-cost files selected. Skipped-file text
-distinguishes budget exclusion from unavailable line costs.
+A line budget skips files whose line count is unknown and keeps the exact total of the files it
+selected. Text names unknown line counts instead of printing zero, and says whether a skipped
+file was over budget or unmeasured.
 
-Healthy JSON values remain unchanged. Genuine zero-byte files and readable files
-with no final newline retain the existing cost rules. Text shows unknown line
-measurements explicitly; it does not substitute a zero or known subtotal.
-These cases retain legacy CLI exit 0 and ordinary MCP responses. Candidate
-measurement loss does not imply that a separate requested content read failed.
+Exit codes: `0` for a complete pack (an empty one included), `2` for an invalid option or
+path, `3` when a directory or a file could not be read, with the selected files still
+printed. The `pack://` URI form was removed: it exits 2 naming `reveal pack`.
 
 ### Priority Algorithm
 
@@ -699,55 +677,20 @@ See the [imports guide](../adapters/IMPORTS_ADAPTER_GUIDE.md) for the views, exi
 
 ## reveal check — Quality Rule Engine
 
-Run reveal's built-in quality rules against a file or directory (`reveal help://rules` lists them; `reveal help://rules --where internal=true` lists reveal's internal self-check rules). Covers bugs, complexity, imports, maintainability, security, types, and more. Exit codes: 0 = complete and clean, 1 = findings, 2 = usage error, 3 = incomplete analysis (including capped or skipped rule-wide scans, and a file that did not parse inside a project-wide rule's index, even when the file you checked is clean). A rule that does not apply to a file's language is a printed note and does not change the exit code. `--exit-zero` overrides scan exits while retaining diagnostics.
+Run reveal's built-in quality rules against a file or directory (`reveal help://rules` lists them; `reveal help://rules --where internal=true` lists reveal's internal self-check rules). Covers bugs, complexity, imports, maintainability, security, types, and more. Exit codes: 0 = complete and clean, 1 = findings, 2 = usage error, 3 = incomplete analysis (including capped or skipped rule-wide scans, and a file that did not parse inside a project-wide rule's index, even when the file you checked is clean). A rule that does not apply to a file's language is a printed note and does not change the exit code. `--exit-zero` turns a findings (1) or incomplete-scan (3) exit into 0 and still prints every finding and warning; a usage error still exits 2.
 
-T006 also discloses actual directory loss while discovering project-wide TypedDict
-and dict-alias evidence. Surviving suggestions remain available, including matches
-from the checked module, but absent suggestions do not establish that no matching
-type exists. These disclosures appear in `scan_disclosures` and make the CLI scan
-incomplete (exit 3 unless `--exit-zero` is set), even when the checked file parsed
-successfully. An earlier directory error remains visible if the scan later reaches
-its file ceiling. Report exclusions do not narrow this evidence walk.
-
-Serialized MCP requests rebuild traversal-incomplete T006 indexes on the next
-request, including after access recovers. Healthy retained indexes still reuse
-the existing stat-based validation. This does not establish complete evidence
-for separate file-read or parse failures.
-
-I007 likewise discloses directory loss while discovering Python or Rust project
-imports. Its notes identify the project root and language: a dependency reported
-as unused may be used in omitted inputs. Check retains surviving findings, but
-known directory loss makes the CLI scan incomplete even when no findings remain
-(exit 3 unless `--exit-zero`). The same notes reach ordinary MCP Check results.
-Traversal-incomplete import facts rebuild at the next serialized host request;
-healthy facts retain existing validation and reuse. This directory-loss handling
-does not change the separate public policy for skipped-file-only I007 outcomes.
-
-M102 discloses directory loss and importer-file read failures while collecting
-project-wide Python imports. File-read notes name the failed sources separately
-from directory enumeration, with the full failure count and up to five details.
-Its root-attributed note warns that orphan findings and removal suggestions may
-be false positives because imports may be missing. Surviving heuristic findings
-remain visible; known loss makes the CLI scan incomplete (exit 3 unless
-`--exit-zero`), including after severity or display cuts. Ordinary MCP Check
-results carry the same notes. Do not interpret the finding count as a lower
-bound or remove a module solely on an uncertain orphan result.
-
-M102 notes apply to requested Python targets eligible for the rule, with their
-per-file configuration respected. Entry points, tests and disabled targets do
-not adopt another cached root's warning. Explicit `--select M102` retains the
-existing override of config disabling. A parallel preload may still prepare an
-index for a disabled rule; that alone does not make the requested answer
-incomplete. This is eligibility/config scope, not an execution ledger.
-
-Discovery- or read-incomplete M102 inventories are retried at the next normal serialized
-host request, even if access recovered before the earlier request finished.
-Healthy inventories retain their existing validation and reuse. This handling
-covers directory enumeration and importer-file reads; the separate per-target
-`__init__.py` fallback-read failure channel remains outside this handling.
-M102 is a cross-file rule, so it is not part
-of the quality scores and rankings of `metrics://` (and its `--view hotspots` ranking), which count
-file-local rules only ([what the issue count counts](../adapters/METRICS_ADAPTER_GUIDE.md#what-the-issue-count-counts)).
+Some rules read more than the file you check: T006 (TypedDict suggestions), I007 (unused
+dependencies) and M102 (orphan modules) build a project-wide index of Python (and, for I007,
+Rust) imports. When a directory or an importer file of that index cannot be read, the rule says
+so in a note naming the project root (and, for M102, up to five unreadable files), in text, JSON
+`scan_disclosures` and MCP alike, and the scan is incomplete: exit 3 unless `--exit-zero`, even
+when the file you checked is clean. Read its findings with that in mind: a dependency I007 calls
+unused or a module M102 calls an orphan may be used in a file it could not read, and a missing
+T006 suggestion does not prove no matching type exists. The next run reads the project again,
+so the answer is complete once access is restored. `--select M102` runs M102 even where config
+disables it. M102 is a cross-file rule, so it is not part of the quality scores and rankings of
+`reveal metrics` (and its `--view hotspots` ranking), which count file-local rules only
+([what the issue count counts](../adapters/METRICS_ADAPTER_GUIDE.md#what-the-issue-count-counts)).
 
 ### Usage
 
@@ -769,7 +712,7 @@ reveal check [path] [flags]
 | `--advanced` | Enable deeper validation checks |
 | `--severity LEVEL` | Display threshold: `low`, `medium` (default), `high`, `critical`; does not narrow the severity gate |
 | `--fail-on LEVEL` | Exit 1 at `low`, `medium`, or `high` (default), including critical findings. `none` suppresses findings only; `findings` gates on displayed rows before pagination |
-| `--format` | `text` (default), `json`, `typed`, `grep` |
+| `--format` | `text` (default), `json`, `grep` |
 | `--rules` | List all available rules with descriptions |
 | `--explain CODE` | Explain a specific rule (e.g., `--explain B001`) |
 
