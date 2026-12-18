@@ -8,7 +8,7 @@ category: guide
 
 ```bash
 reveal claude://sessions --limit 10                          # recent sessions, newest first
-reveal claude://sessions --match "auth bug"                  # search every session's text
+reveal claude://sessions --match auth                       # search every session's text
 reveal claude://session/my-session-name                      # one session: messages, tools, duration
 reveal claude://session/my-session-name/prompts              # what the human asked
 reveal claude://session/my-session-name/exchanges --limit 3  # each prompt with the answer it got

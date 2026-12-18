@@ -6,7 +6,7 @@ from dataclasses import dataclass, asdict, replace
 from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
-from . import help_discovery
+from . import help_discovery, help_search
 from .base import ResourceAdapter, Stability, register_adapter, register_renderer, _ADAPTER_REGISTRY, list_public_schemes
 from .registry import OPS_SCHEMES, _SCAFFOLD_SCHEMES, is_internal_scheme
 from ..errors import ElementNotFoundError
@@ -458,6 +458,15 @@ def _markdown_headings(lines: List[str]) -> List[tuple]:
             if h:
                 headings.append((i, len(h.group(1)), h.group(2).strip()))
     return headings
+
+
+def _guide_sections(path: Path) -> List[str]:
+    """A guide's text split at its headings, each section with its heading line; unreadable is no sections."""
+    try:
+        content = path.read_text(encoding='utf-8')
+    except OSError:
+        return []
+    return [section for section in re.split(r'(?m)^(?=#{1,6} )', content) if section.strip()]
 
 
 def _search_result(term: str, ranked: List[Dict[str, Any]], top: int) -> Dict[str, Any]:
@@ -1303,108 +1312,40 @@ class HelpAdapter(ResourceAdapter):
         """Full-text search over reveal's own help corpus (reveal help://search --match TEXT); *query_term* is nonblank
         (``_search_bound`` refuses a missing term).
 
-        BACK-1023: help://quick's decision_tree only routes a reader who
-        already matches its curated phrasing ("find dead code" hits
-        calls://, but "find callers" -- same underlying answer -- doesn't
-        match any row). This searches topic/description/content across
-        static guides, adapter descriptions, and help://examples recipes so
-        an agent can query its own intent instead of depending on a human
-        having pre-curated every phrasing.
-        """
+        A reader asks in their own words, so the search ranks pages by how much of the question they cover, not by
+        whether they hold every word (BACK-3028, ``help_search``): adapters with their guides, the static guides by
+        section, and the help://examples recipes with their commands. BACK-1023 began it: help://quick routes only
+        the phrasings someone curated."""
         term = query_term.strip()
+        return _search_result(term, help_search.rank(self._search_units(), term), top)
 
-        # Word-order/pluralization-tolerant matching: every query word must
-        # appear as a substring *somewhere* in the haystack, not as one
-        # contiguous phrase -- e.g. "tests coverage" and "test coverage" both
-        # match a haystack containing "test coverage" or "coverage of tests".
-        # Same convention Beth's explore already uses (see CLAUDE.md), for
-        # the same reason: an agent's phrasing rarely matches curated text
-        # word-for-word.
-        tokens = term.lower().split()
-
-        def _matches(haystack: str) -> bool:
-            h = haystack.lower()
-            return all(tok in h for tok in tokens)
-
-        # Each hit gets a strength: 2 = query matched the item's own name/id,
-        # 1 = matched its short description/metadata, 0 = matched only deep
-        # in guide content. Adapters rank above guides at equal strength --
-        # "here's the tool" is usually the more actionable answer than
-        # "here's a doc that happens to mention it".
-        _TYPE_PRIORITY = {'adapter': 0, 'guide': 1, 'recipe': 2}
-        hits: List[Dict[str, Any]] = []
+    def _search_units(self) -> List['help_search.Unit']:
+        """Every searchable piece of the help: adapters (name, description, each section of their guide), the static
+        guides by section, and each examples task with its recipes (goals, descriptions and commands). At equal
+        score an adapter ranks before a guide and a guide before a recipe: "here is the tool" is the more actionable
+        answer than a page that mentions it."""
         docs_root = Path(__file__).parent.parent / 'docs'
-
-        # Adapters: scheme name + description.
+        units: List[help_search.Unit] = []
         for adapter in self._list_adapters():
-            scheme = adapter['scheme']
-            description = adapter.get('description', '')
-            strength = 2 if _matches(scheme) else (1 if _matches(f"{scheme} {description}") else None)
-            if strength is not None:
-                hits.append({
-                    'type': 'adapter',
-                    'scheme': scheme,
-                    'snippet': description or scheme,
-                    'command': f'reveal help://{scheme}',
-                    '_strength': strength,
-                })
-
-        # Static guides: topic/description match first (cheap); fall back to
-        # a content grep for a snippet when the terms aren't in the metadata.
+            scheme, description = adapter['scheme'], adapter.get('description', '')
+            hit = {'type': 'adapter', 'scheme': scheme, 'command': f'reveal help://{scheme}'}
+            units.append(help_search.Unit(hit, scheme, description, snippet=description or scheme, priority=0))
+            guide_file = self.STATIC_HELP.get(scheme)
+            for section in _guide_sections(docs_root / guide_file) if guide_file else ():
+                units.append(help_search.Unit(hit, scheme, description, section, description or scheme, 0))
         for guide in self._indexed_static_guides():
-            topic = guide['topic']
-            description = guide.get('description', '')
-            snippet: Optional[str] = None
-            strength = 0
-            if _matches(topic):
-                snippet, strength = description or topic, 2
-            elif _matches(f"{topic} {description}"):
-                snippet, strength = description or topic, 1
-            else:
-                try:
-                    content = (docs_root / guide['file']).read_text(encoding='utf-8')
-                except OSError:
-                    content = ''
-                for line in split_lines(content):
-                    if _matches(line):
-                        snippet = line.strip()
-                        break
-            if snippet is not None:
-                hits.append({
-                    'type': 'guide',
-                    'topic': topic,
-                    'snippet': snippet[:200],
-                    'command': f'reveal help://{topic}',
-                    '_strength': strength,
-                })
-
-        # help://examples recipes: task name, task description, or any one
-        # recipe's goal/description within it.
+            topic, description = guide['topic'], guide.get('description', '')
+            hit = {'type': 'guide', 'topic': topic, 'command': f'reveal help://{topic}'}
+            units.append(help_search.Unit(hit, topic, description, snippet=description or topic, priority=1))
+            for section in _guide_sections(docs_root / guide['file']):
+                units.append(help_search.Unit(hit, topic, description, section, description or topic, 1))
         for task, recipe_set in _EXAMPLE_RECIPES.items():
-            matched_goal = None
-            strength = 0
-            if _matches(task):
-                strength = 2
-            elif _matches(f"{task} {recipe_set.get('description', '')}"):
-                strength = 1
-            else:
-                for recipe in recipe_set.get('recipes', []):
-                    combined = f"{recipe.get('goal', '')} {recipe.get('description', '')}"
-                    if _matches(combined):
-                        matched_goal = recipe.get('goal')
-                        break
-                if matched_goal is None:
-                    continue
-            hits.append({
-                'type': 'recipe',
-                'task': task,
-                'snippet': matched_goal or recipe_set.get('description', task),
-                'command': f'reveal help://examples/{task}',
-                '_strength': strength,
-            })
-
-        hits.sort(key=lambda h: (-h.pop('_strength'), _TYPE_PRIORITY.get(h['type'], 9)))
-        return _search_result(term, hits, top)
+            recipes = recipe_set.get('recipes', [])
+            body = '\n'.join(f"{r.get('goal', '')}: {r.get('description', '')} {r.get('query', '')}" for r in recipes)
+            hit = {'type': 'recipe', 'task': task, 'command': f'reveal help://examples/{task}'}
+            units.append(help_search.Unit(hit, task, recipe_set.get('description', ''), body,
+                                          recipe_set.get('description', task), 2))
+        return units
 
     def _get_adapter_description(self, adapter_class: type[Any]) -> str:
         """Get description from adapter's help method.

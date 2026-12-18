@@ -92,17 +92,17 @@ def test_an_empty_term_raises_on_the_api_and_refuses_on_mcp():
 
 
 def test_limit_caps_the_hits():
-    total = _json('help://search', '--match', 'a', '--limit', '0')[1]
+    total = _json('help://search', '--match', 'file', '--limit', '0')[1]
     assert total['count'] > 3 and not any(w.get('field') == 'hits' for w in total.get('meta', {}).get('warnings', []))
-    capped = _json('help://search', '--match', 'a', '--limit', '3')[1]
+    capped = _json('help://search', '--match', 'file', '--limit', '3')[1]
     assert capped['count'] == 3 and not _noted(capped, 'param:help.top')
     cut = next(w for w in capped['meta']['warnings'] if w.get('field') == 'hits')
     assert cut['total'] == total['count'] and '--limit N' in cut['message']
     from reveal import api
-    assert api.query('help://search', match='a', limit=3)['hits'] == capped['hits']
-    assert len(_json('help://search', '--match', 'a')[1]['hits']) == 20  # the default cap
-    assert _json('help://search', '--match', 'a', '--all')[1]['count'] == total['count']
-    bad = _run_reveal_direct('help://search', '--match', 'a', '--limit', '-1')
+    assert api.query('help://search', match='file', limit=3)['hits'] == capped['hits']
+    assert len(_json('help://search', '--match', 'file')[1]['hits']) == 20  # the default cap
+    assert _json('help://search', '--match', 'file', '--all')[1]['count'] == total['count']
+    bad = _run_reveal_direct('help://search', '--match', 'file', '--limit', '-1')
     assert bad.returncode == 2 and 'limit must be >= 0' in bad.stderr
 
 

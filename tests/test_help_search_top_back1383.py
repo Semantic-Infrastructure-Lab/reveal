@@ -13,8 +13,9 @@ from reveal.adapters.help import HelpAdapter, _SEARCH_LIMIT
 
 pytestmark = pytest.mark.cli
 
-# A term common enough to match well over 20 guides/adapters/recipes.
-BROAD = 'a'
+# A word common enough to match well over 20 guides/adapters/recipes (a one-letter word carries no meaning to search
+# for since BACK-3028, so it matches nothing).
+BROAD = 'file'
 
 
 def _search(**controls):
