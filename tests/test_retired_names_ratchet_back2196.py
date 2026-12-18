@@ -169,3 +169,18 @@ def test_the_docs_baseline_matches_the_tree():
     import json
     from scripts.check_retired_names import DOCS_BASELINE, doc_counts
     assert json.loads(DOCS_BASELINE.read_text(encoding='utf-8')) == doc_counts()
+
+
+def test_a_nouns_own_guide_reads_its_bare_keys_as_that_noun():
+    """BACK-2213: the claude guide taught `?raw`, `?summary` and `?search=` as bare keys, which no pattern matched
+    (they need SCHEME://). A noun's own adapter guide is read with its bare keys as that noun's, as its schema page is;
+    a guide of another kind, or a line saying the key is retired, is not."""
+    from scripts.check_retired_names import _bare_keys_as, _guide_scheme
+    guide = 'reveal/docs/adapters/CLAUDE_ADAPTER_GUIDE.md'
+    assert _guide_scheme(guide) == 'claude'
+    assert _guide_scheme('reveal/docs/guides/UX_GUIDE.md') is None
+    taught = scan(_bare_keys_as('claude', 'Add `?raw` to see every raw record.'))
+    assert [key for _, key, _ in taught] == ['param:claude.raw']
+    assert scan('Add `?raw` to see every raw record.') == []  # without the noun, no pattern can claim the key
+    assert scan(_bare_keys_as('claude', '### Legacy ?raw (removed)')) == []
+    assert scan(_bare_keys_as('json', 'The old `?gron` selector exits 2 naming `--view flatten`.')) == []

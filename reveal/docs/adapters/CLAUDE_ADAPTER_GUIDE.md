@@ -754,7 +754,7 @@ reveal claude://session/infernal-earth-0118/messages
 
 ### 10. message/\<n\>
 
-**Description**: Read a single message by index: text in full, tool_use name and key params (a Write's `content` is shown as a size only), tool_result first 500 chars (`?detail=full` for all; the legacy `--verbose` exits 2 naming it). Use `--format json` to see exactly what a Write or Edit sent
+**Description**: Read a single message by index: text in full, tool_use name and key params (a Write's `content` is shown as a size only), tool_result first 500 chars (`--detail full` for all; the legacy `--verbose` exits 2 naming it). Use `--format json` to see exactly what a Write or Edit sent
 
 **Syntax**:
 ```bash
@@ -1051,7 +1051,7 @@ reveal claude://session/infernal-earth-0118 --match credential
 
 ### Legacy ?contains=<text> (removed)
 
-**Description**: A modifier, not a stand-alone filter. On `/messages` it filters narrative turns; combined with `tools=` or `errors` it filters tool-result content. Anywhere else (the session root, the `tail` slice, `/errors`) it exits 2 (use `?search=<term>` for a whole-session search)
+**Description**: Removed: `?contains=` exits 2 naming `--match`. `--match TEXT` on `/messages` filters narrative turns, with `--tools`/`--errors` it filters tool-result content, and on the session itself it searches the whole session
 
 **Syntax**:
 ```bash

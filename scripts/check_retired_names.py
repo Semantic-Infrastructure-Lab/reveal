@@ -48,7 +48,7 @@ from reveal.cli.invocation import RETIREMENTS  # noqa: E402
 
 # A unit that says the spelling is retired, replaced or renamed may name it. A table row counts with its
 # header row, so a "Replaces" column may list old names.
-REPLACED_BY_CONTEXT = re.compile(r'retired|retiring|deprecated|\b(?:was|were) removed\b|replaced|replaces|renamed|\(was\b|\bwas:|formerly|instead of|\bnote:',
+REPLACED_BY_CONTEXT = re.compile(r'retired|retiring|deprecated|\(removed\)|\bexits? 2\b|\b(?:was|were) removed\b|replaced|replaces|renamed|\(was\b|\bwas:|formerly|instead of|\bnote:',
                                  re.IGNORECASE)
 
 LIST_ITEM = re.compile(r'\s*(?:[-*+]|\d+\.)\s')
@@ -411,6 +411,22 @@ def _cli_help():
     return out.stdout.partition('\n\n')[2]
 
 
+def _bare_keys_as(scheme, text):
+    """*text* with each bare ``?key`` spelled ``SCHEME://?key``, the spelling the patterns know: on a noun's own page
+    (its schema descriptions, its adapter guide) a bare key is that noun's."""
+    return re.sub(r'(?<![\w:/?&])\?(?=[a-z_])', f'{scheme}://?', text)
+
+
+def _guide_scheme(name):
+    """The noun whose adapter guide *name* is (``reveal/docs/adapters/CLAUDE_ADAPTER_GUIDE.md``: claude), or None."""
+    from reveal.adapters.base import get_adapter_class
+    path = Path(name)
+    if path.parent.as_posix() != 'reveal/docs/adapters' or not path.name.endswith('_ADAPTER_GUIDE.md'):
+        return None
+    scheme = path.name[:-len('_ADAPTER_GUIDE.md')].lower()
+    return scheme if get_adapter_class(scheme) is not None else None
+
+
 def _schema_descriptions():
     """Every description and note on every adapter's ``help://schemas`` page: what an agent reads to learn an answer's
     fields and how to ask for it (BACK-2995). One line each; a bare ``?key`` is the page's own noun's, so it is scanned
@@ -422,8 +438,7 @@ def _schema_descriptions():
         if isinstance(node, dict):
             for key, value in node.items():
                 if key in ('description', 'note', 'notes') and isinstance(value, str):
-                    lines.extend(re.sub(r'(?<![\w:/?&])\?(?=[a-z_])', f'{scheme}://?', line)
-                                 for line in value.splitlines() if line.strip())
+                    lines.extend(_bare_keys_as(scheme, line) for line in value.splitlines() if line.strip())
                 else:
                     walk(value, scheme)
         elif isinstance(node, list):
@@ -482,7 +497,10 @@ def doc_counts():
     for name in shipped_docs():
         if name in _FIRST_SCREEN_DOCS:
             continue
-        hits = scan(_read(name))
+        text, scheme = _read(name), _guide_scheme(name)
+        # A noun's own guide spells its options as bare keys (``?raw``, ``?schema``): read them as that noun's
+        # (BACK-2213), as its schema page is.
+        hits = scan(_bare_keys_as(scheme, text) if scheme else text)
         if hits:
             counts[name] = len(hits)
     return counts
