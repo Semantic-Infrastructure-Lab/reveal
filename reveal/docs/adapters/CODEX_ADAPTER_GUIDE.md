@@ -324,14 +324,10 @@ Status values: `active`, `paused`, `blocked`, `usage_limited`, `budget_limited`,
 
 Without a budget the line reads `Tokens: N (no budget)`. When no goal is set: `Codex Goal: (none set for 019e5cc5)`.
 
-Goal requests resolve the required session index, then open the optional goals
-source read-only; they do not read rollout records. `meta.goal_lookup` records
-metadata, opening, exact-row acquisition and close failures. A missing goals
-database or healthy missing row returns `goal: null` and exit **0**. Denied,
-corrupt or interrupted goal acquisition exits **3**. An acquired goal survives a
-close failure with a warning. Missing or ambiguous sessions retain exit **2**;
-required index failure gives **3**. Source decisions and the nullable goal remain
-checked through presentation, and failed analysis is an MCP error.
+A goal read opens `goals_1.sqlite` read-only and never reads the transcript; `meta.goal_lookup`
+records each step. No goals database, or no goal for the session, is `goal: null` and exit **0**;
+a goals database that cannot be opened or read exits **3**. An unknown or ambiguous session id
+exits **2**, as on every session view.
 
 ---
 
@@ -369,13 +365,10 @@ opened or queried exits **3**, keeping the counts read before the failure. The r
 `--match <term>` scans all session JSONL files for a term in `user_message` and `agent_message` payloads (repeat
 it to require every term in a session):
 
-Matching uses decoded message text with Unicode lowercase comparisons. Literal
-UTF-8, JSON Unicode escapes, quotes and backslashes therefore produce the same
-matches. This does not add accent normalization or full case folding. A parallel
-byte scan first rules out rollouts whose bytes cannot hold a required term
-(recorded with receipt decision `source-absent`), and decodes every remaining or
-inconclusive rollout; use the existing date bounds to limit large stores. Snippet
-limits and total match counts keep their existing meaning.
+Matching is a case-insensitive substring match on the decoded message text, so a term written
+literally and the same term stored as a JSON `\u` escape match alike; accents are not
+normalized. A fast byte scan first skips rollouts that cannot contain a term, and every other
+rollout is read in full; use the date bounds below to limit a large store.
 
 ```bash
 reveal codex://sessions/ --match authentication
@@ -394,162 +387,48 @@ reveal codex://sessions/ --match authentication --since 2026-07-01
 
 ---
 
-## Session Lookup Evidence
+## Exit Codes and Partial Answers
 
-UUID-scoped requests retain `meta.session_lookup`: source metadata/opening
-state, observed exact/prefix query rows, the selected UUID, bounded candidate
-suggestions and phased operation failures. Exact lookup still precedes prefix
-lookup. A non-archived sub-agent thread reads by its id; a prefix matches
-sub-agent threads only when no user thread matches it. The session list shows
-user threads and counts the others (`hidden_subagent_threads`).
-Prefix suggestions stop at six observed rows and do not claim a total census.
-An interrupted one-row prefix result cannot establish uniqueness. Acquired rows
-survive a close failure. Requests refresh this evidence on each lookup.
+Every route opens Codex's files read-only and records what it read in a `meta` receipt, so a
+failure is reported where it happened instead of looking like an empty answer. The exit code
+follows the shared contract: **0** the answer is complete (an empty list, a missing optional
+file and a display cut included), **2** the request names something that is not there (an
+unknown or ambiguous session id, a bad record index, a missing `--key`, no Codex install for a
+route that needs one), **3** something reveal had to read failed or was cut short; the rows read
+before the failure are still shown, with an `analysis_incomplete` warning.
 
-Connections open read-only, so a disappearance between metadata and opening
-cannot create an empty database. Missing installations and healthy missing
-UUIDs are distinguished from denied metadata, corrupt SQLite and interrupted
-queries. Source failures report their actual phase instead of claiming no
-session exists. This evidence covers UUID lookup, including the index used to
-select a thread goal. Direct transcript views consume these decisions for
-outcome policy; goal reads also qualify their optional database as described below.
+| Route | Receipt | Exit 3 when |
+|-------|---------|-------------|
+| `codex://`, `codex://sessions`, `--where 'session~=TEXT'` | `meta.session_catalog` | the session index cannot be opened or queried |
+| `codex://sessions --match TEXT` | `meta.content_analysis` | the index, or a selected rollout, cannot be read or decoded (an empty or missing rollout path counts as a failure, not an empty session) |
+| `codex://<session>` and its views (`/messages`, `/tools`, `/errors`, `--view shell`, `tokens`, `workflow`, `timeline`, `digest`, `exchanges`, `/message/N`) | `meta.session_lookup`, `meta.rollout_analysis` | the index or the rollout cannot be read, or rollout lines fail to decode |
+| `codex://<session> --view goal` | `meta.goal_lookup` | the goals database cannot be opened or read |
+| `codex://info` | `meta.info_analysis` | a counted directory or database cannot be read (a missing install is a complete answer, exit 0) |
+| `codex://history` | `meta.history_analysis` | a line is not JSON, or the file cannot be read (any JSON value is a valid entry; a malformed line is kept as a `raw` entry) |
+| `codex://config` | `meta.installation_analysis` | the file cannot be read or is not valid TOML (secrets are masked before `--key` selects a value) |
+| `codex://memories/pipeline` | `meta.pipeline_analysis` | the database cannot be opened or queried |
 
----
+A session id that is a prefix matches user threads first; a sub-agent thread matches a prefix
+only when no user thread does, and reads by its full id. The session list shows user threads
+and counts the others in `hidden_subagent_threads`. Prefix suggestions stop at six.
 
-## Installation Inspection Outcomes
+Record indexes (`codex://<session>/message/N`) count decoded JSON records from zero, and a negative
+index counts from the end; a malformed index exits 2 before anything is read.
 
-`codex://info` measures seven named path slots and read-only SQLite aggregate
-queries in `meta.info_analysis`. Confirmed absence is a complete inspection
-answer and exits **0**. Unknown metadata is shown as `?`, with its reason;
-interrupted directory counts retain the number of entries seen. SQLite open,
-query and close failures retain acquired counts and known path observations.
-The count queries are sequential reads, not an atomic cross-query census.
+Over MCP a partial answer is returned with its warnings, and a failed one is a tool error. The
+Python API raises what the CLI exits on: `AnalysisFailedError` (carrying the document) for a
+failed analysis, `RequestValidationError` with the CLI's message for an invalid request.
+`--stdin` batches and `reveal check` keep their own exit rules.
 
-Required inspection or output loss exits **3**. MCP preserves usable partial
-inventory; entirely failed inspection is an error. The path inventory helper is
-shared with Claude, while each adapter owns its named slots and DB queries.
-Owned counts, path observations and source/operation receipts survive
-presentation, and fresh requests refresh all inspection decisions.
 ### Workspace lists
 
-`codex://memories`, `rules`, `skills` and `plugins` keep the workspace-list receipt Claude's lists keep
-(`meta.workspace_analysis`: candidate, analyzed and failed entries, discovery failures, each failure's cause).
+`codex://memories`, `rules`, `skills` and `plugins` record what they read in
+`meta.workspace_analysis` (candidate, analyzed and failed entries, discovery failures, each failure's cause).
 A directory that is not there is a complete empty answer, exit **0**, with `source_absent: true`. An
 unreadable directory, file or manifest, or a manifest that is not a JSON object, exits **3**; the readable
 entries are kept and the failure is named by its cause, never its path. `skills/<name>` and
 `plugins/<name>` exit **2** when every definition was read and none matches, and **3** when an unread one
 could be it.
-
----
-
-## History Outcomes
-
-`codex://history` measures every consumed nonblank line before display cuts in
-`meta.history_analysis`. Its existing policy accepts any JSON value, including
-`null`, `false`, zero and arrays; malformed JSON remains a `raw` entry. It uses
-the shared JSONL reader with explicit value/recovery options. Transcript readers
-retain their default object-only policy. Decoding repairs, failed parses and
-read failures are disclosed, and acquired prefixes survive I/O failure with the
-native error marker retained.
-
-Healthy history, including empty files, exits **0**; missing input exits **2**;
-required parsing, decoding, I/O or output loss exits **3**. Native raw fallbacks
-remain available in API/CLI JSON, but do not establish successful JSON parsing.
-MCP retains a decoded usable prefix with disclosures; fully failed required
-interpretation is an error. Source receipts and population counts survive display
-cuts and presentation. Every request refreshes source evidence.
-
----
-
-## Configuration Outcomes
-
-`codex://config` records `meta.installation_analysis` around source selection,
-TOML loading and secret masking. The acquisition mechanism is shared with
-Claude's configuration readers; TOML parsing and masking retain their existing
-Codex owner. Healthy configuration, including empty documents and false/zero
-values, exits **0**. A missing file or absent `--key` exits **2**; denied, malformed,
-undecodable or interrupted input and output loss exit **3**. A parsed document
-survives close failure after masking, with source disclosures.
-
-Key selection follows masking. Native API missing-key dictionaries retain
-`value: null` without a top-level error; qualified CLI/MCP requests carry an
-authored public request diagnostic. Malformed source is an MCP analysis error,
-while usable partial data retains its warning. Source decisions and masked
-observations remain checked through presentation, including nested scalar types,
-TOML NaN and datetime values. Fresh reads refresh acquisition and key decisions.
-
----
-
-## SQLite Catalog Outcomes
-
-Bare `codex://`, `codex://sessions` and metadata `--where 'session~=TEXT'` reads retain
-`meta.session_catalog`: required-source presence, opening, observed rows,
-query completion and phased failures. Connections open read-only. Interrupted
-reads retain acquired rows, and metadata/date filtering follows acquisition.
-Invalid source timestamps retain their existing fallback text and disclose the
-formatting failure before date filtering. Healthy lists and filtered emptiness
-exit **0**, a confirmed missing index exits **2**, and required source or output
-loss exits **3**. Partial results carry warnings; completely failed acquisition
-is an MCP error. Source receipts, selection claims and population counts remain
-checked through display cuts and presentation. Content search also measures its required rollouts as described below.
-
----
-
-## Content Search Outcomes
-
-`codex://sessions --match TEXT` uses the same measured SQLite catalog and shared
-JSONL object reader as direct transcript views. Date bounds select the rollout
-corpus before records are read. `meta.content_analysis` records every selected
-session source, nonblank/object/failed record counts, decoding repairs, consumed
-prefixes and read failures. Empty or unavailable rollout paths are failed input,
-not skipped sessions. Matching still normalizes Codex messages and uses literal,
-case-insensitive substring comparison over user and agent message text; it does
-not case-fold or normalize Unicode. Per-session `matches=0` keeps all snippets.
-Every selected rollout is consumed before snippet caps, so display cuts do not
-hide source failures.
-
-Healthy empty search results exit **0**, a confirmed missing index exits **2**,
-and required catalog/rollout/decoding/output loss exits **3**. Matches survive an
-interrupted read. MCP returns usable partial results with source disclosures;
-fully failed required analysis is an error. Owned source decisions, applied
-query, session identities, snippet counts and population counts remain checked
-through presentation, and fresh reads refresh all source evidence.
-
----
-
-## Rollout Source Evidence
-
-Session views that consume a resolved rollout retain `meta.rollout_analysis`:
-nonblank candidate lines, decoded object records, failed records and the first
-failed line, UTF-8 replacement repairs, opening/read failures, and the consumed
-source path. Counts precede the existing Codex normalization and rollback
-marking. Valid bare objects still become unknown events; non-object JSON and
-malformed lines are skipped with measured failures. Known records survive an
-interrupted read. Object decoding does not validate every event payload.
-
-The measured reader is shared with Claude; each adapter retains its own event
-interpretation. Required record/decode/read loss is disclosed as an
-`analysis_incomplete` warning. Direct UUID transcript views now use the shared
-execution policy: complete answers, including genuine emptiness and disclosed
-display cuts, exit **0**; healthy missing installations/targets, ambiguous prefixes
-and invalid indices exit **2**; required SQLite, rollout, decoding or output loss
-exits **3**. Known records survive partial acquisition. Missing or unusable rollout
-paths are required source failures, rather than proof of an empty transcript.
-
-Source receipts, selected UUIDs, view counts and observations remain checked
-through presentation. Indexed records are still zero-based over decoded object
-records, with negative indexing retained. A malformed index rejects before
-SQLite acquisition; source loss cannot establish clean out-of-range absence.
-The native API raises a failed answer as the CLI exits: a failed analysis as `AnalysisFailedError`
-carrying the document and its source evidence, an invalid request as `RequestValidationError`
-with the CLI's message. MCP uses the
-same execution facts: usable partial data is returned with its disclosures;
-failed required analysis is an error using the existing private-failure wording.
-
-This policy covers overview, messages/last, tools, errors, shell, tokens, workflow,
-timeline, digest, exchanges, indexed records, goals and session content search. Install,
-unknown legacy suffixes, element, batch, stdin and check transports remain
-separately scoped; this is no complete Codex migration claim.
 
 ---
 
