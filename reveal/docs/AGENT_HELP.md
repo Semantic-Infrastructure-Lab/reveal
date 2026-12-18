@@ -524,7 +524,7 @@ Quality Issues (3):
     Suggestion: Log or re-raise — silent pass hides bugs
 ```
 
-**Compatibility:** normal file/directory checks use `reveal check <path>`. File-list batches still require `reveal --stdin --check`; `check` does not accept stdin. This batch form preserves per-file output and aggregate exit status. URI health checks also retain `--check`. The direct file flags `--check`/`--lint` were removed: they exit 2 naming `reveal check <path>`.
+**Compatibility:** normal file/directory checks use `reveal check <path>`. File-list batches still require `reveal --stdin --check`; `check` does not accept stdin. This batch form prints each file's result in text and grep; with `--format json` it prints one document, every file's result under `files` with the run's totals in `summary` and the rule coverage across the files in `coverage`, and exits with the aggregate status. URI health checks also retain `--check`. The direct file flags `--check`/`--lint` were removed: they exit 2 naming `reveal check <path>`.
 
 **Pipeline usage:**
 ```bash
@@ -2997,7 +2997,7 @@ done
 
 # JSON output for automation
 find . -name "*.py" | reveal --stdin --check --select S --format=json | \
-  jq 'select(.total > 0) | {file, total, detections}'
+  jq '.files[] | select(.total > 0) | {file, total, detections}'
 ```
 
 ### Pattern 3: Tracking Code Quality Over Time

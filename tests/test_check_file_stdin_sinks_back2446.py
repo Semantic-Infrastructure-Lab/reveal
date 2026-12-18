@@ -114,7 +114,9 @@ def test_empty_stdin_writes_empty_streams_and_existing_empty_aggregate(tmp_path,
     destinations = {fmt: tmp_path / ('empty.' + fmt) for fmt in ('text', 'grep', 'json')}
     result = run('--stdin', '--check', '--format', 'json',
                  *(value for fmt, path in destinations.items() for value in ('--output', f'{fmt}={path}')))
-    assert result.returncode == 0 and result.stdout == ''
+    assert result.returncode == 0
+    # A JSON request answers its document even with no files: the same empty aggregate its sink gets (BACK-1907).
+    assert json.loads(result.stdout)['files'] == []
     assert scans == []
     assert destinations['text'].read_text(encoding='utf-8') == ''
     assert destinations['grep'].read_text(encoding='utf-8') == ''
@@ -141,9 +143,9 @@ def test_stdin_provenance_aggregate_is_frozen_once_without_per_file_schema_chang
     import reveal.checks as checks
     calls = []
     real = checks.stdin_check_artifact
-    def aggregate(rows):
+    def aggregate(rows, *rest):
         calls.append(rows)
-        return real(rows)
+        return real(rows, *rest)
     monkeypatch.setattr(checks, 'stdin_check_artifact', aggregate)
     first, second = tmp_path / 'first.json', tmp_path / 'second.json'
     result = _stdin(project, monkeypatch, 'json', '--provenance', '--output', f'json={first}',
@@ -192,10 +194,6 @@ def test_each_stdin_destination_is_written_once_and_all_failures_are_disclosed(p
     assert result.stderr.count('text output sink failed') == 1
     assert result.stderr.count('Requested JSON artifact failed') == 1
     assert good.read_text(encoding='utf-8').count('B001') == 2
-    frames = json.JSONDecoder()
-    remaining = result.stdout.strip()
-    for _ in range(2):
-        payload, offset = frames.raw_decode(remaining)
-        assert 'output_errors' not in payload.get('meta', {})
-        remaining = remaining[offset:].strip()
-    assert not remaining
+    payload = json.loads(result.stdout)  # the run's one document (BACK-1907), its two files inside
+    assert len(payload['files']) == 2
+    assert 'output_errors' not in payload.get('meta', {})

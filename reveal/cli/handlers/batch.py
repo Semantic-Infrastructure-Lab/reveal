@@ -239,23 +239,31 @@ def _stdin_answer_exit(degraded: bool, uri_exit: int) -> int:
     return max(3 if degraded else 0, uri_exit)
 
 
-def _write_stdin_check_artifact(args: 'Namespace', results: Optional['CheckSinkCollection'], failed: bool) -> bool:
-    """Write each native file-check stream once; JSON retains its aggregate document."""
+def _write_stdin_check_artifact(args: 'Namespace', results: Optional['CheckSinkCollection'], failed: bool,
+                                verdict: Optional[int] = None) -> bool:
+    """Write each native file-check stream once; JSON retains its aggregate document, with the scan's *verdict*."""
     from reveal.checks import write_check_artifact
     from reveal.utils.json_utils import file_sinks
     if results is None:
         return failed
     sinks = file_sinks(args)
-    documents = {fmt: results.document(fmt) for fmt in dict.fromkeys(fmt for fmt, _ in sinks)}
+    documents = {fmt: results.document(fmt, exit_code=verdict) for fmt in dict.fromkeys(fmt for fmt, _ in sinks)}
     for fmt, path in sinks:
         failed = write_check_artifact(fmt, path, documents[fmt]) or failed
     return failed
 
 
-def _check_sink_collection(args: 'Namespace') -> Optional['CheckSinkCollection']:
+def _check_sink_collection(args: 'Namespace', is_check_mode: bool) -> Optional['CheckSinkCollection']:
+    """The run's one check document: for its file sinks, and for ``--format json`` on stdout (BACK-1907)."""
     from reveal.checks import CheckSinkCollection
     from reveal.utils.json_utils import file_sinks
-    return CheckSinkCollection() if file_sinks(args) else None
+    stdout_json = is_check_mode and getattr(args, 'format', None) == 'json'
+    return CheckSinkCollection(stdout_json=stdout_json) if file_sinks(args) or stdout_json else None
+
+
+def _has_file_sinks(args: 'Namespace') -> bool:
+    from reveal.utils.json_utils import file_sinks
+    return bool(file_sinks(args))
 
 
 def _stdin_check_inputs(is_check_mode: bool, has_file_sinks: bool) -> Iterable[str]:
@@ -321,11 +329,12 @@ def _run_stdin_mode(args: 'Namespace', handle_file_func, run_line: Optional[Call
     any_file_degraded = False
     any_artifact_failed = False  # BACK-1939: a requested artifact write failed (exit 3, even under --exit-zero)
     uri_exit = 0  # the worst exit of a URI answered one at a time (BACK-1556)
-    check_results = _check_sink_collection(args)
-    inputs = _stdin_check_inputs(is_check_mode, check_results is not None)
+    check_results = _check_sink_collection(args, is_check_mode)
+    inputs = _stdin_check_inputs(is_check_mode, _has_file_sinks(args))
 
     # Read paths/URIs from stdin (one per line)
     first_line_checked = False
+    answered_lines = False
     for line in inputs:
         target = line.strip()
         if not target:
@@ -347,6 +356,7 @@ def _run_stdin_mode(args: 'Namespace', handle_file_func, run_line: Optional[Call
                                            batch_results, ssl_check_results)
         if line_exit is not None:
             uri_exit = max(uri_exit, line_exit)
+            answered_lines = True  # a URI or command line answered with its own document
         else:
             # Apply --ext filter for file paths
             if _passes_ext_filter(target, getattr(args, 'ext', None)):
@@ -367,9 +377,14 @@ def _run_stdin_mode(args: 'Namespace', handle_file_func, run_line: Optional[Call
     ssl_exit = _render_ssl_batch_results(ssl_check_results, args) if ssl_check_results else 0
 
     if is_check_mode:
-        any_artifact_failed = _write_stdin_check_artifact(args, check_results, any_artifact_failed)
-        sys.exit(_stdin_check_exit(args, total_file_violations, any_file_degraded,
-                                   any_artifact_failed, ssl_exit, uri_exit))
+        # The document's exit_code is the scan's verdict; a failed requested output outranks it (3), as check <dir>.
+        verdict = _stdin_check_exit(args, total_file_violations, any_file_degraded, any_artifact_failed, ssl_exit, uri_exit)
+        any_artifact_failed = _write_stdin_check_artifact(args, check_results, any_artifact_failed, verdict)
+        if check_results is not None and check_results.stdout_json and (check_results.results or not answered_lines):
+            # boundary-ok: print -- the run's one JSON document (BACK-1907).
+            print(check_results.document('json', exit_code=verdict))
+        sys.exit(_stdin_check_exit(args, total_file_violations, any_file_degraded, any_artifact_failed, ssl_exit,
+                                   uri_exit))
 
     sys.exit(_stdin_answer_exit(any_file_degraded, uri_exit))
 

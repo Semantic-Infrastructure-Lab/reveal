@@ -292,11 +292,24 @@ def _file_check_document(result: dict) -> dict:
     }}
 
 
+def _coverage_tally() -> Any:
+    from .rules import CoverageTally
+    return CoverageTally()
+
+
 @dataclass
 class CheckSinkCollection:
-    """The native stdin check's existing aggregate plus requested rendered streams."""
+    """The native stdin check's one aggregate (its JSON document, BACK-2095) plus requested rendered streams.
+
+    *stdout_json*: ``--format json`` on stdout answers that document once at the end instead of a document per file
+    (BACK-1907). *outcomes* folds every file's rule ledger, as ``check <dir>`` does, for the document's ``coverage``
+    (BACK-2260); *rules_failed* counts the rule crashes it records."""
     results: List[dict] = field(default_factory=list)
     chunks: Dict[str, List[str]] = field(default_factory=dict)
+    stdout_json: bool = False
+    outcomes: Any = field(default_factory=_coverage_tally)
+    rules_failed: int = 0
+    _json: Optional[str] = field(default=None, repr=False)
 
     def append(self, result: dict, bodies: Dict[str, str]) -> None:
         # Aggregate rows keep their established raw file-result shape; provenance is on the aggregate.
@@ -304,8 +317,18 @@ class CheckSinkCollection:
         for fmt, body in bodies.items():
             self.chunks.setdefault(fmt, []).append(body)
 
-    def document(self, fmt: str) -> str:
-        return stdin_check_artifact(self.results) if fmt == 'json' else ''.join(self.chunks.get(fmt, []))
+    def add_coverage(self, ledger: List[dict], rules_failed: int) -> None:
+        self.outcomes.add(ledger)
+        self.rules_failed += rules_failed
+
+    def document(self, fmt: str, exit_code: Optional[int] = None) -> str:
+        """A stream's text; the JSON document is built once, so stdout and every json sink carry the same bytes
+        (its provenance included)."""
+        if fmt != 'json':
+            return ''.join(self.chunks.get(fmt, []))
+        if self._json is None:
+            self._json = stdin_check_artifact(self.results, self.outcomes.report(self.rules_failed), exit_code)
+        return self._json
 
 
 def write_check_artifact(fmt: str, path: str, document: str, result: Optional[dict] = None) -> bool:
@@ -319,18 +342,24 @@ def write_check_artifact(fmt: str, path: str, document: str, result: Optional[di
     return write_requested_artifact(write, result) is not None
 
 
-def stdin_check_artifact(results: List[dict]) -> str:
-    """The one document a ``--stdin --check`` run writes to its json sinks (BACK-2095): every file's result
-    in input order under ``files``, with the totals the directory report keeps in ``summary``."""
+def stdin_check_artifact(results: List[dict], coverage: Optional[Dict[str, Any]] = None,
+                         exit_code: Optional[int] = None) -> str:
+    """The one document a ``--stdin --check`` run answers in JSON, on stdout and to its json sinks (BACK-2095,
+    BACK-1907): every file's result in input order under ``files``, the totals the directory report keeps in
+    ``summary`` (with the run's ``exit_code`` once it is known) and the rule *coverage* folded across the files
+    (BACK-2260)."""
     from reveal.cli.routing.subcommand import subcommand_json
-    report = {
+    report: Dict[str, Any] = {
         'files': results,
         'summary': {
             'files_checked': len(results),
             'files_with_issues': sum(1 for r in results if r['total']),
             'total_issues': sum(r['total'] for r in results),
+            **({'exit_code': exit_code} if exit_code is not None else {}),
         },
     }
+    if coverage is not None:
+        report['coverage'] = coverage
     return subcommand_json(report, name='check', source='stdin', source_type='stdin')
 
 
@@ -565,9 +594,9 @@ def _emit_check_outputs(analyzer: FileAnalyzer, path: str, output_format: str, a
         # Rebuild only when requested writes added errors after the primary view was rendered.
         # boundary-ok: print -- the existing subcommand JSON seam rebuilds only added output errors.
         print(_detections_json(path, primary))
-    else:
+    elif not (collect is not None and collect.stdout_json and output_format == 'json'):
         # boundary-ok: print -- replay the existing check renderer's captured primary view.
-        print(body, end='')
+        print(body, end='')  # (a --stdin JSON run answers its one document at the end instead, BACK-1907)
     return failed
 
 
@@ -651,6 +680,8 @@ def run_pattern_detection(
     ledger.extend(scope_ledger)
     outcomes = CoverageTally()
     outcomes.add(ledger)
+    if collect is not None:
+        collect.add_coverage(ledger, len(rule_errors))
     # BACK-1083: a tree-sitter recovery parse (structure['_has_errors'], set by
     # BACK-1084) means rules ran against fabricated/partial structure — surface
     # that instead of letting "0 detections" read as "clean file".

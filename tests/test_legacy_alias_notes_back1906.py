@@ -65,15 +65,8 @@ def test_stdin_check_keeps_required_batch_spelling(source, monkeypatch, degraded
     monkeypatch.setattr('sys.stdin', StringIO(f'{source}\n{other}\n'))
     result = _run_reveal_direct('--stdin', '--check', '--select', 'B001', '--format', 'json')
     assert result.returncode == (3 if degraded else 0)
-    decoder = json.JSONDecoder()
-    remaining = result.stdout.lstrip()
-    payloads = []
-    while remaining:
-        payload, end = decoder.raw_decode(remaining)
-        payloads.append(payload)
-        remaining = remaining[end:].lstrip()
-    assert len(payloads) == 2
-    assert all(p['type'] == 'check' for p in payloads)
-    assert {p['source'].replace('\\', '/').rsplit('/', 1)[-1] for p in payloads} == {
+    document = json.loads(result.stdout)  # one document for the run, its files inside (BACK-1907)
+    assert document['type'] == 'check' and len(document['files']) == 2
+    assert {p['file'].replace('\\', '/').rsplit('/', 1)[-1] for p in document['files']} == {
         'sample.py', 'other.py'}
     assert 'deprecated' not in result.stderr

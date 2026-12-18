@@ -26,6 +26,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Behavior changes
 
+- **`reveal --stdin --check --format json` prints one JSON document.** It printed one document per file back to back, which a JSON parser refuses. Each file's result is now under `files`, with the totals and the exit code in `summary` and the rule coverage across the files in `coverage`: the document `--output json=PATH` already wrote. Migrate `jq 'select(...)'` to `jq '.files[] | select(...)'` (BACK-1907, BACK-2260).
+
 - **A text file with no analyzer reads as plain text.** `reveal notes.txt`, `LICENSE` or `README.rst` exited 2; they now show their lines, with `:N-M` and `--grep` (binary files, `--fallback off` and walks unchanged) (BACK-3027). `api.query('git://F', detail=True)` and `view='log'` are refused, as on the CLI (BACK-2737).
 
 - **`meta.warnings` holds only what happened on this request.** `calls` put five caveats true of every answer (dynamic dispatch is not resolved, ...) in `meta.warnings`, and `patches` its advisory, so a healthy answer never had an empty list. They are now `meta.known_limits` sentences, as `surface`, `markdown` and `git` already did, and the text's Rules line names that field. A script reading these caveats by `code` (W-CALLS-1..4, 7, 8, W-PATCHES-1, W-TESTABILITY-1, 2) reads `meta.known_limits` (BACK-3023).
