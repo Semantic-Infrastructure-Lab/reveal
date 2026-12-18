@@ -43,7 +43,7 @@ def test_key_presence_is_distinct_from_falsy_value(codex, key, value, exit_code)
     if key == 'absent':  # the CLI's exit 2: the API raises its message (BACK-2788)
         with pytest.raises(RequestValidationError) as refused:
             query('codex://config', key=key)
-        assert str(refused.value) == answer['error'] and 'absent' in answer['error']
+        assert str(refused.value) == answer['error'] == 'Key not found: absent'  # claude's wording, no repr quotes (BACK-3037)
     else:
         native = query('codex://config', key=key)
         assert native['value'] == value and 'error' not in native

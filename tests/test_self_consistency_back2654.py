@@ -585,7 +585,7 @@ def _problems(harness, argv, surface):
 
 
 # A Claude query printed without its resource (``claude://?tools=Bash``) answers on one of these.
-_CLAUDE_RESOURCES = ('session/infernal-earth-0118', 'sessions', 'search', 'history', 'config',
+_CLAUDE_RESOURCES = ('session/infernal-earth-0118', 'sessions', 'search', 'history', 'settings', 'config',
                      'session/infernal-earth-0118/files')
 # A control example of a noun that needs an operation runs beside one of its operations (calls ``detail`` reads
 # callees only, ``limit`` the ranking).
@@ -943,7 +943,7 @@ def test_the_collector_reads_hints_and_maps_placeholders():
     assert _candidates('reveal calls src --callees x --depth 2', examples=True) == [
         ['calls', 'proj', '--callees', 'main', '--depth', '2']]
     assert [argv[1] for argv in _candidates('reveal claude --tools Bash')] == [
-        'session/infernal-earth-0118', 'sessions', 'search', 'history', 'config', 'session/infernal-earth-0118/files']
+        'session/infernal-earth-0118', 'sessions', 'search', 'history', 'settings', 'config', 'session/infernal-earth-0118/files']
 
 
 def _doc(*, errors=(), warnings=()):

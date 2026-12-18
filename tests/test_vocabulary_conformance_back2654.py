@@ -2285,6 +2285,7 @@ APPLICABILITY_VALUES = {
     ('calls', 'callers'): 'serve', ('calls', 'callees'): 'serve', ('calls', 'root'): 'serve',
     ('imports', 'importers'): 'app.py', ('overview', 'against'): 'HEAD',
     ('claude', 'search'): 'x', ('claude', 'tail'): '2', ('claude', 'tools'): 'Bash', ('claude', 'match'): 'x',
+    ('claude', 'key'): 'installMethod',  # a key the fixture's .claude.json holds: a missing one exits 2 (BACK-3037)
     ('codex', 'search'): 'auth', ('codex', 'match'): 'auth', ('codex', 'key'): 'model',
     ('git', 'sort'): 'date', ('git', 'ref'): 'HEAD', ('git', 'element'): 'serve', ('git', 'bucket'): 'day',
     ('markdown', 'sort'): 'title', ('markdown', 'match'): 'Body', ('metrics', 'sort'): 'lines',

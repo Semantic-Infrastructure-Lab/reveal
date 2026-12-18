@@ -2582,9 +2582,9 @@ reveal claude://config --key autoUpdates
 
 Config records the same `meta.installation_analysis` as settings. Text that is not valid UTF-8
 is repaired, kept and reported, and exits 3; an unreadable file, invalid JSON or a top level that
-is not an object fails. A missing file exits 2. Unlike settings, a `--key` that names nothing is
-`value: null` and exit 0; a present `null`, `false`
-or `0` is reported as itself.
+is not an object fails. A missing file exits 2. As on settings, a `--key` that names nothing
+exits 2 with `Key not found: PATH`; a present `null`, `false` or `0` is reported as itself
+and exits 0.
 
 **Common keys**: `numStartups`, `autoUpdates`, `verbose`, `installMethod`, `autoCompactEnabled`.
 

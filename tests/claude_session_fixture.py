@@ -97,6 +97,8 @@ def build_claude_home(home: Path, extra_sessions: tuple = ()) -> Path:
     hook.write_text('#!/bin/sh\nexit 0\n', encoding='utf-8')
     (home / '.claude.json').write_text(json.dumps({
         'projects': {'/path/to/proj': {'mcpServers': {'reveal': {'command': 'reveal-mcp'}}}},
+        # The keys the guides' `claude://config --key` examples read: a missing key exits 2 (BACK-3037).
+        'installMethod': 'npm', 'numStartups': 3, 'autoUpdates': True,
     }), encoding='utf-8')
     return claude
 

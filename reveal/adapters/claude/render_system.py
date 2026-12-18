@@ -146,14 +146,12 @@ def _render_claude_config(result: dict) -> None:
     if 'key' in result:
         key = result.get('key', '')
         val = result.get('value')
-        if val is None:
-            print(f"Key '{key}' not found in config")
-        else:
-            import json as _json
-            if isinstance(val, (dict, list)):
-                print(_json.dumps(val, indent=2))
-            else:
-                print(str(val))
+        if error:  # an absent key is refused (exit 2) before rendering; kept for direct callers
+            print(f"Key '{key}': {error}")
+            return
+        import json as _json
+        # A present null/false/0 is an answer: print it as JSON spells it (BACK-3037).
+        print(val if isinstance(val, str) else _json.dumps(val, indent=2))
         return
 
     source = result.get('source', '')

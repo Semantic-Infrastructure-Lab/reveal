@@ -38,7 +38,7 @@ def _uri_args(resource, options, query, form):
     ('session/my-session', ['--view', 'messages', '--detail', 'raw', '--limit', '1'], 'view=messages&detail=raw&limit=1'),
     ('history', ['--match', 'auth', '--limit', '1'], 'match=auth&limit=1'),
     ('settings', ['--key', 'model'], 'key=model'),
-    ('config', ['--key', 'missing'], 'key=missing'),
+    ('config', ['--key', 'installMethod'], 'key=installMethod'),  # a missing key exits 2 (BACK-3037)
     ('plans', ['--match', 'signed', '--limit', '1'], 'match=signed&limit=1'),
     ('agents', ['--match', 'Review'], 'match=Review'),
     ('info', [], ''),

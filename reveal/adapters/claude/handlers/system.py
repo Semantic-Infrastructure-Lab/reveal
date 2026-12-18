@@ -120,10 +120,16 @@ def get_config(claude_json: Path, query_params: Dict[str, Any]) -> Dict[str, Any
     # ?key=dotpath — drill into a specific value
     key = query_params.get('key', '').strip()
     if key:
+        # A key that is absent is a refused request (exit 2), as on claude://settings and
+        # codex://config; a key that is present with a null value is an answer (BACK-3037).
         val: Any = data
-        for part in key.split('.'):
-            val = val.get(part) if isinstance(val, dict) else None
-        return source.attach({**base, 'key': key, 'value': val})
+        try:
+            for part in key.split('.'):
+                val = val[part]
+            return source.attach({**base, 'key': key, 'value': val})
+        except (KeyError, TypeError) as exc:
+            source.error('key', exc, rejected=True)
+            return source.attach({**base, 'key': key, 'error': f'Key not found: {key}', 'value': None})
 
     # Build per-project MCP server summary
     projects_raw = data.get('projects', {})

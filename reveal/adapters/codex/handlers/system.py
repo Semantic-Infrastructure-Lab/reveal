@@ -89,8 +89,9 @@ def get_config(codex_home: Path, key: Optional[str] = None) -> Dict[str, Any]:
                 val, found = None, False
                 break
             val = val[part]
-        if not found:
-            read.error('key', KeyError(f'Config key not found: {key}'), rejected=True)
+        if not found:  # the same refusal and message as claude://settings and claude://config (BACK-3037)
+            read.error('key', KeyError(key), rejected=True)
+            return read.attach({**base, 'key': key, 'error': f'Key not found: {key}', 'value': None})
         return read.attach({**base, 'key': key, 'value': val})
 
     return read.attach({**base, 'config': masked})

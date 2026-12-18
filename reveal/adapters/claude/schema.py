@@ -37,8 +37,8 @@ _SCHEMA_QUERY_PARAMS = {
     },
     'key': {
         'type': 'string',
-        'description': 'Dot-path key lookup for claude://settings and claude://config. Returns the value at that path.',
-        'examples': ['--key theme', '--key env.ANTHROPIC_API_KEY']
+        'description': 'Dot-path key lookup for claude://settings and claude://config. Returns the value at that path; a path that names nothing exits 2.',
+        'examples': ['--key model', '--key permissions.additionalDirectories']
     },
     'tail': {
         'type': 'integer',

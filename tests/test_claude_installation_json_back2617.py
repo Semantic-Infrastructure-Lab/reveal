@@ -35,14 +35,28 @@ def test_missing_install_json_is_a_request_error_but_malformed_source_is_analysi
     assert answer['meta']['installation_analysis']['request_rejected'] is True
 
 
-def test_settings_and_config_keep_distinct_missing_key_semantics(transcript, installation):
-    settings = _run_reveal_in(transcript.parent, 'claude://settings', '--key', 'absent', '--format', 'json')
-    assert settings.returncode == 2
-    config = _run_reveal_in(transcript.parent, 'claude://config', '--key', 'absent', '--format', 'json')
-    assert config.returncode == 0 and json.loads(config.stdout)['value'] is None
-    with pytest.raises(RequestValidationError) as refused:  # the CLI's exit 2 (BACK-2788)
-        query('claude://settings', key='absent')
-    assert str(refused.value) == json.loads(settings.stdout)['error']
+@pytest.mark.parametrize('resource', ['settings', 'config'])
+def test_a_missing_key_is_refused_and_a_present_null_is_an_answer(transcript, installation, resource):
+    # One rule on both install documents (BACK-3037; config used to answer value: null, exit 0).
+    installation[resource].write_text('{"present": {"nothing": null, "zero": 0}}', encoding='utf-8')
+    for absent in ('absent', 'present.missing', 'present.zero.deeper'):
+        missing = _run_reveal_in(transcript.parent, 'claude://' + resource, '--key', absent, '--format', 'json')
+        assert missing.returncode == 2, (absent, missing.stdout)
+        answer = json.loads(missing.stdout)
+        assert answer['error'] == f'Key not found: {absent}'
+        assert answer['meta']['installation_analysis']['request_rejected'] is True
+        with pytest.raises(RequestValidationError) as refused:  # the CLI's exit 2 (BACK-2788)
+            query('claude://' + resource, key=absent)
+        assert str(refused.value) == answer['error']
+    for present, value in (('present.nothing', None), ('present.zero', 0)):
+        found = _run_reveal_in(transcript.parent, 'claude://' + resource, '--key', present, '--format', 'json')
+        assert found.returncode == 0 and json.loads(found.stdout)['value'] == value
+
+
+def test_config_text_prints_a_present_null_as_null_not_as_missing(transcript, installation):
+    installation['config'].write_text('{"flag": null}', encoding='utf-8')
+    shown = _run_reveal_in(transcript.parent, 'claude://config', '--key', 'flag')
+    assert shown.returncode == 0 and shown.stdout.strip() == 'null'
 
 
 def test_config_decode_repair_retains_values_with_source_loss(transcript, installation):
