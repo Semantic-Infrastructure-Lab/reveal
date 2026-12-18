@@ -14,14 +14,25 @@ shapes:
       review: not-applicable
       reason: --max-entries 0 is the unlimited escape hatch here, not --all.
     since:
-      review: not-applicable
-      reason: a plain directory tree has no per-item timestamp filter surfaced anywhere in
-        show_directory_tree; git-scoped since/until belongs to git://, not a bare listing.
+      review: refused
+      reason: no date dimension here; it exits 2 naming reveal git PATH --view history --since DATE (BACK-3041).
     until:
-      review: not-applicable
-      reason: same as since.
+      review: refused
+      reason: no date dimension here; it exits 2 naming reveal git PATH --view history --until DATE (BACK-3041).
     respect_gitignore:
       review: honored
+    limit:
+      review: refused
+      reason: a listing has no rows to cap; it exits 2 naming --max-entries N (BACK-3041).
+    head:
+      review: refused
+      reason: --head slices a file; it exits 2 naming --max-entries N or --depth N (BACK-3041).
+    desc:
+      review: refused
+      reason: with no --sort there is nothing to order; it exits 2 naming --sort FIELD (BACK-3041).
+    asc:
+      review: refused
+      reason: same as desc.
   dir_files:
     verbose:
       review: refused
@@ -31,13 +42,23 @@ shapes:
       review: not-applicable
       reason: --max-entries 0 is the escape hatch for --files' 200-entry cap, not --all.
     since:
-      review: not-applicable
-      reason: --files sorts by mtime but has no since/until filter; unlike git://, mtime-based
-        date filtering was never implemented here -- a feature gap, not a routing-seam bug.
+      review: refused
+      reason: no date dimension here; it exits 2 naming reveal git PATH --view history --since DATE (BACK-3041).
     until:
-      review: not-applicable
-      reason: same as since.
+      review: refused
+      reason: no date dimension here; it exits 2 naming reveal git PATH --view history --until DATE (BACK-3041).
     respect_gitignore:
+      review: honored
+    limit:
+      review: refused
+      reason: it exits 2 naming --max-entries N, the file list cap (BACK-3041).
+    head:
+      review: refused
+      reason: --head slices a file; it exits 2 naming --max-entries N (BACK-3041).
+    desc:
+      review: honored
+      reason: newest, largest or z first is already this list's order, so --desc is satisfied, read quietly (BACK-3041).
+    asc:
       review: honored
   dir_meta:
     verbose:
@@ -48,17 +69,29 @@ shapes:
       review: not-applicable
       reason: --meta is a fixed-shape aggregate summary; there is no truncated list for --all to unlock.
     since:
-      review: not-applicable
-      reason: aggregate stats only report newest/oldest mtime, not a filterable per-item list.
+      review: refused
+      reason: no date dimension here; it exits 2 naming reveal git PATH --view history --since DATE (BACK-3041).
     until:
-      review: not-applicable
-      reason: same as since.
+      review: refused
+      reason: no date dimension here; it exits 2 naming reveal git PATH --view history --until DATE (BACK-3041).
     respect_gitignore:
       review: honored
       reason: 'BACK-1362 fix this session: _collect_dir_stats previously walked raw os.walk()
         with zero filtering -- .gitignore, --exclude, and even .git/ internals were all
         silently counted. Now walks the display purpose with the tree/files/grep views
         (reveal/cli/routing/file.py, BACK-1581).'
+    limit:
+      review: refused
+      reason: a fixed-shape summary has no rows; it exits 2 (BACK-3041).
+    head:
+      review: refused
+      reason: same as limit.
+    desc:
+      review: refused
+      reason: nothing to order; it exits 2 naming --sort FIELD (BACK-3041).
+    asc:
+      review: refused
+      reason: same as desc.
   dir_grep:
     verbose:
       review: refused
@@ -67,13 +100,25 @@ shapes:
     all:
       review: honored
     since:
-      review: not-applicable
-      reason: text search has no per-item date dimension.
+      review: refused
+      reason: no date dimension here; it exits 2 naming reveal git PATH --view history --since DATE (BACK-3041).
     until:
-      review: not-applicable
-      reason: same as since.
+      review: refused
+      reason: no date dimension here; it exits 2 naming reveal git PATH --view history --until DATE (BACK-3041).
     respect_gitignore:
       review: honored
+    limit:
+      review: refused
+      reason: the hit list is capped by --max-items N or lifted by --all; it exits 2 naming them (BACK-3041).
+    head:
+      review: honored
+      reason: slices the hit list (tests/test_grep_handler.py::test_head_slices_hits_and_json_is_not_capped_implicitly).
+    desc:
+      review: refused
+      reason: hits have no sort; it exits 2 naming --sort FIELD (BACK-3041).
+    asc:
+      review: refused
+      reason: same as desc.
   file_default:
     verbose:
       review: refused
@@ -83,14 +128,26 @@ shapes:
       review: not-applicable
       reason: a bare file's structural outline has its own truncation flag, --max-items (BACK-1202), not --all.
     since:
-      review: not-applicable
-      reason: no per-item date dimension in a single file's structural view.
+      review: refused
+      reason: no date dimension here; it exits 2 naming reveal git PATH --view history --since DATE (BACK-3041).
     until:
-      review: not-applicable
-      reason: same as since.
+      review: refused
+      reason: no date dimension here; it exits 2 naming reveal git PATH --view history --until DATE (BACK-3041).
     respect_gitignore:
       review: not-applicable
       reason: a single resolved file has no directory walk for .gitignore to apply to.
+    limit:
+      review: refused
+      reason: the file view slices with --head/--tail/:N-M; it exits 2 naming them and reveal ast PATH --limit N (BACK-3041).
+    head:
+      review: honored
+      reason: the file view's slice (tests/test_file_slicing_back1548.py).
+    desc:
+      review: refused
+      reason: nothing to order without --sort; it exits 2 naming --sort FIELD (BACK-3041).
+    asc:
+      review: refused
+      reason: same as desc.
   file_grep:
     verbose:
       review: refused
@@ -101,14 +158,26 @@ shapes:
       # this cell is proven by tests/test_grep_handler.py::test_all_lifts_the_cap_on_one_file.
       review: honored
     since:
-      review: not-applicable
-      reason: text search has no per-item date dimension.
+      review: refused
+      reason: no date dimension here; it exits 2 naming reveal git PATH --view history --since DATE (BACK-3041).
     until:
-      review: not-applicable
-      reason: same as since.
+      review: refused
+      reason: no date dimension here; it exits 2 naming reveal git PATH --view history --until DATE (BACK-3041).
     respect_gitignore:
       review: not-applicable
       reason: a single resolved file has no directory walk for .gitignore to apply to.
+    limit:
+      review: refused
+      reason: it exits 2 naming --max-items N and --all (BACK-3041).
+    head:
+      review: honored
+      reason: slices the hit list (tests/test_grep_handler.py::test_head_slices_hits_and_json_is_not_capped_implicitly).
+    desc:
+      review: refused
+      reason: hits have no sort; it exits 2 naming --sort FIELD (BACK-3041).
+    asc:
+      review: refused
+      reason: same as desc.
   dir_ast_or_file_ast:
     verbose:
       review: forwarded
@@ -127,6 +196,18 @@ shapes:
     respect_gitignore:
       review: forwarded
       see: same as verbose -- tests/flag_routing_matrix.yaml, `ast` adapter row.
+    limit:
+      review: forwarded
+      see: same as verbose -- tests/flag_routing_matrix.yaml, `ast` adapter row (limit is forwarded into the query, BACK-3041).
+    head:
+      review: forwarded
+      see: same as verbose -- tests/flag_routing_matrix.yaml, `ast` adapter row (limit is forwarded into the query, BACK-3041).
+    desc:
+      review: forwarded
+      see: same as verbose -- tests/flag_routing_matrix.yaml, `ast` adapter row (limit is forwarded into the query, BACK-3041).
+    asc:
+      review: forwarded
+      see: same as verbose -- tests/flag_routing_matrix.yaml, `ast` adapter row (limit is forwarded into the query, BACK-3041).
   check_passthrough:
     verbose:
       review: forwarded
@@ -142,5 +223,17 @@ shapes:
       review: forwarded
       see: same as verbose -- tests/subcommand_flag_matrix.yaml, `check` row.
     respect_gitignore:
+      review: forwarded
+      see: same as verbose -- tests/subcommand_flag_matrix.yaml, `check` row.
+    limit:
+      review: forwarded
+      see: same as verbose -- tests/subcommand_flag_matrix.yaml, `check` row.
+    head:
+      review: forwarded
+      see: same as verbose -- tests/subcommand_flag_matrix.yaml, `check` row.
+    desc:
+      review: forwarded
+      see: same as verbose -- tests/subcommand_flag_matrix.yaml, `check` row.
+    asc:
       review: forwarded
       see: same as verbose -- tests/subcommand_flag_matrix.yaml, `check` row.

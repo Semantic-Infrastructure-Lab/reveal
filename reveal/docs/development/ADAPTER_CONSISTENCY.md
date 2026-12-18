@@ -94,8 +94,10 @@ table mirrors those groups; verified live against reveal-cli 0.129.0.
 > enforced, and any other value exits 2 with the supported list. On a noun that
 > declares its controls, `--sort` or `--limit` its selected answer does not read
 > exits 2 naming the answers that read it ([Ignored inputs](OUTPUT_CONTRACT.md#ignored-inputs),
-> BACK-2656); on other targets `--sort`, `--limit` and `--head`/`--tail`/`--range`
-> print a `Note: ... has no effect` where they cannot apply (BACK-1385, BACK-1497).
+> BACK-2656). A file or directory read refuses `--limit`, `--since`/`--until`, `--desc`/`--asc`
+> without `--sort` (or `--files`), `--head`/`--tail`/`--range` on a directory and an unknown directory
+> sort field the same way, naming what works there (BACK-3041); other flags it does not use print a
+> `Note: ... has no effect`.
 
 **`--check` is universal; its own options are file-target-scoped** (`Quality
 checks` group):

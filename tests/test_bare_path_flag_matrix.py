@@ -49,15 +49,19 @@ import yaml
 
 MATRIX_PATH = Path(__file__).parent / 'bare_path_flag_matrix.yaml'
 
-FLAGS = ('verbose', 'all', 'since', 'until', 'respect_gitignore')
+FLAGS = ('verbose', 'all', 'since', 'until', 'respect_gitignore', 'limit', 'head', 'desc', 'asc')
 
 # flag -> the argv that sets it, the flag first. For respect_gitignore, value=False means "turn it off".
 _FLAG_TO_CLI = {
     'verbose': ('--verbose',),
     'all': ('--all',),
-    'since': ('--since',),
-    'until': ('--until',),
+    'since': ('--since', '2020-01-01'),
+    'until': ('--until', '2030-01-01'),
     'respect_gitignore': ('--respect-gitignore', 'off'),
+    'limit': ('--limit', '2'),
+    'head': ('--head', '1'),
+    'desc': ('--desc',),
+    'asc': ('--asc',),
 }
 
 # (shape, flag) -> (extra argv after {tree}, value). Proves the cell is genuinely honored.
@@ -220,8 +224,7 @@ def test_not_applicable_cell_is_named_on_stderr(shape, flag, probe_tree):
         argv = [str(probe_tree), *template]
     else:
         argv = [a.replace('{file}', str(probe_tree / 'a.py')) for a in template]
-    argv += [*_FLAG_TO_CLI[flag]] if flag not in ('since', 'until') else \
-        [*_FLAG_TO_CLI[flag], '2099-01-01']
+    argv += [*_FLAG_TO_CLI[flag]]
     _, err = _run_bare_streams(argv)
     # Outside main no typed spelling is recorded, so a switch is named by its canonical flag (BACK-2721).
     assert f'{_FLAG_TO_CLI[flag][0]} has no effect on' in err, (
@@ -230,7 +233,7 @@ def test_not_applicable_cell_is_named_on_stderr(shape, flag, probe_tree):
 
 @pytest.mark.parametrize('argv,flag', [
     (['{file}', '--dir-limit', '3'], '--dir-limit'),
-    (['{file}', '--grep', 'return', '--limit', '2', '--max-entries', '3'], '--max-entries'),
+    (['{file}', '--grep', 'return', '--max-entries', '3'], '--max-entries'),
     (['{tree}', '--grep', 'return', '--dir-limit', '3'], '--dir-limit'),
 ])
 def test_a_flag_the_view_ignores_is_named(argv, flag, probe_tree):

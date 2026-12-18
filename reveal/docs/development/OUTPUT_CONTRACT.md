@@ -428,7 +428,10 @@ On an adapter without declared parameters the parser owns unknown keys (`unknown
 the flag ledger names inputs that were accepted but not used by this operation (`unused_query_param`
 or `unused_flag`), as it does for global presentation flags (`--max-items`) on every noun, and for a
 flag a path read did not use (`reveal FILE --links --format json`, its tree, element and `--grep`
-answers, and `reveal.api.analyze`, which prints nothing on stderr). Each entry
+answers, and `reveal.api.analyze`, which prints nothing on stderr). A path read refuses outright, exit 2
+before anything is read, the controls an agent gives meaning to: `--limit`, `--since`/`--until`,
+`--desc`/`--asc` with nothing to order, `--head`/`--tail`/`--range` on a directory, and a directory
+`--sort` field the listing does not know; each refusal names what works there. Each entry
 has a `type` and `code`, a human-readable `message`, and `fields`: the query keys or flag spellings
 concerned. On a declared noun the ledger's warning for a declared control is reachable only through a
 wrong declaration, and the test suite fails when it fires (COMMAND_MODEL "Applicability").

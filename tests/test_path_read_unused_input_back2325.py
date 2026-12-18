@@ -19,7 +19,7 @@ OK_PY = 'import os\n\n\ndef foo():\n    return 1\n'
 # argv, the view the text note names
 READS = [
     (['ok.py', '--links'], 'the file view'),
-    (['ok.py', '--since', 'HEAD'], 'the file view'),
+    (['ok.py', '--dir-limit', '3'], 'the file view'),  # --since is refused now (BACK-3041)
     (['ok.py', '--typed', '--links'], 'the file view'),
     (['d', '--links'], 'a directory listing'),
     (['d', '--files', '--links'], 'a directory listing'),
@@ -27,7 +27,7 @@ READS = [
     (['d', '--grep', 'foo', '--links'], 'a directory listing'),
     (['ok.py', 'foo', '--links'], 'the file view'),
 ]
-API = [('ok.py', {'links': True}), ('ok.py', {'since': 'HEAD'}), ('d', {'links': True}),
+API = [('ok.py', {'links': True}), ('ok.py', {'dir_limit': 3}), ('d', {'links': True}),
        ('d', {'files': True, 'links': True}), ('ok.py', {'grep': 'foo', 'links': True}),
        ('ok.py', {'name': 'foo', 'links': True})]
 
@@ -42,7 +42,7 @@ def fx(tmp_path, monkeypatch):
 
 
 def _flag(argv):
-    return [word for word in argv if word in ('--links', '--since')]
+    return [word for word in argv if word in ('--links', '--dir-limit')]
 
 
 def _unused(document):
@@ -71,10 +71,10 @@ def test_sibling_text_keeps_its_note(fx, argv, view):
 def test_the_api_returns_the_fact_and_prints_nothing(fx, capsys, path, keywords):
     document = api.analyze(path, **keywords)
     assert capsys.readouterr().err == ''
-    assert [w['fields'] for w in _unused(document)] == [['--links' if 'links' in keywords else '--since']]
+    assert [w['fields'] for w in _unused(document)] == [['--links' if 'links' in keywords else '--dir-limit']]
     argv = [path]
     for key, value in keywords.items():
-        argv += [f"--{key}"] + ([] if value is True else [value])
+        argv += [f"--{key.replace('_', '-')}"] + ([] if value is True else [str(value)])
     assert document == json.loads(_run_reveal_direct(*argv, '--format', 'json').stdout)
 
 
@@ -82,3 +82,10 @@ def test_control_a_read_flag_draws_no_fact(fx, capsys):
     run = _run_reveal_direct('ok.py', '--head', '1', '--format', 'json')
     assert _unused(json.loads(run.stdout)) == [] and 'has no effect' not in run.stderr
     assert _unused(api.analyze('ok.py', head=1)) == [] and capsys.readouterr().err == ''
+
+
+def test_the_api_raises_the_refusal_the_cli_exits_2_on(fx):
+    # A control the path read never reads is refused, not noted (BACK-3041): the API raises as the CLI exits 2 (D21).
+    from reveal.errors import RequestValidationError
+    with pytest.raises(RequestValidationError, match='--since is not read by the file view'):
+        api.analyze('ok.py', since='HEAD')

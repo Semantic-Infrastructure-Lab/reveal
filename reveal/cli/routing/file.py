@@ -211,6 +211,8 @@ def _build_ast_query_from_flags(path: Path, args: 'Namespace') -> str:
         if getattr(args, 'desc', False) and not sort_field.startswith('-'):
             sort_field = f"-{sort_field}"
         query_params.append(f"sort={sort_field}")
+    if getattr(args, 'limit', None) is not None:  # ast's own row cap: reveal FILE --sort=-complexity --limit 5 (BACK-3041)
+        query_params.append(f"limit={args.limit}")
 
     query_string = '&'.join(query_params)
     return f"ast://{to_posix(path)}?{query_string}"
@@ -326,22 +328,10 @@ def _handle_directory_path(path: Path, args: 'Namespace', answer_consumer=None) 
     # Distinguish by checking against known file-type names. If the value
     # matches a known file type, translate to extensions and fall through to
     # the directory display. Otherwise, route to the AST handler as before.
-    _TYPE_TO_EXT = {
-        'python': 'py', 'py': 'py',
-        'markdown': 'md,markdown', 'md': 'md,markdown',
-        'yaml': 'yaml,yml', 'yml': 'yaml,yml',
-        'json': 'json', 'toml': 'toml', 'ini': 'ini', 'cfg': 'cfg',
-        'sql': 'sql', 'sh': 'sh', 'bash': 'sh',
-        'typescript': 'ts,tsx', 'ts': 'ts,tsx',
-        'javascript': 'js,jsx', 'js': 'js,jsx',
-        'html': 'html,htm', 'css': 'css',
-        'rust': 'rs', 'go': 'go', 'java': 'java', 'kotlin': 'kt',
-        'ruby': 'rb', 'php': 'php',
-    }
     type_from_args = getattr(args, 'type', None)
     ext_from_args = getattr(args, 'ext', None)
     if type_from_args and not getattr(args, 'name', None):
-        mapped = _TYPE_TO_EXT.get(type_from_args.lower())
+        mapped = _DIR_TYPE_TO_EXT.get(type_from_args.lower())
         if mapped and not ext_from_args:
             ext_from_args = mapped  # treat as file-type filter; fall through
         else:
@@ -355,7 +345,7 @@ def _handle_directory_path(path: Path, args: 'Namespace', answer_consumer=None) 
         return
     require_supported_format(args, DEFAULT_OUTPUT_FORMATS, 'a directory listing')
     reject_unhonored_also_json(args, 'a directory listing')
-    sort_by = getattr(args, 'sort', None)
+    sort_by, descending = _listing_sort(args)
     include_extensions = _parse_ext_arg(ext_from_args)
     output_format = getattr(args, 'format', 'text')
     listing = dict(respect_gitignore=args.respect_gitignore, exclude_patterns=args.exclude, sort_by=sort_by,
@@ -366,11 +356,11 @@ def _handle_directory_path(path: Path, args: 'Namespace', answer_consumer=None) 
     build: Callable[..., Any]
     if getattr(args, 'files', False):
         # --files defaults to newest-first; --asc flips it
-        listing['sort_desc'] = not getattr(args, 'asc', False)
+        listing['sort_desc'] = descending
         build = show_file_list_json if output_format == 'json' else show_file_list
     else:
         listing.update(depth=args.depth if args.depth is not None else 3, fast=args.fast,
-                       dir_limit=getattr(args, 'dir_limit', 0), sort_desc=getattr(args, 'desc', False),
+                       dir_limit=getattr(args, 'dir_limit', 0), sort_desc=descending,
                        failures=failures)
         build = show_directory_tree_json if output_format == 'json' else show_directory_tree
     _hand_off(_listing_answer(str(path), output_format, build, listing, failures, lost_dirs), answer_consumer)
@@ -627,6 +617,94 @@ _ELEMENT_READS = frozenset({'fallback', 'respect_gitignore', 'stdin'})
 _ELEMENT_EXEMPT_GLOBALS = frozenset({'max_items', 'max_snippet_chars', 'breadcrumbs'})
 
 
+# A directory's --type that names a file type filters the listing by extension; any other value is an AST kind.
+_DIR_TYPE_TO_EXT = {
+    'python': 'py', 'py': 'py',
+    'markdown': 'md,markdown', 'md': 'md,markdown',
+    'yaml': 'yaml,yml', 'yml': 'yaml,yml',
+    'json': 'json', 'toml': 'toml', 'ini': 'ini', 'cfg': 'cfg',
+    'sql': 'sql', 'sh': 'sh', 'bash': 'sh',
+    'typescript': 'ts,tsx', 'ts': 'ts,tsx',
+    'javascript': 'js,jsx', 'js': 'js,jsx',
+    'html': 'html,htm', 'css': 'css',
+    'rust': 'rs', 'go': 'go', 'java': 'java', 'kotlin': 'kt',
+    'ruby': 'rb', 'php': 'php',
+}
+# The fields a directory listing sorts by (tree_view); a leading '-' sorts descending, as on every noun.
+DIR_SORT_FIELDS = ('name', 'size', 'mtime', 'modified')
+
+
+def _path_read_view(path: Path, args: 'Namespace') -> str:
+    """Which answer a path read gives, decided as the routes below decide it: ``ast`` (the --name/--sort/--type
+    convenience query), ``grep``, ``meta``, ``files``, ``tree`` (directories) or ``file`` (the file view, an element)."""
+    if getattr(args, 'meta', False) and path.is_dir():
+        return 'meta'
+    if getattr(args, 'grep', None):
+        return 'grep'
+    if path.is_dir():
+        kind = getattr(args, 'type', None)
+        if getattr(args, 'name', None) or (kind and (kind.lower() not in _DIR_TYPE_TO_EXT or getattr(args, 'ext', None))):
+            return 'ast'
+        return 'files' if getattr(args, 'files', False) else 'tree'
+    if getattr(args, 'name', None) or getattr(args, 'sort', None) or getattr(args, 'type', None):
+        return 'ast'
+    return 'file'
+
+
+_VIEW_NAMES = {'meta': 'a directory summary (--meta)', 'grep': '--grep', 'files': 'a file list (--files)',
+               'tree': 'a directory listing', 'file': 'the file view'}
+
+
+def _listing_sort(args: 'Namespace') -> 'tuple[Optional[str], bool]':
+    """A directory listing's sort field and direction. ``--sort=-FIELD`` sorts descending, as on every noun (BACK-3041);
+    so does ``--desc``. ``--files`` lists newest, largest or z first unless ``--asc``, so there ``--desc`` is satisfied."""
+    field = getattr(args, 'sort', None)
+    minus = bool(field and field.startswith('-'))
+    desc = getattr(args, 'desc', False)
+    if getattr(args, 'files', False):
+        return (field.lstrip('-') if field else field), minus or desc or not getattr(args, 'asc', False)
+    return (field.lstrip('-') if field else field), minus or desc
+
+
+def _unread_path_control(view: str, is_dir: bool, target: str, args: 'Namespace') -> 'Optional[tuple]':
+    """The first control *view* does not read, as (dest, spelling, remedy), or None (BACK-3041)."""
+    limit_remedy = {
+        'file': f'slice the file with --head N, --tail N or :N-M; reveal ast {target} --limit N caps element rows',
+        'grep': '--max-items N caps the hits, --all shows every one',
+    }.get(view, f'cap it with --max-entries N (or --depth N); reveal ast {target} --limit N caps element rows')
+    checks = [('limit', getattr(args, 'limit', None) is not None, limit_remedy)]
+    checks += [(dest, bool(getattr(args, dest, None)), f'for history, use reveal git {target} --view history '
+                                                         f'--{dest} DATE') for dest in ('since', 'until')]
+    slices_nothing = is_dir and view != 'grep'
+    checks += [(dest, slices_nothing and getattr(args, dest, None) is not None,
+                'slice a file with it; cap a listing with --max-entries N (or --depth N)')
+               for dest in ('head', 'tail', 'range')]
+    unordered = view != 'files' and not getattr(args, 'sort', None)
+    checks += [(dest, unordered and bool(getattr(args, dest, False)),
+                'it orders a sort: add --sort FIELD (or --files, which lists newest first)') for dest in ('desc', 'asc')]
+    return next(((dest, f'--{dest}', remedy) for dest, given, remedy in checks if given), None)
+
+
+def _refuse_unread_path_controls(path: Path, path_str: str, args: 'Namespace') -> None:
+    """A path read refuses a control its answer never reads, exit 2 before any file is read, naming what does work
+    there, as every noun does (COMMAND_MODEL Applicability; BACK-3041). It used to print 'has no effect' and exit 0,
+    which an agent reading the exit code never saw. Covered: --limit, --since/--until, --head/--tail/--range on a
+    directory, --desc/--asc with nothing to order, and a directory sort field the listing does not know. The global
+    presentation flags (--all, --max-items, -q, --format) stay quiet, as on every noun."""
+    view = _path_read_view(path, args)
+    if view == 'ast':
+        return  # the convenience query is answered by reveal ast, which validates its own controls
+    where = _VIEW_NAMES[view]
+    unread = _unread_path_control(view, path.is_dir(), shlex.quote(path_str), args)
+    if unread is not None:
+        dest, spelling, remedy = unread
+        _refuse(path_str, args, [f'Error: {typed_spelling(dest, spelling)} is not read by {where}: {remedy}'])
+    sort = getattr(args, 'sort', None)
+    if view in ('tree', 'files') and sort and sort.lstrip('-') not in DIR_SORT_FIELDS:
+        _refuse(path_str, args, [f"Error: {where} sorts by {', '.join(DIR_SORT_FIELDS[:3])} (--sort=-FIELD for "
+                                 f"descending), got {sort!r}"])
+
+
 def _refuse_element_verbose(args: 'Namespace') -> None:
     """An element read or view refuses the global ``--verbose`` (``--detail full``, which element views do not declare)
     through the shared ``verbose_binding``, naming the flag as typed (BACK-2961)."""
@@ -824,6 +902,7 @@ def _handle_file_or_directory(path_str: str, args: 'Namespace', answer_consumer=
         _refuse(path_str, args, [f"Error: {path_str} is neither file nor directory"])
     _reject_unread_element(path, path_str, element_from_path or getattr(args, 'element', None), args)
     _refuse_path_read_verbose(path, path_str, element_from_path or getattr(args, 'element', None), args)
+    _refuse_unread_path_controls(path, path_str, args)
 
     # BACK-1634: a flag the file or directory view never reads gets one note, as on the URI
     # form. The guards above run on the untracked args: they only reject a flag that belongs
