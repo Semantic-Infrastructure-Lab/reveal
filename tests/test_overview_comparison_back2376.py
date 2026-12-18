@@ -110,8 +110,12 @@ def canonical(response, code=0):
 def same_answer(left, right):
     left, right = without_covered_notes(left), without_request_notes(right)  # the URI request's own note (BACK-2716)
     if 'execution' in left:
-        assert left['execution']['command'] and right['execution']['command']
-        del left['execution']['command'], right['execution']['command']
+        # The execution block describes each run, not the answer: its repo state is a best-effort git call with a
+        # timeout, so a loaded parallel run can read None on one side (BACK-3013). Compare its shape and version only.
+        run_left, run_right = left.pop('execution'), right.pop('execution')
+        assert run_left['command'] and run_right['command']
+        assert set(run_left) == set(run_right)
+        assert run_left['reveal_version'] == run_right['reveal_version']
     assert left == right
 
 
