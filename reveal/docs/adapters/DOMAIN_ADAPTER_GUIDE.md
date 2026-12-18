@@ -621,7 +621,7 @@ echo -e "domain://example.com\ndomain://google.com\ndomain://github.com" | \
   "type": "batch_check",
   "total": 3,
   "status": "warning",
-  "summary": {"successful": 2, "warnings": 1, "failures": 0, "not_applicable": 0},
+  "summary": {"successful": 2, "warnings": 1, "failures": 0, "incomplete": 0, "not_applicable": 0},
   "adapters": ["domain"],
   "results": [
     {"uri": "domain://example.com", "scheme": "domain", "status": "pass", "data": {...}, "exit_code": 0},

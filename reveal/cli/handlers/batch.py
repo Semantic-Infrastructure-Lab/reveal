@@ -214,7 +214,7 @@ def _stdin_check_exit(args: 'Namespace', violations: int, degraded: bool, artifa
     exit_zero = getattr(args, 'exit_zero', False)
     file_exit = check_exit_code(
         violations, files_degraded=1 if degraded else 0, exit_zero=exit_zero,
-        output_failed=artifact_failed,
+        output_failed=artifact_failed, fail_on=getattr(args, 'fail_on', None) or 'findings',
     )
     return 0 if exit_zero and not artifact_failed else max(file_exit, uri_exit)
 

@@ -643,6 +643,14 @@ def _describe_fail_on(parser: argparse.ArgumentParser, policies: tuple) -> None:
                        '--fail-on findings exits 2. Required analysis/output failures remain errors.')
 
 
+def _batch_has_no_gate(args, command: str | None) -> bool:
+    """A batch or stdin run evaluates no --fail-on, except ``check --stdin`` (BACK-3048), which reads it through
+    check_exit_code like every other check."""
+    if peek(args, 'batch', False):
+        return True
+    return bool(peek(args, 'stdin', False)) and command != 'check'
+
+
 def validate_execution_policy(args, command: str | None = None) -> None:
     """Reject execution policy on transports that have not adopted its contract."""
     policy = peek(args, 'fail_on')
@@ -655,7 +663,7 @@ def validate_execution_policy(args, command: str | None = None) -> None:
         from ...utils.results import FINDINGS_GATES as supported
         if command == 'check' or (command is None and peek(args, 'check', False)):
             supported = CHECK_GATES
-    if peek(args, 'stdin', False) or peek(args, 'batch', False) or policy not in supported:
+    if _batch_has_no_gate(args, command) or policy not in supported:
         print(f'Error: --fail-on {policy} is not supported for this operation/transport.', file=sys.stderr)
         sys.exit(2)
     if peek(args, 'exit_zero', False):

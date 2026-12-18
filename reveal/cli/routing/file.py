@@ -304,8 +304,6 @@ def _handle_directory_path(path: Path, args: 'Namespace', answer_consumer=None) 
     # directory-listing note below is not for --grep, and --ext keeps the files the
     # listing would (it was dropped, and every file type was searched).
     if getattr(args, 'grep', None):
-        if getattr(args, 'name', None):
-            print("Note: --name ignored when --grep is used (--grep searches all text, --name filters structural output)", file=sys.stderr)
         reject_unhonored_also_json(args, '--grep')
         handle_grep_directory(to_posix(path), args.grep, args, _parse_ext_arg(getattr(args, 'ext', None)),
                               answer_consumer=answer_consumer)
@@ -565,8 +563,6 @@ def _handle_file_path(path: Path, element_from_path: Optional[str], args: 'Names
     """Route a resolved file path — to ast query if convenience flags set, else normal handler. *request*: the bound
     element request (``_element_request``); binding refused a grep or query flag beside it (one answer per request)."""
     if getattr(args, 'grep', None):
-        if getattr(args, 'name', None):
-            print(f"Note: --name '{args.name}' ignored when --grep is used (--grep searches all text, --name filters structural output)", file=sys.stderr)
         reject_unhonored_also_json(args, '--grep')
         handle_grep(to_posix(path), args.grep, args, answer_consumer=answer_consumer)
         return
@@ -701,12 +697,23 @@ def _refuse_undeclared_reader(path: Path, view: str, path_str: str, element: Opt
                                  f"{where}: it reads {readers}"])
 
 
+def _refuse_competing_selectors(path: Path, path_str: str, args: 'Namespace') -> None:
+    """Two flags that each pick the answer (--meta and --files over a directory; --grep and --name anywhere) exit 2 naming
+    both, instead of one answering and a note naming the loser (BACK-3047). The first given is the one --grep beats."""
+    given = [spelling for dest, spelling, applies in (
+        ('meta', '--meta', True), ('grep', '--grep', True),
+        ('files', '--files', path.is_dir()), ('name', '--name', True)) if applies and getattr(args, dest, None)]
+    if len(given) > 1:
+        _refuse(path_str, args, [f"Error: {given[0]} and {given[1]} each select the answer: give one of them"])
+
+
 def _refuse_unread_path_controls(path: Path, path_str: str, args: 'Namespace', request=None) -> None:
     """A path read refuses a control its answer never reads, exit 2 before any file is read, naming what does work
     there, as every noun does (COMMAND_MODEL Applicability; BACK-3041). It used to print 'has no effect' and exit 0,
     which an agent reading the exit code never saw. Covered: --limit, --since/--until, --head/--tail/--range on a
     directory, --desc/--asc with nothing to order, and a directory sort field the listing does not know. The global
     presentation flags (--all, --max-items, -q, --format) stay quiet, as on every noun."""
+    _refuse_competing_selectors(path, path_str, args)
     view = _path_read_view(path, args)
     element = _parse_file_line_syntax(path_str)[1] or getattr(args, 'element', None)
     where = _VIEW_NAMES[view]

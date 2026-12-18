@@ -17,15 +17,14 @@ from reveal import api
 
 OK_PY = 'import os\n\n\ndef foo():\n    return 1\n'
 
-# argv, the view the text note names, the flag noted. A flag a view never reads is refused now (BACK-3041, BACK-3046), so
-# the facts left are the answer selectors that lose to another one (--meta beside --grep: the search answers).
-READS = [
-    (['ok.py', '--grep', 'foo', '--meta'], 'the file view', '--meta'),
-    (['d', '--files', '--meta'], 'a directory listing', '--files'),
-    (['d', '--grep', 'foo', '--meta'], 'a directory listing', '--grep'),
-    (['d', '--meta', '--grep', 'foo'], 'a directory listing', '--grep'),
+# Two flags that each select the answer are refused, naming both (BACK-3047); a path read has no losing selector left to note.
+PAIRS = [
+    (['ok.py', '--grep', 'foo', '--meta'], '--meta and --grep'),
+    (['d', '--files', '--meta'], '--meta and --files'),
+    (['d', '--grep', 'foo', '--meta'], '--meta and --grep'),
+    (['d', '--meta', '--grep', 'foo'], '--meta and --grep'),
 ]
-API = [('d', {'files': True, 'grep': 'foo'}, '--files')]
+API = [('d', {'files': True, 'grep': 'foo'}, '--grep and --files')]
 
 
 @pytest.fixture
@@ -41,33 +40,20 @@ def _unused(document):
     return [w for w in document['meta']['warnings'] if w.get('code') == 'unused_flag']
 
 
-@pytest.mark.parametrize('argv, view, flag', READS, ids=[' '.join(r[0]) for r in READS])
-def test_the_json_carries_the_fact_and_stderr_says_nothing(fx, argv, view, flag):
-    run = _run_reveal_direct(*argv, '--format', 'json')
-    assert run.returncode == 0, run.stderr
-    assert 'has no effect' not in run.stderr
-    fields = [flag]
-    assert _unused(json.loads(run.stdout)) == [{
-        'type': 'unused_flag', 'code': 'unused_flag', 'fields': fields,
-        'message': f"Input {', '.join(fields)} has no effect for this operation."}]
+@pytest.mark.parametrize('argv, said', PAIRS, ids=[' '.join(r[0]) for r in PAIRS])
+@pytest.mark.parametrize('fmt', ['text', 'json'])
+def test_a_losing_selector_is_refused_in_every_format(fx, argv, said, fmt):
+    run = _run_reveal_direct(*argv, '--format', fmt)
+    assert run.returncode == 2 and 'has no effect' not in run.stderr, run.stderr
+    assert said in run.stderr and 'each select the answer' in run.stderr
 
 
-@pytest.mark.parametrize('argv, view, flag', READS, ids=[' '.join(r[0]) for r in READS])
-def test_sibling_text_keeps_its_note(fx, argv, view, flag):
-    run = _run_reveal_direct(*argv)
-    assert run.returncode == 0
-    assert f"Note: {flag} has no effect on {view} -- this view does not use it." in run.stderr
-
-
-@pytest.mark.parametrize('path, keywords, flag', API, ids=[f'{p} {sorted(k)}' for p, k, _ in API])
-def test_the_api_returns_the_fact_and_prints_nothing(fx, capsys, path, keywords, flag):
-    document = api.analyze(path, **keywords)
+@pytest.mark.parametrize('path, keywords, said', API, ids=[f'{p} {sorted(k)}' for p, k, _ in API])
+def test_the_api_raises_the_refusal_the_cli_exits_2_on_for_a_pair(fx, capsys, path, keywords, said):
+    from reveal.errors import RequestValidationError
+    with pytest.raises(RequestValidationError, match=said):
+        api.analyze(path, **keywords)
     assert capsys.readouterr().err == ''
-    assert [w['fields'] for w in _unused(document)] == [[flag]]
-    argv = [path]
-    for key, value in keywords.items():
-        argv += [f"--{key.replace('_', '-')}"] + ([] if value is True else [str(value)])
-    assert document == json.loads(_run_reveal_direct(*argv, '--format', 'json').stdout)
 
 
 def test_control_a_read_flag_draws_no_fact(fx, capsys):

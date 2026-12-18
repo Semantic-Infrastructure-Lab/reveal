@@ -66,3 +66,22 @@ def test_the_uri_batch_keeps_its_spelling(tree, monkeypatch):
     """Negative control: `--stdin --batch --check` is not refused as `--stdin --check` is (it is the URI health batch)."""
     run = _check(['--stdin', '--batch', '--check', '--format', 'json'], 'env://PATH\n', monkeypatch)
     assert 'reveal check --stdin' not in run.stderr
+
+
+@pytest.fixture
+def bare_except(tree):
+    (tree / 'bad.py').write_text('def f():\n    try:\n        pass\n    except:\n        pass\n', encoding='utf-8')
+    return tree
+
+
+@pytest.mark.parametrize('gate, code', [([], 1), (['--fail-on', 'findings'], 1), (['--fail-on', 'none'], 0)])
+def test_check_stdin_reads_fail_on(bare_except, monkeypatch, gate, code):
+    """BACK-3048: the stdin batch evaluates the gate `check` declares, through the same check_exit_code."""
+    run = _check(['check', '--stdin', *gate], 'bad.py\n', monkeypatch)
+    assert run.returncode == code, run.stdout + run.stderr
+
+
+@pytest.mark.parametrize('argv', [['--stdin', '--fail-on', 'none'], ['--stdin', '--batch', '--fail-on', 'none']])
+def test_fail_on_stays_refused_on_other_stdin_runs(tree, monkeypatch, argv):
+    run = _check(argv, 'clean.py\n', monkeypatch)
+    assert run.returncode == 2 and '--fail-on' in run.stderr
