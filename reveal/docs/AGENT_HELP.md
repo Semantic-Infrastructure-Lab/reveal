@@ -1375,7 +1375,7 @@ reveal imports src --importers --format dot | dot -Tsvg > deps.svg
 
 Use the three `reveal imports` views for orientation; `--importers` for targeted impact analysis before a specific change. `depends://` was the retired spelling of `--importers`; it was removed and exits 2 naming it.
 
-**Which edges count:** every view counts function-level (lazy) imports except `--circular` (and `metadata.has_cycles`), where a lazy back-edge is not an import-time cycle. `--lazy exclude` gives the load-time (architecture) view, `--lazy include` makes `--circular` count lazy edges, `--lazy only` shows only them. Each answer prints its rule: a `Rule:` line in text, `edge_rule` in JSON. Python, PHP, JavaScript, TypeScript, TSX and Rust record import scope (a Rust `use` in a closure outside every `fn` stays unclassified). Ruby qualifies a bounded [literal-loader subset](adapters/IMPORTS_ADAPTER_GUIDE.md#which-edges-count-lazy); unsupported and convention edges remain unclassified and disclosed, retained by `exclude` and omitted by `only`.
+**Which edges count:** every view counts function-level (lazy) imports except `--circular` (and `meta.has_cycles`), where a lazy back-edge is not an import-time cycle. `--lazy exclude` gives the load-time (architecture) view, `--lazy include` makes `--circular` count lazy edges, `--lazy only` shows only them. Each answer prints its rule: a `Rule:` line in text, `edge_rule` in JSON. Python, PHP, JavaScript, TypeScript, TSX and Rust record import scope (a Rust `use` in a closure outside every `fn` stays unclassified). Ruby qualifies a bounded [literal-loader subset](adapters/IMPORTS_ADAPTER_GUIDE.md#which-edges-count-lazy); unsupported and convention edges remain unclassified and disclosed, retained by `exclude` and omitted by `only`.
 
 **Enforce architectural layers (`--violations`):**
 ```bash
@@ -1469,7 +1469,7 @@ reveal overview src --against HEAD --limit 5 --format json
 The tracked base is materialized read-only; the live working tree is the head,
 including uncommitted changes. The canonical answer is `overview_diff`, with
 fan-in/out, cycle, coupling, active-entrypoint and complexity-centroid deltas.
-`analysis` retains its basis and per-side imports/complexity completeness.
+`analysis` names what was compared and whether each side's imports and complexity were complete.
 Missing required evidence, including capped import discovery, makes deltas
 unavailable and exits 3; invalid resources or refs exit 2.
 
@@ -1634,8 +1634,8 @@ reveal contracts src/ --implementations-limit 0          # Display every impleme
 `3.0` means 3; booleans, fractions, negative values and scientific notation are
 invalid limits. Boolean query values are validated strictly. Complete work exits
 0, invalid requests 2, required failed/incomplete analysis or output 3. Only
-`--fail-on none` is supported; it retains required failures. Empty/unsupported
-inventories remain complete. `--output json=PATH` writes a JSON file alongside either
+`--fail-on none` is supported, and a required failure still exits 3 with it. An empty
+inventory, or one in a language contracts does not read, is a complete answer (exit 0). `--output json=PATH` writes a JSON file alongside either
 text or JSON stdout; a failed requested write exits 3. See
 [the adapter guide](adapters/CONTRACTS_ADAPTER_GUIDE.md) for resource encoding and legacy batch boundaries.
 
@@ -2801,11 +2801,11 @@ reveal file.py --format text         # an explicit --format always wins
 
 `REVEAL_FORMAT` sets the default `--format` for every entry point — files, `uri://` adapters and subcommands (`reveal metrics`, `reveal check`, …). An explicit `--format` on the command line overrides it.
 
-**Where each format works.** `text` and `json` work everywhere. `grep` works for a single file (structure and element), `--grep` on a file or directory (one `path:line:text` row per hit), `reveal ast`, `reveal env`, `reveal markdown` and `reveal check`; `typed` for single-file structure and element extraction (element views such as `--view boundary` render text and JSON only). Anywhere else an explicit `--format grep`/`typed` exits 2 with the supported list, instead of printing text (a `REVEAL_FORMAT` default falls back to text with a note).
+**Where each format works.** `text` and `json` work everywhere. `grep` works for a single file (structure and element), `--grep` on a file or directory (one `path:line:text` row per hit), `reveal ast`, `reveal env`, `reveal markdown` and `reveal check`; `--typed` (with `--format json`) for single-file structure and element extraction (element views such as `--view boundary` render text and JSON only; `--format typed` was removed). Anywhere else an explicit `--format grep` exits 2 with the supported list, instead of printing text (a `REVEAL_FORMAT` default falls back to text with a note).
 
-`--output FORMAT=PATH` writes a file with supported URI requests, `reveal check`, and adapter-backed commands. It repeats for several destinations; FORMAT alone selects stdout. A requested JSON file is written even with JSON stdout. The retired `--also-json PATH` spelling follows the same rule. Unsupported formats and two stdout destinations exit 2 before analysis; a failed file write exits 3 while the primary answer and other successful files survive. Ordinary file/directory views reject file sinks rather than silently ignoring them.
+`--output FORMAT=PATH` writes a file with supported URI requests, `reveal check`, and adapter-backed commands. It repeats for several destinations; FORMAT alone selects stdout. A requested JSON file is written even with JSON stdout. The removed `--also-json PATH` exits 2 naming `--output json=PATH`. Unsupported formats and two stdout destinations exit 2 before analysis; a failed file write exits 3 while the primary answer and other successful files survive. Ordinary file/directory views reject file sinks rather than silently ignoring them.
 
-`reveal check DIR`, `reveal check FILE`, and `FILE --check` write text, grep and JSON files from the same analysis. Grep keeps every finding; text and JSON retain their own display limits. `--stdin --check` preserves its per-file stdout stream: text/grep files contain that stream in input order, while each JSON file contains one aggregate document with `files[]` and `summary`. An empty stdin run writes an empty text/grep file or a JSON aggregate with zero files. File-sink stdin requests require native file paths; URI inputs exit 2 before analysis. `--stdin` without `--check` rejects file sinks.
+`reveal check DIR` and `reveal check FILE` write text, grep and JSON files from the same analysis (`FILE --check` was removed: it exits 2 naming `reveal check`). Grep keeps every finding; text and JSON keep their own display limits. `--stdin --check` preserves its per-file stdout stream: text/grep files contain that stream in input order, while each JSON file contains one aggregate document with `files[]` and `summary`. An empty stdin run writes an empty text/grep file or a JSON aggregate with zero files. File-sink stdin requests require native file paths; URI inputs exit 2 before analysis. `--stdin` without `--check` rejects file sinks.
 
 **Token budget flags (URI adapters — limits list fields like items/results/checks/commits):**
 ```bash

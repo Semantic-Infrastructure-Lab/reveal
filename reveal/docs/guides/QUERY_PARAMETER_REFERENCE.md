@@ -104,7 +104,7 @@ pattern (`--exclude ''`, `?exclude=`) exits 2 with `SPELLING needs a pattern: --
   reveal imports src --sort=-fan-in --lazy exclude   # load-time edges only: the architecture view
   reveal imports src --circular --lazy include       # count lazy back-edges as cycle edges too
   ```
-  Default: `--circular` (and `metadata.has_cycles`) exclude them, since a function-level import runs after
+  Default: `--circular` (and `meta.has_cycles`) exclude them, since a function-level import runs after
   every module has loaded and is the usual way to break a cycle; fan-in, entrypoints, components and
   violations include them. Every answer prints its rule (`Rule: ...`, `edge_rule` in JSON). Python,
   PHP, JavaScript, TypeScript, TSX and Rust record import scope (Rust: see the

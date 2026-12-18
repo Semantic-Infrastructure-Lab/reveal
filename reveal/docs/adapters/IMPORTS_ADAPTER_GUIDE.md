@@ -503,10 +503,10 @@ Ruby's bounded subset is an implicit `require`, `require_relative` or `load` cal
 with exactly one plain quoted ASCII path literal matching `[A-Za-z0-9_./-]+`.
 Top-level, class, module and singleton-class bodies are module scope; named instance
 and singleton methods confer local scope, including their nested blocks or lambdas.
-Standalone blocks, `define_method` blocks and lambdas do not establish qualified
-scope alone. Interpolation, escapes, computed paths, explicit receivers, additional
-arguments and implicit Zeitwerk convention edges remain unclassified. Existing
-extracted statements and resolved union edges are retained. Qualified loader calls
+Standalone blocks, `define_method` blocks and lambdas do not make a scope local on their
+own. Interpolation, escapes, computed paths, explicit receivers, additional
+arguments and implicit Zeitwerk convention edges remain unclassified; their statements
+and resolved edges are still listed, without a scope. Loader calls in the supported subset
 have `dynamic=True`, meaning a loader expression, not an unknown path or runtime
 execution claim. Ruby remains outside default recall coverage. The
 [opt-in native relative-loader pilot](../../../VALIDATION.md#bounded-ruby-relative-loader-pilot-opt-in)
@@ -724,18 +724,18 @@ reveal imports src --unused
 
 ## Query Parameters
 
-`--tests exclude` omits edges from test importers, retaining production imports into
+`--tests exclude` omits edges from test importers but keeps production imports into
 test targets. Test paths are relative to the selected project: checkout ancestors
-and the project directory's own name do not classify its files as tests. Narrowing
-the scan with `--scope path` retains a discovered project boundary. An accepted `--root`
-pin deliberately selects that boundary; it remains ignored with `--scope path`.
+and the project directory's own name do not classify its files as tests. A `--scope path`
+scan of a subdirectory still classifies tests by the project around it. `--root` picks
+that project explicitly; `--scope path` ignores it.
 
-If no project boundary is found, classification uses a disclosed scan-root fallback
-that retains the root name, so directly inspecting a markerless `tests` directory
-still recognizes unnamed helpers. This fallback cannot establish project scope
-invariance across narrower scans. The counting rule reports the effective basis in
-text and JSON `edge_rule.test_scope`; package tables use `meta.test_scope`.
-Entrypoint `is_test` labels retain that basis after paths are shortened for display.
+If no project marker is found, the scanned directory stands in for the project, and the
+answer says so: its own name counts, so `reveal imports tests/` on a directory with no
+marker still treats unnamed helpers there as tests. Without a marker, a narrower scan can
+therefore classify a file differently from a wider one. The text and JSON
+`edge_rule.test_scope` name the basis used; package tables use `meta.test_scope`.
+Entrypoint `is_test` labels use the same basis after paths are shortened for display.
 Project-local `test_layout.additional_paths` adds literal files and component-bounded
 subtrees to conventions. The same selected policy governs importer exclusions,
 external packages, entrypoint labels and non-test fan-in before projection.
@@ -870,9 +870,9 @@ a cycle that was found stays `true`.
 Every view names the files it counts as failed in `meta.warnings`, one entry per cause (`parse_recovered`
 for a file parsed only through error recovery, the type every noun uses, `analysis_failed` for one that could not be read, `worker_lost` for one a
 dead pool worker took), and its text prints each warning once; a failure the view counts apart is not a warning.
-Import/file/scanned counts describe the target; unsupported-language and
-unused-not-checked extension counts retain their scan-wide census. Output field
-selection and list caps do not change the execution decision.
+Import, file and scanned counts describe the target; the counts of unsupported-language
+files and of extensions `--unused` does not check describe the whole scan. `--fields` and
+list caps change what is printed, not the exit code.
 
 ### 2. unused_imports
 
@@ -1802,30 +1802,30 @@ Required directory-enumeration failures appear in JSON warning metadata and once
 in text across Imports query modes. Surviving imports remain available, but zero
 observed cycles, unused imports or entry points cannot establish a clean graph.
 Diagnostics identify failed directories; the number of missing files is unknown.
-Missing resolution targets can hide edges even when the scanned source count is
-unchanged. Known discovery loss prevents reading or writing the resolved graph
-cache. Direct Imports exits 3 for required input loss. Local views can still exit
-0 with separately disclosed outside-file failures, so exit 0 alone does not
-establish a complete project graph.
+A directory that cannot be read can hide edges even when the count of scanned files is
+unchanged, so a scan that lost one neither reads nor writes the graph cache, and every view
+exits 3 with an `analysis_incomplete` warning. That includes a narrower target (a
+subdirectory, a file, `--scope path`), whose imports are resolved against the whole
+project. A single file that fails outside a narrower target is different: the target's
+answer is complete, exits 0 and counts it in `meta.files_failed_outside_target_count`; the
+views that read the whole project (`--importers`, fan-in, cycles) exit 3, as above.
 
-Resolution lookup can retain gitignored directories and file-pattern-excluded
-targets even though they are not source candidates. Explicitly excluded
-directories and hard ignore/noise policies remain omissions by policy. A failure
-in a required resolution subtree is distinct from an intentional omission.
+To resolve an import, reveal may look inside gitignored directories and files your patterns
+exclude, though it does not scan them as sources. Directories you exclude and reveal's own
+ignore rules are omitted on purpose; a directory that could not be read is reported as loss,
+not as an omission.
 
 The I002 check rule builds its project root through the same analysis service and
 reads the default `--circular` view (load-time edges to files under the scan root), so
 the files it flags are the members of `--circular`'s groups at that root, one finding per
 file per group, in the languages where a load-time cycle breaks the program (Python,
 JavaScript/TypeScript, PHP, Lua, Ruby; W-CAP-3 names the rest). It also
-discloses required source or resolution-target directory
-loss, so an empty observed cycle list remains a scan-incomplete result. Known
-discovery loss disables its disk backing. Partial graphs remain available within
-the current invocation for per-file checks and disclosures; the next MCP request
-discards that partial memo before validation, even when access recovered before
-the previous request finished. Clean graphs retain validated warm reuse. These
-stat fingerprints do not establish content identity or successful source reads;
-private builders outside the host request boundary retain their invocation memo.
+reports a directory it could not read, among the sources or where it resolves imports, so
+an empty cycle list from such a scan is incomplete, not clean; such a graph is not written
+to the disk cache. A graph with loss is reused only within the same run (for the per-file
+checks of one `reveal check`); the next MCP request builds it again. A complete graph is
+reused across MCP requests while its files' paths, modification times and sizes are
+unchanged, which does not prove their contents are.
 
 1. **Language support**
    - ✅ Fully supported (incl. `--unused`): Python, JS/TS, Go, Rust
