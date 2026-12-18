@@ -99,13 +99,13 @@ Budget-aware flags enable explicit token budget control for AI agent loops. When
 hashes), so keep N above the longest path or name you need to reuse.
 
 `--max-items` only cuts below an adapter's default cap (ast:// caps at 200). To get more than the
-cap, use `?limit=N` in the URI; `--max-items=500` on ast:// still returns 200, with no
+cap, use `--limit N`; `--max-items=500` on `reveal ast` still returns 200, with no
 `meta.budget` block (the cut is the `auto_cap` entry in `meta.warnings`).
 
 ### Truncation Metadata
 
 A cut list is disclosed the same way for every adapter and every cause (`--max-items`,
-`--head`/`--tail`/`--range`, `?limit=`/`?offset=`, an adapter's own `?top=`, an adapter's
+`--head`/`--tail`/`--range` on a file read, `--limit`/`--offset`, an adapter's
 default cap): one `meta.warnings` entry per cut list. Text output prints the same message
 after the results, as `⚠ Truncated results: showing 50 of 150 — raise --max-items`. One
 cut doesn't record it yet: `--head`/`--tail` on a file path (`reveal f.py --head 2`).
@@ -155,8 +155,8 @@ Nested under `meta.budget`:
 - `total_available`: Total results available: the same total the `truncated` warning states, including what an adapter's own cap already cut (ast caps at 200, so `--max-items 5` on 247 matches says 247, not 200). `total_available_exact: false` is added when it is a lower bound (git history)
 - `returned`: Number of results returned
 - `next_cursor`: Pagination hint for next request: the `offset=` where the next page starts (pass the number as `--offset N`).
-  It counts from the request's own offset, so a request with `?offset=M` gets
-  `offset=M+returned`; add it to the query as it is
+  It counts from the request's own offset, so a request with `--offset M` gets
+  `offset=M+returned`; pass that number as the next request's `--offset`
 
 ---
 
@@ -266,7 +266,7 @@ reveal metrics src --sort=-complexity --max-items=10 --fields=file,complexity --
 
 ### Git Adapter
 
-**Recent commits** (`?limit=` sets how many):
+**Recent commits** (`--limit` sets how many):
 ```bash
 reveal git . --view history --limit 20 --format=json
 ```
@@ -521,7 +521,7 @@ done
 
 **Scenario**: Fetch large result set incrementally with pagination.
 
-Page with `?limit=` and `?offset=`, not `--max-items`: `--max-items` cannot go above ast://'s
+Page with `--limit` and `--offset`, not `--max-items`: `--max-items` cannot go above `reveal ast`'s
 200 default cap, and above it there is no `meta.budget` block to read.
 
 ```bash
@@ -613,7 +613,7 @@ of each object (the result's `value` list). Use `jq 'keys'` to explore.
 - Add `--fields` to drop verbose columns
 
 **Batch Processing** (larger chunks):
-- Use `?limit=N&offset=M` per iteration (not `--max-items`, which only cuts below an
+- Use `--limit N --offset M` per iteration (not `--max-items`, which only cuts below an
   adapter's default cap; ast:// caps at 200)
 - Use `--max-snippet-chars=500` if fields contain long text (it cuts every string, paths included)
 
@@ -694,7 +694,7 @@ flag had no effect. For single objects, use `--fields` instead.
 **Problem**: Expected `meta.budget.truncated` but not present
 
 **Cause**: Results fit within budget (no truncation occurred), or something other than
-`--max-items` cut the list (`?limit=`, `--head`, an adapter's default cap).
+`--max-items` cut the list (`--limit`, `--head`, an adapter's default cap).
 
 **Solution**: Check `meta.warnings` for an entry with `"type": "truncated"`. It is present
 for every cut, whatever caused it; `meta.budget` is present only for `--max-items`.

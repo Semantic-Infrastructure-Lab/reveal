@@ -921,14 +921,13 @@ reveal claude://session/infernal-earth-0118 --detail summary
 
 ---
 
-### ?timeline
+### `--timeline`
 
-The existing query selector returns the chronological message timeline, like
-`/timeline`: `reveal claude://session/my-session --timeline`.
+Returns the chronological message timeline, like `/timeline`: `reveal claude://session/my-session --timeline`.
 
-### ?digest
+### `--digest`
 
-**Description**: Query-param alias for [`/digest`](#14-digest) — composed overview + prompts + assistant narrative in one call
+**Description**: Flag form of [`/digest`](#14-digest) — composed overview + prompts + assistant narrative in one call
 
 **Syntax**:
 ```bash
@@ -942,11 +941,11 @@ reveal claude://session/infernal-earth-0118 --digest
 
 **Output**: Same as `/digest` — see that section for full output shape.
 
-**Use when**: Same as `/digest`; use whichever form (path or query param) fits your URI more naturally.
+**Use when**: Same as `/digest`; use whichever form (path or flag) reads more naturally.
 
 ---
 
-### ?tokens
+### `--tokens`
 
 **Description**: Token usage breakdown by turn — input, output, cache read/write tokens per assistant message
 
@@ -966,7 +965,7 @@ reveal claude://session/infernal-earth-0118 --tokens
 
 ---
 
-### ?patches
+### `--patches`
 
 **Description**: JSON only: add each Edit's patch to the files-touched view
 

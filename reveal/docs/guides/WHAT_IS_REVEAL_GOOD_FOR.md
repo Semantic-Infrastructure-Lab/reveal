@@ -129,7 +129,7 @@ Why it is good for this:
 
 - shows who calls a function across files
 - ranks architectural hotspots by caller count
-- answers "is this function used?" with `?callers=NAME`
+- answers "is this function used?" with `reveal calls PATH --callers NAME`
 - shows which modules depend on a file before you change it
 - helps you estimate blast radius before renames, extractions, or deletions
 
@@ -150,7 +150,7 @@ Reveal is especially good here because it gives you both:
 
 - **function-level impact** with `calls://`
 - **module-level impact** with `reveal imports --importers`
-- **structural debt signals** with `imports://` (`?circular`, `?unused`, `?external`)
+- **structural debt signals** with `reveal imports` (`--circular`, `--unused`, `--external`)
 
 ---
 

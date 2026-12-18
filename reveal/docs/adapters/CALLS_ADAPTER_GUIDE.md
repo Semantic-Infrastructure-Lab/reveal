@@ -187,16 +187,16 @@ callee → [(file, caller_func, caller_def_line, call_lines), ...]
 |-----------|------|---------|-------------|
 | `callers` | string | — | Function name to find **callers of** (reverse lookup). A bare name: `callers=FILE:NAME` exits 2, because the callers index has no file filter |
 | `callees` | string | — | Function name, or `FILE:NAME` for the definitions in one file, to find **callees of** (forward lookup). Depth 1 lists each definition's calls (`matches`); depth 2-5 walks level by level (see [`callees`](#callees)) |
-| `detail` | normal or full | normal | `?callees` only: full adds `params` and `effects` to every definition the walk reaches (`definitions[]`); with any other mode it exits 2. Not measured (W-CALLS-9) |
+| `detail` | normal or full | normal | `--callees` only: full adds `params` and `effects` to every definition the walk reaches (`definitions[]`); with any other mode it exits 2. Not measured (W-CALLS-9) |
 | `sort` | string | — | `-callers` selects the existing in-degree ranking operation |
 | `limit` | integer | 10 for `sort`; else see description | Rows to show; `0` = all; a negative or non-whole value exits 2. `--sort=-callers`: ranking entries. `--callers`: caller rows. `--callees`: definitions, and a walk's edges. Callers and walk edges fill the nearest level first. The totals (`total_callers`, `total_edges`, `total_calls`) count every row, and a cut is a `truncated` entry in `meta.warnings`. With no `--limit`, text prints the first 100 callers or callees rows and says how many there are; JSON and dot hold every row |
-| `depth` | integer | 1 (the retired `?root`: 2) | Levels for `?callers` and `?callees` (and the retired `?root`): a whole integer 1–5 (1 = direct only); `depth=0`, `depth=6`, `depth=abc` or `1.5` exits 2 (`depth must be 1..5, got N` for a whole number outside the range). A callee walk beyond depth 1 is not measured (W-CALLS-9) |
-| `builtins` | boolean | `false` | Include Python builtins in output (applies to `?callees` at every depth, the retired `?root` and `?sort=-callers`); in `?sort=-callers` also ranks names the scan does not define, such as library methods |
+| `depth` | integer | 1 | Levels for `--callers` and `--callees`: a whole integer 1–5 (1 = direct only); `depth=0`, `depth=6`, `depth=abc` or `1.5` exits 2 (`depth must be 1..5, got N` for a whole number outside the range). A callee walk beyond depth 1 is not measured (W-CALLS-9) |
+| `builtins` | boolean | `false` | Include Python builtins in output (applies to `--callees` at every depth and `--sort=-callers`); in `--sort=-callers` also ranks names the scan does not define, such as library methods |
 | `format` | string | `text` | Output format: `text`, `json`, or `dot`; another value exits 2 |
 | `root` | string | — | Retired: use `callees=NAME&depth=N`, the same walk (`?root` defaults to depth 2). `?root` exits 2 naming it. Root function name (or `FILE:NAME`) for a level-by-level callee walk. Every matching definition is a starting point and each definition is expanded once, at the shallowest level it is reached. Every call site of an expanded definition is an edge (`call_expr`), including one to a definition already reached, which has `expanded: false`. A callee name that several definitions share, with none in the caller's file or imports, is listed as `ambiguous` with its candidates and not expanded. Totals count edges: `total_edges` = `total_resolved` (ambiguous included, also counted in `total_ambiguous`) + `total_unresolved` |
 | `modules` | boolean | `false` | Retired: a module-level graph, one edge per import that resolves under the path (`reveal imports '<path>' --scope path --importers`, no call count; see [Retired spellings](#retired-spellings)) |
 | `external` | boolean | `false` | Retired, with `modules`: importers from the whole project root (`scope=root`) |
-| `test-framework` | boolean | `false` | Include test-framework entrypoints as callers in `?sort=-callers` |
+| `test-framework` | boolean | `false` | Include test-framework entrypoints as callers in `--sort=-callers` |
 | `tests` | `include` or `exclude` | `include` | Test/support files, selected by the shared project test/support policy (conventional names plus `test_layout.additional_paths`): `include` them (default) or `exclude` them from `--callers` and `--callees` answers |
 | `exclude` | pattern, repeatable | — | The walk's scope, the same as `--exclude PATTERN`: matching files and directories are not scanned, combined with `REVEAL_IGNORE` and config `ignore`; a `callers` or `sort=-callers` answer warns how many source files or directories were left unread (`excluded_unread`, exit code unchanged); a file target needs no pruning and answers as without it; an empty pattern exits 2. |
 
@@ -236,9 +236,10 @@ keywords.
 
 ### Subcommand and exit codes
 
-`reveal calls <path>` takes the same parameters as flags (`--callers NAME`, `--callees NAME`, `--depth N`, `--detail full`, `--sort=-callers`, `--limit N`, `--modules`,
-`--external`, `--builtins`, `--test-framework`, `--tests {include,exclude}`, and the retired `--target`/`--root`, which print the
-same note as `?target=`/`?root=`); both spellings give equal JSON through one execution path. `?format=dot` is `--format dot`. Details: [SUBCOMMANDS_GUIDE](../guides/SUBCOMMANDS_GUIDE.md#reveal-calls--cross-file-call-graph).
+`reveal calls <path>` takes its options as flags: `--callers NAME`, `--callees NAME`, `--depth N`, `--detail full`,
+`--sort=-callers`, `--limit N`, `--builtins`, `--test-framework`, `--tests {include,exclude}` and `--format dot`. The
+`calls://` URI form, `?key=value` options and the removed `--target`, `--root`, `--modules` and `--external` exit 2
+naming the flag form ([retired spellings](#retired-spellings)). Details: [SUBCOMMANDS_GUIDE](../guides/SUBCOMMANDS_GUIDE.md#reveal-calls--cross-file-call-graph).
 
 | Exit | Meaning |
 |------|---------|
@@ -286,9 +287,9 @@ reveal calls src/ --callees validate_item --builtins
 reveal calls src/ --callees handle_request
 ```
 
-Python builtins (`len`, `str`, `sorted`, `ValueError`, `open`, `print`, etc.) are hidden by default — they add noise without revealing project structure. Use `?builtins=true` when you specifically want to audit dangerous builtins like `eval`, `exec`, or `open`.
+Python builtins (`len`, `str`, `sorted`, `ValueError`, `open`, `print`, etc.) are hidden by default — they add noise without revealing project structure. Use `--builtins` when you specifically want to audit dangerous builtins like `eval`, `exec`, or `open`.
 
-`FILE:NAME` picks the definitions in one file (`?callees=pkg/util.py:fmt`); a relative `FILE`
+`FILE:NAME` picks the definitions in one file (`--callees pkg/util.py:fmt`); a relative `FILE`
 matches the trailing path parts.
 
 **Depth 2-5 (a callee walk).** `&depth=N` walks level by level from every definition of the
@@ -307,7 +308,7 @@ nothing when resolution misses it. A qualifier the calling function declares its
 local `src` in `src.MapType()`, beside `import "cmd/internal/src"`) is that value, so no import binds
 it there. A JS/TS call through a language global nothing imports (`Math.max`, `JSON.parse`) reaches no
 project definition outside the caller's file, and a class field holding an object
-(`static max = new OffsetPair()`) is a caller but never a callee. `?callers=` applies the same rules.
+(`static max = new OffsetPair()`) is a caller but never a callee. `--callers ` applies the same rules.
 A bare call to a name the file itself defines reaches that definition. Imports resolve as `imports://` resolves them for
 the walked directory (from its project root, so a `tsconfig.json` alias above it counts, whether the
 directory is spelled `.`, `pkg` or an absolute path), but only the walked
@@ -352,11 +353,11 @@ reveal calls src/ --callees handle_request --depth 3
 reveal calls src/ --callees handle_request --detail full --format=json   # each definition's effects: .definitions[].effects
 ```
 
-> `?builtins` applies to both `?callees` (forward lookup) and `?sort=-callers`. The `?callers` (reverse lookup) is unaffected — callers of builtins are always shown.
+> `--builtins` applies to both `--callees` (forward lookup) and `--sort=-callers`. The `--callers` (reverse lookup) is unaffected — callers of builtins are always shown.
 
 ### `rank`
 
-Rank the functions, methods and classes defined under the path by how many unique callers they have (in-degree coupling metric). Zero new infrastructure — uses the same cached index as `?callers`, and each count is what `?callers=NAME` reports for that name. Called names the scan does not define (library methods such as `dict.get` or `list.append`, stdlib classes, builtins) are counted in `undefined_callees` and not ranked; `builtins=true` ranks every name the index records instead, under each spelling it is keyed by. Matching is by name, so a defined method named like a library method (`get`) also collects that library method's calls, except where an import says otherwise: a call whose qualifier or bare name is bound only by imports that reach no file defining the name (`json.loads`, `ts.createProgram`, `join` from `os.path`) is no caller of the project's `loads`, `createProgram` or `join`. It stays under its own text, or a bare one under its import's spelling (`os.path.join`), which `builtins=true` lists; callee resolution reads the same rule.
+Rank the functions, methods and classes defined under the path by how many unique callers they have (in-degree coupling metric). Zero new infrastructure — uses the same cached index as `--callers`, and each count is what `--callers NAME` reports for that name. Called names the scan does not define (library methods such as `dict.get` or `list.append`, stdlib classes, builtins) are counted in `undefined_callees` and not ranked; `builtins=true` ranks every name the index records instead, under each spelling it is keyed by. Matching is by name, so a defined method named like a library method (`get`) also collects that library method's calls, except where an import says otherwise: a call whose qualifier or bare name is bound only by imports that reach no file defining the name (`json.loads`, `ts.createProgram`, `join` from `os.path`) is no caller of the project's `loads`, `createProgram` or `join`. It stays under its own text, or a bare one under its import's spelling (`os.path.join`), which `builtins=true` lists; callee resolution reads the same rule.
 
 ```bash
 # Top 10 most-called functions
@@ -469,7 +470,7 @@ not the code's: the output adds `⚠ No files left to analyze: N entries hidden 
 (use --respect-gitignore off to show)`, and JSON carries a `scope_hidden` entry in `meta.warnings`
 with `count`, `hidden` (per cause) and `suggestion`.
 
-**Callees text output** (`?callees=`):
+**Callees text output** (`--callees `):
 
 ```
 Rules: --format json (walk_rule.text, meta.warnings); --detail full for full text
@@ -485,7 +486,7 @@ Total:      4 call(s) across 1 definition(s)
     → raise_error [line 65]
 ```
 
-The pointer prints first, before `Callees of:`; callees `--detail full` also prints the full rule and standing caveats. With `?builtins=true` the `(N builtin(s) hidden ...)` line under `Total:` disappears and the full raw list (including `len`, `str`, `isinstance`, etc.) is shown. That line only appears when at least one builtin was filtered.
+The pointer prints first, before `Callees of:`; callees `--detail full` also prints the full rule and standing caveats. With `--builtins` the `(N builtin(s) hidden ...)` line under `Total:` disappears and the full raw list (including `len`, `str`, `isinstance`, etc.) is shown. That line only appears when at least one builtin was filtered.
 
 When the function is not found (exit 2; stderr has `Error (reveal calls): Function 'unknown_fn' not found in src/`):
 
@@ -519,7 +520,7 @@ such a declaration is left out and a caller of it is missing. Every `calls` answ
 `function_values_dropped` warning (not a loss: the exit code, `confidence` and `parse_mode` are unchanged). It gives the
 count, up to five files, and the callees, those the file imports apart from the rest (`imported_callees`: a function
 factory such as `Fn` is among them; `other_callees` is mostly `setTimeout` and the like, which are values). The count
-is declarations the rule did not list, not functions lost. A `?callers=NAME` or `?callees=NAME` for a name that is one
+is declarations the rule did not list, not functions lost. A `--callers NAME` or `--callees NAME` for a name that is one
 of those declarations does not answer "not found" (exit 2): the name is declared, so the answer is empty and the
 warning stands beside it.
 
@@ -585,9 +586,9 @@ reveal calls src/ --callers validate_item --format=json
 
 ### Dot (Graphviz)
 
-Directed graph format for visualisation. It draws callers, a callees walk (`depth=2-5` or `detail=full`), the
-retired `?root` and `?modules`; `?callees=NAME` at depth 1 and `?sort=-callers` have no graph,
-and `format=dot` on them exits 2 naming the views that have one.
+Directed graph format for visualisation. It draws callers and a callees walk (`--depth 2`-`5` or `--detail full`);
+`--callees NAME` at depth 1 and `--sort=-callers` have no graph, and `--format dot` on them exits 2
+naming the views that have one.
 
 ```bash
 # Text preview
@@ -694,11 +695,11 @@ For within-file analysis, `ast://` provides lighter-weight call graph features w
 | Feature | `ast://` | `calls://` |
 |---------|---------|-----------|
 | Scope | Within a single file | Across the whole project |
-| `calls` outgoing | ✅ (via JSON or text renderer) | ✅ `?callees=<name>` (forward lookup) |
-| `called_by` incoming | ✅ within-file reverse | ✅ `?callers=<name>` (full project) |
+| `calls` outgoing | ✅ (via JSON or text renderer) | ✅ `--callees <name>` (forward lookup) |
+| `called_by` incoming | ✅ within-file reverse | ✅ `--callers <name>` (full project) |
 | Filters | `calls=`, `callee_of=` retired (a note names `calls://`) | `callers=<name>`, `callees=<name>` |
 | Display mode | `show=calls` retired (a note names `calls://`) | text / json / dot |
-| Cross-file resolution | no (`resolved_calls` retired) | `?callees=FILE:NAME&depth=2` names each target |
+| Cross-file resolution | no (`resolved_calls` retired) | `--callees FILE:NAME --depth 2` names each target |
 | Cache | No (per-request) | In-process only (MCP / `reveal.api`); each CLI run rebuilds |
 
 **Use `ast://` when:**

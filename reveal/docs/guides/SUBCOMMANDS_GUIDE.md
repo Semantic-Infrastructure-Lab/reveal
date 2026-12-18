@@ -412,7 +412,7 @@ reveal calls [PATH] --sort=-callers [--limit N] [--builtins] [--test-framework]
 | `--builtins` | `builtins` | Include language builtins in callees (every depth), the retired root and rank output; rank also lists names the path does not define (library methods) |
 | `--test-framework` | `test-framework` | Count test-framework entrypoints as rank callers |
 
-`?format=dot` (Graphviz) has no subcommand spelling; `--format` takes `text` or `json`.
+`--format dot` prints a Graphviz graph; `--format` also takes `text` and `json`.
 `--limit N` caps the rows of every mode above but the retired ones, and `--all` (or `--limit 0`) lifts the cap, on the
 subcommand and the URI. With no cap named, callers and callees print 100 rows in text and hold every row in JSON.
 
@@ -518,8 +518,7 @@ reveal contracts . --format json     # Machine-readable output
 reveal contracts . --implementations-limit 0   # Display every implementer
 ```
 
-Both spellings share declared controls and answers. `--implementations off`
-matches `?implementations=off`; `--implementations-limit 3.0` matches `?implementations_limit=3.0` as 3.
+`--implementations off` leaves implementations out; `--implementations-limit 3.0` is read as 3.
 Boolean controls reject unrecognized values. Implementer limits reject booleans,
 negative/fractional values and scientific notation. Complete answers exit 0;
 invalid requests exit 2; required missing analysis or output failures exit 3.

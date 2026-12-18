@@ -701,7 +701,7 @@ contributors.
 by fan-in (`calls://` / `imports://`) and applies the key-person verdict. Reveal
 does not compute the risk ranking — that judgment is the consumer's.
 
-**Ownership-over-time recipe**: `?ref=` scopes the ownership walk to history
+**Ownership-over-time recipe**: `--ref` scopes the ownership walk to history
 as of any branch, tag, or commit — so a trend across releases is one call
 per tag, diffed by the consumer, with no new primitive needed:
 
@@ -730,7 +730,7 @@ that shares are limited to the fetched history. Run `git fetch --unshallow` firs
 | `detail` | string | `normal`, `full`, `raw` | Blame detail level (default: normal; its `summary` spelling was removed), or `raw` for a historical file's text (its `raw=1` spelling was removed) |
 | `element` | string | function/class name | Semantic blame target, or scope for `type=history`/`type=diff` |
 | `context` | integer | lines | Context lines around each hunk for `type=diff` |
-| `ref` | string | branch/tag/commit | Override the starting ref — alias for `@ref` in the URI (e.g., `?ref=v0.63.0`) |
+| `ref` | string | branch/tag/commit | Override the starting ref — the same as `@ref` in a `git://` URI (e.g., `--ref v0.63.0`) |
 | `merges` | string | `on`, `off` | Include or exclude merge commits (ownership excludes them by default, commit lists include them; the `no_merges` spelling of `off` was removed) |
 | `bucket` | string | `week`, `month` | Modifier on `type=history`: bucket commits into periods (commit_count + distinct author_count per period) instead of a flat list |
 | `ignore-commits` | string | comma-separated hash prefixes; repeat to add more | For `view=blame`: suppress these commits (any prefix length, 4–7 chars typical); auto-ignore still applies (its `ignore` spelling was removed) |
@@ -924,7 +924,7 @@ A history cut by its limit says so, after the listing (text) or in `meta.warning
 ```
 
 `51+` means at least 51. History is walked newest first and the walk stops one commit past
-the page, so it knows more exist but not how many. With `?sort=` the count is exact (see
+the page, so it knows more exist but not how many. With `--sort` the count is exact (see
 Sort). A timeline (`--bucket`) stopped by its scan-limit (default 20000) says the same, since its
 counts then cover only the newest N commits.
 

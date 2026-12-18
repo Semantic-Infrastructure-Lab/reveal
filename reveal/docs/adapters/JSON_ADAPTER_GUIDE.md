@@ -47,7 +47,7 @@ reveal json data.json --where 'price>10' --limit 5
 `view` selects `value` (default), `schema`, `flatten`, `type`, `keys`, or `length`.
 `where` accepts the existing array predicate language and repeats to AND constraints.
 Sorting and pagination apply to arrays; `limit=0` is no cap (every row; it used to return an empty page). A field
-filter is `--where 'type=book'` (`?where=type%3Dbook`): `type` there is a data field. The legacy first bare
+filter is `--where 'type=book'`: `type` there is a data field. The legacy first bare
 inspection words (`?schema`, `?keys`, ...) are retired spellings of `--view` and exit 2 naming it. The legacy
 `?gron&data-only` is retired too: its JSON document remains a bare array of lines, where canonical
 `--view flatten --detail raw` removes text headers while retaining the JSON envelope. Since the two answers differ,
@@ -109,8 +109,8 @@ The `json://` adapter provides **structured JSON navigation and querying** - acc
 |------|-----|---------|
 | Simple path access | ✅ `jq .database.host` | ✅ `json://.../database/host` |
 | External dependency | ❌ Requires jq installed | ✅ Built-in to reveal |
-| Schema inference | ❌ Manual inspection | ✅ `?schema` flag |
-| Flatten for grep | ❌ Complex expression | ✅ `?flatten` flag |
+| Schema inference | ❌ Manual inspection | ✅ `--view schema` |
+| Flatten for grep | ❌ Complex expression | ✅ `--view flatten` |
 | Array filtering | ✅ Full power | ✅ Built-in operators |
 | Consistent syntax | ❌ Different from reveal | ✅ Same URI pattern |
 | Error handling | ❌ Cryptic errors | ✅ Clear error messages |
@@ -215,7 +215,7 @@ Schema:
 ```
 
 Types are Python type names (`int`, `str`, `bool`, `float`, ...); arrays show their item
-schema under `"Array"`, with no item count (use `?length`) and no date detection.
+schema under `"Array"`, with no item count (use `--view length`) and no date detection.
 
 **Use cases:**
 - Explore unknown JSON files
@@ -228,10 +228,7 @@ schema under `"Array"`, with no item count (use `?length`) and no date detection
 Convert JSON to grep-able lines:
 
 ```bash
-# Flatten entire file
-reveal json config.json --view flatten
-
-# Also accepts ?gron (named after github.com/tomnomnom/gron)
+# Flatten entire file (the gron format, after github.com/tomnomnom/gron)
 reveal json config.json --view flatten
 ```
 
@@ -421,13 +418,13 @@ reveal json://data.json/orders --where customer.tier=premium
 
 ## Query Parameters
 
-Declared controls are the same in CLI, URI and typed API requests:
+Declared controls are the same flags on `reveal json FILE` and on a `json://` resource, and keywords in the Python API:
 
 | Parameter | Type | Description | Example |
 |-----------|------|-------------|---------|
-| `view` | string | Select value, schema, flatten, type, keys, or length | `?view=keys` |
-| `where` | expression | Filter array elements; repeat to AND | `?where=price%3E10` |
-| `detail` | string | Flatten text headers: full or raw | `?view=flatten&detail=raw` |
+| `view` | string | Select value, schema, flatten, type, keys, or length | `--view keys` |
+| `where` | expression | Filter array elements; repeat to AND | `--where 'price>10'` |
+| `detail` | string | Flatten text headers: full or raw | `--view flatten --detail raw` |
 
 The first bare selectors `?schema`, `?flatten`, `?gron`, `?type`,
 `?keys` and `?length` were removed: each exits 2 naming its `--view`. A field predicate
@@ -630,11 +627,11 @@ reveal json://config.json/database --format=json
 **Output types:**
 
 - `json_value` - Value at path (`value`, `value_type`); a filtered or limited array adds `total_matches`, `displayed_results` and `meta`. Warnings (`unknown_filter_field`, `unknown_sort_field`, `sort_failed`, `truncated`) are entries of `meta.warnings` (earlier versions put the first three in a top-level `warnings` list)
-- `json_schema` - Schema inference result (`?schema`; `schema`)
-- `json_flatten` - Flattened output (`?flatten`; `lines`, `line_count`)
-- `json_keys` - Key listing (`?keys`; `keys` and `count` for an object, `indices` and `count` for an array)
-- `json_type` - Type at path (`?type`; `value_type`, `length`, `is_container`)
-- `json_length` - Length at path (`?length`; `value_type`, `length`)
+- `json_schema` - Schema inference result (`--view schema`; `schema`)
+- `json_flatten` - Flattened output (`--view flatten`; `lines`, `line_count`)
+- `json_keys` - Key listing (`--view keys`; `keys` and `count` for an object, `indices` and `count` for an array)
+- `json_type` - Type at path (`--view type`; `value_type`, `length`, `is_container`)
+- `json_length` - Length at path (`--view length`; `value_type`, `length`)
 
 ---
 
@@ -1025,8 +1022,8 @@ Error (reveal json): Key not found: nonexistent
 **Cause**: Specified key doesn't exist in JSON.
 **Solution**:
 - Check key spelling
-- Use `?keys` to list available keys
-- Use `?schema` to understand structure
+- Use `--view keys` to list available keys
+- Use `--view schema` to understand structure
 
 **2. Invalid array index**
 
@@ -1036,7 +1033,7 @@ Error (reveal json): Array index out of range: 999
 
 **Cause**: Array index beyond array length.
 **Solution**:
-- Use `?length` to check array size
+- Use `--view length` to check array size
 - Use negative indices for end access: `[-1]`
 - Use slicing: `[0:10]`
 
@@ -1048,7 +1045,7 @@ Error (reveal json): Cannot navigate into int
 
 **Cause**: Tried to navigate into primitive value.
 **Solution**:
-- Use `?type` to check value type
+- Use `--view type` to check value type
 - Stop path at correct level
 
 **4. Invalid JSON syntax**
@@ -1075,7 +1072,7 @@ Suggestion: Check file format or use 'reveal bad.json' for structure analysis
 **Cause**: Filter field doesn't exist in objects.
 **Solution**:
 - Check field name spelling
-- Use `?schema` to see available fields
+- Use `--view schema` to see available fields
 - Use dot notation for nested fields: `metadata.verified`
 
 ---
@@ -1105,13 +1102,13 @@ reveal json://data.json/users --where status=active --sort=-age --limit 10
 
 ### When to Use Schema
 
-**Use `?schema` when:**
+**Use `--view schema` when:**
 - Exploring unfamiliar JSON
 - Documenting API responses
 - Validating data structure
 - Understanding nested complexity
 
-**Skip `?schema` when:**
+**Skip `--view schema` when:**
 - You know the structure
 - File is very large (>10MB)
 - You only need one value
@@ -1341,11 +1338,11 @@ done
 **Features:**
 - ✅ Path navigation with `/` separator
 - ✅ Array indexing and slicing (Python-style)
-- ✅ Schema inference (`?schema`)
-- ✅ Flatten mode (`?flatten` / `?gron`)
-- ✅ Type introspection (`?type`)
-- ✅ Key listing (`?keys`)
-- ✅ Length information (`?length`)
+- ✅ Schema inference (`--view schema`)
+- ✅ Flatten mode (`--view flatten`, gron-style)
+- ✅ Type introspection (`--view type`)
+- ✅ Key listing (`--view keys`)
+- ✅ Length information (`--view length`)
 - ✅ Array filtering (8 operators)
 - ✅ Result control (sort, limit, offset)
 - ✅ Nested field filtering (dot notation)
@@ -1363,9 +1360,9 @@ done
 
 ## FAQ
 
-**Q: What's the difference between `?flatten` and `?gron`?**
+**Q: Is `--view flatten` the same as gron?**
 
-A: They're identical. `?gron` is an alias named after the popular [gron tool](https://github.com/tomnomnom/gron).
+A: It prints gron-style lines (`json.a[0] = 1`), after the [gron tool](https://github.com/tomnomnom/gron), without gron's trailing semicolons. The old `?gron` and `?flatten` selectors exit 2 naming `--view flatten`.
 
 **Q: Can I modify JSON files with json://?**
 
