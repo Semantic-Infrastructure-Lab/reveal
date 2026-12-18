@@ -16,3 +16,4 @@ BACK-2748 deletes unreachable overview/metrics top-vs-limit checks (top is refus
 BACK-2676 --all's fragment derived from each cap's ParamSpec on calls, surface, patches, xlsx, metrics, help and overview (CLI_QUERY_FLAGS identical before and after); no user-visible change
 BACK-3032 help://claude page order and wording (guide prose); covered by the BACK-3030 help entry
 BACK-1894 adapter guide Quick Start wording (git, codex, markdown, contracts); no behavior change
+BACK-3034 codex session timestamps formatted without the deprecated datetime.utcfromtimestamp; the same text, no user-visible change
