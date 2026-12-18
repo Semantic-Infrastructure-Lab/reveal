@@ -1103,33 +1103,27 @@ reveal markdown docs/ --where type=guide --match nginx --limit 10
   last, ascending or descending (`--sort=-status` lists the files with no status at the end, in path order); a list
   field sorts by its first element
 
-Direct ordinary body searches exit `0` when complete, `2` for an invalid resource
-or control, and `3` when required source or requested output is lost. Missing or
-unreadable files retain diagnostics and surviving matches. A healthy search with
-no matches still succeeds. Registered MCP preserves partial answers and marks
-fully failed searches as errors.
+A search exits `0` when complete (no matches included), `2` for an invalid path or option,
+and `3` when a file or directory could not be read or a requested output failed; the matches
+found are still shown, with the unreadable paths named. Over MCP a partial answer keeps its
+warnings, and a search where nothing could be read is a tool error.
 
-JSON `analysis` counts discovered candidates, completed source decisions, failed
-files and directory-enumeration failure events before selection or pagination.
-A successfully searched file counts as completed even when it does not match.
-Body matching, frontmatter filtering and relevance scoring reuse one decoded
-content read; the earlier whole-file prefilter is separate, so this is not a filesystem
-snapshot. See the [output contract](../development/OUTPUT_CONTRACT.md#declared-execution-policy)
+JSON `analysis` counts the files found, the files read (a file that was read but did not
+match counts as read), the files that failed and the directories that could not be listed,
+before any filter or page. Each file is decoded once for body matching, frontmatter filters and
+relevance scoring. See the [output contract](../development/OUTPUT_CONTRACT.md#declared-execution-policy)
 for the exact counts and Python API behavior.
 
-Active `--view aggregate --field FIELD` queries also use this execution policy, with or without
-body filters, and include the same `analysis` counts. Unreadable sources never
-count as matched files or missing fields. Readable files with absent, malformed
-or non-mapping frontmatter retain their existing missing-field meaning. List
-values count each item, including duplicates; frequency totals can therefore
-exceed matched file totals. Partial frequencies remain available with diagnostics. A field no scanned document's
+`--view aggregate --field FIELD` follows the same exit codes and carries the same `analysis`
+counts. An unreadable file is never counted as matched or as missing the field; a readable file
+with no frontmatter, or frontmatter that is not a mapping, counts as missing it. List values
+count each item, duplicates included, so frequency totals can exceed the number of files.
+When a file could not be read, the frequencies found are still shown, with the warning. A field no scanned document's
 front matter has carries the `unknown_filter_field` warning (a likely typo), exit `0`.
 
-Backlinks, link-graph, lint and ordinary listings now carry the same source-decision
-counts and direct-invocation execution policy. One request selects one answer: two different selections (`--view
-links --backlinks a.md`) exit `2` naming both, and a legacy selector that agrees with `--view` is one setting.
-Element/check operations,
-stdin and mixed batches retain their separately qualified transport policy.
+Backlinks, the link graph, lint and plain listings carry the same counts and exit codes. One
+request selects one answer: two different selections (`--view links --backlinks a.md`) exit `2`
+naming both. `--stdin` batches keep their own exit rules.
 
 ### Extra Frontmatter Columns (`--columns`, legacy `fields=`)
 
@@ -1152,14 +1146,10 @@ reveal markdown primitives/ --where type=framework --columns book,cohort
 
 ### Cross-File Link Graph (`--view links`, `--backlinks`)
 
-Graph and backlink queries report directory discovery failures as
-`analysis_incomplete` warnings in JSON, text and grep output. Counts describe
-observed documents and links; the number of missing files is unknown. An empty
-backlink list with source failures cannot establish that a rename is safe.
-Discovery failures bypass graph-cache reads and writes, so restoring access
-restores the answer without touching document content. These warnings retain
-the existing graph/backlink CLI exit and MCP error policy, including total
-discovery loss. See the [output contract](../development/OUTPUT_CONTRACT.md#declared-execution-policy).
+A directory that cannot be listed is an `analysis_incomplete` warning in JSON, text and grep
+output, and the answer exits `3`: the counts cover the documents and links reveal saw, and the
+number of files it missed is unknown, so an empty backlink list then does not prove a rename is
+safe. Such an answer is never cached, so the next run after access is restored answers in full. See the [output contract](../development/OUTPUT_CONTRACT.md#declared-execution-policy).
 
 Two related but distinct queries over the tree's `[text](path)` link structure:
 
