@@ -20,10 +20,6 @@ reveal contracts . --abstract-only
 reveal contracts . --implementations off
 reveal contracts . --implementations-limit 0
 reveal contracts . --output json=contracts.json
-
-reveal contracts src
-reveal contracts . --abstract-only
-reveal contracts . --implementations off
 ```
 
 ## Query Parameters
@@ -80,10 +76,9 @@ flat shape is preserved exactly for the common single-language case.
 
 ## Reading The Output
 
-`total_contracts` retains each scanner's contract count. For Rust it counts local
-traits, so implementing types can appear with `total_contracts=0` when the trait
-is declared elsewhere. Text uses the actual returned groups to decide whether
-the inventory is empty, preserving those implementation rows and the count.
+`total_contracts` is the number of contracts declared in the scanned files. For Rust it
+counts local traits, so a project can list implementing types with `total_contracts=0`
+when the trait is declared in another crate; the text output still shows those rows.
 
 `abcs`/`protocols`/`typeddicts`/`dataclasses`/`basemodels`/`path_heuristic`
 are Python's categories; non-Python scanners reuse these same field names so
@@ -102,43 +97,28 @@ don't use the formal markers.
 
 ## Analysis Evidence
 
-Recovered parses retain their extracted contracts and remain analyzed inputs.
-When recovery occurs, `recovered_files` and a `parse_recovered` warning identify
-those files. Failed supported inputs reduce `coverage.analyzed_files` once per
-distinct file; warnings and `meta.errors` retain the consuming scanner's exact
-failure cause. A separate shared analysis failure does not invalidate a successful
-native contract scan. Healthy empty and disclosed unsupported inventories remain nonfatal.
+A file that parses only with error recovery still contributes the contracts reveal could
+extract, and is named in `recovered_files` and a `parse_recovered` warning. A supported file
+that could not be read or analyzed is left out of `coverage.analyzed_files` and named, with its
+cause, in the warnings and `meta.errors`. An empty inventory, or a language reveal does not
+scan for contracts (listed under `unsupported_language`), is a complete answer.
 
-Required scanner and independent coverage-census directory-enumeration failures
-retain separate attributed warnings, including when activation finds no supported
-scanner. Shared and native scanner
-observations remain available. With validated requested contract or implementation
-rows, analysis is incomplete; without usable rows, or with malformed required
-rows, it fails. The fixed numeric confidence is omitted for directory loss because
-the missing population is unknown. Coverage counts remain observations and do not
-estimate files in an unreadable subtree.
+A directory that cannot be listed makes the answer incomplete: the warning names the directory
+and its cause, the contracts that were found are still shown, and `meta.confidence` is left
+out because the number of files missed is unknown. When nothing could be analyzed at all, the
+answer fails instead, with an `E_CONTRACTS_DISCOVERY` (the scan) or `E_CONTRACTS_COVERAGE`
+(the language census) error. The text output prints each warning once; over MCP, a partial
+answer keeps its rows and warning, and a failed one is a tool error.
 
-These facts are established before implementer caps, fields and artifacts. Failed
-CLI text retains directory diagnostics once, and MCP reports failed analysis as
-an error under its existing failure policy. Useful partial MCP results retain the
-rows and warning. Clean zero, unsupported scope and preexisting parse-only policy
-remain unchanged. Census-only loss qualifies coverage counts and language claims;
-it does not establish missing contract rows or failed parsing. If source and census
-walks both fail, each population retains its warning and source-failure diagnostics
-keep their existing precedence.
+Exit codes: 0 when the work completed, 2 for an invalid option or a missing path, 3 when
+required analysis or a requested output failed or is incomplete (a recovered parse, an
+unreadable file or directory), with the surviving contracts and warnings still printed.
+Contracts has no findings gate: `--fail-on none` is accepted and is the default, and it
+never hides a failure. `--fail-on` is not accepted with `--stdin`.
 
-Direct `reveal contracts` requests exit 0 for complete work,
-2 for invalid parameters or missing resources, and 3 for required analysis or
-requested output that failed or remained incomplete. Recovery and failed
-supported inputs therefore exit 3 while retaining surviving contracts and
-diagnostics. Empty results and disclosed unsupported-language coverage remain
-complete. `--fail-on none` is supported and is the default; it does not suppress
-required failures. Contracts has no findings gate.
-
-`--output json=PATH` writes the complete result alongside text or JSON stdout.
-The JSON file matches the primary JSON document; a failed requested write exits 3
-and preserves the primary answer. Text implementer caps never shrink the JSON arrays.
-Legacy stdin and mixed URI batches retain their existing exit policy and reject `--fail-on` until separately qualified.
+`--output json=PATH` writes the complete result alongside text or JSON stdout. The file
+matches the JSON document; a failed write exits 3 and still prints the answer. Text
+implementer caps never shrink the JSON arrays.
 
 ## Good Review Questions
 
@@ -157,9 +137,8 @@ Legacy stdin and mixed URI batches retain their existing exit policy and reject 
 - Go's structural matching is best-effort: it compares method names and the
   syntactic text of parameter and return types, so type aliases, generics and
   cross-package promoted methods can be missed (see `nav_contracts_go.py`).
-- `meta.confidence` is a fixed `0.7` (`null` when discovery or coverage
-  failed, with an `E_CONTRACTS_DISCOVERY`/`E_CONTRACTS_COVERAGE` error): treat results as an inventory to review, not a compliance-grade
-  contract registry.
+- `meta.confidence` is a fixed `0.7`, left out when a directory could not be read: treat
+  results as an inventory to review, not a compliance-grade contract registry.
 
 ## See Also
 
