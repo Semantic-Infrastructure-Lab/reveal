@@ -24,7 +24,7 @@ SITES = [
     (['ok.py', '--hotspots'], 2, 'file_structure',
      "--hotspots is not a path option: the hotspot ranking is the metrics noun's view"),
     (['ok.py', '--related'], 2, 'file_structure', '--related only works with markdown files'),
-    (['ok.py', '--section', 'X'], 2, 'file_structure', '--section only works with markdown files (.md, .markdown)'),
+    (['ok.py', '--section', 'X'], 2, 'file_structure', '--section is not read by the file view: it reads a Markdown file (reveal FILE.md --section NAME)'),
     (['nginx'], 2, 'file_structure', 'nginx is a URI noun: reveal nginx://.'),
 ]
 

@@ -186,14 +186,21 @@ def test_bare_respect_gitignore_still_means_on(project):
 
 # --- item D2: notes name a switch as typed (the item F principle) -------------------------------------------
 
-@pytest.mark.parametrize('typed, named', [(['--group', 'off'], '--group'), (['-q'], '-q'),
-                                          (['--breadcrumbs', 'off'], '--breadcrumbs')])
+@pytest.mark.parametrize('typed, named', [(['--group', 'off'], '--group')])
 def test_the_ledger_names_a_switch_as_typed(project, typed, named):
     from conftest import _run_reveal_direct
     target = ['a.py', 'f'] if named.endswith('group') else ['ast', '.']
     err = _run_reveal_direct(*target, *typed).stderr
     note = next((line for line in err.splitlines() if 'has no effect' in line), '')
     assert note.startswith(f'Note: {named} has no effect'), err
+
+
+@pytest.mark.parametrize('typed', [['-q'], ['--breadcrumbs', 'off']])
+def test_a_quieting_switch_the_answer_satisfies_answers_silently(project, typed):
+    """``-q`` is ``--breadcrumbs off``: an answer with no breadcrumbs already satisfies it, so no note (BACK-3044)."""
+    from conftest import _run_reveal_direct
+    run = _run_reveal_direct('ast', '.', *typed)
+    assert 'has no effect' not in run.stderr, run.stderr
 
 
 @pytest.mark.parametrize('typed, hint', [(['--group', 'off'], 'reveal --stdin --group on|off')])
@@ -265,13 +272,13 @@ def test_typed_spellings_skip_a_value_and_read_attached_and_clustered_forms():
 
 
 @pytest.mark.parametrize('argv, says', [
-    (['a.py', 'f', '-i'], 'Note: -i has no effect on the file view'),
-    (['a.py', 'f', '-r'], 'Note: -r has no effect on the file view'),
+    (['a.py', 'f', '-i'], 'Error: -i is not read by an element read'),  # refused since BACK-3046
+    (['a.py', 'f', '-r'], 'Error: -r is not read by an element read'),
     (['a.py', 'f', '-v'], "-v is --detail full: unsupported control 'detail'"),  # refused since BACK-2961
     (['undeclared://x', '-v'], 'Note: -v has no effect on undeclared:// queries'),  # a plugin (every core noun is declared)
     (['a.py', 'long.py', '--name', 'f'], "Error: --name answers for the whole of a.py"),  # the flag --search retires to
     (['a.py', 'f', '--lint'], 'Error: --lint reads no element'),
-    (['a.py', 'f', '--ignore-case'], 'Note: --ignore-case has no effect on the file view'),  # control: first spelling
+    (['a.py', 'f', '--ignore-case'], 'Error: --ignore-case is not read by an element read'),  # control: first spelling
 ])
 def test_notes_and_refusals_name_an_aliased_flag_as_typed(project, undeclared_plugin, argv, says):
     from conftest import _run_reveal_direct

@@ -66,11 +66,11 @@ def test_whole_file_flag_on_two_paths_fails_naming_the_second(files, flag, ext, 
 
 
 @pytest.mark.parametrize('flag', ['--links', '--frontmatter'])
-def test_whole_file_flag_with_an_element_answers_the_element_and_notes_the_flag(files, flag):
+def test_whole_file_flag_with_an_element_is_refused_naming_what_reads_it(files, flag):
+    """The element view does not read a whole-file flag, so it exits 2 (BACK-3046; BACK-1728 had it answer and note)."""
     proc = _run_reveal_direct(str(files / 'a.md'), 'X', flag)
-    assert proc.returncode == 0, proc.stderr
-    assert 'more' in proc.stdout
-    assert f'{flag} has no effect' in proc.stderr
+    assert proc.returncode == 2 and not proc.stdout, proc.stdout + proc.stderr
+    assert f'{flag} is not read by an element read' in proc.stderr
 
 
 # Negative controls: what must not change.

@@ -5,7 +5,8 @@ found in a.html" (exit 1) and never mentioned --metadata. Every per-file flag of
 Markdown, HTML, Type-aware and Quality groups that only the no-element view reads (the
 structure view, show_structure) is now declared in WHOLE_FILE_FLAGS: given a second path it is
 refused like --check-acl (exit 2, stderr names the flag and the ignored argument, BACK-1715);
-given a named element it keeps the BACK-1728 behavior (the element answers, the ledger notes the flag).
+given a named element it is refused too, naming what reads it (BACK-3046; BACK-1728 had the element answer
+and the ledger note the flag).
 
 The parser-derived guard fails when a flag is added to one of those groups and classified in
 no table, so the next one cannot be missed.
@@ -28,7 +29,7 @@ CASES = [
     ('md', ['--domain', 'x.y']), ('md', ['--code']), ('md', ['--language', 'python']),
     ('md', ['--inline']), ('md', ['--frontmatter']), ('md', ['--related']),
     ('md', ['--related-all']), ('md', ['--related-flat']),
-    ('py', ['--typed']), ('py', ['--filter', 'function']),
+    ('py', ['--typed']), ('py', ['--typed', '--filter', 'function']),
     ('conf', ['--server-name', 'a.example.com']), ('conf', ['--log-path', 'x.log']),
     ('py', ['--select', 'E501']), ('py', ['--ignore', 'E501']), ('py', ['--severity', 'high']),
     ('py', ['--group', 'off']),
@@ -61,13 +62,18 @@ def test_flag_refuses_a_second_path(files, kind, flag):
 
 
 @pytest.mark.parametrize('kind,flag', CASES, ids=_ids(CASES))
-def test_a_named_element_still_answers_and_the_flag_is_noted(files, kind, flag):
-    """Pinned by BACK-1728: beside a NAMED element the element answers and the ledger notes the
-    unused flag; only an "element" that is an existing file (a second path) is refused."""
+def test_a_named_element_with_the_flag_is_refused_naming_what_reads_it(files, kind, flag):
+    """Beside a NAMED element the element view does not read a whole-file flag: exit 2, as every unread control (BACK-3046,
+    Scott 2026-12-18: consistency over past consumers; BACK-1728 had the element answer and the flag noted). A flag
+    no path-read declaration covers (--select, --group, ...) keeps its ledger note."""
+    from reveal.cli.routing.path_reads import PATH_READERS
     element = {'html': '#x', 'md': 'S', 'py': 'f', 'conf': 'server'}[kind]
     proc = _reveal(files, f'a.{kind}', element, *flag)
     assert 'reads no element' not in proc.stderr, proc.stdout + proc.stderr
-    if kind != 'conf':  # the nginx fixture has no extractable element by that name
+    if flag[0].lstrip('-').replace('-', '_') in PATH_READERS:
+        assert proc.returncode == 2 and not proc.stdout, proc.stdout + proc.stderr
+        assert f'{flag[0]} is not read by an element read' in proc.stderr, proc.stderr
+    elif kind != 'conf':  # the nginx fixture has no extractable element by that name
         assert proc.returncode == 0, proc.stdout + proc.stderr
         assert f'{flag[0]} has no effect' in proc.stderr
     else:  # a lookup miss (exit 2, BACK-2492), not a refused flag

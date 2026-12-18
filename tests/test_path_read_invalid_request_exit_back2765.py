@@ -20,7 +20,7 @@ DOC_MD = '# Intro\n\nSee [b](b.md).\n'
 REFUSALS = [
     (['ok.py', '--related'], '--related only works with markdown files'),
     (['ok.py', '--related-all'], '--related-all only works with markdown files'),
-    (['ok.py', '--section', 'X'], '--section only works with markdown files (.md, .markdown)'),
+    (['ok.py', '--section', 'X'], '--section is not read by the file view: it reads a Markdown file (reveal FILE.md --section NAME)'),
     (['ok.py', '--summary'], '--summary only works with the ssl:// adapter'),
     (['ok.py', '--check-acl'], '--check-acl only works with nginx config files'),
 ]

@@ -159,8 +159,13 @@ class FlagLedger:
     def unused_flags(self) -> List[str]:
         applied = self._walk_scopes_applied()
         return [dest for dest in self.set_flags
-                if dest not in self.used and dest not in applied
+                if dest not in self.used and dest not in applied and not self._satisfied(dest)
                 and (dest not in self.delegated or self.delegated[dest] not in self.used_keys)]
+
+    def _satisfied(self, dest: str) -> bool:
+        """``--breadcrumbs off`` (``-q``) quiets the breadcrumbs: an answer with none already satisfies it, and answers
+        silently, as ``--all`` does on an answer with no cap (COMMAND_MODEL "Applicability", BACK-3044)."""
+        return dest == 'breadcrumbs' and self.set_flags[dest] is False
 
     def unused_query_keys(self) -> List[str]:
         # exclude applied during the dispatch (``dispatching`` recorded it: a URI route clears the scope before it

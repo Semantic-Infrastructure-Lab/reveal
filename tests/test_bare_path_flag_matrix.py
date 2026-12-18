@@ -211,7 +211,9 @@ def test_not_applicable_cell_output_is_identical(shape, flag, probe_tree):
 # BACK-1634: a flag the branch never uses is named on stderr (the flag ledger on the bare-path
 # route, as on the URI form). These cells read the flag without letting it change output, which
 # the ledger cannot see (BACK-1538); every other not-applicable cell must be named.
-_READ_BUT_INERT = {('file_default', 'all')}
+# --all on a directory answers silently: no capped list to lift, so it is already every row (BACK-3046; COMMAND_MODEL
+# "Applicability").
+_READ_BUT_INERT = {('file_default', 'all'), ('dir_tree', 'all'), ('dir_files', 'all'), ('dir_meta', 'all')}
 
 
 @pytest.mark.parametrize('shape,flag', sorted(_not_applicable_cases()))
@@ -236,12 +238,12 @@ def test_not_applicable_cell_is_named_on_stderr(shape, flag, probe_tree):
     (['{file}', '--grep', 'return', '--max-entries', '3'], '--max-entries'),
     (['{tree}', '--grep', 'return', '--dir-limit', '3'], '--dir-limit'),
 ])
-def test_a_flag_the_view_ignores_is_named(argv, flag, probe_tree):
+def test_a_flag_the_view_ignores_is_refused(argv, flag, probe_tree):
+    """A flag the view never reads exits 2 naming it and what reads it (BACK-3046), before an answer is printed."""
     argv = [a.replace('{file}', str(probe_tree / 'a.py')).replace('{tree}', str(probe_tree))
             for a in argv]
-    _, err = _run_bare_streams(argv)
-    note = next((l for l in err.splitlines() if 'has no effect on' in l), '')
-    assert flag in note, err
+    out, err = _run_bare_streams(argv)
+    assert f'Error: {flag} is not read by' in err and not out, (out, err)
 
 
 @pytest.mark.parametrize('argv', [

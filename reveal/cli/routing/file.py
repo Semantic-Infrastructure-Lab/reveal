@@ -239,7 +239,7 @@ def _guard_adapter_flags(args: 'Namespace', scheme: str, path_str: Optional[str]
     adapter_cls = get_adapter_class(scheme)
     if adapter_cls is None or not getattr(adapter_cls, 'GUARDED_FLAGS', ()):
         return
-    if path_str is not None:
+    if path_str is not None and not Path(path_str).is_dir():  # a directory is no nginx file
         path_ext = Path(path_str).suffix.lower() if '.' in Path(path_str).name else ''
         if path_ext in getattr(adapter_cls, 'GUARDED_FLAG_EXTENSIONS', frozenset()):
             return
@@ -565,15 +565,8 @@ def _handle_file_path(path: Path, element_from_path: Optional[str], args: 'Names
         return
 
     element = element_from_path or args.element
-    if not element and getattr(args, 'section', None):
-        if path.suffix.lower() in get_markdown_extensions():
-            element = args.section
-        else:
-            _refuse(args.path if is_path_read(getattr(args, 'path', None)) else to_posix(path), args, [
-                "❌ Error: --section only works with markdown files (.md, .markdown)", '', "Examples:",
-                f"  reveal {shlex.quote(to_posix(path) + '.md')} --section 'Heading Name'   # markdown section extraction",
-                f"  reveal {shlex.quote(to_posix(path))} \"element_name\"                # for non-markdown, use element syntax", '',
-                "Learn more: reveal help://ux"])
+    if not element and getattr(args, 'section', None):  # a non-Markdown file was refused before this (path_reads)
+        element = args.section
     reject_unhonored_also_json(args, 'the file view')
     handle_file(str(path), element, args.meta, args.format, args, element_request=request,
                 answer_consumer=answer_consumer)
@@ -651,7 +644,7 @@ def _path_read_view(path: Path, args: 'Namespace') -> str:
     return 'file'
 
 
-_VIEW_NAMES = {'meta': 'a directory summary (--meta)', 'grep': '--grep', 'files': 'a file list (--files)',
+_VIEW_NAMES = {'ast': 'a --name/--type/--sort query', 'element': 'an element read', 'meta': 'a directory summary (--meta)', 'grep': '--grep', 'files': 'a file list (--files)',
                'tree': 'a directory listing', 'file': 'the file view'}
 
 
@@ -685,20 +678,36 @@ def _unread_path_control(view: str, is_dir: bool, target: str, args: 'Namespace'
     return next(((dest, f'--{dest}', remedy) for dest, given, remedy in checks if given), None)
 
 
-def _refuse_unread_path_controls(path: Path, path_str: str, args: 'Namespace') -> None:
+def _refuse_undeclared_reader(path: Path, view: str, path_str: str, element: Optional[str], where: str,
+                              args: 'Namespace', request=None) -> None:
+    """A flag some other target reads (``--links`` on a Python file, ``--exclude`` on a file, ``--server-name`` on a
+    directory) exits 2 naming what reads it, per ``path_reads.PATH_READERS`` (BACK-3046)."""
+    from .path_reads import target_of, unread_by_path_read
+    unread = unread_by_path_read(target_of(path, view, element, args, request), args, _parser_defaults())
+    if unread is not None:
+        dest, readers = unread
+        _refuse(path_str, args, [f"Error: {typed_spelling(dest, '--' + dest.replace('_', '-'))} is not read by "
+                                 f"{where}: it reads {readers}"])
+
+
+def _refuse_unread_path_controls(path: Path, path_str: str, args: 'Namespace', request=None) -> None:
     """A path read refuses a control its answer never reads, exit 2 before any file is read, naming what does work
     there, as every noun does (COMMAND_MODEL Applicability; BACK-3041). It used to print 'has no effect' and exit 0,
     which an agent reading the exit code never saw. Covered: --limit, --since/--until, --head/--tail/--range on a
     directory, --desc/--asc with nothing to order, and a directory sort field the listing does not know. The global
     presentation flags (--all, --max-items, -q, --format) stay quiet, as on every noun."""
     view = _path_read_view(path, args)
-    if view == 'ast':
-        return  # the convenience query is answered by reveal ast, which validates its own controls
+    element = _parse_file_line_syntax(path_str)[1] or getattr(args, 'element', None)
     where = _VIEW_NAMES[view]
+    reader = _VIEW_NAMES['element' if element and not path.is_dir() else view]
+    if view == 'ast':  # reveal ast validates its own controls; the others a --name/--type/--sort query does not read:
+        _refuse_undeclared_reader(path, view, path_str, element, reader, args, request)
+        return
     unread = _unread_path_control(view, path.is_dir(), shlex.quote(path_str), args)
     if unread is not None:
         dest, spelling, remedy = unread
         _refuse(path_str, args, [f'Error: {typed_spelling(dest, spelling)} is not read by {where}: {remedy}'])
+    _refuse_undeclared_reader(path, view, path_str, element, reader, args, request)
     sort = getattr(args, 'sort', None)
     if view in ('tree', 'files') and sort and sort.lstrip('-') not in DIR_SORT_FIELDS:
         _refuse(path_str, args, [f"Error: {where} sorts by {', '.join(DIR_SORT_FIELDS[:3])} (--sort=-FIELD for "
@@ -811,6 +820,13 @@ def _mark_element_controls(args: 'Namespace', request) -> None:
     mark(args, *(dest for dest in dests if peek(args, dest) is not None), *(('outline',) if peek(args, 'outline') else ()))
 
 
+def _mark_uncapped_all(args: 'Namespace', path: Path, element_from_path: Optional[str]) -> None:
+    """``--all`` on a directory listing or an element has no capped list to lift: the answer is already every row, so it
+    answers silently, as on a noun whose answer has no cap (COMMAND_MODEL "Applicability", BACK-3046)."""
+    if path.is_dir() or element_from_path or getattr(args, 'element', None):
+        mark(args, 'all')
+
+
 # The flags that turn the file view into a whole-file answer: an ast:// query or a text search.
 _WHOLE_FILE_FLAGS = (('grep', '--grep'), ('name', '--name'), ('type', '--type'), ('sort', '--sort'))
 
@@ -902,7 +918,7 @@ def _handle_file_or_directory(path_str: str, args: 'Namespace', answer_consumer=
         _refuse(path_str, args, [f"Error: {path_str} is neither file nor directory"])
     _reject_unread_element(path, path_str, element_from_path or getattr(args, 'element', None), args)
     _refuse_path_read_verbose(path, path_str, element_from_path or getattr(args, 'element', None), args)
-    _refuse_unread_path_controls(path, path_str, args)
+    _refuse_unread_path_controls(path, path_str, args, request)
 
     # BACK-1634: a flag the file or directory view never reads gets one note, as on the URI
     # form. The guards above run on the untracked args: they only reject a flag that belongs
@@ -912,6 +928,7 @@ def _handle_file_or_directory(path_str: str, args: 'Namespace', answer_consumer=
         ledger = FlagLedger(args, view='a directory listing' if path.is_dir() else 'the file view')
         args = ledger.track(args)
         _mark_element_controls(args, request)
+        _mark_uncapped_all(args, path, element_from_path)
     try:
         with ledger.dispatching('') if ledger is not None else nullcontext():
             if path.is_dir():

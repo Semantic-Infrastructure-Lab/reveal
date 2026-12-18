@@ -1072,20 +1072,13 @@ class TestGuardRelatedFlags:
 # ─── _handle_file_path — section on non-md ───────────────────────────────────
 
 class TestHandleFilePath:
-    def test_section_on_non_md_exits(self, tmp_path, capsys):
-        """Cover lines 697-702: --section on .py file → error."""
+    def test_section_on_non_md_exits(self, tmp_path):
+        """--section on a .py file exits 2 naming what reads it (BACK-3046; the route refuses it before the file view)."""
+        from conftest import _run_reveal_direct
         f = tmp_path / 'app.py'
         f.write_text('x = 1\n')
-        args = _args(name=None, sort=None, type=None,
-                     element=None, section='intro',
-                     meta=False, format='text',
-                     respect_gitignore=True, exclude=[], depth=3,
-                     max_entries=100, fast=False, asc=False,
-                     desc=False, ext=None, dir_limit=0)
-        with pytest.raises(SystemExit):
-            _handle_file_path(f, None, args)
-        captured = capsys.readouterr()
-        assert '--section' in captured.err
+        run = _run_reveal_direct(f, '--section', 'intro')
+        assert run.returncode == 2 and '--section is not read by the file view' in run.stderr, run.stderr
 
 
 # ─── handle_file_or_directory — neither file nor dir ────────────────────────

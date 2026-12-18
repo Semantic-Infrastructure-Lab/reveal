@@ -108,12 +108,12 @@ def test_api_analyze_cuts_like_the_cli(six_funcs):
 
 
 def test_a_flag_the_structure_has_no_list_for_says_so(tmp_path):
-    """HTML's overview is dicts: its --head used to print raw lines, now it says it did nothing."""
+    """HTML's overview is dicts: its --head used to print raw lines, then said it did nothing (BACK-3046: it exits 2)."""
     page = tmp_path / 'page.html'
     page.write_text('<html><head><title>T</title></head><body><p>x</p></body></html>\n', encoding='utf-8')
     run = _run_reveal_direct(page, '--head', '3')
-    assert run.returncode == 0
-    assert '--head has no effect on page.html' in run.stderr
+    assert run.returncode == 2 and not run.stdout
+    assert '--head is not read by the file view' in run.stderr
 
 
 def test_csv_head_picks_rows_not_columns(tmp_path):
