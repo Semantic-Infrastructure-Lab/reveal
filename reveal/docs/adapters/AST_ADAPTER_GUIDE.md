@@ -500,13 +500,13 @@ Call graph fields appear automatically in JSON output and in the default text re
 The `calls=<name>`, `callee_of=<name>` and `show=calls` query parameters are retired (Phase 2b):
 each exits 2 with `error: ... was removed; use ...`. `calls=` matched
 call text in every scanned file rather than going through the callers index, so the two could give
-different callers for the same name; callers and callees questions go to `calls://`:
+different callers for the same name; callers and callees questions go to `reveal calls`:
 
 | Retired | Use instead |
 |---------|-------------|
-| `ast://<path>?calls=NAME` | `calls://<path>?callers=NAME`; for a pattern (`calls=*send*`), `reveal <path> --grep 'send'` |
-| `ast://<path>?callee_of=NAME` | `calls://<path>?callees=NAME` |
-| `ast://<path>?show=calls` | `calls://<path>?callers=NAME` or `?callees=NAME`; the `calls`/`called_by` JSON fields below |
+| `ast://<path>?calls=NAME` | `reveal calls <path> --callers NAME`; for a pattern (`calls=*send*`), `reveal <path> --grep 'send'` |
+| `ast://<path>?callee_of=NAME` | `reveal calls <path> --callees NAME` |
+| `ast://<path>?show=calls` | `reveal calls <path> --callers NAME` or `--callees NAME`; the `calls`/`called_by` JSON fields below |
 
 The `calls` and `called_by` fields and the `callers>N` filter are not retired; `resolved_calls` is (see above).
 
@@ -1391,7 +1391,7 @@ A: Tree-sitter-based McCabe complexity for supported languages; keyword-count es
 
 **Q: Can I find all callers of a function?**
 
-A: Yes, with the `calls://` adapter (`ast://?calls=` is retired; see
+A: Yes, with `reveal calls` (`ast://?calls=` is retired; see
 [Retired call filters](#retired-call-filters)):
   ```bash
   reveal calls src/ --callers validate_token           # direct callers

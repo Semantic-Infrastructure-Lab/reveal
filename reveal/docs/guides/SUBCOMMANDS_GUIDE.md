@@ -382,10 +382,9 @@ With `--content`: also includes `content` — a list of `{file, changed, content
 
 ## reveal calls — Cross-File Call Graph
 
-The `calls://` adapter as a subcommand: the flags are generated from the same parameter
-declarations as the URI's query keys, and both spellings run through one execution path, so
-`reveal calls src --callers helper` and `reveal 'calls://src?callers=helper'` print the same answer
-(JSON equal, same exit code). The retired `--target`/`?target=` and `--root`/`?root=` exit 2
+Cross-file callers and callees. The flags are generated from the noun's parameter declarations;
+the URI spelling `reveal 'calls://src?callers=helper'` was removed at 1.0 and exits 2 naming
+`reveal calls src --callers helper`. The retired `--target`/`?target=` and `--root`/`?root=` exit 2
 naming `--callers` and `--callees NAME --depth N` ([retired spellings](../adapters/CALLS_ADAPTER_GUIDE.md#retired-spellings)).
 
 ### Usage
@@ -842,7 +841,7 @@ Joins test patch usage with production boundary fan-out to find review targets
 where repeated mocking and runtime-boundary complexity overlap — not "mocking
 is bad," but where patching and boundary fan-out compound.
 
-`reveal patches PATH --view pressure` and `patches://PATH?view=pressure` return `patches_pressure`; The retired `reveal testability` and `testability://` were replaced by this command and exit 2 naming it. Direct requests reject
+`reveal patches PATH --view pressure` returns `patches_pressure` (`patches://PATH?view=pressure` exits 2 naming it). The retired `reveal testability` and `testability://` were replaced by this command and exit 2 naming it. Direct requests reject
 missing explicit test roots before scanning (exit 2), retain required evidence
 loss before display cuts (exit 3), and keep genuine clean zero results and
 omitted-tests non-applicability at exit 0. Only `--fail-on none` is supported.

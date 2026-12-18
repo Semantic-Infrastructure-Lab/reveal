@@ -95,7 +95,8 @@ URI_COMMENT = re.compile(r'\bURI\b|\bsame (?:answer|request|result)\b|query[- ]p
 ANGLE_PLACEHOLDER = re.compile(r'<[A-Za-z_-]+>')
 SHELL_VARIABLE = re.compile(r'\$[A-Za-z_{(]')
 SLOT = 'revealslot{}'  # an address placeholder's stand-in while the request binds and renders: a plain name
-PROSE_URI = re.compile(r'\b([a-z]+)://[^\s`\'")\]|]*\?[^\s`\'")\]|]*')
+# A query string starts with a key (``?callers=``), never ``?**`` (a bold question that ends in a scheme name).
+PROSE_URI = re.compile(r'\b([a-z]+)://[^\s`\'")\]|?]*\?[A-Za-z][^\s`\'")\]|]*')
 _SHELL_WORDS = {'|', '||', '&&', ';', '>', '>>', '2>&1', '2>/dev/null'}
 
 
@@ -428,9 +429,12 @@ def plan(sources: Optional[Sequence[str]] = None, nouns: Optional[Sequence[str]]
 
 
 def prose_uri_count(text: str) -> Counter:
-    """Query-string URI mentions outside fenced blocks (the report's prose column; never edited), by scheme."""
+    """Query-string URI mentions outside fenced blocks (the report's prose column; never edited), by scheme. Only a
+    scheme whose query string retires counts (``retiring_uri_index``): an ops scheme keeps its query string (D13), and
+    ``http://`` is no reveal scheme."""
     unfenced = re.sub(r'^(`{3,}|~{3,})[^\n]*\n.*?^\1[ \t]*$', '', text, flags=re.M | re.S)
-    return Counter(m.group(1) for m in PROSE_URI.finditer(unfenced))
+    return Counter(m.group(1) for m in PROSE_URI.finditer(unfenced)
+                   if retiring_uri_index(['reveal', m.group(0)]) is not None)
 
 
 def rewrite_text(text: str, examples: Sequence[Example]) -> Tuple[str, int]:

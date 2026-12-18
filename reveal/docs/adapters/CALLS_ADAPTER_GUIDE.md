@@ -897,7 +897,7 @@ A: No — `calls://` is a fast static analysis tool built on the same parse tree
 
 ## Retired spellings
 
-Phase 2b merged the older call-graph spellings into `calls://`, and `?modules` moved to `imports://`. Since 1.0 each one
+Phase 2b merged the older call-graph spellings into `reveal calls`, and `?modules` moved to `reveal imports`. Since 1.0 each one
 exits 2 with `error: <old> was removed; use <new>.`.
 
 | Retired | Use instead |
@@ -909,8 +909,8 @@ exits 2 with `error: <old> was removed; use <new>.`.
 | `ast://<path>?callee_of=NAME` | `reveal calls <path> --callees NAME` |
 | `ast://<path>?show=calls` | `reveal calls <path> --callers NAME` or `--callees NAME` |
 | `calls://<path>?uncalled`, `reveal calls --uncalled`, `?type=`/`--type` | Removed: exit 2. Use `--callers NAME` for one function, or the language's own tool (vulture, knip, staticcheck/deadcode, rustc `dead_code`, Roslyn IDE0051, Periphery, Psalm) |
-| `calls://<path>?modules`, `reveal calls --modules` | `imports://<path>?importers&scope=path`, `reveal imports <path> --importers --scope path`. The old spelling already answers from it: one edge per import with both ends under the path, so an import used without a call is an edge too (on the celery corpus the call-resolved graph had 79 of its 1,453 import edges), and edges have no `call_count`. An import that resolves outside the path (an `import '../package.json'`) is counted in `outside_path_edges`, not listed. Its `calls_module_graph` shape is kept, with the imports `edge_rule`; a file parsed only through error recovery (`parse_recovered`), an unreadable file or directory exits 3. `&format=dot` is `imports://<path>?importers&scope=path&format=dot` |
-| `calls://<path>?modules&external`, `--external` | `imports://<path>?importers` (`scope=root`, the default): importers from the whole project root, spelled from the path. The old flag named no external module: on the 24 measured corpora every edge it added was a file under the path that the default had dropped for being spelled as a host path |
+| `calls://<path>?modules`, `reveal calls --modules` | `reveal imports <path> --importers --scope path`: one edge per import with both ends under the path, so an import used without a call is an edge too (on the celery corpus the call-resolved graph had 79 of its 1,453 import edges), and edges have no `call_count`. An import that resolves outside the path (an `import '../package.json'`) is counted in `outside_path_edges`, not listed. `&format=dot` is `--format dot` on the same command |
+| `calls://<path>?modules&external`, `--external` | `reveal imports <path> --importers` (`--scope root`, the default): importers from the whole project root, spelled from the path. The old flag named no external module: on the 24 measured corpora every edge it added was a file under the path that the default had dropped for being spelled as a host path |
 
 ---
 
