@@ -23,45 +23,35 @@ from ..rules.base import category_legend
 
 
 def _build_core_examples() -> str:
-    """Build core usage examples."""
+    """The examples the default --help keeps: one per first move (BACK-3030; help://examples holds the recipes)."""
     return '''
 Examples:
-  # Basic structure exploration
   reveal src/                    # Directory tree
-  reveal app.py                  # Show structure with metrics
-  reveal app.py --meta           # File metadata
-
-  # Semantic navigation - iterative deepening!
-  reveal conversation.jsonl --head 10    # First 10 records
-  reveal conversation.jsonl --tail 5     # Last 5 records
-  reveal conversation.jsonl --range 48-52 # Records 48-52 (1-indexed)
-  reveal app.py --head 5                 # First 5 functions
-  reveal doc.md --tail 3                 # Last 3 headings
-
-  # Code quality checks (pattern detectors)
-  reveal check main.py         # Run all quality checks
-  reveal check main.py --select=B,S,I,C,M,T  # Select specific categories (B=Bugs, S=Security, I=Imports, C=Complexity, M=Maintainability, T=Types, R=Refactoring)
-  reveal check Dockerfile      # Docker best practices
-
-  # Hierarchical outline (see structure as a tree!)
-  reveal app.py --outline        # Classes with methods, nested structures
-
-  # Element extraction
-  reveal app.py load_config      # Extract specific function
-  reveal app.py Database         # Extract class definition
-  reveal conversation.jsonl 42   # Record #42
-  reveal conversation.jsonl user # Every record of type 'user'
-
-  # Output formats
+  reveal app.py                  # Structure: functions, classes, imports
+  reveal app.py load_config      # Extract one function (Class.method, :LINE work too)
+  reveal app.py --outline        # Hierarchical outline
+  reveal check main.py           # Quality rules
   reveal app.py --format=json    # JSON for scripting
-  reveal app.py --format=grep    # Pipeable format
-  reveal app.py --copy           # Copy output to clipboard
+  git diff --name-only | reveal --stdin --check
+'''
 
-  # Pipeline workflows (Unix composability!)
-  find src/ -name "*.py" | reveal --stdin --check
+
+def _build_more_examples() -> str:
+    """The rest of the examples, in the full help only (--help-all, help://flags)."""
+    return '''
+More examples:
+  reveal app.py --meta                    # File metadata
+  reveal conversation.jsonl --head 10     # First 10 records
+  reveal conversation.jsonl --range 48-52 # Records 48-52 (1-indexed)
+  reveal doc.md --tail 3                  # Last 3 headings
+  reveal conversation.jsonl 42            # Record #42
+  reveal conversation.jsonl user          # Every record of type 'user'
+  reveal check main.py --select=B,S,I,C,M,T  # Categories (B=Bugs, S=Security, I=Imports, C=Complexity, M=Maintainability, T=Types, R=Refactoring)
+  reveal check Dockerfile                 # Docker best practices
+  reveal app.py --format=grep             # Pipeable format
+  reveal app.py --copy                    # Copy output to clipboard
   git diff --name-only | reveal --stdin --outline
   git ls-files "*.ts" | reveal --stdin --format=json
-  ls src/*.py | reveal --stdin
 '''
 
 
@@ -145,13 +135,19 @@ stdin: Reads file paths from stdin (one per line) - works with find, git, ls, et
 '''
 
 
-def _build_subcommands_section() -> str:
-    """Build the subcommands reference section."""
+def _build_subcommands_section(full: bool = True) -> str:
+    """Build the subcommands reference section; the discovery list is the full help's (the default help's "More:"
+    names the same tiers)."""
     from .invocation import render_subcommand_lines
-    return f'''
+    subcommands = f'''
 Subcommands (reveal <subcommand> --help for details):
 {render_subcommand_lines()}
+'''
+    return subcommands + (_build_discovery_section() if full else '')
 
+
+def _build_discovery_section() -> str:
+    return '''
 Discovery (find what reveal can do):
   reveal help://adapters      List all URI adapters (env://, ast://, git://, claude://, ...)
   reveal help://languages     List all supported languages
@@ -159,8 +155,6 @@ Discovery (find what reveal can do):
   reveal help://              List help topics
   reveal help://<topic>       Read a topic (e.g. help://ast, help://schemas/ast)
   reveal --agent-help         Agent orientation (task summary; reveal help://agent/full for all)
-
-Agents: reveal --agent-help  ·  Task routing: reveal help://quick
 '''
 
 
@@ -175,12 +169,13 @@ def build_help_epilog(full: bool = True) -> str:
     """
     has_jq = shutil.which('jq') is not None
 
-    help_text = _build_subcommands_section()
+    help_text = _build_subcommands_section(full)
     help_text += _build_core_examples()
     help_text += ("\nFile structure exits: 0 completed, 2 invalid resource, "
                   "3 required analysis/output failed or incomplete.\n")
     if not full:
         return help_text + _build_more_help_pointer()
+    help_text += _build_more_examples()
     if has_jq:
         help_text += _build_jq_examples()
     help_text += _build_adapter_examples()
@@ -196,6 +191,7 @@ More:
   reveal help://quick            # which adapter/flag fits what you want to do
   reveal help://examples         # task-based query recipes
   reveal --agent-help            # orientation written for AI agents
+  reveal help://adapters         # every adapter (git://, claude://, sqlite://, ...)
   reveal help://search --match <term>  # full-text search when nothing above matches your phrasing
 '''
 
@@ -338,7 +334,6 @@ _ALWAYS_EXPANDED_GROUPS = (
     'Output',
     'Discovery',
     'Navigation',
-    'Display',
 )
 
 
@@ -523,8 +518,6 @@ def _add_navigation_options(parser: argparse.ArgumentParser) -> None:
                         help='Filter results since date (YYYY-MM-DD, e.g., reveal claude:// --since 2026-02-27)')
     parser.add_argument('--until', type=str, metavar='DATE', action=ScalarOnceAction,
                         help='Filter results until date (YYYY-MM-DD, e.g., reveal claude:// --until 2026-06-18)')
-    _add_session_stats_option(parser)
-    _add_base_path_option(parser)
 
 
 def _add_session_stats_option(parser):
@@ -804,7 +797,9 @@ def create_argument_parser(
         # Named, not taken from sys.argv[0]: under MCP reveal_run, python -m reveal or a wrapper the usage line and the
         # error's "Full flag reference" said '-', 'reveal-mcp' or '__main__.py' (BACK-2828).
         prog='reveal',
-        description='Reveal: Explore code semantically - The simplest way to understand code',
+        # The agents' pointer leads, above every option (BACK-3030): --help is what a tool user tries first.
+        description=('Reveal: Explore code semantically - The simplest way to understand code\n\n'
+                     'Agents: reveal --agent-help  ·  Task routing: reveal help://quick'),
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=build_help_epilog(full=full_help),
     )
@@ -856,6 +851,9 @@ def create_argument_parser(
     )
     _add_universal_operation_flags(g_universal)
     _add_universal_filter_flags(g_universal)
+    # claude://'s session rows and install root: adapter options, not navigation (BACK-3030)
+    _add_session_stats_option(g_universal)
+    _add_base_path_option(g_universal)
 
     # ── File-type specific ────────────────────────────────────────────────────
     g_md = parser.add_argument_group('Markdown  [file-specific — --links, --frontmatter, --section]')
@@ -876,8 +874,8 @@ def create_argument_parser(
 
     if not full_help:
         from .routing.declared import hide_retired_flags
+        hide_retired_flags(parser, '', ())  # first, so a collapsed group's digest never names a retired flag
         _collapse_specialized_groups(parser)
-        hide_retired_flags(parser, '', ())
         for action in parser._actions:
             if '--hotspots' in action.option_strings:
                 action.help = argparse.SUPPRESS

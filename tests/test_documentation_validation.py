@@ -445,3 +445,26 @@ class TestHelpSizeClaims:
                         wrong.append(f"{src.relative_to(repo_root)}:{lineno}: {before[-1]} says ~{stated:,}, "
                                      f"measured ~{int(actual):,}")
         assert not wrong, "Stale help size claims:\n  " + "\n  ".join(wrong)
+
+    # BACK-3030: BACK-838 cut --help to ~3,300 tokens and it grew back to ~4,350 unseen. The ceiling leaves a little
+    # room; past it, collapse a group or move a flag's detail to help://flags rather than raising the number.
+    DEFAULT_HELP_CEILING_BYTES = 14_000
+
+    @staticmethod
+    def _default_help():
+        import os
+        import subprocess
+        import sys
+        env = {**os.environ, 'COLUMNS': '80'}  # argparse wraps to the terminal width
+        return subprocess.run([sys.executable, '-m', 'reveal', '--help'], capture_output=True, encoding='utf-8',
+                              check=True, env=env).stdout
+
+    def test_default_help_stays_under_its_ceiling(self):
+        size = len(self._default_help().encode('utf-8'))
+        assert size <= self.DEFAULT_HELP_CEILING_BYTES, \
+            f'reveal --help is {size:,} bytes (~{size // 4:,} tokens), over {self.DEFAULT_HELP_CEILING_BYTES:,}'
+
+    def test_default_help_points_agents_before_the_options(self):
+        lines = self._default_help().splitlines()
+        agents = next(n for n, line in enumerate(lines) if line.startswith('Agents: reveal --agent-help'))
+        assert agents < lines.index('options:')
