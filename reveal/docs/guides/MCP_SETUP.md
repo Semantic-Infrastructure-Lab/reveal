@@ -69,13 +69,13 @@ reveal-mcp --transport streamable-http --port 8080
 **Error handling:** an unambiguous call failure (bad path, unresolvable element,
 unknown flag, an underlying exception) returns the call with `isError: true` in
 the MCP result — check that field rather than string-matching the response text.
-Input and operating-system failures retain actionable diagnostics. Unexpected
-crashes return generic feedback; their original details are logged on the server.
-Ordinary source text beginning with an error-like prefix remains tool output.
-Declared queries (architecture, contracts, deps, hotspots, overview, surface, trace)
-retain canonical analysis and output outcomes: fully failed analysis or required
-output failure signals an error even when a renderer printed text. Usable partial
-analysis stays a normal result with an explicit incompleteness warning.
+Input and operating-system failures keep their message, so the error says what to fix.
+Unexpected crashes return a generic message; the details are logged on the server. Source
+text that happens to start with an error-like word is still ordinary output. A tool call
+follows the command's exit code: an answer whose analysis failed completely, or whose
+requested output failed, is an error even when some text was printed (exit 3 with nothing
+usable); a partial answer (exit 3 with usable results) is a normal result carrying its
+incompleteness warning; an invalid request (exit 2) is an error.
 A negative *verdict* from the tool itself (e.g. `reveal_health` returning FAIL, or
 `reveal_check` finding issues) is not a call failure and always comes back with
 `isError: false` — that's real output, not an error.
@@ -155,9 +155,9 @@ reveal_run(["calls", "src/", "--callees", "process_order", "--depth", "2", "--de
 ```
 
 `--provenance` attaches a manifest (git state, command, timestamp) to dict results only, so ask for it only
-when the caller needs it (e.g. a finding that must cite evidence). Unknown or unused query inputs are
-retained in `meta.warnings` in the JSON answer, with the input names in `fields`. Text queries retain their
-warning notes. See the [ignored-input contract](../development/OUTPUT_CONTRACT.md#ignored-inputs).
+when the caller needs it (e.g. a finding that must cite evidence). Unknown or unused inputs are
+listed in `meta.warnings` in the JSON answer, with the input names in `fields`; text answers print the
+same warning. See the [ignored-input contract](../development/OUTPUT_CONTRACT.md#ignored-inputs).
 
 A call walk that finds no function of the name is an invalid request (exit 2): a tool error naming it.
 Incomplete evidence cannot prove absence; required analysis or output failure is a tool error, and usable
@@ -215,10 +215,9 @@ reveal_nav("src/auth.py", "validate_token", "varflow", "token")  → data flow o
 The operations outside the views go in `flag`, with `flag_value`, which is required for `varflow`, `keys` and `narrow` (a variable name); it is optional
 for `calls` (a range) and `around` (context lines). `varflow` without it returns a tool error.
 
-Failure to open the requested navigation source or resolve a selected function or
-method returns a tool error (`is_error=true`). Empty answers and warning-bearing
-results keep their existing successful behavior. Unsupported-analyzer and other
-legacy exits retain captured text; inspect diagnostics for their stated limits.
+A file that cannot be opened, or a function or method name that resolves to nothing, is a
+tool error (`is_error=true`). An empty answer, or one with warnings, is a normal result; read
+its warnings for what was not covered.
 
 Answers "what does this function touch outside itself?" without ever reading source.
 
@@ -256,29 +255,24 @@ reveal_health("mysql://prod")
 
 ## Request freshness and incomplete scans
 
-Each serialized tool request starts with fresh configuration and Python project
-inventory. The rule-wide indexes (I002, D005, T006 and M102) are kept across requests
-only while a stat fingerprint of their project tree is unchanged, so a repeated call on
-an unchanged project is fast and any edit under the root rebuilds them on the next
-request. Disk and grammar
-caches retain their own validation, and other manifest/schema/deep-call caches
-have separate freshness scope.
+Each tool request reads the configuration and the Python project files afresh. The
+project-wide rule indexes (I002, D005, T006 and M102) are reused across requests only while
+their project tree is unchanged (by file size and modification time), so a repeated call on an
+unchanged project is fast and an edit under the root rebuilds them on the next request.
 
 `reveal_check` discloses scan caps and parse losses for the
 projects reached by that request. An incomplete zero-result scan says no findings
 in the checked population, rather than claiming a clean scan. D005 shows the total
-failed-file count, up to five examples, and the remaining count.
-D005 also retains directory-discovery loss, qualifies potentially missing duplicate
-clusters and participating-file observations, and rebuilds traversal-incomplete indexes
-at the next request. Healthy and cap-only indexes retain their validated reuse.
+failed-file count, up to five examples, and the remaining count. When D005 could not list a
+directory, it says duplicate clusters may be missing, and the next request reads the
+project again.
 
 `reveal_check` also reports directory-enumeration failures while discovering its
 candidate files, including failures with no surviving files. Its notes identify the
 requested root and known causes; file and scope counts cover only the discovered
 population, and missing findings remain possible. Severity filters do not hide those
-notes. A genuinely empty directory retains the normal no-files response. The CLI
-uses its existing incomplete-scan exit 3 (or 0 with `--exit-zero`); `--profile-rules`
-displays the discovery warning while retaining its profiling exit behavior.
+notes. A directory that is simply empty gets the normal no-files answer. The CLI exits 3 for
+such an incomplete scan (0 with `--exit-zero`).
 
 ## Available Resources
 
