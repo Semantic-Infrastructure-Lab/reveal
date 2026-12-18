@@ -705,7 +705,15 @@ def _element_miss(analyzer, path: str, element: str, text: str, output_format: s
                                      cause=(FailureCause.INVALID_REQUEST if FailureCause.INVALID_REQUEST in facts.failures
                                             else FailureCause.ANALYSIS))
     message = text.partition('\n')[0].removeprefix('Error: ')
-    return path_read_refusal(path, text, refusal_args, error=ElementNotFoundError(element, message))
+    available = _element_names(analyzer) if 'Available: ' in text else []
+    return path_read_refusal(path, text, refusal_args, error=ElementNotFoundError(element, message),
+                             fields={'available_elements': available} if available else None)
+
+
+def _element_names(analyzer) -> list:
+    """Every name the miss's ``Available:`` line lists (that line caps at ten; the document lists all)."""
+    from .display.element import _available_names
+    return _available_names(analyzer)
 
 
 def _structure_emitter(analyzer, path: str, output_format: str, args, config, answer_consumer):

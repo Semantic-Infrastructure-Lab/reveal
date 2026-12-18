@@ -68,6 +68,7 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **A `--format json` failure is complete without stderr.** `calls --callers/--callees NAME` with no definition now puts the failure in `meta.errors` (`invalid_request`), as every other refusal does; `reveal FILE NAME` that matches nothing lists `available_elements`, as the URI form did. The one `Error (...)` line stays on stderr (BACK-3025).
 - **Honest scope.** `check` text counts files no analyzer reads (BACK-3014); one lost directory is one loss, in your spelling (BACK-3026); a glob in a layer's `paths` exits 2 (BACK-2989); `calls` on a non-source file exits 2 (BACK-2807); an extractor crash is not cached (BACK-2475); a second in-process `main()` reads the edited tree (BACK-2523, BACK-2054).
 - **Output controls work.** `--max-items N` cuts text lists of `imports`, `markdown`, `metrics`, `calls`, `contracts` and `claude` (BACK-2689, BACK-2670); `FILE --format grep` prints rows only (BACK-2281); long callee labels print `(...)` (BACK-3003); a retired URI key teaches in either spelling (BACK-2743).
 - **Smaller fixes.** `diff git://DIR@REF DIR` compares directories (BACK-2825); `pack --against` sees non-UTF-8 names (BACK-1763); import records gain `lazy` and `loader` (BACK-2091); `reveal git` without pygit2 names the extra in one line (BACK-2320).

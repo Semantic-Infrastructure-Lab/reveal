@@ -365,7 +365,7 @@ class PathReadRefused(Exception):
 
 
 def path_read_refusal(target: str, text: str, args, *, exit_code: int = 2, error: Optional[Exception] = None,
-                      cause: Any = None, diagnostic: Optional[str] = None):
+                      cause: Any = None, diagnostic: Optional[str] = None, fields: Optional[Dict[str, Any]] = None):
     """The Answer of a path read that a site of the file route refuses (BACK-2325, ruling S4). *text* is exactly what
     the site prints on stderr, its error line then any hints; the document is the path read's invalid-request document
     (``invalid_path_read``'s facet and shape), its message the error line without its ``Error:`` label; the exit is
@@ -375,7 +375,9 @@ def path_read_refusal(target: str, text: str, args, *, exit_code: int = 2, error
     be read (exit 3). MCP reads the facts and *text*
     (``public_diagnostic``), as the exit and stderr it read before. *diagnostic*: the refusal's own message when it is
     not *text*'s error line (an element read of a file whose structure failed says the file route's ``Error (PATH):``
-    line, BACK-2775): the document's message, the API's and MCP's text (as the file structure's Answer says its cause)."""
+    line, BACK-2775): the document's message, the API's and MCP's text (as the file structure's Answer says its cause).
+    *fields*: what *text*'s hint lines name, in the document too (an element miss's ``available_elements``, the key the
+    URI form's miss carries; BACK-3025), so the JSON is complete without stderr."""
     from ...errors import RequestValidationError
     from ...reveal_types import CONTRACT_VERSION
     from ...utils.json_utils import print_json_result
@@ -387,7 +389,7 @@ def path_read_refusal(target: str, text: str, args, *, exit_code: int = 2, error
         error = RequestValidationError(message)
     result = ResultBuilder.create(_path_read_answer(target, args), target, contract_version=CONTRACT_VERSION,
                                   source_type='unknown', errors=[{'code': cause.value, 'message': message}],
-                                  error=message)
+                                  error=message, **(fields or {}))
 
     def emit(_answer, **_options):
         print(text, end='' if text.endswith('\n') else '\n', file=sys.stderr)

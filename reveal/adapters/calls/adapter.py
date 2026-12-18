@@ -45,7 +45,7 @@ from ...registry import get_code_extensions
 from ...errors import RequestValidationError
 
 TEST_CHOICES = ('include', 'exclude')
-from ...utils.results import LOST_EVIDENCE, NOTHING_ANALYZED, TEXT_ROWS, ResultBuilder, note_known_limits, note_truncation
+from ...utils.results import LOST_EVIDENCE, NOTHING_ANALYZED, TEXT_ROWS, FailureCause, ResultBuilder, note_known_limits, note_truncation
 
 
 def _name_value(name: str):
@@ -842,6 +842,8 @@ class CallsAdapter(ResourceAdapter):
             data['path'] = to_posix(data['path'])
         if absent is not None and clean and absent():
             data['error'] = _calls_absence_message(data)
+            # The failure in meta.errors with its code, as every other refusal carries it (BACK-3025).
+            meta.setdefault('errors', []).append({'code': FailureCause.INVALID_REQUEST.value, 'message': data['error']})
         elif _total_loss(result_type, data, meta['warnings'], analyzed):
             data['error'] = NOTHING_ANALYZED
         capability_tier = meta.pop('capability_tier', None)

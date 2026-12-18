@@ -27,7 +27,8 @@ def _check_absence(tmp_path, monkeypatch, incomplete, *request):
         assert any(w['type'] == 'analysis_failed' for w in body['meta']['warnings'])
     else:
         assert body['error'] == "Function 'missing' not found in C:/fixture/src"
-        assert not body['meta']['errors']
+        # The absence is a refusal like every noun's: in meta.errors with its code (BACK-3025).
+        assert body['meta']['errors'] == [{'code': 'invalid_request', 'message': body['error']}]
 
 
 @pytest.mark.parametrize('selector', [('--callers', 'missing'), ('--callees', 'missing'),

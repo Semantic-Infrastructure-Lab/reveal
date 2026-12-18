@@ -567,8 +567,13 @@ file where a rule raised. `summary.files_degraded`, `summary.files_errored` and 
 
 ### Nothing beside a JSON answer
 
-A `--format json` answer is the whole answer: nothing is printed on stderr beside it, and an MCP
-`reveal_run` JSON result is one content block, the CLI's JSON exactly (BACK-2659). Per-file
+A `--format json` answer is the whole answer: it carries everything stderr says about it, and an MCP
+`reveal_run` JSON result is one content block, the CLI's JSON exactly (BACK-2659). A failed request is the one
+line kept on stderr beside the JSON: its `Error (...)` line, which the document also carries as `error` and
+as a `meta.errors` entry with its `code` (`invalid_request` for a request that names nothing, BACK-3025), so a
+caller that reads only stderr and the exit code still learns why. A miss's names are in the document as well
+(`available_elements`, on the bare-path read as on the URI form); the prose `Hint:` lines that follow the error
+line in text are not part of the document. Nothing else is printed on stderr beside a JSON answer. Per-file
 failures are in the JSON (`analysis_failed`, `parse_recovered`, a rule's `unavailable` outcome, a
 file's `check_rules_failed`), so the per-file lines a text answer prints (`Warning: Failed to analyze
 <file>: <cause>`, `AST parse failed ... for <file>`,
