@@ -141,8 +141,8 @@ JSX component uses are typed source references, not runtime invocation proof.
 `relationship: jsx_reference`, with `reference_lines`; an expression that is also
 called has `call_and_jsx_reference`. Intrinsic tags and template strings contribute
 no component edge. Named render functions and `memo`/`forwardRef` function values
-retain their existing owners, including named function expressions whose inner
-name differs from the wrapped variable, `memo(fn, areEqual)` with a comparator,
+are listed under the variable's name (`const Btn = memo(function Inner() {...})` is `Btn`),
+including `memo(fn, areEqual)` with a comparator,
 `React.memo`, `memo(forwardRef(fn))` and `Object.assign(wrapper(fn), {...})`. Any other
 plain call with exactly one function-literal argument (`withFallback("X", fn)`) names that
 function after the variable only when the same file calls or constructs the name, or uses it as
@@ -155,8 +155,8 @@ belongs to the smallest tracked element that contains it, as call sites do; a de
 body with no tracked element around it is marked
 `<anonymous>` and excluded from module callers. Only references outside deferred
 bodies belong to `<module>`. Class-field initializer references keep class
-source ownership and are outside JSX reference navigation (calls in the initializer have the field as caller); render methods remain indexed. Imported aliases are resolved through the shared
-name-resolution seam. Callees and trace use the same references; callees text labels a name that is only rendered
+source ownership and are outside JSX reference navigation (calls in the initializer have the field as caller); render methods remain indexed. An imported alias resolves to the name it imports, as
+`reveal imports` resolves it. Callees and trace use the same references; callees text labels a name that is only rendered
 `(JSX reference)` and a name that is both called and rendered `(includes JSX reference)`. Callers text
 names each kind of site: `[call line 3, JSX line 4]` (JSON: `call_lines` and `reference_lines`), `[JSX line 6]`,
 and `[lines 4, 6]` for a caller that calls the name more than once (one record per caller, see
@@ -228,7 +228,7 @@ answer = query("calls", "src", callers="validate_item", depth=2)
 ```
 
 Canonical keyword controls override validated URI values before the mode is selected.
-Explicit `False` and `0` retain their meanings; `None` restores the declared default
+Explicit `False` and `0` keep their meanings; `None` restores the declared default
 (and clears an optional mode selector). Unknown keywords raise `TypeError` and malformed
 values or contradictory effective modes raise `ValueError`. Direct `CallsAdapter` calls
 supply controls through constructor `params=` and then call `get_structure()` without
@@ -298,7 +298,7 @@ an expanded definition is an edge (call text de-duplicated per definition), incl
 definition already reached (`expanded: false`). A call resolves within the caller's language family
 to its one definition, else to a same-file one or the one its imports name, else it is `ambiguous`
 with its `candidates` and not expanded. A call whose qualifier or bare name is bound only by imports
-that `imports://` resolves to no project file (`json.loads`, `readFileSync` from `'fs'`, `pytest.raises`
+that `reveal imports` resolves to no project file (`json.loads`, `readFileSync` from `'fs'`, `pytest.raises`
 from an installed package) is external, never a project function of the same name, unless the
 import's verdict could not place it (no `go.mod`, a monorepo package root): then it reaches only a
 definition where the import names it, by its language (a Python module path, a Go package directory,
@@ -309,7 +309,7 @@ local `src` in `src.MapType()`, beside `import "cmd/internal/src"`) is that valu
 it there. A JS/TS call through a language global nothing imports (`Math.max`, `JSON.parse`) reaches no
 project definition outside the caller's file, and a class field holding an object
 (`static max = new OffsetPair()`) is a caller but never a callee. `--callers ` applies the same rules.
-A bare call to a name the file itself defines reaches that definition. Imports resolve as `imports://` resolves them for
+A bare call to a name the file itself defines reaches that definition. Imports resolve as `reveal imports` resolves them for
 the walked directory (from its project root, so a `tsconfig.json` alias above it counts, whether the
 directory is spelled `.`, `pkg` or an absolute path), but only the walked
 directory's files are read, plus, outside it, the files of languages whose package or namespace
@@ -336,9 +336,9 @@ the lines beside each callee (`→ target [lines 7, 9]`, `→ Btn (includes JSX 
 (its roots and candidates).
 
 Parameter names are syntax facts carried from the analyzer, not parsed from the display
-signature. Qualified forms cover Python, JavaScript/TypeScript/TSX, Go, Rust, Java, C#,
+signature. Covered forms are Python, JavaScript/TypeScript/TSX, Go, Rust, Java, C#,
 PHP, Ruby, C and C++. `params: []` means a known empty list; `params: null` (text:
-`unavailable`) means the language or binding shape is not qualified. Other languages,
+`unavailable`) means the language or binding shape is not covered. Other languages,
 legacy structures without these facts, and unsupported forms explicitly decline parameter
 names. Trace uses the same facts. This is syntax conformance coverage, not a parameter
 accuracy measurement.
@@ -690,23 +690,23 @@ This is faster than reading the full implementation when you just want to know t
 
 ## Call Graph in `ast`
 
-For within-file analysis, `ast://` provides lighter-weight call graph features without building a project index:
+For within-file analysis, `reveal ast` lists each element's calls without building a project index:
 
-| Feature | `ast://` | `calls://` |
+| Feature | `reveal ast` | `reveal calls` |
 |---------|---------|-----------|
-| Scope | Within a single file | Across the whole project |
-| `calls` outgoing | ✅ (via JSON or text renderer) | ✅ `--callees <name>` (forward lookup) |
-| `called_by` incoming | ✅ within-file reverse | ✅ `--callers <name>` (full project) |
-| Filters | `calls=`, `callee_of=` retired (a note names `calls://`) | `callers=<name>`, `callees=<name>` |
-| Display mode | `show=calls` retired (a note names `calls://`) | text / json / dot |
-| Cross-file resolution | no (`resolved_calls` retired) | `--callees FILE:NAME --depth 2` names each target |
-| Cache | No (per-request) | In-process only (MCP / `reveal.api`); each CLI run rebuilds |
+| Scope | Within a single file | Across the whole path |
+| Outgoing | each element's `calls` field (text and JSON) | `--callees NAME` |
+| Incoming | each element's `called_by` field, same file only | `--callers NAME` |
+| Filters | `--where`, `--kind` (the old `calls=`, `callee_of=` and `show=calls` exit 2) | `--callers NAME`, `--callees NAME`, `--sort=-callers` |
+| Output | text / json / grep | text / json / dot |
+| Cross-file resolution | no | `--callees FILE:NAME --depth 2` names each target |
+| Cache | none | in-process only (MCP, `reveal.api`, a `--stdin` batch); each CLI run rebuilds |
 
-**Use `ast://` when:**
+**Use `reveal ast` when:**
 - You're already inspecting a single file and want to see call structure inline
 - You want each function's `calls`/`called_by` lists in its JSON record
 
-**Use `calls://` when:**
+**Use `reveal calls` when:**
 - You need to know all callers across the entire project
 - You need transitive call chains (`depth > 1`)
 - You want Graphviz output for documentation
@@ -727,22 +727,14 @@ reveal ast src/auth.py --where name=authenticate --format=json | \
 
 ## Limitations
 
-**Known missing inputs.** When a Calls query reports failed file analysis or
-directory enumeration, surviving observations remain available with
-`meta.parse_mode: tree_sitter_partial` and no numeric `meta.confidence`.
-Directory diagnostics count identified directories; the number of missing files
-is unknown. Text shows required-loss warnings once, and supported DOT views send
-them to stderr to keep stdout a valid graph. These warnings retain Calls' legacy
-exit behavior; exit 0 alone does not establish complete analysis.
-
-The independent language census used for confidence also reports actual directory
-loss, even when a healthy retained query index supplies every observed caller.
-Census loss withholds the score instead of silently substituting a default or a
-score based on the surviving languages. Partial metadata qualifies the required
-census input; it does not establish a parser failure or an identified missing
-query row. Clean empty/unmeasured populations retain their normal fallback score.
-Other census consumers and non-enumeration stat/configuration failures have
-separate limits.
+**Unreadable files and directories.** When a file or directory under the path cannot be
+read, `calls` answers with what it could read and exits 3: `meta.parse_mode` is
+`tree_sitter_partial` and a warning names the loss (once in text; on stderr with
+`--format dot`, so stdout stays a valid graph). A directory that could not be listed is
+counted as a directory, since the files inside it are unknown. `meta.confidence` is left
+out whenever a directory was lost, even if every caller you asked about was read: no
+score is computed from the languages that survived. A path with no loss and no
+measured language keeps its usual default score.
 
 **Static analysis only.** The following patterns are not resolved:
 
@@ -763,8 +755,8 @@ reveal calls . --callers fn       # use project root for full coverage
 and Ruby DSL blocks. Caller JSON carries `caller_kind: module`, `caller_def_line: 1` (a module's scope starts at line 1)
 and every matching call in `call_lines`; a name the module only renders has its JSX lines in `reference_lines`
 (`--callees '<module>'` names line 1 too, and its calls' lines in `call_lines_by_callee`). Counts are unique caller scopes;
-several sites in one module remain one caller. Deferred function bodies retain
-their own scope. Extensionless Ruby DSL files and other
+several sites in one module remain one caller. A deferred function body (a callback)
+is its own caller, not `<module>`. Extensionless Ruby DSL files and other
 languages' top-level code remain outside this relationship scope and are disclosed; JS/TS class-field initializers are not
 module code, the field is their caller.
 
@@ -781,7 +773,7 @@ call's start line; empty for a name the caller only renders as JSX, whose lines 
 that calls the name under two spellings (an import alias and the original) is one record holding both lines. Jump to
 a call with `call_lines`; locate the caller with `caller_def_line`, which later reverse hops (`--depth 2`) also use.
 
-**`called_by` in `ast://` is within-file only.** If a function has callers only in other files, `called_by` will be empty in `ast://` output. The `calls://` adapter is the authoritative source for cross-file callers.
+**`called_by` in `reveal ast` is within-file only.** If a function has callers only in other files, `called_by` is empty in `reveal ast` output; `reveal calls PATH --callers NAME` is the cross-file answer.
 
 **Language support.** Call extraction relies on tree-sitter analyzers. Python has the best support. JS/TS/Go/Rust work but have shallower call extraction for complex expressions.
 
@@ -805,23 +797,20 @@ The project-level index is cached in memory per process per directory:
   the active exclusion and gitignore scope. This avoids a full file walk on a
   matching hit; ordinary file overwrites and deeper membership changes can leave
   the key unchanged in a long-lived process.
-- **Known missing inputs**: a supplied traversal-incomplete collection bypasses a
-  matching callers index and prevents retention. An index in which a file could not
-  be read (a denied permission, an I/O error) or was lost to a dead worker is returned
-  but not retained either, so the next request reads that file again; a failure the
-  file's content causes is retained. These guards do not establish general warm-cache freshness.
+- **Unreadable files**: an index built while a file could not be read (a denied
+  permission, an I/O error, a worker that died) answers that request but is not kept, so
+  the next request reads the file again; a file that fails because of its content (it does
+  not parse) is kept as failed until it changes. This does not make a kept index fresh
+  after every kind of edit (see the cache key above).
 - **Rebuild cost**: depends on the source population and analysis work; use a
   narrower directory when the question permits it.
 
-Serialized MCP requests validate retained callers caches
-with the shared path/mtime/size fingerprint, rebuilding changed roots while
-preserving unchanged entries. Each distinct retained root incurs a validation
-walk, including on unrelated tool requests. These fingerprints are not atomic
-snapshots or content/readability guarantees; an edit that preserves size and
-mtime can evade them. Outside a host request (a direct adapter or helper call)
-nothing validates a retained entry, so the callers index and the Python-reference
-set are neither read nor retained there: every call rebuilds. A `--stdin` batch is
-one host request, so its lines share them.
+In an MCP server, each request checks every kept callers index against the files'
+paths, modification times and sizes, rebuilds the roots that changed and keeps the
+rest. Each kept root costs one walk per request, even a request about something else.
+The check is not a content comparison: an edit that keeps a file's size and modification
+time is not seen. A direct adapter or helper call outside such a request keeps nothing
+and rebuilds every time. A `--stdin` batch is one request, so its lines share the index.
 
 `callees` (every depth, `detail`, `FILE:NAME`) keeps the structure collection it
 reads per directory only inside a host request (MCP tools, `reveal.api`, a `--stdin` batch), validated
@@ -892,9 +881,9 @@ reveal calls src/ --callers eval
 
 The `--callers` direction (reverse lookup) always returns results regardless of `--builtins` — builtins filtering only applies to the forward `--callees` direction.
 
-**Q: Is `calls://` the same as a full call graph tool like pycallgraph or pyCallGraph?**
+**Q: Is `reveal calls` the same as a full call graph tool like pycallgraph or pyCallGraph?**
 
-A: No — `calls://` is a fast static analysis tool built on the same parse trees as `ast://`. It doesn't execute code, doesn't track dynamic dispatch, and doesn't generate flame graphs. For profiling and runtime call graphs, use profiling tools. For structural analysis, refactoring, and impact assessment, `calls://` is faster and doesn't require a running application.
+A: No — `reveal calls` is a fast static analysis tool built on the same parse trees as `reveal ast`. It doesn't execute code, doesn't track dynamic dispatch, and doesn't generate flame graphs. For profiling and runtime call graphs, use profiling tools. For structural analysis, refactoring, and impact assessment, `reveal calls` is faster and doesn't require a running application.
 
 ## Retired spellings
 
@@ -917,8 +906,8 @@ exits 2 with `error: <old> was removed; use <new>.`.
 
 ## Related Documentation
 
-- [`AST_ADAPTER_GUIDE.md`](AST_ADAPTER_GUIDE.md) — `ast://` adapter, including its per-function `calls`/`called_by` fields
-- [`IMPORTS_ADAPTER_GUIDE.md`](IMPORTS_ADAPTER_GUIDE.md) — import graph analysis (`imports://`)
+- [`AST_ADAPTER_GUIDE.md`](AST_ADAPTER_GUIDE.md) — `reveal ast`, including its per-function `calls`/`called_by` fields
+- [`IMPORTS_ADAPTER_GUIDE.md`](IMPORTS_ADAPTER_GUIDE.md) — import graph analysis (`reveal imports`)
 - [`AGENT_HELP.md`](../AGENT_HELP.md) — complete agent workflow reference including call graph task patterns
 
 Later reverse hops carry the reached caller's file and definition line. Explicit imports
@@ -928,9 +917,9 @@ reaches an unrelated definition is labelled `target_resolution: different_defini
 with `target_file`/`target_line` and the reached `frontier_candidates`; text names the mismatch
 and DOT marks the candidate edge dashed. It is not proof of an ancestor of the requested
 definition. Other evidence states are `resolved`, `ambiguous` (with `target_candidates`)
-and `name_only`. Class/member targets retain the name-candidate policy.
+and `name_only`. A class or member target is matched by name only.
 
-The private recall oracles score name expansion, not definition-qualified reverse paths.
-Their scores cannot justify filtering these candidates. Filtering needs a separate
-qualified contract and independent target-identity populations. Per-hop
-identity evidence is not a completeness or receiver-inference claim.
+Reveal's recall measurements score matching by name, not whether each reverse hop reaches the
+definition you named, so candidates are listed, not filtered out. `target_resolution`
+says what each hop reached; it does not claim the list is complete or that receivers were
+inferred.

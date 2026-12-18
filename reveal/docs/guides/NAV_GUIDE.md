@@ -66,7 +66,7 @@ effects. Frontmatter `--validate-schema` and specialized nginx views (`--extract
 
 Bare `--view flow` includes all recognized skeleton records. Select with `--kind if`,
 `--kind loop` or `--kind try`, or repeat `--kind` to combine them:
-`--view flow --kind if --kind loop`. Unions retain source order and remove duplicate
+`--view flow --kind if --kind loop`. Unions keep source order and remove duplicate
 selections. `if` includes switch/case; `try` includes handlers/finally. Unknown kinds are
 rejected before analysis. File-only flow inspects the full source region; file hierarchy and
 Markdown headings remain `--outline`.
@@ -181,37 +181,35 @@ reveal legacy_handler.php :120-340 --varflow $userId  # where does $userId flow?
 
 ## Exit Scope and Ownership
 
-`--view exits` reports static candidate sites with recorded syntactic gate chains.
-When the resolved target is a qualified callable, separately owned nested function,
-method and lambda bodies are excluded. Expressions evaluated while forming a nested
-declaration remain where qualified: Python decorators/defaults, JavaScript computed
-method names, and C++/Swift capture initializers can belong to the enclosing execution.
-For the selected callable, invocation-time parameter defaults are retained where
-qualified; its own Python declaration-time defaults and JavaScript computed method name
-are outside that execution scope. These are static sites, not a reachability proof.
+`--view exits` reports static candidate exit sites, each with the conditions that guard it.
+When you name a function or method, the exits of functions, methods and lambdas nested in
+it are left out: they run when those are called, not when yours is. Code that runs while a
+nested declaration is formed still counts as yours: Python decorators and defaults,
+JavaScript computed method names, and C++/Swift capture initializers. Of your function's own
+parts, parameter defaults evaluated at each call count where reveal supports the language;
+its Python defaults (evaluated once, at definition) and JavaScript computed method name do
+not. These are static sites, not a proof that an exit is reachable.
 
-A source range or named class/aggregate is instead a source-scope inventory that may
-contain sites from multiple callable owners. Existing element resolution decides the
-scope; adding a colon does not itself establish callable ownership. Implicit-tail
-inference still uses the resolved scope, so a literal region is not interchangeable
-with named-callable analysis.
+A line range or a named class is read instead as everything in that source region, which may
+hold exits of several functions. The element you name decides which: `:120-180` (or one
+line, `:130`) is a region even when it covers exactly one function, so it also lists the exits
+of functions nested in it, where naming the function does not.
 
-Text names this scope, and JSON includes `meta.exit_scope.mode`, its selection `reason`
-and counting `rule`. Unqualified resolved scopes remain inventories with an explicit
-scope warning. Ruby dynamic block binding, Kotlin inline/label semantics and other
-unqualified execution edges retain potential sites with `ownership_unresolved`
-diagnostics. Python generator bodies, assignment targets, filters and later iterables likewise retain
-potential sites with a deferred-execution warning, as do Rust async-block sites; the leftmost iterable is evaluated
+Text names the scope, and JSON gives it as `meta.exit_scope.mode`, with the `reason` it was
+chosen and the counting `rule`. A scope reveal cannot attribute to one function is listed as a
+region, with a warning. Ruby dynamic block binding, Kotlin inline functions and labels, and
+other execution reveal does not model keep their sites with an `ownership_unresolved`
+diagnostic. Python generator bodies, assignment targets, filters and later iterables likewise keep
+their sites, with a deferred-execution warning, as do Rust async-block sites; the leftmost iterable is evaluated
 when the generator is formed, and eager list comprehensions keep their existing scope.
 Each diagnostic identifies actual recorded sites by kind, text, line and
 parser-source byte span (zero-based, half-open offsets in parser input, not a promise
 about on-disk offsets after newline normalization); it does not count unseen findings. Empty ambiguous blocks do
 not create unknown-site claims. Review these sites before attributing them to one function.
 
-Dart's existing resolver supplies a function body separately from its signature and
-constructor initializer context. Named Dart results disclose that limitation; use a
-source-region inventory to inspect syntax outside the resolved body. These ownership
-rules do not establish compiler validity, call binding or complete language recall.
+In Dart, a named function's answer covers its body only, not its signature or constructor
+initializers, and says so; use a line range to read the code around the body. None of these
+rules checks that the code compiles, resolves calls, or finds every exit in a language.
 
 ## MCP Equivalent
 
@@ -229,13 +227,10 @@ nesting depth for loops (default 3). Other flags reject nondefault controls.
 `flag_value` does not encode effects modifiers. The first four positional arguments
 and text return remain unchanged; line-reference elements continue to work.
 
-Failure to open the requested navigation source or resolve a selected function
-or method produces an authored MCP tool error (`is_error=true`). Complete empty
-answers and warning-bearing results retain their existing successful behavior.
-Invalid effects controls, types and directory requests also produce tool errors.
-Unsupported-analyzer and other legacy exits retain their captured-text behavior;
-inspect diagnostics rather than treating a successful tool marker as proof of
-complete analysis.
+A path that does not exist, a directory, a file tree-sitter cannot parse, an element that is
+not found, and invalid controls or types are MCP tool errors (`is_error=true`) with reveal's
+message. An empty answer, and an answer that carries warnings, is a successful result:
+read its warnings rather than treating success as proof the analysis was complete.
 
 ```python
 reveal_nav("app.py", "process_order", view="effects", transitive=True, depth=2)
