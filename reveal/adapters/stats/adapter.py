@@ -242,6 +242,8 @@ def _supplied(params: Any) -> Dict[str, Any]:
     return dict(peek_query_items(params))  # validating is not reading
 
 
+def _validate_request(params: Any) -> None:
+    """Refuse a where value that can match nothing before analysis (the legacy top check left with BACK-2748)."""
     _check_where_values(list(_WHERE.read(params)))
 
 
@@ -514,6 +516,7 @@ class MetricsAdapter(ResourceAdapter):
         # callers use validates and normalizes as the URI does; keys no parameter claims stay operator filters, and a
         # parsed but unbound query (a library caller's parse_query_params) binds as its text, as on the URI.
         params = bound_constructor_params(PARAM_SPECS, query, params)
+        _validate_request(params)
         # Metrics reads the rule settings (check-issue counts, hotspot thresholds): one that cannot be used fails the
         # request before analysis (COMMAND_MODEL "Configuration failures", BACK-2677), not per file as lost evidence.
         from ...config import RevealConfig
