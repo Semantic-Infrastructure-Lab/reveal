@@ -192,6 +192,7 @@ More:
   reveal help://examples         # task-based query recipes
   reveal --agent-help            # orientation written for AI agents
   reveal help://adapters         # every adapter (git://, claude://, sqlite://, ...)
+  reveal help://languages        # every supported language
   reveal help://search --match <term>  # full-text search when nothing above matches your phrasing
 '''
 
