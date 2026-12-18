@@ -739,15 +739,11 @@ class TestCliHelpOutput(unittest.TestCase):
         )
         return result.stdout + result.stderr
 
-    def test_name_flag_shown_as_primary_in_help(self):
-        """--help must show --name as the primary flag, with --search as alias."""
+    def test_name_flag_shown_and_removed_search_hidden(self):
+        """--help shows --name; --search, its removed word, is not listed (it exits 2 naming --name)."""
         output = self._get_help_output()
-        # argparse's rendering of grouped aliases changed in Python 3.13: pre-3.13
-        # repeats the metavar after each alias ("--name PATTERN, --search PATTERN"),
-        # 3.13+ shows it once at the end ("--name, --search PATTERN"). Accept either
-        # so this test isn't tied to one interpreter's formatting.
-        self.assertRegex(output, r'--name(?: PATTERN)?, --search PATTERN',
-                      '--help must show --name as primary with --search as alias')
+        self.assertIn('--name PATTERN', output)
+        self.assertNotIn('--search', output, '--help must not list the removed --search')
 
     def test_grep_flag_in_help(self):
         """--help must document --grep."""
@@ -755,11 +751,13 @@ class TestCliHelpOutput(unittest.TestCase):
         self.assertIn('--grep PATTERN', output,
                       '--help must document --grep flag')
 
-    def test_search_deprecated_note_in_help(self):
-        """--help must mention that --search is a deprecated alias."""
-        output = self._get_help_output()
-        self.assertIn('deprecated alias', output,
-                      '--help must note that --search is deprecated')
+    @pytest.mark.expects_refusal  # the removed spelling is refused on purpose
+    def test_search_is_refused_naming_name(self):
+        """The removed --search still parses so its refusal can teach --name (exit 2)."""
+        from conftest import _run_reveal_direct
+        result = _run_reveal_direct('x.py', '--search', 'foo')
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('--search was removed; use --name PATTERN', result.stderr)
 
 
 class TestStripFrontmatter(unittest.TestCase):

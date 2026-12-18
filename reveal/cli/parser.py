@@ -480,24 +480,26 @@ def _strip_path_quotes(value: str) -> str:
 def _add_navigation_options(parser: argparse.ArgumentParser) -> None:
     """Add general navigation options (browsing, filtering, sorting)."""
     parser.add_argument('--head', type=int, metavar='N',
-                        help='Show first N semantic units (records, functions, sections); on an extracted '
-                             'element or section, its first N lines; on a URI result, every list it returns '
-                             'is sliced (a note says so when there is none)')
+                        help='Show the first N semantic units of a file (records, functions, sections); on an '
+                             'extracted element or section, its first N lines. A noun or URI caps its rows with '
+                             '--limit N')
     parser.add_argument('--tail', type=int, metavar='N',
                         help='Show last N semantic units (records, functions, sections; lines of an extracted element)')
     parser.add_argument('--range', type=str, metavar='START-END',
                         help='Show semantic units in range (e.g., 10-20, 1-indexed; lines of an extracted element)')
-    parser.add_argument('--name', '--search', dest='name', type=str, metavar='PATTERN',
-                        help='Filter structural output to named elements (functions, classes, headings) whose name matches PATTERN (regex). Does NOT search text content — use --grep for that. (--search is a deprecated alias; emits a replacement note)')
+    parser.add_argument('--name', dest='name', type=str, metavar='PATTERN',
+                        help='Filter structural output to named elements (functions, classes, headings) whose name matches PATTERN (regex). Does NOT search text content — use --grep for that.')
+    # --search is --name's removed word: it still parses so its refusal names --name, and help never lists it.
+    parser.add_argument('--search', dest='name', type=str, metavar='PATTERN', help=argparse.SUPPRESS)
     parser.add_argument('--grep', type=str, metavar='PATTERN',
                         help="Text search over file content: each matching line, grouped by enclosing structural element (heading, function, class). Accepts Python re syntax (e.g. 'foo|bar' for alternation, not the BRE '\\|'). Use --ignore-case / -i for case-insensitive search. The text view shows the first 100 hits; --all shows every hit, --max-items N sets the cap. On a directory, --ext limits the file types searched.")
     parser.add_argument('--ignore-case', '-i', dest='ignore_case', action='store_true',
                         help='Case-insensitive match for --grep')
     parser.add_argument('--sort', type=str, metavar='FIELD', action=ScalarOnceAction,
-                        help='Sort results by field (e.g., modified, size, name, complexity). '
-                             'Use --desc for descending order, or prefix with - in URI queries. Applied by --files and '
-                             'by the adapters that take sort= (help://schemas/<adapter>); a noun whose selected answer does not '
-                             'read it exits 2 naming the answers that do, and other targets note that it has no effect.')
+                        help='Sort results by field (e.g., modified, size, name, complexity); --sort=-FIELD or --desc '
+                             'sorts descending. On a file it lists the elements sorted, as reveal ast FILE --sort does; '
+                             '--files sorts a directory\'s files; a noun reads it where help://schemas/<noun> lists it, '
+                             'and an answer that does not read it exits 2 naming the answers that do.')
     parser.add_argument('--desc', action='store_true',
                         help='Sort descending (use with --sort, e.g., --sort modified --desc)')
     parser.add_argument('--asc', action='store_true',
@@ -510,9 +512,9 @@ def _add_navigation_options(parser: argparse.ArgumentParser) -> None:
     # Navigation, not Quality checks: that group collapses in --help, which hid the one
     # cap flag shared by URI adapters and --check.
     parser.add_argument('--limit', type=int, metavar='N', default=None, action=ScalarOnceAction,
-                        help='Cap the selected view at N where supported (help://schemas/<adapter>). '
-                             'Calls/imports rankings take --limit (legacy --top notes it); an answer that does not '
-                             'read it exits 2 naming the answers that do. With --check, caps text output at the '
+                        help='Cap the selected answer at N rows where supported (help://schemas/<noun>; 0 is '
+                             'uncapped); an answer that does not read it exits 2 naming the answers that do. With '
+                             '--stdin --check, caps text output at the '
                              'first N files with issues and prints a "+N more files" footer (default 50, '
                              '0 disables; ignored with --format json).')
     parser.add_argument('--since', type=str, metavar='DATE', action=ScalarOnceAction,
@@ -840,7 +842,7 @@ def create_argument_parser(
     _add_type_aware_options(g_typed)
 
     # ── Quality checks ────────────────────────────────────────────────────────
-    g_quality = parser.add_argument_group('Quality checks  [--check universal; rules/config are file-specific]')
+    g_quality = parser.add_argument_group('Quality checks  [reveal check PATH: rules, config, severity]')
     _add_pattern_detection_options(g_quality)
 
     # ── Shared adapter options ────────────────────────────────────────────────
