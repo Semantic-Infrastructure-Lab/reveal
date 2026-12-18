@@ -8,7 +8,7 @@ import os
 import shlex
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Optional, Dict, List, Any, Literal, Tuple, Iterable, cast
+from typing import TYPE_CHECKING, Callable, Optional, Dict, List, Any, Literal, NoReturn, Tuple, Iterable, cast
 from ...utils.path_utils import failure_of
 
 from ..invocation import Invocation, current_invocation, is_command_word
@@ -239,6 +239,19 @@ def _stdin_answer_exit(degraded: bool, uri_exit: int) -> int:
     return max(3 if degraded else 0, uri_exit)
 
 
+def _finish_stdin_check(args: 'Namespace', results: Optional['CheckSinkCollection'], answered_lines: bool,
+                        violations: int, degraded: bool, artifact_failed: bool, ssl_exit: int, uri_exit: int) -> NoReturn:
+    """Write the run's sinks, answer its one JSON document on stdout (BACK-1907) and exit. The document's
+    ``exit_code`` is the scan's verdict; a requested output that failed outranks it (3), as for ``check <dir>``. A
+    list whose every line was a URI or a command line already answered them, so no empty file document follows."""
+    verdict = _stdin_check_exit(args, violations, degraded, artifact_failed, ssl_exit, uri_exit)
+    artifact_failed = _write_stdin_check_artifact(args, results, artifact_failed, verdict)
+    if results is not None and results.stdout_json and (results.results or not answered_lines):
+        # boundary-ok: print -- the run's one JSON document (BACK-1907).
+        print(results.document('json', exit_code=verdict))
+    sys.exit(_stdin_check_exit(args, violations, degraded, artifact_failed, ssl_exit, uri_exit))
+
+
 def _write_stdin_check_artifact(args: 'Namespace', results: Optional['CheckSinkCollection'], failed: bool,
                                 verdict: Optional[int] = None) -> bool:
     """Write each native file-check stream once; JSON retains its aggregate document, with the scan's *verdict*."""
@@ -377,14 +390,8 @@ def _run_stdin_mode(args: 'Namespace', handle_file_func, run_line: Optional[Call
     ssl_exit = _render_ssl_batch_results(ssl_check_results, args) if ssl_check_results else 0
 
     if is_check_mode:
-        # The document's exit_code is the scan's verdict; a failed requested output outranks it (3), as check <dir>.
-        verdict = _stdin_check_exit(args, total_file_violations, any_file_degraded, any_artifact_failed, ssl_exit, uri_exit)
-        any_artifact_failed = _write_stdin_check_artifact(args, check_results, any_artifact_failed, verdict)
-        if check_results is not None and check_results.stdout_json and (check_results.results or not answered_lines):
-            # boundary-ok: print -- the run's one JSON document (BACK-1907).
-            print(check_results.document('json', exit_code=verdict))
-        sys.exit(_stdin_check_exit(args, total_file_violations, any_file_degraded, any_artifact_failed, ssl_exit,
-                                   uri_exit))
+        _finish_stdin_check(args, check_results, answered_lines, total_file_violations, any_file_degraded,
+                            any_artifact_failed, ssl_exit, uri_exit)
 
     sys.exit(_stdin_answer_exit(any_file_degraded, uri_exit))
 
