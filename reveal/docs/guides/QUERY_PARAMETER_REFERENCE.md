@@ -25,7 +25,7 @@ flag. The keys stay listed here so an old spelling can be read back; the hosting
 | **markdown** | `where` (front-matter fields), `match`, `view` (`list`, `links`, `aggregate`, `lint`), `field`, `backlinks`, `columns`, `lint-fields`, `explain`, `sort`, `limit`, `offset` (retired, exit 2: `body-contains`, `fields`, `link-graph`, `lint`, `aggregate`) | `reveal markdown docs/ --where status=draft` |
 | **metrics** | `view` (`hotspots`, `provenance`), `where` (field filters), `code-only`, `churn`, `merges`, `since`, `tests`, `detail`, `exclude`, `sort`, `limit`, `offset` (retired, exit 2: `hotspots`, `top`, `min_lines`, `max_lines`, `min_complexity`, `max_complexity`, `min_functions`, `no_merges`, `summary_only`) | `reveal metrics . --view hotspots` |
 | **ast** | `kind`, `where` (fields `name`, `complexity`, `lines`, `nesting_depth`, `decorator`, `param_type`, `return_type`, `has_annotations`, `callers`, `kind`), `view` (`dict-heatmap`, `dict-schemas`), `reveal-type`, `builtins`, `sort`, `limit`, `offset` (retired, exit 2: `type`, `depth`, `show`, `calls`, `callee_of`, `show=calls`) | `reveal ast src --where 'complexity>10'` |
-| **calls** | `callers`, `callees`, `detail`, `rank`, `top`, `depth`, `format`, `builtins`, `modules`, `external`, `exclude` (retired, exit 2: `target`, `root`) | `reveal calls src --callers fn` |
+| **calls** | `callers`, `callees`, `depth`, `detail`, `sort` (`-callers`), `limit`, `builtins`, `tests`, `exclude` (retired, exit 2: `target`, `root`, `rank`, `top`, `modules`, `external`, `uncalled`, `type`) | `reveal calls src --callers fn` |
 | **claude://** | `view`, `detail`, `errors`, `tools`, `match`, `where`, `sort`, `offset`, `limit`, `tokens` | `reveal claude://session/NAME --detail summary` |
 | **codex://** | `where` (`session~=TEXT`), `match`, `matches`, `since`, `until`, `view`, `detail`, `key`, `limit`, `offset` (retired, exit 2: `filter`, `search`, `full`, `last`, `tokens`, `goal`) | `reveal codex://sessions/ --match auth-refactor` |
 | **xlsx** | `--sheet`, `--cells`, `--match`, `--limit`, `--formulas`, `--powerpivot`, `--powerquery`, `--names`, `--connections` (`?range`, `?search` retired) | `reveal xlsx model.xlsx --sheet Sales` |
@@ -470,14 +470,14 @@ reveal metrics . --view hotspots --code-only
   reveal calls src --callers validate_item --depth 2  # callers-of-callers
   ```
 
-- **`--format`** - Output format: `text` (default), `json`, `dot` (Graphviz). `dot` draws callers, a
-  callees walk (`--depth 2`-`5` or `--detail`), `root` and `modules`; callees at depth 1 and the ranking
+- **`--format`** - Output format: `text` (default), `json`, `dot` (Graphviz). `dot` draws callers and a
+  callees walk (`--depth 2`-`5` or `--detail`); callees at depth 1 and the ranking
   have no graph and exit 2
   ```bash
   reveal calls src --callers main --format dot   # Graphviz: | dot -Tsvg > graph.svg
   ```
 
-- **`--builtins`** - Include Python builtins in `--callees` (every depth), the retired `?root` and the ranking output (default: off)
+- **`--builtins`** - Include Python builtins in `--callees` (every depth) and the ranking output (default: off)
   ```bash
   reveal calls src --callees fn --builtins
   ```

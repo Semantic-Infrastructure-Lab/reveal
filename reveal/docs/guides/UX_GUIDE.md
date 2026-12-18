@@ -164,7 +164,7 @@ These look similar but are **not interchangeable**:
 
 | Mechanism | What it does | When to use |
 |-----------|-------------|-------------|
-| `--head N` | Output-stream slicing on a path read — shows first N semantic units | Quick "show me the top N" of a file or directory |
+| `--head N` | Output-stream slicing on a path read — shows first N semantic units | Quick "show me the top N" of a file (a directory listing does not read it; use `--max-entries N`) |
 | `--tail N` | Output-stream slicing on a path read — shows last N units | The end of a file's structure |
 | `--max-items N` | Budget cap — stops processing after N items | Protecting against runaway output |
 | `--limit N` | Result control on a noun — constrains what the noun *returns*, like SQL LIMIT (`0` = no cap) | Nouns with filtering (ast, json, markdown, git, metrics, ...) |
