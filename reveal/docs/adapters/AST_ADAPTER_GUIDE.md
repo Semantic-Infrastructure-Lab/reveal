@@ -23,8 +23,8 @@ for call-graph questions. Mixing two spellings of one control is rejected, and a
 `--limit 0` (or `--all`) is no cap: every result, past the 200-result automatic cap; negative
 limit/offset values reject before analysis. Typed API keyword controls now apply
 after validated URI controls, including zero and false; unsupported keywords reject.
-Typed filenames keep literal `?` and percent signs, while URI resources retain
-existing-path-first decoding.
+A filename given as a path keeps a literal `?` or `%`; in a URI, reveal first tries the
+text as an existing path before decoding it.
 
 ---
 
@@ -290,7 +290,7 @@ Declared controls (CLI flags use the same names):
 | `builtins` | boolean | Include builtin calls in the legacy calls view |
 | `reveal-type` | string | Python type evidence for a named variable |
 | `sort` | string | Field, prefixed with `-` for descending |
-| `limit` | integer | Page size; `0` = no cap (every result); omitted retains the automatic 200-result cap |
+| `limit` | integer | Page size; `0` = no cap (every result); omitted keeps the automatic 200-result cap |
 | `offset` | integer | Rows to skip after sorting |
 
 Expression fields for `where` (legacy inline expressions remain accepted):
@@ -740,25 +740,23 @@ Scan the package root: TypedDicts are matched only if defined under the scanned 
 TypedDict or the reader is wrong before annotating. Keys may be literals or ALL_CAPS constants;
 dict type aliases (`ConfigType = dict[str, Any]`) count as untyped dicts.
 
-These Python-only modes (`dict-heatmap`, `dict-schemas`, and `reveal_type`) use an
-independent language census for capability hints. Directory enumeration failures in
-that census retain an attributed warning: foreign-language counts describe observed
-files, and the missing population is unknown. This warning concerns the hint census;
-it does not establish missing analytical rows or failed parsing. It appears in JSON
-and text, and on stderr for grep so stdout remains data. Existing legacy exits and
-the domain confidence prior remain unchanged; that prior does not measure census
-coverage.
+These Python-only modes (`dict-heatmap`, `dict-schemas` and `--reveal-type`) also count the
+other languages under the path, to hint which files they cannot read. A directory that
+count could not list gets its own warning: the other-language counts cover what was seen,
+and the files missed are unknown. That warning is about the hint only, not about missing
+rows or failed parsing. It appears in JSON and text, and on stderr with `--format grep` so
+stdout stays data.
 
-The analytical source walks separately retain directory enumeration failures as
-`W-AST-DICT-SOURCE` for dict views and `W-AST-TYPE-SOURCE` for `reveal_type`.
-Surviving usages, derived schemas and type evidence remain available, and
-numeric confidence is omitted for this known source loss. Empty text describes what
+A directory the analysis itself could not list is reported as `W-AST-DICT-SOURCE` (dict
+views) or `W-AST-TYPE-SOURCE` (`--reveal-type`) beside `analysis_incomplete`, and the answer
+exits 3. Usages, schemas and type evidence from what was read are still shown, and
+`meta.confidence` is left out. Empty text describes what
 is displayed in the analyzed portion; presentation cuts can hide positive uncapped
-observations, so an empty display does not establish absence. Source and hint warnings
-remain distinct even when the same directory fails in both walks. Legacy exits and
-ordinary MCP responses remain unchanged. Under type-source loss, the occurrence-count
-footer also describes displayed evidence in the analyzed portion. Hint-only loss keeps
-its existing confidence prior and empty wording. Separate file-read, analyzer and parse
+observations, so an empty display does not establish absence. The analysis and hint warnings
+stay separate even when the same directory fails in both. On MCP an incomplete answer is a
+normal result with its warnings. Under type-source loss, the occurrence-count
+footer also describes displayed evidence in the analyzed portion. Loss in the hint count alone
+changes neither the confidence nor the wording of an empty answer. Separate file-read, analyzer and parse
 failures are outside this directory-discovery disclosure.
 
 **Expected outcome**: A short list of record types worth declaring (or adopting), with
@@ -998,7 +996,7 @@ reveal help://languages
 
 **Note**: For direct filter queries, `show=dict-heatmap`, `show=dict-schemas` and nonempty `reveal_type` modes, a nonexistent path or rejected regex/control is a usage error (exit 2; JSON includes an `error` field). Required source/parse loss and requested-output failures exit 3, even when surviving results are useful. Healthy empty results, advisory warnings and display cuts exit 0. Element/check operations, stdin and mixed batches keep their legacy policy.
 
-Dict and type-evidence JSON includes `analysis` counts for discovered required source candidates, successfully analyzed files, failed files and directory-discovery failure events. Candidate counts do not estimate files hidden by failed directory discovery. Type evidence additionally counts recovered trees and advisory unsupported single-file targets. A successfully analyzed file counts even if it supplies only schema context or no observations for the selected variable. Required loss removes full confidence; recovered type evidence remains available with an incompleteness warning. MCP marks fully failed analysis as an error and retains incomplete answers when source analysis survives, including answers with zero observations. The collectors retain their native Python return shapes.
+Dict and type-evidence JSON includes `analysis` counts for discovered required source candidates, successfully analyzed files, failed files and directory-discovery failure events. Candidate counts do not estimate files hidden by failed directory discovery. Type evidence additionally counts recovered trees and advisory unsupported single-file targets. A successfully analyzed file counts even if it supplies only schema context or no observations for the selected variable. Required loss removes full confidence; recovered type evidence remains available with an incompleteness warning. MCP marks fully failed analysis as an error and returns an incomplete answer as a normal result when some source was analyzed, including answers with zero observations. The collectors retain their native Python return shapes.
 
 An unsupported operator or malformed filter (`lines>>50`, `name>5`) still fails soft: the files are scanned and the result is `Results: 0` / `No matches found.`, exit 0. If a query returns nothing, double-check the operator syntax below rather than expecting every malformed expression to be rejected.
 

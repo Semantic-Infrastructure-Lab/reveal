@@ -41,7 +41,7 @@ They do not change the map's import counting rules.
 
 ## Reading the Map
 
-`scope` counts recognized code files retained by the configured scope, with
+`scope` counts the recognized code files your scope settings keep, with
 language counts and capabilities. This is not an inventory of every repository
 file: unknown extensions, documentation and data are outside that census.
 Exclusion disclosures count hidden **entries**; a pruned directory is one entry,
@@ -51,18 +51,18 @@ population unknown. Unmeasured skipped-file counters are not reported as zero.
 `map` contains bounded `fan_in`, `entrypoints`, `components` and `cycles` records.
 Each has `rows`, `total`, `returned` and `omitted`; cycle member and witness lists
 carry their own bounds. Components rank by covered file count, then path.
-Selected rows retain coupling and bridge facts. Declined cohesion stays null
-with its reason, rather than becoming a numeric score.
+Each component row keeps its coupling and bridge facts. A cohesion reveal declines to
+compute stays `null` with its reason, rather than becoming a numeric score.
 
 Entrypoints use the shared static predicate: fan-in zero ignoring test importers,
 positive fan-out, excluding test files and Python package initializers. The predicate uses producer
 paths before shortening them for display. These
 are candidates for investigation; static imports do not establish runtime entry.
 Project-local `test_layout.additional_paths` also selects helper files/subtrees for
-entrypoint labels and non-test fan-in. The map uses the same immutable policy as
-Imports, before display cuts. Git comparisons select one live request policy for
-both sides, relocate it into the materialized subtree and retain its basis even
-when identical trees avoid analysis. See the
+entrypoint labels and non-test fan-in. The map uses the same test policy as
+`imports`, applied before display cuts. A Git comparison (`--against REF`) applies one
+policy to both sides and reports which, even when the two trees are identical and
+nothing is analyzed. See the
 [configuration contract](../guides/CONFIGURATION_GUIDE.md#project-test-and-support-paths).
 `entry_point_filter` reports the raw candidate population and active subset.
 
@@ -80,9 +80,9 @@ Scan accounting describes the observed graph: a capped or inexact scan is not
 proof of an exhaustive project inventory. Unsupported extensions, hidden inputs,
 parse, traversal and worker losses remain visible.
 
-Diagnostic details are bounded separately from graph rows: a small sample is
-retained even at top zero, with counts and truncation disclosures. Expanding a
-map does not make missing analysis complete. Required evidence is captured before
+Diagnostic details are capped separately from map rows (`--limit N` caps each map section,
+`0` is uncapped): a small sample is kept, with its count and a note of what was cut. Expanding
+a map does not make missing analysis complete. Required evidence is captured before
 field selection and presentation cuts, so `--fields` cannot erase a failure.
 
 ## Investigate the Next Question
@@ -161,7 +161,7 @@ facts and failure diagnostics still determine exits and MCP error state.
 
 `architecture` and `architecture://` were retired aliases of overview; both were removed
 and exit 2 naming `reveal overview`. The old risks and next-commands report is removed too. `pack --architecture`
-retains its separate context-selection behavior.
+is unrelated and still selects context for `pack`.
 
 ## See Also
 

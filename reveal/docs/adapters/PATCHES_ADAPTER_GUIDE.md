@@ -35,7 +35,7 @@ reveal patches tests --view target --limit 20 --format json
 
 Default scans use the selected project's shared test/support policy: conventional
 paths plus `test_layout.additional_paths`. Raw scans stay within the supplied target;
-narrowing a directory or choosing a file retains its project-relative role. A direct
+narrowing to a directory or a file keeps each file's role in the project (a test stays a test). A direct
 production-named Python file is not automatically a test. When no project is found,
 the scan-root-name fallback is disclosed. No test runner is executed.
 
@@ -89,7 +89,7 @@ TypeScript/JavaScript files selected by the default project test/support policy,
 All of these forms are measured against an independent ground-truth oracle (100% recall on both languages); see
 [VALIDATION.md](../../../VALIDATION.md).
 
-Dynamic targets are retained with lower confidence instead of being silently
+Dynamic targets are kept, with lower confidence, instead of being silently
 dropped.
 
 ## Reading The Output
@@ -208,23 +208,22 @@ reveal surface src
 Explicit test roots are checked before analysis: every requested path must exist (exit 2, `Test path not found`).
 Paths are relative to the working directory, and CLI path arguments stay literal. An existing empty explicit tests
 directory is valid. Omitting `--test-paths` uses one selected project test/support policy over the target (its parent
-for a file), conventional sibling candidates for directory targets, and literal declared additional paths. The raw
-patches view stays within its target. Narrowed targets retain the selected project's file roles. Markerless targets
-use a disclosed scan-root fallback.
+for a file), conventional sibling candidates for directory targets, and literal declared additional paths. The default
+patches view stays within its target, and a narrower target keeps the project's file roles. With no project marker,
+the scanned directory stands in for the project, and the answer says so.
 
 `test_scope` records policy basis, anchor, candidate suite roots and scanned-file count. Candidate roots include
 optional missing declarations, so `tests` and `suite_roots` do not prove presence or runner collection. Existing
 sibling suites outside the selected anchor use conventional names without loading their config. Explicit
-`--test-paths` bypasses default policy selection, trusts all Python files and retains JS/TS recognized test-name
-rules. Source boundary profiles remain a separate population and include test functions when they lie under the
+`--test-paths` replaces the project's test policy: every Python file under them is a test, and JS/TS files still
+need a recognized test name. Source boundary profiles remain a separate population and include test functions when they lie under the
 source target. Configured selectors follow the
 [shared declaration contract](../guides/CONFIGURATION_GUIDE.md#project-test-and-support-paths).
 
-Healthy default discovery with no scannable tests returns not-applicable (exit 0). Directory or root-stat loss
-retains analysis diagnostics instead; useful source profiles survive with an incomplete outcome.
+A target with no test files to scan answers not applicable (exit 0). A test directory that cannot be read is
+loss instead: the answer keeps what it read and exits 3.
 
-In a URI list, percent-encode each path before joining with commas: `test-paths=tests%2Cextra,integration_tests`
-names two roots, the first of which contains a comma. Whole decimal controls such as `3.0` are accepted; fractions,
+Give several roots as several values: `--view pressure --test-paths tests integration_tests`. Whole decimal controls such as `3.0` are accepted; fractions,
 booleans, exponent spellings and nonfinite values are usage errors. `--limit 0` is every group; a negative limit is a
 usage error.
 
@@ -273,8 +272,8 @@ static review hints, not proof of runtime behavior.
 - `patch.object(adapter, "name")` can identify the patched symbol but may not
   always know the concrete production module.
 - The adapter reports review signals, not CI-failing policy.
-- Actual source and test directory enumeration failures are retained separately from file failures, including events
-  with no identified directory. The missing file population is unknown; diagnostic path samples do not count unseen
+- Source and test directories that could not be listed are reported apart from files that failed, including
+  failures the system reported without a directory name. The missing file population is unknown; diagnostic path samples do not count unseen
   files. Dynamic patch targets are preserved but may have lower confidence, and project-specific boundary words may need
   future config.
 

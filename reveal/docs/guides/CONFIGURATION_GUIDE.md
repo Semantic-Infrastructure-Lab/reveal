@@ -964,13 +964,14 @@ source that cannot be loaded is an operational failure (exit 3).
 
 | Operation | Configured additional paths |
 |-----------|-----------------------------|
-| Imports graph/external views and entrypoint labels | Supported; test exclusion removes importer edges and retains incoming edges to selected helper targets. Include preserves graph/scanned populations. |
-| Overview map and Git architecture comparisons | Supported; one request policy governs both comparison sides, including identical-tree proofs. |
-| Metrics hotspot ranking with `tests=include` or `tests=exclude` | Supported; exclusion narrows the ranking only, preserving analyzed files and totals. |
-| Surface `source_only=true` and HTTP test-origin labels | Supported; directory pruning, individual files and labels share the selected policy. The census retains its broader population. |
-| Patches/default pressure selection | Supported. Raw scans select files only within their target. Pressure reports also consider literal declared suite roots; explicit trusted `--test-paths` roots override default policy selection. |
-| M102 unimported-module exemption | Supported for checked target files; all Python importers, including selected support files, remain evidence. |
-| Other role labels, Calls test symbols and Hotspots filename hints | Existing conventional or language-specific basis; no configured-policy adoption is implied. |
+| `imports` views and entrypoint labels | Yes. `--tests exclude` removes edges from test importers but keeps edges into selected helper files; `include` leaves the graph and its counts unchanged. |
+| `overview` map and `--against REF` comparisons | Yes; one policy applies to both sides of a comparison, identical trees included. |
+| `metrics --view hotspots` with `--tests include` or `--tests exclude` | Yes; `exclude` narrows the ranking only, keeping the analyzed files and totals. |
+| `surface --tests exclude` and HTTP test-origin labels | Yes; directory pruning, individual files and labels use the same policy. The language census still counts every file. |
+| `calls --tests include\|exclude` | Yes (callers and callees). |
+| `patches` and `--view pressure` | Yes. The default view selects files within its target; pressure also considers declared suite roots, and explicit `--test-paths` replace the policy. |
+| M102 unimported-module exemption | Yes, for checked target files; every Python importer, selected support files included, still counts as evidence. |
+| Other role labels | Their own conventional or language-specific rules; configured paths do not apply. |
 
 Surface uses conventional component names plus declared paths, rather than treating
 all directory names beginning with `test` as tests. Declare nonstandard suites such
@@ -983,8 +984,8 @@ These labels describe file roles, not test coverage or runtime behavior.
 
 M102 uses one selected project policy for a directory check, including files within
 nested projects. Checking that nested project separately selects its own policy.
-Direct file and Python API checks select the file's project; markerless checks retain
-the disclosed scan-root convention. Checkout directories above a known project, and
+Direct file and Python API checks select the file's project; with no project marker, the
+scanned directory stands in for the project, and the answer says so. Checkout directories above a known project, and
 the project's own name, do not make its production files tests. M102's exemption is
 file-level support selection, not proof of coverage or runtime usage. Its existing
 Python importer root, import extraction and unfiltered import-set cache are separate
@@ -1004,15 +1005,15 @@ it does not claim those roots exist or contain scannable tests. Existing convent
 sibling suites outside the selected anchor remain convention-based and are disclosed
 in `outside_anchor_roots`, without loading those siblings' configuration.
 
-Explicit pressure `--test-paths` roots retain their established meaning: Python files are
-trusted as the suite, while JS/TS still requires recognized test filenames. This
+Explicit pressure `--test-paths` roots keep their meaning: every Python file under them is
+part of the suite, while JS/TS still requires recognized test filenames. This
 override bypasses default test-layout selection, including invalid configured
 additions; source-analysis requirements and diagnostics still apply.
 
 `reveal reveal://config` describes the current directory's selected anchor,
 effective policy and declarations actually read, including ignored sources. It
 is not proof of the selection for another target or an explicit root pin. Import
-JSON retains normalized selectors, declaration provenance/input digest, effective
-policy identity and scan-bounded observed counts in `test_scope`. New API/MCP
-requests see configuration edits; retained views remain immutable. Direct library
+JSON gives the normalized selectors, where each declaration came from (with an input digest),
+the effective policy and the counts observed in the scan in `test_scope`. A new API or MCP
+request sees configuration edits; an answer already returned does not change. Direct library
 users can start a new `host_request` or reset configuration request caches.
