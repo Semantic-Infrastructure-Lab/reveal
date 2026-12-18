@@ -223,7 +223,7 @@ See only the prompts the human typed — tool-result turns excluded:
 reveal claude://session/infernal-earth-0118/prompts
 ```
 
-**Returns**: Each human prompt in full, no tool-result noise. (Add `?raw` instead if you need to see tool-result turn boundaries too.)
+**Returns**: Each human prompt in full, no tool-result noise. (Add `--detail raw` instead if you need to see tool-result turn boundaries too.)
 
 ### 10. Read Assistant Responses (the Findings)
 
@@ -233,7 +233,7 @@ See what the assistant said — narrative text turns only, tool-call-only turns 
 reveal claude://session/infernal-earth-0118/messages
 ```
 
-**Returns**: Assistant narrative text per turn (add `?raw` for every raw record unfiltered — text, thinking, tool_use, tool_result all included)
+**Returns**: Assistant narrative text per turn (add `--detail raw` for every raw record unfiltered — text, thinking, tool_use, tool_result all included)
 
 To read the two together, one turn at a time, use the prompt/answer pairing or the composed digest:
 
@@ -242,7 +242,7 @@ reveal claude://session/infernal-earth-0118/exchanges   # each prompt next to th
 reveal claude://session/infernal-earth-0118/digest      # overview + prompts + narrative in one call
 ```
 
-**Returns**: `/exchanges` pairs each human prompt with the assistant's last text answer before the next prompt (thinking-only and tool-only turns skipped; add `?full` to lift the 600-character cut). `/digest` composes whole-session sections instead of joining prompt to answer.
+**Returns**: `/exchanges` pairs each human prompt with the assistant's last text answer before the next prompt (thinking-only and tool-only turns skipped; add `--detail full` to lift the 600-character cut). `/digest` composes whole-session sections instead of joining prompt to answer.
 
 ### 11. Search Session Content
 
@@ -550,11 +550,11 @@ reveal claude://session/my-session --errors
 ```
 
 **Supported combinations**:
-- `?tools=<tool>&errors` - Specific tool failures
-- `/messages?contains=<text>` - Narrative-turn text search (see `?search=<term>` below for a whole-session, all-roles equivalent)
-- `?tools=<tool>&contains=<text>` - Results of that tool whose output contains the text (tool inputs are not searched; use `?search=` for those)
+- `--tools <tool> --errors` - Specific tool failures
+- `/messages --match <text>` - Narrative-turn text search (`--match <term>` on the session itself is the whole-session, all-roles equivalent)
+- `--tools <tool> --match <text>` - Results of that tool whose output contains the text (tool inputs are not searched; `--match` on the session searches those)
 
-`?summary&errors` is not a combination: `summary` selects the overview analytics, which do not read `errors`, so the request exits 2.
+`--detail summary --errors` is not a combination: `summary` selects the overview analytics, which do not read `errors`, so the request exits 2.
 
 ---
 
@@ -718,9 +718,9 @@ reveal claude://session/infernal-earth-0118/prompts
 
 **Output**: Each human prompt with timestamp and full text (first prompt up to 1200 chars, rest up to 300). No `[N tool result(s)]` noise, and no harness-injected text — synthetic system content (async Agent-tool `<task-notification>` completions, bash-mode `!command` wrappers like `<local-command-caveat>`/`<command-name>`/`<local-command-stdout>`) is excluded, not just tool-result turns.
 
-**Use when**: You want to read *what the human asked* without wading through tool-result turns or harness noise. This is the resource to reach for when reviewing intent. The Claude API encodes tool-result turns as `role: user`, so a naive raw dump mixes them in with real prompts — a session with ~15 prompts can show ~170 raw "user" records. `/prompts` filters those out (see `?raw` below if you need the raw dump anyway).
+**Use when**: You want to read *what the human asked* without wading through tool-result turns or harness noise. This is the resource to reach for when reviewing intent. The Claude API encodes tool-result turns as `role: user`, so a naive raw dump mixes them in with real prompts — a session with ~15 prompts can show ~170 raw "user" records. `/prompts` filters those out (see `--detail raw` below if you need the raw dump anyway).
 
-**`?raw`**: add `?raw` to get every raw role=user record unfiltered instead — prompts, tool-result turns, and harness-injected text all included, normalized to a block list. This is a bulk forensic scan (e.g. skimming every tool-result payload in a session at once), not narrative reading; prefer plain `/prompts` unless you specifically need that. Response includes a `hint` field when tool-result-only turns are present, pointing back at plain `/prompts`.
+**`--detail raw`**: add `--detail raw` to get every raw role=user record unfiltered instead — prompts, tool-result turns, and harness-injected text all included, normalized to a block list. This is a bulk forensic scan (e.g. skimming every tool-result payload in a session at once), not narrative reading; prefer plain `/prompts` unless you specifically need that. Response includes a `hint` field when tool-result-only turns are present, pointing back at plain `/prompts`.
 
 ```bash
 reveal 'claude://session/<session-name>/prompts' --detail raw
@@ -744,11 +744,11 @@ reveal 'claude://session/<session-name>/messages' --detail raw   # + disable 600
 reveal claude://session/infernal-earth-0118/messages
 ```
 
-**Output**: Each narrative turn's text, with `turn`/`message_index`/`timestamp`/`char_count`. Text output cuts each turn at 600 characters (`?detail=full`, `--max-snippet-chars N` or, on the subcommand, `--detail full` lifts it; the legacy `--verbose` exits 2 naming `--detail full`, and the legacy `?full` exits 2 too); JSON always carries the full text. This is the best resource for reading what the assistant concluded — lighter and cleaner than a raw dump because tool-call-only turns are skipped entirely rather than shown as one-line summaries.
+**Output**: Each narrative turn's text, with `turn`/`message_index`/`timestamp`/`char_count`. Text output cuts each turn at 600 characters (`--detail full` or `--max-snippet-chars N` lifts it; the legacy `--verbose` and `?full` exit 2 naming `--detail full`); JSON always carries the full text. This is the best resource for reading what the assistant concluded — lighter and cleaner than a raw dump because tool-call-only turns are skipped entirely rather than shown as one-line summaries.
 
-**`?raw`**: add `?raw` to get every raw role=assistant record unfiltered instead — text, thinking, tool_use, and tool_result blocks all present for every turn, none skipped. This is a bulk forensic scan (e.g. reading every tool_use's exact arguments across a session at once, or every tool_result's exact output), not narrative reading; prefer plain `/messages` unless you specifically need that. Add `&full` to also disable the 600-char per-message truncation.
+**`--detail raw`**: add `--detail raw` to get every raw role=assistant record unfiltered instead — text, thinking, tool_use, and tool_result blocks all present for every turn, none skipped. This is a bulk forensic scan (e.g. reading every tool_use's exact arguments across a session at once, or every tool_result's exact output), not narrative reading; prefer plain `/messages` unless you specifically need that. Add `--max-snippet-chars 0` to also disable the 600-char per-message truncation.
 
-**Use when**: Read the actual findings or report, compare outputs between sessions, understand what the agent concluded (plain); inspect exact tool call arguments or tool output in bulk (`?raw`).
+**Use when**: Read the actual findings or report, compare outputs between sessions, understand what the agent concluded (plain); inspect exact tool call arguments or tool output in bulk (`--detail raw`).
 
 ---
 
@@ -759,7 +759,7 @@ reveal claude://session/infernal-earth-0118/messages
 **Syntax**:
 ```bash
 reveal 'claude://session/<session-name>/message/<index>'
-reveal 'claude://session/<session-name>/message/-1'      # last raw record (may be a metadata record; use ?last for the last assistant turn)
+reveal 'claude://session/<session-name>/message/-1'      # last raw record (may be a metadata record; --view messages --sort=-message_index --limit 1 is the last assistant turn)
 ```
 
 **Example**:
@@ -794,7 +794,7 @@ reveal 'claude://session/<session-name>/message' --offset 299                   
 reveal 'claude://session/infernal-earth-0118/message' --offset 4 --limit 11   # turns 5-15 (was: --range 5-15)
 ```
 
-**Output**: Interleaved user + assistant turns with role, timestamp, and content. Default truncation at 600 chars; add `?detail=full` to disable (the legacy `?full` and `--verbose` exit 2 naming `detail=full`). Each turn shows its raw `message_index` so you can drill in with `/message/N`. Tool-only assistant turns show one-line summaries (`Read → file.py`, `Bash → git status`).
+**Output**: Interleaved user + assistant turns with role, timestamp, and content. Default truncation at 600 chars; add `--detail full` to disable (the legacy `?full` and `--verbose` exit 2 naming it). Each turn shows its raw `message_index` so you can drill in with `/message/N`. Tool-only assistant turns show one-line summaries (`Read → file.py`, `Bash → git status`).
 
 **Notes**:
 - Turns are 1-indexed over conversation messages (user + assistant only; metadata records excluded); `--offset` skips that many turns
@@ -847,8 +847,7 @@ REVEAL_SESSIONS_DIR=~/projects/my-sessions reveal claude://session/revealed-sphi
 - Cycle detection prevents infinite loops
 - Missing README → entry still included with `null` fields; `readme: null` shown in output
 - Set `REVEAL_SESSIONS_DIR` so the adapter can locate sibling sessions (`--base-path` locates the transcript but does not feed the chain walk)
-- `meta.chain_analysis` records visited sessions, selected/parsed READMEs, source failures and the termination reason. Missing READMEs and an unconfigured optional source retain the null terminal entry and exit 0; cycles are measured results. Failed discovery, read/decode or frontmatter/link parsing and the 50-session source cap give exit 3, retaining known entries. An unreadable newest README does not fall back to an older one.
-- Chains read README metadata independently of transcript discovery. The envelope identifies the configured sessions directory, or the runtime chain resource when no directory is configured. MCP retains usable partial metadata, rejects fully failed reads and re-reads on follow-up requests.
+- `meta.chain_analysis` records the sessions visited, the README chosen in each and why the walk stopped. A missing README, or no `REVEAL_SESSIONS_DIR`, ends the chain with a `null` entry and exit 0; a cycle ends it too. An unreadable README, bad frontmatter or reaching the 50-session cap exits 3, with the entries found so far. An unreadable newest README does not fall back to an older one.
 
 **Use when**: Understand a session's development lineage, audit what changed across a multi-session feature, verify test count progression over time
 
@@ -856,7 +855,7 @@ REVEAL_SESSIONS_DIR=~/projects/my-sessions reveal claude://session/revealed-sphi
 
 ### 14. digest
 
-**Description**: Composed readable view — session overview + human prompts + assistant narrative in one call. Exists so getting a clean picture of what happened doesn't take 3 separate calls (`?summary`, `/prompts`, `/messages`).
+**Description**: Composed readable view — session overview + human prompts + assistant narrative in one call. Exists so getting a clean picture of what happened doesn't take 3 separate calls (`--detail summary`, `/prompts`, `/messages`).
 
 **Syntax**:
 ```bash
@@ -987,7 +986,7 @@ reveal claude://session/infernal-earth-0118/files --patches true
 
 ---
 
-### ?errors
+### `--errors`
 
 **Description**: Filter for messages containing errors
 
@@ -1007,7 +1006,7 @@ reveal claude://session/infernal-earth-0118 --errors
 
 ---
 
-### ?tools=<tool>
+### `--tools <tool>`
 
 **Description**: Filter for specific tool usage
 
@@ -1029,7 +1028,7 @@ reveal claude://session/infernal-earth-0118 --tools Edit
 
 ---
 
-### ?search=\<term\>
+### Searching one session (`--match`)
 
 **Description**: Case-insensitive search across all session content — text blocks, thinking blocks, tool inputs/descriptions and tool-result output
 
@@ -1117,7 +1116,7 @@ reveal claude://session/infernal-earth-0118/messages --limit 1 --sort=-message_i
 
 ### Latest assistant turn (legacy ?last was removed)
 
-**Description**: Show the last assistant turn only — shorthand for `?tail=1`
+**Description**: Show the last assistant turn only: `--view messages --sort=-message_index --limit 1`
 
 **Syntax**:
 ```bash
@@ -1256,7 +1255,7 @@ Success Rate = (Successful Calls / Total Calls) × 100
 }
 ```
 
-`success_rate` is a string with a `%` sign here; `?summary` reports `tool_success_rate.<Tool>` with `success`, `failure`, `total` and a numeric `success_rate`.
+`success_rate` is a string with a `%` sign here; `--detail summary` reports `tool_success_rate.<Tool>` with `success`, `failure`, `total` and a numeric `success_rate`.
 
 ---
 
@@ -1727,7 +1726,7 @@ done
 
 ### Operation Timing
 
-Measured on a 1.6 MB and a 5.5 MB transcript: the overview, `?summary`, `/workflow` and `/tools` each took 0.28-0.32 s. The time is dominated by interpreter start-up and loading the JSONL file, which every view pays, so no view is meaningfully faster than another. Choose a view by the size of its output, not by speed.
+Measured on a 1.6 MB and a 5.5 MB transcript: the overview, `--detail summary`, `/workflow` and `/tools` each took 0.28-0.32 s. The time is dominated by interpreter start-up and loading the JSONL file, which every view pays, so no view is meaningfully faster than another. Choose a view by the size of its output, not by speed.
 
 ---
 
@@ -1832,7 +1831,7 @@ reveal claude://session/my-session/tools --format json | jq '.tools | to_entries
 
 6. **Cross-session search available via `reveal claude://sessions/ --match term`**
    - **Status**: Implemented — byte-scans every session JSONL file in parallel, decodes the sessions that scan cannot rule out, returns one snippet per match
-   - **Default**: 20 results; use `--all` for full scan; `?since=DATE` narrows corpus
+   - **Default**: 20 results; use `--all` for full scan; `--since DATE` narrows corpus
    - **Examples**: `reveal claude://sessions/ --match validate_token`, `reveal claude://sessions/ --since 2026-03-01 --match auth`
 
 ---
@@ -1868,53 +1867,44 @@ A stock Claude Code install stores transcripts at `~/.claude/projects/<project-d
 
 #### Cross-session search
 
-Cross-session content search is fully implemented via `reveal claude://sessions/ --match term`:
-
-Search matches decoded message blocks and `toolUseResult` sidecars, so JSON
-escaping does not change whether text matches. File tracking likewise matches
-decoded paths, including Unicode and Windows backslashes. Record field names
-alone are not content hits. Excerpts use original text positions even when
-lowercasing expands a character.
-
-Ordinary substring search uses Unicode lowercase matching; `?word` retains
-Unicode regex word-boundary matching. Neither adds accent normalization or full
-case folding. Session content searches match decoded records. A parallel byte
-scan first skips the sessions whose bytes cannot hold a term: it tests only the
-words JSON cannot spell another way (not quotes, backslashes or number text),
-and decodes any file with an escape it cannot see through. Skipped sessions
-are `source-absent` in `meta.session_content`; `?since` and `?until` still
-narrow large stores.
+`reveal claude://sessions/ --match TERM` searches the text of every session's messages,
+including tool results, and lists the matching sessions, most recent first:
 
 ```bash
-# Find sessions mentioning a term (20 most recent matches by default)
+# Find sessions mentioning a term (the 20 most recent matches by default)
 reveal claude://sessions/ --match validate_token
 
 # Scope to recent sessions (much faster on large stores)
 reveal claude://sessions/ --since 2026-03-01 --match auth
 
-# Path-based alias
+# Path form of the same search
 reveal 'claude://search/validate_token'
 
-# Show all matches (no 20-result limit)
+# Show every match, or set the cap
 reveal claude://sessions/ --match auth --all
+reveal claude://sessions/ --match auth --limit 50
 
-# Widen the context snippet around each match (default 120, range 60–500)
+# Widen the context snippet around each match (default 120, 60 to 500)
 reveal claude://sessions/ --snippet 300 --match validate_token
 
 # Whole-word match (no substring hits: "auth" won't match "authenticate")
 reveal claude://sessions/ --word --match auth
 ```
 
-**Query parameters:**
+| Flag | Effect |
+|------|--------|
+| `--match TERM` | Term to find, a case-insensitive substring; repeat it to require every term in a session |
+| `--since DATE` | `today`, a period (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`) or a time; narrows the sessions before scanning; any other value exits 2 |
+| `--until DATE` | Upper bound in the same forms, the whole day included (`--since 2026-06-10 --until 2026-06-12`) |
+| `--word` | Whole-word match |
+| `--snippet N` | Characters of context around each match, 60 to 500 (default 120); a value outside that range exits 2 |
+| `--all`, `--limit N` | Show every match, or N of them (default 20) |
+| `--where 'session~=TEXT'` | Filter the session *list* by session name (not a content search); repeat to require several substrings |
 
-| Param | Effect |
-|-------|--------|
-| `?search=TERM` | Term to find (case-insensitive substring by default) |
-| `?since=DATE` | `today`, a period (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`) or a time — narrows the corpus before scanning (faster); any other value exits 2 |
-| `?until=DATE` | Upper bound in the same forms, the whole day included — pairs with `?since=` for a date range (`?since=2026-06-10&until=2026-06-12`) |
-| `?word` | Whole-word match — prevents substring hits |
-| `?snippet=N` | Characters of context around each match. Default `120`, clamped to `60–500`. Use a larger value when the 120-char default doesn't show enough to understand why the term matched. |
-| `?filter=SUBSTRING` | Filter the session *list* (not content search) by name substring — alias of `?search=` for list-filtering mode (`?filter=auth-refactor`) |
+Matching reads the decoded text, so a term matches whether the transcript stores it literally
+or as a JSON escape; field names alone are not hits, and accents are not normalized. A fast byte
+scan skips sessions that cannot contain the term, and `--since`/`--until` narrow a large store
+further. An empty term (`claude://search` with no term, `--match ''`) exits 2.
 
 ---
 
@@ -1926,197 +1916,66 @@ Use the full UUID, its first 8 hex characters (`2627362f`), or any trailing part
 
 #### Malformed transcript lines
 
-Ordinary session views skip malformed JSON and non-object records while retaining
-usable decoded object records. `meta.transcript_analysis` reports candidate,
-analyzed and failed record counts plus the first failed line; a source-loss
-warning distinguishes failed input from a genuinely empty transcript. Blank
-lines are not records. These are JSON decoding/object counts, not a guarantee
-that every record payload satisfies every view's semantic requirements.
+A transcript line that is not a JSON object is skipped, and the answer is built from the lines
+that decode. `meta.transcript_analysis` counts them (`candidate_records`, `analyzed_records`,
+`failed_records`, `first_failed_line`), and an `analysis_incomplete` warning says the
+transcript was damaged, so a damaged transcript never looks like an empty one. Blank lines are
+not records.
 
-Direct transcript views use these source decisions for execution outcomes: complete
-answers, genuine empty sources and declared display cuts exit 0; a missing requested
-transcript or a rejected control exits 2; required read/decode, lookup/selection or
-record loss and failed requested output exit 3. Usable partial answers survive with
-`analysis_incomplete`; fully failed source becomes a registered MCP tool error.
-The Python API retains returned partial data and its source proof, while native
-read/decode exceptions still raise.
+Exit codes follow the shared contract on every claude resource:
 
-This scope covers overview/summary, messages/prompts (including raw), thinking,
-tools, files, workflow, session agents, context, timeline, errors, tokens, digest,
-exchanges, session search/composite filters, indexed `/message/N` and `/message`
-ranges. Invalid or out-of-range indices after a healthy read give exit 2; lost
-records cannot prove an index absent and retain exit 3. Negative indices count
-backward from the decoded object records. Ranges remain 1-indexed over user and
-assistant turns and preserve their raw record indices through display cuts.
-Continuation chains qualify their optional README source separately, as described
-under [chain](#13-chain). Prompt history also qualifies its consumed records and
-payloads, as described under [Prompt History](#claudehistory--prompt-history).
-Settings/config JSON also qualify acquisition and preserve scalar values; see
-[User Settings](#claudesettings--user-settings) and
-[Install Config](#claudeconfig--install-config).
-[Path Diagnostics](#claudeinfo--path-diagnostics) qualifies path inventory.
-Ordinary workspace catalogs also qualify named-entry acquisition, as described
-below. Reserved namespace paths, including names beginning with `chain`, reach
-their own readers before session-chain selection. Plan/agent lookups and hook
-event details qualify their own acquisition, as described below. Stdin and mixed batches retain legacy completeness behavior; a warning
-there is not yet guaranteed to change the exit code.
+| Exit | When |
+|------|------|
+| **0** | The answer is complete: an empty session, an empty store and a display cut (`Showing 20 of 31`) included |
+| **2** | The request names something that is not there, or is invalid: an unknown session, plan, agent or hook event; an index past the end of a healthy transcript (`/message/999`); an unknown sub-path (`claude://info/foo`); a control the answer does not take (`--limit` on a session overview, `--match` on raw `/message`) |
+| **3** | Something reveal had to read failed: a damaged transcript line, an unreadable file or directory, repaired text decoding. What was read is still shown, with the warning; an index cannot be proven absent when records were lost, so it exits 3, not 2 |
 
-Unsupported session subpaths and suffixes on root-only `info`, `history`,
-`settings`, `config` and `sessions` resources give exit 2, before reading the
-requested answer source. A trailing slash remains a root spelling. Use
-`settings?key=...`/`config?key=...` for key lookup and `session/NAME` for a session.
-The removed `/user` and `/assistant` suffixes retain their legacy overview
-fallback; they do not restore role filtering. Empty `session/` remains a missing
-session request. Element and batch transports keep their existing routing policy.
+Each reader records what it read in `meta`: `transcript_analysis` and `transcript_selection`
+for a session, `session_catalog` for `claude://` and `claude://sessions`, `session_content` for
+cross-session search and file tracking, `workspace_analysis` for plans, agents, memory and
+hooks. A cross-session search stops reading a session at its first match (its receipt says
+`matched-prefix`), and a session the byte scan ruled out is `source-absent` and is not read, so
+damage in it changes no exit. The search answer counts the sessions by decision (`decisions`)
+and lists only the degraded ones in `sources`; `--detail full` lists every session. A
+`conversation.jsonl` symlink whose target is missing is counted in `dangling_links`, not as a
+session. `--base-path` switches the store for that request only.
 
-The canonical `match` query/API control uses each resource's existing text
-population. At a session root it searches message content; on `/messages` it
-filters narrative turns; with `tools`/`errors` or on `/errors` it filters tool
-results through the existing composite reader. On `/workflow`, it matches literal
-substrings of tool name or operation detail, using the existing CLI selection
-helper rather than tool-result text. On session catalogs it searches
-cross-session content; plan/agent/memory listings and history match their own
-text. For example, `reveal claude://session/my-session/messages --match Fixed` is a
-narrative filter, while `reveal claude://session/my-session --match Fixed` searches all
-message content. A repeated `match` ANDs its terms per row of the answer (per
-message in a session search, per session across sessions, per turn, tool
-result, history entry, plan, agent, memory or workflow row):
-`reveal claude://history --match fix --match auth` keeps the entries holding both. JSON
-echoes the terms as a list, one term included (`term`, `search`, the composite
-`query` receipt's `match`, `meta.workflow_selection.match`); text prints one
-term as itself and several joined by `AND`. Raw records and views without an
-existing text matcher reject `match` with exit 2. Conflicting legacy `search`/`contains` controls also reject;
-equal controls for the same population coalesce. URI `match` values percent-decode
-once, preserving literal plus signs; API values remain literal,
-and original URI conflicts validate before API overrides. Legacy names retain
-their existing populations. Legacy parameter retirements are recorded separately.
+Over MCP a partial answer is returned with its warnings, and a failed one is a tool error. The
+Python API raises on a failed answer as the CLI exits on it. `--stdin` batches keep their own
+exit rules.
 
-The canonical session `view` control selects an existing reader without adding
-another analysis path: `reveal claude://session/my-session --view messages` is the same
-reader as `/messages`. Supported names are `overview`, `messages`, `prompts`,
-`thinking`, `tools`, `files`, `workflow`, `agents`, `context`, `timeline`, `errors`,
-`tokens`, `digest`, `exchanges`, `message`, `search` and `chain`. `view=search`
-uses content search, with `match` supplying the text (without one it exits 2); `view=chain` reads the
-optional continuation metadata independently of transcripts. Equal path/view
-selectors coalesce; conflicting path or legacy query selectors reject with 2.
-Non-session namespaces reject `view`. API `view=None` clears a valid URI view,
-and invalid original views cannot be hidden by API overrides. Existing path
-spellings retain their readers, scopes and source receipts.
+#### Session controls
 
-Canonical `detail` uses `summary`, `normal`, `full` or `raw`. `normal` preserves
-the selected reader's default. `summary` selects existing overview analytics;
-`raw` on messages/prompts selects the existing role-record population. `full`
-expands existing message/range/exchange/workflow/tool-call text displays, with
-`full: true` retained in JSON (also present for raw detail). Other readers or
-unsupported levels reject with exit 2. Conflicting legacy detail flags reject;
-original URI level/scope errors validate before API overrides. The requested
-full/raw marker cannot be removed by presentation. Raw prompt detail also prints
-the selected raw tool-result bodies instead of only the legacy compact counts.
-Legacy flags retain their
-readers; display controls are not reported as source filters.
+These flags work the same way on every resource that has rows to filter or page; a resource
+without them exits 2 naming the ones it takes (`help://schemas/claude` lists them per answer).
 
-Canonical `where` scopes session catalog listings with repeatable
-`session~=TEXT` expressions, ANDed with each other and any legacy `filter`.
-Matching is a case-insensitive literal substring of the catalog's session label
-(derived from its project/session directory or UUID filename), not a README
-title, arbitrary transcript filename or message-content search. For example,
-`reveal claude://sessions --where 'session~=refactor' --where 'session~=auth'` requires both
-substrings. The selected expressions and their rule remain in `scope.where`
-and `scope.where_rule`. On `/workflow`, repeated `tool==NAME` expressions AND
-case-insensitive exact tool-name equality, reusing the legacy workflow type
-filter. They combine with workflow `match` before sorting and pagination. For
-example, `reveal claude session/NAME --view workflow --where 'tool==Bash'
---match pytest --limit 1` filters the existing collapsed operation rows first.
-`meta.workflow_selection` records requested predicates/text and measured
-before/selected counts; full `total_steps` and `collapsed_steps` remain source
-population counts. Presentation cannot erase or alter this receipt. Empty
-predicate lists apply no constraints. Other fields/operators or misplaced
-expressions reject with exit 2; catalog predicates cannot combine with
-cross-session content-search mode. URI expression
-values percent-decode once; typed API values stay literal. Acquisition loss
-remains exit 3 even when predicates hide every acquired row; MCP retains source
-proof and reads follow-up source state afresh.
-
-Canonical `sort`, `offset` and `limit` control supported list-shaped answers.
-Rows are sorted first (use `-FIELD` for descending), then skipped, then capped;
-`limit=0` is uncapped. Omitting sort keeps the existing source order. Recognized
-sort fields are declared per answer type in `help://schemas/claude`; nulls sort
-last in either direction using the shared result-control comparator. Aggregate
-or singular answers without a list reject these controls with exit 2.
-
-`meta.pagination` records the selected field, original row population, page size
-and request. Its counts describe the pagination stage before further output
-budgets; source counts and receipts stay intact. Explicit canonical page controls
-bypass the legacy catalog/search/history display caps. They cannot combine with
-legacy slicing/filter flags or query `tail`/`last`; equal `--all`/uncapped requests
-coalesce. Legacy `tail` ordering and zero behavior remain unchanged. Display cuts,
-including empty pages past the end, give exit 0 after complete analysis; source
-loss remains exit 3 even if the page is empty. `limit=0` does not lift source caps
-such as chain traversal's 50-session ceiling. Known chain/README acquisition
-counts remain full traversal counts when only part of the chain is displayed.
-MCP keeps usable partial pages, rejects failed acquisition and reads follow-up
-source state afresh.
-
-Catalog `since`/`until` bounds apply in the native reader before canonical
-predicates and pages. `scope.date_window` records the normalized window, original
-request and stage counts; `today` is resolved once for that selection. Existing
-lexical ISO-string bounds and inclusive end-of-day behavior remain. Presentation
-cannot remove or rewrite the measured window, and original metadata acquisition
-receipts still cover entries before date filtering.
-
-Store listings (`claude://` and `claude://sessions`) also qualify their required
-directory and metadata acquisition. `meta.session_catalog` counts non-agent
-JSONL-named candidates, acquired entries and failed metadata operations before
-name/date filters, plus directory discovery failures. A JSONL-named symlink
-whose target is missing (a session directory's `conversation.jsonl` link,
-before or after its transcript) holds no transcript: it is counted in `dangling_links`,
-not as a candidate, and changes no exit. Known entries survive
-partial acquisition; filtering all of them away still exits 3 when acquisition
-was incomplete. A genuinely empty catalog and disclosed display cuts exit 0.
-Cross-session content search (including `search/TERM`) and file tracking
-(`files/PATH`) also qualify their required reads. `meta.session_content` counts
-sessions after date scoping and records consumed for each decision. Search stops
-at its first content match; its receipt says `matched-prefix`, without claiming
-to have checked later records. File tracking consumes the full source. A session
-whose bytes the parallel byte scan proved to lack a required term is not read:
-its receipt says `source-absent` with no records, so damage in it changes no exit. The answer
-counts every session's receipt by decision (`decisions`) and lists only the degraded ones in `sources`
-(`sources_listed: degraded`); `--detail full` lists every receipt (`sources_listed: all`). Malformed
-or non-object records, repaired decoding and required read/analysis failures
-give exit 3, retaining usable results from other sessions. Missing file-tracking
-paths give exit 2. An empty search term (`claude://search` or `--view search` with no
-term, `?search=`, `--match ''`) exits 2 before any content read. `sessions_scanned` retains its legacy candidate-count meaning;
-the receipt supplies measured scan counts. Display cuts retain match counts and
-source receipts. MCP keeps usable partial answers, rejects fully failed scans,
-and re-reads source decisions on follow-up requests.
-
-Single plan and agent lookups also qualify acquisition. Exact filenames take
-precedence over prefix matching; nested paths and glob prefixes retain their
-existing matching behavior. An ambiguous prefix remains a successful plural
-`claude_plans`/`claude_agents` answer with `ambiguous`, `matches` and `query`.
-`meta.workspace_analysis.lookup` records the resolution and selected source.
-A confirmed missing request exits 2; selection/discovery/read/metadata loss and
-replacement decoding exit 3. Known bodies survive later metadata failure, and
-partial discovery retains its known matches without claiming completeness.
-Successful empty bodies exit 0. The envelope identifies a selected file as a
-file. MCP retains usable partial bodies or candidate names, rejects failed
-acquisition and reads source state again on follow-up requests.
-
-Hook-event detail also qualifies the selected script file or event directory.
-Its envelope names that file/directory; `meta.workspace_analysis.hook_event`
-records the selected kind and source. Confirmed missing events or roots exit 2.
-Failed selection, enumeration, script metadata, body reads or replacement
-decoding exit 3; known scripts and bodies remain available. Empty event
-directories exit 0. Directory entries are inspected for metadata without
-reading script bodies. MCP preserves usable partial results, rejects fully
-failed acquisition and re-reads event sources on follow-up requests.
-
-`meta.transcript_selection` records lookup and first-timestamp selection decisions.
-Unknown timestamps sort last. A recovered decode in an unselected candidate does
-not make the answer incomplete when the required timestamp field is unchanged;
-it is disclosed as `source_recovered`. Damage to that field, a failed prefix parse
-or directory lookup loss remains required loss. Switching the store with
-`--base-path` replaces cached records and source proof together.
+- **`--view NAME`** picks a session reader: `overview`, `messages`, `prompts`, `thinking`,
+  `tools`, `files`, `workflow`, `agents`, `context`, `timeline`, `errors`, `tokens`, `digest`,
+  `exchanges`, `message`, `search` and `chain`. `--view messages` is the same reader as
+  `/messages`; a path and a different `--view` together exit 2. `--view search` needs
+  `--match`.
+- **`--match TEXT`** filters the rows of the answer it is given to: at a session root it
+  searches message content, on `/messages` it keeps matching turns, on `/errors` or with
+  `--view tools`/`errors` it filters tool results, on `--view workflow` it matches the tool name
+  or operation, and history, plans, agents and memory match their own text. Repeating it requires
+  every term in the same row: `reveal claude://history --match fix --match auth` keeps the
+  entries holding both. JSON echoes the terms as a list.
+- **`--detail summary|normal|full|raw`**: `summary` is the overview analytics, `full` prints
+  message, exchange, workflow and tool text uncut, and `raw` on messages and prompts shows the
+  raw role records. A level the reader does not have exits 2.
+- **`--where`** takes `session~=TEXT` on the session list (a case-insensitive substring of the
+  session name, never message content) and `tool==NAME` on `--view workflow` (exact tool name,
+  case-insensitive). Repeated expressions are ANDed; any other field or operator exits 2.
+  `reveal claude session/NAME --view workflow --where 'tool==Bash' --match pytest --limit 1`
+  keeps the first Bash operation mentioning pytest. `meta.workflow_selection` records the
+  filter and the row counts before and after it.
+- **`--sort FIELD`** (`-FIELD` for descending), **`--offset N`**, **`--limit N`** page list
+  answers: sorted first, then skipped, then cut; `--limit 0` is no cap. Without `--sort` rows keep
+  their source order. `meta.pagination` records the request and the row count it paged. A page
+  past the end is an empty, complete answer (exit 0); `--limit 0` does not lift the 50-session
+  ceiling of a continuation chain.
+- **`--since DATE`**, **`--until DATE`** bound session lists and searches before any other
+  filter; `scope.date_window` records the window, with `today` resolved once.
 
 ---
 
@@ -2461,7 +2320,7 @@ jobs:
         run: |
           SUCCESS_RATE=$(reveal claude://session/${{ inputs.session_name }}/tools --format json | \
             jq -r '([.tools[] | .success] | add) / ([.tools[] | .count] | add) * 100')
-          ERROR_COUNT=$(reveal claude://session/${{ inputs.session_name }}?errors --format json | \
+          ERROR_COUNT=$(reveal claude://session/${{ inputs.session_name }} --errors --format json | \
             jq -r '.error_count // 0')
 
           echo "success_rate=$SUCCESS_RATE" >> $GITHUB_OUTPUT
@@ -2480,7 +2339,7 @@ jobs:
 
       - name: Generate report
         run: |
-          reveal claude://session/${{ inputs.session_name }}?summary > session-report.txt
+          reveal claude://session/${{ inputs.session_name }} --detail summary > session-report.txt
 
       - name: Upload report
         uses: actions/upload-artifact@v3
@@ -2570,16 +2429,10 @@ Environment overrides:
 
 **Returns**: Paths with existence, kind (`file`/`dir`), size/count. No query parameters.
 
-`meta.info_analysis` measures the eight named path slots, counting aliases
-independently. Confirmed absence (including a nondirectory parent) is successful
-inventory data. Failed metadata inspection uses `exists: null` and an error,
-preserving the other paths; failed directory counting retains known existence,
-`count: null` and `entries_seen`. Required inspection loss gives exit 3; a complete
-inventory gives 0. Receipts and measured path/environment observations survive
-presentation. MCP retains usable partial inventory, rejects fully failed path
-measurement and re-inspects on follow-up requests. Legacy metadata-error markers
-remain while qualified partial text still displays known inventory. Requested
-MCP JSON omits the duplicate stderr error announcement.
+`meta.info_analysis` records what was checked for each path. A path that does not exist is a
+normal answer (exit 0). A path reveal could not inspect shows `exists: null` with the error, and
+a directory it could not count shows `count: null` and how many entries it saw; either exits 3,
+with the other paths still listed.
 
 ---
 
@@ -2611,39 +2464,24 @@ reveal claude://history --since today
 reveal claude://history --since 2026-02-01 --project sdms --match migration
 ```
 
-**Query Parameters**:
-
-| Parameter | Description |
-|-----------|-------------|
-| `?search=term` | Case-insensitive substring match on prompt text |
-| `?project=path` | Case-insensitive substring match on project path |
-| `?since=DATE` | A date (`2026-03-01`, a period or a time) or `today`; excludes older entries; any other value exits 2 |
-
-**CLI Flags**:
+**Options**:
 
 | Flag | Description |
 |------|-------------|
+| `--match TEXT` | Case-insensitive substring match on prompt text; repeat to require every term |
+| `--project PATH` | Case-insensitive substring match on project path |
+| `--since DATE` | A date (`2026-03-01`, a period or a time) or `today`; excludes older entries; any other value exits 2 |
 | `--all` | Show all matching entries (default: 50) |
-| `--limit N` | Show N most recent matching entries (`--head N` is its noted legacy spelling) |
+| `--limit N` | Show the N most recent matching entries (the removed `--head N` exits 2 naming it) |
 
 **Returns**: Entries with `prompt`, `project`, `timestamp`, `session_id`. Header shows total entry count and match count.
 
-Returned history answers carry `meta.history_analysis`: consumed nonblank JSONL
-records, decoded objects, failed records, repaired decoding, interpreted/failed
-payloads and read/analysis failures. These decisions precede date, project, text
-and display filters. The existing `total_entries` counts decoded objects consumed,
-including an object whose timestamp fails; the receipt distinguishes that from
-successfully interpreted entries. A required operation failure stops the scan
-and retains preceding entries instead of claiming the remaining file was checked.
-Its error marker remains for legacy transports; qualified outcomes use the source
-receipt to retain usable partial entries, including in text output.
-Malformed/non-object records, decoding repair and required read/payload loss give
-exit 3, even when filters leave no rows. A genuinely empty file and disclosed
-display cuts give 0. A missing requested history file gives 2; Python raises it as
-`RequestValidationError` with the CLI's message, whose JSON keeps the source receipt.
-Failure after opening remains analysis loss. MCP
-retains usable partial entries, rejects fully failed source and returns a public
-missing-file diagnostic; follow-up requests re-read source decisions.
+`meta.history_analysis` counts the lines read, the entries decoded and the lines that failed,
+before any date, project or text filter. `total_entries` counts decoded entries. A line that is
+not a JSON object, repaired text decoding or a failed read exits 3 even when the filters leave no
+rows, with the entries read before the failure still shown; a read failure stops the scan there
+rather than claiming the rest of the file was checked. An empty file is exit 0, and a missing
+history file exits 2 (the Python API raises `RequestValidationError` with the same message).
 
 ---
 
@@ -2660,22 +2498,18 @@ reveal claude://settings --key permissions.additionalDirectories
 reveal claude://settings --key cleanupPeriodDays
 ```
 
-**Query Parameters**:
+**Options**:
 
-| Parameter | Description |
-|-----------|-------------|
-| `?key=dotpath` | Extract a nested value using dot notation (e.g. `permissions.additionalDirectories`) |
+| Flag | Description |
+|------|-------------|
+| `--key PATH` | Extract a nested value using dot notation (e.g. `permissions.additionalDirectories`) |
 
-**Returns**: Full settings JSON, or a single extracted value when `?key=` is used.
+**Returns**: Full settings JSON, or a single extracted value with `--key`.
 
-`meta.installation_analysis` records source selection, parsing, usable input and
-acquisition/validation stages. A missing file or missing settings key gives exit
-2 with a public diagnostic; unreadable/malformed input and loss after a successful
-selection give 3. Valid empty documents and present `null`, `false` or zero values
-give 0. Python raises those failures as the CLI exits. Receipts and observations
-survive presentation, including the difference between `false` and zero. Settings
-retain strict UTF-8 decoding; stage receipts do not promise universal payload
-validation beyond the existing reader.
+`meta.installation_analysis` records whether the file was found, parsed and usable. A missing
+file or a missing `--key` exits 2; an unreadable or malformed file exits 3. An empty document and
+a present `null`, `false` or `0` are normal answers (exit 0), and JSON keeps `false` and `0`
+distinct. The file must be valid UTF-8.
 
 **Common keys**: `cleanupPeriodDays`, `includeCoAuthoredBy`, `permissions.additionalDirectories`, `statusLine`, `alwaysThinkingEnabled`, `autoCompactEnabled`.
 
@@ -2696,11 +2530,11 @@ reveal claude://plans/my-session-name
 reveal claude://plans --match deployment
 ```
 
-**Query Parameters**:
+**Options**:
 
-| Parameter | Description |
-|-----------|-------------|
-| `?search=term` | Case-insensitive content filter — only plans containing `term` are listed |
+| Flag | Description |
+|------|-------------|
+| `--match TEXT` | Case-insensitive content filter: only plans containing the text are listed |
 
 **Sub-resource**:
 
@@ -2712,17 +2546,10 @@ Name matching: `.md` extension is optional. If the name is a unique prefix, it r
 
 **Returns (list)**: Name, modified timestamp, size, first-line title — sorted by most recent.
 
-The ordinary plan, agent and hook catalogs and memory listings carry
-`meta.workspace_analysis`. Named entries are counted before content/display
-filters, with analyzed/failed entries, discovery loss, required ordering failures
-and replacement-decoded entries distinguished. Missing required roots give exit
-2; valid empty catalogs give 0; required input loss gives 3 while retaining known
-entries. Memory project-name scope precedes file acquisition. Ordering failures
-for entries proven outside the content filter are advisory. Existing list fields
-and replacement values are preserved. MCP retains usable partial catalogs,
-rejects fully failed input and re-reads on follow-up requests. Source proof and
-entry observations survive presentation. This adoption covers catalog views;
-singular plan/agent lookup and hook-event detail remain separate.
+Plan, agent and hook lists and memory listings record what they read in
+`meta.workspace_analysis` (entries found, read and failed), counted before any `--match`
+filter. A missing directory exits 2, an empty one is exit 0, and an unreadable entry or
+directory exits 3 with the readable entries still listed.
 
 **Returns (single plan)**: Full Markdown content with name and modified timestamp.
 
@@ -2741,26 +2568,24 @@ reveal claude://config --key numStartups
 reveal claude://config --key autoUpdates
 ```
 
-**Query Parameters**:
+**Options**:
 
-| Parameter | Description |
-|-----------|-------------|
-| `?key=dotpath` | Extract a nested value using dot notation |
+| Flag | Description |
+|------|-------------|
+| `--key PATH` | Extract a nested value using dot notation |
 
 **Returns (summary)**:
 - **Flags**: `autoUpdates`, `autoCompactEnabled`, `verbose`, `installMethod`, `numStartups`, `autoConnectIde`, `showSpinnerTree`
 - **Projects**: Count + per-project MCP server names and allowed tools
 - Secrets (API keys, tokens) are masked
 
-**Returns (`?key=`)**: Scalar or object at the specified path.
+**Returns (`--key PATH`)**: Scalar or object at the dotted path (`--key projects./home/user/app`).
 
-Config uses the same `meta.installation_analysis` acquisition receipt as settings.
-It retains its existing replacement decoding: repaired UTF-8 values survive, but
-their source loss gives exit 3 and a usable partial MCP answer. Fully failed reads
-or invalid JSON/root shape fail the tool. A missing file gives 2; a missing config
-key retains the existing successful `value: null` behavior. Ordinary `null`,
-`false` and zero values remain present observations. Follow-up requests re-read
-source decisions. MCP rejects corrupted presentation.
+Config records the same `meta.installation_analysis` as settings. Text that is not valid UTF-8
+is repaired, kept and reported, and exits 3; an unreadable file, invalid JSON or a top level that
+is not an object fails. A missing file exits 2. Unlike settings, a `--key` that names nothing is
+`value: null` and exit 0; a present `null`, `false`
+or `0` is reported as itself.
 
 **Common keys**: `numStartups`, `autoUpdates`, `verbose`, `installMethod`, `autoCompactEnabled`.
 
@@ -2790,11 +2615,11 @@ reveal claude://memory/-home-user-src-myproject --match feedback
 reveal 'claude://memory/<project-fragment>'    # Substring match on project directory name
 ```
 
-**Query Parameters**:
+**Options**:
 
-| Parameter | Description |
-|-----------|-------------|
-| `?search=term` | Case-insensitive content filter across all memory files |
+| Flag | Description |
+|------|-------------|
+| `--match TEXT` | Case-insensitive content filter across all memory files |
 
 **Returns**: Files grouped by project, sorted by most recently modified. Each entry shows: `name`, `type` (from frontmatter), `description` (from frontmatter), `modified`, `size_bytes`, `path`.
 
@@ -2817,11 +2642,11 @@ reveal claude://agents/my-agent-name
 reveal claude://agents --match codereview
 ```
 
-**Query Parameters**:
+**Options**:
 
-| Parameter | Description |
-|-----------|-------------|
-| `?search=term` | Case-insensitive content filter — only agents containing `term` are listed |
+| Flag | Description |
+|------|-------------|
+| `--match TEXT` | Case-insensitive content filter: only agents containing the text are listed |
 
 **Sub-resource**:
 
@@ -2982,7 +2807,7 @@ Review: `reveal claude://session/my-session --errors --tools Bash`
 
 **Q: Can I see specific tool parameters?**
 
-A: `/workflow` shows only a `detail` per step (the Bash description or the file path). The parameters are in `?tools=<Name>` (each `calls[].input`, for example `command` and `description`) or in `/message/<n>`.
+A: `/workflow` shows only a `detail` per step (the Bash description or the file path). The parameters are in `--tools <Name>` (each `calls[].input`, for example `command` and `description`) or in `/message/<n>`.
 
 ---
 
@@ -3082,10 +2907,10 @@ reveal claude://session/my-session/messages --match reveal
 
 ---
 
-**Q: What's the difference between ?summary and /workflow?**
+**Q: What's the difference between --detail summary and /workflow?**
 
 A:
-- **?summary**: The overview plus per-tool success rates, message sizes and thinking-block count
+- **--detail summary**: The overview plus per-tool success rates, message sizes and thinking-block count
 - **/workflow**: Chronological tool operation sequence only
 
 ---
