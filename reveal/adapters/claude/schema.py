@@ -62,7 +62,7 @@ _SCHEMA_QUERY_PARAMS = {
     },
     'full': {
         'type': 'flag',
-        'description': 'Disable per-message 600-char truncation on /messages --detail raw, /message --range and /exchanges. Refused on any other answer, plain /messages and /message/<n> included (use --detail full there)',
+        'description': 'Disable per-message 600-char truncation on /messages --detail raw, /message (--offset/--limit turns) and /exchanges. Refused on any other answer, plain /messages and /message/<n> included (use --detail full there)',
         'examples': ['/exchanges --detail full', '/message --offset 0 --limit 5 --detail full']
     },
     'raw': {
@@ -111,7 +111,7 @@ _SCHEMA_ELEMENTS = {
     'chain': 'Session continuation chain, following README continuing_from: links (needs REVEAL_SESSIONS_DIR)',
     'messages': 'All assistant narrative turns (text only, no tool calls) — best for reading what was said. Add --detail raw for every role=assistant record unfiltered (text, thinking, tool_use, tool_result all included) — bulk forensic scanning, not narrative reading.',
     'prompts': 'Human-typed prompts only — excludes tool-result wrapper turns and harness-injected text (task-notifications, bash-mode wrappers). Add --detail raw for every role=user record unfiltered, tool-result wrapper turns included — bulk forensic scanning, not narrative reading.',
-    'message/<n>': 'Single message by zero-based index over raw JSONL records (negative counts from the end: message/-1 = the last raw record, which can be a metadata record rather than a conversation message). NOTE: this is a different counting scheme than /message --range, which is 1-based over conversation turns — the response includes a `turn` field to cross-reference.',
+    'message/<n>': 'Single message by zero-based index over raw JSONL records (negative counts from the end: message/-1 = the last raw record, which can be a metadata record rather than a conversation message). NOTE: this is a different counting scheme than /message --offset/--limit, which pages conversation turns (turn numbers are 1-based) — the response includes a `turn` field to cross-reference.',
     'digest': 'Composed readable view: overview + human prompts + assistant narrative in one call (same as --digest) — removes the need for 3 separate calls to get a readable picture of a session.',
     'exchanges': 'Each real human prompt paired with the assistant\'s final text answer to it (skips thinking/tool-only turns in between) — for "what did I ask, what did it finally say back," one pair at a time. Distinct from /digest, which composes whole-session sections rather than joining prompt to answer.',
 }
@@ -170,7 +170,7 @@ _SCHEMA_OUTPUT_TYPES = [
         'message_type': {'type': 'string', 'enum': ['user', 'assistant']},
         'message': {'type': 'object'},
         'text': {'type': 'string'},
-        'turn': {'type': 'integer', 'description': '1-based conversation turn number, for cross-referencing with /message --range (present only for user/assistant messages)'},
+        'turn': {'type': 'integer', 'description': '1-based conversation turn number, for cross-referencing with /message --offset/--limit (present only for user/assistant messages)'},
         'hint': {'type': 'string'},
     }),
     _make_output_type('claude_messages', 'Assistant narrative turns (text only, no tool calls) — used by /messages', {'messages': {'type': 'array'}, 'total_turns': {'type': 'integer'}}),
@@ -202,7 +202,7 @@ _SCHEMA_OUTPUT_TYPES = [
     _make_output_type('claude_token_breakdown', 'Token usage per API message with running input total and session totals (--tokens)', {
         'messages': {'type': 'array'}, 'totals': {'type': 'object'},
     }),
-    _make_output_type('claude_message_range', 'User and assistant messages sliced by turn number (/message --range)', {
+    _make_output_type('claude_message_range', 'User and assistant messages paged by conversation turn (/message --offset N --limit M)', {
         'total_messages': {'type': 'integer'}, 'messages': {'type': 'array'},
     }),
     _make_output_type('claude_search_results', 'Search results across all session content (text, thinking, tool inputs, tool results)', {
@@ -277,7 +277,7 @@ _SCHEMA_EXAMPLE_QUERIES = [
     {'uri': 'claude://session/infernal-earth-0118/prompts --detail raw', 'description': 'Raw role=user records, unfiltered — bulk forensic scan (tool-result turns included), prefer plain /prompts for reading intent', 'element': 'prompts', 'output_type': 'claude_user_messages'},
     {'uri': 'claude://session/infernal-earth-0118/messages --detail raw', 'description': 'Raw role=assistant records, unfiltered (text, thinking, tool_use, tool_result all included) — bulk forensic scan, prefer plain /messages for reading intent', 'element': 'messages', 'output_type': 'claude_assistant_messages'},
     {'uri': 'claude://session/infernal-earth-0118/thinking', 'description': 'All thinking blocks with content and token estimates', 'element': 'thinking', 'output_type': 'claude_thinking'},
-    {'uri': 'claude://session/infernal-earth-0118/message/5', 'description': 'Read a specific message by zero-based JSONL index — response includes a `turn` field (1-based) for cross-referencing with /message --range', 'element': 'message/<n>', 'output_type': 'claude_message'},
+    {'uri': 'claude://session/infernal-earth-0118/message/5', 'description': 'Read a specific message by zero-based JSONL index — response includes a `turn` field (1-based) for cross-referencing with /message --offset/--limit', 'element': 'message/<n>', 'output_type': 'claude_message'},
     {'uri': 'claude://session/infernal-earth-0118/agents', 'description': 'Every Agent tool call with type, status and (finished foreground agents) duration, tokens and usage', 'element': 'agents', 'output_type': 'claude_session_agents'},
     {'uri': 'claude://session/infernal-earth-0118/timeline', 'description': 'Chronological message timeline with timestamps and turn types', 'element': 'timeline', 'output_type': 'claude_timeline'},
     {'uri': 'claude://session/infernal-earth-0118/context', 'description': 'Working-directory and git-branch changes over the session', 'element': 'context', 'output_type': 'claude_context'},
@@ -321,6 +321,6 @@ _SCHEMA_NOTES = [
     'File tracking shows all Read/Write/Edit operations',
     'Tool success rates calculated from result vs error status',
     'Cross-session search: claude://sessions/ --match term byte-scans every JSONL file in parallel (REVEAL_MAX_WORKERS), then decodes only the sessions that scan could not rule out (meta.session_content marks the rest source-absent) and extracts one snippet. Default 20 displayed results; limit=0 removes the display cap without lifting source/input budgets. --since DATE narrows corpus.',
-    'Two message-indexing schemes coexist by design: /message/<n> is 0-based over raw JSONL records (Python-style negative indexing supported, e.g. -1 = last); /message --range is 1-based over conversation turns (matches reveal\'s system-wide --range/--head/--tail convention). /message/<n> responses include a `turn` field and /message --range responses include a `message_index` field so either number can be converted to the other without a second call.',
+    'Two message-indexing schemes coexist by design: /message/<n> is 0-based over raw JSONL records (Python-style negative indexing supported, e.g. -1 = last); /message pages conversation turns with --offset/--limit (turn numbers are 1-based: --offset 4 --limit 11 is turns 5-15). /message/<n> responses include a `turn` field and /message page responses include a `message_index` field so either number can be converted to the other without a second call.',
     'The standalone /user and /assistant elements and the role=user|assistant query param were removed (consolidation): 8 overlapping message-reading resources (/user, /prompts, /assistant, /messages, /digest, /exchanges, /thinking, /message/<n>) collapsed to 6 by folding raw/unfiltered access into --detail raw on /prompts and /messages rather than keeping it as separate freestanding elements. No capability was removed — /prompts --detail raw and /messages --detail raw reach full parity with the old /user and /assistant scope respectively.',
 ]
