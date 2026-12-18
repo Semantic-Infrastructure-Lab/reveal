@@ -2,7 +2,7 @@
 from reveal.utils.path_utils import to_posix
 
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Union
 from reveal.reveal_types import CONTRACT_VERSION
@@ -42,7 +42,7 @@ def _format_ts(unix_sec: Optional[int], on_failure=None) -> str:
     if unix_sec is None:
         return ''
     try:
-        return datetime.utcfromtimestamp(unix_sec).strftime('%Y-%m-%dT%H:%M:%SZ')
+        return datetime.fromtimestamp(unix_sec, timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     except (TypeError, ValueError, OverflowError, OSError) as exc:
         if on_failure is not None:
             on_failure(exc)
