@@ -371,9 +371,8 @@ STANDALONE_WORDS = {
 }
 # Hand-written checks a rule would otherwise generate, each kept by a ruling and owned by the named package.
 # CUT_READINESS: zero recorded exceptions at the cut.
-RECORDED_EXCEPTIONS = {('metrics', '_top_conflict'): 'BACK-2656: in view=hotspots legacy top is limit, so a different '
-                                                     'top and limit exit 2; top is standalone, so no legacy entry '
-                                                     'generates the conflict'}
+# Metrics' top-vs-limit check left with BACK-2748: top is refused at error stage before any check could run.
+RECORDED_EXCEPTIONS: dict = {}
 # Cells stopped for a ruling (a case the rules do not settle); each must still fail, and the manager owns the list.
 # Rule 19 (Step 4) settled claude x 12; ruling #28 settled hotspots x 14 (see EVIDENCE_FIELDS).
 STOPPED: dict = {}
@@ -4117,10 +4116,10 @@ def test_a_repeatable_controls_legacy_word_translates_on_every_transport():
 
 
 def test_recorded_exceptions_are_the_only_hand_written_checks():
-    """Metrics' one remaining hand-written conflict is the recorded top-vs-limit exception (BACK-2656)."""
+    """No hand-written conflict check remains: the cut wants zero recorded exceptions (BACK-2656, BACK-2748)."""
     from reveal.adapters.stats import adapter as metrics
-    recorded = sorted(name for noun, name in RECORDED_EXCEPTIONS if noun == 'metrics')
-    assert sorted(check.__name__ for check in metrics._CONFLICTS) == recorded
+    assert RECORDED_EXCEPTIONS == {}
+    assert not hasattr(metrics, '_CONFLICTS')
 
 
 def test_ruled_standalone_words_are_standalone_rows():

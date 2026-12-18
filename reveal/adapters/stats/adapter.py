@@ -242,24 +242,6 @@ def _supplied(params: Any) -> Dict[str, Any]:
     return dict(peek_query_items(params))  # validating is not reading
 
 
-def _top_conflict(supplied: Dict[str, Any]) -> Optional[str]:
-    if supplied.get('view') == 'hotspots' and 'top' in supplied and 'limit' in supplied \
-            and supplied['top'] != supplied['limit']:
-        return (f"top={supplied['top']} conflicts with limit={supplied['limit']}: in view=hotspots legacy top "
-                'is limit; give limit=N (--limit N) once')
-    return None
-
-
-# The combinations binding cannot see (D18: conflicting old/new controls exit 2; an equal pair is accepted once).
-_CONFLICTS = (_top_conflict,)
-
-
-def _validate_request(params: Any) -> None:
-    supplied = _supplied(params)
-    for conflict in _CONFLICTS:
-        message = conflict(supplied)
-        if message:
-            raise RequestValidationError(message)
     _check_where_values(list(_WHERE.read(params)))
 
 
@@ -524,7 +506,6 @@ class MetricsAdapter(ResourceAdapter):
             params: Parameters already bound against PARAM_SPECS (the declared command and URI route);
                     given, ``query`` is not read.
         """
-        # (Every transport binds the same declarations; conflicting old/new spellings reject here.)
         self.path = Path(os.path.abspath(require_path_exists(Path(resource))))  # the message names the path as spelled
         self._churn_disclosure: Optional[str] = None  # BACK-1166: set by _compute_churn_counts
         self._traversal_failures: List[PathFailure] = []
@@ -533,7 +514,6 @@ class MetricsAdapter(ResourceAdapter):
         # callers use validates and normalizes as the URI does; keys no parameter claims stay operator filters, and a
         # parsed but unbound query (a library caller's parse_query_params) binds as its text, as on the URI.
         params = bound_constructor_params(PARAM_SPECS, query, params)
-        _validate_request(params)
         # Metrics reads the rule settings (check-issue counts, hotspot thresholds): one that cannot be used fails the
         # request before analysis (COMMAND_MODEL "Configuration failures", BACK-2677), not per file as lost evidence.
         from ...config import RevealConfig

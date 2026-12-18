@@ -235,15 +235,6 @@ def _given_caps(params: Any) -> set:
     return {name for name, value in peek_query_items(params) if name in ('limit', 'top') and value is not None}
 
 
-def _top_conflict(params: Any) -> None:
-    """top and limit name one cap, so an equal pair is one request; top=0 (no rows) and limit=0 (no cap) are not."""
-    if _given_caps(params) == {'top', 'limit'}:
-        top, limit = _TOP.read(params), _LIMIT.read(params)
-        if top != limit or top == 0:
-            raise RequestValidationError(f'top={top} conflicts with limit={limit}: top is the legacy word of limit, '
-                                         'and top=0 shows no rows where limit=0 is uncapped; give --limit N once')
-
-
 _AGAINST = ParamSpec('against', 'string', 'Compare the live working tree against a Git ref',
                      None, nonempty_scalar, role='operation', uri_codec='percent',
                      cli=CliBinding(('--against',), metavar='REF'))
@@ -503,7 +494,6 @@ class OverviewAdapter(ResourceAdapter):
     def __init__(self, resource: str, query: Optional[str] = None, *, params: Optional[Dict[str, Any]] = None):
         self.path = str(Path(resource).expanduser())
         self.query_params = bound_constructor_params(self.PARAM_SPECS, query, params)
-        _top_conflict(self.query_params)
         self.exclude_patterns = split_exclude_param(self.query_params.get('exclude'))
         self.respect_gitignore = respect_gitignore_param(self.query_params)
 
