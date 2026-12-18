@@ -102,7 +102,7 @@ def test_control_check_keeps_its_codes(tree):
     assert _run_reveal_direct('check', str(tree / 'locked.py'), '--exit-zero').returncode == 0
     listing = f"{tree / 'ok.py'}\n{tree / 'locked.py'}\n"
     with patch('sys.stdin', StringIO(listing)):
-        assert _run_reveal_direct('--stdin', '--check').returncode == 3
+        assert _run_reveal_direct('check', '--stdin').returncode == 3
 
 
 # --- the exit follows the recorded cause ----------------------------------------------

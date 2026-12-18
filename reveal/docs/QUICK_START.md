@@ -338,7 +338,7 @@ reveal markdown --where category=guide
 reveal @domains.txt --check
 
 # Audit SSL certs from nginx config (composable pipeline)
-reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --check --only-failures
+reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --batch --check --only-failures
 ```
 
 **Learn more:**

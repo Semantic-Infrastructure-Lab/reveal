@@ -62,38 +62,22 @@ def _check_returning(*results):
     return patch('reveal.adapters.ssl.adapter.SSLAdapter.check', check), calls
 
 
-def test_legacy_ssl_check_batch_exits_with_its_failures():
-    patcher, _ = _check_returning(_PASSED, _FAILED)
-    with patcher:
-        code, out, _ = _run('ssl://ok.example\nssl://expired.example\n', '--stdin', '--check')
-    assert 'Exit code: 2' in out
-    assert code == 2, 'the batch printed "Exit code: 2" and exited otherwise'
+def test_check_stdin_refuses_a_uri_line_and_the_run_goes_on():
+    """`reveal check --stdin` checks file paths; a URI list is `--stdin --batch --check` (BACK-3042)."""
+    code, out, err = _run('ssl://ok.example\n', 'check', '--stdin')
+    assert code == 2 and 'ssl://ok.example' in err and 'reveal --stdin --batch --check' in err, (code, err)
 
 
-def test_legacy_ssl_check_batch_passes_clean():
-    patcher, _ = _check_returning(_PASSED)
-    with patcher:
-        code, _, _ = _run('ssl://ok.example\n', '--stdin', '--check')
-    assert code == 0
+def test_stdin_check_without_batch_is_refused_naming_both_spellings():
+    code, _, err = _run('ssl://ok.example\n', '--stdin', '--check')
+    assert code == 2 and 'reveal check --stdin' in err and 'reveal --stdin --batch --check' in err, err
 
 
-@pytest.mark.parametrize('mode', [['--batch'], []], ids=['batch', 'legacy'])
-def test_ssl_check_gets_the_uri_forms_arguments(mode):
+def test_ssl_check_gets_the_uri_forms_arguments():
     patcher, calls = _check_returning(_PASSED)
     with patcher:
-        _run('ssl://ok.example\n', '--stdin', *mode, '--check', '--expiring-within', '7')
+        _run('ssl://ok.example\n', '--stdin', '--batch', '--check', '--expiring-within', '7')
     assert calls and calls[0].get('expiring_within') == '7', calls
-
-
-def test_a_raising_ssl_check_is_a_failed_domain():
-    def check(self, **kwargs):
-        raise OSError('Connection refused')
-    with patch('reveal.adapters.ssl.adapter.SSLAdapter.check', check):
-        code, out, _ = _run('ssl://down.example\n', '--stdin', '--check', '--format', 'json')
-    result = json.loads(out)
-    assert result['summary']['failures'] == 1
-    assert 'Connection refused' in result['results'][0]['error']
-    assert code == 2
 
 
 def test_a_usage_error_is_one_failed_entry_and_the_batch_goes_on():

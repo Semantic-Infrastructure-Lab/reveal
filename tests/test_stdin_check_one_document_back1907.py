@@ -1,4 +1,4 @@
-"""BACK-1907 / BACK-2260 (ruling 2026-12-17): ``reveal --stdin --check --format json`` over a list of files prints ONE
+"""BACK-1907 / BACK-2260 (ruling 2026-12-17): ``reveal check --stdin --format json`` over a list of files prints ONE
 JSON document, the one its ``--output json=PATH`` sink already wrote (BACK-2095): every file's result under ``files``
 in input order, the totals in ``summary`` (with the run's exit code) and the rule coverage folded across the files in
 ``coverage``, as ``check <dir>`` reports it. It printed one pretty-printed document per file back to back, which
@@ -15,7 +15,7 @@ import pytest
 def _run(cwd, stdin, *flags):
     env = {key: value for key, value in os.environ.items() if not key.startswith('REVEAL_')}
     env.update(REVEAL_DISK_CACHE='0', XDG_CONFIG_HOME=str(cwd / 'xdg'))
-    return subprocess.run([sys.executable, '-m', 'reveal', '--stdin', '--check', *flags], input=stdin,
+    return subprocess.run([sys.executable, '-m', 'reveal', 'check', '--stdin', *flags], input=stdin,
                           capture_output=True, text=True, encoding='utf-8', env=env, cwd=cwd, timeout=180)
 
 

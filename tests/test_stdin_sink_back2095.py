@@ -1,6 +1,6 @@
 """BACK-2095: with --stdin one invocation is one result and each file sink is written once.
 
-``printf 'a.py\\nb.py\\n' | reveal --stdin --check --also-json out.json`` rewrote out.json per file, so it held only the
+``printf 'a.py\\nb.py\\n' | reveal check --stdin --also-json out.json`` rewrote out.json per file, so it held only the
 last file's report. A URI list did the same, ``--batch`` and a plain path list dropped the sink without a word.
 """
 import io
@@ -40,7 +40,7 @@ def test_a_stdin_check_artifact_holds_every_file(project, tmp_path):
 
 
 def _assert_artifact_holds_every_file(project, out, spelling, value):
-    code, _stdout, stderr = _run(_paths(project), '--stdin', '--check', spelling, value)
+    code, _stdout, stderr = _run(_paths(project), 'check', '--stdin', spelling, value)
     assert code == 1, stderr
     doc = json.loads(out.read_text(encoding='utf-8'))
     assert [entry['file'] for entry in doc['files']] == [(project / 'a.py').as_posix(), (project / 'b.py').as_posix()]
@@ -59,7 +59,7 @@ def test_a_stdin_check_writes_each_sink_once(project, tmp_path):
         return real_open(path, mode, *args, **kwargs)
 
     with patch('builtins.open', counting_open):
-        code, _stdout, stderr = _run(_paths(project), '--stdin', '--check',
+        code, _stdout, stderr = _run(_paths(project), 'check', '--stdin',
                                      '--output', f'json={first}', '--output', f'json={second}')
     assert code == 1, stderr
     assert sorted(writes) == sorted([str(first), str(second)]), writes
@@ -68,13 +68,13 @@ def test_a_stdin_check_writes_each_sink_once(project, tmp_path):
 
 def test_the_stdin_check_answer_does_not_change_with_a_sink(project, tmp_path):
     """Negative control: stdout and the exit code are those of the run without a sink."""
-    bare = _run(_paths(project), '--stdin', '--check')
-    sunk = _run(_paths(project), '--stdin', '--check', '--output', f'json={tmp_path / "o.json"}')
+    bare = _run(_paths(project), 'check', '--stdin')
+    sunk = _run(_paths(project), 'check', '--stdin', '--output', f'json={tmp_path / "o.json"}')
     assert sunk[:2] == bare[:2]
 
 
 def test_an_unwritable_stdin_check_sink_exits_3_after_every_file_was_checked(project, tmp_path):
-    code, stdout, stderr = _run(_paths(project), '--stdin', '--check',
+    code, stdout, stderr = _run(_paths(project), 'check', '--stdin',
                                 '--output', f'json={tmp_path / "no-such-dir" / "o.json"}')
     assert code == 3, stderr
     assert 'b.py' in stdout
@@ -87,6 +87,6 @@ def test_a_stdin_run_that_cannot_hold_one_result_per_sink_refuses_the_sink(proje
     out = tmp_path / 'o.json'
     code, stdout, stderr = _run(f'ast://{project / "a.py"}\n', '--stdin', *extra, '--output', f'json={out}')
     assert code == 2, stderr
-    assert '--stdin' in stderr and '--check' in stderr, stderr
+    assert '--stdin' in stderr and 'check' in stderr, stderr
     assert stdout == ''
     assert not out.exists()

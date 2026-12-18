@@ -1,0 +1,68 @@
+"""BACK-3042 (Scott 2026-12-18, consistency over past consumers): the batch quality check is ``reveal check --stdin``.
+
+The verb owns its batch. ``reveal --stdin --check`` used to be the one place the removed ``--check`` flag stayed
+canonical; it exits 2 naming ``reveal check --stdin`` (a list of files) and ``reveal --stdin --batch --check`` (a list of
+URIs, the health check each adapter answers). No note stage.
+"""
+import json
+
+import pytest
+
+from conftest import _run_reveal_direct
+
+
+@pytest.fixture
+def tree(tmp_path, monkeypatch):
+    (tmp_path / 'clean.py').write_text('def f():\n    return 1\n', encoding='utf-8')
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+def _check(argv, stdin_text, monkeypatch):
+    import io
+    monkeypatch.setattr('sys.stdin', io.StringIO(stdin_text))
+    return _run_reveal_direct(*argv)
+
+
+def test_check_stdin_checks_every_piped_path(tree, monkeypatch):
+    (tree / 'broken.py').write_text('def f(:\n', encoding='utf-8')
+    run = _check(['check', '--stdin'], 'clean.py\nbroken.py\n', monkeypatch)
+    assert 'clean.py' in run.stdout and 'broken.py' in run.stdout, run.stdout + run.stderr
+    assert run.returncode == 3, 'a file that did not parse is an incomplete scan (exit 3), as for a directory'
+
+
+def test_check_stdin_answers_one_json_document(tree, monkeypatch):
+    run = _check(['check', '--stdin', '--format', 'json'], 'clean.py\n', monkeypatch)
+    document = json.loads(run.stdout)
+    assert [entry['file'] for entry in document['files']] == ['clean.py'] and run.returncode == 0
+
+
+def test_check_stdin_takes_the_checks_own_controls(tree, monkeypatch):
+    run = _check(['check', '--stdin', '--select', 'B001'], 'clean.py\n', monkeypatch)
+    assert run.returncode == 0, run.stderr
+
+
+@pytest.mark.parametrize('extra, said', [(['clean.py'], 'PATH'), (['--changed', 'HEAD'], '--changed'),
+                                         (['--profile-rules'], '--profile-rules')])
+def test_check_stdin_refuses_what_the_list_would_override(tree, monkeypatch, extra, said):
+    run = _check(['check', '--stdin', *extra], 'clean.py\n', monkeypatch)
+    assert run.returncode == 2 and said in run.stderr and run.stdout == '', run.stderr
+
+
+def test_check_stdin_refuses_a_uri_line_naming_the_uri_batch(tree, monkeypatch):
+    run = _check(['check', '--stdin'], 'ssl://example.com\nclean.py\n', monkeypatch)
+    assert 'reveal --stdin --batch --check' in run.stderr and 'clean.py' in run.stdout
+    assert run.returncode == 2
+
+
+def test_the_old_spelling_exits_2_naming_the_new_one(tree, monkeypatch):
+    run = _check(['--stdin', '--check'], 'clean.py\n', monkeypatch)
+    assert run.returncode == 2 and run.stdout == ''
+    assert 'reveal check --stdin' in run.stderr and 'reveal --stdin --batch --check' in run.stderr
+
+
+@pytest.mark.expects_refusal  # env:// has no health check: its own row refuses the line, which is not this task's refusal
+def test_the_uri_batch_keeps_its_spelling(tree, monkeypatch):
+    """Negative control: `--stdin --batch --check` is not refused as `--stdin --check` is (it is the URI health batch)."""
+    run = _check(['--stdin', '--batch', '--check', '--format', 'json'], 'env://PATH\n', monkeypatch)
+    assert 'reveal check --stdin' not in run.stderr

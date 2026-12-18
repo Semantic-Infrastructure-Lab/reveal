@@ -54,7 +54,7 @@ REPLACED_BY_CONTEXT = re.compile(r'retired|retiring|deprecated|\(removed\)|\bexi
 LIST_ITEM = re.compile(r'\s*(?:[-*+]|\d+\.)\s')
 
 # `--check` / `--lint` are retired for the file route only: `reveal ssl://host --check`,
-# `reveal @hosts.txt --check`, `reveal --stdin --check` and `reveal <uri> --check` are the live spellings.
+# `reveal @hosts.txt --check`, `reveal --stdin --batch --check` and `reveal <uri> --check` are the live spellings.
 FILE_ROUTE_CHECK = re.compile(r"reveal\s+(?!@|-|<uri>|\S*://)[^\s|'\"]+\s[^|\n]*--(?:check|lint)(?![\w-])")
 # `--verbose` is retired on the declared nouns only (it is `--detail full` there, or the noun's legacy word verbose;
 # COMMAND_MODEL "Detail", BACK-2654): the file route, nginx and review keep the live flag.

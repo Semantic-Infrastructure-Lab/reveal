@@ -63,7 +63,7 @@ def test_stdin_check_keeps_required_batch_spelling(source, monkeypatch, degraded
     other = source.parent / 'other.py'
     other.write_text('def broken(:\n' if degraded else 'value = 1\n', encoding='utf-8')
     monkeypatch.setattr('sys.stdin', StringIO(f'{source}\n{other}\n'))
-    result = _run_reveal_direct('--stdin', '--check', '--select', 'B001', '--format', 'json')
+    result = _run_reveal_direct('check', '--stdin', '--select', 'B001', '--format', 'json')
     assert result.returncode == (3 if degraded else 0)
     document = json.loads(result.stdout)  # one document for the run, its files inside (BACK-1907)
     assert document['type'] == 'check' and len(document['files']) == 2

@@ -22,10 +22,9 @@ if TYPE_CHECKING:
 
 # Flags this driver applies itself, so each URI's flag ledger (BACK-1514) does not report
 # them as having no effect on the adapter: --stdin for every URI, and whatever renders the
-# aggregate for --batch and the legacy ssl:// --check batch.
+# aggregate for --batch.
 _STDIN_FLAGS = ('stdin',)
 _BATCH_FLAGS = ('stdin', 'batch', 'format', 'summary', 'only_failures')
-_SSL_BATCH_FLAGS = ('stdin', 'format', 'summary', 'only_failures', 'expiring_within')
 
 
 def _command_line_of(target: str) -> Optional[List[str]]:
@@ -76,8 +75,7 @@ def _batch_line_error(target: str, words: List[str]) -> dict:
 
 
 def _process_stdin_request(target: str, args: 'Namespace', run_line: Optional[Callable[[Invocation], Optional[int]]],
-                           is_batch_mode: bool, is_check_mode: bool, batch_results: list,
-                           ssl_check_results: list) -> Optional[int]:
+                           is_batch_mode: bool, is_check_mode: bool, batch_results: list) -> Optional[int]:
     """Answer a line that is a command line or a URI and return its exit code; None for a path line. A command
     line answers as its direct request (BACK-2707); --batch rows and the --check aggregate keep a one-URI line on
     the aggregating route, and --batch reports a command line as an error row."""
@@ -88,8 +86,11 @@ def _process_stdin_request(target: str, args: 'Namespace', run_line: Optional[Ca
             return 0
         return _process_stdin_command(words, target, args, run_line)
     if '://' in target:
-        return _process_stdin_uri(target, args, is_batch_mode, is_check_mode and not is_batch_mode,
-                                  batch_results, ssl_check_results)
+        if is_check_mode and not is_batch_mode:  # reveal check --stdin checks files; URI health batches with --batch
+            print(f"Error: {target}: reveal check --stdin checks file paths; check a list of URIs with "
+                  f"reveal --stdin --batch --check", file=sys.stderr)
+            return 2
+        return _process_stdin_uri(target, args, is_batch_mode, batch_results)
     return None
 
 
@@ -101,29 +102,20 @@ def _passes_ext_filter(target: str, ext_filter: Optional[str]) -> bool:
     return Path(target).suffix.lower().lstrip('.') in allowed
 
 
-def _process_stdin_uri(target: str, args: 'Namespace', is_batch_mode: bool,
-                       is_ssl_batch_check: bool, batch_results: list,
-                       ssl_check_results: list) -> int:
+def _process_stdin_uri(target: str, args: 'Namespace', is_batch_mode: bool, batch_results: list) -> int:
     """Process a URI from stdin; return its exit code (the batch modes report later: 0).
 
     Args:
         target: URI to process
         args: Parsed arguments
         is_batch_mode: Whether in generic batch mode
-        is_ssl_batch_check: Whether in SSL batch check mode
         batch_results: List to collect batch results
-        ssl_check_results: List to collect SSL check results
     """
     from ..routing import handle_uri
 
     # Generic batch mode - collect results from any adapter
     if is_batch_mode:
         batch_results.append(_collect_batch_result(target, args))
-        return 0
-
-    # Legacy SSL-specific batch mode for backward compatibility
-    if is_ssl_batch_check and target.startswith('ssl://'):
-        ssl_check_results.append(_collect_ssl_check_result(target, args))
         return 0
 
     # Non-batch URIs go through the normal path, which prints the answer or the error.
@@ -209,15 +201,13 @@ def _process_stdin_file(
 
 
 def _stdin_check_exit(args: 'Namespace', violations: int, degraded: bool, artifact_failed: bool,
-                      ssl_exit: int, uri_exit: int) -> int:
+                      uri_exit: int) -> int:
     """The exit code of ``--stdin --check``.
 
     BACK-1099: reuse `reveal check`'s own 0/1/3 contract instead of this path's previous
     0/1-only exit, so a degraded/unparseable file piped through --stdin --check is
     distinguishable from a clean run at the shell level, same as the directory-mode fix.
-    The ssl:// batch's own exit (2 on a failed domain, as `reveal ssl://HOST --check`)
-    counts too: it used to be printed as "Exit code: 2" while the process exited 0
-    (BACK-1554). BACK-1939: a requested artifact that could not be written is 3 even under
+    A command line's own exit counts too (BACK-1554). BACK-1939: a requested artifact that could not be written is 3 even under
     --exit-zero, like the other check forms.
     """
     from reveal.cli.file_checker import check_exit_code
@@ -226,7 +216,7 @@ def _stdin_check_exit(args: 'Namespace', violations: int, degraded: bool, artifa
         violations, files_degraded=1 if degraded else 0, exit_zero=exit_zero,
         output_failed=artifact_failed,
     )
-    return 0 if exit_zero and not artifact_failed else max(file_exit, ssl_exit, uri_exit)
+    return 0 if exit_zero and not artifact_failed else max(file_exit, uri_exit)
 
 
 def _stdin_answer_exit(degraded: bool, uri_exit: int) -> int:
@@ -240,16 +230,16 @@ def _stdin_answer_exit(degraded: bool, uri_exit: int) -> int:
 
 
 def _finish_stdin_check(args: 'Namespace', results: Optional['CheckSinkCollection'], answered_lines: bool,
-                        violations: int, degraded: bool, artifact_failed: bool, ssl_exit: int, uri_exit: int) -> NoReturn:
+                        violations: int, degraded: bool, artifact_failed: bool, uri_exit: int) -> NoReturn:
     """Write the run's sinks, answer its one JSON document on stdout (BACK-1907) and exit. The document's
     ``exit_code`` is the scan's verdict; a requested output that failed outranks it (3), as for ``check <dir>``. A
     list whose every line was a URI or a command line already answered them, so no empty file document follows."""
-    verdict = _stdin_check_exit(args, violations, degraded, artifact_failed, ssl_exit, uri_exit)
+    verdict = _stdin_check_exit(args, violations, degraded, artifact_failed, uri_exit)
     artifact_failed = _write_stdin_check_artifact(args, results, artifact_failed, verdict)
     if results is not None and results.stdout_json and (results.results or not answered_lines):
         # boundary-ok: print -- the run's one JSON document (BACK-1907).
         print(results.document('json', exit_code=verdict))
-    sys.exit(_stdin_check_exit(args, violations, degraded, artifact_failed, ssl_exit, uri_exit))
+    sys.exit(_stdin_check_exit(args, violations, degraded, artifact_failed, uri_exit))
 
 
 def _write_stdin_check_artifact(args: 'Namespace', results: Optional['CheckSinkCollection'], failed: bool,
@@ -285,9 +275,24 @@ def _stdin_check_inputs(is_check_mode: bool, has_file_sinks: bool) -> Iterable[s
         return sys.stdin
     inputs = list(sys.stdin)
     if any('://' in line.strip() for line in inputs):
-        print("Error: --stdin --check file sinks support file paths only, not URI targets", file=sys.stderr)
+        print("Error: check --stdin file sinks support file paths only, not URI targets", file=sys.stderr)
         sys.exit(2)
     return inputs
+
+
+def check_stdin_paths(args: 'Namespace', handle_file_func, run_line: Callable[[Invocation], Optional[int]]) -> None:
+    """``reveal check --stdin``: the quality rules over the file paths piped in, one report and one exit code for the list
+    (BACK-3042; it was ``reveal --stdin --check``). The list is the request, so a PATH, ``--changed`` or ``--profile-rules``
+    beside it is refused. The batch is the main parser's: the flags the check parser read are handed over with its
+    defaults for the rest."""
+    from argparse import Namespace
+    from ..defaults import _parser_defaults
+    from ..routing.declared import refuse_request
+    for dest, spelling in (('path', 'a PATH'), ('changed', '--changed'), ('profile_rules', '--profile-rules')):
+        if getattr(args, dest, None):
+            refuse_request('check', getattr(args, 'path', None) or '.',
+                           f'--stdin checks the paths piped in, so {spelling} would be ignored: give one of them', args)
+    handle_stdin_mode(Namespace(**{**_parser_defaults(), **vars(args), 'check': True}), handle_file_func, run_line)
 
 
 def handle_stdin_mode(args: 'Namespace', handle_file_func, run_line: Optional[Callable[[Invocation], Optional[int]]] = None):
@@ -313,9 +318,9 @@ def _run_stdin_mode(args: 'Namespace', handle_file_func, run_line: Optional[Call
     existing path and starts with a command or a URI answers as ``reveal LINE BATCH-FLAGS``.
     URIs are routed to the appropriate adapter handler.
 
-    When --batch is used, results are aggregated across all adapters.
-    When --check is used with SSL URIs, results are aggregated and
-    batch flags (--summary, --only-failures, --expiring-within) are applied.
+    When --batch is used, results are aggregated across all adapters (--check beside it health-checks each URI, with
+    --summary, --only-failures and --expiring-within). ``reveal check --stdin`` (--check without --batch) checks
+    file paths only: a URI line is an error, exit 2.
     """
     from ..routing.file import reject_stdin_element_flag
     reject_stdin_element_flag(args)  # --section names one element of one file (BACK-1765)
@@ -332,7 +337,6 @@ def _run_stdin_mode(args: 'Namespace', handle_file_func, run_line: Optional[Call
     is_check_mode = getattr(args, 'check', False)
 
     # Collect results for batch aggregation
-    ssl_check_results: List[Dict[str, Any]] = []
     batch_results: List[dict] = []
     total_file_violations = 0
     # BACK-1099: at least one --check'd file didn't parse cleanly / a rule
@@ -366,7 +370,7 @@ def _run_stdin_mode(args: 'Namespace', handle_file_func, run_line: Optional[Call
                 sys.exit(1)
 
         line_exit = _process_stdin_request(target, args, run_line, is_batch_mode, is_check_mode,
-                                           batch_results, ssl_check_results)
+                                           batch_results)
         if line_exit is not None:
             uri_exit = max(uri_exit, line_exit)
             answered_lines = True  # a URI or command line answered with its own document
@@ -386,85 +390,11 @@ def _run_stdin_mode(args: 'Namespace', handle_file_func, run_line: Optional[Call
         # _render_batch_results handles exit
         return
 
-    # Render aggregated SSL batch results if we collected any (legacy path)
-    ssl_exit = _render_ssl_batch_results(ssl_check_results, args) if ssl_check_results else 0
-
     if is_check_mode:
         _finish_stdin_check(args, check_results, answered_lines, total_file_violations, any_file_degraded,
-                            any_artifact_failed, ssl_exit, uri_exit)
+                            any_artifact_failed, uri_exit)
 
     sys.exit(_stdin_answer_exit(any_file_degraded, uri_exit))
-
-
-def _collect_ssl_check_result(uri: str, args: 'Namespace') -> Dict[str, Any]:
-    """One ssl:// check for the legacy ``--stdin --check`` batch, answered by the router
-    (resolve_uri): the check gets the same arguments as ``reveal ssl://HOST --check``
-    (``--expiring-within``, ``--advanced``, ...). A failed answer, raised or returned, is
-    a failed domain in the batch."""
-    from ..routing.uri import resolve_uri
-
-    result = resolve_uri(uri, args, consumed=_SSL_BATCH_FLAGS).result
-    if outcome_of(result) != 'failed':
-        return result  # type: ignore[no-any-return]
-    return {
-        'host': uri.replace('ssl://', ''),
-        'port': 443,
-        'status': 'failure',
-        'error': result['error'],
-        'summary': {'total': 1, 'passed': 0, 'warnings': 0, 'failures': 1},
-        'exit_code': 2,
-    }
-
-
-def _render_ssl_batch_results(results: list, args: 'Namespace') -> int:
-    """Render collected SSL check results as a batch.
-
-    Args:
-        results: List of individual check results
-        args: CLI arguments with batch flags
-
-    Returns:
-        The batch's exit code: 2 when any domain failed, 1 when any warned, else 0
-    """
-    from ...adapters.ssl.renderer import SSLRenderer
-
-    # Build batch result structure
-    total = len(results)
-    passed = sum(1 for r in results if r.get('status') == 'pass')
-    warnings = sum(1 for r in results if r.get('status') == 'warning')
-    failures = sum(1 for r in results if r.get('status') == 'failure')
-    exit_code = _calculate_batch_exit_code(failures, warnings)
-
-    batch_result = {
-        'type': 'ssl_batch_check',
-        'source': 'stdin',
-        'domains_checked': total,
-        'status': 'pass' if failures == 0 and warnings == 0 else (
-            'warning' if failures == 0 else 'failure'
-        ),
-        'summary': {
-            'total': total,
-            'passed': passed,
-            'warnings': warnings,
-            'failures': failures,
-        },
-        'results': results,
-        'exit_code': exit_code,
-    }
-
-    # Get batch flags from args
-    only_failures = getattr(args, 'only_failures', False)
-    summary = getattr(args, 'summary', False)
-    expiring_within = getattr(args, 'expiring_within', None)
-
-    # Render using SSLRenderer which handles all batch flags
-    SSLRenderer.render_check(
-        batch_result, args.format,
-        only_failures=only_failures,
-        summary=summary,
-        expiring_within=expiring_within
-    )
-    return exit_code
 
 
 def _collect_batch_result(uri: str, args: 'Namespace') -> dict:

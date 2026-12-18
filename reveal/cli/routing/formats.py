@@ -154,12 +154,12 @@ def _stdout_sink(args: Any, invocation: Any, stdout_sinks: list) -> None:
 
 
 def _file_sink(args: Any, invocation: Any, file_sinks: list) -> None:
-    if (file_sinks or getattr(args, 'also_json', None)) and getattr(args, 'stdin', False) \
-            and not getattr(args, 'check', False):
-        _sink_error('a file sink with --stdin needs --check: a list of inputs answers once per input and one '
-                    'file holds one result; add --check, or run once per input')
-    if getattr(args, 'stdin', False) and getattr(args, 'check', False):
-        require_check_sink_formats(file_sinks, '--stdin --check')
+    checking = getattr(args, 'check', False) or invocation.command == 'check'  # reveal check --stdin (BACK-3042)
+    if (file_sinks or getattr(args, 'also_json', None)) and getattr(args, 'stdin', False) and not checking:
+        _sink_error('a file sink with --stdin needs a check: a list of inputs answers once per input and one '
+                    'file holds one result; use reveal check --stdin, or run once per input')
+    if getattr(args, 'stdin', False) and checking:
+        require_check_sink_formats(file_sinks, 'check --stdin')
     if file_sinks and getattr(args, 'also_json', None):
         _sink_error('--also-json and --output FORMAT=PATH both name the artifact; use --output FORMAT=PATH only')
     # Left on args.output for the writers (utils.json_utils.file_sinks): the stdout sinks were consumed above.

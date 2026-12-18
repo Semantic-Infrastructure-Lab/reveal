@@ -1021,16 +1021,16 @@ reveal /etc/nginx/nginx.conf
 reveal /etc/nginx/nginx.conf --extract domains
 
 # Check SSL certificates for all nginx domains (composable pipeline)
-reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --check
+reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --batch --check
 
 # Show only problems (failures and warnings)
-reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --check --only-failures
+reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --batch --check --only-failures
 
 # Quick summary (counts only)
-reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --check --summary
+reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --batch --check --summary
 
 # Find certs expiring within 30 days
-reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --check --expiring-within=30
+reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --batch --check --expiring-within=30
 ```
 
 ### Nginx ACL, routing, and ACME audit
@@ -1238,7 +1238,7 @@ git diff --name-only | reveal --stdin --outline
 git diff --name-only origin/main | grep "\.py$" | reveal --stdin --format=json
 
 # CI/CD quality gate
-git diff --name-only origin/main | reveal --stdin --check --format=grep
+git diff --name-only origin/main | reveal check --stdin --format=grep
 ```
 
 ### JSON processing
@@ -1278,7 +1278,7 @@ echo -e "src/auth.py\nssl://prod.example.com\nenv://DATABASE_URL" | reveal --std
 
 # Scan all domains from nginx config
 grep -h "server_name" /etc/nginx/sites-enabled/* | awk '{print $2}' | \
-  sed 's/;$//' | sed 's/^/ssl:\/\//' | reveal --stdin --check
+  sed 's/;$//' | sed 's/^/ssl:\/\//' | reveal --stdin --batch --check
 
 # Batch SSL health checks with JSON output
 cat domains.txt | sed 's/^/ssl:\/\//' | reveal --stdin --format=json | \
@@ -1292,15 +1292,15 @@ Combine `--extract` with `--stdin --batch` to build composable check pipelines.
 ```bash
 # Extract domains from nginx config, then batch-check their SSL certs
 reveal /etc/nginx/conf.d/app.conf --extract domains | \
-  sed 's/^/ssl:\/\//' | reveal --stdin --check
+  sed 's/^/ssl:\/\//' | reveal --stdin --batch --check
 
 # Show only SSL failures from all configs in a directory
 reveal /etc/nginx/sites-enabled/ --extract domains | \
-  sed 's/^/ssl:\/\//' | reveal --stdin --check --only-failures
+  sed 's/^/ssl:\/\//' | reveal --stdin --batch --check --only-failures
 
 # Extract from cPanel domain list, batch-check SSL
 reveal cpanel://USERNAME/domains --format=json | \
-  jq -r '.domains[].domain' | sed 's/^/ssl:\/\//' | reveal --stdin --check
+  jq -r '.domains[].domain' | sed 's/^/ssl:\/\//' | reveal --stdin --batch --check
 
 # Use cpanel://USER/ssl --extract for already-structured data
 reveal cpanel://USERNAME/ssl --format=json | \
@@ -1645,7 +1645,7 @@ reveal metrics ./src > due_diligence/stats.txt
 reveal metrics ./src --view hotspots > due_diligence/hotspots.txt
 reveal ast ./src --where 'complexity>20' > due_diligence/complex_functions.txt
 reveal imports src --circular > due_diligence/circular_deps.txt
-find src/ -name "*.py" | reveal --stdin --check --select=B,S > due_diligence/security.txt
+find src/ -name "*.py" | reveal check --stdin --select=B,S > due_diligence/security.txt
 reveal mysql://prod > due_diligence/db_health.txt
 reveal git://.
 ```
@@ -1668,7 +1668,7 @@ reveal metrics ./src --format=json > perf_after.json
 ### Scenario: Security Audit
 
 ```bash
-find src/ -name "*.py" | reveal --stdin --check --select=B,S
+find src/ -name "*.py" | reveal check --stdin --select=B,S
 reveal env --format=json | jq '[.categories[] | .[] | select(.sensitive==true)]'
 reveal imports src | grep -v "^from \."   # external deps
 reveal git://.                                  # maintainer activity

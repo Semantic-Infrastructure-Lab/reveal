@@ -42,8 +42,11 @@ def test_batch_reports_the_retired_line_as_an_error_row_and_answers_the_next(cod
     assert result.returncode == 2
 
 
-def test_check_answers_every_line_after_a_retired_one(code_file):
-    result = _run(f'python://\n{code_file.name}\n', '--check', cwd=code_file.parent)
-    assert 'python:// was removed' in result.stderr
+def test_check_answers_every_line_after_a_refused_one(code_file):
+    """``reveal check --stdin`` checks file paths: a URI line (here a retired one) is refused for that line, exit 2, and
+    the file after it is still checked (BACK-3042)."""
+    result = subprocess.run([sys.executable, '-m', 'reveal', 'check', '--stdin'], input=f'python://\n{code_file.name}\n',
+                            capture_output=True, text=True, encoding='utf-8', cwd=code_file.parent)
+    assert 'python://' in result.stderr and 'reveal --stdin --batch --check' in result.stderr
     assert f'{code_file.name}: ' in result.stdout  # the file after it was still checked
     assert result.returncode == 2

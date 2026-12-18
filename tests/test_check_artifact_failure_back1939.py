@@ -71,7 +71,7 @@ def test_exit_zero_does_not_hide_the_artifact_failure(tree, label, target, own_e
 
 
 def test_stdin_check_exits_three_on_an_unwritable_artifact(tree):
-    result = _reveal(tree, '--stdin', '--check', '--output', 'json=sink', stdin='ok/ok.py\n')
+    result = _reveal(tree, 'check', '--stdin', '--output', 'json=sink', stdin='ok/ok.py\n')
     assert result.returncode == 3, (result.returncode, result.stderr)
     assert result.stderr.count(_FAILED) == 1
 

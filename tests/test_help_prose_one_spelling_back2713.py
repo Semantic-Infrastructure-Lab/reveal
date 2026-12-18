@@ -80,7 +80,7 @@ ROWS = [
      ('a write that fails exits 3 with the answer printed and the other sinks written.',)),
     ('main --output', _main_help,
      (),
-     ('With --stdin it needs --check and file paths only',)),
+     ('With --stdin it needs reveal check --stdin (file paths only)',)),
     ('main --verbose', _main_help,
      ('truncated summary for imports://',),
      ('all results instead of a truncated summary for imports)',)),

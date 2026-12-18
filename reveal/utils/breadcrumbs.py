@@ -290,7 +290,7 @@ _TYPE_HINT_TABLE = [
     ], None),
     ('nginx', lambda ft: ft == 'nginx', [
         "      reveal {path} --check      # Validate configuration",
-        "      reveal {path} --extract domains | reveal --stdin --check  # SSL audit",
+        "      reveal {path} --extract domains | reveal --stdin --batch --check  # SSL audit",
     ], None),
     ('infra', lambda ft: ft in _INFRA_TYPES, [
         "      reveal {path} --check      # Validate configuration",

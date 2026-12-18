@@ -196,6 +196,6 @@ def test_a_stdin_check_honors_text_sinks(tree, tmp_path, monkeypatch):
     import io
     monkeypatch.setattr('sys.stdin', io.StringIO(str(tree / 'a.py') + '\n'))
     out = tmp_path / 'o.txt'
-    result = run('--stdin', '--check', '--output', f'text={out}')
+    result = run('check', '--stdin', '--output', f'text={out}')
     assert result.returncode == 3, result.stderr  # default rule set includes incomplete coverage
     assert out.read_text(encoding='utf-8') == result.stdout

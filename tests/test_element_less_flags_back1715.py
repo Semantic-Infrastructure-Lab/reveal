@@ -87,9 +87,9 @@ def test_generic_flag_on_one_path_still_runs(files, flag):
     _assert_runs_on_one_path(files, flag)
 
 
-@pytest.mark.parametrize('flag', [['--meta'], ['--check']], ids=['--meta', '--check'])
-def test_stdin_still_runs_every_path(files, flag):
-    proc = _reveal(files, '--stdin', *flag, stdin='a.conf\nb.conf\n')
+@pytest.mark.parametrize('argv', [['--stdin', '--meta'], ['check', '--stdin']], ids=['--meta', 'check'])
+def test_stdin_still_runs_every_path(files, argv):
+    proc = _reveal(files, *argv, stdin='a.conf\nb.conf\n')
     assert 'reads no element' not in proc.stderr
     assert 'a.conf' in proc.stdout and 'b.conf' in proc.stdout
 

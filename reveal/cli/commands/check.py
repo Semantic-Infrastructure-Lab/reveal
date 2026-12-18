@@ -48,6 +48,7 @@ def create_check_parser() -> argparse.ArgumentParser:
             '  reveal check ./src --select B,S     # bugs and security only\n'
             '  reveal check ./src --format json    # machine-readable output\n'
             '  reveal check ./src --fail-on none   # report issues; exit 0 unless the scan is incomplete\n'
+            '  git diff --name-only | reveal check --stdin   # a list of files, one report and one exit code\n'
             '\n'
             + textwrap.fill(f'Rule categories: {category_legend()}', width=78,
                             subsequent_indent=' ' * 17) + '\n'
@@ -67,6 +68,11 @@ def create_check_parser() -> argparse.ArgumentParser:
 def add_arguments(parser: argparse.ArgumentParser) -> None:
     """Add check-specific arguments to the subcommand parser."""
     parser.add_argument('path', nargs='?', help='File or directory to check')
+    parser.add_argument(
+        '--stdin', action='store_true',
+        help='Check the file paths piped on stdin, one per line (git diff --name-only | reveal check --stdin): one '
+             'report, and one exit code for the whole list. Takes no PATH.',
+    )
     parser.add_argument(
         '--select', type=rule_selection, metavar='RULES',
         help='Select specific rules or categories (e.g., "B,S,T" or "B001,S701"). '

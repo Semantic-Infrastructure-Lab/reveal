@@ -73,7 +73,7 @@ jobs:
         run: pip install reveal-cli
 
       - name: Check changed files
-        run: git diff --name-only origin/${{ github.base_ref }}...HEAD | reveal --stdin --check
+        run: git diff --name-only origin/${{ github.base_ref }}...HEAD | reveal check --stdin
         # Exits 1 if any changed file has violations
 ```
 

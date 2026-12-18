@@ -32,7 +32,7 @@ def scans(monkeypatch):
 
 def _stdin(project, monkeypatch, fmt, *extra):
     monkeypatch.setattr('sys.stdin', io.StringIO(f'{project / "b.py"}\n{project / "a.py"}\n'))
-    return run('--stdin', '--check', '--select', 'B001', '--format', fmt, *extra)
+    return run('check', '--stdin', '--select', 'B001', '--format', fmt, *extra)
 
 
 @pytest.mark.parametrize('primary', ['text', 'grep', 'json'])
@@ -93,7 +93,7 @@ def test_stdin_uri_targets_with_file_sinks_are_rejected_before_analysis(project,
     lines = [uri] if uri_first else [str(project / 'a.py'), uri]
     monkeypatch.setattr('sys.stdin', io.StringIO('\n'.join(lines) + '\n'))
     destination = tmp_path / 'out.json'
-    result = run('--stdin', '--check', '--output', f'json={destination}')
+    result = run('check', '--stdin', '--output', f'json={destination}')
     assert result.returncode == 2
     assert 'file paths only' in result.stderr
     assert result.stdout == '' and not destination.exists()
@@ -112,7 +112,7 @@ def test_no_sink_stdin_uri_keeps_its_existing_answer(project, monkeypatch):
 def test_empty_stdin_writes_empty_streams_and_existing_empty_aggregate(tmp_path, monkeypatch, scans):
     monkeypatch.setattr('sys.stdin', io.StringIO(''))
     destinations = {fmt: tmp_path / ('empty.' + fmt) for fmt in ('text', 'grep', 'json')}
-    result = run('--stdin', '--check', '--format', 'json',
+    result = run('check', '--stdin', '--format', 'json',
                  *(value for fmt, path in destinations.items() for value in ('--output', f'{fmt}={path}')))
     assert result.returncode == 0
     # A JSON request answers its document even with no files: the same empty aggregate its sink gets (BACK-1907).

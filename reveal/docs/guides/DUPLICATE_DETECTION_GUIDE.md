@@ -279,7 +279,7 @@ reveal check src/validators.py --select D001
 reveal check src/ --select D001
 
 # Or git-tracked files only
-git ls-files '*.py' | reveal --stdin --check --select D001
+git ls-files '*.py' | reveal check --stdin --select D001
 ```
 
 ### Finding Similar File Structures

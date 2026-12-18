@@ -746,7 +746,7 @@ reveal check src/ --severity high         # high/critical issues only
 reveal check --changed main..HEAD          # rules on the files a PR changed
 reveal help://rules                       # list active rules
 reveal help://rules/C901                # explain the complexity rule
-git diff --name-only | reveal --stdin --check  # check only changed files
+git diff --name-only | reveal check --stdin  # check only changed files
 ```
 
 ### Exit Codes
@@ -758,9 +758,9 @@ git diff --name-only | reveal --stdin --check  # check only changed files
 | `2` | Usage error |
 | `3` | Incomplete analysis, including disclosed rule-wide evidence loss, or a requested `--output json=PATH` artifact that could not be written |
 
-Exit code 1 is set consistently across all invocation forms: single file, directory, and `--stdin --check` piped file lists.
+Exit code 1 is set consistently across all invocation forms: single file, directory, and `check --stdin` piped file lists.
 
-A requested `--output json=PATH` that cannot be written (the path is a directory, the parent is missing or read-only) exits 3 in all three forms: the report on stdout is still printed in full, and `Error: Requested JSON artifact failed: ...` is printed once on stderr. This outranks issues found (1) and the legacy `--exit-zero`. With `--format json` the artifact would equal the printed document, so `--output json=PATH` is not written and cannot fail. (Before this, `check` printed a `Warning:` and kept the scan's exit code, so a gate could read 0 for a run whose artifact was never written.) `printf 'a.py\nb.py\n' | reveal --stdin --check --output json=PATH` writes PATH once, for the whole run, as one `check` document with a `files[]` entry per input; it used to be rewritten per file, so it held only the last one.
+A requested `--output json=PATH` that cannot be written (the path is a directory, the parent is missing or read-only) exits 3 in all three forms: the report on stdout is still printed in full, and `Error: Requested JSON artifact failed: ...` is printed once on stderr. This outranks issues found (1) and the legacy `--exit-zero`. With `--format json` the artifact would equal the printed document, so `--output json=PATH` is not written and cannot fail. (Before this, `check` printed a `Warning:` and kept the scan's exit code, so a gate could read 0 for a run whose artifact was never written.) `printf 'a.py\nb.py\n' | reveal check --stdin --output json=PATH` writes PATH once, for the whole run, as one `check` document with a `files[]` entry per input; it used to be rewritten per file, so it held only the last one.
 
 ### See Also
 

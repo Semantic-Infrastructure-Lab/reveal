@@ -91,7 +91,7 @@ reveal 'cpanel://USER/ssl?dns-verified'               # Ops adapter: exclude NXD
 printf '%s\n' "ast src --where 'complexity>10'" "metrics src --view hotspots" | reveal --stdin
 
 # Ops adapters keep their per-URI query options
-echo -e "ssl://a.com?expiring-within=30\nssl://b.com" | reveal --stdin --check
+echo -e "ssl://a.com?expiring-within=30\nssl://b.com" | reveal --stdin --batch --check
 ```
 
 ---
@@ -222,7 +222,7 @@ reveal ast file.py --where 'name~=auth' --where 'complexity>10' --where 'lines>2
 
 # Step 5: Combine with cross-adapter patterns
 # (--stdin reads one path per line, so hand it file paths, not the text listing)
-reveal ast file.py --where 'name~=auth' --format json | jq -r '.results[].file' | sort -u | reveal --stdin --check
+reveal ast file.py --where 'name~=auth' --format json | jq -r '.results[].file' | sort -u | reveal check --stdin
 ```
 
 ---

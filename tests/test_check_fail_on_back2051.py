@@ -89,7 +89,7 @@ def test_exit_zero_stays_and_is_exclusive_with_fail_on(tree):
 
 
 @pytest.mark.parametrize('argv, stdin', [
-    (['--stdin', '--check', '--fail-on', 'none'], 'findings/bad.py\n'),
+    (['check', '--stdin', '--fail-on', 'none'], 'findings/bad.py\n'),
     (['ssl://localhost', '--check', '--fail-on', 'none'], None),
 ])
 def test_stdin_and_uri_checks_still_reject_fail_on(tree, argv, stdin):

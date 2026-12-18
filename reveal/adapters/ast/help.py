@@ -122,7 +122,7 @@ _HELP_WORKFLOWS = [
         'scenario': 'About to review changes, want quick quality check',
         'steps': [
             "git diff --name-only | grep '\\.py$' | xargs -I{} reveal ast {} --where 'complexity>8'",
-            "git diff --name-only | reveal --stdin --check",
+            "git diff --name-only | reveal check --stdin",
         ]
     },
     {

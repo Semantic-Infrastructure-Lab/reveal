@@ -32,7 +32,7 @@ Examples:
   reveal app.py --outline        # Hierarchical outline
   reveal check main.py           # Quality rules
   reveal app.py --format=json    # JSON for scripting
-  git diff --name-only | reveal --stdin --check
+  git diff --name-only | reveal check --stdin
 '''
 
 
@@ -71,7 +71,7 @@ def _build_jq_examples() -> str:
 
   # Pipeline + jq (combine the power!)
   find . -name "*.py" | reveal --stdin --format=json | jq '.structure.functions[]? | select(.line_count > 100)'
-  git diff --name-only | grep "\\.py$" | reveal --stdin --check --format=grep
+  git diff --name-only | grep "\\.py$" | reveal check --stdin --format=grep
 '''
 
 
@@ -232,9 +232,8 @@ def _add_global_options(target, *, main_modes: bool = True, compact: bool = Fals
                               'Output format (text, json, grep). '
                               'Each target accepts only the formats it renders (help://schemas/<adapter>); '
                               'another value exits 2 with the supported list. Defaults to $REVEAL_FORMAT if set.'))
-    # The --stdin sentence is the main parser's only: --stdin --check is live there, and a
-    # declared noun has no --stdin.
-    stdin_sinks = (' With --stdin it needs --check and file paths only: JSON holds one aggregate '
+    # The --stdin sentence is the main parser's only: a declared noun has no --stdin.
+    stdin_sinks = (' With --stdin it needs reveal check --stdin (file paths only): JSON holds one aggregate '
                    'document; text/grep hold the corresponding per-file stdout stream.') if main_modes else ''
     output_help = ('Output sink, repeatable (FORMAT or FORMAT=PATH); '
                    'a write that fails exits 3 with the answer printed and the other sinks written.'
@@ -397,7 +396,8 @@ def _add_input_output_options(parser: argparse.ArgumentParser) -> None:
     """Add input/output and formatting options."""
     parser.add_argument('--stdin', action='store_true',
                         help='Read paths, URIs or command lines from stdin, one per line; a command line '
-                             '(calls src --callers main) answers as reveal LINE plus these options')
+                             '(calls src --callers main) answers as reveal LINE plus these options; '
+                             'quality-check a list of files with reveal check --stdin')
     parser.add_argument('--meta', action='store_true', help='Show metadata only')
 
 
@@ -444,7 +444,7 @@ def _add_display_options(parser: argparse.ArgumentParser) -> None:
 def _add_pattern_detection_options(parser: argparse.ArgumentParser) -> None:
     """Add pattern detection (linting) options."""
     parser.add_argument('--check', '--lint', action='store_true',
-                        help='URI health checks; for code quality use reveal check <path> (file --check was removed; --stdin batches remain supported)')
+                        help='URI health checks; for code quality use reveal check <path> (file --check was removed; a list of URIs is --stdin --batch --check, a list of files reveal check --stdin)')
     parser.add_argument('--config', type=str, metavar='FILE',
                         help='Configuration file to use (.reveal.yaml or pyproject.toml)')
     parser.add_argument('--select', type=rule_selection, metavar='RULES',
@@ -514,7 +514,7 @@ def _add_navigation_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('--limit', type=int, metavar='N', default=None, action=ScalarOnceAction,
                         help='Cap the selected answer at N rows where supported (help://schemas/<noun>; 0 is '
                              'uncapped); an answer that does not read it exits 2 naming the answers that do. With '
-                             '--stdin --check, caps text output at the '
+                             'reveal check --stdin, caps text output at the '
                              'first N files with issues and prints a "+N more files" footer (default 50, '
                              '0 disables; ignored with --format json).')
     parser.add_argument('--since', type=str, metavar='DATE', action=ScalarOnceAction,

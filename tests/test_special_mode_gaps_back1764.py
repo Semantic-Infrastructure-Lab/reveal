@@ -79,8 +79,8 @@ def test_stdin_hint_stays_for_flags_the_stdin_route_honours(files):
     a, b, _ = files
     r = _run_reveal_direct(str(a), str(b), '--check')
     assert r.returncode == 2
-    assert 'ls PATHS | reveal --stdin --check' in r.stderr, r.stderr
-    ok = _reveal(['--stdin', '--check'], stdin=f'{a}\n{b}\n')
+    assert 'ls PATHS | reveal check --stdin' in r.stderr, r.stderr
+    ok = _reveal(['check', '--stdin'], stdin=f'{a}\n{b}\n')
     assert ok.returncode == 0, (ok.stdout, ok.stderr)
 
 

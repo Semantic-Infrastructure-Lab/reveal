@@ -151,7 +151,7 @@ Reveal outputs structured data that becomes the next query's input. This is Unix
 # nginx config → extract all domains → check each SSL cert
 reveal nginx.conf --extract domains | \
   sed 's/^/ssl:\/\//' | \
-  reveal --stdin --check
+  reveal --stdin --batch --check
 
 # Structural diff between two branches
 reveal diff://git://main/.:git://HEAD/.

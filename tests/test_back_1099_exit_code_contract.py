@@ -172,7 +172,7 @@ class TestExitZeroFlag:
 
 
 class TestStdinCheckExitCode:
-    """`reveal --stdin --check` -- BACK-1099's originally-deferred follow-up
+    """`reveal check --stdin` -- BACK-1099's originally-deferred follow-up
     (documented as "not yet fixed" in the exit-code contract): the
     stdin file-list path dropped run_pattern_detection()'s `degraded` signal
     entirely, so a piped-in file with a syntax error exited identically to
@@ -181,7 +181,7 @@ class TestStdinCheckExitCode:
 
     def _run_stdin_check(self, *paths):
         with patch("sys.stdin", StringIO("\n".join(str(p) for p in paths) + "\n")):
-            return _run_reveal_direct("--stdin", "--check", "--format", "json")
+            return _run_reveal_direct("check", "--stdin", "--format", "json")
 
     def test_clean_file_exits_0(self, tmp_path):
         f = _write_py(tmp_path, "clean.py", "def f():\n    return 1\n")
@@ -250,7 +250,7 @@ class TestUnreadableFile:
     def test_stdin_check_skips_it_and_exits_3(self, unreadable_py, tmp_path):
         clean = _write_py(tmp_path, "clean.py", "def f():\n    return 1\n")
         with patch("sys.stdin", StringIO(f"{clean}\n{unreadable_py}\n")):
-            result = _run_reveal_direct("--stdin", "--check", "--format", "json")
+            result = _run_reveal_direct("check", "--stdin", "--format", "json")
         assert result.returncode == 3
         assert "not readable, skipping" in result.stderr
 

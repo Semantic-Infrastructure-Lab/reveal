@@ -486,9 +486,9 @@ def reject_ignored_element(args: 'Namespace') -> None:
         print(f"Error: {spelling} reads no element and covers one path per call; '{element}' would be ignored.\n"
               f"Run it once per path: for f in PATHS; do reveal {spelling} \"$f\"; done", file=sys.stderr)
     else:
+        batch = 'reveal check --stdin' if dest == 'check' else f'reveal --stdin {_flag_usage(dest, spelling)}'
         print(f"Error: {spelling} reads no element and covers one path per call; '{element}' would be ignored.\n"
-              f"Run it once per path, or for several: ls PATHS | reveal --stdin {_flag_usage(dest, spelling)}",
-              file=sys.stderr)
+              f"Run it once per path, or for several: ls PATHS | {batch}", file=sys.stderr)
     sys.exit(2)
 
 
@@ -503,6 +503,17 @@ def reject_stdin_for_path_mode(args: 'Namespace', dest: str) -> None:
     spelling = ELEMENT_LESS_FLAGS[dest]
     print(f"Error: {spelling} reads one path and cannot take --stdin; the piped list would be ignored.\n"
           f"Run it once per path: for f in PATHS; do reveal {spelling} \"$f\"; done", file=sys.stderr)
+    sys.exit(2)
+
+
+def reject_stdin_check(args: 'Namespace') -> None:
+    """Exit 2 on ``reveal --stdin --check``: the batch quality check is ``reveal check --stdin`` (BACK-3042, Scott
+    2026-12-18: the verb owns its batch, with no note stage). ``--stdin --batch --check`` is the URI health batch and stays."""
+    if not (getattr(args, 'stdin', False) and getattr(args, 'check', False)) or getattr(args, 'batch', False):
+        return
+    print("Error: --stdin --check was removed: check a list of file paths with reveal check --stdin "
+          "(git diff --name-only | reveal check --stdin); check a list of URIs with reveal --stdin --batch --check",
+          file=sys.stderr)
     sys.exit(2)
 
 

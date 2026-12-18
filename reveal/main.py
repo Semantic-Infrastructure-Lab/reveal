@@ -111,12 +111,14 @@ from .cli import (
     handle_list_schemas,
     handle_discover,
     handle_stdin_mode,
+    check_stdin_paths,
     handle_decorator_stats,
     handle_uri,
     handle_file_or_directory,
     reject_ignored_element,
     reject_ignored_path,
     reject_stdin_for_path_mode,
+    reject_stdin_check,
     handle_file,
 )
 from .utils.path_utils import failure_of
@@ -413,6 +415,10 @@ def _prepare(invocation: Invocation) -> Tuple[Namespace, Callable[[], None], Opt
         # dispatch_subcommand: reveal.api answers nouns through it (BACK-2951).
         if COMMANDS[name].declared_adapter:
             check_for_updates()
+        if name == 'check' and getattr(sub_args, 'stdin', False):  # the batch quality check (BACK-3042)
+            run_answering_command_refusals(
+                sub_parser, sub_args, lambda: check_stdin_paths(sub_args, handle_file, run_contained))
+            return
         run_answering_command_refusals(
             sub_parser, sub_args, lambda: dispatch_subcommand(name, sub_parser, runner, sub_args))
     return sub_args, run, name
@@ -549,6 +555,8 @@ def _handle_special_modes(args: Any) -> bool:
             print('Error: --fail-on is not supported by discovery, stdin or special modes.', file=sys.stderr)
             sys.exit(2)
         reject_stdin_for_path_mode(args, dest)  # --stdin cannot reach a mode that runs before it (BACK-1764)
+        if dest == 'stdin':
+            reject_stdin_check(args)  # the batch quality check is `reveal check --stdin` (BACK-3042)
         reject_ignored_path(args, dest)  # a mode that reads no path must not drop one (BACK-1751)
         if dest == 'stdin':  # each piped path or URI is answered by its own route
             handler(args)

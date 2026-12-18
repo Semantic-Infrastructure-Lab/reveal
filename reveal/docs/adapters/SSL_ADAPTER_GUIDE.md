@@ -242,7 +242,7 @@ ssl://github.com
 EOF
 
 # Batch check
-reveal --stdin --check < domains.txt
+reveal --stdin --batch --check < domains.txt
 ```
 
 ### Example 8: Nginx SSL Audit
@@ -310,7 +310,7 @@ SSL adapter returns machine-readable exit codes:
 | `1` | Warning | Expires within the warning threshold (30 days), chain not verified by the trust store, TLS < 1.2, self-signed or SHA-1 (advanced) |
 | `2` | Failure | Expired, under 7 days, hostname mismatch, connection error, or failed HTTP redirect (`--probe-http`) |
 
-The same 0/1/2 codes apply to every `--check` mode: one host, `reveal --stdin --check`, `ssl://nginx:///… --check`, `--local-certs` and `ssl://file://… --check`. A plain `reveal ssl://host` (no `--check`) that cannot connect exits 1.
+The same 0/1/2 codes apply to every `--check` mode: one host, `reveal --stdin --batch --check`, `ssl://nginx:///… --check`, `--local-certs` and `ssl://file://… --check`. A plain `reveal ssl://host` (no `--check`) that cannot connect exits 1.
 
 **CI/CD usage**:
 ```bash
@@ -641,7 +641,7 @@ reveal 'ssl://nginx:///etc/nginx/conf.d/*.conf' --check --validate-nginx
 
 ### Method 2: Stdin Mode
 
-**Syntax**: `reveal --stdin --check < file.txt`
+**Syntax**: `reveal --stdin --batch --check < file.txt`
 
 **Description**: Read `ssl://` URIs from stdin (one per line).
 
@@ -649,28 +649,28 @@ reveal 'ssl://nginx:///etc/nginx/conf.d/*.conf' --check --validate-nginx
 
 **From file**:
 ```bash
-cat domains.txt | reveal --stdin --check
+cat domains.txt | reveal --stdin --batch --check
 ```
 
 **From command**:
 ```bash
-echo -e "ssl://example.com\nssl://google.com" | reveal --stdin --check
+echo -e "ssl://example.com\nssl://google.com" | reveal --stdin --batch --check
 ```
 
 **With preprocessing**:
 ```bash
 # Extract domains, convert to ssl:// URIs, check
-cat nginx.conf | grep server_name | awk '{print $2}' | sed 's/^/ssl:\/\//' | reveal --stdin --check
+cat nginx.conf | grep server_name | awk '{print $2}' | sed 's/^/ssl:\/\//' | reveal --stdin --batch --check
 ```
 
 **Filter expiring certificates**:
 ```bash
-reveal --stdin --check --expiring-within=30 < domains.txt
+reveal --stdin --batch --check --expiring-within=30 < domains.txt
 ```
 
 ### Method 3: Composable Pipeline
 
-**Syntax**: `reveal nginx.conf --extract domains | reveal --stdin --check`
+**Syntax**: `reveal nginx.conf --extract domains | reveal --stdin --batch --check`
 
 **Description**: Two-stage pipeline (extract → check) for custom filtering.
 
@@ -678,21 +678,21 @@ reveal --stdin --check --expiring-within=30 < domains.txt
 
 **Basic pipeline**:
 ```bash
-reveal nginx.conf --extract domains | reveal --stdin --check
+reveal nginx.conf --extract domains | reveal --stdin --batch --check
 ```
 
 **Filter between stages**:
 ```bash
 # Check only production domains
-reveal nginx.conf --extract domains | grep prod | reveal --stdin --check
+reveal nginx.conf --extract domains | grep prod | reveal --stdin --batch --check
 
 # Exclude staging domains
-reveal nginx.conf --extract domains | grep -v staging | reveal --stdin --check
+reveal nginx.conf --extract domains | grep -v staging | reveal --stdin --batch --check
 ```
 
 **Combined with other filters**:
 ```bash
-reveal nginx.conf --extract domains | sort | uniq | reveal --stdin --check --only-failures
+reveal nginx.conf --extract domains | sort | uniq | reveal --stdin --batch --check --only-failures
 ```
 
 ### Batch Output Options
@@ -881,11 +881,11 @@ jobs:
           echo "ssl://www.example.com" >> domains.txt
           echo "ssl://api.example.com" >> domains.txt
 
-          reveal --stdin --check < domains.txt
+          reveal --stdin --batch --check < domains.txt
 
       - name: Check expiring soon
         run: |
-          if reveal --stdin --check --expiring-within=30 < domains.txt; then
+          if reveal --stdin --batch --check --expiring-within=30 < domains.txt; then
             echo "✅ No certificates expiring within 30 days"
           else
             echo "⚠️  Certificates expiring soon!"
@@ -1145,7 +1145,7 @@ reveal ssl://google.com --check
 # ...
 
 # ✅ Fast: Single batch invocation
-cat domains.txt | reveal --stdin --check
+cat domains.txt | reveal --stdin --batch --check
 ```
 
 **2. Use --summary for large batches**:
@@ -1339,7 +1339,7 @@ reveal 'ssl://nginx:///etc/nginx/conf.d/*.conf' --check
 ```bash
 # Check multiple specific domains
 echo -e "ssl://example.com\nssl://google.com\nssl://github.com" | \
-  reveal --stdin --check --summary
+  reveal --stdin --batch --check --summary
 ```
 
 ### Tip 2: Find Expiring Certificates
@@ -1433,7 +1433,7 @@ ssl://www.example.com
 ssl://staging.example.com
 EOF
 
-reveal --stdin --check < domains.txt
+reveal --stdin --batch --check < domains.txt
 ```
 
 ### Q4: Why does health check pass but browser shows warning?
@@ -1509,7 +1509,7 @@ reveal ssl://file:///etc/letsencrypt/live/example.com/fullchain.pem
 ```
 Loads and inspects PEM/DER certificates without a live connection. PEM combined files (leaf + chain) are split automatically; chain length surfaced. Same health/expiry/SAN display as live cert.
 
-**S1 — Batch failure detail** (`reveal --stdin --check` and `ssl://nginx:///… --check`):
+**S1 — Batch failure detail** (`reveal --stdin --batch --check` and `ssl://nginx:///… --check`):
 
 Failure reason now shown inline on each row:
 - Expired: `EXPIRED N days ago (Mon DD, YYYY)`

@@ -28,6 +28,7 @@ from .handlers import (
     handle_list_schemas,
     handle_discover,
     handle_stdin_mode,
+    check_stdin_paths,
     handle_decorator_stats,
 )
 
@@ -44,6 +45,7 @@ from .routing import (
     reject_ignored_element,
     reject_ignored_path,
     reject_stdin_for_path_mode,
+    reject_stdin_check,
 )
 
 # Import from file_handler to avoid circular dependency
@@ -69,6 +71,7 @@ __all__ = [
     'handle_list_schemas',
     'handle_discover',
     'handle_stdin_mode',
+    'check_stdin_paths',
     'handle_decorator_stats',
     # Scaffolding
     'handle_scaffold_adapter',
@@ -81,5 +84,6 @@ __all__ = [
     'reject_ignored_element',
     'reject_ignored_path',
     'reject_stdin_for_path_mode',
+    'reject_stdin_check',
     'handle_file',
 ]

@@ -231,18 +231,20 @@ reveal src/main.py load_config
 
 **Example output:**
 ```
-File: src/main.py (342 lines, Python)
+File: main.py (11.4KB, 342 lines)
 
 Imports (5):
-  import os
-  import sys
-  from pathlib import Path
+  :1      import os
+  :2      import sys
+  :3      from pathlib import Path
 
 Functions (8):
-  load_config [12 lines, depth:1] (line 45)
-  parse_args [8 lines, depth:1] (line 58)
-  initialize_app [24 lines, depth:2] (line 67)
+  :45     load_config(path) [12 lines, depth:1]
+  :58     parse_args(argv) [8 lines, depth:1]
+  :67     initialize_app(config) [24 lines, depth:2]
   ...
+
+Next: reveal src/main.py load_config       # Extract this function by name
 ```
 
 **Advanced variations:**
@@ -506,36 +508,36 @@ A file that didn't parse cleanly reports `⚠️  file did not parse cleanly —
 
 **Example output:**
 ```
-File: src/auth.py (234 lines, Python)
+src/auth.py: Found 2 issues
 
-Quality Issues (3):
+src/auth.py:2:1 ❌ B004 @property 'headers' has no return (will return None)
+  💡 Add return statement or convert to a method
+  📝 @property
+def headers(self): ...
 
-  B003: @property 'headers' is 17 lines (max 15) (line 45)
-    @property
-    def headers(self): ...  # ❌ Too complex for a property
-    Suggestion: Consider converting to a regular method: def get_headers(self)
-
-  C901: High cyclomatic complexity (line 67)
-    Function: authenticate_user (complexity: 12)
-    Suggestion: Consider breaking into smaller functions
-
-  B006: Broad exception handler with silent pass (line 89)
-    except Exception: pass
-    Suggestion: Log or re-raise — silent pass hides bugs
+src/auth.py:6:9 ⚠️  B006 Broad exception handler with no visible failure signal can hide bugs
+  💡 Consider:
+  1. Use specific exception types (ValueError, KeyError, etc.)
+  2. Add visible logging: logger.warning(f'Ignoring error: {e}') —
+     logger.debug() alone is invisible by default and does not count
+  3. Add comment explaining why silence is intentional
+  4. Re-raise if you can't handle: raise
+  📝 except Exception:
+            pass
 ```
 
-**Compatibility:** normal file/directory checks use `reveal check <path>`. File-list batches still require `reveal --stdin --check`; `check` does not accept stdin. This batch form prints each file's result in text and grep; with `--format json` it prints one document, every file's result under `files` with the run's totals in `summary` and the rule coverage across the files in `coverage`, and exits with the aggregate status. URI health checks also retain `--check`. The direct file flags `--check`/`--lint` were removed: they exit 2 naming `reveal check <path>`.
+**Batches:** normal file/directory checks use `reveal check <path>`; a list of file paths is `reveal check --stdin`. It prints each file's result in text and grep; with `--format json` it prints one document, every file's result under `files` with the run's totals in `summary` and the rule coverage across the files in `coverage`, and exits with the aggregate status. A list of URIs is checked for health with `reveal --stdin --batch --check`. The direct file flags `--check`/`--lint` and `reveal --stdin --check` were removed: they exit 2 naming the replacement.
 
 **Pipeline usage:**
 ```bash
 # Check all Python files in directory
-find src/ -name "*.py" | reveal --stdin --check
+find src/ -name "*.py" | reveal check --stdin
 
 # Check only changed files in PR
-git diff --name-only | grep "\.py$" | reveal --stdin --check
+git diff --name-only | grep "\.py$" | reveal check --stdin
 
 # Focus on security issues only
-git diff --name-only | reveal --stdin --check --select S
+git diff --name-only | reveal check --stdin --select S
 ```
 
 **Suppressing false positives with `.reveal.yaml`:**
@@ -703,12 +705,16 @@ Progressive disclosure flags for navigating inside functions and flat procedural
 reveal app.py process_batch --view flow
 
 # Output:
-# DEF process_batch  L1→L13
+# Navigation depth 3
+# DEF process_batch  L1→L15
 #   FOR  item in items  L3→L12
 #     IF  item.active  L4→L12
 #     ELIF  item.pending  L7→L12
 #       TRY  L8→L12
-#   RETURN  results  L13
+#       EXCEPT  Exception as e  L11→L12
+#   IF  not results  L13→L14
+#   RETURN  results  L15
+# Rules: --format json (meta.structure_scope.rule, meta.structure_scope.exit_sites)
 ```
 Shows recognized structural nodes. Exit forms may be omitted; inspect `--view exits` separately. Bare `--view flow` includes the recognized skeleton; `--kind` (`if`, `loop`, `try`; repeat it to combine: `--view flow --kind if --kind loop`) selects a source-ordered union without duplicates. `if` includes switch/case and `try` includes handlers/finally. Default depth 3; use positive `--nesting-depth N` to go deeper. Text/JSON disclose depth cuts and recognition scope. File/Markdown outlines remain `--outline`.
 
@@ -717,10 +723,11 @@ Shows recognized structural nodes. Exit forms may be omitted; inspect `--view ex
 reveal app.py :5 --scope
 
 # Output:
-# FOR     L3→L12          FOR  item in items
-#   IF      L4→L12          IF  item.active
+# DEF     L1→L15          DEF  process_batch(items)
+#   FOR     L3→L12          FOR  item in items
+#     IF      L4→L12          IF  item.active
 #
-#     ▶ L5 is here
+#       ▶ L5: value = transform(item)
 ```
 Useful when a stack trace or grep result gives you a line number and you need to know what scope it's inside. `--format=json` adds a `condition` field per ancestor (the extracted `IF`/`ELIF`/`WHILE` condition text, `null` for `DEF`/`FOR`/`TRY`/`WITH`/etc.) — the same "what gates this line" question, machine-parseable. A function or class entry spans the same unit `reveal FILE NAME` prints, from its doc comment or decorator, so a line on that comment is inside it. On markdown the scopes are the enclosing sections (`H2  L9→L18  Upgrade`), JSON adds each one's `heading_path` and `address`, and text ends with the command that reads the innermost one (`Read the section: reveal doc.md Upgrade::Notes`).
 
@@ -741,11 +748,16 @@ Shows every place the variable is assigned (WRITE), read (READ), or tested in a 
 ```bash
 reveal app.py process_batch --varflow results --cross-calls
 
-# Output (indented frames show cross-function propagation):
-# WRITE     L2:  results = []
-# READ      L6:  results.append(value)
-# ↳ validate(results)           # 'results' passed as arg
-#     READ      L18:  for item in results:  # tracked as param inside callee
+# Output (the callee's frame is indented under the call that passes the variable):
+# ─── process_batch  var: results ───
+#   WRITE     L10:  results = []
+#   READ      L14:  results.append(item)
+#   READ      L15:  validate(results)
+#   READ      L16:  return results
+#
+#   ↳ validate(results)  [from caller above]
+#     READ      L4:  def validate(results):
+#     READ      L5:  for item in results:
 ```
 When the tracked variable appears as an argument in a call, recursion enters the callee and tracks the corresponding parameter. DFS with cycle guard. Reveals end-to-end data flow across module boundaries.
 
@@ -753,9 +765,11 @@ When the tracked variable appears as an argument in a call, recursion enters the
 ```bash
 reveal app.py process_request --narrow response
 
-# Output:
-# Optional[Response] → Response  (narrowed by 'if response is not None' at L47)
-# Response → None                (narrowed by 'if not response' at L62 → else branch)
+# Output (for `def process_request(response: "Optional[Response]")` guarded by `if response is not None:`):
+# response  →  {"Optional[Response]"}
+#
+# L19    if    if response is not None:                                    → {"Optional[Response]"}
+#      ↓  {}
 ```
 Parses `Optional[X]`, `Union[X,Y,None]`, `X|Y` annotations and classifies `isinstance`, `not isinstance`, `is None`, `is not None` guards. Shows the type at each branch. Useful before editing code that handles nullable types.
 
@@ -793,9 +807,12 @@ reveal flat_file.php :878-2130 --view flow --kind if
 reveal app.py process_batch --view flow --kind if
 
 # Output:
-# IF  $status == 1  L878→L2130
-#   IF  !empty($page_id)  L900→L1050
-#   ELSE  L1050→L1200
+# Navigation depth 3
+# DEF process_batch  L1→L15
+#     IF  item.active  L4→L12
+#     ELIF  item.pending  L7→L12
+#   IF  not results  L13→L14
+# Rules: --format json (meta.structure_scope.rule, meta.structure_scope.exit_sites)
 ```
 Filtered view of `--view flow` showing only conditional branches. Useful before committing to reading a large if/elif/else chain.
 
@@ -805,9 +822,11 @@ reveal flat_file.php :470-525 --view flow --kind try
 reveal app.py process_batch --view flow --kind try
 
 # Output:
-# TRY  L400→L592
-#   EXCEPT  ValueError  L477→L515
-#   EXCEPT  Exception  L516→L554
+# Navigation depth 3
+# DEF process_batch  L1→L15
+#       TRY  L8→L12
+#       EXCEPT  Exception as e  L11→L12
+# Rules: --format json (meta.structure_scope.rule, meta.structure_scope.exit_sites)
 ```
 
 **`--inputs` → candidate inputs to a range**
@@ -880,8 +899,10 @@ reveal file.py process_batch --view flow --kind loop
 reveal file.php :100-500 --view flow --kind loop
 
 # Output:
-#   FOR  commit in walker  L75→L85
-#     FOR  file in commit.files  L78→L83
+# Navigation depth 3
+# DEF process_batch  L1→L15
+#   FOR  item in items  L3→L12
+# Rules: --format json (meta.structure_scope.rule, meta.structure_scope.exit_sites)
 ```
 Filtered view of `--view flow` showing only loop nodes, indented by nesting depth. Answers "which loops exist and what do they iterate" without wading through the full control-flow skeleton. Works on every language with supported structural navigation.
 
@@ -891,9 +912,11 @@ reveal file.py process_batch --view effects --in-loops
 reveal file.php :100-500 --view effects --in-loops --format=json
 
 # Output:
-#   FOR  item in items  L2→L5
-#     L3       db         cursor.execute(item)
-#     L4       http       requests.get(item)
+# Navigation depth 3
+#   FOR  item in items  L11→L14
+#     L12      db        cursor.execute(item)
+#     L13      http      requests.get(item)
+# Rules: --format json (meta.structure_scope.rule, meta.structure_scope.exit_sites)
 ```
 Composes `--view flow --kind loop` + `--view effects`: for each loop, runs the same classified-call scan `--view effects` uses, scoped to just that loop's line range. Purpose-built for N+1 query checks, per-item HTTP fan-out, and retry-safety review — the busywork it removes is manually matching call line numbers back to loop ranges when loops are nested. A loop with no classified effects renders `(no classified side effects)`, not silence, so absence of a finding is visible as a finding.
 
@@ -928,16 +951,18 @@ reveal app.py process_order --view exits
 reveal flat_file.php :120-340 --view exits
 
 # Output:
+# Exit scope: selected callable execution regions
 # Exit sites (static)
 # RETURN: 3
-# RETURN    L198:  return false
-#           gate: not token (L145)
+# RETURN    L21:  return False
+#           gate: not token (L20)
 #
-# RETURN    L280:  return result
-#           gate: token_valid (L210)
-#           gate: api_ok (L251)
+# RETURN    L24:  return token
+#           gate: token.valid (L22)
+#           gate: api_ok (L23)
 #
-# RETURN    L340:  return true
+# RETURN    L25:  return True
+# Rules: --format json (meta.exit_scope.rule, meta.exit_scope.implicit_tail_rule)
 ```
 For exit points (return/raise/throw/die), reports enclosing syntactic conditions. This is static inspection, not a proof of reachability: enclosing branch/handler conditions do not describe every preceding exit, loop iteration or runtime exception. Empty gates remain `gates: []` in JSON without an unconditional-execution label. Empty selections say “No exits recorded in this selection.” Implicit tails are inferred only for the resolved scope, not nested callable scopes; literal source inventories can therefore differ from named-callable selections. Compare with `--view flow --kind if`/`--view flow --kind try` and source before drawing a path conclusion. Navigation capability and grammar coverage vary by language; the selected result reports its scope and limits.
 
@@ -1082,7 +1107,7 @@ reveal diff git://main/. git://feature/.
 
 # Manual approach (more control)
 git diff --name-only | reveal --stdin --outline   # Structure of changed files
-git diff --name-only | grep "\.py$" | reveal --stdin --check  # Quality check
+git diff --name-only | grep "\.py$" | reveal check --stdin  # Quality check
 reveal check src/changed_file.py
 reveal src/changed_file.py changed_function
 ```
@@ -1100,14 +1125,14 @@ reveal check --changed main..feature --format json | jq -e '.summary.total_issue
 git diff main --name-only | reveal --stdin --outline
 
 # Check only modified (not new) files
-git diff --name-only --diff-filter=M | reveal --stdin --check
+git diff --name-only --diff-filter=M | reveal check --stdin
 
 # JSON output for CI/CD gating (exit 0 clean / 1 findings / 2 invalid range / 3 incomplete)
 reveal check --changed main..feature --format json
 reveal check --changed main..feature --format json | jq -e '.summary.total_issues == 0'
 
 # Check security on new files only
-git diff --name-only --diff-filter=A | reveal --stdin --check --select S
+git diff --name-only --diff-filter=A | reveal check --stdin --select S
 ```
 
 ---
@@ -1890,7 +1915,7 @@ reveal ssl://example.com:8443
 reveal @domains.txt --check
 
 # Batch check via stdin
-echo -e "ssl://a.com\nssl://b.com" | reveal --stdin --check
+echo -e "ssl://a.com\nssl://b.com" | reveal --stdin --batch --check
 ```
 
 **Batch output includes inline failure detail and expiry dates:**
@@ -1937,16 +1962,16 @@ reveal /etc/nginx/nginx.conf
 reveal /etc/nginx/nginx.conf --extract domains
 
 # Full SSL audit pipeline: extract → check
-reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --check
+reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --batch --check
 
 # Show only failures and warnings
-reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --check --only-failures
+reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --batch --check --only-failures
 
 # Quick summary (counts only)
-reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --check --summary
+reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --batch --check --summary
 
 # Filter to expiring soon
-reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --check --expiring-within=30
+reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --batch --check --expiring-within=30
 ```
 
 **SSL elements:**
@@ -1988,10 +2013,10 @@ reveal ssl://example.com --check --probe-http
 reveal check /etc/nginx/nginx.conf --select N
 
 # 2. Check all SSL certificates from nginx
-reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --check --only-failures
+reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --batch --check --only-failures
 
 # 3. Find certs expiring within 14 days
-reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --check --expiring-within=14
+reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --batch --check --expiring-within=14
 ```
 
 ---
@@ -2925,7 +2950,7 @@ find src/ -name "*.py" | reveal --stdin --format=json | \
 
 ```bash
 # Check all Python files
-find src/ -name "*.py" | reveal --stdin --check
+find src/ -name "*.py" | reveal check --stdin
 
 # Get outline of modified files
 git diff --name-only | reveal --stdin --outline
@@ -2935,7 +2960,7 @@ find . -name "*.py" | reveal --stdin --format=json | \
   jq '.structure.functions[]? | select(.complexity > 10)'
 
 # Quality check on recent commits
-git diff HEAD~5 --name-only | reveal --stdin --check
+git diff HEAD~5 --name-only | reveal check --stdin
 ```
 
 ### Pattern 0: Extract-then-Batch Pipeline
@@ -2945,11 +2970,11 @@ git diff HEAD~5 --name-only | reveal --stdin --check
 ```bash
 # Extract domains from nginx config, then SSL-check all of them
 reveal /etc/nginx/conf.d/app.conf --extract domains | \
-  sed 's/^/ssl:\/\//' | reveal --stdin --check
+  sed 's/^/ssl:\/\//' | reveal --stdin --batch --check
 
 # Show only failures (fast triage for large configs)
 reveal /etc/nginx/sites-enabled/ --extract domains | \
-  sed 's/^/ssl:\/\//' | reveal --stdin --check --only-failures
+  sed 's/^/ssl:\/\//' | reveal --stdin --batch --check --only-failures
 
 # cPanel: check disk SSL for one user, live-probe each non-ok cert
 reveal cpanel://USERNAME/ssl --only-failures --check-live
@@ -2984,7 +3009,7 @@ find src/ -name "*.py" | reveal --stdin --format=json | \
 
 ```bash
 # Quick scan (B, S rules only)
-find . -name "*.py" | reveal --stdin --check --select B,S > security_audit.txt
+find . -name "*.py" | reveal check --stdin --select B,S > security_audit.txt
 
 # With context (show function names)
 find . -name "*.py" | while read f; do
@@ -2996,7 +3021,7 @@ find . -name "*.py" | while read f; do
 done
 
 # JSON output for automation
-find . -name "*.py" | reveal --stdin --check --select S --format=json | \
+find . -name "*.py" | reveal check --stdin --select S --format=json | \
   jq '.files[] | select(.total > 0) | {file, total, detections}'
 ```
 
@@ -3006,10 +3031,10 @@ find . -name "*.py" | reveal --stdin --check --select S --format=json | \
 
 ```bash
 # Create quality baseline
-find src/ -name "*.py" | reveal --stdin --check > baseline.txt
+find src/ -name "*.py" | reveal check --stdin > baseline.txt
 
 # After changes, compare
-find src/ -name "*.py" | reveal --stdin --check > current.txt
+find src/ -name "*.py" | reveal check --stdin > current.txt
 diff baseline.txt current.txt
 
 # Track complexity over time
@@ -3037,7 +3062,7 @@ if [ -z "$staged_files" ]; then
 fi
 
 # Check quality
-echo "$staged_files" | reveal --stdin --check --select B,S > /tmp/quality_check.txt
+echo "$staged_files" | reveal check --stdin --select B,S > /tmp/quality_check.txt
 
 if grep -q "Quality Issues" /tmp/quality_check.txt; then
   echo "❌ Quality issues found:"
@@ -3216,7 +3241,7 @@ git diff --name-only main
 git diff --name-only main | reveal --stdin --outline
 
 # 3. Quality check Python files
-git diff --name-only main | grep "\.py$" | reveal --stdin --check
+git diff --name-only main | grep "\.py$" | reveal check --stdin
 
 # Output shows 3 files with issues
 
@@ -4196,7 +4221,7 @@ done
 git diff --name-only | reveal --stdin --outline
 
 # Quality check changes
-git diff --name-only | grep "\.py$" | reveal --stdin --check
+git diff --name-only | grep "\.py$" | reveal check --stdin
 
 # Track complexity over time
 git log --oneline | head -10 | while read commit _; do
@@ -4295,13 +4320,13 @@ reveal app.py --format=json | jq -r '.structure.functions[]? | "\(.name) (\(.lin
 | Type evidence for var | `reveal ast file.py --reveal-type result` |
 | Navigate JSON | `reveal json://file.json/path/to/key` |
 | JSONL records | `reveal file.jsonl --head 10` |
-| Check changes | `git diff --name-only \| reveal --stdin --check` |
+| Check changes | `git diff --name-only \| reveal check --stdin` |
 | Check SSL cert | `reveal ssl://example.com` |
 | SSL health check | `reveal ssl://example.com --check` |
 | Batch SSL from file | `reveal @domains.txt --check` |
 | On-disk cert inspection | `reveal ssl://file:///path/to/cert.pem` |
 | Nginx SSL domains | `reveal nginx.conf --extract domains` |
-| Nginx SSL check | `... --extract domains \| reveal --stdin --check` |
+| Nginx SSL check | `... --extract domains \| reveal --stdin --batch --check` |
 | SSL failures only | `--check --only-failures` |
 | SSL expiring soon | `--check --expiring-within=30` |
 | Nginx config check | `reveal check nginx.conf --select N` |

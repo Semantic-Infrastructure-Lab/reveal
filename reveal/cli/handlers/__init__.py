@@ -29,11 +29,10 @@ from .introspection import (
 
 from .batch import (
     handle_stdin_mode,
+    check_stdin_paths,
     _passes_ext_filter,
     _process_stdin_uri,
     _process_stdin_file,
-    _collect_ssl_check_result,
-    _render_ssl_batch_results,
     _collect_batch_result,
     _aggregate_batch_stats,
     _group_results_by_scheme,
@@ -82,11 +81,10 @@ __all__ = [
     'handle_list_schemas',
     # Batch
     'handle_stdin_mode',
+    'check_stdin_paths',
     '_passes_ext_filter',
     '_process_stdin_uri',
     '_process_stdin_file',
-    '_collect_ssl_check_result',
-    '_render_ssl_batch_results',
     '_collect_batch_result',
     '_aggregate_batch_stats',
     '_group_results_by_scheme',

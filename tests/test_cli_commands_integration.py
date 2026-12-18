@@ -208,7 +208,7 @@ class TestCLIWithFilesIntegration(unittest.TestCase):
             os.unlink(clean_file)
 
     def test_stdin_check_exits_1_with_violations(self):
-        """git diff --name-only | reveal --stdin --check must exit 1 when violations found."""
+        """git diff --name-only | reveal check --stdin must exit 1 when violations found."""
         import tempfile, os
         from io import StringIO
         from contextlib import redirect_stdout, redirect_stderr
@@ -219,7 +219,7 @@ class TestCLIWithFilesIntegration(unittest.TestCase):
             dirty_file = f.name
         original_stdin = sys.stdin
         try:
-            sys.argv = ['reveal', '--stdin', '--check']
+            sys.argv = ['reveal', 'check', '--stdin']
             sys.stdin = StringIO(dirty_file + '\n')
             buf_out, buf_err = StringIO(), StringIO()
             rc = 0
@@ -239,7 +239,7 @@ class TestCLIWithFilesIntegration(unittest.TestCase):
             os.unlink(dirty_file)
 
     def test_stdin_check_exits_0_no_violations(self):
-        """reveal --stdin --check must exit 0 when no violations found in any file."""
+        """reveal check --stdin must exit 0 when no violations found in any file."""
         import tempfile, os
         from io import StringIO
         from contextlib import redirect_stdout, redirect_stderr
@@ -250,7 +250,7 @@ class TestCLIWithFilesIntegration(unittest.TestCase):
             clean_file = f.name
         original_stdin = sys.stdin
         try:
-            sys.argv = ['reveal', '--stdin', '--check']
+            sys.argv = ['reveal', 'check', '--stdin']
             sys.stdin = StringIO(clean_file + '\n')
             buf_out, buf_err = StringIO(), StringIO()
             rc = 0
