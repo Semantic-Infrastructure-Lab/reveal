@@ -259,3 +259,15 @@ def test_cli_keeps_its_format_environment(monkeypatch):
     result = _run_reveal_direct(_sample_path('python'), 'process_order', '--view', 'flow')
     assert result.returncode == 0
     assert json.loads(result.stdout)['meta']['flag'] == 'flow'
+
+
+@pytest.mark.parametrize('value,kind', [('function', 'function'), ('functions', 'function'), ('classes', 'class'),
+                                        ('method', 'method')])
+def test_an_element_kind_is_sent_to_ast(tmp_path, value, kind):
+    # On a path read --kind is the flow view's node kind; a reader who meant ast's element kind is told where it
+    # answers (BACK-3039). A flow-shaped mistake ('if,', 'bogus' above) gets no such pointer.
+    result = _run_reveal_direct(tmp_path / 'missing.py', '--kind', value)
+    assert result.returncode == 2
+    assert result.stderr.strip().endswith(f'; to list each {kind}, use reveal ast PATH --kind {kind}'), result.stderr
+    bogus = _run_reveal_direct(tmp_path / 'missing.py', '--kind', 'bogus')
+    assert 'reveal ast' not in bogus.stderr

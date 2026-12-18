@@ -98,8 +98,22 @@ def flow_kinds(value: Any) -> Tuple[str, ...]:
             kinds.append(item)
         else:
             raise ParamValueError(f"kind must be one of {', '.join(FLOW_KINDS)} (repeat --kind to combine), "
-                                  f'got {item!r}')
+                                  f'got {item!r}{_ast_kind_hint(item)}')
     return tuple(dict.fromkeys(kinds))
+
+
+# Element kinds `reveal ast --kind` lists: on a path read --kind is the flow view's node kind, so a reader who meant
+# "list the functions" is sent to the noun that answers it (BACK-3039).
+_AST_KINDS = frozenset({'function', 'method', 'class', 'struct', 'import', 'interface', 'enum', 'trait', 'type'})
+
+
+def _ast_kind_hint(item: Any) -> str:
+    word = str(item).strip().lower()
+    word = word[:-2] if word.endswith(('sses', 'xes')) else word.rstrip('s') if word not in _AST_KINDS else word
+    if word not in _AST_KINDS:
+        return ''
+    return f"; to list each {word}, use reveal ast PATH --kind {word}"
+
 
 
 def nesting_depth(value: Any) -> int:
