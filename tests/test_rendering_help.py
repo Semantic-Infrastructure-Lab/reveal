@@ -1398,13 +1398,14 @@ class TestClaudeRowInQuickHelp(unittest.TestCase):
         from reveal.adapters.help import HelpAdapter
         return HelpAdapter('help://quick').get_element('quick')
 
-    def test_claude_family_is_reachable_via_adapter_index(self):
+    def test_claude_family_is_reachable_via_the_sessions_recipes(self):
+        """The sessions row points at the sessions recipes, not the full adapter list (BACK-3029)."""
         result = self._get_quick()
         rows = [r for r in result['decision_tree'] if 'sessions' in r['want']]
         self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]['use'], 'help://adapters')
+        self.assertEqual(rows[0]['use'], 'help://examples/sessions')
         from reveal.adapters.help import HelpAdapter
-        self.assertIn('claude', str(HelpAdapter().get_element('adapters')))
+        self.assertIn('claude', str(HelpAdapter('help://examples/sessions').get_element('examples/sessions')))
 
     def test_claude_row_want_describes_search(self):
         result = self._get_quick()
