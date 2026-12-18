@@ -37,7 +37,7 @@ from .renderer import render_calls_structure
 from ...utils.query_binding import bound_constructor_params, boolean_value, detail_level
 from ...utils.query_parser import (WALK_DEPTH, CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec,
                                    depth_param, exclude_param, nonempty_scalar, nonnegative_display_limit,
-                                   param_schema, peek_query_items, legacy_slices)
+                                   param_schema, peek_query_items, legacy_slices, param_cli_flags)
 from ...config import RevealConfig
 from ...utils.path_utils import (TestLayout, to_posix, named_path_candidates, to_relative_display,
                                  unread_excluded_warning)
@@ -122,7 +122,8 @@ _RANK = ParamSpec('sort', 'string', 'Select caller ranking, most-called first: -
 _TOP = ParamSpec('limit', 'integer', 'Rows to show, the total is kept: caller ranking entries (default 10), callers, '
                  'callees definitions and walk edges, nearest level first (default: text shows 100, JSON all); 0 = all', None, _calls_top, examples=('--limit 20',), minimum=0,
                  zero_policy='all', role='analysis', legacy=(LegacySpelling('top', codec=_calls_top, flag='--top'),),
-                 cli=CliBinding(('--limit',), dest='top', metavar='N'), answers=(_Q, _C, _K))
+                 cli=CliBinding(('--limit',), dest='top', metavar='N'), answers=(_Q, _C, _K),
+                 cli_flags=(('all', '1000000'),))  # --all lifts it (BACK-2676)
 _MODULES = _flag_spec('modules', 'Module-level dependency graph: one edge per import that resolves under the path '
                       '(retired: the same edges as reveal imports <path> --importers --scope path)', role='operation')
 _EXTERNAL = _flag_spec('external', 'With modules: also count importers from the rest of the project root '
@@ -663,7 +664,7 @@ class CallsAdapter(ResourceAdapter):
     RESOURCE_IS_PATH = True  # a nonexistent path is an error, not an empty result (BACK-1321)
     # limit caps the rows of callers, callees and the ranking; --all keeps its finite expansion, spelled with the canonical limit (top is
     # limit's legacy word, retired: BACK-2654 Step 5).
-    CLI_QUERY_FLAGS = {'all': 'limit=1000000', 'limit': 'limit={value}', 'respect_gitignore': 'respect_gitignore=false'}
+    CLI_QUERY_FLAGS = {**param_cli_flags(_PARAM_SPECS), 'limit': 'limit={value}', 'respect_gitignore': 'respect_gitignore=false'}
 
     RESULT_TYPE = 'calls_query'
     FINDINGS_POLICIES = ('none',)

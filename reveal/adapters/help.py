@@ -13,7 +13,7 @@ from ..errors import ElementNotFoundError
 from ..utils.match_terms import TermValue, empty_term_error, match_terms
 from ..utils.query_eval import apply_filters
 from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ResourceSpec, expression_list, param_schema,
-                                  ParamValueError, parse_query_filters, where_param, whole_number)
+                                  ParamValueError, parse_query_filters, where_param, whole_number, param_cli_flags)
 from ..utils.results import (AnalysisCompleteness, FailureCause, ResultBuilder, note_truncation, note_warning,
                              result_execution_facts)
 from reveal.reveal_types import CONTRACT_VERSION
@@ -371,7 +371,7 @@ _SEARCH_MATCH = ParamSpec('match', 'array', 'Full-text search over guides, adapt
 _SEARCH_LIMIT = ParamSpec('limit', 'integer', 'Search hits to list; 0 = every hit', 20, whole_number,
                           ('--match callers --limit 50', '--match callers --limit 0'), minimum=0, zero_policy='all',
                           cli=CliBinding(('--limit',), metavar='N'), legacy=(LegacySpelling('top', flag='--top'),),
-                          answers=_SEARCH_ANSWER)
+                          answers=_SEARCH_ANSWER, cli_flags=(('all', '0'),))
 _INTERNAL_TERM = re.compile(r'internal!?=(true|false)')
 # The two catalogs that leave reveal's internal rows out, by the topic that selects them.
 _CATALOG_ANSWERS = {'rules': 'help_rules', 'adapters': 'adapter_summary'}
@@ -515,7 +515,7 @@ class HelpAdapter(ResourceAdapter):
     PARAM_SPECS = HELP_PARAM_SPECS
     BOUND_QUERY_CALL = True
     # The global --all lifts the search's hit cap, as --limit 0 does (COMMAND_MODEL "Caps"); every other page has no cap.
-    CLI_QUERY_FLAGS = {'all': 'limit=0'}
+    CLI_QUERY_FLAGS = param_cli_flags(HELP_PARAM_SPECS)
     RESULT_TYPE = 'help'  # the index; a topic answers its own type (help_quick, static_guide, help_search...)
     RESULT_TYPE_VARIANTS = {RESULT_TYPE: tuple(name for name, _ in _TOPIC_TYPES)}
     DEFAULT_FAIL_ON = 'none'

@@ -13,3 +13,4 @@ BACK-2987 calls --tests exclude on a relative path: a correction within the BACK
 BACK-2941 internal scripts (graph_invariants keeps its own corpus helpers; imports_fold_snapshot is deleted with the depends and deps nouns it compared); no user-visible change
 BACK-3012 maintainer release tooling (release.sh, V007/V011 self-checks, changelog coverage) accepts a pre-release such as 1.0.0rc1; nothing a reveal user runs
 BACK-2748 deletes unreachable overview/metrics top-vs-limit checks (top is refused at error stage first); no user-visible change
+BACK-2676 --all's fragment derived from each cap's ParamSpec on calls, surface, patches, xlsx, metrics, help and overview (CLI_QUERY_FLAGS identical before and after); no user-visible change

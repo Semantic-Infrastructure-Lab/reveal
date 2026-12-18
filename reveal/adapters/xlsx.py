@@ -20,8 +20,7 @@ from ..utils.query import parse_query_params
 from ..utils.query_binding import bound_constructor_params, switch_value
 from ..utils.query_parser import (
     CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec, legacy_check, param_schema,
-    peek_query_items, whole_number,
-)
+    peek_query_items, whole_number, param_cli_flags)
 from ..utils.path_utils import failure_records, to_posix
 from ..errors import RequestValidationError
 from ..utils.results import (
@@ -567,7 +566,8 @@ _FORMAT = ParamSpec('format', 'string', 'Output override: csv (the sheet view as
 _LIMIT = ParamSpec('limit', 'integer', 'Rows (sheet view) or matches (search) to return; 0 = every row. Absent: the '
                    'sheet view shows 100 and says so; --format csv and the search return every row', None,
                    _limit_value, ('--sheet 0 --limit 500', '--sheet 0 --limit 0', '--match total --limit 20'), minimum=0, zero_policy='no cap',
-                   cli=CliBinding(('--limit',), metavar='N'), answers=_SHEET_ANSWER + _SEARCH_ANSWER)
+                   cli=CliBinding(('--limit',), metavar='N'), answers=_SHEET_ANSWER + _SEARCH_ANSWER,
+                   cli_flags=(('all', '1000000'),))
 _FORMULAS = ParamSpec('formulas', 'boolean', 'Sheet view: on shows formulas instead of values (default off)', False,
                       switch_value, ('--sheet 0 --formulas on',), cli=CliBinding(('--formulas',), metavar='on|off'),
                       answers=_SHEET_ANSWER)
@@ -768,7 +768,7 @@ class XlsxAdapter(ResourceAdapter):
     PARAM_SPECS = PARAM_SPECS
     RESOURCE_SPEC = ResourceSpec(required=True, walks=False)
     # --all lifts the selected answer's row cap: it binds --limit 0's value (BACK-2729).
-    CLI_QUERY_FLAGS = {'all': 'limit=1000000'}
+    CLI_QUERY_FLAGS = param_cli_flags(PARAM_SPECS)
     LEGACY_CHECK_TRANSPORT = True  # --check after the URI takes the router's check path, as json's and codex's
     result_type_for = staticmethod(_result_type)
 

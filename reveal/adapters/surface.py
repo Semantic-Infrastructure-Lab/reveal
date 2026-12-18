@@ -44,8 +44,7 @@ from ..utils.path_utils import (
 )
 from ..utils.query_parser import (
     CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec, exclude_param, nonnegative_display_limit,
-    param_schema,
-)
+    param_schema, param_cli_flags)
 from ..utils.query_binding import bound_constructor_params, legacy_switch
 from .ast.surface_matrix import (
     CATEGORIES, NOT_IMPLEMENTED, RECOVERED_KEY, SCANNER_MODULES, UNPARSED_KEY, cell_status, coverage_matrix,
@@ -503,7 +502,7 @@ _DIR_DEPTH = ParamSpec('dir-depth', 'integer', 'With --view dir: keep the first 
 _LIMIT = ParamSpec('limit', 'integer', 'Rows per category, and directories in --view dir, in JSON and text; 0 = no cap '
                    '(the default). total stays the uncut count', None, lambda value: _surface_limit(value, 'limit'),
                    minimum=0, examples=('--limit 20',), zero_policy='no cap', role='analysis',
-                   cli=CliBinding(('--limit',), metavar='N'))
+                   cli=CliBinding(('--limit',), metavar='N'), cli_flags=(('all', '1000000'),))
 _TOP = ParamSpec('top', 'integer', 'Legacy: text entries per category (omitted or 0 = all; JSON stays complete), '
                  'replaced by limit', None, lambda value: _surface_limit(value, 'top'), minimum=0,
                  examples=('--top 20',), zero_policy='all', role='presentation', cli=CliBinding(('--top',), metavar='N'),
@@ -532,8 +531,6 @@ class SurfaceAdapter(ResourceAdapter):
     HELP_CLUSTER = 'Code Analysis'
 
     LEGACY_INIT = False  # canonical (resource, query) signature — BACK-907
-    # --all lifts the answer cap: it binds --limit 0's value (BACK-2729); --no-gitignore (BACK-1386)
-    CLI_QUERY_FLAGS = {'all': 'limit=1000000', 'respect_gitignore': 'respect_gitignore=false'}
     RESOURCE_IS_PATH = True  # a nonexistent path is an error, not an empty result (BACK-1321)
     RESULT_TYPE = 'surface_scan'
     FINDINGS_POLICIES = ('none',)
@@ -543,6 +540,8 @@ class SurfaceAdapter(ResourceAdapter):
 
     # exclude: the shared walk control every walking noun declares (BACK-2730); the walk's scope applies it.
     PARAM_SPECS = (_KIND, _TESTS, _VIEW, _DIR_DEPTH, _LIMIT, _TOP, exclude_param())
+    # --all lifts the answer cap: it binds --limit 0's value (BACK-2729); --no-gitignore (BACK-1386)
+    CLI_QUERY_FLAGS = {**param_cli_flags(PARAM_SPECS), 'respect_gitignore': 'respect_gitignore=false'}
 
     def __init__(self, resource: str, query: Optional[str] = None, *,
                  params: Optional[Dict[str, Any]] = None):

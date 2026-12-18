@@ -16,7 +16,7 @@ from reveal.utils.path_utils import TestLayout, to_posix
 from reveal.utils.query_binding import bound_constructor_params, boolean_value, legacy_switch, switch_value
 from reveal.utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, QueryParams, ResourceSpec,
                                        exclude_param, expression_list, legacy_slices, param_schema, peek_query_items,
-                                       whole_number, where_param)
+                                       whole_number, where_param, param_cli_flags)
 from reveal.utils.results import lost_evidence, loss_completeness, note_known_limits, split_standing_limits, ResultBuilder, note_truncation, result_execution_facts
 from reveal.utils.validation import require_path_exists
 
@@ -64,7 +64,7 @@ _VIEW = ParamSpec('view', 'string', 'target, test or file: the raw patch scan of
 _LIMIT = ParamSpec('limit', 'integer', 'Maximum groups to return (the scan\'s groups, or each pressure hotspot list); 0 is '
                    'all', 20, _whole, ('--limit 20',), minimum=0, zero_policy='all', role='presentation',
                    cli=CliBinding(('--limit',), metavar='N'), answers=_SCAN + _PRESSURE,
-                   legacy=(LegacySpelling('top', flag='--top'),))
+                   legacy=(LegacySpelling('top', flag='--top'),), cli_flags=(('all', '1000000'),))
 _MIN = ParamSpec('min', 'integer', 'Minimum patch count for a group', 1, _whole,
                  ('--min 3',), minimum=0, zero_policy='no minimum', role='analysis',
                  cli=CliBinding(('--min',), metavar='N'), answers=_SCAN)
@@ -166,7 +166,7 @@ class PatchesAdapter(ResourceAdapter):
     DEFAULT_FAIL_ON = 'none'
     RESOURCE_SPEC = ResourceSpec(uri_codec='existing-path-first')
     PARAM_SPECS = PARAM_SPECS
-    CLI_QUERY_FLAGS = {'all': 'limit=1000000', 'respect_gitignore': 'respect_gitignore=false'}  # lifts the limit=20 group default (BACK-1379)
+    CLI_QUERY_FLAGS = {**param_cli_flags(PARAM_SPECS), 'respect_gitignore': 'respect_gitignore=false'}  # lifts the limit=20 group default (BACK-1379)
 
     def __init__(self, resource: str, query: Optional[str] = None, *, params: Optional[Dict[str, Any]] = None):
         self.path = to_posix(Path(resource).expanduser())  # '/' on every OS (BACK-1586)

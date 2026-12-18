@@ -27,7 +27,7 @@ from ..errors import RequestValidationError
 from ..utils.query_binding import bound_constructor_params, boolean_value, legacy_switch, switch_value, verbose_legacy
 from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec,
                                   exclude_param, nonempty_scalar, nonnegative_display_limit, param_schema,
-                                  split_exclude_param)
+                                  split_exclude_param, param_cli_flags)
 from ..utils.query_parser import peek_query_items
 from ..utils.results import ResultBuilder, lost_evidence, note_truncation
 
@@ -217,7 +217,7 @@ _IMPORTS = ParamSpec('imports', 'boolean', 'Import analysis: on (default) or off
 # verbose only lifts the section caps: the legacy word of all (rule 16 parity, BACK-2654 note #17)
 _ALL = ParamSpec('all', 'boolean', 'Expand map evidence; diagnostic details remain capped at 50',
                  False, boolean_value, ('--all',), role='presentation',
-                 legacy=(verbose_legacy(True, 'all=true (--all)'),), answers=('overview',))
+                 legacy=(verbose_legacy(True, 'all=true (--all)'),), answers=('overview',), cli_flags=(('all', 'true'),))
 
 
 def _section_rows(params: Any) -> tuple[int, int]:
@@ -473,8 +473,6 @@ class OverviewAdapter(ResourceAdapter):
     LEGACY_INIT = False
     BOUND_QUERY_CALL = True
     RESOURCE_IS_PATH = True
-    CLI_QUERY_FLAGS = {'all': 'all=true',
-                       'respect_gitignore': 'respect_gitignore=false'}
     RESULT_TYPE = 'overview'
     FINDINGS_POLICIES = ('none',)
     DEFAULT_FAIL_ON = 'none'
@@ -490,6 +488,8 @@ class OverviewAdapter(ResourceAdapter):
         _AGAINST,
         exclude_param(),
     )
+    CLI_QUERY_FLAGS = {**param_cli_flags(PARAM_SPECS),
+                       'respect_gitignore': 'respect_gitignore=false'}
 
     def __init__(self, resource: str, query: Optional[str] = None, *, params: Optional[Dict[str, Any]] = None):
         self.path = str(Path(resource).expanduser())

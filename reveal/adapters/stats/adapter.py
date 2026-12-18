@@ -23,7 +23,7 @@ from ...utils.query_eval import find_unknown_filter_fields
 from ...utils.query_parser import (
     CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec, param_schema,
     exclude_param, parse_where_filters, peek_query_items, split_exclude_param, where_param, whole_number,
- legacy_slices)
+ legacy_slices, param_cli_flags)
 from ...utils.query_binding import (bound_constructor_params, boolean_value, given_controls, legacy_switch, switch_value,
                                    unread_by_data_warning)
 from ...utils.gitignore import respect_gitignore_param
@@ -219,7 +219,7 @@ _SORT = ParamSpec('sort', 'string', 'Sort the files by a field, ascending; a lea
 _LIMIT = ParamSpec('limit', 'integer', 'Keep at most this many rows: files (text shows 100 by default), or the ranked '
                    'files of view=hotspots (default 10 there); 0 = no cap', None, _count('limit'), ('--limit 10',), minimum=0,
                    zero_policy='no cap', role='analysis', cli=CliBinding(('--limit',), metavar='N'),
-                   answers=(_DIRECTORY, 'view=hotspots', 'view=provenance'))
+                   answers=(_DIRECTORY, 'view=hotspots', 'view=provenance'), cli_flags=(('all', '1000000'),))
 _OFFSET = ParamSpec('offset', 'integer', 'Skip this many rows before the first one kept', None,
                     _count('offset'), ('--offset 5',), minimum=0, role='analysis',
                     cli=CliBinding(('--offset',), metavar='N'), answers=(_DIRECTORY, 'view=hotspots'))
@@ -417,7 +417,7 @@ class MetricsAdapter(ResourceAdapter):
         'code_only': 'code-only=true',  # global --code-only on the URI form (BACK-2621)
         # --all lifts the row cap, limit; on the legacy hotspots=true ranking it lifts that answer's own cap, top
         # (its top=10 default, BACK-1379), so the legacy answer is unchanged (_HOTSPOTS cap, BACK-2654 Step 5).
-        'all': 'limit=1000000',
+        **param_cli_flags(PARAM_SPECS),
         # BACK-1379: get_structure already reads since from query_params and threads
         # it into get_churn_counts() to bound hotspots=true's churn scoring, but
         # nothing declared the flag, so --since was silently dropped on the CLI path
