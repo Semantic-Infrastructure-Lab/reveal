@@ -955,7 +955,17 @@ def reject_two_answers(declarations: Iterable[ParamSpec], params: Mapping[str, A
               for spec in operations if spec.name in supplied and _selects(spec, supplied[spec.name])]
     if len(picked) > 1:
         raise RequestValidationError(f'{picked[0]} and {picked[1]} select different answers: one answer per request; '
-                                     'give one of ' + ', '.join(spec.name for spec in operations))
+                                     'give one of ' + ', '.join(answer_choices(declarations)))
+
+
+def answer_choices(declarations: Iterable[ParamSpec]) -> list:
+    """The flags of the controls that select a noun's answer, as the one-answer refusal lists them. A control a
+    RETIREMENTS row retires or removes is left out, since its own refusal teaches it: the list named calls' removed
+    ``root`` and ``modules`` as choices (BACK-3038)."""
+    declarations = tuple(declarations)
+    retired = _retired_controls(declarations)
+    return [control_flag(spec) for spec in declarations if spec.role == 'operation'
+            and not spec.flag_only and not spec.removed and spec.name not in retired]
 
 
 def answer_facets(declarations: Iterable[ParamSpec], params: Mapping[str, Any], result_type: str) -> tuple:
