@@ -9,8 +9,7 @@ help_category: feature_guides
 
 ## Directory queries
 
-`reveal markdown PATH` takes the controls as flags (the `markdown://` URI was removed: it exits 2 naming
-`reveal markdown PATH`):
+`reveal markdown PATH` takes its controls as flags:
 
 ```bash
 reveal markdown docs/ --where 'status=draft' --match retry --columns author,date

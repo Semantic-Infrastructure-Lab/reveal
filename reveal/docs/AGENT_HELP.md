@@ -179,12 +179,12 @@ Reveal has both a **path-based interface** (`reveal <path>` + flags) and a set o
 | `reveal ast [path] [--where EXPR] [--kind KIND]` | Find code elements by properties; repeated --where expressions are ANDed | `reveal ast --help` |
 | `reveal git [path[@REF]] [--view VIEW] [--where EXPR]` | Inspect repository history and historical files | `reveal git --help` |
 | `reveal json FILE[/KEY] [--where EXPR] [--view VIEW]` | Navigate JSON data, filter array elements or inspect schema, keys and types | `reveal json --help` |
-| `reveal sqlite DB[/TABLE] [--view health]` | Inspect a SQLite database, a table or view, or its integrity through declared controls | `reveal sqlite --help` |
+| `reveal sqlite DB[/TABLE] [--view health]` | Inspect a SQLite database: tables, views, rows, schema and integrity | `reveal sqlite --help` |
 | `reveal xlsx FILE [--sheet NAME] [--match TEXT] [--powerpivot MODE] ...` | Inspect an Excel workbook: sheets, cells, search, Power Pivot, Power Query, names, connections | `reveal xlsx --help` |
 | `reveal env [NAME]` | Inspect environment variables, or one variable, with sensitive values redacted | `reveal env --help` |
 | `reveal markdown [path] [--where EXPR] [--match TEXT]` | Find documents by frontmatter/body; inspect links and aggregate fields | `reveal markdown --help` |
-| `reveal claude [RESOURCE] [--view VIEW] [--match TEXT]` | Inspect Claude sessions and installation resources through declared controls | `reveal claude --help` |
-| `reveal codex [RESOURCE] [--since DATE] [--limit N]` | Inspect Codex CLI sessions and installation resources through declared controls | `reveal codex --help` |
+| `reveal claude [RESOURCE] [--view VIEW] [--match TEXT]` | Search and read past Claude Code sessions, plans, memory and settings | `reveal claude --help` |
+| `reveal codex [RESOURCE] [--since DATE] [--limit N]` | Search and read past Codex CLI sessions and settings | `reveal codex --help` |
 | `reveal overview [path]` | Compact project map: scope, components, import relationships | `reveal overview --help` |
 | `reveal imports [path]` | Import graph: who imports what (--importers), fan-in, cycles, unused imports, layer violations | `reveal imports --help` |
 | `reveal metrics [path]` | Per-file lines, complexity and quality; --view hotspots ranks files; --view provenance tags every file | `reveal metrics --help` |
@@ -195,7 +195,7 @@ Reveal has both a **path-based interface** (`reveal <path>` + flags) and a set o
 | `reveal diff LEFT RIGHT[/ELEMENT]` | Compare the structure of two files, directories or git versions, or one element across them | `reveal diff --help` |
 | `reveal check <path>` | Run quality rules on a file or directory (--changed RANGE: only the files a git range changed) | `reveal check --help` |
 | `reveal health [URI...]` | Health of live resources: SSL, DNS, databases, nginx | `reveal health --help` |
-| `reveal pack <path>` | Token-budgeted context snapshot for LLM consumption (use `--budget`, `--focus`, `--against`) | `reveal pack --help` |
+| `reveal pack <path>` | Token-budgeted file list for LLM context; --architecture ranks by import fan-in, --focus TOPIC by relevance (plain pack: file name and recency) (use `--budget`, `--against`) | `reveal pack --help` |
 | `reveal help [TOPIC] [--match TEXT] [--limit N]` | Reveal's own help: a guide, an adapter or a topic (help://TOPIC), or a full-text search with --match | `reveal help --help` |
 | `reveal dev <command>` | Scaffold adapters/analyzers/rules; inspect effective `.reveal.yaml` config | `reveal dev --help` |
 | `reveal offline` | Pre-download tree-sitter grammars for offline/air-gapped use | `reveal offline --help` |

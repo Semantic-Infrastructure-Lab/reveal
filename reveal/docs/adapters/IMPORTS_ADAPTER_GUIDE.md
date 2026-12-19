@@ -4,7 +4,7 @@ category: guide
 ---
 # Imports Adapter Guide
 
-**Adapter**: `reveal imports PATH` (the `imports://` URI is retired and exits 2 naming this form)
+**Command**: `reveal imports PATH`
 **Purpose**: Import graph analysis for detecting unused imports, circular dependencies, and layer violations
 **Type**: Analysis adapter
 **Output Formats**: text, json

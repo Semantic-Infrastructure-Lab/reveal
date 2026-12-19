@@ -5,7 +5,7 @@ category: guide
 # AST Adapter Guide
 
 **Status**: 🟢 Stable - Production Ready
-**Adapter**: `reveal ast PATH` (the `ast://` URI is retired and exits 2 naming this form).
+**Command**: `reveal ast PATH`
 
 ```bash
 reveal ast src/ --kind function --where 'complexity>10' --sort=-complexity --limit 10

@@ -150,8 +150,9 @@ mcp = MCPServer(
         "supports select/ignore to target specific rule codes\n"
         "  reveal_run(['check', '--changed', 'main..feature'])  — pre-merge: "
         "the rules on the changed files only\n\n"
-        "reveal_pack(path) — picks the most important files that fit a token "
-        "budget (default 8000, counted on the files' raw size) and returns "
+        "reveal_pack(path) — picks files that fit a token budget (default 8000, "
+        "counted on the files' raw size; rank with architecture=true or "
+        "focus=TOPIC, else by file name and recency) and returns "
         "their names plus the structure of the key ones, not raw file "
         "content: a few hundred to a few thousand tokens. With `since`, "
         "changed files come first and are shown raw (up to 500 lines each). "
@@ -708,7 +709,7 @@ def reveal_pack(
     names plus structure, typically a few hundred to a few thousand tokens,
     with raw content only for changed files (``since``, first 500 lines each).
 
-    Selects the most important files within the token budget, prioritizing:
+    Selects files within the token budget, prioritizing:
     1. Changed files (when ``since`` is set)
     2. Entry points (main.py, app.py, index.js, etc.)
     3. Key architectural modules (api/, models/, auth/, core/)

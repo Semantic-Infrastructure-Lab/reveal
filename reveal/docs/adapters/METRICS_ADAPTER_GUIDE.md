@@ -5,7 +5,7 @@ category: guide
 # Metrics Adapter Guide
 
 **Created**: 2025-02-14
-**Adapter**: `metrics://` (was `stats://`; `classify://` is its `--view provenance`, see [Provenance view](#provenance-view))
+**Command**: `reveal metrics PATH` (`--view provenance` tags every file with how it was classified, see [Provenance view](#provenance-view))
 **Purpose**: Codebase metrics, quality analysis, file hotspot detection, and provenance
 
 ---

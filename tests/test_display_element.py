@@ -1241,6 +1241,17 @@ class TestPrintAvailableNames:
 
         assert 'Did you mean: process_order?' in capsys.readouterr().err
 
+    def test_a_partial_name_gets_did_you_mean(self, capsys):
+        """A prefix or fragment of a real name (load for load_config) is the commonest miss; difflib alone skips it."""
+        analyzer = Mock()
+        analyzer.path = '/tmp/test.py'
+        analyzer.get_structure.return_value = {'functions': [
+            {'name': 'unrelated'}, {'name': 'load_config'}, {'name': 'reload_config_cache'}, {'name': 'zzz'}]}
+
+        _handle_extraction_error(analyzer, 'load', {'type': 'name'})
+
+        assert 'Did you mean: load_config, reload_config_cache?' in capsys.readouterr().err
+
     def test_no_did_you_mean_for_unrelated_name(self, capsys):
         analyzer = Mock()
         analyzer.path = '/tmp/test.py'

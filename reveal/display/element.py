@@ -426,9 +426,16 @@ def _available_names_lines(analyzer) -> list:
 
 
 def _did_you_mean_lines(analyzer, element: str) -> list:
-    """The miss's line suggesting the closest element names for a mistyped one."""
+    """The miss's line suggesting the closest element names for a mistyped or partial one: names that contain it
+    (``load`` finds ``load_config``) first, then near spellings."""
     try:
-        close = difflib.get_close_matches(element, _available_names(analyzer), n=3, cutoff=0.6)
+        names = _available_names(analyzer)
+        needle = element.lower()
+        contained = [n for n in names if len(needle) >= 3 and needle in str(n).lower()]
+        close = contained[:3]
+        for n in difflib.get_close_matches(element, names, n=3, cutoff=0.6):
+            if n not in close and len(close) < 3:
+                close.append(n)
     except Exception as e:  # boundary-ok: broad-except -- display hint only; the failure is said as a warning line of the miss
         return [f"Warning: could not suggest similar names: {e}"]
     return [f"Did you mean: {', '.join(close)}?"] if close else []

@@ -10,7 +10,7 @@ beth_topics:
 ---
 # Calls Adapter Guide
 
-**Adapter**: `reveal calls PATH --callers NAME` (the `calls://` URI is retired and exits 2 naming this form)
+**Command**: `reveal calls PATH --callers NAME`
 **Purpose**: Cross-file call graph queries — find callers of any function across your entire project
 **Type**: Analysis adapter (project-level index)
 **Output Formats**: text, json, dot (Graphviz)

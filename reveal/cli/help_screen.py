@@ -18,7 +18,7 @@ from .invocation import COMMAND_ROLES, COMMANDS, EPILOG_ORDER, EXIT_CODES, Comma
 RUNG_QUESTIONS = {0: 'orient: what is here?', 1: 'structure: what does this contain?',
                   2: 'content: show me this one thing', 3: 'relations: what connects to it?',
                   4: 'behaviour: what does this function touch?',
-                  5: 'judgment inputs: where are risk, debt and boundaries?'}
+                  5: 'risk and quality: where are risk, debt and boundaries?'}
 # The roles off the ladder, each under one heading, in COMMAND_ROLES order.
 ROLE_HEADINGS = {'verb': 'Verbs off the ladder (any target):',
                  'resource': 'Resources (data and session stores; a URI names one, e.g. sqlite://app.db/users):',

@@ -172,8 +172,9 @@ reveal health ssl://example.com --format json | jq -e '.overall_exit == 0'
 
 ## reveal pack — Token-Budgeted Context Snapshot
 
-Creates a curated context snapshot: it picks the most important files whose raw size fits
-a token budget. With `--content`, it also emits changed files raw and the reveal structure of
+Creates a context snapshot: it picks files whose raw size fits a token budget. A plain
+`reveal pack PATH` ranks by file name and recency only, so name what matters: `--architecture`
+ranks by import fan-in (core files first) and `--focus TOPIC` by relevance to a topic. With `--content`, it also emits changed files raw and the reveal structure of
 the key files, so an agent gets context without a second round of `Read` calls. The budget
 bounds the files selected, not the output: the output is names plus structure, usually far
 smaller than the budget.
@@ -307,7 +308,7 @@ reveal pack . --against main --content      # Changed files first, with their ti
 
 ### Agent-Ready Output with --content
 
-Without `--content`, pack outputs a file manifest — which files are most important. Agents still have to read those files themselves.
+Without `--content`, pack outputs a file manifest: the files it ranked highest. Agents still have to read those files themselves.
 
 With `--content`, pack adds a content section after the manifest. Each selected file is shown
 by tier: a changed file raw (first 500 lines), a key file as its reveal structure, and the

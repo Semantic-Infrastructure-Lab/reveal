@@ -298,6 +298,8 @@ def _render_claude_cross_session_search(result: dict) -> None:
     matches = result.get('matches', [])
     if len(matches) < count:
         print(f'Showing {len(matches)} of {count} (most recent first); --all lists every match, --limit N sets the cap')
+        if count >= 100 and scanned and count * 2 >= scanned:
+            print('That is a broad term (it matches in most sessions): add --since DATE or a longer phrase to narrow it')
         print()
     for match in matches:
         session = match.get('session', '?')

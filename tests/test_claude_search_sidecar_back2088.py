@@ -48,3 +48,15 @@ def test_renderer_silent_when_nothing_capped(capsys):
         {'term': 't', 'sessions_scanned': 9, 'match_count': 1,
          'matches': [{'session': 's', 'modified': '2026-04-05T00:00:00'}]})
     assert 'Showing' not in capsys.readouterr().out
+
+
+def test_renderer_says_a_broad_term_can_be_narrowed(capsys):
+    """A term that hits most sessions says how to narrow it; a small result stays quiet."""
+    matches = [{'session': f's{i}', 'modified': '2026-04-05T00:00:00'} for i in range(3)]
+    _render_claude_cross_session_search(
+        {'term': 'auth', 'sessions_scanned': 900, 'match_count': 850, 'matches': matches})
+    out = capsys.readouterr().out
+    assert 'broad' in out and '--since' in out
+    _render_claude_cross_session_search(
+        {'term': 'auth', 'sessions_scanned': 900, 'match_count': 30, 'matches': matches})
+    assert 'broad' not in capsys.readouterr().out
