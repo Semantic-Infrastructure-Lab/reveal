@@ -182,7 +182,9 @@ def run_health(args: Namespace) -> None:
         except Exception as exc:  # boundary-ok: broad-except -- one target's failure becomes a failed HealthResult (exit 2, 'error: ...') in the summary; it must not end the other targets
             # Visible via the 'summary' field appended to results below.
             result = HealthResult(2, f"error: {exc}", "failed")
-        results.append({'target': target, **asdict(result)})
+        # The entry's exit_code is this target's own under health's contract, never the child's legacy code (BACK-3051).
+        results.append({'target': target, **asdict(result),
+                        'exit_code': _overall_exit([result], requested_fail_on(args))})
         checked.append(result)
     overall_exit = _overall_exit(checked, requested_fail_on(args))
 
@@ -423,15 +425,38 @@ def _child_reason(stderr: Optional[str], first: bool = False) -> str:
     return f': {lines[0 if first else -1][:200]}' if lines else ''
 
 
+def _unreached_result(scheme: str, data: dict) -> Optional[HealthResult]:
+    """The probe could not reach or read its subject: the adapter's failure answer says why in a
+    top-level ``error`` (BACK-3051). None when the answer carries no such error."""
+    error = data.get('error')
+    if not (isinstance(error, str) and error.strip()):
+        return None
+    return HealthResult(2, f"{scheme}: could not reach the target{_child_reason(error, first=True)}", 'failed',
+                        verdict='unavailable')
+
+
+def _verdict_rows(data: dict) -> Optional[list]:
+    """A failure answer's verdict rows (``checks`` for one host, ``results`` for a certificate file or batch), or None
+    when it has none or a ``results`` row failed with an ``error`` and so never reached a verdict (BACK-2288)."""
+    rows: Optional[list] = next((data[key] for key in ('checks', 'results') if isinstance(data.get(key), list)), None)
+    if rows is None or any(isinstance(r, dict) and r.get('status') == 'failure' and 'error' in r
+                           for r in data.get('results', ())):
+        return None
+    return rows
+
+
 def _failing_check_result(scheme: str, output: str) -> Optional[HealthResult]:
-    """A completed health-check answer whose own verdict is ``failure`` (an expired certificate,
-    a refused connection, a domain that does not resolve) is a finding about the target,
-    however the child's exit code reads. None when the child printed anything else.
+    """A completed health-check answer whose own verdict is ``failure`` (an expired certificate, a
+    domain whose DNS answers that it does not exist) is a finding about the target, however the
+    child's exit code reads. None when the child printed anything else.
 
     A completed answer carries its rows in ``checks`` (one host) or ``results`` (a certificate
     file or batch, BACK-2288); a bare ``status: failure`` with neither is not an answer. A
     ``results`` row that failed with an ``error`` (file missing, not parseable) never reached a
-    verdict about the certificate: that is lost evidence, not a finding."""
+    verdict about the certificate: that is lost evidence, not a finding. So is an answer whose
+    probe could not reach or read its subject, which the adapter says with a top-level ``error``
+    (a refused connection, a host that does not resolve): that target is unavailable, exit 3, as
+    health's exit table says (BACK-3051)."""
     import json
     try:
         data = json.loads(output)
@@ -439,9 +464,11 @@ def _failing_check_result(scheme: str, output: str) -> Optional[HealthResult]:
         return None
     if not isinstance(data, dict) or data.get('status') != 'failure':
         return None
-    rows = next((data[key] for key in ('checks', 'results') if isinstance(data.get(key), list)), None)
-    if rows is None or any(isinstance(r, dict) and r.get('status') == 'failure' and 'error' in r
-                           for r in data.get('results', ())):
+    unreached = _unreached_result(scheme, data)
+    if unreached is not None:
+        return unreached
+    rows = _verdict_rows(data)
+    if rows is None:
         return None
     failing = sum(1 for c in rows if isinstance(c, dict) and c.get('status') == 'failure')
     return HealthResult(2, f"{scheme}: checks failed" + (f" ({failing} failing)" if failing else ""),

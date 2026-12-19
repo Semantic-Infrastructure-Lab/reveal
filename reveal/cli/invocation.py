@@ -208,8 +208,8 @@ EXIT_CODE_WORDING: Dict[str, Dict[int, str]] = {
               3: 'scan incomplete (a file could not be parsed/checked), or a requested '
                  '--output json=PATH artifact could not be written'},
     'health': {0: 'all pass', 1: 'findings (warnings or failing checks)', 2: 'usage error (no target)',
-               3: 'a check failed, could not reach its target (a missing local path included), '
-                  'or was incomplete'},
+               3: 'a check could not reach or read its target (a refused connection, a host that does not '
+                  'resolve, a missing local path), could not run, or was incomplete'},
     'imports': {1: 'the --circular, --unused or --violations view had a row and --fail-on findings was given '
                    '(default: none)'},
     'metrics': {1: 'with --view hotspots, an analysed file with quality below 70 or a function with complexity '

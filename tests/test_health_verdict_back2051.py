@@ -228,8 +228,8 @@ def test_real_cli_codes(tmp_path):
     gone = _cli('health', str(tmp_path / 'missing'))
     assert gone.returncode == 3
     refused = _cli('health', 'ssl://127.0.0.1:9')
-    assert refused.returncode == 1                  # a refused connection is a finding, not a crash
-    assert _cli('health', 'ssl://127.0.0.1:9', '--fail-on', 'none').returncode == 0
+    assert refused.returncode == 3                  # a refused connection never reached the cert: unavailable (BACK-3051)
+    assert _cli('health', 'ssl://127.0.0.1:9', '--fail-on', 'none').returncode == 3  # lost evidence is never advisory
     assert _cli('health', str(tmp_path / 'missing'), '--fail-on', 'none').returncode == 3
     assert _cli('health').returncode == 2           # no target: usage
 

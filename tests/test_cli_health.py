@@ -461,7 +461,7 @@ class TestRunHealth(unittest.TestCase):
         self.assertEqual(ctx.exception.code, 3)  # a raised check is a failed check (BACK-2051)
         data = json.loads(buf.getvalue())
         self.assertEqual(len(data['results']), 2)
-        self.assertEqual(data['results'][0]['exit_code'], 2)
+        self.assertEqual(data['results'][0]['exit_code'], 3)  # the entry's own exit under health's contract (BACK-3051)
         self.assertIn('Permission denied', data['results'][0]['summary'])
         self.assertEqual(data['results'][1]['exit_code'], 0)
 
