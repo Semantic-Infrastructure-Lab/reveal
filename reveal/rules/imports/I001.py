@@ -22,7 +22,14 @@ def _initialize_file_patterns():
 
 
 class I001(BaseRule):
-    """Detect unused imports in supported languages (Python, JavaScript, Go, Rust)."""
+    """Detect imports whose name is never used, in every language with an import extractor (see "Verified on").
+    One finding per unused name, as Ruff F401 reports it.
+
+    An import counts as used when its name is referenced, listed in __all__ (Python), or re-exported with a
+    redundant alias (import yaml as yaml, the PEP 484 form). A module that imports an optional dependency only to
+    hand it to other modules (try: import yaml / except ImportError: yaml = None) is flagged unless it uses one of
+    those two spellings.
+    """
 
     code = "I001"
     scope = RuleScope.FILE

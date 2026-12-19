@@ -1,6 +1,6 @@
 $ reveal . --grep '= validate'
 Text search: .  —  pattern: = validate
-16 hits across 16 files
+16 hits across 16 files (of 29 searched)
 
 File: c/sample.c
   process_order()
@@ -69,7 +69,7 @@ File: zig/sample.zig
 
 $ reveal python --grep result
 Text search: python  —  pattern: result
-4 hits across 1 file
+4 hits across 1 file (of 1 searched)
 
 File: sample.py
   process_order()

@@ -133,7 +133,9 @@ def _render_dir_text(result: Dict[str, Any]) -> None:
             lines.append(f"  {footer}")
         _no_match_tips(result, lines)
         return
-    print(f"{total} {_hit_word(total)} across {matched} file{'' if matched == 1 else 's'}")
+    searched = result.get('files_searched')
+    of_searched = '' if searched is None else f" (of {searched} searched)"
+    print(f"{total} {_hit_word(total)} across {matched} file{'' if matched == 1 else 's'}{of_searched}")
     print()
     base = Path(result['path'])
     for i, entry in enumerate(result['files']):
