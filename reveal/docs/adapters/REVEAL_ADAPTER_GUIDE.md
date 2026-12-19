@@ -300,7 +300,7 @@ class MyThingAdapter(ResourceAdapter):
 reveal discovers plugin adapters in `<cwd>/.reveal/adapters/<name>/` (project-local) and
 `~/.reveal/adapters/<name>/` (user-global) and imports each package; the decorators register
 the scheme as a side effect. Plugins must import `reveal.adapters.base` absolutely, since they
-live outside the reveal package.
+live outside the reveal package. Project-local plugins (and rules) run code from the repository, so they load only when you trust the project: set `REVEAL_TRUST_PROJECT_PLUGINS=/path/to/project` (several roots with `:`; `all` trusts every project) or list the root in `~/.config/reveal/trusted-projects`, one per line. An untrusted project's plugins are skipped with one `project_plugins_untrusted` warning naming this opt-in. User-global directories need no opt-in.
 
 ```python
 # .reveal/adapters/mything/__init__.py

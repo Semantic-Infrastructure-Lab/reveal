@@ -836,8 +836,10 @@ Reveal can load custom file analyzers at startup without any registration boiler
 
 | Location | Scope |
 |----------|-------|
-| `.reveal/analyzers/` under the current working directory | Project-local plugins |
+| `.reveal/analyzers/` under the current working directory | Project-local plugins (only for a trusted project, below) |
 | `~/.reveal/plugins/` | User-global plugins (all projects) |
+
+> Project-local plugins run code from the repository, so they load only when you trust the project: set `REVEAL_TRUST_PROJECT_PLUGINS=/path/to/project` (several roots with `:`; `all` trusts every project) or list the root in `~/.config/reveal/trusted-projects`, one per line. An untrusted project's plugins are skipped with one `project_plugins_untrusted` warning naming this opt-in. User-global directories need no opt-in.
 
 ### Writing a Plugin
 

@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from ..utils.causes import failure_cause
+from ..utils.plugin_trust import project_plugins_trusted, untrusted_warning
 from ..utils.plugin_warnings import DiscoveryNotes, plugin_warning
 
 logger = logging.getLogger(__name__)
@@ -174,7 +175,8 @@ def discover_adapter_plugins(cwd: Optional[Path] = None) -> None:
     """Load adapter packages from project-local and user-global plugin dirs.
 
     Scans in order:
-      1. <cwd>/.reveal/adapters/  — project-local plugins
+      1. <cwd>/.reveal/adapters/  — project-local plugins, only when the user trusts the project
+           (utils/plugin_trust.py, BACK-1056)
       2. ~/.reveal/adapters/       — user-global plugins
 
     Each discovered subdirectory with an __init__.py is imported; @register_adapter
@@ -199,9 +201,14 @@ def discover_adapter_plugins(cwd: Optional[Path] = None) -> None:
     for plugin_dir in plugin_dirs:
         if not plugin_dir.is_dir():
             continue
-        for entry in sorted(plugin_dir.iterdir()):
-            if entry.is_dir():
-                _load_adapter_plugin_dir(entry)
+        entries = [e for e in sorted(plugin_dir.iterdir()) if e.is_dir()]
+        if plugin_dir == plugin_dirs[0] and not project_plugins_trusted(base):
+            if any((e / '__init__.py').exists() for e in entries):
+                _adapter_plugin_notes.note(untrusted_warning('adapter', plugin_dir), logging.WARNING,
+                                           'Project adapter plugins not loaded (untrusted): %s', plugin_dir)
+            continue
+        for entry in entries:
+            _load_adapter_plugin_dir(entry)
 
 
 def _reset_adapter_plugin_discovery() -> None:

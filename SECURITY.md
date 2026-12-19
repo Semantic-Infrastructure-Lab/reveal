@@ -18,7 +18,7 @@ Reveal is a local code analysis tool that:
 - Reads files from your filesystem (read-only)
 - Parses code using tree-sitter
 - Displays structure and metrics
-- **Does not** execute code from analyzed files
+- **Does not** execute code from analyzed files. The one exception is code in the project's own `.reveal/` directory (adapter, analyzer and rule plugins), which loads only when you opt in with `REVEAL_TRUST_PROJECT_PLUGINS` or `~/.config/reveal/trusted-projects`; your own `~/.reveal` and XDG plugin directories load automatically
 
 ## Network Activity
 

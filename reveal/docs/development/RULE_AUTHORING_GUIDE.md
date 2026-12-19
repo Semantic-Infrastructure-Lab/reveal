@@ -24,6 +24,8 @@ rules use the identical file layout and are discovered the same way.
 | User-global | `~/.local/share/reveal/rules/<category>/<CODE>.py` (XDG data dir) |
 | User-global (legacy) | `~/.reveal/rules/<category>/<CODE>.py` — still discovered, but logs a one-time migration warning pointing at the XDG path |
 
+> Project-local plugins run code from the repository, so they load only when you trust the project: set `REVEAL_TRUST_PROJECT_PLUGINS=/path/to/project` (several roots with `:`; `all` trusts every project) or list the root in `~/.config/reveal/trusted-projects`, one per line. An untrusted project's plugins are skipped with one `project_plugins_untrusted` warning naming this opt-in. User-global directories need no opt-in.
+
 Project-local rules are anchored to the **project root**, not the current
 working directory — they're found identically whether reveal runs from the
 root or a subdirectory. Both locations are scanned on every `reveal check <path>`

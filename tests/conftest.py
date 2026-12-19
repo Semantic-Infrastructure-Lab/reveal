@@ -637,6 +637,16 @@ def _reset_module_caches():
 
 
 @pytest.fixture(autouse=True)
+def _trust_project_plugins(monkeypatch, request):
+    """Tests that exercise plugin loading put plugins in a tmp project, so every test trusts
+    project plugins (BACK-1056) unless it is marked ``untrusted_plugins``, which tests the default."""
+    if request.node.get_closest_marker("untrusted_plugins") is None:
+        monkeypatch.setenv("REVEAL_TRUST_PROJECT_PLUGINS", "1")
+    else:
+        monkeypatch.delenv("REVEAL_TRUST_PROJECT_PLUGINS", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _reset_gitignore_state():
     """--no-gitignore is process state (BACK-1386): a test that runs apply_global_flags
     with it, or a cached `git ls-files` answer for a reused tmp repo, must not leak into

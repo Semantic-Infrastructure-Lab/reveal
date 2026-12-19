@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import FrozenSet, NamedTuple, Optional, Dict, Any
 
 from .utils.causes import failure_cause
+from .utils.plugin_trust import project_plugins_trusted, untrusted_warning
 from .utils.plugin_warnings import DiscoveryNotes, plugin_warning
 
 logger = logging.getLogger(__name__)
@@ -157,7 +158,8 @@ def discover_plugins(cwd: Optional[Path] = None) -> None:
     """Load *_analyzer.py plugins from project-local and user-global dirs.
 
     Scans in order:
-      1. <cwd>/.reveal/analyzers/  — project-local plugins
+      1. <cwd>/.reveal/analyzers/  — project-local plugins, only when the user trusts the project
+           (utils/plugin_trust.py, BACK-1056)
       2. ~/.reveal/plugins/         — user-global plugins
 
     Each discovered file is imported; @register decorators fire as a side
@@ -178,6 +180,11 @@ def discover_plugins(cwd: Optional[Path] = None) -> None:
     ]
     for plugin_dir in plugin_dirs:
         if not plugin_dir.is_dir():
+            continue
+        if plugin_dir == plugin_dirs[0] and not project_plugins_trusted(base):
+            if any(plugin_dir.glob('*_analyzer.py')):
+                _plugin_notes.note(untrusted_warning('analyzer', plugin_dir), logging.WARNING,
+                                   'Project analyzer plugins not loaded (untrusted): %s', plugin_dir)
             continue
         for plugin_file in sorted(plugin_dir.glob('*_analyzer.py')):
             _load_plugin_file(plugin_file)

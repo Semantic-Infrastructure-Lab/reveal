@@ -551,6 +551,7 @@ invocation, informational, never on stderr beside a JSON answer):
 | `plugin_load_failed` | an analyzer plugin (`.reveal/analyzers/*_analyzer.py`, `~/.reveal/plugins/`), an adapter plugin (`.reveal/adapters/<name>/`, `~/.reveal/adapters/`) or a rule module (`.reveal/rules/<category>/<CODE>.py`, the user rules directory) raised on import; it is skipped (the traceback is logged at debug level only) | `path`, `kind` (`analyzer`, `adapter` or `rule`), `reason` |
 | `rule_class_missing` | a rule module has no rule class named after its file; it is skipped | `path`, `rule` |
 | `rule_severity_unknown` | a rule's `severity` is not one reveal knows; it is treated as `medium` | `rule`, `severity` |
+| `project_plugins_untrusted` | a project's `.reveal/{adapters,analyzers,rules}` has plugins and the user has not trusted the project (`REVEAL_TRUST_PROJECT_PLUGINS`) | `path`, `kind`, `opt_in` |
 | `rules_dir_legacy` | rules are read from the legacy `~/.reveal/rules/` directory | `path`, `replacement` (the directory to move them to) |
 
 Plugins are discovered once per process; every later discovery replays what the first one met, so a

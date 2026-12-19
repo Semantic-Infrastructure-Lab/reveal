@@ -29,7 +29,7 @@ NOT_JSON = '{not json'
 def _cli(root, *argv):
     """The real process, cwd at the project (project rules are discovered from the cwd)."""
     env = {key: value for key, value in os.environ.items() if not key.startswith('REVEAL_')}
-    env.update(REVEAL_DISK_CACHE='0', XDG_CONFIG_HOME=str(root.parent / 'xdg-config'),
+    env.update(REVEAL_DISK_CACHE='0', REVEAL_TRUST_PROJECT_PLUGINS='1', XDG_CONFIG_HOME=str(root.parent / 'xdg-config'),
                XDG_DATA_HOME=str(root.parent / 'xdg-data'))
     return subprocess.run([sys.executable, '-m', 'reveal', *argv], capture_output=True, text=True,
                           encoding='utf-8', env=env, cwd=root, timeout=180)

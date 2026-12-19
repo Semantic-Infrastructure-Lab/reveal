@@ -25,6 +25,8 @@ Reveal auto-discovers adapter packages from:
 - `<project>/.reveal/adapters/` — project-local (discovered when you `cd` into the project)
 - `~/.reveal/adapters/` — user-global
 
+> Project-local plugins run code from the repository, so they load only when you trust the project: set `REVEAL_TRUST_PROJECT_PLUGINS=/path/to/project` (several roots with `:`; `all` trusts every project) or list the root in `~/.config/reveal/trusted-projects`, one per line. An untrusted project's plugins are skipped with one `project_plugins_untrusted` warning naming this opt-in. User-global directories need no opt-in.
+
 Each plugin is a **package directory** (not a single file), matching the structure of built-in adapters:
 
 ```

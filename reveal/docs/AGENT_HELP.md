@@ -1329,7 +1329,7 @@ beyond depth 1 and `--detail full` are not measured (W-CALLS-9).
 
 ### Task: "Add a custom analyzer for a new file type" (plugin auto-discovery)
 
-Create a file named `*_analyzer.py` in `.reveal/analyzers/` (project-local) or `~/.reveal/plugins/` (user-global):
+Create a file named `*_analyzer.py` in `.reveal/analyzers/` (project-local, loaded only for a trusted project: `REVEAL_TRUST_PROJECT_PLUGINS=/path/to/project`) or `~/.reveal/plugins/` (user-global):
 
 ```python
 # .reveal/analyzers/myformat_analyzer.py
@@ -1615,7 +1615,7 @@ reveal dev new-rule C001 deep-nesting          # New quality rule (category C, I
 reveal dev inspect-config                      # Show effective .reveal.yaml resolution
 ```
 
-**Plugin discovery:** Custom adapters/analyzers placed in `<cwd>/.reveal/adapters/` or `~/.reveal/adapters/` are auto-discovered on first use. No registration needed beyond the `register_*` decorator.
+**Plugin discovery:** Custom adapters/analyzers placed in `<cwd>/.reveal/adapters/` or `~/.reveal/adapters/` are discovered on first use (a project's `.reveal/` only when you trust it: `REVEAL_TRUST_PROJECT_PLUGINS=/path/to/project`, since it runs the project's code). No registration needed beyond the `register_*` decorator.
 
 **Use case:** Reveal is intentionally extensible — when an agent needs to navigate a domain reveal doesn't yet understand (a custom DSL, a proprietary file format, an internal service), scaffold an adapter rather than hand-rolling parsing logic. The scaffolds include test stubs and follow the contract enforced by reveal's own quality rules.
 

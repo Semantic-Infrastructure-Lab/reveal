@@ -22,7 +22,7 @@ PLUGIN_WARNING = 'plugin_warning'
 def plugin_warning(code: str, message: str, **fields: Any) -> Dict[str, Any]:
     """A ``plugin_warning`` entry: ``plugin_load_failed`` (``path``, ``kind``, ``reason``),
     ``rule_class_missing`` (``path``, ``rule``), ``rule_severity_unknown`` (``rule``, ``severity``)
-    or ``rules_dir_legacy`` (``path``, ``replacement``)."""
+    or ``rules_dir_legacy`` (``path``, ``replacement``) or ``project_plugins_untrusted`` (``path``, ``kind``, ``opt_in``)."""
     return {'type': PLUGIN_WARNING, 'code': code, 'message': message, **fields}
 
 

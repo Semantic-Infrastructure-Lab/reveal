@@ -16,6 +16,7 @@ from .base import BaseRule, Detection, RulePrefix, RuleScope, Severity
 from reveal.config import config_warning, get_config, note_config_warning
 from reveal.utils.request_cache import register_request_cache
 from reveal.utils.path_utils import TestLayout, failure_of, to_posix
+from reveal.utils.plugin_trust import project_plugins_trusted, untrusted_warning
 from reveal.utils.plugin_warnings import DiscoveryNotes, plugin_warning
 from reveal.errors import CONFIG_FAILURES, TestLayoutValidationError
 from ..utils.causes import failure_cause
@@ -300,10 +301,16 @@ class RuleRegistry:
 
     @classmethod
     def _discover_project_rules(cls, config):
-        """Discover project-local rules from <project root>/.reveal/rules/."""
+        """Discover project-local rules from <project root>/.reveal/rules/ when the user trusts the
+        project (utils/plugin_trust.py, BACK-1056): they run code from the repository."""
         project_rules_dir = config.project_config_dir / 'rules'
-        if project_rules_dir.exists():
-            cls._discover_dir(project_rules_dir, "project.rules", external=True)
+        if not project_rules_dir.exists():
+            return
+        if not project_plugins_trusted(project_rules_dir.parent.parent):
+            _discovery_notes.note(untrusted_warning('rule', project_rules_dir), logging.WARNING,
+                                  "Project rules not loaded (untrusted): %s", project_rules_dir)
+            return
+        cls._discover_dir(project_rules_dir, "project.rules", external=True)
 
     @classmethod
     def _log_discovery_summary(cls):

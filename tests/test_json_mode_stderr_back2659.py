@@ -50,7 +50,7 @@ def _degraded(root):
 
 def _cli(cwd, *argv, **env):
     full = {key: value for key, value in os.environ.items() if not key.startswith('REVEAL_')}
-    full.update(REVEAL_DISK_CACHE='0', XDG_CONFIG_HOME=str(cwd / 'xdg'), **env)
+    full.update(REVEAL_DISK_CACHE='0', REVEAL_TRUST_PROJECT_PLUGINS='1', XDG_CONFIG_HOME=str(cwd / 'xdg'), **env)
     return subprocess.run([sys.executable, '-m', 'reveal', *argv], capture_output=True, text=True,
                           encoding='utf-8', env=full, cwd=cwd, timeout=180)
 
@@ -190,7 +190,7 @@ def _assert_one_block_per_answer(tmp_path, requests, call):
 
     async def exercise():
         env = {key: value for key, value in os.environ.items() if not key.startswith('REVEAL_')}
-        env.update(REVEAL_DISK_CACHE='0', XDG_CONFIG_HOME=str(tmp_path / 'xdg'))
+        env.update(REVEAL_DISK_CACHE='0', REVEAL_TRUST_PROJECT_PLUGINS='1', XDG_CONFIG_HOME=str(tmp_path / 'xdg'))
         params = StdioServerParameters(command=sys.executable, args=['-m', 'reveal.mcp_server'], env=env,
                                        cwd=str(repo))
         with (tmp_path / 'server-stderr.txt').open('w', encoding='utf-8') as errlog:
