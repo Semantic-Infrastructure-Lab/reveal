@@ -4,6 +4,8 @@ category: guide
 ---
 # MySQL Adapter Guide (mysql://)
 
+> **Moving to reveal-ops.** The hosting-operations schemes (`ssl://`, `domain://`, `mysql://`, `cpanel://`, `autossl://`, `letsencrypt://` and the `nginx://` probes) move to a separate `reveal-ops` package after 1.0. Until then they ship with reveal, outside the 1.0 freeze: their options and exit codes may still change. `reveal health` stays in core.
+
 **Adapter**: `mysql://`
 **Purpose**: MySQL database inspection with health monitoring, performance analysis, and replication status
 **Type**: Database adapter

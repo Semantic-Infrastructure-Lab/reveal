@@ -10,6 +10,8 @@ beth_topics:
 ---
 # Let's Encrypt Adapter Guide (`letsencrypt://`)
 
+> **Moving to reveal-ops.** The hosting-operations schemes (`ssl://`, `domain://`, `mysql://`, `cpanel://`, `autossl://`, `letsencrypt://` and the `nginx://` probes) move to a separate `reveal-ops` package after 1.0. Until then they ship with reveal, outside the 1.0 freeze: their options and exit codes may still change. `reveal health` stays in core.
+
 Inspect your Let's Encrypt certificate inventory, find orphaned certs no longer
 referenced by nginx, and detect duplicate-SAN certs that waste renewal cycles.
 

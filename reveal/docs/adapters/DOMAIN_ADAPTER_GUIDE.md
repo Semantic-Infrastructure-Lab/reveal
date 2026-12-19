@@ -4,6 +4,8 @@ category: guide
 ---
 # Domain Adapter Guide (domain://)
 
+> **Moving to reveal-ops.** The hosting-operations schemes (`ssl://`, `domain://`, `mysql://`, `cpanel://`, `autossl://`, `letsencrypt://` and the `nginx://` probes) move to a separate `reveal-ops` package after 1.0. Until then they ship with reveal, outside the 1.0 freeze: their options and exit codes may still change. `reveal health` stays in core.
+
 **Last Updated**: 2026-02-14
 **Version**: 1.0
 **Adapter Version**: reveal 0.1.0+

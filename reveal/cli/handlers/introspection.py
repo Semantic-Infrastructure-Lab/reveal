@@ -54,6 +54,14 @@ def adapter_group(scheme: str) -> str:
     return 'ops' if scheme in OPS_SCHEMES else 'code'
 
 
+def adapter_form(scheme: str) -> str:
+    """How an adapter is asked: ``command`` for an analysis-only noun (``reveal ast PATH``; its scheme:// request was
+    removed, D20), ``uri`` for a resource scheme (``git://FILE@REF``). --discover, help://schemas and help://adapters
+    carry it, and the help pages head each entry by it (BACK-3053)."""
+    from ...adapters.base import get_adapter_class
+    return 'command' if getattr(get_adapter_class(scheme), 'ANALYSIS_ONLY', False) else 'uri'
+
+
 def _adapter_description(adapter_class) -> str:
     try:
         help_data = adapter_class.get_help()
@@ -331,7 +339,7 @@ def build_discover_payload(show_all: bool = False) -> dict:
     adapters = {}
     for scheme in sorted(schemes):
         adapter_class = _ADAPTER_REGISTRY[scheme]
-        entry: dict = {'scheme': scheme}
+        entry: dict = {'scheme': scheme, 'form': adapter_form(scheme)}
         try:
             schema = adapter_class.get_schema()  # type: ignore[attr-defined]
         except (AttributeError, TypeError):

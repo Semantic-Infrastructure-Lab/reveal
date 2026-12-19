@@ -194,7 +194,7 @@ Reveal has both a **path-based interface** (`reveal <path>` + flags) and a set o
 | `reveal calls --callers FUNC` | Call graph: callers, callees (--depth N, --detail full), --sort=-callers | `reveal calls --help` |
 | `reveal diff LEFT RIGHT[/ELEMENT]` | Compare the structure of two files, directories or git versions, or one element across them | `reveal diff --help` |
 | `reveal check <path>` | Run quality rules on a file or directory (--changed RANGE: only the files a git range changed) | `reveal check --help` |
-| `reveal health [URI...]` | Ops health: SSL + databases + DNS + nginx | `reveal health --help` |
+| `reveal health [URI...]` | Health of live resources: SSL, DNS, databases, nginx | `reveal health --help` |
 | `reveal pack <path>` | Token-budgeted context snapshot for LLM consumption (use `--budget`, `--focus`, `--against`) | `reveal pack --help` |
 | `reveal help [TOPIC] [--match TEXT] [--limit N]` | Reveal's own help: a guide, an adapter or a topic (help://TOPIC), or a full-text search with --match | `reveal help --help` |
 | `reveal dev <command>` | Scaffold adapters/analyzers/rules; inspect effective `.reveal.yaml` config | `reveal dev --help` |

@@ -156,7 +156,7 @@ def test_discover_entries_conform_to_the_discovery_api_shape(request_argv):
     # itself `adapter` and carries `elements`/`operators`/`type`): the dump is
     # normalized down to exactly these keys for every advertised adapter.
     DISCOVERY_ENTRY_KEYS = {
-        "scheme", "description", "uri_syntax", "output_types", "query_params",
+        "scheme", "form", "description", "uri_syntax", "output_types", "query_params",
         "cli_flags", "cli_only_flags", "supports_batch", "supports_advanced",
         "example_queries", "notes",
     }

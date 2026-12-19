@@ -567,7 +567,7 @@ class TestSchemasAggregateView(unittest.TestCase):
         self.assertTrue(result['thin'])
         ast_entry = result['adapters']['ast']
         self.assertEqual(
-            set(ast_entry.keys()), {'scheme', 'uri_syntax', 'description'}
+            set(ast_entry.keys()), {'scheme', 'uri_syntax', 'description', 'form'}  # form: BACK-3053
         )
 
     def test_every_indexed_adapter_has_a_schema(self):

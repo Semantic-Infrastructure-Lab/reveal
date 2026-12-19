@@ -1831,7 +1831,7 @@ class HelpAdapter(ResourceAdapter):
 
     def _get_all_adapter_help(self) -> Dict[str, Any]:
         """Get help for all adapters."""
-        from ..cli.handlers.introspection import adapter_group
+        from ..cli.handlers.introspection import adapter_form, adapter_group
         schemes = [s for s in list_public_schemes(include_internal=True) if self._listed(is_internal_scheme(s))]
         all_help: Dict[str, Any] = {
             'type': 'adapter_summary',
@@ -1852,6 +1852,7 @@ class HelpAdapter(ResourceAdapter):
                     'example': example,
                     'group': adapter_group(scheme),
                     'internal': is_internal_scheme(scheme),
+                    'form': adapter_form(scheme),
                 }
 
         # BACK-841: this page was one of four measured dead ends — 6.4KB of
@@ -2197,6 +2198,7 @@ class HelpAdapter(ResourceAdapter):
                     'scheme': entry.get('scheme', scheme),
                     'uri_syntax': entry.get('uri_syntax', ''),
                     'description': entry.get('description', ''),
+                    'form': entry['form'],
                 }
                 for scheme, entry in adapters.items()
             }

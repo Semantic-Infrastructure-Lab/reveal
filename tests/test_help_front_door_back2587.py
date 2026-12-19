@@ -46,7 +46,7 @@ def test_topic_index_lists_no_retired_scheme_at_all(live_count):
 
 
 def test_help_adapters_summary_counts_live_adapters_only(live_count):
-    assert f'# URI Adapters ({live_count} total)' in _reveal('help://adapters')
+    assert f'# Adapters ({live_count} total;' in _reveal('help://adapters')
 
 
 def test_quick_help_has_one_gap_row_and_no_internal_adapter(monkeypatch):

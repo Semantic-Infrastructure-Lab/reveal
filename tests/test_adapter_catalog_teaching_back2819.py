@@ -15,7 +15,7 @@ from conftest import _run_reveal_direct
 from teaching_patterns import retiring_lines
 
 SURFACES = {
-    'help://adapters': (('help://adapters',), '## {scheme}://'),
+    'help://adapters': (('help://adapters',), '## reveal {scheme}'),  # a command noun is headed by its command (BACK-3053)
     '--adapters': (('--adapters',), '  {scheme}://'),  # its own renderer; retiring, so only marked tests run it
 }
 

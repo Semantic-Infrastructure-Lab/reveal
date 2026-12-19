@@ -275,7 +275,7 @@ class TestRenderHelpAdapterSummary(unittest.TestCase):
             }
         }
         output = capture_stdout(_render_help_adapter_summary, data)
-        self.assertIn('URI Adapters (2 total)', output)
+        self.assertIn('Adapters (2 total; resource URIs: 2, commands: 0)', output)
         self.assertIn('## ast://', output)
         self.assertIn('Query code by AST', output)
         self.assertIn('Syntax: ast://path/filter', output)
@@ -654,7 +654,7 @@ class TestRenderHelp(unittest.TestCase):
             }
         }
         output = capture_stdout(render_help, data, 'text', False)
-        self.assertIn('URI Adapters (1 total)', output)
+        self.assertIn('Adapters (1 total; resource URIs: 1, commands: 0)', output)
 
     def test_help_section_type(self):
         """Should dispatch to help section renderer."""

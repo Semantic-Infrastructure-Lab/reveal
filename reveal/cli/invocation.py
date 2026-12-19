@@ -135,7 +135,7 @@ COMMANDS: Dict[str, CommandSpec] = {
                      role='tooling', starter='reveal dev inspect-config'),
     'health':       _spec('health',
                      'reveal health [URI...]',
-                     'Ops health: SSL + databases + DNS + nginx',
+                     'Health of live resources: SSL, DNS, databases, nginx',
                      ('text', 'json'), help_guide=_SUBCOMMANDS_GUIDE,
                      role='ops', starter='reveal health sqlite://app.db'),
     'imports':      _declared('imports',

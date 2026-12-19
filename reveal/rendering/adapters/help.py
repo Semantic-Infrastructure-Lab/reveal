@@ -16,7 +16,7 @@ from reveal.adapters.base import Stability, _ADAPTER_REGISTRY
 # Display headings of the adapter groups (cli.handlers.introspection.adapter_group). They live with the
 # renderer, not the CLI handler: a renderer that imported cli closed a 155-file import cycle (BACK-2215).
 ADAPTER_GROUP_HEADINGS = {
-    'ops': 'Hosting and server operations',
+    'ops': 'Hosting and server operations — moving to the separate reveal-ops package after 1.0, outside the 1.0 freeze',
 }
 
 _STABILITY_BADGES = {
@@ -279,10 +279,12 @@ def _render_help_static_guide(data: Dict[str, Any]) -> None:
 
 
 def _render_help_adapter_summary(data: Dict[str, Any]) -> None:
-    """Render summary of all adapters, code nouns first, then the ops family."""
-    print(f"# URI Adapters ({data['count']} total)")
-    print()
+    """Render summary of all adapters, code nouns first, then the ops family. A command-only noun (``reveal ast PATH``;
+    its scheme:// request was removed, D20) is headed by its command, a resource scheme by its URI."""
     adapters = data['adapters']
+    commands = sum(1 for info in adapters.values() if info.get('form') == 'command')
+    print(f"# Adapters ({data['count']} total; resource URIs: {data['count'] - commands}, commands: {commands})")
+    print()
     for group in ('code', 'ops'):
         members = sorted(s for s, info in adapters.items() if info.get('group', 'code') == group)
         if members and group in ADAPTER_GROUP_HEADINGS:
@@ -290,7 +292,7 @@ def _render_help_adapter_summary(data: Dict[str, Any]) -> None:
             print()
         for scheme in members:
             info = adapters[scheme]
-            print(f"## {scheme}://")
+            print(f"## reveal {scheme}" if info.get('form') == 'command' else f"## {scheme}://")
             print(f"{info['description']}")
             print(f"Syntax: {info['syntax']}")
             if info.get('example'):
@@ -913,7 +915,7 @@ def _render_adapter_schema_all(data: Dict[str, Any]) -> None:
         print()
     else:
         for scheme, entry in adapters.items():
-            print(f"## {scheme}://")
+            print(f"## reveal {scheme}" if entry.get('form') == 'command' else f"## {scheme}://")
             if entry.get('description'):
                 print(f"  {entry['description']}")
             print(f"  Syntax: {entry.get('uri_syntax', '')}")

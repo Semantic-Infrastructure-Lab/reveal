@@ -22,7 +22,7 @@ RUNG_QUESTIONS = {0: 'orient: what is here?', 1: 'structure: what does this cont
 # The roles off the ladder, each under one heading, in COMMAND_ROLES order.
 ROLE_HEADINGS = {'verb': 'Verbs off the ladder (any target):',
                  'resource': 'Resources (data and session stores; a URI names one, e.g. sqlite://app.db/users):',
-                 'ops': 'Ops probes (the hosting family: reveal help adapters):',
+                 'ops': 'Resource health (ssl://, domain://, mysql://, sqlite:// or an nginx .conf; a list: --stdin):',
                  'tooling': 'Tooling:'}
 # The path reads, their one copy: (command, rung, what it answers). A rung of None is a tip off the ladder, which
 # --agent-help prints and help://quick's ladder leaves out. Each runs as written in the executable-docs fixture.
