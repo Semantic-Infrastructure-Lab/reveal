@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from ...registry import DECLARATION_ONLY_EXTENSIONS
-from ...utils.path_utils import RESOLUTION, OnHidden, under_directory, walk_with_causes
+from ...utils.path_utils import RESOLUTION, OnHidden, under_directory as under_directory, walk_with_causes
 from ...reveal_types import PathFailure
 
 

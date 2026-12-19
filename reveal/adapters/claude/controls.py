@@ -1,6 +1,5 @@
 """Canonical controls translate to the existing, resource-specific readers."""
 from typing import Any, Dict
-import json
 from ...errors import RequestValidationError
 from ...utils.match_terms import empty_term_error
 from ...utils.query_binding import PathSelection, reject_selection_conflict

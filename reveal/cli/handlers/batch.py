@@ -8,7 +8,7 @@ import os
 import shlex
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Optional, Dict, List, Any, Literal, NoReturn, Tuple, Iterable, cast
+from typing import TYPE_CHECKING, Callable, Optional, Dict, List, Any, NoReturn, Tuple, Iterable
 from ...utils.path_utils import failure_of
 
 from ..invocation import Invocation, current_invocation, is_command_word
@@ -17,7 +17,6 @@ from ...utils.results import outcome_of
 
 if TYPE_CHECKING:
     from argparse import Namespace
-    from ..routing.uri import Answer
     from ...checks import CheckSinkCollection
 
 # Flags this driver applies itself, so each line's flag ledger (BACK-1514) does not report them as having no

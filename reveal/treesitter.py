@@ -20,7 +20,6 @@ from .complexity import (
 from .core import disk_cache
 from .core import suppress_treesitter_warnings
 from .core import node_children as _children
-from .core import node_next_sibling as _next_sibling
 from .core import node_prev_sibling as _prev_sibling
 from .core import iter_tree as _iter_tree
 from .core.treesitter_compat import (

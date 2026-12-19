@@ -23,7 +23,6 @@ from ..utils.entry_points import ENTRY_POINT_RULE_BASE, is_active_entry_point
 from ..utils.gitignore import gitignore_scope, respect_gitignore_param
 from ..utils.path_utils import (HiddenTally, as_spelled, failure_of, hidden_entries_warning,
                                traversal_failed_warning, unread_excluded_warning)
-from ..errors import RequestValidationError
 from ..utils.query_binding import bound_constructor_params, boolean_value, legacy_switch, switch_value, verbose_legacy
 from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec,
                                   exclude_param, nonempty_scalar, nonnegative_display_limit, param_schema,

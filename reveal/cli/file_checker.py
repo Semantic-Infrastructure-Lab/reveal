@@ -589,8 +589,7 @@ def _handle_no_files_found(directory: Path, args: 'Namespace', changed: Optional
         sys.exit(3)
 
 
-from ..utils.severity import (SEVERITY_ORDER as _SEVERITY_ORDER,
-                              filter_detections_by_severity as _apply_severity_filter)
+from ..utils.severity import (filter_detections_by_severity as _apply_severity_filter)
 
 
 

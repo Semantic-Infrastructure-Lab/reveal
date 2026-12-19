@@ -1,10 +1,9 @@
 """Measured acquisition of the existing settings/config JSON documents."""
-from typing import Any, Dict
 
 from ...utils.results import (AnalysisCompleteness, ExecutionFacts, FailureCause,
-                              note_warning, result_execution_facts)
+                              result_execution_facts)
 from ...utils.query_parser import peek_query_items
-from ...utils.document_read import DocumentRead as JsonDocumentRead, document_proof_error
+from ...utils.document_read import document_proof_error
 
 
 

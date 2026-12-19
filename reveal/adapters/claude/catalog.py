@@ -2,7 +2,7 @@
 from reveal.utils.path_utils import to_posix
 import stat
 from pathlib import Path
-from typing import Any, Callable, Dict, Mapping
+from typing import Any, Callable, Mapping
 
 from ...errors import RequestValidationError
 from ...utils.results import note_warning

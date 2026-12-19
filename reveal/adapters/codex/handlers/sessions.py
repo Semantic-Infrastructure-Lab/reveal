@@ -14,7 +14,7 @@ from ....utils.results import ResultBuilder, note_truncation, note_warning
 from ....utils.time_window import resolve_today, window_end, window_start
 from ..analysis.normalize import normalize_record
 
-from ..lookup import USER_FILTER as _USER_FILTER, connect_readonly
+from ..lookup import connect_readonly
 from ..catalog import CatalogRead
 from ..content import scan_rollout, attach_content_evidence
 

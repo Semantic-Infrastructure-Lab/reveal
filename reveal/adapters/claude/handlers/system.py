@@ -9,7 +9,7 @@ from ....utils.path_utils import failure_of
 
 from ....utils.results import ResultBuilder
 from ....utils.path_inventory import path_info as _path_info
-from ..installation import JsonDocumentRead
+from ....utils.document_read import DocumentRead as JsonDocumentRead
 
 
 

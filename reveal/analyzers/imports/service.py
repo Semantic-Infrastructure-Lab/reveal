@@ -17,7 +17,7 @@ from .file_index import under_directory
 from ...core import disk_cache
 from ...utils.exclusions import scope_cache_key
 from ...utils.gitignore import gitignore_enabled
-from .inputs import (ScanScope, ImportFileSet, ResolutionContext, discover, resolve_primary,
+from .inputs import (ScanScope, ImportFileSet, ResolutionContext, discover, resolve_primary as resolve_primary,
                      resolve_targets, mark_structural)
 from .types import LAZY_EXCLUDE, LAZY_INCLUDE, LAZY_MODES, LAZY_ONLY, ImportAnalysis, ImportGraph, ImportStatement
 from ...registry import language_for_extension, get_code_extensions

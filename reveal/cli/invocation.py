@@ -21,7 +21,6 @@ from __future__ import annotations
 import importlib
 import re
 import shlex
-import sys
 from argparse import ArgumentParser, Namespace
 from contextlib import contextmanager
 from contextvars import ContextVar

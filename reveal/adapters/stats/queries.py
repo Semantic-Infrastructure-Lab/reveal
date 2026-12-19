@@ -3,9 +3,8 @@
 import copy
 import logging
 from pathlib import Path
-from typing import Dict, Any, Optional, cast
+from typing import Dict, Any, cast
 
-from ...config import config_load_failed_warning, note_config_warning
 from ...utils.path_utils import failure_of, resolve_project_root
 from ...utils.query import compare_values
 from .issue_count import DEPRECATED_FIELDS

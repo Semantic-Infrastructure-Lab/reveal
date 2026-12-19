@@ -56,7 +56,7 @@ VIAS = (VIA_DIRECT, VIA_CONSTANT, VIA_NAMESPACE, VIA_MEMBER, VIA_MODULE, VIA_CON
 # the cascade stage that found them (plan rule 8).
 # Kotlin and Scala joined with their declaration-based oracles (BACK-2507); their gated figure scores
 # explicit imports, not wildcards or Scala selector lists (VALIDATION.md states the population).
-from ...capabilities import IMPORT_RECALL_GATED  # single source of truth (BACK-1900)
+from ...capabilities import IMPORT_RECALL_GATED as IMPORT_RECALL_GATED  # single source of truth (BACK-1900)
 
 
 def _can_stat(path: Path) -> bool:

@@ -2,7 +2,6 @@
 
 from typing import Dict, Any, Optional
 from reveal.reveal_types import CONTRACT_VERSION
-from ...errors import RequestValidationError
 
 from ..base import ResourceAdapter, register_adapter, register_renderer
 from ...utils.results import (AnalysisCompleteness, FailureCause, ResultBuilder, note_truncation,

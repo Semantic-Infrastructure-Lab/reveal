@@ -36,7 +36,7 @@ from ..utils.path_utils import (
     PathFailure,
     failure_records,
 )
-from ..utils.query_binding import bound_constructor_params, boolean_value, verbose_legacy
+from ..utils.query_binding import bound_constructor_params, verbose_legacy
 from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec, exclude_param,
                                   legacy_slices, param_schema, required_value, split_exclude_param)
 from ..utils.results import LOST_EVIDENCE, PARSE_RECOVERED, AnalysisCompleteness, ResultBuilder, result_execution_facts

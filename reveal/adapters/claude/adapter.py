@@ -3,17 +3,15 @@ from reveal.utils.path_utils import to_posix
 
 import logging
 import os
-import re
 import sys
 from pathlib import Path
 
 from reveal.reveal_types import CONTRACT_VERSION
 
-from .resources import (_parse_session_identifier, _SESSION_NAME_RE, _UUID_SESSION_RE, _SHORT_UUID_RE)
+from .resources import (_parse_session_identifier, _SHORT_UUID_RE)
 
 logger = logging.getLogger(__name__)
 from typing import Dict, List, Any, Optional
-import json
 
 from ..base import ResourceAdapter, Stability, register_adapter, register_renderer
 from .renderer import ClaudeRenderer

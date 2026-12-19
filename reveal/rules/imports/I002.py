@@ -10,7 +10,6 @@ the group and its size, the context a shortest cycle through the file.
 
 from dataclasses import asdict, replace
 import logging
-import os
 from ...utils.request_cache import register_request_cache, register_validated_cache
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Tuple

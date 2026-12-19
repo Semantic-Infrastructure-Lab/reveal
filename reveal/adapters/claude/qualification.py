@@ -5,7 +5,7 @@ from ...utils.observations import count_observations, validate_observation_count
 from ...utils.results import AnalysisCompleteness, result_execution_facts
 from .analysis.records import valid_record_proof as _valid_record_proof
 
-from .resources import SESSION_VIEWS, selected_type
+from .resources import SESSION_VIEWS
 
 
 def validate_resource(resource, parse_identifier, prefixes):
