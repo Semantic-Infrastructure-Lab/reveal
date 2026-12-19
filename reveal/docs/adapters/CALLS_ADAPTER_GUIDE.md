@@ -727,6 +727,8 @@ reveal ast src/auth.py --where name=authenticate --format=json | \
 
 ## Limitations
 
+**C and C++ macros are not definitions.** A call to a function-like macro the project defines (`#define Max(a, b) ...`) is listed as external/unresolved, the same as a library call such as `memset`; macros are not expanded. A function with two `#ifdef` alternatives is reported ambiguous, with both candidates.
+
 **Unreadable files and directories.** When a file or directory under the path cannot be
 read, `calls` answers with what it could read and exits 3: `meta.parse_mode` is
 `tree_sitter_partial` and a warning names the loss (once in text; on stderr with

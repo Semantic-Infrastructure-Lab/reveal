@@ -244,6 +244,13 @@ non-HTTP category requests without `--tests exclude` do not adopt the policy.
   detected.
 - Dynamic surface registrations (plugin-loaded routes, runtime-constructed
   subprocess commands) are not tracked.
+- `http` does not read Django urlconf entries (`path()`/`re_path()` in `urls.py`) or React Router's file-based
+  `route()`: routes declared that way are missing from the answer.
+- C++ that leans on project macros (export/inline/attribute macros inside declarations, function-like macro
+  lines without a semicolon) often parses only with error recovery, because tree-sitter does not expand
+  macros: in Godot's `core/` about 45% of files do. Those files are listed in `recovered_files` (warning
+  `W-SURFACE-3`), entries inside a recovered region carry `in_error_region`, and surface inside such a region
+  can be missed. Swift's lens operators (`..`, `.~`) cause the same in a few files.
 - `network`/`db`/`sdk` are mostly import-based: importing a known client library (or anything
   beneath it) is the surface. Python classifies the full imported name (`from google import
   genai` is `google.genai`) and never a relative import (`from .http import x` is the package's

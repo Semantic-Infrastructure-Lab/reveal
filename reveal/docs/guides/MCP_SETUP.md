@@ -57,6 +57,10 @@ Uses stdio transport by default — no port configuration needed.
 
 ### HTTP / SSE Transport
 
+reveal-mcp has no authentication layer: keep an HTTP transport bound to 127.0.0.1 and never expose it on a network. Prefer `streamable-http`; `sse` is the transport the MCP spec deprecated. Clients that require OAuth for remote servers cannot use it; local stdio clients that follow the MCP spec should work, and Claude Code is the client it is tested with.
+
+One server process runs one tool call at a time, on every transport: parallel calls queue, so N concurrent calls take about N times as long as one. Start separate server processes when you need calls to run in parallel.
+
 For HTTP-based clients:
 
 ```bash

@@ -2845,6 +2845,8 @@ reveal calls ./src --sort=-callers --max-items 50 --max-snippet-chars 80
 ```
 Any cut list is disclosed the same way, whatever cut it (`--max-items`, `--head`, `--limit`, an adapter's default cap): text output ends with `⚠ Truncated <field>: showing N of M — <how to see more>`, and JSON carries it as a `meta.warnings` entry `{"type": "truncated", "field", "shown", "total", "cause", "message"}`. When a URI result has one list, `--max-items` also adds `meta.budget` with a cursor for pagination. A result with several lists (`reveal://`) and a file's lists are each cut on their own, like `--head`, so they carry only the per-list entries. A truncated result exits 0.
 
+A file's text view shows at most 500 items per category (50 for a minified file) and says so; `--format json` and `--typed` return every item, because they are data. Pass `--max-items N` to cap the JSON too: the cut is reported in `meta.warnings` like any other.
+
 ### JSON Format Details
 
 **Standard JSON output:**

@@ -33,11 +33,11 @@
 # Usage:
 #   scripts/ci-local.sh                     # Python 3.12, latest deps (CI's ubuntu/3.12 `test` leg)
 #   scripts/ci-local.sh --python 3.14
-#   scripts/ci-local.sh --matrix            # 3.11, 3.12, 3.14, then 3.12 @ language-pack 1.8.1 (~8 min: legs measured 92-113 s of pytest each; run it in tmux)
+#   scripts/ci-local.sh --matrix            # 3.11, 3.12, 3.14 (minutes: legs measured 92-113 s of pytest each; run it in tmux)
 #   scripts/ci-local.sh --matrix -- tests/test_foo.py   # fast: only these pytest targets per leg
-#   scripts/ci-local.sh --lp 1.12.5         # force tree-sitter-language-pack (CI's compat-matrix)
+#   scripts/ci-local.sh --lp 1.25.0         # force tree-sitter-language-pack (1.25.0 is the floor in pyproject.toml)
 #   scripts/ci-local.sh --matrix --changed  # optional quick check (~1 min): only the test files you added/edited
-#                                           # vs upstream, on every leg incl. the language-pack floor
+#                                           # vs upstream, on every leg
 #   scripts/ci-local.sh --no-tests          # only the non-pytest CI steps
 #   scripts/ci-local.sh --push              # the push gate (~6 min, +~5 min when imports rows run; see below)
 #   scripts/ci-local.sh --push --calls-evidence FILE  # external calls measurement record
@@ -76,11 +76,6 @@
 #   - 3.11: PEP 701 f-strings (same quote nested inside, backslashes in {...}) are 3.12+ syntax
 #   - 3.14: tokenize/ast read PEP 750 t-strings and PEP 758 bare except natively, so code or
 #           test expectations written around their absence differ
-# What only the language-pack floor leg (3.12 @ 1.8.1, CI's compat-matrix `include`) catches:
-#   - 1.8.1 is the only leg on the vendored builtins.Node, where start_byte/end_byte/start_point are
-#     bound METHODS; 1.12.5+ make them properties. Bare `node.start_byte` in reveal/ or tests/ passes
-#     everywhere but here and raises "slice indices must be integers" -- go through _zero_arg
-#     (BACK-1406's test helper did, and reached CI red after a green 3-version --matrix).
 # What only GitHub's Windows legs catch -- check by hand before pushing tests that do this:
 #   - a Windows path as a re.sub replacement string (backslashes are escapes): pass a lambda
 #   - '/tmp' or other POSIX paths: not a directory on Windows; use tmp_path/tempfile.gettempdir()

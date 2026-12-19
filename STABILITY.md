@@ -29,7 +29,7 @@ This document defines what users and AI agents can safely depend on in reveal. I
 **What's Stable:**
 - **Core modes:** directory → file → element pattern
 - **Output format:** `filename:line` format for all text output
-- **CLI interface:** Basic flags (`--format`, `--outline`, `--stdin`) and quality checking (`reveal check <path>`; the older `--check` flag spelling still works but is deprecated)
+- **CLI interface:** Basic flags (`--format`, `--outline`, `--stdin`) and quality checking (`reveal check <path>`; the older `--check` flag spelling exits 2 naming it)
 - **Adapters:**
   - `help://` - Self-documenting help system
   - `env://` - Environment variable inspection

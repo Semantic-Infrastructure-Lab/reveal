@@ -1830,6 +1830,8 @@ done
 population. It is what the retired `classify://` answered (removed at the cut). It
 is the full-population counterpart to the `provenance` field of `view=hotspots` entries and `pack`, which only tag the ranked or capped subset each of them selects.
 
+A library copied into the tree under its own name, with no vendor-style directory and no version banner (WordPress's `wp-includes/ID3`, `SimplePie`, `sodium_compat`), is tagged `first_party`; exclude it with `--exclude` when it should not count.
+
 ```bash
 reveal metrics src --view provenance
 reveal metrics src --view provenance --format json

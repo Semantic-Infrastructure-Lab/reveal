@@ -64,7 +64,7 @@ measurement. See [Re-running this yourself](#re-running-this-yourself).
 | Swift | ✅ 100% of declared targets resolved (Kickstarter iOS — module-index coverage, not an edge-recall ratio), 98.42%¹⁸ (swift-collections, 14,824 edges, BACK-704 fixed) | ✅ 43.3% → **100.0%** (Kickstarter iOS, six-category sweep, BACK-728) | ✅ 97.62%→99.92%⁴³ (8/bucket); 99.79%⁴³ (20/bucket, Signal-iOS, BACK-742 open — two grammar bugs, not fixable in reveal) | **Measured** |
 | Scala | ✅ 100% (GitBucket — n=1 qualifying edge), 100%¹⁵ (cats-effect, 24 edges) | ✅ 66.3%³⁰ (GitBucket, `db`/Slick declined) | ✅ 96.64% → **100.00%**⁴⁵ (GitBucket, BACK-746/747 fixed) | **Measured** |
 | C++ | ✅ 100%³ (Godot), 100%²⁶ (assimp) | ✅ 83.3% (Godot) | ✅ 96.26%⁴⁴ (assimp) | **Measured** |
-| C | ✅ 100%⁸ (Redis, curl²¹) | ✅ 92.0%²⁷ (Redis, `http` declined) | ✅ 89.52%→100%⁴⁶ (Redis, BACK-756 open — grammar bug, not fixable in reveal) | **Measured** |
+| C | ✅ 100%⁸ (Redis, curl²¹) | ✅ 92.0%²⁷ (Redis, `http` declined) | ✅ 89.52%→100%⁴⁶ (Redis; BACK-756 is a known tree-sitter-c limit, reported as a recovered parse) | **Measured** |
 | Lua | ✅ 99.87% (Kong, 99.33%²² AwesomeWM) | ✅ 98.0%²⁸ (Kong, `truncate`/`connect` declined) | ✅ 100.00%⁴⁷ (Kong, BACK-757/758 fixed) | **Measured** |
 | Dart | ✅ 99.76%⁴ (AppFlowy), 96.63%²³ (drift) — 100% of *real* edges in both, residuals are oracle false positives | ✅ 84.9%³¹ (AppFlowy, bare `File`/`Directory` declined) | ✅ 100%→97.55%⁴⁹ (AppFlowy, BACK-760/761/763/764/765/766/767/769 fixed; BACK-768 since fixed) | **Measured** |
 | GDScript | ✅ 100%⁵ (godot-demo-projects), 100%²⁴ (Pixelorama) | ✅ 69.3%³² (Pixelorama, bare `print`/`request` declined) | ✅ 100.00%⁴⁸ (Pixelorama, BACK-759 fixed) | **Measured** |
@@ -1067,7 +1067,8 @@ multiplicative/additive operator immediately before a call) misparses the
 call suffix onto the whole binary expression instead of just the call,
 corrupting the extracted callee text (comparison operators like `==` do
 not exhibit this). Both blocked on the same BACK-573/BACK-620
-grammar-pack ceiling as BACK-738. Filed **BACK-742**, open.
+grammar-pack ceiling as BACK-738. Filed **BACK-742**; both symptoms no longer reproduce on
+tree-sitter-language-pack 1.29.0 (re-checked 2026-12-19).
 
 ⁴⁴ C++ `calls://` pilot (BACK-730), assimp's `code/` subdir (218 `.cpp`/
 ~220 `.h`/`.hpp`, 400/440 files parsed clean), reverse-lookup only. Pre-
@@ -1142,7 +1143,8 @@ preprocessing) sees every branch unconditionally; fixed by compiling with a
 maximal "every optional feature on" flag set (`DEBUG_DEFRAG_FORCE` alone
 fixed ~45 of the first run's remaining false positives, unlocking
 `defrag.c`'s entire real implementation). One real, narrow tree-sitter-c
-grammar bug found and filed as **BACK-756** (open, not fixed — same class as
+grammar bug found and filed as **BACK-756** (a known tree-sitter-c limit, still present in language pack 1.29.0; reveal prints a
+parse-recovery notice for the file — same class as
 Kotlin's BACK-738/Swift's BACK-742/C++'s BACK-745): a multi-line macro
 definition in `ziplist.c` desyncs the parser into ERROR-recovery, silently
 dropping the following function from `get_structure()` entirely. **89.52%**
@@ -1866,9 +1868,10 @@ previously-undocumented mechanism:
    a real function of that name — reveal invents nothing — but the
    resulting precision (83.28% for C++/Assimp) is a real, measurable
    magnitude worth tracking on its own rather than folding silently into
-   "all benign." Whether this is worth a follow-up ticket (e.g. scoping
-   fan-out to files sharing an already-detected receiver type) is a human
-   call, not decided here.
+   "all benign." Every calls answer states this rule in `walk_rule` (callers
+   are matched by bare name or import alias, and same-named candidates
+   join). Narrowing by receiver or definition is not done; it waits for an
+   independent target-identity measurement.
 
 **Two more saved-run defects were found and confirmed already fixed**,
 joining BACK-1080 as documented counterexamples to "reveal never invents an
@@ -1959,7 +1962,7 @@ methodology gap, not a `depends://` recall gap.)
 |---|---|---|---|---|
 | PHP / osCommerce | **74.65%** | 73 edges | **BACK-681** | `chdir()`/CWD-dependent bare-literal `require`s in legacy scripts. Deliberately not chased: a generic resolver would need symbolic `chdir` tracking, and an ancestor-directory-walk heuristic risks false edges elsewhere. |
 | Swift / swift-collections | **98.42%** | 234 edges (one target) | **BACK-704** (residual) | `_RopeModule` is declared via a programmatically-built `targets:` array; resolving it would require evaluating arbitrary `Package.swift` code, which the buildless design will not do. Now an honest reduced-confidence decline rather than a silent miss. |
-| C# / Newtonsoft.Json | **99.36%** | 308 edges (one file) | **BACK-703** | tree-sitter-c-sharp cannot parse a `#if`/`#else` pair whose branches declare *different* headers over one shared body; the file's namespace body collapses into an `ERROR` node. Honest-decline caveated. 4 of 945 files affected. |
+| C# / Newtonsoft.Json | **99.36%** | 308 edges (one file) | **BACK-703** | tree-sitter-c-sharp cannot parse a `#if`/`#else` pair whose branches declare *different* headers over one shared body; the parse recovers around a local `ERROR` node and reveal reports it (`parse_recovered` in the outline and the import graph; importer counts read "at least N"). Upstream grammar limit. 4 of 945 files affected. |
 
 Two properties these share are the point: every one is **disclosed at query
 time** (`confidence: reduced` / `undercount_possible`) rather than reported as a
@@ -2784,7 +2787,8 @@ TypeScript, Go, Rust, Java, Ruby, PHP, C#, Kotlin, Swift, C++, Scala, JS/TSX,
 Zig, C, Lua, GDScript, and Dart — the eighteenth and final language, see
 [Cross-File Call-Graph Recall](#cross-file-call-graph-recall)) — all now
 clean or fixed-and-reverified, save a handful of documented,
-upstream-grammar-level residuals (Swift's BACK-742 and C's BACK-756; Kotlin's
+upstream-grammar-level residuals (C's BACK-756; Swift's BACK-742 no longer reproduces on language pack
+1.29.0; Kotlin's
 BACK-738, C++'s BACK-745 and Dart's BACK-768 have since been fixed in reveal's Python
 extraction layer). This closes the full calls:// recall sweep BACK-730 opened.
 The historical surface/contracts extension is described below.

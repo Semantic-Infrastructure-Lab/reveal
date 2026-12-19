@@ -421,7 +421,10 @@ _TIER1: Dict[str, LanguageCapability] = {
             "flagged skip_unused since textual #include lacks reliable "
             "symbol-usage semantics."
         ),
-        known_limitations=[],
+        known_limitations=[
+            "Function prototypes (declarations without a body, such as int foo(int a); in a header) are not "
+            "listed in the outline; only definitions are. Find a prototype with reveal file.h --grep NAME.",
+        ],
         validation=[
             MeasuredRecall(RECALL_SIGNAL_IMPORT, 100.0, "Redis, curl"),
             MeasuredRecall(RECALL_SIGNAL_SIDE_EFFECT, 92.0, "Redis",

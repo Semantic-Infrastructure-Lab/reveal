@@ -144,7 +144,7 @@ invalid refs/resources give exit 2. A file whose syntax tree-sitter cannot fully
 is the exception when it is byte-identical at both refs: it hides the same functions on
 both sides, so it is left out of the complexity centroid on both, `analysis.complexity_excluded`
 names it and a `complexity_population_excluded` warning states the rule. The answer
-equals an explicit `--exclude` of that file. A recovered file that changed, exists on
+equals an explicit `--exclude` of that file. The exception covers the complexity centroid only: a byte-identical file whose imports were only partly read still makes the import deltas unavailable (exit 3), because the same import text can resolve to different files at the two refs, which changes other files' fan-in. A recovered file that changed, exists on
 one side only, or is beyond the five the warning lists still makes the comparison
 unavailable; the error names the files. Existing exclusions and gitignore policy
 remain symmetric across the base and live head.

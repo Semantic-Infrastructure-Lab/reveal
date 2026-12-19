@@ -102,16 +102,15 @@ right-sized semantic context are the product.
    in every language.
 3. **One quality family.** `metrics` has absorbed the retired `hotspots` noun. Compact overview
    already uses one import analysis; the old dashboard assessment passes were removed.
-4. **The rest of the result contract.** Typed outcomes at the remaining adapter and analyzer
-   boundaries (BACK-1857), one rendering layer (BACK-916), one scan-budget policy
+4. **The rest of the result contract.** One rendering layer (BACK-916), one scan-budget policy
    (BACK-1052).
 5. **Measure what is still judgment.** Each heuristic output is measured, narrowed or
    retired:
    precision oracles for the element views from independent tools (BACK-2203); rule precision beyond Python (BACK-1095); more languages
    in the recall gate (BACK-2079). Capability-by-language tiers (`gated` / `measured` / `structure-only`) are now generated from one live table (`meta.capability_tier` and `scripts/generate_scorecard.py`).
 6. **Docs that cannot drift.** Every example in the README, the agent guide, the guides and
-   `help://examples` now runs in CI; the ones that need a live host still skip until recorded
-   host fixtures exist (BACK-1615). `--agent-help` and `help://quick` are generated from
+   `help://examples` now runs in CI; the ones that need a live host still skip; recorded host
+   fixtures come with the hosting-ops move to its own package. `--agent-help` and `help://quick` are generated from
    the command declarations, and the 17 discovery entry points answer as `help://` topics
    with replacement rows and JSON refusal documents.
    Consumers, the MCP tools included, moved to the new names for 1.0 (BACK-2071).
@@ -129,7 +128,7 @@ with semantic depth leading:
   own adapter" guide and one contract test every adapter passes (BACK-2162, BACK-2165).
   Until then they ship in the default install, noted as moving and outside the 1.0 freeze.
 - **Shared parses.** Commands share their requested parses instead of repeating them
-  (BACK-1889, BACK-1885).
+  (BACK-1889).
 
 Not on this list: new adapters, new languages and new flags, which wait until the work
 above lands.
