@@ -29,11 +29,12 @@ def create_health_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "Examples:\n"
-            "  reveal health ./src                  # Code quality health\n"
             "  reveal health ssl://example.com      # SSL certificate health\n"
             "  reveal health mysql://prod           # MySQL server health\n"
             "  reveal health domain://example.com   # DNS + registration health\n"
-            "  reveal health ./src ssl://example.com  # Multiple resources\n"
+            "  reveal health ssl://a.com mysql://db # several resources, one report\n"
+            "  cat hosts.txt | reveal health --stdin --only-failures   # a list of URIs\n"
+            "  (code quality: reveal check PATH)\n"
             "\n"
             + exit_codes_text('health') + "\n"
             "A target a check does not apply to is shown but never fails the run.\n"
@@ -47,8 +48,21 @@ def create_health_parser() -> argparse.ArgumentParser:
         'targets',
         nargs='*',
         metavar='TARGET',
-        help='Paths or URIs to check (e.g., ./src, ssl://example.com, mysql://host)'
+        help='Resources to check: ssl://, domain://, mysql:// or sqlite:// URIs, or an nginx .conf file'
     )
+    parser.add_argument(
+        '--stdin', action='store_true',
+        help='Check the targets piped on stdin, one per line (cat hosts.txt | reveal health --stdin): one report and '
+             'one exit code for the list. Takes no TARGET.')
+    parser.add_argument(
+        '--only-failures', action='store_true',
+        help='List only the targets that are not healthy; summary still counts every target')
+    parser.add_argument(
+        '--summary', action='store_true',
+        help='Print the counts and the verdict, without a row per target')
+    parser.add_argument(
+        '--expiring-within', metavar='DAYS',
+        help='ssl:// targets: a certificate expiring within DAYS is a finding')
     parser.add_argument(
         '--select',
         type=rule_selection,
@@ -152,12 +166,7 @@ class HealthResult:
 
 def run_health(args: Namespace) -> None:
     """Run unified health check across all specified targets."""
-    targets = args.targets
-    if getattr(args, 'health_all', False):
-        targets = _all_targets(targets, args)
-    elif not targets:
-        refuse_request('health', '.', 'name a target: reveal health sqlite://app.db, ssl://example.com, mysql://host or '
-                                      'an nginx .conf file; --all checks the ones .reveal.yaml lists', args)
+    targets = _requested_targets(args)
 
     results = []
     checked = []
@@ -188,11 +197,14 @@ def run_health(args: Namespace) -> None:
                         'exit_code': _overall_exit([result], requested_fail_on(args))})
         checked.append(result)
     overall_exit = _overall_exit(checked, requested_fail_on(args))
+    counts = {verdict: sum(1 for r in results if r['verdict'] == verdict) for verdict in HEALTH_VERDICTS}
+    shown = _shown_rows(results, args)
 
     # 'runtime': a report of live state across targets of any kind; OUTPUT_CONTRACT's enum has no 'multi' (BACK-2979).
-    emit_subcommand_result({'results': results, 'overall_exit': overall_exit}, args,
+    # summary counts every target, so a row --only-failures or --summary leaves out is still disclosed.
+    emit_subcommand_result({'results': shown, 'summary': counts, 'overall_exit': overall_exit}, args,
                            name='health', source=','.join(targets), source_type='runtime',
-                           render=lambda report: _render_results(report['results']))
+                           render=lambda report: _render_results(results, shown, counts))
 
     complete(args)  # the exit code is the result: the flag ledger still reports
     sys.exit(overall_exit)
@@ -208,6 +220,43 @@ def _severity(result: HealthResult) -> Optional[str]:
     if not result.exit_code:
         return None
     return 'failure' if result.exit_code >= 2 else 'warning'
+
+
+def _requested_targets(args: Namespace) -> List[str]:
+    """The targets this run checks: named, piped (--stdin) or listed in .reveal.yaml (--all). None at all, or
+    --expiring-within with no ssl:// target to read it, is refused (exit 2)."""
+    targets: List[str] = _stdin_targets(args) if getattr(args, 'stdin', False) else args.targets
+    if getattr(args, 'health_all', False):
+        targets = _all_targets(targets, args)
+    elif not targets:
+        refuse_request('health', '.', 'name a target: reveal health ssl://example.com, mysql://host, sqlite://app.db or '
+                                      'an nginx .conf file; --stdin reads a list; --all checks the ones .reveal.yaml '
+                                      'lists', args)
+    if getattr(args, 'expiring_within', None) and not any(t.startswith('ssl://') for t in targets):
+        refuse_request('health', targets[0], '--expiring-within is read by ssl:// targets, and none was given', args)
+    return targets
+
+
+def _stdin_targets(args: Namespace) -> List[str]:
+    """``reveal health --stdin``: the targets piped in, one per line; blank lines and ``#`` comments are skipped
+    (BACK-3049, as ``reveal check --stdin`` reads paths). The list is the request, so a TARGET or --all beside it is
+    refused."""
+    for dest, spelling in (('targets', 'a TARGET'), ('health_all', '--all')):
+        if getattr(args, dest, None):
+            refuse_request('health', '.', f'--stdin checks the targets piped in, so {spelling} would be ignored: '
+                                          'give one of them', args)
+    lines = (line.strip() for line in sys.stdin)
+    return [line for line in lines if line and not line.startswith('#')]
+
+
+def _shown_rows(results: List[dict], args: Namespace) -> List[dict]:
+    """The rows the answer lists: none for --summary, the targets that are not healthy for --only-failures, else
+    every one."""
+    if getattr(args, 'summary', False):
+        return []
+    if getattr(args, 'only_failures', False):
+        return [r for r in results if r['verdict'] != 'healthy']
+    return results
 
 
 def _overall_exit(results: List[HealthResult], fail_on) -> int:
@@ -410,7 +459,9 @@ def _check_uri(scheme: str, uri: str, args: Namespace) -> HealthResult:
         'metrics': [],
         'stats': [],
     }
-    flags = _URI_FLAGS.get(scheme, [])
+    flags = list(_URI_FLAGS.get(scheme, []))
+    if scheme == 'ssl' and getattr(args, 'expiring_within', None):
+        flags += ['--expiring-within', str(args.expiring_within)]
     cmd, env = _reveal_child(uri, *flags, '--format=json')
 
     # Hard outer ceiling independent of what any individual adapter promises
@@ -587,17 +638,25 @@ def _icon(row: dict) -> str:
     return '❌'
 
 
-def _render_results(results: list) -> None:
-    """Render health check results to stdout."""
+def _render_row(r: dict) -> None:
+    """One target's two lines (and its scan budget, when the check was capped)."""
+    print(f"  {_icon(r)}  {r['target']}")
+    print(f"       {r['summary']}")
+    budget = r.get('scan_budget')
+    if budget:
+        total = str(budget['total']) if budget['exact'] else f"at least {budget['total']}"
+        print(f"       Scan: {total} candidate files, {budget['analyzed_files']} analyzed; limit {budget['limit']}")
+
+
+def _render_results(results: list, shown: Optional[list] = None, counts: Optional[dict] = None) -> None:
+    """Render health check results to stdout: a row per shown target (every one by default), the counts when rows were
+    left out (--only-failures, --summary), then the verdict, always over every target."""
+    shown = results if shown is None else shown
     print()
-    for r in results:
-        icon = _icon(r)
-        print(f"  {icon}  {r['target']}")
-        print(f"       {r['summary']}")
-        budget = r.get('scan_budget')
-        if budget:
-            total = str(budget['total']) if budget['exact'] else f"at least {budget['total']}"
-            print(f"       Scan: {total} candidate files, {budget['analyzed_files']} analyzed; limit {budget['limit']}")
+    for r in shown:
+        _render_row(r)
+    if counts is not None and len(shown) < len(results):
+        print(f"  {len(results)} targets: " + ', '.join(f'{n} {verdict}' for verdict, n in counts.items() if n))
     print()
 
     verdicts = [_row_verdict(r) for r in results]

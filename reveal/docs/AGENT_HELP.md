@@ -526,7 +526,7 @@ src/auth.py:6:9 ⚠️  B006 Broad exception handler with no visible failure sig
             pass
 ```
 
-**Batches:** normal file/directory checks use `reveal check <path>`; a list of file paths is `reveal check --stdin`. It prints each file's result in text and grep; with `--format json` it prints one document, every file's result under `files` with the run's totals in `summary` and the rule coverage across the files in `coverage`, and exits with the aggregate status. A list of URIs is checked for health with `reveal --stdin --batch --check`. The direct file flags `--check`/`--lint` and `reveal --stdin --check` were removed: they exit 2 naming the replacement.
+**Batches:** normal file/directory checks use `reveal check <path>`; a list of file paths is `reveal check --stdin`. It prints each file's result in text and grep; with `--format json` it prints one document, every file's result under `files` with the run's totals in `summary` and the rule coverage across the files in `coverage`, and exits with the aggregate status. A list of URIs is checked for health with `reveal health --stdin`. The direct file flags `--check`/`--lint` and `reveal --stdin --check` were removed: they exit 2 naming the replacement.
 
 **Pipeline usage:**
 ```bash
@@ -1915,7 +1915,7 @@ reveal ssl://example.com:8443
 reveal @domains.txt --check
 
 # Batch check via stdin
-echo -e "ssl://a.com\nssl://b.com" | reveal --stdin --batch --check
+echo -e "ssl://a.com\nssl://b.com" | reveal health --stdin
 ```
 
 **Batch output includes inline failure detail and expiry dates:**
@@ -1962,16 +1962,16 @@ reveal /etc/nginx/nginx.conf
 reveal /etc/nginx/nginx.conf --extract domains
 
 # Full SSL audit pipeline: extract → check
-reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --batch --check
+reveal /etc/nginx/nginx.conf --extract domains | reveal health --stdin
 
 # Show only failures and warnings
-reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --batch --check --only-failures
+reveal /etc/nginx/nginx.conf --extract domains | reveal health --stdin --only-failures
 
 # Quick summary (counts only)
-reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --batch --check --summary
+reveal /etc/nginx/nginx.conf --extract domains | reveal health --stdin --summary
 
 # Filter to expiring soon
-reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --batch --check --expiring-within=30
+reveal /etc/nginx/nginx.conf --extract domains | reveal health --stdin --expiring-within=30
 ```
 
 **SSL elements:**
@@ -2013,10 +2013,10 @@ reveal ssl://example.com --check --probe-http
 reveal check /etc/nginx/nginx.conf --select N
 
 # 2. Check all SSL certificates from nginx
-reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --batch --check --only-failures
+reveal /etc/nginx/nginx.conf --extract domains | reveal health --stdin --only-failures
 
 # 3. Find certs expiring within 14 days
-reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --batch --check --expiring-within=14
+reveal /etc/nginx/nginx.conf --extract domains | reveal health --stdin --expiring-within=14
 ```
 
 ---
@@ -2123,7 +2123,7 @@ reveal domain://example.com --check --format=json
 **Batch domain checks:**
 ```bash
 # Check multiple domains, show only failures
-echo -e "domain://example.com\ndomain://api.example.com" | reveal --stdin --batch --check --only-failures
+echo -e "domain://example.com\ndomain://api.example.com" | reveal health --stdin --only-failures
 ```
 
 **domain:// vs ssl://:**
@@ -2970,11 +2970,11 @@ git diff HEAD~5 --name-only | reveal check --stdin
 ```bash
 # Extract domains from nginx config, then SSL-check all of them
 reveal /etc/nginx/conf.d/app.conf --extract domains | \
-  sed 's/^/ssl:\/\//' | reveal --stdin --batch --check
+  reveal health --stdin
 
 # Show only failures (fast triage for large configs)
 reveal /etc/nginx/sites-enabled/ --extract domains | \
-  sed 's/^/ssl:\/\//' | reveal --stdin --batch --check --only-failures
+  reveal health --stdin --only-failures
 
 # cPanel: check disk SSL for one user, live-probe each non-ok cert
 reveal cpanel://USERNAME/ssl --only-failures --check-live
@@ -4326,7 +4326,7 @@ reveal app.py --format=json | jq -r '.structure.functions[]? | "\(.name) (\(.lin
 | Batch SSL from file | `reveal @domains.txt --check` |
 | On-disk cert inspection | `reveal ssl://file:///path/to/cert.pem` |
 | Nginx SSL domains | `reveal nginx.conf --extract domains` |
-| Nginx SSL check | `... --extract domains \| reveal --stdin --batch --check` |
+| Nginx SSL check | `... --extract domains \| reveal health --stdin` |
 | SSL failures only | `--check --only-failures` |
 | SSL expiring soon | `--check --expiring-within=30` |
 | Nginx config check | `reveal check nginx.conf --select N` |

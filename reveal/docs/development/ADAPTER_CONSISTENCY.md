@@ -299,13 +299,13 @@ Process multiple resources with stdin:
 
 ```bash
 # SSL batch check
-cat domains.txt | sed 's/^/ssl:\/\//' | reveal --stdin --batch --check
+cat domains.txt | sed 's/^/ssl:\/\//' | reveal health --stdin
 
 # Code analysis batch
 find . -name "*.py" | sed 's|^|ast://|' | reveal --stdin --format=json
 
 # Mixed adapters
-cat uris.txt | reveal --stdin --batch --check
+cat uris.txt | reveal health --stdin
 # uris.txt contains:
 #   ssl://example.com
 #   domain://example.com
@@ -406,7 +406,7 @@ reveal metrics src --fields file,quality.score --format json
 ### 5. Batch Process with stdin
 ```bash
 # Bulk operations
-cat domains.txt | sed 's/^/ssl:\/\//' | reveal --stdin --batch --check
+cat domains.txt | sed 's/^/ssl:\/\//' | reveal health --stdin
 ```
 
 ---

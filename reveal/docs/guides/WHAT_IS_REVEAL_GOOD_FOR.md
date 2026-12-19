@@ -483,7 +483,7 @@ That is a meaningful part of what Reveal is good for: not just answering questio
 Reveal is good for people who like Unix-style pipelines, but want higher-level building blocks than `grep`, `sed`, and `awk` alone.
 
 ```bash
-reveal nginx.conf --extract domains | reveal --stdin --batch --check
+reveal nginx.conf --extract domains | reveal health --stdin
 reveal calls src/ --callers main --format dot   # Graphviz: | dot -Tsvg > callgraph.svg
 reveal imports src --importers --format dot | dot -Tsvg > imports.svg
 reveal @domains.txt --check

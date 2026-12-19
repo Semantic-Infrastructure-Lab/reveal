@@ -33,10 +33,10 @@ examples:
     description: 'Show only problems (hide passed checks)'
 
   # Batch operations via stdin
-  - uri: 'cat domains.txt | sed ''s/^/domain:\/\//'' | reveal --stdin --batch --check'
+  - uri: 'cat domains.txt | sed ''s/^/domain:\/\//'' | reveal health --stdin'
     description: 'Batch domain health checks with aggregated results'
 
-  - uri: 'echo -e "domain://example.com\ndomain://google.com" | reveal --stdin --batch --check --only-failures'
+  - uri: 'echo -e "domain://example.com\ndomain://google.com" | reveal health --stdin --only-failures'
     description: 'Batch checks showing only problems'
 
 elements:
@@ -49,7 +49,7 @@ flags:
   --check: 'Run health checks (DNS resolution, propagation, SSL certificate)'
   --advanced: 'Run advanced checks with --check (enables deeper validation) [Universal flag]'
   --only-failures: 'Hide healthy results, show only warnings and failures [Universal flag]'
-  --batch: 'Batch mode with aggregated results (works with --stdin) [Universal flag]'
+  --batch: 'With --stdin: answer the list as one document; a list to health-check is reveal health --stdin [Universal flag]'
 
 features:
   - 'Progressive disclosure (overview → elements → health checks)'

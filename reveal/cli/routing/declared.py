@@ -644,11 +644,11 @@ def _describe_fail_on(parser: argparse.ArgumentParser, policies: tuple) -> None:
 
 
 def _batch_has_no_gate(args, command: str | None) -> bool:
-    """A batch or stdin run evaluates no --fail-on, except ``check --stdin`` (BACK-3048), which reads it through
-    check_exit_code like every other check."""
+    """A ``--stdin`` or ``--batch`` run evaluates no --fail-on, except a verb's own list: ``check --stdin``
+    (BACK-3048) and ``health --stdin`` (BACK-3049) read it through their exit owners."""
     if peek(args, 'batch', False):
         return True
-    return bool(peek(args, 'stdin', False)) and command != 'check'
+    return bool(peek(args, 'stdin', False)) and command not in ('check', 'health')
 
 
 def validate_execution_policy(args, command: str | None = None) -> None:

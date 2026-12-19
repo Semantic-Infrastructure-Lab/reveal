@@ -21,7 +21,7 @@ Classes (2):
 Next: reveal python/sample.py <function>   # Extract by name
       reveal python/sample.py Batch.method  # Hierarchical extraction
       reveal python/sample.py validate       # Extract this function by name
-      reveal python/sample.py --check      # Check code quality
+      reveal check python/sample.py      # Check code quality
       reveal python/sample.py --outline    # Nested structure
 [stderr]
 New here? reveal --agent-help  (~1,700 tokens: how to use reveal well)
@@ -45,7 +45,7 @@ Reporter (python/sample.py:46)
 
 Next: reveal python/sample.py <function>   # Extract specific element
       reveal python/sample.py              # See flat structure
-      reveal python/sample.py --check      # Check code quality
+      reveal check python/sample.py      # Check code quality
 [stderr]
 New here? reveal --agent-help  (~1,700 tokens: how to use reveal well)
 Tip: Permanently disable navigation hints with: reveal --disable-breadcrumbs

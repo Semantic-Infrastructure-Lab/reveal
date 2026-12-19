@@ -45,7 +45,7 @@ flags:
   --check: 'Run health checks with pass/warn/fail thresholds'
   --advanced: 'Run advanced checks with --check (reserved for future enhanced checks) [Universal flag]'
   --only-failures: 'Hide passed checks, show only warnings and failures [Universal flag]'
-  --batch: 'Batch mode with aggregated results (works with --stdin) [Universal flag]'
+  --batch: 'With --stdin: answer the list as one document; a list to health-check is reveal health --stdin [Universal flag]'
 
 features:
   - 'DBA health snapshot'

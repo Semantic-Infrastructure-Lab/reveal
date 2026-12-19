@@ -69,3 +69,19 @@ def test_the_text_verdict_reads_severity_not_the_entrys_exit(capsys, legacy, sev
     out = capsys.readouterr().out
     assert line in out and stop.value.code == 1
     assert ('❌' in out) == (severity == 'failure')
+
+
+def test_expiring_within_reaches_the_ssl_child_only():
+    """BACK-3049: --expiring-within is health's control for ssl:// targets, forwarded to the ssl child's check."""
+    seen = []
+
+    def run(cmd, **kwargs):
+        seen.append(cmd)
+        return type('Done', (), {'returncode': 0, 'stdout': '{}', 'stderr': ''})()
+
+    args = Namespace(expiring_within='7')
+    with patch('subprocess.run', run):
+        health._check_uri('ssl', 'ssl://a.example', args)
+        health._check_uri('domain', 'domain://a.example', args)
+    assert seen[0][seen[0].index('--expiring-within') + 1] == '7'
+    assert '--expiring-within' not in seen[1]

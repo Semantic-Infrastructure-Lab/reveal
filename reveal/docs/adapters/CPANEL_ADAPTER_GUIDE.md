@@ -262,7 +262,7 @@ reveal cpanel://myuser/acl-check --format=json | jq '.domains[] | select(.acl_st
 # Pipe SSL URI list for batch checking
 reveal cpanel://myuser/domains --format=json \
   | jq -r '.domains[].domain | "ssl://" + .' \
-  | reveal --stdin --batch --check --only-failures
+  | reveal health --stdin --only-failures
 ```
 
 ---

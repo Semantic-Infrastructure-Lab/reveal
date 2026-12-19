@@ -242,7 +242,7 @@ ssl://github.com
 EOF
 
 # Batch check
-reveal --stdin --batch --check < domains.txt
+cat domains.txt | reveal health --stdin
 ```
 
 ### Example 8: Nginx SSL Audit
@@ -310,7 +310,9 @@ SSL adapter returns machine-readable exit codes:
 | `1` | Warning | Expires within the warning threshold (30 days), chain not verified by the trust store, TLS < 1.2, self-signed or SHA-1 (advanced) |
 | `2` | Failure | Expired, under 7 days, hostname mismatch, connection error, or failed HTTP redirect (`--probe-http`) |
 
-The same 0/1/2 codes apply to every `--check` mode: one host, `reveal --stdin --batch --check`, `ssl://nginx:///… --check`, `--local-certs` and `ssl://file://… --check`. A plain `reveal ssl://host` (no `--check`) that cannot connect exits 1.
+The same 0/1/2 codes apply to every `--check` mode: one host, `ssl://nginx:///… --check`, `--local-certs` and `ssl://file://… --check`. A plain `reveal ssl://host` (no `--check`) that cannot connect exits 1.
+
+A list of hosts is `reveal health --stdin`, which answers with `reveal health`'s codes instead: 0 every host healthy, 1 a finding (a warning or a failure above; `--fail-on none` keeps it advisory), 3 a host it could not reach or check.
 
 **CI/CD usage**:
 ```bash
@@ -641,7 +643,7 @@ reveal 'ssl://nginx:///etc/nginx/conf.d/*.conf' --check --validate-nginx
 
 ### Method 2: Stdin Mode
 
-**Syntax**: `reveal --stdin --batch --check < file.txt`
+**Syntax**: `cat file.txt | reveal health --stdin`
 
 **Description**: Read `ssl://` URIs from stdin (one per line).
 
@@ -649,28 +651,28 @@ reveal 'ssl://nginx:///etc/nginx/conf.d/*.conf' --check --validate-nginx
 
 **From file**:
 ```bash
-cat domains.txt | reveal --stdin --batch --check
+cat domains.txt | reveal health --stdin
 ```
 
 **From command**:
 ```bash
-echo -e "ssl://example.com\nssl://google.com" | reveal --stdin --batch --check
+echo -e "ssl://example.com\nssl://google.com" | reveal health --stdin
 ```
 
 **With preprocessing**:
 ```bash
 # Extract domains, convert to ssl:// URIs, check
-cat nginx.conf | grep server_name | awk '{print $2}' | sed 's/^/ssl:\/\//' | reveal --stdin --batch --check
+cat nginx.conf | grep server_name | awk '{print $2}' | sed 's/^/ssl:\/\//' | reveal health --stdin
 ```
 
 **Filter expiring certificates**:
 ```bash
-reveal --stdin --batch --check --expiring-within=30 < domains.txt
+cat domains.txt | reveal health --stdin --expiring-within=30
 ```
 
 ### Method 3: Composable Pipeline
 
-**Syntax**: `reveal nginx.conf --extract domains | reveal --stdin --batch --check`
+**Syntax**: `reveal nginx.conf --extract domains | reveal health --stdin`
 
 **Description**: Two-stage pipeline (extract → check) for custom filtering.
 
@@ -678,32 +680,32 @@ reveal --stdin --batch --check --expiring-within=30 < domains.txt
 
 **Basic pipeline**:
 ```bash
-reveal nginx.conf --extract domains | reveal --stdin --batch --check
+reveal nginx.conf --extract domains | reveal health --stdin
 ```
 
 **Filter between stages**:
 ```bash
 # Check only production domains
-reveal nginx.conf --extract domains | grep prod | reveal --stdin --batch --check
+reveal nginx.conf --extract domains | grep prod | reveal health --stdin
 
 # Exclude staging domains
-reveal nginx.conf --extract domains | grep -v staging | reveal --stdin --batch --check
+reveal nginx.conf --extract domains | grep -v staging | reveal health --stdin
 ```
 
 **Combined with other filters**:
 ```bash
-reveal nginx.conf --extract domains | sort | uniq | reveal --stdin --batch --check --only-failures
+reveal nginx.conf --extract domains | sort | uniq | reveal health --stdin --only-failures
 ```
 
 ### Batch Output Options
 
 | Flag | Effect |
 |------|--------|
-| `--check` | Run health checks on all domains |
+| `--check` | `ssl://nginx:///…` only: run the health checks on all domains (`reveal health` always does) |
 | `--summary` | Show aggregated counts only (no per-domain details) |
 | `--only-failures` | Hide healthy results, show warnings/failures only |
-| `--expiring-within=N` | Filter to certificates expiring within N days |
-| `--advanced` | Run advanced checks (TLS version, self-signed, signature algorithm, etc.) |
+| `--expiring-within=N` | A certificate expiring within N days is a finding |
+| `--advanced` | `ssl://nginx:///… --check` only: run advanced checks (TLS version, self-signed, signature algorithm, etc.); `reveal health` always runs them |
 
 ---
 
@@ -881,11 +883,11 @@ jobs:
           echo "ssl://www.example.com" >> domains.txt
           echo "ssl://api.example.com" >> domains.txt
 
-          reveal --stdin --batch --check < domains.txt
+          cat domains.txt | reveal health --stdin
 
       - name: Check expiring soon
         run: |
-          if reveal --stdin --batch --check --expiring-within=30 < domains.txt; then
+          if cat domains.txt | reveal health --stdin --expiring-within=30; then
             echo "✅ No certificates expiring within 30 days"
           else
             echo "⚠️  Certificates expiring soon!"
@@ -1145,7 +1147,7 @@ reveal ssl://google.com --check
 # ...
 
 # ✅ Fast: Single batch invocation
-cat domains.txt | reveal --stdin --batch --check
+cat domains.txt | reveal health --stdin
 ```
 
 **2. Use --summary for large batches**:
@@ -1339,7 +1341,7 @@ reveal 'ssl://nginx:///etc/nginx/conf.d/*.conf' --check
 ```bash
 # Check multiple specific domains
 echo -e "ssl://example.com\nssl://google.com\nssl://github.com" | \
-  reveal --stdin --batch --check --summary
+  reveal health --stdin --summary
 ```
 
 ### Tip 2: Find Expiring Certificates
@@ -1433,7 +1435,7 @@ ssl://www.example.com
 ssl://staging.example.com
 EOF
 
-reveal --stdin --batch --check < domains.txt
+cat domains.txt | reveal health --stdin
 ```
 
 ### Q4: Why does health check pass but browser shows warning?

@@ -508,7 +508,7 @@ class TestPrintBreadcrumbsMetadata:
         mock_config.is_breadcrumbs_enabled.return_value = True
 
         output = capture_breadcrumbs('metadata', 'test.py', config=mock_config)
-        assert '--check' in output
+        assert 'reveal check ' in output
         assert '# Quality check' in output
 
     def test_metadata_second_call_is_silent(self):
@@ -538,12 +538,12 @@ class TestPrintBreadcrumbsStructure:
         assert '<function>' in output
 
     def test_structure_python_shows_check_and_outline(self):
-        """Python structure suggests --check and --outline."""
+        """Python structure suggests reveal check and --outline."""
         mock_config = Mock()
         mock_config.is_breadcrumbs_enabled.return_value = True
 
         output = capture_breadcrumbs('structure', 'test.py', 'python', config=mock_config)
-        assert '--check' in output
+        assert 'reveal check ' in output
         assert '--outline' in output
 
     def test_structure_markdown_shows_links_and_code(self):
@@ -574,49 +574,49 @@ class TestPrintBreadcrumbsStructure:
         assert 'Outline only' not in output
 
     def test_structure_html_shows_check_and_links(self):
-        """HTML structure suggests --check and --links."""
+        """HTML structure suggests reveal check and --links."""
         mock_config = Mock()
         mock_config.is_breadcrumbs_enabled.return_value = True
 
         output = capture_breadcrumbs('structure', 'index.html', 'html', config=mock_config)
-        assert '--check' in output
+        assert 'reveal check ' in output
         assert '--links' in output
         assert '# Validate HTML' in output
 
     def test_structure_yaml_shows_check(self):
-        """YAML structure suggests --check."""
+        """YAML structure suggests reveal check."""
         mock_config = Mock()
         mock_config.is_breadcrumbs_enabled.return_value = True
 
         output = capture_breadcrumbs('structure', 'config.yaml', 'yaml', config=mock_config)
-        assert '--check' in output
+        assert 'reveal check ' in output
         assert '# Validate syntax' in output
 
     def test_structure_json_shows_check(self):
-        """JSON structure suggests --check."""
+        """JSON structure suggests reveal check."""
         mock_config = Mock()
         mock_config.is_breadcrumbs_enabled.return_value = True
 
         output = capture_breadcrumbs('structure', 'data.json', 'json', config=mock_config)
-        assert '--check' in output
+        assert 'reveal check ' in output
         assert '# Validate syntax' in output
 
     def test_structure_dockerfile_shows_check(self):
-        """Dockerfile structure suggests --check."""
+        """Dockerfile structure suggests reveal check."""
         mock_config = Mock()
         mock_config.is_breadcrumbs_enabled.return_value = True
 
         output = capture_breadcrumbs('structure', 'Dockerfile', 'dockerfile', config=mock_config)
-        assert '--check' in output
+        assert 'reveal check ' in output
         assert '# Validate configuration' in output
 
     def test_structure_nginx_shows_check(self):
-        """Nginx structure suggests --check."""
+        """Nginx structure suggests reveal check."""
         mock_config = Mock()
         mock_config.is_breadcrumbs_enabled.return_value = True
 
         output = capture_breadcrumbs('structure', 'nginx.conf', 'nginx', config=mock_config)
-        assert '--check' in output
+        assert 'reveal check ' in output
         assert '# Validate configuration' in output
 
     def test_structure_graphql_shows_outline(self):
@@ -648,7 +648,7 @@ class TestPrintBreadcrumbsStructure:
         capture_breadcrumbs('structure', 'first.py', 'python', config=mock_config)
         second = capture_breadcrumbs('structure', 'config.yaml', 'yaml', config=mock_config)
 
-        assert '--check' in second
+        assert 'reveal check ' in second
         assert '# Validate syntax' in second
 
 
@@ -936,7 +936,7 @@ class TestPrintBreadcrumbsNewFileTypes:
 
         output = capture_breadcrumbs('structure', 'config.ini', 'ini', config=mock_config)
         assert '<section>' in output
-        assert '--check' in output
+        assert 'reveal check ' in output
 
     def test_powershell_shows_code_hints(self):
         """PowerShell files show code-type hints."""
@@ -945,7 +945,7 @@ class TestPrintBreadcrumbsNewFileTypes:
 
         output = capture_breadcrumbs('structure', 'deploy.ps1', 'powershell', config=mock_config)
         assert '<function>' in output
-        assert '--check' in output
+        assert 'reveal check ' in output
         assert '--outline' in output
 
     def test_terraform_shows_resource_placeholder(self):
@@ -955,7 +955,7 @@ class TestPrintBreadcrumbsNewFileTypes:
 
         output = capture_breadcrumbs('structure', 'main.tf', 'terraform', config=mock_config)
         assert '<resource>' in output
-        assert '--check' in output
+        assert 'reveal check ' in output
 
 
 # ==============================================================================
@@ -1045,12 +1045,12 @@ class TestPrintBreadcrumbsTyped:
         assert '# See flat structure' in output
 
     def test_typed_python_shows_check(self):
-        """Typed Python context suggests --check."""
+        """Typed Python context suggests reveal check."""
         mock_config = Mock()
         mock_config.is_breadcrumbs_enabled.return_value = True
 
         output = capture_breadcrumbs('typed', 'test.py', 'python', config=mock_config)
-        assert '--check' in output
+        assert 'reveal check ' in output
 
     def test_typed_markdown_shows_links(self):
         """Typed markdown context suggests --links."""
@@ -1061,30 +1061,30 @@ class TestPrintBreadcrumbsTyped:
         assert '--links' in output
 
     def test_typed_html_shows_check_and_links(self):
-        """Typed HTML context suggests --check and --links."""
+        """Typed HTML context suggests reveal check and --links."""
         mock_config = Mock()
         mock_config.is_breadcrumbs_enabled.return_value = True
 
         output = capture_breadcrumbs('typed', 'index.html', 'html', config=mock_config)
-        assert '--check' in output
+        assert 'reveal check ' in output
         assert '--links' in output
 
     def test_typed_yaml_shows_check(self):
-        """Typed YAML context suggests --check."""
+        """Typed YAML context suggests reveal check."""
         mock_config = Mock()
         mock_config.is_breadcrumbs_enabled.return_value = True
 
         output = capture_breadcrumbs('typed', 'config.yaml', 'yaml', config=mock_config)
-        assert '--check' in output
+        assert 'reveal check ' in output
         assert '# Validate syntax' in output
 
     def test_typed_dockerfile_shows_check(self):
-        """Typed Dockerfile context suggests --check."""
+        """Typed Dockerfile context suggests reveal check."""
         mock_config = Mock()
         mock_config.is_breadcrumbs_enabled.return_value = True
 
         output = capture_breadcrumbs('typed', 'Dockerfile', 'dockerfile', config=mock_config)
-        assert '--check' in output
+        assert 'reveal check ' in output
         assert '# Validate configuration' in output
 
     def test_typed_graphql_shows_check(self):
@@ -1096,7 +1096,7 @@ class TestPrintBreadcrumbsTyped:
         mock_config.is_breadcrumbs_enabled.return_value = True
 
         output = capture_breadcrumbs('typed', 'schema.graphql', 'graphql', config=mock_config)
-        assert '--check' in output
+        assert 'reveal check ' in output
         assert '# Check code quality' in output
         # The structure-context line ("Type hierarchy") would be a no-op here
         # since typed context already IS the outline/type-hierarchy view.
@@ -1165,7 +1165,7 @@ class TestPrintBreadcrumbsElement:
             config=mock_config, element_name='func'
         )
         assert 'Check:' in output
-        assert '--check' in output
+        assert 'reveal check ' in output
 
     def test_element_back_hint_second_call_is_silent(self):
         """'-> Back: reveal {path} # See full structure' fires on every

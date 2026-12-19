@@ -47,6 +47,6 @@ def test_check_answers_every_line_after_a_refused_one(code_file):
     the file after it is still checked (BACK-3042)."""
     result = subprocess.run([sys.executable, '-m', 'reveal', 'check', '--stdin'], input=f'python://\n{code_file.name}\n',
                             capture_output=True, text=True, encoding='utf-8', cwd=code_file.parent)
-    assert 'python://' in result.stderr and 'reveal --stdin --batch --check' in result.stderr
+    assert 'python://' in result.stderr and 'reveal health --stdin' in result.stderr
     assert f'{code_file.name}: ' in result.stdout  # the file after it was still checked
     assert result.returncode == 2

@@ -139,7 +139,7 @@ reveal domain://example.com --check --only-failures
 Check multiple domains in parallel:
 
 ```bash
-echo -e "domain://example.com\ndomain://google.com" | reveal --stdin --batch --check
+echo -e "domain://example.com\ndomain://google.com" | reveal health --stdin
 ```
 
 **Returns**: Aggregated health check results for all domains
@@ -600,41 +600,52 @@ Only `checks` is filtered. `summary`, `status` and the exit code still describe 
 
 ---
 
-### --batch
+### A list of domains: `reveal health --stdin`
 
-**Description**: Batch mode with aggregated results (use with --stdin)
+**Description**: Health-check a list of URIs piped on stdin, one per line: one report and one exit code
+for the list (`reveal --stdin --batch --check` was removed; it exits 2 naming this).
 
 **Syntax**:
 ```bash
-<domains> | reveal --stdin --batch --check
+<domains> | reveal health --stdin [--only-failures] [--summary] [--format json]
 ```
 
 **Example**:
 ```bash
-echo -e "domain://example.com\ndomain://google.com\ndomain://github.com" | \
-  reveal --stdin --batch --check
+printf 'domain://example.com\ndomain://no-such-host.invalid\n' | reveal health --stdin
 ```
 
-**Output structure** (`--format json`):
+**Output**:
+```
+
+  ⚠️   domain://example.com
+       domain: warnings found
+  ❌  domain://no-such-host.invalid
+       domain: checks failed (8 failing)
+
+Health: FAIL — see failed checks above
+
+```
+
+**Output structure** (`--format json`, entries abbreviated):
 ```json
 {
-  "type": "batch_check",
-  "total": 3,
-  "status": "warning",
-  "summary": {"successful": 2, "warnings": 1, "failures": 0, "incomplete": 0, "not_applicable": 0},
-  "adapters": ["domain"],
+  "type": "health",
   "results": [
-    {"uri": "domain://example.com", "scheme": "domain", "status": "pass", "data": {...}, "exit_code": 0},
-    {"uri": "domain://google.com", "scheme": "domain", "status": "pass", "data": {...}, "exit_code": 0},
-    {"uri": "domain://github.com", "scheme": "domain", "status": "warning", "data": {...}, "exit_code": 1}
-  ]
+    {"target": "domain://example.com", "verdict": "finding", "severity": "warning", "exit_code": 1,
+     "summary": "domain: warnings found", "outcome": "ok"},
+    {"target": "domain://no-such-host.invalid", "verdict": "finding", "severity": "failure", "exit_code": 1,
+     "summary": "domain: checks failed (8 failing)", "outcome": "ok"}
+  ],
+  "summary": {"healthy": 0, "finding": 2, "not_applicable": 0, "unavailable": 0, "incomplete": 0, "failed": 0},
+  "overall_exit": 1
 }
 ```
 
-Each entry's `data` is the result `reveal <uri> --check --format json` gives for that URI,
-with the same flags applied, and its `exit_code` is the exit that command has alone: 2 for a failed
-check, 1 for a warning, 0 for a pass. A query that fails there (exit 1) is `"status": "error"` here,
-with its message in `error` and `exit_code` 1. The batch exits with the highest entry `exit_code`.
+The run exits with `reveal health`'s codes: 0 when every target is healthy, 1 for a finding (a domain
+whose DNS says it does not exist is one: DNS resolution is one of the domain check's rows), 3 when a
+target could not be checked. `--only-failures` lists only the targets that are not healthy and
+`--summary` none; `summary` still counts every target.
 
 **Use cases**:
 - Monitor multiple domains in parallel
@@ -1358,13 +1369,13 @@ EOF
 **Batch health check**:
 
 ```bash
-cat domains.txt | sed 's/^/domain:\/\//' | reveal --stdin --batch --check
+cat domains.txt | sed 's/^/domain:\/\//' | reveal health --stdin
 ```
 
 **Filter to only problems**:
 
 ```bash
-cat domains.txt | sed 's/^/domain:\/\//' | reveal --stdin --batch --check --only-failures
+cat domains.txt | sed 's/^/domain:\/\//' | reveal health --stdin --only-failures
 ```
 
 **Generate CSV report**:
@@ -1429,7 +1440,7 @@ for domain in $(cat domains.txt); do
 done
 
 # ✅ Fast: Parallel batch processing (10 domains = 5-8 seconds)
-cat domains.txt | sed 's/^/domain:\/\//' | reveal --stdin --batch --check
+cat domains.txt | sed 's/^/domain:\/\//' | reveal health --stdin
 ```
 
 **Performance gain**: 4-5x faster
@@ -1669,7 +1680,7 @@ reveal ssl://example.com/chain
 
 ```bash
 # ✅ Parallel: Fast batch processing
-cat domains.txt | sed 's/^/domain:\/\//' | reveal --stdin --batch --check
+cat domains.txt | sed 's/^/domain:\/\//' | reveal health --stdin
 ```
 
 **Performance**: 4-5x faster than sequential loops
@@ -2113,7 +2124,7 @@ A: Basic checks (`--check`) validate DNS resolution, nameserver response, propag
 
 A: Yes, use batch mode:
 ```bash
-cat domains.txt | sed 's/^/domain:\/\//' | reveal --stdin --batch --check
+cat domains.txt | sed 's/^/domain:\/\//' | reveal health --stdin
 ```
 
 ---

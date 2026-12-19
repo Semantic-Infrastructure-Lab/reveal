@@ -86,9 +86,9 @@ def _process_stdin_request(target: str, args: 'Namespace', run_line: Optional[Ca
             return 0
         return _process_stdin_command(words, target, args, run_line)
     if '://' in target:
-        if is_check_mode and not is_batch_mode:  # reveal check --stdin checks files; URI health batches with --batch
-            print(f"Error: {target}: reveal check --stdin checks file paths; check a list of URIs with "
-                  f"reveal --stdin --batch --check", file=sys.stderr)
+        if is_check_mode and not is_batch_mode:  # reveal check --stdin checks files; a list of URIs is health's
+            print(f"Error: {target}: reveal check --stdin checks file paths; health-check a list of URIs with "
+                  f"reveal health --stdin", file=sys.stderr)
             return 2
         return _process_stdin_uri(target, args, is_batch_mode, batch_results)
     return None
@@ -318,9 +318,10 @@ def _run_stdin_mode(args: 'Namespace', handle_file_func, run_line: Optional[Call
     existing path and starts with a command or a URI answers as ``reveal LINE BATCH-FLAGS``.
     URIs are routed to the appropriate adapter handler.
 
-    When --batch is used, results are aggregated across all adapters (--check beside it health-checks each URI, with
-    --summary, --only-failures and --expiring-within). ``reveal check --stdin`` (--check without --batch) checks
-    file paths only: a URI line is an error, exit 2.
+    When --batch is used, the URI answers are aggregated into one document, each entry with the exit code its request
+    has alone. ``reveal check --stdin`` (--check without --batch) checks file paths only: a URI line is an error,
+    exit 2. A list of URIs to health-check is ``reveal health --stdin``; ``--stdin --batch --check`` exits 2 naming it
+    (BACK-3049).
     """
     from ..routing.file import reject_stdin_element_flag
     reject_stdin_element_flag(args)  # --section names one element of one file (BACK-1765)

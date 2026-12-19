@@ -1,7 +1,7 @@
 """BACK-3042 (Scott 2026-12-18, consistency over past consumers): the batch quality check is ``reveal check --stdin``.
 
 The verb owns its batch. ``reveal --stdin --check`` used to be the one place the removed ``--check`` flag stayed
-canonical; it exits 2 naming ``reveal check --stdin`` (a list of files) and ``reveal --stdin --batch --check`` (a list of
+canonical; it exits 2 naming ``reveal check --stdin`` (a list of files) and ``reveal health --stdin`` (a list of
 URIs, the health check each adapter answers). No note stage.
 """
 import json
@@ -51,21 +51,26 @@ def test_check_stdin_refuses_what_the_list_would_override(tree, monkeypatch, ext
 
 def test_check_stdin_refuses_a_uri_line_naming_the_uri_batch(tree, monkeypatch):
     run = _check(['check', '--stdin'], 'ssl://example.com\nclean.py\n', monkeypatch)
-    assert 'reveal --stdin --batch --check' in run.stderr and 'clean.py' in run.stdout
+    assert 'reveal health --stdin' in run.stderr and 'clean.py' in run.stdout
     assert run.returncode == 2
 
 
 def test_the_old_spelling_exits_2_naming_the_new_one(tree, monkeypatch):
     run = _check(['--stdin', '--check'], 'clean.py\n', monkeypatch)
     assert run.returncode == 2 and run.stdout == ''
-    assert 'reveal check --stdin' in run.stderr and 'reveal --stdin --batch --check' in run.stderr
+    assert 'reveal check --stdin' in run.stderr and 'reveal health --stdin' in run.stderr
 
 
-@pytest.mark.expects_refusal  # env:// has no health check: its own row refuses the line, which is not this task's refusal
-def test_the_uri_batch_keeps_its_spelling(tree, monkeypatch):
-    """Negative control: `--stdin --batch --check` is not refused as `--stdin --check` is (it is the URI health batch)."""
-    run = _check(['--stdin', '--batch', '--check', '--format', 'json'], 'env://PATH\n', monkeypatch)
-    assert 'reveal check --stdin' not in run.stderr
+def test_the_uri_health_batch_exits_2_naming_health_stdin(tree, monkeypatch):
+    """BACK-3049: a list of URIs to health-check is `reveal health --stdin`; `--stdin --batch --check` exits 2 naming it."""
+    run = _check(['--stdin', '--batch', '--check', '--format', 'json'], 'ssl://example.com\n', monkeypatch)
+    assert run.returncode == 2 and run.stdout == '' and 'reveal health --stdin' in run.stderr
+
+
+def test_the_batch_transport_keeps_its_spelling(tree, monkeypatch):
+    """Negative control: `--stdin --batch` alone still answers the list as one document (BACK-3049, Scott 2026-12-18)."""
+    run = _check(['--stdin', '--batch', '--format', 'json'], 'env://PATH\n', monkeypatch)
+    assert run.returncode == 0 and json.loads(run.stdout)['total'] == 1, run.stderr
 
 
 @pytest.fixture

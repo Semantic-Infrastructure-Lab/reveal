@@ -115,9 +115,8 @@ def _build_adapter_examples() -> str:
   reveal mysql://localhost --check --only-failures   # Show only MySQL problems
 
   # Batch processing (works with any adapter)
-  cat domains.txt | reveal --stdin --batch --check   # Batch health checks
-  echo -e "ssl://a.com\\nssl://b.com" | reveal --stdin --batch --check --only-failures
-  cat mixed-uris.txt | reveal --stdin --batch --format=json  # Mix SSL, domain, mysql
+  cat hosts.txt | reveal health --stdin --only-failures   # health-check a list of URIs
+  printf 'git://a.py@HEAD\\nenv://HOME\\n' | reveal --stdin --batch --format json   # a list as one document
 
 File-type specific features:
   • Markdown: --links, --code, --frontmatter (extract links/code/metadata)
@@ -397,7 +396,8 @@ def _add_input_output_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('--stdin', action='store_true',
                         help='Read paths, URIs or command lines from stdin, one per line; a command line '
                              '(calls src --callers main) answers as reveal LINE plus these options; '
-                             'quality-check a list of files with reveal check --stdin')
+                             'quality-check a list of files with reveal check --stdin, health-check a list of '
+                             'URIs with reveal health --stdin; --batch answers the list as one document')
     parser.add_argument('--meta', action='store_true', help='Show metadata only')
 
 
@@ -444,7 +444,7 @@ def _add_display_options(parser: argparse.ArgumentParser) -> None:
 def _add_pattern_detection_options(parser: argparse.ArgumentParser) -> None:
     """Add pattern detection (linting) options."""
     parser.add_argument('--check', '--lint', action='store_true',
-                        help='URI health checks; for code quality use reveal check <path> (file --check was removed; a list of URIs is --stdin --batch --check, a list of files reveal check --stdin)')
+                        help='URI health checks; for code quality use reveal check <path> (file --check was removed; a list of URIs is reveal health --stdin, a list of files reveal check --stdin)')
     parser.add_argument('--config', type=str, metavar='FILE',
                         help='Configuration file to use (.reveal.yaml or pyproject.toml)')
     parser.add_argument('--select', type=rule_selection, metavar='RULES',
@@ -623,7 +623,8 @@ def _add_universal_operation_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('--only-failures', action='store_true',
                         help='On an adapter that reports health checks: hide the passing ones')
     parser.add_argument('--batch', action='store_true',
-                        help='Batch mode: process multiple URIs from stdin with aggregated results')
+                        help='With --stdin: answer the URI list as one document, each entry with the exit code its '
+                             'request has alone (a list to health-check is reveal health --stdin)')
 
 
 def _add_universal_filter_flags(parser: Any, *, compact: bool = False) -> None:
@@ -649,7 +650,7 @@ def _add_universal_filter_flags(parser: Any, *, compact: bool = False) -> None:
 
 
 def _add_ssl_options(parser: argparse.ArgumentParser) -> None:
-    """Add SSL-specific options for batch checks."""
+    """Add the SSL-specific options an ssl:// request reads."""
     parser.add_argument('--summary', action='store_true',
                         help='Show aggregated summary instead of full details (URI form: ?summary)')
     parser.add_argument('--expiring-within', type=str, metavar='DAYS',

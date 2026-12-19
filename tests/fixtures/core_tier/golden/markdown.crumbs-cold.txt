@@ -79,7 +79,7 @@ guide.md:11-28 | Order Service Guide::Setup
 
 Extracted Setup (18 lines)
   → Back: reveal guide.md          # See full structure
-  → Check: reveal guide.md --check # Quality analysis
+  → Check: reveal check guide.md # Quality analysis
 [stderr]
 New here? reveal --agent-help  (~1,700 tokens: how to use reveal well)
 Tip: Permanently disable navigation hints with: reveal --disable-breadcrumbs

@@ -8,7 +8,8 @@ while printing "Exit code: 2". Both now take the router's answer (``resolve_uri`
 Invariant 9 of the contract harness (``test_output_contract_compliance.py``) compares every
 adapter's --batch entry with its URI form. These tests cover what it can't run: ssl:// checks,
 the flag ledger's view of the driver's own flags, a usage error inside a batch, and a static
-check that batch never calls an adapter itself.
+check that batch never calls an adapter itself. A list of URIs to health-check is ``reveal health --stdin``
+(BACK-3049), tested with health.
 """
 
 import ast
@@ -35,12 +36,6 @@ def _probe_var(monkeypatch):
     monkeypatch.setenv(_VAR, 'x')
 
 
-_FAILED = {'host': 'expired.example', 'port': 443, 'status': 'failure', 'exit_code': 2,
-           'summary': {'total': 1, 'passed': 0, 'warnings': 0, 'failures': 1}, 'checks': []}
-_PASSED = {**_FAILED, 'host': 'ok.example', 'status': 'pass', 'exit_code': 0,
-           'summary': {'total': 1, 'passed': 1, 'warnings': 0, 'failures': 0}}
-
-
 def _run(stdin: str, *argv: str):
     """(exit code, stdout, stderr) for `reveal <argv>` with `stdin` piped in."""
     out, err, code = io.StringIO(), io.StringIO(), 0
@@ -52,32 +47,15 @@ def _run(stdin: str, *argv: str):
     return code, out.getvalue(), err.getvalue()
 
 
-def _check_returning(*results):
-    """Patch SSLAdapter.check to return `results` in turn; the list records each call's kwargs."""
-    calls = []
-
-    def check(self, **kwargs):
-        calls.append(kwargs)
-        return results[len(calls) - 1]
-    return patch('reveal.adapters.ssl.adapter.SSLAdapter.check', check), calls
-
-
 def test_check_stdin_refuses_a_uri_line_and_the_run_goes_on():
-    """`reveal check --stdin` checks file paths; a URI list is `--stdin --batch --check` (BACK-3042)."""
+    """`reveal check --stdin` checks file paths; a URI list to health-check is `reveal health --stdin` (BACK-3049)."""
     code, out, err = _run('ssl://ok.example\n', 'check', '--stdin')
-    assert code == 2 and 'ssl://ok.example' in err and 'reveal --stdin --batch --check' in err, (code, err)
+    assert code == 2 and 'ssl://ok.example' in err and 'reveal health --stdin' in err, (code, err)
 
 
 def test_stdin_check_without_batch_is_refused_naming_both_spellings():
     code, _, err = _run('ssl://ok.example\n', '--stdin', '--check')
-    assert code == 2 and 'reveal check --stdin' in err and 'reveal --stdin --batch --check' in err, err
-
-
-def test_ssl_check_gets_the_uri_forms_arguments():
-    patcher, calls = _check_returning(_PASSED)
-    with patcher:
-        _run('ssl://ok.example\n', '--stdin', '--batch', '--check', '--expiring-within', '7')
-    assert calls and calls[0].get('expiring_within') == '7', calls
+    assert code == 2 and 'reveal check --stdin' in err and 'reveal health --stdin' in err, err
 
 
 def test_a_usage_error_is_one_failed_entry_and_the_batch_goes_on():

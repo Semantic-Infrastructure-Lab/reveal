@@ -91,26 +91,6 @@ def test_a_successful_legacy_entry_exits_0():
     assert batch_code == 0
 
 
-_FAILED = {'host': 'expired.example', 'port': 443, 'status': 'failure', 'exit_code': 2,
-           'summary': {'total': 1, 'passed': 0, 'warnings': 0, 'failures': 1}, 'checks': []}
-_WARNING = {**_FAILED, 'host': 'soon.example', 'status': 'warning', 'exit_code': 1,
-            'summary': {'total': 1, 'passed': 0, 'warnings': 1, 'failures': 0}}
-_PASSED = {**_FAILED, 'host': 'ok.example', 'status': 'pass', 'exit_code': 0,
-           'summary': {'total': 1, 'passed': 1, 'warnings': 0, 'failures': 0}}
-
-
-@pytest.mark.parametrize('result,code', [(_FAILED, 2), (_WARNING, 1), (_PASSED, 0)],
-                         ids=['failure', 'warning', 'pass'])
-def test_a_legacy_check_entry_exits_with_its_verdict(result, code):
-    """A legacy check's verdict is its direct exit (BACK-1557: failure 2, warning 1); the batch keeps it."""
-    with patch('reveal.adapters.ssl.adapter.SSLAdapter.check', lambda self, **kwargs: result):
-        assert _direct(f'ssl://{result["host"]}', '--check') == code
-        batch_code, (entry,) = _batch(f'ssl://{result["host"]}', argv=('--check',))
-    assert entry['status'] == result['status'], entry
-    assert entry.get('exit_code') == code, entry
-    assert batch_code == code
-
-
 def test_a_declared_entry_keeps_its_execution_exit():
     """Negative control: declared entries already carried the direct exit (BACK-2325)."""
     assert _direct('git://proj/nosuch') == 2

@@ -269,10 +269,10 @@ def _show_hint_once(hint_id: str, lines: list) -> bool:
 # outline).
 _TYPE_HINT_TABLE = [
     ('code', lambda ft: ft in _CODE_TYPES, [
-        "      reveal {path} --check      # Check code quality",
+        "      reveal check {path}      # Check code quality",
         "      reveal {path} --outline    # Nested structure",
     ], [
-        "      reveal {path} --check      # Check code quality",
+        "      reveal check {path}      # Check code quality",
     ]),
     ('markdown', lambda ft: ft == 'markdown', [
         "      reveal {path} --links      # Extract links",
@@ -282,18 +282,18 @@ _TYPE_HINT_TABLE = [
         "      reveal {path} --links      # Extract links",
     ]),
     ('html', lambda ft: ft == 'html', [
-        "      reveal {path} --check      # Validate HTML",
+        "      reveal check {path}      # Validate HTML",
         "      reveal {path} --links      # Extract all links",
     ], None),
     ('config', lambda ft: ft in _CONFIG_TYPES, [
-        "      reveal {path} --check      # Validate syntax",
+        "      reveal check {path}      # Validate syntax",
     ], None),
     ('nginx', lambda ft: ft == 'nginx', [
-        "      reveal {path} --check      # Validate configuration",
-        "      reveal {path} --extract domains | reveal --stdin --batch --check  # SSL audit",
+        "      reveal check {path}      # Validate configuration",
+        "      reveal {path} --extract domains | reveal health --stdin  # SSL audit",
     ], None),
     ('infra', lambda ft: ft in _INFRA_TYPES, [
-        "      reveal {path} --check      # Validate configuration",
+        "      reveal check {path}      # Validate configuration",
     ], None),
     ('data', lambda ft: ft in _DATA_TYPES, [
         "      reveal {path} --head 10    # First 10 rows/elements",
@@ -304,7 +304,7 @@ _TYPE_HINT_TABLE = [
         # Typed context already IS --outline, so repeating it would be a
         # no-op; offer --check instead — API types had no --check
         # suggestion in either context before this fix.
-        "      reveal {path} --check      # Check code quality",
+        "      reveal check {path}      # Check code quality",
     ]),
 ]
 
@@ -343,7 +343,7 @@ def _handle_metadata(path, file_type, **kwargs):
     """Handle 'metadata' context breadcrumbs."""
     _show_hint_once('metadata_see_structure', [
         f"      reveal {path}              # See structure",
-        f"      reveal {path} --check      # Quality check",
+        f"      reveal check {path}      # Quality check",
     ])
 
 
@@ -506,7 +506,7 @@ def _suggest_ast_queries_for_large_file(path, file_type, structure):
         _show_hint_once('large_file_ast_queries', [
             f"      reveal ast {path} --where 'complexity>10'   # Find complex functions",
             f"      reveal ast {path} --where 'lines>50'        # Find large elements",
-            f"      reveal {path} --check      # Check code quality",
+            f"      reveal check {path}      # Check code quality",
         ])
         return True
 
@@ -544,7 +544,7 @@ def _handle_element(path, file_type, **kwargs):
         _emit(f"  → Nearby: reveal {path} :{next_line}  # Next element")
     else:
         _show_hint_once('element_check_fallback', [
-            f"  → Check: reveal {path} --check # Quality analysis",
+            f"  → Check: reveal check {path} # Quality analysis",
         ])
 
 

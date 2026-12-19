@@ -128,8 +128,9 @@ PATH_READERS = {
     'config': Reader(_nowhere, 'nothing: reveal check never read it'),
     'advanced': Reader(_nowhere, 'a URI health check (reveal ssl://HOST --check --advanced; '
                                  'reveal domain://HOST --check --advanced)'),
-    'only_failures': Reader(_nowhere, 'a batch of URIs (reveal --stdin --batch --check --only-failures)'),
-    'batch': Reader(_nowhere, 'a batch of URIs (reveal --stdin --batch --check)'),
+    'only_failures': Reader(_nowhere, 'reveal health (reveal health --stdin --only-failures) and an ops URI that '
+                                      'reports health checks (reveal ssl://HOST --check --only-failures)'),
+    'batch': Reader(_nowhere, 'a --stdin list of URIs, answered as one document (reveal --stdin --batch)'),
     'base_path': Reader(_nowhere, 'claude:// and codex:// (reveal claude:// --base-path PATH)'),
     'with_stats': Reader(_nowhere, 'claude:// session lists (reveal claude:// --with-stats)'),
     'code_only': Reader(_nowhere, 'reveal stats and reveal metrics (--code-only)'),

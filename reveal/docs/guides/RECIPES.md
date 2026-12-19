@@ -1021,16 +1021,16 @@ reveal /etc/nginx/nginx.conf
 reveal /etc/nginx/nginx.conf --extract domains
 
 # Check SSL certificates for all nginx domains (composable pipeline)
-reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --batch --check
+reveal /etc/nginx/nginx.conf --extract domains | reveal health --stdin
 
 # Show only problems (failures and warnings)
-reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --batch --check --only-failures
+reveal /etc/nginx/nginx.conf --extract domains | reveal health --stdin --only-failures
 
 # Quick summary (counts only)
-reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --batch --check --summary
+reveal /etc/nginx/nginx.conf --extract domains | reveal health --stdin --summary
 
 # Find certs expiring within 30 days
-reveal /etc/nginx/nginx.conf --extract domains | reveal --stdin --batch --check --expiring-within=30
+reveal /etc/nginx/nginx.conf --extract domains | reveal health --stdin --expiring-within=30
 ```
 
 ### Nginx ACL, routing, and ACME audit
@@ -1278,7 +1278,7 @@ echo -e "src/auth.py\nssl://prod.example.com\nenv://DATABASE_URL" | reveal --std
 
 # Scan all domains from nginx config
 grep -h "server_name" /etc/nginx/sites-enabled/* | awk '{print $2}' | \
-  sed 's/;$//' | sed 's/^/ssl:\/\//' | reveal --stdin --batch --check
+  sed 's/;$//' | sed 's/^/ssl:\/\//' | reveal health --stdin
 
 # Batch SSL health checks with JSON output
 cat domains.txt | sed 's/^/ssl:\/\//' | reveal --stdin --format=json | \
@@ -1287,20 +1287,20 @@ cat domains.txt | sed 's/^/ssl:\/\//' | reveal --stdin --format=json | \
 
 ### Extract-then-batch pipeline
 
-Combine `--extract` with `--stdin --batch` to build composable check pipelines.
+Combine `--extract` with `reveal health --stdin` to build composable check pipelines.
 
 ```bash
 # Extract domains from nginx config, then batch-check their SSL certs
 reveal /etc/nginx/conf.d/app.conf --extract domains | \
-  sed 's/^/ssl:\/\//' | reveal --stdin --batch --check
+  reveal health --stdin
 
 # Show only SSL failures from all configs in a directory
 reveal /etc/nginx/sites-enabled/ --extract domains | \
-  sed 's/^/ssl:\/\//' | reveal --stdin --batch --check --only-failures
+  reveal health --stdin --only-failures
 
 # Extract from cPanel domain list, batch-check SSL
 reveal cpanel://USERNAME/domains --format=json | \
-  jq -r '.domains[].domain' | sed 's/^/ssl:\/\//' | reveal --stdin --batch --check
+  jq -r '.domains[].domain' | sed 's/^/ssl:\/\//' | reveal health --stdin
 
 # Use cpanel://USER/ssl --extract for already-structured data
 reveal cpanel://USERNAME/ssl --format=json | \
@@ -1311,7 +1311,7 @@ reveal cpanel://USERNAME/ssl --format=json | \
 reveal check src/ --severity high
 
 # Full pipeline: extract domains → batch SSL → JSON → filter failures
-reveal nginx.conf --extract domains | sed 's/^/ssl:\/\//' | \
+reveal nginx.conf --extract domains | \
   reveal --stdin --format=json | jq 'select(.health_status != "HEALTHY")'
 ```
 

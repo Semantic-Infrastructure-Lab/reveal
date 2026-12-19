@@ -91,7 +91,7 @@ reveal 'cpanel://USER/ssl?dns-verified'               # Ops adapter: exclude NXD
 printf '%s\n' "ast src --where 'complexity>10'" "metrics src --view hotspots" | reveal --stdin
 
 # Ops adapters keep their per-URI query options
-echo -e "ssl://a.com?expiring-within=30\nssl://b.com" | reveal --stdin --batch --check
+echo -e "ssl://a.com?expiring-within=30\nssl://b.com" | reveal health --stdin
 ```
 
 ---

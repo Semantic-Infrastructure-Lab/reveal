@@ -207,8 +207,8 @@ jobs:
         run: |
           # Extract domains from nginx config and batch check them
           reveal nginx.conf --extract domains --canonical-only | \
-            reveal --stdin --batch --check --expiring-within 30
-        # Exits 1 if a cert expires within 30 days, 2 if one is expired or invalid
+            reveal health --stdin --expiring-within=30
+        # Exits 1 if a cert is expired, invalid or expires within 30 days; 3 if a host could not be checked
 ```
 
 ---

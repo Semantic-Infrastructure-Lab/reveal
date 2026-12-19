@@ -662,10 +662,10 @@ Rows are sorted by severity. Exit code 2 when any check is missing, including IN
 reveal /etc/nginx/conf.d/users/myuser.conf --extract domains
 
 # Check them all in one pass
-reveal /etc/nginx/conf.d/users/myuser.conf --extract domains | reveal --stdin --batch --check
+reveal /etc/nginx/conf.d/users/myuser.conf --extract domains | reveal health --stdin
 
 # Show only expiring/failed
-reveal /etc/nginx/conf.d/users/myuser.conf --extract domains | reveal --stdin --batch --check --only-failures
+reveal /etc/nginx/conf.d/users/myuser.conf --extract domains | reveal health --stdin --only-failures
 ```
 
 ---

@@ -150,8 +150,8 @@ Reveal outputs structured data that becomes the next query's input. This is Unix
 ```bash
 # nginx config → extract all domains → check each SSL cert
 reveal nginx.conf --extract domains | \
-  sed 's/^/ssl:\/\//' | \
-  reveal --stdin --batch --check
+  \
+  reveal health --stdin
 
 # Structural diff between two branches
 reveal diff://git://main/.:git://HEAD/.
