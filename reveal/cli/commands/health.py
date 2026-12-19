@@ -182,8 +182,9 @@ def run_health(args: Namespace) -> None:
         except Exception as exc:  # boundary-ok: broad-except -- one target's failure becomes a failed HealthResult (exit 2, 'error: ...') in the summary; it must not end the other targets
             # Visible via the 'summary' field appended to results below.
             result = HealthResult(2, f"error: {exc}", "failed")
-        # The entry's exit_code is this target's own under health's contract, never the child's legacy code (BACK-3051).
-        results.append({'target': target, **asdict(result),
+        # The entry's exit_code is this target's own under health's contract, never the child's legacy code; how bad a
+        # finding is (the child's warning or failure) is its severity (BACK-3051).
+        results.append({'target': target, **asdict(result), 'severity': _severity(result),
                         'exit_code': _overall_exit([result], requested_fail_on(args))})
         checked.append(result)
     overall_exit = _overall_exit(checked, requested_fail_on(args))
@@ -199,6 +200,14 @@ def run_health(args: Namespace) -> None:
 
 # Verdicts that mean the requested check did not complete (D6: required analysis failed or is incomplete).
 _LOST_VERDICTS = ('unavailable', 'incomplete', 'failed')
+
+
+def _severity(result: HealthResult) -> Optional[str]:
+    """How bad a target's adverse result is, from the child check's legacy code: ``warning`` (1) or ``failure`` (2 or
+    more); None for a clean one. The text verdict (WARN or FAIL) and each row's icon read it."""
+    if not result.exit_code:
+        return None
+    return 'failure' if result.exit_code >= 2 else 'warning'
 
 
 def _overall_exit(results: List[HealthResult], fail_on) -> int:
@@ -558,6 +567,15 @@ def _row_verdict(row: dict) -> str:
     return row.get('verdict') or str(HealthResult(row['exit_code'], '', row.get('outcome', 'ok')).verdict)
 
 
+def _row_severity(row: dict) -> Optional[str]:
+    """A row's severity; a row without one (no verdict either: an older producer's shape) reads it from its legacy
+    exit code, as ``_row_verdict`` reads the verdict."""
+    if 'severity' in row:
+        severity: Optional[str] = row['severity']
+        return severity
+    return _severity(HealthResult(row['exit_code'], ''))
+
+
 def _icon(row: dict) -> str:
     verdict = _row_verdict(row)
     if verdict == 'healthy':
@@ -565,7 +583,7 @@ def _icon(row: dict) -> str:
     if verdict == 'not_applicable':
         return '➖'
     if verdict in ('finding', 'incomplete'):
-        return '⚠️ ' if row['exit_code'] < 2 else '❌'
+        return '❌' if _row_severity(row) == 'failure' else '⚠️ '
     return '❌'
 
 
@@ -583,12 +601,12 @@ def _render_results(results: list) -> None:
     print()
 
     verdicts = [_row_verdict(r) for r in results]
-    severity = max((r['exit_code'] for r, v in zip(results, verdicts) if v == 'finding'), default=0)
+    found = {_row_severity(r) for r, v in zip(results, verdicts) if v == 'finding'}
     if any(v in _LOST_VERDICTS for v in verdicts):
         print("Health: INCOMPLETE — some checks failed or could not complete (see above)")
-    elif severity >= 2:
+    elif 'failure' in found:
         print("Health: FAIL — see failed checks above")
-    elif severity == 1:
+    elif found:
         print("Health: WARN — review warnings above")
     else:
         print("Health: PASS")

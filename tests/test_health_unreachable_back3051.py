@@ -57,3 +57,15 @@ def test_each_entry_carries_its_own_exit_under_healths_contract():
     data = json.loads(out.getvalue())
     assert [(r['verdict'], r['exit_code']) for r in data['results']] == [('unavailable', 3), ('finding', 1), ('healthy', 0)]
     assert stop.value.code == data['overall_exit'] == 3
+
+
+@pytest.mark.parametrize('legacy, severity, line', [(2, 'failure', 'Health: FAIL'), (1, 'warning', 'Health: WARN')])
+def test_the_text_verdict_reads_severity_not_the_entrys_exit(capsys, legacy, severity, line):
+    """The entry's exit_code is 1 for any finding; whether the finding is a failure or a warning is its severity."""
+    result = HealthResult(legacy, 'ssl: checks failed', 'ok', verdict='finding')
+    args = Namespace(targets=['ssl://a'], health_all=False, format='text', fail_on=None)
+    with patch.object(health, '_check_target', return_value=result), pytest.raises(SystemExit) as stop:
+        health.run_health(args)
+    out = capsys.readouterr().out
+    assert line in out and stop.value.code == 1
+    assert ('❌' in out) == (severity == 'failure')

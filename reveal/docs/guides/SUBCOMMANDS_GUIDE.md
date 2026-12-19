@@ -140,8 +140,8 @@ reveal health [TARGET ...] --all
 `health` exits 2 only for a malformed command line (bad flag or value); every target problem,
 including a missing path, is 3. `--fail-on none` reports findings without failing. A lost
 check is never reported as healthy: the text summary says `INCOMPLETE` and the JSON
-carries `overall_exit: 3`. JSON also records an `outcome`, a `verdict` and the target's own
-`exit_code` (0, 1 or 3, as above) for each file, directory or URI target. An expired certificate
+carries `overall_exit: 3`. JSON also records an `outcome`, a `verdict`, a `severity` (`warning` or
+`failure`, for a finding) and the target's own `exit_code` (0, 1 or 3, as above) for each file, directory or URI target. An expired certificate
 is a finding (1); a host the probe could not reach is `unavailable` (3), which `--fail-on none`
 does not hide. A domain whose DNS answers that it does not exist is a finding of the domain check.
 
