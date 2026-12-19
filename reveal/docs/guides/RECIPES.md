@@ -1281,8 +1281,8 @@ grep -h "server_name" /etc/nginx/sites-enabled/* | awk '{print $2}' | \
   sed 's/;$//' | sed 's/^/ssl:\/\//' | reveal health --stdin
 
 # Batch SSL health checks with JSON output
-cat domains.txt | sed 's/^/ssl:\/\//' | reveal --stdin --format=json | \
-  jq 'select(.health_status != "HEALTHY")'
+cat domains.txt | sed 's/^/ssl:\/\//' | reveal health --stdin --format json | \
+  jq '.results[] | select(.verdict != "healthy")'
 ```
 
 ### Extract-then-batch pipeline
@@ -1312,7 +1312,7 @@ reveal check src/ --severity high
 
 # Full pipeline: extract domains → batch SSL → JSON → filter failures
 reveal nginx.conf --extract domains | \
-  reveal --stdin --format=json | jq 'select(.health_status != "HEALTHY")'
+  reveal health --stdin --format json | jq '.results[] | select(.verdict != "healthy")'
 ```
 
 ### Clipboard integration

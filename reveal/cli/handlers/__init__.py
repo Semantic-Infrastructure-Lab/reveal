@@ -5,7 +5,7 @@ special modes that exit early without processing files.
 
 This package is split into focused submodules:
 - introspection.py  -- informational flags (--rules, --adapters, --agent-help, etc.)
-- batch.py          -- stdin/batch processing (--stdin, --batch)
+- batch.py          -- stdin processing (--stdin; one batch document with --format json)
 - decorators.py     -- decorator statistics (--decorator-stats)
 """
 
@@ -33,15 +33,6 @@ from .batch import (
     _passes_ext_filter,
     _process_stdin_uri,
     _process_stdin_file,
-    _collect_batch_result,
-    _aggregate_batch_stats,
-    _group_results_by_scheme,
-    _filter_batch_display_results,
-    _determine_batch_overall_status,
-    _get_status_indicator,
-    _render_batch_text_output,
-    _calculate_batch_exit_code,
-    _render_batch_results,
 )
 
 from .decorators import (
@@ -85,15 +76,6 @@ __all__ = [
     '_passes_ext_filter',
     '_process_stdin_uri',
     '_process_stdin_file',
-    '_collect_batch_result',
-    '_aggregate_batch_stats',
-    '_group_results_by_scheme',
-    '_filter_batch_display_results',
-    '_determine_batch_overall_status',
-    '_get_status_indicator',
-    '_render_batch_text_output',
-    '_calculate_batch_exit_code',
-    '_render_batch_results',
     # Decorators
     'handle_decorator_stats',
     '_collect_decorator_counts',

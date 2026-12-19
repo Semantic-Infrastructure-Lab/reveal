@@ -100,11 +100,11 @@ def test_batches_answer_like_the_request(transcript):
         handle.write('broken\n')
     for uri in ('claude://session/my-session', 'claude://session/no-such-session'):
         direct = _run_reveal_in(transcript.parent, uri, '--format', 'json')
-        batch = _run_reveal_in(transcript.parent, '--stdin', '--batch', '--format', 'json', stdin=uri + '\n')
+        batch = _run_reveal_in(transcript.parent, '--stdin', '--format', 'json', stdin=uri + '\n')
         entry, = json.loads(batch.stdout)['results']
         assert batch.returncode == direct.returncode == entry['exit_code'], (uri, batch.stdout)
         assert entry['data'] == json.loads(direct.stdout)
-    assert entry['status'] == 'error'
+    assert entry['outcome'] == 'failed'
 
 
 @pytest.mark.mcp

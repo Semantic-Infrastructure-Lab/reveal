@@ -505,17 +505,11 @@ def reject_stdin_for_path_mode(args: 'Namespace', dest: str) -> None:
 
 
 def reject_stdin_check(args: 'Namespace') -> None:
-    """Exit 2 on ``reveal --stdin --check`` and ``reveal --stdin --batch --check``: the verb owns its batch, with no
-    note stage (Scott 2026-12-18). A list of files is ``reveal check --stdin`` (BACK-3042); a list of URIs to
-    health-check is ``reveal health --stdin`` (BACK-3049). ``--stdin --batch`` alone stays the transport that answers a
-    list as one document."""
+    """Exit 2 on ``reveal --stdin --check``: the verb owns its list, with no note stage (Scott 2026-12-18). A list of
+    files is ``reveal check --stdin`` (BACK-3042); a list of URIs to health-check is ``reveal health --stdin``
+    (BACK-3049); any list of requests is ``reveal --stdin --format json`` (BACK-3054)."""
     if not (getattr(args, 'stdin', False) and getattr(args, 'check', False)):
         return
-    if getattr(args, 'batch', False):
-        print("Error: --stdin --batch --check was removed: health-check a list of URIs with reveal health --stdin "
-              "(cat hosts.txt | reveal health --stdin); reveal --stdin --batch answers a list as one document",
-              file=sys.stderr)
-        sys.exit(2)
     print("Error: --stdin --check was removed: check a list of file paths with reveal check --stdin "
           "(git diff --name-only | reveal check --stdin); health-check a list of URIs with reveal health --stdin",
           file=sys.stderr)

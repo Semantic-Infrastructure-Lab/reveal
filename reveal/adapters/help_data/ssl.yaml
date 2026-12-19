@@ -91,7 +91,6 @@ flags:
   --advanced: 'Run advanced checks with --check (TLS version + cipher suite, self-signed, signature algorithm, issuer type, OCSP URL) [Universal flag]'
   --probe-http: 'Check HTTP→HTTPS redirect: follows redirect chain, reports result and security headers (HSTS, CSP, X-Frame-Options, X-Content-Type-Options). Combinable with --check.'
   --only-failures: 'Hide healthy results, show only warnings and failures [Universal flag]'
-  --batch: 'With --stdin: answer the list as one document; a list to health-check is reveal health --stdin [Universal flag]'
   --summary: 'Show aggregated counts instead of per-domain details (ssl://nginx:///… --check; a list: reveal health --stdin --summary). URI form: ?summary'
   --expiring-within: 'Warn on certs expiring within N days; runs the health check, so it implies --check (e.g., --expiring-within=30). URI form: ?expiring-within=30, which also implies --check'
   --validate-nginx: 'Cross-validate nginx SSL config against actual certificates (nginx mode only)'

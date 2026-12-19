@@ -254,7 +254,7 @@ class TestAtFileWithFlags(unittest.TestCase):
 
 
 class TestAtFileBatchEquivalence(unittest.TestCase):
-    """Tests for BACK-062: @file --batch produces same aggregated output as --stdin --batch."""
+    """BACK-062, BACK-3054: ``@file --format json`` answers the list as one ``batch`` document, as ``--stdin`` does."""
 
     # Variables these tests set, not HOME/USER/SHELL/TERM: Windows has none of those, so
     # there the URIs failed and assertions about their lines held vacuously.
@@ -269,127 +269,38 @@ class TestAtFileBatchEquivalence(unittest.TestCase):
         """Run reveal in-process (no subprocess overhead)."""
         return _run_reveal_direct(*args)
 
-    def test_at_file_batch_shows_batch_results_header(self):
-        """@file --batch should produce BATCH CHECK RESULTS header."""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False) as f:
-            f.write('env://PATH\nenv://REVEAL_AT_FILE_B\n')
-            list_file = f.name
-
-        try:
-            result = self.run_reveal(f'@{list_file}', '--batch')
-            # Batch header must appear regardless of individual URI exit code
-            self.assertIn('BATCH CHECK RESULTS', result.stdout)
-        finally:
-            os.unlink(list_file)
-
-    def test_at_file_batch_aggregates_counts(self):
-        """@file --batch should show Total URIs count across all items in file."""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False) as f:
-            f.write('env://PATH\nenv://REVEAL_AT_FILE_B\nenv://REVEAL_AT_FILE_C\n')
-            list_file = f.name
-
-        try:
-            result = self.run_reveal(f'@{list_file}', '--batch')
-            # Batch header must appear regardless of individual URI success/failure
-            self.assertIn('BATCH CHECK RESULTS', result.stdout)
-            self.assertIn('Total URIs: 3', result.stdout)
-        finally:
-            os.unlink(list_file)
-
-    def test_at_file_batch_summary_flag_works(self):
-        """@file --batch --summary should show aggregated summary."""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False) as f:
-            f.write('env://PATH\nenv://REVEAL_AT_FILE_B\n')
-            list_file = f.name
-
-        try:
-            result = self.run_reveal(f'@{list_file}', '--batch', '--summary')
-            # Summary flag must produce BATCH CHECK RESULTS regardless of URI exit codes
-            self.assertIn('BATCH CHECK RESULTS', result.stdout)
-        finally:
-            os.unlink(list_file)
-
-    def test_at_file_batch_summary_suppresses_per_uri_lines(self):
-        """BACK-060: --batch --summary must NOT emit one line per URI (header only)."""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False) as f:
-            f.write('env://PATH\nenv://REVEAL_AT_FILE_B\nenv://REVEAL_AT_FILE_C\nenv://REVEAL_AT_FILE_D\nenv://REVEAL_AT_FILE_E\n')
-            list_file = f.name
-
-        try:
-            result = self.run_reveal(f'@{list_file}', '--batch', '--summary')
-            self.assertIn('BATCH CHECK RESULTS', result.stdout)
-            self.assertIn('Total URIs: 5', result.stdout)
-            # Per-URI lines look like "✓ env://PATH: SUCCESS" — should be absent
-            self.assertNotIn('env://PATH: ', result.stdout)
-            self.assertNotIn('env://REVEAL_AT_FILE_B: ', result.stdout)
-        finally:
-            os.unlink(list_file)
-
-    def test_at_file_batch_without_summary_shows_per_uri_lines(self):
-        """Without --summary, each URI gets its own output line."""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False) as f:
-            f.write('env://PATH\nenv://REVEAL_AT_FILE_B\n')
-            list_file = f.name
-
-        try:
-            result = self.run_reveal(f'@{list_file}', '--batch')
-            self.assertIn('BATCH CHECK RESULTS', result.stdout)
-            # Per-URI lines must appear when --summary is NOT used
-            self.assertIn('env://PATH: ', result.stdout)
-            self.assertIn('env://REVEAL_AT_FILE_B: ', result.stdout)
-        finally:
-            os.unlink(list_file)
-
-
-class TestRenderBatchTextOutput:
-    """BACK-060: _render_batch_text_output summary_only parameter unit tests."""
-
-    def _make_results(self, n: int) -> list:
-        return [
-            {'uri': f'env://VAR{i}', 'scheme': 'env', 'status': 'success'}
-            for i in range(n)
-        ]
-
-    def test_summary_only_suppresses_uri_lines(self, capsys):
-        from reveal.cli.handlers import _render_batch_text_output
-        from reveal.cli.handlers.batch import _aggregate_batch_stats
-        results = self._make_results(5)
-        by_scheme = {'env': results}
-        stats = _aggregate_batch_stats(results)
-        _render_batch_text_output(stats, 'pass', by_scheme, results, summary_only=True)
-        out = capsys.readouterr().out
-        assert 'BATCH CHECK RESULTS' in out
-        assert 'Total URIs: 5' in out
-        assert 'env://VAR0' not in out
-
-    def test_summary_only_false_shows_uri_lines(self, capsys):
-        from reveal.cli.handlers import _render_batch_text_output
-        from reveal.cli.handlers.batch import _aggregate_batch_stats
-        results = self._make_results(3)
-        by_scheme = {'env': results}
-        stats = _aggregate_batch_stats(results)
-        _render_batch_text_output(stats, 'pass', by_scheme, results, summary_only=False)
-        out = capsys.readouterr().out
-        assert 'BATCH CHECK RESULTS' in out
-        assert 'env://VAR0' in out
-
-    def test_summary_only_json_drops_results_key(self, capsys):
+    def _document(self, lines, *flags):
         import json
-        import sys
-        from argparse import Namespace
-        from unittest.mock import patch
-        from reveal.cli.handlers import _render_batch_results
-        results = [
-            {'uri': f'env://VAR{i}', 'scheme': 'env', 'status': 'success', 'data': {}}
-            for i in range(10)
-        ]
-        args = Namespace(format='json', summary=True, only_failures=False)
-        with patch('sys.exit'):
-            _render_batch_results(results, args)
-        out = capsys.readouterr().out
-        data = json.loads(out)
-        assert 'results' not in data
-        assert data['total'] == 10
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False) as f:
+            f.write(''.join(f'{line}\n' for line in lines))
+            list_file = f.name
+        try:
+            result = self.run_reveal(f'@{list_file}', '--format', 'json', *flags)
+        finally:
+            os.unlink(list_file)
+        return result, json.loads(result.stdout)
+
+    def test_at_file_json_is_one_batch_document(self):
+        result, doc = self._document(['env://PATH', 'env://REVEAL_AT_FILE_B'])
+        self.assertEqual(doc['type'], 'batch')
+        self.assertEqual(doc['summary']['total'], 2)
+        self.assertEqual([e['request'] for e in doc['results']], ['env://PATH', 'env://REVEAL_AT_FILE_B'])
+        self.assertEqual(result.returncode, doc['overall_exit'])
+
+    def test_at_file_json_counts_every_line(self):
+        _, doc = self._document(['env://PATH', 'env://REVEAL_AT_FILE_B', 'env://REVEAL_AT_FILE_C'])
+        self.assertEqual(doc['summary']['total'], 3)
+
+    def test_at_file_summary_drops_the_entries(self):
+        """BACK-060: --summary must NOT emit one entry per request (counts only)."""
+        _, doc = self._document(['env://PATH', 'env://REVEAL_AT_FILE_B', 'env://REVEAL_AT_FILE_C',
+                                 'env://REVEAL_AT_FILE_D', 'env://REVEAL_AT_FILE_E'], '--summary')
+        self.assertNotIn('results', doc)
+        self.assertEqual(doc['summary']['total'], 5)
+
+    def test_at_file_without_summary_keeps_every_entry(self):
+        _, doc = self._document(['env://PATH', 'env://REVEAL_AT_FILE_B'])
+        self.assertEqual(len(doc['results']), 2)
 
 
 if __name__ == '__main__':

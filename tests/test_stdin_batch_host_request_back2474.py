@@ -53,18 +53,6 @@ def test_the_shared_index_still_answers_each_line(project, monkeypatch, capsys):
     builds, out = _run_batch(monkeypatch, capsys, ['calls pkg --callers helper', 'calls pkg --callers run'])
     # run has no callers, so find_callers also indexes the parent for its widening hint: another root.
     assert builds.count('pkg') == 1, builds
-    answers = _json_objects(out)
+    answers = [entry['data'] for entry in json.loads(out)['results']]  # one batch document (BACK-3054)
     callers = [sorted(c['caller'] for level in a.get('levels', []) for c in level['callers']) for a in answers]
     assert callers == [['run'], []], callers
-
-
-def _json_objects(text):
-    decoder, position, objects = json.JSONDecoder(), 0, []
-    while position < len(text):
-        while position < len(text) and text[position].isspace():
-            position += 1
-        if position >= len(text):
-            break
-        obj, position = decoder.raw_decode(text, position)
-        objects.append(obj)
-    return objects

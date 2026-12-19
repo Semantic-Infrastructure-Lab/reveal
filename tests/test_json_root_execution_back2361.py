@@ -162,12 +162,12 @@ def test_admission_uses_resource_syntax_before_any_content_load(files, monkeypat
         assert callable(_uri_execution_facts(JsonAdapter, resource, None, args))
     for resource in ('missing.json?limit=-1', 'missing.json/a', 'missing.json/[0:1]', 'missing.json?'):
         assert callable(_uri_execution_facts(JsonAdapter, resource, None, args))
-    for flag in ('stdin', 'batch', 'check'):
+    for flag in ('stdin', 'check'):
         assert _uri_execution_facts(JsonAdapter, 'missing.json', None, _default_args(**{flag: True})) is None
     assert _uri_execution_facts(JsonAdapter, 'missing.json', 'scalar', args) is None
 
 
-def test_element_remains_legacy_and_stdin_batches_exit_like_the_request(files, monkeypatch):
+def test_element_remains_legacy_and_stdin_lists_exit_like_the_request(files, monkeypatch):
     from reveal.adapters.json.renderer import JsonRenderer
     from reveal.cli.routing.uri import resolve_adapter
     element = resolve_adapter(JsonAdapter, JsonRenderer, 'json',
@@ -179,8 +179,8 @@ def test_element_remains_legacy_and_stdin_batches_exit_like_the_request(files, m
     with pytest.raises(RequestValidationError, match=r"json:// takes no positional element \('scalar'\)"):
         api.query(uri(files / 'object.json'), 'scalar')
     assert api.query(uri(files / 'object.json') + '/scalar')['value'] == 7
-    # Both batch forms exit as the direct request does, a source failure (COMMAND_MODEL 'Transports', BACK-2325).
-    for options, code in ((['--stdin'], 3), (['--stdin', '--batch'], 3)):
+    # The list exits as the direct request does, a source failure (COMMAND_MODEL 'Transports', BACK-2325).
+    for options, code in ((['--stdin'], 3),):
         with monkeypatch.context() as context:
             context.setattr('sys.stdin', io.StringIO(uri(files / 'bad.json') + '\n'))
             failed = run(*options, '--format', 'json')

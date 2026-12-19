@@ -116,7 +116,7 @@ def _build_adapter_examples() -> str:
 
   # Batch processing (works with any adapter)
   cat hosts.txt | reveal health --stdin --only-failures   # health-check a list of URIs
-  printf 'git://a.py@HEAD\\nenv://HOME\\n' | reveal --stdin --batch --format json   # a list as one document
+  printf 'git://a.py@HEAD\\nenv://HOME\\n' | reveal --stdin --format json   # a list as one document
 
 File-type specific features:
   • Markdown: --links, --code, --frontmatter (extract links/code/metadata)
@@ -397,7 +397,7 @@ def _add_input_output_options(parser: argparse.ArgumentParser) -> None:
                         help='Read paths, URIs or command lines from stdin, one per line; a command line '
                              '(calls src --callers main) answers as reveal LINE plus these options; '
                              'quality-check a list of files with reveal check --stdin, health-check a list of '
-                             'URIs with reveal health --stdin; --batch answers the list as one document')
+                             'URIs with reveal health --stdin; with --format json the list is one batch document')
     parser.add_argument('--meta', action='store_true', help='Show metadata only')
 
 
@@ -622,9 +622,7 @@ def _add_universal_operation_flags(parser: argparse.ArgumentParser) -> None:
                         help='With --check, on an adapter that has a deeper check tier: run it')
     parser.add_argument('--only-failures', action='store_true',
                         help='On an adapter that reports health checks: hide the passing ones')
-    parser.add_argument('--batch', action='store_true',
-                        help='With --stdin: answer the URI list as one document, each entry with the exit code its '
-                             'request has alone (a list to health-check is reveal health --stdin)')
+    parser.add_argument('--batch', action='store_true', help=argparse.SUPPRESS)  # retired: BACK-3054
 
 
 def _add_universal_filter_flags(parser: Any, *, compact: bool = False) -> None:

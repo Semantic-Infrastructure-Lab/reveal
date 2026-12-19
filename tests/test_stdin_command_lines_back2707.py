@@ -51,7 +51,8 @@ def test_the_batch_options_join_every_command_line(proj):
     direct = _direct(proj, 'calls', '.', '--callers', 'process_order', '--format', 'json')
     batch = _batch(proj, ['calls . --callers process_order'], '--format', 'json')
     assert batch.returncode == 0, batch.stderr
-    assert json.loads(batch.stdout) == json.loads(direct.stdout)
+    (entry,) = json.loads(batch.stdout)['results']  # the document's entry is the direct request's own answer
+    assert entry['data'] == json.loads(direct.stdout)
 
 
 def test_a_line_flag_that_conflicts_with_a_batch_option_is_that_lines_exit_2(proj):
@@ -97,13 +98,15 @@ def test_a_batch_line_cannot_read_stdin_itself(proj):
     assert 'cannot read --stdin itself' in batch.stderr
 
 
-def test_batch_mode_keeps_one_uri_per_line_and_names_a_command_line_as_an_error_row(proj):
-    batch = _batch(proj, ['env://PATH', 'calls . --callers process_order'], '--batch', '--format', 'json')
-    document = json.loads(batch.stdout)
-    rows = {row['uri']: row for row in document['results']}
-    assert rows['env://PATH']['status'] != 'error'
-    assert rows['calls . --callers process_order']['status'] == 'error'
-    assert 'one URI per line' in rows['calls . --callers process_order']['error']
+@pytest.mark.expects_refusal
+def test_the_json_document_answers_uri_lines_and_command_lines_alike(proj):
+    """The list is one batch document whatever its lines are (BACK-3054); ``--batch``, which took URIs only, is retired."""
+    batch = _batch(proj, ['env://PATH', 'calls . --callers process_order'], '--format', 'json')
+    rows = {row['request']: row for row in json.loads(batch.stdout)['results']}
+    assert [row['outcome'] for row in rows.values()] == ['ok', 'ok']
+    assert rows['calls . --callers process_order']['data']['type'] == 'calls_query'
+    retired = _batch(proj, ['env://PATH'], '--batch', '--format', 'json')
+    assert retired.returncode == 2 and '--stdin --format json' in retired.stderr
 
 
 def test_an_at_file_list_takes_command_lines_too(proj):

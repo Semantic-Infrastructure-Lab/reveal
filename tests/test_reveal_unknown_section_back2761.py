@@ -28,11 +28,11 @@ def _json(*argv):
 
 
 def _batch(*lines):
-    """(batch exit code, the batch's entries) for `lines` piped to `reveal --stdin --batch --format json`."""
+    """(batch exit code, the batch's entries) for `lines` piped to `reveal --stdin --format json`."""
     out, err, code = io.StringIO(), io.StringIO(), 0
     with redirect_stdout(out), redirect_stderr(err), patch('sys.stdin', io.StringIO(''.join(f'{x}\n' for x in lines))):
         try:
-            main(['reveal', '--stdin', '--batch', '--format', 'json'])
+            main(['reveal', '--stdin', '--format', 'json'])
         except SystemExit as exc:
             code = exc.code if isinstance(exc.code, int) else 1
     return code, json.loads(out.getvalue())['results']
@@ -79,7 +79,7 @@ def test_mcp_reports_the_invalid_request():
 
 def test_a_batch_entry_exits_as_the_direct_request():
     code, (entry,) = _batch('reveal://no-such')
-    assert entry['status'] == 'error' and MESSAGE in entry['error'], entry
+    assert entry['outcome'] == 'failed' and MESSAGE in entry['data']['error'], entry
     assert entry['exit_code'] == 2, entry
     assert code == 2
 

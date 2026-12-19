@@ -74,11 +74,11 @@ def test_a_stdin_command_line_still_binds_the_command_lines_flags(workspace, mon
     the same line answers more rows, so the one row is the cap."""
     monkeypatch.setattr('sys.stdin', io.StringIO('ast proj\n'))
     uncapped = _run('--stdin', '--format', 'json')
-    assert uncapped.rc == 0 and len(json.loads(uncapped.out)['results']) > 1, uncapped.brief()
+    assert uncapped.rc == 0 and len(json.loads(uncapped.out)['results'][0]['data']['results']) > 1, uncapped.brief()
     monkeypatch.setattr('sys.stdin', io.StringIO('ast proj\n'))
     run = _run('--stdin', '--limit', '1', '--format', 'json')
     assert run.rc == 0, run.brief()
-    assert len(json.loads(run.out)['results']) == 1
+    assert len(json.loads(run.out)['results'][0]['data']['results']) == 1
 
 
 def test_no_main_parser_flag_is_held_on_the_old_route():

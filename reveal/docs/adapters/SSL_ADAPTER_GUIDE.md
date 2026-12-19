@@ -1513,7 +1513,7 @@ reveal ssl://file:///etc/letsencrypt/live/example.com/fullchain.pem
 ```
 Loads and inspects PEM/DER certificates without a live connection. PEM combined files (leaf + chain) are split automatically; chain length surfaced. Same health/expiry/SAN display as live cert.
 
-**S1 — Batch failure detail** (`reveal --stdin --batch --check` and `ssl://nginx:///… --check`):
+**S1 — Batch failure detail** (`reveal health --stdin`, and `reveal health FILE.conf` for an nginx config):
 
 Failure reason now shown inline on each row:
 - Expired: `EXPIRED N days ago (Mon DD, YYYY)`

@@ -233,10 +233,10 @@ def test_closed_stdout_preserves_independent_failure(project, incomplete, artifa
     assert 'Traceback' not in errors
 
 
-def test_legacy_stdin_batch_remains_outside_declared_policy(project, monkeypatch):
+def test_the_stdin_document_remains_outside_declared_policy(project, monkeypatch):
     from io import StringIO
     monkeypatch.setattr(sys, 'stdin', StringIO('contracts://proj\n'))
-    result = run('--stdin', '--batch', '--format', 'json', '--fail-on', 'none')
+    result = run('--stdin', '--format', 'json', '--fail-on', 'none')
     assert result.returncode == 2 and '--fail-on' in result.stderr
 
 
@@ -265,7 +265,7 @@ def test_missing_resource_is_structured_usage_in_both_forms(project, transport):
 
 def test_stdin_command_line_reports_partial_input_like_the_request(project, monkeypatch):
     """A recovered parse is partial input: the command line read from stdin exits 3, as the direct request does;
-    ``--batch`` aggregates URI lines only, so a command line is run without it."""
+    the list is one batch document and its entry is that request's own answer (BACK-3054)."""
     from io import StringIO
     (project/'broken.py').write_text('def broken(:\n', encoding='utf-8')
     direct = run('contracts', 'proj', '--format', 'json')
@@ -273,7 +273,8 @@ def test_stdin_command_line_reports_partial_input_like_the_request(project, monk
     monkeypatch.setattr(sys, 'stdin', StringIO('contracts proj\n'))
     result = run('--stdin', '--format', 'json')
     assert result.returncode == 3
-    assert json.loads(result.stdout)['recovered_files'] == json.loads(direct.stdout)['recovered_files']
+    (entry,) = json.loads(result.stdout)['results']
+    assert entry['exit_code'] == 3 and entry['data']['recovered_files'] == json.loads(direct.stdout)['recovered_files']
 
 
 @pytest.mark.parametrize('transport', TRANSPORTS)

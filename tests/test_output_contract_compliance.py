@@ -42,10 +42,9 @@ cut. Invariants:
    raised it: the error once, on stderr, in text; a JSON envelope with the Output Contract fields and the current
    ``contract_version``; the ``--output json=PATH`` sink written. A raise used to print twice, carry
    ``contract_version`` 1.0 and skip the JSON sink (BACK-1553).
-8. ``stdin``/``batch``: a ``--stdin`` line answers as its direct request, the same JSON and exit (COMMAND_MODEL
-   "Transports", BACK-2707); a ``--stdin --batch`` entry is the bare URI's answer, and exits as the direct request
-   does (BACK-1554, BACK-2660). ``--batch`` takes one URI per line: a command line there is an error row naming the
-   plain ``--stdin`` form.
+8. ``stdin``/``batch``: ``--stdin --format json`` answers the list as one ``batch`` document whose entry for a line is
+   that line's direct request, the same JSON and exit (COMMAND_MODEL "Transports", BACK-2707, BACK-3054); a URI line
+   and a command line are answered alike (BACK-1554, BACK-2660).
 9. ``posix_path``: no string in a result spells a fixture path with Windows separators (``proj\\app.py``); paths are
    written with ``/`` on every OS (BACK-1586). Only Windows CI can produce a violation.
 10. ``warning_type``: every ``meta.warnings`` entry names its kind in a ``type`` key (``code`` is the optional catalog
@@ -1273,7 +1272,7 @@ def test_the_own_cap_failure_carries_what_the_probe_returned(harness):
     assert 'ast wide' not in message  # only the rows that were not bitten are reported
 
 
-# --- Invariant 8: --stdin lines and --batch entries (BACK-1554, BACK-2707) ----------------
+# --- Invariant 8: --stdin lines and their batch entries (BACK-1554, BACK-2707, BACK-3054) ----------------
 
 def _expected_batch_status(code, payload):
     if code:
@@ -1307,11 +1306,13 @@ def test_a_stdin_line_answers_as_its_direct_request(harness, label):
     else:
         assert code == 0 and isinstance(direct, dict) and not direct.get('error'), f'{label}: exit {code}: {err[-300:]}'
     line_code, line_out, line_err = harness.run_stdin([shlex.join(argv)], '--format', 'json')
-    assert _json_or_text(line_out) == direct, f'{label}: the --stdin line answered differently from the request'
-    assert line_code == code, f'{label}: the --stdin line exited {line_code}, the request {code} ({line_err[-200:]})'
+    (entry,) = json.loads(line_out)['results']
+    assert entry['data'] == direct, f'{label}: the --stdin line answered differently from the request'
+    assert entry['exit_code'] == code, f"{label}: the --stdin entry exited {entry['exit_code']}, the request {code}"
+    assert line_code == code, f'{label}: the --stdin run exited {line_code}, the request {code} ({line_err[-200:]})'
 
 
-# The bare resource URIs of the table and their missing twins: --batch takes one URI per line.
+# The bare resource URIs of the table and their missing twins.
 _BATCH_LINES = {**{label: argv for label, argv in FIXTURE_REQUESTS.items() if _is_uri(argv) and len(argv) == 1},
                 **{f'{label} (missing)': argv for label, argv in MISSING_REQUESTS.items()
                    if _is_uri(argv) and len(argv) == 1},
@@ -1321,7 +1322,7 @@ _BATCH_LINES = {**{label: argv for label, argv in FIXTURE_REQUESTS.items() if _i
 def _batch(harness, uri):
     """(direct exit, direct JSON, batch exit, the one batch entry) for `uri`, run back to back."""
     code, payload, _ = harness.answer([uri], cache=False)
-    batch_code, out, err = harness.run_stdin([uri], '--batch', '--format', 'json')
+    batch_code, out, err = harness.run_stdin([uri], '--format', 'json')
     entries = json.loads(out)['results']
     assert len(entries) == 1, (entries, err)
     return code, payload, batch_code, entries[0]
@@ -1329,30 +1330,27 @@ def _batch(harness, uri):
 
 @pytest.mark.parametrize('label', _cases('batch', sorted(_BATCH_LINES)))
 def test_batch_answers_like_the_uri(harness, label):
-    """Invariant 8b: a URI piped to --batch gets the answer `reveal URI` gives, and a failure there is a failure here
+    """Invariant 8b: a URI piped to --stdin gets the answer `reveal URI` gives, and a failure there is a failure here
     (BACK-1554); every entry exits as its direct request does (COMMAND_MODEL 'Transports', Scott 2026-11-17,
-    BACK-2660)."""
+    BACK-2660) and its ``outcome`` is the one the answer states (``outcome_of``, BACK-3054)."""
     (uri,) = _request(harness, label, _BATCH_LINES)
     code, payload, batch_code, entry = _batch(harness, uri)
-    expected = _expected_batch_status(code, payload)
-    assert entry['status'] == expected, f"{uri}: --batch says {entry['status']!r}, the URI exits {code} ({expected!r})"
-    assert entry.get('data') == payload, f'{uri}: --batch answered differently from the URI'
-    assert entry.get('exit_code') == code, f"{uri}: --batch entry exit {entry.get('exit_code')}, the URI {code}"
-    assert batch_code == code, f'{uri}: --batch exited {batch_code} for a {expected!r} entry, the URI {code}'
+    expected = outcome_of(payload) if isinstance(payload, dict) else ('failed' if code else 'ok')
+    assert entry['outcome'] == expected, f"{uri}: the entry says {entry['outcome']!r}, the URI answers {expected!r}"
+    assert entry.get('data') == payload, f'{uri}: the entry answered differently from the URI'
+    assert entry.get('exit_code') == code, f"{uri}: the entry exit {entry.get('exit_code')}, the URI {code}"
+    assert batch_code == code, f'{uri}: the run exited {batch_code} for a {expected!r} entry, the URI {code}'
 
 
-def test_batch_takes_one_uri_per_line(harness):
-    """--batch aggregates bare URIs (its documented use: --check over resource URIs). A command line, or a URI with a
-    flag, is that line's error row naming the plain --stdin form; the URI beside it answers."""
+def test_the_document_answers_uri_lines_and_command_lines_alike(harness):
+    """One document for any list: a command line, a URI with a flag and a bare URI are each answered as their direct
+    request, in order, none of them an error row (BACK-3054; ``--batch`` took bare URIs only)."""
     lines = [shlex.join(FIXTURE_REQUESTS['ast']), 'git://proj/app.py --view history', 'json://proj/data.json']
-    code, out, _ = harness.run_stdin(lines, '--batch', '--format', 'json')
-    rows = {row['uri']: row for row in json.loads(out)['results']}
-    assert list(rows) == lines
-    for line in lines[:2]:
-        assert rows[line]['status'] == 'error' and rows[line]['exit_code'] == 2, rows[line]
-        assert rows[line]['error'] == '--batch aggregates one URI per line; run the command lines without --batch'
-    assert rows['json://proj/data.json']['status'] == 'success' and rows['json://proj/data.json']['data']['type']
-    assert code == 2
+    code, out, _ = harness.run_stdin(lines, '--format', 'json')
+    rows = json.loads(out)['results']
+    assert [row['request'] for row in rows] == lines
+    assert [row['exit_code'] for row in rows] == [0, 0, 0] and code == 0, rows
+    assert all(row['outcome'] == 'ok' and row['data']['type'] for row in rows)
 
 
 def test_the_stdin_and_batch_invariants_bite(harness):

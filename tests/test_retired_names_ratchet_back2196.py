@@ -94,7 +94,7 @@ def test_a_list_item_is_judged_without_its_neighbours():
 @pytest.mark.parametrize('line', [
     'reveal ssl://example.com --check',
     'reveal @domains.txt --check',
-    'nginx.conf --extract domains | reveal --stdin --batch --check',
+    'nginx.conf --extract domains | reveal health --stdin',
     'reveal health ssl://api.example.com domain://example.com',
     'reveal health nginx.conf',
     'reveal check src/ --changed main..HEAD',

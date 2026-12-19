@@ -1,7 +1,7 @@
 """BACK-2095: with --stdin one invocation is one result and each file sink is written once.
 
 ``printf 'a.py\\nb.py\\n' | reveal check --stdin --also-json out.json`` rewrote out.json per file, so it held only the
-last file's report. A URI list did the same, ``--batch`` and a plain path list dropped the sink without a word.
+last file's report. A URI list did the same, and so did a plain path list: the sink was dropped without a word.
 """
 import io
 import json
@@ -80,7 +80,7 @@ def test_an_unwritable_stdin_check_sink_exits_3_after_every_file_was_checked(pro
     assert 'b.py' in stdout
 
 
-@pytest.mark.parametrize('extra', [[], ['--batch']], ids=['uri-list', 'batch'])
+@pytest.mark.parametrize('extra', [[], ['--format', 'json']], ids=['uri-list', 'document'])
 def test_a_stdin_run_that_cannot_hold_one_result_per_sink_refuses_the_sink(project, tmp_path, extra):
     """A URI list answers once per line; one file cannot hold N answers, so the sink is refused (exit 2)
     before stdin is read, instead of keeping the last answer or dropping the sink."""

@@ -420,10 +420,12 @@ def discovery_retirement_keys() -> list:
 
 
 def note_discovery_flags(args: Namespace) -> None:
-    """Note the discovery flag the main parser read (``--help-all`` says its own, while argparse reads it) and the
-    ``--format typed`` value."""
+    """Note the discovery flag the main parser read (``--help-all`` says its own, while argparse reads it), the
+    ``--format typed`` value and the retired ``--batch``, which read as no flag on every route."""
     if getattr(args, 'format', None) == 'typed':
         retirement_note('flag:--format=typed')
+    if getattr(args, 'batch', False):
+        retirement_note('flag:--batch')
     for dest, (flag, _) in DISCOVERY_FLAGS.items():
         if getattr(args, dest, None):
             with_all = dest in _ALL_REPLACEMENTS and getattr(args, 'all', False)
@@ -495,6 +497,8 @@ RETIREMENTS: Dict[str, Retirement] = {
     'flag:--search': Retirement('--search', '--name PATTERN (regex)'),
     # One row for the file route's --check and its --lint alias.
     'flag:--check': Retirement('file --check/--lint', 'reveal check <path>'),
+    # --stdin --format json answers any list as one `batch` document, so the flag that asked for it is retired.
+    'flag:--batch': Retirement('--stdin --batch', 'reveal --stdin --format json (one batch document for every line)'),
     # --also-json is the one JSON file sink of --output FORMAT[=PATH] (BACK-2089 slice 5a); the flag is retired.
     'flag:--also-json': Retirement('--also-json PATH', '--output json=PATH'),
     # Rule 4 (COMMAND_MODEL "Detail", BACK-2654): the global --verbose on a declared noun is --detail full; a noun whose

@@ -120,7 +120,6 @@ adapters ignore `--advanced`, `--only-failures` and `--max-items`):
 ```bash
 --advanced           # With --check: an adapter's deeper check tier, where it has one
 --only-failures      # Hide passing health checks, on adapters that report them
---batch              # Batch mode (process multiple URIs from stdin)
 --fields FIELDS      # Select specific output fields (token efficiency)
 --max-items N        # Budget: stop after N results
 --max-snippet-chars N # Budget: truncate long text snippets
@@ -302,7 +301,7 @@ Process multiple resources with stdin:
 cat domains.txt | sed 's/^/ssl:\/\//' | reveal health --stdin
 
 # Code analysis batch
-find . -name "*.py" | sed 's|^|ast://|' | reveal --stdin --format=json
+find . -name "*.py" | reveal --stdin --format json   # one batch document: .results[].data
 
 # Mixed adapters
 cat uris.txt | reveal health --stdin
@@ -312,7 +311,7 @@ cat uris.txt | reveal health --stdin
 #   mysql://localhost/db
 ```
 
-Use `--batch` for explicit batch mode with aggregation across multiple URIs.
+A list of URIs to health-check is `reveal health --stdin`; any list of requests is `reveal --stdin --format json`, one `batch` document with each request's own answer.
 
 ---
 

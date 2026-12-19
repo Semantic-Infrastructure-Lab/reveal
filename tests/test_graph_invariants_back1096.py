@@ -595,7 +595,7 @@ class _InProcess:
 
     def batch(self, lines):
         result = _run_reveal_in(self.root, '--stdin', '--format', 'json', stdin='\n'.join(lines) + '\n')
-        answers = inv.json_stream(result.stdout)
+        answers = inv.batch_answers(result.stdout)
         return answers, None if answers else f'no answers: {result.stderr}'
 
 

@@ -954,20 +954,15 @@ def check_local_units_resolved(default_view: Dict[str, Any], scopes: Dict[Path, 
     return make_row('local_units_resolved', population, violations, packages=len(scopes) + len(go_scopes))
 
 
-def json_stream(text: str) -> List[Dict[str, Any]]:
-    """The JSON objects of a ``--stdin --format json`` batch, which prints one document per line read."""
-    decoder, pos, answers = json.JSONDecoder(), 0, []
-    while True:
-        while pos < len(text) and text[pos].isspace():
-            pos += 1
-        if pos >= len(text):
-            return answers
-        try:
-            obj, pos = decoder.raw_decode(text, pos)
-        except json.JSONDecodeError:
-            return answers
-        if isinstance(obj, dict):
-            answers.append(obj)
+def batch_answers(text: str) -> List[Dict[str, Any]]:
+    """The answers of a ``--stdin --format json`` run, which prints one ``batch`` document: each request's own JSON
+    answer, in the order the lines were read (a request with no JSON answer is left out)."""
+    try:
+        document = json.loads(text)
+    except json.JSONDecodeError:
+        return []
+    entries = document.get('results') if isinstance(document, dict) else None
+    return [e['data'] for e in entries or [] if isinstance(e, dict) and isinstance(e.get('data'), dict)]
 
 
 class Requests:
@@ -1000,7 +995,7 @@ class Requests:
             proc.communicate()
             self.log.append({'argv': argv, 'lines': len(lines), 'status': 'timeout'})
             return [], f'--stdin batch of {len(lines)}: timeout'
-        answers = json_stream(out.decode('utf-8', 'replace'))
+        answers = batch_answers(out.decode('utf-8', 'replace'))
         stderr = err.decode('utf-8', 'replace')
         self.log.append({'argv': argv, 'lines': len(lines), 'status': 'ok', 'exit_code': proc.returncode,
                          'answers': len(answers), 'wall_s_contended': round(time.monotonic() - started, 2),

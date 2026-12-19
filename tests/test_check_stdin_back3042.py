@@ -62,15 +62,15 @@ def test_the_old_spelling_exits_2_naming_the_new_one(tree, monkeypatch):
 
 
 def test_the_uri_health_batch_exits_2_naming_health_stdin(tree, monkeypatch):
-    """BACK-3049: a list of URIs to health-check is `reveal health --stdin`; `--stdin --batch --check` exits 2 naming it."""
-    run = _check(['--stdin', '--batch', '--check', '--format', 'json'], 'ssl://example.com\n', monkeypatch)
+    """BACK-3049: a list of URIs to health-check is `reveal health --stdin`; `--stdin --check` exits 2 naming it."""
+    run = _check(['--stdin', '--check', '--format', 'json'], 'ssl://example.com\n', monkeypatch)
     assert run.returncode == 2 and run.stdout == '' and 'reveal health --stdin' in run.stderr
 
 
-def test_the_batch_transport_keeps_its_spelling(tree, monkeypatch):
-    """Negative control: `--stdin --batch` alone still answers the list as one document (BACK-3049, Scott 2026-12-18)."""
-    run = _check(['--stdin', '--batch', '--format', 'json'], 'env://PATH\n', monkeypatch)
-    assert run.returncode == 0 and json.loads(run.stdout)['total'] == 1, run.stderr
+def test_a_stdin_list_in_json_is_one_batch_document(tree, monkeypatch):
+    """Negative control: `--stdin --format json` answers the list as one document (BACK-3054; `--batch` is retired)."""
+    run = _check(['--stdin', '--format', 'json'], 'env://PATH\n', monkeypatch)
+    assert run.returncode == 0 and json.loads(run.stdout)['summary']['total'] == 1, run.stderr
 
 
 @pytest.fixture
@@ -86,7 +86,7 @@ def test_check_stdin_reads_fail_on(bare_except, monkeypatch, gate, code):
     assert run.returncode == code, run.stdout + run.stderr
 
 
-@pytest.mark.parametrize('argv', [['--stdin', '--fail-on', 'none'], ['--stdin', '--batch', '--fail-on', 'none']])
+@pytest.mark.parametrize('argv', [['--stdin', '--fail-on', 'none'], ['--stdin', '--format', 'json', '--fail-on', 'none']])
 def test_fail_on_stays_refused_on_other_stdin_runs(tree, monkeypatch, argv):
     run = _check(argv, 'clean.py\n', monkeypatch)
     assert run.returncode == 2 and '--fail-on' in run.stderr

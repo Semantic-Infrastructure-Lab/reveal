@@ -34,11 +34,12 @@ def _run(stdin, *flags, cwd):
 
 
 def test_batch_reports_the_retired_line_as_an_error_row_and_answers_the_next(code_file):
-    result = _run('python://\nenv://PATH\n', '--batch', '--format', 'json', cwd=code_file.parent)
-    rows = {row['uri']: row for row in _docs(result.stdout)[-1]['results']}
-    assert rows['python://']['status'] == 'error' and rows['python://']['exit_code'] == 2
-    assert 'python://' in rows['python://']['error'] and 'removed' in rows['python://']['error']
-    assert rows['env://PATH']['status'] != 'error'
+    result = _run('python://\nenv://PATH\n', '--format', 'json', cwd=code_file.parent)
+    rows = {row['request']: row for row in _docs(result.stdout)[-1]['results']}
+    assert rows['python://']['outcome'] == 'failed' and rows['python://']['exit_code'] == 2
+    error = rows['python://']['data'].get('error') or rows['python://'].get('error') or ''
+    assert 'python://' in error and 'removed' in error
+    assert rows['env://PATH']['outcome'] != 'failed'
     assert result.returncode == 2
 
 

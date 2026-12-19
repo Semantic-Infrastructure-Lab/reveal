@@ -1,7 +1,7 @@
 """Stdin and batch processing handlers for reveal CLI.
 
-Implements --stdin mode, --batch aggregation, SSL batch checks,
-and multi-URI result rendering.
+Implements --stdin mode: a list of paths, URIs and command lines, answered one at a time or, with
+``--format json``, as one ``batch`` document (BACK-3054).
 """
 
 import os
@@ -20,11 +20,10 @@ if TYPE_CHECKING:
     from ..routing.uri import Answer
     from ...checks import CheckSinkCollection
 
-# Flags this driver applies itself, so each URI's flag ledger (BACK-1514) does not report
-# them as having no effect on the adapter: --stdin for every URI, and whatever renders the
-# aggregate for --batch.
+# Flags this driver applies itself, so each line's flag ledger (BACK-1514) does not report them as having no
+# effect: --stdin for every line, and what shapes the one JSON document (--summary, --only-failures).
 _STDIN_FLAGS = ('stdin',)
-_BATCH_FLAGS = ('stdin', 'batch', 'format', 'summary', 'only_failures')
+_DOCUMENT_FLAGS = ('--summary', '--only-failures')
 
 
 def _command_line_of(target: str) -> Optional[List[str]]:
@@ -67,30 +66,19 @@ def _process_stdin_command(words: List[str], target: str, args: 'Namespace',
     return code
 
 
-def _batch_line_error(target: str, words: List[str]) -> dict:
-    """A ``--batch`` row for a command line: --batch aggregates one URI per line."""
-    scheme = words[0].split('://', 1)[0] if '://' in words[0] else words[0]
-    return {'uri': target, 'scheme': scheme, 'status': 'error', 'exit_code': 2,
-            'error': '--batch aggregates one URI per line; run the command lines without --batch'}
-
-
 def _process_stdin_request(target: str, args: 'Namespace', run_line: Optional[Callable[[Invocation], Optional[int]]],
-                           is_batch_mode: bool, is_check_mode: bool, batch_results: list) -> Optional[int]:
+                           is_check_mode: bool) -> Optional[int]:
     """Answer a line that is a command line or a URI and return its exit code; None for a path line. A command
-    line answers as its direct request (BACK-2707); --batch rows and the --check aggregate keep a one-URI line on
-    the aggregating route, and --batch reports a command line as an error row."""
+    line answers as its direct request (BACK-2707)."""
     words = _command_line_of(target) if run_line is not None else None
-    if run_line is not None and words is not None and (len(words) > 1 or not (is_batch_mode or is_check_mode)):
-        if is_batch_mode:
-            batch_results.append(_batch_line_error(target, words))
-            return 0
+    if run_line is not None and words is not None and (len(words) > 1 or not is_check_mode):
         return _process_stdin_command(words, target, args, run_line)
     if '://' in target:
-        if is_check_mode and not is_batch_mode:  # reveal check --stdin checks files; a list of URIs is health's
+        if is_check_mode:  # reveal check --stdin checks files; a list of URIs is health's
             print(f"Error: {target}: reveal check --stdin checks file paths; health-check a list of URIs with "
                   f"reveal health --stdin", file=sys.stderr)
             return 2
-        return _process_stdin_uri(target, args, is_batch_mode, batch_results)
+        return _process_stdin_uri(target, args)
     return None
 
 
@@ -102,31 +90,19 @@ def _passes_ext_filter(target: str, ext_filter: Optional[str]) -> bool:
     return Path(target).suffix.lower().lstrip('.') in allowed
 
 
-def _process_stdin_uri(target: str, args: 'Namespace', is_batch_mode: bool, batch_results: list) -> int:
-    """Process a URI from stdin; return its exit code (the batch modes report later: 0).
+def _process_stdin_uri(target: str, args: 'Namespace') -> int:
+    """Process a URI from stdin one at a time; return its exit code.
 
-    Args:
-        target: URI to process
-        args: Parsed arguments
-        is_batch_mode: Whether in generic batch mode
-        batch_results: List to collect batch results
+    The URI goes through the normal path, which prints the answer or the error. A failure no longer reads as a
+    skip that exits 0 (BACK-1556): the run ends with the worst code.
     """
     from ..routing import handle_uri
-
-    # Generic batch mode - collect results from any adapter
-    if is_batch_mode:
-        batch_results.append(_collect_batch_result(target, args))
-        return 0
-
-    # Non-batch URIs go through the normal path, which prints the answer or the error.
-    # A failure no longer reads as a skip that exits 0 (BACK-1556): the run ends with
-    # the worst code, and under --check a verdict (1 warnings, 2 failures) is a verdict.
     from ..invocation import RetiredSpellingError
     try:
         handle_uri(target, None, args, consumed=_STDIN_FLAGS)
     except SystemExit as e:
         code = e.code if isinstance(e.code, int) else 1
-        if code and not getattr(args, 'check', False):
+        if code:
             print(f"Warning: {target} failed (exit {code}); continuing", file=sys.stderr)
         return code
     except RetiredSpellingError as e:
@@ -318,10 +294,9 @@ def _run_stdin_mode(args: 'Namespace', handle_file_func, run_line: Optional[Call
     existing path and starts with a command or a URI answers as ``reveal LINE BATCH-FLAGS``.
     URIs are routed to the appropriate adapter handler.
 
-    When --batch is used, the URI answers are aggregated into one document, each entry with the exit code its request
-    has alone. ``reveal check --stdin`` (--check without --batch) checks file paths only: a URI line is an error,
-    exit 2. A list of URIs to health-check is ``reveal health --stdin``; ``--stdin --batch --check`` exits 2 naming it
-    (BACK-3049).
+    With ``--format json`` the whole list is one ``batch`` document: every line answered as its direct request, each
+    entry with the exit code that request has alone (BACK-3054). ``reveal check --stdin`` checks file paths only: a URI
+    line is an error, exit 2. A list of URIs to health-check is ``reveal health --stdin`` (BACK-3049).
     """
     from ..routing.file import reject_stdin_element_flag
     reject_stdin_element_flag(args)  # --section names one element of one file (BACK-1765)
@@ -333,12 +308,9 @@ def _run_stdin_mode(args: 'Namespace', handle_file_func, run_line: Optional[Call
         _handle_schema_batch(args)
         return
 
-    # Check if we're in batch mode (explicit --batch or SSL batch checks)
-    is_batch_mode = getattr(args, 'batch', False)
     is_check_mode = getattr(args, 'check', False)
-
-    # Collect results for batch aggregation
-    batch_results: List[dict] = []
+    if args.format == 'json' and not is_check_mode and run_line is not None:
+        _stdin_document(args, run_line)  # exits
     total_file_violations = 0
     # BACK-1099: at least one --check'd file didn't parse cleanly / a rule
     # raised. total_file_violations alone isn't a trustworthy signal when
@@ -358,20 +330,11 @@ def _run_stdin_mode(args: 'Namespace', handle_file_func, run_line: Optional[Call
         if not target:
             continue  # Skip empty lines
 
-        # Detect common mistake: piping a git diff patch instead of file names
         if not first_line_checked:
             first_line_checked = True
-            if target.startswith('diff --git ') or target.startswith('--- a/'):
-                print(
-                    "Error: stdin looks like a git diff patch, not a list of file paths.\n"
-                    "Use 'git diff --name-only' to get file names:\n"
-                    "  git diff --name-only | reveal --stdin",
-                    file=sys.stderr
-                )
-                sys.exit(1)
+            _refuse_patch_input(target)
 
-        line_exit = _process_stdin_request(target, args, run_line, is_batch_mode, is_check_mode,
-                                           batch_results)
+        line_exit = _process_stdin_request(target, args, run_line, is_check_mode)
         if line_exit is not None:
             uri_exit = max(uri_exit, line_exit)
             answered_lines = True  # a URI or command line answered with its own document
@@ -385,12 +348,6 @@ def _run_stdin_mode(args: 'Namespace', handle_file_func, run_line: Optional[Call
                 any_file_degraded = any_file_degraded or degraded
                 any_artifact_failed = any_artifact_failed or artifact_failed
 
-    # Render aggregated batch results
-    if batch_results:
-        _render_batch_results(batch_results, args)
-        # _render_batch_results handles exit
-        return
-
     if is_check_mode:
         _finish_stdin_check(args, check_results, answered_lines, total_file_violations, any_file_degraded,
                             any_artifact_failed, uri_exit)
@@ -398,303 +355,107 @@ def _run_stdin_mode(args: 'Namespace', handle_file_func, run_line: Optional[Call
     sys.exit(_stdin_answer_exit(any_file_degraded, uri_exit))
 
 
-def _collect_batch_result(uri: str, args: 'Namespace') -> dict:
-    """One ``--batch`` entry: the URI's answer from the router (resolve_uri), not rendered.
+def _refuse_patch_input(first_line: str) -> None:
+    """Detect the common mistake of piping a git diff patch instead of file names (exit 1)."""
+    if first_line.startswith('diff --git ') or first_line.startswith('--- a/'):
+        print("Error: stdin looks like a git diff patch, not a list of file paths.\n"
+              "Use 'git diff --name-only' to get file names:\n"
+              "  git diff --name-only | reveal --stdin", file=sys.stderr)
+        sys.exit(1)
 
-    The answer is the one ``reveal URI`` prints: the adapter built by from_uri, the
-    missing-path check, element lookup, --check arguments, the flag ledger. The status
-    comes from its outcome, so an error result is an error here, and ``exit_code`` is the
-    exit ``reveal URI`` has alone (COMMAND_MODEL 'Transports', BACK-2660).
-    This used to build the adapter itself as adapter_class(uri), with the whole URI as its
-    resource and get_structure() only, and label every returned result 'success'
-    (BACK-1554): ast:// found nothing on any path, env://HOME listed the whole environment,
-    and a missing path or parameter counted as successful with exit 0.
 
-    Returns:
-        {uri, scheme, status, data, exit_code} plus ``error`` when the answer failed
-    """
-    from ..invocation import RetiredSpellingError
-    from ..routing.uri import UriUsageError, resolve_uri
+def _stdin_line_entry(target: str, args: 'Namespace',
+                      run_line: Callable[[Invocation], Optional[int]]) -> Optional[dict]:
+    """The document's entry for one line: a command line or a URI is answered as its direct request, a path line
+    after the ``--ext`` filter; None for a line left out."""
+    words = _command_line_of(target)
+    if words is not None:
+        return _stdin_entry(target, words, args, run_line)
+    if '://' in target:
+        return _stdin_entry(target, [target], args, run_line)
+    if _passes_ext_filter(target, getattr(args, 'ext', None)):
+        return _stdin_path_entry(target, args, run_line)
+    return None
 
-    scheme = uri.split('://', 1)[0]
+
+def _line_flags(args: 'Namespace') -> List[str]:
+    """The flags every line of the document joins: the run's own, minus those that shape the document."""
+    return [word for word in _batch_flags(args) if word not in _DOCUMENT_FLAGS]
+
+
+def _stdin_entry(target: str, words: List[str], args: 'Namespace',
+                 run_line: Callable[[Invocation], Optional[int]]) -> dict:
+    """One request of the list answered as the direct request ``reveal LINE FLAGS``, captured: its exit code and its
+    JSON answer. The error line a failed request prints still reaches stderr, as it does alone."""
+    import io
+    import json
+    from contextlib import redirect_stderr, redirect_stdout
+    out, err = io.StringIO(), io.StringIO()
+    if '--stdin' in words:
+        code, diagnostic = 2, f"{target}: a line of the list cannot read --stdin itself"
+    else:
+        with redirect_stdout(out), redirect_stderr(err):
+            code = run_line(Invocation.parse(['reveal', *words, *_line_flags(args)])) or 0
+        diagnostic = err.getvalue().strip()
+    if err.getvalue():
+        sys.stderr.write(err.getvalue())
     try:
-        answer = resolve_uri(uri, args, consumed=_BATCH_FLAGS)
-    except UriUsageError as e:
-        return {'uri': uri, 'scheme': scheme, 'status': 'error', 'exit_code': e.exit_code, 'error': e.message}
-    except RetiredSpellingError as e:  # an error-stage spelling is this line's refusal, as alone (BACK-2810)
-        return {'uri': uri, 'scheme': scheme, 'status': 'error', 'exit_code': 2, 'error': e.entry.text}
-    from ...utils.results import note_completeness
-    note_completeness(answer.result, answer.execution_facts)  # what the emit boundary adds to the same answer alone
-    entry = {'uri': uri, 'scheme': scheme, 'status': _batch_status(answer), 'data': answer.result,
-             'exit_code': _entry_exit(answer, scheme, args)}
-    if entry['status'] == 'error':
-        entry['error'] = answer.result.get('error') or _declared_failure_text(answer)
+        data = json.loads(out.getvalue())
+    except ValueError:
+        data = None
+    entry: Dict[str, Any] = {'request': target, 'exit_code': code,
+                             'outcome': outcome_of(data) if isinstance(data, dict) else ('failed' if code else 'ok'),
+                             'data': data}
+    if data is None and diagnostic:
+        entry['error'] = diagnostic.partition('\n')[0]
     return entry
 
 
-def _declared_failure_text(answer: 'Answer') -> str:
-    """A failed declared answer's reason when its result has no ``error`` field: its first meta error or warning."""
-    meta = answer.result.get('meta') if isinstance(answer.result, dict) else None
-    for field in ('errors', 'warnings'):
-        for entry in (meta or {}).get(field) or []:
-            if isinstance(entry, dict) and entry.get('message'):
-                return str(entry['message'])
-    return answer.public_diagnostic or 'Required analysis failed'
+def _stdin_path_entry(target: str, args: 'Namespace', run_line: Callable[[Invocation], Optional[int]]) -> Optional[dict]:
+    """A path line, as the document answers it: ``reveal PATH``. A missing path or a directory is skipped with a
+    warning, as it is one at a time (a path ``git diff --name-only`` lists may be deleted, BACK-1426); an unreadable
+    file is required input the answer lacks (exit 3, BACK-2527)."""
+    path = Path(target)
+    if not path.exists():
+        print(f"Warning: {target} not found, skipping", file=sys.stderr)
+        return None
+    if path.is_dir():
+        print(f"Warning: {target} is a directory, skipping (use reveal {target}/ directly)", file=sys.stderr)
+        return None
+    if not os.access(path, os.R_OK):
+        print(f"Warning: {target} is not readable, skipping", file=sys.stderr)
+        return {'request': target, 'exit_code': 3, 'outcome': 'failed', 'data': None, 'error': f'{target} is not readable'}
+    return _stdin_entry(target, [target], args, run_line)
 
 
-def _batch_status(answer: 'Answer') -> str:
-    """A batch entry's status: a failed answer is 'error' and a not-applicable one
-    'not_applicable' (outcome_of); a check reports its own status; anything else ran.
-    A declared answer's own execution facts decide first, as they decide the same request's exit
-    alone (COMMAND_MODEL 'Transports', BACK-2325): built from partial input is 'incomplete', never
-    'success'; failed or never started is 'error' even when the result carries no ``error`` text."""
-    from ...utils.results import AnalysisCompleteness
-    outcome = outcome_of(answer.result)
-    if outcome == 'failed':
-        return 'error'
-    if outcome == 'not_applicable':
-        return 'not_applicable'
-    facts = answer.execution_facts
-    if facts is not None and facts.completeness is AnalysisCompleteness.INCOMPLETE:
-        return 'incomplete'
-    if facts is not None and facts.completeness in (AnalysisCompleteness.FAILED, AnalysisCompleteness.NOT_STARTED):
-        return 'error'
-    if answer.kind == 'check':
-        return str(answer.result.get('status', 'unknown'))
-    return 'success'
-
-
-def _entry_exit(answer: 'Answer', scheme: str, args: 'Namespace') -> int:
-    """The exit the same request alone would have: emit_declared_result's mapping and findings policy for an answer
-    with execution facts, else the legacy emitters' (``legacy_exit_code``: a check its verdict, a failed answer 1, a
-    renderer's findings code). A legacy failed entry used to exit 2 here where its URI form exits 1 (BACK-2660)."""
-    if answer.execution_facts is None:
-        from ...adapters.base import get_renderer_class
-        from ..routing.uri import legacy_exit_code
-        hook = getattr(get_renderer_class(scheme), 'exit_code', None) if answer.kind in ('structure', 'element') else None
-        return legacy_exit_code(answer.result, answer.kind, hook, args.format)
-    from ..routing.declared import declared_adapter_class
-    from ...utils.results import execution_exit_code
-    declared = declared_adapter_class(scheme)
-    policy = getattr(args, 'fail_on', None) or getattr(declared, 'DEFAULT_FAIL_ON', None) or 'none'
-    return execution_exit_code(answer.execution_facts, fail_on=cast(Literal['none', 'findings'], policy))
-
-
-def _aggregate_batch_stats(results: list) -> dict:
-    """Aggregate batch statistics.
-
-    Args:
-        results: List of individual results
-
-    Returns:
-        Dict with total, successful, warnings, failures, not_applicable counts
-    """
-    return {
-        'total': len(results),
-        'successful': sum(1 for r in results if r['status'] in ('success', 'pass')),
-        'warnings': sum(1 for r in results if r['status'] == 'warning'),
-        'failures': sum(1 for r in results if r['status'] in ('failure', 'error')),
-        'incomplete': sum(1 for r in results if r['status'] == 'incomplete'),
-        'not_applicable': sum(1 for r in results if r['status'] == 'not_applicable'),
+def _stdin_document(args: 'Namespace', run_line: Callable[[Invocation], Optional[int]]) -> NoReturn:
+    """Answer every line of stdin as its direct request and print them as one ``batch`` document (BACK-3054): the
+    entries in input order, a count of entries per exit code, and ``overall_exit``, the exit of the most severe
+    request, which is the exit of this command. ``--only-failures`` keeps the entries that exited non-zero and
+    ``--summary`` drops the entries."""
+    from ..routing.subcommand import subcommand_json
+    entries: List[dict] = []
+    for line in sys.stdin:
+        target = line.strip()
+        if not target:
+            continue
+        if not entries:
+            _refuse_patch_input(target)
+        entry = _stdin_line_entry(target, args, run_line)
+        if entry is not None:
+            entries.append(entry)
+    codes = [entry['exit_code'] for entry in entries]
+    overall_exit = max([0, *codes])
+    document: Dict[str, Any] = {
+        'results': [e for e in entries if e['exit_code']] if getattr(args, 'only_failures', False) else entries,
+        'summary': {'total': len(entries), 'by_exit': {str(c): codes.count(c) for c in sorted({0, 1, 2, 3, *codes})}},
+        'overall_exit': overall_exit,
     }
-
-
-def _group_results_by_scheme(results: list) -> dict:
-    """Group results by adapter scheme.
-
-    Args:
-        results: List of individual results
-
-    Returns:
-        Dict mapping scheme to list of results
-    """
-    by_scheme: Dict[str, List[Any]] = {}
-    for result in results:
-        scheme = result.get('scheme', 'unknown')
-        if scheme not in by_scheme:
-            by_scheme[scheme] = []
-        by_scheme[scheme].append(result)
-    return by_scheme
-
-
-def _filter_batch_display_results(results: list, only_failures: bool) -> list:
-    """Filter results to failures/warnings if requested.
-
-    Args:
-        results: All results
-        only_failures: Whether to filter to failures only
-
-    Returns:
-        Filtered or original results
-    """
-    if only_failures:
-        return [r for r in results if r['status'] in ('failure', 'error', 'incomplete', 'warning')]
-    return results
-
-
-def _determine_batch_overall_status(failures: int, warnings: int, incomplete: int = 0) -> str:
-    """Determine overall batch status.
-
-    Args:
-        failures: Number of failures
-        warnings: Number of warnings
-        incomplete: Number of answers built from partial input
-
-    Returns:
-        Status string: 'pass', 'warning', 'incomplete', or 'failure'
-    """
-    if failures:
-        return 'failure'
-    if incomplete:
-        return 'incomplete'
-    return 'warning' if warnings else 'pass'
-
-
-def _get_status_indicator(status: str) -> str:
-    """Get status indicator emoji.
-
-    Args:
-        status: Status string
-
-    Returns:
-        Emoji indicator
-    """
-    if status in ('success', 'pass'):
-        return '✓'
-    elif status in ('warning', 'incomplete'):
-        return '⚠'
-    elif status == 'not_applicable':
-        return '–'
-    else:
-        return '✗'
-
-
-def _render_batch_text_output(stats: dict, overall_status: str,
-                               by_scheme: dict, display_results: list,
-                               summary_only: bool = False) -> None:
-    """Render batch results in text format.
-
-    Args:
-        stats: Statistics dict
-        overall_status: Overall status string
-        by_scheme: Results grouped by scheme
-        display_results: Filtered results to display
-        summary_only: When True, skip per-URI lines (show header only)
-    """
-    print(f"\n{'='*60}")
-    print("BATCH CHECK RESULTS")
-    print(f"{'='*60}")
-    print(f"Total URIs: {stats['total']}")
-    print(f"Successful: {stats['successful']} ✓")
-    if stats['warnings'] > 0:
-        print(f"Warnings: {stats['warnings']} ⚠")
-    if stats['failures'] > 0:
-        print(f"Failures: {stats['failures']} ✗")
-    if stats['incomplete'] > 0:
-        print(f"Incomplete (built from partial input): {stats['incomplete']} ⚠")
-    if stats['not_applicable'] > 0:
-        print(f"Not applicable: {stats['not_applicable']} –")
-    print(f"Overall Status: {overall_status.upper()}")
-
-    if len(by_scheme) > 1:
-        print(f"\nAdapters used: {', '.join(by_scheme.keys())}")
-
-    print(f"{'='*60}\n")
-
-    # Skip per-URI lines when --summary is requested
-    if summary_only:
-        return
-
-    if display_results:
-        for result in display_results:
-            uri = result['uri']
-            status = result['status']
-            indicator = _get_status_indicator(status)
-
-            print(f"{indicator} {uri}: {status.upper()}")
-
-            # Show error details
-            if 'error' in result:
-                print(f"  Error: {result['error']}")
-            elif status == 'not_applicable':
-                print(f"  Reason: {result['data'].get('reason', '')}")
-
-
-def _calculate_batch_exit_code(failures: int, warnings: int) -> int:
-    """Calculate appropriate exit code.
-
-    Args:
-        failures: Number of failures
-        warnings: Number of warnings
-
-    Returns:
-        Exit code (0, 1, or 2)
-    """
-    if failures > 0:
-        return 2
-    # A warning (a cert inside --expiring-within) exits 1, as the same check of one
-    # host does; batches returned 0, so a CI gate on them never fired (BACK-1557).
-    if warnings > 0:
-        return 1
-    return 0
-
-
-def _render_batch_results(results: list, args: 'Namespace') -> None:
-    """Render collected batch results with aggregation.
-
-    Args:
-        results: List of individual results from different adapters
-        args: CLI arguments with batch flags
-    """
-    import json
-
-    # Aggregate statistics
-    stats = _aggregate_batch_stats(results)
-
-    # Group by scheme
-    by_scheme = _group_results_by_scheme(results)
-
-    # Filter results if requested
-    display_results = _filter_batch_display_results(
-        results, getattr(args, 'only_failures', False)
-    )
-
-    # Determine overall status
-    overall_status = _determine_batch_overall_status(
-        stats['failures'], stats['warnings'], stats['incomplete']
-    )
-
-    # Build batch output
-    batch_result = {
-        'type': 'batch_check',
-        'total': stats['total'],
-        'status': overall_status,
-        'summary': {
-            'successful': stats['successful'],
-            'warnings': stats['warnings'],
-            'failures': stats['failures'],
-            'incomplete': stats['incomplete'],
-            'not_applicable': stats['not_applicable'],
-        },
-        'adapters': list(by_scheme.keys()),
-        'results': display_results,
-    }
-
-    summary_only = getattr(args, 'summary', False)
-
-    # Render based on format
-    if args.format == 'json':
-        if summary_only:
-            # Drop per-URI results from JSON when --summary is requested
-            batch_result = {k: v for k, v in batch_result.items() if k != 'results'}
-        print(json.dumps(batch_result, indent=2))
-    else:
-        _render_batch_text_output(stats, overall_status, by_scheme, display_results,
-                                   summary_only=summary_only)
-
-    # The most severe outcome of the batch's requests (COMMAND_MODEL 'Transports'): every entry counts with the
-    # exit the same request has alone (BACK-2660).
-    sys.exit(max([0, *(r['exit_code'] for r in results if isinstance(r.get('exit_code'), int))]))
+    if getattr(args, 'summary', False):
+        del document['results']
+    # boundary-ok: print -- the run's one JSON document.
+    print(subcommand_json(document, name='batch', source='stdin', source_type='stdin'))
+    sys.exit(overall_exit)
 
 
 def _schema_batch_entry(target: str, schema: dict, args: 'Namespace') -> dict:

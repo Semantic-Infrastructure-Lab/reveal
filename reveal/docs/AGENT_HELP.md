@@ -526,7 +526,7 @@ src/auth.py:6:9 ⚠️  B006 Broad exception handler with no visible failure sig
             pass
 ```
 
-**Batches:** normal file/directory checks use `reveal check <path>`; a list of file paths is `reveal check --stdin`. It prints each file's result in text and grep; with `--format json` it prints one document, every file's result under `files` with the run's totals in `summary` and the rule coverage across the files in `coverage`, and exits with the aggregate status. A list of URIs is checked for health with `reveal health --stdin`. The direct file flags `--check`/`--lint` and `reveal --stdin --check` were removed: they exit 2 naming the replacement.
+**Batches:** normal file/directory checks use `reveal check <path>`; a list of file paths is `reveal check --stdin`. It prints each file's result in text and grep; with `--format json` it prints one document, every file's result under `files` with the run's totals in `summary` and the rule coverage across the files in `coverage`, and exits with the aggregate status. A list of URIs is checked for health with `reveal health --stdin`. Any other list (paths, URIs, command lines such as `calls src --callers main`) is `reveal --stdin --format json`: one `batch` document, each line's own answer under `results[].data` with the exit that request has alone in `results[].exit_code`, per-exit counts in `summary.by_exit`, and `overall_exit`, the exit of the command (`--only-failures` keeps the entries that exited non-zero, `--summary` drops the entries). The direct file flags `--check`/`--lint` and `reveal --stdin --check` were removed: they exit 2 naming the replacement.
 
 **Pipeline usage:**
 ```bash
@@ -2935,11 +2935,11 @@ reveal app.py --format=json | jq '.structure.classes[]?.name'
 
 # Count functions per file
 find src/ -name "*.py" | reveal --stdin --format=json | \
-  jq '{file: .file, count: (.structure.functions | length)}'
+  jq '.results[].data | {file: .source, count: (.structure.functions | length)}'
 
 # Find files with no docstrings (empty imports)
 find src/ -name "*.py" | reveal --stdin --format=json | \
-  jq 'select(.structure.imports | length == 0)'
+  jq '.results[].data | select(.structure.imports | length == 0)'
 ```
 
 ---
@@ -2957,7 +2957,7 @@ git diff --name-only | reveal --stdin --outline
 
 # Find complex functions across codebase
 find . -name "*.py" | reveal --stdin --format=json | \
-  jq '.structure.functions[]? | select(.complexity > 10)'
+  jq '.results[].data.structure.functions[]? | select(.complexity > 10)'
 
 # Quality check on recent commits
 git diff HEAD~5 --name-only | reveal check --stdin
@@ -2993,7 +2993,7 @@ reveal ast ./src --where 'complexity>10'
 
 # Method 2: Pipeline with jq (more control)
 find src/ -name "*.py" | reveal --stdin --format=json | \
-  jq -r '.structure.functions[]? |
+  jq -r '.results[].data.structure.functions[]? |
          select(.complexity > 10) |
          "\(.file):\(.line) - \(.name) (complexity: \(.complexity))"' | \
   sort -t: -k3 -nr
@@ -3041,7 +3041,7 @@ diff baseline.txt current.txt
 git log --oneline | head -10 | while read commit _; do
   git checkout $commit 2>/dev/null
   complexity=$(find src/ -name "*.py" | reveal --stdin --format=json | \
-    jq -s '[.[].structure.functions[]?.complexity | numbers] | add / length')
+    jq '[.results[].data.structure.functions[]?.complexity | numbers] | add / length')
   echo "$commit: avg complexity $complexity"
 done
 ```
@@ -4237,7 +4237,7 @@ reveal app.py --format=json | jq '.structure.functions[]? | select(.depth > 3 an
 
 # Aggregation
 find src/ -name "*.py" | reveal --stdin --format=json | \
-  jq -s 'map(.structure.functions | length) | add'
+  jq '[.results[].data.structure.functions | length] | add'
 
 # Custom reports
 reveal app.py --format=json | jq -r '.structure.functions[]? | "\(.name) (\(.line_count) lines)"'

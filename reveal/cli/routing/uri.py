@@ -44,7 +44,7 @@ class Answer:
     ``kind`` is the call that produced ``result``: 'structure', 'element', 'check', or
     'router' when the router built it (the adapter raised, declined, or has no such
     element). ``emit`` prints it the way the CLI does and exits as its outcome says.
-    handle_uri emits; stdin --batch reads ``result`` and aggregates, so both answer a URI
+    handle_uri emits; the --stdin document reads ``result`` and aggregates, so both answer a URI
     through the same resolution.
 
     ``printer`` is called with the answer it prints, so it never closes over the answer: a
@@ -142,7 +142,7 @@ def _call_adapter(call: Callable[[], Any], scheme: str, resource: str,
     error line (three spellings) and hand-build its own envelope, so a raised error printed
     twice in text, carried contract_version 1.0 and source_type 'file', and wrote no
     --also-json (BACK-1553). The result leaves as an _Answered, not an exit, so stdin
-    --batch gets it as a result too (BACK-1554). *adapter* is the instance being called, if any: a decline names the
+    the --stdin document gets it as a result too (BACK-1554). *adapter* is the instance being called, if any: a decline names the
     declared controls it gave and never read (BACK-2696). *result_type* is the type the failed result keeps, when the
     owner predicts its answer's identity (``uri_result_type``); without one it is the scheme.
     """
@@ -471,7 +471,7 @@ def _retired_spelling_refusal(uri: str, text: str, args: 'Namespace') -> Answer:
 def _uri_execution_facts(adapter_class, resource, element, args):
     """Select owner evidence only for qualified direct URI operations."""
     select = getattr(adapter_class, 'uri_execution_facts', None) if isinstance(adapter_class, type) else None
-    excluded = element or any(peek(args, key, False) for key in ('stdin', 'batch', 'check'))
+    excluded = element or any(peek(args, key, False) for key in ('stdin', 'check'))
     return select(resource) if select is not None and not excluded else None
 
 
@@ -515,7 +515,7 @@ def _preparation_answer(uri, element, args, exception) -> Optional[Answer]:
 
 def resolve_uri(uri: str, args: 'Namespace', consumed: Iterable[str] = ()) -> Answer:
     """Answer a URI query without printing it (BACK-1554), for callers that aggregate
-    several (stdin --batch). The same dispatch as handle_uri: the flag injection, the walk
+    several (the --stdin document). The same dispatch as handle_uri: the flag injection, the walk
     scope and the flag ledger, from_uri, the missing-path check, check() arguments, and
     element lookup, with a raise or a missing element as a failed result. Raises
     UriUsageError for a URI with no ``://`` or an unknown scheme, and RetiredSpellingError for
@@ -1661,7 +1661,7 @@ def _emit_result(result: Any, args: 'Namespace', scheme: Optional[str], render,
 
     Every printed URI result, for the CLI and MCP alike, ends here (the emit of a
     structure, element or router-built Answer), so this is the one place a result's outcome
-    becomes the exit code and the one place its error is reported; stdin --batch reads the
+    becomes the exit code and the one place its error is reported; the --stdin document reads the
     same outcome from the unprinted Answer (BACK-1554). Before it, each adapter or renderer decided
     for itself: an error result from calls://, codex://, claude:// or json:// rendered and
     exited 0, which reads as success to a script or agent, and some text renderers dropped
@@ -1701,7 +1701,7 @@ def legacy_exit_code(result: Any, kind: str, exit_code: Optional[Callable[[Any, 
     """The exit an answer without execution facts has alone. A check (*kind* ``'check'``) exits with its own
     ``exit_code``, its verdict (failure 2, warning 1: BACK-1557); a failed answer 1 (conclude_outcome); any other answer
     its renderer's findings code (*exit_code*: a fleet audit with gaps exits 2, BACK-1758), else 0. The emitters exit
-    with it, and a ``--stdin --batch`` entry carries the same exit (COMMAND_MODEL "Transports", BACK-2660)."""
+    with it, and a ``--stdin`` document entry carries the same exit (COMMAND_MODEL "Transports", BACK-2660)."""
     if kind == 'check':
         return cast(int, result.get('exit_code', 0)) if isinstance(result, dict) else 0
     if outcome_of(result) == 'failed':

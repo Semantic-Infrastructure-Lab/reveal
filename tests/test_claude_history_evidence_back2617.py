@@ -115,7 +115,7 @@ def test_batch_keeps_its_authored_history_error_and_the_request_exit(transcript,
     with history.open('a', encoding='utf-8') as handle:
         handle.write(json.dumps({'display': 'bad timestamp', 'timestamp': 10 ** 100}) + '\n')
     direct = _run_reveal_in(transcript.parent, 'claude://history', '--format', 'json')
-    result = _run_reveal_in(transcript.parent, '--stdin', '--batch', '--format', 'json',
+    result = _run_reveal_in(transcript.parent, '--stdin', '--format', 'json',
                             stdin='claude://history\n')
     assert result.returncode == direct.returncode != 0  # a batch line exits as the request does (BACK-2325)
     answer = json.loads(result.stdout)['results'][0]['data']

@@ -216,7 +216,7 @@ def test_element_and_stdin_answer_like_the_request(tmp_path):
     direct = run(uri, '--format', 'json')
     batch = _run_reveal_in(tmp_path, '--stdin', '--format', 'json', stdin=uri + '\n')
     assert batch.returncode == direct.returncode == 3  # a --stdin line is the direct request (BACK-2325)
-    assert json.loads(batch.stdout)['error']
+    assert json.loads(batch.stdout)['results'][0]['data']['error']
     path.unlink()
     missing = run(uri, '--format', 'json')
     assert missing.returncode == 2  # BACK-2533: a missing path exits 2

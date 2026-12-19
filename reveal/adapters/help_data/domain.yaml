@@ -49,7 +49,6 @@ flags:
   --check: 'Run health checks (DNS resolution, propagation, SSL certificate)'
   --advanced: 'Run advanced checks with --check (enables deeper validation) [Universal flag]'
   --only-failures: 'Hide healthy results, show only warnings and failures [Universal flag]'
-  --batch: 'With --stdin: answer the list as one document; a list to health-check is reveal health --stdin [Universal flag]'
 
 features:
   - 'Progressive disclosure (overview → elements → health checks)'

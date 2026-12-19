@@ -124,7 +124,8 @@ def test_stdin_batch_exits_like_the_direct_request(degraded, noun, flags):
     piped = _run_reveal_in(degraded, '--stdin', '--format', 'json', stdin=_line(noun, flags, degraded) + '\n')
     assert direct.returncode == 3
     assert piped.returncode == direct.returncode, piped.stderr
-    assert json.loads(piped.stdout) == json.loads(direct.stdout)
+    (entry,) = json.loads(piped.stdout)['results']  # the list is one batch document (BACK-3054)
+    assert entry['exit_code'] == 3 and entry['data'] == json.loads(direct.stdout)
 
 
 def test_stdin_batch_takes_the_most_severe_outcome(degraded, tmp_path):

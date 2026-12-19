@@ -439,7 +439,7 @@ def answer_retired_spelling(error: RetiredSpellingError, args, refusal: Callable
     own invalid-request document saying that text (*refusal*, called with the text: the Answer the route gives its other
     invalid requests, here without its own stderr label), so a retirement is one document shape on every route (D16).
     Otherwise *error* goes on unchanged: in text mode to the process's ``error:`` line, and to a caller that takes the
-    answer itself (*answer_consumer*: the Python API, a ``--stdin --batch``), which keeps the error. Never answered by
+    answer itself (*answer_consumer*: the Python API), which keeps the error. Never answered by
     subclassing ``ValueError``: the ``except ValueError`` around ``request_note`` would then drop the cut silently."""
     text = error.entry.text
     answer = refusal(text) if answer_consumer is None and getattr(args, 'format', None) == 'json' else None
@@ -644,10 +644,8 @@ def _describe_fail_on(parser: argparse.ArgumentParser, policies: tuple) -> None:
 
 
 def _batch_has_no_gate(args, command: str | None) -> bool:
-    """A ``--stdin`` or ``--batch`` run evaluates no --fail-on, except a verb's own list: ``check --stdin``
+    """A ``--stdin`` run evaluates no --fail-on, except a verb's own list: ``check --stdin``
     (BACK-3048) and ``health --stdin`` (BACK-3049) read it through their exit owners."""
-    if peek(args, 'batch', False):
-        return True
     return bool(peek(args, 'stdin', False)) and command not in ('check', 'health')
 
 

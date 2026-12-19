@@ -106,7 +106,8 @@ def test_no_sink_stdin_uri_keeps_its_existing_answer(project, monkeypatch):
     monkeypatch.setattr('sys.stdin', io.StringIO(f'json://{project / "d.json"}\n'))
     result = run('--stdin', '--format', 'json')
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)['type'] == 'json_value'
+    doc = json.loads(result.stdout)  # the list is one batch document; its entry is the URI's own answer (BACK-3054)
+    assert doc['type'] == 'batch' and [e['data']['type'] for e in doc['results']] == ['json_value']
 
 
 def test_empty_stdin_writes_empty_streams_and_existing_empty_aggregate(tmp_path, monkeypatch, scans):

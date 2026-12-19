@@ -1,4 +1,4 @@
-"""Every ``--stdin --batch`` entry exits as its direct request does (BACK-2660; COMMAND_MODEL "Transports", Scott
+"""Every ``--stdin --format json`` entry exits as its direct request does (BACK-2660; COMMAND_MODEL "Transports", Scott
 2026-11-17).
 
 Before: an entry with no execution facts (a legacy, undeclared scheme) carried no ``exit_code`` and counted in the
@@ -31,11 +31,11 @@ def _tree(tmp_path, monkeypatch):
 
 
 def _batch(*lines, argv=()):
-    """(batch exit code, its entries) for `lines` piped to `reveal --stdin --batch --format json <argv>`."""
+    """(batch exit code, its entries) for `lines` piped to `reveal --stdin --format json <argv>`."""
     out, err, code = io.StringIO(), io.StringIO(), 0
     with redirect_stdout(out), redirect_stderr(err), patch('sys.stdin', io.StringIO(''.join(f'{x}\n' for x in lines))):
         try:
-            main(['reveal', '--stdin', '--batch', '--format', 'json', *argv])
+            main(['reveal', '--stdin', '--format', 'json', *argv])
         except SystemExit as exc:
             code = exc.code if isinstance(exc.code, int) else 1
     return code, json.loads(out.getvalue())['results']
@@ -49,7 +49,7 @@ def _direct(*request):
 def _assert_legacy_failed_entry_exits_as_its_uri_form(uri, code):
     assert _direct(uri) == code
     batch_code, (entry,) = _batch(uri)
-    assert entry['status'] == 'error', entry
+    assert entry['outcome'] == 'failed', entry
     assert entry.get('exit_code') == code, entry
     assert batch_code == code
 
@@ -69,8 +69,8 @@ def test_a_usage_error_entry_keeps_2():
     """`reveal nope://x` exits 2 (a usage error), so its entry does too, beside a successful one."""
     assert _run_reveal_direct('nope://x').returncode == 2
     batch_code, (first, second) = _batch('nope://x', f'env://{_VAR}')
-    assert first['status'] == 'error' and first.get('exit_code') == 2, first
-    assert second['status'] == 'success' and second.get('exit_code') == 0, second
+    assert first['outcome'] == 'failed' and first.get('exit_code') == 2, first
+    assert second['outcome'] == 'ok' and second.get('exit_code') == 0, second
     assert batch_code == 2
 
 
@@ -87,7 +87,7 @@ def test_a_successful_legacy_entry_exits_0():
     """Negative control: a legacy answer that succeeds exits 0 in both forms and the batch passes."""
     assert _direct('reveal://') == 0
     batch_code, (entry,) = _batch('reveal://')
-    assert entry['status'] == 'success' and entry.get('exit_code') == 0, entry
+    assert entry['outcome'] == 'ok' and entry.get('exit_code') == 0, entry
     assert batch_code == 0
 
 

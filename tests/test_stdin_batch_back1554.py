@@ -1,12 +1,12 @@
 """BACK-1554: stdin answers each URI through the router, not a dispatcher of its own.
 
-``--stdin --batch`` built each adapter itself as ``adapter_class(uri)``, with the whole URI as
+``--stdin --batch`` (now ``--stdin --format json``) built each adapter itself as ``adapter_class(uri)``, with the whole URI as
 its resource, called only ``get_structure()``, and labelled every returned result 'success'.
 The legacy ``--stdin --check`` ssl:// batch called ``check()`` with no arguments and exited 0
 while printing "Exit code: 2". Both now take the router's answer (``resolve_uri``).
 
 Invariant 9 of the contract harness (``test_output_contract_compliance.py``) compares every
-adapter's --batch entry with its URI form. These tests cover what it can't run: ssl:// checks,
+adapter's batch entry with its URI form. These tests cover what it can't run: ssl:// checks,
 the flag ledger's view of the driver's own flags, a usage error inside a batch, and a static
 check that batch never calls an adapter itself. A list of URIs to health-check is ``reveal health --stdin``
 (BACK-3049), tested with health.
@@ -59,25 +59,26 @@ def test_stdin_check_without_batch_is_refused_naming_both_spellings():
 
 
 def test_a_usage_error_is_one_failed_entry_and_the_batch_goes_on():
-    code, out, _ = _run(f'nope://x\nenv://{_VAR}\n', '--stdin', '--batch', '--format', 'json')
+    code, out, _ = _run(f'nope://x\nenv://{_VAR}\n', '--stdin', '--format', 'json')
     first, second = json.loads(out)['results']
-    assert first['status'] == 'error' and 'Unsupported URI scheme: nope://' in first['error']
-    assert second['status'] == 'success' and second['data']['name'] == _VAR
+    assert first['outcome'] == 'failed' and 'Unsupported URI scheme: nope://' in first['data']['error']
+    assert second['outcome'] == 'ok' and second['data']['name'] == _VAR
     assert code == 2
 
 
-@pytest.mark.parametrize('argv', [['--stdin'], ['--stdin', '--batch', '--summary']],
-                         ids=['stdin', 'batch'])
+@pytest.mark.parametrize('argv', [['--stdin'], ['--stdin', '--format', 'json', '--summary']],
+                         ids=['stdin', 'document'])
 def test_the_drivers_own_flags_are_not_reported_unused(argv):
     _, _, err = _run(f'env://{_VAR}\n', *argv)
     assert 'has no effect' not in err, err
 
 
-@pytest.mark.parametrize('argv', [['--stdin'], ['--stdin', '--batch']], ids=['stdin', 'batch'])
+@pytest.mark.parametrize('argv', [['--stdin'], ['--stdin', '--format', 'json']], ids=['stdin', 'document'])
 def test_a_flag_nothing_applies_is_still_reported(argv):
     """Positive control for the test above: the ledger still runs per URI, under both drivers."""
-    _, _, err = _run(f'env://{_VAR}\n', *argv, '--max-items', '3')
-    assert '--max-items has no effect on' in err and 'env' in err, err  # each driver words it its own way
+    _, out, err = _run(f'env://{_VAR}\n', *argv, '--max-items', '3')
+    # each driver words it its own way: a note on stderr, or in the JSON entry's warnings
+    assert ('--max-items has no effect on' in err and 'env' in err) or '--max-items has no effect' in out, (out, err)
 
 
 def test_batch_never_calls_an_adapter_itself():

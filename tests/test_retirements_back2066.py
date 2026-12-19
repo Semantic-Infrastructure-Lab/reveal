@@ -277,6 +277,7 @@ PRODUCTION_CASES = {
     'flag:--search': lambda f: [f, '--search', 'auth'],
     'flag:--check': lambda f: [f, '--check', '--select', 'B001'],
     # Phase 3 slice 5a (BACK-2089): --output json=PATH is the sink, --also-json its retired spelling.
+    'flag:--batch': lambda f: ['--stdin', '--batch', '--format', 'json'],  # BACK-3054: the list is one document now
     'flag:--also-json': lambda f: ['check', str(Path(f).parent), '--also-json', str(Path(f).parent / 'artifact.json')],
     # Phase 2b (BACK-2066); every spelling of each row is in tests/test_retired_call_spellings_back2066.py.
     'param:calls.root': lambda f: [f'calls://{Path(f).parent}?root=auth_gate'],
@@ -570,8 +571,9 @@ def test_a_production_row_at_the_error_stage_exits_2_with_its_text(monkeypatch, 
 
 
 # Requests with no refusal document: --format typed cannot be typed beside --format json.
-# Pathless discovery flags now emit a JSON invalid-request document at error stage (BACK-1055).
-_NO_REFUSAL_DOCUMENT = {'flag:--format=typed'}
+# Pathless discovery flags now emit a JSON invalid-request document at error stage (BACK-1055). A --stdin list has no
+# target to type a document by, so --batch (BACK-3054) answers with the one error line.
+_NO_REFUSAL_DOCUMENT = {'flag:--format=typed', 'flag:--batch'}
 
 
 def _undeclared_commands_own_spelling(key, argv):

@@ -101,6 +101,7 @@ Every spelling below exits 2 at 1.0 and names its replacement, so a script that 
 | `--exits` | `--view exits` | error |
 | `--search` | `--name PATTERN (regex)` | error |
 | `file --check/--lint` | `reveal check <path>` | error |
+| `--stdin --batch` | `reveal --stdin --format json (one batch document for every line)` | error |
 | `--also-json PATH` | `--output json=PATH` | error |
 | `--verbose` | `--detail full` | error |
 | `--no-breadcrumbs` | `--breadcrumbs off` | error |
