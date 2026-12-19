@@ -78,3 +78,41 @@ def test_structure_and_metadata_agree_with_the_element_path(env):
     assert rows['PGPASSWORD']['value'] == '***' and rows['PLAIN']['value'] == '***'
     assert rows['HARMLESS']['value'] == '1'
     assert adapter.get_metadata()['sensitive_variables'] == 2
+
+
+# BACK-1622: env:// asked its own name table, so names that utils.secrets (codex://config) and
+# help://env both treat as secret printed in clear.
+@pytest.mark.parametrize('name,value', [
+    ('GITLAB_PAT', 'hunter2'),
+    ('X_BEARER', 'hunter2'),
+    ('MY_BEARER', 'hunter2'),
+    ('NEUTRAL_A', 'glpat-abcdefghij1234567890'),
+    ('NEUTRAL_B', 'ghp_abcdefghij1234567890'),
+    ('NEUTRAL_C', 'sk-abcdefghij1234567890'),
+    ('NEUTRAL_D', 'Bearer ghp_abcdefghij1234567890'),
+])
+def test_names_and_values_the_shared_owner_calls_secret_are_redacted(env, name, value):
+    adapter = env(**{name: value})
+    result = adapter.get_element(name)
+    assert result['value'] == '***' and result['sensitive'] is True
+    rows = {r['name']: r for cat in adapter.get_structure()['categories'].values() for r in cat}
+    assert rows[name]['value'] == '***'
+
+
+def test_one_name_test_feeds_env_and_the_shared_owner(env):
+    from reveal.utils.secrets import is_secret_name
+    names = ['GITLAB_PAT', 'X_BEARER', 'AUTH_TOKEN', 'AUTHORIZATION', 'MONKEY', 'AUTHOR', 'GIT_AUTHOR_NAME']
+    adapter = env(**{n: 'v' for n in names})
+    for n in names:
+        assert adapter._is_sensitive(n) or not is_secret_name(n), n
+
+
+def test_s001_asks_the_same_name_owner(tmp_path):
+    """BACK-1622: S001 no longer keeps its own name table; a bearer/PAT name is a secret name there too."""
+    from reveal.rules.security.S001 import S001
+    f = tmp_path / 'cfg.py'
+    f.write_text('GITLAB_PAT = "kJ8dhf72HsdkQp0xZ91wLmnb"\nAUTHOR = "kJ8dhf72HsdkQp0xZ91wLmnb"\n', encoding='utf-8')
+    import ast
+    src = f.read_text(encoding='utf-8')
+    hits = S001().check(str(f), ast.parse(src), src)
+    assert [h.message.split(': ')[-1] for h in hits] == ['GITLAB_PAT']

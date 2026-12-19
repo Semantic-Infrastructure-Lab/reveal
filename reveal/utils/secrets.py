@@ -25,9 +25,10 @@ KNOWN_SECRET_PREFIXES = (
 )
 
 # A key or flag name that holds a secret: a substring (api_key, x-auth-token, Authorization),
+# ('auth' but not AUTHOR or AUTHORITY; AUTHORIZATION still counts),
 # or KEY / PAT as a whole word (ANTHROPIC_KEY, X-Api-Key, GITLAB_PAT -- not 'keyboard').
 _SECRET_NAME = re.compile(
-    r'api.?key|secret|token|passw|credential|auth|bearer|private.?key|access.?key'
+    r'api.?key|secret|token|passw|credential|auth(?!or(?:$|[^i])|ority)|bearer|private.?key|access.?key'
     r'|(?:^|[_\-.])(?:key|pat)(?:$|[_\-.])',
     re.IGNORECASE,
 )
@@ -46,6 +47,11 @@ _FLAG = re.compile(r'^--?(?P<name>[A-Za-z0-9_\-]+)(?:=(?P<value>.*))?$', re.DOTA
 
 def is_secret_name(name: str) -> bool:
     return bool(_SECRET_NAME.search(name))
+
+
+def has_secret_value(value: str) -> bool:
+    """True when ``value`` holds a known-format credential, whatever the name it sits under."""
+    return bool(_TOKEN_IN_TEXT.search(value))
 
 
 def mask(value: str) -> str:

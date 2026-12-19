@@ -11,17 +11,10 @@ from typing import List, Dict, Any, Optional
 
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from ..base_mixins import ASTParsingMixin
-from ...utils.secrets import KNOWN_SECRET_PREFIXES
+from ...utils.secrets import KNOWN_SECRET_PREFIXES, is_secret_name
 from reveal.utils.lines import split_lines
 
 logger = logging.getLogger(__name__)
-
-# Variable name patterns that suggest a secret value
-_SECRET_NAME_RE = re.compile(
-    r'(password|passwd|secret|api.?key|apikey|token|credential|auth.?key|'
-    r'private.?key|access.?key|client.?secret|signing.?key|encryption.?key)',
-    re.IGNORECASE,
-)
 
 # Value prefixes that are unambiguously real secrets (one list, shared with redaction)
 _KNOWN_SECRET_PREFIXES = KNOWN_SECRET_PREFIXES
@@ -137,7 +130,7 @@ class S001(BaseRule, ASTParsingMixin):
         lineno: int,
         col: int,
     ) -> Optional[Detection]:
-        if not _SECRET_NAME_RE.search(name):
+        if not is_secret_name(name):
             return None
         if not isinstance(value_node, ast.Constant) or not isinstance(value_node.value, str):
             return None
@@ -168,7 +161,7 @@ class S001(BaseRule, ASTParsingMixin):
             if not line or line.startswith('#'):
                 continue
             m = self._ENV_LINE_RE.match(line)
-            if m and _SECRET_NAME_RE.search(m.group(1)) and self._looks_like_secret(m.group(2).strip()):
+            if m and is_secret_name(m.group(1)) and self._looks_like_secret(m.group(2).strip()):
                 detections.append(self.create_detection(
                     file_path=file_path, line=i, column=1,
                     message=f"{self.message}: {m.group(1)}",
@@ -183,7 +176,7 @@ class S001(BaseRule, ASTParsingMixin):
             if not line.strip() or line.strip().startswith('#'):
                 continue
             m = self._YAML_LINE_RE.match(line)
-            if m and _SECRET_NAME_RE.search(m.group(2)) and self._looks_like_secret(m.group(3).strip()):
+            if m and is_secret_name(m.group(2)) and self._looks_like_secret(m.group(3).strip()):
                 detections.append(self.create_detection(
                     file_path=file_path, line=i, column=len(m.group(1)) + 1,
                     message=f"{self.message}: {m.group(2)}",
@@ -198,7 +191,7 @@ class S001(BaseRule, ASTParsingMixin):
             if not line.strip() or line.strip().startswith('#'):
                 continue
             m = self._TOML_LINE_RE.match(line.strip())
-            if m and _SECRET_NAME_RE.search(m.group(1)) and self._looks_like_secret(m.group(2)):
+            if m and is_secret_name(m.group(1)) and self._looks_like_secret(m.group(2)):
                 detections.append(self.create_detection(
                     file_path=file_path, line=i, column=1,
                     message=f"{self.message}: {m.group(1)}",
