@@ -118,8 +118,7 @@ class _Answered(Exception):
 class UriUsageError(Exception):
     """The query is malformed before any adapter is chosen: no ``://``, an unknown scheme.
     handle_uri prints it on stderr and exits 2, an invalid invocation (D6; it exited 1, the
-    findings code, until BACK-2532). resolve_uri raises it so a batch records the error and
-    goes on."""
+    findings code, until BACK-2532). A ``--stdin`` list records it as that line's entry and goes on."""
 
     def __init__(self, message: str, hint: str = '', exit_code: int = 2):
         super().__init__(message)
@@ -513,36 +512,6 @@ def _preparation_answer(uri, element, args, exception) -> Optional[Answer]:
         result_type=_uri_result_type(adapter_class, resource), error=exception))
 
 
-def resolve_uri(uri: str, args: 'Namespace', consumed: Iterable[str] = ()) -> Answer:
-    """Answer a URI query without printing it (BACK-1554), for callers that aggregate
-    several (the --stdin document). The same dispatch as handle_uri: the flag injection, the walk
-    scope and the flag ledger, from_uri, the missing-path check, check() arguments, and
-    element lookup, with a raise or a missing element as a failed result. Raises
-    UriUsageError for a URI with no ``://`` or an unknown scheme, and RetiredSpellingError for
-    a retired spelling.
-    """
-    _note_retired_spellings(uri)
-    from .declared import declared_adapter_class, run_declared_uri
-    declared = declared_adapter_class(uri.partition('://')[0])
-    if declared is not None and not (getattr(declared, 'LEGACY_CHECK_TRANSPORT', False) and peek(args, 'check', False)):
-        # The same declared request handle_uri answers, captured instead of emitted, so the batch
-        # reads its execution facts (COMMAND_MODEL 'Transports', BACK-2325).
-        answers: List[Answer] = []
-        run_declared_uri(uri, None, args, consumed, answer_consumer=answers.append)
-        if answers:
-            return answers[-1]
-    with ExitStack() as dispatch:
-        try:
-            adapter_class, scheme, resource, args = dispatch.enter_context(_dispatch(uri, None, args, consumed))
-        except (OSError, ValueError) as exc:
-            prepared = _preparation_answer(uri, None, args, exc)
-            if prepared is None:
-                raise
-            return prepared
-        answer = resolve_adapter(adapter_class, _renderer_class_of(scheme), scheme, resource, None, args)
-    return answer
-
-
 def _validate_display_limit(renderer_class: Optional[type], resource: str) -> None:
     """Reject a bad ``?top=`` before an adapter or renderer runs, for every renderer
     that declares ACCEPTS_TOP (the declaration _render_structure_top_kwargs also reads)."""
@@ -783,7 +752,7 @@ def generic_adapter_handler(adapter_class: type, renderer_class: type[Any],
 
 def resolve_adapter(adapter_class: type, renderer_class: type[Any], scheme: str,
                     resource: str, element: Optional[str], args: 'Namespace') -> Answer:
-    """Answer a query on an adapter without printing it (see resolve_uri)."""
+    """Answer a query on an adapter without printing it."""
     facts_of = _uri_execution_facts(adapter_class, resource, element, args)
     policy = getattr(adapter_class, 'DEFAULT_FAIL_ON') if facts_of is not None else None
     return _answer(lambda: _resolve(adapter_class, renderer_class, scheme, resource, element, args,

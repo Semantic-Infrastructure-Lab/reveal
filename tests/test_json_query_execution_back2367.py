@@ -9,7 +9,7 @@ from conftest import _run_reveal_direct as run
 from reveal import api
 from reveal.adapters.json import JsonAdapter
 from reveal.cli.defaults import _default_args
-from reveal.cli.routing.uri import resolve_uri
+from uri_answer import resolve_uri
 from reveal.errors import RequestValidationError
 from reveal.utils.results import FailureCause
 

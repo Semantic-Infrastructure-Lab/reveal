@@ -12,7 +12,8 @@ from reveal import api
 from reveal.adapters.json import JsonAdapter
 from reveal.cli.defaults import _default_args
 from reveal.errors import PathNotFoundError, RequestValidationError
-from reveal.cli.routing.uri import _uri_execution_facts, resolve_uri
+from reveal.cli.routing.uri import _uri_execution_facts
+from uri_answer import resolve_uri
 from reveal.utils.results import AnalysisCompleteness, FailureCause
 
 pytestmark = pytest.mark.component

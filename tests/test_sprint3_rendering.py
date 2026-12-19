@@ -7,7 +7,7 @@ from reveal.rendering.adapters.overview import OverviewRenderer
 from reveal.adapters.overview import OverviewAdapter
 from reveal.rendering.base import BaseRenderer, emit_rendered
 from reveal.cli.routing.subcommand import emit_subcommand_result
-from reveal.cli.routing.uri import resolve_uri
+from uri_answer import resolve_uri
 
 pytestmark = pytest.mark.component
 

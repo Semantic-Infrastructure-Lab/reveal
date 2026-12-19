@@ -3,7 +3,7 @@
 ``--stdin --batch`` (now ``--stdin --format json``) built each adapter itself as ``adapter_class(uri)``, with the whole URI as
 its resource, called only ``get_structure()``, and labelled every returned result 'success'.
 The legacy ``--stdin --check`` ssl:// batch called ``check()`` with no arguments and exited 0
-while printing "Exit code: 2". Both now take the router's answer (``resolve_uri``).
+while printing "Exit code: 2". Both now take the router's answer.
 
 Invariant 9 of the contract harness (``test_output_contract_compliance.py``) compares every
 adapter's batch entry with its URI form. These tests cover what it can't run: ssl:// checks,
