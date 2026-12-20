@@ -482,6 +482,14 @@ def _render_json_output(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[s
     print_json_result(structure_document(analyzer, structure))
 
 
+# What a language's outline never lists, stated beside every outline of that language (BACK-1414).
+_DECLARED_ONLY = ("The outline lists definitions only: methods and functions declared without a body (pure-virtual "
+                  "`= 0`, header prototypes such as `int size() const;`) are not shown, so a header can declare "
+                  "more than it lists. Read the file or use --grep NAME for its API.")
+_HEADER_SUFFIXES = ('.h', '.hh', '.hpp', '.hxx', '.h++')  # where the declarations are the API: text says so
+_OUTLINE_LIMITS: Dict[str, List[str]] = {'CAnalyzer': [_DECLARED_ONLY], 'CppAnalyzer': [_DECLARED_ONLY]}
+
+
 def structure_document(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[str, Any]]]) -> Dict[str, Any]:
     """The JSON document ``reveal FILE --format json`` prints for *structure* (the envelope: ``type``,
     ``contract_version``, ``source``, ``meta``, ``structure``, ``error``, ``relationships``), before the invocation's
@@ -537,6 +545,9 @@ def structure_document(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[st
     from ..utils.results import ResultBuilder
     from ..reveal_types import CONTRACT_VERSION
     meta = result.pop('meta')
+    limits = _OUTLINE_LIMITS.get(analyzer.__class__.__name__)
+    if limits and structure:
+        meta['known_limits'] = list(limits)
     return dict(ResultBuilder.create(result.pop('type'), analyzer.path, data=result,
                                      source_type='file', contract_version=CONTRACT_VERSION, meta=meta))
 
@@ -714,6 +725,9 @@ def _print_coverage_warning(analyzer: FileAnalyzer, structure: Dict[str, List[Di
     for warning in _imports_failed_warnings(structure):
         print()
         print(f"⚠️  {warning['message']}")
+    for limit in (_OUTLINE_LIMITS.get(analyzer.__class__.__name__, ()) if Path(str(analyzer.path)).suffix.lower() in _HEADER_SUFFIXES else ()):
+        print()
+        print(f"Note: {limit}")
     coverage = outline_coverage(structure, analyzer.lines)
     if coverage:
         print()

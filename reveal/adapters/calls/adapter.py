@@ -45,7 +45,7 @@ from ...registry import get_code_extensions
 from ...errors import RequestValidationError
 
 TEST_CHOICES = ('include', 'exclude')
-from ...utils.results import LOST_EVIDENCE, NOTHING_ANALYZED, TEXT_ROWS, FailureCause, ResultBuilder, note_known_limits, note_truncation
+from ...utils.results import LOST_EVIDENCE, NOTHING_ANALYZED, TEXT_ROWS, FailureCause, ResultBuilder, note_known_limits, note_warning, note_truncation
 
 
 def _name_value(name: str):
@@ -1013,12 +1013,15 @@ class CallsAdapter(ResourceAdapter):
         if tests == 'exclude':
             _filter_callers_tests(data, self._directory())
         data['path'] = self.path
+        operator_note = _operator_name_warning(name)
         # No caller and no definition: the name names nothing here. A name with call sites and
         # no definition (a library function) has an answer.
-        return self._limited(self._answer(
+        result = self._limited(self._answer(
             'calls_query', data, query_format=query_format,
             absent=lambda: unfiltered_total == 0 and not self._defines(name),
             rule=lambda declined: _callers_rule(name, depth, declined, tests=tests)))
+        note_warning(result, operator_note)
+        return result
 
     def _defines(self, name: str) -> bool:
         """Any element of any kind (a class too: `Foo()` calls it) is named *name* or its bare tail."""
@@ -1068,6 +1071,15 @@ def _calls_test_layout(directory: Path) -> TestLayout:
 def _is_test_file(file_str: Optional[str], layout: TestLayout) -> bool:
     """A row's file is spelled as the target was, so a relative one is relative to the cwd, not to the target."""
     return bool(file_str) and layout.is_test(Path(os.path.abspath(str(file_str))))
+
+
+def _operator_name_warning(name: str) -> Optional[Dict[str, Any]]:
+    """A request naming an operator token ([], +, =~) asks for something calls never indexes (BACK-2072)."""
+    if name and not any(ch.isalnum() or ch == '_' for ch in name):
+        return {'type': 'operator_not_indexed', 'code': 'W-CALLS-5',
+                'message': f"'{name}' is an operator token: operator and subscript uses are not indexed as calls, "
+                           "so 0 callers does not mean it is unused."}
+    return None
 
 
 def _filter_callers_tests(data: Dict[str, Any], directory: Path) -> None:

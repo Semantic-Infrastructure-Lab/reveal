@@ -39,6 +39,11 @@ _CALL_GRAPH_WARNINGS = [
      'message': 'Calls inside string-evaluated code (eval/exec) are not detected.'},
 ]
 
+# True in every language, unlike the Python-flavoured limits above (BACK-2072).
+_OPERATOR_LIMIT = {'type': 'analysis_limit', 'code': 'W-CALLS-5',
+                   'message': 'Operator and subscript uses ([], +, =~, ==, Python dunders) are not indexed as '
+                              'calls; a method that defines an operator reports no callers.'}
+
 
 # SNAPSHOT_LANGUAGES is imported from reveal.capabilities (single source of truth, BACK-1900).
 
@@ -197,7 +202,7 @@ def build_meta(path: str, *, unmeasured_walk: bool = False,
     # W-CALLS-2..4 (MRO, importlib, eval/exec) are Python concepts: printed on a
     # C or PHP scan they described a failure mode that does not exist there
     # (BACK-1391). Kept when the language is unknown.
-    warnings: List[Any] = list(_CALL_GRAPH_WARNINGS if dominant in ('python', '') else _CALL_GRAPH_WARNINGS[:1])
+    warnings: List[Any] = list(_CALL_GRAPH_WARNINGS if dominant in ('python', '') else _CALL_GRAPH_WARNINGS[:1]) + [_OPERATOR_LIMIT]
     warnings[0] = {'type': 'analysis_limit', 'code': 'W-CALLS-1', 'message': f'Dynamic dispatch ({vocab}) is not resolved.'}
     warnings.append({'type': 'scope_limit', 'code': 'W-CALLS-7', 'message': (
         'Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; '

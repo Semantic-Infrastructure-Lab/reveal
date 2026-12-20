@@ -448,8 +448,10 @@ _TIER1: Dict[str, LanguageCapability] = {
             "claimed (skip_unused always set)."
         ),
         known_limitations=[
-            "BACK-1414: header declarations without a body (pure-virtual "
-            "`= 0` methods) are missing from the outline.",
+            "Methods and functions declared without a body are not listed in the outline: pure-virtual "
+            "`= 0` methods, header prototypes such as `int size() const;` and `override` declarations. "
+            "Only definitions are. A class header can therefore show far fewer members than it declares; "
+            "read the header or use reveal file.h --grep NAME for its API (BACK-1414).",
             "A preprocessor branch with mismatched brace nesting collapses "
             "its whole enclosing function into a parse error -- a "
             "tree-sitter-cpp limitation (it does not preprocess), closed as "

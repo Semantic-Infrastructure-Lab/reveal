@@ -94,6 +94,7 @@ def _scan_tree(
         if kind == 'import_statement':
             _process_import(node, file_path, content_bytes, surfaces)
         elif kind == 'call_expression':
+            _process_require(node, file_path, content_bytes, surfaces)
             _process_call(node, file_path, content_bytes, surfaces, mcp_instances, express_instances,
                           node_bindings)
         elif kind in ('member_expression', 'subscript_expression'):
@@ -504,12 +505,26 @@ def _process_import(
     _categorize_module(module, file_path, line, surfaces)
 
 
+def _process_require(
+    node: Any,
+    file_path: str,
+    content_bytes: bytes,
+    surfaces: Dict[str, List[Dict[str, Any]]],
+) -> None:
+    """`const x = require('axios')` is an import of axios, as `import x from 'axios'` is (BACK-3057)."""
+    module = _get_require_call_module(node, content_bytes)
+    if module:
+        _categorize_module(module, file_path, _get_line(node), surfaces)
+
+
 def _categorize_module(
     module: str,
     file_path: str,
     line: int,
     surfaces: Dict[str, List[Dict[str, Any]]],
 ) -> None:
+    if module.startswith('node:'):  # `node:http` is the built-in `http` (BACK-3057)
+        module = module[5:]
     # Check exact match first (for scoped packages like @prisma/client)
     if module in _NET_PACKAGES:
         _add_once(surfaces['network'], {'type': 'import', 'name': module, 'file': file_path, 'line': line})
