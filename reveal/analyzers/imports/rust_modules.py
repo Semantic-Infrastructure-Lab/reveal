@@ -474,7 +474,10 @@ def resolve_in_module_trees(
             if walked is None:
                 continue
             kind, _t_unit, t_tree, t_mod, _complete, below = walked
-            if kind == 'bare' or (kind == 'anchored' and below == 0):
+            # A bare head naming a `mod head;` declared in this module is a use of that module's file
+            # (2018 uniform paths), as `self::head::` is (BACK-1235); only an anchor with nothing below
+            # it (`crate::Item`, `self::Item`) names no file of its own.
+            if kind == 'anchored' and below == 0:
                 continue
             for target in t_tree.module_map.get(t_mod, ()):
                 if target not in seen:

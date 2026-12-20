@@ -96,10 +96,10 @@ def test_rust_use_of_a_child_modules_item_reaches_that_module(tmp_path):
     assert _callers(path, 'write_to_db') == [('mod.rs', 'run')]
 
 
-def test_rust_use_of_a_child_modules_item_is_unplaced(tmp_path):
-    # Positive control: resolution does not follow a `use` path through a child `mod` declaration.
+def test_rust_use_of_a_child_modules_item_is_placed_at_the_child_file(tmp_path):
+    # BACK-1235: a bare `use` path through a child `mod` declaration resolves to that module's file.
     stmt = _statement(_tree(tmp_path, RUST_CHILD_MODULE), 'write::write_to_db')
-    assert (stmt.resolved_path, stmt.intra_verdict) == (None, None)
+    assert stmt.resolved_path is not None and stmt.resolved_path.name == 'write.rs'
 
 
 # --- an import placed in the tree that resolution could not place -------------------------------

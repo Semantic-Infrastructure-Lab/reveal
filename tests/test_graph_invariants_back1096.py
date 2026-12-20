@@ -745,8 +745,8 @@ def test_the_runner_end_to_end_on_the_fixture(root, tmp_path):
 
 
 UNPLACED_TREE = {
-    # Rust: `use write::write_to_db` through `mod write;` resolves to no file ('unresolved'), and the
-    # call reaches write.rs, where the import names it (BACK-2573).
+    # Rust: `use write::write_to_db` through `mod write;` resolved to no file ('unresolved') until BACK-1235; it
+    # is a placed import now, and the call reaches write.rs, where the import names it (BACK-2573).
     'unp/Cargo.toml': '[package]\nname = "unp"\nversion = "0.1.0"\n',
     'unp/src/lib.rs': 'pub mod idx;\n',
     'unp/src/idx/mod.rs': 'mod write;\nuse write::write_to_db;\n\npub fn run() { write_to_db(); }\n',
@@ -761,12 +761,12 @@ UNPLACED_TREE = {
 def test_call_targets_allows_an_unplaced_import_that_lands_where_it_names(tmp_path):
     row = _call_targets(_tree(tmp_path, UNPLACED_TREE), 'unp')
     assert row['status'] == 'green', row
-    assert row['edges_checked']['external_binding'] >= 2  # write_to_db and pytest.raises both checked
+    assert row['edges_checked']['external_binding'] >= 1  # pytest.raises is checked (the Rust import is placed)
 
 
 def test_an_unplaced_import_landing_elsewhere_still_turns_call_targets_red(tmp_path, monkeypatch):
     """Red control for the 'unresolved' allowance: with the binding check off, pytest.raises lands on
-    tests/helpers.py, which names no part of 'pytest'; write_to_db goes ambiguous (two candidates)."""
+    tests/helpers.py, which names no part of 'pytest'."""
     from reveal.adapters.calls.resolve import CallResolver
     monkeypatch.setattr(CallResolver, '_reachable', lambda self, call, caller_file, candidates, *_: candidates)
     row = _call_targets(_tree(tmp_path, UNPLACED_TREE), 'unp')
