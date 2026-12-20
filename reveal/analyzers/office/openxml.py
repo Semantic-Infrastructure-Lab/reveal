@@ -434,7 +434,7 @@ class XlsxAnalyzer(ZipXMLAnalyzer):
         hidden = sheet_info.get('rows', 0) - self.PREVIEW_ROWS
         if hidden > 0:
             source += (f"\n\n... {hidden} more rows not shown -- "
-                       f"reveal 'xlsx://{to_posix(self.path)}?sheet={sheet_name}&format=csv' for every row")
+                       f"reveal xlsx '{to_posix(self.path)}' --sheet '{sheet_name}' --format csv for every row")
 
         return {
             'name': sheet_name,

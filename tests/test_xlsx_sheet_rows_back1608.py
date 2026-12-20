@@ -141,3 +141,28 @@ def test_formulas_param_shows_the_formula(tmp_path):
     assert _sheet(path, "sheet=0&formulas=true")['rows'] == [['1', '2', '=A1+B1']]
     assert _sheet(path, "sheet=0&formulas")['rows'] == [['1', '2', '=A1+B1']]
     assert _sheet(path, "sheet=0")['rows'] == [['1', '2', '']]
+
+
+def test_xlsx_preview_hint_is_a_runnable_current_spelling(workbook):
+    """BACK-1641: the hint taught xlsx://FILE?sheet=S&format=csv, which exits 2."""
+    source = XlsxAnalyzer(str(workbook)).extract_element('sheet', 'Sales')['source']
+    assert "xlsx://" not in source and "--sheet 'Sales' --format csv" in source
+
+
+def test_ods_sheet_element_reads_every_row(tmp_path):
+    """BACK-1641: the .ods element read stopped at 20 rows and said nothing."""
+    import zipfile
+    from reveal.analyzers.office.odf import OdsAnalyzer
+    rows = ''.join(f'<table:table-row><table:table-cell><text:p>r{i}</text:p></table:table-cell></table:table-row>'
+                   for i in range(60))
+    path = tmp_path / 't.ods'
+    with zipfile.ZipFile(path, 'w') as zf:
+        zf.writestr('mimetype', 'application/vnd.oasis.opendocument.spreadsheet')
+        zf.writestr('content.xml', '<?xml version="1.0" encoding="UTF-8"?>'
+                    '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+                    'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" '
+                    'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><office:body><office:spreadsheet>'
+                    f'<table:table table:name="Data">{rows}</table:table></office:spreadsheet></office:body>'
+                    '</office:document-content>')
+    source = OdsAnalyzer(str(path)).extract_element('sheet', 'Data')['source']
+    assert 'Rows: 60' in source and 'r0' in source and 'r59' in source

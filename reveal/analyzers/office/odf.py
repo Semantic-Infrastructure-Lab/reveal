@@ -389,7 +389,7 @@ class OdsAnalyzer(OdfAnalyzer):
         for idx, table in enumerate(spreadsheet.findall(f'{{{table_ns}}}table')):
             sheet_name = table.get(f'{{{table_ns}}}name', '')
             if name.lower() in sheet_name.lower():
-                preview = self._get_sheet_preview(table, max_rows=20)
+                preview = self._get_sheet_preview(table, max_rows=None)  # every row: an element read is whole (BACK-1641)
                 sheet_info = self._analyze_sheet(table, sheet_name)
 
                 # Format as text
@@ -411,13 +411,13 @@ class OdsAnalyzer(OdfAnalyzer):
 
         return None
 
-    def _get_sheet_preview(self, table: ET.Element, max_rows: int = 10) -> List[List[str]]:
+    def _get_sheet_preview(self, table: ET.Element, max_rows: Optional[int] = 10) -> List[List[str]]:
         """Get preview of sheet data."""
         table_ns = self.NAMESPACES['table']
         text_ns = self.NAMESPACES['text']
         preview = []
 
-        rows = list(table.findall(f'{{{table_ns}}}table-row'))[:max_rows]
+        rows = list(table.findall(f'{{{table_ns}}}table-row'))[:max_rows]  # None: all of them
 
         for row in rows:
             row_data = []
