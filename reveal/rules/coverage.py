@@ -91,14 +91,18 @@ def derive_verified_languages(rule_class: Any) -> List[str]:
     Returns a sorted list. Universal rules (`file_patterns == ['*']`) claim the
     tier-1-verified language families; language-specific rules claim their own
     language when it is tier-1-verified; format rules claim their format. An
-    explicit `verified_languages` class attribute, if set, wins verbatim.
+    explicit `verified_languages` class attribute, if set, wins verbatim. A rule with
+    no file patterns (URI-only, the V-series) verified no language: it returns [].
     """
     override = getattr(rule_class, "verified_languages", None)
     if override is not None:
         return sorted(set(override))
 
     tier1 = _tier1_languages()
-    patterns = list(getattr(rule_class, "file_patterns", ["*"]) or ["*"])
+    declared = getattr(rule_class, "file_patterns", ["*"])
+    if declared is not None and len(declared) == 0:
+        return []  # a URI-only rule (file_patterns = []) reads no file: no language was verified (BACK-1369)
+    patterns = list(declared or ["*"])
 
     # Universal rules were fixture-verified per major family, not on all ~85
     # languages they nominally apply to — so claim exactly the tier-1 families.
