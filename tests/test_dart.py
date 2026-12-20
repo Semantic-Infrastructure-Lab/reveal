@@ -677,3 +677,20 @@ void run(List<int> items, int i) {
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_constructor_with_only_an_initializer_list_spans_its_initializers(tmp_path):
+    """BACK-2784: `P(x) : a = f(x), super(g(x));` has no function_body; its element ends at the initializers."""
+    import json
+    import subprocess
+    import sys
+    (tmp_path / 'a.dart').write_text(
+        'class P extends Q {\n  final int a;\n  P(int x)\n      : a = helper(x),\n        super(compute(x));\n\n'
+        '  void run() {\n    helper(1);\n  }\n}\n', encoding='utf-8')
+    out = subprocess.run([sys.executable, '-m', 'reveal', 'a.dart', '--format', 'json'], cwd=tmp_path,
+                         capture_output=True, text=True, encoding='utf-8', timeout=120)
+    spans = {f['name']: (f['line'], f['line_end']) for f in json.loads(out.stdout)['structure']['functions']}
+    assert spans['P'] == (3, 5) and spans['run'] == (7, 9)
+    read = subprocess.run([sys.executable, '-m', 'reveal', 'a.dart', 'P.P'], cwd=tmp_path,
+                          capture_output=True, text=True, encoding='utf-8', timeout=120).stdout
+    assert 'super(compute(x));' in read

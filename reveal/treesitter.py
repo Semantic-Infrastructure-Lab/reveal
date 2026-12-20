@@ -33,7 +33,7 @@ from .core.node_taxonomy import (
     STRUCT_NODES as _STRUCT_NODES,
     IMPORT_NODES as _IMPORT_NODES,
     BODY_DEFINED_NODES as _BODY_DEFINED_NODES,
-    dart_body_of as _dart_body_of,
+    dart_end_of as _dart_end_of,
 )
 
 # Suppress tree-sitter deprecation warnings (centralized in core module)
@@ -1772,7 +1772,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
         # in between) lives in core.node_taxonomy.dart_body_of, shared with `--scope` (BACK-2933).
         # A constructor with an initializer list was once truncated to its signature here:
         # AppFlowy's SpaceBloc reported zero calls (BACK-730).
-        body = _dart_body_of(node)
+        body = _dart_end_of(node)
         return body if body is not None else node
 
     def _dart_merge_signature_extra_calls(self, node, calls: List[str],

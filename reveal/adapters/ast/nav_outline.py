@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from ...core import node_children as _children
-from ...core.node_taxonomy import DART_SIGNATURE_NODES, dart_body_of, dart_signature_of
+from ...core.node_taxonomy import DART_SIGNATURE_NODES, dart_end_of, dart_signature_of
 from .node_taxonomy import (  # noqa: F401 — re-exported for nav.py/back-compat
     SCOPE_NODES,
     ALTERNATIVE_NODES,
@@ -343,7 +343,7 @@ def _find_ancestors(
             condition = cond['text'] if cond else None
         # A Dart signature's unit ends with its sibling body, from a line on the signature too
         # (BACK-2933: `:N --scope` on the signature line stopped at the signature).
-        body = dart_body_of(node) if node_kind in DART_SIGNATURE_NODES else None
+        body = dart_end_of(node) if node_kind in DART_SIGNATURE_NODES else None
         chain.append({
             'type': node.type,
             'keyword': scope_label(node, node_kind),

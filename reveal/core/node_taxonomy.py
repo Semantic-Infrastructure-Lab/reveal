@@ -325,6 +325,19 @@ DART_SIGNATURE_NODES: frozenset = frozenset({
 _DART_SIGNATURE_WRAPPERS: frozenset = frozenset({'method_signature', 'declaration'})
 
 
+def dart_end_of(signature: Any) -> Optional[Any]:
+    """The node that ends a Dart function or constructor: its `function_body`, or, for a constructor
+    that has none (`P(x) : a = f(x);`), its `initializers` list, so the element covers the initializer
+    calls (BACK-2784). None when the signature stands alone (abstract, external, `const`)."""
+    body = dart_body_of(signature)
+    if body is not None:
+        return body
+    if signature.type not in DART_SIGNATURE_NODES:
+        return None
+    sibling = node_next_sibling(signature)
+    return sibling if sibling is not None and sibling.type == 'initializers' else None
+
+
 def dart_body_of(signature: Any) -> Optional[Any]:
     """The `function_body` paired with a Dart signature node, or None (abstract, external,
     a `const` constructor, or not a Dart signature).
