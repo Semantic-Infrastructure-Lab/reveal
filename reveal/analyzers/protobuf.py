@@ -136,7 +136,7 @@ class ProtobufAnalyzer(TreeSitterAnalyzer):
             return None
 
         signature = self._build_rpc_signature(
-            rpc_name, request_type, response_type,
+            request_type, response_type,
             is_streaming_request, is_streaming_response
         )
 
@@ -190,12 +190,12 @@ class ProtobufAnalyzer(TreeSitterAnalyzer):
 
         return is_streaming_request, is_streaming_response
 
-    def _build_rpc_signature(self, rpc_name: str, request_type: str, response_type: str,
+    def _build_rpc_signature(self, request_type: str, response_type: str,
                             is_streaming_request: bool, is_streaming_response: bool) -> str:
-        """Build RPC signature string."""
+        """Build the RPC signature, without the name: the row and the JSON ``name`` carry it (BACK-2914)."""
         req = f"stream {request_type}" if is_streaming_request else request_type
         resp = f"stream {response_type}" if is_streaming_response else response_type
-        return f"{rpc_name}({req}) returns ({resp})"
+        return f"({req}) returns ({resp})"
 
     def _extract_messages(self) -> List[Dict[str, Any]]:
         """Extract message definitions."""

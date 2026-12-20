@@ -257,7 +257,7 @@ def test_cached_zig_structure_equals_uncached_byte_for_byte(tmp_path, monkeypatc
     assert [s["name"] for s in structure["structs"]] == ["Point"]
     assert [i["content"] for i in structure["imports"]] == [
         'const std = @import("std");', 'const util = @import("util.zig");']
-    assert "called_by" not in structure["functions"][0], "Zig's output shape is unchanged"
+    assert "called_by" in structure["functions"][0], "Zig reports called_by like every language (BACK-2126)"
 
     _rewrite(src, EDITED_ZIG_SOURCE)
     monkeypatch.setenv("REVEAL_DISK_CACHE", "0")

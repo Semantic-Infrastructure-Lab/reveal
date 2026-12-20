@@ -73,13 +73,7 @@ class ZigAnalyzer(TreeSitterAnalyzer):
         if not structure:
             return {}
 
-        # The shared builder also records `called_by` on functions; Zig's outline
-        # never carried it and its shape is unchanged. A new dict per function: a
-        # disk-cache hit is shared with later hits.
         data = {k: v for k, v in structure.items() if v}
-        if 'functions' in data:
-            data['functions'] = [{k: v for k, v in func.items() if k != 'called_by'}
-                                 for func in data['functions']]
 
         return ResultBuilder.create(
             result_type='zig_structure',
