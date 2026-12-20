@@ -802,8 +802,12 @@ class ImportsRenderer:
     def _render_unused_imports(result: dict, verbose: bool) -> None:
         """Render unused imports results."""
         count = result['count']
+        not_checked = result.get('meta', {}).get('unused_not_checked_extensions') or {}
+        none_judged = bool(not_checked) and result.get('meta', {}).get('scanned_files', 0) - sum(not_checked.values()) <= 0
+        headline = ('not checked (no unused-import detector for ' + ', '.join(not_checked) + ')'
+                    if none_judged and count == 0 else str(count))
         print(f"\n{'='*60}")
-        print(f"Unused Imports: {count}")
+        print(f"Unused Imports: {headline}")
         print(f"{'='*60}\n")
 
         ImportsRenderer._render_outside_failures(result.get('meta', {}), 'these unused imports')
@@ -820,10 +824,6 @@ class ImportsRenderer:
             print(f"  ⚠ Not analyzed — no import extractor for: {exts}\n")
 
         not_checked = result.get('meta', {}).get('unused_not_checked_extensions') or {}
-        note = unused_not_checked_line(not_checked)
-        if note:
-            print(f"  {note}\n")
-
         # scanned_files (files with a working extractor), not total_files
         # (files with >=1 import statement) — a file can be fully, correctly
         # analyzed and still have zero imports (BACK-431: real WordPress
@@ -2055,6 +2055,10 @@ class ImportsAdapter(ResourceAdapter):
             if note:
                 found.append(('convention_autoload',
                               f"{note} Importer and fan-in counts may be significantly undercounted."))
+        if response_type == 'unused_imports':
+            not_checked = _unused_not_checked(getattr(self.analysis, 'scanned_files', ()))
+            if not_checked:
+                found.append(('unused_not_checked', unused_not_checked_line(not_checked).lstrip('⚠ ')))
         if response_type in ('module_importers', 'importer_summary') and not data.get('usage') and record is not None:
             found.extend(self._importer_caveats(data))
         return [cast(WarningEntry, {'type': kind, 'message': message}) for kind, message in found]
