@@ -76,13 +76,13 @@ def fault(monkeypatch):
     def python(*args, **kwargs):
         result = real_python(*args, **kwargs)
         if state['mutate']:
-            assert result['abcs']
+            assert result['abstract_classes']
             state['mutated'] = True
-            result['abcs'].append(dict(result['abcs'][0]))
+            result['abstract_classes'].append(dict(result['abstract_classes'][0]))
             if state['mutate'] == 'name':
-                result['abcs'][0]['name'] = {'invalid': 'identity'}
+                result['abstract_classes'][0]['name'] = {'invalid': 'identity'}
             else:
-                result['abcs'][0]['implementations'] = [{'name': 'Broken', 'file': 'visible.py', 'line': True}]
+                result['abstract_classes'][0]['implementations'] = [{'name': 'Broken', 'file': 'visible.py', 'line': True}]
         return result
 
     monkeypatch.setattr(contracts, 'assess_language_coverage', coverage)
@@ -159,7 +159,7 @@ def test_actual_coverage_loss_classifies_requested_rows_without_losing_healthy_s
     assert contracts.ContractsAdapter.execution_facts(answer).completeness is expected
     assert run.returncode == 3
     if case == 'rust':
-        assert answer['total_contracts'] == 0 and answer['dataclasses'][0]['name'] == 'Visible'
+        assert answer['total_contracts'] == 0 and answer['implementers'][0]['name'] == 'Visible'
     text_run, text = _cli(root, spelling, fmt='text')
     assert text_run.returncode == 3
     assert (text + text_run.stderr).count('identified directory enumeration(s) failed') == 1

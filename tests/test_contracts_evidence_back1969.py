@@ -62,7 +62,7 @@ def test_native_success_is_not_missing_due_to_unrelated_shared_analysis(tmp_path
 
     with patch.object(analysis, 'create_element_dict', side_effect=fail_go):
         result = ContractsAdapter(str(tmp_path)).get_structure()
-    assert result['by_language']['go']['protocols'][0]['name'] == 'Contract'
+    assert result['by_language']['go']['interfaces'][0]['name'] == 'Contract'
     assert result['coverage']['analyzed_files'] == 2
     assert not result['meta']['errors']
     assert not any(w.get('type') == 'analysis_failed' for w in result['meta']['warnings'])

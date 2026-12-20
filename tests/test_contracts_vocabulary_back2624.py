@@ -34,7 +34,7 @@ def _noted(answer, key):
 
 
 def _impls(answer):
-    return answer['abcs'][0]['implementations']
+    return answer['abstract_classes'][0]['implementations']
 
 
 def test_implementations_off_removes_the_edges_and_on_keeps_them(project):

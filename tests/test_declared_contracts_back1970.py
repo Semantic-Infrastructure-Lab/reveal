@@ -59,7 +59,7 @@ def test_ordered_polyglot_implementers_and_provenance(project, cli, cap, provena
         assert answer['execution']['command'] == ' '.join(['reveal', *argv])
     assert 'has no effect' not in result.stderr and not answer['meta']['warnings']
     if '--implementations' not in cli:
-        implementations = answer['by_language']['python']['abcs'][0]['implementations']
+        implementations = answer['by_language']['python']['abstract_classes'][0]['implementations']
         assert [row['name'] for row in implementations] == [f'Impl{i}' for i in range(8)]
 
 
@@ -70,7 +70,7 @@ def test_text_caps_and_human_artifacts_keep_full_arrays(project, cli, cut):
     assert a.returncode == 0, a.stderr
     assert ('more' in a.stdout) is cut
     saved = json.loads((project.parent/'a.json').read_text(encoding='utf-8'))
-    assert len(saved['by_language']['python']['abcs'][0]['implementations']) == 8
+    assert len(saved['by_language']['python']['abstract_classes'][0]['implementations']) == 8
     assert saved == json.loads(run('contracts', 'proj', *cli, '--format', 'json').stdout)
 
 
@@ -319,6 +319,6 @@ def test_flat_single_language_answer_and_arrays(project, provenance):
     assert result.returncode == 0, result.stderr
     answer = json.loads(result.stdout)
     assert 'by_language' not in answer
-    assert [row['name'] for row in answer['abcs'][0]['implementations']] == [f'Impl{i}' for i in range(8)]
+    assert [row['name'] for row in answer['abstract_classes'][0]['implementations']] == [f'Impl{i}' for i in range(8)]
     if provenance:
         assert answer['execution']['command'] == ' '.join(['reveal', *argv])

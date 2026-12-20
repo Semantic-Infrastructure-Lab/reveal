@@ -263,7 +263,7 @@ class TestMissingGrammarIsDisclosedByContracts:
         from reveal.adapters.contracts import _scan_contracts
         monkeypatch.chdir(tmp_path)
         report = _scan_contracts(_go_contracts_tree(tmp_path))
-        assert [c['name'] for c in report['protocols']] == ['Shape']
+        assert [c['name'] for c in report['interfaces']] == ['Shape']
         assert report['unparsed_files'] == []
 
     def test_file_without_a_grammar_is_reported_unparsed(self, tmp_path, monkeypatch, capsys):

@@ -46,7 +46,7 @@ ANSWERS = {
     'unused': (['imports', 'pkg', '--unused'], ['unused'], 'count'),
     'external': (['imports', 'pkg', '--external'], ['external_packages'], None),
     'violations': (['imports', 'pkg', '--violations'], ['violations'], 'count'),
-    'contracts': (['contracts', 'pkg'], ['typeddicts'], 'total_contracts'),
+    'contracts': (['contracts', 'pkg'], ['typed_dicts'], 'total_contracts'),
     'backlinks': (['markdown', 'docs', '--backlinks', 'hub.md'], ['linked_by', 'links_to'], None),
 }
 

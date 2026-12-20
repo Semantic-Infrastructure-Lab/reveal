@@ -38,7 +38,7 @@ def test_contracts_impls_param_widens_and_zero_lists_all(abc_tree):
 
 def test_contracts_json_always_carries_every_implementer(abc_tree):
     _, result = _text(abc_tree, "implementations_limit=2")
-    assert len(result["abcs"][0]["implementations"]) == 8
+    assert len(result["abstract_classes"][0]["implementations"]) == 8
 
 
 def test_contracts_impls_param_rejects_bad_values(abc_tree):

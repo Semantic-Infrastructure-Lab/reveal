@@ -152,7 +152,7 @@ def test_malformed_required_native_group_cannot_be_rescued_by_healthy_python_sib
 
     def malformed(*args, **kwargs):
         report = real_scan(*args, **kwargs)
-        assert report['protocols']
+        assert report['interfaces']
         report['dataclasses'] = None
         return report
 
@@ -162,7 +162,7 @@ def test_malformed_required_native_group_cannot_be_rescued_by_healthy_python_sib
     _warning(result)
     assert result.get('error')
     assert contracts.ContractsAdapter.execution_facts(result).completeness is AnalysisCompleteness.FAILED
-    assert result['by_language']['python']['abcs']
+    assert result['by_language']['python']['abstract_classes']
     text = run('contracts', tmp_path.as_posix())
     assert text.returncode == 3
     assert 'Requested output failed' not in text.stderr

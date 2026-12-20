@@ -99,20 +99,20 @@ def test_contracts_budgets_losses_repair_and_siblings_through_stdio(tmp_path, pr
         if provenance:
             answer = json.loads(_text(useful_zero))
             assert answer['total_contracts'] == 0 and answer['impls_cap'] == 1
-            assert [row['name'] for row in answer['dataclasses']] == ['First', 'Second']
+            assert [row['name'] for row in answer['implementers']] == ['First', 'Second']
         for flags in (['--abstract-only'], ['--implementations', 'off']):
             empty = await query(*flags, path=implementation_only)
             assert not empty.is_error and 'incomplete' not in _text(empty).lower()
             if provenance:
-                assert json.loads(_text(empty))['dataclasses'] == []
+                assert json.loads(_text(empty))['implementers'] == []
         for cap in (1, 0):
             budget = await query('--implementations-limit', str(cap), '--abstract-only')
             assert not budget.is_error and 'Contract' in _text(budget)
             if provenance:
                 answer = json.loads(_text(budget))
                 expected = api.query('contracts', root.as_posix(), implementations_limit=cap, abstract_only=True)
-                assert answer['type'] == 'contracts' and answer['abcs'] == expected['abcs']
-                base = next(row for row in answer['abcs'] if row['name'] == 'Contract')
+                assert answer['type'] == 'contracts' and answer['abstract_classes'] == expected['abstract_classes']
+                base = next(row for row in answer['abstract_classes'] if row['name'] == 'Contract')
                 assert len(base['implementations']) == 8 and answer['impls_cap'] == cap
             else:
                 assert 'Impl0' in _text(budget)

@@ -26,10 +26,10 @@ def rust_group(result):
 def _assert_implementations_visible(root, entrypoint):
     result = ContractsAdapter(str(root)).get_structure()
     assert result['total_contracts'] == 0
-    assert rust_group(result)['protocols'] == []
-    assert [row['name'] for row in rust_group(result)['dataclasses']] == ['First', 'Second']
+    assert rust_group(result)['interfaces'] == []
+    assert [row['name'] for row in rust_group(result)['implementers']] == ['First', 'Second']
     assert all(row['file'].endswith('visible.rs') and type(row['line']) is int and row['line'] > 0
-               for row in rust_group(result)['dataclasses'])
+               for row in rust_group(result)['implementers'])
     if entrypoint == 'adapter':
         text = ContractsRenderer.render_structure(result, 'text')
     elif entrypoint == 'mcp':
@@ -62,7 +62,7 @@ def _assert_filtered_text_is_empty(response):
 def test_requested_filters_retain_genuinely_empty_result(implementation_tree, query, flags):
     result = ContractsAdapter(str(implementation_tree), query).get_structure()
     assert result['total_contracts'] == 0
-    assert rust_group(result)['dataclasses'] == []
+    assert rust_group(result)['implementers'] == []
     _assert_filtered_text_is_empty(_run_reveal_direct('contracts', str(implementation_tree), *flags))
 
 
@@ -91,7 +91,7 @@ def test_real_trait_nested_implementation_caps_remain_presentation_only(tmp_path
         'struct Second;\nimpl Local for Second { fn go(&self) {} }\n', encoding='utf-8')
     result = ContractsAdapter(str(tmp_path), f'impls={cap}&abstract_only=true').get_structure()
     assert result['total_contracts'] == 1
-    assert [row['name'] for row in result['protocols'][0]['implementations']] == ['First', 'Second']
+    assert [row['name'] for row in result['interfaces'][0]['implementations']] == ['First', 'Second']
     text = ContractsRenderer.render_structure(result, 'text')
     assert 'Traits (1):' in text
     assert 'First' in text

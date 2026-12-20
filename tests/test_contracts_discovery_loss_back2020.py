@@ -104,7 +104,7 @@ def test_actual_owned_loss_classifies_domain_rows_and_same_owner_repairs(tmp_pat
     # (COMMAND_MODEL 'Total loss', Scott 2026-12-16, BACK-3019).
     assert owner.execution_facts(lost).completeness is AnalysisCompleteness.INCOMPLETE
     if recovered_observation and not survives:
-        assert lost['abcs'][0]['name'] == 'Hidden'
+        assert lost['abstract_classes'][0]['name'] == 'Hidden'
     warning = directory_warning(lost)
     assert warning['count'] == 1 and warning['unit'] == 'directories'
     assert warning['directories'] == ['included_child']
@@ -116,7 +116,7 @@ def test_actual_owned_loss_classifies_domain_rows_and_same_owner_repairs(tmp_pat
     assert clean['meta']['confidence'] == 0.7
     if extension == 'rs' and survives:
         assert lost['total_contracts'] == 0
-        assert lost['dataclasses'][0]['name'] == 'Visible'
+        assert lost['implementers'][0]['name'] == 'Visible'
 
 
 @pytest.mark.parametrize('survives', [False, True])
@@ -184,7 +184,7 @@ def test_filtered_out_rust_implementation_is_still_analyzed_input(tmp_path, monk
     make_tree(root, 'rs', True)
     attempts = lose_child(monkeypatch, root, 'native')
     result = contracts.ContractsAdapter(str(root), query).get_structure()
-    assert attempts and result['dataclasses'] == [] and result['total_contracts'] == 0
+    assert attempts and result['implementers'] == [] and result['total_contracts'] == 0
     # The filter selects no row, but the Rust file was read: analyzed input, so incomplete (BACK-3019).
     assert contracts.ContractsAdapter.execution_facts(result).completeness is AnalysisCompleteness.INCOMPLETE
 
@@ -197,10 +197,10 @@ def test_malformed_required_row_dominates_valid_contract_and_failed_text_is_safe
 
     def malformed(*args, **kwargs):
         result = original(*args, **kwargs)
-        broken = copy.deepcopy(result['abcs'][0])
+        broken = copy.deepcopy(result['abstract_classes'][0])
         broken.update({'name':'Broken', kind:{'name':' ', 'line':True, 'bases':[3], 'abstract_methods':[None],
                                            'implementations':[{'name':'Bad', 'file':'bad.py', 'line':False}]}[kind]})
-        result['abcs'].append(broken)
+        result['abstract_classes'].append(broken)
         result['total_contracts'] += 1
         return result
 

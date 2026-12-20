@@ -199,8 +199,8 @@ class TestScanContracts(unittest.TestCase):
                 def do_it(self): ...
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(len(report['abcs']), 1)
-        self.assertEqual(report['abcs'][0]['name'], 'MyBase')
+        self.assertEqual(len(report['abstract_classes']), 1)
+        self.assertEqual(report['abstract_classes'][0]['name'], 'MyBase')
 
     def test_finds_protocol(self):
         _write(self.tmp, 'proto.py', '''\
@@ -209,7 +209,7 @@ class TestScanContracts(unittest.TestCase):
                 def read(self) -> str: ...
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(len(report['protocols']), 1)
+        self.assertEqual(len(report['interfaces']), 1)
 
     def test_finds_typeddict(self):
         _write(self.tmp, 'types.py', '''\
@@ -218,7 +218,7 @@ class TestScanContracts(unittest.TestCase):
                 name: str
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(len(report['typeddicts']), 1)
+        self.assertEqual(len(report['typed_dicts']), 1)
 
     def test_abstract_only_skips_typeddict(self):
         _write(self.tmp, 'types.py', '''\
@@ -229,8 +229,8 @@ class TestScanContracts(unittest.TestCase):
                 def read(self) -> str: ...
         ''')
         report = _scan_contracts(Path(self.tmp), abstract_only=True)
-        self.assertEqual(len(report['typeddicts']), 0)
-        self.assertEqual(len(report['protocols']), 1)
+        self.assertEqual(len(report['typed_dicts']), 0)
+        self.assertEqual(len(report['interfaces']), 1)
 
     def test_implementations_populated(self):
         _write(self.tmp, 'base.py', '''\
@@ -245,7 +245,7 @@ class TestScanContracts(unittest.TestCase):
                 def run(self): return 42
         ''')
         report = _scan_contracts(Path(self.tmp))
-        abcs = report['abcs']
+        abcs = report['abstract_classes']
         self.assertEqual(len(abcs), 1)
         impls = abcs[0]['implementations']
         self.assertEqual(len(impls), 1)
@@ -263,7 +263,7 @@ class TestScanContracts(unittest.TestCase):
                 def run(self): return 42
         ''')
         report = _scan_contracts(Path(self.tmp), show_implementations=False)
-        self.assertEqual(report['abcs'][0]['implementations'], [])
+        self.assertEqual(report['abstract_classes'][0]['implementations'], [])
 
     def test_total_contracts_count(self):
         _write(self.tmp, 'contracts.py', '''\
@@ -295,8 +295,8 @@ class TestScanContracts(unittest.TestCase):
                 def read(self) -> T: ...
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(len(report['protocols']), 1)
-        self.assertEqual(report['protocols'][0]['name'], 'Reader')
+        self.assertEqual(len(report['interfaces']), 1)
+        self.assertEqual(report['interfaces'][0]['name'], 'Reader')
 
     def test_basemodel_subclass_linked_as_implementation(self):
         # BACK-783: _add_implementations only got abcs+protocols+path_heuristic,
@@ -310,7 +310,7 @@ class TestScanContracts(unittest.TestCase):
                 y: int
         ''')
         report = _scan_contracts(Path(self.tmp))
-        basemodels = report['basemodels']
+        basemodels = report['models']
         self.assertEqual(len(basemodels), 1)
         impls = basemodels[0]['implementations']
         self.assertEqual(len(impls), 1)
@@ -326,8 +326,8 @@ class TestScanContracts(unittest.TestCase):
                 pass
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(len(report['abcs']), 1)
-        self.assertEqual(report['abcs'][0]['name'], 'Base')
+        self.assertEqual(len(report['abstract_classes']), 1)
+        self.assertEqual(report['abstract_classes'][0]['name'], 'Base')
         self.assertEqual(report['path_heuristic'], [])
 
 
@@ -343,11 +343,12 @@ class TestRenderReport(unittest.TestCase):
         base = {
             'path': '/tmp',
             'total_contracts': 0,
-            'abcs': [],
-            'protocols': [],
-            'typeddicts': [],
+            'abstract_classes': [],
+            'interfaces': [],
+            'typed_dicts': [],
             'dataclasses': [],
-            'basemodels': [],
+            'implementers': [],
+            'models': [],
             'path_heuristic': [],
         }
         base.update(kwargs)
@@ -374,7 +375,7 @@ class TestRenderReport(unittest.TestCase):
             'name': 'MyBase', 'file': 'x.py', 'line': 1,
             'bases': ['ABC'], 'abstract_methods': ['run'], 'implementations': [],
         }
-        rep = self._empty_report(total_contracts=1, abcs=[abc],
+        rep = self._empty_report(total_contracts=1, abstract_classes=[abc],
                                  coverage={'warning': '⚠ Analyzed 1 of 900 '
                                  "source files. Dominant language 'Zig' is not "
                                  'supported by `contracts` — the rest of the '
@@ -399,7 +400,7 @@ class TestRenderReport(unittest.TestCase):
             'bases': ['ABC'], 'abstract_methods': ['run'],
             'implementations': [],
         }
-        report = self._empty_report(total_contracts=1, abcs=[abc])
+        report = self._empty_report(total_contracts=1, abstract_classes=[abc])
         out = self._capture(report)
         self.assertIn('Abstract Base Classes', out)
         self.assertIn('MyBase', out)
@@ -411,7 +412,7 @@ class TestRenderReport(unittest.TestCase):
             'bases': ['ABC'], 'abstract_methods': ['run'],
             'implementations': [{'name': 'ConcreteA', 'file': 'impl.py', 'line': 5}],
         }
-        report = self._empty_report(total_contracts=1, abcs=[abc])
+        report = self._empty_report(total_contracts=1, abstract_classes=[abc])
         out = self._capture(report)
         self.assertIn('ConcreteA', out)
         self.assertIn('implements', out)
@@ -442,8 +443,8 @@ class TestRunContracts(unittest.TestCase):
             with patch('sys.stdout', buf):
                 run_contracts(args)
             data = json.loads(buf.getvalue())
-            self.assertIn('abcs', data)
-            self.assertEqual(len(data['abcs']), 1)
+            self.assertIn('abstract_classes', data)
+            self.assertEqual(len(data['abstract_classes']), 1)
 
 
 class TestScanContractsTypeScript(unittest.TestCase):
@@ -460,16 +461,16 @@ class TestScanContractsTypeScript(unittest.TestCase):
         return _write(self.tmp, filename, content)
 
     def test_interface_classified_as_protocol(self):
-        """TypeScript interfaces go into the 'protocols' bucket."""
+        """TypeScript interfaces go into the 'interfaces' bucket."""
         self._write_ts('contracts.ts', '''\
             interface IReader {
               read(): string;
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertTrue(report.get('_ts_mode'))
-        self.assertEqual(len(report['protocols']), 1)
-        self.assertEqual(report['protocols'][0]['name'], 'IReader')
+        self.assertEqual(report.get('language'), 'ts')
+        self.assertEqual(len(report['interfaces']), 1)
+        self.assertEqual(report['interfaces'][0]['name'], 'IReader')
 
     def test_interface_with_extends_has_bases(self):
         """Interface extends clause populates bases."""
@@ -482,23 +483,23 @@ class TestScanContractsTypeScript(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        derived = next(p for p in report['protocols'] if p['name'] == 'IDerived')
+        derived = next(p for p in report['interfaces'] if p['name'] == 'IDerived')
         self.assertIn('IBase', derived['bases'])
 
     def test_abstract_class_classified_as_abc(self):
-        """TypeScript abstract classes go into the 'abcs' bucket."""
+        """TypeScript abstract classes go into the 'abstract_classes' bucket."""
         self._write_ts('base.ts', '''\
             abstract class AbstractService {
               abstract execute(): void;
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertTrue(report.get('_ts_mode'))
-        self.assertEqual(len(report['abcs']), 1)
-        self.assertEqual(report['abcs'][0]['name'], 'AbstractService')
+        self.assertEqual(report.get('language'), 'ts')
+        self.assertEqual(len(report['abstract_classes']), 1)
+        self.assertEqual(report['abstract_classes'][0]['name'], 'AbstractService')
 
     def test_type_alias_classified_as_typeddict(self):
-        """TypeScript type aliases go into the 'typeddicts' bucket."""
+        """TypeScript type aliases go into the 'typed_dicts' bucket."""
         self._write_ts('types.ts', '''\
             type Config = {
               host: string;
@@ -506,8 +507,8 @@ class TestScanContractsTypeScript(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(len(report['typeddicts']), 1)
-        self.assertEqual(report['typeddicts'][0]['name'], 'Config')
+        self.assertEqual(len(report['typed_dicts']), 1)
+        self.assertEqual(report['typed_dicts'][0]['name'], 'Config')
 
     def test_implementing_class_classified_as_dataclass(self):
         """Concrete class with bases goes into 'dataclasses' (implementing classes)."""
@@ -520,7 +521,7 @@ class TestScanContractsTypeScript(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        impl_names = [c['name'] for c in report['dataclasses']]
+        impl_names = [c['name'] for c in report['implementers']]
         self.assertIn('ConcreteService', impl_names)
 
     def test_implementations_populated_for_interface(self):
@@ -534,7 +535,7 @@ class TestScanContractsTypeScript(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        iface = next(p for p in report['protocols'] if p['name'] == 'IService')
+        iface = next(p for p in report['interfaces'] if p['name'] == 'IService')
         impl_names = [i['name'] for i in iface['implementations']]
         self.assertIn('ConcreteService', impl_names)
 
@@ -549,7 +550,7 @@ class TestScanContractsTypeScript(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        abstract = next(a for a in report['abcs'] if a['name'] == 'Base')
+        abstract = next(a for a in report['abstract_classes'] if a['name'] == 'Base')
         impl_names = [i['name'] for i in abstract['implementations']]
         self.assertIn('Concrete', impl_names)
 
@@ -565,9 +566,9 @@ class TestScanContractsTypeScript(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp), abstract_only=True)
-        self.assertEqual(len(report['typeddicts']), 0)
-        self.assertEqual(len(report['protocols']), 1)
-        self.assertEqual(len(report['abcs']), 1)
+        self.assertEqual(len(report['typed_dicts']), 0)
+        self.assertEqual(len(report['interfaces']), 1)
+        self.assertEqual(len(report['abstract_classes']), 1)
 
     def test_total_contracts_count_ts(self):
         """total_contracts sums interfaces + abstract classes + type aliases."""
@@ -587,7 +588,7 @@ class TestScanContractsTypeScript(unittest.TestCase):
             class ConcreteService implements IService { run() {} }
         ''')
         report = _scan_contracts(Path(self.tmp), show_implementations=False)
-        for iface in report['protocols']:
+        for iface in report['interfaces']:
             self.assertEqual(iface['implementations'], [])
 
     def test_render_uses_ts_labels(self):
@@ -635,10 +636,10 @@ class TestScanContractsJavaScript(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertTrue(report.get('_ts_mode'))
-        impl_names = [c['name'] for c in report['dataclasses']]
+        self.assertEqual(report.get('language'), 'ts')
+        impl_names = [c['name'] for c in report['implementers']]
         self.assertIn('Concrete', impl_names)
-        bases = next(c for c in report['dataclasses'] if c['name'] == 'Concrete')['bases']
+        bases = next(c for c in report['implementers'] if c['name'] == 'Concrete')['bases']
         self.assertIn('Base', bases)
 
 
@@ -662,8 +663,8 @@ class TestScanContractsJava(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(len(report['protocols']), 1)
-        self.assertEqual(report['protocols'][0]['name'], 'IReader')
+        self.assertEqual(len(report['interfaces']), 1)
+        self.assertEqual(report['interfaces'][0]['name'], 'IReader')
 
     def test_interface_with_extends_has_bases(self):
         self._write_java('Interfaces.java', '''\
@@ -675,7 +676,7 @@ class TestScanContractsJava(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        derived = next(p for p in report['protocols'] if p['name'] == 'IDerived')
+        derived = next(p for p in report['interfaces'] if p['name'] == 'IDerived')
         self.assertIn('IBase', derived['bases'])
 
     def test_abstract_class_classified_as_abc(self):
@@ -685,8 +686,8 @@ class TestScanContractsJava(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(len(report['abcs']), 1)
-        self.assertEqual(report['abcs'][0]['name'], 'AbstractService')
+        self.assertEqual(len(report['abstract_classes']), 1)
+        self.assertEqual(report['abstract_classes'][0]['name'], 'AbstractService')
 
     def test_implementing_class_classified_as_dataclass(self):
         self._write_java('Service.java', '''\
@@ -698,7 +699,7 @@ class TestScanContractsJava(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        impl_names = [c['name'] for c in report['dataclasses']]
+        impl_names = [c['name'] for c in report['implementers']]
         self.assertIn('ConcreteService', impl_names)
 
     def test_implementations_populated_for_interface(self):
@@ -711,7 +712,7 @@ class TestScanContractsJava(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        iface = next(p for p in report['protocols'] if p['name'] == 'IService')
+        iface = next(p for p in report['interfaces'] if p['name'] == 'IService')
         impl_names = [i['name'] for i in iface['implementations']]
         self.assertIn('ConcreteService', impl_names)
 
@@ -726,7 +727,7 @@ class TestScanContractsJava(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        impl = next(c for c in report['dataclasses'] if c['name'] == 'Dog')
+        impl = next(c for c in report['implementers'] if c['name'] == 'Dog')
         self.assertIn('Animal', impl['bases'])
         self.assertIn('Derived', impl['bases'])
 
@@ -761,7 +762,7 @@ class TestScanContractsJava(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        impl = next(c for c in report['dataclasses'] if c['name'] == 'Point')
+        impl = next(c for c in report['implementers'] if c['name'] == 'Point')
         self.assertIn('Named', impl['bases'])
 
     def test_generic_and_qualified_bases_captured(self):
@@ -790,9 +791,9 @@ class TestScanContractsJava(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        abstract_provider = next(c for c in report['abcs'] if c['name'] == 'AbstractProvider')
+        abstract_provider = next(c for c in report['abstract_classes'] if c['name'] == 'AbstractProvider')
         self.assertIn('ActionListener', abstract_provider['bases'])
-        concrete = next(c for c in report['dataclasses'] if c['name'] == 'ConcreteProvider')
+        concrete = next(c for c in report['implementers'] if c['name'] == 'ConcreteProvider')
         self.assertIn('AbstractProvider', concrete['bases'])
         self.assertIn('Comparable', concrete['bases'])
 
@@ -811,7 +812,7 @@ class TestScanContractsJava(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        impl = next(c for c in report['dataclasses'] if c['name'] == 'Impl')
+        impl = next(c for c in report['implementers'] if c['name'] == 'Impl')
         self.assertIn('Base', impl['bases'])
 
 
@@ -835,8 +836,8 @@ class TestScanContractsCSharp(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(len(report['protocols']), 1)
-        self.assertEqual(report['protocols'][0]['name'], 'IReader')
+        self.assertEqual(len(report['interfaces']), 1)
+        self.assertEqual(report['interfaces'][0]['name'], 'IReader')
 
     def test_interface_with_extends_has_bases(self):
         self._write_cs('Interfaces.cs', '''\
@@ -848,7 +849,7 @@ class TestScanContractsCSharp(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        derived = next(p for p in report['protocols'] if p['name'] == 'IDerived')
+        derived = next(p for p in report['interfaces'] if p['name'] == 'IDerived')
         self.assertIn('IBase', derived['bases'])
 
     def test_abstract_class_classified_as_abc(self):
@@ -858,8 +859,8 @@ class TestScanContractsCSharp(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(len(report['abcs']), 1)
-        self.assertEqual(report['abcs'][0]['name'], 'AbstractService')
+        self.assertEqual(len(report['abstract_classes']), 1)
+        self.assertEqual(report['abstract_classes'][0]['name'], 'AbstractService')
 
     def test_implementing_class_classified_as_dataclass(self):
         self._write_cs('Service.cs', '''\
@@ -871,7 +872,7 @@ class TestScanContractsCSharp(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        impl_names = [c['name'] for c in report['dataclasses']]
+        impl_names = [c['name'] for c in report['implementers']]
         self.assertIn('ConcreteService', impl_names)
 
     def test_class_extends_and_implements_both_captured(self):
@@ -885,7 +886,7 @@ class TestScanContractsCSharp(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        impl = next(c for c in report['dataclasses'] if c['name'] == 'Dog')
+        impl = next(c for c in report['implementers'] if c['name'] == 'Dog')
         self.assertIn('Animal', impl['bases'])
         self.assertIn('IDerived', impl['bases'])
 
@@ -917,7 +918,7 @@ class TestScanContractsCSharp(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        impl = next(c for c in report['dataclasses'] if c['name'] == 'Foo')
+        impl = next(c for c in report['implementers'] if c['name'] == 'Foo')
         self.assertIn('Base', impl['bases'])
 
     def test_record_implementing_interface_classified_as_dataclass(self):
@@ -934,9 +935,9 @@ class TestScanContractsCSharp(unittest.TestCase):
             public record PointRec(int X, int Y) : IPoint;
         ''')
         report = _scan_contracts(Path(self.tmp))
-        impl_names = [c['name'] for c in report['dataclasses']]
+        impl_names = [c['name'] for c in report['implementers']]
         self.assertIn('PointRec', impl_names)
-        impl = next(c for c in report['dataclasses'] if c['name'] == 'PointRec')
+        impl = next(c for c in report['implementers'] if c['name'] == 'PointRec')
         self.assertIn('IPoint', impl['bases'])
 
 
@@ -961,8 +962,8 @@ class TestScanContractsPhp(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(len(report['protocols']), 1)
-        self.assertEqual(report['protocols'][0]['name'], 'Reader')
+        self.assertEqual(len(report['interfaces']), 1)
+        self.assertEqual(report['interfaces'][0]['name'], 'Reader')
 
     def test_interface_with_extends_has_bases(self):
         self._write_php('Interfaces.php', '''\
@@ -975,7 +976,7 @@ class TestScanContractsPhp(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        derived = next(p for p in report['protocols'] if p['name'] == 'Derived')
+        derived = next(p for p in report['interfaces'] if p['name'] == 'Derived')
         self.assertIn('Base', derived['bases'])
 
     def test_abstract_class_classified_as_abc(self):
@@ -986,8 +987,8 @@ class TestScanContractsPhp(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(len(report['abcs']), 1)
-        self.assertEqual(report['abcs'][0]['name'], 'AbstractService')
+        self.assertEqual(len(report['abstract_classes']), 1)
+        self.assertEqual(report['abstract_classes'][0]['name'], 'AbstractService')
 
     def test_implementing_class_classified_as_dataclass(self):
         self._write_php('Service.php', '''\
@@ -1000,7 +1001,7 @@ class TestScanContractsPhp(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        impl_names = [c['name'] for c in report['dataclasses']]
+        impl_names = [c['name'] for c in report['implementers']]
         self.assertIn('ConcreteService', impl_names)
 
     def test_implementations_populated_for_interface(self):
@@ -1014,7 +1015,7 @@ class TestScanContractsPhp(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        iface = next(p for p in report['protocols'] if p['name'] == 'Service')
+        iface = next(p for p in report['interfaces'] if p['name'] == 'Service')
         impl_names = [i['name'] for i in iface['implementations']]
         self.assertIn('ConcreteService', impl_names)
 
@@ -1030,7 +1031,7 @@ class TestScanContractsPhp(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        impl = next(c for c in report['dataclasses'] if c['name'] == 'Dog')
+        impl = next(c for c in report['implementers'] if c['name'] == 'Dog')
         self.assertIn('Animal', impl['bases'])
         self.assertIn('Derived', impl['bases'])
 
@@ -1065,8 +1066,8 @@ class TestScanContractsSwift(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(len(report['protocols']), 1)
-        self.assertEqual(report['protocols'][0]['name'], 'Reader')
+        self.assertEqual(len(report['interfaces']), 1)
+        self.assertEqual(report['interfaces'][0]['name'], 'Reader')
 
     def test_protocol_with_inheritance_has_bases(self):
         self._write_swift('Protocols.swift', '''\
@@ -1078,7 +1079,7 @@ class TestScanContractsSwift(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        derived = next(p for p in report['protocols'] if p['name'] == 'Derived')
+        derived = next(p for p in report['interfaces'] if p['name'] == 'Derived')
         self.assertIn('Base', derived['bases'])
 
     def test_conforming_class_classified_as_implementation(self):
@@ -1091,7 +1092,7 @@ class TestScanContractsSwift(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        impl_names = [c['name'] for c in report['dataclasses']]
+        impl_names = [c['name'] for c in report['implementers']]
         self.assertIn('ConcreteService', impl_names)
 
     def test_implementations_populated_for_protocol(self):
@@ -1104,7 +1105,7 @@ class TestScanContractsSwift(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        iface = next(p for p in report['protocols'] if p['name'] == 'Service')
+        iface = next(p for p in report['interfaces'] if p['name'] == 'Service')
         impl_names = [i['name'] for i in iface['implementations']]
         self.assertIn('ConcreteService', impl_names)
 
@@ -1117,7 +1118,7 @@ class TestScanContractsSwift(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        impl = next(c for c in report['dataclasses'] if c['name'] == 'Circle')
+        impl = next(c for c in report['implementers'] if c['name'] == 'Circle')
         self.assertIn('Base', impl['bases'])
         self.assertIn('Drawable', impl['bases'])
 
@@ -1151,8 +1152,8 @@ class TestScanContractsKotlin(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(len(report['protocols']), 1)
-        self.assertEqual(report['protocols'][0]['name'], 'Reader')
+        self.assertEqual(len(report['interfaces']), 1)
+        self.assertEqual(report['interfaces'][0]['name'], 'Reader')
 
     def test_interface_with_inheritance_has_bases(self):
         self._write_kt('Interfaces.kt', '''\
@@ -1164,7 +1165,7 @@ class TestScanContractsKotlin(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        derived = next(p for p in report['protocols'] if p['name'] == 'Derived')
+        derived = next(p for p in report['interfaces'] if p['name'] == 'Derived')
         self.assertIn('Base', derived['bases'])
 
     def test_abstract_class_classified_as_abc(self):
@@ -1174,8 +1175,8 @@ class TestScanContractsKotlin(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(len(report['abcs']), 1)
-        self.assertEqual(report['abcs'][0]['name'], 'AbstractService')
+        self.assertEqual(len(report['abstract_classes']), 1)
+        self.assertEqual(report['abstract_classes'][0]['name'], 'AbstractService')
 
     def test_interface_not_miscounted_as_implementation(self):
         """A Kotlin interface parses as class_declaration; it must be
@@ -1185,8 +1186,8 @@ class TestScanContractsKotlin(unittest.TestCase):
             interface Drawable : Shape { fun draw() }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        proto_names = {p['name'] for p in report['protocols']}
-        impl_names = {c['name'] for c in report['dataclasses']}
+        proto_names = {p['name'] for p in report['interfaces']}
+        impl_names = {c['name'] for c in report['implementers']}
         self.assertIn('Drawable', proto_names)
         self.assertNotIn('Drawable', impl_names)
 
@@ -1200,7 +1201,7 @@ class TestScanContractsKotlin(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        impl_names = [c['name'] for c in report['dataclasses']]
+        impl_names = [c['name'] for c in report['implementers']]
         self.assertIn('ConcreteService', impl_names)
 
     def test_implementations_populated_for_interface(self):
@@ -1213,7 +1214,7 @@ class TestScanContractsKotlin(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        iface = next(p for p in report['protocols'] if p['name'] == 'Service')
+        iface = next(p for p in report['interfaces'] if p['name'] == 'Service')
         impl_names = [i['name'] for i in iface['implementations']]
         self.assertIn('ConcreteService', impl_names)
 
@@ -1226,7 +1227,7 @@ class TestScanContractsKotlin(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        impl = next(c for c in report['dataclasses'] if c['name'] == 'Circle')
+        impl = next(c for c in report['implementers'] if c['name'] == 'Circle')
         self.assertIn('Base', impl['bases'])
         self.assertIn('Drawable', impl['bases'])
 
@@ -1262,8 +1263,8 @@ class TestScanContractsRuby(unittest.TestCase):
             end
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual(len(report['protocols']), 1)
-        self.assertEqual(report['protocols'][0]['name'], 'Greetable')
+        self.assertEqual(len(report['interfaces']), 1)
+        self.assertEqual(report['interfaces'][0]['name'], 'Greetable')
 
     def test_namespace_module_is_not_a_mixin(self):
         """BACK-1414: `module Billing` that only wraps classes and constants was listed
@@ -1283,9 +1284,9 @@ class TestScanContractsRuby(unittest.TestCase):
             end
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual([m['name'] for m in report['protocols']], ['Taxable'])
+        self.assertEqual([m['name'] for m in report['interfaces']], ['Taxable'])
         self.assertEqual(report['total_contracts'], 1)
-        self.assertNotIn('defines_methods', report['protocols'][0])
+        self.assertNotIn('defines_methods', report['interfaces'][0])
 
     def test_negative_control_a_method_less_module_that_is_included_stays(self):
         self._write_rb('marker.rb', '''\
@@ -1297,7 +1298,7 @@ class TestScanContractsRuby(unittest.TestCase):
             end
         ''')
         report = _scan_contracts(Path(self.tmp))
-        (marker,) = report['protocols']
+        (marker,) = report['interfaces']
         self.assertEqual(marker['name'], 'Marker')
         self.assertEqual([i['name'] for i in marker['implementations']], ['Thing'])
 
@@ -1314,7 +1315,7 @@ class TestScanContractsRuby(unittest.TestCase):
             end
         ''')
         report = _scan_contracts(Path(self.tmp))
-        impl_names = [c['name'] for c in report['dataclasses']]
+        impl_names = [c['name'] for c in report['implementers']]
         self.assertIn('User', impl_names)
 
     def test_implementations_populated_for_module(self):
@@ -1330,7 +1331,7 @@ class TestScanContractsRuby(unittest.TestCase):
             end
         ''')
         report = _scan_contracts(Path(self.tmp))
-        mod = next(p for p in report['protocols'] if p['name'] == 'Greetable')
+        mod = next(p for p in report['interfaces'] if p['name'] == 'Greetable')
         impl_names = [i['name'] for i in mod['implementations']]
         self.assertIn('User', impl_names)
 
@@ -1344,7 +1345,7 @@ class TestScanContractsRuby(unittest.TestCase):
             end
         ''')
         report = _scan_contracts(Path(self.tmp))
-        mod = next(p for p in report['protocols'] if p['name'] == 'Trackable')
+        mod = next(p for p in report['interfaces'] if p['name'] == 'Trackable')
         impl_names = [i['name'] for i in mod['implementations']]
         self.assertIn('Widget', impl_names)
 
@@ -1363,9 +1364,9 @@ class TestScanContractsRuby(unittest.TestCase):
             end
         ''')
         report = _scan_contracts(Path(self.tmp))
-        impl_names = [c['name'] for c in report['dataclasses']]
+        impl_names = [c['name'] for c in report['implementers']]
         self.assertIn('MethodDouble', impl_names)
-        mod = next(p for p in report['protocols'] if p['name'] == 'Wrappable')
+        mod = next(p for p in report['interfaces'] if p['name'] == 'Wrappable')
         mod_impl_names = [i['name'] for i in mod['implementations']]
         self.assertIn('MethodDouble', mod_impl_names)
 
@@ -1382,7 +1383,7 @@ class TestScanContractsRuby(unittest.TestCase):
             end
         ''')
         report = _scan_contracts(Path(self.tmp))
-        impl = next(c for c in report['dataclasses'] if c['name'] == 'Dog')
+        impl = next(c for c in report['implementers'] if c['name'] == 'Dog')
         self.assertIn('Animal', impl['bases'])
         self.assertIn('Derived', impl['bases'])
 
@@ -1398,7 +1399,7 @@ class TestScanContractsRuby(unittest.TestCase):
             end
         ''')
         report = _scan_contracts(Path(self.tmp))
-        mod = next(p for p in report['protocols'] if p['name'] == 'Greetable')
+        mod = next(p for p in report['interfaces'] if p['name'] == 'Greetable')
         impl_names = [i['name'] for i in mod['implementations']]
         self.assertIn('User', impl_names)
 
@@ -1411,7 +1412,7 @@ class TestScanContractsRuby(unittest.TestCase):
         ''')
         report = _scan_contracts(Path(self.tmp))
         self.assertEqual(report['total_contracts'], 0)
-        self.assertEqual(len(report['dataclasses']), 0)
+        self.assertEqual(len(report['implementers']), 0)
 
     def test_plain_superclass_no_module_not_a_contract(self):
         self._write_rb('application_record.rb', '''\
@@ -1436,7 +1437,7 @@ class TestScanContractsRuby(unittest.TestCase):
             end
         ''')
         report = _scan_contracts(Path(self.tmp))
-        impl_names = [c['name'] for c in report['dataclasses']]
+        impl_names = [c['name'] for c in report['implementers']]
         self.assertNotIn('User', impl_names)
 
 
@@ -1462,8 +1463,8 @@ class TestScanContractsGo(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertTrue(report.get('_go_mode'))
-        self.assertEqual([p['name'] for p in report['protocols']], ['Store'])
+        self.assertEqual(report.get('language'), 'go')
+        self.assertEqual([p['name'] for p in report['interfaces']], ['Store'])
 
     def test_struct_with_all_methods_implements_interface(self):
         self._write_go('store.go', '''\
@@ -1477,9 +1478,9 @@ class TestScanContractsGo(unittest.TestCase):
             func (m *MemStore) Put(key string, val []byte) error { return nil }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        store = next(p for p in report['protocols'] if p['name'] == 'Store')
+        store = next(p for p in report['interfaces'] if p['name'] == 'Store')
         self.assertIn('MemStore', [i['name'] for i in store['implementations']])
-        self.assertIn('MemStore', [c['name'] for c in report['dataclasses']])
+        self.assertIn('MemStore', [c['name'] for c in report['implementers']])
 
     def test_struct_missing_a_method_does_not_implement(self):
         """Superset match: a struct missing any interface method is not an
@@ -1494,7 +1495,7 @@ class TestScanContractsGo(unittest.TestCase):
             func (w *WriteOnly) Put(key string, val []byte) error { return nil }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        store = next(p for p in report['protocols'] if p['name'] == 'Store')
+        store = next(p for p in report['interfaces'] if p['name'] == 'Store')
         self.assertEqual(store['implementations'], [])
 
     def test_embedded_interface_methods_resolved_transitively(self):
@@ -1512,7 +1513,7 @@ class TestScanContractsGo(unittest.TestCase):
             func (f *File) Write() error { return nil }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        rs = next(p for p in report['protocols'] if p['name'] == 'ReadStore')
+        rs = next(p for p in report['interfaces'] if p['name'] == 'ReadStore')
         self.assertIn('File', [i['name'] for i in rs['implementations']])
 
     def test_empty_marker_interface_has_no_implementers(self):
@@ -1525,9 +1526,9 @@ class TestScanContractsGo(unittest.TestCase):
             func (t *Thing) Do() {}
         ''')
         report = _scan_contracts(Path(self.tmp))
-        marker = next(p for p in report['protocols'] if p['name'] == 'Marker')
+        marker = next(p for p in report['interfaces'] if p['name'] == 'Marker')
         self.assertEqual(marker['implementations'], [])
-        self.assertEqual(report['dataclasses'], [])
+        self.assertEqual(report['implementers'], [])
 
     def test_value_receiver_methods_count(self):
         """A value receiver (`func (m T)`) contributes to the method set the
@@ -1541,7 +1542,7 @@ class TestScanContractsGo(unittest.TestCase):
             func (w Worker) Do() error { return nil }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        doer = next(p for p in report['protocols'] if p['name'] == 'Doer')
+        doer = next(p for p in report['interfaces'] if p['name'] == 'Doer')
         self.assertIn('Worker', [i['name'] for i in doer['implementations']])
 
     def test_same_method_name_different_return_type_is_not_an_implementer(self):
@@ -1561,9 +1562,9 @@ class TestScanContractsGo(unittest.TestCase):
             func (v *GaugeVec) With(l Labels) *Gauge { return nil }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        ov = next(p for p in report['protocols'] if p['name'] == 'ObserverVec')
+        ov = next(p for p in report['interfaces'] if p['name'] == 'ObserverVec')
         self.assertEqual(ov['implementations'], [])
-        self.assertEqual(report['dataclasses'], [])
+        self.assertEqual(report['implementers'], [])
 
     def test_same_method_name_different_param_type_is_not_an_implementer(self):
         """BACK-816: same principle on the parameter side — `With(l Labels)`
@@ -1578,7 +1579,7 @@ class TestScanContractsGo(unittest.TestCase):
             func (o *Other) With(n int) error { return nil }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        setter = next(p for p in report['protocols'] if p['name'] == 'Setter')
+        setter = next(p for p in report['interfaces'] if p['name'] == 'Setter')
         self.assertEqual(setter['implementations'], [])
 
     def test_go_abstract_only_omits_implementers(self):
@@ -1591,8 +1592,8 @@ class TestScanContractsGo(unittest.TestCase):
             func (m *MemStore) Get() error { return nil }
         ''')
         report = _scan_contracts(Path(self.tmp), abstract_only=True)
-        self.assertEqual(report['dataclasses'], [])
-        self.assertEqual([p['name'] for p in report['protocols']], ['Store'])
+        self.assertEqual(report['implementers'], [])
+        self.assertEqual([p['name'] for p in report['interfaces']], ['Store'])
 
 
 class TestScanContractsRust(unittest.TestCase):
@@ -1615,8 +1616,8 @@ class TestScanContractsRust(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertTrue(report.get('_rust_mode'))
-        self.assertEqual([p['name'] for p in report['protocols']], ['Store'])
+        self.assertEqual(report.get('language'), 'rust')
+        self.assertEqual([p['name'] for p in report['interfaces']], ['Store'])
 
     def test_impl_for_records_implementation(self):
         self._write_rs('store.rs', '''\
@@ -1629,9 +1630,9 @@ class TestScanContractsRust(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        store = next(p for p in report['protocols'] if p['name'] == 'Store')
+        store = next(p for p in report['interfaces'] if p['name'] == 'Store')
         self.assertIn('MemStore', [i['name'] for i in store['implementations']])
-        self.assertIn('MemStore', [c['name'] for c in report['dataclasses']])
+        self.assertIn('MemStore', [c['name'] for c in report['implementers']])
 
     def test_inherent_impl_not_an_implementation(self):
         """`impl Type {}` (no `for`) is an inherent impl, not a trait
@@ -1646,9 +1647,9 @@ class TestScanContractsRust(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        store = next(p for p in report['protocols'] if p['name'] == 'Store')
+        store = next(p for p in report['interfaces'] if p['name'] == 'Store')
         self.assertEqual(store['implementations'], [])
-        self.assertEqual(report['dataclasses'], [])
+        self.assertEqual(report['implementers'], [])
 
     def test_type_implementing_multiple_traits(self):
         self._write_rs('store.rs', '''\
@@ -1659,7 +1660,7 @@ class TestScanContractsRust(unittest.TestCase):
             impl Writer for File { fn write(&self) {} }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        file_impl = next(c for c in report['dataclasses'] if c['name'] == 'File')
+        file_impl = next(c for c in report['implementers'] if c['name'] == 'File')
         self.assertEqual(file_impl['bases'], ['Reader', 'Writer'])
 
     def test_generic_impl_target_resolves_base_type(self):
@@ -1673,7 +1674,7 @@ class TestScanContractsRust(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        store = next(p for p in report['protocols'] if p['name'] == 'Store')
+        store = next(p for p in report['interfaces'] if p['name'] == 'Store')
         self.assertIn('Cache', [i['name'] for i in store['implementations']])
 
     def test_rust_abstract_only_omits_implementers(self):
@@ -1683,8 +1684,8 @@ class TestScanContractsRust(unittest.TestCase):
             impl Store for MemStore { fn get(&self) {} }
         ''')
         report = _scan_contracts(Path(self.tmp), abstract_only=True)
-        self.assertEqual(report['dataclasses'], [])
-        self.assertEqual([p['name'] for p in report['protocols']], ['Store'])
+        self.assertEqual(report['implementers'], [])
+        self.assertEqual([p['name'] for p in report['interfaces']], ['Store'])
 
     def test_same_named_type_in_different_files_not_conflated(self):
         """BACK-794: a short/generic type name (e.g. `Error`) reused for
@@ -1702,7 +1703,7 @@ class TestScanContractsRust(unittest.TestCase):
             impl Display for Error { fn fmt(&self) {} }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        error_impls = [c for c in report['dataclasses'] if c['name'] == 'Error']
+        error_impls = [c for c in report['implementers'] if c['name'] == 'Error']
         self.assertEqual(len(error_impls), 2)
         files = {Path(c['file']).parent.name: c['bases'] for c in error_impls}
         self.assertEqual(files['a'], ['ErrorCode'])
@@ -1731,8 +1732,8 @@ class TestScanContractsCpp(unittest.TestCase):
             };
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertTrue(report.get('_cpp_mode'))
-        self.assertEqual([p['name'] for p in report['protocols']], ['Store'])
+        self.assertEqual(report.get('language'), 'cpp')
+        self.assertEqual([p['name'] for p in report['interfaces']], ['Store'])
 
     def test_non_abstract_class_not_a_contract(self):
         """A class with only concrete methods is not a contract."""
@@ -1757,9 +1758,9 @@ class TestScanContractsCpp(unittest.TestCase):
             };
         ''')
         report = _scan_contracts(Path(self.tmp))
-        store = next(p for p in report['protocols'] if p['name'] == 'Store')
+        store = next(p for p in report['interfaces'] if p['name'] == 'Store')
         self.assertIn('MemStore', [i['name'] for i in store['implementations']])
-        self.assertIn('MemStore', [c['name'] for c in report['dataclasses']])
+        self.assertIn('MemStore', [c['name'] for c in report['implementers']])
 
     def test_multiple_inheritance_bases(self):
         self._write_cpp('m.cpp', '''\
@@ -1772,7 +1773,7 @@ class TestScanContractsCpp(unittest.TestCase):
             };
         ''')
         report = _scan_contracts(Path(self.tmp))
-        file_impl = next(c for c in report['dataclasses'] if c['name'] == 'File')
+        file_impl = next(c for c in report['implementers'] if c['name'] == 'File')
         self.assertEqual(file_impl['bases'], ['Reader', 'Writer'])
 
     def test_cpp_abstract_only_omits_subclasses(self):
@@ -1781,8 +1782,8 @@ class TestScanContractsCpp(unittest.TestCase):
             class MemStore : public Store { public: int get() override { return 1; } };
         ''')
         report = _scan_contracts(Path(self.tmp), abstract_only=True)
-        self.assertEqual(report['dataclasses'], [])
-        self.assertEqual([p['name'] for p in report['protocols']], ['Store'])
+        self.assertEqual(report['implementers'], [])
+        self.assertEqual([p['name'] for p in report['interfaces']], ['Store'])
 
     def test_header_only_abstract_class_classified_as_contract(self):
         """BACK-630: a .h with no sibling .cpp (Godot-style) must not be invisible."""
@@ -1793,8 +1794,8 @@ class TestScanContractsCpp(unittest.TestCase):
             };
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertTrue(report.get('_cpp_mode'))
-        self.assertEqual([p['name'] for p in report['protocols']], ['Store'])
+        self.assertEqual(report.get('language'), 'cpp')
+        self.assertEqual([p['name'] for p in report['interfaces']], ['Store'])
 
     def test_plain_c_header_not_treated_as_cpp(self):
         """A genuine C header (no C++-only markers) must not enter cpp mode."""
@@ -1832,12 +1833,12 @@ class TestScanContractsCpp(unittest.TestCase):
             };
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertTrue(report.get('_cpp_mode'))
-        names = [p['name'] for p in report['protocols']]
+        self.assertEqual(report.get('language'), 'cpp')
+        names = [p['name'] for p in report['interfaces']]
         self.assertIn('BaseProcess', names)
-        base = next(p for p in report['protocols'] if p['name'] == 'BaseProcess')
+        base = next(p for p in report['interfaces'] if p['name'] == 'BaseProcess')
         self.assertTrue(base['is_abstract'])
-        self.assertIn('ConcreteProcess', [c['name'] for c in report['dataclasses']])
+        self.assertIn('ConcreteProcess', [c['name'] for c in report['implementers']])
 
     def test_elaborated_type_specifier_declaration_not_corrupted(self):
         """A C-compatibility elaborated-type-specifier variable declaration
@@ -1856,7 +1857,7 @@ class TestScanContractsCpp(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertEqual([p['name'] for p in report['protocols']], ['Point'])
+        self.assertEqual([p['name'] for p in report['interfaces']], ['Point'])
 
     def test_final_specifier_subclass_not_renamed(self):
         """Regression (found alongside BACK-796): `class MemStore final :
@@ -1873,8 +1874,8 @@ class TestScanContractsCpp(unittest.TestCase):
             };
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertIn('MemStore', [c['name'] for c in report['dataclasses']])
-        self.assertNotIn('final', [c['name'] for c in report['dataclasses']])
+        self.assertIn('MemStore', [c['name'] for c in report['implementers']])
+        self.assertNotIn('final', [c['name'] for c in report['implementers']])
 
 
 class TestNormalizeCppMacroClassModifiers(unittest.TestCase):
@@ -1976,11 +1977,11 @@ class TestScanContractsPolyglot(unittest.TestCase):
             }
         ''')
         report = _scan_contracts(Path(self.tmp))
-        self.assertNotIn('abcs', report)  # flat single-language shape must not leak through
+        self.assertNotIn('abstract_classes', report)  # flat single-language shape must not leak through
         by_language = report['by_language']
         self.assertEqual(report['total_contracts'], 2)
-        self.assertEqual([a['name'] for a in by_language['python']['abcs']], ['PyContract'])
-        self.assertEqual([p['name'] for p in by_language['go']['protocols']], ['GoContract'])
+        self.assertEqual([a['name'] for a in by_language['python']['abstract_classes']], ['PyContract'])
+        self.assertEqual([p['name'] for p in by_language['go']['interfaces']], ['GoContract'])
 
     def test_coverage_reflects_both_languages_present(self):
         self._write('svc.py', '''\
@@ -2008,7 +2009,7 @@ class TestScanContractsPolyglot(unittest.TestCase):
         ''')
         report = _scan_contracts(Path(self.tmp))
         self.assertNotIn('by_language', report)
-        self.assertEqual([a['name'] for a in report['abcs']], ['PyContract'])
+        self.assertEqual([a['name'] for a in report['abstract_classes']], ['PyContract'])
 
     def test_render_report_shows_both_languages(self):
         self._write('svc.py', '''\

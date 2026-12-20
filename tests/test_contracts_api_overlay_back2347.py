@@ -31,7 +31,7 @@ def test_abstract_only_api_matches_working_constructor_command(project):
     command = _run_reveal_direct('contracts', str(project), '--abstract-only', '--format', 'json')
     assert command.returncode == 0
     _assert_same_answer_source_spelling(expected, constructor, json.loads(command.stdout))
-    assert expected['dataclasses'] == [] and expected['abcs'][0]['name'] == 'Contract'
+    assert expected['dataclasses'] == [] and expected['abstract_classes'][0]['name'] == 'Contract'
 
 
 @pytest.mark.parametrize('value,has_record', [(True, False), (False, True), (None, True)])
@@ -42,14 +42,14 @@ def test_abstract_boolean_and_omission(project, value, has_record):
 @pytest.mark.parametrize('value,count', [(False, 0), (True, 8), (None, 8)])
 def test_implementations_changes_actual_observations(project, value, count):
     answer = noun(project, implementations=value)
-    assert len(answer['abcs'][0]['implementations']) == count
+    assert len(answer['abstract_classes'][0]['implementations']) == count
 
 
 @pytest.mark.parametrize('value,cap', [(0, 0), (1, 1), (None, 5)])
 def test_impls_preserves_full_arrays_and_cap_metadata(project, value, cap):
     answer = noun(project, implementations_limit=value)
     assert answer['impls_cap'] == cap
-    assert len(answer['abcs'][0]['implementations']) == 8
+    assert len(answer['abstract_classes'][0]['implementations']) == 8
 
 
 @pytest.mark.parametrize('value', [-1, True, '1e3'])
@@ -138,8 +138,8 @@ def test_implementation_only_zero_contracts_keeps_useful_rows_and_flags(tmp_path
     (tmp_path / 'visible.rs').write_text(RUST_SOURCE, encoding='utf-8')
     expected = ContractsAdapter(str(tmp_path), 'implementations_limit=1').get_structure()
     assert expected['total_contracts'] == 0
-    assert [row['name'] for row in expected['dataclasses']] == ['First', 'Second']
+    assert [row['name'] for row in expected['implementers']] == ['First', 'Second']
     _assert_same_answer_source_spelling(expected, noun(tmp_path, implementations_limit=1))
     for override in ({'abstract_only': True}, {'implementations': False}):
         answer = noun(tmp_path, **override)
-        assert answer['total_contracts'] == 0 and answer['dataclasses'] == []
+        assert answer['total_contracts'] == 0 and answer['implementers'] == []

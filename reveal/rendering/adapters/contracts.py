@@ -27,28 +27,28 @@ def _render_contract_groups(mode: str, report: Dict[str, Any], impls_cap: int, t
         return _render_group(label, report[kind], show_methods, show_impls, impls_cap, total=total(kind))
 
     if mode == 'ts':
-        lines += group("Abstract Classes", 'abcs', show_methods=False, show_impls=True)
-        lines += group("Interfaces", 'protocols', show_methods=False, show_impls=True)
-        lines += group("Type Aliases", 'typeddicts', show_methods=False, show_impls=False)
-        lines += group("Implementing Classes", 'dataclasses', show_methods=False, show_impls=False)
+        lines += group("Abstract Classes", 'abstract_classes', show_methods=False, show_impls=True)
+        lines += group("Interfaces", 'interfaces', show_methods=False, show_impls=True)
+        lines += group("Type Aliases", 'typed_dicts', show_methods=False, show_impls=False)
+        lines += group("Implementing Classes", 'implementers', show_methods=False, show_impls=False)
     elif mode == 'ruby':
-        lines += group("Mixins (Modules)", 'protocols', show_methods=False, show_impls=True)
-        lines += group("Including Classes", 'dataclasses', show_methods=False, show_impls=False)
+        lines += group("Mixins (Modules)", 'interfaces', show_methods=False, show_impls=True)
+        lines += group("Including Classes", 'implementers', show_methods=False, show_impls=False)
     elif mode == 'go':
-        lines += group("Interfaces", 'protocols', show_methods=False, show_impls=True)
-        lines += group("Implementing Types (structural)", 'dataclasses', show_methods=False, show_impls=False)
+        lines += group("Interfaces", 'interfaces', show_methods=False, show_impls=True)
+        lines += group("Implementing Types (structural)", 'implementers', show_methods=False, show_impls=False)
     elif mode == 'rust':
-        lines += group("Traits", 'protocols', show_methods=False, show_impls=True)
-        lines += group("Implementing Types", 'dataclasses', show_methods=False, show_impls=False)
+        lines += group("Traits", 'interfaces', show_methods=False, show_impls=True)
+        lines += group("Implementing Types", 'implementers', show_methods=False, show_impls=False)
     elif mode == 'cpp':
-        lines += group("Abstract Classes (interfaces)", 'protocols', show_methods=False, show_impls=True)
-        lines += group("Subclasses", 'dataclasses', show_methods=False, show_impls=False)
+        lines += group("Abstract Classes (interfaces)", 'interfaces', show_methods=False, show_impls=True)
+        lines += group("Subclasses", 'implementers', show_methods=False, show_impls=False)
     else:
-        lines += group("Abstract Base Classes", 'abcs', show_methods=True, show_impls=True)
-        lines += group("Protocols", 'protocols', show_methods=True, show_impls=True)
-        lines += group("TypedDicts", 'typeddicts', show_methods=False, show_impls=False)
+        lines += group("Abstract Base Classes", 'abstract_classes', show_methods=True, show_impls=True)
+        lines += group("Protocols", 'interfaces', show_methods=True, show_impls=True)
+        lines += group("TypedDicts", 'typed_dicts', show_methods=False, show_impls=False)
         lines += group("Dataclasses", 'dataclasses', show_methods=False, show_impls=False)
-        lines += group("Pydantic BaseModels", 'basemodels', show_methods=False, show_impls=False)
+        lines += group("Pydantic BaseModels", 'models', show_methods=False, show_impls=False)
         lines += group("Path-heuristic bases", 'path_heuristic', show_methods=True, show_impls=True)
 
     return lines
@@ -62,7 +62,8 @@ def _has_contract_rows(report: Dict[str, Any]) -> bool:
     if by_language is not None:
         return any(_has_contract_rows(group) for group in by_language.values())
     return any(report.get(key) for key in (
-        'abcs', 'protocols', 'typeddicts', 'dataclasses', 'basemodels', 'path_heuristic'))
+        'abstract_classes', 'interfaces', 'typed_dicts', 'dataclasses', 'implementers', 'models',
+        'path_heuristic'))
 
 
 def _no_contracts_hint(mode: str) -> str:
@@ -120,13 +121,7 @@ def _render_report(report: Dict[str, Any], impls_cap: int = 5) -> List[str]:
             lines += _render_contract_groups(name, group, impls_cap, partial(_language_total, report, name))
         return lines
 
-    ts_mode = report.get('_ts_mode', False)
-    ruby_mode = report.get('_ruby_mode', False)
-    go_mode = report.get('_go_mode', False)
-    rust_mode = report.get('_rust_mode', False)
-    cpp_mode = report.get('_cpp_mode', False)
-    mode = ('ts' if ts_mode else 'ruby' if ruby_mode else 'go' if go_mode
-            else 'rust' if rust_mode else 'cpp' if cpp_mode else 'python')
+    mode = report.get('language', 'python')
 
     if not _has_contract_rows(report):
         if not warning:

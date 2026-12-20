@@ -28,13 +28,13 @@ def query(project, **kwargs):
 
 
 def implementations(result):
-    return result['abcs'][0].get('implementations', [])
+    return result['abstract_classes'][0].get('implementations', [])
 
 
 def test_api_abstract_only_changes_actual_contract_records(project):
     result = query(project, abstract_only=True)
     assert result['total_contracts'] == 1
-    assert result['dataclasses'] == [] and result['abcs'][0]['name'] == 'Base'
+    assert result['dataclasses'] == [] and result['abstract_classes'][0]['name'] == 'Base'
 
 
 def test_api_implementations_false_removes_actual_edges(project):

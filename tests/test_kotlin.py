@@ -746,7 +746,7 @@ def test_qualified_supertype_links_to_its_interface_in_contracts(tmp_path):
         'package demo\n\nclass W : demo.Shape\n\ninterface Shape\n', encoding='utf-8')
     result = ContractsAdapter(str(tmp_path)).get_structure()
     groups = list(result['by_language'].values()) if 'by_language' in result else [result]
-    (shape,) = [p for group in groups for p in group['protocols'] if p['name'] == 'Shape']
+    (shape,) = [p for group in groups for p in group['interfaces'] if p['name'] == 'Shape']
     assert [x['name'] for x in shape['implementations']] == ['W']
 
 

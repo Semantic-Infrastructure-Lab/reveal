@@ -195,7 +195,7 @@ def test_malformed_actual_scanner_row_dominates_valid_row_without_output_failure
 
     def malformed(*args, **kwargs):
         report = original(*args, **kwargs)
-        row = copy.deepcopy(report['protocols'][0])
+        row = copy.deepcopy(report['interfaces'][0])
         if kind == 'bool_line':
             row['line'] = True
         elif kind == 'blank_file':
@@ -207,9 +207,9 @@ def test_malformed_actual_scanner_row_dominates_valid_row_without_output_failure
         elif kind == 'implementations':
             row['implementations'] = [{'name': 'Bad', 'file': 'bad.go', 'line': 0}]
         if kind == 'group':
-            report['abcs'] = {'wrong': 'list shape'}
+            report['abstract_classes'] = {'wrong': 'list shape'}
         else:
-            report['protocols'].append(row)
+            report['interfaces'].append(row)
         return report
 
     monkeypatch.setattr(contracts, '_scan_contracts_go', malformed)

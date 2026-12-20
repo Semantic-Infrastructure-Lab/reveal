@@ -204,7 +204,7 @@ def _scan_contracts(
     predicate is now independent, every language actually present gets
     scanned, and results merge into `by_language` when more than one is
     active. Single-language repos (the overwhelming common case) still
-    return the exact flat shape (`abcs`/`protocols`/... at the top level)
+    return the exact flat shape (`abstract_classes`/`interfaces`/... at the top level)
     unchanged — only the polyglot case gets the new `by_language` shape,
     since that case was never correct before and had no shape to preserve.
     """
@@ -240,11 +240,12 @@ def _scan_contracts(
             '_scope_hidden': scope_hidden,
             'path': str(path),
             'total_contracts': 0,
-            'abcs': [],
-            'protocols': [],
-            'typeddicts': [],
+            'abstract_classes': [],
+            'interfaces': [],
+            'typed_dicts': [],
             'dataclasses': [],
-            'basemodels': [],
+            'implementers': [],
+            'models': [],
             'path_heuristic': [],
             'unsupported_language': unsupported_language,
             'coverage': coverage_dict,
@@ -299,6 +300,7 @@ def _scan_contracts(
 
     by_language = {name: _run(name) for name in active}
     for group in by_language.values():
+        group.pop('language', None)  # by_language's keys name the languages
         analysis_skipped.extend(group.pop('analysis_skipped', []))
         recovered_files.extend(group.get('recovered_files', []))
     report = {
@@ -385,11 +387,13 @@ def _scan_contracts_python(
     return {
         'path': str(path),
         'total_contracts': len(abcs) + len(protocols) + len(typeddicts) + len(dataclasses_) + len(basemodels) + len(path_heuristic),
-        'abcs': abcs,
-        'protocols': protocols,
-        'typeddicts': typeddicts,
+        'abstract_classes': abcs,
+        'interfaces': protocols,
+        'typed_dicts': typeddicts,
         'dataclasses': dataclasses_,
-        'basemodels': basemodels,
+        'implementers': [],
+        'language': 'python',
+        'models': basemodels,
         'path_heuristic': path_heuristic,
         'unsupported_language': '',
     }
@@ -500,15 +504,15 @@ def _scan_contracts_ts(
     return {
         'path': str(path),
         'total_contracts': total,
-        # Map to the Python group keys contracts.py renders understand
-        'abcs': abstract_classes,
-        'protocols': contracts,
-        'typeddicts': typed_dicts,
-        'dataclasses': implementations,
-        'basemodels': [],
+                'abstract_classes': abstract_classes,
+        'interfaces': contracts,
+        'typed_dicts': typed_dicts,
+        'dataclasses': [],
+        'implementers': implementations,
+        'models': [],
         'path_heuristic': [],
         'unsupported_language': '',
-        '_ts_mode': True,
+        'language': 'ts',
     }
 
 
@@ -554,15 +558,16 @@ def _scan_contracts_ruby(
     return _with_analysis_skipped({
         'path': str(path),
         'total_contracts': len(modules),
-        'abcs': [],
-        'protocols': modules,
-        'typeddicts': [],
-        'dataclasses': implementations,
-        'basemodels': [],
+        'abstract_classes': [],
+        'interfaces': modules,
+        'typed_dicts': [],
+        'dataclasses': [],
+        'implementers': implementations,
+        'models': [],
         'path_heuristic': [],
         'unsupported_language': '',
         'unparsed_files': _unparsed_files(unparsed),
-        '_ruby_mode': True,
+        'language': 'ruby',
     }, skipped, recovered=recovered)
 
 
@@ -659,15 +664,16 @@ def _scan_contracts_go(
     return _with_analysis_skipped({
         'path': str(path),
         'total_contracts': len(interfaces),
-        'abcs': [],
-        'protocols': interfaces,
-        'typeddicts': [],
-        'dataclasses': implementers,
-        'basemodels': [],
+        'abstract_classes': [],
+        'interfaces': interfaces,
+        'typed_dicts': [],
+        'dataclasses': [],
+        'implementers': implementers,
+        'models': [],
         'path_heuristic': [],
         'unsupported_language': '',
         'unparsed_files': _unparsed_files(unparsed),
-        '_go_mode': True,
+        'language': 'go',
     }, skipped, recovered=recovered)
 
 
@@ -731,15 +737,16 @@ def _scan_contracts_rust(
     return _with_analysis_skipped({
         'path': str(path),
         'total_contracts': len(traits),
-        'abcs': [],
-        'protocols': traits,
-        'typeddicts': [],
-        'dataclasses': implementers,
-        'basemodels': [],
+        'abstract_classes': [],
+        'interfaces': traits,
+        'typed_dicts': [],
+        'dataclasses': [],
+        'implementers': implementers,
+        'models': [],
         'path_heuristic': [],
         'unsupported_language': '',
         'unparsed_files': _unparsed_files(unparsed),
-        '_rust_mode': True,
+        'language': 'rust',
     }, skipped, recovered=recovered)
 
 
@@ -796,15 +803,16 @@ def _scan_contracts_cpp(
     return _with_analysis_skipped({
         'path': str(path),
         'total_contracts': len(contracts),
-        'abcs': [],
-        'protocols': contracts,
-        'typeddicts': [],
-        'dataclasses': implementers,
-        'basemodels': [],
+        'abstract_classes': [],
+        'interfaces': contracts,
+        'typed_dicts': [],
+        'dataclasses': [],
+        'implementers': implementers,
+        'models': [],
         'path_heuristic': [],
         'unsupported_language': '',
         'unparsed_files': _unparsed_files(unparsed),
-        '_cpp_mode': True,
+        'language': 'cpp',
     }, skipped, recovered=recovered)
 
 
@@ -935,7 +943,7 @@ def _contract_identity_valid(row: Any) -> bool:
 
 
 # The kinds a report (or each language's, under by_language) lists its contracts by.
-_GROUPS = ('abcs', 'protocols', 'typeddicts', 'dataclasses', 'basemodels', 'path_heuristic')
+_GROUPS = ('abstract_classes', 'interfaces', 'typed_dicts', 'dataclasses', 'implementers', 'models', 'path_heuristic')
 _TEXT_KIND_ROWS = 25  # of each kind, in text: a report has up to six, per language
 
 
@@ -1078,7 +1086,7 @@ class ContractsAdapter(ResourceAdapter):
                 'Merges results across languages for polyglot repos',
             ],
             'notes': [
-                'Single-language repos return a flat abcs/protocols/... shape; polyglot repos nest under by_language.',
+                'Single-language repos return a flat abstract_classes/interfaces/implementers/... shape with a `language` field; polyglot repos nest under by_language.',
             ],
             'see_also': [
                 'reveal contracts <path> - CLI subcommand form',
@@ -1107,8 +1115,8 @@ class ContractsAdapter(ResourceAdapter):
                         'type': 'object',
                         'properties': {
                             'total_contracts': {'type': 'integer'},
-                            'abcs': {'type': 'array'},
-                            'protocols': {'type': 'array'},
+                            'abstract_classes': {'type': 'array'},
+                            'interfaces': {'type': 'array'},
                             'unparsed_files': {'type': 'array', 'description': 'Go/Rust/Ruby/C++ files that could not be read or parsed and contribute no entries'},
                             'recovered_files': {'type': 'array', 'description': 'Files with recovered syntax; surviving contracts are retained but may be incomplete'},
                         },

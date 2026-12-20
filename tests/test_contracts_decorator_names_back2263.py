@@ -13,7 +13,7 @@ pytestmark = pytest.mark.component
 def _decorators(tmp_path, name, source, cls):
     (tmp_path / name).write_text(source, encoding='utf-8')
     data = json.loads(_run_reveal_direct('contracts', str(tmp_path), '--format', 'json').stdout)
-    rows = [row for key in ('abcs', 'protocols', 'typeddicts', 'dataclasses', 'basemodels', 'path_heuristic')
+    rows = [row for key in ('abstract_classes', 'interfaces', 'typed_dicts', 'dataclasses', 'implementers', 'models', 'path_heuristic')
             for row in data.get(key, []) if row['name'] == cls]
     assert rows, data
     return rows[0]['decorators']

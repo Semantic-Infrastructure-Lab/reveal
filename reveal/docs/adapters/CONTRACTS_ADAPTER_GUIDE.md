@@ -71,7 +71,7 @@ raise `TypeError`.
 | C++ | Abstract class (≥1 pure virtual method) | Declared via inheritance |
 
 A repo with more than one supported language present returns results nested
-under `by_language` instead of the flat `abcs`/`protocols`/... shape — the
+under `by_language` instead of the flat `abstract_classes`/`interfaces`/... shape — the
 flat shape is preserved exactly for the common single-language case.
 
 ## Reading The Output
@@ -80,11 +80,22 @@ flat shape is preserved exactly for the common single-language case.
 counts local traits, so a project can list implementing types with `total_contracts=0`
 when the trait is declared in another crate; the text output still shows those rows.
 
-`abcs`/`protocols`/`typeddicts`/`dataclasses`/`basemodels`/`path_heuristic`
-are Python's categories; non-Python scanners reuse these same field names so
-render/JSON consumers don't need per-language branching (see the per-scanner
-docstrings in `reveal/adapters/contracts.py` for exactly which field each
-language's contract/implementer pair maps to).
+Every report lists its contracts under the same keys, whatever the language, and `language`
+names the one language a single-language report covers (`python`, `ts`, `ruby`, `go`, `rust`,
+`cpp`; under `by_language` the keys name them):
+
+| Key | What it holds |
+|---|---|
+| `abstract_classes` | Python ABCs, TypeScript abstract classes |
+| `interfaces` | Python Protocols, TypeScript/Java/C#/Go interfaces, Rust traits, Ruby mixin modules, C++ interface classes |
+| `typed_dicts` | Python TypedDicts, TypeScript type aliases |
+| `dataclasses` | Python dataclasses |
+| `implementers` | The non-Python types that implement, include or subclass an `interfaces` entry |
+| `models` | Python Pydantic BaseModels |
+| `path_heuristic` | Python bases recognized by their path |
+
+Keys with nothing for the language are empty lists. Older output used the Python words `abcs`,
+`protocols`, `typeddicts` and `basemodels`, and put non-Python implementers under `dataclasses`.
 
 Each entry carries `implementations` (when `implementations=true`) — the
 concrete types satisfying that contract, capped at 5 in text output (`--implementations-limit N` widens it, `--implementations-limit 0` lists all) with a

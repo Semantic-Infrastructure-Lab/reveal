@@ -270,7 +270,7 @@ def _assert_runs_as_written(harness, query, output_type, retired_note=None):
 
 def _assert_positive_claim(query, payload):
     fields = {'ast_query': 'results', 'markdown_query': 'results',
-              'circular_dependencies': 'cycles', 'contracts': 'abcs',
+              'circular_dependencies': 'cycles', 'contracts': 'abstract_classes',
               'markdown_backlinks': 'linked_by', 'markdown_link_graph': 'nodes',
               'patches_scan': 'groups', 'calls_uncalled': 'entries',
               'hotspots_scan': 'function_hotspots'}
@@ -1071,7 +1071,7 @@ def test_next_step_hints_in_recipe_output_run(harness):
 @pytest.mark.parametrize('noun,kind,field', [
     ('imports', 'module_importers', 'importers'),
     ('markdown', 'markdown_backlinks', 'linked_by'),
-    ('contracts', 'contracts', 'abcs'),
+    ('contracts', 'contracts', 'abstract_classes'),
 ])
 def test_agent_help_routing_rows_execute(named_harness, noun, kind, field):
     """The shipped screen's entry for a relation noun answers positively, as written (BACK-2640; the screen is
