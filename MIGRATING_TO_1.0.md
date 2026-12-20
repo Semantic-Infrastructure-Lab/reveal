@@ -31,16 +31,16 @@ Every spelling below exits 2 at 1.0 and names its replacement, so a script that 
 | `metrics --head` | `--limit N` | error |
 | `metrics --tail` | `a descending --sort with --limit N (the last N rows have no spelling of their own)` | error |
 | `metrics --range` | `--offset START-1 --limit END-START+1` | error |
-| `git --head` | `--limit N` | error |
-| `git --tail` | `a descending --sort with --limit N (the last N rows have no spelling of their own)` | error |
-| `git --range` | `--offset START-1 --limit END-START+1` | error |
-| `git --check` | `reveal check <path> to check files (the flag never changed a git:// answer)` | error |
-| `git --lint` | `reveal check <path> to check files (the flag never changed a git:// answer)` | error |
 | `json --head` | `--limit N` | error |
 | `json --tail` | `a descending --sort with --limit N (the last N rows have no spelling of their own)` | error |
 | `json --range` | `--offset START-1 --limit END-START+1` | error |
 | `json --check` | `reveal check <path> to check files (the flag never changed a json:// answer)` | error |
 | `json --lint` | `reveal check <path> to check files (the flag never changed a json:// answer)` | error |
+| `git --head` | `--limit N (on a file at a ref, with --detail raw)` | error |
+| `git --tail` | `a descending --sort with --limit N (the last N rows have no spelling of their own)` | error |
+| `git --range` | `--offset START-1 --limit END-START+1 (on a file at a ref, with --detail raw)` | error |
+| `git --check` | `reveal check <path> to check files (the flag never changed a git:// answer)` | error |
+| `git --lint` | `reveal check <path> to check files (the flag never changed a git:// answer)` | error |
 | `xlsx --check` | `reveal check <path> to check files (the flag never changed a xlsx:// answer)` | error |
 | `xlsx --lint` | `reveal check <path> to check files (the flag never changed a xlsx:// answer)` | error |
 | `env --check` | `reveal check <path> to check files (the flag never changed a env:// answer)` | error |
