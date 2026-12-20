@@ -135,7 +135,7 @@ def _varflow_trust_warning(analyzer) -> Optional[str]:
         return None
     return (
         f"--varflow is '{cap.varflow}' for {cap.language} (not fully "
-        f"conformance-verified) — see `reveal --language-info {cap.language}` "
+        f"conformance-verified) — see `reveal help://languages/{cap.language}` "
         f"for known limitations."
     )
 

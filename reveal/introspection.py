@@ -84,7 +84,7 @@ def _conformance_caveat(analyzer_cls) -> str:
         lines.append("   Known limitations:")
         for item in profile.known_limitations:
             lines.append(f"     - {item}")
-    lines.append("   Run --language-info for full detail")
+    lines.append(f"   Run reveal help://languages/{profile.language} for full detail")
     return "\n\n" + "\n".join(lines)
 
 
@@ -536,7 +536,7 @@ def _build_usage_examples(ext: str) -> List[str]:
         f"   reveal file{ext}              # Show structure",
         f"   reveal file{ext} MyClass      # Extract specific class",
         f"   reveal check file{ext}      # Run quality checks",
-        f"   reveal file{ext} --explain-file    # Show how it's analyzed",
+        f"   reveal help://capabilities/file{ext}    # Show how it's analyzed",
     ]
 
 

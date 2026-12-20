@@ -169,7 +169,7 @@ def list_supported_languages() -> str:
     # Usage hints
     lines.append("\n💡 Usage:")
     lines.append("  reveal file.ext                  # Analyze file")
-    lines.append("  reveal file.ext --explain-file   # See how file is analyzed")
+    lines.append("  reveal help://capabilities/file.ext   # See how file is analyzed")
     lines.append("  reveal help://languages/python    # Language details")
 
     return '\n'.join(lines)

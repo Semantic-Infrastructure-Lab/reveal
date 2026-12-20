@@ -330,16 +330,17 @@ class TestGetLanguageInfoDetailed(unittest.TestCase):
         self.assertIn("💡 Usage Examples:", result)
         self.assertIn("reveal file.py", result)
         self.assertIn("reveal check file.py", result)
-        self.assertIn("--explain", result)
+        self.assertIn("help://capabilities/", result)
 
-    def test_get_info_advertises_explain_file_not_stale_explain(self):
-        """BACK-452: file-analysis help must say --explain-file, the live flag —
+    def test_get_info_advertises_the_live_capabilities_page(self):
+        """BACK-452, BACK-3060: file-analysis help names the live spelling, help://capabilities/PATH —
 
-        bare --explain is rule documentation (a different, unrelated flag).
+        not bare --explain (rule documentation) and not the retired --explain-file.
         """
         result = get_language_info_detailed("python")
 
-        self.assertIn("--explain-file", result)
+        self.assertIn("reveal help://capabilities/file.py", result)
+        self.assertNotIn("--explain-file", result)
 
     def test_get_info_shows_analyzer_class(self):
         """Test that info shows the analyzer class name."""

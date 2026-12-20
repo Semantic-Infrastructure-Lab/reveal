@@ -369,7 +369,7 @@ _TIER1: Dict[str, LanguageCapability] = {
             "BACK-431 Issue G (documented-not-fixed): a macro invocation's "
             "body (`token_tree`, e.g. lazy_static!{...}) has no internal AST "
             "structure to tree-sitter, so every identifier inside one reads "
-            "as an independent variable to --varflow/--deps. Left open: "
+            "as an independent variable to --varflow/--inputs. Left open: "
             "blanket-excluding token_tree would also hide genuine variable "
             "references inside common macros like println!.",
             "Unused imports (BACK-1396): a trait imported only for its methods "
@@ -823,7 +823,7 @@ _SMOKE: Dict[str, LanguageCapability] = {
             "_get_node_name() + 'Decl' in FUNCTION_NODE_TYPES were added.",
             "SwitchExpr/SwitchProng needed adding to SWITCH_NODES/"
             "CASE_NODES, found via Ghostty's pervasive switch usage.",
-            "_collect_identifier_names and --calls were both fully blind "
+            "_collect_identifier_names and --callsites were both fully blind "
             "to Zig's all-caps IDENTIFIER kind and SuffixExpr call chains "
             "until BACK-431 Issue G's feature-breadth pass fixed both.",
         ],
@@ -854,9 +854,9 @@ _SMOKE: Dict[str, LanguageCapability] = {
         known_limitations=[
             "var x = f() was invisible to --varflow entirely until the "
             "name-kind leaf case was added (found via the smoke fixture).",
-            "--calls was partially blind to attribute_call dotted calls "
+            "--callsites was partially blind to attribute_call dotted calls "
             "until fixed via godot-demo-projects real-corpus dogfooding; "
-            "--deps was already clean.",
+            "--inputs was already clean.",
         ],
         validation=[
             MeasuredRecall(RECALL_SIGNAL_IMPORT, 100.0, "godot-demo-projects"),
@@ -906,7 +906,7 @@ _SMOKE: Dict[str, LanguageCapability] = {
 # ---------------------------------------------------------------------------
 
 _STRUCTURE_ONLY_NOTE = (
-    "Confirmed structure-only (--language-info shows only 'File structure', "
+    "Confirmed structure-only (help://languages/LANG shows only 'File structure', "
     "no nav-flag surface) via tests/test_tier_c.py; only routing + "
     "structure-view + --check non-crash verified against a real corpus "
     "file, no deeper ground truth exists or is claimed."

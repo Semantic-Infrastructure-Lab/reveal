@@ -50,14 +50,15 @@ class TestListSupportedLanguages(unittest.TestCase):
         self.assertIn("reveal file.ext", result)
 
     def test_usage_hints_do_not_advertise_stale_explain_flag(self):
-        """BACK-452: the real file-analysis flag is --explain-file, not --explain
+        """BACK-452, BACK-3060: the file-analysis hint is help://capabilities/PATH, not --explain
 
-        (which is rule documentation, a different flag) — and --language-info
-        already shipped, so help text must not call it "coming soon".
+        (rule documentation, a different flag) nor the retired --explain-file, and
+        help text must not call anything "coming soon".
         """
         result = list_supported_languages()
 
-        self.assertIn("--explain-file", result)
+        self.assertIn("help://capabilities/file.ext", result)
+        self.assertNotIn("--explain-file", result)
         self.assertNotIn("--explain ", result)
         self.assertNotIn("coming soon", result)
 

@@ -1251,17 +1251,6 @@ def handle_recursive_check(directory: Path, args: 'Namespace') -> None:
     if not files_to_check and not collection.traversal_failures:
         _handle_no_files_found(Path(shown), args, collection.changed, collection.hidden)
         return
-    if output_format == 'typed':
-        # Not implemented for this path (or, as of BACK-1035's follow-up audit,
-        # almost anywhere else in the CLI either) — error rather than silently
-        # rendering text as if it were typed.
-        print(
-            "Error: --format typed is not yet implemented for 'reveal check' "
-            "on a directory. Use --format json or --format grep instead.",
-            file=sys.stderr,
-        )
-        sys.exit(2)
-
     sinks = file_sinks(args)
     select, ignore = _rule_filters(args)
     outcomes = CoverageTally()

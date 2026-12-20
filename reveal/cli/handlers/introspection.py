@@ -138,7 +138,7 @@ def handle_explain_file(path: str, verbose: bool = False):
     fallback status, and capabilities.
     """
     if path is None:
-        print("Usage: reveal <file> --explain-file", file=sys.stderr)
+        print("Usage: reveal help://capabilities/PATH", file=sys.stderr)
         sys.exit(1)
     from ...introspection import explain_file
     print(explain_file(path, verbose=verbose))
@@ -153,7 +153,7 @@ def handle_capabilities(path: str):
     """
     from ...introspection import get_capabilities
     if path is None:
-        print("Usage: reveal <file> --capabilities", file=sys.stderr)
+        print("Usage: reveal help://capabilities/PATH", file=sys.stderr)
         sys.exit(1)
     _print_json(get_capabilities(path))
     sys.exit(0)

@@ -25,10 +25,15 @@ first-screen check missed adapter and dev guides that still taught ``--sideeffec
 ``depends://``. A doc not in the baseline must name none; ``--write-baseline`` lowers the counts after a
 doc is fixed (it refuses to raise one).
 
+The same per-file count holds the string literals of ``reveal/**/*.py`` (docstrings excluded): a hint a command
+prints at runtime is a teaching surface too (BACK-3060: ``--explain-file`` and ``--language-info`` hints outlived
+their retirement). The modules that define or parse the retired spellings themselves are exempt (``CODE_EXEMPT``).
+
 Run:
     python scripts/check_retired_names.py        # exits 1 and names each line that teaches one
     python scripts/check_retired_names.py --write-baseline   # record lower per-doc counts
 """
+import ast
 import functools
 import json
 import re
@@ -110,17 +115,19 @@ def _health_names_a_code_path(line):
     # more spaces. Its words are not positional health targets.
     arguments = re.split(r'\s{2,}', match.group(1).strip(), maxsplit=1)[0]
     skip_next = False
-    for token in arguments.split():
+    for raw in arguments.split():
+        # A token ending a clause (``--stdin):``, ``ssl://example.com,``) ends the command; prose follows (BACK-3060).
+        token = raw.rstrip('),;:')
+        ends_clause = token != raw
         if skip_next:
             skip_next = False
-            continue
-        if token in _HEALTH_VALUE_FLAGS:
+        elif token in _HEALTH_VALUE_FLAGS:
             skip_next = True
-            continue
-        if (token.startswith(('-', '[', '<')) or token.endswith(']') or '://' in token
-                or token.endswith('.conf') or token.isupper()):  # flag, placeholder, ops target, or ALL-CAPS metavariable (TARGET)
-            continue
-        return True
+        elif not (token.startswith(('-', '[', '<')) or token.endswith(']') or '://' in token
+                  or token.endswith('.conf') or token.isupper()):  # flag, placeholder, ops target, or ALL-CAPS metavariable (TARGET)
+            return True
+        if ends_clause:
+            return False
     return False
 
 
@@ -492,15 +499,51 @@ def shipped_docs():
     )
 
 
+# The modules whose literals ARE the retired spellings: the RETIREMENTS table and the parser and routing that still
+# accept each one so it can exit 2 naming its replacement.
+CODE_EXEMPT = ('reveal/cli/invocation.py', 'reveal/cli/parser.py', 'reveal/cli/routing/', 'reveal/main.py',
+               'reveal/nav_params.py')
+
+
+def shipped_code():
+    """Package modules whose string literals reach users, minus CODE_EXEMPT."""
+    return sorted(
+        name for name in (path.relative_to(ROOT).as_posix() for path in (ROOT / 'reveal').rglob('*.py'))
+        if not any(name == ex or (ex.endswith('/') and name.startswith(ex)) for ex in CODE_EXEMPT)
+    )
+
+
+def code_literals(name):
+    """The non-docstring prose literals of one module, one per paragraph so ``scan`` judges each alone. A literal with
+    no whitespace (``'--search'`` in a CliBinding or LegacySpelling) is a definition, not a hint."""
+    tree = ast.parse(_read(name))
+    docstrings = {
+        id(node.body[0].value) for node in ast.walk(tree)
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body
+        and isinstance(node.body[0], ast.Expr) and isinstance(node.body[0].value, ast.Constant)
+    }
+    return '\n\n'.join(
+        node.value for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings
+        and any(ch.isspace() for ch in node.value.strip())
+    )
+
+
+def _baselined_hits(name):
+    if name.endswith('.py'):
+        return scan(code_literals(name))
+    text, scheme = _read(name), _guide_scheme(name)
+    # A noun's own guide spells its options as bare keys (``?raw``, ``?schema``): read them as that noun's
+    # (BACK-2213), as its schema page is.
+    return scan(_bare_keys_as(scheme, text) if scheme else text)
+
+
 def doc_counts():
     counts = {}
-    for name in shipped_docs():
+    for name in [*shipped_docs(), *shipped_code()]:
         if name in _FIRST_SCREEN_DOCS:
             continue
-        text, scheme = _read(name), _guide_scheme(name)
-        # A noun's own guide spells its options as bare keys (``?raw``, ``?schema``): read them as that noun's
-        # (BACK-2213), as its schema page is.
-        hits = scan(_bare_keys_as(scheme, text) if scheme else text)
+        hits = _baselined_hits(name)
         if hits:
             counts[name] = len(hits)
     return counts
@@ -547,7 +590,7 @@ def main(argv=None):
     counts = doc_counts()
     over = docs_over_baseline(counts)
     for name, count, allowed in over:
-        for number, key, line in scan(_read(name)):
+        for number, key, line in _baselined_hits(name):
             print(f'{name}: line {number}: {key}: {line}')
         print(f'{name}: {count} line(s) teach a retired spelling, baseline {allowed}')
     if failed or over:
@@ -555,7 +598,8 @@ def main(argv=None):
               '(or use its replacement). See scripts/check_retired_names.py.')
         return 1
     print(f'retired-names ratchet OK ({len(teaching_table())} retired spellings, {len(SURFACES)} surfaces, '
-          f'{len(shipped_docs())} shipped docs: {sum(counts.values())} baselined line(s) in {len(counts)} doc(s))')
+          f'{len(shipped_docs())} shipped docs, {len(shipped_code())} modules\' literals: '
+          f'{sum(counts.values())} baselined line(s) in {len(counts)} file(s))')
     return 0
 
 
