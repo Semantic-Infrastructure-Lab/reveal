@@ -62,13 +62,6 @@ jobs:
         python-version: ['3.11', '3.12', '3.14']
         shard: ['']
         include:
-          # BACK-1357: ubuntu-latest becomes Ubuntu 26.04 from 2026-10-19
-          # (actions/runner-images#14748). Test it ahead of the switch; the
-          # ubuntu-latest-only steps below stay on the 24.04 leg. After the
-          # switch this leg duplicates ubuntu-latest/3.12: remove it.
-          - os: ubuntu-26.04
-            python-version: '3.12'
-            shard: ''
           # Windows ran the suite in ~20 min against 7-9 min on Linux/macOS and set the
           # whole run's wall time, so each Windows leg runs as two halves split by test
           # file (REVEAL_TEST_SHARD, tests/conftest.py). Every Python version stays:
@@ -133,10 +126,10 @@ jobs:
         run: python -c "from reveal.core import treesitter_parse; print('grammars fetched:', treesitter_parse.download_all())"
 
       # Exercise the installed wheel without [dev], outside the source checkout.
-      # Every main-matrix Python version on Linux/macOS/Windows; Windows shard 2 and
-      # the duplicate Ubuntu leg do not repeat the build/install (BACK-2321).
+      # Every main-matrix Python version on Linux/macOS/Windows; Windows shard 2 does
+      # not repeat the build/install (BACK-2321).
       - name: Default-install README smoke (built wheel, no extras)
-        if: matrix.os != 'ubuntu-26.04' && matrix.shard != '2/2'
+        if: matrix.shard != '2/2'
         run: python scripts/default_install_smoke.py
 
       - name: Run tests
