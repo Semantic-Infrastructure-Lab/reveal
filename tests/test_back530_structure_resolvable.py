@@ -65,7 +65,12 @@ def _enumerated_items(analyzer):
                 line = listed_item_line(element)
                 if line is None:
                     continue
-                items.append((category, element["name"], line, element.get("line_end") or line))
+                name, owner = element["name"], element.get("owner")
+                # A constructor named as its class (`Widget` in `class Widget`): the bare name is the class,
+                # and the member is reached as the outline prints it, `Widget.Widget` (BACK-2914).
+                if owner and owner.split(".")[-1] == name:
+                    name = f"{owner}.{name}"
+                items.append((category, name, line, element.get("line_end") or line))
     return items
 
 

@@ -56,6 +56,8 @@ def test_powershell_classes_and_methods_are_outlined_and_resolvable(tmp_path):
         assert row in text, row
     extracted = _reveal('s.ps1', 'Widget.Describe', cwd=tmp_path)
     assert extracted.returncode == 0 and 'Describe() { return' in extracted.stdout
+    ctor = _reveal('s.ps1', 'Widget.Widget', cwd=tmp_path)
+    assert ctor.returncode == 0 and '$this.Name = $n' in ctor.stdout and 'Describe' not in ctor.stdout
 
 
 @pytest.mark.parametrize('name, source, rows', [
