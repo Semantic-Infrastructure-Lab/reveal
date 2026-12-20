@@ -64,7 +64,7 @@ def check_file(path: Path, checks: list[str], toolchain: dict) -> dict:
                 result = ContractsAdapter(str(path)).get_structure()
                 if result.get('error') or result.get('meta', {}).get('errors'):
                     raise RuntimeError('Reveal contracts analysis failed')
-                actual = Counter((r['line'], r['name']) for r in result['protocols'])
+                actual = Counter((r['line'], r['name']) for r in result['interfaces'])
             outcomes[kind] = {'expected': sum(expected.values()), 'actual': sum(actual.values()),
                               'missing': list((expected - actual).elements()),
                               'extra': list((actual - expected).elements())}
@@ -75,7 +75,7 @@ def check_file(path: Path, checks: list[str], toolchain: dict) -> dict:
             result = ContractsAdapter(str(path)).get_structure()
             if result.get('error') or result.get('meta', {}).get('errors'):
                 raise RuntimeError('Reveal ABC analysis failed')
-            actual = Counter((r['line'], r['name']) for r in result['abcs'])
+            actual = Counter((r['line'], r['name']) for r in result['abstract_classes'])
             outcomes[kind] = {'expected': sum(expected.values()), 'actual': sum(actual.values()),
                               'missing': list((expected - actual).elements()), 'extra': list((actual - expected).elements())}
         elif kind == 'json-config':
