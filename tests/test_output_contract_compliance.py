@@ -269,6 +269,7 @@ OWN_CAP_EXEMPT = {
     ('imports', 'layer_violations'): 'the fixture declares no architecture layers, so no import can violate one '
                                      '(tests/test_list_answers_take_limit_back2947.py cuts a list of them)',
     ('git', 'git_timeline'): "the fixture's commits fall in one week, so --bucket week has one bucket to cut",
+    ('git', 'git_file'): "content is one string: --limit windows its lines and says so in a truncated warning (tests/test_git_file_at_ref_window_back3058.py)",
     ('git', 'git_ownership'): 'the fixture has one author, so the ownership lists hold one contributor',
 }
 

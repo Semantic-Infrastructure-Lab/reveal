@@ -705,7 +705,8 @@ class GitAdapter(ResourceAdapter):
                 return files.get_file_diff(repo, self.ref, git_subpath, self.query)
             else:
                 raw = self.query.get('raw') in ('1', 'true', 'yes')
-                return files.get_file_at_ref(repo, self.ref, git_subpath, raw=raw)
+                return files.get_file_at_ref(repo, self.ref, git_subpath, raw=raw,
+                                             window=files.raw_window(self.query))
         elif query_type == 'history' and 'bucket' in self.query:
             bucket = self.query.get('bucket', 'month')  # its declaration's choices bound it (BACK-2724)
             limit = LIMIT.row_cap(self.query.get('limit', 20000))

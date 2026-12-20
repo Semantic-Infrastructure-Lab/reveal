@@ -50,11 +50,18 @@ class BlobLines(list):
         super().__init__(split_lines(content))
         self.decoding_loss = decoding_loss
 
+def raw_window(query: Dict[str, Any]) -> Tuple[int, Optional[int]]:
+    """The (offset, limit) lines of a raw file at a ref: the request's own, else the whole file (BACK-3058)."""
+    limit = LIMIT.row_cap(query['limit']) if 'limit' in query else None
+    return int(query.get('offset') or 0), limit
+
+
 def get_file_at_ref(
     repo: 'pygit2.Repository',
     ref: str,
     subpath: str,
     raw: bool = False,
+    window: Tuple[int, Optional[int]] = (0, None),
 ) -> Dict[str, Any]:
     """Get file structure (or raw contents when raw=True) at a specific ref."""
     import pygit2
@@ -79,7 +86,12 @@ def get_file_at_ref(
             }
 
             if raw:
-                return ResultBuilder.create(
+                offset, limit = window
+                shown_lines = split_lines(content)
+                if offset or limit is not None:
+                    shown_lines = shown_lines[offset:(offset + limit) if limit is not None else None]
+                    content = '\n'.join(shown_lines) + ('\n' if shown_lines else '')
+                result = ResultBuilder.create(
                     result_type='git_file',
                     source=f"{subpath}@{ref}",
                     source_type='file',
@@ -93,6 +105,11 @@ def get_file_at_ref(
                     lines=line_count,
                     meta=text_evidence(decoding_loss),
                 )
+                if len(shown_lines) < line_count:
+                    note_truncation(result, 'content', len(shown_lines), line_count, 'limit',
+                                    hint=f'lines {offset + 1}-{offset + len(shown_lines)} of {line_count}; '
+                                         '--offset N --limit M moves the window')
+                return result
 
             structure, available = _analyze_blob_content(content, subpath)
             return ResultBuilder.create(

@@ -87,6 +87,7 @@ def string(name, description, *, examples=(), legacy=(), choices=(), role=None, 
 # validate_resource_controls' (a repository has no element).
 _COMMITS = ('git_repository', 'git_ref', 'git_file_history', 'git_directory_history', 'git_timeline')
 _ROWS = (*_COMMITS, 'git_ownership')
+_LINES = (*_ROWS, 'git_file')  # a raw file at a ref reads --offset/--limit as a line window (BACK-3058)
 _AGGREGATES = ('git_ownership', 'git_timeline')
 _BLAME, _DIFF = 'git_file_blame', 'git_file_diff'
 
@@ -124,9 +125,9 @@ MERGES = ParamSpec('merges', 'boolean', 'Include or exclude merge commits; omitt
                    legacy=(LegacySpelling('no_merges', codec=legacy_switch('no_merges', 'off', 'on'),
                                           flag='--no-merges', flag_value=True),), answers=_ROWS)
 SORT = string('sort', 'Commit field; prefix - for descending', examples=('--sort author',), answers=_ROWS)
-LIMIT = ParamSpec('limit', 'integer', 'Returned rows; 0 = no cap (a legacy type= aggregate request binds its limit as scan-limit)', None,
+LIMIT = ParamSpec('limit', 'integer', 'Returned rows (lines, for --detail raw); 0 = no cap (a legacy type= aggregate request binds its limit as scan-limit)', None,
                   lambda v: nonnegative_display_limit(v, name='limit'), ('--limit 1',), minimum=0,
-                  zero_policy='no cap', cli_flags=(('all', '1000000'),), cli=CliBinding(('--limit',)), answers=_ROWS)
+                  zero_policy='no cap', cli_flags=(('all', '1000000'),), cli=CliBinding(('--limit',)), answers=_LINES)
 # Omitted, the timeline reads at most 20,000 commits and ownership every commit; 0 is no budget (it read every commit
 # while declared 'count no commits', BACK-2616 B16).
 SCAN_LIMIT = ParamSpec('scan-limit', 'integer', 'Commit-input budget for ownership or timeline (omitted: timeline '
@@ -135,9 +136,9 @@ SCAN_LIMIT = ParamSpec('scan-limit', 'integer', 'Commit-input budget for ownersh
                        ('--view ownership --scan-limit 1',), minimum=0,
                        aliases=('scan_limit',), zero_policy='no cap',
                        cli=CliBinding(('--scan-limit',), dest='scan_limit'), answers=_AGGREGATES)
-OFFSET = ParamSpec('offset', 'integer', 'Rows skipped after sorting', 0,
+OFFSET = ParamSpec('offset', 'integer', 'Rows skipped after sorting (lines skipped, for --detail raw)', 0,
                    lambda v: nonnegative_display_limit(v, name='offset'), ('--offset 1',), minimum=0,
-                   cli=CliBinding(('--offset',)), answers=_ROWS)
+                   cli=CliBinding(('--offset',)), answers=_LINES)
 CONTEXT = ParamSpec('context', 'integer', 'Context lines for a diff', None,
                     lambda v: nonnegative_display_limit(v, name='context'), ('reveal git src/app.py --view diff --context 0',), minimum=0,
                     cli=CliBinding(('--context',)), answers=(_DIFF,))

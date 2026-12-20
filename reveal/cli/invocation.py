@@ -360,7 +360,11 @@ def _no_check(noun: str) -> Dict[str, str]:
 
 LEGACY_CLI_MODIFIERS: Dict[str, Dict[str, str]] = {
     **{noun: _SLICED for noun in ('ast', 'markdown', 'metrics')},
-    **{noun: {**_SLICED, **_no_check(noun)} for noun in ('git', 'json')},
+    'json': {**_SLICED, **_no_check('json')},
+    # A file at a ref reads its lines as a window only with --detail raw (BACK-3058).
+    'git': {'--head': f'{_LIMIT_N} (on a file at a ref, with --detail raw)',
+            '--tail': _LAST,
+            '--range': f'{_OFFSET} (on a file at a ref, with --detail raw)', **_no_check('git')},
     'xlsx': _no_check('xlsx'),  # --head/--tail/--range never sliced an xlsx answer: they exit 2
     'env': _no_check('env'),  # --head/--tail/--range never sliced an env answer: they exit 2
     'calls': {'--head': '--limit N on a ranking (--sort=-callers --limit N); --depth N on a callers or callees walk',
