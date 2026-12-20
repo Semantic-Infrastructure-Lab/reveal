@@ -227,6 +227,7 @@ DEF_NODES: frozenset = frozenset({
     # FUNCTION_NODE_TYPES but were already covered here via 'function_declaration'
     # (real Lua node kind; the treesitter.py comment naming them appears stale).
     'method', 'function_signature',
+    'class_method_definition',  # PowerShell 5+ class method/constructor; `Widget.Describe` resolves (BACK-2914)
     # BACK-638: Java/C# constructors parse to a DISTINCT node kind from
     # method_declaration, not a same-name variant of it. Without this, a
     # constructor's name lookup (--boundary/--effects/--scope/element
@@ -388,6 +389,8 @@ CLASS_NODES: frozenset = frozenset({
     # this, a record member was silently dropped from --scope's ancestor chain
     # even after BACK-798 fixed get_structure()/contracts for it.
     'record_declaration',
+    # PowerShell 5+ `class Widget { ... }` (BACK-2914).
+    'class_statement',
 })
 # C/C++ struct-with-methods (`struct Foo { void bar() {...} }`) has the same
 # --scope gap as CLASS_NODES above, confirmed live — kept as its own family
@@ -723,6 +726,7 @@ KEYWORD_LABEL: Dict[str, str] = {
     'function_definition': 'DEF', 'function_declaration': 'DEF',
     'function_item': 'DEF', 'function': 'DEF',
     'method_definition': 'DEF', 'method_declaration': 'DEF',
+    'class_method_definition': 'DEF',  # BACK-2914: PowerShell class method
     'arrow_function': 'DEF',
     'function_expression': 'DEF', 'generator_function': 'DEF', 'anonymous_function': 'DEF',  # BACK-2843
     'method': 'DEF', 'function_signature': 'DEF',
@@ -741,6 +745,7 @@ KEYWORD_LABEL: Dict[str, str] = {
     'class_specifier': 'CLASS', 'anonymous_class': 'CLASS',
     'abstract_class_declaration': 'CLASS',
     'record_declaration': 'CLASS',  # BACK-798: C# 9+/Java 16+ record
+    'class_statement': 'CLASS',  # BACK-2914: PowerShell 5+ class
     'struct_specifier': 'STRUCT',
     'struct_item': 'STRUCT',
     'struct_declaration': 'STRUCT',

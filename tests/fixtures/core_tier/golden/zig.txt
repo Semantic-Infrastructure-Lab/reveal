@@ -9,7 +9,7 @@ Functions (4):
   :5      validate(order)
   :12     processOrder(order)
   :27     run(order)
-  :33     run(self, items)
+  :33     Batch.run(self, items)
 
 Structs (1):
   :31     Batch

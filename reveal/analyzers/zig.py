@@ -269,7 +269,8 @@ class ZigAnalyzer(TreeSitterAnalyzer):
         }
         if has_pub:
             func_info['visibility'] = 'pub'
-        return func_info
+        # A struct method's owner, so the default view prints `A.m` as Python's does (BACK-2914).
+        return self._with_owner(func_info, decl_node, function=True)
 
     def _extract_calls(self, node, line_start: int, line_end: int, name: str) -> List[str]:
         """Callee names reachable from `node`, deduped in first-seen order. Each hit's line is

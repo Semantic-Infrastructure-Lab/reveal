@@ -130,6 +130,23 @@ class ElixirAnalyzer(TreeSitterAnalyzer):
                 found.append(node)
         return found
 
+    def _function_value_owner(self, node) -> Optional[str]:
+        """The enclosing ``defmodule`` path of a definition, so the default view prints ``M.f`` as Python's prints
+        ``A.m`` (BACK-2914); ``owner_path`` consults this hook. None outside a module, or inside ``quote``/``defimpl``."""
+        if node.type != 'call' \
+                or self._elixir_call_keyword(node) not in _ELIXIR_DEF_KEYWORDS | _ELIXIR_MODULE_KEYWORDS:
+            return None
+        modules: List[str] = []
+        parent = node.parent
+        while parent is not None:
+            keyword = self._elixir_call_keyword(parent) if parent.type == 'call' else None
+            if keyword in ('quote', 'defimpl'):
+                return None
+            if keyword in _ELIXIR_MODULE_KEYWORDS:
+                modules.insert(0, self._elixir_definition_name(parent) or '?')
+            parent = parent.parent
+        return '.'.join(modules) or None
+
     def _keyword_qualified_name(self, node) -> Optional[str]:
         """``App.Shop.total`` for a definition inside its ``defmodule``s, None for any other node.
         A definition inside ``quote`` or ``defimpl`` is not the enclosing module's: its bare name."""
@@ -139,16 +156,8 @@ class ElixirAnalyzer(TreeSitterAnalyzer):
         name = self._elixir_definition_name(node)
         if not name:
             return None
-        modules: List[str] = []
-        parent = node.parent
-        while parent is not None:
-            keyword = self._elixir_call_keyword(parent) if parent.type == 'call' else None
-            if keyword in ('quote', 'defimpl'):
-                return name
-            if keyword in _ELIXIR_MODULE_KEYWORDS:
-                modules.insert(0, self._elixir_definition_name(parent) or '?')
-            parent = parent.parent
-        return '.'.join(modules + [name])
+        owner = self._function_value_owner(node)
+        return f'{owner}.{name}' if owner else name
 
     def extract_element(self, element_type: str, name: str) -> Optional[Dict[str, Any]]:
         """Resolve ``reveal file.ex <name>`` to a def/defmodule call.

@@ -50,6 +50,7 @@ class PowerShellAnalyzer(TreeSitterAnalyzer):
             'function_statement',    # PowerShell function
             'filter_statement',      # PowerShell filter
             'workflow_statement',    # PowerShell workflow
+            'class_method_definition',  # a PowerShell 5+ class method or constructor (BACK-2914)
         ]
 
     def _get_node_name(self, node) -> Optional[str]:
@@ -61,7 +62,7 @@ class PowerShellAnalyzer(TreeSitterAnalyzer):
         # Look for 'function_name' child (PowerShell functions)
         for child in _children(node):
             child_kind = child.type
-            if child_kind in ('function_name', 'command_name'):
+            if child_kind in ('function_name', 'command_name', 'simple_name'):  # simple_name: a class or method
                 return self._get_node_text(child)
 
         # Look for 'identifier' or 'name' (generic fallback)
@@ -115,34 +116,12 @@ class PowerShellAnalyzer(TreeSitterAnalyzer):
         return None
 
     def _get_signature(self, node) -> str:
-        """Get function signature for PowerShell (inline params or param block)."""
+        """Get function signature for PowerShell (inline params or param block); a class method's own list."""
+        if node.type == 'class_method_definition':
+            params = next((c for c in _children(node) if c.type == 'class_method_parameter_list'), None)
+            return f'({self._get_node_text(params)})' if params is not None else '()'
         inline = self._get_inline_params(node)
         if inline:
             return inline
         param_block = self._get_param_block(node)
         return param_block if param_block is not None else ''
-
-    def _extract_structs(self) -> List[StructureItem]:
-        """Extract PowerShell classes (structs in PowerShell 5.0+).
-
-        PowerShell 5.0 introduced class definitions that work similar to C# classes.
-        """
-        structs: List[StructureItem] = []
-
-        # PowerShell class nodes
-        class_types = [
-            'class_statement',  # PowerShell 5.0+ class
-        ]
-
-        for class_type in class_types:
-            nodes = self._find_nodes_by_type(class_type)
-            for node in nodes:
-                name = self._get_node_name(node)
-                if name:
-                    structs.append({
-                        'name': name,
-                        'line': node.start_point.row + 1,
-                        'type': 'class',
-                    })
-
-        return structs

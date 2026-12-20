@@ -84,6 +84,7 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **PowerShell classes are outlined, and Zig and Elixir members are qualified.** A PowerShell 5+ `class` lists as a class with its methods and constructor (`Widget.Describe()`, extractable by that name); a Zig struct method prints `A.m` and an Elixir module function `App.Shop.total` in the default view, as Python's `A.m` does (BACK-2914).
 - **Runtime hints name the live spellings.** The `help://capabilities` and `help://languages` pages, the `--varflow` trust caveat and two usage errors no longer suggest the retired `--explain-file`, `--language-info`, `--deps` or `--calls`; the retired-names ratchet now reads the package's printed string literals too, so a stale hint fails it (BACK-3060).
 - **`--boundary` INPUTS lose two more false reads.** A qualified path (C++ `std::max`, `FileAccess::READ`; Rust `std::cmp::Ordering::Less`, `Vec::new`) names no local, so none of its segments is listed; `cache[k] = v` in Go, Java, PHP, Kotlin, Rust, C++ and others now lists `cache` as read and written and `k` as read only (BACK-1408).
 - **TS/JS decorator arguments report their calls.** `@dec(helper()) class D` is a `<module>` call and a method's `@dec(helper())` is the method's, as in Python (BACK-1844).
