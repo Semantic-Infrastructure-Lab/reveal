@@ -7,6 +7,7 @@ from reveal.reveal_types import CONTRACT_VERSION
 
 from ...errors import MissingResourceError, RequestValidationError
 from .params import AGGREGATE_INPUT_HINT
+from ...utils.git_range import shallow_hint
 from .qualification import ref_sources
 from ...utils.query import ResultControl, apply_result_control, unknown_sort_field_warning
 from ...utils.results import ResultBuilder, note_truncation, note_warning
@@ -27,7 +28,7 @@ def resolve_commit(repo: 'pygit2.Repository', ref: str) -> 'pygit2.Commit':
     except KeyError as e:
         if _known_named_ref(repo, ref):
             raise ValueError(f"Cannot read object behind ref: {ref}") from e
-        raise MissingResourceError(f"Cannot resolve ref: {ref}") from e
+        raise MissingResourceError(f"Cannot resolve ref: {ref}{shallow_hint(repo)}") from e
     except pygit2.GitError as e:
         raise ValueError(f'Cannot read ref: {ref}') from e
     while isinstance(obj, pygit2.Tag):

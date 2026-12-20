@@ -15,6 +15,7 @@ from typing import Any, Callable, Dict, Generator, List, Optional, Sequence, Set
 
 from reveal.reveal_types import CONTRACT_VERSION
 from reveal.registry import get_code_extensions
+from reveal.utils.git_range import shallow_hint
 
 from .base import ResourceAdapter, register_adapter, register_renderer
 from ..analyzers.imports import service as import_analysis
@@ -133,7 +134,7 @@ def _get_changed_files(path: Path, since_ref: str) -> Set[str]:
         named = _run_git(['rev-parse', '--verify', '--quiet', '--end-of-options', f'{since_ref}^{{commit}}'],
                          str(git_root))
         if named.returncode != 0:
-            raise MissingResourceError(f"--against: Cannot resolve ref: {since_ref}")
+            raise MissingResourceError(f"--against: Cannot resolve ref: {since_ref}{shallow_hint(cwd=str(git_root))}")
         reason = diff_result.stderr.strip().split('\n')[0] or f'exit {diff_result.returncode}'
         reason = reason.encode('utf-8', 'replace').decode('utf-8')  # a message, not a path: printable
         raise AnalysisFailedError(f"--against: git diff {since_ref}...HEAD failed: {reason}")

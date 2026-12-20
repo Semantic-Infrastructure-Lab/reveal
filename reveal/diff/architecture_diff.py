@@ -62,6 +62,7 @@ from ..adapters.base import ResourceAdapter
 # Warning types that mean required snapshot evidence is missing; the execution facts read the same set.
 from ..utils.results import LOST_EVIDENCE as _MISSING_EVIDENCE, PARSE_RECOVERED
 from ..utils.entry_points import active_entry_points
+from ..utils.git_range import shallow_hint
 from ..utils.path_utils import TestLayout, to_posix
 
 logger = logging.getLogger(__name__)
@@ -179,7 +180,7 @@ def _resolve_commit(repo, ref: str):
     try:
         obj = repo.revparse_single(ref)
     except (KeyError, ValueError) as exc:
-        raise ValueError(f"Cannot resolve ref: {ref}") from exc
+        raise ValueError(f"Cannot resolve ref: {ref}{shallow_hint(repo)}") from exc
     while hasattr(obj, 'peel') and not isinstance(obj, pygit2.Commit):
         obj = obj.peel(pygit2.Commit)
     if not isinstance(obj, pygit2.Commit):
