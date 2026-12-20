@@ -1108,10 +1108,6 @@ class TreeSitterAnalyzer(FileAnalyzer):
         # Use decorated_node bounds if available (includes decorators)
         bounds_node = decorated_node if decorated_node else node
         line_start = self._decl_start_line(bounds_node) if decorated_node is None else bounds_node.start_point.row + 1
-        if decorated_node is None:  # TS/JS method decorators are class-body siblings; the method owns them (BACK-1844)
-            leading = function_decorator_nodes(node)
-            if leading:
-                line_start = min(line_start, leading[0].start_point.row + 1)
         end_node = self._function_end_node(bounds_node)
         line_end = end_node.end_point.row + 1
         if self._outline_only:  # BACK-1560: get_outline() locates, it doesn't measure

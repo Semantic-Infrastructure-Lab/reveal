@@ -560,7 +560,11 @@ def test_every_called_record_has_call_lines_inside_its_caller(lang):
             assert lines == sorted(set(lines)), rec
             if rec.get('caller_kind') is None:
                 count = spans[(_base(rec['file']), rec['caller'], rec['caller_def_line'])]
-                assert all(rec['caller_def_line'] <= n < rec['caller_def_line'] + count for n in lines), rec
+                source = open(rec['file'], encoding='utf-8').read().splitlines()
+                # A TS/JS method decorator is a class-body sibling above the method's own line (BACK-1844).
+                assert all(rec['caller_def_line'] <= n < rec['caller_def_line'] + count
+                           or (n < rec['caller_def_line'] and source[n - 1].lstrip().startswith('@'))
+                           for n in lines), rec
             checked += 1
     assert checked, f'{lang}: the sample must call something'
 
