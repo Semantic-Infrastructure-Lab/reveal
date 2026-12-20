@@ -162,7 +162,7 @@ def _process_call(node: Any, file_path: str, content_bytes: bytes,
             return
         to = _pair_string_value(args, 'to', content_bytes) if args else None
         surfaces['http'].append({
-            'type': 'route', 'name': name, 'path': strings[0],
+            'type': 'route', 'name': to or '<anonymous>', 'path': strings[0],
             'methods': _ROUTE_VERBS[name], 'decorator': name,
             'target': to, 'file': file_path, 'line': _get_line(node),
         })

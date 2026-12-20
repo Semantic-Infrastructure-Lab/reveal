@@ -162,6 +162,22 @@ def _first_string_arg(call_node: Any, content_bytes: bytes) -> Optional[str]:
     return None
 
 
+_ANONYMOUS_HANDLER = '<anonymous>'
+
+
+def _handler_name(call_node: Any, content_bytes: bytes) -> str:
+    """The route's handler: the last argument when it is a name (`ping`, `h.Ping`), else a stated
+    placeholder (a func literal or a call result has no name). BACK-3056: the receiver (`r`,
+    `http`) is not the handler."""
+    for ch in _children(call_node):
+        if ch.type != 'argument_list':
+            continue
+        args = [a for a in _children(ch) if a.is_named]
+        if len(args) >= 2 and args[-1].type in ('identifier', 'selector_expression'):
+            return content_bytes[args[-1].start_byte:args[-1].end_byte].decode('utf-8', 'replace')
+    return _ANONYMOUS_HANDLER
+
+
 def _process_call(node: Any, file_path: str, content_bytes: bytes,
                   surfaces: Dict[str, List[Dict[str, Any]]]) -> None:
     selector = next((c for c in _children(node) if c.type == 'selector_expression'), None)
@@ -181,7 +197,7 @@ def _process_call(node: Any, file_path: str, content_bytes: bytes,
         if path_arg and path_arg.startswith('/'):
             surfaces['http'].append({
                 'type': 'route',
-                'name': receiver or '?',
+                'name': _handler_name(node, content_bytes),
                 'path': path_arg,
                 'methods': _HTTP_VERB_FIELDS[field] if is_verb else 'ANY',
                 'decorator': f'.{field}()',
