@@ -240,23 +240,36 @@ _ASSIGN_SHAPES: Dict[str, _AssignShape] = {
 }
 
 
-# Subscript kinds whose container and index are grammar fields (Python, JS/TS). Other
-# grammars (PHP, Kotlin, Swift, Dart...) are positional or nested and keep the whole-target walk.
+# Subscript kinds whose container and index are grammar fields; a kind may map to several grammars'
+# field pairs (JS/TS `object`/`index`, C++ `argument`/`indices`, Go `operand`/`index`, ...).
 _FIELDED_SUBSCRIPTS = {
-    'subscript': ('value', 'subscript'),
-    'subscript_expression': ('object', 'index'),
+    'subscript': (('value', 'subscript'),),
+    'subscript_expression': (('object', 'index'), ('argument', 'indices')),
+    'array_access': (('array', 'index'),),
+    'index_expression': (('operand', 'index'),),
+    'element_access_expression': (('expression', 'subscript'),),
+    'element_reference': (('object', None),),
+    'bracket_index_expression': (('table', 'field'),),
 }
+# Grammars with no field names: the first named child is the container, the second the index
+# (PHP `subscript_expression`, Rust `index_expression`).
+_POSITIONAL_SUBSCRIPTS = frozenset({'subscript_expression', 'index_expression'})
 
 
 def _fielded_subscript_parts(node: Any) -> Optional[tuple]:
-    """(container, index) of ``container[index]`` when the grammar names both, else None."""
-    fields = _FIELDED_SUBSCRIPTS.get(node.type)
-    if fields is None:
-        return None
-    container = node.child_by_field_name(fields[0])
-    if container is None:
-        return None
-    return container, node.child_by_field_name(fields[1])
+    """(container, index) of ``container[index]`` when the grammar names or orders both, else None."""
+    for container_field, index_field in _FIELDED_SUBSCRIPTS.get(node.type, ()):
+        container = node.child_by_field_name(container_field)
+        if container is not None:
+            return container, node.child_by_field_name(index_field) if index_field else None
+    named = [c for c in _children(node) if c.is_named]
+    if node.type in _POSITIONAL_SUBSCRIPTS and named:
+        return named[0], named[1] if len(named) > 1 else None
+    if node.type == 'directly_assignable_expression':  # Kotlin `container[index] = v`
+        suffix = [c for c in named if c.type == 'indexing_suffix']
+        if suffix and named[0] is not suffix[0]:
+            return named[0], suffix[0]
+    return None
 
 
 def resolve_assignment_sides(n: Any, ntype: str) -> tuple:
@@ -537,6 +550,10 @@ class VarFlowWalker:
         container is read and mutated and the index is only read -- walking the whole
         target as a WRITE listed ``k`` as written and hid that ``_cache`` was needed
         and changed (BACK-1408)."""
+        if left.type == 'expression_list':  # Go `a, m[k] = ...`: each target is its own
+            for target in [c for c in _children(left) if c.is_named]:
+                self._walk_assignment_target(target, is_augmented)
+            return
         parts = _fielded_subscript_parts(left)
         if parts is None:
             if is_augmented:
@@ -1284,12 +1301,19 @@ def _named_argument_labels(node: Any) -> List[Any]:
     return [label for label, after in zip(children, children[1:]) if after.type == '=']
 
 
+# A `ns::name` / `std::cmp::Ordering` path names an item in a namespace, never a local: no segment is a
+# variable (C++ `qualified_identifier`, Rust `scoped_identifier`) (BACK-1408).
+_QUALIFIED_PATH_KINDS = frozenset({'qualified_identifier', 'scoped_identifier'})
+
+
 def _non_variable_children(node: Any, get_text: Callable) -> List[Any]:
     """Children of `node` that look like identifiers but are not variables: a
     lowercase JSX tag name, a Java annotation name, a C# attribute name, a Go
     struct-literal field key, a Scala `s`/`f`/`raw` interpolator, C# type
-    references and named-argument labels. The one table both the candidate-name
+    references and named-argument labels, and every segment of a qualified path. The one table both the candidate-name
     pass and the --varflow walker consult."""
+    if node.type in _QUALIFIED_PATH_KINDS:
+        return list(_children(node))
     skipped = _named_argument_labels(node)
     for found in (_jsx_lowercase_tag_name_node(node, get_text),
                   _java_annotation_name_node(node),
