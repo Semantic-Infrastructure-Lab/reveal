@@ -20,6 +20,7 @@ from .complexity import (
 from .core import disk_cache
 from .core import suppress_treesitter_warnings
 from .core import node_children as _children
+from .core.decorator_nodes import function_decorator_nodes
 from .core import node_prev_sibling as _prev_sibling
 from .core import iter_tree as _iter_tree
 from .core.treesitter_compat import (
@@ -1107,6 +1108,10 @@ class TreeSitterAnalyzer(FileAnalyzer):
         # Use decorated_node bounds if available (includes decorators)
         bounds_node = decorated_node if decorated_node else node
         line_start = self._decl_start_line(bounds_node) if decorated_node is None else bounds_node.start_point.row + 1
+        if decorated_node is None:  # TS/JS method decorators are class-body siblings; the method owns them (BACK-1844)
+            leading = function_decorator_nodes(node)
+            if leading:
+                line_start = min(line_start, leading[0].start_point.row + 1)
         end_node = self._function_end_node(bounds_node)
         line_end = end_node.end_point.row + 1
         if self._outline_only:  # BACK-1560: get_outline() locates, it doesn't measure
@@ -1136,7 +1141,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
         # both silently absent from every affected signature's own calls
         # list even after the _function_end_node fix above. (BACK-760)
         calls = self._dart_merge_signature_extra_calls(node, calls, call_lines)
-        calls = self._decorator_extra_calls(decorated_node, calls, call_lines)
+        calls = self._decorator_extra_calls(decorated_node, calls, call_lines, node)
         self._record_call_lines(name, line_start, call_lines)
         from .core.parameters import parameter_names
         result: StructureItem = {
@@ -1788,7 +1793,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
         return calls
 
     def _decorator_extra_calls(self, decorated_node, calls: List[str],
-                               call_lines: Dict[str, List[int]]) -> List[str]:
+                               call_lines: Dict[str, List[int]], node=None) -> List[str]:
         """Merge calls made in a Python decorator's own arguments into the
         decorated function's calls list, and their lines into ``call_lines``
         (BACK-2714).
@@ -1809,13 +1814,14 @@ class TreeSitterAnalyzer(FileAnalyzer):
         for an undecorated function, or any non-Python language with no
         `decorated_definition` wrapper): both are no-ops.
         """
-        if decorated_node is None:
+        decorators = ([c for c in _children(decorated_node) if c.type == 'decorator']
+                      if decorated_node is not None
+                      else function_decorator_nodes(node) if node is not None else [])
+        if not decorators:
             return calls
         extra: List[str] = []
         seen_extra: set = set()
-        for child in _children(decorated_node):
-            if child.type != 'decorator':
-                continue
+        for child in decorators:
             stack = _children(child)
             while stack:
                 dec_node = stack.pop()

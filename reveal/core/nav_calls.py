@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Dict, List, Optional, Sequence
 from . import node_children as _children
+from .decorator_nodes import function_decorator_nodes
 from .callees.dart import cascade_sites as dart_cascade_sites, selector_sites as dart_selector_sites
 from .callees.zig import suffix_sites as zig_suffix_sites
 from .callees.gdscript import attribute_sites as gdscript_attribute_sites
@@ -181,13 +182,11 @@ def _decorator_arg_hits(
     # convention as the Dart signature-adjacent extras above -- a
     # decorator belongs to the whole function regardless of which
     # --calls sub-range was requested.
-    parent = func_node.parent
-    if parent is None or parent.type != 'decorated_definition':
+    decorators = function_decorator_nodes(func_node)
+    if not decorators:
         return []
     hits: List[Dict[str, Any]] = []
-    for sibling in _children(parent):
-        if sibling.type != 'decorator':
-            continue
+    for sibling in decorators:
         dec_stack = _children(sibling)
         while dec_stack:
             dnode = dec_stack.pop()
@@ -208,6 +207,12 @@ def _decorator_arg_hits(
 def _skips_scope(node: Any, skip_kinds: frozenset, owned_scope: Optional[Callable[[Any], bool]]) -> bool:
     """A deferred scope is skipped unless `owned_scope` says nothing else reports its calls (BACK-2191)."""
     return is_deferred_scope(node, skip_kinds) and (owned_scope is None or owned_scope(node))
+
+
+def _skipped_scope_decorators(node: Any) -> List[Any]:
+    """A TS/JS class decorator is evaluated where the class is declared, so its calls belong to the
+    enclosing scope (the Python class-decorator precedent, BACK-1844)."""
+    return [c for c in _children(node) if c.type == 'decorator']
 
 
 def _walk_children(node: Any, skip_function_decorators: bool) -> List[Any]:
@@ -262,6 +267,7 @@ def range_calls(
         if node.end_point.row + 1 < from_line or line > to_line:
             continue
         if _skips_scope(node, skip_kinds, owned_scope):
+            stack.extend(reversed(_skipped_scope_decorators(node)))
             continue
         children = _walk_children(node, skip_function_decorators)
         if calls_nothing is None or not calls_nothing(node, get_text):
