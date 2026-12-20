@@ -28,7 +28,7 @@ def _clone_with_plugins(root: Path) -> Path:
 
 def _run(cwd: Path, *args: str, trust: str = '', home: Path = None):
     env = {k: v for k, v in os.environ.items() if k != TRUST_ENV}
-    env['HOME'] = str(home or cwd / '_home')
+    env['HOME'] = env['USERPROFILE'] = str(home or cwd / '_home')  # Path.home() reads USERPROFILE on Windows
     env['XDG_CONFIG_HOME'] = str((home or cwd / '_home') / '.config')
     env.pop('PYTHONPATH', None)
     if trust:
