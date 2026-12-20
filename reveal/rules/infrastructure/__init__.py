@@ -91,8 +91,15 @@ def nginx_http_level_statements(source: str, base_path: str) -> Iterator[str]:
     reading the whole http{} text let one vhost's ssl_certificate in nginx.conf cover
     every other vhost (BACK-2280). An include that cannot be resolved (a glob, a
     missing file) or read is skipped: a global setting is never assumed.
+
+    A file with no http{} block at all is a fragment included from one (a vhost file): its own
+    top-level directives sit at http level, so an ssl_certificate above its server{} is inherited
+    (BACK-2315).
     """
-    for _header, body in find_blocks(source, 'http'):
+    blocks = list(find_blocks(source, 'http'))
+    if not blocks:
+        yield from top_level_statements(source)
+    for _header, body in blocks:
         for statement in top_level_statements(body):
             yield statement
             words = statement.split(None, 1)

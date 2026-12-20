@@ -213,3 +213,26 @@ class TestN008N009NeighbourDirectiveIsNotGlobal(_TmpConfigDir):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestVhostFileWithOwnTopLevelDirectives(_TmpConfigDir):
+    """BACK-2315: a vhost file has no http{} of its own; it is included from one, so its top-level
+    directives are http-level and an ssl_certificate above server{} is inherited."""
+
+    TOP_LEVEL_CERT = ("ssl_certificate /srv/certs/a.crt;\nssl_certificate_key /srv/certs/a.key;\n"
+                      + SITE_NO_CERT)
+
+    def _n002(self, content: str):
+        path = self._write('site.conf', content)
+        return N002().check(path, None, content)
+
+    def test_top_level_certificate_above_the_server_block_is_inherited(self):
+        assert self._n002(self.TOP_LEVEL_CERT) == []
+
+    def test_a_server_with_no_certificate_anywhere_still_fires(self):
+        found = self._n002(SITE_NO_CERT)
+        assert found and MISSING_BOTH in found[0].message
+
+    def test_a_certificate_inside_another_server_does_not_cover_this_one(self):
+        two = SITE_WITH_CERT + SITE_NO_CERT
+        assert any(MISSING_BOTH in d.message for d in self._n002(two))
