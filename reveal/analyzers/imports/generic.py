@@ -2518,8 +2518,10 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         rather than one file, and return None.
         """
         module = stmt.module_name
-        if not module or module.endswith('*'):
+        if not module:
             return None
+        if module.endswith('*'):
+            return self._resolve_type_member_wildcard(module, search_paths, file_index, build)
 
         sep = self.spec.module_separator
         exts = self.spec.source_extensions
@@ -2592,6 +2594,25 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
             or Path(module).is_absolute()
         )
 
+    def _resolve_type_member_wildcard(
+        self,
+        module: str,
+        search_paths: Optional[List[Path]],
+        file_index: Optional[Dict[str, List[Path]]],
+        build: Optional[BuildScope] = None,
+    ) -> Optional[Path]:
+        """``import a.b.C.*;`` / ``import static a.b.C.*;``: the members of a *type* are an edge to the
+        type's file, as Kotlin ``a.Obj.*`` and Scala ``a.Obj._`` are (BACK-2517). A package wildcard
+        (the segment before ``*`` is lowercase) names no file and stays an unresolved, disclosed
+        import (D11)."""
+        sep = self.spec.module_separator
+        if not (sep and getattr(self.spec, 'nested_member_fallback', False)):
+            return None
+        parts = [p for p in module.split(sep) if p]
+        if len(parts) < 2 or parts[-1] != '*' or not parts[-2][:1].isupper():
+            return None
+        return self._resolve_dotted(parts[:-1], self.spec.source_extensions, search_paths, file_index, build)
+
     def _resolve_dotted(
         self,
         parts: List[str],
@@ -2630,7 +2651,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         if not getattr(self.spec, 'nested_member_fallback', False):
             return None
         peeled = list(parts)
-        for _ in range(2):  # Outer.Inner, Outer.Inner.Deeper — rare beyond 2.
+        while len(peeled) >= 2:  # as deep as the Uppercase type components go (BACK-2511)
             if len(peeled) < 2:
                 break
             peeled = peeled[:-1]

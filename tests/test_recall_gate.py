@@ -459,8 +459,6 @@ def test_java_oracle_type_member_wildcards_name_the_file_declaring_the_type(tmp_
     assert coverage['type_member_wildcards'] == 2 and coverage['in_tree_package_wildcards'] == 0
 
 
-@pytest.mark.xfail(strict=True, reason='BACK-2517: Reveal gives a Java type-member wildcard (a.b.C.*, static '
-                   'a.b.C.*) no edge; Kotlin and Scala resolve theirs through the member index')
 def test_java_type_member_wildcards_are_edges_in_reveal(tmp_path):
     root, entry = _java_member_wildcards(tmp_path)
     measured = gate.measure(entry, root)

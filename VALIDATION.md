@@ -2006,11 +2006,6 @@ curl second-corpus guard at 100%, BACK-710; see the Results table.):
   kotlinx.coroutines 1,755 in 867 files, GitBucket `src/main/scala` 52 in 30, cats-effect 32 in 25
   (including `import cats._`: the tree declares `package cats` through package objects), tivi none;
   no gate row moved.
-- **Java type-member wildcards** (`import a.b.C.*;`, `import static a.b.C.*;`) — no edge to
-  `C`'s file, although Kotlin `a.Obj.*` and Scala `a.Obj._` get one (BACK-2517). The Java
-  oracle now resolves both to `C` (it used to look them up as packages and found nothing,
-  which hid the gap); neither gated Java population contains one (`type_member_wildcards`
-  0), so this is a fixture-only finding.
 - **Kotlin and Scala top-level types declared in a file not named after them**
   (Kotlin `object DiscoverScreen` inside `Screens.kt`) — an import of such a type
   now resolves through the declared-type index C# already used: top-level
