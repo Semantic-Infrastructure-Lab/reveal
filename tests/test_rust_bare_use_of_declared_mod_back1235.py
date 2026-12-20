@@ -40,3 +40,14 @@ def test_the_crate_spelling_and_the_controls_are_unchanged(tmp_path):
     assert edges[('src/helpers/mod.rs', 'crate::helpers::clonable_mmap::ClonableMmap')] == 'src/helpers/clonable_mmap.rs'
     assert edges[('src/helpers/mod.rs', 'not_declared::Thing')] is None
     assert edges[('src/helpers/mod.rs', 'std::collections::HashMap')] is None
+
+
+def test_a_raw_identifier_module_resolves_through_its_bare_use(tmp_path):
+    """`mod r#match; use r#match::Match;` (Meilisearch's milli) names module `match`."""
+    edges = _resolved(tmp_path, {
+        'Cargo.toml': CARGO,
+        'src/main.rs': 'mod holder;\nfn main() {}\n',
+        'src/holder/mod.rs': 'mod r#match;\nuse r#match::Match;\n',
+        'src/holder/match.rs': 'pub struct Match;\n',
+    })
+    assert edges[('src/holder/mod.rs', 'r#match::Match')] == 'src/holder/match.rs'

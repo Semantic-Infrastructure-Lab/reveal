@@ -419,7 +419,7 @@ def _walk_path(
     """
     cleaned = raw_path[:-3] if raw_path.endswith('::*') else raw_path
     absolute = cleaned.startswith('::')
-    parts = [p for p in cleaned.lstrip(':').split('::') if p]
+    parts = [_strip_raw_ident(p) for p in cleaned.lstrip(':').split('::') if p]  # `r#match` names module `match`
     if not parts:
         return None
     anchor = _resolve_anchor(unit, tree, module, parts[0], parts[1:], absolute, model, active)

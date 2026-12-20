@@ -666,8 +666,9 @@ def build_rust_oracle(scope: Scope) -> tuple[Edges, Coverage]:
     """Each use path from each importer, in each crate module holding the importer, to the file of the
     deepest module it reaches: below its anchor for ``crate::``/``self::``/``super::``, from the named
     crate's root (which counts) for a workspace crate named bare. Counted, not scored: a path that stays at
-    its anchor (``crate::Item``, ``super::*``), a 2018 path through a local name (``mod a; use a::B;``), and
-    importers no crate compiles (left out of the scored population)."""
+    its anchor (``crate::Item``, ``super::*``), and importers no crate compiles (left out of the scored
+    population). A 2018 path through a local name (``mod a; use a::B;``) is scored: the module is declared in
+    the importing module, so the path names its file (BACK-1235)."""
     project = _rust_project(scope)
     paths = _RustPaths(project)
     real_root = scope.root.resolve()
@@ -688,12 +689,11 @@ def build_rust_oracle(scope: Scope) -> tuple[Edges, Coverage]:
                     if walked is None:
                         continue
                     kind, target_crate, target, _complete, below = walked
-                    if kind == 'bare':
-                        counts['bare_local_paths'] += 1
-                    elif kind == 'anchored' and not below:
+                    if kind == 'anchored' and not below:
                         counts['anchor_item_paths'] += 1
                     else:
-                        counts['local_paths'] += 1
+                        # `bare_local_paths` still counts the 2018 local-name paths, now scored like the rest.
+                        counts['bare_local_paths' if kind == 'bare' else 'local_paths'] += 1
                         for file in project.trees[target_crate].modules[target]:
                             if file != source and file.is_relative_to(real_root):
                                 edges[scope.root / file.relative_to(real_root)].add(importer)

@@ -1537,8 +1537,8 @@ every sample matched the published target and edge counts.
   ripgrep); a different canonical pin does not establish historical reproduction.
   - Python/celery `17b895ba` (whole repo): 443 files, 186 targets, 1,444/1,444 edges,
     0 extra (100% recall and precision).
-  - Rust/ripgrep `3fce3b5b` (whole repo, `rust-cargo` oracle since BACK-2549): 110 files, 177
-    edges, 171 hit (96.61%), 0 extra.⁹
+  - Rust/ripgrep `3fce3b5b` (whole repo, `rust-cargo` oracle since BACK-2549, scoring 2018
+    local-name paths since BACK-1235): 110 files, 178 edges, 178 hit, 0 extra.⁹
   - Java/guava `786bb1a9` (whole repo since BACK-2552: two Maven reactors and GWT super-source
     declare 1,587 types more than once): 3,275 files, 955 targets, 13,082/13,082 edges, 0 extra.¹¹
   - C++/assimp `d334c32f` (`code/`, `include/`): 522 files, 250 targets, 707/707 edges,
@@ -1550,7 +1550,7 @@ every sample matched the published target and edge counts.
 
   The same gate also measures two primary corpora at their existing pins, over the full
   population rather than the published samples: Rust/Meilisearch (702 files, 26 of them
-  compiled by no crate and not scored; 2,268 edges, 2,225 hit, 26 extra, under the
+  compiled by no crate and not scored; 2,449 edges, 2,449 hit, 0 extra since BACK-1235 scored 2018 local-name paths such as `mod a; use a::B;` (2,268 edges before), under the
   `rust-cargo` oracle since BACK-2549⁹) and
   Java/Elasticsearch `server/src/main/java` (4,837 files, 3,382 targets, 32,590/32,590
   edges, 25 extra, precision 99.92%). The 25 extras are one class: an import of an
