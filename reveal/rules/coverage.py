@@ -169,7 +169,9 @@ def unscoped_rule_categories(
     every present language has at least one verified rule per active
     code-targeting category — the common (fully-scoped) case.
     """
-    code_rules = [r for r in rule_classes if _rule_targets_code(r)]
+    # The V-series are reveal's own self-checks: they judge reveal's source and docs, not a user's file, so no
+    # language lacks them (BACK-1369).
+    code_rules = [r for r in rule_classes if _rule_targets_code(r) and _category_value(r) != 'V']
     coverage: Dict[str, Set[str]] = {}
     for rule_class in code_rules:
         cat = _category_value(rule_class)
