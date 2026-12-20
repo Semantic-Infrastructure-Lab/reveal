@@ -88,6 +88,14 @@ def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, Lis
     return surfaces
 
 
+_ANONYMOUS_HANDLER = '<anonymous>'  # a block route has no handler name (BACK-3056)
+
+
+def _route_name(to: Optional[str]) -> str:
+    """The route's handler: its `to:` target, else the stated placeholder for a block."""
+    return to or _ANONYMOUS_HANDLER
+
+
 def _string_content(string_node: Any, content_bytes: bytes) -> str:
     for ch in _children(string_node):
         if ch.type == 'string_content':
@@ -162,7 +170,7 @@ def _process_call(node: Any, file_path: str, content_bytes: bytes,
             return
         to = _pair_string_value(args, 'to', content_bytes) if args else None
         surfaces['http'].append({
-            'type': 'route', 'name': to or '<anonymous>', 'path': strings[0],
+            'type': 'route', 'name': _route_name(to), 'path': strings[0],
             'methods': _ROUTE_VERBS[name], 'decorator': name,
             'target': to, 'file': file_path, 'line': _get_line(node),
         })
