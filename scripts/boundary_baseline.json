@@ -57,7 +57,7 @@
   "reveal/adapters/domain/adapter.py": 1,
   "reveal/adapters/nginx/adapter.py": 1,
   "reveal/adapters/ssl/probe.py": 1,
-  "reveal/checks.py": 21,
+  "reveal/checks.py": 17,
   "reveal/config.py": 2,
   "reveal/diff/architecture_diff.py": 1,
   "reveal/file_handler.py": 2,

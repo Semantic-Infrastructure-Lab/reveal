@@ -489,20 +489,14 @@ def _schema_batch_entry(target: str, schema: dict, args: 'Namespace') -> dict:
 
 def _handle_schema_batch(args: 'Namespace') -> None:
     """Load once, collect every selected input, then emit one result and its exit."""
-    from ...schemas.frontmatter import load_schema
+    from ...checks import require_schema
     from ...utils.results import ResultBuilder
     from ...rendering.schema import schema_batch_text
     from ..routing.subcommand import emit_subcommand_result
 
     schema_name = args.validate_schema
-    schema = load_schema(schema_name)
-    if not schema:
-        result = dict(ResultBuilder.create_error(
-            'schema_validation_batch', 'stdin', f"Schema '{schema_name}' not found",
-            source_type='runtime', schema=schema_name, results=[]))
-        emit_subcommand_result(result, args, name='schema_validation_batch', source='stdin',
-                               source_type='runtime', render=schema_batch_text, error_exit_code=2)
-        return
+    schema = require_schema(schema_name, args, result_type='schema_validation_batch', source='stdin',
+                            source_type='runtime', render=lambda r: schema_batch_text(r, args.format))
     results = [_schema_batch_entry(target, schema, args)
                for line in sys.stdin if (target := line.strip())
                and _passes_ext_filter(target, getattr(args, 'ext', None))]

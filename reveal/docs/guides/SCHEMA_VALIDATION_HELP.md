@@ -476,8 +476,9 @@ validation_rules:
 
 Each rule names one `field`; its `check` expression sees that field's value as `value`.
 A rule for a field the document does not have is skipped. A rule without `field` and `check` (for
-example `expression: "len(title) >= 10"`) is reported as F005
-(`Schema rule '<name>' needs both 'field' and 'check' keys`).
+example `expression: "len(title) >= 10"`) makes the whole run an invalid request: one error
+(`Schema '<name>': rule '<rule>' needs both 'field' and 'check' keys`) and exit 2, before any file
+is read. An unknown schema name is rejected the same way, for one file and for `--stdin`.
 
 ### Using Custom Schema
 

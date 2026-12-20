@@ -732,6 +732,40 @@ def run_pattern_detection(
     return gated_count, degraded, artifact_failed
 
 
+def _schema_problem(schema_name: str, schema: Optional[dict]) -> str:
+    """Why a schema cannot run, or "": unknown name, or a rule that can never run."""
+    from .schemas.frontmatter import list_schemas
+    if not schema:
+        return (f"Schema '{schema_name}' not found (built-in: {', '.join(list_schemas())}; "
+                "or give the path to a schema file)")
+    for rule in schema.get('validation_rules', []):
+        if not rule.get('field') or not rule.get('check'):
+            return (f"Schema '{schema_name}': rule {rule.get('name', '(unnamed)')!r} needs both "
+                    "'field' and 'check' keys, e.g. {field: <name>, check: <expression on value>, message: ...}")
+    return ''
+
+
+def require_schema(schema_name: str, args: Any, *, result_type: str, source: str,
+                   source_type: str, render: Any) -> dict:
+    """Load and validate the schema once, for the file path and the stdin path alike.
+
+    An unknown name or a malformed rule is an invalid request: one error result in the
+    subcommand's envelope (JSON or text) and exit 2, before any file is read (BACK-2291).
+    """
+    from .schemas.frontmatter import load_schema
+    from .utils.results import ResultBuilder
+    from .cli.routing.subcommand import emit_subcommand_result
+    schema = load_schema(schema_name)
+    problem = _schema_problem(schema_name, schema)
+    if schema and not problem:
+        return schema
+    result = dict(ResultBuilder.create_error(result_type, source, problem, source_type=source_type,
+                                             schema=schema_name, results=[]))
+    emit_subcommand_result(result, args, name=result_type, source=source, source_type=source_type,
+                           render=render, error_exit_code=2)
+    sys.exit(2)
+
+
 def run_schema_validation(
     analyzer: FileAnalyzer,
     path: str,
@@ -748,7 +782,6 @@ def run_schema_validation(
         output_format: Output format ('text', 'json', 'grep')
         args: CLI arguments (for --select, --ignore)
     """
-    from .schemas.frontmatter import load_schema
     from .registry import get_markdown_extensions
 
     # Check if file is markdown (schema validation is for markdown front matter)
@@ -757,16 +790,8 @@ def run_schema_validation(
         print(f"         File '{path}' does not appear to be markdown", file=sys.stderr)
         print("         Continuing anyway...\n", file=sys.stderr)
 
-    # Load schema
-    schema = load_schema(schema_name)
-    if not schema:
-        print(f"Error: Schema '{schema_name}' not found", file=sys.stderr)
-        print("\nAvailable built-in schemas:", file=sys.stderr)
-        from .schemas.frontmatter import list_schemas
-        for name in list_schemas():
-            print(f"  - {name}", file=sys.stderr)
-        print("\nOr provide a path to a custom schema file", file=sys.stderr)
-        sys.exit(2)
+    schema = require_schema(schema_name, args, result_type='schema_validation', source=path,
+                            source_type='file', render=lambda _result: None)
 
     detections, degraded, errors = collect_schema_detections(analyzer, path, schema, args)
     _emit_detections(path, output_format, detections, detections,
