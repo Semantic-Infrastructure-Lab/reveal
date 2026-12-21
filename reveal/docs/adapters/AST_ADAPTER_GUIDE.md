@@ -249,6 +249,8 @@ reveal ast . --where decorator=Override      # Java/Kotlin @Override
 reveal ast . --where decorator=HttpGet       # C# [HttpGet], [HttpGet("{id}"), Authorize]
 reveal ast . --where decorator=Route         # PHP #[Route("/x")], C# [Route("api/x")]
 reveal ast . --where decorator=derive        # Rust #[derive(Debug)]; *Debug* globs its arguments
+reveal ast . --where decorator=nodiscard     # C++ [[nodiscard]]; GNU __attribute__((noinline)) by its name too
+reveal ast . --where decorator=override      # Dart @override
 ```
 
 ### 7. **Combined Filters**
@@ -980,13 +982,13 @@ AST can't understand code meaning:
 
 **Complexity of iterator-method loops**: a loop written as a block-taking method call (Ruby `items.each do ... end`, JS/TS/Kotlin `forEach`, Rust `.iter().for_each(...)`, Scala `foreach`) is a call, not a loop node, so it adds nothing to complexity: such a function scores 1 where the equivalent `for` loop in Python, Go or Java scores 2. This is deliberate: treating every block-taking call as a decision point would also count `map`, `tap`, `File.open { }` and similar non-loops. Complexity is therefore a lower bound for code written mostly in iterator style. Swift `guard` and `for`/`while` forms are counted like any other branch.
 
-**Language support**: Structure extraction covers every language `reveal help://languages` lists, but complexity/decorator extraction may be Python-specific. Check language support:
+**Language support**: Structure extraction covers every language `reveal help://languages` lists, but complexity extraction may not. Check language support:
 
 ```bash
 reveal help://languages
 ```
 
-**Decorator matching**: Python decorators, Java/Kotlin annotations, C# attributes, PHP `#[...]` and Rust `#[...]` attributes all match by bare name (see Decorator Filtering above).
+**Decorator matching**: Python decorators, Java/Kotlin annotations, C# attributes, PHP and Rust `#[...]`, C and C++ `[[...]]` and `__attribute__((...))`, and Dart, Swift, Scala, JavaScript and TypeScript annotations all match by bare name (see Decorator Filtering above).
 
 ---
 

@@ -207,7 +207,7 @@ Fleet Audit — (46 sites, 2026-03-19)
 
   Directive                   Global    With  Without  Action
   ──────────────────────────────────────────────────────────────────────────────
-  Strict-Transport-Security     ❌        0       46  Add to nginx.conf http{}
+  Strict-Transport-Security     ❌        0       38  Add to nginx.conf http{}  (8 sites not applicable)
   X-Content-Type-Options        ❌       38        8  Move to nginx.conf http{} ↑
   X-Frame-Options               ❌       38        8  Move to nginx.conf http{} ↑
   server_tokens off             ❌       14       32  Move to nginx.conf http{}
@@ -227,11 +227,11 @@ Fleet Audit — (46 sites, 2026-03-19)
 
 JSON (`--format json`) has `type: nginx_fleet_audit` and a `matrix` list whose entries carry `id`, `label`, `severity`, `global_present`, `deprecated`, `sites_with`, `sites_without`, `sites_with_names`, `sites_without_names`, `consolidation_opportunity` and `action`.
 
-**Consolidation hint**: when a directive appears in ≥50% of site configs but is absent from nginx.conf http{}, it's marked with `↑` as a consolidation opportunity — one line in nginx.conf fixes the whole fleet.
+**Consolidation hint**: when a directive appears in ≥50% of the site configs it applies to but is absent from nginx.conf http{}, it's marked with `↑` as a consolidation opportunity — one line in nginx.conf fixes the whole fleet.
 
 **`X-XSS-Protection`** is a deprecated header check — "Sites With" means sites that *have* the deprecated header (should remove it). "Sites Without" is `—` because absence is the correct state.
 
-**`http2 on 443 listener`** counts only sites with a TLS listener (a `listen` on port 443 or with `ssl`): a port-80-only site, such as a redirect file next to its 443 twin, is in neither column and the row ends `(N sites not applicable)`. In JSON that number is the row's `sites_not_applicable`. The other rows count every site.
+**`http2 on 443 listener`** and **`Strict-Transport-Security`** count only sites with a TLS listener (a `listen` on port 443 or with `ssl`): a port-80-only site, such as a redirect file next to its 443 twin, is in neither column (browsers ignore an HSTS header sent over plain HTTP) and the row ends `(N sites not applicable)`. In JSON that number is the row's `sites_not_applicable`. The other rows count every site. `http2` is read from the `listen` line or from `http2 on;`. A commented-out directive is not set.
 
 ---
 

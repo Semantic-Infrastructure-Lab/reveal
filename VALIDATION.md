@@ -2376,6 +2376,12 @@ counting a bare `err()` as a report; the per-corpus counts here predate it.
 PHP, C# and Kotlin have no forwarding recognition at all, so their synthetic broad catches producing one
 finding each is not a measurement of the forwarding direction (BACK-1698).
 
+Since BACK-1698 the same policy reads C#, Kotlin, PHP, Swift and C++ (`_exception_forwarding.py`). On the pinned
+corpora (language-pack 1.29.0) it removed 96 findings and added none: Jellyfin 34→32, Tivi 8→5, WordPress 1,057→1,039
+(most of the rest are its bundled minified JavaScript), Kickstarter iOS 49→26, Godot 74→30 (its C# glue) and Assimp
+30→24. All 96 were read: each hands the exception to a logger, an error result, a message box, a test assertion or
+its caller. Debug and info logging, storing the exception and testing its type still count as silent.
+
 After artifacts: [sample](tests/corpus/rule_precision_sample.json),
 [labels and criteria](tests/corpus/rule_precision_labels.json),
 [report](tests/corpus/rule_precision_report.json), and

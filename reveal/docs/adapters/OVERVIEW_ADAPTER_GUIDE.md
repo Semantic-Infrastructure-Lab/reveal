@@ -113,8 +113,8 @@ A map has no adverse-findings verdict.
 
 `--output json=PATH` writes the bounded map beside human or JSON stdout;
 successful JSON mirrors equal stdout. A failed artifact write preserves the primary
-answer and exits 3. `--max-items` and URI `--head` have no sliceable outer list: they disclose
-no effect. Use top to expand or reduce the map's graph sections.
+answer and exits 3. `--limit N` sets how many rows each map section holds, in JSON and
+text; `--max-items N` cuts what the text prints of them and says so.
 
 ## Compare Against a Git Ref
 

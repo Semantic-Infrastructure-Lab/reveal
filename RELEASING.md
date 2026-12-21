@@ -97,8 +97,20 @@ prints nothing (2 when its built-in control does not register). Every such row i
 change the CHANGELOG's Behavior changes section must name; read the `lost` output of the remaining rows the
 same way (BACK-2856).
 
+Then ask what no doc teaches (a few minutes):
+
+```bash
+python scripts/release_sweep.py HEAD
+```
+
+It installs HEAD in a throwaway venv and sends it hostile files of every type, bad values for every declared
+option, and failing requests through MCP and the CLI. It exits 1 on a crash, a hang, unparseable JSON or an MCP
+error that hides the CLI's reason, and 2 when its built-in control does not register. Read the `read` rows of its
+report by hand: a bad value that was accepted is right for a free-text option and a silent drop for any other
+(BACK-2934).
+
 `./scripts/pre-release-check.sh` runs the full gate set (its last step, CI parity, runs
-`scripts/ci-local.sh --matrix`: a CI-equivalent venv per Python 3.11/3.12/3.14, the 3.12 @ language-pack 1.8.1 floor, plus the CI-only
+`scripts/ci-local.sh --matrix`: a CI-equivalent venv per Python 3.11/3.12/3.14, the 3.12 @ language-pack floor (`--lp 1.25.0`), plus the CI-only
 steps -- see CONTRIBUTING.md "Testing". It skips that run when a GitHub Tests run is already
 green for HEAD and none failed, which covers every `--matrix` leg plus macOS and Windows (BACK-1646);
 `SKIP_CI_PARITY=1` skips it regardless), including two
@@ -135,7 +147,8 @@ SITE_PACKAGES=$("$SCRATCH/audit-target/bin/python" -c 'import sysconfig; print(s
 - For one of ours, raise the floor in `pyproject.toml` to the fixed version. If the fix needs a newer
   Python than `requires-python`, use an environment marker (e.g. `;python_version>='3.12'`) and note that older
   Pythons have no fixed release.
-- Do not "update everything" from `--outdated`: `tree-sitter` is capped below 0.26 on purpose
+- Do not "update everything" from `--outdated`: `tree-sitter` and `tree-sitter-language-pack` are capped at the newest
+  release reveal has been validated on
   (BACK-1161); lift a ceiling only for the reason written beside it.
 - Run it once with `[all,powerpivot]` when `powerpivot` dependencies changed.
 
@@ -387,7 +400,7 @@ Follow [Semantic Versioning](https://semver.org/):
 - **MINOR** - New features
 - **PATCH** - Bug fixes
 
-**Current status:** Pre-1.0 (breaking changes allowed in minor versions)
+What each number promises from 1.0 on is [STABILITY.md](STABILITY.md).
 
 ### Pre-releases
 
