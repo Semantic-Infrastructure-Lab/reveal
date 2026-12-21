@@ -148,6 +148,14 @@ def _patch_capability_tier(patches: Any) -> Dict[str, Any]:
     return capability_tiers_for_files('patches', (getattr(p, 'test_file', None) for p in patches))
 
 
+def _unmatched_target(patches: Any, pattern: str, targets: int) -> List[Any]:
+    """A ``--target`` no patched target matches lists nothing, as a suite with nothing to list does: say which it is."""
+    if not pattern or not patches or group_patches(patches, target_filter=pattern, suppress=False):
+        return []
+    return [{'type': 'no_match', 'message': f"--target '{pattern}' matches none of the {targets} patched target(s), "
+                                            'so nothing is listed.'}]
+
+
 @register_adapter('patches')
 @register_renderer(PatchesRenderer)
 class PatchesAdapter(ResourceAdapter):
@@ -339,6 +347,7 @@ class PatchesAdapter(ResourceAdapter):
         }]
         from ..ast.analysis import analysis_skipped_warning, recovered_files_warning, traversal_failed_warning
 
+        warnings.extend(_unmatched_target(patches, target_filter, len(targets)))
         unscanned = language_not_scanned_warning(patches.unscanned_to_report())
         if unscanned:
             warnings.append(unscanned)
