@@ -56,7 +56,20 @@ def worker_init(inner=None, inner_args=()) -> Dict[str, Any]:
 
     They carry the parent's environment as it is now, which ``worker_bootstrap`` applies (BACK-2681).
     """
+    _preload_fork_server()
     return {'initializer': worker_bootstrap, 'initargs': (inner, inner_args, dict(os.environ))}
+
+
+def _preload_fork_server() -> None:
+    """Have a fork server import reveal once, for every worker it forks (``worker_preload``, BACK-1876). Under any
+    other start method, once the server runs, or when the host chose its own preload list, this changes nothing."""
+    import multiprocessing
+    method = multiprocessing.get_start_method(allow_none=True) or multiprocessing.get_all_start_methods()[0]
+    if method != 'forkserver':
+        return
+    from multiprocessing import forkserver
+    if getattr(getattr(forkserver, '_forkserver', None), '_preload_modules', None) == ['__main__']:
+        multiprocessing.set_forkserver_preload(['__main__', 'reveal.worker_preload'])
 
 
 def worker_bootstrap(inner=None, inner_args=(), environ=None) -> None:
