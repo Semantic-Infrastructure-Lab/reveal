@@ -405,6 +405,7 @@ def _nav_sideeffects(ctx: _NavCtx) -> Optional[Dict[str, Any]]:
             {'kind': e['kind'], 'line': e['line'], 'callee': e['callee'],
              'first_arg': e.get('first_arg'), 'has_more_args': e.get('has_more_args', False),
              'via': e.get('via', 'call'),
+             **({'chain_root': e['chain_root']} if e.get('chain_root') else {}),
              **({'hop': e['hop'], 'chain': e['chain']} if transitive else {}),
              **({'file': to_posix(e['file'])} if transitive and e['hop'] > 0 else {})}
             for e in effects if e['kind'] is not None
@@ -469,6 +470,8 @@ def _nav_keys(ctx: _NavCtx) -> Optional[Dict[str, Any]]:
 
 def _boundary_effect_finding(effect: Dict[str, Any], transitive: bool) -> Dict[str, Any]:
     finding = {key: effect.get(key) for key in ('kind', 'line', 'callee', 'first_arg')}
+    if effect.get('chain_root'):
+        finding['chain_root'] = effect['chain_root']
     if effect.get('via') == 'assignment':
         finding['via'] = 'assignment'
     if transitive:

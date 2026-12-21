@@ -1727,6 +1727,24 @@ def _classify_by_receiver_suffix(callee_segs: List[str]) -> Optional[str]:
     return None
 
 
+# BACK-1481: Go methods on a logger that hand back a logger, a level gate or its context and write nothing
+# (klog/logr, logrus, zap). The write is the chained call: `logger.V(2).Info(...)`, `log.WithFields(f).Warn(...)`.
+_GO_LOG_BUILDERS: frozenset = frozenset({
+    'v', 'withvalues', 'withname', 'withcalldepth', 'withsink', 'getsink', 'enabled', 'fromcontext',
+    'fromcontextordiscard', 'newcontext', 'background', 'todo', 'loggerwithname',
+    'loggerwithvalues', 'withfield', 'withfields', 'witherror', 'withcontext', 'withtime', 'with', 'named', 'sugar',
+    'desugar', 'withoptions',
+})
+
+
+def _classify_chained(callee: str, chain_root: Optional[str], language: Optional[str]) -> Optional[str]:
+    """The kind of a Go chain's last call (`.Info`) read on its first call's receiver (`logger.V` -> `logger.Info`)."""
+    receiver, dot, builder = (chain_root or '').rpartition('.')
+    if language != 'go' or not dot or builder.lower() not in _GO_LOG_BUILDERS:
+        return None
+    return 'log' if classify_call(f'{receiver}{callee}', language) == 'log' else None
+
+
 def classify_call(callee: str, language: Optional[str] = None) -> Optional[str]:
     """Return the taxonomy kind for a callee string, or None if unclassified.
 
@@ -1751,10 +1769,11 @@ def classify_call(callee: str, language: Optional[str] = None) -> Optional[str]:
     for kind, pattern_list in taxonomy:
         for pattern_segs in pattern_list:
             if _segments_contain(callee_segs, pattern_segs):
-                return kind
+                return None if kind == 'log' and lang == 'go' and callee_segs[-1] in _GO_LOG_BUILDERS else kind
     if lang in _OWN_TAXONOMY_ONLY:
         return None
-    return _classify_by_receiver(callee_segs) or _classify_by_receiver_suffix(callee_segs)
+    kind_of_receiver = _classify_by_receiver(callee_segs) or _classify_by_receiver_suffix(callee_segs)
+    return None if kind_of_receiver == 'log' and lang == 'go' and callee_segs[-1] in _GO_LOG_BUILDERS else kind_of_receiver
 
 
 # ---------------------------------------------------------------------------
@@ -1978,11 +1997,16 @@ def collect_effects(
         first_arg -- first argument text (always None for a property read)
         kind      -- taxonomy label, or None if unclassified
         via       -- 'call' or 'property'
+        chain_root -- only on a chained log write: the chain's first callee (`logger.V` for `.Info`)
     """
     results = []
     for call in range_calls(func_node, from_line, to_line, get_text,
-                            implicit_nodes=implicit_nodes, calls_nothing=_CALLS_NOTHING.get(language)):
+                            implicit_nodes=implicit_nodes, calls_nothing=_CALLS_NOTHING.get(language),
+                            chain_roots=language == 'go'):
         kind = classify_call(call.get('callee') or '', language)
+        chain_root = call.pop('chain_root', None)
+        if kind is None and (kind := _classify_chained(call['callee'], chain_root, language)):
+            call['chain_root'] = chain_root
         results.append({**call, 'kind': kind, 'via': 'call'})
     results.extend(
         _collect_property_effects(func_node, from_line, to_line, get_text, language)
@@ -2028,6 +2052,8 @@ def format_effect_target(effect: Dict[str, Any]) -> str:
     one — it renders bare (`process.env.FOO`).
     """
     target = effect['callee'] or '(unknown)'
+    if effect.get('chain_root'):
+        target = f"{effect['chain_root']}(...){target}"
     if effect.get('via') in ('property', 'statement', 'assignment'):  # as written: no call parens
         return target
     first_arg = effect.get('first_arg')

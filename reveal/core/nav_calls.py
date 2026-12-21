@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Callable, Dict, List, Optional, Sequence
 from . import node_children as _children
 from .decorator_nodes import function_decorator_nodes
+from .node_taxonomy import MEMBER_ACCESS_NODES
 from .callees.dart import cascade_sites as dart_cascade_sites, selector_sites as dart_selector_sites
 from .callees.zig import suffix_sites as zig_suffix_sites
 from .callees.gdscript import attribute_sites as gdscript_attribute_sites
@@ -42,7 +43,7 @@ def jsx_reference_hit(node: Any, get_text: Callable) -> Optional[Dict[str, Any]]
 
 def _generic_call_hits(
     node: Any, call_node_types: frozenset, get_text: Callable, from_line: int, to_line: int,
-    *, include_jsx: bool = False,
+    *, include_jsx: bool = False, chain_roots: bool = False,
 ) -> List[Dict[str, Any]]:
     # GDScript's 'attribute_call' is deliberately excluded here even
     # though it's now a CALL_NODE_TYPES member (added for treesitter.py's
@@ -79,7 +80,10 @@ def _generic_call_hits(
     if not callee:
         return []
     first_arg, has_more = _extract_first_arg(node, get_text)
-    return [{'line': line, 'callee': callee, 'first_arg': first_arg, 'has_more_args': has_more}]
+    hit = {'line': line, 'callee': callee, 'first_arg': first_arg, 'has_more_args': has_more}
+    if chain_roots and callee.startswith('.'):
+        hit['chain_root'] = _chain_root(node, get_text, call_node_types)
+    return [hit]
 
 
 def _dart_selector_hits(
@@ -236,6 +240,7 @@ def range_calls(
     owned_scope: Optional[Callable[[Any], bool]] = None,
     calls_nothing: Optional[Callable[[Any, Callable], bool]] = None,
     skip_function_decorators: bool = False,
+    chain_roots: bool = False,
 ) -> List[Dict[str, Any]]:
     """Return call sites within a line range.
 
@@ -249,6 +254,8 @@ def range_calls(
 
     `calls_nothing(node, get_text)` drops a call-shaped node the language reads as something else
     (an Elixir definition head or field read).
+
+    `chain_roots` adds `chain_root` to a call of a fluent chain, whose callee is only its last `.name` (BACK-1481).
 
     Each item is a dict:
         line      -- 1-indexed line of the call
@@ -272,7 +279,7 @@ def range_calls(
         children = _walk_children(node, skip_function_decorators)
         if calls_nothing is None or not calls_nothing(node, get_text):
             results.extend(_generic_call_hits(node, call_node_types, get_text, from_line, to_line,
-                                              include_jsx=include_jsx))
+                                              include_jsx=include_jsx, chain_roots=chain_roots))
         results.extend(_dart_selector_hits(children, get_text, from_line, to_line))
         results.extend(_zig_suffix_hits(node, children, get_text, from_line, to_line))
         results.extend(_gdscript_attribute_hits(node, children, get_text, from_line, to_line))
@@ -328,6 +335,18 @@ def _extract_zig_suffix_calls(children: List[Any], get_text: Callable) -> List[D
 def _extract_gdscript_attribute_calls(children: List[Any], get_text: Callable, attribute: Any) -> List[Dict[str, Any]]:
     """Nav projection of GDScript `attribute` call sites (see core/callees/gdscript.py)."""
     return _sites_to_hits(gdscript_attribute_sites(attribute, get_text), get_text)
+
+
+def _chain_root(call_node: Any, get_text: Callable, call_node_types: frozenset) -> Optional[str]:
+    """The callee of the first call in a fluent chain: ``logger.V`` for the ``.Info`` of ``logger.V(2).Info(...)``."""
+    current, root = call_node, None
+    while current is not None:
+        receiver = current.child(0)
+        while receiver is not None and (receiver.type in MEMBER_ACCESS_NODES or receiver.type == 'parenthesized_expression'):
+            receiver = next((c for c in _children(receiver) if c.is_named), None)
+        current = receiver if receiver is not None and receiver.type in call_node_types else None
+        root = current if current is not None else root
+    return _extract_callee(root, get_text, call_node_types) if root is not None else None
 
 
 def _extract_callee(
