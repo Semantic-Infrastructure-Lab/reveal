@@ -642,7 +642,9 @@ FUNCTION_TYPES: frozenset = (DEF_NODES | CLASS_NODES | STRUCT_NODES | IMPL_NODES
 # edge_scope() walks to the nearest one. Not FUNCTION_TYPES: a Python class body runs at
 # load time, so the class, struct and impl kinds stay out. The grammar-coverage test
 # (tests/test_grammar_coverage.py) lists every function-like kind outside this set.
-LOCAL_SCOPE_NODES: frozenset = DEF_NODES | LAMBDA_NODES | FUNCTION_EXPRESSION_NODES
+# A GDScript 4 property's `get:`/`set(v):` body, which runs on access (BACK-2079).
+PROPERTY_BODY_NODES: frozenset = frozenset({'get_body', 'set_body'})
+LOCAL_SCOPE_NODES: frozenset = DEF_NODES | LAMBDA_NODES | FUNCTION_EXPRESSION_NODES | PROPERTY_BODY_NODES
 
 EXIT_NODES: frozenset = (
     RETURN_NODES | RAISE_NODES | THROW_NODES | YIELD_NODES
@@ -859,6 +861,26 @@ MODULE_SCOPE = 'module'
 LOCAL_SCOPE = 'local'
 
 
+_IMMEDIATELY_INVOKABLE = frozenset({'function_expression', 'arrow_function'})
+
+
+def is_immediately_invoked(node: Any, kind: str) -> bool:
+    """Whether a JS/TS function value is called where it is written: ``(function () {})()``, ``!function () {}()``,
+    ``(() => {})()``, ``(function () {}).call(this)``. Its body runs with the code around it, so a module-level one
+    is no deferral (BACK-2090). A generator is not: calling it runs none of its body."""
+    if kind not in _IMMEDIATELY_INVOKABLE:
+        return False
+    current, parent = node, node.parent
+    while parent is not None and parent.type == 'parenthesized_expression':
+        current, parent = parent, parent.parent
+    if parent is not None and parent.type == 'member_expression':
+        children = node_children(parent)
+        if _span(children[0]) != _span(current) or children[-1].text not in (b'call', b'apply'):
+            return False
+        current, parent = parent, parent.parent
+    return parent is not None and parent.type == 'call_expression' and _span(node_children(parent)[0]) == _span(current)
+
+
 def is_local_scope(node: Any, kind: str) -> bool:
     """Whether a node of ``kind`` is a function-like body (edge_scope() and other walks)."""
     return kind in LOCAL_SCOPE_NODES
@@ -879,7 +901,8 @@ def edge_scope(node: Any, *, unclassified_kinds: frozenset[str] = frozenset()) -
     runtime claim: a Rust fn-local ``use`` and a Scala block import are local without
     being lazy, and a class, struct, impl or namespace body is module scope (so a JS class
     field initializer or static block is module, an instance field although it runs at
-    construction; an arrow function in the field is local).
+    construction; an arrow function in the field is local). A JS/TS function called where it is
+    written is not a scope of its own: the walk goes on past it (``is_immediately_invoked``).
 
     A caller may withhold classification for specific ancestor kinds. Such a node
     does not confer local scope; a known enclosing function still does. Without
@@ -891,7 +914,7 @@ def edge_scope(node: Any, *, unclassified_kinds: frozenset[str] = frozenset()) -
         kind = current.type
         if kind in unclassified_kinds:
             unclassified = True
-        elif is_local_scope(current, kind):
+        elif is_local_scope(current, kind) and not is_immediately_invoked(current, kind):
             return LOCAL_SCOPE
         current = current.parent
     return None if unclassified else MODULE_SCOPE

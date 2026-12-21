@@ -408,9 +408,7 @@ NOT_LOCAL_SCOPE: Dict[str, Dict[str, str]] = {
         'constructor_invocation': _FN_NAME_ONLY, 'constructor_tearoff': _FN_NAME_ONLY,
         'function_type': _FN_NAME_ONLY,
     },
-    # GDScript 4 property bodies are get_body/set_body, which hold no function-like word:
-    # out of this check's reach, like the wrapper kinds above (strict xfail in
-    # tests/test_import_edge_scope_back2076.py, BACK-2079). getter/setter are the names.
+    # GDScript 4 property bodies are get_body/set_body (PROPERTY_BODY_NODES); getter/setter are the names.
     'gdscript': {'getter': _FN_NAME_ONLY, 'setter': _FN_NAME_ONLY},
     'go': {'func_literal': _FILE_LEVEL, 'function_type': _FN_NAME_ONLY,
            'method_elem': _FN_NAME_ONLY},

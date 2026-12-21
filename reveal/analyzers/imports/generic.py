@@ -3302,7 +3302,6 @@ _LUA_SPEC = _ImportSpec(
 # Ancestors that confer no edge scope (BACK-2079): an edge under one, with no enclosing
 # function, stays unclassified rather than reading as module level.
 _SCALA_UNSCOPED_KINDS = frozenset({'lambda_expression'})
-_GDSCRIPT_UNSCOPED_KINDS = frozenset({'get_body', 'set_body'})
 
 
 @register_extractor
@@ -3614,11 +3613,11 @@ class GDScriptImportExtractor(_GenericTreeSitterImportExtractor):
         """``load()`` in a ``func`` or lambda is local: it runs when called (BACK-2079).
         ``preload()`` is resolved when the script is parsed, wherever it is written, so one
         inside a function is not local; it stays unclassified and keeps counting as a
-        load-time edge (and in its cycles). A property getter/setter body confers no scope."""
+        load-time edge (and in its cycles). A property getter or setter body is a function body."""
         statement = super()._call_to_import(node, analyzer, file_path)
         if statement is None:
             return None
-        scope = edge_scope(node, unclassified_kinds=_GDSCRIPT_UNSCOPED_KINDS)
+        scope: Optional[str] = edge_scope(node)
         if scope == 'local' and self._callee_name(node, analyzer) == 'preload':
             scope = None
         statement.scope = scope
@@ -3632,7 +3631,7 @@ class GDScriptImportExtractor(_GenericTreeSitterImportExtractor):
         """``extends`` (a script's or an inner class's base) is a declaration the script needs
         when it loads: module scope, ``dynamic=False`` (BACK-2079)."""
         statements = super()._node_to_imports(node, analyzer, file_path, constant_index)
-        scope = edge_scope(node, unclassified_kinds=_GDSCRIPT_UNSCOPED_KINDS)
+        scope = edge_scope(node)
         for statement in statements:
             statement.scope = scope
             statement.dynamic = False

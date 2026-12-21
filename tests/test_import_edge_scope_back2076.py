@@ -164,7 +164,7 @@ SNIPPETS = {
         'func _init():\n\tvar y = loc_b\n'
         'var l = func(): return loc_c\n'
         'class Inner:\n\tvar z = mod_b\n'
-        'var p:\n\tget:\n\t\treturn gap_a\n'
+        'var p:\n\tget:\n\t\treturn loc_d\n\tset(v):\n\t\tloc_e = v\n'
     ),
     'lua': (
         'local a = mod_a\n'
@@ -183,7 +183,6 @@ SNIPPETS = {
 # (grammar, gap identifier) -> why it reads 'module' today. Keep in step with
 # tests/test_grammar_coverage.py LOCAL_SCOPE_GAPS.
 GAPS = {
-    ('gdscript', 'gap_a'): 'BACK-2079: a GDScript 4 property get_body is not in LOCAL_SCOPE_NODES',
     # The Rust extractor reads this closure as unknown, not module (unclassified_kinds;
     # tests/test_rust_import_scope_back2079.py); the shared walk still has no closure kind.
     ('rust', 'gap_a'): 'BACK-2079: closure_expression is not in LOCAL_SCOPE_NODES',
@@ -255,7 +254,8 @@ def test_every_gap_has_a_snippet():
 def test_local_scope_nodes_are_defs_and_lambdas_not_containers():
     """The family holds no class, struct or impl kind: those bodies run at load time."""
     assert node_taxonomy.LOCAL_SCOPE_NODES == (node_taxonomy.DEF_NODES | node_taxonomy.LAMBDA_NODES
-                                               | node_taxonomy.FUNCTION_EXPRESSION_NODES)
+                                               | node_taxonomy.FUNCTION_EXPRESSION_NODES
+                                               | node_taxonomy.PROPERTY_BODY_NODES)
     containers = node_taxonomy.CLASS_NODES | node_taxonomy.STRUCT_NODES | node_taxonomy.IMPL_NODES
     assert not node_taxonomy.LOCAL_SCOPE_NODES & containers
 

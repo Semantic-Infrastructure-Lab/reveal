@@ -31,8 +31,8 @@ SOURCES = {
     'src/class_field.ts': 'export class Loader { value = require("./target"); }\n',
     'src/decl.d.ts': 'import { value } from "./target";\n',
 }
-LOCAL = ['src/arrow.ts', 'src/iife.ts', 'src/local.ts', 'src/method.ts', 'src/require.ts']
-MODULE = ['src/class_field.ts', 'src/dynamic.ts', 'src/mixed.ts', 'src/module.ts']
+LOCAL = ['src/arrow.ts', 'src/local.ts', 'src/method.ts', 'src/require.ts']
+MODULE = ['src/class_field.ts', 'src/dynamic.ts', 'src/iife.ts', 'src/mixed.ts', 'src/module.ts']
 ALL = {'src/target.ts': sorted(LOCAL + MODULE)}
 
 
@@ -80,7 +80,7 @@ def test_independent_compiler_partitions_function_ancestry_not_runtime_timing(co
     oracle = oracles.ORACLES['typescript-compiler']
     assert oracle.lazy_only is not None, 'Feature gap: compiler oracle has no function-scope callback'
     assert oracle.lazy_only(scope_of(root, entry)) == {'src/target.ts': LOCAL}
-    # IIFE is syntactically local despite immediate invocation. A class field and
+    # An immediately invoked function is no scope of its own (BACK-2090). A class field and
     # module-body import() have no function ancestor; this is not execution timing.
 
 
@@ -88,8 +88,8 @@ def test_compiler_populations_are_scored_under_exact_rendered_lazy_rules(corpus)
     root, entry = corpus
     measured = gate.measure(entry, root)
     modes = require_lazy_rows(measured)
-    assert modes['exclude']['oracle_edges'] == modes['exclude']['hit_edges'] == 4
-    assert modes['only']['oracle_edges'] == modes['only']['hit_edges'] == 5
+    assert modes['exclude']['oracle_edges'] == modes['exclude']['hit_edges'] == 5
+    assert modes['only']['oracle_edges'] == modes['only']['hit_edges'] == 4
     for mode, row in modes.items():
         assert row['recall'] == row['precision'] == 1 and row['extra_edges'] == 0
         assert row['differences'] == [] and row['edge_rule']['lazy'] == mode

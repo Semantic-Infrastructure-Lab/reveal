@@ -16,7 +16,7 @@ Per language, from the language's own rules:
 - GDScript: ``load()`` in a ``func`` or lambda is local and deferred. ``preload()`` is resolved
   when the script is parsed wherever it is written, so one inside a ``func`` is NOT tagged local:
   it stays unclassified and keeps counting in the load-time (``exclude``) view and its cycles.
-  A property getter/setter body confers no scope here (unclassified).
+  A property getter/setter body is a function body: local.
 """
 import json
 
@@ -86,7 +86,7 @@ LANGS = {
         },
         'targets': ['t_mod', 't_fn', 't_preload_fn', 't_lambda', 't_getter', 't_base'],
         'target_file': '{}.gd',
-        'module': {'t_mod', 't_base'}, 'local': {'t_fn', 't_lambda'}, 'unknown': {'t_preload_fn', 't_getter'},
+        'module': {'t_mod', 't_base'}, 'local': {'t_fn', 't_lambda', 't_getter'}, 'unknown': {'t_preload_fn'},
         # `extends` is a declaration (dynamic False); preload/load are loader calls.
         'importer': 'imp.gd', 'dynamic': True, 'declarations': {'t_base'}, 'extractor': GDScriptImportExtractor,
     },

@@ -2704,8 +2704,9 @@ without fetching or replacing them.
 TypeScript AST now labels lexical function ancestry. An importer-target pair is
 local-only when every contributing import is local; a module-level contributor
 keeps a mixed pair in `exclude`. Module-body dynamic imports and class initializers
-are module scope, while arrows, methods and immediately invoked function bodies
-are local. Bodyless function declarations also supply lexical ancestry; this rule
+are module scope, while arrows and methods are local. An immediately invoked
+function body counted as local until BACK-2090 (2026-12-21) made it part of the scope
+around it, in the engine and the oracle. Bodyless function declarations also supply lexical ancestry; this rule
 does not claim when, or whether, code executes.
 
 On the same pinned populations with TypeScript 5.9.3 and Node 22.14.0:

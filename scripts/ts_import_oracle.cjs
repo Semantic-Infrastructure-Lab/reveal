@@ -98,9 +98,20 @@ if (config.tsconfig) {
 const cache = ts.createModuleResolutionCache(scan, f => f, options);
 const edges = new Map();
 const moduleEdges = new Map();
+// A function value called where it is written (`(function () {})()`, `(() => {})()`, `f.call(this)` on a literal)
+// runs with the code around it. A generator does not run when called.
+const immediatelyInvoked = fn => {
+  if (!(ts.isFunctionExpression(fn) || ts.isArrowFunction(fn)) || fn.asteriskToken) return false;
+  let callee = fn;
+  while (ts.isParenthesizedExpression(callee.parent)) callee = callee.parent;
+  if (ts.isPropertyAccessExpression(callee.parent) && callee.parent.expression === callee &&
+      ['call', 'apply'].includes(callee.parent.name.text)) callee = callee.parent;
+  return ts.isCallExpression(callee.parent) && callee.parent.expression === callee;
+};
 // Lexical function scope, independent of whether an import executes dynamically.
 const functionLocal = node => {
   for (let current = node.parent; current; current = current.parent) {
+    if (immediatelyInvoked(current)) continue;
     if (ts.isFunctionDeclaration(current) || ts.isFunctionExpression(current) ||
         ts.isArrowFunction(current) || ts.isMethodDeclaration(current) ||
         ts.isConstructorDeclaration(current) || ts.isGetAccessorDeclaration(current) ||

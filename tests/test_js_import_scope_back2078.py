@@ -9,7 +9,9 @@ The rule is positional, as for Python: an import inside a function declaration, 
 function, function expression, generator, method or object method is ``local``. A class
 body is module scope, so a class field initializer and a static block are ``module``,
 although an instance field runs at construction; an arrow function in a field is ``local``.
-A top-level ``import()`` or ``require()`` is ``module`` and dynamic. TS ``import type``
+A function called where it is written (an IIFE, a UMD wrapper) is not
+a scope: its body runs as the file loads (BACK-2090). A top-level ``import()`` or ``require()``
+is ``module`` and dynamic. TS ``import type``
 is an ``es6_import`` at module scope, an edge in every view, as before.
 
 Each case imports its own target, so the target's fan-in under ``&lazy=only`` and
@@ -49,6 +51,16 @@ CASES = {
     'class_field': ("class F_{n} {{ x = import('{m}'); }}", M, True),
     'static_field': ("class S_{n} {{ static x = require('{m}'); }}", M, True),
     'static_block': ("class B_{n} {{ static {{ import('{m}'); }} }}", M, True),
+    'iife_function': ("(function () {{ require('{m}'); }})();", M, True),
+    'iife_bang': ("!function () {{ require('{m}'); }}();", M, True),
+    'iife_arrow_async': ("(async () => {{ await import('{m}'); }})();", M, True),
+    'iife_call_this': ("(function () {{ require('{m}'); }}).call(this);", M, True),
+    'iife_nested': ("(() => {{ (() => {{ require('{m}'); }})(); }})();", M, True),
+    'iife_in_function': ("function i_{n}() {{ (function () {{ require('{m}'); }})(); }}", L, True),
+    'function_in_iife': ("(function () {{ function j_{n}() {{ return require('{m}'); }} }})();", L, True),
+    'iife_argument': ("(function (f) {{}})(function () {{ return require('{m}'); }});", L, True),
+    'generator_invoked': ("(function* () {{ yield require('{m}'); }})();", L, True),
+    'bound_not_called': ("(function () {{ require('{m}'); }}).bind(this);", L, True),
     'class_field_arrow': ("class H_{n} {{ h = () => import('{m}'); }}", L, True),
 }
 TS_CASES = {
