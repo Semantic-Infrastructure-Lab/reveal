@@ -302,7 +302,7 @@ def _render_callee_walk_text(data: Dict[str, Any]) -> None:
     print(f"Callees of: {target}  (depth {data.get('depth', 1)})")
     print(f"Project:    {data.get('path', '.')}")
     print(f"Total:      {data.get('total_edges', 0)} call edges: {data.get('total_resolved', 0)} resolved "
-          f"({data.get('total_ambiguous', 0)} ambiguous), {data.get('total_unresolved', 0)} external/unresolved, "
+          f"({data.get('total_ambiguous', 0)} ambiguous), {data.get('total_unresolved', 0)} external, "
           f"from {len(roots)} definition(s)")
     if data.get('builtins_hidden'):
         print(f"            ({data['builtins_hidden']} builtin(s) hidden at level 1 — use --builtins to include)")
@@ -415,7 +415,7 @@ def _render_callees_recursive_text(data: Dict[str, Any]) -> None:
     print(f"Callees of: {root}  (recursive, depth {depth})")
     print(f"Project:    {path}")
     total_edges = data.get('total_edges', total_resolved + total_unresolved)
-    print(f"Total:      {total_edges} call edges: {total_resolved} resolved, {total_unresolved} external/unresolved")
+    print(f"Total:      {total_edges} call edges: {total_resolved} resolved, {total_unresolved} external")
     print()
 
     if not levels:

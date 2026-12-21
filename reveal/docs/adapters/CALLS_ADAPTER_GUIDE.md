@@ -321,7 +321,8 @@ name (`#include`, Ruby `require`, C# `using`) binds nothing here. The answer kee
 `caller_def_line`, `call_lines`, `call_expr`, `callee`, `resolved`, `callee_file`/`callee_def_line` or `ambiguous` and
 `candidates`, `relationship` and `reference_lines` for a JSX use, `expanded`), `definitions[]` (every definition reached: `name`, `file`, `line`,
 `level`, 0 for the roots, and `expanded`), the edge totals (`total_edges` = `total_resolved` +
-`total_unresolved`; `total_ambiguous` counts resolved edges with several candidates) and a
+`total_unresolved`; `total_ambiguous` counts resolved edges with several candidates; an unresolved edge is external: nothing in
+the scanned directory defines the name, or an import binds it elsewhere, as a C# LINQ chain's `.Where` and `.Any`) and a
 `walk_rule` stating all of this (text: a `Rules:` pointer to JSON). `&detail=full` adds `params` and `effects` to each
 definition, also at depth 1. Text is a depth-indented tree: `[external]`, `[ambiguous: N ...]`,
 and `(expanded above)` / `(expanded below)` for a definition whose calls are listed elsewhere.
@@ -729,7 +730,7 @@ reveal ast src/auth.py --where name=authenticate --format=json | \
 
 ## Limitations
 
-**C and C++ macros are not definitions.** A call to a function-like macro the project defines (`#define Max(a, b) ...`) is listed as external/unresolved, the same as a library call such as `memset`; macros are not expanded. A function with two `#ifdef` alternatives is reported ambiguous, with both candidates.
+**C and C++ macros are not definitions.** A call to a function-like macro the project defines (`#define Max(a, b) ...`) is listed as external, the same as a library call such as `memset`; macros are not expanded. A function with two `#ifdef` alternatives is reported ambiguous, with both candidates.
 
 **Unreadable files and directories.** When a file or directory under the path cannot be
 read, `calls` answers with what it could read and exits 3: `meta.parse_mode` is

@@ -1156,7 +1156,8 @@ def walk_callees(path: str, root: str, depth: int = 2, include_builtins: bool = 
 def callee_levels(walk: CalleeWalk) -> Dict[str, Any]:
     """The ``calls://?root=`` answer: every edge by level. Totals count edges:
     ``total_resolved`` includes the ``total_ambiguous`` ones (a project definition matched,
-    several candidates), ``total_unresolved`` are external."""
+    several candidates). ``total_unresolved`` are external: calls to a name nothing in the scan defines, or that an
+    import binds outside it. A project call the walk cannot place is ambiguous, never unresolved (BACK-2209)."""
     edges = [edge for level in walk.levels for edge in level['callees']]
     resolved = sum(1 for edge in edges if edge['resolved'])
     return _disclose_skipped({

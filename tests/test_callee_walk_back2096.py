@@ -144,7 +144,24 @@ def test_root_text_names_the_already_expanded_edge_and_counts_edges(tmp_path, ca
     result = CallsAdapter(_tree(tmp_path, FIXTURE_B), 'root=X&depth=2').get_structure()
     render_calls_structure(result, 'text')
     out = capsys.readouterr().out
-    assert 'Total:      2 call edges: 2 resolved, 0 external/unresolved' in out
+    assert 'Total:      2 call edges: 2 resolved, 0 external' in out
     assert [line.strip() for line in out.splitlines() if '→' in line] == [
         f'X → helper  ✓  {(tmp_path / "one.py").as_posix()}:1',
         f'X → helper  ✓ (already expanded)  {(tmp_path / "two.py").as_posix()}:1']
+
+
+def test_an_unresolved_call_is_external_and_a_project_call_is_never_unresolved(tmp_path):
+    """BACK-2209: a C# query method's LINQ chain read as 225 'external/unresolved' calls, as if some of them were
+    project calls reveal had failed to place. Such a call is ambiguous, with its candidates."""
+    (tmp_path / 'Repo.cs').write_text(
+        'using System.Linq;\nclass Repo {\n  void Query() {\n'
+        '    var q = items.Where(e => e.Children.Any(c => c.Ok)).ToList();\n    Save(q);\n    Load(q);\n  }\n'
+        '  void Save(object o) { }\n}\n', encoding='utf-8')
+    for name in ('A', 'B'):
+        (tmp_path / f'{name}.cs').write_text(f'class {name} {{ void Load(object o) {{ }} }}\n', encoding='utf-8')
+    answer = CallsAdapter(str(tmp_path), 'callees=Query&detail=full').get_structure()
+    edges = {edge['callee'].rsplit('.', 1)[-1]: edge for edge in answer['levels'][0]['callees']}
+    assert edges['Save']['resolved'] and 'ambiguous' not in edges['Save']
+    assert edges['Load']['ambiguous'] and len(edges['Load']['candidates']) == 2
+    assert {name for name, edge in edges.items() if not edge['resolved']} == {'Where', 'Any', 'ToList'}
+    assert answer['total_unresolved'] == 3
