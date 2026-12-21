@@ -91,16 +91,16 @@ class TestCheckHonorsMaxWorkers:
 
     @pytest.mark.parametrize("render", ["json", "text"])
     def test_override_sets_pool_size(self, tmp_path, monkeypatch, capsys, render):
-        # 5 is above the old hardcoded cap of 4, so it can only come from the env var.
-        files = _tree(tmp_path)
-        monkeypatch.setenv("REVEAL_MAX_WORKERS", "5")
+        # 9 is above the default cap of 8, so it can only come from the env var.
+        files = _tree(tmp_path, n=12)
+        monkeypatch.setenv("REVEAL_MAX_WORKERS", "9")
         spy = _PoolSpy()
         with patch.object(file_checker, "ProcessPoolExecutor", side_effect=spy):
             if render == "json":
                 _run_json(files, tmp_path)
             else:
                 _run_text(files, tmp_path, capsys)
-        assert spy.max_workers == [5]
+        assert spy.max_workers == [9]
 
     def test_override_is_capped_at_file_count(self, tmp_path, monkeypatch):
         files = _tree(tmp_path)
@@ -110,14 +110,14 @@ class TestCheckHonorsMaxWorkers:
             _run_json(files, tmp_path)
         assert spy.max_workers == [len(files)]
 
-    def test_unset_keeps_the_default_pool_size(self, tmp_path, monkeypatch):
-        """Negative control: with no override the pool is what it always was."""
-        files = _tree(tmp_path)
+    def test_unset_uses_the_default_pool_size(self, tmp_path, monkeypatch):
+        """Negative control: with no override the pool is the default (test_check_pool_default_back3065.py)."""
+        files = _tree(tmp_path, n=12)
         monkeypatch.delenv("REVEAL_MAX_WORKERS", raising=False)
         spy = _PoolSpy()
         with patch.object(file_checker, "ProcessPoolExecutor", side_effect=spy):
             _run_json(files, tmp_path)
-        assert spy.max_workers == [min(4, os.cpu_count() or 4, len(files))]
+        assert spy.max_workers == [min(8, os.cpu_count() or 4, len(files))]
 
     def test_few_files_stay_serial_whatever_the_override(self, tmp_path, monkeypatch):
         """Negative control: below _PARALLEL_THRESHOLD there is never a pool."""

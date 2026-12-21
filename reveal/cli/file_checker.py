@@ -91,11 +91,11 @@ def _parallel_worker(packed_args: tuple) -> tuple:
 
 def _pool_size(n_files: int) -> int:
     """Workers for check's pool over *n_files*: REVEAL_MAX_WORKERS when set
-    (BACK-1436, the reader stats:// and imports:// use), else up to 4 -- a
-    benchmark showed 4 workers capture ~74% of the max speedup (vs 12 workers at
-    100%); beyond 4 the marginal gain is <0.5s while fork overhead and IPC
-    pressure grow. Never more workers than files."""
-    return min(pool_worker_count(min(4, os.cpu_count() or 4)), n_files)
+    (BACK-1436, the reader stats:// and imports:// use), else one per CPU up to 8.
+    Against the former cap of 4, 8 took 9-25% less wall on five corpora and was
+    no slower on 12-100 files or under forkserver/spawn; 12 gained little more for
+    more CPU (BACK-3065). Never more workers than files."""
+    return min(pool_worker_count(min(8, os.cpu_count() or 4)), n_files)
 
 
 def _check_worker_count(n_files: int) -> int:
