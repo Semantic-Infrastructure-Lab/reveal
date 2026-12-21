@@ -9,7 +9,7 @@ which a rung-1/2 query should not pay.
 
 import ast
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from ...analyzers.imports.base import get_extractor
 from ...utils.pyparse import parse_python
@@ -126,6 +126,12 @@ def build_class_attribute_aliases(file_path: str, alias_map: Dict[str, str]) -> 
                 bindings.update({t.id: alias_map[value.id] for t in targets if isinstance(t, ast.Name)})
         spans.append((node.lineno, node.end_lineno or node.lineno, bindings))
     return spans if any(span[2] for span in spans) else []
+
+
+def file_aliases(file_path: str) -> Dict[str, Any]:
+    """Both alias tables of one file, as a scan stores them on its structure (``analysis.Annotator``, BACK-3069)."""
+    alias_map = build_alias_map(file_path)
+    return {'alias_map': alias_map, 'class_aliases': build_class_attribute_aliases(file_path, alias_map)}
 
 
 def class_attribute_alias(callee: str, line: int, spans: List[ClassAliasSpan]) -> Optional[str]:

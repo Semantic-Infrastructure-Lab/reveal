@@ -209,13 +209,26 @@ _POOL_MAX_WORKERS = 8
 _parses = threading.local()  # .count: files analyze_file_outcome parsed on this thread
 
 
-def _outcomes_of(job: Tuple[Sequence[str], bool, Optional[str]]) -> List[Tuple[Optional[Dict[str, Any]], Optional[str]]]:
-    """``analyze_file_outcome`` over one chunk of paths: the pool's unit of work."""
-    paths, outline, needle = job
-    return [analyze_file_outcome(path, outline, needle) for path in paths]
+# Facts of one file its scan adds to the structure, read while the file's parse is still in memory
+# (calls: its import aliases). Module-level, so a pool worker can run it.
+Annotator = Callable[[str], Dict[str, Any]]
+_Outcome = Tuple[Optional[Dict[str, Any]], Optional[str]]
 
 
-def _file_outcomes(paths: Sequence[str], outline: bool, needle: Optional[str]
+def _annotated_outcome(path: str, outline: bool, needle: Optional[str], annotate: Optional[Annotator]) -> _Outcome:
+    structure, failure = analyze_file_outcome(path, outline, needle)
+    if structure and annotate is not None:
+        structure.update(annotate(path))
+    return structure, failure
+
+
+def _outcomes_of(job: Tuple[Sequence[str], bool, Optional[str], Optional[Annotator]]) -> List[_Outcome]:
+    """``_annotated_outcome`` over one chunk of paths: the pool's unit of work."""
+    paths, outline, needle, annotate = job
+    return [_annotated_outcome(path, outline, needle, annotate) for path in paths]
+
+
+def _file_outcomes(paths: Sequence[str], outline: bool, needle: Optional[str], annotate: Optional[Annotator] = None
                    ) -> Iterator[Tuple[str, Optional[Dict[str, Any]], Optional[str]]]:
     """``(path, structure, failure)`` per path, in order, whichever process read the file. A file lost
     with its pool worker is a failure naming the cause (``environmental_failure``), never a missing row."""
@@ -226,9 +239,9 @@ def _file_outcomes(paths: Sequence[str], outline: bool, needle: Optional[str]
         if (workers > 1 and len(paths) - done >= _POOL_MIN_REMAINING
                 and getattr(_parses, 'count', 0) - parsed_before >= _POOL_AFTER_PARSES):
             break
-        yield (path, *analyze_file_outcome(path, outline, needle))
+        yield (path, *_annotated_outcome(path, outline, needle, annotate))
         done += 1
-    jobs = [(chunk, outline, needle) for chunk in chunked(paths[done:], workers)]
+    jobs = [(chunk, outline, needle, annotate) for chunk in chunked(paths[done:], workers)]
     if not jobs:
         return
     for (chunk, *_), outcomes, error in run_jobs(_outcomes_of, jobs, workers, 'structure extraction'):
@@ -251,12 +264,13 @@ def environmental_failure(cause: str) -> bool:
 
 
 def collect_structures(path: str, outline: bool = False, needle: Optional[str] = None, *,
-                       warn: bool = True) -> StructureList:
+                       warn: bool = True, annotate: Optional[Annotator] = None) -> StructureList:
     """Collect structure data from file(s).
 
     Args:
         path: File or directory path
         warn: Print a stderr line per file that fails (``try_add_file_structure``)
+        annotate: Adds its facts to each structure of a directory scan (``Annotator``)
 
     Returns:
         StructureList of structure dicts with file metadata; ``.skipped`` names the
@@ -278,7 +292,7 @@ def collect_structures(path: str, outline: bool = False, needle: Optional[str] =
         paths = [str(fp) for fp in _walk_code_files(path_obj, on_error=on_error, on_hidden=structures.hidden)
                  if is_code_file(fp)]
         structures.walked = len(paths)
-        for file_path, structure, failure in _file_outcomes(paths, outline, needle):
+        for file_path, structure, failure in _file_outcomes(paths, outline, needle, annotate):
             _record_outcome(structures, file_path, structure, failure, warn=warn)
 
     return structures

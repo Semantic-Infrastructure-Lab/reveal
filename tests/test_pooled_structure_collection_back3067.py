@@ -117,3 +117,47 @@ def test_real_worker_processes_give_the_same_answer(tree, monkeypatch):
     pooled = _scan(tree)
     assert list(pooled) == list(serial)
     assert (pooled.walked, pooled.scanned, pooled.skipped) == (serial.walked, serial.scanned, serial.skipped)
+
+
+# --- BACK-3069: calls' import aliases come back with the structure -------------------------------
+
+@pytest.fixture
+def aliased(tmp_path, monkeypatch):
+    """Every module calls ``helper`` through an alias; one rebinds an alias as a class attribute."""
+    monkeypatch.setenv('REVEAL_DISK_CACHE', '0')
+    root = tmp_path / 'aliased'
+    root.mkdir()
+    (root / 'util.py').write_text('def helper():\n    return 1\n\n\nclass Timer:\n    pass\n', encoding='utf-8')
+    for i in range(N_FILES):
+        (root / f'm{i:03}.py').write_text(f'from util import helper as h\n\n\ndef f{i}():\n    return h()\n',
+                                          encoding='utf-8')
+    (root / 'z.py').write_text('from util import Timer as Schedule\n\n\nclass T:\n    Schedule = Schedule\n\n'
+                               '    def run(self):\n        return self.Schedule()\n', encoding='utf-8')
+    return root
+
+
+def test_alias_tables_are_built_by_the_worker_that_parsed_the_file(aliased, monkeypatch):
+    from reveal.adapters.ast import call_graph
+    from reveal.adapters.calls import index
+    monkeypatch.setenv('REVEAL_MAX_WORKERS', '2')
+    monkeypatch.setattr('concurrent.futures.ProcessPoolExecutor', _Counting)
+    _Counting.started = 0
+    tables = []
+    real = call_graph.build_alias_map
+    monkeypatch.setattr(call_graph, 'build_alias_map', lambda path: tables.append(path) or real(path))
+    built = index.build_callers_index(str(aliased))
+    assert _Counting.started == 1
+    assert len(tables) == len(set(tables)) == N_FILES + 2  # once per file, none again for the index
+    assert len({r['caller'] for r in built['helper']}) == N_FILES
+    assert [r['caller'] for r in built['Timer']] == ['run']
+
+
+def test_structures_collected_without_alias_tables_index_the_same(aliased, monkeypatch):
+    """A caller that hands in its own structures (testability, a shared pass) has no tables in them."""
+    from reveal.adapters.calls import index
+    monkeypatch.setenv('REVEAL_MAX_WORKERS', '1')
+    own = index.build_callers_index(str(aliased))
+    plain = analysis.collect_structures(str(aliased))
+    assert not any('alias_map' in s for s in plain)
+    supplied = index.build_callers_index(str(aliased), plain)
+    assert dict(supplied) == dict(own)

@@ -30,7 +30,7 @@ from ..ast.analysis import (
 )
 from ...utils.request_cache import in_host_request, register_request_cache, register_validated_cache
 from ..ast.call_graph import (
-    ClassAliasSpan, build_alias_map, build_class_attribute_aliases, class_attribute_alias,
+    ClassAliasSpan, class_attribute_alias, file_aliases,
 )
 from .confidence import language_census
 from ...conventions import conventions_for, decorator_names, family_for_path, is_builtin_anywhere
@@ -358,8 +358,10 @@ def _disclose_skipped(result: Dict[str, Any], skipped: Sequence[Tuple[str, str]]
 
 def _structures_or_collect(structures: Optional[StructureList], directory: Path, *,
                            warn: bool = True) -> StructureList:
-    """The caller's already-collected structures, else collect them (BACK-1868)."""
-    return collect_structures(str(directory), warn=warn) if structures is None else structures
+    """The caller's already-collected structures, else collect them (BACK-1868), each file's alias tables with it."""
+    if structures is not None:
+        return structures
+    return collect_structures(str(directory), warn=warn, annotate=file_aliases)
 
 
 def _environmental_loss(skipped: Sequence[Tuple[str, str]],
@@ -476,8 +478,8 @@ def build_callers_index(path: str, structures: Optional[StructureList] = None, *
         # index the definition name (`helper`).  This prevents find_uncalled
         # from falsely reporting `helper` as dead code and lets find_callers
         # locate callers that use the alias.
-        alias_map = build_alias_map(file_path)
-        class_aliases = build_class_attribute_aliases(file_path, alias_map)
+        aliases = file_struct if 'alias_map' in file_struct else file_aliases(file_path)
+        alias_map, class_aliases = aliases['alias_map'], aliases['class_aliases']
         for elem in call_sources(file_struct):
             # 'tests' (Zig's TestDecl blocks — the only 'tests'-category
             # producer today) counts as a caller here for the same reason
