@@ -21,8 +21,8 @@ BACK-2590 also checks locally proven native Path expectations in envelope source
 and stderr assertions. These AST checks are strict; explicit string sources,
 negative leakage guards and native stdout expectations remain valid.
 
-BACK-3062 adds ``str(p.relative_to(root))`` compared with a ``'dir/file'`` literal, in place or
-collected by a comprehension first: ``str`` of a relative path has backslashes on Windows.
+BACK-3062 adds the ``str()`` of a ``relative_to`` path compared with a ``'dir/file'`` literal, in
+place or collected by a comprehension first: it has backslashes on Windows.
 
 Examples:
     reveal reveal:// --check --select V039
@@ -172,7 +172,7 @@ _COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.GeneratorExp)
 
 
 def _native_relative(expr: Optional[ast.AST], facts: Dict[str, str]) -> bool:
-    """``str(x.relative_to(y))``, or a comprehension of it, sorted or listed; ``relative_to`` is pathlib's own."""
+    """The ``str()`` of a ``relative_to`` call (pathlib's own), or a comprehension of it, sorted or listed."""
     if isinstance(expr, ast.Name):
         return facts.get(expr.id) == 'native-relative'
     if isinstance(expr, _COMPREHENSIONS):
@@ -189,7 +189,7 @@ def _native_relative(expr: Optional[ast.AST], facts: Dict[str, str]) -> bool:
 
 def _slash_literal(expr: ast.AST) -> bool:
     """A string literal with a '/', or a display holding one."""
-    items = expr.elts if isinstance(expr, (ast.List, ast.Tuple, ast.Set)) else [expr]
+    items: List[ast.AST] = [*expr.elts] if isinstance(expr, (ast.List, ast.Tuple, ast.Set)) else [expr]
     return any(isinstance(item, ast.Constant) and isinstance(item.value, str) and '/' in item.value for item in items)
 
 
@@ -333,7 +333,7 @@ class V039(BaseRule):
     - an ``assert`` line holding a ``/fake``/``/tmp``/``/home``/``/var``/``/src``/``/usr`` path literal
     - ``x['file'].rsplit('/', 1)`` style basename extraction
     - native Path expectations about known envelope sources or positive stderr containment
-    - ``str(p.relative_to(root))``, collected or not, compared with a ``'dir/file'`` literal
+    - the ``str()`` of a ``relative_to`` path, collected or not, compared with a ``'dir/file'`` literal
 
     Passes:
     - ``native('/...')``, ``str(Path(...))``, ``.as_posix()``, URLs, Path-to-Path comparisons
