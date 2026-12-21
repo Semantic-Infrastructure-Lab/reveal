@@ -1,7 +1,6 @@
 """File analysis and structure extraction for AST adapter."""
 
 
-import builtins
 import logging
 import os
 import sys
@@ -231,7 +230,7 @@ def _outcomes_of(job: Tuple[Sequence[str], bool, Optional[str], Optional[Annotat
 def _file_outcomes(paths: Sequence[str], outline: bool, needle: Optional[str], annotate: Optional[Annotator] = None
                    ) -> Iterator[Tuple[str, Optional[Dict[str, Any]], Optional[str]]]:
     """``(path, structure, failure)`` per path, in order, whichever process read the file. A file lost
-    with its pool worker is a failure naming the cause (``environmental_failure``), never a missing row."""
+    with its pool worker is a failure naming the cause (``causes.EnvironmentalCause``), never a missing row."""
     workers = pool_worker_count(min(_POOL_MAX_WORKERS, os.cpu_count() or 1))
     parsed_before = getattr(_parses, 'count', 0)
     done = 0
@@ -249,18 +248,6 @@ def _file_outcomes(paths: Sequence[str], outline: bool, needle: Optional[str], a
             outcomes = [(None, failure_cause(error))] * len(chunk)
         for path, outcome in zip(chunk, outcomes):
             yield (path, *outcome)
-
-
-def environmental_failure(cause: str) -> bool:
-    """Whether an ``"ErrorType: message"`` failure (``StructureList.skipped``) came from the
-    environment, not the file's content: an ``OSError`` such as a denied permission, or a
-    lost pool worker. A later run can succeed with the file's mtime and size unchanged
-    (``chmod`` moves only ctime), so no stat-validated cache may keep it (BACK-2093)."""
-    name = cause.split(':', 1)[0].strip()
-    if name == 'BrokenProcessPool':
-        return True
-    error_type = getattr(builtins, name, None)
-    return isinstance(error_type, type) and issubclass(error_type, OSError)
 
 
 def collect_structures(path: str, outline: bool = False, needle: Optional[str] = None, *,
@@ -897,4 +884,4 @@ def analyze_file_outcome(file_path: str, outline: bool = False,
             _release_buffers(analyzer)
 
     except Exception as e:  # boundary-ok: broad-except -- any analyzer, any file: one file that cannot be analyzed must not end a directory scan; the failure is returned to the caller, which records the file (StructureList.skipped, ImportAnalysis.structure_failures) so its result can disclose the omission (BACK-1856)
-        return None, f"{failure_cause(e)}"
+        return None, failure_cause(e)

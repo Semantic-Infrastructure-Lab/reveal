@@ -25,7 +25,7 @@ from itertools import groupby
 from typing import Any, Callable, Dict, FrozenSet, Iterator, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 from ..ast.analysis import (
-    StructureList, collect_structures, dropped_values_summary, environmental_failure, is_code_file, call_sources,
+    StructureList, collect_structures, dropped_values_summary, is_code_file, call_sources,
     recovered_files,
 )
 from ...utils.request_cache import in_host_request, register_request_cache, register_validated_cache
@@ -35,6 +35,7 @@ from ..ast.call_graph import (
 from .confidence import language_census
 from ...conventions import conventions_for, decorator_names, family_for_path, is_builtin_anywhere
 from ...defaults import TEST_FRAMEWORK_CALLEE_NAMES
+from ...utils.causes import is_environmental
 from ...utils.gitignore import gitignore_enabled
 from ...utils.path_utils import _walk_code_files, is_unsafe_scan_root, to_posix
 from ...core.definition_names import lookup_keys, name_matches
@@ -372,7 +373,7 @@ def _environmental_loss(skipped: Sequence[Tuple[str, str]],
     can a tree stamp after a file was (chmod moves only ctime) or a worker died (BACK-2093).
     A failure the content causes is storable: the same bytes fail the same way.
     """
-    return bool(traversal_failures) or any(environmental_failure(cause) for _, cause in skipped)
+    return bool(traversal_failures) or any(is_environmental(cause) for _, cause in skipped)
 
 
 def _cache_callers_index(dir_str: str, cache_key: Any, index: CallersIndex,
@@ -432,7 +433,7 @@ def build_callers_index(path: str, structures: Optional[StructureList] = None, *
     active scope, and the request revalidates the entry against a tree stamp; outside
     one the index is always built (BACK-2474). Supplied structures with known
     directory traversal loss bypass a matching hit and are not cached; nor is an index
-    with a file skipped for an environmental reason (``environmental_failure``).
+    with a file skipped for an environmental reason (``causes.is_environmental``).
 
     Args:
         path: File or directory to index.

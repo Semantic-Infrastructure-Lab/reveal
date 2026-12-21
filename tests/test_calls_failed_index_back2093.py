@@ -9,7 +9,9 @@ stored, as the imports caches do since BACK-2083. A failure the content causes m
 """
 
 import os
+import pickle
 import time
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
 import pytest
@@ -20,6 +22,7 @@ from reveal import mcp_server
 from reveal.adapters.ast import analysis
 from reveal.adapters.calls import index
 from reveal.utils import request_cache
+from reveal.utils.causes import failure_cause, is_environmental
 
 pytestmark = pytest.mark.component
 
@@ -66,13 +69,13 @@ def request(root):
     return mcp_server.reveal_run(['calls', root.as_posix(), '--callers', 'helper'])
 
 
-def fail_one(monkeypatch, name, cause):
-    """*name*'s structure analysis fails with *cause* ("ErrorType: message")."""
+def fail_one(monkeypatch, name, error):
+    """*name*'s structure analysis fails with *error*."""
     real = analysis.analyze_file_outcome
 
     def outcome(file_path, *args, **kwargs):
         if Path(file_path).name == name:
-            return None, cause
+            return None, failure_cause(error)
         return real(file_path, *args, **kwargs)
 
     monkeypatch.setattr(analysis, 'analyze_file_outcome', outcome)
@@ -110,7 +113,7 @@ def test_recovered_read_is_seen_by_the_next_request(tree, builds, monkeypatch):
 
 def test_a_lost_worker_is_not_stored(tree, builds, monkeypatch):
     with monkeypatch.context() as lost:
-        fail_one(lost, 'other.py', 'BrokenProcessPool: A process in the process pool was terminated abruptly')
+        fail_one(lost, 'other.py', BrokenProcessPool('A process in the process pool was terminated abruptly'))
         assert SKIPPED in request(tree)
     assert SKIPPED not in request(tree)
     assert len(builds) == 2
@@ -120,7 +123,7 @@ def test_a_lost_worker_is_not_stored(tree, builds, monkeypatch):
 
 def test_a_failure_the_content_causes_is_still_stored(tree, builds, monkeypatch):
     """Same bytes, same failure: the second request reuses the index (counted builds)."""
-    fail_one(monkeypatch, 'other.py', 'RecursionError: maximum recursion depth exceeded')
+    fail_one(monkeypatch, 'other.py', RecursionError('maximum recursion depth exceeded'))
     first = request(tree)
     assert SKIPPED in first
     # Only the cold build echoes the per-file "Failed to analyze" stderr line; the answer
@@ -135,3 +138,13 @@ def test_a_clean_tree_still_reuses_the_index(tree, builds):
     assert SKIPPED not in first and ' a' in first and ' b' in first
     assert request(tree) == first
     assert len(builds) == 1, builds
+
+
+def test_an_environmental_cause_is_typed_not_read_from_its_text():
+    """BACK-2100: the same words from a content failure stay storable, and the type crosses a pool's pickle."""
+    denied = failure_cause(PermissionError(13, 'Permission denied', '/abs/x.py'))
+    assert denied == 'PermissionError: Permission denied'
+    assert is_environmental(pickle.loads(pickle.dumps(denied)))
+    assert is_environmental(failure_cause(BrokenProcessPool('gone')))
+    assert not is_environmental('PermissionError: Permission denied')
+    assert not is_environmental(failure_cause(RecursionError('deep')))

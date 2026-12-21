@@ -11,6 +11,7 @@ import pytest
 
 from reveal import treesitter as ts_mod
 from reveal.adapters.ast import analysis
+from reveal.utils.causes import is_environmental
 
 from test_pool_lost_files_back1726 import _BreaksOnSubmit, _CannotStart, _Healthy
 
@@ -73,7 +74,7 @@ def test_files_lost_with_a_worker_are_skipped_with_the_cause(tree, serial, monke
     assert found.scanned == len(found)
     assert list(found) == [s for s in serial if s['file'] not in lost]
     # No stat-validated cache may keep an answer that lost files this way.
-    assert all(analysis.environmental_failure(cause) for cause in lost.values())
+    assert all(is_environmental(cause) for cause in lost.values())
 
 
 def test_a_platform_that_cannot_start_a_pool_scans_serially_and_says_so(tree, serial, monkeypatch, caplog):
