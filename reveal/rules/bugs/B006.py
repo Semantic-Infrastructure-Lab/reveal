@@ -48,6 +48,7 @@ from typing import List, Dict, Any, Optional
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from ..base_mixins import ASTParsingMixin, TreeSitterParsingMixin
 from . import _exception_flow as flow
+from ._exception_forwarding import forwards_caught
 from ...core import node_children
 from ...registry import JS_TS_LANGUAGES, extensions_for_languages, language_for_extension
 from ...utils.pyparse import statement_index
@@ -66,7 +67,7 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
     # Python, the primary, first.
     _CATCH_LANGUAGES = ('csharp', 'java', *JS_TS_LANGUAGES, 'php', 'kotlin', 'swift', 'cpp')
     file_patterns = ['.py', *sorted(extensions_for_languages(*_CATCH_LANGUAGES))]
-    version = "1.8.0"
+    version = "1.9.0"
 
     _CS_LANGUAGE = 'csharp'
     _CS_BROAD_TYPES = frozenset({'Exception', 'System.Exception'})
@@ -849,7 +850,7 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
                 name = self._ts_node_text(function, content_bytes).rsplit('.', 1)[-1]
                 if name in self._CS_VISIBLE_LOG_METHODS:
                     return True
-        return False
+        return forwards_caught(self._CS_LANGUAGE, node, lambda n: self._ts_node_text(n, content_bytes))
 
     def _cs_has_explanatory_comment(self, node) -> bool:
         """True if a `// ...` or `/* ... */` comment appears anywhere inside
@@ -1133,7 +1134,7 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
                 names = [c for c in node_children(descendant) if c.type == 'name']
                 if names and self._ts_node_text(names[-1], content_bytes) in self._PHP_VISIBLE_METHODS:
                     return True
-        return False
+        return forwards_caught(self._PHP_LANGUAGE, node, lambda n: self._ts_node_text(n, content_bytes))
 
     # ── Kotlin (BACK-1011) ───────────────────────────────────────────────────
 
@@ -1214,7 +1215,7 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
             elif callee.type == 'simple_identifier':
                 if self._ts_node_text(callee, content_bytes) in self._KOTLIN_VISIBLE_METHODS:
                     return True
-        return False
+        return forwards_caught(self._KOTLIN_LANGUAGE, node, lambda n: self._ts_node_text(n, content_bytes))
 
     # ── Swift (BACK-1011) ────────────────────────────────────────────────────
 
@@ -1304,7 +1305,7 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
                 )
                 if name_node and self._ts_node_text(name_node, content_bytes) in self._SWIFT_VISIBLE_METHODS:
                     return True
-        return False
+        return forwards_caught(self._SWIFT_LANGUAGE, node, lambda n: self._ts_node_text(n, content_bytes))
 
     def _check_cpp(self, file_path: str, content: str) -> List[Detection]:
         """Check C++ source for silent broad `catch` clauses."""
@@ -1385,7 +1386,7 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
                     self._CPP_VISIBLE_FUNCTIONS | self._CPP_VISIBLE_METHODS
                 ):
                     return True
-        return False
+        return forwards_caught(self._CPP_LANGUAGE, node, lambda n: self._ts_node_text(n, content_bytes))
 
     def _cpp_call_name(self, node, content_bytes: bytes) -> Optional[str]:
         """Extract a `call_expression`'s callee name: the field/method name

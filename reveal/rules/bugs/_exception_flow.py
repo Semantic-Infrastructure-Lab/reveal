@@ -51,8 +51,14 @@ _LOOKUPS = {
     'js': frozenset({'resolve', 'isArray', 'indexOf', 'includes', 'has', 'get'}),
     'java': frozenset({'ofNullable', 'hashCode', 'equals', 'compare', 'compareTo', 'indexOf', 'get',
                        'getOrDefault', 'containsKey', 'nonNull'}),
+    'csharp': frozenset({'getHashCode', 'equals', 'getType', 'indexOf', 'contains', 'tryGetValue'}),
+    'kotlin': frozenset({'get', 'getOrDefault', 'containsKey', 'indexOf', 'hashCode', 'listOf', 'listOfNotNull'}),
+    'swift': frozenset({'firstIndex', 'contains'}),
+    'php': frozenset({'get', 'has', 'get_class', 'spl_object_id', 'spl_object_hash', 'in_array', 'is_a',
+                      'is_subclass_of', 'method_exists', 'property_exists', 'array_push'}),
+    'cpp': frozenset({'find', 'count', 'typeid', 'strlen', 'strcmp', 'strstr', 'sizeof', 'push_back', 'emplace_back'}),
 }
-_BUILTINS = {'py': _PY_BUILTINS, 'js': _JS_BUILTINS, 'java': frozenset()}
+_BUILTINS = {'py': _PY_BUILTINS, 'js': _JS_BUILTINS}  # a language not listed has none
 # Namespaces whose members compute a value from their argument.
 _PURE_NAMESPACES = frozenset({
     'Object', 'Array', 'Number', 'Math', 'Boolean', 'Symbol', 'Reflect',
@@ -75,14 +81,14 @@ _ASSERTION_RECEIVERS = frozenset({'assert', 'expect', 'should', 'chai', 'asserti
 
 def _reduces(name: str, receiver: Optional[str], lang: Optional[str]) -> bool:
     langs = (lang,) if lang else tuple(_LOOKUPS)
-    return any(name in _LOOKUPS[l] or (receiver is None and name in _BUILTINS[l]) for l in langs)
+    return any(name in _LOOKUPS[l] or (receiver is None and name in _BUILTINS.get(l, ())) for l in langs)
 
 
 def callee_role(name: Optional[str], receiver: Optional[str], lang: Optional[str] = None) -> str:
     """'silent', 'converter', 'assertion' or 'effect' for a call to ``receiver.name``.
 
     ``receiver`` is None for a bare call and '' for a call on something that is not a plain name.
-    ``lang`` ('py', 'js', 'java') selects the language's reducer tables; None accepts any."""
+    ``lang`` (a ``_LOOKUPS`` key) selects the language's reducer tables; None accepts any."""
     if not name:
         return 'effect'
     if name.lower().startswith(_DISCARD_PREFIXES):
@@ -99,8 +105,9 @@ def callee_role(name: Optional[str], receiver: Optional[str], lang: Optional[str
     return 'effect'
 
 
-def _forwards(role: str, operands: Sequence[Any], carries: Callable[[Any], bool],
-              mentions: Callable[[Any], bool]) -> bool:
+def forwards_operands(role: str, operands: Sequence[Any], carries: Callable[[Any], bool],
+                      mentions: Callable[[Any], bool]) -> bool:
+    """Whether a call of *role* hands the exception on through one of its *operands*."""
     if role in ('silent', 'converter'):
         return False
     check = mentions if role == 'assertion' else carries
@@ -172,8 +179,8 @@ def py_forwards(value: Optional[ast.AST], caught: Optional[str]) -> bool:
     if not caught or not isinstance(value, ast.Call):
         return False
     name, receiver, operands = _py_call_parts(value)
-    if _forwards(callee_role(name, receiver, 'py'), operands,
-                 lambda op: py_carries(op, caught), lambda op: _py_mentions(op, caught)):
+    if forwards_operands(callee_role(name, receiver, 'py'), operands,
+                         lambda op: py_carries(op, caught), lambda op: _py_mentions(op, caught)):
         return True
     return _py_chain_asserts(value, caught)
 
@@ -330,9 +337,9 @@ def ts_forwards(call, caught: Optional[str], text: Callable[[Any], str]) -> bool
     if not caught:
         return False
     name, receiver, operands = ts_call_parts(call, text)
-    if _forwards(_ts_role(call, name, receiver), operands,
-                          lambda op: ts_carries(op, caught, text),
-                          lambda op: ts_mentions(op, caught, text)):
+    if forwards_operands(_ts_role(call, name, receiver), operands,
+                         lambda op: ts_carries(op, caught, text),
+                         lambda op: ts_mentions(op, caught, text)):
         return True
     return _ts_chain_asserts(call, caught, text)
 
