@@ -46,6 +46,16 @@ class PackageModel:
     def _by_manifest(self) -> Dict[Path, PackageUnit]:
         return {unit.manifest: unit for unit in self.units}
 
+    # Both depend on the path alone for as long as the scan's model lives, and resolution asks once per
+    # import statement (BACK-3068).
+    @cached_property
+    def _layers_of(self) -> Dict[Path, Tuple[FrozenSet[Path], ...]]:
+        return {}
+
+    @cached_property
+    def _manifest_of(self) -> Dict[Path, Optional[Path]]:
+        return {}
+
     def owns(self, directory: Path) -> bool:
         """Whether the model read the manifest nearest ``directory`` (a resolved directory). False means it
         knows nothing about ``directory``: the caller's own convention applies there, not an absence."""
@@ -98,10 +108,20 @@ class PackageModel:
                 frontier.extend(m for _name, m in dependency.local_dependencies)
         return (frozenset({unit.manifest}), frozenset(reachable))
 
+    def layers_for(self, directory: Path) -> Tuple[FrozenSet[Path], ...]:
+        """:meth:`build_layers` of ``directory`` as the scan spells it, resolved and computed once."""
+        layers = self._layers_of.get(directory)
+        if layers is None:
+            layers = self._layers_of[directory] = self.build_layers(directory.resolve())
+        return layers
+
     def manifest_of(self, file: Path) -> Optional[Path]:
-        """The manifest of the unit ``file`` (resolved) belongs to; None outside every unit."""
-        unit = self.unit_for(file.parent)
-        return unit.manifest if unit is not None else None
+        """The manifest of the unit ``file`` (as the scan spells it; a link counts where it points) belongs
+        to; None outside every unit. Computed once per file."""
+        if file not in self._manifest_of:
+            unit = self.unit_for(file.resolve().parent)
+            self._manifest_of[file] = unit.manifest if unit is not None else None
+        return self._manifest_of[file]
 
     def local_units(self, directory: Path) -> Tuple[Tuple[str, PackageUnit], ...]:
         """(name as importers spell it, unit) for every in-tree unit a file in ``directory`` (resolved) can name: its
@@ -127,7 +147,7 @@ class BuildScope(NamedTuple):
         """The one match in the nearest layer that holds any; None when that layer holds several (still
         ambiguous) or no layer holds one (the name is declared only outside what the importer builds with)."""
         for layer in self.layers:
-            inside = [m for m in matches if self.model.manifest_of(m.resolve()) in layer]
+            inside = [m for m in matches if self.model.manifest_of(m) in layer]
             if len(inside) == 1:
                 return inside[0]
             if inside:

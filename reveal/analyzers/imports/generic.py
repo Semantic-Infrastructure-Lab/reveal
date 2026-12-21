@@ -180,7 +180,7 @@ def _build_scope(base_path: Path, packages: Optional[PackageModel]) -> Optional[
     """What a file in ``base_path`` compiles against, where the package model read its build module (BACK-2552)."""
     if packages is None:
         return None
-    layers = packages.build_layers(base_path.resolve())
+    layers = packages.layers_for(base_path)
     return BuildScope(packages, layers) if layers else None
 
 
