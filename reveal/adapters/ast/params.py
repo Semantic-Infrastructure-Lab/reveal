@@ -36,7 +36,7 @@ WHERE = replace(where_param('Filter expressions, ANDed; repeat --where for multi
                             field_words=(('type', 'kind'), ('depth', 'nesting_depth'))),
                 answers=_LISTING)
 KIND = ParamSpec('kind', 'string', 'Element kind (function, method, class, struct, import, interface, ...)',
-                 None, string_value, ('--kind function',), legacy=(LegacySpelling('type', flag='--type'),),
+                 None, required_value('kind', '--kind KIND', string_value), ('--kind function',), legacy=(LegacySpelling('type', flag='--type'),),
                  cli=CliBinding(('--kind',)), answers=_LISTING)
 # calls is a retired value (the within-file call graph retired to the calls noun), declared by its value-keyed entry:
 # either spelling is refused by its value row (value:ast.show=calls, value:ast.view=calls), and it has no

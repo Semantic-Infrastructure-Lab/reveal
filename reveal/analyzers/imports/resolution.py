@@ -142,11 +142,11 @@ def _validated_root(target: Path, raw: Any) -> Tuple[Optional[Path], Optional[st
         candidate = Path.cwd() / candidate
     candidate = candidate.resolve()
     if not candidate.is_dir():
-        return None, f"?root={raw} is not an existing directory"
+        return None, f"--root {raw} is not an existing directory"
     if is_unsafe_scan_root(candidate):
-        return None, f"?root={raw} resolves to a filesystem/home/system root"
+        return None, f"--root {raw} resolves to a filesystem/home/system root"
     if not path_is_under(target, candidate):
-        return None, f"?root={raw} does not contain the target"
+        return None, f"--root {raw} does not contain the target"
     return candidate, None
 
 

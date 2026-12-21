@@ -1157,6 +1157,9 @@ class PackAdapter(ResourceAdapter):
             exclude_patterns=exclude_patterns, on_error=discovery_failures.append,
             on_file_error=file_failures.append, on_hidden=hidden,
         )
+        if focus and candidates and not any(focus.lower() in c['relative'].lower() for c in candidates):
+            self.relevance_warning = self.relevance_warning or (  # a misspelled topic read as a ranked answer
+                f"--focus {focus!r} matches no file path here, so it ranked nothing")
         selected, meta = _apply_budget(candidates, budget_tokens, budget_lines, path)
         _record_hidden_warning(hidden, len(candidates), meta)
         _record_candidate_discovery_warning(path, discovery_failures, meta)

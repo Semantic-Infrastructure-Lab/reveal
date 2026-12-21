@@ -1,6 +1,6 @@
 """A blank option value exits 2 naming the option (found by the release sweep, BACK-2934; the rule is BACK-2882's).
 
-``reveal markdown . --sort "$FIELD"`` with FIELD unset answered as if no sort were asked for. Six options still did.
+``reveal markdown . --sort "$FIELD"`` with FIELD unset answered as if no sort were asked for. Eight options still did.
 """
 import sys
 from pathlib import Path
@@ -13,7 +13,8 @@ from conftest import _run_reveal_direct as run  # noqa: E402
 pytestmark = [pytest.mark.unit]
 
 CASES = [('ast', 'src', '--sort'), ('json', 'j.json/a', '--sort'), ('markdown', '.', '--sort'),
-         ('markdown', '.', '--columns'), ('patches', 'tests', '--target')]
+         ('markdown', '.', '--columns'), ('patches', 'tests', '--target'),
+         ('ast', 'src', '--kind'), ('imports', 'src', '--root')]
 
 
 @pytest.fixture

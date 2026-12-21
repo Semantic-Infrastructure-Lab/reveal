@@ -33,7 +33,8 @@ from ..analyzers.imports.unused import describe_unused
 from ..conventions import family_for_path
 from ..analyzers.imports.layers import load_layer_config
 from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, QueryParams, ResourceSpec,
-                                  exclude_param, param_schema, peek_query_items, whole_number, legacy_slices, respect_gitignore_flag)
+                                  exclude_param, param_schema, peek_query_items, required_value, whole_number, legacy_slices,
+                                  respect_gitignore_flag)
 from ..errors import RequestValidationError
 from ..utils.query_binding import bind_declared_params, bound_constructor_params, boolean_value, verbose_legacy
 from ..analyzers.imports import caveats
@@ -223,7 +224,7 @@ _ROOT = ParamSpec(
     'must be an existing directory containing the path, not a filesystem/home/system root; a refused '
     'value says why and the climb decides. Needs scope=root (the default): under scope=path the path is the scan '
     'root, so the two conflict (exit 2)',
-    None, _choice_value, examples=('reveal imports src/app.py --importers --root ./',),
+    None, required_value('root', '--root DIR', _choice_value), examples=('reveal imports src/app.py --importers --root ./',),
     role='analysis', cli=_request_cli('root'),
     # The climb's pin: scope=path never climbs, so root there is a conflicting request (BACK-2656 requires, BACK-2697).
     requires=(f'scope={SCOPE_ROOT}',),
