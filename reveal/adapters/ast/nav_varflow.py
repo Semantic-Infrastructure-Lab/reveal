@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Callable, Collection, Dict, List, Optional
-from ...core import node_children as _children
+from typing import Any, Callable, Collection, Dict, Iterable, List, Optional, Tuple
+from ...core import drive_visits, node_children as _children
 from ...core.treesitter_compat import iter_tree
 from ...core.node_taxonomy import IMPORT_NODES, import_bound_names
 from .node_taxonomy import (
@@ -309,9 +309,13 @@ def _is_augmented_assignment(n: Any, ntype: str, get_text: Callable) -> bool:
                 and n.child(1).type != '=')
 
 
+# What a visit leaves to do: (node, context) pairs, in order.
+_Visits = Iterable[Tuple[Any, str]]
+
+
 @dataclass
 class VarFlowWalker:
-    """Recursive var-flow walker with write/condition context propagation.
+    """Var-flow walker with write/condition context propagation.
 
     Promotes the nested-closure structure of the original _walk_var into
     independently-testable methods while preserving identical semantics.
@@ -326,28 +330,29 @@ class VarFlowWalker:
     binding_scope: Optional[tuple] = None
 
     def walk(self, n: Any, c: str) -> None:
+        """Visit *n* and everything under it in source order, at any nesting depth (``drive_visits``)."""
+        drive_visits(self._visit, n, c)
+
+    def _visit(self, n: Any, c: str) -> Optional[_Visits]:
         ntype = n.type
         line = n.start_point.row + 1
 
         if (n.end_point.row + 1 < self.from_line or line > self.to_line
                 or ntype == 'type'):
-            return
+            return None
 
         if ntype in IMPORT_NODES:
-            self._walk_import(n)
-            return
+            return self._walk_import(n)
 
         # Terminal-identifier matches and per-language "this name is not a
         # variable" exclusions (member access, JSX tags, annotations, Zig
         # suffix chains) are handled first; each fully consumes the node.
-        if self._walk_exclusions(n, ntype, line, c):
-            return
+        excluded = self._visit_excluded(n, ntype, line, c)
+        return excluded if excluded is not None else self._dispatch(n, ntype, c)
 
-        self._dispatch(n, ntype, c)
-
-    def _walk_exclusions(self, n: Any, ntype: str, line: int, c: str) -> bool:
+    def _visit_excluded(self, n: Any, ntype: str, line: int, c: str) -> Optional[_Visits]:
         """Terminal-identifier match + per-language member-access/tag/annotation
-        exclusions. Returns True when the node was fully handled (caller returns).
+        exclusions: what is left to visit under such a node, None for any other node.
 
         This is the read/write-event mirror of the descent exclusions in
         _collect_identifier_names — direct --varflow queries reach var_flow()
@@ -356,13 +361,13 @@ class VarFlowWalker:
         if _is_variable_identifier(n, ntype) and self.get_text(n) == self.var_name:
             pos = (n.start_point.row, n.start_point.column)
             if pos == self.own_name_pos:
-                return True
+                return []
             if self.from_line <= line <= self.to_line:
                 event = {'kind': c, 'line': line, 'node': n}
                 if self.binding_scope is not None:
                     event['binding_scope'] = self.binding_scope
                 self.events.append(event)
-            return True
+            return []
 
         if ntype in _MEMBER_ACCESS_KINDS:
             # A member/method name (the non-base segment of `obj.field`/
@@ -375,9 +380,7 @@ class VarFlowWalker:
             # --deps/--boundary's candidate-name pass; this mirrors that
             # exclusion for direct --varflow queries, which go straight to
             # var_flow() and never go through that candidate pass.
-            for child in _member_access_children(n):
-                self.walk(child, c)
-            return True
+            return [(child, c) for child in _member_access_children(n)]
 
         if ntype == 'SuffixExpr':
             # Zig's chain-of-any-length member access/calls live inside one
@@ -385,9 +388,7 @@ class VarFlowWalker:
             # _zig_suffix_expr_walkable_children) — mirrors the
             # _MEMBER_ACCESS_KINDS exclusion above for --varflow's direct
             # queries (BACK-431 feature-breadth pass).
-            for child in _zig_suffix_expr_walkable_children(_children(n)):
-                self.walk(child, c)
-            return True
+            return [(child, c) for child in _zig_suffix_expr_walkable_children(_children(n))]
 
         skipped = _non_variable_children(n, self.get_text)
         if skipped:
@@ -401,60 +402,56 @@ class VarFlowWalker:
             # wrappers are not guaranteed stable across separate _children() calls.
             skip_positions = {_start_pos(part) for part in skipped}
             if ntype in _PATTERN_BINDING_KINDS:
-                self._walk_pattern_binding(n, skip_positions)  # C# `is Type name`
-            else:
-                for child in _children(n):
-                    if _start_pos(child) not in skip_positions:
-                        self.walk(child, c)
-            return True
+                return self._walk_pattern_binding(n, skip_positions)  # C# `is Type name`
+            return [(child, c) for child in _children(n) if _start_pos(child) not in skip_positions]
 
-        return False
+        return None
 
-    def _dispatch(self, n: Any, ntype: str, c: str) -> None:
+    def _dispatch(self, n: Any, ntype: str, c: str) -> _Visits:
         """Route a non-excluded node to its structural handler by grammar kind."""
         if ntype in ('assignment', 'augmented_assignment',
                      'assignment_expression', 'augmented_assignment_expression',
                      'assignment_statement', 'compound_assignment_expr', 'AssignExpr'):
-            self._walk_assignment(n, ntype, c)
+            return self._walk_assignment(n, ntype, c)
         elif ntype == 'named_expression':
-            self._walk_named_expression(n)
+            return self._walk_named_expression(n)
         elif (shape := _decl_shape(n, ntype)) is not None:
             # Declaration-with-initializer, table-driven across all covered
             # grammars (BACK-431 Issue C) — see _DECL_SHAPES for per-language
             # field names and fallback strategies.
-            self._walk_decl_shape(n, shape, c)
+            return self._walk_decl_shape(n, shape, c)
         elif ntype == 'declaration' and n.child_by_field_name('declarator') is not None:
-            self._walk_c_declaration(n)
+            return self._walk_c_declaration(n)
         elif ntype in FOR_NODES:
             # for_statement / C#/PHP foreach_statement / JS-TS for_in_statement —
             # all share the 'left'/'right' field shape (BACK-431).
-            self._walk_for(n, c, 'left', 'right')
+            return self._walk_for(n, c, 'left', 'right')
         elif ntype in FOR_EXPRESSION_NODES:
             # Rust `for x in y { }` uses pattern/value fields, not left/right
             # (BACK-430) — same shape as for_statement, different field names.
-            self._walk_for(n, c, 'pattern', 'value')
+            return self._walk_for(n, c, 'pattern', 'value')
         elif ntype in FOR_EACH_NAME_VALUE_NODES:
             # Java `for (T x : items)` — loop var is the 'name' field, iterable
             # is 'value' (BACK-431).
-            self._walk_for(n, c, 'name', 'value')
+            return self._walk_for(n, c, 'name', 'value')
         elif ntype in FOR_RANGE_LOOP_NODES:
             # C++ `for (T x : items)` — loop var is the 'declarator' field,
             # iterable is 'right' (BACK-450).
-            self._walk_for(n, c, 'declarator', 'right')
+            return self._walk_for(n, c, 'declarator', 'right')
         elif ntype == 'with_statement':
-            self._walk_with(n, c)
+            return self._walk_with(n, c)
         elif ntype in IF_WHILE_NODES:
             # Rust's `if`/`if let`/`while` produce `if_expression`/
             # `while_expression`, not `if_statement`/`while_statement`
             # (BACK-427, BACK-430) — the grammar is expression-oriented
             # throughout, but both use the same 'condition'/'body' fields.
-            self._walk_if_while(n, c)
+            return self._walk_if_while(n, c)
         elif ntype in MATCH_EXPRESSION_NODES:
             # Rust `match x { ... }` (BACK-430) — the scrutinee is a READ,
             # the arms (body) walk normally like any other block.
-            self._walk_match(n, c)
+            return self._walk_match(n, c)
         elif ntype == 'call':
-            self._walk_call(n, c)
+            return self._walk_call(n, c)
         elif ntype == 'method_invocation' and n.child_by_field_name('object') is not None:
             # Java: same shape as Ruby's 'call' — 'object'/'name'/'arguments'
             # fields, only excluding the method 'name' when a real 'object'
@@ -463,18 +460,14 @@ class VarFlowWalker:
             # pass, found via real Elasticsearch source).
             obj = n.child_by_field_name('object')
             arguments = n.child_by_field_name('arguments')
-            self.walk(obj, c)
-            if arguments is not None:
-                self.walk(arguments, c)
+            return [(obj, c)] + ([(arguments, c)] if arguments is not None else [])
         elif ntype == 'arguments':
-            self._walk_arguments(n, c)
+            return self._walk_arguments(n, c)
         elif ntype == 'field':
-            self._walk_lua_field(n, c)
-        else:
-            for child in _children(n):
-                self.walk(child, c)
+            return self._walk_lua_field(n, c)
+        return [(child, c) for child in _children(n)]
 
-    def _walk_lua_field(self, n: Any, c: str) -> None:
+    def _walk_lua_field(self, n: Any, c: str) -> _Visits:
         """Lua table-constructor field: `{x}` (positional), `{[k] = v}`
         (computed key), or `{name = v}` (named key). Only the named-key form
         has a label to exclude — `identifier '=' identifier`, structurally
@@ -491,12 +484,12 @@ class VarFlowWalker:
             and children[0].type in ('identifier', 'name')
             and children[1].type == '='
         ):
-            self.walk(children[2], 'READ')
+            yield children[2], 'READ'
             return
         for child in children:
-            self.walk(child, c)
+            yield child, c
 
-    def _walk_arguments(self, n: Any, c: str) -> None:
+    def _walk_arguments(self, n: Any, c: str) -> _Visits:
         """Call-argument list. Scala's named argument (`f(x = value)`) parses
         as `assignment_expression` — identical to a real reassignment
         statement — so the generic recursion would misread the argument
@@ -512,61 +505,61 @@ class VarFlowWalker:
             if child.type == 'assignment_expression':
                 right = child.child_by_field_name('right')
                 if right is not None:
-                    self.walk(right, 'READ')
+                    yield right, 'READ'
             else:
-                self.walk(child, c)
+                yield child, c
 
-    def _walk_zig_assignment(self, n: Any) -> None:
+    def _walk_zig_assignment(self, n: Any) -> _Visits:
         """Zig 1.25 assignment parsed as a keyword-less `variable_declaration`: the same
         target/value contract as _walk_assignment (the legacy `AssignExpr` path). The other
         children are the operator token."""
         target, value, augmented = _zig_assignment_parts(n)
         if target is not None:
-            self._walk_assignment_target(target, augmented)
+            yield from self._walk_assignment_target(target, augmented)
         if value is not None:
-            self.walk(value, 'READ')
+            yield value, 'READ'
         processed = {_start_pos(part) for part in (target, value) if part is not None}
         for child in _children(n):
             if _start_pos(child) not in processed:
-                self.walk(child, 'READ')
+                yield child, 'READ'
 
-    def _walk_assignment(self, n: Any, ntype: str, c: str) -> None:
+    def _walk_assignment(self, n: Any, ntype: str, c: str) -> _Visits:
         left, right = resolve_assignment_sides(n, ntype)
         is_augmented = _is_augmented_assignment(n, ntype, self.get_text)
         if left:
-            self._walk_assignment_target(left, is_augmented)
+            yield from self._walk_assignment_target(left, is_augmented)
         if right:
-            self.walk(right, 'READ')
+            yield right, 'READ'
         processed = {
             (left.start_byte, left.end_byte) if left else None,
             (right.start_byte, right.end_byte) if right else None,
         }
         for child in _children(n):
             if (child.start_byte, child.end_byte) not in processed:
-                self.walk(child, c)
+                yield child, c
 
-    def _walk_assignment_target(self, left: Any, is_augmented: bool) -> None:
+    def _walk_assignment_target(self, left: Any, is_augmented: bool) -> _Visits:
         """The target of an assignment: a WRITE, but for ``container[index] = v`` the
         container is read and mutated and the index is only read -- walking the whole
         target as a WRITE listed ``k`` as written and hid that ``_cache`` was needed
         and changed (BACK-1408)."""
         if left.type == 'expression_list':  # Go `a, m[k] = ...`: each target is its own
             for target in [c for c in _children(left) if c.is_named]:
-                self._walk_assignment_target(target, is_augmented)
+                yield from self._walk_assignment_target(target, is_augmented)
             return
         parts = _fielded_subscript_parts(left)
         if parts is None:
             if is_augmented:
-                self.walk(left, 'READ')
-            self.walk(left, 'WRITE')
+                yield left, 'READ'
+            yield left, 'WRITE'
             return
         container, index = parts
-        self.walk(container, 'READ')
-        self.walk(container, 'WRITE')
+        yield container, 'READ'
+        yield container, 'WRITE'
         if index is not None:
-            self.walk(index, 'READ')
+            yield index, 'READ'
 
-    def _walk_decl_shape(self, n: Any, shape: _DeclShape, c: str = 'READ') -> None:
+    def _walk_decl_shape(self, n: Any, shape: _DeclShape, c: str = 'READ') -> _Visits:
         """Declaration-with-initializer: declared name is a WRITE, initializer is a READ.
 
         Table-driven per _DECL_SHAPES (BACK-431 Issue C) — one method for
@@ -574,7 +567,7 @@ class VarFlowWalker:
         fallback for grammars with no fields at all.
         """
         if shape.positional:
-            getattr(self, shape.positional)(n)
+            yield from getattr(self, shape.positional)(n)
             return
 
         name = n.child_by_field_name(shape.write_field) if shape.write_field else None
@@ -589,14 +582,14 @@ class VarFlowWalker:
             (value.start_byte, value.end_byte) if value else None,
         }
         if name:
-            self.walk(name, c if shape.name_follows_context else 'WRITE')
+            yield name, c if shape.name_follows_context else 'WRITE'
         if value:
-            self.walk(value, 'READ')
+            yield value, 'READ'
         for child in _children(n):
             if (child.start_byte, child.end_byte) not in processed:
-                self.walk(child, 'READ')
+                yield child, 'READ'
 
-    def _walk_c_declaration(self, n: Any) -> None:
+    def _walk_c_declaration(self, n: Any) -> _Visits:
         """C/C++ `int rv; char buf[6]; struct x h, *p;` — a bare declarator binds its name.
 
         Only `init_declarator` (`int x = f();`) was handled (_DECL_SHAPES), so a
@@ -609,9 +602,9 @@ class VarFlowWalker:
         """
         for child in _children(n):
             if child.type in _C_BARE_DECLARATORS or self._is_fn_pointer_declarator(child):
-                self._walk_c_declarator(child)
+                yield from self._walk_c_declarator(child)
             else:
-                self.walk(child, 'READ')
+                yield child, 'READ'
 
     @staticmethod
     def _is_fn_pointer_declarator(d: Any) -> bool:
@@ -621,11 +614,11 @@ class VarFlowWalker:
         inner = d.child_by_field_name('declarator')
         return inner is not None and inner.type == 'parenthesized_declarator'
 
-    def _walk_c_declarator(self, d: Any) -> None:
+    def _walk_c_declarator(self, d: Any) -> _Visits:
         """Walk one bare declarator: the declared identifier is a WRITE, the rest READ."""
         kind = d.type
         if kind in ('identifier', 'field_identifier'):
-            self.walk(d, 'WRITE')
+            yield d, 'WRITE'
             return
         inner = d.child_by_field_name('declarator')
         if inner is None and kind == 'parenthesized_declarator':
@@ -633,9 +626,9 @@ class VarFlowWalker:
         inner_span = (inner.start_byte, inner.end_byte) if inner is not None else None
         for child in _children(d):
             if inner_span is not None and (child.start_byte, child.end_byte) == inner_span:
-                self._walk_c_declarator(child)
+                yield from self._walk_c_declarator(child)
             else:
-                self.walk(child, 'READ')
+                yield child, 'READ'
 
     @staticmethod
     def _kotlin_missing_name(n: Any) -> Optional[Any]:
@@ -666,7 +659,7 @@ class VarFlowWalker:
             value = child
         return value
 
-    def _walk_dart_var_decl(self, n: Any) -> None:
+    def _walk_dart_var_decl(self, n: Any) -> _Visits:
         """Dart `initialized_variable_definition` — no fields; the declared
         name is the first bare 'identifier' child, everything after '=' is
         the initializer."""
@@ -683,13 +676,13 @@ class VarFlowWalker:
             {(name.start_byte, name.end_byte)} if name else set()
         )
         if name:
-            self.walk(name, 'WRITE')
+            yield name, 'WRITE'
         if eq_idx is not None:
             for child in children[eq_idx + 1:]:
                 if (child.start_byte, child.end_byte) not in processed:
-                    self.walk(child, 'READ')
+                    yield child, 'READ'
 
-    def _walk_zig_var_decl(self, n: Any) -> None:
+    def _walk_zig_var_decl(self, n: Any) -> _Visits:
         """Zig declaration — the legacy `VarDecl` or a declaring 1.25 `variable_declaration`
         (no name field in either); the name is the first identifier child."""
         name = None
@@ -701,19 +694,19 @@ class VarFlowWalker:
             {(name.start_byte, name.end_byte)} if name else set()
         )
         if name:
-            self.walk(name, 'WRITE')
+            yield name, 'WRITE'
         for child in _children(n):
             if (child.start_byte, child.end_byte) not in processed:
-                self.walk(child, 'READ')
+                yield child, 'READ'
 
-    def _walk_scala_enumerator(self, n: Any) -> None:
+    def _walk_scala_enumerator(self, n: Any) -> _Visits:
         """Scala for-comprehension `enumerator` — no fields at all. Three
         shapes share this node kind: `x <- expr` (generator binding), `x =
         expr` (value binding), and a bare boolean guard (`if cond`, wrapped
         in its own `guard` child) which binds nothing at all."""
         children = list(_children(n))
         if children and children[0].type == 'guard':
-            self.walk(children[0], 'READ')
+            yield children[0], 'READ'
             return
         name = None
         op_idx = None
@@ -725,27 +718,27 @@ class VarFlowWalker:
                 name = child
         if op_idx is None:
             for child in children:
-                self.walk(child, 'READ')
+                yield child, 'READ'
             return
         processed = (
             {(name.start_byte, name.end_byte)} if name else set()
         )
         if name:
-            self.walk(name, 'WRITE')
+            yield name, 'WRITE'
         for child in children[op_idx + 1:]:
             if (child.start_byte, child.end_byte) not in processed:
-                self.walk(child, 'READ')
+                yield child, 'READ'
 
-    def _walk_import(self, n: Any) -> None:
+    def _walk_import(self, n: Any) -> _Visits:
         """An import writes the names it binds and reads nothing: not its module path, not the name behind an alias
         (BACK-2970)."""
         for name in import_bound_names(n):
-            self.walk(name, 'WRITE')
+            yield name, 'WRITE'
 
-    def _walk_named_expression(self, n: Any) -> None:
-        self._walk_decl_shape(n, _DeclShape(write_field='name', read_field='value'))
+    def _walk_named_expression(self, n: Any) -> _Visits:
+        yield from self._walk_decl_shape(n, _DeclShape(write_field='name', read_field='value'))
 
-    def _walk_for(self, n: Any, c: str, left_field: str = 'left', right_field: str = 'right') -> None:
+    def _walk_for(self, n: Any, c: str, left_field: str = 'left', right_field: str = 'right') -> _Visits:
         left = n.child_by_field_name(left_field)
         right = n.child_by_field_name(right_field)
         body = n.child_by_field_name('body')
@@ -758,29 +751,29 @@ class VarFlowWalker:
             binding = initializer if initializer is not None else left
             parts = [child for child in _children(n)
                      if binding is None or _start_pos(child) != _start_pos(binding)]
-            self._walk_bound_body(n, [binding] if binding is not None else [], parts,
+            yield from self._walk_bound_body(n, [binding] if binding is not None else [], parts,
                                   bind_initial_reads=True)
             return
         processed: set = set()
         if left:
             processed.add((left.start_byte, left.end_byte))
-            self.walk(left, 'WRITE')
+            yield left, 'WRITE'
         if right:
             processed.add((right.start_byte, right.end_byte))
-            self.walk(right, 'READ')
+            yield right, 'READ'
         if body:
             processed.add((body.start_byte, body.end_byte))
-            self.walk(body, 'READ')
+            yield body, 'READ'
         for child in _children(n):
             if (child.start_byte, child.end_byte) not in processed:
-                self.walk(child, c)
+                yield child, c
 
     def _walk_bound_body(self, n: Any, bindings: List[Any], body: List[Any],
-                         *, bind_initial_reads: bool = False) -> None:
+                         *, bind_initial_reads: bool = False) -> _Visits:
         """Keep inner bindings distinct from same-named reads in the caller."""
         start = len(self.events)
         for binding in bindings:
-            self.walk(binding, 'WRITE')
+            yield binding, 'WRITE'
         previous = self.binding_scope
         initial = [e for e in self.events[start:] if e.get('binding_scope') == previous]
         if any(e['kind'] == 'WRITE' for e in initial):
@@ -789,10 +782,10 @@ class VarFlowWalker:
                 if event['kind'] == 'WRITE' or bind_initial_reads:
                     event['binding_scope'] = self.binding_scope
         for child in body:
-            self.walk(child, 'READ')
+            yield child, 'READ'
         self.binding_scope = previous
 
-    def _walk_closure(self, n: Any) -> None:
+    def _walk_closure(self, n: Any) -> _Visits:
         """Parameters belong to the closure; captured reads keep their outer owner."""
         params = n.child_by_field_name('parameters')
         if params is None:
@@ -801,9 +794,9 @@ class VarFlowWalker:
             params = next((c for c in _children(n)
                            if c.type == 'lambda_parameters'), None)
         parts = [c for c in _children(n) if params is None or _start_pos(c) != _start_pos(params)]
-        self._walk_bound_body(n, [params] if params is not None else [], parts)
+        yield from self._walk_bound_body(n, [params] if params is not None else [], parts)
 
-    def _walk_comprehension(self, n: Any) -> None:
+    def _walk_comprehension(self, n: Any) -> _Visits:
         """Generators bind before the result expression, despite source order."""
         previous = self.binding_scope
         for clause in _children(n):
@@ -812,20 +805,20 @@ class VarFlowWalker:
             right = clause.child_by_field_name('right')
             left = clause.child_by_field_name('left')
             if right is not None:
-                self.walk(right, 'READ')
+                yield right, 'READ'
             start = len(self.events)
             if left is not None:
-                self.walk(left, 'WRITE')
+                yield left, 'WRITE'
             if self.events[start:]:
                 self.binding_scope = (n.start_byte, n.end_byte)
                 for event in self.events[start:]:
                     event['binding_scope'] = self.binding_scope
         for child in _children(n):
             if child.type != 'for_in_clause':
-                self.walk(child, 'READ')
+                yield child, 'READ'
         self.binding_scope = previous
 
-    def _walk_catch(self, n: Any) -> None:
+    def _walk_catch(self, n: Any) -> _Visits:
         """JS, Java and PHP expose the catch target in different fields."""
         binding = n.child_by_field_name('parameter')
         if binding is None:
@@ -835,20 +828,20 @@ class VarFlowWalker:
                               if c.type == 'catch_formal_parameter'), None)
             binding = parameter.child_by_field_name('name') if parameter is not None else None
         body = n.child_by_field_name('body')
-        self._walk_bound_body(n, [binding] if binding is not None else [],
+        yield from self._walk_bound_body(n, [binding] if binding is not None else [],
                               [body] if body is not None else [])
 
-    def _walk_pattern_binding(self, n: Any, skip: Collection[Any] = ()) -> None:
+    def _walk_pattern_binding(self, n: Any, skip: Collection[Any] = ()) -> _Visits:
         """Java `x instanceof T name` / C# `x is T name`: `name` is a pattern
         binding (a WRITE at that site), not a read of an outer variable (BACK-1408)."""
         binding = n.child_by_field_name('name')
         for child in _children(n):
             if binding is not None and _start_pos(child) == _start_pos(binding):
-                self.walk(child, 'WRITE')
+                yield child, 'WRITE'
             elif _start_pos(child) not in skip:
-                self.walk(child, 'READ')
+                yield child, 'READ'
 
-    def _walk_with(self, n: Any, c: str) -> None:
+    def _walk_with(self, n: Any, c: str) -> _Visits:
         for child in _children(n):
             if child.type == 'with_clause':
                 for item in _children(child):
@@ -856,41 +849,41 @@ class VarFlowWalker:
                         value = item.child_by_field_name('value')
                         alias = item.child_by_field_name('alias')
                         if value:
-                            self.walk(value, 'READ')
+                            yield value, 'READ'
                         if alias:
-                            self.walk(alias, 'WRITE')
+                            yield alias, 'WRITE'
                     else:
-                        self.walk(item, c)
+                        yield item, c
             elif child.type == 'as_pattern':
                 children = _children(child)
                 if children:
-                    self.walk(children[0], 'READ')
+                    yield children[0], 'READ'
                     if len(children) > 2:
-                        self.walk(children[-1], 'WRITE')
+                        yield children[-1], 'WRITE'
             else:
-                self.walk(child, c)
+                yield child, c
 
-    def _walk_if_while(self, n: Any, c: str) -> None:
+    def _walk_if_while(self, n: Any, c: str) -> _Visits:
         cond = n.child_by_field_name('condition')
         processed: set = set()
         if cond:
             processed.add((cond.start_byte, cond.end_byte))
-            self.walk(cond, 'READ/COND')
+            yield cond, 'READ/COND'
         for child in _children(n):
             if (child.start_byte, child.end_byte) not in processed:
-                self.walk(child, c)
+                yield child, c
 
-    def _walk_match(self, n: Any, c: str) -> None:
+    def _walk_match(self, n: Any, c: str) -> _Visits:
         value = n.child_by_field_name('value')
         processed: set = set()
         if value:
             processed.add((value.start_byte, value.end_byte))
-            self.walk(value, 'READ')
+            yield value, 'READ'
         for child in _children(n):
             if (child.start_byte, child.end_byte) not in processed:
-                self.walk(child, c)
+                yield child, c
 
-    def _expand_dict_writes(self, dict_node: Any, via: str) -> None:
+    def _expand_dict_writes(self, dict_node: Any, via: str) -> _Visits:
         """Emit one WRITE event per key in a dict literal `{key: val, ...}`."""
         for pair in _children(dict_node):
             if pair.type == 'pair':
@@ -907,11 +900,11 @@ class VarFlowWalker:
                             'text': f'{self.var_name}[{key_text}]  ← {self.var_name}.{via}()',
                         })
                 if val_node:
-                    self.walk(val_node, 'READ')
+                    yield val_node, 'READ'
             elif pair.type not in ('{', '}', ','):
-                self.walk(pair, 'READ')
+                yield pair, 'READ'
 
-    def _walk_call(self, n: Any, c: str) -> None:
+    def _walk_call(self, n: Any, c: str) -> _Visits:
         """Detect var_name.update({...}) and .setdefault(k, v) — expand to per-key WRITEs."""
         # Ruby also uses the 'call' node kind (shared label, unrelated
         # shape) — 'receiver'/'method'/'arguments' fields, not Python's
@@ -923,9 +916,9 @@ class VarFlowWalker:
         receiver = n.child_by_field_name('receiver')
         if receiver is not None:
             arguments = n.child_by_field_name('arguments')
-            self.walk(receiver, c)
+            yield receiver, c
             if arguments is not None:
-                self.walk(arguments, c)
+                yield arguments, c
             return
 
         func = n.child_by_field_name('function')
@@ -943,9 +936,9 @@ class VarFlowWalker:
                 if method == 'update' and args:
                     for arg in _children(args):
                         if arg.type == 'dictionary':
-                            self._expand_dict_writes(arg, 'update')
+                            yield from self._expand_dict_writes(arg, 'update')
                         elif arg.type not in (',', '(', ')'):
-                            self.walk(arg, 'READ')
+                            yield arg, 'READ'
                 elif method == 'setdefault' and args:
                     arg_nodes = [
                         ch for ch in _children(args) if ch.type not in (',', '(', ')')
@@ -962,15 +955,15 @@ class VarFlowWalker:
                                 'text': f'{self.var_name}[{key_text}]  ← {self.var_name}.setdefault()',
                             })
                         for val_node in arg_nodes[1:]:
-                            self.walk(val_node, 'READ')
+                            yield val_node, 'READ'
                 else:
                     if args:
                         for child in _children(args):
-                            self.walk(child, 'READ')
+                            yield child, 'READ'
                 return
 
         for child in _children(n):
-            self.walk(child, c)
+            yield child, c
 
 
 def var_flow(

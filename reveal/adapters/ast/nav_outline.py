@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Tuple
-from ...core import node_children as _children
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
+from ...core import drive_visits, node_children as _children
 from ...core.node_taxonomy import DART_SIGNATURE_NODES, dart_end_of, dart_signature_of
 from .node_taxonomy import (  # noqa: F401 — re-exported for nav.py/back-compat
     SCOPE_NODES,
@@ -186,23 +186,19 @@ def _collect_outline(
     max_depth: int,
     depth_evidence: Optional[OutlineDepth] = None,
 ) -> None:
-    """Walk transparent children at one logical depth."""
-    for child in _children(node):
-        _collect_outline_child(child, depth, depth, items, get_text, max_depth, depth_evidence)
+    """Walk what is under *node*, its transparent children at one logical depth."""
+    def visit(child: Any, child_depth: int, alternative_depth: int) -> Iterator[_OutlineVisit]:
+        return _visit_outline(child, child_depth, alternative_depth, items, get_text, max_depth, depth_evidence)
+
+    for each in _under(node, depth):
+        drive_visits(visit, *each)
 
 
-def _collect_scope_interior(
-    scope_node: Any,
-    scope_depth: int,
-    items: List[Dict[str, Any]],
-    get_text: Callable,
-    max_depth: int,
-    depth_evidence: Optional[OutlineDepth] = None,
-) -> None:
-    """Handlers/alternatives stay at their scope's depth; its body is one level deeper."""
-    for child in _children(scope_node):
-        _collect_outline_child(child, scope_depth + 1, scope_depth, items, get_text,
-                               max_depth, depth_evidence)
+_OutlineVisit = Tuple[Any, int, int]  # a node, its logical depth, and the depth an else/except of its parent takes
+
+
+def _under(node: Any, depth: int) -> List[_OutlineVisit]:
+    return [(child, depth, depth) for child in _children(node)]
 
 
 def _outline_role(node: Any, get_text: Callable) -> Tuple[Optional[str], Optional[str]]:
@@ -218,17 +214,20 @@ def _outline_role(node: Any, get_text: Callable) -> Tuple[Optional[str], Optiona
     return None, None
 
 
-def _collect_outline_child(
+def _visit_outline(
     node: Any, depth: int, alternative_depth: int, items: List[Dict[str, Any]],
     get_text: Callable, max_depth: int, depth_evidence: Optional[OutlineDepth],
-) -> None:
+) -> Iterator[_OutlineVisit]:
+    """List *node* if it is an outline row; what is left under it is yielded."""
     if not node.is_named:
         return
-    if _collect_zig_catch(node, depth, items, get_text, max_depth, depth_evidence):
+    catch = zig_catch_parts(node)
+    if catch is not None:
+        yield from _visit_zig_catch(node, catch, depth, items, get_text, max_depth, depth_evidence)
         return
     role, keyword = _outline_role(node, get_text)
     if role is None:
-        _collect_outline(node, depth, items, get_text, max_depth, depth_evidence)
+        yield from _under(node, depth)
         return
     logical_depth = alternative_depth if role == 'alternative' else depth
     if logical_depth > max_depth:
@@ -239,30 +238,27 @@ def _collect_outline_child(
     # Inspect the boundary once, even at max_depth: a scope's own handlers can
     # be peers, while recognized deeper subtrees stop here without a second walk.
     if role == 'alternative':
-        _collect_outline(node, logical_depth + 1, items, get_text, max_depth, depth_evidence)
+        yield from _under(node, logical_depth + 1)
     elif role == 'scope':
-        _collect_scope_interior(node, logical_depth, items, get_text, max_depth, depth_evidence)
+        # Handlers/alternatives stay at their scope's depth; its body is one level deeper.
+        yield from ((child, logical_depth + 1, logical_depth) for child in _children(node))
 
 
-def _collect_zig_catch(
-    node: Any, depth: int, items: List[Dict[str, Any]], get_text: Callable, max_depth: int,
-    depth_evidence: Optional[OutlineDepth] = None,
-) -> bool:
+def _visit_zig_catch(
+    node: Any, catch: Tuple[Any, Any], depth: int, items: List[Dict[str, Any]], get_text: Callable, max_depth: int,
+    depth_evidence: Optional[OutlineDepth],
+) -> Iterator[_OutlineVisit]:
     """Keep the normal operand outside the catch scope in the existing walk."""
-    catch = zig_catch_parts(node)
-    if catch is None:
-        return False
     header, handler = catch
     for child in _children(node):
         if child.end_byte <= header.start_byte:
-            _collect_outline(child, depth, items, get_text, max_depth, depth_evidence)
+            yield from _under(child, depth)
     if depth > max_depth:
         if depth_evidence is not None:
             depth_evidence.record(node, header)
-        return True
+        return
     items.append(_make_item(node, depth, get_text))
-    _collect_outline(handler, depth + 1, items, get_text, max_depth, depth_evidence)
-    return True
+    yield from _under(handler, depth + 1)
 
 
 # ---------------------------------------------------------------------------
@@ -282,7 +278,7 @@ def scope_chain(
     entry starts there, so `--scope` and the element read agree on the unit (BACK-2836).
     """
     chain: List[Dict[str, Any]] = []
-    _find_ancestors(root_node, line_no, get_text, chain, depth=0, unit_start=unit_start)
+    drive_visits(lambda node, depth: _find_ancestors(node, line_no, get_text, chain, depth, unit_start), root_node, 0)
     return chain
 
 
@@ -298,12 +294,12 @@ def _find_ancestors(
     chain: List[Dict[str, Any]],
     depth: int,
     unit_start: Optional[Callable[[Any], Optional[int]]] = None,
-) -> None:
-    """Recursively find scope nodes that contain line_no."""
+) -> List[Tuple[Any, int]]:
+    """Chain *node* if it is a scope holding line_no; its children, at their depth, are the visits left."""
     start = node.start_point.row + 1
     end = node.end_point.row + 1
     if not (start <= line_no <= end):
-        return
+        return []
 
     # BACK-463: Dart's function_body is the node that contains the body's
     # lines, but it isn't itself a DEF node — the name lives in a disjoint
@@ -355,8 +351,7 @@ def _find_ancestors(
         })
         depth += 1
 
-    for child in _children(node):
-        _find_ancestors(child, line_no, get_text, chain, depth, unit_start)
+    return [(child, depth) for child in _children(node)]
 
 
 # ---------------------------------------------------------------------------

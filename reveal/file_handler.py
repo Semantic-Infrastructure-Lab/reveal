@@ -428,9 +428,9 @@ def _run_nav_handler(handler, ctx) -> Optional[dict]:
         document: Optional[dict] = handler(ctx)
         return document
     except RecursionError:
-        # BACK-2529: the variable-flow walkers recurse once per syntax level, so a few hundred
-        # nested calls (generated parsers) exhaust the interpreter's limit. D6: the request was
-        # valid and the required analysis failed; say so instead of printing a traceback.
+        # BACK-2529: the walks run on core.drive_visits' own stack (BACK-2536); one that still recurses
+        # would exhaust the interpreter's limit on generated code. D6: the request was valid and the
+        # required analysis failed; say so instead of printing a traceback.
         from .utils.path_utils import to_posix
         diagnostic = (
             f'Error: {_requested_nav_flag(ctx.request)} could not analyze {ctx.element!r} in '

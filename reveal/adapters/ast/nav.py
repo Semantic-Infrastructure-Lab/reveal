@@ -22,7 +22,6 @@ from .nav_outline import (  # noqa: F401
     OutlineDepth,
     element_outline,
     _collect_outline,
-    _collect_scope_interior,
     scope_chain,
     _find_ancestors,
     render_outline,

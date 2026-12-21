@@ -41,9 +41,9 @@ shapes) rather than redeclaring the same grammar-shape literals a second time.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
-from ...core import node_children as _children
+from ...core import drive_visits, node_children as _children
 from .nav_statewrites import _ASSIGNMENT_NODES, _SUBSCRIPT_NODES
 from .nav_varflow import _MEMBER_ACCESS_KINDS as _MEMBER_ACCESS_NODES
 from .nav_varflow import resolve_assignment_sides
@@ -256,11 +256,10 @@ def _first_call_arg(call_node: Any, get_text: Callable) -> Optional[Any]:
 
 @dataclass
 class _KeysWalker:
-    """Recursive dynamic-key-access walker with READ/WRITE/COND context
+    """Dynamic-key-access walker with READ/WRITE/COND context
     propagation, mirroring VarFlowWalker's shape (nav_varflow.py): a `walk()`
     entry point dispatching to independently-testable branch handlers, each
-    returning True when it fully consumed the node (caller returns without
-    descending further)."""
+    returning True when it fully consumed the node (no visit follows)."""
 
     var_name: str
     from_line: int
@@ -269,6 +268,9 @@ class _KeysWalker:
     results: List[Dict[str, Any]] = field(default_factory=list)
 
     def walk(self, node: Any, context: str) -> None:
+        drive_visits(self._visit, node, context)
+
+    def _visit(self, node: Any, context: str) -> Iterator[Tuple[Any, str]]:
         start = node.start_point.row + 1
         end = node.end_point.row + 1
         if end < self.from_line or start > self.to_line:
@@ -276,16 +278,21 @@ class _KeysWalker:
         ntype = node.type
 
         if ntype in _ASSIGNMENT_NODES:
-            self._walk_assignment(node, ntype, context)
+            yield from self._walk_assignment(node, ntype, context)
             return
 
         cond = self._condition_of(node, ntype)
         if cond is not None:
-            self._walk_condition(node, cond, context)
+            yield from self._walk_condition(node, cond, context)
             return
 
-        if ntype in _CALL_NODES and self._walk_call(node, start, context):
-            return
+        if ntype in _CALL_NODES:
+            tested = self._isset_arguments(node)
+            if tested is not None:
+                yield from ((child, 'COND') for child in tested)
+                return
+            if self._walk_call(node, start, context):
+                return
         if ntype in _METHOD_CALL_NODES and self._walk_method_call(node, start, context):
             return
         if ntype in _SUBSCRIPT_NODES and self._walk_subscript(node, start, context):
@@ -332,20 +339,20 @@ class _KeysWalker:
                     prev_identifier = None
                     continue
             prev_identifier = child if ctype == 'identifier' else None
-            self.walk(child, context)
+            yield child, context
 
-    def _walk_assignment(self, node: Any, ntype: str, context: str) -> None:
+    def _walk_assignment(self, node: Any, ntype: str, context: str) -> Iterator[Tuple[Any, str]]:
         left, right = resolve_assignment_sides(node, ntype)
         processed = set()
         if left is not None:
             processed.add((left.start_byte, left.end_byte))
-            self.walk(left, 'WRITE')
+            yield left, 'WRITE'
         if right is not None:
             processed.add((right.start_byte, right.end_byte))
-            self.walk(right, 'READ')
+            yield right, 'READ'
         for child in _children(node):
             if (child.start_byte, child.end_byte) not in processed:
-                self.walk(child, context)
+                yield child, context
 
     def _condition_of(self, node: Any, ntype: str) -> Optional[Any]:
         cond = node.child_by_field_name('condition')
@@ -359,24 +366,25 @@ class _KeysWalker:
                 return named[1]
         return None
 
-    def _walk_condition(self, node: Any, cond: Any, context: str) -> None:
-        self.walk(cond, 'COND')
+    def _walk_condition(self, node: Any, cond: Any, context: str) -> Iterator[Tuple[Any, str]]:
+        yield cond, 'COND'
         cond_span = (cond.start_byte, cond.end_byte)
         for child in _children(node):
             if (child.start_byte, child.end_byte) != cond_span:
-                self.walk(child, context)
+                yield child, context
+
+    def _isset_arguments(self, node: Any) -> Optional[List[Any]]:
+        """The arguments an ``isset``-like call tests; None for any other call."""
+        func = node.child_by_field_name('function')
+        if func is None or func.type not in ('name', 'identifier') or self.get_text(func) not in _ISSET_LIKE:
+            return None
+        args = node.child_by_field_name('arguments')
+        return [child for child in _children(args) if child.is_named] if args is not None else []
 
     def _walk_call(self, node: Any, start: int, context: str) -> bool:
         func = node.child_by_field_name('function')
         if func is None:
             return False
-        if func.type in ('name', 'identifier') and self.get_text(func) in _ISSET_LIKE:
-            args = node.child_by_field_name('arguments')
-            if args is not None:
-                for child in _children(args):
-                    if child.is_named:
-                        self.walk(child, 'COND')
-            return True
         if func.type in _MEMBER_ACCESS_NODES:
             obj, prop = _member_parts(func)
             if (

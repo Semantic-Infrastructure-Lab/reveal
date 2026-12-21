@@ -13,7 +13,7 @@ from .node_taxonomy import (
     CATCH_NODES, ELIF_NODES, ELSE_NODES, EXCEPT_NODES, GATE_NODES, IF_NODES,
     exit_label, is_rust_try_operator, zig_catch_parts, MEMBER_CONTAINER_NODES,
 )
-from ...core import node_children as _children, node_prev_sibling as _prev_sibling
+from ...core import drive_visits, node_children as _children, node_prev_sibling as _prev_sibling
 from reveal.utils.lines import split_lines
 from reveal.reveal_types import WarningEntry
 
@@ -909,7 +909,8 @@ def collect_gate_chains(
 
     results: List[Dict[str, Any]] = []
 
-    def walk(node: Any, gates: List[Dict[str, Any]], context=None) -> None:
+    def visit(node: Any, gates: List[Dict[str, Any]], context):
+        """Record *node*'s exit; the visits left under it, evaluated one at a time."""
         line = node.start_point.row + 1
         if node.end_point.row + 1 < from_line or line > to_line:
             return
@@ -926,9 +927,9 @@ def collect_gate_chains(
 
         for child, child_gates in _gated_children(node, gates, get_text):
             if ownership is None or ownership.allows(node, child):
-                walk(child, child_gates, ownership.context(node, child, context) if ownership else None)
+                yield child, child_gates, ownership.context(node, child, context) if ownership else None
 
-    walk(scope_node, [])
+    drive_visits(visit, scope_node, [], None)
 
     results.extend({**item, 'gates': []} for item in _tail_returns(
         scope_node, from_line, to_line, get_text, call_node_types))

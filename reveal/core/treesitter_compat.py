@@ -49,6 +49,22 @@ def iter_tree(node):
                 retracing = False
 
 
+def drive_visits(visit, *first) -> None:
+    """Run a recursive tree walk with its own stack, so nesting has no depth limit (BACK-2536).
+
+    ``visit(*args)`` handles one node and answers the argument tuples of the visits under it, in order: a list,
+    or a generator when it acts between two of them (it resumes once the previous visit's subtree is done)."""
+    stack = [iter((first,))]
+    while stack:
+        args = next(stack[-1], None)
+        if args is None:
+            stack.pop()
+            continue
+        following = visit(*args)
+        if following:
+            stack.append(iter(following))
+
+
 def node_prev_sibling(node):
     """Return the previous sibling of a tree-sitter node, or None."""
     return node.prev_sibling

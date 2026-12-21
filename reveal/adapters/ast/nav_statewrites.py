@@ -25,9 +25,9 @@ inventing a separate CRUD-verb classifier.
 
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from ...core import node_children as _children
+from ...core import drive_visits, node_children as _children
 from ...core.callees.dart import MEMBER_SELECTORS as _DART_MEMBER_SELECTORS
 from .nav_bindings import BindingScope
 from .nav_effects import collect_effects
@@ -184,10 +184,22 @@ def _walk_assignments(
     results: List[Dict[str, Any]],
     bindings: BindingScope,
 ) -> None:
+    drive_visits(lambda child: _visit_assignment(child, from_line, to_line, get_text, results, bindings), node)
+
+
+def _visit_assignment(
+    node: Any,
+    from_line: int,
+    to_line: int,
+    get_text: Callable,
+    results: List[Dict[str, Any]],
+    bindings: BindingScope,
+) -> List[Tuple[Any]]:
+    """Record *node*'s state write, if it is one; its children are the visits left."""
     start = node.start_point.row + 1
     end = node.end_point.row + 1
     if start > to_line or end < from_line:
-        return
+        return []
     zig_target = zig_assignment_target(node)
     if zig_target is not None or (node.is_named and node.type in _ASSIGNMENT_NODES):
         # BACK-478 Finding 2: was `node.child_by_field_name('left')` directly —
@@ -206,8 +218,7 @@ def _walk_assignments(
                     results.append({
                         'kind': kind, 'line': line, 'target': get_text(target), 'via': 'assignment',
                     })
-    for child in _children(node):
-        _walk_assignments(child, from_line, to_line, get_text, results, bindings)
+    return [(child,) for child in _children(node)]
 
 
 def collect_statewrites(
