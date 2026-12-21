@@ -83,7 +83,7 @@ _MODULES = {
                 'ws2tcpip.h'),
         'python': ('requests', 'httpx', 'httpcore', 'aiohttp', 'urllib', 'urllib3', 'socket',
                    'http', 'ftplib', 'smtplib', 'imaplib', 'poplib', 'xmlrpc', 'grpc', 'websocket',
-                   'websockets'),
+                   'websockets', 'paho'),  # paho: the MQTT client, always imported as paho.mqtt
         # The old list also had `GuzzleHttp\Client`, which `GuzzleHttp` already covers.
         'php': ('GuzzleHttp', 'Symfony\\Component\\HttpClient', 'Symfony\\Contracts\\HttpClient',
                 'Http\\Client'),
@@ -94,10 +94,12 @@ _MODULES = {
                'github.com/go-redis/redis', 'github.com/lib/pq',
                'github.com/go-sql-driver/mysql', 'github.com/jackc/pgx'),
         'java': ('java.sql', 'javax.persistence', 'jakarta.persistence', 'org.hibernate',
-                 'org.springframework.data', 'com.mongodb', 'redis.clients.jedis'),
+                 'org.springframework.data', 'com.mongodb', 'redis.clients.jedis', 'androidx.room'),
         'kotlin': ('java.sql', 'javax.persistence', 'jakarta.persistence', 'org.hibernate',
                    'org.springframework.data', 'com.mongodb', 'redis.clients.jedis',
-                   'org.jetbrains.exposed'),
+                   'org.jetbrains.exposed', 'androidx.room',
+                   # SQLDelight 2.x and its 1.x package
+                   'app.cash.sqldelight', 'com.squareup.sqldelight'),
         'csharp': ('System.Data', 'Microsoft.EntityFrameworkCore', 'Dapper', 'Npgsql',
                    'MongoDB.Driver', 'StackExchange.Redis'),
         'rust': ('sqlx', 'diesel', 'tokio_postgres', 'postgres', 'mysql', 'mysql_async', 'redis',
