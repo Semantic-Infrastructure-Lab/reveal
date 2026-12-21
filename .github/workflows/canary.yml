@@ -4,7 +4,7 @@ name: Latest-deps canary
 # tree-sitter-language-pack floor, so a breaking upstream release is
 # invisible until a user hits it (BACK-574). This runs the suite weekly against
 # the newest release of every dependency, allowed by pyproject.toml's own
-# bounds (the tree-sitter<0.26 ceiling, BACK-1161, still applies).
+# bounds (tree-sitter's own ceiling, BACK-1161, still applies).
 # tree-sitter-language-pack is capped at the newest validated release (BACK-2544),
 # so language-pack-newest forces the newest one past that ceiling (BACK-2542).
 #

@@ -398,8 +398,8 @@ a tool call even if the log write itself fails.
 
 Earlier releases could hit a server crash — the client reporting
 `Connection closed`, or several in-flight tool calls failing at once — under
-sustained heavy parallel `reveal_*` calls. This is fixed as of the
-`tree-sitter-language-pack>=1.8.1` / `tree-sitter<0.26.0` pins
+sustained heavy parallel `reveal_*` calls. This is fixed as of
+`tree-sitter-language-pack` 1.8.1 (current releases require a newer one)
 and no longer needs a workaround; kept here for anyone debugging an older
 install.
 
