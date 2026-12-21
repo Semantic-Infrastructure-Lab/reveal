@@ -3,6 +3,7 @@
 These exercise the real rule against a fake checkout, using the existing V039
 fixture. No replacement scanner is imported by these acceptance tests.
 """
+import ast
 import pytest
 
 from test_windows_path_rule_back1707 import checkout as checkout
@@ -151,3 +152,33 @@ def test_positive_control_can_detect_a_broken_harness(checkout, monkeypatch):
     monkeypatch.setattr('reveal.rules.validation.V039.load_sources', lambda *args: [])
     with pytest.raises(AssertionError, match='positive-control missing'):
         assert _lines(_run()[1]) == [control], 'positive-control missing'
+
+
+# --- BACK-3062: str() of a relative path against a '/' literal ------------------------------------
+
+@pytest.mark.parametrize('body', [
+    # the form that passed every local gate and failed three Windows jobs (BACK-3035's own test)
+    "sites = [str(path.relative_to(ROOT)) for path in ROOT.rglob('*.py')]\n    assert sites == ['utils/x.py']",
+    "sites = sorted(str(p.relative_to(root)) for p in found)\n    assert sites == ['a/b.py', 'c.py']",
+    "assert {str(p.relative_to(root)) for p in found} == {'a/b.py'}",
+    "assert 'a/b.py' in [str(p.relative_to(root)) for p in found]",
+    "assert str(p.relative_to(root)) == 'a/b.py'",
+])
+def test_a_relative_path_string_compared_with_a_slash_literal_is_flagged(body):
+    from reveal.rules.validation.V039 import find_native_output_hazards
+    source = f'def test_it(root, found, p):\n    {body}\n'
+    assert [kind for _, kind, _ in find_native_output_hazards(ast.parse(source), source.split('\n'))] == [
+        'native-relative']
+
+
+@pytest.mark.parametrize('body', [
+    "sites = [path.relative_to(ROOT).as_posix() for path in found]\n    assert sites == ['utils/x.py']",
+    "assert [str(p.relative_to(root)) for p in found] == ['x.py']",
+    "assert [str(p.relative_to(root)) for p in found] == [str(Path('a/b.py'))]",
+    "sites = [str(p.relative_to(root)) for p in found]\n    sites = other()\n    assert sites == ['a/b.py']",
+    "assert [str(p) for p in found] == names",
+])
+def test_a_portable_or_separator_free_comparison_is_not(body):
+    from reveal.rules.validation.V039 import find_native_output_hazards
+    source = f'def test_it(root, found, p):\n    {body}\n'
+    assert find_native_output_hazards(ast.parse(source), source.split('\n')) == []

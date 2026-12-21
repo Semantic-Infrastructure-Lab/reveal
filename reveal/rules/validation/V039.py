@@ -21,6 +21,9 @@ BACK-2590 also checks locally proven native Path expectations in envelope source
 and stderr assertions. These AST checks are strict; explicit string sources,
 negative leakage guards and native stdout expectations remain valid.
 
+BACK-3062 adds ``str(p.relative_to(root))`` compared with a ``'dir/file'`` literal, in place or
+collected by a comprehension first: ``str`` of a relative path has backslashes on Windows.
+
 Examples:
     reveal reveal:// --check --select V039
 """
@@ -86,6 +89,8 @@ _LABELS = {
                       "compare Path sources with .as_posix(); explicitly supplied string sources keep their spelling"),
     'native-stderr': ("Native Path spelling in a stderr containment assertion",
                       "compare path parts (directory component and filename); OSError repr doubles Windows backslashes"),
+    'native-relative': ("str() of a relative path compared with a '/' literal",
+                        "collect path.relative_to(root).as_posix()"),
     'posix-literal': ("POSIX path literal in assertion",
                       "use native('/...') from tests/conftest.py"),
     'path-split-on-slash': ("path split on '/' (backslashes on Windows)",
@@ -162,11 +167,39 @@ def _envelope_call(expr: ast.AST, facts: Dict[str, str]) -> bool:
     return _is_path(source, facts)
 
 
+_COLLECTORS = frozenset({'sorted', 'list', 'set', 'tuple', 'frozenset'})
+_COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.GeneratorExp)
+
+
+def _native_relative(expr: Optional[ast.AST], facts: Dict[str, str]) -> bool:
+    """``str(x.relative_to(y))``, or a comprehension of it, sorted or listed; ``relative_to`` is pathlib's own."""
+    if isinstance(expr, ast.Name):
+        return facts.get(expr.id) == 'native-relative'
+    if isinstance(expr, _COMPREHENSIONS):
+        return _native_relative(expr.elt, facts)
+    if not (isinstance(expr, ast.Call) and isinstance(expr.func, ast.Name) and len(expr.args) == 1
+            and expr.func.id not in facts):
+        return False
+    argument = expr.args[0]
+    if expr.func.id in _COLLECTORS:
+        return _native_relative(argument, facts)
+    return (expr.func.id == 'str' and isinstance(argument, ast.Call) and isinstance(argument.func, ast.Attribute)
+            and argument.func.attr == 'relative_to')
+
+
+def _slash_literal(expr: ast.AST) -> bool:
+    """A string literal with a '/', or a display holding one."""
+    items = expr.elts if isinstance(expr, (ast.List, ast.Tuple, ast.Set)) else [expr]
+    return any(isinstance(item, ast.Constant) and isinstance(item.value, str) and '/' in item.value for item in items)
+
+
 def _bind_target(target: ast.AST, value: Optional[ast.AST], facts: Dict[str, str]) -> None:
     if isinstance(target, ast.Name):
         kind = 'path' if _is_path(value, facts) else 'other'
         if value is not None and _envelope_call(value, facts):
             kind = 'envelope'
+        elif _native_relative(value, facts):
+            kind = 'native-relative'
         facts[target.id] = kind
     elif isinstance(target, (ast.Tuple, ast.List)):
         values = value.elts if isinstance(value, (ast.Tuple, ast.List)) else []
@@ -233,6 +266,10 @@ def _source_field(expr: ast.AST, facts: Dict[str, str]) -> bool:
 
 def _native_assertions(node: ast.AST, facts: Dict[str, str]) -> Iterator[Tuple[int, str]]:
     for op, left, right in _assertion_pairs(node):
+        if isinstance(op, (ast.Eq, ast.In)) and any(
+                _native_relative(native, facts) and _slash_literal(literal)
+                for native, literal in ((left, right), (right, left))):
+            yield left.lineno, 'native-relative'
         if isinstance(op, ast.In) and _native_path(left, facts):
             if isinstance(right, ast.Attribute) and right.attr == 'stderr':
                 yield left.lineno, 'native-stderr'
@@ -296,6 +333,7 @@ class V039(BaseRule):
     - an ``assert`` line holding a ``/fake``/``/tmp``/``/home``/``/var``/``/src``/``/usr`` path literal
     - ``x['file'].rsplit('/', 1)`` style basename extraction
     - native Path expectations about known envelope sources or positive stderr containment
+    - ``str(p.relative_to(root))``, collected or not, compared with a ``'dir/file'`` literal
 
     Passes:
     - ``native('/...')``, ``str(Path(...))``, ``.as_posix()``, URLs, Path-to-Path comparisons
