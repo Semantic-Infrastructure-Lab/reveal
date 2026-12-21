@@ -181,10 +181,10 @@ def _unknown_filter_key_warning(structures: List[Dict[str, Any]], filtered: List
     return unknown_filter_field_warning(find_unknown_filter_keys(structures, query), 'element', 'ast')
 
 
-# Languages with decorator or attribute syntax whose analyzers leave it out of `decorators`
-# (BACK-2265; extraction for Dart and GDScript is BACK-1087). A language with no such syntax
-# (Go, Ruby, C, Lua, Zig) is not listed: a zero there is a real zero.
-_DECORATORS_NOT_EXTRACTED = frozenset({'javascript', 'cpp', 'dart', 'gdscript'})
+# Languages with decorator or attribute syntax whose analyzers leave some of it out of `decorators` (BACK-2265):
+# GDScript's `@abstract` and script-level annotations (BACK-1087). A language with no such syntax (Go, Ruby, Lua,
+# Zig) is not listed: a zero there is a real zero.
+_DECORATORS_NOT_EXTRACTED = frozenset({'gdscript'})
 
 
 def _requested_types(query: Dict[str, Any]) -> List[str]:

@@ -3,6 +3,7 @@
 from typing import List
 
 from ..core import node_children as _children
+from ..core.decorator_nodes import c_attribute_nodes
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 
@@ -56,3 +57,6 @@ class CppAnalyzer(TreeSitterAnalyzer):
         return []
 
     # ── Callee naming (BACK-915 slice 4) ──────────────────────────────────────
+
+    def _extract_decorators(self, node) -> List[str]:
+        return [self._get_node_text(attribute) for attribute in c_attribute_nodes(node)]

@@ -383,20 +383,23 @@ def is_builtin_anywhere(name: str) -> bool:
 # source text, the documented `decorators` field: `@lru_cache(maxsize=1)`, C# `[HttpGet("{id}"), Authorize]`,
 # PHP `#[Route("/x")]`, Rust `#[derive(Debug)]`. Every consumer that compares decorators by name reads that
 # text through these functions, so the at-sign and the bracket spellings parse one way.
-_DECORATOR_BRACKETS = ('#![', '#[', '[')
-# A C# (`return:`, `assembly:`) or Kotlin (`field:`, `get:`) use-site target; `::` is a path, not a target.
-_ATTRIBUTE_TARGET = re.compile(r'^[A-Za-z_]\w*\s*:(?!:)\s*')
+_DECORATOR_BRACKETS = (('#![', ']'), ('#[', ']'), ('[[', ']]'), ('[', ']'))  # the C++ pair before C#'s bracket
+_GNU_ATTRIBUTE = re.compile(r'^__attribute(?:__)?\s*\(\((.*)\)\)$', re.DOTALL)
+# A C# (`return:`, `assembly:`) or Kotlin (`field:`, `get:`) use-site target, or C++'s `using gnu:`; `::` is a path,
+# not a target.
+_ATTRIBUTE_TARGET = re.compile(r'^(?:using\s+)?[A-Za-z_]\w*\s*:(?!:)\s*')
 
 
 def _unwrap_decorator(text: str) -> str:
-    """*text* without its leading `@` or its `[...]`/`#[...]`/`#![...]` brackets."""
+    """*text* without its leading `@` or its `[...]`/`[[...]]`/`#[...]`/`#![...]`/`__attribute__((...))` wrapper."""
     text = text.strip()
     if text.startswith('@'):
         return text[1:].strip()
-    for opener in _DECORATOR_BRACKETS:
-        if text.startswith(opener) and text.endswith(']'):
-            return text[len(opener):-1].strip()
-    return text
+    for opener, closer in _DECORATOR_BRACKETS:
+        if text.startswith(opener) and text.endswith(closer):
+            return text[len(opener):-len(closer)].strip()
+    gnu = _GNU_ATTRIBUTE.match(text)
+    return gnu.group(1).strip() if gnu else text
 
 
 def _split_top_level_commas(text: str) -> List[str]:

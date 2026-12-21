@@ -2,17 +2,16 @@
 
 from typing import List
 from ..reveal_types import StructureItem
-from ..core import node_children as _children
-from ..core import node_prev_sibling as _prev_sibling
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 from ._js_class_bases import JSClassBasesMixin
+from ._js_decorators import JSDecoratorMixin
 from ._js_function_values import JSFunctionValueMixin
 from ._js_test_callbacks import JSTestCallbackMixin
 
 
 class _TypeScriptBase(
-    JSClassBasesMixin, JSFunctionValueMixin, JSTestCallbackMixin, TreeSitterAnalyzer
+    JSDecoratorMixin, JSClassBasesMixin, JSFunctionValueMixin, JSTestCallbackMixin, TreeSitterAnalyzer
 ):
     """Shared extraction for TypeScript (.ts) and TypeScript React (.tsx)."""
 
@@ -28,42 +27,6 @@ class _TypeScriptBase(
         funcs = super()._extract_functions()
         funcs.extend(self._extract_test_callbacks())
         return funcs
-
-    def _extract_decorators(self, node) -> List[str]:
-        """TypeScript decorators (BACK-1087, D1): a class-level '@Foo'/'@Foo(...)'
-        is a direct 'decorator' child of the class_declaration node itself --
-        verified via direct tree-sitter parse of `@Component class Foo {}`.
-
-        Method-level decorators (`class Foo { @Input() bar() {} }`) are a
-        PRECEDING SIBLING of the method_definition node inside class_body,
-        not a child of the method node -- same shape class as Rust's
-        attribute_item (BACK-1087 Phase-2b), verified via direct tree-sitter
-        parse of `class Foo { @Input() bar() {} }`. Walk backward through
-        preceding siblings collecting consecutive 'decorator' nodes.
-        """
-        if node.type == 'method_definition':
-            decorators: List[str] = []
-            sib = _prev_sibling(node)
-            while sib is not None and sib.type == 'decorator':
-                decorators.insert(0, self._get_node_text(sib))
-                sib = _prev_sibling(sib)
-            return decorators
-        own = [
-            self._get_node_text(child)
-            for child in _children(node)
-            if child.type == 'decorator'
-        ]
-        # `@Component(...) export class Widget`: the decorator is a child of the export_statement,
-        # the class's parent, not of the class (BACK-2535; also `export default`/`export abstract`).
-        parent = node.parent
-        if parent is None or parent.type != 'export_statement':
-            return own
-        exported = [
-            self._get_node_text(child)
-            for child in _children(parent)
-            if child.type == 'decorator'
-        ]
-        return exported + own
 
     # ── TypeScript type declarations ──────────────────────────────────────────
     # Built into the cached structure by the base (BACK-1409); this used to be

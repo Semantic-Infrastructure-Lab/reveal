@@ -4,6 +4,7 @@ from typing import Callable, Dict, List, Optional
 
 from ..core import node_children as _children
 from ..core import node_next_sibling as _next_sibling
+from ..core import node_prev_sibling as _prev_sibling
 from ..core.callees.dart import cascade_sites, selector_sites, site_at
 from ..core.node_taxonomy import DART_SIGNATURE_NODES
 from ..registry import register
@@ -116,9 +117,20 @@ class DartAnalyzer(TreeSitterAnalyzer):
     }
 
     def _extract_decorators(self, node) -> List[str]:
-        """Dart metadata annotations are direct children of their declaration."""
-        return [self._get_node_text(child) for child in _children(node)
-                if child.type == 'annotation']
+        """Dart metadata: a class's annotations are its children; a function's or method's are the siblings before its
+        signature, or before the member node that wraps the signature (BACK-1087)."""
+        if node.type not in DART_SIGNATURE_NODES:
+            return [self._get_node_text(child) for child in _children(node)
+                    if child.type == 'annotation']
+        while node.parent is not None and node.parent.type in ('method_signature', 'declaration'):
+            node = node.parent
+        annotations: List[str] = []
+        sibling = _prev_sibling(node)
+        while sibling is not None and (sibling.type == 'annotation' or 'comment' in sibling.type):
+            if sibling.type == 'annotation':
+                annotations.insert(0, self._get_node_text(sibling))
+            sibling = _prev_sibling(sibling)
+        return annotations
 
     def _get_node_name(self, node) -> Optional[str]:
         # A legacy function typedef (`typedef int Legacy(int x);`) puts its

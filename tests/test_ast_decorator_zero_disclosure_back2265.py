@@ -1,8 +1,8 @@
 """A zero-result decorator= query says when the scan held languages that never extract decorators (BACK-2265).
 
-JavaScript `@dec class X`, C++ `[[nodiscard]]`, Dart `@override` and GDScript annotations are not in
-those analyzers' `decorators` field, so `decorator=` found nothing and printed a plain `Results: 0`,
-the same answer a language that has none gets. The zero now carries a warning naming those languages.
+Some annotations never reach an analyzer's `decorators` field, so `decorator=` found nothing and printed a plain
+`Results: 0`, the same answer a language that has none gets. The zero carries a warning naming those languages.
+JavaScript, C++ and Dart left the list when their extraction landed (BACK-1087); GDScript's `@abstract` is still on it.
 """
 
 import pytest
@@ -15,6 +15,7 @@ FILES = {
     'a.cpp': '[[nodiscard]] int f() { return 1; }\n',
     'a.dart': 'class A { @override void g() {} }\n',
     'a.go': 'func F() {}\n',
+    'a.gd': '@abstract\nfunc f():\n\tpass\n',
 }
 
 
@@ -38,9 +39,9 @@ def test_zero_over_languages_without_extraction_names_them(root):
     result = _result(root, 'decorator=nonexistent')
     assert result['total_results'] == 0
     (warning,) = _decorator_warnings(result)
-    for language in ('javascript', 'cpp', 'dart'):
-        assert language in warning['message']
-    assert 'python' not in warning['message']
+    assert 'gdscript' in warning['message']
+    for language in ('javascript', 'cpp', 'dart', 'python'):
+        assert language not in warning['message']
     assert 'go' not in warning['message'].replace('gdscript', '')
 
 
@@ -48,9 +49,10 @@ def test_the_regex_form_warns_too(root):
     assert _decorator_warnings(_result(root, 'decorator~=^nothing$'))
 
 
-def test_a_scan_with_only_extracting_languages_is_a_genuine_zero(root):
-    # Control: python extracts decorators, so a miss there is a real zero.
-    assert _decorator_warnings(_result(root / 'k.py', 'decorator=nonexistent')) == []
+@pytest.mark.parametrize('name', ['k.py', 'a.js', 'a.cpp', 'a.dart'])
+def test_a_scan_with_only_extracting_languages_is_a_genuine_zero(root, name):
+    # Control: these extract decorators, so a miss there is a real zero.
+    assert _decorator_warnings(_result(root / name, 'decorator=nonexistent')) == []
 
 
 def test_a_hit_carries_no_warning(root):
