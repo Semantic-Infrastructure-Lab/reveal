@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import functools
 import logging
+import os
+import threading
 from concurrent.futures import Future, ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from ..logging_setup import worker_init
@@ -124,6 +126,46 @@ def run_jobs(fn: Callable, jobs: Sequence, workers: int, what: str) -> Iterator[
         logger.warning("parallel %s failed (%s: %s); extracting the rest serially", what, type(e).__name__, e)
         for job in jobs[delivered:]:
             yield job, fn(job), None
+
+
+# A scan that parses files starts in this process, and hands the rest to a pool once it has parsed this many
+# and at least POOL_MIN_REMAINING are left (BACK-3067). Counting parses, not files, keeps a warm scan, whose
+# structures come from the disk cache, from paying for a pool it does not need. 100 is where spawn and
+# forkserver (macOS, Windows, Python 3.14) break even; fork does at fewer.
+POOL_AFTER_PARSES = 24
+POOL_MIN_REMAINING = 100
+POOL_MAX_WORKERS = 8
+_parses = threading.local()  # .count: files parsed on this thread, by whichever reader calls note_parse
+
+
+def note_parse(analyzer: Any) -> None:
+    """Count *analyzer*'s file for ``read_files`` if it had to be parsed (a cached structure was not)."""
+    if getattr(analyzer, '_tree_parsed', False):
+        _parses.count = getattr(_parses, 'count', 0) + 1
+
+
+def read_files(read: Callable, items: Sequence, what: str) -> Iterator[tuple]:
+    """``(item, read(item), None)`` per item, in order, whichever process read it; ``(item, None, error)`` for one
+    lost with its pool worker. *read* must be picklable and call ``note_parse``; *what* names the work."""
+    workers = pool_worker_count(min(POOL_MAX_WORKERS, os.cpu_count() or 1))
+    parsed_before = getattr(_parses, 'count', 0)
+    done = 0
+    for item in items:
+        if (workers > 1 and len(items) - done >= POOL_MIN_REMAINING
+                and getattr(_parses, 'count', 0) - parsed_before >= POOL_AFTER_PARSES):
+            break
+        yield item, read(item), None
+        done += 1
+    chunks = chunked(items[done:], workers) if done < len(items) else []
+    if not chunks:
+        return
+    for chunk, answers, error in run_jobs(functools.partial(_read_chunk, read), chunks, workers, what):
+        for item, answer in zip(chunk, answers if error is None else [None] * len(chunk)):
+            yield item, answer, error
+
+
+def _read_chunk(read: Callable, chunk: Sequence) -> list:
+    return [read(item) for item in chunk]
 
 
 # The non-ASCII characters whose str.lower() contains an ASCII character: U+0130 lowers to 'i' plus

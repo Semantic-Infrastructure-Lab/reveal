@@ -1,10 +1,10 @@
 """File analysis and structure extraction for AST adapter."""
 
 
+import functools
 import logging
 import os
 import sys
-import threading
 from pathlib import Path
 from typing import Callable, Dict, Iterator, List, Any, NamedTuple, Optional, Sequence, Set, Tuple, cast
 
@@ -25,7 +25,7 @@ from ...utils.path_utils import (
 from ...utils.invocation_log import json_answer_running
 from ...utils.results import PARSE_RECOVERED, outcome_of
 from ...utils.causes import failure_cause
-from ...utils.parallel import chunked, pool_worker_count, run_jobs
+from ...utils.parallel import note_parse, read_files
 
 logger = logging.getLogger(__name__)
 
@@ -216,16 +216,6 @@ def _record_outcome(structures: StructureList, file_path: str, structure: Option
         structures.scanned += 1
 
 
-# A directory scan starts in this process, and hands the rest to a pool once it has parsed this many files
-# and at least _POOL_MIN_REMAINING are left (BACK-3067). Counting parses, not files, keeps a warm scan, whose
-# structures come from the disk cache, from paying for a pool it does not need. 100 is where spawn and
-# forkserver (macOS, Windows, Python 3.14) break even; fork does at fewer.
-_POOL_AFTER_PARSES = 24
-_POOL_MIN_REMAINING = 100
-_POOL_MAX_WORKERS = 8
-_parses = threading.local()  # .count: files analyze_file_outcome parsed on this thread
-
-
 # Facts of one file its scan adds to the structure, read while the file's parse is still in memory
 # (calls: its import aliases). Module-level, so a pool worker can run it.
 Annotator = Callable[[str], Dict[str, Any]]
@@ -239,33 +229,13 @@ def _annotated_outcome(path: str, outline: bool, needle: Optional[str], annotate
     return structure, failure
 
 
-def _outcomes_of(job: Tuple[Sequence[str], bool, Optional[str], Optional[Annotator]]) -> List[_Outcome]:
-    """``_annotated_outcome`` over one chunk of paths: the pool's unit of work."""
-    paths, outline, needle, annotate = job
-    return [_annotated_outcome(path, outline, needle, annotate) for path in paths]
-
-
 def _file_outcomes(paths: Sequence[str], outline: bool, needle: Optional[str], annotate: Optional[Annotator] = None
                    ) -> Iterator[Tuple[str, Optional[Dict[str, Any]], Optional[str]]]:
     """``(path, structure, failure)`` per path, in order, whichever process read the file. A file lost
     with its pool worker is a failure naming the cause (``causes.EnvironmentalCause``), never a missing row."""
-    workers = pool_worker_count(min(_POOL_MAX_WORKERS, os.cpu_count() or 1))
-    parsed_before = getattr(_parses, 'count', 0)
-    done = 0
-    for path in paths:
-        if (workers > 1 and len(paths) - done >= _POOL_MIN_REMAINING
-                and getattr(_parses, 'count', 0) - parsed_before >= _POOL_AFTER_PARSES):
-            break
-        yield (path, *_annotated_outcome(path, outline, needle, annotate))
-        done += 1
-    jobs = [(chunk, outline, needle, annotate) for chunk in chunked(paths[done:], workers)]
-    if not jobs:
-        return
-    for (chunk, *_), outcomes, error in run_jobs(_outcomes_of, jobs, workers, 'structure extraction'):
-        if error is not None:
-            outcomes = [(None, failure_cause(error))] * len(chunk)
-        for path, outcome in zip(chunk, outcomes):
-            yield (path, *outcome)
+    read = functools.partial(_annotated_outcome, outline=outline, needle=needle, annotate=annotate)
+    for path, outcome, error in read_files(read, paths, 'structure extraction'):
+        yield (path, *(outcome if error is None else (None, failure_cause(error))))
 
 
 def collect_structures(path: str, outline: bool = False, needle: Optional[str] = None, *,
@@ -899,8 +869,7 @@ def analyze_file_outcome(file_path: str, outline: bool = False,
         try:
             return _analyzer_outcome(file_path, analyzer, outline, needle)
         finally:
-            if getattr(analyzer, '_tree_parsed', False):
-                _parses.count = getattr(_parses, 'count', 0) + 1
+            note_parse(analyzer)
             _release_buffers(analyzer)
 
     except Exception as e:  # boundary-ok: broad-except -- any analyzer, any file: one file that cannot be analyzed must not end a directory scan; the failure is returned to the caller, which records the file (StructureList.skipped, ImportAnalysis.structure_failures) so its result can disclose the omission (BACK-1856)

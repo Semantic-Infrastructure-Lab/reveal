@@ -11,13 +11,14 @@ import pytest
 
 from reveal import treesitter as ts_mod
 from reveal.adapters.ast import analysis
+from reveal.utils import parallel
 from reveal.utils.causes import is_environmental
 
 from test_pool_lost_files_back1726 import _BreaksOnSubmit, _CannotStart, _Healthy
 
 pytestmark = pytest.mark.component
 
-N_FILES = analysis._POOL_AFTER_PARSES + analysis._POOL_MIN_REMAINING + 10
+N_FILES = parallel.POOL_AFTER_PARSES + parallel.POOL_MIN_REMAINING + 10
 
 
 class _Counting(_Healthy):
@@ -103,7 +104,7 @@ def test_a_small_tree_starts_no_pool(tmp_path, monkeypatch):
     monkeypatch.setenv('REVEAL_MAX_WORKERS', '2')
     monkeypatch.setattr('concurrent.futures.ProcessPoolExecutor', _Counting)
     _Counting.started = 0
-    small = analysis._POOL_AFTER_PARSES + analysis._POOL_MIN_REMAINING - 1
+    small = parallel.POOL_AFTER_PARSES + parallel.POOL_MIN_REMAINING - 1
     assert len(_scan(_write(tmp_path / 'tree', small))) == small
     assert _Counting.started == 0
 

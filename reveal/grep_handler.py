@@ -13,14 +13,16 @@ recorded with ``note_truncation``. Text and structure are read only for the hits
 a capped search of a large tree parses only the files it shows.
 """
 
+import functools
 import logging
 import re
 from pathlib import Path
 from argparse import Namespace
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 from .defaults import DisplayDefaults
 from .utils.lines import split_lines
+from .utils.parallel import note_parse, read_files
 from .utils.results import (AnalysisCompleteness, ExecutionFacts, FailureCause, failure_execution_facts,
                             note_truncation, slice_items)
 from .utils.path_utils import analysis_skipped_warning, failure_of
@@ -140,7 +142,9 @@ def _get_structural_elements(path: str) -> List[Dict[str, Any]]:
         analyzer_class = get_analyzer(path)
         if analyzer_class is None:
             return []
-        structure = analyzer_class(path).get_outline()
+        analyzer = analyzer_class(path)
+        structure = analyzer.get_outline()
+        note_parse(analyzer)
     except Exception as e:  # boundary-ok: broad-except -- one file's analyzer failure must not stop a grep; its hits stay, ungrouped, and the warning names the file
         logger.warning("--grep: %s hits shown without their enclosing element (%s: %s)",
                        path, type(e).__name__, e)
@@ -255,6 +259,22 @@ def _groups_for(fpath: Path, line_numbers: List[int], compiled: 're.Pattern[str]
     hits = [{'line': n, 'text': _hit_text(lines[n - 1], compiled) if n <= len(lines) else ''}
             for n in line_numbers]
     return _group_by_element(hits, elements)
+
+
+def _file_groups(compiled: 're.Pattern[str]', item: Tuple[Path, List[int]]) -> List[Dict[str, Any]]:
+    """``_groups_for`` one file of a directory search: what a pool worker runs."""
+    return _groups_for(item[0], item[1], compiled)
+
+
+def _shown_groups(items: List[Tuple[Path, List[int]]], compiled: 're.Pattern[str]') -> Iterator[List[Dict[str, Any]]]:
+    """The groups of each (file, lines), in order. A thousand matching files are parsed in a process pool (BACK-1561);
+    a file lost with its worker keeps its hits, ungrouped, as one whose analysis failed does."""
+    for item, groups, error in read_files(functools.partial(_file_groups, compiled), items, '--grep outline'):
+        if error is not None:
+            logger.warning("--grep: %s hits shown without their enclosing element (%s: %s)",
+                           item[0], type(error).__name__, error)
+            groups = _groups_for(item[0], item[1], compiled, elements=[])
+        yield groups
 
 
 def _base_result(path: str, pattern: str) -> Dict[str, Any]:
@@ -391,11 +411,9 @@ def grep_directory(path: str, pattern: str, args: Namespace,
     shown: Dict[int, List[int]] = {}
     for i, n in _cut_hits(result, pairs, args, output_format):
         shown.setdefault(i, []).append(n)
-    result['files'] = [
-        {'path': file_results[i]['path'], 'hits': len(lines),
-         'groups': _groups_for(file_results[i]['file'], lines, compiled)}
-        for i, lines in shown.items()
-    ]
+    groups = _shown_groups([(file_results[i]['file'], lines) for i, lines in shown.items()], compiled)
+    result['files'] = [{'path': file_results[i]['path'], 'hits': len(lines), 'groups': found}
+                       for (i, lines), found in zip(shown.items(), groups)]
     if not file_results and (hint := _bre_alternation_hint(pattern)):
         result['hint'] = hint
     return result
