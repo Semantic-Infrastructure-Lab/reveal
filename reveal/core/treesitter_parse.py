@@ -20,6 +20,7 @@ import threading
 import time
 from typing import Any, Callable, Dict, Iterable, Optional, Set, Tuple, Type
 
+from .swift_unit_values import normalize_swift_unit_values
 from .treesitter_compat import ts_parse
 from ..utils.parse_audit import Domain, PathArg, capture_enabled, parse_attempt, parse_request
 
@@ -170,8 +171,15 @@ def get_tree(language: str, source: str, *, filename: Optional[PathArg] = None,
         return _parse_recent(language, source)
 
 
+# Same-width rewrites of source a grammar cannot read, applied to what is parsed only: every offset stays valid and
+# callers slice text from their own, unrewritten content.
+_PREPARE: Dict[str, Callable[[str], str]] = {'swift': normalize_swift_unit_values}
+
+
 def _parse_build(language: str, source: str) -> Any:
     parser = get_parser(language)
+    prepare = _PREPARE.get(language)
+    source = prepare(source) if prepare is not None else source
     if not capture_enabled():
         return ts_parse(parser, source)
     with parse_attempt(source, 'compatibility-wrapper'):

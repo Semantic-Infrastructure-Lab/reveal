@@ -20,9 +20,7 @@ shape but walks Swift's grammar:
 """
 
 from typing import Any, Dict, List, Optional
-from .nav_surface_common import (
-    SURFACE_KEYS, scan_file_with_grammar, _get_text, _get_line, normalize_swift_unit_values,
-)
+from .nav_surface_common import SURFACE_KEYS, scan_file_with_grammar, _get_text, _get_line
 from .surface_rules import RuleScan
 
 
@@ -40,8 +38,7 @@ _VAPOR_ROUTE_VERBS: Dict[str, str] = {
 
 def scan_file_surface_swift(file_path: str) -> Dict[str, List[Dict[str, Any]]]:
     """Parse one Swift file and return categorised surface entries."""
-    return scan_file_with_grammar(file_path, 'swift', 'Swift', _scan_tree, SURFACE_KEYS,
-                                  prepare=normalize_swift_unit_values)
+    return scan_file_with_grammar(file_path, 'swift', 'Swift', _scan_tree, SURFACE_KEYS)
 
 
 def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, List[Dict[str, Any]]]:
