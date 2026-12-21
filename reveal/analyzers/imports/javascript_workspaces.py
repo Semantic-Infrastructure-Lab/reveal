@@ -3,7 +3,7 @@
 import json
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +79,7 @@ def _find_workspace_packages(workspace_root: Path) -> Dict[str, Path]:
 
     includes = [g for g in globs if not g.startswith('!')]
     excludes = [g[1:] for g in globs if g.startswith('!')]
-    excluded_dirs = set()
+    excluded_dirs: Set[Path] = set()
     for pattern in excludes:
         excluded_dirs.update(workspace_root.glob(pattern))
 

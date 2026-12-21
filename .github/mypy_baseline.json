@@ -137,7 +137,6 @@
  "reveal/analyzers/imports/generic.py::no-any-return": 6,
  "reveal/analyzers/imports/go.py::no-any-return": 1,
  "reveal/analyzers/imports/javascript.py::no-any-return": 1,
- "reveal/analyzers/imports/javascript.py::var-annotated": 1,
  "reveal/analyzers/imports/zig.py::no-any-return": 2,
  "reveal/analyzers/ini_analyzer.py::return-value": 3,
  "reveal/analyzers/jsonl.py::return-value": 1,
