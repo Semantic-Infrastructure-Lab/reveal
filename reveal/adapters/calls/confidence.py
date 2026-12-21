@@ -11,6 +11,7 @@ See ``defaults.CALL_GRAPH_EXTRACTION_CONFIDENCE`` for where the per-language
 numbers come from (the lowest recall in reveal's committed oracle snapshot, BACK-2105).
 """
 
+import os
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -21,7 +22,7 @@ from ...defaults import (
     CALL_GRAPH_DEFAULT_DISPATCH_VOCAB,
 )
 from ...utils.path_utils import HiddenTally, OnHidden, census_for_path, hidden_entries_warning, failure_of
-from ..ast.analysis import (analysis_skipped_warning, function_values_dropped_warning, recovered_files_warning,
+from ..ast.analysis import (WalkCensus, analysis_skipped_warning, function_values_dropped_warning, recovered_files_warning,
                             traversal_failed_warning)
 from ...reveal_types import PathFailure
 from ...utils.results import split_standing_limits
@@ -144,7 +145,7 @@ def language_census(path: str, *,
 def build_meta(path: str, *, unmeasured_walk: bool = False,
                skipped: Sequence[Tuple[str, str]] = (),
                traversal_failures: Sequence[PathFailure] = (),
-               census: Optional[Dict[str, int]] = None,
+               census: Optional[WalkCensus] = None,
                dropped: Optional[Dict[str, Any]] = None,
                recovered: Sequence[str] = ()) -> Dict[str, Any]:
     """Per-request calls:// meta kwargs (BACK-1198).
@@ -161,9 +162,8 @@ def build_meta(path: str, *, unmeasured_walk: bool = False,
     A census that counted no file has nothing to weight: no confidence, and W-CALLS-12 says so (BACK-2106);
     one that could not be taken says that instead, with its cause (BACK-2248).
 
-    *census* is the per-language file count a caller already holds for this very *path* and scope
-    (``CalleeSource.language_census``, BACK-2132); None walks the tree for it. A held census had
-    no walk error and kept files, so there is neither a census failure nor a hidden tree to report.
+    *census* is the count the answer's own collection made as it walked (BACK-3002), used when that walk was of
+    *path*: a file's census is its own, not its directory's. Its walk errors are *traversal_failures* already.
 
     *recovered* names the files tree-sitter read only through error recovery: partial input on every
     noun (COMMAND_MODEL 'Degraded input', BACK-2658), so it is known loss like a skipped file.
@@ -178,9 +178,12 @@ def build_meta(path: str, *, unmeasured_walk: bool = False,
         census_failures.append(failure_of(error))
 
     hidden = HiddenTally()
-    per_language = census if census is not None else language_census(
-        path, on_error=_record_census_error, on_hidden=hidden,
-        on_unavailable=lambda error: census_unavailable.append(failure_of(error)))
+    if census is not None and os.path.abspath(path) == census.directory:
+        per_language = census.per_language
+        hidden.update(census.hidden)
+    else:
+        per_language = language_census(path, on_error=_record_census_error, on_hidden=hidden,
+                                       on_unavailable=lambda error: census_unavailable.append(failure_of(error)))
     directory_failures = (*traversal_failures, *census_failures)
     total = sum(per_language.values())
     confidence: Optional[float] = None

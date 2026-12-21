@@ -11,6 +11,7 @@ import subprocess
 import pytest
 
 from conftest import _run_reveal_direct as run
+from reveal.adapters.ast.analysis import WalkCensus
 from reveal.adapters.calls import CallsAdapter
 from reveal.adapters.calls import confidence
 from reveal.analyzers._capability_table import calls_extraction_confidence
@@ -51,7 +52,7 @@ def test_empty_census_withholds_confidence_and_names_why(tmp_path, scope, query)
 
 def test_build_meta_with_held_empty_census_withholds(tmp_path):
     root = empty_census_scopes(tmp_path)['empty']
-    meta = confidence.build_meta(str(root), census={})
+    meta = confidence.build_meta(str(root), census=WalkCensus(str(root), {}, {}))
     assert meta['confidence'] is None and 'W-CALLS-12' in codes(meta)
 
 
@@ -91,7 +92,7 @@ def test_nonempty_census_keeps_its_number(tmp_path):
 
 
 def test_held_nonempty_census_keeps_its_number(tmp_path):
-    meta = confidence.build_meta(str(tmp_path), census={'python': 3, 'go': 1})
+    meta = confidence.build_meta(str(tmp_path), census=WalkCensus(str(tmp_path), {'python': 3, 'go': 1}, {}))
     expected = round((3 * calls_extraction_confidence('python') + calls_extraction_confidence('go')) / 4, 4)
     assert meta['confidence'] == expected and 'W-CALLS-12' not in codes(meta)
 

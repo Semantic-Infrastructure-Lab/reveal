@@ -107,7 +107,7 @@ def test_transient_inspection_failure_recovers_through_normal_descent(tmp_path, 
     clean = CallsAdapter(str(tmp_path), 'callees=hidden&depth=2&detail=full').get_structure()
     attempts = denial(monkeypatch, child, once=True)
     assert CallsAdapter(str(tmp_path), 'callees=hidden&depth=2&detail=full').get_structure() == clean
-    assert len(attempts) == 4  # inspection then normal descent, in each of the callee walk's two tree walks (trace made one)
+    assert len(attempts) == 2  # inspection then normal descent, in the answer's one tree walk (BACK-3002)
 
 
 @pytest.mark.parametrize('purpose', [ANALYSIS, EVIDENCE, RESOLUTION])
@@ -155,7 +155,7 @@ def test_unknown_directory_error_is_not_counted_as_known_missing_files(tmp_path,
     result = CallsAdapter(str(tmp_path), 'callees=visible&depth=2&detail=full').get_structure()
     diagnostic, = warning(result)
     assert diagnostic['count'] == 0 and diagnostic['directories'] == []
-    assert diagnostic['unknown_directory_events'] == 2  # one per tree walk of the callee walk (trace made one walk: 1)
+    assert diagnostic['unknown_directory_events'] == 1  # the answer walks its tree once (BACK-3002)
     assert 'files' not in diagnostic
 
 

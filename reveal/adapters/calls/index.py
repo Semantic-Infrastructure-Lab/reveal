@@ -25,14 +25,13 @@ from itertools import groupby
 from typing import Any, Callable, Dict, FrozenSet, Iterator, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 from ..ast.analysis import (
-    StructureList, collect_structures, dropped_values_summary, is_code_file, call_sources,
+    StructureList, WalkCensus, collect_structures, dropped_values_summary, is_code_file, call_sources,
     recovered_files,
 )
 from ...utils.request_cache import in_host_request, register_request_cache, register_validated_cache
 from ..ast.call_graph import (
     ClassAliasSpan, class_attribute_alias, file_aliases,
 )
-from .confidence import language_census
 from ...conventions import conventions_for, decorator_names, family_for_path, is_builtin_anywhere
 from ...defaults import TEST_FRAMEWORK_CALLEE_NAMES
 from ...utils.causes import is_environmental
@@ -318,6 +317,7 @@ class CallersIndex(Dict[str, List[Dict[str, Any]]]):
     recovered: Tuple[str, ...] = ()
     # Code files the collection walked and parsed (StructureList.walked); None for an index built without it.
     walked: Optional[int] = None
+    census: Optional[WalkCensus] = None  # of the same walk
     # Lookup keys of the functions, methods and classes the indexed files define (BACK-2433).
     defined: FrozenSet[str] = frozenset()
     # Each of those keys -> the files defining it (BACK-2567): what bound_view asks a binding about.
@@ -334,14 +334,18 @@ def _disclose_skipped(result: Dict[str, Any], skipped: Sequence[Tuple[str, str]]
                       recovered: Sequence[str] = (),
                       dropped: Optional[Dict[str, Any]] = None,
                       analysis_capped: Optional[str] = None,
-                      walked: Optional[int] = None) -> Dict[str, Any]:
+                      walked: Optional[int] = None,
+                      census: Optional[WalkCensus] = None) -> Dict[str, Any]:
     """Carry file and directory loss separately for adapter metadata construction, the files read only
     through error recovery (``recovered``, BACK-2658: partial input), and the function values the JS rule
     left out (``dropped``, BACK-2229: not a loss, a statement of scope).
 
     Private carriers are absent when empty and consumed before building the envelope. ``walked`` (the code files
-    the collection parsed) tells total loss from partial loss (COMMAND_MODEL 'Total loss', BACK-3019).
+    the collection parsed) tells total loss from partial loss (COMMAND_MODEL 'Total loss', BACK-3019); ``census``
+    is the same walk's language count.
     """
+    if census is not None:
+        result['analysis_census'] = census
     if walked is not None:
         result['analysis_files_walked'] = walked
     if recovered:
@@ -355,6 +359,15 @@ def _disclose_skipped(result: Dict[str, Any], skipped: Sequence[Tuple[str, str]]
     if traversal_failures:
         result['analysis_traversal_failures'] = [list(item) for item in traversal_failures]
     return result
+
+
+def _census_of(structures: Sequence[Dict[str, Any]]) -> Optional[WalkCensus]:
+    return structures.census() if isinstance(structures, StructureList) else None
+
+
+def _counts_hidden_entries(census: Optional[WalkCensus]) -> bool:
+    """Whether the walk kept no file and hid some: that answer counts the hidden entries, which no tree stamp covers."""
+    return census is not None and not census.per_language and any(census.hidden.values())
 
 
 def _structures_or_collect(structures: Optional[StructureList], directory: Path, *,
@@ -380,7 +393,7 @@ def _cache_callers_index(dir_str: str, cache_key: Any, index: CallersIndex,
                          structures: StructureList) -> None:
     if not in_host_request():  # nothing would revalidate it (BACK-2474)
         return
-    if _environmental_loss(index.skipped, getattr(structures, 'traversal_failures', [])):
+    if _counts_hidden_entries(index.census) or _environmental_loss(index.skipped, getattr(structures, 'traversal_failures', [])):
         _INDEX_CACHE.pop(dir_str, None)
         return
     _INDEX_CACHE[dir_str] = (cache_key, index)
@@ -457,7 +470,8 @@ def build_callers_index(path: str, structures: Optional[StructureList] = None, *
     # directory mtimes only, which exclusion does not change. BACK-1386: same
     # for the gitignore switch (--no-gitignore changes the file set).
     from ...utils.exclusions import scope_cache_key
-    cache_key = (_dir_cache_key(directory), scope_cache_key(), gitignore_enabled())
+    # Outside a host request no entry is read or stored, so the walk that keys one is not made.
+    cache_key = (_dir_cache_key(directory), scope_cache_key(), gitignore_enabled()) if in_host_request() else None
     cached = _cached_callers_index(dir_str, cache_key, structures)
     if cached is not None:
         return cached
@@ -470,6 +484,7 @@ def build_callers_index(path: str, structures: Optional[StructureList] = None, *
     index.traversal_failures = list(getattr(structures, 'traversal_failures', ()))
     index.recovered = recovered_files(structures)
     index.walked = getattr(structures, 'walked', None)
+    index.census = _census_of(structures)
     defined, definitions, sites = _definition_tables(structures)
 
     for file_struct in structures:
@@ -748,7 +763,7 @@ def find_callees(
     }
     return _disclose_skipped(result, source.skipped, traversal_failures=source.traversal_failures,
                              recovered=getattr(source, 'recovered', ()), dropped=getattr(source, 'dropped', None),
-                             walked=getattr(source, 'walked', None))
+                             walked=getattr(source, 'walked', None), census=getattr(source, 'census', None))
 
 
 # Root selection and per-definition detail for the forward walk (moved from trace.py).
@@ -837,13 +852,13 @@ class CalleeSource:
     only through error recovery (BACK-2658); ``scope`` is the walk scope a cached one was collected under
     (``CalleeScope``), None when uncached."""
 
-    __slots__ = ('definitions', 'skipped', 'traversal_failures', 'recovered', 'scope', 'dropped', 'walked', '_census',
-                 '_census_walked')
+    __slots__ = ('definitions', 'skipped', 'traversal_failures', 'recovered', 'scope', 'dropped', 'walked', 'census')
 
     def __init__(self, definitions: Tuple[CallSource, ...], skipped: Sequence[Tuple[str, str]] = (),
                  traversal_failures: Sequence[PathFailure] = (),
                  scope: Optional['CalleeScope'] = None, dropped: Optional[Dict[str, Any]] = None,
-                 recovered: Sequence[str] = (), walked: Optional[int] = None) -> None:
+                 recovered: Sequence[str] = (), walked: Optional[int] = None,
+                 census: Optional[WalkCensus] = None) -> None:
         self.definitions = definitions
         self.walked = walked  # code files the collection walked and parsed (StructureList.walked)
         self.skipped: Tuple[Tuple[str, str], ...] = tuple(skipped)
@@ -851,8 +866,7 @@ class CalleeSource:
         self.recovered: Tuple[str, ...] = tuple(recovered)
         self.scope = scope
         self.dropped = dropped
-        self._census: Optional[Dict[str, int]] = None
-        self._census_walked = False
+        self.census = census  # that walk's language count
 
     @classmethod
     def from_structures(cls, structures: Sequence[Dict[str, Any]],
@@ -877,32 +891,13 @@ class CalleeSource:
             for file_path, name, elem in _call_definitions(structures))
         return cls(definitions, getattr(structures, 'skipped', ()), getattr(structures, 'traversal_failures', ()),
                    scope, dropped_values_summary(structures), recovered_files(structures),
-                   getattr(structures, 'walked', None))
-
-    def language_census(self, path: str) -> Optional[Dict[str, int]]:
-        """The per-language file counts ``confidence.build_meta`` weights an answer by, walked at
-        most once for as long as this source lives (BACK-2132), or None: walk it for the answer.
-
-        Only a cached source (it has a scope, so a tree stamp validates it) whose root is *path*
-        carries one; the census walk is the collection's own walk, so the same stamp and scope
-        cover it. A census that lost input (an unreadable directory) or kept no file is never
-        carried: the first reports a loss no stamp may hide (BACK-2093), the second a
-        ``scope_hidden`` warning counting entries the stamp does not cover."""
-        scope = self.scope
-        if scope is None or os.path.abspath(path) != scope.directory:  # a file's census is its own
-            return None
-        if not self._census_walked:
-            self._census_walked = True
-            failures: List[OSError] = []
-            counts = language_census(path, on_error=failures.append)
-            if counts and not failures:
-                self._census = counts
-        return None if self._census is None else dict(self._census)
+                   getattr(structures, 'walked', None), _census_of(structures))
 
     def in_file(self, file_filter: str) -> 'CalleeSource':
         """The definitions of the files FILE:NAME selects, keeping the collection's loss evidence."""
         return CalleeSource(tuple(d for d in self.definitions if _path_matches(d.file, file_filter)),
-                            self.skipped, self.traversal_failures, dropped=self.dropped, recovered=self.recovered)
+                            self.skipped, self.traversal_failures, dropped=self.dropped, recovered=self.recovered,
+                            census=self.census)
 
 
 # BACK-2109: the forward queries' collection, kept across host requests while the tree stamp
@@ -963,7 +958,8 @@ def callee_source(path: str) -> CalleeSource:
 
     Inside a host request it is read from and stored in ``_CALLEE_CACHE``; outside one (a CLI
     run, a direct library call) nothing would revalidate an entry, so it is always collected.
-    A collection with environmental loss (``_environmental_loss``) is returned, never stored.
+    A collection with environmental loss (``_environmental_loss``) is returned, never stored, and so is one whose
+    answer counts hidden entries (``_counts_hidden_entries``, BACK-2132).
     """
     root = str(source_directory(path))
     if not in_host_request():
@@ -975,7 +971,7 @@ def callee_source(path: str) -> CalleeSource:
             _CALLEE_CACHE.move_to_end(root)
             return source
     source = CalleeSource.from_structures(collect_structures(root), scope)
-    if not _environmental_loss(source.skipped, source.traversal_failures):
+    if not _counts_hidden_entries(source.census) and not _environmental_loss(source.skipped, source.traversal_failures):
         _CALLEE_CACHE[root] = [*sources, source][-_CALLEE_SCOPES_MAX:]
         _CALLEE_CACHE.move_to_end(root)
         if len(_CALLEE_CACHE) > _CALLEE_CACHE_MAX:
@@ -1054,6 +1050,7 @@ class CalleeWalk:
     analysis_capped: Optional[str] = None
     recovered: Tuple[str, ...] = ()
     walked: Optional[int] = None
+    census: Optional[WalkCensus] = None
 
 
 def _callee_node(record: Dict[str, Any], name: str, level: int, depth: int) -> CalleeNode:
@@ -1153,7 +1150,7 @@ def walk_callees(path: str, root: str, depth: int = 2, include_builtins: bool = 
     return CalleeWalk(root=root, root_name=root_name, depth=depth, roots=roots, levels=levels,
                       skipped=list(source.skipped), traversal_failures=list(source.traversal_failures),
                       dropped=source.dropped, analysis_capped=resolver.capped_note(), recovered=source.recovered,
-                      walked=getattr(source, 'walked', None))
+                      walked=getattr(source, 'walked', None), census=getattr(source, 'census', None))
 
 
 def callee_levels(walk: CalleeWalk) -> Dict[str, Any]:
@@ -1171,7 +1168,7 @@ def callee_levels(walk: CalleeWalk) -> Dict[str, Any]:
         'total_edges': len(edges),
         'total_ambiguous': sum(1 for edge in edges if edge.get('ambiguous')),
     }, walk.skipped, traversal_failures=walk.traversal_failures, recovered=walk.recovered, dropped=walk.dropped,
-        analysis_capped=walk.analysis_capped, walked=walk.walked)
+        analysis_capped=walk.analysis_capped, walked=walk.walked, census=walk.census)
 
 
 def _definitions_note(index: CallersIndex, target: str) -> Dict[str, Any]:
@@ -1237,7 +1234,7 @@ def find_callers(
     result.update(_definitions_note(index, target))
     _disclose_skipped(result, index.skipped, traversal_failures=getattr(index, 'traversal_failures', ()),
                       recovered=getattr(index, 'recovered', ()), dropped=getattr(index, 'dropped', None),
-                      analysis_capped=notes[0] if notes else None, walked=getattr(index, 'walked', None))
+                      analysis_capped=notes[0] if notes else None, walked=getattr(index, 'walked', None), census=getattr(index, 'census', None))
 
     if total == 0:
         _parent_callers_hint(result, path, target)
@@ -1396,7 +1393,7 @@ def rank_by_callers(
         'entries': entries[:shown],
     }, index.skipped, traversal_failures=getattr(index, 'traversal_failures', ()), recovered=getattr(index, 'recovered', ()),
         dropped=getattr(index, 'dropped', None), analysis_capped=notes[0] if notes else None,
-        walked=getattr(index, 'walked', None))
+        walked=getattr(index, 'walked', None), census=getattr(index, 'census', None))
 
 
 def _posix_absolute(path: str) -> bool:

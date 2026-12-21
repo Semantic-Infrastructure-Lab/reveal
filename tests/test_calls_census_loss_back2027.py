@@ -1,4 +1,9 @@
-"""An independent Calls confidence census cannot silently lose required directories."""
+"""BACK-2027, BACK-3002: a directory the calls walk cannot list is named once and withholds the confidence.
+
+The language census that weights the confidence was a second walk of the tree, so a directory could be lost to the
+census alone, with the answer's own evidence whole, or to both and be counted twice. The collection's walk counts the
+languages now: one walk, one event. A file target counts its own file, which no directory error reaches.
+"""
 import json
 import os
 from pathlib import Path
@@ -6,8 +11,7 @@ from pathlib import Path
 import pytest
 
 from conftest import _run_reveal_direct as run
-from reveal.adapters.calls import CallsAdapter
-from reveal.adapters.calls import confidence
+from reveal.adapters.calls import CallsAdapter, confidence
 from reveal.analyzers._capability_table import calls_extraction_confidence
 from reveal.utils.exclusions import exclusion_scope
 from reveal.utils.path_utils import census_for_path
@@ -15,190 +19,164 @@ from reveal.utils.path_utils import census_for_path
 pytestmark = pytest.mark.component
 # ?modules answers from imports ?importers and runs no calls census (BACK-1054 slice S5): its directory
 # loss is the import walk's, pinned in tests/test_calls_modules_shim_back1054.py and test_calls_loss_back2011.py.
-MODES = ['target=leaf', 'callees=entry', 'root=entry', 'rank=callers&top=1']
+MODES = ['target=target', 'callees=caller', 'root=caller', 'rank=callers&top=1']
 
 
-def write(path, text):
+def _write(path, source):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding='utf-8')
-    return path
+    path.write_text(source, encoding='utf-8')
 
 
-def project(root, *, empty=False):
+def _project(root, children=1):
     (root / '.git').mkdir(parents=True)
-    child = root / 'included_child'
-    if empty:
-        write(root / 'plain.py', 'VALUE = 1\n')
-        write(child / 'plain.py', 'VALUE = 2\n')
-    else:
-        write(root / 'leaf.py', 'def leaf():\n    return 1\n')
-        write(root / 'entry.py', 'from leaf import leaf\n\ndef entry():\n    return leaf()\n')
-        write(child / 'hidden.py', 'from leaf import leaf\n\ndef hidden():\n    return leaf()\n')
-    return child
+    _write(root / 'visible.py', 'def target():\n    return 1\n\ndef caller():\n    return target()\n')
+    paths = []
+    for number in range(children):
+        child = root / f'ruby_{number}'
+        _write(child / 'domain.rb', f'def unrelated_{number}\n  1\nend\n')
+        paths.append(child)
+    return paths
 
 
-def fault(monkeypatch, paths, *, unknown=False, combined=False):
-    state = {'active': False, 'events': [], 'censuses': []}
-    real_census = confidence.census_for_path
-    real_scandir = os.scandir
+def _deny(monkeypatch, denied, *, unknown=False):
+    real, events = os.scandir, []
 
-    def census(*args, **kwargs):
-        previous = state['active']; state['active'] = True
-        try:
-            result = real_census(*args, **kwargs)
-            state['censuses'].append(dict(result.per_language))
-            return result
-        finally:
-            state['active'] = previous
-
-    def scandir(path):
-        if Path(path) in paths and (state['active'] or combined):
-            label = 'census' if state['active'] else 'query'
-            state['events'].append((label, str(path)))
+    def scandir(path='.'):
+        if Path(path) in denied:
+            events.append(Path(path))
             if unknown:
-                raise PermissionError('controlled Calls ' + label + ' unlocated enumeration loss')
-            raise PermissionError(13, 'controlled Calls ' + label + ' enumeration loss', str(path))
-        return real_scandir(path)
+                raise PermissionError('unlocated directory denial')
+            raise PermissionError(13, 'directory denial', str(path))
+        return real(path)
 
-    monkeypatch.setattr(confidence, 'census_for_path', census)
     monkeypatch.setattr(os, 'scandir', scandir)
-    return state
+    return events
 
 
-def directory_warning(result):
-    entries = [entry for entry in result['meta']['warnings']
-               if entry.get('type') == 'analysis_incomplete' and entry.get('unit') == 'directories']
-    assert len(entries) == 1
-    return entries[0]
-
-
-def observations(result):
-    return {key: value for key, value in result.items() if key != 'meta'}
+def _warning(data):
+    warnings = [entry for entry in data['meta']['warnings'] if entry.get('unit') == 'directories']
+    assert len(warnings) == 1, data['meta']
+    assert 'confidence' not in data['meta']
+    assert data['meta']['parse_mode'] == 'tree_sitter_partial'
+    assert 'missing file population is unknown' in warnings[0]['message']
+    return warnings[0]
 
 
 @pytest.mark.parametrize('query', MODES)
-@pytest.mark.parametrize('scope', ['root', 'child'])
-def test_actual_census_loss_all_modes_preserves_healthy_query_observations(tmp_path, monkeypatch, query, scope):
-    root = tmp_path / 'affected'; child = project(root)
-    baseline = CallsAdapter(str(root), query).get_structure()
-    assert baseline['meta'].get('confidence') == calls_extraction_confidence('python')
-    state = fault(monkeypatch, {root if scope == 'root' else child})
-    result = CallsAdapter(str(root), query).get_structure()
-    assert state['events'] and all(label == 'census' for label, _ in state['events'])
-    assert observations(result) == observations(baseline)
-    assert state['censuses'] == ([{}] if scope == 'root' else [{'python': 2}])
-    assert 'confidence' not in result['meta']
-    assert result['meta']['parse_mode'] == 'tree_sitter_partial'
-    entry = directory_warning(result)
-    assert entry['count'] == 1 and 'PermissionError' in entry['message']
-    assert 'missing file population is unknown' in entry['message']
-    assert 'analysis_traversal_failures' not in result
+@pytest.mark.parametrize('unknown', [False, True])
+def test_a_lost_directory_is_one_event_in_every_mode(tmp_path, monkeypatch, query, unknown):
+    children = _project(tmp_path)
+    clean = CallsAdapter(str(tmp_path), query).get_structure()
+    assert clean['meta']['confidence'] == round(
+        (calls_extraction_confidence('python') + calls_extraction_confidence('ruby')) / 2, 4)
+    with monkeypatch.context() as patch:
+        _deny(patch, set(children), unknown=unknown)
+        lost = CallsAdapter(str(tmp_path), query).get_structure()
+    warning = _warning(lost)
+    assert (warning['count'], warning.get('unknown_directory_events', 0)) == ((0, 1) if unknown else (1, 0))
+    assert 'analysis_census' not in lost and 'analysis_traversal_failures' not in lost
+    assert CallsAdapter(str(tmp_path), query).get_structure() == clean
 
 
-@pytest.mark.parametrize('empty', [False, True])
-def test_actual_unknown_census_event_is_loss_even_without_named_directory(tmp_path, monkeypatch, empty):
-    root = tmp_path / 'affected'; project(root, empty=empty)
-    clean = CallsAdapter(str(root), 'target=leaf').get_structure()
-    fault(monkeypatch, {root}, unknown=True)
-    result = CallsAdapter(str(root), 'target=leaf').get_structure()
-    # Complete and empty, the clean answer says nothing defines or calls leaf (BACK-2066,
-    # decision d); with a census event lost the absence is not claimed.
-    assert ('error' in clean) is empty and 'error' not in result
-    assert observations(result) == {k: v for k, v in observations(clean).items() if k != 'error'}
-    entry = directory_warning(result)
-    assert entry['count'] == 0 and entry['unknown_directory_events'] == 1
-    assert 'confidence' not in result['meta']
-
-
-def test_query_and_census_directory_events_share_formatter_without_dropping_either_cause(tmp_path, monkeypatch):
-    root = tmp_path / 'affected'; child = project(root)
-    state = fault(monkeypatch, {child}, combined=True)
-    result = CallsAdapter(str(root), 'target=leaf').get_structure()
-    assert {label for label, _ in state['events']} == {'query', 'census'}
-    entry = directory_warning(result)
-    assert entry['count'] == 1 and entry['directories'] == ['included_child']
-    assert any('controlled Calls census enumeration loss' in cause for cause in entry['causes'])
-    assert any('controlled Calls query enumeration loss' in cause for cause in entry['causes'])
-
-
-@pytest.mark.parametrize('view', ['text', 'json', 'dot', 'artifact'])
-def test_actual_public_output_discloses_census_loss_once(tmp_path, monkeypatch, view):
-    root = tmp_path / 'affected'; project(root)
-    fault(monkeypatch, {root})
-    argv = ['calls', str(root), '--callers', 'leaf']
-    artifact = tmp_path / 'calls.json'
-    flags = ['--format', view] if view in {'json', 'dot'} else []
-    if view == 'artifact':
-        flags += ['--output', f'json={artifact}']
-    response = run(*argv, *flags)
-    assert response.returncode == 3  # D6 since calls is declared (BACK-2066): known loss is incomplete analysis, 3
-    if view in {'json', 'artifact'}:
-        data = json.loads(response.stdout if view == 'json' else artifact.read_text(encoding='utf-8'))
-        assert data['total_callers'] == 2 and 'confidence' not in data['meta']
-        directory_warning(data)
+@pytest.mark.parametrize('unknown', [False, True])
+def test_many_lost_directories_are_bounded_in_display(tmp_path, monkeypatch, unknown):
+    children = _project(tmp_path, children=7)
+    _deny(monkeypatch, set(children), unknown=unknown)
+    warning = _warning(CallsAdapter(str(tmp_path), 'target=target').get_structure())
+    assert warning['count'] == (0 if unknown else 7)
+    assert len(warning['directories']) == (0 if unknown else 5)
+    if unknown:
+        assert warning['unknown_directory_events'] == 7
     else:
-        assert (response.stdout + response.stderr).count('missing file population is unknown') == 1
+        assert 'and 2 more' in warning['message']
+
+
+@pytest.mark.parametrize('view', ['text', 'json', 'dot', 'projection', 'artifact'])
+def test_every_public_output_discloses_the_loss_once(tmp_path, monkeypatch, view):
+    root = tmp_path / 'project'
+    _deny(monkeypatch, set(_project(root)))
+    artifact = tmp_path / 'answer.json'
+    flags = {'text': [], 'json': ['--format', 'json'], 'dot': ['--format', 'dot'],
+             'projection': ['--format', 'json', '--fields', 'levels,total_callers', '--max-items', '0', '--provenance'],
+             'artifact': ['--output', f'json={artifact}']}[view]
+    result = run('calls', root.as_posix(), '--callers', 'target', *flags)
+    assert result.returncode == 3, result.stderr  # D6: known loss is incomplete analysis
+    if view in ('text', 'dot'):
+        assert (result.stdout + result.stderr).count('missing file population is unknown') == 1
         if view == 'dot':
-            assert response.stdout.startswith('digraph ') and 'PermissionError' in response.stderr
-            assert 'PermissionError' not in response.stdout
+            assert result.stdout.startswith('digraph ') and 'PermissionError' not in result.stdout
+        return
+    data = json.loads(artifact.read_text(encoding='utf-8') if view == 'artifact' else result.stdout)
+    assert data['total_callers'] == 1
+    _warning(data)
+    if view == 'projection':
+        assert data['levels'] == [] and data['execution']['command'].startswith('reveal calls ')
 
 
 @pytest.mark.parametrize('provenance', [False, True])
-def test_normal_decorated_requests_repair_census_score_and_keep_sibling_exact(tmp_path, monkeypatch, provenance):
+def test_a_warm_host_names_the_loss_and_heals(tmp_path, monkeypatch, provenance):
     pytest.importorskip('mcp')
     from reveal.mcp_server import _ToolFailure, reveal_run
-    root = tmp_path / 'affected'; project(root)
-    sibling = tmp_path / 'sibling'; project(sibling)
-    extra = ['--format', 'json', '--provenance'] if provenance else []
+    root, sibling = tmp_path / 'project', tmp_path / 'sibling'
+    children = _project(root)
+    _project(sibling)
+
     def query(target):
-        result = reveal_run(['calls', str(target), '--callers', 'leaf', *extra])
-        assert type(result) is str and not isinstance(result, _ToolFailure)
-        return result
-    def stable(text):
+        response = reveal_run(['calls', target.as_posix(), '--callers', 'target', '--format', 'json',
+                               *(['--provenance'] if provenance else [])])
+        assert type(response) is str and not isinstance(response, _ToolFailure)
         # execution.git.dirty reads the process checkout, which other workers write to (BACK-2059)
-        return {k: v for k, v in json.loads(text).items() if k != 'execution'} if provenance else text
-    clean = query(root); sibling_clean = query(sibling)
-    with monkeypatch.context() as context:
-        fault(context, {root})
-        lost = query(root)
-        assert 'missing file population is unknown' in lost
-        assert stable(query(sibling)) == stable(sibling_clean)
-        if provenance:
-            data = json.loads(lost)
-            assert data['total_callers'] == 2 and 'confidence' not in data['meta']
-            assert data['execution']['command'].startswith('reveal calls ')
-    assert stable(query(root)) == stable(clean)
+        return {key: value for key, value in json.loads(response).items() if key != 'execution'}
+
+    clean, sibling_clean = query(root), query(sibling)
+    assert query(root) == clean
+    with monkeypatch.context() as patch:
+        _deny(patch, set(children))
+        _warning(query(root))
+        assert query(sibling) == sibling_clean
+    assert query(root) == clean
 
 
-def test_clean_empty_single_file_and_default_census_shapes_remain_compatible(tmp_path):
-    empty = tmp_path / 'empty'; empty.mkdir()
-    result = CallsAdapter(str(empty), 'target=leaf').get_structure()
-    # No file counted: the confidence is withheld, not the 0.85 default (BACK-2106).
-    assert 'confidence' not in result['meta'] and result['meta']['parse_mode'] == 'tree_sitter_full'
-    assert confidence.language_census(str(empty)) == {}
+def test_empty_unmeasured_and_single_file_shapes_stay_clean(tmp_path):
+    empty = tmp_path / 'empty'
+    empty.mkdir()
+    unknown = tmp_path / 'unknown'
+    _write(unknown / 'notes.txt', 'No supported source in this scope.\n')
+    for root in (empty, unknown):
+        result = CallsAdapter(str(root), 'target=target').get_structure()
+        # No file counted: the confidence is withheld, not the 0.85 default (BACK-2106).
+        assert 'confidence' not in result['meta']
+        assert result['meta']['parse_mode'] == 'tree_sitter_full'
+        assert not any(entry.get('unit') == 'directories' for entry in result['meta']['warnings'])
+        assert confidence.language_census(str(root)) == {}
+    source = tmp_path / 'single.py'
+    _write(source, 'VALUE = 1\n')
+    assert census_for_path(source, [], True).per_language == {'python': 1}
+    assert confidence.language_census(str(source)) == {'python': 1}
     assert confidence.language_census(str(tmp_path / 'missing')) == {}
-    file = write(tmp_path / 'single.py', 'def leaf():\n    return 1\n')
-    assert confidence.language_census(str(file)) == {'python': 1}
-    assert census_for_path(file, [], True).per_language == {'python': 1}
 
 
-def test_unqualified_nonwalk_oserror_keeps_existing_fallback_without_directory_mislabel(tmp_path, monkeypatch):
-    file = write(tmp_path / 'single.py', 'VALUE = 1\n')
+def test_a_file_that_cannot_be_counted_is_no_lost_directory(tmp_path, monkeypatch):
+    source = tmp_path / 'single.py'
+    _write(source, 'VALUE = 1\n')
+
     def fail(*args, **kwargs):
-        raise PermissionError(13, 'controlled non-enumeration file/stat/config failure', str(file))
+        raise PermissionError(13, 'controlled non-enumeration file/stat/config failure', str(source))
     monkeypatch.setattr(confidence, 'census_for_path', fail)
-    assert confidence.language_census(str(file)) == {}
-    result = confidence.build_meta(str(file))
+    assert confidence.language_census(str(source)) == {}
+    result = confidence.build_meta(str(source))
     # The fallback census is empty, so no figure is measured for this scope (BACK-2106).
     assert result['confidence'] is None and result['parse_mode'] == 'tree_sitter_full'
     assert not any(entry.get('unit') == 'directories' for entry in result['warnings'])
 
 
-def test_excluded_and_noise_directories_are_policy_omissions_not_census_errors(tmp_path, monkeypatch):
-    root = tmp_path / 'affected'; child = project(root)
-    noise = root / 'node_modules'; write(noise / 'hidden.py', 'VALUE = 1\n')
-    with exclusion_scope(root, ['included_child']):
-        clean = CallsAdapter(str(root), 'target=leaf').get_structure()
-        state = fault(monkeypatch, {child, noise})
-        assert CallsAdapter(str(root), 'target=leaf').get_structure() == clean
-        assert not state['events']
+def test_an_excluded_or_noise_directory_is_no_loss(tmp_path, monkeypatch):
+    root = tmp_path / 'project'
+    children = _project(root)
+    noise = root / 'node_modules'
+    _write(noise / 'hidden.py', 'VALUE = 1\n')
+    with exclusion_scope(root, ['ruby_0']):
+        clean = CallsAdapter(str(root), 'target=target').get_structure()
+        events = _deny(monkeypatch, {*children, noise})
+        assert CallsAdapter(str(root), 'target=target').get_structure() == clean
+        assert not events

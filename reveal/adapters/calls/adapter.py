@@ -808,15 +808,13 @@ class CallsAdapter(ResourceAdapter):
 
     def _answer(self, result_type: str, data: Dict[str, Any], *, query_format: str = '',
                 unmeasured_walk: bool = False,
-                census: Optional[Dict[str, int]] = None,
                 absent: Optional[Callable[[], bool]] = None,
                 rule: Optional[Callable[[List[str]], Dict[str, Any]]] = None) -> RevealResult:
         """One envelope for every mode: the index's loss evidence becomes the shared meta warnings.
 
         *absent* says whether an empty name answer's name has no definition; it is asked only when the
         evidence is complete and nothing was hidden, and a yes is the canonical absence error (exit 2).
-        *rule* builds the answer's ``walk_rule`` from the languages the confidence declined.
-        *census* is the language census a stored callee source already holds for this path (BACK-2132)."""
+        *rule* builds the answer's ``walk_rule`` from the languages the confidence declined."""
         if query_format:
             # Query-string format= (dot/json) applies whatever the CLI --format flag says.
             data['_query_format'] = query_format
@@ -826,7 +824,8 @@ class CallsAdapter(ResourceAdapter):
         meta = _call_graph_meta(self.path, unmeasured_walk=unmeasured_walk,
                                 skipped=skipped,
                                 traversal_failures=data.pop('analysis_traversal_failures', ()),
-                                recovered=data.pop('analysis_recovered', ()), census=census, dropped=dropped)
+                                recovered=data.pop('analysis_recovered', ()),
+                                census=data.pop('analysis_census', None), dropped=dropped)
         analyzed = _analyzed_files(data.pop('analysis_files_walked', None), meta.pop('analyzed_files', None), skipped)
         known_limits = meta.pop('known_limits', [])
         meta['warnings'].extend(_unread_callers(result_type, self.path))
@@ -932,7 +931,7 @@ class CallsAdapter(ResourceAdapter):
         data['root'] = root
         data['path'] = self.path
         return self._answer('calls_callees_recursive', data, query_format=_FORMAT.read(params) or '',
-                            census=source.language_census(self.path), absent=lambda: not walk.roots)
+                            absent=lambda: not walk.roots)
 
     def _refuse_a_file_calls_does_not_read(self) -> None:
         """A file target calls cannot analyze (XML, Markdown, data) is an invalid resource, refused before the walk of
@@ -989,7 +988,7 @@ class CallsAdapter(ResourceAdapter):
         data['path'] = self.path
         return self._limited(self._answer(
             'calls_callees', data, query_format=query_format, unmeasured_walk=walked,
-            census=source.language_census(self.path), absent=lambda: unfiltered_matches == 0,
+            absent=lambda: unfiltered_matches == 0,
             rule=lambda declined: _callees_rule(depth, include_builtins, declined, tests=tests)))
 
     def _limited(self, result: RevealResult) -> RevealResult:

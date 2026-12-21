@@ -6,7 +6,7 @@ import os
 import sys
 import threading
 from pathlib import Path
-from typing import Callable, Dict, Iterator, List, Any, Optional, Sequence, Set, Tuple, cast
+from typing import Callable, Dict, Iterator, List, Any, NamedTuple, Optional, Sequence, Set, Tuple, cast
 
 from ...complexity import fallback_complexity
 from ...core.definition_names import element_label
@@ -15,6 +15,7 @@ from ...utils.path_utils import (
     HiddenTally,
     _walk_code_files,
     hidden_entries_warning,
+    tally_files_by_language,
     to_posix,
     traversal_failed_warning as traversal_failed_warning,
     failure_of,
@@ -38,6 +39,14 @@ def _warn_failed(file_path: str, failure: str) -> None:
         print(f"Warning: Failed to analyze {file_path}: {failure}", file=sys.stderr)
 
 
+class WalkCensus(NamedTuple):
+    """The files one directory walk kept, counted by language, and the entries it hid by cause (BACK-3002): what an
+    answer about *directory* weights its confidence by, without walking the tree again."""
+    directory: str
+    per_language: Dict[str, int]
+    hidden: Dict[str, int]
+
+
 class StructureList(List[Dict[str, Any]]):
     """The structures ``collect_structures`` found, plus ``skipped``: ``(file, cause)``
     for every file whose analysis failed. A plain list read as "these are all the
@@ -53,6 +62,15 @@ class StructureList(List[Dict[str, Any]]):
         self.hidden = HiddenTally()
         self.walked = 0
         self.scanned = 0
+        self.directory: Optional[str] = None  # what a directory scan walked, and the code files it kept
+        self.files: Sequence[Path] = ()
+
+    def census(self) -> Optional[WalkCensus]:
+        """The walk's language count; None for a scan that walked no directory."""
+        if self.directory is None:
+            return None
+        counts = {language: found['count'] for language, found in tally_files_by_language(self.files).items()}
+        return WalkCensus(self.directory, counts, dict(self.hidden))
 
     def adopt_walk(self, other: 'StructureList') -> None:
         """Take *other*'s walk facts (failures, hidden entries, kept files), not its structures."""
@@ -276,9 +294,11 @@ def collect_structures(path: str, outline: bool = False, needle: Optional[str] =
         def on_error(error: OSError) -> None:
             structures.traversal_failures.append(failure_of(error))
 
-        paths = [str(fp) for fp in _walk_code_files(path_obj, on_error=on_error, on_hidden=structures.hidden)
+        files = [fp for fp in _walk_code_files(path_obj, on_error=on_error, on_hidden=structures.hidden)
                  if is_code_file(fp)]
+        paths = [str(fp) for fp in files]
         structures.walked = len(paths)
+        structures.directory, structures.files = os.path.abspath(path), files
         for file_path, structure, failure in _file_outcomes(paths, outline, needle, annotate):
             _record_outcome(structures, file_path, structure, failure, warn=warn)
 

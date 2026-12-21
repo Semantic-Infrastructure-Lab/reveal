@@ -7,6 +7,9 @@ but the census walk still ran on every query: 31-34% of a warm gdscript depth-1 
 8% java (contended). The census is a function of the same files and scope the stored source was
 collected under, so it is carried on that source. Counts here are deterministic: census walks.
 
+Since BACK-3002 every calls answer about a directory counts languages in the collection's own walk, stored source
+or not, so no census walk is left there; a file target still counts its own file.
+
 What must not change: the answer and its diagnostics, byte for byte, against the cache-off answer.
 A census that lost input (an unreadable directory) or saw nothing (a hidden tree, whose
 ``scope_hidden`` warning counts entries a tree stamp does not cover) is never carried.
@@ -107,37 +110,38 @@ def answers(root, suffixes=SHAPES):
     return [dump(query(root, suffix)) for suffix in suffixes]
 
 
-def test_a_repeated_callees_query_walks_for_its_census_once(tmp_path, walks):
-    """Every query shape of one root: one census walk, whatever the number of queries."""
+@pytest.mark.parametrize('hosted', [True, False])
+def test_no_answer_about_a_directory_walks_for_its_census(tmp_path, walks, monkeypatch, hosted):
+    """Any mode, cold or repeated, inside a host request or out of one."""
+    root, other = make_tree(tmp_path / 'one'), make_tree(tmp_path / 'two')
+    if not hosted:
+        monkeypatch.setattr(index, 'in_host_request', lambda: False)
+    for target in (root, root, other):
+        for suffix in (*SHAPES, 'callers=leaf', 'rank=-callers'):
+            if suffix != 'rank=-callers':
+                query(target, suffix)
+            else:
+                api.query('calls', target.as_posix(), sort='-callers')
+    assert walks == [], walks
+
+
+@pytest.mark.parametrize('suffix, walks', [('callees=run', 1), ('callers=leaf', 2)])
+def test_an_answer_walks_the_tree_for_calls_once(tmp_path, monkeypatch, suffix, walks):
+    """BACK-3002: the census was a second walk of the same tree, so a lost directory was two events. The other walk
+    left is import resolution's, for an answer that places calls."""
     root = make_tree(tmp_path / 'once')
-    first = answers(root)
-    assert walks == ['once'], walks
-    assert answers(root) == first
-    assert walks == ['once'], walks
-
-
-def test_outside_a_host_request_every_query_walks(tmp_path, walks, monkeypatch):
-    """Nothing revalidates a source outside a host request, so none carries a census."""
-    root = make_tree(tmp_path / 'outside')
     monkeypatch.setattr(index, 'in_host_request', lambda: False)
-    query(root, 'callees=run')
-    query(root, 'callees=run')
-    assert walks == ['outside'] * 2, walks
+    listed = []
+    real = os.scandir
 
+    def scandir(path='.'):
+        listed.append(os.fspath(path))
+        return real(path)
 
-def test_other_modes_keep_their_own_census(tmp_path, walks):
-    """Negative control: callers hold no stored source; each still counts languages."""
-    root = make_tree(tmp_path / 'modes')
-    query(root, 'callers=leaf')
-    query(root, 'callers=leaf')
-    assert walks == ['modes'] * 2, walks
-
-
-def test_a_different_root_is_a_different_census(tmp_path, walks):
-    one, two = make_tree(tmp_path / 'one'), make_tree(tmp_path / 'two')
-    query(one, 'callees=run')
-    query(two, 'callees=run')
-    assert walks == ['one', 'two'], walks
+    monkeypatch.setattr(os, 'scandir', scandir)
+    query(root, suffix)
+    counts = {rel: listed.count(str(root / rel)) for rel in ('pkg', 'pkg/deep', 'web')}
+    assert counts == {'pkg': walks, 'pkg/deep': walks, 'web': walks}
 
 
 def test_a_file_target_counts_its_own_file(tmp_path, walks, cache_off):
@@ -248,20 +252,3 @@ def test_a_fully_hidden_tree_keeps_its_scope_hidden_warning(tmp_path, cache_off)
     second = answers(root, ('callees=run',))
     assert second == cache_off(root, ('callees=run',))
     assert 'scope_hidden' in second[0] and second != first
-
-
-def test_a_census_that_lost_input_is_not_carried(tmp_path, walks, monkeypatch):
-    """The census walk itself could not list a directory the collection could (a race, a mount):
-    that failure reaches this answer and every later one, never a carried census without it."""
-    root = make_tree(tmp_path / 'lost')
-    real = confidence.census_for_path
-    error = PermissionError(13, 'Permission denied', str(root / 'web'))
-
-    def failing(path, *args, on_error=None, **kwargs):
-        on_error(error)
-        return real(path, *args, on_error=on_error, **kwargs)
-
-    monkeypatch.setattr(confidence, 'census_for_path', failing)
-    first, second = answers(root, ('callees=run', 'callees=run'))
-    assert first == second
-    assert 'Permission denied' in first

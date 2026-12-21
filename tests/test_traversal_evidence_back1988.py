@@ -249,6 +249,5 @@ def test_error_without_filename_discloses_unknown_directory(tree, monkeypatch, o
               else CallsAdapter(str(root), 'callees=visible&depth=2&detail=full').get_structure())
     warning, = traversal_warning(result)
     assert warning['directories'] == []
-    # one event per tree walk of the callee walk (two); patches walks once (one)
-    assert warning['count'] == 0 and warning['unknown_directory_events'] == (1 if owner == 'patches' else 2)
+    assert warning['count'] == 0 and warning['unknown_directory_events'] == 1  # each answer walks its tree once
     assert 'controlled error without filename' in warning['message']
