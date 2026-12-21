@@ -7,6 +7,7 @@ from .base import LanguageExtractor
 from .file_index import discover_import_files
 from .packages import EMPTY_PACKAGES, PackageModel
 from .types import ImportGraph, ImportStatement
+from ...registry import file_extension
 from ...reveal_types import PathFailure
 from ...utils.path_utils import HiddenTally, failure_of, under_directory
 
@@ -50,7 +51,8 @@ class ResolutionContext:
 
 def discover(scope: ScanScope) -> ImportFileSet:
     def accepts(path: Path) -> bool:
-        return path.suffix in scope.extensions or path.suffix.lower() in scope.lowercase_extensions
+        ext = file_extension(path)
+        return ext in scope.extensions or ext.lower() in scope.lowercase_extensions
     if scope.root.is_file():
         kept = (scope.root,) if accepts(scope.root) else ()
         return ImportFileSet(kept, {}, analyzed=len(kept))

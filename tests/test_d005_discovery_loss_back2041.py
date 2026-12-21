@@ -259,7 +259,7 @@ def test_cap_only_validated_memo_reuse_and_disclosure_are_preserved(tmp_path, fa
     first = mcp_server.reveal_check(str(checked), select='D005'); artifact = mod._project_index[tmp_path]
     before = len(fault['builds'])
     second = mcp_server.reveal_check(str(checked), select='D005')
-    assert first == second and 'exceeds 2 .py files' in first
+    assert first.split('\n[stderr: ')[0] == second and 'exceeds 2 .py files' in second  # a cold build also echoes its log line on stderr
     assert mod._project_index[tmp_path] is artifact and len(fault['builds']) == before
     assert fault['events'] == []
 

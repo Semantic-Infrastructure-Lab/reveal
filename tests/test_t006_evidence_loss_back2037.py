@@ -329,6 +329,6 @@ def test_cap_only_request_retains_existing_validated_cache_policy(tmp_path, faul
     first = reveal_check(str(checked), select='T006', severity='low')
     cached = rule._project_index[checked.parent]
     assert 'REVEAL_T006_MAX_FILES' in first and 'incomplete' in first.lower()
-    assert reveal_check(str(checked), select='T006', severity='low') == first
+    assert reveal_check(str(checked), select='T006', severity='low') == first.split('\n[stderr: ')[0]  # a cold build also echoes its log line on stderr
     assert rule._project_index[checked.parent] is cached and len(fault['builds']) == 1, fault['untrusted']
     assert not fault['events']

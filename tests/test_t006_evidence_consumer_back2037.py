@@ -210,7 +210,7 @@ def test_healthy_or_cap_only_indexes_retain_existing_cross_request_lifetime(tmp_
     first = reveal_check(str(checked), select='T006', severity='low')
     index = rule._project_index[tmp_path]
     assert request_cache._STAMPS.get((rule.__name__, tmp_path))
-    assert reveal_check(str(checked), select='T006', severity='low') == first
+    assert reveal_check(str(checked), select='T006', severity='low') == first.split('\n[stderr: ')[0]  # a cold build also echoes its log line on stderr
     assert rule._project_index[tmp_path] is index and fault['builds'] == [tmp_path]
     assert not fault['events']
     if capped:

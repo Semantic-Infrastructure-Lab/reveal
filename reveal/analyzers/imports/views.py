@@ -239,7 +239,8 @@ class ImportView:
         counts: Dict[str, int] = {}
         for path in self.walked:
             if path not in read and self._in_scope(path):
-                counts[path.suffix.lower()] = counts.get(path.suffix.lower(), 0) + 1
+                ext = file_extension(path).lower()
+                counts[ext] = counts.get(ext, 0) + 1
         return counts
 
     def _excluded(self) -> Callable[[Path], bool]:

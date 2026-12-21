@@ -287,7 +287,8 @@ def test_cap_only_or_file_failure_only_index_keeps_validated_warm_reuse(project,
     index = rule._project_index[root]
     count = len(observed['builds'])
     second = reveal_check(str(checked), select='D005')
-    assert second == first and rule._project_index[root] is index and len(observed['builds']) == count
+    assert second == first.split('\n[stderr: ')[0]  # a cold build also echoes its log line on stderr
+    assert rule._project_index[root] is index and len(observed['builds']) == count
     assert observed['events'] == []
     assert index.scan_budget['exact'] is file_failure
     assert index.scan_budget['failed_files'] == int(file_failure)

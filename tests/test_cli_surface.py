@@ -61,6 +61,7 @@ class TestIsTestFile(unittest.TestCase):
             '.java': 'UserTest.java',
             '.cs': 'UserTests.cs', '.php': 'UserTest.php', '.swift': 'UserTests.swift',
             '.kt': 'UserTest.kt', '.kts': 'UserTest.kts', '.rb': 'user_spec.rb',
+            '.rake': 'user_spec.rake', '.gemspec': 'user_spec.gemspec', '.ru': 'user_spec.ru',
             '.go': 'user_test.go', '.rs': 'user_test.rs',
             '.cpp': 'user_test.cpp', '.hpp': 'user_tests.hpp',
             '.cc': 'user_tests.cc', '.cxx': 'user_tests.cxx',

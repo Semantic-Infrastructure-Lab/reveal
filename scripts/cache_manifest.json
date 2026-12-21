@@ -45,10 +45,6 @@
   "disk:zig_imports": {
    "owner": "disk"
   },
-  "reveal/adapters/ast/analysis.py::_parses": {
-   "owner": "thread-local",
-   "holds": "plain"
-  },
   "reveal/adapters/ast/surface_rules.py::_call_filter": {
    "owner": "pure"
   },
@@ -84,12 +80,6 @@
    "owner": "process-exempt",
    "reason": "reveal's own packaged help YAML, constant for the process; clear_cache() exists"
   },
-  "reveal/analyzers/imports/bindings.py::_BOUND_NAMES": {
-   "owner": "validated"
-  },
-  "reveal/analyzers/imports/build_cache.py::_GRAPH_MEMO": {
-   "owner": "validated"
-  },
   "reveal/adapters/registry.py::_RENDERER_REGISTRY": {
    "owner": "process-exempt",
    "reason": "import-time table filled by register_renderer, not an answer cache"
@@ -102,6 +92,12 @@
    "owner": "process-exempt",
    "reason": "import-time table filled by register_extractor, not an answer cache",
    "holds": "plain"
+  },
+  "reveal/analyzers/imports/bindings.py::_BOUND_NAMES": {
+   "owner": "validated"
+  },
+  "reveal/analyzers/imports/build_cache.py::_GRAPH_MEMO": {
+   "owner": "validated"
   },
   "reveal/analyzers/imports/generic.py::_ruby_gem_inventory": {
    "owner": "request",
@@ -328,6 +324,10 @@
   },
   "reveal/utils/gitignore.py::pattern_set": {
    "owner": "pure"
+  },
+  "reveal/utils/parallel.py::_parses": {
+   "owner": "thread-local",
+   "holds": "plain"
   },
   "reveal/utils/path_utils.py::_SharedClimb._seen": {
    "owner": "process-exempt",

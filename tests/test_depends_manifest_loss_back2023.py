@@ -91,7 +91,7 @@ def warning(result):
     return entry
 
 
-def assert_importers_source_population(result, discoveries, expected=2):
+def assert_importers_source_population(result, discoveries, expected=3):  # core.gemspec is one (BACK-1300)
     """The ``imports --importers`` spelling of the population: same census, under the imports scan cap."""
     assert discoveries and all(not files.traversal_failures for files in discoveries)
     assert all(len(files.candidates) == expected for files in discoveries)
@@ -100,7 +100,7 @@ def assert_importers_source_population(result, discoveries, expected=2):
     assert accounting['exact'] is True and accounting['capped'] is False
 
 
-def assert_manifest_only_source_population(result, discoveries, expected=2):
+def assert_manifest_only_source_population(result, discoveries, expected=3):  # core.gemspec is one (BACK-1300)
     assert discoveries and all(not files.traversal_failures for files in discoveries)
     assert all(len(files.candidates) == expected for files in discoveries)
     accounting = result['meta']['scan_budget']
@@ -152,7 +152,7 @@ def test_importer_summary_dot_and_sidecar_keep_surviving_edges_and_single_warnin
     assert response.returncode == 3 and events
     result = json.loads(sidecar.read_text(encoding='utf-8'))
     warning_entry(result)
-    assert_importers_source_population(result, discoveries, 3)
+    assert_importers_source_population(result, discoveries, 4)
     assert [(row['file'], row['fan_in']) for row in result['entries']] == [('api/spec/local.rb', 1)]
     # imports keeps stdout pure Graphviz and warns on stderr (BACK-2524); depends:// wrote a // comment.
     said, silent = (response.stderr, response.stdout) if dot else (response.stdout, response.stderr)

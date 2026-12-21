@@ -251,6 +251,22 @@ corpora:
       scan_root: celery/utils
       importer_dirs: [celery/utils]
       oracle: python-ast-callers
+  - id: typescript-documenso
+    language: typescript
+    repo: https://github.com/documenso/documenso.git
+    sha: 9ffe6f6dddc080e511b3dfac22e9de7f7d1f28b5
+    license: AGPL-3.0 — restrictive, do not extract
+    role: npm-workspace application whose packages import each other by package.json name, with no tsconfig
+      paths and no exports maps (`@documenso/lib/utils/x`), the shape no other row has (BACK-2577)
+    recall:
+      oracle: typescript-compiler
+      exclude_importer_suffixes: [.d.ts, .d.mts, .d.cts]
+      typescript_version: 5.9.3
+      node_version: 22.14.0
+      importer_dirs: [packages]
+      compiler_options: {allowJs: true, module: ESNext, moduleResolution: Bundler, jsx: preserve}
+      # The node_modules links an install would make for the workspace's own members.
+      workspace_links: [packages/*, apps/*]
   - id: python-reveal
     language: python
     repo: https://github.com/Semantic-Infrastructure-Lab/reveal.git

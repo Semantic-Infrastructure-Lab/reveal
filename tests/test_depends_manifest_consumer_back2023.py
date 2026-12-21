@@ -79,9 +79,10 @@ def directory_warning(result):
 
 
 def healthy_census(state, count):
+    """*count* .rb files, and core.gemspec, which is Ruby too (BACK-1300)."""
     assert state['discoveries']
     for files in state['discoveries']:
-        assert len(files.candidates) == count and not files.traversal_failures
+        assert len(files.candidates) == count + 1 and not files.traversal_failures
         assert 'core.gemspec' in files.index and 'helper.rb' in files.index
 
 

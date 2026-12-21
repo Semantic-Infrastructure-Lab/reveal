@@ -139,12 +139,16 @@ def test_a_full_spelling_still_answers(workspace, argv):  # noqa: F811
 @pytest.mark.parametrize('extra,flag', [(('--output', 'text', '--inputs'), '--inputs'),
                                         (('--state', '--view', 'effects'), '--view effects')],
                          ids=['--output before --inputs', '--state before --view effects'])
-def test_the_depth_diagnostic_names_the_navigation_flag_typed_not_a_prefix_of_one(tmp_path, extra, flag):
+def test_the_depth_diagnostic_names_the_navigation_flag_typed_not_a_prefix_of_one(
+        tmp_path, monkeypatch, extra, flag):
     """The recursion-limit diagnostic (BACK-2529) names the element flag as typed. It matched every token that is a
     prefix of a navigation flag's name, a leftover of abbreviation support, so a full --output (outputs) or --state
     (statewrites) typed first was named as the flag that could not analyze the element."""
-    from test_nav_deep_nesting_back2529 import DEEP, _nested_python, _run_deep
-    source = _nested_python(tmp_path / 'deep.py', DEEP)
-    result = _run_deep(str(source), 'f', *extra)
+    from conftest import _run_reveal_direct
+    from reveal import nav_handlers
+    from test_nav_deep_nesting_back2529 import _nested_python, _recursing
+    for answer in ('inputs', 'effects:state'):  # a walk that still recurses (none does since BACK-2536)
+        monkeypatch.setitem(nav_handlers.ELEMENT_HANDLERS, answer, _recursing)
+    result = _run_reveal_direct(str(_nested_python(tmp_path / 'deep.py', 3)), 'f', *extra)
     assert result.returncode == 3, result.stderr[-300:]
     assert result.stderr.startswith(f'Error: {flag} could not analyze'), result.stderr[:160]

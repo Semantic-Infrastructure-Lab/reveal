@@ -95,6 +95,34 @@ if (config.tsconfig) {
   if (parsed.errors.length) throw new Error('Invalid compiler_options for oracle');
   options = parsed.options;
 }
+// A workspace with nothing installed has no node_modules, so the compiler resolves none of its packages by name.
+// `workspace_links` (manifest: the workspace's own member globs, `packages/*`) presents the links `npm install`
+// makes, <root>/node_modules/<package.json name> -> the member's directory, and nothing else of an install.
+const links = new Map();
+for (const glob of config.workspace_links || []) {
+  if (!/^[\w./-]+\/\*$/.test(glob)) throw new Error(`workspace_links takes DIR/*, not ${glob}`);
+  const parent = path.join(root, glob.slice(0, -2));
+  for (const name of fs.readdirSync(parent).sort()) {
+    const manifest = path.join(parent, name, 'package.json');
+    if (fs.existsSync(manifest)) links.set(JSON.parse(fs.readFileSync(manifest, 'utf8')).name, path.join(parent, name));
+  }
+}
+if (config.workspace_links && !links.size) throw new Error('workspace_links names no package');
+const modules = path.join(root, 'node_modules') + path.sep;
+const linked = file => {
+  if (!file.startsWith(modules)) return file;
+  const parts = file.slice(modules.length).split(path.sep);
+  const taken = parts[0].startsWith('@') ? 2 : 1;
+  const target = links.get(parts.slice(0, taken).join('/'));
+  return target ? path.join(target, ...parts.slice(taken)) : file;
+};
+const scopes = new Set([...links.keys()].filter(name => name.startsWith('@')).map(name => modules + name.split('/')[0]));
+const resolutionHost = !links.size ? ts.sys : { ...ts.sys,
+  fileExists: file => ts.sys.fileExists(linked(file)),
+  readFile: file => ts.sys.readFile(linked(file)),
+  directoryExists: dir => dir + path.sep === modules || scopes.has(dir) || ts.sys.directoryExists(linked(dir)),
+  realpath: file => ts.sys.realpath(linked(file)),
+};
 const cache = ts.createModuleResolutionCache(scan, f => f, options);
 const edges = new Map();
 const moduleEdges = new Map();
@@ -144,7 +172,7 @@ for (const raw of input.importers) {
   });
   for (const {specifier, local} of specifiers) {
     directives++;
-    const resolved = ts.resolveModuleName(specifier, file, options, ts.sys, cache).resolvedModule;
+    const resolved = ts.resolveModuleName(specifier, file, options, resolutionHost, cache).resolvedModule;
     if (!resolved) { unresolved++; continue; }
     const target = path.resolve(resolved.resolvedFileName);
     if (!inside(target) || target.split(path.sep).includes('node_modules') || /\.d\.[cm]?ts$/.test(target) ||

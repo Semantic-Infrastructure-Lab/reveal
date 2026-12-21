@@ -1148,11 +1148,13 @@ class JavaScriptExtractor(LanguageExtractor):
         self, stmt: ImportStatement, base_path: Path, search_paths: Optional[List[Path]],
     ) -> Optional[Path]:
         """BACK-772: resolve a bare specifier as a sibling workspace
-        package's own `package.json` `exports` map. Returns None if
+        package: through its own `package.json` `exports` map, or, for a
+        package without one, as Node and the compiler read it: the root is
+        its `module`/`main`/`types` entry, else its index file, and
+        `pkg/a/b` is the file `a/b` (BACK-2577). Returns None if
         search_paths carries no workspace root, the root declares no
-        workspace members, no member's name matches, or the matched
-        package's `exports` doesn't resolve the subpath -- all "not this
-        mechanism", not a resolution failure."""
+        workspace members, no member's name matches, or the package has
+        no such file -- all "not this mechanism", not a resolution failure."""
         if not search_paths:
             return None
         packages = _find_workspace_packages(search_paths[0])
@@ -1167,14 +1169,27 @@ class JavaScriptExtractor(LanguageExtractor):
             data = json.loads(pkg_json.read_text(encoding='utf-8', errors='replace'))
         except (OSError, ValueError):
             return None
-        exports = data.get('exports') if isinstance(data, dict) else None
-        if exports is None:
+        if not isinstance(data, dict):
             return None
+        exports = data.get('exports')
+        if exports is None:
+            return self._resolve_package_file(pkg_dir, data, subpath)
         prefer_require = 'require' in stmt.import_type
         target = _resolve_exports_subpath(exports, subpath, prefer_require)
         if not target:
             return None
         return self._resolve_target_path((pkg_dir / target).resolve())
+
+    def _resolve_package_file(self, pkg_dir: Path, manifest: Dict[str, Any], subpath: str) -> Optional[Path]:
+        """The file *subpath* ('.' or './a/b') names in a package that declares no `exports`."""
+        if subpath != '.':
+            return self._resolve_target_path((pkg_dir / subpath).resolve())
+        entries = [manifest.get(field) for field in ('module', 'main', 'types', 'typings')]
+        for entry in (*entries, 'index'):  # an entry that is not built (`dist/index.js`) falls to the next
+            resolved = self._resolve_target_path((pkg_dir / entry).resolve()) if isinstance(entry, str) else None
+            if resolved:
+                return resolved
+        return None
 
     def _tsconfig_alias_matches(
         self, module_path: str, base_path: Path, search_paths: Optional[List[Path]],
