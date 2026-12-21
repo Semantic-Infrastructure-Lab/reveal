@@ -14,7 +14,7 @@ from .params import AGGREGATE_INPUT_HINT, LIMIT
 from .qualification import text_evidence
 from .commits import (commit_time_text, commit_filter, resolve_commit, disclose_timeline_cut, history_sort, timeline_fields,
                       walk_history)
-from reveal.utils.lines import normalize_newlines, split_lines
+from reveal.utils.lines import newline_line, normalize_newlines, split_lines
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +77,6 @@ def get_file_at_ref(
             blob = cast('pygit2.Blob', repo[entry.id])
             content, decoding_loss = _decode_blob(blob.data)
             short_hash = str(commit.id)[:7]
-            line_count = len(split_lines(content))
             commit_info = {
                 'hash': short_hash,
                 'author': commit.author.name,
@@ -88,6 +87,7 @@ def get_file_at_ref(
             if raw:
                 offset, limit = window
                 shown_lines = split_lines(content)
+                line_count = len(shown_lines)
                 if offset or limit is not None:
                     shown_lines = shown_lines[offset:(offset + limit) if limit is not None else None]
                     content = '\n'.join(shown_lines) + ('\n' if shown_lines else '')
@@ -122,7 +122,7 @@ def get_file_at_ref(
                 commit=short_hash,
                 commit_info=commit_info,
                 size=blob.size,
-                lines=line_count,
+                lines=len(split_lines(normalize_newlines(content))),  # numbered as the structure's lines are (BACK-1749)
                 structure=structure,
                 meta={**text_evidence(decoding_loss), 'blob_analysis': {'available': available}},
             )
@@ -867,7 +867,7 @@ def _element_source_at_commit(repo, commit, filepath):
     structure, available = _analyze_blob_content(content, filepath)
     if not available or structure.get('_has_errors') or structure.get('error'):
         raise ValueError(f'Cannot resolve semantic elements from unavailable or recovered analysis: {filepath}')
-    return normalize_newlines(content), structure
+    return normalize_newlines(content), structure, content
 
 
 def require_history_target(repo, ref: str, subpath: str, element: Optional[str], result: Dict[str, Any],
@@ -902,11 +902,14 @@ def _tree_entry(commit, subpath):
 
 
 def get_element_line_range_at_ref(repo, ref, subpath, element_name):
-    """Resolve named blame bounds in the requested revision, including deleted worktree files."""
+    """Resolve named blame bounds in the requested revision, including deleted worktree files. They are blame's own
+    line numbers: git counts ``\\n``, the analyzer also a lone ``\\r`` (BACK-1749)."""
     source = _element_source_at_commit(repo, resolve_commit(repo, ref), subpath)
     if source is None:
         raise MissingResourceError(f'File not found at {ref}: {subpath}')
-    return _element_range(source[1], element_name)
+    _content, structure, blob_text = source
+    bounds = _element_range(structure, element_name)
+    return bounds and {end: newline_line(blob_text, line) for end, line in bounds.items()}
 
 
 def commit_touches_file(
@@ -976,7 +979,7 @@ def _get_element_content_at_commit(
     source = _element_source_at_commit(repo, commit, filepath)
     if source is None:
         return None
-    content, structure = source
+    content, structure, _blob_text = source
     bounds = _element_range(structure, element_name)
     if bounds is None:
         return None

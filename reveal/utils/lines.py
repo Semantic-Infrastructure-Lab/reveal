@@ -29,6 +29,17 @@ def split_lines(text: str, keepends: bool = False) -> List[str]:
     return [line[:-1] if line.endswith('\r') else line for line in lines]
 
 
+def newline_line(text: str, line: int) -> int:
+    """The ``\\n``-counted number (git's, ``split_lines``') of 1-based *line* of ``normalize_newlines(text)``.
+    They differ only where ``text`` holds a lone ``\\r`` above the line (BACK-1749)."""
+    above = normalize_newlines(text).split('\n')[:line - 1]
+    end = 0
+    for part in above:
+        end += len(part)
+        end += 2 if text.startswith('\r\n', end) else 1
+    return text.count('\n', 0, end) + 1
+
+
 def normalize_newlines(text: str) -> str:
     """``text`` with every ``\\r\\n`` and lone ``\\r`` turned into ``\\n``: what a text-mode read gives.
 

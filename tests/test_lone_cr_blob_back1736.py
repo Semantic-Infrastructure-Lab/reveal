@@ -128,3 +128,25 @@ def test_crlf_blob_element_source_with_windows_text_writes(tmp_path, windows_tex
     commit = repo.revparse_single('HEAD')
     assert _get_element_content_at_commit(repo, commit, 'm.py', 'target') == \
         'def target():\n    return 2'
+
+
+@pytest.mark.parametrize('data, lines, shown', [(LONE_CR, (2, 3), 4), (LF, (3, 4), 4), (CRLF, (3, 4), 4)])
+def test_blame_of_an_element_covers_its_own_lines(tmp_path, data, lines, shown):
+    """BACK-1749: blame counts ``\\n`` and the analyzer a lone ``\\r`` too, so blame's range started one line late
+    and lost the ``def`` line. The structure at a ref counts lines as it numbers them."""
+    repo = _repo(tmp_path / 'r', data)
+    blame = _reveal(repo, 'git', 'm.py', '--view', 'blame', '--element', 'target', '--format', 'json')
+    assert blame.returncode == 0, blame.stderr
+    result = json.loads(blame.stdout)
+    assert (result['element']['line_start'], result['element']['line_end']) == lines
+    assert result['hunks'][0]['clipped_lines'] == 2
+    assert result['file_content'][lines[0] - 1:lines[1]] == ['def target():', '    return 2']
+    at_ref = json.loads(_reveal(repo, 'git://m.py@HEAD', '--format', 'json').stdout)
+    assert at_ref['lines'] == shown
+    assert at_ref['structure']['functions'][0]['line_end'] == shown
+
+
+def test_newline_line_counts_what_git_counts():
+    from reveal.utils.lines import newline_line
+    text = 'a\rb\r\nc\n\rd\n'
+    assert [newline_line(text, n) for n in range(1, 7)] == [1, 1, 2, 3, 3, 4]
