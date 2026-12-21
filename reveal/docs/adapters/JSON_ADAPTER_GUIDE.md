@@ -45,13 +45,13 @@ reveal json data.json --where 'price>10' --limit 5
 ```
 
 `view` selects `value` (default), `schema`, `flatten`, `type`, `keys`, or `length`.
-`where` accepts the existing array predicate language and repeats to AND constraints.
+`where` accepts the array predicate language and repeats to AND constraints.
 Sorting and pagination apply to arrays; `limit=0` is no cap (every row; it used to return an empty page). A field
 filter is `--where 'type=book'`: `type` there is a data field. The legacy first bare
 inspection words (`?schema`, `?keys`, ...) are retired spellings of `--view` and exit 2 naming it. The legacy
-`?gron&data-only` is retired too: its JSON document remains a bare array of lines, where canonical
-`--view flatten --detail raw` removes text headers while retaining the JSON envelope. Since the two answers differ,
-it is not translated: it refuses itself (`json ?data-only ... was removed`), not a command that answers differently.
+`?gron&data-only` is retired too and exits 2 (`?gron` names `--view flatten`; `?data-only` alone names
+`--view flatten --detail raw`). That view prints the same lines without text headers, inside the JSON envelope
+rather than as a bare array, so a script that read the bare array reads the envelope's rows instead.
 The Python API accepts the same typed controls through `query(uri, view=..., limit=...)`.
 
 Every direct view records execution evidence: invalid requests exit 2 and required
@@ -991,8 +991,8 @@ Root reads, ordinary filters/controls and navigation/index/slice requests exit
 `0` for complete values, including empty arrays, JSON null, no matches, warnings
 and presentation cuts; `2` for invalid requests, missing files or directory misuse;
 and `3` for required read/parse failure or an attempted output-sink failure.
-Errors retain the `json_value` operation identity. MCP marks failures as errors,
-shows authored request diagnostics and masks unexpected parse/analysis details.
+A failed answer is still a `json_value` document. MCP marks failures as errors,
+shows the reason for an invalid request and hides the details of an unexpected parse or analysis failure.
 
 Python library callers receive failed `json_value` results instead of `json_error`
 for missing navigation targets and unknown ordinary queries. Check the `error`
@@ -1002,11 +1002,10 @@ exceptions. Selectors validate before content loads, and content loads before
 ordinary query controls validate.
 
 Introspection (`schema`, `flatten`, `gron`, `type`, `keys`, `length`), element/check
-modes and stdin/batches retain their existing execution policies. Malformed slices
-now produce adapter diagnostics instead of preflight tracebacks, including in
-legacy modes (exit `1` there). Successful unused-input diagnostics can still append
-a warning suffix in MCP output; this change does not promise whole-response JSON
-purity. The existing `--format json` suppression of file mirrors is unchanged.
+modes and stdin batches keep their own exit codes. A malformed slice is a
+diagnostic, not a traceback, in those modes too (exit `1` there). In MCP output a
+successful answer can end with a warning line about unused input, so the response
+is not always pure JSON. Under `--format json` file mirrors are not printed.
 
 ### Common errors and solutions:
 

@@ -41,30 +41,26 @@ invalid-request document). An element read
 of a file whose parse failed answers that failure on every transport, exit 3 naming it,
 never "not found".
 
-File outlines retain their file-format `type` variant and all structure fields.
-Navigation keeps its selection in `meta` and its existing `findings` payload.
-Check JSON uses `files` and `summary` for both file and directory targets; the
-single-file `detections`, `total` and `file` aliases remain during the additive
-stage. Imports keeps analysis counts and trust diagnostics together in `meta`;
+A file outline's `type` names its file format, and it carries every structure field.
+Navigation keeps its selection in `meta` and its results in `findings`.
+Check JSON uses `files` and `summary` for both file and directory targets; a
+single-file answer also carries `detections`, `total` and `file`. Imports keeps analysis counts and trust diagnostics together in `meta`;
 its `metadata` alias of that object was removed before 1.0 froze payload keys:
 read `meta`. These shape changes do not establish analysis completeness:
 the producer's execution facts still determine failures and exit codes.
 
-JSON's declared file reads and inspection views carry the current envelope and
-qualified execution evidence. Missing/invalid requests exit 2; required source
-loss exits 3. Canonical raw flatten detail keeps the envelope. The existing
-first bare `?flatten&data-only` / `?gron&data-only` spelling retains its bare
-array document, with identical stdout and JSON artifact content; producer facts
-still determine its exit. The Python API retains its result dictionary.
+JSON's file reads and inspection views carry the standard envelope, with its
+failures and completeness. Missing/invalid requests exit 2; a file that cannot be
+read exits 3. `reveal json FILE --view flatten --detail raw` keeps the envelope. The
+Python API returns a result dictionary.
 
 Git's declared views use the repository namespace rather than filesystem existence
 as their resource boundary. Selected view identity survives failures. Historical
 semantic blame reads the selected blob; parser loss in element history cannot prove
 absence. `meta.blob_text`, `meta.blob_analysis` and repository `meta.ref_sources`
-retain source decisions. Known loss is incomplete (3), a proven invalid named target
+record which source each answer read. Known loss is incomplete (3), a proven invalid named target
 is usage (2), and unsupported structural analysis is distinct from a valid empty file.
-Canonical aggregate display caps apply after counting; `scan-limit` bounds input.
-A legacy aggregate `type=` request's limit binds as `scan-limit` (its input meaning) until that spelling retires.
+Aggregate display caps apply after counting; `scan-limit` bounds input.
 
 ---
 
@@ -441,12 +437,12 @@ operation rejected before it could run does not gain an unused-input warning;
 parser warnings already authored during preparation remain visible. The JSON
 writer does not change execution facts or failure classification. Text dispatches
 keep their stderr notes, including recovery hints; equivalent typed commands and
-URI queries carry the same structured unused-input facts. JSON file artifacts
-beside a text answer also retain these diagnostics.
+URI queries carry the same structured unused-input facts. A JSON file artifact
+written beside a text answer carries these diagnostics too.
 
 MCP provenance queries receive the warnings inside the JSON document instead of
-an appended stderr suffix. Unrelated stderr retains its existing behavior; this
-does not convert arbitrary printed diagnostics into structured warnings.
+an appended stderr suffix. Other stderr output is unchanged: printed diagnostics
+do not become structured warnings.
 
 ### Invalid requests (`invalid_request`)
 

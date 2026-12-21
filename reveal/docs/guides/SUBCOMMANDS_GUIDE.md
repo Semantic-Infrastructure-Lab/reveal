@@ -503,8 +503,8 @@ reveal contracts . --implementations-limit 0   # Display every implementer
 Boolean controls reject unrecognized values. Implementer limits reject booleans,
 negative/fractional values and scientific notation. Complete answers exit 0;
 invalid requests exit 2; required missing analysis or output failures exit 3.
-Recovery retains surviving contracts and exits 3. Empty/unsupported inventories
-remain complete. See [the adapter guide](../adapters/CONTRACTS_ADAPTER_GUIDE.md)
+A file that parsed only partly still contributes the contracts it yielded, and the answer
+exits 3. A scan that finds no contracts, or none in a supported language, is complete (exit 0). See [the adapter guide](../adapters/CONTRACTS_ADAPTER_GUIDE.md)
 for resource encoding and legacy batch boundaries.
 
 ### See Also
@@ -623,8 +623,8 @@ reveal overview . --limit 0
 labelled scope-only map. The legacy `--top N` and `--no-imports` exit 2 naming
 `--limit N` and `--imports off`. Exclude and gitignore
 controls apply to the census and graph; hidden entries are not a measured count
-of every skipped file. No-git and tests were dashboard controls and now reject
-with a correction toward their assessment owners.
+of every skipped file. The old no-git and tests controls exit 2 naming
+the command that answers each now.
 
 Completed work exits 0, invalid resources/parameters exit 2, and required analysis
 or requested output failure exits 3. There is no adverse-findings gate. Validated execution outcomes
@@ -787,9 +787,9 @@ where repeated mocking and runtime-boundary complexity overlap — not "mocking
 is bad," but where patching and boundary fan-out compound.
 
 `reveal patches PATH --view pressure` returns `patches_pressure` (`patches://PATH?view=pressure` exits 2 naming it). The retired `reveal testability` and `testability://` were replaced by this command and exit 2 naming it. Direct requests reject
-missing explicit test roots before scanning (exit 2), retain required evidence
-loss before display cuts (exit 3), and keep genuine clean zero results and
-omitted-tests non-applicability at exit 0. Only `--fail-on none` is supported.
+missing explicit test roots before scanning (exit 2), exit 3 when a file it needed
+could not be read (decided before display cuts), and exit 0 for a clean zero and when
+tests are left out, so the view does not apply. Only `--fail-on none` is supported.
 See the [patches guide](../adapters/PATCHES_ADAPTER_GUIDE.md#combined-workflow) for uncapped observation counts, path encoding and artifacts.
 
 ### Usage

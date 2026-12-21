@@ -117,8 +117,8 @@ truncated numbers. The words this page used to teach (`type`, `source_only`, `by
 ## Execution and compatibility
 
 Direct requests follow the [declared execution policy](../development/OUTPUT_CONTRACT.md#declared-execution-policy).
-Unparsed or recovered files retain their partial facts and make the scan incomplete;
-ordinary taxonomy/scope limitations remain disclosed scope. `--fail-on none` is
+A file that did not parse, or parsed only partly, keeps the facts it yielded and makes
+the scan incomplete; the limits of what surface recognizes are listed as scope, not loss. `--fail-on none` is
 supported and never hides incomplete analysis. Surface has no adverse-findings
 predicate, so `--fail-on findings` is rejected.
 
@@ -130,14 +130,14 @@ Surface omits `meta.confidence`: its former fixed `0.6`
 and `medium` values were unmeasured estimates. Missing confidence means unavailable,
 so callers should inspect scope, coverage, diagnostics and `meta.known_limits`
 rather than substitute zero or one. Parse mode and the contract version stay unchanged.
-A healthy empty scan keeps its existing complete outcome; census loss does not prove that Surface
-rows or parser results are missing.
+A healthy scan that finds nothing is complete; a census walk that lost a directory does not by
+itself mean surface rows or parser results are missing.
 
 `--output json=PATH` writes the answer beside human or JSON stdout in either
 spelling; successful JSON mirrors equal stdout. A failed requested write preserves
 the primary answer and exits 3. The subcommand's JSON `type` is now `surface_scan`,
 matching the URI form; consumers of the former `surface` identity should update.
-Stdin and mixed URI batches retain their existing exit policy.
+Stdin and mixed URI batches use the batch exit codes.
 
 CLI paths are passed directly, including literal question marks and percent sequences
 where the filesystem permits them. URI paths use literal-existing-path precedence,
@@ -169,8 +169,8 @@ from reveal.adapters.surface import SurfaceAdapter
 report = SurfaceAdapter("./src", params={"kind": "env", "tests": "exclude"}).get_structure()
 ```
 
-`get_structure(tests="exclude")` raises `TypeError`: controls bind at construction. API resource strings retain their existing literal-path and `?` query
-splitting behavior; the CLI URI path codec described above is unchanged.
+`get_structure(tests="exclude")` raises `TypeError`: controls bind at construction. An API resource string is read as a URI path is: an existing literal
+path first, and `?` separates the query.
 
 ## Language Coverage
 

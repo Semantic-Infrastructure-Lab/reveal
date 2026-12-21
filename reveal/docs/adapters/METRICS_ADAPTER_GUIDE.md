@@ -498,8 +498,8 @@ The summary aggregates all successfully analyzed files kept by the filters, befo
 `limit` or `offset`. `detail=summary` omits rows without changing those aggregates.
 The directory result's `population` names `filtered_analyzed_files` as the summary basis
 and distinguishes `analyzed_files`, `filtered_files` and `displayed_files`; `displayed_files`
-is the rows shown, after `--max-items` or `--head/--tail/--range` too. Existing
-failure and exclusion diagnostics qualify what the scan could analyze.
+is the rows shown, after `--max-items` or `--head/--tail/--range` too. The failure
+and exclusion warnings say which files the scan could not analyze.
 
 ---
 
@@ -650,10 +650,10 @@ not counted; set `scope = RuleScope.FILE` on it, see the
 
 Why: a cross-file rule answers differently when a scan cap trips, a sibling file changes or
 the project root is mis-detected, so counting it gave one file two scores. Its scan-cap and
-discovery-loss notes (`analysis_incomplete` with a `rule`) no longer qualify Stats, and they no
-longer fail `metrics` (or retired `hotspots`) with exit 3 — `check` still discloses them for the rules it
+discovery-loss notes (`analysis_incomplete` with a `rule`) therefore do not mark the scores, and they do
+not fail `metrics` with exit 3 — `check` still discloses them for the rules it
 runs. A rule that crashes is unchanged: `check_rules_failed` marks the file's count as a
-lower bound and `metrics` (or retired `hotspots`) exits 3. Directory enumeration loss
+lower bound and `metrics` exits 3. Directory enumeration loss
 (`analysis_incomplete`, `unit: directories`) is unchanged too.
 
 **Historical score measurement.** Where no cross-file rule detected,
@@ -668,7 +668,7 @@ answered and carries a `deprecated_field` warning.
 
 A file-local rule that cannot run differs from a cap: it stays in `check_rules_failed`. Score
 formulas and measurements remain available either way. File, directory and element text views
-display the warning footer once; JSON retains the diagnostics.
+display the warning footer once; JSON keeps every diagnostic.
 
 ### Quality Score Interpretation
 

@@ -831,7 +831,7 @@ reveal app.py process_batch --view flow --kind try
 
 **`--inputs` → candidate inputs to a range**
 
-Undefined reads are candidate inputs, not a complete extraction contract. Recognized binders include closure parameters, with/except/catch targets, comprehension targets, and range-loop variables. Closures, comprehensions, and catch bodies retain lexical ownership so their bindings do not hide genuine outer reads. Defaults remain outer reads. Other variable tracking remains name-based; same-named loop or flat-file bindings may merge. Python builtins from the registered vocabulary remain visible as `BUILTIN` (JSON `kind: builtin`); explicit lexical shadows remain candidate inputs. Other languages use only their registered builtin vocabulary. Review source for dynamic names, aliases, and unsupported binding shapes.
+Undefined reads are candidate inputs, not a complete extraction contract. Recognized binders include closure parameters, with/except/catch targets, comprehension targets, and range-loop variables. A closure, comprehension or catch body keeps its own bindings, so they do not hide a read of the same name outside it. Defaults remain outer reads. Other variable tracking remains name-based; same-named loop or flat-file bindings may merge. Python builtins from the registered vocabulary remain visible as `BUILTIN` (JSON `kind: builtin`); explicit lexical shadows remain candidate inputs. Other languages use only their registered builtin vocabulary. Review source for dynamic names, aliases, and unsupported binding shapes.
 ```bash
 reveal flat_file.php :1136-1463 --inputs
 reveal app.py process_batch --inputs --range 20-80

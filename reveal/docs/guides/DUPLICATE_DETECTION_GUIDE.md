@@ -44,9 +44,9 @@ not D001 (D002 alpha-renames locals and can surface it).
 For Python, normalization preserves string contents, including comment markers,
 internal whitespace and executable triple-quoted values. It removes actual comments
 and leading function/class docstrings; `//` remains floor division. If lexical analysis
-is uncertain, the original body is retained. Interpolated expressions and inline nested
+is uncertain, the body is compared as written. Interpolated expressions and inline nested
 docstrings are handled conservatively, so equivalent bodies can remain unmatched.
-Other languages retain their existing heuristic normalization.
+Other languages use a simpler text normalization, a heuristic.
 
 A body match does not establish runtime equivalence or justify the suggested refactor.
 Defaults, decorators, independent interfaces and deliberately separate test objects can
@@ -133,11 +133,11 @@ fixtures) are exempt. The cross-file index is cached per project root. Serialize
 MCP requests validate healthy indexes against the existing tree fingerprint;
 indexes built with directory-discovery failures rebuild on the next request.
 
-Directory-discovery failures retain surviving findings and disclose that duplicate
-clusters or participating files may be missing. Recursive Check marks D005's source
+When a directory cannot be listed, the findings from the files that were read are
+kept, with a warning that duplicate clusters or their files may be missing. Recursive Check marks D005's source
 accounting `exact: false` while keeping observed file counts; it does not estimate
-unseen files or count them as failed analyses. This uses Check's existing incomplete
-exit 3 (`--exit-zero` retains the warning with exit 0) and ordinary MCP notes.
+unseen files or count them as failed analyses. Check then exits 3, as for any
+incomplete scan (`--exit-zero` keeps the warning and exits 0); MCP shows it as a note.
 A failure to analyze an enumerated file remains separate: enumeration can still be
 exact even when `failed_files` is positive. Existing scan-ceiling accounting and
 healthy cache reuse keep their policies.
