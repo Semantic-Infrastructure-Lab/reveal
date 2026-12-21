@@ -228,7 +228,6 @@ reveal imports src --unused --format=json
   "meta": {
     "total_imports": 238,
     "total_files": 45,
-    "has_cycles": true,
     "analyzer": "imports"
   }
 }
@@ -456,6 +455,8 @@ counted by, as a `Rule:` line in text and an `edge_rule` object in JSON (`lazy`,
 | `include` | every edge | fan-in, `--entrypoints`, `--components`, `--violations` |
 | `exclude` | load-time edges only (the architecture view) | `--circular`, `meta.has_cycles` (`meta.cycles_lazy` says which) |
 | `only` | function-level edges only | none |
+
+`--external` and `--unused` count no edges, so `--lazy` has no effect on them and the answer says so.
 
 `exclude` and `only` split the edges: per file, fan-in under `include` is the sum of the other
 two. Importers anywhere under the scan root count, tests included unless `--tests exclude`
@@ -859,11 +860,14 @@ reveal imports src --unused | grep "api/"
 }
 ```
 
-**Input failure and cycle metadata.** The scan covers the whole project root, but the default listing,
-`--external` package table and `--unused` verdicts describe files under the requested path. These views
+**Input failure and cycle metadata.** The default listing, the `--external` package table and the
+`--unused` verdicts describe files under the requested path. These views
 count parse/read failures and worker losses under that path as required input failures (exit 3).
-Failures elsewhere in the scan are counted in `meta.files_failed_outside_target_count` and do
-not make these local answers incomplete. They can hide a cycle, so when any file failed and no cycle was seen,
+`--external` and `--unused` read only those files (other files are parsed only where a language
+resolves imports through their declarations, such as Java packages), so on a subdirectory of a large project they are much faster than the listing;
+their `meta` counts cover the path's files and has no `has_cycles`. The default listing reads the whole project:
+failures outside the path are counted in `meta.files_failed_outside_target_count` and do
+not make it incomplete. They can hide a cycle, so when any file failed and no cycle was seen,
 `has_cycles` is `null` and the default listing's text says `Cycles Found:  Unknown`;
 a cycle that was found stays `true`.
 `--importers`, `--circular`, fan-in, `--entrypoints` and `--components` keep exit 3 on any failed file in the scan.
@@ -899,8 +903,7 @@ list caps change what is printed, not the exit code.
   ],
   "meta": {
     "total_imports": 238,
-    "total_files": 45,
-    "has_cycles": true
+    "total_files": 45
   }
 }
 ```
@@ -1807,7 +1810,8 @@ unchanged, so a scan that lost one neither reads nor writes the graph cache, and
 exits 3 with an `analysis_incomplete` warning. That includes a narrower target (a
 subdirectory, a file, `--scope path`), whose imports are resolved against the whole
 project. A single file that fails outside a narrower target is different: the target's
-answer is complete, exits 0 and counts it in `meta.files_failed_outside_target_count`; the
+answer is complete and exits 0 (the default listing counts the file in
+`meta.files_failed_outside_target_count`; `--external` and `--unused` do not read it); the
 views that read the whole project (`--importers`, fan-in, cycles) exit 3, as above.
 
 To resolve an import, reveal may look inside gitignored directories and files your patterns

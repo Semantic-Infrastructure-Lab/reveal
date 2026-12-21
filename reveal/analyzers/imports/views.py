@@ -172,6 +172,12 @@ class ImportView:
     scope: str = 'path'
     top: Optional[int] = None
     test_layout: Optional[TestLayout] = None
+    # The answer is about the files under the path alone (--external, --unused; BACK-2440): a focused build
+    # may have read no others, so every count is of those files, whichever build answered.
+    path_only: bool = False
+    # This request's walk, which a ``path_only`` answer counts the path's unread code files from: a build's own
+    # count covers whatever it read, so it would differ between a focused build and a cached whole one.
+    walked: Tuple[Path, ...] = ()
 
     def __post_init__(self) -> None:
         if self.test_layout is None:
@@ -213,6 +219,22 @@ class ImportView:
         view = view.without_targets(lambda target: target != keep and excluded(target))
         assert self.test_layout is not None
         return view.without_test_importers(self.test_layout) if self._tests_excluded() else view
+
+    def counted_files(self) -> set:
+        """The scanned files this answer's facts cover: all of them, or the path's own (``path_only``)."""
+        files = self.analysis.scanned_files
+        return {f for f in files if self._in_scope(f)} if self.path_only else files
+
+    def _unsupported(self) -> Dict[str, int]:
+        """Code files no extractor reads, by extension, among the files the answer counts."""
+        if not self.path_only:
+            return self.analysis.unsupported_extensions
+        read = self.analysis.scanned_files | set(self.analysis.files_lost)
+        counts: Dict[str, int] = {}
+        for path in self.walked:
+            if path not in read and self._in_scope(path):
+                counts[path.suffix.lower()] = counts.get(path.suffix.lower(), 0) + 1
+        return counts
 
     def _excluded(self) -> Callable[[Path], bool]:
         """Whether ``--exclude`` hides a file from the report (BACK-2704)."""
@@ -292,7 +314,7 @@ class ImportView:
         assert self.test_layout is not None
         result = self.test_layout.as_dict(self._base_dir())
         if self.test_layout.declaration is not None:
-            files = self.analysis.scanned_files
+            files = self.counted_files()
             result['observed'] = {'scanned_files': len(files),
                                   'test_support_matches': sum(self.is_test(path) for path in files),
                                   'population': 'analysis.scanned_files',
@@ -317,7 +339,8 @@ class ImportView:
         failed, lost = self.analysis.files_failed, self.analysis.files_lost
         if failures != 'target':
             return failed, lost, {}
-        outside = {'files_failed_outside_target_count': sum(1 for f in failed if not self._in_scope(f))}
+        outside = {} if self.path_only else {
+            'files_failed_outside_target_count': sum(1 for f in failed if not self._in_scope(f))}
         return ([f for f in failed if self._in_scope(f)], [f for f in lost if self._in_scope(f)], outside)
 
     def get_metadata(self, failures: str = 'scan') -> Dict[str, Any]:
@@ -329,17 +352,14 @@ class ImportView:
         the path: a failure outside the path cannot change it, so it is counted apart in
         ``files_failed_outside_target_count`` and does not make the answer incomplete (BACK-2438). It
         can hide a cycle, so with any failed file and no cycle seen ``has_cycles`` is None (BACK-2439).
+        A ``path_only`` answer has neither: both need files it does not read (BACK-2440).
         """
         if not self.analysis.graph:
             return {'status': 'not_analyzed'}
         failed, lost, outside = self._failures(failures)
 
         in_scope = [imports for f, imports in self.analysis.graph.files.items() if self._in_scope(f)]
-        cycles: Optional[bool] = len(self._cycle_groups(self._edges(LAZY_EXCLUDE))) > 0
-        if failures == 'target' and not cycles and self.analysis.files_failed:
-            # A cycle that was seen is real, but a failed file anywhere in the scan, outside the path
-            # too, can hide one, so "no cycle" cannot be claimed (BACK-2439).
-            cycles = None
+        counted = self.counted_files()
         return {
             'total_imports': sum(len(imports) for imports in in_scope),
             'total_files': len(in_scope),
@@ -351,15 +371,13 @@ class ImportView:
             # total_files == 0 despite being fully, correctly analyzed; the
             # text renderer needs this count to tell "clean" from "unchecked."
             'scanned_files': sum(1 for f in self.analysis.scanned_files if self._in_scope(f)),
-            # Cycles leave function-level imports out unless &lazy says otherwise (BACK-2077).
-            'has_cycles': cycles,
-            'cycles_lazy': self._lazy_mode(LAZY_EXCLUDE)[0],
+            **self._cycle_facts(failures),
             'analyzer': 'imports',
             # Recognized code files whose language has no import extractor yet.
-            'unsupported_extensions': dict(sorted(self.analysis.unsupported_extensions.items())),
+            'unsupported_extensions': dict(sorted(self._unsupported().items())),
             # BACK-1398: scanned files whose language has an import extractor but
             # no unused-import detection -- their 0 unused is "not checked".
-            'unused_not_checked_extensions': _unused_not_checked(self.analysis.scanned_files),
+            'unused_not_checked_extensions': _unused_not_checked(counted),
             # Files with a supported language that tree-sitter could not parse
             # (BACK-982) -- included in scanned_files but their imports/symbols
             # are incomplete, not confirmed-empty; has_cycles can under-report
@@ -367,7 +385,8 @@ class ImportView:
             # bounded JSON/text output; the count alone (below) is exact.
             'extraction_diagnostics': {
                 to_relative_display(fp, self.target): artifact.diagnostics
-                for fp, artifact in self.analysis.extractions.items() if artifact.diagnostics
+                for fp, artifact in self.analysis.extractions.items()
+                if artifact.diagnostics and (not self.path_only or fp in counted)
             },
             # files_failed is every file whose imports may be incomplete; files_lost is
             # the subset a dead pool worker took down before it was parsed (BACK-1753).
@@ -383,6 +402,18 @@ class ImportView:
             # BACK-1054: the one file cap the walk ran under (&max_files) and what it kept.
             'scan_budget': self._scan_budget_dict(),
         }
+
+    def _cycle_facts(self, failures: str) -> Dict[str, Any]:
+        """``has_cycles`` and the edges it counts; nothing for a ``path_only`` answer."""
+        if self.path_only:
+            return {}
+        cycles: Optional[bool] = len(self._cycle_groups(self._edges(LAZY_EXCLUDE))) > 0
+        if failures == 'target' and not cycles and self.analysis.files_failed:
+            # A cycle that was seen is real, but a failed file anywhere in the scan, outside the path
+            # too, can hide one, so "no cycle" cannot be claimed (BACK-2439).
+            cycles = None
+        # Cycles leave function-level imports out unless &lazy says otherwise (BACK-2077).
+        return {'has_cycles': cycles, 'cycles_lazy': self._lazy_mode(LAZY_EXCLUDE)[0]}
 
     def _scan_budget_dict(self) -> Dict[str, Any]:
         record = self.analysis.resolution

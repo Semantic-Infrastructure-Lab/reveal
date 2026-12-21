@@ -78,9 +78,10 @@ def test_whole_graph_views_keep_outside_failures_as_incomplete(project, view):
     assert 'files_failed_outside_target_count' not in result['meta']
 
 
-def test_external_view_cycles_claim_is_unknown_too(project):
+def test_external_view_makes_no_cycles_claim(project):
+    """It was null here; the view no longer reads the files a cycle would run through (BACK-2440)."""
     _, result = _query(project, '--external')
-    assert result['meta']['has_cycles'] is None
+    assert 'has_cycles' not in result['meta']
 
 
 def test_text_says_cycles_are_not_determined_and_why(project):

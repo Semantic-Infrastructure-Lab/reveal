@@ -116,7 +116,9 @@ def test_a_failure_outside_the_path_is_no_warning_where_it_cannot_change_the_ans
     code, result = _json(outside_failure, *view, '--scope', 'root')
     assert code == 0, result.get('meta')
     assert result['meta']['files_failed_count'] == 0
-    assert result['meta']['files_failed_outside_target_count'] == 1
+    # The listing read that file and counts it apart; --external and --unused do not read it (BACK-2440).
+    path_only = bool({'--external', '--unused'} & set(view))
+    assert result['meta'].get('files_failed_outside_target_count') == (None if path_only else 1)
     assert not _warnings(result, 'parse_recovered')
 
 

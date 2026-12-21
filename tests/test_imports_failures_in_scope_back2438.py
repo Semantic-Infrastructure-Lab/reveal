@@ -1,7 +1,7 @@
 """A file outside the queried path that fails to parse cannot change what that path imports (BACK-2438).
 
 ``imports DIR --external`` lists the imports OF the files under DIR, so a broken file elsewhere in the
-project does not make it incomplete; the answer still says how many outside files failed. Views that
+project does not make it incomplete. Since BACK-2440 that view does not read it at all. Views that
 read the whole graph (fan-in, cycles, importers) can miss an outside importer, so they keep exit 3.
 """
 import json
@@ -39,7 +39,7 @@ def test_external_table_ignores_failures_outside_the_path(project):
     assert [p['package'] for p in result['external_packages']] == ['react']
     metadata = result['meta']
     assert metadata['files_failed_count'] == 0 and metadata['files_failed'] == []
-    assert metadata['files_failed_outside_target_count'] == 1
+    assert 'files_failed_outside_target_count' not in metadata  # that file is not read (BACK-2440)
 
 
 def test_external_table_still_reports_a_failure_inside_the_path(project):
@@ -47,7 +47,7 @@ def test_external_table_still_reports_a_failure_inside_the_path(project):
     code, result = _query(project, '--external')
     assert code == 3
     assert result['meta']['files_failed_count'] == 1
-    assert result['meta']['files_failed_outside_target_count'] == 1
+    assert 'files_failed_outside_target_count' not in result['meta']
 
 
 @pytest.mark.parametrize('view', ['--importers', '--circular'])
@@ -58,17 +58,17 @@ def test_whole_graph_views_keep_outside_failures_as_incomplete(project, view):
     assert 'files_failed_outside_target_count' not in result['meta']
 
 
-def test_external_text_names_the_failed_file_under_the_path_and_counts_the_outside_one(project):
+def test_external_text_names_the_failed_file_under_the_path_only(project):
     (project / 'c.ts').write_text(BROKEN, encoding='utf-8')
     response = _run_reveal_direct('imports', str(project), '--external')
     assert response.returncode == 3
     assert response.stdout.count('1 file(s) parsed with errors') == 1  # the meta warning (BACK-2524)
     assert 'c.ts' in response.stdout
-    assert '1 file(s) outside this path could not be fully analyzed' in response.stdout
+    assert 'outside this path' not in response.stdout
 
 
-def test_external_text_says_outside_failures_do_not_make_it_incomplete(project):
+def test_external_text_is_complete_whatever_failed_outside(project):
     response = _run_reveal_direct('imports', str(project), '--external')
     assert response.returncode == 0
-    assert '1 file(s) outside this path could not be fully analyzed' in response.stdout
+    assert 'outside this path' not in response.stdout
     assert 'parsed with errors' not in response.stdout

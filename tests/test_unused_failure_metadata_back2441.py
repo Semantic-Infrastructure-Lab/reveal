@@ -1,4 +1,5 @@
-"""Unused names are file-local; whole-graph uncertainty survives as metadata (BACK-2441)."""
+"""Unused names are file-local, so --unused reads the path's own files and claims nothing about others
+(BACK-2441; BACK-2440 stopped reading the rest, whose losses it used to report beside the answer)."""
 import json
 
 import pytest
@@ -37,10 +38,10 @@ def break_outside(app):
     (app.parent / 'outside.py').write_text('x = (\n', encoding='utf-8')
 
 
-def test_lost_outside_cycle_is_unknown_without_changing_any_unused_row(project):
+def test_an_outside_loss_changes_nothing_in_the_answer(project):
     healthy = query(project)
     before = json.loads(healthy.stdout)
-    assert healthy.returncode == 0 and before['meta']['has_cycles'] is True
+    assert healthy.returncode == 0 and 'has_cycles' not in before['meta']
     break_outside(project)
     damaged = query(project)
     after = json.loads(damaged.stdout)
@@ -48,23 +49,12 @@ def test_lost_outside_cycle_is_unknown_without_changing_any_unused_row(project):
     assert after['unused'] == before['unused']
     assert sorted(row['unused_names'] for row in after['unused']) == [['os'], ['outside']]
     metadata = after['meta']
-    assert metadata['has_cycles'] is None
+    assert metadata == before['meta']
     assert metadata['files_failed_count'] == metadata['files_lost_count'] == 0
     assert metadata['files_failed'] == metadata['files_lost'] == []
-    assert metadata['files_failed_outside_target_count'] == 1
     assert metadata['scanned_files'] == metadata['total_files'] == 1
     assert metadata['total_imports'] == 2
-    assert any(d['parse']['status'] == 'partial' for d in metadata['extraction_diagnostics'].values())
-
-
-def test_observed_cycle_survives_unrelated_outside_loss(project):
-    (project.parent / 'broken.py').write_text('x = (\n', encoding='utf-8')
-    response = query(project)
-    body = json.loads(response.stdout)
-    assert response.returncode == 0
-    assert body['meta']['has_cycles'] is True
-    assert body['meta']['files_failed_outside_target_count'] == 1
-    assert body['count'] == 2
+    assert metadata['extraction_diagnostics'] == {}
 
 
 # --head is not a projection of ?unused: that answer never read it, so it exits 2 by applicability since BACK-2673
@@ -83,7 +73,6 @@ def test_output_projections_preserve_target_completeness(project, flags, locatio
     assert response.returncode == expected
     assert body['type'] == 'unused_imports'
     if 'metadata' in body:
-        assert body['meta']['has_cycles'] is None
         assert body['meta']['files_failed_count'] == (0 if location == 'outside' else 1)
     if 'unused' in body:
         assert body['unused']
@@ -120,12 +109,11 @@ def test_requested_json_output_keeps_scope_and_write_failure_policy(project, tmp
     response = run(*request, '--format', format, '--output', f'json={artifact}')
     body = json.loads(artifact.read_text(encoding='utf-8'))
     assert response.returncode == 0
-    assert body['meta']['has_cycles'] is None
-    assert body['meta']['files_failed_outside_target_count'] == 1
+    assert 'files_failed_outside_target_count' not in body['meta']
     if format == 'json':
         assert body == json.loads(response.stdout)
     else:
-        assert '1 file(s) outside this path' in response.stdout
+        assert 'outside this path' not in response.stdout
     failed = run(*request, '--format', format, '--output', f'json={tmp_path}')
     assert failed.returncode == 3
     assert failed.stderr.count('Requested JSON artifact failed') == 1
@@ -137,14 +125,15 @@ def test_requested_json_output_keeps_scope_and_write_failure_policy(project, tmp
         assert 'Unused Imports: 2' in failed.stdout
 
 
-def test_scan_wide_unchecked_language_census_remains_disclosed(project):
-    (project.parent / 'Outside.java').write_text('import java.util.List;\nclass Outside {}\n', encoding='utf-8')
+def test_the_unchecked_language_census_is_the_paths_own(project):
+    for where, name in ((project.parent, 'Outside'), (project, 'Inside')):
+        (where / f'{name}.java').write_text(f'import java.util.List;\nclass {name} {{}}\n', encoding='utf-8')
     break_outside(project)
     response = query(project)
     body = json.loads(response.stdout)
     assert response.returncode == 0
     assert body['meta']['unused_not_checked_extensions'] == {'.java': 1}
-    assert body['meta']['scanned_files'] == 1
+    assert body['meta']['scanned_files'] == 2
     assert body['count'] == 2
 
 
@@ -159,13 +148,13 @@ def test_zero_unused_text_does_not_claim_clean_for_in_target_parse_loss(project)
     assert response.stdout.count('1 file(s) parsed with errors') == 1 and 'broken.py' in response.stdout
 
 
-def test_zero_unused_text_discloses_outside_loss_without_marking_target_incomplete(project):
+def test_zero_unused_text_is_clean_whatever_failed_outside(project):
     (project / 'a.py').write_text('print("ok")\n', encoding='utf-8')
     break_outside(project)
     response = run('imports', str(project), '--unused')
     assert response.returncode == 0
     assert 'No unused imports found' in response.stdout
-    assert '1 file(s) outside this path could not be fully analyzed' in response.stdout
+    assert 'outside this path' not in response.stdout
 
 
 @pytest.mark.parametrize('inside', [False, True])
@@ -191,10 +180,9 @@ def test_worker_loss_is_scoped_without_disappearing_from_diagnostics(project, mo
     assert response.returncode == (3 if inside else 0)
     metadata = body['meta']
     assert metadata['files_lost_count'] == metadata['files_failed_count'] == int(inside)
-    assert metadata['files_failed_outside_target_count'] == int(not inside)
-    assert metadata['has_cycles'] is None
+    assert 'files_failed_outside_target_count' not in metadata
     assert any('controlled worker loss' in d['parse']['reason']
-               for d in metadata['extraction_diagnostics'].values())
+               for d in metadata['extraction_diagnostics'].values()) is inside
 
 
 @pytest.mark.parametrize('inside', [False, True])

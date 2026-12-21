@@ -1446,6 +1446,10 @@ def _selected_views(params: Any) -> List[str]:
             if (_selects(supplied.get(spec.name)) if spec.type == 'boolean' else supplied.get(spec.name) is not None)]
 
 
+# The views that answer from the statements of the path's own files: the build reads no others (BACK-2440).
+_PATH_ONLY_VIEWS = frozenset({'external_packages', 'unused_imports'})
+
+
 # The parameters the build reads (where it resolves, under which file cap): one build, one value.
 _BUILD_KEYS = (_SCOPE.name, _ROOT.name, _SCAN_LIMIT.name)
 
@@ -1555,6 +1559,8 @@ class ImportsAdapter(ResourceAdapter):
         # Where _build_graph resolved and under which file cap (BACK-1054).
         self._scan: Optional[resolution.ScanRoot] = None
         self._test_layout: Optional[TestLayout] = None
+        self._walked: Tuple[Path, ...] = ()
+        self._built_path_only = False  # the build read the path's own files alone (BACK-2440)
         self._scan_budget = ScanBudget(_SCAN_LIMIT.default)
         self._parse_extensions = parse_extensions
 
@@ -1649,8 +1655,15 @@ class ImportsAdapter(ResourceAdapter):
             return self._build_response('imports_error', error=f"Path not found: {target_path}")
         if self.analysis.graph is None:
             raise ValueError('get_view reads the graph get_structure() builds, and none was built')
+        if self._built_path_only and self.result_type_for(params) not in _PATH_ONLY_VIEWS:
+            raise ValueError('get_view needs the whole graph for this view, and --external and --unused build '
+                             "the path's files only: construct another adapter")
         self._query_params = self.query_params = params
         return self._present(params)
+
+    def _path_only(self) -> bool:
+        """Whether the request's view is about the path's own files alone (``_PATH_ONLY_VIEWS``)."""
+        return self.result_type_for(self._query_params) in _PATH_ONLY_VIEWS
 
     def _present(self, query_params: Any) -> Dict[str, Any]:
         """The answer the query asks for, from the built graph, with paths as the request spelled them."""
@@ -1783,10 +1796,13 @@ class ImportsAdapter(ResourceAdapter):
             reader = analyze_file_outcome
         built = import_analysis.analyze(import_analysis.ScanScope(
             scan.root, supported, code, cap=self._scan_budget.limit,
-            focus=None if scan.root == target_path else target_path),
+            focus=None if scan.root == target_path else target_path,
+            focus_only=self._path_only() and scan.root != target_path),
             on_file_processed=on_file_processed, structure_reader=reader)
         self.analysis = built.analysis
         self._structures = built.structures
+        self._walked = built.files.candidates
+        self._built_path_only = self._path_only()
         self._scope_hidden = hidden_entries_warning(built.files.hidden, built.files.analyzed)
         self._unread_excluded = unread_excluded_warning(scan.root, supported)
 
@@ -1804,12 +1820,14 @@ class ImportsAdapter(ResourceAdapter):
     def _analysis_view(self, *, include_top: bool = False) -> ImportView:
         target = self._target_path
         scan = self._scan
-        lazy = self._query_params.get(_LAZY.name)
+        # No edge is counted in a path-only view: --lazy stays unread there, and the router says so.
+        lazy = None if self._path_only() else self._query_params.get(_LAZY.name)
         top = _LIMIT.read(self._query_params) if include_top else None
         return ImportView(self.analysis, target, scan, self._scan_budget.limit,
                           lazy=None if lazy is None else _LAZY.validate(lazy),
                           tests=_TESTS.read(self._query_params), scope=_SCOPE.read(self._query_params),
-                          top=int(top) if top else None, test_layout=self._test_layout)
+                          top=int(top) if top else None, test_layout=self._test_layout,
+                          path_only=self._path_only(), walked=self._walked)
 
     def _build_response(self, response_type: str, *, failures: str = 'scan', **data_fields) -> Dict[str, Any]:
         """Build standardized adapter response with common structure.
@@ -1826,7 +1844,8 @@ class ImportsAdapter(ResourceAdapter):
         # under its cause: every view discloses the loss its exit 3 reports, once (BACK-2524).
         warnings = [warning for warning in self.integrity_warnings(spell=display)
                     if warning.get('type') == 'analysis_incomplete']
-        within = self._analysis_view()._in_scope if failures == 'target' else None
+        view = self._analysis_view()
+        within = view._in_scope if failures == 'target' else None
         warnings.extend(file_loss_warnings(self.analysis, spell=display, within=within))
         if self._scope_hidden:
             warnings.append(self._scope_hidden)
@@ -1847,7 +1866,7 @@ class ImportsAdapter(ResourceAdapter):
         response['meta'].update(metadata)
         from ..capabilities import capability_tiers_for_files
         response['meta']['capability_tier'] = capability_tiers_for_files(
-            'imports', getattr(self.analysis, 'scanned_files', ()))
+            'imports', view.counted_files())
         failed = metadata.get('files_failed')
         if isinstance(failed, list):
             # get_metadata keeps the first 50 paths; the count is exact (BACK-1551).
@@ -1965,7 +1984,7 @@ class ImportsAdapter(ResourceAdapter):
         return self._limited(response, 'external_packages', 'stdlib_packages')
 
     def _format_unused(self) -> Dict[str, Any]:
-        """Judge local names; outside loss cannot change them, but may hide metadata cycles."""
+        """Judge local names, from the path's own files (``_PATH_ONLY_VIEWS``)."""
         if not self.analysis.graph:
             return {'unused': []}
 
@@ -2056,7 +2075,7 @@ class ImportsAdapter(ResourceAdapter):
                 found.append(('convention_autoload',
                               f"{note} Importer and fan-in counts may be significantly undercounted."))
         if response_type == 'unused_imports':
-            not_checked = _unused_not_checked(getattr(self.analysis, 'scanned_files', ()))
+            not_checked = _unused_not_checked(self._analysis_view().counted_files())
             if not_checked:
                 found.append(('unused_not_checked', unused_not_checked_line(not_checked).lstrip('⚠ ')))
         if response_type in ('module_importers', 'importer_summary') and not data.get('usage') and record is not None:
