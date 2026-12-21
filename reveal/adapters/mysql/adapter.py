@@ -756,7 +756,7 @@ class MySQLAdapter(ResourceAdapter):
             LIMIT 20
         """)
 
-        # Unused indexes
+        # Unused indexes: every one, so unused_count is the server's; the text view prints the first few (BACK-1382)
         unused = self._execute_query("""
             SELECT
                 object_schema,
@@ -766,7 +766,7 @@ class MySQLAdapter(ResourceAdapter):
             WHERE object_schema NOT IN ('mysql', 'performance_schema', 'information_schema', 'sys')
               AND index_name IS NOT NULL
               AND count_star = 0
-            LIMIT 50
+            ORDER BY object_schema, object_name, index_name
         """)
 
         return {
@@ -890,6 +890,7 @@ class MySQLAdapter(ResourceAdapter):
             measurement_basis = "since_server_start"
             measurement_start_time = timing['server_start_time']
 
+        # Every table with I/O, so table_count and the alerts cover the database, not its 50 busiest (BACK-1382)
         tables = self._execute_query("""
             SELECT
                 OBJECT_NAME AS table_name,
@@ -902,7 +903,6 @@ class MySQLAdapter(ResourceAdapter):
             WHERE OBJECT_SCHEMA = DATABASE()
               AND (COUNT_READ > 0 OR COUNT_WRITE > 0)
             ORDER BY COUNT_READ DESC
-            LIMIT 50
         """)
 
         alerts = []

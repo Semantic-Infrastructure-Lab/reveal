@@ -458,7 +458,7 @@ Unused Indexes: 2
   production.products.idx_deprecated
 ```
 
-The JSON carries `measurement_basis`, `measurement_start_time`, `performance_schema_status` (`enabled`, `counters_reset_detected`, `likely_reset_time`), `most_used` (top 20), `unused` (first 50) and `unused_count`. When `counters_reset_detected` is true the basis becomes `since_reset` and `measurement_start_time` is the likely reset time, so fresh counters are not read as "unused".
+The JSON carries `measurement_basis`, `measurement_start_time`, `performance_schema_status` (`enabled`, `counters_reset_detected`, `likely_reset_time`), `most_used` (top 20), `unused` (every one; the text view prints 50 and says how many more) and `unused_count`. When `counters_reset_detected` is true the basis becomes `since_reset` and `measurement_start_time` is the likely reset time, so fresh counters are not read as "unused".
 
 **Use cases**:
 - Find unused indexes consuming storage and write overhead

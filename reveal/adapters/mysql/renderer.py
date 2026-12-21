@@ -3,6 +3,10 @@
 import sys
 
 from reveal.rendering import TypeDispatchRenderer
+from reveal.rendering.base import print_omitted
+
+# Rows of an uncapped list (unused indexes, table I/O) the text view prints; JSON keeps every row (BACK-1382).
+_TEXT_ROWS = 50
 
 
 def _performance_schema_text(ps_status: dict) -> str:
@@ -167,8 +171,9 @@ class MySQLRenderer(TypeDispatchRenderer):
 
         unused = result['unused']
         print(f"Unused Indexes: {result['unused_count']}")
-        for row in unused:
+        for row in unused[:_TEXT_ROWS]:
             print(f"  {row['object_schema']}.{row['object_name']}.{row['index_name']}")
+        print_omitted(len(unused), _TEXT_ROWS)
 
     @staticmethod
     def _render_slow_queries(result: dict) -> None:
@@ -202,11 +207,12 @@ class MySQLRenderer(TypeDispatchRenderer):
         print(f"Measurement basis: {result['measurement_basis']} (since {result['measurement_start_time']})")
         print()
 
-        for entry in result['tables']:
+        for entry in result['tables'][:_TEXT_ROWS]:
             print(f"  {entry['table_name']}: {entry['reads']} reads / {entry['writes']} writes "
                   f"(ratio {entry['read_write_ratio']}), {entry['total_time_hours']}h total")
             if entry['alert']:
                 print(f"    ⚠️  {entry['alert']}: {entry['recommendation']}")
+        print_omitted(len(result['tables']), _TEXT_ROWS)
         print()
 
         print(f"Alerts: {result['alert_count']}")
