@@ -292,6 +292,13 @@ def _compute_graph_relevance(
     return {str(f): v / max_score for f, v in scores.items()}
 
 
+def _unmatched_focus(focus: Optional[str], candidates: List[Dict[str, Any]]) -> Optional[str]:
+    """The notice for a *focus* no candidate's path contains: a misspelled topic read as a ranked answer (BACK-2934)."""
+    if not focus or any(focus.lower() in candidate['relative'].lower() for candidate in candidates):
+        return None
+    return f"--focus {focus!r} matches no file path here, so it ranked nothing"
+
+
 def _get_file_raw_content(file_path: str, max_lines: int = 500) -> str:
     """Return raw file content, truncated to max_lines if needed.
 
@@ -1157,9 +1164,7 @@ class PackAdapter(ResourceAdapter):
             exclude_patterns=exclude_patterns, on_error=discovery_failures.append,
             on_file_error=file_failures.append, on_hidden=hidden,
         )
-        if focus and candidates and not any(focus.lower() in c['relative'].lower() for c in candidates):
-            self.relevance_warning = self.relevance_warning or (  # a misspelled topic read as a ranked answer
-                f"--focus {focus!r} matches no file path here, so it ranked nothing")
+        self.relevance_warning = self.relevance_warning or _unmatched_focus(focus, candidates)
         selected, meta = _apply_budget(candidates, budget_tokens, budget_lines, path)
         _record_hidden_warning(hidden, len(candidates), meta)
         _record_candidate_discovery_warning(path, discovery_failures, meta)
