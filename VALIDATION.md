@@ -1901,8 +1901,7 @@ resolve importers from the project scan root and `<dir>` only limits which files
 is the architecture view (load-time edges only); `?circular` uses it by default, because a
 function-level import runs after every module has loaded and cannot close an import-time
 cycle. Python, PHP, JavaScript, TypeScript, TSX, Rust, Lua, Zig, GDScript and Scala record where an
-import sits (Rust's `rust-cargo` oracle does not label scope, so Rust `&lazy=exclude`/`only` are not
-scored; Lua, Zig and GDScript have no import oracle). Ruby has the
+import sits (Lua, Zig and GDScript have no import oracle, so their views are not scored). Ruby has the
 bounded literal-loader subset described below; remaining unclassified edges are disclosed,
 retained by `exclude` and omitted by `only`.
 
@@ -2561,9 +2560,8 @@ import behind it is, so the two views split the all-edges edges exactly: celery 
 each view, so an importer listed in the wrong view counts as extra. The gate records the
 `edge_rule` each answer prints and refuses an answer computed under another rule. The report's
 `declined` list names the combinations the gate cannot score everywhere, with the reason:
-`lazy=exclude` and `lazy=only` outside the populations whose oracle labels scope (the Rust oracle
-does not label a function-local `use`, BACK-2079; C, C++, Go, Java and Kotlin have no
-function-scope import). `tests=exclude` is scored by default at `lazy=include` for populations
+`lazy=exclude` and `lazy=only` outside the populations whose oracle labels scope (C, C++, Go, Java
+and Kotlin have no function-scope import). `tests=exclude` is scored by default at `lazy=include` for populations
 with independently reviewed `test_importer_dirs` in the corpus manifest. The opt-in gate
 option `--test-lazy` also scores `tests=exclude` with `lazy=exclude` and `lazy=only` when
 the selected corpus has both reviewed test labels and independent function-scope facts.
@@ -2714,8 +2712,9 @@ On the same pinned populations with TypeScript 5.9.3 and Node 22.14.0:
 | Population | Default edges | `lazy=exclude` edges | `lazy=only` edges | Existing partial files |
 |---|---:|---:|---:|---:|
 | three.js | 3,042 | 3,042 | 0 | 0 |
-| VS Code base | 1,889 | 1,887 | 2 | 10 |
+| VS Code base | 1,889 | 1,888 | 1 | 10 |
 | Excalidraw | 3,587 | 3,581 | 6 | 5 |
+| Documenso | 7,309 | 7,269 | 40 | 6 |
 
 Every expected edge was found, with zero extras. Default measurements and population/
 configuration digests stayed unchanged. The empty three.js `only` row has null recall
@@ -2723,6 +2722,24 @@ and precision; it is not positive recall evidence. Existing parse-loss disclosur
 remain in every mode. Fixture mutations prove wrong-scope and omitted local-view edges
 fail mode scoring even when the default union remains unchanged. New baseline rows
 require explicit review; the gate rejects an unreviewed missing mode baseline.
+
+(VS Code base read 1,887 and 2 before BACK-2090: one `import()` sits in an immediately invoked function.)
+
+**Workspace packages named by package.json, 2026-12-21 (BACK-2577):** no row covered an npm or pnpm workspace whose
+packages import each other by name with neither tsconfig `paths` nor an `exports` map. Documenso (1,798 importers
+under `packages/`) has that shape. Nothing is installed in a corpus checkout, so the compiler oracle is given the
+links an install makes for the workspace's own members (`workspace_links` in the manifest) and nothing else. The
+first measurement was **51.9%** recall (3,794 of 7,309 edges, no false edge): Reveal resolved a member package only
+through an `exports` map. It now reads a package without one as Node and the compiler do, by its `module`, `main` or
+`types` entry, else its index file, and by path inside the package: 7,309 of 7,309, no extra edge.
+
+The `rust-cargo` oracle labels scope from its own token reader's brace stack (BACK-2079), never Reveal's parser: a
+`use` inside a function body is function-level, one in a braced `mod` is module level.
+
+| Population | Default edges | `lazy=exclude` edges | `lazy=only` edges | Scored extras |
+|---|---:|---:|---:|---:|
+| Meilisearch | 2,449 | 2,441 | 8 | 0 |
+| ripgrep | 178 | 175 | 3 | 0 |
 
 The `scala-declared` oracle labels scope too (BACK-2079), from braces and indentation alone, never
 Reveal's parser: an import in a `def` body (a braced body, procedure syntax, or an expression or

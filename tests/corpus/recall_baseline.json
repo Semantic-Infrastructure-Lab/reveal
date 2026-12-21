@@ -349,6 +349,80 @@
       "unscored_pairs": 0,
       "unscored_target_paths": [],
       "unscored_target_paths_unavailable": 0
+    },
+    "lazy": {
+      "exclude": {
+        "targets": 72,
+        "oracle_edges": 175,
+        "hit_edges": 175,
+        "extra_edges": 0,
+        "recall": 1.0,
+        "precision": 1.0,
+        "partial_files": 0,
+        "edge_rule": {
+          "lazy": "exclude",
+          "tests": "included",
+          "type_checking": "excluded",
+          "scope": "scan_root",
+          "unclassified_languages": [],
+          "test_scope": {
+            "anchor": ".",
+            "source": "explicit_root",
+            "include_anchor_name": false,
+            "rule": "is_test_path",
+            "basis": "paths relative to the selected project"
+          }
+        },
+        "differences": [],
+        "target_population": {
+          "status": "observed",
+          "basis": "Rendered pairs restricted to the scored importer population; oracle target keys define scoring authority",
+          "oracle_targets": 73,
+          "observed_targets": 72,
+          "observed_pairs": 175,
+          "scored_pairs": 175,
+          "unscored_targets": 0,
+          "unscored_pairs": 0,
+          "unscored_target_paths": [],
+          "unscored_target_paths_unavailable": 0
+        }
+      },
+      "only": {
+        "targets": 3,
+        "oracle_edges": 3,
+        "hit_edges": 3,
+        "extra_edges": 0,
+        "recall": 1.0,
+        "precision": 1.0,
+        "partial_files": 0,
+        "edge_rule": {
+          "lazy": "only",
+          "tests": "included",
+          "type_checking": "excluded",
+          "scope": "scan_root",
+          "unclassified_languages": [],
+          "test_scope": {
+            "anchor": ".",
+            "source": "explicit_root",
+            "include_anchor_name": false,
+            "rule": "is_test_path",
+            "basis": "paths relative to the selected project"
+          }
+        },
+        "differences": [],
+        "target_population": {
+          "status": "observed",
+          "basis": "Rendered pairs restricted to the scored importer population; oracle target keys define scoring authority",
+          "oracle_targets": 73,
+          "observed_targets": 3,
+          "observed_pairs": 3,
+          "scored_pairs": 3,
+          "unscored_targets": 0,
+          "unscored_pairs": 0,
+          "unscored_target_paths": [],
+          "unscored_target_paths_unavailable": 0
+        }
+      }
     }
   },
   "java-guava": {
@@ -557,6 +631,80 @@
       "unscored_pairs": 0,
       "unscored_target_paths": [],
       "unscored_target_paths_unavailable": 0
+    },
+    "lazy": {
+      "exclude": {
+        "targets": 468,
+        "oracle_edges": 2441,
+        "hit_edges": 2441,
+        "extra_edges": 0,
+        "recall": 1.0,
+        "precision": 1.0,
+        "partial_files": 0,
+        "edge_rule": {
+          "lazy": "exclude",
+          "tests": "included",
+          "type_checking": "excluded",
+          "scope": "scan_root",
+          "unclassified_languages": [],
+          "test_scope": {
+            "anchor": ".",
+            "source": "explicit_root",
+            "include_anchor_name": false,
+            "rule": "is_test_path",
+            "basis": "paths relative to the selected project"
+          }
+        },
+        "differences": [],
+        "target_population": {
+          "status": "observed",
+          "basis": "Rendered pairs restricted to the scored importer population; oracle target keys define scoring authority",
+          "oracle_targets": 471,
+          "observed_targets": 468,
+          "observed_pairs": 2441,
+          "scored_pairs": 2441,
+          "unscored_targets": 0,
+          "unscored_pairs": 0,
+          "unscored_target_paths": [],
+          "unscored_target_paths_unavailable": 0
+        }
+      },
+      "only": {
+        "targets": 8,
+        "oracle_edges": 8,
+        "hit_edges": 8,
+        "extra_edges": 0,
+        "recall": 1.0,
+        "precision": 1.0,
+        "partial_files": 0,
+        "edge_rule": {
+          "lazy": "only",
+          "tests": "included",
+          "type_checking": "excluded",
+          "scope": "scan_root",
+          "unclassified_languages": [],
+          "test_scope": {
+            "anchor": ".",
+            "source": "explicit_root",
+            "include_anchor_name": false,
+            "rule": "is_test_path",
+            "basis": "paths relative to the selected project"
+          }
+        },
+        "differences": [],
+        "target_population": {
+          "status": "observed",
+          "basis": "Rendered pairs restricted to the scored importer population; oracle target keys define scoring authority",
+          "oracle_targets": 471,
+          "observed_targets": 8,
+          "observed_pairs": 8,
+          "scored_pairs": 8,
+          "unscored_targets": 0,
+          "unscored_pairs": 0,
+          "unscored_target_paths": [],
+          "unscored_target_paths_unavailable": 0
+        }
+      }
     }
   },
   "javascript": {
@@ -713,8 +861,8 @@
     "lazy": {
       "exclude": {
         "targets": 263,
-        "oracle_edges": 1887,
-        "hit_edges": 1887,
+        "oracle_edges": 1888,
+        "hit_edges": 1888,
         "extra_edges": 0,
         "recall": 1.0,
         "precision": 1.0,
@@ -739,8 +887,8 @@
           "basis": "Rendered pairs restricted to the scored importer population; oracle target keys define scoring authority",
           "oracle_targets": 264,
           "observed_targets": 301,
-          "observed_pairs": 1932,
-          "scored_pairs": 1887,
+          "observed_pairs": 1933,
+          "scored_pairs": 1888,
           "unscored_targets": 38,
           "unscored_pairs": 45,
           "unscored_target_paths": [
@@ -787,9 +935,9 @@
         }
       },
       "only": {
-        "targets": 2,
-        "oracle_edges": 2,
-        "hit_edges": 2,
+        "targets": 1,
+        "oracle_edges": 1,
+        "hit_edges": 1,
         "extra_edges": 0,
         "recall": 1.0,
         "precision": 1.0,
@@ -813,9 +961,9 @@
           "status": "observed",
           "basis": "Rendered pairs restricted to the scored importer population; oracle target keys define scoring authority",
           "oracle_targets": 264,
-          "observed_targets": 3,
-          "observed_pairs": 3,
-          "scored_pairs": 2,
+          "observed_targets": 2,
+          "observed_pairs": 2,
+          "scored_pairs": 1,
           "unscored_targets": 1,
           "unscored_pairs": 1,
           "unscored_target_paths": [
@@ -1863,6 +2011,137 @@
           "observed_targets": 273,
           "observed_pairs": 603,
           "scored_pairs": 603,
+          "unscored_targets": 0,
+          "unscored_pairs": 0,
+          "unscored_target_paths": [],
+          "unscored_target_paths_unavailable": 0
+        }
+      }
+    }
+  },
+  "typescript-documenso": {
+    "oracle": "typescript-compiler",
+    "sha": "9ffe6f6dddc080e511b3dfac22e9de7f7d1f28b5",
+    "targets": 1379,
+    "oracle_edges": 7309,
+    "hit_edges": 7309,
+    "extra_edges": 0,
+    "recall": 1.0,
+    "precision": 1.0,
+    "coverage": {
+      "files": 1798,
+      "directives": 10380,
+      "unresolved_directives": 2939,
+      "excluded_targets": 3,
+      "declaration_files_skipped": 6,
+      "population_digest": "813357078b4925d70eb7d61ebdeec816cbe443bc55162ce49b4527c5eb2ab1ee",
+      "config_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "compiler_options_digest": "d60431b8a437cc1cadba92d1ff424af916e966a6021ee8c3f6675e64fb91394b",
+      "typescript_version": "5.9.3",
+      "node_version": "22.14.0",
+      "scan_file_cap": 5000
+    },
+    "partial_files": 6,
+    "edge_rule": {
+      "lazy": "include",
+      "tests": "included",
+      "type_checking": "excluded",
+      "scope": "scan_root",
+      "unclassified_languages": [],
+      "test_scope": {
+        "anchor": ".",
+        "source": "explicit_root",
+        "include_anchor_name": false,
+        "rule": "is_test_path",
+        "basis": "paths relative to the selected project"
+      }
+    },
+    "differences": [],
+    "target_population": {
+      "status": "observed",
+      "basis": "Rendered pairs restricted to the scored importer population; oracle target keys define scoring authority",
+      "oracle_targets": 1379,
+      "observed_targets": 1381,
+      "observed_pairs": 7312,
+      "scored_pairs": 7309,
+      "unscored_targets": 2,
+      "unscored_pairs": 3,
+      "unscored_target_paths": [
+        "package.json",
+        "packages/tailwind-config/index.cjs"
+      ],
+      "unscored_target_paths_unavailable": 0
+    },
+    "lazy": {
+      "exclude": {
+        "targets": 1342,
+        "oracle_edges": 7269,
+        "hit_edges": 7269,
+        "extra_edges": 0,
+        "recall": 1.0,
+        "precision": 1.0,
+        "partial_files": 6,
+        "edge_rule": {
+          "lazy": "exclude",
+          "tests": "included",
+          "type_checking": "excluded",
+          "scope": "scan_root",
+          "unclassified_languages": [],
+          "test_scope": {
+            "anchor": ".",
+            "source": "explicit_root",
+            "include_anchor_name": false,
+            "rule": "is_test_path",
+            "basis": "paths relative to the selected project"
+          }
+        },
+        "differences": [],
+        "target_population": {
+          "status": "observed",
+          "basis": "Rendered pairs restricted to the scored importer population; oracle target keys define scoring authority",
+          "oracle_targets": 1379,
+          "observed_targets": 1344,
+          "observed_pairs": 7272,
+          "scored_pairs": 7269,
+          "unscored_targets": 2,
+          "unscored_pairs": 3,
+          "unscored_target_paths": [
+            "package.json",
+            "packages/tailwind-config/index.cjs"
+          ],
+          "unscored_target_paths_unavailable": 0
+        }
+      },
+      "only": {
+        "targets": 40,
+        "oracle_edges": 40,
+        "hit_edges": 40,
+        "extra_edges": 0,
+        "recall": 1.0,
+        "precision": 1.0,
+        "partial_files": 6,
+        "edge_rule": {
+          "lazy": "only",
+          "tests": "included",
+          "type_checking": "excluded",
+          "scope": "scan_root",
+          "unclassified_languages": [],
+          "test_scope": {
+            "anchor": ".",
+            "source": "explicit_root",
+            "include_anchor_name": false,
+            "rule": "is_test_path",
+            "basis": "paths relative to the selected project"
+          }
+        },
+        "differences": [],
+        "target_population": {
+          "status": "observed",
+          "basis": "Rendered pairs restricted to the scored importer population; oracle target keys define scoring authority",
+          "oracle_targets": 1379,
+          "observed_targets": 40,
+          "observed_pairs": 40,
+          "scored_pairs": 40,
           "unscored_targets": 0,
           "unscored_pairs": 0,
           "unscored_target_paths": [],

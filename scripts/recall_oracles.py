@@ -669,17 +669,31 @@ def build_rust_oracle(scope: Scope) -> tuple[Edges, Coverage]:
     its anchor (``crate::Item``, ``super::*``), and importers no crate compiles (left out of the scored
     population). A 2018 path through a local name (``mod a; use a::B;``) is scored: the module is declared in
     the importing module, so the path names its file (BACK-1235)."""
+    edges, _load_time, coverage = _rust_scoped_edges(scope)
+    return _finish(scope, edges), coverage
+
+
+def rust_lazy_only_edges(scope: Scope) -> Edges:
+    """The edges only ``use`` declarations inside a function body make (BACK-2079): the token reader's own brace
+    stack says where a ``use`` sits, a braced ``mod`` being module level."""
+    edges, load_time, _coverage = _rust_scoped_edges(scope)
+    return _finish(scope, {t: importers - load_time.get(t, set()) for t, importers in edges.items()})
+
+
+def _rust_scoped_edges(scope: Scope) -> tuple[dict[Path, set[Path]], dict[Path, set[Path]], Coverage]:
+    """Every edge, the edges a module-level ``use`` makes, and what was read."""
     project = _rust_project(scope)
     paths = _RustPaths(project)
     real_root = scope.root.resolve()
     held, unheld = _rust_scored(scope, project)
     importer_at = {p.resolve(): p for p in held}
     edges: dict[Path, set[Path]] = defaultdict(set)
+    load_time: dict[Path, set[Path]] = defaultdict(set)
     counts = dict.fromkeys(('use_statements', 'local_paths', 'anchor_item_paths', 'bare_local_paths'), 0)
     # Per crate: a file two crates compile (a shared tests/common/mod.rs) is read in each.
     for crate, tree in sorted(project.trees.items(), key=lambda item: str(item[0].root)):
         for module, uses in sorted(tree.uses.items()):
-            for source, body, _top in uses:
+            for source, body, top in uses:
                 importer = importer_at.get(source)
                 if importer is None:
                     continue
@@ -696,8 +710,11 @@ def build_rust_oracle(scope: Scope) -> tuple[Edges, Coverage]:
                         counts['bare_local_paths' if kind == 'bare' else 'local_paths'] += 1
                         for file in project.trees[target_crate].modules[target]:
                             if file != source and file.is_relative_to(real_root):
-                                edges[scope.root / file.relative_to(real_root)].add(importer)
-    return _finish(scope, edges), {
+                                reached = scope.root / file.relative_to(real_root)
+                                edges[reached].add(importer)
+                                if top:
+                                    load_time[reached].add(importer)
+    return edges, load_time, {
         'files': len(scope.importers), 'unscored_importers': len(unheld), 'packages': project.packages,
         'crate_roots': len(project.trees), 'manifests_failed': project.manifests_failed, **counts}
 
@@ -1510,7 +1527,8 @@ ORACLES: dict[str, Oracle] = {
     'gcc-cpp': Oracle(CPP_SUFFIXES, _gcc_oracle('c++')),
     'python-ast': Oracle(frozenset({'.py'}), build_python_oracle, python_lazy_only_edges),
     'python-hatch': Oracle(frozenset({'.py'}), build_python_hatch_oracle, python_hatch_lazy_only_edges),
-    'rust-cargo': Oracle(frozenset({'.rs'}), build_rust_oracle, unscored=rust_unscored_importers),
+    'rust-cargo': Oracle(frozenset({'.rs'}), build_rust_oracle, rust_lazy_only_edges,
+                         unscored=rust_unscored_importers),
     'typescript-compiler': Oracle(frozenset({'.ts', '.tsx', '.js', '.jsx', '.mts', '.cts', '.mjs', '.cjs'}), build_typescript_oracle, typescript_lazy_only_edges),
     'java-jls': Oracle(frozenset({'.java'}), build_java_oracle),
     'kotlin-declared': Oracle(frozenset({'.kt'}), build_kotlin_declared_oracle),

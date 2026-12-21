@@ -397,6 +397,15 @@ def test_an_unscored_importer_is_out_of_the_population_on_both_sides(tmp_path):
     assert measured['extra_edges'] == 0 and measured['recall'] == 1
 
 
+def test_rust_oracle_labels_only_function_body_uses_local():
+    _declarations, uses = oracles.rust_file_items(
+        "use crate::a::T;\nmod inner { use crate::b::T; }\nfn f() { use crate::c::T; if x { use crate::d::T; } }\n"
+        "impl S { fn m(&self) { use crate::e::T; } }\nuse crate::g::T; // fn no() { use crate::h::T; }\n")
+    assert [(body.split("::")[1], top) for _module, body, top in uses] == [
+        ("a", True), ("b", True), ("c", False), ("d", False), ("e", False), ("g", True)]
+    assert oracles.ORACLES["rust-cargo"].lazy_only is oracles.rust_lazy_only_edges
+
+
 def test_rust_oracle_requires_cargo(tmp_path, monkeypatch):
     root, entry = _repo(tmp_path, RUST, {'oracle': 'rust-cargo', 'importer_dirs': ['.']})
     monkeypatch.setattr(oracles.shutil, 'which', lambda name: None)
