@@ -425,6 +425,16 @@ def _available_names_lines(analyzer) -> list:
     return [f"Available: {', '.join(available[:max_names])}{suffix}"]
 
 
+def _parse_recovery_lines(analyzer) -> list:
+    """The miss's line saying the parse recovered around errors: a name the recovered parse lost reads as absent, so
+    the miss says the outline is incomplete, as the bare read does (BACK-3059)."""
+    try:
+        recovered = parse_recovered(analyzer.get_structure())
+    except Exception as e:  # boundary-ok: broad-except -- display hint only; the failure is said as a warning line of the miss
+        return [f"Warning: could not tell whether the parse recovered: {e}"]
+    return [MISS_PARSE_RECOVERY_NOTICE] if recovered else []
+
+
 def _did_you_mean_lines(analyzer, element: str) -> list:
     """The miss's line suggesting the closest element names for a mistyped or partial one: names that contain it
     (``load`` finds ``load_config``) first, then near spellings."""
@@ -515,9 +525,8 @@ def extraction_error_text(analyzer, element: str, syntax: dict) -> str:
             lines.append(f"Hint: Code extraction matches exact names. For content search, use: reveal {shlex.quote(shown)} --grep {_single_quoted(element)}")
         lines.extend(_did_you_mean_lines(analyzer, element))
         lines.extend(_available_names_lines(analyzer))
-    # A name the recovered parse lost reads as absent; say the outline is incomplete, as the bare read does (BACK-3059).
-    if syntax_type != 'line' and parse_recovered(analyzer.get_structure()):
-        lines.append(MISS_PARSE_RECOVERY_NOTICE)
+    if syntax_type != 'line':
+        lines.extend(_parse_recovery_lines(analyzer))
     return ''.join(f'{line}\n' for line in lines)
 
 
