@@ -127,3 +127,27 @@ def test_an_empty_answer_from_a_partial_scan_says_incomplete(tmp_path, flags):
         assert not any(flat in answer.stdout for flat in (
             'No module under this path has an importer.', 'No unresolved or stdlib imports found.',
             'No import data found.', 'No components found.'))
+
+
+SPRING_POM = ('<project><parent><groupId>org.springframework.boot</groupId>'
+              '<artifactId>spring-boot-starter-parent</artifactId></parent></project>\n')
+PLAIN_POM = '<project><groupId>org.example</groupId><artifactId>plain</artifactId></project>\n'
+SPRING_BUILD = "plugins { id 'org.springframework.boot' version '3.4.0' }\n"
+JAVA = 'app/src/main/java/com/example/shop/orders/internal'
+
+
+@pytest.mark.parametrize('manifest, text, target', [
+    ('pom.xml', SPRING_POM, '.'), ('app/build.gradle', SPRING_BUILD, 'app'), ('app/build.gradle.kts', SPRING_BUILD, 'app'),
+    ('pom.xml', SPRING_POM, JAVA),
+])
+def test_a_spring_project_says_its_beans_are_scanned_for(tmp_path, manifest, text, target):
+    """BACK-1254: a component no file imports is found by @ComponentScan, so zero fan-in is no verdict."""
+    root = _write(tmp_path, {manifest: text, f'{JAVA}/Job.java': 'package com.example;\n@Component class Job {}\n'})
+    [message] = [m for m in _warnings(str(root / target), '--entrypoints') if 'Spring Boot' in m]
+    assert 'classpath scanning' in message and manifest.rsplit('/')[-1] in message
+    assert REGIME not in message, 'Spring imports are real edges; the naming-convention text is not true of it'
+
+
+def test_a_plain_maven_project_is_no_spring_project(tmp_path):
+    root = _write(tmp_path, {'pom.xml': PLAIN_POM, f'{JAVA}/Job.java': 'package com.example;\nclass Job {}\n'})
+    assert not [m for m in _warnings(str(root), '--entrypoints') if 'Spring' in m]

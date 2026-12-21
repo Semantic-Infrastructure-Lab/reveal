@@ -37,7 +37,7 @@ from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamVa
 from ..errors import RequestValidationError
 from ..utils.query_binding import bind_declared_params, bound_constructor_params, boolean_value, verbose_legacy
 from ..analyzers.imports import caveats
-from ..analyzers.imports.views import ImportView, _unused_not_checked, detect_autoload_regime  # noqa: F401 -- checks.py imports _unused_not_checked from here (BACK-2255)
+from ..analyzers.imports.views import SPRING_BOOT, ImportView, _unused_not_checked, detect_autoload_regime  # noqa: F401 -- checks.py imports _unused_not_checked from here (BACK-2255)
 from ..analyzers.imports import diagnostics as import_diagnostics
 from ..analyzers.imports.diagnostics import file_loss_warnings
 from ..analyzers.imports import service as import_analysis
@@ -117,6 +117,13 @@ def autoload_regime_warning(regime: Optional[Dict[str, str]]) -> str:
 
 
 def _autoload_regime_message(regime: Dict[str, str]) -> str:
+    if regime['framework'] == SPRING_BOOT:  # imports are real edges there; what is missing is the wiring (BACK-1254)
+        return (
+            f"{SPRING_BOOT} detected ({regime['evidence']}) — the framework finds components by classpath scanning "
+            "(@ComponentScan) and injects them, and classes of one package use each other without an import. "
+            "A class with no importers can still be in use: read zero fan-in and entry points as candidates, "
+            "not as dead code."
+        )
     return (
         f"{regime['framework']} detected ({regime['evidence']}) — this framework "
         "loads most application code by naming convention, not require/import. "

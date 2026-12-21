@@ -11,16 +11,21 @@ from ...conventions import conventions_for_path, same_package_families
 from ...utils.exclusions import active_exclusions
 from ...utils.path_utils import TestLayout, request_hidden_cause, to_posix, to_relative_display
 
+SPRING_BOOT = 'Spring Boot'
 _AUTOLOAD_REGIMES: Tuple[Tuple[str, str, str], ...] = (
     # (manifest filename, content substring to require (empty = presence-only), framework label)
     ('Gemfile', "gem 'rails'", 'Ruby on Rails'),
     ('Gemfile', 'gem "rails"', 'Ruby on Rails'),
     ('manage.py', '', 'Django'),
     ('artisan', '', 'Laravel'),
+    ('pom.xml', 'org.springframework.boot', SPRING_BOOT),
+    ('build.gradle', 'org.springframework.boot', SPRING_BOOT),
+    ('build.gradle.kts', 'org.springframework.boot', SPRING_BOOT),
 )
 
 
-_AUTOLOAD_REGIME_MAX_WALK_UP = 6
+# Deep enough for a Java package directory (src/main/java/com/example/app/web/api) to reach its module's manifest.
+_AUTOLOAD_REGIME_MAX_WALK_UP = 12
 
 
 COHESION_DECLINED_REASON = 'same-package visibility'
@@ -58,7 +63,7 @@ def detect_autoload_regime(path: Path) -> Optional[Dict[str, str]]:
         base = (path if path.is_dir() else path.parent).resolve()
     except OSError:
         return None
-    seen_frameworks: set = set()
+    seen_frameworks: Dict[str, str] = {}  # framework -> the manifest that names it
     current = base
     for _ in range(_AUTOLOAD_REGIME_MAX_WALK_UP):
         for filename, needle, framework in _AUTOLOAD_REGIMES:
@@ -68,11 +73,11 @@ def detect_autoload_regime(path: Path) -> Optional[Dict[str, str]]:
             if not candidate.is_file():
                 continue
             if not needle:
-                seen_frameworks.add(framework)
+                seen_frameworks[framework] = filename
                 continue
             try:
                 if needle in candidate.read_text(errors='ignore', encoding='utf-8'):
-                    seen_frameworks.add(framework)
+                    seen_frameworks[framework] = filename
             except OSError:
                 continue
         if seen_frameworks:
@@ -84,7 +89,7 @@ def detect_autoload_regime(path: Path) -> Optional[Dict[str, str]]:
     if not seen_frameworks:
         return None
     framework = sorted(seen_frameworks)[0]
-    evidence = next(f"{fn} ({framework.split()[-1].lower()} marker)" for fn, _, fw in _AUTOLOAD_REGIMES if fw == framework)
+    evidence = f"{seen_frameworks[framework]} ({framework.split()[-1].lower()} marker)"
     return {'framework': framework, 'evidence': evidence}
 
 
@@ -396,7 +401,7 @@ class ImportView:
             'files_lost': sorted(str(fp) for fp in lost)[:50],
             **outside,
             # BACK-1245: None on every corpus except a detected convention-
-            # autoloading framework (Rails/Django/Laravel) -- see
+            # autoloading framework (Rails/Django/Laravel/Spring) -- see
             # detect_autoload_regime()/autoload_regime_warning() above.
             'autoload_regime': detect_autoload_regime(self.target) if self.target else None,
             # BACK-1054: the one file cap the walk ran under (&max_files) and what it kept.
