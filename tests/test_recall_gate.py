@@ -755,18 +755,60 @@ def _ts_config(**extra):
             'typescript_version': '5.9.3', 'node_version': '22.14.0', 'tsconfig': 'tsconfig.json', **extra}
 
 
-@pytest.fixture
-def compiler_oracle():
-    import os
+DEFAULT_TS_ORACLE_MODULE = SCRIPTS / 'oracles/node_modules/typescript'
+
+
+def _compiler_oracle_module():
+    """The TypeScript module the compiler oracle runs, or a skip naming why there is none.
+
+    CI never installs TypeScript, so with no REVEAL_TS_ORACLE_MODULE and no default copy the probe
+    is skipped before node starts: a Windows runner once timed out in this optional probe and
+    reported a setup ERROR (BACK-1801). A probe that times out also skips with its reason."""
     if not shutil.which('node'):
         pytest.skip('optional Node/TypeScript compiler oracle not installed')
-    module = os.environ.get('REVEAL_TS_ORACLE_MODULE', str(SCRIPTS / 'oracles/node_modules/typescript'))
-    probe = subprocess.run(['node', '-e', 'console.log(require(process.argv[1]).version)', module],
-                           capture_output=True, text=True, encoding='utf-8', timeout=120)
+    module = os.environ.get('REVEAL_TS_ORACLE_MODULE')
+    if module is None:
+        if not DEFAULT_TS_ORACLE_MODULE.is_dir():
+            pytest.skip(f'optional TypeScript oracle dependency not installed ({DEFAULT_TS_ORACLE_MODULE.name} '
+                        'absent under scripts/oracles/node_modules; set REVEAL_TS_ORACLE_MODULE)')
+        module = str(DEFAULT_TS_ORACLE_MODULE)
+    try:
+        probe = subprocess.run(['node', '-e', 'console.log(require(process.argv[1]).version)', module],
+                               capture_output=True, text=True, encoding='utf-8', timeout=120)
+    except subprocess.TimeoutExpired:
+        pytest.skip('optional TypeScript oracle probe timed out after 120 s (node -e require(typescript))')
     if probe.returncode:
         pytest.skip('optional TypeScript oracle dependency not installed')
     assert probe.stdout.strip() == '5.9.3'
     return module
+
+
+@pytest.fixture
+def compiler_oracle():
+    return _compiler_oracle_module()
+
+
+def test_compiler_oracle_probe_skips_without_spawning_node_when_typescript_is_absent(monkeypatch, tmp_path):
+    monkeypatch.delenv('REVEAL_TS_ORACLE_MODULE', raising=False)
+    monkeypatch.setattr(sys.modules[__name__], 'DEFAULT_TS_ORACLE_MODULE', tmp_path / 'typescript')
+    monkeypatch.setattr(shutil, 'which', lambda name: '/usr/bin/node')
+    spawned = []
+    monkeypatch.setattr(subprocess, 'run', lambda *a, **k: spawned.append(a) or pytest.fail('node was spawned'))
+    with pytest.raises(pytest.skip.Exception, match='absent under scripts/oracles/node_modules'):
+        _compiler_oracle_module()
+    assert spawned == []
+
+
+def test_compiler_oracle_probe_timeout_is_a_skip_with_its_reason(monkeypatch, tmp_path):
+    (tmp_path / 'typescript').mkdir()
+    monkeypatch.setenv('REVEAL_TS_ORACLE_MODULE', str(tmp_path / 'typescript'))
+    monkeypatch.setattr(shutil, 'which', lambda name: '/usr/bin/node')
+
+    def timed_out(*args, **kwargs):
+        raise subprocess.TimeoutExpired(args[0], 120)
+    monkeypatch.setattr(subprocess, 'run', timed_out)
+    with pytest.raises(pytest.skip.Exception, match='timed out after 120 s'):
+        _compiler_oracle_module()
 
 
 @pytest.fixture
