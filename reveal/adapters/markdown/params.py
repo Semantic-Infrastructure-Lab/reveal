@@ -58,17 +58,19 @@ FIELD = ParamSpec('field', 'string', 'Frontmatter field counted by the aggregate
 # A backlinks target selects its own answer (COMMAND_MODEL "One answer per request"): beside a view it is two answers.
 BACKLINKS = ParamSpec('backlinks', 'string', 'Reverse link target, relative to the scanned directory',
                       None, required_value('backlinks', '--backlinks guide.md'), role='operation', cli=CliBinding(('--backlinks',)), uri_codec='percent')
-LINT_FIELDS = ParamSpec('lint-fields', 'array', 'Required frontmatter fields for the lint view', None, fields,
+LINT_FIELDS = ParamSpec('lint-fields', 'array', 'Required frontmatter fields for the lint view', None,
+                        required_value('lint-fields', '--lint-fields FIELD[,FIELD]', fields),
                         ('--view lint --lint-fields title,status',), aliases=('lint_fields',),
                         cli=CliBinding(('--lint-fields',)), answers=(_LINT,))
-FIELDS = ParamSpec('columns', 'array', 'Additional frontmatter fields displayed as listing columns', None, fields,
+FIELDS = ParamSpec('columns', 'array', 'Additional frontmatter fields displayed as listing columns', None,
+                   required_value('columns', '--columns FIELD[,FIELD]', fields),
                    ('--columns status,tags',), legacy=(LegacySpelling('fields'),),
                    cli=CliBinding(('--columns',)), answers=(_LIST,))
 # explain is evidence of the body match's ranking: without a match there is nothing to explain (COMMAND_MODEL "Applicability").
 EXPLAIN = ParamSpec('explain', 'boolean', 'Include per-term body relevance evidence', False, boolean_value,
                     ('--match guide --explain',), cli=CliBinding(('--explain',), action='store_true'),
                     answers=(_LIST,), requires=('match',))
-SORT = ParamSpec('sort', 'string', 'Frontmatter field; prefix - for descending', None, str,
+SORT = ParamSpec('sort', 'string', 'Frontmatter field; prefix - for descending', None, required_value('sort', '--sort FIELD', str),
                  ('--sort=-title',), cli=CliBinding(('--sort',)), answers=(_LIST,))
 LIMIT = ParamSpec('limit', 'integer', 'Answer rows: documents, backlinks each way, link-graph nodes, lint issues or aggregated values; 0 = no cap', None, int, ('--limit 1',), minimum=0,
                   zero_policy='no cap', cli=CliBinding(('--limit',)), answers=(_LIST, _BACKLINKS, _LINKS, _LINT, _AGGREGATE))

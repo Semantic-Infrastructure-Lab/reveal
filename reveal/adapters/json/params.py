@@ -4,7 +4,7 @@ from typing import Any, Dict, Optional, Tuple
 from ...errors import RequestValidationError
 from ...utils.query_binding import boolean_value, given_controls, unread_by_data_warning
 from ...utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, QueryParams,
-                                   parse_query_params, peek_query_items, legacy_check, legacy_slices)
+                                   parse_query_params, peek_query_items, legacy_check, legacy_slices, required_value)
 from ...utils.query_control import declared_result_control as result_control, parse_result_control
 from ...utils.query_parser import parse_where_filters
 
@@ -45,7 +45,7 @@ WHERE = ParamSpec('where', 'array', 'Array-element predicates, ANDed; repeat for
 DETAIL = ParamSpec('detail', 'string', 'Flatten text detail: full (default) or raw lines',
                    'full', str, ('--view flatten --detail raw',), choices=('full', 'raw'),
                    cli=CliBinding(('--detail',)), answers=_FLATTEN)
-SORT = ParamSpec('sort', 'string', 'Array field; prefix - for descending', None, str,
+SORT = ParamSpec('sort', 'string', 'Array field; prefix - for descending', None, required_value('sort', '--sort FIELD', str),
                  ('--sort=-score',), cli=CliBinding(('--sort',)), answers=_VALUE)
 LIMIT = ParamSpec('limit', 'integer', 'Array rows; 0 = no cap', None, lambda v: nonnegative('limit', v),
                   ('--limit 1',), minimum=0, zero_policy='no cap', cli=CliBinding(('--limit',)), answers=_VALUE)

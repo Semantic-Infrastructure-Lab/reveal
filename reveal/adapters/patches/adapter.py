@@ -16,7 +16,8 @@ from reveal.utils.path_utils import TestLayout, to_posix
 from reveal.utils.query_binding import bound_constructor_params, boolean_value, legacy_switch, switch_value
 from reveal.utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, QueryParams, ResourceSpec,
                                        exclude_param, expression_list, legacy_slices, param_schema, peek_query_items,
-                                       whole_number, where_param, param_cli_flags, respect_gitignore_flag)
+                                       whole_number, where_param, param_cli_flags, respect_gitignore_flag,
+                                       required_value)
 from reveal.utils.results import lost_evidence, loss_completeness, note_known_limits, split_standing_limits, ResultBuilder, note_truncation, result_execution_facts
 from reveal.utils.validation import require_path_exists
 
@@ -68,7 +69,8 @@ _LIMIT = ParamSpec('limit', 'integer', 'Maximum groups to return (the scan\'s gr
 _MIN = ParamSpec('min', 'integer', 'Minimum patch count for a group', 1, _whole,
                  ('--min 3',), minimum=0, zero_policy='no minimum', role='analysis',
                  cli=CliBinding(('--min',), metavar='N'), answers=_SCAN)
-_TARGET = ParamSpec('target', 'string', 'Filter by target substring or glob', '', _text, ('--target ssl',),
+_TARGET = ParamSpec('target', 'string', 'Filter by target substring or glob', '',
+                    required_value('target', '--target PATTERN', _text), ('--target ssl',),
                     role='analysis', cli=CliBinding(('--target',), metavar='PATTERN'), answers=_SCAN)
 _PRIVATE = ParamSpec('private', 'boolean', 'Only include private/internal patch targets', False, boolean_value,
                      ('--private',), role='analysis', cli=CliBinding(('--private',), action='store_true'),

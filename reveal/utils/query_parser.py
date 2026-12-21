@@ -301,14 +301,14 @@ class ParamValueError(ValueError):
     """
 
 
-def required_value(name: str, example: str, convert: Callable[[Any], str] = str) -> Callable[[Any], str]:
+def required_value(name: str, example: str, convert: Callable[[Any], Any] = str) -> Callable[[Any], Any]:
     """*convert*, refusing a blank value: ``--against "$REF"`` with REF unset answered as if the control were not
     given (BACK-2882)."""
-    def required(value: Any) -> str:
-        text = convert(value)
-        if not str(text).strip():
+    def required(value: Any) -> Any:
+        converted = convert(value)  # a list control's items, or a scalar's text
+        if not converted or not str(converted).strip():
             raise ParamValueError(f'{name} needs a value: {example}')
-        return text
+        return converted
     return required
 
 

@@ -52,7 +52,8 @@ BUILTINS = ParamSpec('builtins', 'boolean', 'Include builtin calls in each eleme
 REVEAL_TYPE = ParamSpec('reveal-type', 'string', 'Type evidence for a variable (Python only)',
                         None, required_value('reveal-type', '--reveal-type NAME', string_value), aliases=('reveal_type',), uri_codec='raw', role='operation', names='symbol',
                         cli=CliBinding(('--reveal-type',), dest='reveal_type'))
-SORT = ParamSpec('sort', 'string', 'Sort field; prefix - for descending', None, string_value,
+SORT = ParamSpec('sort', 'string', 'Sort field; prefix - for descending', None,
+                 required_value('sort', '--sort FIELD', string_value),
                  ('--sort=-lines',), cli=CliBinding(('--sort',)), answers=_LISTING)
 LIMIT = ParamSpec('limit', 'integer', 'Answer rows; 0 = no cap (every row, past the 200-result default)', None,
                   whole_number, ('--limit 1',), minimum=0, zero_policy='no cap', cli_flags=(('all', '1000000'),),
