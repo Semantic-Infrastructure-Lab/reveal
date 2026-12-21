@@ -127,3 +127,11 @@ def test_the_cli_answers_the_same_path_only_metadata(project):
     run = _run_reveal_direct('imports', str(project / 'pkg' / 'sub'), '--external', '--format', 'json')
     assert run.returncode == 0, run.stderr
     assert not WHOLE_SCAN_KEYS & set(json.loads(run.stdout)['meta'])
+
+
+@pytest.mark.component
+@pytest.mark.parametrize('view', VIEWS)
+def test_a_flag_about_edges_is_refused_where_none_are_counted(project, view):
+    run = _run_reveal_direct('imports', str(project / 'pkg' / 'sub'), f'--{view}', '--lazy', 'only')
+    assert run.returncode == 2 and "'lazy' is not read by this answer" in run.stderr
+    assert _run_reveal_direct('imports', str(project / 'pkg' / 'sub'), '--lazy', 'only').returncode in (0, 3)

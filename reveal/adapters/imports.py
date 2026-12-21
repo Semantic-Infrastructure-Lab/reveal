@@ -160,6 +160,9 @@ _LAZY = ParamSpec(
     None, _lazy_value,
     examples=('reveal imports src --sort=-fan-in --lazy exclude', 'reveal imports src --circular --lazy include'),
     choices=LAZY_MODES, role='analysis', cli=_request_cli('lazy'),
+    # Every view that counts edges: --external and --unused read statements and count none (BACK-2440).
+    answers=('imports', 'fan_in_ranking', 'module_importers', 'importer_summary', 'entrypoints', 'components',
+             'circular_dependencies', 'layer_violations'),
 )
 
 def _choice_value(value: Any) -> str:
@@ -1820,8 +1823,7 @@ class ImportsAdapter(ResourceAdapter):
     def _analysis_view(self, *, include_top: bool = False) -> ImportView:
         target = self._target_path
         scan = self._scan
-        # No edge is counted in a path-only view: --lazy stays unread there, and the router says so.
-        lazy = None if self._path_only() else self._query_params.get(_LAZY.name)
+        lazy = self._query_params.get(_LAZY.name)
         top = _LIMIT.read(self._query_params) if include_top else None
         return ImportView(self.analysis, target, scan, self._scan_budget.limit,
                           lazy=None if lazy is None else _LAZY.validate(lazy),

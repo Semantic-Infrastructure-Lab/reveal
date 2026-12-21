@@ -456,7 +456,7 @@ counted by, as a `Rule:` line in text and an `edge_rule` object in JSON (`lazy`,
 | `exclude` | load-time edges only (the architecture view) | `--circular`, `meta.has_cycles` (`meta.cycles_lazy` says which) |
 | `only` | function-level edges only | none |
 
-`--external` and `--unused` count no edges, so `--lazy` has no effect on them and the answer says so.
+`--external` and `--unused` count no edges, so they refuse `--lazy` (exit 2).
 
 `exclude` and `only` split the edges: per file, fan-in under `include` is the sum of the other
 two. Importers anywhere under the scan root count, tests included unless `--tests exclude`

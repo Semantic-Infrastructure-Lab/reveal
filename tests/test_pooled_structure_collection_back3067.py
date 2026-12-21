@@ -144,7 +144,7 @@ def test_alias_tables_are_built_by_the_worker_that_parsed_the_file(aliased, monk
     _Counting.started = 0
     tables = []
     real = call_graph.build_alias_map
-    monkeypatch.setattr(call_graph, 'build_alias_map', lambda path: tables.append(path) or real(path))
+    monkeypatch.setattr(call_graph, 'build_alias_map', lambda path: tables.append(path) or real(path))  # noqa: V036 reviewed: _Counting runs jobs in this process
     built = index.build_callers_index(str(aliased))
     assert _Counting.started == 1
     assert len(tables) == len(set(tables)) == N_FILES + 2  # once per file, none again for the index
