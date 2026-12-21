@@ -1,6 +1,6 @@
 """Plain text: a file reveal has no analyzer for, read as lines (BACK-3027).
 
-``reveal notes.txt``, ``reveal LICENSE`` and ``reveal README.rst`` exited 2 "No analyzer found". A text file you name
+``reveal notes.txt``, ``reveal LICENSE`` and ``reveal guide.adoc`` exited 2 "No analyzer found". A text file you name
 is still readable: its lines, a ``:N-M`` range and ``--grep`` work, and its outline says it has no structure. This is
 a read, not an analysis (plan rule 6): it is never registered for an extension, so a directory walk (``check``,
 ``metrics``, ``overview``) still skips such files and counts them as before. A binary file keeps the refusal.
