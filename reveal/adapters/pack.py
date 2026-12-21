@@ -292,11 +292,17 @@ def _compute_graph_relevance(
     return {str(f): v / max_score for f, v in scores.items()}
 
 
-def _unmatched_focus(focus: Optional[str], candidates: List[Dict[str, Any]]) -> Optional[str]:
-    """The notice for a *focus* no candidate's path contains: a misspelled topic read as a ranked answer (BACK-2934)."""
-    if not focus or any(focus.lower() in candidate['relative'].lower() for candidate in candidates):
-        return None
-    return f"--focus {focus!r} matches no file path here, so it ranked nothing"
+def _relevance_notice(architecture: bool, focus: Optional[str], failures: List[str], candidates: List[Dict[str, Any]]) -> Optional[str]:
+    """What the ranking lacks: a signal that was asked for and whose build raised (without this every file reads as
+    fan-in 0 and the ranking looks computed; a partial graph's losses go to meta.warnings instead, BACK-2666), no
+    signal asked for, or a *focus* no path contains (a misspelled topic read as a ranked answer, BACK-2934)."""
+    if failures:
+        asked = ' and '.join(n for n, on in (('fan-in', architecture), ('graph-relevance', bool(focus))) if on)
+        return (f"{asked} not computed; the optional import graph is unavailable ({'; '.join(dict.fromkeys(failures))}) "
+                "-- files are ranked by filename/entry-point heuristics and recency only")
+    if focus and not any(focus.lower() in candidate['relative'].lower() for candidate in candidates):
+        return f"--focus {focus!r} matches no file path here, so it ranked nothing"
+    return None if architecture or focus else RELEVANCE_NOT_REQUESTED
 
 
 def _get_file_raw_content(file_path: str, max_lines: int = 500) -> str:
@@ -1142,19 +1148,6 @@ class PackAdapter(ResourceAdapter):
                                                            recovered=recovered, losses=graph_losses)
                                   if focus else {})
 
-        if graph_failures:
-            # The signal was asked for and the build raised: without this, every file
-            # reads as fan-in 0 / relevance 0 and the ranking looks computed. A partial
-            # graph is not this case: it is kept and its losses go to meta.warnings (BACK-2666).
-            asked = ' and '.join(n for n, on in (('fan-in', architecture), ('graph-relevance', bool(focus))) if on)
-            self.relevance_warning = (
-                f"{asked} not computed; the optional import graph is unavailable "
-                f"({'; '.join(dict.fromkeys(graph_failures))}) "
-                "-- files are ranked by filename/entry-point heuristics and recency only"
-            )
-        elif not architecture and not focus:
-            self.relevance_warning = RELEVANCE_NOT_REQUESTED
-
         discovery_failures: List[OSError] = []
         file_failures: List[_FileMeasurementFailure] = []
         hidden = HiddenTally()
@@ -1164,7 +1157,7 @@ class PackAdapter(ResourceAdapter):
             exclude_patterns=exclude_patterns, on_error=discovery_failures.append,
             on_file_error=file_failures.append, on_hidden=hidden,
         )
-        self.relevance_warning = self.relevance_warning or _unmatched_focus(focus, candidates)
+        self.relevance_warning = _relevance_notice(architecture, focus, graph_failures, candidates)
         selected, meta = _apply_budget(candidates, budget_tokens, budget_lines, path)
         _record_hidden_warning(hidden, len(candidates), meta)
         _record_candidate_discovery_warning(path, discovery_failures, meta)
