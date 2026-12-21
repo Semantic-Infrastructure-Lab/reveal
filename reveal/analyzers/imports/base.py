@@ -489,6 +489,14 @@ class LanguageExtractor(ABC):
         """
         return None
 
+    def default_export_name(self, file_path: Path) -> Optional[str]:
+        """The name *file_path*'s default export binds, for languages with default imports (JS/TS), else None.
+
+        ``import Btn from './Button'`` names no member, so a caller of ``Btn()`` reaches ``Button`` only through
+        the target module's ``export default function Button`` (BACK-1821). None: no default export, or a
+        default export of an anonymous value (``export default () => ...``), which binds no name to follow."""
+        return None
+
     def is_structural_edge(self, from_file: Path, to_file: Path) -> bool:
         """True when the edge ``from_file`` -> ``to_file`` is the language's own module
         layout rather than a dependency choice (BACK-2129).

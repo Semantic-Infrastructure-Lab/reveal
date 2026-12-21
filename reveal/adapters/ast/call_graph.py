@@ -15,11 +15,21 @@ from ...analyzers.imports.base import get_extractor
 from ...utils.pyparse import parse_python
 
 
+def _bind_default_import(alias_map: Dict[str, str], extractor, stmt, path: Path) -> None:
+    """Map a default import's local name to the name its target module's default export binds, when they differ."""
+    local = stmt.imported_names[0]
+    target = extractor.resolve_import(stmt, path.parent)
+    exported = extractor.default_export_name(target) if target else None
+    if exported and exported != local:
+        alias_map[local] = exported
+
+
 def build_alias_map(file_path: str) -> Dict[str, str]:
     """Map imported aliases to their canonical (original) names for a single file.
 
     For ``from utils import helper as h`` → ``{'h': 'helper'}``.
     For ``import numpy as np`` → ``{'np': 'numpy'}``.
+    For JS/TS ``import Btn from './Button'`` → ``{'Btn': 'Button'}``, the target's default-export name (BACK-1821).
 
     Only entries WITH an explicit alias are included.  Unaliased imports
     (``from utils import helper``) are omitted because the call name and
@@ -43,7 +53,10 @@ def build_alias_map(file_path: str) -> Dict[str, str]:
 
     alias_map: Dict[str, str] = {}
     for stmt in imports:
-        if stmt.imported_names:
+        if stmt.import_type == 'default_import' and len(stmt.imported_names) == 1:
+            # import Btn from './Button'  →  Btn (local) → Button, the target's default-export name (BACK-1821)
+            _bind_default_import(alias_map, extractor, stmt, path)
+        elif stmt.imported_names:
             # from X import Y as Z  →  Z (alias) → Y (original)
             for name_spec in stmt.imported_names:
                 if ' as ' in name_spec:

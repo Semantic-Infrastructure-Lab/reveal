@@ -156,7 +156,9 @@ body with no tracked element around it is marked
 `<anonymous>` and excluded from module callers. Only references outside deferred
 bodies belong to `<module>`. Class-field initializer references keep class
 source ownership and are outside JSX reference navigation (calls in the initializer have the field as caller); render methods remain indexed. An imported alias resolves to the name it imports, as
-`reveal imports` resolves it. Callees and trace use the same references; callees text labels a name that is only rendered
+`reveal imports` resolves it; a default import (`import Btn from './Button'`) resolves to the name the target's
+`export default` binds (`export default function Button`, `export default Card;`), and an anonymous default export
+binds no name to follow. Callees and trace use the same references; callees text labels a name that is only rendered
 `(JSX reference)` and a name that is both called and rendered `(includes JSX reference)`. Callers text
 names each kind of site: `[call line 3, JSX line 4]` (JSON: `call_lines` and `reference_lines`), `[JSX line 6]`,
 and `[lines 4, 6]` for a caller that calls the name more than once (one record per caller, see
@@ -772,7 +774,8 @@ reveal calls src --callees 'script.py:<module>' --depth 2
 `caller_def_line` is where the caller is defined (a decorated function: its first decorator line; `<module>`: 1;
 a class field: the field's line). `call_lines` is the sorted list of lines where that caller calls the name (each
 call's start line; empty for a name the caller only renders as JSX, whose lines are `reference_lines`). One caller
-that calls the name under two spellings (an import alias and the original) is one record holding both lines. Jump to
+that calls the name under two spellings (an import alias and the original) is one record holding both lines, a JSX
+line through one spelling and a call through the other included (`call_and_jsx_reference`). Jump to
 a call with `call_lines`; locate the caller with `caller_def_line`, which later reverse hops (`--depth 2`) also use.
 
 **`called_by` in `reveal ast` is within-file only.** If a function has callers only in other files, `called_by` is empty in `reveal ast` output; `reveal calls PATH --callers NAME` is the cross-file answer.

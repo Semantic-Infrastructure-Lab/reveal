@@ -169,6 +169,7 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 - **Refusals and `reveal --help` name what works now.** Two modes given together say "give one of --callers, --callees, --sort", not `calls`' removed `root`/`modules` (BACK-3038); `reveal FILE --kind function` adds "use reveal ast PATH --kind function" (BACK-3039); `reveal --help` stops listing the removed `--search` and describing `--head`, `--limit`, `--sort` and `--check` as they worked before the cut (BACK-3040).
 - **`reveal FILE NAME` on a file whose parse recovered around a syntax error says so when the name is not found.** The miss said only "Element not found", though the name may be in the part the parse lost; it now prints the recovery line the outline prints, and its JSON carries `meta.parse_recovered: true` (BACK-3059).
 - **`reveal claude://sessions/ --match TERM` run inside Claude Code marks the session you are in.** Your own prompt holds the term, so that session was listed like any other; its rows now say `(this session)` and carry `current_session: true` (BACK-2088).
+- **`reveal calls PATH --callers NAME` follows JS/TS default imports.** After `import Btn from './Button'`, `Btn()` and `<Btn />` are callers of `Button` (the name `export default function Button`, `class` or `export default Button;` binds); they were missed. A caller that renders a name through one spelling and calls it through the other keeps both lines (BACK-1821).
 
 ## [0.136.0] - 2026-12-07
 

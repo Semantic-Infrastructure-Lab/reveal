@@ -22,7 +22,7 @@ from .types import ImportStatement
 from .packages import PackageModel
 from ...utils.request_cache import register_request_cache
 from .base import ImportsDiskCache, LanguageExtractor, register_extractor
-from ...registry import JS_TS_LANGUAGES, extensions_for_languages
+from ...registry import JS_TS_LANGUAGES, extensions_for_languages, get_analyzer
 from ...core import node_children as _children
 from ...core.node_taxonomy import edge_scope
 
@@ -38,6 +38,11 @@ _IMPORTS_CACHE = ImportsDiskCache("javascript_imports")
 # with thousands of files pays the walk-up + JSONC-parse cost once, not
 # once per importing file.
 _TSCONFIG_FIND_CACHE: Dict[str, Optional[Path]] = {}
+# A module's default-export name, by (path, mtime_ns, size): every file that default-imports one target reads it once
+# per request (BACK-1821).
+_DEFAULT_EXPORT_CACHE: Dict[Tuple[str, int, int], Optional[str]] = {}
+_NAMED_DEFAULT_DECLARATIONS = frozenset({'function_declaration', 'generator_function_declaration', 'class_declaration',
+                                         'abstract_class_declaration'})
 _TSCONFIG_ALIAS_CACHE: Dict[str, Tuple[Optional[Path], Dict[str, List[str]]]] = {}
 
 # BACK-772: process-lifetime cache of workspace_root -> {package name: dir},
@@ -479,6 +484,30 @@ def _resolve_exports_subpath(exports: Any, subpath: str, prefer_require: bool) -
     return target.replace('*', matched) if target and '*' in target else target
 
 
+def _read_default_export_name(file_path: Path) -> Optional[str]:
+    """The name the first ``export default`` of *file_path* binds, or None (no default export, an anonymous one, or a
+    file that cannot be read or parsed: the import then stays unfollowed, as it was before BACK-1821)."""
+    analyzer_class = get_analyzer(str(file_path))
+    if not analyzer_class:
+        return None
+    try:
+        analyzer = analyzer_class(str(file_path))
+    except (OSError, ValueError):  # unreadable or over the size cap: no name to follow
+        return None
+    if not getattr(analyzer, 'tree', None):
+        return None
+    for node in analyzer._find_nodes_by_type('export_statement'):
+        if not any(child.type == 'default' for child in _children(node)):
+            continue
+        declaration = node.child_by_field_name('declaration')
+        if declaration is not None and declaration.type in _NAMED_DEFAULT_DECLARATIONS:
+            name = declaration.child_by_field_name('name')
+            return analyzer._get_node_text(name) if name is not None else None
+        value = node.child_by_field_name('value')
+        return analyzer._get_node_text(value) if value is not None and value.type == 'identifier' else None
+    return None
+
+
 def _line_text(analyzer, line_number: int) -> str:
     """Full source line for a 1-indexed line number, or "" if out of range.
 
@@ -782,6 +811,19 @@ class JavaScriptExtractor(LanguageExtractor):
             source_line=_line_text(analyzer, line_number),
             skip_unused=True,
         )
+
+    def default_export_name(self, file_path: Path) -> Optional[str]:
+        """``export default function Button`` / ``class Panel`` / ``export default Card;`` bind ``Button``, ``Panel``,
+        ``Card``; an anonymous default (``export default () => ...``, an object literal) binds none (BACK-1821).
+        Reads the target through its own analyzer, never this extractor's per-file parse state."""
+        try:
+            stat = file_path.stat()
+        except OSError:
+            return None
+        key = (str(file_path), stat.st_mtime_ns, stat.st_size)
+        if key not in _DEFAULT_EXPORT_CACHE:
+            _DEFAULT_EXPORT_CACHE[key] = _read_default_export_name(file_path)
+        return _DEFAULT_EXPORT_CACHE[key]
 
     def _determine_call_type(self, node, analyzer) -> Optional[str]:
         """Determine if node is require() or dynamic import().
@@ -1292,6 +1334,7 @@ __all__ = [
 
 def _reset_manifest_caches() -> None:
     _TSCONFIG_FIND_CACHE.clear()
+    _DEFAULT_EXPORT_CACHE.clear()
     _TSCONFIG_ALIAS_CACHE.clear()
     _WORKSPACE_PACKAGES_CACHE.clear()
 

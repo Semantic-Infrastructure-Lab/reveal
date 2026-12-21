@@ -234,9 +234,15 @@ def _caller_key(record: Dict[str, Any]) -> Tuple[str, str, int]:
 
 def _merge_call_lines(kept: Dict[str, Any], record: Dict[str, Any]) -> None:
     """One caller reached through two spellings of one name (``target()`` and an alias ``t()``) is one
-    record carrying the lines of both (BACK-2714). *kept* is a query-time copy, never an index record."""
+    record carrying the lines of both (BACK-2714), JSX references included: ``<Btn />`` through a default-import
+    alias beside a ``Button()`` call keeps both lines and reads ``call_and_jsx_reference`` (BACK-1821). *kept* is a
+    query-time copy, never an index record."""
     if record.get('call_lines'):
         kept['call_lines'] = sorted({*kept.get('call_lines', ()), *record['call_lines']})
+    if record.get('reference_lines'):
+        kept['reference_lines'] = sorted({*kept.get('reference_lines', ()), *record['reference_lines']})
+    if kept.get('reference_lines'):
+        kept['relationship'] = 'call_and_jsx_reference' if kept.get('call_lines') else 'jsx_reference'
 
 
 def _bfs_level(

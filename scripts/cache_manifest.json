@@ -107,6 +107,10 @@
    "owner": "request",
    "holds": "plain"
   },
+  "reveal/analyzers/imports/javascript.py::_DEFAULT_EXPORT_CACHE": {
+   "owner": "request",
+   "holds": "plain"
+  },
   "reveal/analyzers/imports/javascript.py::_TSCONFIG_ALIAS_CACHE": {
    "owner": "request",
    "holds": "plain"
