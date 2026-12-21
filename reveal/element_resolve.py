@@ -393,6 +393,9 @@ def owner_path(analyzer, node) -> Optional[str]:
             if names:
                 parts.insert(0, names[0])
         parent = parent.parent
+    file_class = getattr(analyzer, '_file_class_owner', None)
+    if file_class is not None and node.parent is not None and file_class():  # GDScript `class_name` (BACK-1947)
+        parts.insert(0, file_class())
     owner_of = getattr(analyzer, '_function_value_owner', None)
     if not parts and owner_of is not None:
         owner = owner_of(node)

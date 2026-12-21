@@ -446,7 +446,7 @@ def is_definition(node) -> bool:
 
 # A `;` closing a definition's last line, then only blanks to the line's end (BACK-1630).
 _TRAILING_SEMICOLON = re.compile(rb'[ \t]*(;)[ \t]*(?:\r?\n|$)')
-def _last_row(node, content: bytes) -> int:
+def last_row(node, content: bytes) -> int:
     """The last row `node` occupies. A comment node that swallows its newline ends on the
     next row: at column 0 (tree-sitter-rust's line comments), or after that row's
     indentation (the pre-1.25 Zig grammar's `doc_comment` inside a container). When only
@@ -1731,10 +1731,10 @@ class TreeSitterAnalyzer(FileAnalyzer):
             if 'comment' not in kind and kind not in _ATTACHED_SIBLING_KINDS:
                 break
             row = sibling.start_point.row
-            if _last_row(sibling, content) < top - 1:
+            if last_row(sibling, content) < top - 1:
                 break
             before = _node_before(sibling)
-            if before is not None and _last_row(before, content) == row:
+            if before is not None and last_row(before, content) == row:
                 break
             first, top, sibling = sibling, row, before
         return first

@@ -1,17 +1,19 @@
 """GDScript structure and navigation using tree-sitter and language-specific hooks."""
 
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from ..core import node_children as _children
 from ..core import node_prev_sibling as _prev_sibling
+from ..core import tree_root
 from ..core.callees.gdscript import site_for as gdscript_site_for
 from ..registry import register
-from ..treesitter import TreeSitterAnalyzer
+from ..reveal_types import StructureItem
+from ..treesitter import TreeSitterAnalyzer, last_row
 
 
 @register('.gd', name='GDScript', icon='')
 class GDScriptAnalyzer(TreeSitterAnalyzer):
-    """Extract functions, inner classes, declared bases and supported annotations."""
+    """Extract functions, the file's declared class, inner classes, bases and supported annotations."""
     language = 'gdscript'
     IMPORTS_VIA_EXTRACTOR = True  # BACK-1089
     # Godot 4.5 modules/gdscript/gdscript_parser.cpp registers these targets;
@@ -45,12 +47,56 @@ class GDScriptAnalyzer(TreeSitterAnalyzer):
             sibling = _prev_sibling(sibling)
         return decorators
 
+    # ── The file's own class (BACK-1947) ─────────────────────────────────────
+    # `class_name Service` makes the script itself the class: its body is the whole file, so the root node stands for
+    # it in the class tier, and top-level functions and inner classes are its members. A script with no class_name
+    # has no name to answer to, and none is guessed from the file name.
+
+    def _file_class_statement(self) -> Optional[Any]:
+        root = tree_root(self.tree) if self.tree is not None else None
+        return next((c for c in _children(root) if c.type == 'class_name_statement'), None) if root is not None else None
+
+    def _is_file_class(self, node) -> bool:
+        return node.parent is None and self._file_class_statement() is not None
+
+    def _file_class_owner(self) -> Optional[str]:
+        """The name every top-level definition is a member of (``element_resolve.owner_path``)."""
+        statement = self._file_class_statement()
+        name = next((c for c in _children(statement) if c.type == 'name'), None) if statement is not None else None
+        return self._get_node_text(name) if name is not None else None
+
+    def _find_definitions(self, node_type: str) -> List[Any]:
+        found = super()._find_definitions(node_type)
+        if node_type == 'class_definition' and self._file_class_owner():
+            return [tree_root(self.tree), *found]
+        return found
+
+    def _get_node_name(self, node) -> Optional[str]:
+        return self._file_class_owner() if self._is_file_class(node) else super()._get_node_name(node)
+
+    def _build_class_dict(self, node, name: str, decorators: List[str], decorated_node=None) -> StructureItem:
+        item = super()._build_class_dict(node, name, decorators, decorated_node)
+        if self._is_file_class(node):
+            item['line_end'] = last_row(node, self._source_bytes()) + 1
+        return item
+
+    def element_span(self, node) -> Dict[str, Any]:
+        span = super().element_span(node)
+        if self._is_file_class(node):
+            span['line_end'] = last_row(node, self._source_bytes()) + 1
+        return span
+
     def _extract_class_bases(self, node) -> List[str]:
         """Read this class's declared type or resource path without resolving it."""
-        if node.type != 'class_definition':
+        if self._is_file_class(node):  # `extends` is its own statement, or the tail of `class_name X extends Y`
+            holders = [node, self._file_class_statement()]
+        elif node.type == 'class_definition':
+            holders = [node]
+        else:
             return super()._extract_class_bases(node)
         return [self._get_node_text(base).strip()
-                for child in _children(node)
+                for holder in holders
+                for child in _children(holder)
                 if child.type == 'extends_statement'
                 for base in _children(child)
                 if base.type in ('type', 'string')]
