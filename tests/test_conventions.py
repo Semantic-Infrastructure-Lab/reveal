@@ -16,35 +16,18 @@ class TestProfiles:
     def test_unknown_family_is_empty_not_python(self):
         conv = conventions_for('no-such-language')
         assert conv is EMPTY
-        assert not conv.builtins and not conv.is_implicit_name('__init__')
-        assert not conv.is_test_name('test_x')
+        assert not conv.builtins and not conv.stdlib_key
 
     def test_python_profile(self):
         py = conventions_for('python')
         assert py.builtins is PYTHON_BUILTINS
-        assert py.is_implicit_name('__init__') and not py.is_implicit_name('constructor')
-        assert py.is_test_name('test_it') and py.is_test_name('setUp')
-        assert 'property' in py.implicit_decorators
+        assert py.is_test_basename('test_x.py') and py.is_test_basename('conftest.py')
 
     def test_other_languages_do_not_inherit_python_rules(self):
         for fam in ('go', 'rust', 'js', 'ruby', 'java'):
             conv = conventions_for(fam)
             assert not conv.builtins
-            assert not conv.is_implicit_name('__init__')
-            assert not conv.is_test_name('test_it')
-            assert not conv.implicit_decorators
-
-    def test_js_constructor_and_ruby_hooks_are_scoped(self):
-        assert conventions_for('js').is_implicit_name('constructor')
-        assert not conventions_for('go').is_implicit_name('constructor')
-        assert conventions_for('ruby').is_implicit_name('initialize')
-        assert not conventions_for('js').is_implicit_name('initialize')
-
-    def test_jvm_and_csharp_markers(self):
-        assert '@Test' in conventions_for('java').test_annotation_markers
-        assert '@Test' in conventions_for('kotlin').test_annotation_markers
-        assert '[Fact' in conventions_for('csharp').test_annotation_markers
-        assert not conventions_for('python').test_annotation_markers
+            assert not conv.is_test_basename('conftest.py')
 
     def test_family_for_path(self):
         assert family_for_path('a/b.tsx') == 'js'
@@ -73,15 +56,6 @@ class TestScopedBuiltins:
         files = {PureWindowsPath(r['file']).name for e in result['entries'] for r in e.get('callers', [])
                  if e['name'].split('.')[-1] == 'sorted'}
         assert files == {'b.rb'}
-
-
-class TestGoProfile:
-    def test_go_profile_is_file_scoped(self):
-        go = conventions_for('go')
-        assert go.is_test_name('TestX', 'pkg/x_test.go')
-        assert not go.is_test_name('TestX', 'pkg/x.go')
-        assert not go.is_test_name('Testable', 'pkg/x_test.go')
-        assert go.is_test_name('Test', 'x_test.go')
 
 
 class TestDecoratorBareNames:
@@ -231,22 +205,6 @@ class TestPackageKey:
         assert self._key('sinon', 'js') == 'sinon'
 
 
-class TestJUnit3TestPrefix:
-    """BACK-1290: `testXxx` counts as a test only inside test files."""
-
-    def test_java_prefix_scoped_to_test_files(self):
-        from reveal.conventions import conventions_for
-        java = conventions_for('java')
-        assert java.is_test_name('testParse', 'src/test/java/FooTest.java')
-        assert java.is_test_name('testParse', 'FooTests.java')
-        assert not java.is_test_name('testParse', 'src/main/java/Foo.java')
-        assert not java.is_test_name('parse', 'src/test/java/FooTest.java')
-
-    def test_python_prefix_unscoped(self):
-        from reveal.conventions import conventions_for
-        assert conventions_for('python').is_test_name('test_x', 'anywhere.py')
-
-
 def test_rust_trait_impl_methods_flagged(tmp_path):
     """BACK-1291: methods of `impl Trait for T` carry trait_impl; inherent ones don't."""
     from reveal.registry import get_analyzer
@@ -264,28 +222,6 @@ def test_rust_trait_impl_methods_flagged(tmp_path):
     assert funcs['fmt'].get('trait_impl') is True
     assert 'trait_impl' not in funcs['plain']
     assert 'trait_impl' not in funcs.get('nested', {})
-
-
-class TestEntryPointDecorators:
-    """BACK-1273: framework entry-point decorators are per-language, case-sensitive."""
-
-    def test_nestjs_and_spring_are_entry_points(self):
-        from reveal.conventions import conventions_for
-        assert 'Get' in conventions_for('js').entry_point_decorators
-        assert 'GetMapping' in conventions_for('java').entry_point_decorators
-        assert 'Override' in conventions_for('java').entry_point_decorators
-
-    def test_python_verbs_stay_python_and_rust(self):
-        from reveal.conventions import conventions_for
-        assert 'route' in conventions_for('python').entry_point_decorators
-        assert 'get' in conventions_for('rust').entry_point_decorators
-        assert 'route' not in conventions_for('java').entry_point_decorators
-        assert conventions_for('go').entry_point_decorators == frozenset()
-
-    def test_java_main_is_implicit(self):
-        from reveal.conventions import conventions_for
-        assert conventions_for('java').is_implicit_name('main')
-        assert conventions_for('csharp').is_implicit_name('Main')
 
 
 class TestEntryPointAndReexportFiles:

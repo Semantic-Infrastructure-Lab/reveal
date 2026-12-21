@@ -1,4 +1,4 @@
-"""Per-language conventions: what each language treats as implicit, builtin, or a test.
+"""Per-language conventions: what each language treats as builtin, a test file, an entry point or stdlib.
 
 Reveal's syntactic layer is language-neutral (one node taxonomy, one extension
 router). What is NOT neutral is *convention* knowledge -- which functions a
@@ -58,7 +58,7 @@ PYTHON_BUILTINS: FrozenSet[str] = frozenset(
 
 @dataclass(frozen=True)
 class LanguageConventions:
-    """What one language family invokes implicitly, treats as builtin, or calls a test."""
+    """What one language family treats as builtin, how it names test and entry-point files, and its stdlib."""
 
     family: str
     # Callee names that are language builtins; hidden from calls lists by default.
@@ -70,30 +70,6 @@ class LanguageConventions:
     # a member of a project class that shadows the global (BACK-2581). Unlike `builtins`, nothing is
     # hidden from a calls list; this only stops `Math.max` resolving to the project's one `max`.
     global_namespaces: FrozenSet[str] = frozenset()
-    # Decorators/annotations that make the runtime dispatch a function implicitly.
-    implicit_decorators: FrozenSet[str] = frozenset()
-    # Framework route/handler/scheduler decorators (bare names, case-sensitive) that
-    # register a function with a framework; it is invoked by dispatch, not a call.
-    entry_point_decorators: FrozenSet[str] = frozenset()
-    # Definition names invoked by the language/runtime, never by a call expression.
-    implicit_names: FrozenSet[str] = frozenset()
-    # Same, by pattern (Python `__dunder__`).
-    implicit_name_pattern: Optional[Pattern[str]] = None
-    # Decorators that mark a test-runner entry point and are captured as `decorators`.
-    test_decorators: FrozenSet[str] = frozenset()
-    # Name conventions a test runner collects without an explicit call.
-    test_name_prefixes: Tuple[str, ...] = ()
-    # JUnit3-style `testXxx` is only a test inside a test file; a bare `test*`
-    # elsewhere is an ordinary method, and hiding it would hide real dead code.
-    test_prefixes_in_test_files_only: bool = False
-    test_lifecycle_names: FrozenSet[str] = frozenset()
-    # Pattern-based test names (Go `TestXxx`), optionally only in files ending in
-    # one of `test_file_suffixes` (Go requires `_test.go`; empty = any file).
-    test_name_pattern: Optional[Pattern[str]] = None
-    test_file_suffixes: Tuple[str, ...] = ()
-    # Source-text markers for test attributes/annotations (`[Fact]`, `@Test`).
-    # Used where the marker is not (reliably) captured as a decorator.
-    test_annotation_markers: Tuple[str, ...] = ()
     # Maps a raw (non-relative) import string to its stdlib package key, or None
     # when it is not stdlib. None here = no reliable stdlib rule for the language,
     # so nothing is claimed stdlib (BACK-1193: never fall back to Python's list).
@@ -121,47 +97,7 @@ class LanguageConventions:
         """True if file *name* is a test file by this family's own naming convention."""
         return name in self.test_file_names or any(p.match(name) for p in self.test_file_patterns)
 
-    def is_implicit_name(self, name: str) -> bool:
-        """True if *name* is invoked by the language/runtime rather than called."""
-        if name in self.implicit_names:
-            return True
-        return bool(self.implicit_name_pattern and self.implicit_name_pattern.match(name))
 
-    def is_test_name(self, name: str, file_path: str = '') -> bool:
-        """True if *name* follows this language's test-runner naming convention.
-
-        *file_path* matters only for languages whose convention is file-scoped
-        (Go): a `TestFoo` outside a `_test.go` file is an ordinary function.
-        """
-        if name in self.test_lifecycle_names:
-            return True
-        if self.test_name_prefixes and name.startswith(self.test_name_prefixes):
-            if not self.test_prefixes_in_test_files_only:
-                return True
-            from .utils.path_utils import is_test_path  # lazy: path_utils imports this module
-            return is_test_path(file_path)
-        if self.test_name_pattern and self.test_name_pattern.match(name):
-            return not self.test_file_suffixes or file_path.endswith(self.test_file_suffixes)
-        return False
-
-
-# Framework entry-point decorators, by ecosystem (BACK-1265, BACK-1273).
-# Python: HTTP verbs (FastAPI, Flask, Sanic, Starlette, aiohttp, Bottle), error/lifecycle
-# handlers, CLI (Click, Typer), task queues (Celery, RQ, Huey, APScheduler), event/signal
-# dispatch, BDD step registration. Rust attribute macros (actix/rocket `#[get("/")]`) share
-# the lowercase verb spelling.
-PYTHON_ENTRY_POINT_DECORATORS: FrozenSet[str] = frozenset({
-    'get', 'post', 'put', 'patch', 'delete', 'head', 'options',
-    'route', 'websocket', 'websocket_route',
-    'exception_handler', 'errorhandler', 'middleware', 'on_event',
-    'before_request', 'after_request', 'teardown_request',
-    'before_app_request', 'app_errorhandler',
-    'command', 'group', 'callback',
-    'task', 'shared_task', 'periodic_task', 'scheduled_job',
-    'listener', 'subscribe', 'receiver', 'event', 'on', 'hook',
-    'given', 'when', 'then', 'step', 'fixture',
-})
-# NestJS/Angular: decorators are PascalCase, so the lowercase Python list never matched.
 # ECMAScript standard built-in objects plus the host globals a call is commonly qualified by
 # (BACK-2581). A call `Math.max(a, b)` is the global's, never a project `max`.
 JS_GLOBAL_NAMESPACES: FrozenSet[str] = frozenset({
@@ -171,31 +107,6 @@ JS_GLOBAL_NAMESPACES: FrozenSet[str] = frozenset({
     'console', 'document', 'window', 'navigator', 'process', 'Buffer',
 })
 
-
-JS_ENTRY_POINT_DECORATORS: FrozenSet[str] = frozenset({
-    'Get', 'Post', 'Put', 'Patch', 'Delete', 'Head', 'Options', 'All',
-    'Query', 'Mutation', 'Subscription', 'ResolveField',
-    'MessagePattern', 'EventPattern', 'SubscribeMessage', 'OnEvent',
-    'Cron', 'Interval', 'Timeout', 'Process', 'HostListener',
-})
-# Spring, JAX-RS, Jakarta lifecycle, and `@Override` (reached through the overridden type).
-JVM_ENTRY_POINT_DECORATORS: FrozenSet[str] = frozenset({
-    'RequestMapping', 'GetMapping', 'PostMapping', 'PutMapping', 'PatchMapping',
-    'DeleteMapping', 'ExceptionHandler', 'ModelAttribute', 'InitBinder',
-    'Bean', 'Scheduled', 'EventListener', 'TransactionalEventListener',
-    'KafkaListener', 'RabbitListener', 'JmsListener',
-    'PostConstruct', 'PreDestroy', 'Override',
-    'GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS',
-    # Dagger/Hilt: module methods are called by generated component code (BACK-1392).
-    'Provides', 'Binds', 'BindsInstance', 'BindsOptionalOf', 'Multibinds',
-    # Guava EventBus and GWT/J2CL interop: dispatched by annotation, not called (BACK-2171).
-    'Subscribe', 'JsMethod',
-})
-# ASP.NET Core actions/routes and Azure Functions, as captured `[Attr(...)]` names (BACK-1392).
-CSHARP_ENTRY_POINT_DECORATORS: FrozenSet[str] = frozenset({
-    'HttpGet', 'HttpPost', 'HttpPut', 'HttpPatch', 'HttpDelete', 'HttpHead', 'HttpOptions',
-    'Route', 'AcceptVerbs', 'FunctionName', 'Function',
-})
 
 # JS/TS callees that return a function, keyed by the module they are imported from (last path segment without
 # extension, or the whole package specifier): `const x = Fn(...)` then declares a function even when this file
@@ -352,18 +263,6 @@ def _node_stdlib_key(module: str) -> Optional[str]:
 
 EMPTY = LanguageConventions(family='')
 
-# Attribute/annotation markers a structure pass does not surface as `decorators`
-# for C# and the JVM languages (BACK-446). Matched by a scoped source scan.
-_CSHARP_TEST_MARKERS: Tuple[str, ...] = (
-    '[Fact', '[Theory', '[Test', '[SetUp', '[TearDown',
-    '[OneTimeSetUp', '[OneTimeTearDown',
-)
-_JVM_TEST_MARKERS: Tuple[str, ...] = (
-    '@Test', '@ParameterizedTest', '@RepeatedTest', '@TestFactory',
-    '@BeforeEach', '@AfterEach', '@BeforeAll', '@AfterAll',
-    '@Before', '@After', '@BeforeClass', '@AfterClass',
-)
-
 _CONVENTIONS: Dict[str, LanguageConventions] = {
     c.family: c for c in (
         LanguageConventions(
@@ -377,21 +276,9 @@ _CONVENTIONS: Dict[str, LanguageConventions] = {
             test_file_patterns=(re.compile(r'^test_(.+)\.py$'), re.compile(r'^(.+)_test\.py$')),
             test_file_names=frozenset({'conftest.py'}),
             builtins=PYTHON_BUILTINS,
-            implicit_decorators=frozenset({'property', 'classmethod', 'staticmethod'}),
-            entry_point_decorators=PYTHON_ENTRY_POINT_DECORATORS,
-            implicit_name_pattern=re.compile(r'^__.*__$'),
-            test_decorators=frozenset({'fixture'}),
-            test_name_prefixes=('test_',),
-            test_lifecycle_names=frozenset({
-                'setUp', 'tearDown', 'setUpClass', 'tearDownClass',
-                'setUpModule', 'tearDownModule',
-            }),
         ),
-        # JS/TS `new ClassName(...)` indexes under "ClassName" while the method
-        # definition is literally `constructor`, so the names never match
-        # (BACK-1009: 18.5% of ?uncalled hits on the VS Code corpus).
         LanguageConventions(
-            family='js', implicit_names=frozenset({'constructor'}), stdlib_key=_node_stdlib_key,
+            family='js', stdlib_key=_node_stdlib_key,
             global_namespaces=JS_GLOBAL_NAMESPACES,
             entry_point_files=frozenset({
                 'main.js', 'index.js', 'app.js', 'server.js',
@@ -400,52 +287,31 @@ _CONVENTIONS: Dict[str, LanguageConventions] = {
             reexport_files=frozenset({
                 'index.js', 'index.jsx', 'index.mjs', 'index.ts', 'index.tsx',
             }),
-            entry_point_decorators=JS_ENTRY_POINT_DECORATORS,
             # Jest/Vitest/Mocha test titles are free text, so only the file name is a signal.
             test_file_patterns=(re.compile(r'^(.+)\.(?:test|spec)\.[cm]?[jt]sx?$'),),
         ),
-        # BACK-1197: `initialize` is invoked by .new; the rest are Module/Class
-        # hook callbacks and metaprogramming dispatch.
         LanguageConventions(
             family='ruby',
             entry_point_files=frozenset({'main.rb', 'config.ru'}),
-            implicit_names=frozenset({
-                'initialize', 'included', 'extended', 'inherited',
-                'method_missing', 'respond_to_missing?',
-            }),
             test_file_patterns=(re.compile(r'^(.+)_(?:spec|test)\.rb$'),),
             test_file_names=frozenset({'spec_helper.rb'}),
         ),
-        # `main` and `init` are run by the runtime. `go test` collects
-        # Test/Benchmark/Example/Fuzz functions in _test.go files; the name after
-        # the prefix must not start with a lowercase letter (`Testable` is not a test).
         LanguageConventions(
             family='go', same_package_visibility=True,
             entry_point_files=frozenset({'main.go'}),
             reexport_files=frozenset({'doc.go'}),
             stdlib_key=_go_stdlib_key, package_key=_go_package_key,
             test_file_patterns=(re.compile(r'^(.+)_test\.go$'),),
-            implicit_names=frozenset({'main', 'init'}),
-            test_name_pattern=re.compile(r'^(Test|Benchmark|Example|Fuzz)(?![a-z])'),
-            test_file_suffixes=('_test.go',),
         ),
-        # `#[test]`-family attributes are captured as decorators (raw `#[...]` text,
-        # reduced to the bare last path segment by the calls adapter).
         LanguageConventions(
             family='rust',
             package_key=_rust_package_key,
             entry_point_files=frozenset({'main.rs', 'lib.rs'}),
             reexport_files=frozenset({'mod.rs'}),
-            entry_point_decorators=PYTHON_ENTRY_POINT_DECORATORS,
             stdlib_key=_rust_stdlib_key,
             test_file_patterns=(re.compile(r'^(.+)_tests\.rs$'),),
             test_file_names=frozenset({'tests.rs'}),
-            implicit_names=frozenset({'main'}),
-            test_decorators=frozenset({'test', 'bench', 'rstest'}),
         ),
-        # C++ operators run from expression syntax (`a == b`) and destructors at
-        # scope exit, never by a call to their name; an out-of-line constructor
-        # (`Foo::Foo`) is reached by `Foo(...)`/declaration, which indexes as `Foo`.
         LanguageConventions(
             family='c',
             entry_point_files=frozenset({'main.c', 'main.cpp', 'main.cc'}),
@@ -453,79 +319,32 @@ _CONVENTIONS: Dict[str, LanguageConventions] = {
             # Any extension: the family is already chosen by extension via the
             # registry, and a re-listed set here missed .h++ (BACK-1255).
             test_file_patterns=(re.compile(r'^(.+)_tests\.[^.]+$'),),
-            implicit_names=frozenset({'main'}),
-            implicit_name_pattern=re.compile(
-                r'^(?:.*::)?(?:operator\b.*|~\w+)$'  # operators, destructors
-                r'|^(?:.*::)?(\w+)::\1$'  # out-of-line constructor Foo::Foo
-            ),
-            # Test-registration macros (GoogleTest, Catch2/doctest, Boost.Test) parse as a
-            # function named after the macro; gtest fixture hooks are virtual overrides.
-            test_lifecycle_names=frozenset({
-                'TEST', 'TEST_F', 'TEST_P', 'TYPED_TEST', 'TYPED_TEST_P',
-                'TEST_CASE', 'TEST_CASE_METHOD', 'SCENARIO', 'TEMPLATE_TEST_CASE',
-                'BOOST_AUTO_TEST_CASE', 'BOOST_FIXTURE_TEST_CASE',
-                'SetUp', 'TearDown', 'SetUpTestSuite', 'TearDownTestSuite',
-            }),
         ),
-        # BACK-1443: magic methods run on `new`/`clone`/serialize/property access/an
-        # undefined-method call, never by a call to their name. An exact list, not a
-        # `__` pattern: WordPress defines ordinary functions named `__return_null`,
-        # `__ngettext` (passed as hook-string callbacks) that must stay checkable.
         LanguageConventions(
             family='php', entry_point_files=frozenset({'index.php'}),
-            implicit_names=frozenset({
-                '__construct', '__destruct', '__call', '__callStatic', '__get', '__set',
-                '__isset', '__unset', '__sleep', '__wakeup', '__serialize', '__unserialize',
-                '__toString', '__invoke', '__set_state', '__clone', '__debugInfo',
-            }),
         ),
         LanguageConventions(
             family='swift', same_package_visibility=True, entry_point_files=frozenset({'main.swift'}),
-            # `P(x:)` indexes under the type name, never `init`; operators run on `a == b`.
-            implicit_names=frozenset({'init', 'deinit'}),
-            implicit_name_pattern=re.compile(r'^[^\w`]'),
         ),
         LanguageConventions(
-            family='csharp', same_package_visibility=True, test_annotation_markers=_CSHARP_TEST_MARKERS,
+            family='csharp', same_package_visibility=True,
             entry_point_files=frozenset({'program.cs', 'startup.cs'}),
-            # ASP.NET Core resolves middleware Invoke/InvokeAsync and Startup's
-            # Configure/ConfigureServices by name, through reflection.
-            implicit_names=frozenset({'Main', 'Invoke', 'InvokeAsync', 'Configure', 'ConfigureServices'}),
-            entry_point_decorators=CSHARP_ENTRY_POINT_DECORATORS,
             stdlib_key=_prefix_stdlib_key('System'),
         ),
         LanguageConventions(
-            family='java', same_package_visibility=True, test_annotation_markers=_JVM_TEST_MARKERS,
+            family='java', same_package_visibility=True,
             entry_point_files=frozenset({'main.java', 'app.java', 'application.java'}),
-            # Java serialization calls these by name through reflection (BACK-2171); the
-            # exact list, like PHP's magic methods, so `readConfig` stays checkable.
-            implicit_names=frozenset({
-                'main', 'readResolve', 'writeReplace', 'readObject', 'writeObject',
-                'readObjectNoData', 'readExternal', 'writeExternal',
-            }),
-            entry_point_decorators=JVM_ENTRY_POINT_DECORATORS,
             stdlib_key=_prefix_stdlib_key('java', 'javax', 'jdk'), package_key=_jvm_package_key,
-            # The analyzer's own decorator list, not a text scan from the claim line: a method whose
-            # first annotation is @SuppressWarnings has its @Test below the line scanned (BACK-2171).
-            test_decorators=frozenset({
-                'Test', 'ParameterizedTest', 'RepeatedTest', 'TestFactory',
-                'BeforeEach', 'AfterEach', 'BeforeAll', 'AfterAll',
-                'Before', 'After', 'BeforeClass', 'AfterClass',
-            }),
-            test_name_prefixes=('test',), test_prefixes_in_test_files_only=True,
             test_file_patterns=(re.compile(r'^(.+?)Tests?\.java$'), re.compile(r'^Test(.+)\.java$')),
         ),
         LanguageConventions(
-            family='kotlin', same_package_visibility=True, test_annotation_markers=_JVM_TEST_MARKERS,
+            family='kotlin', same_package_visibility=True,
             entry_point_files=frozenset({'main.kt', 'application.kt'}),
-            implicit_names=frozenset({'main'}),
-            entry_point_decorators=JVM_ENTRY_POINT_DECORATORS,
             stdlib_key=_prefix_stdlib_key('kotlin', 'java', 'javax'), package_key=_jvm_package_key,
-            test_name_prefixes=('test',), test_prefixes_in_test_files_only=True,
             test_file_patterns=(re.compile(r'^(.+?)Tests?\.kts?$'), re.compile(r'^Test(.+)\.kts?$')),
         ),
         LanguageConventions(
-            family='scala', same_package_visibility=True, test_annotation_markers=_JVM_TEST_MARKERS,
+            family='scala', same_package_visibility=True,
             stdlib_key=_prefix_stdlib_key('scala', 'java', 'javax'), package_key=_jvm_package_key,
         ),
     )

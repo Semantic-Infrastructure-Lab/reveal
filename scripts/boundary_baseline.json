@@ -35,7 +35,6 @@
   "reveal/cli/routing/ledger.py": 3,
   "reveal/cli/routing/uri.py": 5,
   "reveal/config.py": 1,
-  "reveal/conventions.py": 1,
   "reveal/nav_handlers.py": 2,
   "reveal/registry.py": 3,
   "reveal/rendering/adapters/pack.py": 1,
