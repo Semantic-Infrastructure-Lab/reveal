@@ -10,12 +10,14 @@ import importlib
 import json
 import os
 import time
+from functools import partial
 from pathlib import Path
 
 import pytest
 
 import reveal
-from conftest import _run_reveal_direct as run, needs_forked_workers
+from conftest import _run_reveal_direct as run
+from worker_patches import logged, logs_calls
 from reveal.adapters.stats.adapter import MetricsAdapter
 from reveal.rules import RuleRegistry
 from reveal.rules.bugs.B001 import B001
@@ -236,24 +238,37 @@ def test_a_crash_of_the_cross_file_rule_is_not_a_stats_failure(tmp_path, observe
     assert not result.get('check_rules_failed')
 
 
-@needs_forked_workers
+def _logs_coverage(real, log):
+    """``RuleRegistry.check_file``, logging the coverage each cross-file rule was given."""
+    def check_file(*args, **kwargs):
+        ledger = kwargs.setdefault('coverage', [])
+        value = real(*args, **kwargs)
+        rows = [row['rule'] for row in ledger if row['rule'] in ('D005', 'I002', 'T006')]
+        logs_calls(lambda *_: None, log)(args[0], *rows)
+        return value
+    return staticmethod(check_file)
+
+
 @pytest.mark.real_worker_pool
 @pytest.mark.parametrize('mode', ['directory', 'cap', 'disabled_cap'])
 def test_actual_pool_runs_file_local_rules_only_and_builds_no_index(
-        tmp_path, observed, monkeypatch, mode):
+        tmp_path, observed, monkeypatch, patch_workers, mode):
+    registry, d005_checks, builds = (str(tmp_path / name) for name in ('registry', 'd005-checks', 'builds'))
+    patch_workers('reveal.rules:RuleRegistry', 'check_file', partial(_logs_coverage, log=registry))
+    patch_workers('reveal.rules.duplicates.D005:D005', 'check', partial(logs_calls, log=d005_checks))
+    patch_workers('reveal.rules.duplicates.D005', '_build_index', partial(logs_calls, log=builds))
     root = project(tmp_path / 'project', pool=True, disabled='D005' if mode == 'disabled_cap' else None)
     monkeypatch.setenv('REVEAL_MAX_WORKERS', '2')
     monkeypatch.setenv('REVEAL_D005_MAX_FILES', '2' if 'cap' in mode else '5000')
     observed.update(mode=mode, hidden=root / 'included')
     result = MetricsAdapter(str(root), 'code_only=true').get_structure()
-    events = native_events(observed)
     assert result['summary']['total_files'] == 23
     assert observed['builds'] == [] and observed['events'] == [], 'the parent preloaded an index'
     assert not get_scan_disclosures([root / 'checked.py'], ['D005'], None)
-    registry = [row for row in events if row['kind'] == 'registry']
-    assert len(registry) == 23 and any(row['pid'] != os.getpid() for row in registry)
-    assert [row for row in events if row['kind'] == 'D005_check'] == []
-    assert all(row['coverage'] == [] for row in registry)
+    checked = logged(registry)
+    assert len(checked) == 23 and any(row['pid'] != os.getpid() for row in checked)
+    assert logged(d005_checks) == logged(builds) == []
+    assert all(len(row['args']) == 1 for row in checked), 'a cross-file rule was asked'
     assert not result.get('meta', {}).get('warnings')
     assert all(row['quality']['local_check_issues'] == 0 for row in result['files'])
 

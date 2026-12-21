@@ -6,11 +6,13 @@ import pickle
 import subprocess
 import sys
 import time
+from functools import partial
 from pathlib import Path
 
 import pytest
 
-from conftest import _run_reveal_direct as run, needs_forked_workers
+from conftest import _run_reveal_direct as run
+from worker_patches import logged, logs_calls
 from reveal.rules import scan_caches
 from reveal.utils import request_cache
 
@@ -129,35 +131,31 @@ print(json.dumps(rows))
     assert len(losses['walks']) == 2
 
 
-@needs_forked_workers
-def test_real_parent_preload_and_parallel_multiroot_workers_keep_one_attributed_loss(tmp_path, losses, monkeypatch):
+def _logs_builds(real, log):
+    """``M102._collect_all_imports``, logging the calls that build a root's inventory (a cached one is no build)."""
+    logs = logs_calls(real, log)
+
+    def collect(self, root):
+        return (real if root in m102._import_cache else logs)(self, root)
+    return collect
+
+
+def test_real_parent_preload_and_parallel_multiroot_workers_keep_one_attributed_loss(
+        tmp_path, losses, monkeypatch, patch_workers):
     outer = tmp_path / 'projects'
     lost = project(outer / 'lost')
     healthy = project(outer / 'healthy')
     losses['denied'] = {lost.parent / 'included'}
     parent = os.getpid()
-    builds, checks = tmp_path / 'builds.jsonl', tmp_path / 'checks.jsonl'
-    real_collect, real_check = m102.M102._collect_all_imports, m102.M102.check
-
-    def collect(self, root):
-        if root not in m102._import_cache:
-            with builds.open('a', encoding='utf-8') as output:
-                output.write(json.dumps({'root': str(root), 'pid': os.getpid()}) + '\n')
-        return real_collect(self, root)
-
-    def checked(self, path, *args, **kwargs):
-        with checks.open('a', encoding='utf-8') as output:
-            output.write(json.dumps({'file': str(path), 'pid': os.getpid()}) + '\n')
-        return real_check(self, path, *args, **kwargs)
-
-    monkeypatch.setattr(m102.M102, '_collect_all_imports', collect)
-    monkeypatch.setattr(m102.M102, 'check', checked)
+    builds, checks = str(tmp_path / 'builds.jsonl'), str(tmp_path / 'checks.jsonl')
+    owner = 'reveal.rules.maintainability.M102:M102'
+    patch_workers(owner, '_collect_all_imports', partial(_logs_builds, log=builds))
+    patch_workers(owner, 'check', partial(logs_calls, log=checks))
     monkeypatch.setenv('REVEAL_MAX_WORKERS', '2')
     response = run('check', str(outer), '--select', 'M102', '--format', 'json')
     data = json.loads(response.stdout)
-    built = [json.loads(line) for line in builds.read_text(encoding='utf-8').splitlines()]
-    checked_rows = [json.loads(line) for line in checks.read_text(encoding='utf-8').splitlines()]
-    assert len(built) == 2 and {row['root'] for row in built} == {str(lost.parent), str(healthy.parent)}
+    built, checked_rows = logged(builds), logged(checks)
+    assert len(built) == 2 and {row['args'][1] for row in built} == {str(lost.parent), str(healthy.parent)}
     assert all(row['pid'] == parent for row in built)
     assert len(checked_rows) == 6 and all(row['pid'] != parent for row in checked_rows)
     assert losses['events'] == [lost.parent / 'included'] and len(losses['walks']) == 2

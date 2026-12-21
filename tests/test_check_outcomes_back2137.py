@@ -11,10 +11,12 @@ GUIDELINES item 8) and always appear in JSON.
 """
 
 import json
+from functools import partial
 
 import pytest
 
-from conftest import _run_reveal_direct, needs_forked_workers
+from conftest import _run_reveal_direct
+from worker_patches import dies_on
 
 pytestmark = pytest.mark.component
 
@@ -116,21 +118,9 @@ class TestPooledCoverage:
         _, payload = _json(tmp_path)
         assert _rule(payload, "M501")["files"]["unavailable"] >= 5
 
-    @needs_forked_workers
-    def test_a_lost_worker_file_is_not_counted_as_run(self, tmp_path, monkeypatch):
-        import os
-        from pathlib import Path
-        from reveal.cli import file_checker
-
+    def test_a_lost_worker_file_is_not_counted_as_run(self, tmp_path, monkeypatch, patch_workers):
         _mixed_tree(tmp_path, py=5)
-        real = file_checker.check_and_collect_file
-
-        def killer(file_path, *args, **kwargs):
-            if Path(file_path).name == "notes.md":
-                os._exit(1)
-            return real(file_path, *args, **kwargs)
-
-        monkeypatch.setattr(file_checker, "check_and_collect_file", killer)
+        patch_workers("reveal.cli.file_checker", "check_and_collect_file", partial(dies_on, victim="notes.md"))
         monkeypatch.setenv("REVEAL_MAX_WORKERS", "2")
         result, payload = _json(tmp_path, "--select", "L001")
         assert result.returncode == 3

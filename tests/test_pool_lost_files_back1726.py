@@ -26,7 +26,6 @@ import pytest
 
 from reveal.analyzers.imports import extraction as import_extraction
 
-from conftest import needs_forked_workers
 from reveal.adapters import imports as imports_adapter
 from reveal.rules.imports import I002 as i002
 from reveal.utils import parallel
@@ -247,20 +246,21 @@ def _dies_on_one(path, name=DYING):
         os._exit(1)
 
 
-def _imports_extract_dying(fp_str, want_structure, inputs=None):
-    _dies_on_one(fp_str)
-    return _REAL_IMPORTS_EXTRACT(fp_str, want_structure, inputs)
+def _imports_extract_dying(real):
+    def extract(fp_str, want_structure, inputs=None):
+        _dies_on_one(fp_str)
+        return real(fp_str, want_structure, inputs)
+    return extract
 
 
-def _scan_dying(args):
+def _scan_dying(args):  # the pool's own job: pickled by name, so a worker of any start method runs it
     _dies_on_one(args[0], name='g2.txt')
     return _REAL_SCAN_ONE(args)
 
 
-@needs_forked_workers
-def test_i002_real_dying_worker_costs_only_lost_files(tmp_path, pools, caplog):
+def test_i002_real_dying_worker_costs_only_lost_files(tmp_path, pools, caplog, patch_workers):
     root = _tree(tmp_path)
-    pools.setattr(import_extraction, 'extract_one_file', _imports_extract_dying)
+    patch_workers('reveal.analyzers.imports.extraction', 'extract_one_file', _imports_extract_dying)
     with caplog.at_level(logging.WARNING, logger=parallel.logger.name):
         graph = _i002_graph(root)
     lost = {Path(f).name for f in graph.lost_files}
@@ -269,10 +269,9 @@ def test_i002_real_dying_worker_costs_only_lost_files(tmp_path, pools, caplog):
     assert 'serially' not in caplog.text
 
 
-@needs_forked_workers
-def test_imports_real_dying_worker_costs_only_lost_files(tmp_path, pools):
+def test_imports_real_dying_worker_costs_only_lost_files(tmp_path, pools, patch_workers):
     root = _tree(tmp_path)
-    pools.setattr(import_extraction, 'extract_one_file', _imports_extract_dying)
+    patch_workers('reveal.analyzers.imports.extraction', 'extract_one_file', _imports_extract_dying)
     adapter, result = _imports_run(root)
     lost = {fp.name for fp in adapter.analysis.files_failed}
     assert DYING in lost and len(lost) <= N_FILES
@@ -282,7 +281,6 @@ def test_imports_real_dying_worker_costs_only_lost_files(tmp_path, pools):
     assert reasons and all('BrokenProcessPool' in r for r in reasons)
 
 
-@needs_forked_workers
 def test_grep_files_real_dying_worker_costs_only_lost_files(tmp_path, monkeypatch, caplog):
     files = _grep_tree(tmp_path)
     monkeypatch.setattr(parallel, '_scan_one', _scan_dying)

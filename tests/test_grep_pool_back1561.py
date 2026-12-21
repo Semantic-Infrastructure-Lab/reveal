@@ -14,7 +14,6 @@ from test_pooled_structure_collection_back3067 import _Counting
 pytestmark = pytest.mark.component
 
 N_FILES = parallel.POOL_AFTER_PARSES + parallel.POOL_MIN_REMAINING + 10
-EXECUTOR = 'concurrent.futures.ProcessPoolExecutor'
 
 
 @pytest.fixture
@@ -44,7 +43,7 @@ def serial(tree, monkeypatch):
 
 
 def test_a_pooled_search_answers_as_the_serial_one(tree, serial, monkeypatch):
-    monkeypatch.setattr(EXECUTOR, _Counting)
+    monkeypatch.setattr('concurrent.futures.ProcessPoolExecutor', _Counting)
     _Counting.started = 0
     assert _grep(tree) == serial
     assert _Counting.started == 1
@@ -52,14 +51,14 @@ def test_a_pooled_search_answers_as_the_serial_one(tree, serial, monkeypatch):
 
 def test_the_default_text_cut_starts_no_pool(tree, serial, monkeypatch):
     """Only the files shown are outlined, and the text view shows few."""
-    monkeypatch.setattr(EXECUTOR, _Counting)
+    monkeypatch.setattr('concurrent.futures.ProcessPoolExecutor', _Counting)
     _Counting.started = 0
     assert _run_reveal_direct(str(tree), '--grep', 'needle').returncode == 0
     assert _Counting.started == 0
 
 
 def test_files_lost_with_a_worker_keep_their_hits(tree, serial, monkeypatch, caplog):
-    monkeypatch.setattr(EXECUTOR, _BreaksOnSubmit)
+    monkeypatch.setattr('concurrent.futures.ProcessPoolExecutor', _BreaksOnSubmit)
     with caplog.at_level(logging.WARNING, logger='reveal'):
         files = _grep(tree)
     assert [(f['path'], f['hits']) for f in files] == [(f['path'], f['hits']) for f in serial]
@@ -69,7 +68,7 @@ def test_files_lost_with_a_worker_keep_their_hits(tree, serial, monkeypatch, cap
 
 
 def test_a_platform_with_no_pool_searches_serially(tree, serial, monkeypatch):
-    monkeypatch.setattr(EXECUTOR, _CannotStart)
+    monkeypatch.setattr('concurrent.futures.ProcessPoolExecutor', _CannotStart)
     assert _grep(tree) == serial
 
 

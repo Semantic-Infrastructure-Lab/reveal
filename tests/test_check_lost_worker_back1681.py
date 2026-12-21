@@ -6,22 +6,18 @@ report: files_errored 0, exit 1 instead of 3. A lost file now arrives as a ``sta
 result, so the report counts it, the exit is 3, and the disclosure is the report's own line.
 """
 
-import os
 import sys
-from pathlib import Path
+from functools import partial
 
 import pytest
 
-from conftest import needs_forked_workers
 from reveal.cli import file_checker
 from reveal.cli.defaults import _default_args
 from reveal.cli.file_checker import handle_recursive_check
 from text_report import text_report
+from worker_patches import dies_on
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX pool semantics")
-
-# The dying worker is injected by patching the module the pool's workers inherit, which only
-# a forked worker does; tests/test_pool_start_methods_back1704.py covers every start method.
 
 DYING = "m2.py"
 
@@ -33,12 +29,9 @@ def _tree(tmp_path, n=6):
     return sorted(tmp_path.glob("*.py"))
 
 
-def _killer(real, victim):
-    def check(file_path, *args, **kwargs):
-        if Path(file_path).name == victim:
-            os._exit(1)
-        return real(file_path, *args, **kwargs)
-    return check
+@pytest.fixture
+def dying_worker(patch_workers):
+    patch_workers("reveal.cli.file_checker", "check_and_collect_file", partial(dies_on, victim=DYING))
 
 
 @pytest.fixture
@@ -46,11 +39,8 @@ def two_workers(monkeypatch):
     monkeypatch.setenv("REVEAL_MAX_WORKERS", "2")
 
 
-@needs_forked_workers
-def test_text_path_counts_every_file_when_a_worker_dies(tmp_path, monkeypatch, two_workers):
+def test_text_path_counts_every_file_when_a_worker_dies(tmp_path, dying_worker, two_workers):
     files = _tree(tmp_path)
-    monkeypatch.setattr(file_checker, "check_and_collect_file",
-                        _killer(file_checker.check_and_collect_file, DYING))
     report = text_report(files, tmp_path, ["B001"], None)
     assert sorted(b.checked.relative for b in report.blocks) == sorted(f.name for f in files)
     assert report.tally.files_errored >= 1
@@ -59,11 +49,8 @@ def test_text_path_counts_every_file_when_a_worker_dies(tmp_path, monkeypatch, t
     assert "BrokenProcessPool" in dead.status["detail"]
 
 
-@needs_forked_workers
-def test_cli_exits_3_and_discloses_the_lost_file_once(tmp_path, monkeypatch, capsys, caplog, two_workers):
+def test_cli_exits_3_and_discloses_the_lost_file_once(tmp_path, dying_worker, capsys, caplog, two_workers):
     _tree(tmp_path)
-    monkeypatch.setattr(file_checker, "check_and_collect_file",
-                        _killer(file_checker.check_and_collect_file, DYING))
     with pytest.raises(SystemExit) as exc:
         handle_recursive_check(tmp_path, _default_args(format="text", select="B001"))
     assert exc.value.code == 3

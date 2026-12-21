@@ -11,11 +11,13 @@ import errno
 import importlib
 import json
 import os
+from functools import partial
 from pathlib import Path
 
 import pytest
 
-from conftest import _clear_module_caches, _run_reveal_direct as run, needs_forked_workers
+from conftest import _clear_module_caches, _run_reveal_direct as run
+from worker_patches import logged, logs_calls
 from reveal.adapters.stats import MetricsAdapter
 from reveal.rules import RuleRegistry
 from reveal.rules.base import RuleScope
@@ -238,18 +240,23 @@ def test_stats_builds_no_project_wide_index(tmp_path):
     assert M102._import_cache == {}
 
 
-@needs_forked_workers
 @pytest.mark.real_worker_pool
-def test_stats_pool_does_not_preload_the_indexes(tmp_path, monkeypatch):
+def test_stats_pool_builds_no_index_in_any_process(tmp_path, monkeypatch, patch_workers):
     D005, I002 = (importlib.import_module(f'reveal.rules.{name}') for name in
                   ('duplicates.D005', 'imports.I002'))
-    root = project(tmp_path)
+    root = project(tmp_path / 'project')
+    builds, checks = str(tmp_path / 'builds'), str(tmp_path / 'checks')
+    patch_workers('reveal.rules.duplicates.D005', '_build_index', partial(logs_calls, log=builds))
+    patch_workers('reveal.rules.imports.I002:I002', '_build_import_graph', partial(logs_calls, log=builds))
+    patch_workers('reveal.adapters.stats.metrics', 'calculate_file_stats', partial(logs_calls, log=checks))
     for number in range(25):
         write(root / 'pkg' / f'plain{number}.py', f'VALUE_{number} = {number}\n')
     monkeypatch.setenv('REVEAL_MAX_WORKERS', '2')
     result = MetricsAdapter(str(root)).get_structure()
     assert result['summary']['total_files'] >= 30
     assert I002._graph_cache == {} and D005._project_index == {}, 'the parent preloaded an index'
+    assert logged(builds) == []
+    assert {row['pid'] for row in logged(checks)} - {os.getpid()}, 'control: the patch reaches the workers'
 
 
 def issue_count_meta(result):

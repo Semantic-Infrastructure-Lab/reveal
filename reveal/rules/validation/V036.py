@@ -11,9 +11,9 @@ guard anywhere in the module.
 A spawned worker (Windows, macOS) or a forkserver one (CPython 3.14+ on Linux)
 re-imports the module and never sees the patch, so such a test passes on a
 3.12 Linux gate and fails in CI (BACK-1681's tests, fixed by 991424a3). A
-guard is a check of the *default* start method (``get_start_method()``,
-``needs_forked_workers`` from tests/conftest.py) or an explicit choice
-(``get_context('fork')``, ``mp_context=``, ``set_start_method(...)``);
+guard is a check of the *default* start method (``get_start_method()``) or an explicit choice
+(``get_context('fork')``, ``mp_context=``, ``set_start_method(...)``), and so is a patch
+the workers apply themselves (``patch_workers``, tests/conftest.py);
 ``'fork' in get_all_start_methods()`` is not one --
 fork is available on macOS and 3.14 Linux, just not the default.
 
@@ -31,10 +31,9 @@ from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from .utils import has_noqa, load_test_suite, parse_test_module
 from reveal.utils.lines import split_lines
 
-# A check of the default start method (tests/conftest.py's needs_forked_workers is
-# one), or an explicit one.
+# A check of the default start method, an explicit one, or a patch the workers apply themselves.
 _GUARD_RE = re.compile(
-    r'''needs_forked_workers|get_start_method\(|set_start_method\(|mp_context\s*='''
+    r'''needs_forked_workers|patch_workers\b|get_start_method\(|set_start_method\(|mp_context\s*='''
     r'''|get_context\(\s*['"]''')
 
 # Cheap source pre-filters: only a module with both is parsed.

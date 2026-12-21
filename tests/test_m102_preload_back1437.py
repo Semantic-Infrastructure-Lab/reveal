@@ -7,16 +7,14 @@ rebuilt the whole-project scan on its own first .py file -- on home-assistant's 
 component ~6.7s of M102 per worker process (BACK-1429 note #2).
 
 The build counter below wraps ``M102._collect_all_imports`` and appends one line per
-cache miss to a file, so builds in forked workers are counted too. A spawned or forkserver
-worker re-imports M102 without the counter, so the pool tests would pass without seeing
-any worker: they run only where the default pool forks (``needs_forked_workers``).
+cache miss to a file, in this process and in every pool worker (``patch_workers``).
 """
 
 import os
+from functools import partial
 
 import pytest
 
-from conftest import needs_forked_workers
 from reveal.cli import file_checker
 from reveal.rules.maintainability import M102 as m102_module
 
@@ -35,23 +33,32 @@ def _project(tmp_path):
     return sorted(pkg.glob("*.py"))
 
 
-@pytest.fixture
-def count_m102_builds(tmp_path, monkeypatch):
-    """Patch M102 so every real (uncached) project scan appends its pid to a file."""
-    log = tmp_path / "m102_builds.log"
-    real = m102_module.M102._collect_all_imports
-
+def _counts_builds(real, log):
+    """Append the pid to *log* on every real (uncached) project scan."""
     def counting(self, package_root):
         if package_root not in m102_module._import_cache:
-            with open(log, "a", encoding="utf-8") as f:
-                f.write(f"{os.getpid()}\n")
+            _append_pid(log)
         return real(self, package_root)
+    return counting
 
-    monkeypatch.setattr(m102_module.M102, "_collect_all_imports", counting)
 
-    def builds():
-        return log.read_text(encoding="utf-8").split() if log.exists() else []
-    return builds
+def _counts_calls(real, log):
+    def counting(project_root):
+        _append_pid(log)
+        return real(project_root)
+    return counting
+
+
+def _append_pid(log):
+    with open(log, "a", encoding="utf-8") as f:
+        f.write(f"{os.getpid()}\n")
+
+
+@pytest.fixture
+def count_m102_builds(tmp_path, patch_workers):
+    log = tmp_path / "m102_builds.log"
+    patch_workers("reveal.rules.maintainability.M102:M102", "_collect_all_imports", partial(_counts_builds, log=str(log)))
+    return lambda: log.read_text(encoding="utf-8").split() if log.exists() else []
 
 
 def _m102_findings(result):
@@ -63,7 +70,6 @@ def _m102_findings(result):
 
 
 class TestCheckPoolPreloadsM102:
-    @needs_forked_workers
     def test_pool_builds_the_import_scan_once(self, tmp_path, monkeypatch, count_m102_builds):
         files = _project(tmp_path)
         monkeypatch.setenv("REVEAL_MAX_WORKERS", "3")
@@ -90,7 +96,6 @@ class TestCheckPoolPreloadsM102:
         ]
         assert serial == parallel
 
-    @needs_forked_workers
     def test_not_preloaded_when_m102_is_not_selected(self, tmp_path, monkeypatch, count_m102_builds):
         """Negative control: --select without M102 builds no M102 scan anywhere."""
         files = _project(tmp_path)
@@ -145,18 +150,10 @@ class TestM102PreloadUnit:
 
 
 @pytest.fixture
-def count_t006_builds(tmp_path, monkeypatch):
+def count_t006_builds(tmp_path, patch_workers):
     """Same counter for T006's project index (its ceiling warning is logged per build)."""
-    from reveal.rules.types import T006 as t006_module
     log = tmp_path / "t006_builds.log"
-    real = t006_module._build_index
-
-    def counting(project_root):
-        with open(log, "a", encoding="utf-8") as f:
-            f.write(f"{os.getpid()}\n")
-        return real(project_root)
-
-    monkeypatch.setattr(t006_module, "_build_index", counting)
+    patch_workers("reveal.rules.types.T006", "_build_index", partial(_counts_calls, log=str(log)))
     return lambda: log.read_text(encoding="utf-8").split() if log.exists() else []
 
 
@@ -177,7 +174,6 @@ class TestStatsPoolPreloads:
     the parent. BACK-1884 counts the file-local rules only: M102 and T006 read the whole
     project and no longer run inside stats, so no process builds either index."""
 
-    @needs_forked_workers
     def test_pool_builds_no_index(
             self, tmp_path, monkeypatch, count_m102_builds, count_t006_builds):
         _stats_project(tmp_path)

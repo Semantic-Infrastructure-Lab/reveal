@@ -3,11 +3,13 @@ import importlib
 import json
 import os
 import time
+from functools import partial
 from pathlib import Path
 
 import pytest
 
-from conftest import _run_reveal_direct as run, needs_forked_workers
+from conftest import _run_reveal_direct as run
+from worker_patches import logged, logs_calls
 from reveal.rules import scan_caches
 from reveal.utils import request_cache
 
@@ -186,8 +188,11 @@ def test_transient_loss_before_healthy_seal_rebuilds_and_repairs_without_clears(
     assert reveal_check(str(sibling_file), select='M102') == other and m102._import_cache[sibling] is sibling_value
 
 
-@needs_forked_workers
-def test_disabled_config_pool_neither_preloads_nor_discloses_unused_m102_evidence(tmp_path, observed, monkeypatch):
+def test_disabled_config_pool_neither_preloads_nor_discloses_unused_m102_evidence(
+        tmp_path, observed, monkeypatch, patch_workers):
+    m102_checks, files = str(tmp_path / 'm102-checks'), str(tmp_path / 'files')
+    patch_workers('reveal.rules.maintainability.M102:M102', 'check', partial(logs_calls, log=m102_checks))
+    patch_workers('reveal.cli.file_checker', 'check_and_collect_file', partial(logs_calls, log=files))
     root, _, hidden = _project(tmp_path / 'disabled')
     _write(root / '.reveal.yaml', 'root: true\nrules:\n  disable: [M102]\n')
     for index in range(4):
@@ -197,7 +202,8 @@ def test_disabled_config_pool_neither_preloads_nor_discloses_unused_m102_evidenc
     response = run('check', str(root), '--format', 'json')
     data = json.loads(response.stdout)
     assert observed['builds'] == observed['events'] == []
-    assert not observed['check_log'].exists(), 'No actual M102.check runs when disabled without select override'
+    assert logged(m102_checks) == [], 'No actual M102.check runs when disabled without select override'
+    assert {row['pid'] for row in logged(files)} - {os.getpid()}, 'control: the patch reaches the workers'
     assert not any('M102' in note for note in data['summary']['scan_disclosures'])
 
 

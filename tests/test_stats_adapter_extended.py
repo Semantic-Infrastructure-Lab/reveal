@@ -8,10 +8,11 @@ Targets remaining uncovered exception handlers:
 import logging
 import pytest
 import tempfile
+from functools import partial
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 
-from conftest import needs_forked_workers
+from worker_patches import logged, logs_calls
 from reveal.adapters.stats.adapter import MetricsAdapter
 
 # BACK-1149: component-layer test -- single module in isolation, no subprocess/CLI/MCP/network
@@ -83,9 +84,9 @@ class TestI002GraphCachePreload:
     (TestI002Preload and siblings in test_file_checker.py).
     """
 
-    @needs_forked_workers  # the patched _find_project_root and caplog see forked workers only
     @pytest.mark.real_worker_pool
-    def test_stats_pool_builds_no_import_graph_and_logs_no_ceiling_warning(self, tmp_path, monkeypatch, caplog):
+    def test_stats_pool_builds_no_import_graph_and_logs_no_ceiling_warning(
+            self, tmp_path, monkeypatch, caplog, patch_workers, capfd):
         """Same fixture as BACK-531's regression (a project with no I002 markers, enough files for
         the multi-worker path, the ceiling forced to trip), now asserting the opposite: no worker
         and not the parent builds a graph, so there is no ceiling warning to repeat or to log once.
@@ -93,13 +94,8 @@ class TestI002GraphCachePreload:
         from reveal.rules.imports import I002 as i002_module
 
         monkeypatch.setenv("REVEAL_I002_MAX_FILES", "1")
-        roots_asked = []
-
-        def find_root(path):
-            roots_asked.append(path)
-            return tmp_path
-
-        monkeypatch.setattr(i002_module, "_find_project_root", find_root)
+        roots_asked = str(tmp_path / "roots-asked.log")
+        patch_workers("reveal.rules.imports.I002", "_find_project_root", partial(logs_calls, log=roots_asked))
         i002_module._graph_cache.clear()
 
         # >20 files so _collect_filtered_stats picks workers > 1 (workers = len//10).
@@ -113,7 +109,8 @@ class TestI002GraphCachePreload:
 
         occurrences = sum(1 for r in caplog.records if "import-graph scan" in r.message)
         assert occurrences == 0, f"expected no ceiling warning, got {occurrences}"
-        assert roots_asked == [] and i002_module._graph_cache == {}, "I002 was consulted by stats"
+        assert "import-graph scan" not in capfd.readouterr().err, "a worker logged it"
+        assert logged(roots_asked) == [] and i002_module._graph_cache == {}, "I002 was consulted by stats"
         assert 'analysis_incomplete' not in [w.get('type') for w in result.get('meta', {}).get('warnings', [])]
 
 
