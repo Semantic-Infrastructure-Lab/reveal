@@ -77,6 +77,7 @@ CASES = {
     'a.graphql': ('type Widget {\n  id: Int\n}\n\ntype Helper {\n  id: Int\n}\n',
                   '# comment\n', 'type Broken {\n'),
     'a.md': ('# Widget\n\ntext\n\n## Helper\n\nmore\n', '<!-- comment -->\n', None),
+    'a.rst': ('Widget\n======\n\ntext\n\nHelper\n------\n\nmore\n', '.. comment\n', None),
     'a.json': ('{"widget": {"a": 1}, "helper": [1]}\n', None, '{{{\n'),
     'a.yaml': ('widget:\n  a: 1\nhelper: 2\n', '# comment\n', 'x: [\n'),
     'a.toml': ('[widget]\nname = "x"\n\n[helper]\nk = 1\n', '# comment\n', '[broken\n'),

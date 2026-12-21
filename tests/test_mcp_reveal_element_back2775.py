@@ -21,7 +21,7 @@ OK_PY = 'import os\n\n\ndef foo():\n    return 1\n\n\nclass K:\n    def m(self):
 @pytest.fixture
 def fx(tmp_path, monkeypatch):
     files = {'ok.py': OK_PY, 'bad.xml': '<a><b></a>\n', 'bad.ipynb': 'nope', 'shape.ipynb': '[1, 2, 3]\n',
-             'bad.docx': 'notzip', 'README.rst': 'Title\x00\n=====\n'}
+             'bad.docx': 'notzip', 'README.adoc': 'Title\x00\n=====\n'}
     for name, text in files.items():
         (tmp_path / name).write_text(text, encoding='utf-8')
     (tmp_path / 'd').mkdir()
@@ -63,7 +63,7 @@ def test_a_miss_names_the_miss_with_the_clis_hint(fx):
 
 
 @pytest.mark.parametrize('path, element, says', [
-    ('README.rst', 'Title', "No analyzer found for file 'README.rst'"),
+    ('README.adoc', 'Title', "No analyzer found for file 'README.adoc'"),
     ('d', 'foo', "d is a directory; it has no element 'foo'"),
 ])
 def test_an_invalid_request_is_a_tool_error_with_the_clis_text(fx, path, element, says):

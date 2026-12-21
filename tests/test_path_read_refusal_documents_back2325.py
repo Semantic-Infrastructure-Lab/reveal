@@ -18,7 +18,7 @@ OK_PY = 'import os\n\n\ndef foo():\n    return 1\n'
 # argv, exit code, facet, the message (the site's first stderr line without its "Error: " label)
 SITES = [
     (['missing.py'], 2, 'file_structure', 'missing.py not found'),
-    (['README.rst'], 2, 'file_structure', "No analyzer found for file 'README.rst' (extension: .rst)"),
+    (['README.adoc'], 2, 'file_structure', "No analyzer found for file 'README.adoc' (extension: .adoc)"),
     (['d', 'foo'], 2, 'code_element', "d is a directory; it has no element 'foo'"),
     (['ok.py', 'foo', '--grep', 'x'], 2, 'code_element', "--grep answers for the whole of ok.py; it does not select 'foo'"),
     (['ok.py', '--hotspots'], 2, 'file_structure',
@@ -32,7 +32,7 @@ SITES = [
 @pytest.fixture
 def fx(tmp_path, monkeypatch):
     (tmp_path / 'ok.py').write_text(OK_PY, encoding='utf-8')
-    (tmp_path / 'README.rst').write_text('Title\x00\n=====\n', encoding='utf-8')  # binary (BACK-3027)
+    (tmp_path / 'README.adoc').write_text('Title\x00\n=====\n', encoding='utf-8')  # binary (BACK-3027)
     (tmp_path / 'd').mkdir()
     (tmp_path / 'd' / 'a.py').write_text(OK_PY, encoding='utf-8')
     monkeypatch.chdir(tmp_path)

@@ -26,7 +26,7 @@ OK_PY = ('import os\n\n\ndef foo():\n    return 1\n\n\ndef bar():\n    return 2\
 def fx(tmp_path, monkeypatch):
     """A1's fixture set, in the current directory."""
     files = {'ok.py': OK_PY, 'syn.py': 'def ok():\n    pass\n\ndef bad(:\n    pass\n', 'bad.xml': '<a><b></a>\n',
-             'bad.ipynb': 'nope', 'shape.ipynb': '[1, 2, 3]\n', 'bad.docx': 'notzip', 'README.rst': 'Title\x00\n=====\n\ntext\n',
+             'bad.ipynb': 'nope', 'shape.ipynb': '[1, 2, 3]\n', 'bad.docx': 'notzip', 'README.adoc': 'Title\x00\n=====\n\ntext\n',
              'd/a.py': OK_PY, 'd/sub/b.py': 'x = 1\n'}
     for name, text in files.items():
         path = tmp_path / name
@@ -101,10 +101,10 @@ def test_r5_sibling_a_missing_path_is_still_a_file_not_found_error(fx):
 
 
 def test_r6_a_file_no_analyzer_reads_is_an_invalid_request_with_the_clis_message(fx):
-    code, _, stderr = _cli('README.rst')
+    code, _, stderr = _cli('README.adoc')
     assert code == 2
     with pytest.raises(RequestValidationError) as caught:
-        api.analyze('README.rst')
+        api.analyze('README.adoc')
     assert str(caught.value).splitlines()[0] in stderr
 
 
@@ -178,6 +178,6 @@ def test_r10_an_unreadable_file_raises_its_os_error(fx):
 # --- siblings that pass before and after: the CLI's own answers ---------------------------------------------------------
 
 @pytest.mark.parametrize('argv, code', [(['ok.py'], 0), (['d'], 0), (['bad.xml'], 3), (['shape.ipynb'], 2),
-                                        (['README.rst'], 2), (['missing.py'], 2)])
+                                        (['README.adoc'], 2), (['missing.py'], 2)])
 def test_the_clis_exit_codes_these_compare_with(fx, argv, code):
     assert _run_reveal_direct(*argv).returncode == code

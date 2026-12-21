@@ -18,7 +18,7 @@ from reveal.utils.results import execution_exit_code
 def fx(tmp_path, monkeypatch):
     (tmp_path / 'ok.py').write_text('def foo():\n    return 1\n', encoding='utf-8')
     (tmp_path / 'bad.xml').write_text('<a><b></a>\n', encoding='utf-8')
-    (tmp_path / 'README.rst').write_text('Title\x00\n=====\n', encoding='utf-8')  # binary (BACK-3027)
+    (tmp_path / 'README.adoc').write_text('Title\x00\n=====\n', encoding='utf-8')  # binary (BACK-3027)
     monkeypatch.chdir(tmp_path)
     return tmp_path
 
@@ -40,10 +40,10 @@ def test_the_structure_answer_goes_to_the_consumer_with_the_printed_document(fx,
 
 
 def test_a_file_no_analyzer_reads_hands_its_refusal_to_the_consumer(fx, capsys):
-    [answer] = _consume('README.rst')
+    [answer] = _consume('README.adoc')
     assert capsys.readouterr() == ('', '')
     assert execution_exit_code(answer.execution_facts) == 2
-    assert str(answer.request_error) == "No analyzer found for file 'README.rst' (extension: .rst)"
+    assert str(answer.request_error) == "No analyzer found for file 'README.adoc' (extension: .adoc)"
 
 
 @pytest.mark.skipif(sys.platform == 'win32', reason='chmod 000 has no effect on Windows')
@@ -59,12 +59,12 @@ def test_an_unreadable_file_hands_its_os_error_to_the_consumer(fx, capsys):
     assert execution_exit_code(answer.execution_facts) == 3 and isinstance(answer.exception, PermissionError)
 
 
-@pytest.mark.parametrize('argv, code', [(['ok.py'], 0), (['bad.xml'], 3), (['README.rst'], 2)])
+@pytest.mark.parametrize('argv, code', [(['ok.py'], 0), (['bad.xml'], 3), (['README.adoc'], 2)])
 def test_sibling_without_a_consumer_the_text_cli_is_unchanged(fx, argv, code):
     run = _run_reveal_direct(*argv)
     assert run.returncode == code
     if code == 2:
-        assert run.stdout == '' and run.stderr.startswith("Error: No analyzer found for file 'README.rst'")
+        assert run.stdout == '' and run.stderr.startswith("Error: No analyzer found for file 'README.adoc'")
     if code == 3:
         assert run.stderr.startswith('Error (bad.xml): XML parse error')
 

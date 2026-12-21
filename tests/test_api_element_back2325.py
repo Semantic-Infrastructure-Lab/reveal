@@ -19,7 +19,7 @@ OK_PY = ('import os\n\n\ndef foo():\n    return 1\n\n\ndef bar():\n    return 2\
 
 @pytest.fixture
 def fx(tmp_path, monkeypatch):
-    files = {'ok.py': OK_PY, 'README.rst': 'Title\x00\n=====\n\ntext\n', 'd/a.py': OK_PY}
+    files = {'ok.py': OK_PY, 'README.adoc': 'Title\x00\n=====\n\ntext\n', 'd/a.py': OK_PY}
     for name, text in files.items():
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -67,7 +67,7 @@ def test_r13_a_missing_path_raises_path_not_found(fx):
 
 
 @pytest.mark.parametrize('path, message', [
-    ('README.rst', "No analyzer found for file 'README.rst' (extension: .rst)"),
+    ('README.adoc', "No analyzer found for file 'README.adoc' (extension: .adoc)"),
     ('d', "d is a directory; it has no element 'foo'"),
 ])
 def test_r13_the_other_refusals_raise_the_clis_message(fx, path, message):

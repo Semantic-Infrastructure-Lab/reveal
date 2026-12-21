@@ -7,6 +7,7 @@ overline) is a level, numbered in the order the styles first appear. A section r
 section at the same or a higher level, or to the end of the file.
 """
 
+import re
 from typing import Any, Dict, List, Optional, Tuple, cast
 
 from ..core import node_children as _children
@@ -15,6 +16,16 @@ from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 from ..utils.results import ResultBuilder
 from reveal.reveal_types import CONTRACT_VERSION
+
+
+# A comment line: `..` alone or followed by text, but not a directive (`.. note::`), a hyperlink target (`.. _x:`), a
+# footnote or citation (`.. [1]`) or a substitution definition (`.. |x| image::`).
+_COMMENT = re.compile(r'^\.\.(?:\s+(?![_\[|])(?!\S+::).*)?$')
+
+
+def _is_filler(line: str) -> bool:
+    """A blank line or a comment-only line."""
+    return not line.strip() or bool(_COMMENT.match(line.rstrip()))
 
 
 @register('.rst', name='reStructuredText', icon='', category='doc')
@@ -43,12 +54,13 @@ class RstAnalyzer(TreeSitterAnalyzer):
         return headings
 
     def _section_end(self, sections: List[Dict[str, Any]], index: int) -> int:
-        """The last non-blank line before the next section at the same or a higher level, or before the end."""
+        """The last line before the next section at the same or a higher level, or before the end, that is not
+        trailing blank lines or comments (as a TOML table's end)."""
         section = sections[index]
         following = next((later['line'] for later in sections[index + 1:] if later['level'] <= section['level']),
                          len(self.lines) + 1)
         end = following - 1
-        while end > section['line'] and not self.lines[end - 1].strip():
+        while end > section['line'] and _is_filler(self.lines[end - 1]):
             end -= 1
         return end
 
