@@ -81,7 +81,7 @@ def _build(root):
 @pytest.mark.parametrize('executor', [_CannotStart, _FailsOnSecondSubmit])
 def test_a_pool_that_cannot_run_extracts_serially_and_says_so(tree, monkeypatch, caplog, executor):
     monkeypatch.setattr('concurrent.futures.ProcessPoolExecutor', executor)
-    with caplog.at_level(logging.WARNING, logger='reveal.analyzers.imports.extraction'):
+    with caplog.at_level(logging.WARNING, logger='reveal.utils.parallel'):
         analysis = _build(tree)
     assert analysis.files_failed == []
     assert sorted(fp.name for fp in analysis.symbols_by_file) == [f'm{i}.py' for i in range(N_FILES)]
@@ -91,7 +91,7 @@ def test_a_pool_that_cannot_run_extracts_serially_and_says_so(tree, monkeypatch,
 
 def test_a_worker_that_dies_is_still_a_lost_file_not_a_serial_rerun(tree, monkeypatch, caplog):
     monkeypatch.setattr('concurrent.futures.ProcessPoolExecutor', _BreaksOnSubmit)
-    with caplog.at_level(logging.WARNING, logger='reveal.analyzers.imports.extraction'):
+    with caplog.at_level(logging.WARNING, logger='reveal.utils.parallel'):
         analysis = _build(tree)
     assert 1 <= len(analysis.files_lost) <= N_FILES - 1
     assert 'serially' not in caplog.text

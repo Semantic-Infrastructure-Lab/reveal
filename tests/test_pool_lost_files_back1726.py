@@ -181,7 +181,7 @@ def test_i002_pool_that_cannot_start_runs_serially_and_says_so(tmp_path, pools, 
     root = _tree(tmp_path)
     pools.setattr('concurrent.futures.ProcessPoolExecutor', _CannotStart)
     calls = _counting_extract(pools)
-    with caplog.at_level(logging.WARNING, logger=import_extraction.logger.name):
+    with caplog.at_level(logging.WARNING, logger=parallel.logger.name):
         graph = _i002_graph(root)
     assert sorted(calls) == sorted(f'm{i}.py' for i in range(N_FILES))
     assert graph.failed_files == []
@@ -193,7 +193,7 @@ def test_i002_pool_that_cannot_start_runs_serially_and_says_so(tmp_path, pools, 
 def test_i002_negative_control_a_healthy_pool_fails_nothing(tmp_path, pools, caplog):
     root = _tree(tmp_path)
     pools.setattr('concurrent.futures.ProcessPoolExecutor', _Healthy)
-    with caplog.at_level(logging.WARNING, logger=import_extraction.logger.name):
+    with caplog.at_level(logging.WARNING, logger=parallel.logger.name):
         graph = _i002_graph(root)
     assert graph.failed_files == [] and len(graph.files) == N_FILES
     assert 'serially' not in caplog.text
@@ -261,7 +261,7 @@ def _scan_dying(args):
 def test_i002_real_dying_worker_costs_only_lost_files(tmp_path, pools, caplog):
     root = _tree(tmp_path)
     pools.setattr(import_extraction, 'extract_one_file', _imports_extract_dying)
-    with caplog.at_level(logging.WARNING, logger=import_extraction.logger.name):
+    with caplog.at_level(logging.WARNING, logger=parallel.logger.name):
         graph = _i002_graph(root)
     lost = {Path(f).name for f in graph.lost_files}
     assert DYING in lost and len(lost) <= N_FILES

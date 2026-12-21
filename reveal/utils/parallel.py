@@ -9,7 +9,7 @@ from concurrent.futures.process import BrokenProcessPool
 from ..logging_setup import worker_init
 from .invocation_log import current_log, record_warning, task_log
 from pathlib import Path
-from typing import Any, Callable, Iterable, Sequence
+from typing import Any, Callable, Iterable, Iterator, Sequence
 from ..reveal_types import PathFailure
 from .path_utils import failure_of, to_posix
 
@@ -88,6 +88,42 @@ def _settle(answer: Future, log, carried: Future) -> None:
     for entry in warnings:
         record_warning(entry, log)
     answer.set_result(result)
+
+
+# What starting a process pool raises where the platform cannot run one (no sem_open, a sandbox
+# that forbids fork or spawn): the jobs the pool did not deliver run in this process.
+_POOL_START_ERRORS = (OSError, NotImplementedError, RuntimeError, ImportError)
+
+
+def chunked(items: Sequence, workers: int) -> list[Sequence]:
+    """*items* in order as a few chunks per worker: balances load without a round trip per item."""
+    size = max(1, len(items) // (workers * 8))
+    return [items[i:i + size] for i in range(0, len(items), size)]
+
+
+def run_jobs(fn: Callable, jobs: Sequence, workers: int, what: str) -> Iterator[tuple]:
+    """``(job, fn(job), None)`` per job, in order, from a pool of *workers*; ``(job, None, error)`` for a job
+    whose worker died or raised, which the caller records as that job's lost files. *fn* must be picklable.
+
+    A pool that cannot run at all is not a loss: the jobs it did not deliver run here, and one warning
+    naming *what* says so."""
+    from concurrent.futures import ProcessPoolExecutor  # read per call: the name tests replace
+    delivered = 0
+    try:
+        with ProcessPoolExecutor(max_workers=workers, **worker_init()) as executor:
+            for job, future in zip(jobs, submit_each(executor, fn, jobs)):
+                answer: tuple
+                try:
+                    answer = (job, future.result(), None)
+                except Exception as e:  # boundary-ok: broad-except -- future.result() re-raises whatever the worker raised (BrokenProcessPool when it died); the error is handed to the caller, which discloses the job's files as lost
+                    answer = (job, None, e)
+                delivered += 1
+                yield answer
+    except _POOL_START_ERRORS as e:
+        # A worker that dies inside a running pool is a lost job above and never lands here.
+        logger.warning("parallel %s failed (%s: %s); extracting the rest serially", what, type(e).__name__, e)
+        for job in jobs[delivered:]:
+            yield job, fn(job), None
 
 
 # The non-ASCII characters whose str.lower() contains an ASCII character: U+0130 lowers to 'i' plus

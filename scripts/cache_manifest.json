@@ -45,6 +45,10 @@
   "disk:zig_imports": {
    "owner": "disk"
   },
+  "reveal/adapters/ast/analysis.py::_parses": {
+   "owner": "thread-local",
+   "holds": "plain"
+  },
   "reveal/adapters/ast/surface_rules.py::_call_filter": {
    "owner": "pure"
   },

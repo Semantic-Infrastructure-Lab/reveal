@@ -85,6 +85,7 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 ### Fixed
 
 - **A repeated `reveal calls` no longer re-parses every Java, Go, Rust, C, C# or Kotlin file.** With a warm cache, `calls --callers` on Guava (3,285 files) drops from 13.3 s to 4.1 s; the answer is unchanged (BACK-3063, BACK-3066).
+- **The first `reveal calls` or `reveal ast` on a large tree parses files in several processes.** `calls --callers` on Guava (3,285 files) drops from 37 s to 20 s with an empty cache, with the same answer; trees under about 125 files still use one process, and `REVEAL_MAX_WORKERS=1` keeps every tree there (BACK-3067).
 - **`reveal check DIR --format json` prints the same bytes for the same files.** The parts of a rule's `coverage` `reason` came out in the order worker processes finished, so two identical runs could differ (BACK-3064).
 - **`reveal check DIR` uses up to 8 worker processes, not 4.** 9-25% less wall time on five projects with 12 cores, at more total CPU; `REVEAL_MAX_WORKERS` still sets the number (BACK-3065).
 - **PowerShell classes are outlined, and Zig and Elixir members are qualified.** A PowerShell 5+ `class` lists as a class with its methods and constructor (`Widget.Describe()`, extractable by that name); a Zig struct method prints `A.m` and an Elixir module function `App.Shop.total` in the default view, as Python's `A.m` does (BACK-2914).

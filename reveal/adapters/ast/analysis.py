@@ -3,9 +3,11 @@
 
 import builtins
 import logging
+import os
 import sys
+import threading
 from pathlib import Path
-from typing import Callable, Dict, List, Any, Optional, Sequence, Set, Tuple, cast
+from typing import Callable, Dict, Iterator, List, Any, Optional, Sequence, Set, Tuple, cast
 
 from ...complexity import fallback_complexity
 from ...core.definition_names import element_label
@@ -23,6 +25,7 @@ from ...utils.path_utils import (
 from ...utils.invocation_log import json_answer_running
 from ...utils.results import PARSE_RECOVERED, outcome_of
 from ...utils.causes import failure_cause
+from ...utils.parallel import chunked, pool_worker_count, run_jobs
 
 logger = logging.getLogger(__name__)
 
@@ -176,8 +179,14 @@ def try_add_file_structure(file_path: str, structures: StructureList, outline: b
         count_scanned: Increment ``structures.scanned`` for analyzed files (BACK-2894).
             False when re-expanding an already-counted outline entry.
     """
+    _record_outcome(structures, file_path, *analyze_file_outcome(file_path, outline, needle),
+                    warn=warn, count_scanned=count_scanned)
+
+
+def _record_outcome(structures: StructureList, file_path: str, structure: Optional[Dict[str, Any]],
+                    failure: Optional[str], *, warn: bool, count_scanned: bool = True) -> None:
+    """File one ``analyze_file_outcome`` answer in *structures* (``try_add_file_structure``)."""
     from ...registry import get_analyzer
-    structure, failure = analyze_file_outcome(file_path, outline, needle)
     if failure:
         if warn:
             _warn_failed(file_path, failure)
@@ -189,6 +198,44 @@ def try_add_file_structure(file_path: str, structures: StructureList, outline: b
     elif count_scanned and failure is None and get_analyzer(file_path) is not None:
         structures.scanned += 1
 
+
+# A directory scan starts in this process, and hands the rest to a pool once it has parsed this many files
+# and at least _POOL_MIN_REMAINING are left (BACK-3067). Counting parses, not files, keeps a warm scan, whose
+# structures come from the disk cache, from paying for a pool it does not need. 100 is where spawn and
+# forkserver (macOS, Windows, Python 3.14) break even; fork does at fewer.
+_POOL_AFTER_PARSES = 24
+_POOL_MIN_REMAINING = 100
+_POOL_MAX_WORKERS = 8
+_parses = threading.local()  # .count: files analyze_file_outcome parsed on this thread
+
+
+def _outcomes_of(job: Tuple[Sequence[str], bool, Optional[str]]) -> List[Tuple[Optional[Dict[str, Any]], Optional[str]]]:
+    """``analyze_file_outcome`` over one chunk of paths: the pool's unit of work."""
+    paths, outline, needle = job
+    return [analyze_file_outcome(path, outline, needle) for path in paths]
+
+
+def _file_outcomes(paths: Sequence[str], outline: bool, needle: Optional[str]
+                   ) -> Iterator[Tuple[str, Optional[Dict[str, Any]], Optional[str]]]:
+    """``(path, structure, failure)`` per path, in order, whichever process read the file. A file lost
+    with its pool worker is a failure naming the cause (``environmental_failure``), never a missing row."""
+    workers = pool_worker_count(min(_POOL_MAX_WORKERS, os.cpu_count() or 1))
+    parsed_before = getattr(_parses, 'count', 0)
+    done = 0
+    for path in paths:
+        if (workers > 1 and len(paths) - done >= _POOL_MIN_REMAINING
+                and getattr(_parses, 'count', 0) - parsed_before >= _POOL_AFTER_PARSES):
+            break
+        yield (path, *analyze_file_outcome(path, outline, needle))
+        done += 1
+    jobs = [(chunk, outline, needle) for chunk in chunked(paths[done:], workers)]
+    if not jobs:
+        return
+    for (chunk, *_), outcomes, error in run_jobs(_outcomes_of, jobs, workers, 'structure extraction'):
+        if error is not None:
+            outcomes = [(None, failure_cause(error))] * len(chunk)
+        for path, outcome in zip(chunk, outcomes):
+            yield (path, *outcome)
 
 
 def environmental_failure(cause: str) -> bool:
@@ -228,10 +275,11 @@ def collect_structures(path: str, outline: bool = False, needle: Optional[str] =
         def on_error(error: OSError) -> None:
             structures.traversal_failures.append(failure_of(error))
 
-        for fp in _walk_code_files(path_obj, on_error=on_error, on_hidden=structures.hidden):
-            if is_code_file(fp):
-                structures.walked += 1
-                try_add_file_structure(str(fp), structures, outline, needle, warn=warn)
+        paths = [str(fp) for fp in _walk_code_files(path_obj, on_error=on_error, on_hidden=structures.hidden)
+                 if is_code_file(fp)]
+        structures.walked = len(paths)
+        for file_path, structure, failure in _file_outcomes(paths, outline, needle):
+            _record_outcome(structures, file_path, structure, failure, warn=warn)
 
     return structures
 
@@ -830,6 +878,8 @@ def analyze_file_outcome(file_path: str, outline: bool = False,
         try:
             return _analyzer_outcome(file_path, analyzer, outline, needle)
         finally:
+            if getattr(analyzer, '_tree_parsed', False):
+                _parses.count = getattr(_parses, 'count', 0) + 1
             _release_buffers(analyzer)
 
     except Exception as e:  # boundary-ok: broad-except -- any analyzer, any file: one file that cannot be analyzed must not end a directory scan; the failure is returned to the caller, which records the file (StructureList.skipped, ImportAnalysis.structure_failures) so its result can disclose the omission (BACK-1856)
