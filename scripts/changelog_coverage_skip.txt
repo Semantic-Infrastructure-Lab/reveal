@@ -17,3 +17,49 @@ BACK-2676 --all's fragment derived from each cap's ParamSpec on calls, surface, 
 BACK-3032 help://claude page order and wording (guide prose); covered by the BACK-3030 help entry
 BACK-1894 adapter guide Quick Start wording (git, codex, markdown, contracts); no behavior change
 BACK-3034 codex session timestamps formatted without the deprecated datetime.utcfromtimestamp; the same text, no user-visible change
+BACK-1055 covered by the grouped entry "Refusals and help speak of the 1.0 surface."
+BACK-2260 covered by the grouped entry "`--stdin` answers a list with one JSON document."
+BACK-2579 covered by the grouped entry "Large trees are faster, with the same answers."
+BACK-2594 covered by the grouped entry "`claude` and `codex` searches read, list and refuse less loosely."
+BACK-2695 internal wording or tooling; no user-visible change
+BACK-2754 internal wording or tooling; no user-visible change
+BACK-2904 covered by the grouped entry "`tree-sitter-language-pack` must be `>=1.25.0,<=1.29.0`"
+BACK-2915 covered by the grouped entry "Large trees are faster, with the same answers."
+BACK-2916 covered by the grouped entry "Large trees are faster, with the same answers."
+BACK-2924 covered by the grouped entry "`claude` and `codex` searches read, list and refuse less loosely."
+BACK-2926 covered by the grouped entry "`claude` and `codex` searches read, list and refuse less loosely."
+BACK-2947 covered by the grouped entry "Text that lists a row per file, definition or caller stops at 100 rows"
+BACK-2952 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
+BACK-2955 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
+BACK-2957 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
+BACK-2963 covered by the grouped entry "A control an answer does not read exits 2 and names what works there."
+BACK-2968 covered by the grouped entry "Refusals and help speak of the 1.0 surface."
+BACK-2972 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
+BACK-2973 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
+BACK-2974 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
+BACK-2977 covered by the grouped entry "A control an answer does not read exits 2 and names what works there."
+BACK-2978 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
+BACK-2983 covered by the grouped entry "A control an answer does not read exits 2 and names what works there."
+BACK-2992 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
+BACK-2998 covered by the grouped entry "Refusals and help speak of the 1.0 surface."
+BACK-2999 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
+BACK-3001 covered by the grouped entry "An answer that lost input says so and exits 3."
+BACK-3010 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
+BACK-3016 covered by the grouped entry "An answer that lost input says so and exits 3."
+BACK-3020 covered by the grouped entry "An answer that lost input says so and exits 3."
+BACK-3036 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
+BACK-3037 covered by the grouped entry "`claude` and `codex` searches read, list and refuse less loosely."
+BACK-3039 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
+BACK-3040 covered by the grouped entry "Help, hints, refusals and suggested commands name spellings that work."
+BACK-3044 covered by the grouped entry "A control an answer does not read exits 2 and names what works there."
+BACK-3048 covered by the grouped entry "A control an answer does not read exits 2 and names what works there."
+BACK-3053 covered by the grouped entry "Refusals and help speak of the 1.0 surface."
+BACK-3066 covered by the grouped entry "Large trees are faster, with the same answers."
+BACK-3068 covered by the grouped entry "Large trees are faster, with the same answers."
+BACK-3069 covered by the grouped entry "Large trees are faster, with the same answers."
+BACK-2218 one category list for the surface scanners; no user-visible change
+BACK-2100 internal: failure causes are typed, not parsed; no user-visible change
+BACK-2223 removes functions only tests called; no user-visible change
+BACK-1719 test harness: pool tests patch workers under every start method; no user-visible change
+BACK-2217 maintainer ratchet scripts/check_file_size.py; no user-visible change
+BACK-2079 import scope scoring for Rust in the recall gate; GDScript property bodies are covered by the imports guide; no user-visible change
