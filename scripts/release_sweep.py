@@ -122,7 +122,7 @@ def judge(args, answer):
         return "traceback"
     if answer["rc"] not in (0, 1, 2, 3):
         return "exit-code"
-    if "json" in args and answer["rc"] != 2:
+    if args[-1:] == ["json"] and "--format" in args and answer["rc"] != 2:
         try:
             json.loads(answer["out"])
         except ValueError:
@@ -169,8 +169,9 @@ def put(root, name, body):
     path.write_bytes(body if isinstance(body, bytes) else body.encode("utf-8"))
 
 
-def build_project(root):
-    """A small git project with working, broken and unreadable-as-code files, for ``values`` and ``mcp``."""
+def build_project(root, broken=True):
+    """A small git project. ``mcp`` wants its *broken* files; ``values`` does without the ones that do not parse, so
+    an exit 3 there is the value's doing."""
     files = {
         "src/a.py": "import os\n\ndef f():\n    return g()\n\ndef g():\n    return os.sep\n",
         "src/b.py": "from a import f\n\ndef h(x):\n    return f()\n",
@@ -181,7 +182,8 @@ def build_project(root):
         "j.json": '{"a": [1, 2]}\n', "bad.json": "{oops", "bad.db": "not a database\n", "bad.xlsx": "not a zip\n",
     }
     for name, body in files.items():
-        put(root, name, body)
+        if broken or "broken" not in name:
+            put(root, name, body)
     (root / "nosessions").mkdir()
     con = sqlite3.connect(root / "db.sqlite")
     con.execute("create table t(a)")
@@ -218,7 +220,8 @@ def option_values(reveal, noun, root):
 
 
 def values(venv, work):
-    root = work / "project"
+    root = work / "values"
+    build_project(root, broken=False)
     jobs = [([noun, *shlex.split(target)], flag, kind, value)
             for noun, targets in VALUE_TARGETS.items() for flag, kind, bad in option_values(venv["reveal"], noun, root)
             for target in targets for value in bad]
@@ -235,7 +238,8 @@ def values(venv, work):
 
 
 def mcp(venv, work):
-    root = work / "project"
+    root = work / "mcp"
+    build_project(root)
     requests = [shlex.split(form.format(target)) for target in MCP_TARGETS for form in MCP_FORMS]
     requests += [shlex.split(request) for request in MCP_REQUESTS]
     shares = [requests[n::4] for n in range(4)]  # one stdio session answers one request at a time
@@ -317,12 +321,11 @@ def main(argv=None):
         if control(work) != "traceback":
             print("FAIL: the control was not flagged; this run proves nothing")
             return 2
-        (work / "project").mkdir()
-        build_project(work / "project")
         counts, rows = {}, []
         for part in args.only or PARTS:
             counts[part], found = {"fuzz": fuzz, "values": values, "mcp": mcp}[part](venv, work)
             rows += found
+            print(f"{part}: {counts[part]} requests done", flush=True)
         args.out.parent.mkdir(parents=True, exist_ok=True)
         return int(report(counts, rows, args.out))
 

@@ -36,6 +36,7 @@ def _answer(rc=0, out='', err=''):
     (['--format', 'json'], _answer(0, '{"a": 1}'), None),
     (['--format', 'json'], _answer(0, 'not json'), 'bad-json'),
     (['--format', 'json'], _answer(2, '', 'refused'), None),
+    (['json', 'j.json'], _answer(0, 'text about json'), None),  # the noun, not the format
 ])
 def test_judge(sweep, args, answer, verdict):
     assert sweep.judge(args, answer) == verdict
