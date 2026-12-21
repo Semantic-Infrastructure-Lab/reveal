@@ -548,6 +548,11 @@ class SurfaceAdapter(ResourceAdapter):
         self.path = str(Path(resource).expanduser())
         self.query_params = bound_constructor_params(self.PARAM_SPECS, query, params)
 
+    def text_row_caps(self, result: Dict[str, Any]) -> Dict[str, Optional[int]]:
+        """The text prints every entry; --max-items N cuts each category, or the directory rollup (BACK-2669)."""
+        return dict.fromkeys(['by_dir'] if 'by_dir' in result else
+                             [f'surfaces.{category}' for category in result.get('surfaces') or ()])
+
     @staticmethod
     def execution_facts(result):
         """The scan owner supplies completeness; scope limitations are not failures."""

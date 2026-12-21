@@ -143,10 +143,10 @@ def _entry(surface_type: str, entry: Dict[str, Any]) -> Optional[str]:
 
 
 def _cut_totals(report: Dict[str, Any]) -> Dict[str, int]:
-    """{field: uncut count} of the lists --limit cut in the answer. The cut itself is disclosed once, after the body, by
+    """{field: uncut count} of the lists --limit or --max-items cut. The cut itself is disclosed once, after the body, by
     the shared result-control note (``print_result_control_notes``); a list's heading keeps its uncut count."""
     return {w['field']: w['total'] for w in (report.get('meta') or {}).get('warnings', [])
-            if w.get('type') == 'truncated' and w.get('cause') == 'limit'}
+            if w.get('type') == 'truncated'}
 
 
 def _test_policy_lines(test_scope: Optional[Dict[str, Any]]) -> List[str]:

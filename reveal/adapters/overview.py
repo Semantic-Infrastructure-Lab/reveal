@@ -496,6 +496,10 @@ class OverviewAdapter(ResourceAdapter):
         self.exclude_patterns = split_exclude_param(self.query_params.get('exclude'))
         self.respect_gitignore = respect_gitignore_param(self.query_params)
 
+    def text_row_caps(self, result: Dict[str, Any]) -> Dict[str, Optional[int]]:
+        """Each map section is already --limit rows; --max-items N cuts it further in text (BACK-2669)."""
+        return dict.fromkeys((f'map.{section}.rows' for section in ('fan_in', 'entrypoints', 'components', 'cycles')))
+
     @staticmethod
     def result_type_for(params):
         return 'overview_diff' if dict(peek_query_items(params)).get('against') is not None else 'overview'

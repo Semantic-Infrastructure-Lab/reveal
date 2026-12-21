@@ -357,13 +357,18 @@ def restate_shown_counts(result: Any, paths: Sequence[str], shown: int) -> None:
 
 def cap_list(result: Any, field: str, limit: int, hint: str, label: Optional[str] = None, cause: str = 'limit') -> None:
     """Keep the first *limit* rows of the list at the (dotted) *field* and record the cut (BACK-2947): the one way an
-    adapter applies ``--limit N`` to a list it has already built. Counts beside the list stay the uncut ones."""
+    adapter applies ``--limit N`` to a list it has already built. Counts beside the list stay the uncut ones, except on
+    a page (``{'rows', 'returned', 'total'}``, overview's map sections): it states its own total, and its ``returned``
+    is the rows it now holds (BACK-2669)."""
     holder, key = dotted_holder(result, field)
     rows = holder.get(key) if holder is not None else None
     if holder is None or not isinstance(rows, list) or len(rows) <= limit:
         return
     holder[key] = rows[:limit]
-    note_truncation(result, field, limit, len(rows), cause, hint=hint, label=label)
+    total = len(rows)
+    if key == 'rows' and type(holder.get('returned')) is int and type(holder.get('total')) is int:
+        holder['returned'], total = limit, holder['total']
+    note_truncation(result, field, limit, total, cause, hint=hint, label=label)
 
 
 def cap_grouped_rows(result: Any, field: str, keys: Sequence[str], limit: int, hint: str, cause: str = 'limit') -> None:
