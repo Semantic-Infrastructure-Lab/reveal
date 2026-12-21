@@ -18,7 +18,7 @@ HAND_TYPED = re.compile(r"""['"]respect_gitignore['"]\s*:\s*['"]respect_gitignor
 
 
 def test_the_fragment_is_typed_only_in_its_home():
-    sites = [str(path.relative_to(REVEAL)) for path in REVEAL.rglob('*.py')
+    sites = [path.relative_to(REVEAL).as_posix() for path in REVEAL.rglob('*.py')
              if HAND_TYPED.search(path.read_text(encoding='utf-8'))]
     assert sites == ['utils/query_parser.py'], f'respect_gitignore fragment typed outside respect_gitignore_flag(): {sites}'
 
