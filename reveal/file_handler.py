@@ -495,10 +495,12 @@ def _resolve_element(analyzer, element: str):
     )
     from .treesitter import ELEMENT_TYPE_MAP  # noqa: I006
 
+    from .display.outline_items import resolve_listed_label  # noqa: I006
+
     if '.' in element:
-        return resolve_path(analyzer, element)
+        return resolve_path(analyzer, element) or resolve_listed_label(analyzer, element)
     return (resolve_bare_name(analyzer, element, (ELEMENT_TYPE_MAP['function'], TYPE_TIER))
-            or resolve_scope_qualified(analyzer, element))
+            or resolve_scope_qualified(analyzer, element) or resolve_listed_label(analyzer, element))
 
 
 def _find_element_node(analyzer, element: str):

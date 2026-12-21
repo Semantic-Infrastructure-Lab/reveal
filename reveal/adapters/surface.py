@@ -17,6 +17,7 @@ from reveal.reveal_types import CONTRACT_VERSION, WarningEntry
 
 from .base import ResourceAdapter, register_adapter, register_renderer
 from ..errors import NotApplicableError
+from ..utils.results import TEXT_ROWS
 from ..rendering.adapters.surface import (  # noqa: F401 -- _SURFACE_LABELS and the notes are re-exported
     SurfaceRenderer,
     _LANGUAGE_NAMES,
@@ -548,10 +549,11 @@ class SurfaceAdapter(ResourceAdapter):
         self.path = str(Path(resource).expanduser())
         self.query_params = bound_constructor_params(self.PARAM_SPECS, query, params)
 
-    def text_row_caps(self, result: Dict[str, Any]) -> Dict[str, Optional[int]]:
-        """The text prints every entry; --max-items N cuts each category, or the directory rollup (BACK-2669)."""
+    def text_row_caps(self, result: Dict[str, Any]) -> Dict[str, int]:
+        """The text prints 100 entries of each category, or 100 directories (BACK-3074); --limit 0 or --all lifts
+        that, and --max-items N cuts each to N (BACK-2669)."""
         return dict.fromkeys(['by_dir'] if 'by_dir' in result else
-                             [f'surfaces.{category}' for category in result.get('surfaces') or ()])
+                             [f'surfaces.{category}' for category in result.get('surfaces') or ()], TEXT_ROWS)
 
     @staticmethod
     def execution_facts(result):

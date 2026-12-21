@@ -7,6 +7,7 @@ Extracted to a separate module to avoid circular imports.
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Set, Tuple
+import os
 from collections import defaultdict, deque
 
 from .unused import unused_entries
@@ -149,13 +150,14 @@ def restamp_file_path(imports: List['ImportStatement'], file_path: Path) -> List
     return imports
 
 
-def _is_under(path: Path, directory: Path) -> bool:
-    """Lexical containment, the rule of ``resolution.path_is_under`` (which imports this module)."""
-    try:
-        path.relative_to(directory)
-        return True
-    except ValueError:
-        return False
+def is_under(path: Path, directory: Path) -> bool:
+    """Lexical containment, ``path.relative_to(directory)`` without the exception; ``resolution.path_is_under``
+    calls this. Compared as strings: ``relative_to`` builds a path per parent, and a graph asks this
+    millions of times (BACK-3073). ``normcase`` keeps Windows' case-blind match."""
+    inner, outer = os.path.normcase(str(path)), os.path.normcase(str(directory))
+    if outer == '.':
+        return not path.anchor
+    return inner == outer or inner.startswith(outer if outer.endswith(os.sep) else outer + os.sep)
 
 
 @dataclass
@@ -330,7 +332,7 @@ class ImportGraph:
             reverse_deps: Dict[Path, Set[Path]] = defaultdict(set)
             for from_file, to_files in self.dependencies.items():
                 for to_file in to_files:
-                    if _is_under(to_file, root):
+                    if is_under(to_file, root):
                         dependencies[from_file].add(to_file)
                         reverse_deps[to_file].add(from_file)
             view = replace(self, dependencies=dependencies, reverse_deps=reverse_deps)
@@ -354,9 +356,13 @@ class ImportGraph:
         return replace(self, dependencies=dependencies, reverse_deps=reverse_deps) if dropped else self
 
     def outside_root_edges(self, root: Path) -> int:
-        """How many edges ``within_root(root)`` leaves out."""
-        return sum(1 for to_files in self.dependencies.values() for to_file in to_files
-                   if not _is_under(to_file, root))
+        """How many edges ``within_root(root)`` leaves out. Counted once per root."""
+        counts: Dict[str, int] = self.__dict__.setdefault('_outside_root', {})
+        key = str(root)
+        if key not in counts:
+            counts[key] = sum(1 for to_files in self.dependencies.values() for to_file in to_files
+                              if not is_under(to_file, root))
+        return counts[key]
 
     def find_cycles(self) -> List[List[Path]]:
         """Find all circular dependencies using DFS.

@@ -13,7 +13,8 @@ from reveal.utils.path_utils import is_minified_content, is_minified_filename, t
 from reveal.utils.results import note_truncation, outcome_of, truncations_of
 
 from .coverage import format_coverage_warning, is_empty_code_outline, outline_coverage
-from .element import listed_item_line, parse_recovered
+from .element import parse_recovered
+from .outline_items import listed_item_line
 from .metadata import _print_file_header
 from .outline import build_hierarchy, build_heading_hierarchy, render_outline
 from .formatting import (

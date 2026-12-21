@@ -579,7 +579,7 @@ def _element_units(analyzer) -> Dict[Tuple[str, int, int], Tuple[int, int]]:
     """Each element node of the file, keyed by (kind, start byte, end byte), with its element span's
     first line and the node's own first line. A node object is no key: the binding builds a new
     one per access (BACK-1880)."""
-    from .display.element import _element_nodes, _node_key  # noqa: I006
+    from .display.outline_items import _element_nodes, _node_key  # noqa: I006
     if not hasattr(analyzer, 'element_span'):
         return {}
     return {_node_key(node): (analyzer.element_span(node)['line_start'], node.start_point.row + 1)
@@ -596,7 +596,7 @@ def _nav_scope(analyzer, element: str, as_json: bool) -> Optional[Dict[str, Any]
     units = _element_units(analyzer)
 
     def unit_start(node) -> Optional[int]:
-        from .display.element import _node_key  # noqa: I006
+        from .display.outline_items import _node_key  # noqa: I006
         unit = units.get(_node_key(node))
         return unit[0] if unit else None
 

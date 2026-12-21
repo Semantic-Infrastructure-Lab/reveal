@@ -136,3 +136,38 @@ def test_calls_rows_spell_a_method_as_the_ast_row_does(tmp_path, monkeypatch):
     callers_text = _run_reveal_direct('calls', '.', '--callers', 'target')
     assert callers_text.returncode == 0, callers_text.stderr
     assert 'Service.run' in callers_text.stdout
+
+
+# BACK-3072: shapes whose printed label the element read rejected, or answered with a different definition.
+ROUND_TRIP = {
+    'csharp-block-namespace': ('a.cs', 'namespace Acme.App\n{\n    public class Season\n    {\n'
+                                       '        public void Run() { }\n    }\n}\n', 'Acme.App.Season'),
+    'kotlin-nested-object': ('d.kt', 'sealed interface Ev {\n    data object Toggle : Ev\n}\n', 'Ev.Toggle'),
+    'js-dollar-member': ('e.js', 'var Edit = function() {};\nEdit.prototype.$set = function() { return 1; };\n'
+                                 'class S {\n  $go() { return 2; }\n}\n', 'S.$go'),
+    'dart-named-constructor': ('b.dart', 'class Data {\n  Data.fromJson(Map j) {}\n}\n', 'Data.fromJson'),
+    'cpp-scoped-namespace': ('c.cpp', 'namespace a::b {\nstruct impl {\n  void go() {}\n};\n}\n', 'a::b.impl.go'),
+    'ts-assigned-class-expression': ('r.ts', '(global as any).ResizeObserver = class {\n  observe() {}\n};\n', None),
+    'ts-anonymous-class-member': ('a.ts', 'class P {\n  run() {\n    const x = new (class extends Base {\n'
+                                          '      override dispose() { a(); }\n    })();\n  }\n'
+                                          '  override dispose() {\n    b();\n  }\n}\n', 'P.dispose'),
+}
+
+
+@pytest.mark.parametrize('shape', sorted(ROUND_TRIP))
+def test_every_printed_name_reads_back_or_says_it_is_shared(tmp_path, monkeypatch, shape):
+    name, source, expected = ROUND_TRIP[shape]
+    _write(tmp_path, monkeypatch, name, source)
+    rows = _rows(name)
+    labels = [row.get('qualified_name') or row['name'] for row in rows]
+    if expected:
+        assert expected in labels, labels
+    for row, label in zip(rows, labels):
+        read = api.element(name, label)
+        spans = [(read['line_start'], read['line_end'])]
+        spans += [(c['line_start'], c['line_end']) for c in read.get('candidates') or ()]
+        assert any(start <= row['line'] <= end for start, end in spans), (label, row['line'], spans)
+        if labels.count(label) > 1:
+            listed = {c['line_start'] for c in read.get('candidates') or ()}
+            assert len(listed) >= labels.count(label), (label, read.get('candidates'))
+        assert _run_reveal_direct(name, label, '--view', 'flow').returncode == 0 or row['category'] != 'functions', label

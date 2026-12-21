@@ -42,4 +42,5 @@ def element_label(element: Mapping[str, Any]) -> str:
     """
     name = str(element.get('name') or '')
     owner = element.get('owner')
-    return f'{owner}.{name}' if owner and name else name
+    # A Dart named constructor's own name already says its class (`Data.fromJson`).
+    return f'{owner}.{name}' if owner and name and not name.startswith(f'{owner}.') else name

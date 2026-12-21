@@ -13,6 +13,11 @@ from reveal.element_resolve import (
     resolve_scope_qualified,
 )
 from reveal.treesitter import ELEMENT_TYPE_MAP, ALL_ELEMENT_NODE_TYPES
+from reveal.core.definition_names import element_label
+from .outline_items import (
+    _element_name, _element_nodes, _get_analyzer_structure, _listed_candidates, _listed_matches, _node_for_item,
+    listed_item_line,
+)
 from reveal.utils import safe_json_dumps, get_file_type_from_analyzer, print_breadcrumbs
 from reveal.utils.invocation_log import json_answer_running, record_warning
 from reveal.utils.json_utils import attach_provenance, json_answer
@@ -300,17 +305,6 @@ def _try_treesitter_extraction(analyzer, element: str):
     return _element_from_resolution(analyzer, resolution, element)
 
 
-def listed_item_line(item) -> Optional[int]:
-    """The first line of an outline item, or None when it has no location.
-
-    An item without a positive line (JSONL's record-count summary at line 0,
-    a properties file's '(no section)') is outline metadata, not an
-    addressable span -- neither advertised as extractable nor extracted.
-    """
-    line = item.get('line', item.get('line_start'))
-    return line if isinstance(line, int) and line > 0 else None
-
-
 def _extract_listed_item(analyzer, element: str):
     """Last resort: an item the outline lists under this exact name.
 
@@ -320,31 +314,13 @@ def _extract_listed_item(analyzer, element: str):
     sibling-named `interface_type`), so `reveal fifo.go Queue` answered "not
     found" for an interface printed one command earlier.
     """
-    structure = _get_analyzer_structure(analyzer)
-    if not structure:
-        return None
-    matches = [
-        (category, item)
-        for category, items in structure.items()
-        if category != 'imports' and isinstance(items, list)
-        for item in items
-        if isinstance(item, dict) and item.get('name') == element and listed_item_line(item)
-    ]
+    matches = _listed_matches(analyzer, element)
     if not matches:
         return None
-    matches.sort(key=lambda m: listed_item_line(m[1]) or 0)
     category, item = matches[0]
     result = _build_element_from_item(analyzer, cast(StructureItem, item), category, 1)
     if len(matches) > 1:
-        candidates = []
-        for _, m_item in matches:
-            start = m_item.get('line', m_item.get('line_start', 1))
-            end = m_item.get('line_end', start)
-            candidates.append({
-                'name': m_item['name'], 'line_start': start, 'line_end': end,
-                'address': f':{start}-{end}', 'selected': m_item is item,
-            })
-        result['candidates'] = candidates
+        result['candidates'] = _listed_candidates(matches, item)
     return result
 
 
@@ -708,47 +684,15 @@ def _extract_hierarchical_element(analyzer, element: str):
     resolution = resolve_path(analyzer, element)
     if resolution is None:
         return None
-    return _element_from_resolution(analyzer, resolution, element)
-
-
-def _node_key(node) -> Tuple[str, int, int]:
-    """A node's identity across accesses (the binding builds a new object per access, BACK-1880)."""
-    return (node.type, node.start_byte, node.end_byte)
-
-
-def _element_nodes(analyzer):
-    """Indexed extraction candidates, excluding references and unnamed wrappers, then the
-    functions bound to a name (`const f = () => ...`, Lua `local f = function`), which no named
-    kind lists, so a line or ordinal finds them as it finds a declaration (BACK-2841)."""
-    seen = set()
-    for node_type in ALL_ELEMENT_NODE_TYPES:
-        for node in analyzer._find_definitions(node_type):
-            # An unnamed node is not an element a line can name: a function expression, or a kind
-            # that also wraps non-functions (Zig imports/variables). A line inside one reads its
-            # enclosing named unit; a function bound to a name comes below. A PHP anonymous class is
-            # the exception: it is anonymous by kind and reads as element@N (BACK-1945).
-            if node_type != 'anonymous_class' and not analyzer._get_node_name(node):
-                continue
-            seen.add(_node_key(node))
-            yield node
-    for _name, node in getattr(analyzer, '_function_value_nodes', list)():
-        if _node_key(node) not in seen:
-            seen.add(_node_key(node))
-            yield node
-
-
-def _bound_names(analyzer) -> Dict[Tuple[str, int, int], str]:
-    """The name each function value is bound to, by node key."""
-    return {_node_key(value): bound for bound, value in getattr(analyzer, '_function_value_nodes', list)()}
-
-
-def _element_name(analyzer, node, bound_names: Optional[Dict[Tuple[str, int, int], str]] = None) -> Optional[str]:
-    """An element node's name: its own, or for a function value the name it is bound to.
-    Pass `bound_names` (`_bound_names`) when naming many nodes of one file."""
-    name = analyzer._get_node_name(node)
-    if name:
-        return str(name)
-    return (bound_names if bound_names is not None else _bound_names(analyzer)).get(_node_key(node))
+    result = _element_from_resolution(analyzer, resolution, element)
+    # The outline can list this label more times than the member lookup finds (an anonymous
+    # class's method is labelled by the enclosing class): say so rather than pick in silence.
+    listed = _listed_matches(analyzer, element)
+    if len(listed) > max(len(resolution.candidates), 1):
+        chosen = next((item for _, item in listed
+                       if result['line_start'] <= listed_item_line(item) <= result['line_end']), None)
+        result['candidates'] = _listed_candidates(listed, chosen)
+    return result
 
 
 def _extract_element_at_line(analyzer, target_line: int):
@@ -906,17 +850,6 @@ def _extract_ordinal_element(analyzer, ordinal: int, element_type: Optional[str]
     return _build_element_from_item(analyzer, item, category, ordinal)
 
 
-def _get_analyzer_structure(analyzer):
-    """Get structure from analyzer, return None on failure."""
-    try:
-        structure = analyzer.get_structure()
-        return structure if structure else None
-    except Exception as e:  # boundary-ok: broad-except -- an analyzer is arbitrary per-language code; the failure is printed as a warning on stderr
-        print(f"Warning: could not get structure for {getattr(analyzer, 'path', '<unknown>')}: {e}",
-              file=sys.stderr)
-        return None
-
-
 def _determine_target_category(structure, element_type: Optional[str] = None):
     """Determine which category to extract from.
 
@@ -1013,25 +946,12 @@ def _build_element_from_item(analyzer, item: StructureItem, category: str, ordin
     }
 
 
-def _names_match(element_name: Optional[str], outline_name: str) -> bool:
-    """The outline lists `M.run`'s value as `run`; the binding name may carry its owner."""
-    if not element_name:
-        return False
-    return element_name == outline_name or element_name.endswith('.' + outline_name)
-
-
 def _span_for_item(analyzer, item, line_start):
     """The element span (`element_span`) of the structure item the outline lists at
     `line_start`, or None. The outline names the declaration line, so it is matched
     on `decl_line`: the span itself may start earlier, at the comment above."""
-    name = item.get('name')
-    bound_names = _bound_names(analyzer)
-    for node in _element_nodes(analyzer):
-        span = analyzer.element_span(node)
-        if span['decl_line'] == line_start and (
-                not name or _names_match(_element_name(analyzer, node, bound_names), name)):
-            return span
-    return None
+    node = _node_for_item(analyzer, item, line_start)
+    return None if node is None else analyzer.element_span(node)
 
 
 def _read_lines(path, start_line, end_line):

@@ -19,7 +19,7 @@ from .base import LanguageExtractor, get_extractor, marker_ancestry, nearest_mar
 from .file_index import load_path_manifests, under_directory
 from .generic import RubyImportExtractor
 from .packages import PackageModel, PackageUnit
-from .types import ImportGraph, ImportStatement
+from .types import ImportGraph, ImportStatement, is_under
 from .._capability_table import depends_intra_project_classification_supported
 from ...utils.path_utils import (
     hidden_entries_warning,
@@ -96,11 +96,7 @@ class ScanRoot:
 
 def path_is_under(path: Path, directory: Path) -> bool:
     """True if path is inside directory (or is directory itself); lexical, both resolved."""
-    try:
-        path.relative_to(directory)
-        return True
-    except ValueError:
-        return False
+    return is_under(path, directory)
 
 
 def importer_nodes(graph: ImportGraph, target: Path) -> Set[Path]:
