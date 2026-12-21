@@ -112,7 +112,7 @@ def assert_risk(result, discoveries, loads, root, positive=False):
     assert warning['unit'] == 'directories' and warning['count'] == 1
     assert 'missing file population is unknown' in warning['message']
     assert discoveries and all(not files.traversal_failures for files in discoveries)
-    expected = 2 + int(positive)
+    expected = 3 + int(positive)  # the .rb files and core.gemspec (BACK-1300)
     assert all(len(files.candidates) == expected for files in discoveries)
     assert loads and all(root / 'core' / 'lib' in roots for roots in loads)
     budget = result['meta']['scan_budget']

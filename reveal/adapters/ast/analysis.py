@@ -298,14 +298,14 @@ def is_code_file(path: Path) -> bool:
     # plus all TREESITTER_EXTENSION_MAP keys (always programming languages).
     # Data/doc/config formats (.md, .json, .yaml, .toml, .csv, etc.) are
     # intentionally excluded — ast:// is for code structure, not data.
-    from ...registry import get_code_extensions
+    from ...registry import file_extension, get_code_extensions
     # BACK-1257: the shared walker applies --exclude to every walk; a single file
     # handed in directly (not walked) still needs the check at the yield site. This is the one for ast://, and via collect_structures for
     # calls:// and hotspots://'s function list.
     from ...utils.exclusions import path_is_excluded
     if path_is_excluded(path):
         return False
-    return path.suffix.lower() in get_code_extensions()
+    return file_extension(path).lower() in get_code_extensions()
 
 
 def _add_function_metrics(element: Dict[str, Any], category: str, item: StructureItem, line: int,
@@ -422,12 +422,12 @@ def module_call_sites(file_path: str, analyzer, elements: Sequence[Dict[str, Any
     (``app.get('/', (req) => ...)``, ``setTimeout(() => ...)``, ``register(lambda: ...)``) is not a scope anyone
     reports, so its calls are the module's (BACK-2191, BACK-2232)."""
     from ...conventions import family_for_path
-    from ...registry import language_for_extension
+    from ...registry import file_extension, language_for_extension
     from ...core import get_tree
     from ...core.nav_calls import range_calls, DEFERRED_SCOPE_KINDS
     if family_for_path(file_path) not in _MODULE_CALL_FAMILIES:
         return []
-    language = language_for_extension(Path(file_path).suffix)
+    language = language_for_extension(file_extension(Path(file_path)))
     if language is None:
         return []
     tree = getattr(analyzer, 'tree', None) or get_tree(language, analyzer.content, filename=file_path)
@@ -457,12 +457,12 @@ def class_field_call_sites(file_path: str, analyzer) -> List[Dict[str, Any]]:
     A field holding a function is already listed as a method; any other field (``x = helper()``,
     ``_save = debounce(async () => ...)``) is a scope no one lists, so its calls had no caller."""
     from ...conventions import family_for_path
-    from ...registry import language_for_extension
+    from ...registry import file_extension, language_for_extension
     from ...core import get_tree, node_children
     from ...core.nav_calls import range_calls
     if family_for_path(file_path) != 'js':
         return []
-    language = language_for_extension(Path(file_path).suffix)
+    language = language_for_extension(file_extension(Path(file_path)))
     if language is None:
         return []
     tree = getattr(analyzer, 'tree', None) or get_tree(language, analyzer.content, filename=file_path)
@@ -548,10 +548,10 @@ def shadowed_qualifiers(file_path: str, analyzer, elements: Sequence[Dict[str, A
     (BACK-2580: Go ``func f(src *types.Type)`` beside ``import "cmd/internal/src"``, Rust ``let iter`` beside
     ``use std::iter``). A declaration is a name leaf calls' reference scan classifies as binding
     (``references._binding_kind``), or a bare name in a parameter list, anywhere in the element's lines."""
-    from ...registry import language_for_extension
+    from ...registry import file_extension, language_for_extension
     from ...core import get_tree
     spans = _qualified_spans(elements)
-    language = language_for_extension(Path(file_path).suffix) if spans else None
+    language = language_for_extension(file_extension(Path(file_path))) if spans else None
     if language is None:
         return {}
     tree = getattr(analyzer, 'tree', None) or get_tree(language, analyzer.content, filename=file_path)

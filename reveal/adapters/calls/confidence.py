@@ -206,7 +206,7 @@ def build_meta(path: str, *, unmeasured_walk: bool = False,
     warnings[0] = {'type': 'analysis_limit', 'code': 'W-CALLS-1', 'message': f'Dynamic dispatch ({vocab}) is not resolved.'}
     warnings.append({'type': 'scope_limit', 'code': 'W-CALLS-7', 'message': (
         'Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; '
-        'module calls retain file/line provenance. Class-body initializers, extensionless Ruby DSL files '
+        'module calls retain file/line provenance. Class-body initializers '
         'and top-level scopes in other languages are outside this relationship scope.')})
     if dominant in ('javascript', 'typescript', 'tsx', ''):
         warnings.append({'type': 'scope_limit', 'code': 'W-CALLS-8', 'message': (

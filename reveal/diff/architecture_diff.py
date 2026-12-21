@@ -84,10 +84,10 @@ def _is_skippable_tree_entry(repo, entry) -> bool:
     subtree = repo[entry.id]
     if name in VENV_DIR_NAMES:
         return any(_tree_has(subtree, marker) for marker in VENV_MARKERS)
-    from ..registry import get_code_extensions
+    from ..registry import file_extension, get_code_extensions
     code_exts = get_code_extensions()
     for child in subtree:
-        if child.type_str == 'blob' and Path(child.name).suffix.lower() in code_exts:
+        if child.type_str == 'blob' and file_extension(Path(child.name)).lower() in code_exts:
             return False
     return True
 

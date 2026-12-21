@@ -1060,12 +1060,12 @@ def _callee_node(record: Dict[str, Any], name: str, level: int, depth: int) -> C
     """A reached definition with trace's per-node detail: parameters, and the effects its
     calls classify as (a JSX component use is not a call, BACK-1834)."""
     from ..ast.nav_effects import classify_call  # noqa: I006 -- nav_effects imports this module
-    from ...registry import language_for_extension
+    from ...registry import file_extension, language_for_extension
     calls = [c for c in record['calls'] if c not in record['reference_only_calls']]
     return CalleeNode(
         name=name, file=record['file'], line=record['line'], level=level,
         params=record.get('parameters'),
-        effects=_effects_from_calls(calls, classify_call, language_for_extension(Path(record['file']).suffix)),
+        effects=_effects_from_calls(calls, classify_call, language_for_extension(file_extension(Path(record['file'])))),
         references=record['references'], expanded=level < depth, record=record)
 
 

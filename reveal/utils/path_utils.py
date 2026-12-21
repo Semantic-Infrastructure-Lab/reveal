@@ -31,7 +31,7 @@ from ..reveal_types import FailureRecord, PathFailure, WarningEntry
 from .causes import failure_cause
 from .posix import to_posix  # noqa: F401 -- the one path serializer, kept importable from here
 from .request_cache import register_request_cache
-from ..registry import _is_cpp_header_content, display_name_for_extension, language_for_extension, LANGUAGE_DISPLAY_NAMES
+from ..registry import _is_cpp_header_content, display_name_for_extension, file_extension, language_for_extension, LANGUAGE_DISPLAY_NAMES
 
 
 def named_path_candidates(name: str, base_dir: Path, root: Path) -> List[Path]:
@@ -55,7 +55,7 @@ def named_path_candidates(name: str, base_dir: Path, root: Path) -> List[Path]:
 def _language_for_path(fpath: Path) -> Optional[str]:
     """Like registry.language_for_extension, but content-sniffs `.h` for C++
     (BACK-421/630) instead of always resolving it to C."""
-    ext = fpath.suffix.lower()
+    ext = file_extension(fpath).lower()
     if ext == '.h' and _is_cpp_header_content(str(fpath)):
         return 'cpp'
     return language_for_extension(ext)
@@ -68,7 +68,7 @@ def display_name_for_path(fpath: Path) -> str:
     (BACK-1428)."""
     if fpath.suffix.lower() == '.h' and _language_for_path(fpath) == 'cpp':
         return LANGUAGE_DISPLAY_NAMES.get('cpp', 'C++')
-    return display_name_for_extension(fpath.suffix)
+    return display_name_for_extension(file_extension(fpath))
 
 _SKIP_DIRS: frozenset = SKIP_DIRECTORIES
 _AMBIGUOUS_SKIP_DIRS: frozenset = AMBIGUOUS_SKIP_DIRECTORIES
@@ -108,7 +108,7 @@ def is_noise_dir(parent: Path, name: str) -> bool:
     try:
         with os.scandir(directory) as entries:
             for entry in entries:
-                if entry.is_file() and Path(entry.name).suffix.lower() in code_exts:
+                if entry.is_file() and file_extension(Path(entry.name)).lower() in code_exts:
                     return False
     except OSError:
         return False
@@ -1314,7 +1314,7 @@ def tally_files_by_language(files: Iterable[Path]) -> Dict[str, Dict[str, Any]]:
     code_exts = get_code_extensions()
     counts: Dict[str, Dict[str, Any]] = {}
     for fpath in files:
-        ext = fpath.suffix.lower()
+        ext = file_extension(fpath).lower()
         if ext not in code_exts:
             continue
         lang = _language_for_path(fpath)

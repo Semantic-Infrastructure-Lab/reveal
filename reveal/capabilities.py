@@ -1366,12 +1366,12 @@ def capability_tiers_summary(capability: str, languages: Iterable[str]) -> Dict[
 
 def capability_tiers_for_files(capability: str, paths: Iterable[Any]) -> Dict[str, Any]:
     """Summarize *capability*'s tier from file paths via ``registry.language_for_extension``."""
-    from .registry import language_for_extension
+    from .registry import file_extension, language_for_extension
     langs = set()
     for item in paths:
         if not item:
             continue
-        suffix = Path(item).suffix
+        suffix = file_extension(Path(item))
         if suffix and (lang := language_for_extension(suffix)):
             langs.add(lang)
     return capability_tiers_summary(capability, langs)

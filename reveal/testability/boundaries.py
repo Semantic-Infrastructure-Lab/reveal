@@ -70,7 +70,7 @@ def collect_boundary_profiles(path: str) -> BoundaryProfiles:
     """Collect conservative boundary profiles for functions under path."""
     from reveal.adapters.ast.analysis import collect_structures
 
-    from reveal.registry import language_for_extension
+    from reveal.registry import file_extension, language_for_extension
     from reveal.utils.path_utils import to_posix
 
     structures = collect_structures(path)
@@ -84,7 +84,7 @@ def collect_boundary_profiles(path: str) -> BoundaryProfiles:
     for file_struct in structures:
         file_path = file_struct.get('file', '')
         imports = imports_by_file.get(file_path, [])
-        language = language_for_extension(Path(file_path).suffix.lower())
+        language = language_for_extension(file_extension(Path(file_path)))
         for elem in file_struct.get('elements', []):
             if elem.get('category') not in ('functions', 'methods'):
                 continue

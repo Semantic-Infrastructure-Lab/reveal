@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Dict, Any, Iterable, List, Optional, Tuple
 from reveal.reveal_types import CONTRACT_VERSION
 
-from ...registry import get_code_extensions
+from ...registry import file_extension, get_code_extensions
 from ...utils.results import ResultBuilder
 
 # Calibrated against this repo + samples/python + samples/typescript (BACK-483, BACK-2593):
@@ -96,7 +96,7 @@ def _is_hotspot_code_file(stats: Dict[str, Any], code_exts: frozenset) -> bool:
     """Only code files (or files containing extracted functions) are ranked as code hotspots (BACK-2593)."""
     if stats.get('elements', {}).get('functions', 0) > 0:
         return True
-    return Path(stats['file']).suffix.lower() in code_exts
+    return file_extension(Path(stats['file'])).lower() in code_exts
 
 
 def _base_hotspot_score(stats: Dict[str, Any]) -> Tuple[float, List[str]]:

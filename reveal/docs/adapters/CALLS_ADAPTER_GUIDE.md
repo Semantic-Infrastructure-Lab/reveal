@@ -760,7 +760,8 @@ and Ruby DSL blocks. Caller JSON carries `caller_kind: module`, `caller_def_line
 and every matching call in `call_lines`; a name the module only renders has its JSX lines in `reference_lines`
 (`--callees '<module>'` names line 1 too, and its calls' lines in `call_lines_by_callee`). Counts are unique caller scopes;
 several sites in one module remain one caller. A deferred function body (a callback)
-is its own caller, not `<module>`. Extensionless Ruby DSL files and other
+is its own caller, not `<module>`. Ruby includes `.rake`, `.gemspec`, `.ru` and the DSL files known by name
+(`Rakefile`, `Gemfile`, `Guardfile`, `Vagrantfile`, ...). Other
 languages' top-level code remain outside this relationship scope and are disclosed; JS/TS class-field initializers are not
 module code, the field is their caller.
 

@@ -68,6 +68,18 @@ TREESITTER_EXTENSION_MAP: Dict[str, str] = {
     '.hrl': 'erlang',
 }
 
+# Files whose whole name says their language (BACK-1300): the Ruby DSL files of rake, Bundler and their kin.
+CODE_FILE_NAMES: Dict[str, str] = dict.fromkeys((
+    'rakefile', 'gemfile', 'guardfile', 'capfile', 'vagrantfile', 'podfile', 'fastfile', 'appraisals', 'thorfile',
+), '.rb')
+
+
+def file_extension(path: Path) -> str:
+    """The extension that says *path*'s language: its own suffix, or the one its whole name stands for (``Rakefile``
+    is ``.rb``). Language and code-file decisions read this, never ``path.suffix``."""
+    return path.suffix or CODE_FILE_NAMES.get(path.name.lower(), '')
+
+
 class _AnalyzerRegistry(Dict[str, type]):
     """The extension -> analyzer map; every change drops the cached extension sets (BACK-2120).
 
@@ -401,7 +413,7 @@ def _try_filename_lookup(file_path: Path) -> Optional[type]:
     # match it against the plain 'dockerfile' registration too.
     if filename.startswith('dockerfile.') and 'dockerfile' in _ANALYZER_REGISTRY:
         return _ANALYZER_REGISTRY.get('dockerfile')
-    return None
+    return _ANALYZER_REGISTRY.get(file_extension(file_path)) if filename in CODE_FILE_NAMES else None
 
 
 def _try_nginx_path_detection(file_path: Path) -> Optional[type]:

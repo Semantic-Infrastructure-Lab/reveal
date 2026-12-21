@@ -15,7 +15,7 @@
         "Calls via importlib/dynamic imports are not tracked.",
         "Calls inside string-evaluated code (eval/exec) are not detected.",
         "Operator and subscript uses ([], +, =~, ==, Python dunders) are not indexed as calls; a method that defines an operator reports no callers.",
-        "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers, extensionless Ruby DSL files and top-level scopes in other languages are outside this relationship scope."
+        "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers and top-level scopes in other languages are outside this relationship scope."
       ]
     },
     "standing": [],
@@ -37,7 +37,7 @@
         "Calls via importlib/dynamic imports are not tracked.",
         "Calls inside string-evaluated code (eval/exec) are not detected.",
         "Operator and subscript uses ([], +, =~, ==, Python dunders) are not indexed as calls; a method that defines an operator reports no callers.",
-        "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers, extensionless Ruby DSL files and top-level scopes in other languages are outside this relationship scope."
+        "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers and top-level scopes in other languages are outside this relationship scope."
       ]
     },
     "standing": [],
@@ -59,7 +59,7 @@
         "Calls via importlib/dynamic imports are not tracked.",
         "Calls inside string-evaluated code (eval/exec) are not detected.",
         "Operator and subscript uses ([], +, =~, ==, Python dunders) are not indexed as calls; a method that defines an operator reports no callers.",
-        "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers, extensionless Ruby DSL files and top-level scopes in other languages are outside this relationship scope."
+        "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers and top-level scopes in other languages are outside this relationship scope."
       ]
     },
     "standing": [],
@@ -83,7 +83,7 @@
         "Calls via importlib/dynamic imports are not tracked.",
         "Calls inside string-evaluated code (eval/exec) are not detected.",
         "Operator and subscript uses ([], +, =~, ==, Python dunders) are not indexed as calls; a method that defines an operator reports no callers.",
-        "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers, extensionless Ruby DSL files and top-level scopes in other languages are outside this relationship scope."
+        "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers and top-level scopes in other languages are outside this relationship scope."
       ]
     },
     "standing": [
@@ -111,7 +111,7 @@
         "Calls via importlib/dynamic imports are not tracked.",
         "Calls inside string-evaluated code (eval/exec) are not detected.",
         "Operator and subscript uses ([], +, =~, ==, Python dunders) are not indexed as calls; a method that defines an operator reports no callers.",
-        "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers, extensionless Ruby DSL files and top-level scopes in other languages are outside this relationship scope."
+        "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers and top-level scopes in other languages are outside this relationship scope."
       ]
     },
     "standing": [
@@ -134,7 +134,7 @@
         "Calls via importlib/dynamic imports are not tracked.",
         "Calls inside string-evaluated code (eval/exec) are not detected.",
         "Operator and subscript uses ([], +, =~, ==, Python dunders) are not indexed as calls; a method that defines an operator reports no callers.",
-        "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers, extensionless Ruby DSL files and top-level scopes in other languages are outside this relationship scope."
+        "Top-level caller scopes are indexed for Python, JS/TS, PHP and Ruby source files; module calls retain file/line provenance. Class-body initializers and top-level scopes in other languages are outside this relationship scope."
       ]
     },
     "standing": [],

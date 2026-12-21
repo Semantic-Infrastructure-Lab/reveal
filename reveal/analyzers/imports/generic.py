@@ -3484,7 +3484,7 @@ _ruby_gem_inventory = _RubyInventoryPair()
 
 @register_extractor
 class RubyImportExtractor(_GenericTreeSitterImportExtractor):
-    extensions = {'.rb'}
+    extensions = {'.rb', '.rake', '.gemspec', '.ru'}
     language_name = 'Ruby'
     spec = _RUBY_SPEC
 

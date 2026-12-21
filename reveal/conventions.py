@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Dict, FrozenSet, List, Optional, Pattern, Tuple
 
-from .registry import language_for_extension
+from .registry import file_extension, language_for_extension
 
 # Tree-sitter language slug -> coarse family, for scoping callee resolution and
 # conventions to the caller's language (BACK-405). C/C++ share one family since
@@ -360,7 +360,7 @@ def conventions_for(family: str) -> LanguageConventions:
 
 def family_for_path(file_path: str) -> str:
     """Coarse language family for a file path, or '' if unknown."""
-    lang = language_for_extension(Path(file_path).suffix.lower())
+    lang = language_for_extension(file_extension(Path(file_path)))
     return FAMILY_BY_LANGUAGE.get(lang, '') if lang else ''
 
 

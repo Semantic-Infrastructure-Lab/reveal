@@ -8,6 +8,7 @@ from . import resolution, service
 from .base import extension_detects_unused, get_extractor
 from .types import ImportAnalysis, ImportGraph, LAZY_INCLUDE, LAZY_EXCLUDE
 from ...conventions import conventions_for_path, same_package_families
+from ...registry import file_extension
 from ...utils.exclusions import active_exclusions
 from ...utils.path_utils import TestLayout, request_hidden_cause, to_posix, to_relative_display
 
@@ -38,8 +39,8 @@ COHESION_DECLINED_RULE = (
 def _unused_not_checked(scanned_files) -> Dict[str, int]:
     tally: Dict[str, int] = {}
     for fp in scanned_files:
-        if not extension_detects_unused(fp.suffix):
-            ext = fp.suffix.lower()
+        if not extension_detects_unused(file_extension(fp)):
+            ext = file_extension(fp).lower()
             tally[ext] = tally.get(ext, 0) + 1
     return dict(sorted(tally.items()))
 

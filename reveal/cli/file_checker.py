@@ -325,7 +325,7 @@ def collect_files_to_check(
     Returns:
         FileCollectionResult: survivors (`.files`) plus skip-reason counts.
     """
-    from ..registry import get_analyzer, get_code_extensions
+    from ..registry import file_extension, get_analyzer, get_code_extensions
 
     code_exts = get_code_extensions()
     files_to_check: List[Path] = []
@@ -356,7 +356,7 @@ def collect_files_to_check(
             # report it (matching overview's un-gated census) without
             # adding the file to files_to_check (rules still can't run
             # on it, that part of the behavior is correct as-is).
-            ext = file_path.suffix.lower()
+            ext = file_extension(file_path).lower()
             if ext in code_exts:
                 lang = _language_for_path(file_path)
                 if lang:

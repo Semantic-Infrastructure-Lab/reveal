@@ -65,10 +65,11 @@ def _i001_not_checked_disclosures(files, select, ignore) -> List[str]:
     if not rule_will_run("I001", select, ignore):
         return []
     from .adapters.imports import _unused_not_checked
+    from .registry import file_extension
     from .analyzers.imports.base import get_all_extensions
     from .capabilities import W_CAP_UNUSED_NOT_CHECKED
     extractable = get_all_extensions()
-    not_checked = _unused_not_checked(Path(f) for f in files if Path(f).suffix in extractable)
+    not_checked = _unused_not_checked(Path(f) for f in files if file_extension(Path(f)) in extractable)
     if not not_checked:
         return []
     listing = ", ".join(f"{ext} ({n})" for ext, n in not_checked.items())
@@ -88,9 +89,10 @@ def _i002_not_applicable_disclosures(files, select, ignore) -> List[str]:
     from .capabilities import (LOAD_ORDER_CYCLE_LANGUAGES, W_CAP_RULE_NOT_APPLICABLE,
                                load_order_cycle_extension)
     from .utils.path_utils import tally_files_by_language
+    from .registry import file_extension
     extractable = get_all_extensions()
     skipped = [Path(f) for f in files
-               if Path(f).suffix in extractable and not load_order_cycle_extension(Path(f).suffix)]
+               if file_extension(Path(f)) in extractable and not load_order_cycle_extension(file_extension(Path(f)))]
     tally = tally_files_by_language(skipped)
     if not tally:
         return []

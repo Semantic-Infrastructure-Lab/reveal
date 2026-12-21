@@ -7,7 +7,7 @@ from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 
 
-@register('.rb', name='Ruby', icon='💎')
+@register('.rb', '.rake', '.gemspec', '.ru', name='Ruby', icon='💎')
 class RubyAnalyzer(TreeSitterAnalyzer):
     """Analyze Ruby source files.
 

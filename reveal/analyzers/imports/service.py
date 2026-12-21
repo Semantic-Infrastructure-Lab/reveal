@@ -20,7 +20,7 @@ from ...utils.gitignore import gitignore_enabled
 from .inputs import (ScanScope, ImportFileSet, ResolutionContext, discover, resolve_primary as resolve_primary,
                      resolve_targets, mark_structural)
 from .types import LAZY_EXCLUDE, LAZY_INCLUDE, LAZY_MODES, LAZY_ONLY, ImportAnalysis, ImportGraph, ImportStatement
-from ...registry import language_for_extension, get_code_extensions
+from ...registry import file_extension, language_for_extension, get_code_extensions
 
 
 DEFAULT_FILE_CAP = 20000
@@ -56,7 +56,7 @@ def _scope_candidates(scope: ScanScope, files: ImportFileSet) -> List[Path]:
     candidates = list(files.candidates)
     focus = scope.focus
     if focus is not None and focus.is_file() and focus not in candidates and (
-            focus.suffix in scope.extensions or focus.suffix.lower() in scope.lowercase_extensions):
+            file_extension(focus) in scope.extensions or file_extension(focus).lower() in scope.lowercase_extensions):
         candidates.append(focus)
     return candidates
 
@@ -123,7 +123,7 @@ def _extract_and_resolve(scope: ScanScope, files: ImportFileSet, candidates: Lis
     resolver = resolution.ProjectResolver(cap=scope.cap, focus=focus, focus_only=scope.focus_only)
     resolver.result.scan_root = scope.root
     resolver.record_discovery(files)
-    parse_corpus = [fp for fp in candidates if fp.suffix in scope.extensions]
+    parse_corpus = [fp for fp in candidates if file_extension(fp) in scope.extensions]
     inputs = resolver.prepare(parse_corpus, scope.root)  # project inputs always cover the root
     entries: Dict[Path, resolution.FileEntry] = {}
     extracted = _focused_candidates(candidates, focus) if scope.focus_only and focus is not None else candidates
@@ -185,12 +185,12 @@ def _process_extracted_files(
         if extraction is not None and extraction.worker_lost:
             # Lost before its extractor ran, so "no import extractor" is unknown for
             # it: failed either way, never silently unsupported (BACK-1752).
-            if fp.suffix in supported_exts:
+            if file_extension(fp) in supported_exts:
                 files.append(fp)
                 analysis.extractions[fp] = extraction
             failed_files.append(fp)
             lost_files.append(fp)
-        elif fp.suffix in supported_exts:
+        elif file_extension(fp) in supported_exts:
             files.append(fp)
             if imports is not None:
                 analysis.symbols_by_file[fp] = symbols
@@ -200,7 +200,7 @@ def _process_extracted_files(
                 if extraction.parse_failed:
                     failed_files.append(fp)
         else:
-            ext = fp.suffix.lower()
+            ext = file_extension(fp).lower()
             if ext in code_exts:
                 unextractable[ext] = unextractable.get(ext, 0) + 1
         if structure_reader is not None and structure:
@@ -408,7 +408,7 @@ def _departing_test_scope_note(scope: Optional[Dict[str, Any]]) -> str:
 
 def _ungated_scanned(at: ResolvedAt, scanned: Iterable[Path]) -> set:
     """The languages of the scanned files that no recall oracle scores (BACK-2703)."""
-    languages = {language_for_extension(Path(f).suffix.lower()) or Path(f).suffix for f in scanned}
+    languages = {language_for_extension(file_extension(Path(f))) or Path(f).suffix for f in scanned}
     return languages - set(at.gated)
 
 
@@ -422,7 +422,7 @@ def _resolution_fields(graph: ImportGraph, at: ResolvedAt, scanned: Iterable[Pat
     via: Dict[str, int] = {}
     ungated: Dict[str, int] = {}
     for src, targets in graph.dependencies.items():
-        language = language_for_extension(src.suffix.lower()) or src.suffix
+        language = language_for_extension(file_extension(src)) or src.suffix
         for dst in targets:
             tags = graph.edge_via.get((src, dst)) or {'direct'}
             first = next(tag for tag in _VIA_ORDER if tag in tags)
@@ -521,7 +521,7 @@ def edge_rule(graph: ImportGraph, lazy: str, *, lazy_default: bool, subject: str
     languages are disclosed as ungated even when none resolved an edge (BACK-2703). *rows*: ``_resolution_fields``.
     """
     unclassified = graph.unclassified_edges()
-    languages = sorted({language_for_extension(src.suffix.lower()) or src.suffix
+    languages = sorted({language_for_extension(file_extension(src)) or src.suffix
                         for src, _target in unclassified})
     where = _where_phrase(scope)
     tests = _tests_phrase(tests_counted)

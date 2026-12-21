@@ -238,10 +238,10 @@ def _decorator_not_extracted_warning(structures: List[Dict[str, Any]], filtered:
     the zero may be a gap in the analyzer, not an absence in the code (BACK-2265)."""
     if filtered or 'decorator' not in query:
         return None
-    from ...registry import language_for_extension
+    from ...registry import file_extension, language_for_extension
     blind = sorted({
         language for structure in structures
-        if (language := language_for_extension(os.path.splitext(structure.get('file', ''))[1]))
+        if (language := language_for_extension(file_extension(Path(structure.get('file', '')))))
         in _DECORATORS_NOT_EXTRACTED
     })
     if not blind:

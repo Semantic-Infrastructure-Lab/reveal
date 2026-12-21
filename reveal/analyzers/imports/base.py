@@ -22,7 +22,7 @@ from typing import Callable, Iterable, List, Set, ClassVar, Optional, Tuple, Typ
 from .packages import PackageModel, PackageUnit
 from .types import ImportExtraction, ImportStatement, restamp_file_path
 from ...core import disk_cache
-from ...registry import get_analyzer
+from ...registry import file_extension, get_analyzer
 from ...utils.path_utils import search_parents_within_ceiling
 from ...utils.request_cache import register_request_cache
 from ...utils.causes import failure_cause
@@ -173,7 +173,7 @@ def get_extractor(file_path: Path) -> Optional['LanguageExtractor']:
     Returns:
         Extractor instance for the file's extension, or None if unsupported
     """
-    ext = file_path.suffix
+    ext = file_extension(file_path)
     extractor_cls = _EXTRACTOR_REGISTRY.get(ext)
     return extractor_cls() if extractor_cls else None
 
@@ -205,7 +205,7 @@ def scanned_rule_traits(files: Iterable[Path]) -> Tuple[bool, List[str]]:
     Returns whether any file's extractor excludes TYPE_CHECKING imports, and the sorted package
     marker names of the extractors the files reach.
     """
-    classes = {_EXTRACTOR_REGISTRY[suffix] for suffix in {Path(f).suffix for f in files}
+    classes = {_EXTRACTOR_REGISTRY[suffix] for suffix in {file_extension(Path(f)) for f in files}
                if suffix in _EXTRACTOR_REGISTRY}
     return (any(cls.excludes_type_checking for cls in classes),
             sorted({cls.package_marker for cls in classes if cls.package_marker}))
