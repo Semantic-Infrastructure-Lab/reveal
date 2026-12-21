@@ -10,10 +10,10 @@ New languages can be added by creating a class that inherits from
 LanguageExtractor and decorating it with @register_extractor.
 """
 
-from copy import deepcopy
 import hashlib
 import logging
 import os
+import pickle
 import re
 from abc import ABC, abstractmethod
 from pathlib import Path
@@ -61,7 +61,9 @@ class ImportsDiskCache:
         # Persist the complete artifact, including future diagnostic fields. One entry per
         # absolute path, holding the (mtime_ns, size) it answers for: an edit replaces it
         # rather than adding one (BACK-2093; it grew by one entry per edit).
-        self._mem_cache: Dict[str, Tuple[int, int, ImportExtraction]] = {}
+        # The artifact is held pickled, as on disk: loading it gives each caller its own copy at a
+        # fraction of a deepcopy's cost, a third of a warm calls run (BACK-3066).
+        self._mem_cache: Dict[str, Tuple[int, int, bytes]] = {}
         # A long-lived host (MCP) starts every request with this layer empty; the disk
         # layer still serves unchanged files (BACK-2083).
         register_request_cache(f'{__name__}.{namespace}', self.clear)
@@ -106,21 +108,21 @@ class ImportsDiskCache:
         stamp = (stat.st_mtime_ns, stat.st_size)
         fingerprint = self.fingerprint(path_str, stat.st_mtime_ns)
         entry = self._mem_cache.get(path_str)
-        cached = entry[2] if entry is not None and entry[:2] == stamp else None
+        cached = pickle.loads(entry[2]) if entry is not None and entry[:2] == stamp else None
         if cached is None and fingerprint is not None:
             candidate = disk_cache.get(self.namespace, fingerprint)
             if isinstance(candidate, ImportExtraction):
                 cached = candidate
-                self._mem_cache[path_str] = (*stamp, candidate)
+                self._mem_cache[path_str] = (*stamp, pickle.dumps(candidate, pickle.HIGHEST_PROTOCOL))
         if cached is not None:
-            owner.analysis = deepcopy(cached)
+            owner.analysis = cached
             owner.analysis.imports = restamp_file_path(owner.analysis.imports, file_path)
             return owner.analysis.imports
         owner.analysis = ImportExtraction()
         owner.analysis.imports = compute()
         if not owner.analysis.cacheable:
             return owner.analysis.imports
-        self._mem_cache[path_str] = (*stamp, deepcopy(owner.analysis))
+        self._mem_cache[path_str] = (*stamp, pickle.dumps(owner.analysis, pickle.HIGHEST_PROTOCOL))
         if fingerprint is not None:
             disk_cache.put(self.namespace, fingerprint, owner.analysis, max_entries=self.max_files())
         return owner.analysis.imports

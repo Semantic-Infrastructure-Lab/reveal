@@ -83,3 +83,28 @@ def test_edit_timestamps_are_distinct(tmp_path):
         st = os.stat(path)
         seen.add((st.st_mtime_ns, st.st_size))
     assert len(seen) == 3
+
+
+@pytest.mark.disk_cache
+@pytest.mark.parametrize('layer', ['memory', 'disk'])
+def test_a_caller_that_edits_its_answer_changes_no_other_answer(tmp_path, monkeypatch, layer):
+    """Resolution writes ``resolved_path`` into the statements it is given, so the memory layer
+    (BACK-3066: held pickled) must hand out a copy, whichever layer filled it."""
+    monkeypatch.setenv('REVEAL_CACHE_DIR', str(tmp_path / 'cache'))
+    path = tmp_path / 'a.py'
+    edit(path, 1)
+    memo = py_imports._IMPORTS_CACHE
+    memo.clear()
+    try:
+        modules(path)
+        if layer == 'disk':
+            memo.clear()
+        for _ in range(3):
+            extractor = py_imports.PythonExtractor()
+            (stmt,) = extractor.extract_imports(path)
+            assert (stmt.module_name, stmt.resolved_path) == ('os', None)
+            assert extractor.analysis.diagnostics.get('mine') is None
+            stmt.module_name, stmt.resolved_path = 'changed', path
+            extractor.analysis.diagnostics['mine'] = True
+    finally:
+        memo.clear()
