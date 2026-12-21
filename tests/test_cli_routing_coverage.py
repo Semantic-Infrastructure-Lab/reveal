@@ -14,10 +14,10 @@ from unittest.mock import patch, MagicMock
 from argparse import Namespace
 from reveal.utils.query_parser import exclude_param
 
+from reveal.cli.routing.uri import _check_answer
 from reveal.cli.routing import (
     _build_check_kwargs,
     _build_render_opts,
-    _handle_check_mode,
     _build_adapter_kwargs,
     _apply_field_selection,
     _apply_budget_constraints,
@@ -457,7 +457,7 @@ class TestBuildRenderOpts:
         assert 'summary' in result or True  # summary=False may be skipped depending on logic
 
 
-# ─── _handle_check_mode ───────────────────────────────────────────────────────
+# ─── _check_answer ───────────────────────────────────────────────────────
 
 class TestHandleCheckMode:
     def test_fallback_json_render(self, capsys):
@@ -468,7 +468,7 @@ class TestHandleCheckMode:
 
         args = _args(format='json')
         with pytest.raises(SystemExit) as exc:
-            _handle_check_mode(adapter, renderer_cls, args)
+            _check_answer(adapter, renderer_cls, args).emit()
         assert exc.value.code == 0
         captured = capsys.readouterr()
         assert 'issues' in captured.out
@@ -481,7 +481,7 @@ class TestHandleCheckMode:
 
         args = _args(format='text')
         with pytest.raises(SystemExit) as exc:
-            _handle_check_mode(adapter, renderer_cls, args)
+            _check_answer(adapter, renderer_cls, args).emit()
         assert exc.value.code == 0
 
     def test_non_dict_result_exits_zero(self, capsys):
@@ -492,7 +492,7 @@ class TestHandleCheckMode:
 
         args = _args(format='text')
         with pytest.raises(SystemExit) as exc:
-            _handle_check_mode(adapter, renderer_cls, args)
+            _check_answer(adapter, renderer_cls, args).emit()
         assert exc.value.code == 0
 
 

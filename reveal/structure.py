@@ -318,10 +318,6 @@ class TypedStructure:
         for root in self.roots:
             yield from root.walk()
 
-    def walk_flat(self) -> Iterator[TypedElement]:
-        """All elements in original order (not tree order)."""
-        yield from sorted(self.elements, key=lambda e: e.line)
-
     # === Queries ===
 
     def find(
@@ -358,16 +354,6 @@ class TypedStructure:
             if el.name == name:
                 return el
         return None
-
-    def find_by_line(self, line: int) -> Optional[TypedElement]:
-        """Find innermost element containing a line number."""
-        candidates = [
-            el for el in self.elements
-            if el.line <= line <= el.line_end
-        ]
-        if not candidates:
-            return None
-        return min(candidates, key=lambda e: e.line_end - e.line)
 
     # === Statistics ===
 

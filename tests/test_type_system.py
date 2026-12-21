@@ -571,43 +571,6 @@ class TestTypedStructure:
         long_funcs = list(structure.find(lambda e: e.line_count > 10))
         assert len(long_funcs) == 3  # MyClass (41), method (11), helper (11)
 
-    def test_find_by_line(self):
-        """find_by_line locates innermost element."""
-        test_type = RevealType(
-            name="test",
-            extensions=[".test"],
-            scheme="test",
-            entities={
-                "class": EntityDef(contains=["function"]),
-                "function": EntityDef(contains=[]),
-            },
-        )
-
-        elements = [
-            TypedElement(name="MyClass", line=10, line_end=50, category="class"),
-            TypedElement(name="method", line=15, line_end=25, category="function"),
-        ]
-
-        structure = TypedStructure(
-            path="test.py",
-            reveal_type=test_type,
-            elements=elements,
-        )
-
-        # Line inside method (which is inside class)
-        el = structure.find_by_line(20)
-        assert el is not None
-        assert el.name == "method"  # Innermost
-
-        # Line inside class but outside method
-        el = structure.find_by_line(30)
-        assert el is not None
-        assert el.name == "MyClass"
-
-        # Line outside everything
-        el = structure.find_by_line(100)
-        assert el is None
-
 
 class TestPythonElement:
     """Tests for PythonElement subclass."""
@@ -1179,17 +1142,6 @@ class TestTypedStructureNavigation:
         """walk iterates all elements."""
         elements = list(self.structure.walk())
         assert len(elements) == 5
-
-    def test_walk_flat(self):
-        """walk_flat iterates all elements without tree structure."""
-        elements = list(self.structure.walk_flat())
-        assert len(elements) == 5
-
-    def test_find_by_line(self):
-        """find_by_line returns element at line."""
-        el = self.structure.find_by_line(10)
-        assert el is not None
-        assert el.name == "method1"
 
     def test_bool(self):
         """bool returns True for non-empty structure."""

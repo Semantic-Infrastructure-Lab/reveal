@@ -20,7 +20,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 import pytest
 
 from reveal.cli.routing import generic_adapter_handler, handle_uri, handle_adapter, handle_file_or_directory
-from reveal.cli.routing import _render_structure, _render_element, _handle_check_mode
+from reveal.cli.routing import _render_structure, _render_element
+from reveal.cli.routing.uri import _check_answer
 
 # BACK-1149: component-layer test -- single module in isolation, no subprocess/CLI/MCP/network
 pytestmark = pytest.mark.component
@@ -1709,7 +1710,7 @@ class TestAlsoJson(unittest.TestCase):
         self.assertEqual(written['name'], 'foo')
         self.assertIn('contract_version', written)
 
-    def test_handle_check_mode_writes_also_json(self):
+    def test_check_answer_writes_also_json(self):
         class OkAdapter:
             def check(self, **kwargs):
                 return {'type': 'check', 'exit_code': 0}
@@ -1718,7 +1719,7 @@ class TestAlsoJson(unittest.TestCase):
         buf = io.StringIO()
         with redirect_stdout(buf):
             with self.assertRaises(SystemExit):
-                _handle_check_mode(OkAdapter(), MockRenderer, args)
+                _check_answer(OkAdapter(), MockRenderer, args).emit()
 
         with open(self.out_path) as f:
             self.assertEqual(json.load(f), {'type': 'check', 'exit_code': 0})

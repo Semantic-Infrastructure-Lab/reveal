@@ -809,9 +809,8 @@ def _check_files_json(
 
 def _check_json(files: List[Path], directory: Path, select, ignore,
                 severity: Optional[str], coverage: Optional[CoverageTally] = None) -> List[_CheckedFile]:
-    """Run the JSON/grep path's checks (the same pool or serial run as the text path,
-    in sorted order) and apply --severity. A file lost to a dead pool worker is an
-    errored file here too (BACK-1717). *coverage* collects each file's rule outcomes."""
+    """Run the checks every format reports (a pool or a serial run, in sorted order) and
+    apply --severity. A file lost to a dead pool worker is an errored file (BACK-1717). *coverage* collects each file's rule outcomes."""
     results = _results_in_sorted_order(sorted(files), directory, select, ignore, coverage)
     return _filter_results(results, directory, severity)
 
@@ -951,45 +950,6 @@ def _print_text_report(
             f"with {hidden_issues} issue{'s' if hidden_issues != 1 else ''} hidden "
             f"(--limit {limit}) — narrow with --select, or raise/disable with --limit N/--limit 0"
         )
-
-
-def _check_text(
-    files: List[Path],
-    directory: Path,
-    select: Optional[List[str]],
-    ignore: Optional[List[str]],
-    severity: Optional[str] = None,
-    limit: int = 50,
-    max_items: Optional[int] = None,
-    coverage: Optional[CoverageTally] = None,
-) -> _TextReport:
-    """Check files for the text report: run, filter, build the report as data.
-    Printing it is the render's job (_print_text_report), called by the
-    subcommand seam.
-
-    Args:
-        files: List of files to check
-        directory: Base directory
-        select: Rule codes to select
-        ignore: Rule codes to ignore
-        severity: Minimum severity level to report (low/medium/high/critical)
-        limit: Stop printing full per-file detail after this many files-with-
-            issues and print a "+N more files" summary footer instead (BACK-539).
-            0 (or negative) disables the cap — print every file in full.
-        max_items: Cap the total number of rendered detections across the
-            whole scan (BACK-1181) -- a running budget, not per-file (see
-            _check_files_json).
-
-    The report's ``checked_files`` give --also-json its `files[]` (BACK-1248),
-    built with their own max_items budget and without `limit`, because `limit`
-    is a print-density cap on the human report -- letting it truncate the
-    machine artifact would make --also-json's content depend on a flag that
-    exists only to shorten terminal output. See _check_files_json for what
-    counts as errored vs. skipped (BACK-1083); files_degraded is status ==
-    "warning" (parsed via error-recovery).
-    """
-    results = _results_in_sorted_order(sorted(files), directory, select, ignore, coverage)
-    return _build_text_report(_filter_results(results, directory, severity), limit, max_items)
 
 
 def _check_report(

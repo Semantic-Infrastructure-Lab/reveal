@@ -10,7 +10,6 @@ from reveal.utils.path_utils import (
     find_project_root,
     resolve_project_root,
     reveal_yaml_is_root,
-    get_relative_to_root,
     detect_non_python_language,
     to_posix,
     to_relative_display,
@@ -694,115 +693,6 @@ class TestFindProjectRoot:
         result = find_project_root(src)
 
         assert result == tmp_path
-
-
-class TestGetRelativeToRoot:
-    """Test get_relative_to_root() for relative path display."""
-
-    def test_path_relative_to_project_root(self, tmp_path):
-        """Convert absolute path to relative."""
-        (tmp_path / "pyproject.toml").write_text("config")
-
-        src = tmp_path / "src" / "module"
-        src.mkdir(parents=True)
-        file = src / "code.py"
-        file.write_text("code")
-
-        result = get_relative_to_root(file)
-
-        assert result == Path("src/module/code.py")
-
-    def test_path_already_relative(self, tmp_path):
-        """Handle already relative paths."""
-        (tmp_path / "pyproject.toml").write_text("config")
-
-        # Change to tmp_path so relative path resolves
-        import os
-        original = os.getcwd()
-        try:
-            os.chdir(tmp_path)
-
-            result = get_relative_to_root(Path("src/file.py"))
-
-            # Should be relative to project root
-            assert "src" in str(result)
-        finally:
-            os.chdir(original)
-
-    def test_no_project_root_returns_original(self, tmp_path):
-        """Return original path if no root found."""
-        # No markers
-        file = tmp_path / "file.py"
-        file.write_text("code")
-
-        result = get_relative_to_root(file)
-
-        # Should return absolute path (no root found)
-        assert result.is_absolute()
-        assert result == file.resolve()
-
-    def test_with_custom_markers(self, tmp_path):
-        """Use custom root markers."""
-        (tmp_path / "custom.marker").write_text("marker")
-
-        src = tmp_path / "src"
-        src.mkdir()
-        file = src / "code.py"
-        file.write_text("code")
-
-        result = get_relative_to_root(file, root_markers=["custom.marker"])
-
-        assert result == Path("src/code.py")
-
-    def test_path_outside_root(self, tmp_path):
-        """Handle paths outside project root."""
-        project = tmp_path / "project"
-        project.mkdir()
-        (project / "pyproject.toml").write_text("config")
-
-        outside = tmp_path / "outside"
-        outside.mkdir()
-        file = outside / "file.py"
-        file.write_text("code")
-
-        result = get_relative_to_root(file)
-
-        # Can't make relative, returns original
-        assert result.is_absolute()
-
-    def test_file_at_root(self, tmp_path):
-        """Handle file at project root."""
-        (tmp_path / "pyproject.toml").write_text("config")
-        file = tmp_path / "readme.md"
-        file.write_text("readme")
-
-        result = get_relative_to_root(file)
-
-        assert result == Path("readme.md")
-
-    def test_value_error_in_relative_to(self, tmp_path, monkeypatch):
-        """Handle ValueError when relative_to() fails."""
-        from unittest.mock import Mock
-        (tmp_path / "pyproject.toml").write_text("config")
-
-        file = tmp_path / "file.py"
-        file.write_text("code")
-
-        # Mock path.relative_to() to raise ValueError
-        original_relative_to = Path.relative_to
-
-        def mock_relative_to(self, other):
-            if str(self).endswith("file.py"):
-                raise ValueError("Not a subpath")
-            return original_relative_to(self, other)
-
-        monkeypatch.setattr(Path, "relative_to", mock_relative_to)
-
-        result = get_relative_to_root(file)
-
-        # Should return absolute path when relative_to fails
-        assert result.is_absolute()
-        assert result == file.resolve()
 
 
 class TestToPosix:

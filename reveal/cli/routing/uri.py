@@ -910,21 +910,6 @@ def _build_render_opts(renderer_class: type[Any], args: 'Namespace', query_param
     return opts
 
 
-def _handle_check_mode(adapter, renderer_class: type[Any], args: 'Namespace',
-                       scheme: Optional[str] = None, resource: str = '') -> None:
-    """Run check mode, print it and exit.
-
-    Args:
-        adapter: Initialized adapter with check() method
-        renderer_class: Renderer for check results
-        args: CLI arguments with check flags
-        scheme: URI scheme, for the error result if check() raises
-        resource: Resource part of the URI, likewise
-    """
-    _answer(lambda: _check_answer(adapter, renderer_class, args, scheme, resource),
-            scheme or 'unknown', args).emit()
-
-
 def _check_answer(adapter, renderer_class: type[Any], args: 'Namespace',
                   scheme: Optional[str] = None, resource: str = '') -> Answer:
     check_kwargs = _build_check_kwargs(adapter, args)

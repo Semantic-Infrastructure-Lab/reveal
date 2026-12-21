@@ -16,6 +16,7 @@ import pytest
 from reveal.cli import file_checker
 from reveal.rules.scan_caches import get_scan_disclosures
 from reveal.utils.parallel import pool_worker_count
+from text_report import text_report
 
 
 def _tree(tmp_path, n=6):
@@ -48,7 +49,7 @@ def _run_json(files, root):
 
 
 def _run_text(files, root, capsys):
-    report = file_checker._check_text(files, root, None, None)
+    report = text_report(files, root, None, None)
     file_checker._print_text_report(report, 50)
     entries, _budget = file_checker._json_file_entries(report.checked_files)
     tally = report.tally

@@ -6,7 +6,6 @@ from reveal.utils.path_utils import (
     find_file_in_parents,
     search_parents,
     find_project_root,
-    get_relative_to_root
 )
 
 # BACK-1149: component-layer test -- single module in isolation, no subprocess/CLI/MCP/network
@@ -305,100 +304,3 @@ class TestFindProjectRoot:
 
             result = find_project_root(subdir)
             assert result == test_dir, f"Failed to find root with {marker}"
-
-
-class TestGetRelativeToRoot:
-    """Tests for get_relative_to_root function."""
-
-    def test_returns_relative_path_from_root(self, tmp_path):
-        """Should return path relative to project root."""
-        # Create project structure
-        pyproject = tmp_path / "pyproject.toml"
-        pyproject.touch()
-
-        src = tmp_path / "src"
-        src.mkdir()
-        module = src / "module.py"
-        module.touch()
-
-        result = get_relative_to_root(module)
-
-        assert result == Path("src/module.py")
-
-    def test_handles_absolute_paths(self, tmp_path):
-        """Should resolve absolute paths."""
-        pyproject = tmp_path / "pyproject.toml"
-        pyproject.touch()
-
-        src = tmp_path / "src"
-        src.mkdir()
-
-        # Use absolute path
-        result = get_relative_to_root(src.resolve())
-
-        assert result == Path("src")
-
-    def test_returns_original_path_if_no_root_found(self, tmp_path):
-        """Should return original path if no root markers found."""
-        # No marker files
-        subdir = tmp_path / "orphan"
-        subdir.mkdir()
-
-        result = get_relative_to_root(subdir)
-
-        # Should return the resolved absolute path
-        assert result == subdir.resolve()
-
-    def test_custom_root_markers(self, tmp_path):
-        """Should work with custom root markers."""
-        makefile = tmp_path / "Makefile"
-        makefile.touch()
-
-        src = tmp_path / "src"
-        src.mkdir()
-
-        result = get_relative_to_root(src, root_markers=["Makefile"])
-
-        assert result == Path("src")
-
-    def test_handles_path_outside_root(self, tmp_path):
-        """Should handle path that's not actually in the root."""
-        # Create two separate directories
-        project1 = tmp_path / "project1"
-        project1.mkdir()
-        (project1 / "pyproject.toml").touch()
-
-        project2 = tmp_path / "project2"
-        project2.mkdir()
-
-        # Try to get relative path for project2 from project1's perspective
-        # This should return the original path since it's not relative to root
-        result = get_relative_to_root(project2)
-
-        assert result == project2.resolve()
-
-    def test_handles_relative_paths(self, tmp_path, monkeypatch):
-        """Should resolve relative paths before processing."""
-        # Create project in tmp_path
-        pyproject = tmp_path / "pyproject.toml"
-        pyproject.touch()
-
-        src = tmp_path / "src"
-        src.mkdir()
-
-        # Change to tmp_path directory
-        monkeypatch.chdir(tmp_path)
-
-        # Use relative path
-        result = get_relative_to_root(Path("src"))
-
-        assert result == Path("src")
-
-    def test_path_at_root(self, tmp_path):
-        """Should handle path that is the root itself."""
-        pyproject = tmp_path / "pyproject.toml"
-        pyproject.touch()
-
-        result = get_relative_to_root(tmp_path)
-
-        assert result == Path(".")

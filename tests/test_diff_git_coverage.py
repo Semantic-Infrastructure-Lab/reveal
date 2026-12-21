@@ -47,43 +47,6 @@ class TestResolveGitAdapter:
         with pytest.raises(ValueError, match='Git URI must be in format'):
             resolve_git_adapter('main')
 
-    def test_git_adapter_file_result_analyzes_content(self):
-        mock_adapter = MagicMock()
-        mock_adapter.get_structure.return_value = {
-            'type': 'file_at_ref',
-            'content': 'def foo(): pass',
-            'path': 'test.py',
-        }
-        mock_adapter_cls = MagicMock(return_value=mock_adapter)
-
-        mock_analyzer = MagicMock()
-        mock_analyzer.get_structure.return_value = {'functions': [{'name': 'foo'}]}
-        mock_analyzer_cls = MagicMock(return_value=mock_analyzer)
-
-        mock_git_module = MagicMock()
-        mock_git_module.GitAdapter = mock_adapter_cls
-
-        with patch.dict(sys.modules, {'reveal.adapters.git.adapter': mock_git_module}):
-            with patch('reveal.adapters.diff.git.get_analyzer', return_value=mock_analyzer_cls):
-                result = resolve_git_adapter('test.py@HEAD')
-        assert 'functions' in result
-
-    def test_git_adapter_no_analyzer_raises_valueerror(self):
-        mock_adapter = MagicMock()
-        mock_adapter.get_structure.return_value = {
-            'type': 'file_at_ref',
-            'content': 'def foo(): pass',
-            'path': 'test.py',
-        }
-        mock_adapter_cls = MagicMock(return_value=mock_adapter)
-        mock_git_module = MagicMock()
-        mock_git_module.GitAdapter = mock_adapter_cls
-
-        with patch.dict(sys.modules, {'reveal.adapters.git.adapter': mock_git_module}):
-            with patch('reveal.adapters.diff.git.get_analyzer', return_value=None):
-                with pytest.raises(ValueError, match='No analyzer found'):
-                    resolve_git_adapter('test.py@HEAD')
-
     def test_git_adapter_non_file_result_returned_as_is(self):
         mock_adapter = MagicMock()
         mock_adapter.get_structure.return_value = {'type': 'repository', 'refs': []}

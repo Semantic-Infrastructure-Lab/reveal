@@ -15,6 +15,7 @@ import pytest
 
 from reveal.adapters.stats.adapter import _pool_results
 from reveal.cli import file_checker
+from text_report import text_report
 
 SUBMIT_BROKEN = "A child process terminated abruptly, the process pool is not usable anymore"
 FUTURE_BROKEN = "A process in the process pool was terminated abruptly while the future was running or pending."
@@ -77,7 +78,7 @@ def test_check_reports_files_the_broken_pool_refused_as_errored(tmp_path, monkey
     files = _tree(tmp_path)
     monkeypatch.setenv("REVEAL_MAX_WORKERS", "2")
     monkeypatch.setattr(file_checker, "ProcessPoolExecutor", _BreaksOnSubmit)
-    report = file_checker._check_text(files, tmp_path, ["B001"], None)
+    report = text_report(files, tmp_path, ["B001"], None)
     assert sorted(b.checked.relative for b in report.blocks) == sorted(f.name for f in files)
     # one file checked, five lost with the pool; none re-run serially in the parent
     assert report.tally.files_errored == len(files) - 1

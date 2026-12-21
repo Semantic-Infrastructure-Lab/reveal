@@ -5,6 +5,7 @@ import pytest
 from pathlib import Path
 from unittest.mock import Mock, patch, MagicMock
 
+from text_report import text_report
 from reveal.cli.file_checker import (
     should_skip_file,
     collect_files_to_check,
@@ -1353,7 +1354,7 @@ class TestApplySeverityFilter:
 
 
 class TestCheckFilesTextSeverity:
-    """Tests that _check_text and _check_files_json honour the severity= parameter."""
+    """Tests that the text report and _check_files_json honour the severity= parameter."""
 
     def _make_detection(self, sev: str) -> Mock:
         d = Mock()
@@ -1367,16 +1368,15 @@ class TestCheckFilesTextSeverity:
         d.context = ''
         return d
 
-    def test_check_text_filters_by_severity(self, tmp_path):
-        """_check_text with severity='high' should report only high/critical issues."""
-        from reveal.cli.file_checker import _check_text
+    def test_text_report_filters_by_severity(self, tmp_path):
+        """The text report with severity='high' should report only high/critical issues."""
         dummy = tmp_path / 'a.py'
         dummy.write_text('x = 1')
         low = self._make_detection('low')
         high = self._make_detection('high')
 
         with patch('reveal.cli.file_checker.check_and_collect_file', return_value=(2, [low, high], {"status": "ok"})):
-            tally = _check_text([dummy], tmp_path, None, None, severity='high').tally
+            tally = text_report([dummy], tmp_path, None, None, severity='high').tally
 
         assert tally.total_issues == 1
         assert tally.files_with_issues == 1
@@ -1425,13 +1425,13 @@ class TestCheckFilesTextLimit:
         return files
 
     def test_limit_caps_printed_files_and_prints_footer(self, tmp_path, capsys):
-        from reveal.cli.file_checker import _check_text, _print_text_report
+        from reveal.cli.file_checker import _print_text_report
         files = self._files_with_issues(tmp_path, 10)
         det = self._make_detection()
 
         with patch('reveal.cli.file_checker._PARALLEL_THRESHOLD', 999), \
              patch('reveal.cli.file_checker.check_and_collect_file', return_value=(1, [det], {"status": "ok"})):
-            report = _check_text(files, tmp_path, None, None, limit=3)
+            report = text_report(files, tmp_path, None, None, limit=3)
         _print_text_report(report, 3)
         total, files_with = report.tally.total_issues, report.tally.files_with_issues
 
@@ -1444,13 +1444,13 @@ class TestCheckFilesTextLimit:
         assert "+7 more files with 7 issues hidden (--limit 3)" in out
 
     def test_limit_zero_disables_cap(self, tmp_path, capsys):
-        from reveal.cli.file_checker import _check_text, _print_text_report
+        from reveal.cli.file_checker import _print_text_report
         files = self._files_with_issues(tmp_path, 10)
         det = self._make_detection()
 
         with patch('reveal.cli.file_checker._PARALLEL_THRESHOLD', 999), \
              patch('reveal.cli.file_checker.check_and_collect_file', return_value=(1, [det], {"status": "ok"})):
-            report = _check_text(files, tmp_path, None, None, limit=0)
+            report = text_report(files, tmp_path, None, None, limit=0)
         _print_text_report(report, 0)
         total, files_with = report.tally.total_issues, report.tally.files_with_issues
 
@@ -1461,13 +1461,13 @@ class TestCheckFilesTextLimit:
         assert "more files" not in out
 
     def test_limit_above_file_count_prints_no_footer(self, tmp_path, capsys):
-        from reveal.cli.file_checker import _check_text, _print_text_report
+        from reveal.cli.file_checker import _print_text_report
         files = self._files_with_issues(tmp_path, 5)
         det = self._make_detection()
 
         with patch('reveal.cli.file_checker._PARALLEL_THRESHOLD', 999), \
              patch('reveal.cli.file_checker.check_and_collect_file', return_value=(1, [det], {"status": "ok"})):
-            report = _check_text(files, tmp_path, None, None, limit=50)
+            report = text_report(files, tmp_path, None, None, limit=50)
         _print_text_report(report, 50)
         total, files_with = report.tally.total_issues, report.tally.files_with_issues
 

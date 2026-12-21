@@ -199,35 +199,8 @@ def resolve_git_adapter(resource: str) -> Dict[str, Any]:
     try:
         # GitAdapter will parse the resource (handles path@REF format)
         adapter = GitAdapter(resource=resource)
-        git_result = adapter.get_structure()
-
-        # If it's a file, we need to analyze its content to get code structure
-        # GitAdapter returns file content/metadata, not analyzed code structure
-        if git_result.get('type') in ['file', 'file_at_ref']:
-            # Get the file content
-            content = git_result.get('content', '')
-            # Use the path for analyzer selection
-            file_path = git_result.get('path', resource.split('@')[0])
-
-            # Analyze the content to get code structure
-            analyzer_class = get_analyzer(file_path, allow_fallback=True)
-            if not analyzer_class:
-                raise ValueError(f"No analyzer found for file: {file_path}")
-
-            # Create temporary file or use in-memory analysis
-            # Most analyzers can work with content directly
-            with tempfile.NamedTemporaryFile(mode='w', newline='', suffix=os.path.splitext(file_path)[1], delete=False, encoding='utf-8') as f:
-                f.write(content)
-                temp_path = f.name
-
-            try:
-                analyzer = analyzer_class(temp_path)
-                return cast(Dict[str, Any], analyzer.get_structure())
-            finally:
-                os.unlink(temp_path)
-
-        # For repository/ref views, return as-is
-        return git_result
+        # A file's result carries its analyzed structure (git_file_structure); a repository or ref view is itself.
+        return adapter.get_structure()
 
     except RequestValidationError:
         # An unknown ref or a path not at the ref is the request's fault, exit 2, as git:// says it (BACK-2824).

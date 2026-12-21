@@ -1967,34 +1967,6 @@ def scan_roots(paths: Iterable[Path], find_root: Callable[[Path], Optional[Path]
     return roots
 
 
-def get_relative_to_root(
-    path: Path,
-    root_markers: Optional[List[str]] = None
-) -> Path:
-    """Get path relative to project root.
-
-    Useful for display and logging - shows "src/module.py" instead of
-    "/home/user/projects/myproject/src/module.py".
-
-    Args:
-        path: Absolute or relative path
-        root_markers: Project root markers (see find_project_root)
-
-    Returns:
-        Path relative to project root, or original path if root not found
-    """
-    path = Path(path).resolve()
-    root = find_project_root(path, root_markers)
-
-    if root:
-        try:
-            return path.relative_to(root)
-        except ValueError:
-            pass
-
-    return path
-
-
 def cause_class(reason: str) -> str:
     """The class of an ``"ErrorType: message"`` failure text: what precedes its first colon."""
     return reason.split(':', 1)[0].strip()

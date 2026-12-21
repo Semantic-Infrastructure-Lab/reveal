@@ -16,6 +16,7 @@ from conftest import needs_forked_workers
 from reveal.cli import file_checker
 from reveal.cli.defaults import _default_args
 from reveal.cli.file_checker import handle_recursive_check
+from text_report import text_report
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX pool semantics")
 
@@ -50,7 +51,7 @@ def test_text_path_counts_every_file_when_a_worker_dies(tmp_path, monkeypatch, t
     files = _tree(tmp_path)
     monkeypatch.setattr(file_checker, "check_and_collect_file",
                         _killer(file_checker.check_and_collect_file, DYING))
-    report = file_checker._check_text(files, tmp_path, ["B001"], None)
+    report = text_report(files, tmp_path, ["B001"], None)
     assert sorted(b.checked.relative for b in report.blocks) == sorted(f.name for f in files)
     assert report.tally.files_errored >= 1
     dead = next(b.checked for b in report.blocks if b.checked.relative == DYING)
@@ -88,6 +89,6 @@ def test_a_pool_that_cannot_start_falls_back_to_serial(tmp_path, monkeypatch, tw
     def broken(*a, **k):
         raise OSError("no pool for you")
     monkeypatch.setattr(file_checker, "ProcessPoolExecutor", broken)
-    report = file_checker._check_text(files, tmp_path, ["B001"], None)
+    report = text_report(files, tmp_path, ["B001"], None)
     assert report.tally.files_errored == 0
     assert report.tally.files_with_issues == len(files)

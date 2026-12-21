@@ -191,23 +191,6 @@ class TestTypedStructureQueries:
         result = structure.find_by_name("missing")
         assert result is None
 
-    def test_find_by_line_exact(self, structure):
-        """find_by_line with exact start line."""
-        result = structure.find_by_line(1)
-        assert result is not None
-        assert result.name == "short_func"
-
-    def test_find_by_line_middle(self, structure):
-        """find_by_line with line in middle of element."""
-        result = structure.find_by_line(50)
-        assert result is not None
-        assert result.name == "long_func"
-
-    def test_find_by_line_not_found(self, structure):
-        """find_by_line returns None for uncontained line."""
-        result = structure.find_by_line(250)
-        assert result is None
-
     def test_find_with_predicate(self, structure):
         """find with predicate function."""
         # Find elements spanning more than 50 lines
@@ -221,25 +204,6 @@ class TestTypedStructureQueries:
         results = list(structure.find(category="class"))
         assert len(results) == 1
         assert results[0].name == "MyClass"
-
-
-class TestTypedStructureTraversal:
-    """Test traversal methods."""
-
-    @pytest.fixture
-    def structure(self):
-        """Structure for traversal tests."""
-        elements = [
-            TypedElement(name="func_at_20", line=20, line_end=30, category="function"),
-            TypedElement(name="func_at_1", line=1, line_end=10, category="function"),
-            TypedElement(name="func_at_50", line=50, line_end=60, category="function"),
-        ]
-        return TypedStructure(path="test.py", reveal_type=None, elements=elements)
-
-    def test_walk_flat_sorted_by_line(self, structure):
-        """walk_flat returns elements sorted by line number."""
-        names = [el.name for el in structure.walk_flat()]
-        assert names == ["func_at_1", "func_at_20", "func_at_50"]
 
 
 class TestTypedStructureStats:

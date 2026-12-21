@@ -13,7 +13,6 @@ from .path_utils import (
     find_file_in_parents,
     search_parents,
     find_project_root,
-    get_relative_to_root,
 )
 from .updates import check_for_updates
 from .parallel import grep_files
@@ -43,7 +42,6 @@ __all__ = [
     'find_file_in_parents',
     'search_parents',
     'find_project_root',
-    'get_relative_to_root',
     'check_for_updates',
     'grep_files',
     'coerce_value',
