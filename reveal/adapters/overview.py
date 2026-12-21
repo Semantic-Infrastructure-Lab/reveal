@@ -26,7 +26,7 @@ from ..utils.path_utils import (HiddenTally, as_spelled, failure_of, hidden_entr
 from ..utils.query_binding import bound_constructor_params, boolean_value, legacy_switch, switch_value, verbose_legacy
 from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec,
                                   exclude_param, nonempty_scalar, nonnegative_display_limit, param_schema,
-                                  split_exclude_param, param_cli_flags)
+                                  split_exclude_param, param_cli_flags, respect_gitignore_flag)
 from ..utils.query_parser import peek_query_items
 from ..utils.results import ResultBuilder, lost_evidence, note_truncation
 
@@ -488,7 +488,7 @@ class OverviewAdapter(ResourceAdapter):
         exclude_param(),
     )
     CLI_QUERY_FLAGS = {**param_cli_flags(PARAM_SPECS),
-                       'respect_gitignore': 'respect_gitignore=false'}
+                       **respect_gitignore_flag()}
 
     def __init__(self, resource: str, query: Optional[str] = None, *, params: Optional[Dict[str, Any]] = None):
         self.path = str(Path(resource).expanduser())

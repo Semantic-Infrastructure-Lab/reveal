@@ -822,6 +822,13 @@ def exclude_param() -> ParamSpec:
                      '--exclude fills it', None, _exclude_patterns, role='scope', repeatable=True)
 
 
+def respect_gitignore_flag() -> Dict[str, str]:
+    """The ``CLI_QUERY_FLAGS`` entry of a noun that walks a directory: ``--respect-gitignore off`` (dest
+    ``respect_gitignore``) reaches the walk as ``respect_gitignore=false``. One home for the fragment (BACK-3035), as
+    ``param_cli_flags`` is for a declared control's; spread it in: ``{**param_cli_flags(SPECS), **respect_gitignore_flag()}``."""
+    return {'respect_gitignore': 'respect_gitignore=false'}
+
+
 def param_cli_flags(specs: Iterable[ParamSpec]) -> Dict[str, str]:
     return {flag: f'{spec.name}={value}' for spec in specs for flag, value in spec.cli_flags}
 

@@ -16,7 +16,7 @@ from reveal.utils.path_utils import TestLayout, to_posix
 from reveal.utils.query_binding import bound_constructor_params, boolean_value, legacy_switch, switch_value
 from reveal.utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, QueryParams, ResourceSpec,
                                        exclude_param, expression_list, legacy_slices, param_schema, peek_query_items,
-                                       whole_number, where_param, param_cli_flags)
+                                       whole_number, where_param, param_cli_flags, respect_gitignore_flag)
 from reveal.utils.results import lost_evidence, loss_completeness, note_known_limits, split_standing_limits, ResultBuilder, note_truncation, result_execution_facts
 from reveal.utils.validation import require_path_exists
 
@@ -166,7 +166,7 @@ class PatchesAdapter(ResourceAdapter):
     DEFAULT_FAIL_ON = 'none'
     RESOURCE_SPEC = ResourceSpec(uri_codec='existing-path-first')
     PARAM_SPECS = PARAM_SPECS
-    CLI_QUERY_FLAGS = {**param_cli_flags(PARAM_SPECS), 'respect_gitignore': 'respect_gitignore=false'}  # lifts the limit=20 group default (BACK-1379)
+    CLI_QUERY_FLAGS = {**param_cli_flags(PARAM_SPECS), **respect_gitignore_flag()}  # lifts the limit=20 group default (BACK-1379)
 
     def __init__(self, resource: str, query: Optional[str] = None, *, params: Optional[Dict[str, Any]] = None):
         self.path = to_posix(Path(resource).expanduser())  # '/' on every OS (BACK-1586)

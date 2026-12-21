@@ -33,7 +33,7 @@ from ..analyzers.imports.unused import describe_unused
 from ..conventions import family_for_path
 from ..analyzers.imports.layers import load_layer_config
 from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, QueryParams, ResourceSpec,
-                                  exclude_param, param_schema, peek_query_items, whole_number, legacy_slices)
+                                  exclude_param, param_schema, peek_query_items, whole_number, legacy_slices, respect_gitignore_flag)
 from ..errors import RequestValidationError
 from ..utils.query_binding import bind_declared_params, bound_constructor_params, boolean_value, verbose_legacy
 from ..analyzers.imports import caveats
@@ -1493,7 +1493,7 @@ class ImportsAdapter(ResourceAdapter):
     RESOURCE_IS_PATH = True  # a nonexistent path is an error, not an empty result (BACK-1321)
     # --verbose is the legacy word verbose of detail (rule 4); --limit binds limit, 0 exactly (zero_policy='all').
     CLI_QUERY_FLAGS = {'limit': 'limit={value}',
-                       'respect_gitignore': 'respect_gitignore=false'}
+                       **respect_gitignore_flag()}
 
     # D6 (BACK-1054): imports is a declared command, so a usage error exits 2 and an incomplete
     # analysis (a file parsed with errors or lost, a capped walk, a lost directory) exits 3.

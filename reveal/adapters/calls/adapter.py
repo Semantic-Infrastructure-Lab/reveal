@@ -37,7 +37,7 @@ from .renderer import render_calls_structure
 from ...utils.query_binding import bound_constructor_params, boolean_value, detail_level
 from ...utils.query_parser import (WALK_DEPTH, CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec,
                                    depth_param, exclude_param, nonempty_scalar, nonnegative_display_limit,
-                                   param_schema, peek_query_items, legacy_slices, param_cli_flags)
+                                   param_schema, peek_query_items, legacy_slices, param_cli_flags, respect_gitignore_flag)
 from ...config import RevealConfig
 from ...utils.path_utils import (TestLayout, to_posix, named_path_candidates, to_relative_display,
                                  unread_excluded_warning)
@@ -664,7 +664,7 @@ class CallsAdapter(ResourceAdapter):
     RESOURCE_IS_PATH = True  # a nonexistent path is an error, not an empty result (BACK-1321)
     # limit caps the rows of callers, callees and the ranking; --all keeps its finite expansion, spelled with the canonical limit (top is
     # limit's legacy word, retired: BACK-2654 Step 5).
-    CLI_QUERY_FLAGS = {**param_cli_flags(_PARAM_SPECS), 'limit': 'limit={value}', 'respect_gitignore': 'respect_gitignore=false'}
+    CLI_QUERY_FLAGS = {**param_cli_flags(_PARAM_SPECS), 'limit': 'limit={value}', **respect_gitignore_flag()}
 
     RESULT_TYPE = 'calls_query'
     FINDINGS_POLICIES = ('none',)

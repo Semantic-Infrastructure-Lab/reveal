@@ -31,7 +31,7 @@ from ..utils.path_utils import (
 )
 from ..utils.query_binding import bound_constructor_params, boolean_value, legacy_switch, switch_value
 from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ResourceSpec,
-                                  exclude_param, nonnegative_display_limit, param_schema)
+                                  exclude_param, nonnegative_display_limit, param_schema, respect_gitignore_flag)
 from ..utils.results import LIMIT_HINT, PARSE_RECOVERED, ResultBuilder, cap_list
 from ..rendering.adapters.contracts import ContractsRenderer
 from ..reveal_types import PathFailure
@@ -1038,7 +1038,7 @@ class ContractsAdapter(ResourceAdapter):
     HELP_CLUSTER = 'Code Analysis'
 
     LEGACY_INIT = False  # canonical (resource, query) signature — BACK-907
-    CLI_QUERY_FLAGS = {'respect_gitignore': 'respect_gitignore=false'}  # --no-gitignore (BACK-1386)
+    CLI_QUERY_FLAGS = respect_gitignore_flag()  # --no-gitignore (BACK-1386)
     RESOURCE_IS_PATH = True  # a nonexistent path is an error, not an empty result (BACK-1321)
     RESULT_TYPE = 'contracts'
     FINDINGS_POLICIES = ('none',)

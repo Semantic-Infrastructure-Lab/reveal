@@ -23,7 +23,7 @@ from ...utils.query_eval import find_unknown_filter_fields
 from ...utils.query_parser import (
     CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec, param_schema,
     exclude_param, parse_where_filters, peek_query_items, split_exclude_param, where_param, whole_number,
- legacy_slices, param_cli_flags)
+ legacy_slices, param_cli_flags, respect_gitignore_flag)
 from ...utils.query_binding import (bound_constructor_params, boolean_value, given_controls, legacy_switch, switch_value,
                                    unread_by_data_warning)
 from ...utils.gitignore import respect_gitignore_param
@@ -414,7 +414,7 @@ class MetricsAdapter(ResourceAdapter):
     # answers as its URI spelling does and beats the URI value; an undeclared one raises TypeError.
     BOUND_QUERY_CALL = True
     CLI_QUERY_FLAGS = {
-        'respect_gitignore': 'respect_gitignore=false',  # --no-gitignore (BACK-1202)
+        **respect_gitignore_flag(),  # --no-gitignore (BACK-1202)
         'hotspots': 'hotspots=true',  # global --hotspots on the URI form (BACK-2621)
         'code_only': 'code-only=true',  # global --code-only on the URI form (BACK-2621)
         # --all lifts the row cap, limit; on the legacy hotspots=true ranking it lifts that answer's own cap, top

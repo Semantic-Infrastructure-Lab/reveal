@@ -17,6 +17,7 @@ from ...utils.query_binding import bound_constructor_params
 from ...utils.results import (AnalysisCompleteness, FailureCause, ResultBuilder, lost_evidence,
                               result_execution_facts)
 from ..ast.analysis import recovered_files_warning
+from ...utils.query_parser import respect_gitignore_flag
 
 
 @register_adapter('diff')
@@ -50,7 +51,7 @@ class DiffAdapter(ResourceAdapter):
     ELEMENT_RESULT_TYPE = 'diff_element'  # verdict lives in 'change' (BACK-1637)
 
     LEGACY_INIT = False
-    CLI_QUERY_FLAGS = {'respect_gitignore': 'respect_gitignore=false'}  # directory diffs walk (BACK-1386)
+    CLI_QUERY_FLAGS = respect_gitignore_flag()  # directory diffs walk (BACK-1386)
     CANONICAL_EMPTY_RESOURCE = ''
     # The declaration `reveal diff` and diff:// are both generated from (D20, BACK-2214): the resource is the pair,
     # ``reveal diff LEFT RIGHT`` or diff://LEFT:RIGHT, each side a path or a URI, with an optional /ELEMENT after the

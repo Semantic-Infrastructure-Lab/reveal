@@ -18,7 +18,7 @@ from . import operations
 from . import files
 from . import filtering
 from .results import LINK_GRAPH_RULES, BodySearchAnalysis, valid_source_analysis
-from ...utils.query_parser import ResourceSpec, param_schema
+from ...utils.query_parser import ResourceSpec, param_schema, respect_gitignore_flag
 from ...utils.query_binding import bound_constructor_params, prepare_declared_params
 from .params import (PARAM_SPECS, MATCH, BACKLINKS, FIELD, LINT_FIELDS, FIELDS, EXPLAIN,
                      selected_view, result_type, result_control, filter_state, describe_request, request_flags,
@@ -165,7 +165,7 @@ class MarkdownQueryAdapter(ResourceAdapter):
     RESOURCE_SPEC = ResourceSpec(kind='directory', uri_codec='existing-path-first')
     validate_request = staticmethod(validate_request)
     result_type_for = staticmethod(result_type)
-    CLI_QUERY_FLAGS = {'respect_gitignore': 'respect_gitignore=false'}  # --no-gitignore (BACK-1386)
+    CLI_QUERY_FLAGS = respect_gitignore_flag()  # --no-gitignore (BACK-1386)
 
     @staticmethod
     def resource_path(resource):

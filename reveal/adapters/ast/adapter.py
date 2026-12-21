@@ -31,7 +31,7 @@ from ...utils.query_eval import unknown_filter_field_warning
 from ...utils.results import ResultBuilder, note_truncation
 from ...errors import RequestValidationError
 from ...utils.path_utils import failure_of
-from ...utils.query_parser import ResourceSpec, param_cli_flags, param_schema
+from ...utils.query_parser import ResourceSpec, param_cli_flags, param_schema, respect_gitignore_flag
 from ...utils.query_binding import bound_constructor_params, prepare_declared_params
 from .params import PARAM_SPECS, VIEW, VIEWS, BUILTINS, REVEAL_TYPE, ast_query, canonical_query_dict, result_control
 
@@ -338,7 +338,7 @@ class AstAdapter(ResourceAdapter):
     BUDGET_LIST_FIELD = 'results'
     LEGACY_INIT = False  # canonical (resource, query) signature — BACK-907
     RESOURCE_IS_PATH = True  # a nonexistent path is an error, not an empty result (BACK-1321)
-    CLI_QUERY_FLAGS = {**param_cli_flags(PARAM_SPECS), 'respect_gitignore': 'respect_gitignore=false'}  # lifts the 200-result auto-cap (BACK-1379)
+    CLI_QUERY_FLAGS = {**param_cli_flags(PARAM_SPECS), **respect_gitignore_flag()}  # lifts the 200-result auto-cap (BACK-1379)
     RESULT_TYPE = 'ast_query'
     DEFAULT_FAIL_ON = 'none'
     RESOURCE_SPEC = ResourceSpec(uri_codec='existing-path-first')

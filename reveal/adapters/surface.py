@@ -44,7 +44,7 @@ from ..utils.path_utils import (
 )
 from ..utils.query_parser import (
     CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec, exclude_param, nonnegative_display_limit,
-    param_schema, param_cli_flags)
+    param_schema, param_cli_flags, respect_gitignore_flag)
 from ..utils.query_binding import bound_constructor_params, legacy_switch
 from .ast.surface_matrix import (
     CATEGORIES, NOT_IMPLEMENTED, RECOVERED_KEY, SCANNER_MODULES, UNPARSED_KEY, cell_status, coverage_matrix,
@@ -541,7 +541,7 @@ class SurfaceAdapter(ResourceAdapter):
     # exclude: the shared walk control every walking noun declares (BACK-2730); the walk's scope applies it.
     PARAM_SPECS = (_KIND, _TESTS, _VIEW, _DIR_DEPTH, _LIMIT, _TOP, exclude_param())
     # --all lifts the answer cap: it binds --limit 0's value (BACK-2729); --no-gitignore (BACK-1386)
-    CLI_QUERY_FLAGS = {**param_cli_flags(PARAM_SPECS), 'respect_gitignore': 'respect_gitignore=false'}
+    CLI_QUERY_FLAGS = {**param_cli_flags(PARAM_SPECS), **respect_gitignore_flag()}
 
     def __init__(self, resource: str, query: Optional[str] = None, *,
                  params: Optional[Dict[str, Any]] = None):

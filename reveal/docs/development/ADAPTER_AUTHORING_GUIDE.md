@@ -92,7 +92,8 @@ class MyAdapter(ResourceAdapter):
     # is the flag's value. If your adapter walks a directory, filter the walk with
     # reveal.utils.gitignore.gitignore_filter(root) (git's own verdict; the router
     # applies --respect-gitignore off / ?respect_gitignore= to it for you) and declare
-    # 'respect_gitignore': 'respect_gitignore=false' here. --sort/--limit are injected as
+    # its entry here by spreading in reveal.utils.query_parser.respect_gitignore_flag(), the one
+    # home of that fragment (never type it out). --sort/--limit are injected as
     # sort=/limit= with no declaration, but only take effect if your adapter applies them
     # (reveal/utils/query_control.py's ResultControl, as ast/stats/git do); otherwise list them
     # out of your schema so _warn_unknown_query_params reports them. If your resource cannot

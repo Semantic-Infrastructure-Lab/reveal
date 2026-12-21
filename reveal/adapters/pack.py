@@ -39,7 +39,7 @@ from ..utils.path_utils import (
 )
 from ..utils.query_binding import bound_constructor_params, verbose_legacy
 from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec, exclude_param,
-                                  legacy_slices, param_schema, required_value, split_exclude_param)
+                                  legacy_slices, param_schema, required_value, split_exclude_param, respect_gitignore_flag)
 from ..utils.results import LOST_EVIDENCE, PARSE_RECOVERED, AnalysisCompleteness, ResultBuilder, result_execution_facts
 from reveal.utils.lines import split_lines
 from ..utils.causes import failure_cause
@@ -989,7 +989,7 @@ class PackAdapter(ResourceAdapter):
 
     LEGACY_INIT = False  # canonical (resource, query) signature — BACK-907
     RESOURCE_IS_PATH = True  # a nonexistent path is an error, not an empty result (BACK-1321)
-    CLI_QUERY_FLAGS = {'respect_gitignore': 'respect_gitignore=false'}
+    CLI_QUERY_FLAGS = respect_gitignore_flag()
 
     RESULT_TYPE = 'pack'
     FINDINGS_POLICIES = ('none',)
