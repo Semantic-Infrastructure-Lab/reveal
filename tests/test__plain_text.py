@@ -1,6 +1,6 @@
 """Plain-text read: a text file reveal has no analyzer for reads as lines (BACK-3027, Scott 2026-12-17).
 
-``reveal notes.txt``, ``reveal LICENSE`` and ``reveal README.rst`` exited 2 "No analyzer found". A decodable text file
+``reveal notes.txt``, ``reveal LICENSE`` and ``reveal README.adoc`` exited 2 "No analyzer found". A decodable text file
 named directly now shows its lines (a long one gets a hint), and a ``:N-M`` range and ``--grep`` work on it. A binary
 file keeps the refusal, and a directory walk does not start counting text files: the read is chosen only for a named
 file, never registered for an extension.
@@ -23,7 +23,7 @@ pytestmark = [pytest.mark.unit]
 
 @pytest.fixture
 def files(tmp_path):
-    (tmp_path / 'README.rst').write_text('Title\n=====\n\nSome text here.\nSecond para line.\n', encoding='utf-8')
+    (tmp_path / 'README.adoc').write_text('= Title\n:toc:\n\nSome text here.\nSecond para line.\n', encoding='utf-8')
     (tmp_path / 'LICENSE').write_text('MIT License\n\nCopyright\n', encoding='utf-8')
     (tmp_path / 'notes.txt').write_text('caf\u00e9 \u2014 ok\n', encoding='utf-8')
     (tmp_path / 'big.log').write_text(''.join(f'log line {n}\n' for n in range(1, 201)), encoding='utf-8')
@@ -32,7 +32,7 @@ def files(tmp_path):
     return tmp_path
 
 
-@pytest.mark.parametrize('name,first', [('README.rst', 'Title'), ('LICENSE', 'MIT License'), ('notes.txt', 'caf\u00e9')])
+@pytest.mark.parametrize('name,first', [('README.adoc', '= Title'), ('LICENSE', 'MIT License'), ('notes.txt', 'caf\u00e9')])
 def test_a_text_file_shows_its_lines(files, name, first):
     result = run((files / name).as_posix())
     assert result.returncode == 0, result.stderr
@@ -47,7 +47,7 @@ def test_a_long_text_file_gets_a_range_hint_not_a_syntax_tree_hint(files):
 
 
 def test_a_range_and_grep_read_the_text(files):
-    target = (files / 'README.rst').as_posix()
+    target = (files / 'README.adoc').as_posix()
     ranged = run(target, ':4-5')
     assert ranged.returncode == 0 and 'Some text here.' in ranged.stdout and 'Title' not in ranged.stdout
     grepped = run(target, '--grep', 'para')
@@ -55,10 +55,10 @@ def test_a_range_and_grep_read_the_text(files):
 
 
 def test_the_json_answer_has_no_structure(files):
-    result = run((files / 'README.rst').as_posix(), '--format', 'json')
+    result = run((files / 'README.adoc').as_posix(), '--format', 'json')
     document = json.loads(result.stdout)
     assert result.returncode == 0 and document['structure'] == {}
-    assert analyze((files / 'README.rst').as_posix())['structure'] == {}
+    assert analyze((files / 'README.adoc').as_posix())['structure'] == {}
 
 
 @pytest.mark.expects_refusal
@@ -70,7 +70,7 @@ def test_a_file_that_is_not_utf8_text_is_still_refused(files, name):
 
 
 def test_the_read_is_never_registered_so_walks_do_not_count_text_files(files):
-    for name in ('README.rst', 'LICENSE', 'notes.txt', 'big.log'):
+    for name in ('README.adoc', 'LICENSE', 'notes.txt', 'big.log'):
         assert get_analyzer((files / name).as_posix()) is None
     result = run('metrics', files.as_posix(), '--format', 'json')
     assert 'plaintext' not in result.stdout

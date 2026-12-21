@@ -29,6 +29,7 @@ from .typescript import TypeScriptAnalyzer
 from .bash import BashAnalyzer
 from .nginx import NginxAnalyzer
 from .toml import TomlAnalyzer
+from .rst import RstAnalyzer
 from .dockerfile import DockerfileAnalyzer
 from .html import HTMLAnalyzer
 from .kotlin import KotlinAnalyzer
@@ -79,6 +80,7 @@ __all__ = [
     'BashAnalyzer',
     'NginxAnalyzer',
     'TomlAnalyzer',
+    'RstAnalyzer',
     'DockerfileAnalyzer',
     'HTMLAnalyzer',
     'KotlinAnalyzer',

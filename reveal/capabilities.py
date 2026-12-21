@@ -1065,6 +1065,14 @@ _UNTESTED: Dict[str, LanguageCapability] = {
         import_resolution="Not applicable.",
  known_limitations=[],
     ),
+    "RstAnalyzer": _untested(
+        language="rst",
+        function_body_shape="N/A — prose/section structure, no function-body concept.",
+        varflow=VARFLOW_NOT_APPLICABLE, imports_unused=None,
+        import_resolution="Not applicable.",
+        known_limitations=["Section levels follow the order adornment styles first appear (the reStructuredText rule); "
+                           "include directives are not followed, and links are not read."],
+    ),
     "TomlAnalyzer": _untested(
         language="toml",
         function_body_shape=_NON_CODE_NOTE, varflow=VARFLOW_NOT_APPLICABLE,
