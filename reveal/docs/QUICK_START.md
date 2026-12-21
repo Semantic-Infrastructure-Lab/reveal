@@ -203,7 +203,7 @@ reveal health ssl://example.com
 
 # Token-budgeted snapshot for LLM context
 reveal pack src/ --budget 8000
-reveal pack src/ --focus authentication --budget 4000
+reveal pack src/ --focus auth --budget 4000
 reveal pack src/ --architecture   # + entry points and core abstractions brief
 
 # Complexity hotspots: worst files (exit 1 on a finding with --fail-on findings), then the most complex functions

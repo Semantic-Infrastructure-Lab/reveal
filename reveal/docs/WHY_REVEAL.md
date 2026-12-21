@@ -105,7 +105,7 @@ Giving an AI agent codebase context is usually "read everything" or "let the age
 reveal pack src/ --budget 8000
 
 # Focus on authentication files specifically
-reveal pack src/ --focus "authentication" --budget 6000
+reveal pack src/ --focus auth --budget 6000
 
 # PR review context: changed files first, fill with key dependencies
 reveal pack src/ --against main --budget 8000
