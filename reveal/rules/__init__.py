@@ -953,13 +953,14 @@ class CoverageTally:
     def rules(self) -> List[Dict[str, Any]]:
         """One entry per rule, in code order: its most severe status, the reasons it was not run
         clean (deduplicated), how many files each outcome covers, and the narrower subjects
-        (items inside a file) it skipped or could not inspect."""
+        (items inside a file) it skipped or could not inspect. Reasons and subjects are sorted:
+        a pool adds the files in completion order, which no answer may show (BACK-3064)."""
         rows = []
         for code in sorted(self._rules):
             row = self._rules[code]
             status = next(state for state in _COVERAGE_ORDER if row['files'][state])
-            rows.append({'rule': code, 'status': status, 'reason': "; ".join(row['reasons']),
-                         'files': dict(row['files']), **({'subjects': dict(row['subjects'])} if row['subjects'] else {})})
+            rows.append({'rule': code, 'status': status, 'reason': "; ".join(sorted(row['reasons'])),
+                         'files': dict(row['files']), **({'subjects': dict(sorted(row['subjects'].items()))} if row['subjects'] else {})})
         return rows
 
     def report(self, failed: int) -> Dict[str, Any]:

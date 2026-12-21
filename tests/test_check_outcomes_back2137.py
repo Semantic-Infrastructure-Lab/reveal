@@ -164,3 +164,21 @@ class TestRendererRepeatedReasons:
         from reveal.rendering.adapters.reveal import render_check_coverage
         render_check_coverage(self._coverage(), selected=False, said=["unrelated"])
         assert "I007 unavailable on 1 file: scan lost: dir x" in capsys.readouterr().out
+
+
+def test_reasons_do_not_depend_on_the_order_files_arrive():
+    """BACK-3064: a pool delivers files in completion order, so the joined reason and the subject
+    counts differed between two runs over the same files."""
+    from reveal.rules import CoverageTally
+    ledgers = [[{"rule": "M102", "status": "skipped", "reason": reason,
+                 "subjects": [{"status": state, "reason": ""}]}]
+               for reason, state in (("anchor ../..", "skipped"), ("target does not match", "unavailable"),
+                                     ("anchor ..", "skipped"))]
+    reports = []
+    for order in (ledgers, ledgers[::-1], [ledgers[1], ledgers[2], ledgers[0]]):
+        tally = CoverageTally()
+        for ledger in order:
+            tally.add(ledger)
+        reports.append(json.dumps(tally.rules()))
+    assert len(set(reports)) == 1
+    assert all(reason in reports[0] for reason in ("anchor ../..", "target does not match"))
