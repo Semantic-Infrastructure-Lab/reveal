@@ -24,6 +24,9 @@ from .surface_matrix import RECOVERED_KEY, UNPARSED_KEY
 
 logger = logging.getLogger(__name__)
 
+# The categories every per-language surface scanner fills (TS/JS adds 'mcp').
+SURFACE_KEYS = ('cli', 'http', 'env', 'network', 'db', 'sdk', 'fs', 'subprocess')
+
 
 def _get_text(node, content_bytes: bytes) -> str:
     return content_bytes[node.start_byte:node.end_byte].decode('utf-8')

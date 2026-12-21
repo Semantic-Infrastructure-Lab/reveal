@@ -8,7 +8,7 @@ network/db/sdk egress.
 
 from typing import Any, Dict, List, Optional, Tuple
 from .nav_surface_common import (
-    scan_file_with_grammar,
+    SURFACE_KEYS, scan_file_with_grammar,
     INHERIT_KEY, ROUTE_CLASSES_KEY, _get_text, _get_line, join_route_path, merge_routes_by_path,
     replace_route_tokens, route_prefixes, type_simple_name,
 )
@@ -38,16 +38,14 @@ _ASPNET_ROUTE_ATTRIBUTES = frozenset(_ASPNET_VERB_ATTRIBUTES) | {'Route', 'Accep
 _Controller = Tuple[Optional[str], Optional[List[str]], List[str]]
 
 
-_EMPTY_KEYS = ('cli', 'http', 'env', 'network', 'db', 'sdk', 'fs', 'subprocess')
-
 
 def scan_file_surface_csharp(file_path: str) -> Dict[str, List[Dict[str, Any]]]:
     """Parse one C# file and return categorised surface entries."""
-    return scan_file_with_grammar(file_path, 'c_sharp', 'C#', _scan_tree, _EMPTY_KEYS)
+    return scan_file_with_grammar(file_path, 'c_sharp', 'C#', _scan_tree, SURFACE_KEYS)
 
 
 def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, List[Dict[str, Any]]]:
-    surfaces: Dict[str, List[Dict[str, Any]]] = {k: [] for k in _EMPTY_KEYS}
+    surfaces: Dict[str, List[Dict[str, Any]]] = {k: [] for k in SURFACE_KEYS}
     rules = RuleScan('csharp', content_bytes)
     rule_kinds, visit = rules.kinds, rules.visit
 

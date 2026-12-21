@@ -28,7 +28,7 @@ node (execution starts at top-of-file), so surfacing one honestly is N/A.
 """
 
 from typing import Any, Dict, List, Optional
-from .nav_surface_common import scan_file_with_grammar, _get_text, _get_line
+from .nav_surface_common import SURFACE_KEYS, scan_file_with_grammar, _get_text, _get_line
 from .nav_surface_rails import is_route_block, scan_route_block
 from .surface_rules import RuleScan
 
@@ -46,16 +46,14 @@ _ROUTE_VERBS: Dict[str, str] = {
     'options': 'OPTIONS',
 }
 
-_EMPTY_KEYS = ('cli', 'http', 'env', 'network', 'db', 'sdk', 'fs', 'subprocess')
-
 
 def scan_file_surface_ruby(file_path: str) -> Dict[str, List[Dict[str, Any]]]:
     """Parse one Ruby file and return categorised surface entries."""
-    return scan_file_with_grammar(file_path, 'ruby', 'Ruby', _scan_tree, _EMPTY_KEYS)
+    return scan_file_with_grammar(file_path, 'ruby', 'Ruby', _scan_tree, SURFACE_KEYS)
 
 
 def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, List[Dict[str, Any]]]:
-    surfaces: Dict[str, List[Dict[str, Any]]] = {k: [] for k in _EMPTY_KEYS}
+    surfaces: Dict[str, List[Dict[str, Any]]] = {k: [] for k in SURFACE_KEYS}
     rules = RuleScan('ruby', content_bytes)
     rule_kinds, visit = rules.kinds, rules.visit
 

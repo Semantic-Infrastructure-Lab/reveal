@@ -2,7 +2,7 @@
 
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-from .nav_surface_common import scan_file_with_grammar, _get_text, _get_line, _add_once
+from .nav_surface_common import SURFACE_KEYS, scan_file_with_grammar, _get_text, _get_line, _add_once
 
 
 from reveal.core import node_children as _children
@@ -59,7 +59,7 @@ _MCP_METHODS: frozenset = frozenset({'tool', 'registerTool'})
 _EXPRESS_PACKAGE: str = 'express'
 _EXPRESS_INSTANCE_TYPES: frozenset = frozenset({'Application', 'Express', 'Router'})
 
-_EMPTY_KEYS = ('cli', 'http', 'env', 'network', 'db', 'sdk', 'fs', 'subprocess', 'mcp')
+_TS_KEYS = (*SURFACE_KEYS, 'mcp')
 
 
 def scan_file_surface_ts(file_path: str) -> Dict[str, List[Dict[str, Any]]]:
@@ -70,7 +70,7 @@ def scan_file_surface_ts(file_path: str) -> Dict[str, List[Dict[str, Any]]]:
     dependency. js_ts_grammar() picks the grammar (JS takes JSX-aware 'tsx').
     """
     from reveal.registry import js_ts_grammar  # lazy, as it was
-    return scan_file_with_grammar(file_path, js_ts_grammar(Path(file_path).suffix), 'TS/JS', _scan_tree, _EMPTY_KEYS)
+    return scan_file_with_grammar(file_path, js_ts_grammar(Path(file_path).suffix), 'TS/JS', _scan_tree, _TS_KEYS)
 
 
 def _scan_tree(
@@ -78,7 +78,7 @@ def _scan_tree(
     file_path: str,
     content_bytes: bytes,
 ) -> Dict[str, List[Dict[str, Any]]]:
-    surfaces: Dict[str, List[Dict[str, Any]]] = {k: [] for k in _EMPTY_KEYS}
+    surfaces: Dict[str, List[Dict[str, Any]]] = {k: [] for k in _TS_KEYS}
 
     mcp_ctor_names = _collect_mcp_constructor_aliases(tree, content_bytes)
     mcp_instances = _collect_mcp_instances(tree, content_bytes, mcp_ctor_names)

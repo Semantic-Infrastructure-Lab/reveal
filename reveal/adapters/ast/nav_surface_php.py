@@ -31,7 +31,7 @@ No CLI entrypoint category: PHP CLI scripts have no standard ``main`` node
 
 import re
 from typing import Any, Dict, List, Optional
-from .nav_surface_common import scan_file_with_grammar, _get_text, _get_line, _add_once, join_route_path
+from .nav_surface_common import SURFACE_KEYS, scan_file_with_grammar, _get_text, _get_line, _add_once, join_route_path
 from .surface_rules import RuleScan
 
 from reveal.core import node_children as _children
@@ -61,7 +61,6 @@ _FS_WRITE_FUNCS: frozenset = frozenset({'file_put_contents', 'move_uploaded_file
 # fopen() takes a URL or a path: a URL is network (a rule row), never a file write.
 _URL_SCHEMES: tuple = ('http://', 'https://', 'ftp://')
 
-_EMPTY_KEYS = ('cli', 'http', 'env', 'network', 'db', 'sdk', 'fs', 'subprocess')
 
 # WP_REST_Server's method constants (wp-includes/rest-api/class-wp-rest-server.php).
 _WP_REST_METHOD_CONSTANTS: Dict[str, str] = {
@@ -81,11 +80,11 @@ _EVAL_MAX_DEPTH = 8
 
 def scan_file_surface_php(file_path: str) -> Dict[str, List[Dict[str, Any]]]:
     """Parse one PHP file and return categorised surface entries."""
-    return scan_file_with_grammar(file_path, 'php', 'PHP', _scan_tree, _EMPTY_KEYS)
+    return scan_file_with_grammar(file_path, 'php', 'PHP', _scan_tree, SURFACE_KEYS)
 
 
 def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, List[Dict[str, Any]]]:
-    surfaces: Dict[str, List[Dict[str, Any]]] = {k: [] for k in _EMPTY_KEYS}
+    surfaces: Dict[str, List[Dict[str, Any]]] = {k: [] for k in SURFACE_KEYS}
     rules = RuleScan('php', content_bytes)
     rule_kinds, visit = rules.kinds, rules.visit
 

@@ -26,7 +26,7 @@ guess.
 """
 
 from typing import Any, Dict, List, Optional
-from .nav_surface_common import scan_file_with_grammar, _get_text, _get_line, normalize_cpp_macro_class_modifiers
+from .nav_surface_common import SURFACE_KEYS, scan_file_with_grammar, _get_text, _get_line, normalize_cpp_macro_class_modifiers
 from .surface_rules import RuleScan
 
 
@@ -44,18 +44,16 @@ _ENV_FUNCS: frozenset = frozenset({'getenv', 'std::getenv', 'secure_getenv'})
 _FS_CALL_FUNCS: frozenset = frozenset({'fopen', 'freopen'})
 _OFSTREAM_TYPES: frozenset = frozenset({'ofstream', 'std::ofstream', 'std::fstream', 'fstream'})
 
-_EMPTY_KEYS = ('cli', 'http', 'env', 'network', 'db', 'sdk', 'fs', 'subprocess')
-
 
 def scan_file_surface_cpp(file_path: str) -> Dict[str, List[Dict[str, Any]]]:
     """Parse one C++ file and return categorised surface entries."""
     return scan_file_with_grammar(
-        file_path, 'cpp', 'C++', _scan_tree, _EMPTY_KEYS, prepare=normalize_cpp_macro_class_modifiers,
+        file_path, 'cpp', 'C++', _scan_tree, SURFACE_KEYS, prepare=normalize_cpp_macro_class_modifiers,
     )
 
 
 def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, List[Dict[str, Any]]]:
-    surfaces: Dict[str, List[Dict[str, Any]]] = {k: [] for k in _EMPTY_KEYS}
+    surfaces: Dict[str, List[Dict[str, Any]]] = {k: [] for k in SURFACE_KEYS}
     rules = RuleScan('cpp', content_bytes)
     rule_kinds, visit = rules.kinds, rules.visit
 
