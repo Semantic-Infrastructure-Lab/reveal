@@ -679,7 +679,8 @@ def _add_call_sites(result: Dict[str, Any], file_path: str, analyzer) -> None:
     if hasattr(analyzer, 'function_call_lines'):
         result['function_call_lines'] = analyzer.function_call_lines()
     family = family_for_path(file_path)
-    persist = family in _MODULE_CALL_FAMILIES and hasattr(analyzer, 'load_call_site_layer')
+    # Every language: only four have module-level sites, but all have shadowed qualifiers (BACK-3063).
+    persist = hasattr(analyzer, 'load_call_site_layer')
     form = analyzer.call_site_form() if persist else ''
     if persist:
         layer = analyzer.load_call_site_layer(form)

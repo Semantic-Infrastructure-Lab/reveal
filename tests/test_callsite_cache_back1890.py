@@ -341,3 +341,40 @@ def test_longer_edit_with_the_old_mtime_recomputes(project, spy):
     after, _ = _scan(project)
     assert spy == ["b.py"]
     assert any(site["callee"] == "extra_call" for site in after["b.py"]["module_call_sites"])
+
+
+# --- BACK-3063: languages with no module-level call sites store the layer too ---------------------
+
+GO_SHADOW = ('package p\n\nimport "cmd/internal/src"\n\n'
+             'func f(src *T) int {\n\treturn src.MapType()\n}\n\n'
+             'func g() int {\n\treturn src.NoShadow()\n}\n')
+JAVA_SHADOW = 'class A {\n  int f(Helper util) {\n    return util.size();\n  }\n}\n'
+
+
+@pytest.mark.parametrize("name, source, shadowed", [
+    ("a.go", GO_SHADOW, {"5": ["src"]}),
+    ("A.java", JAVA_SHADOW, {"2": ["util"]}),
+])
+def test_shadowed_qualifiers_are_computed_once_in_every_language(tmp_path, monkeypatch, name, source, shadowed):
+    """BACK-2580 computes them for every language, but only the four module-call families stored the
+    layer, so a warm scan re-parsed each Java, Go, Rust, C ... file."""
+    root = tmp_path / "other"
+    root.mkdir()
+    (root / name).write_text(source, encoding="utf-8")
+    computed = []
+    real = analysis.shadowed_qualifiers
+    monkeypatch.setattr(analysis, "shadowed_qualifiers",
+                        lambda path, *rest: computed.append(os.path.basename(path)) or real(path, *rest))
+    cold, _ = _scan(root)
+    assert computed == [name]
+    assert cold[name]["shadowed_qualifiers"] == shadowed
+    computed.clear()
+    warm, _ = _scan(root)
+    assert computed == []
+    assert warm == cold
+    # An edit that renames the shadowing parameter is seen, not served from the stored layer.
+    (root / name).write_text(source.replace("f(src *T)", "f(other *T)").replace("Helper util", "Helper others"),
+                             encoding="utf-8")
+    edited, _ = _scan(root)
+    assert computed == [name]
+    assert edited[name]["shadowed_qualifiers"] == {}
