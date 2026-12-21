@@ -7,6 +7,7 @@ import pytest
 
 from reveal.analyzers.imports import resolution
 from reveal.analyzers.imports.types import ImportGraph, is_under
+from reveal.utils.path_utils import TestLayout
 
 pytestmark = pytest.mark.unit
 
@@ -34,3 +35,15 @@ def test_the_outside_count_is_computed_once_per_root(monkeypatch):
     assert graph.outside_root_edges(Path('r')) == 1
     monkeypatch.setattr('reveal.analyzers.imports.types.is_under', lambda *a: pytest.fail('recounted'))
     assert graph.outside_root_edges(Path('r')) == 1
+
+
+def test_a_path_is_classified_once_however_often_the_graph_asks(tmp_path, monkeypatch):
+    layout = TestLayout(tmp_path, 'project')
+    asked = []
+    classify = TestLayout._classify
+    monkeypatch.setattr(TestLayout, '_classify', lambda self, path: asked.append(path) or classify(self, path))
+    for _ in range(3):
+        assert layout.is_test(tmp_path / 'tests' / 'test_a.py') is True
+        assert layout.is_test(tmp_path / 'pkg' / 'a.py') is False
+    assert len(asked) == 2
+    assert layout == TestLayout(tmp_path, 'project') and hash(layout) == hash(TestLayout(tmp_path, 'project'))

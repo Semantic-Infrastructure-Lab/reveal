@@ -201,6 +201,8 @@ class TestLayout:
     logical_root: Optional[Path] = None
     additional_paths: Tuple[str, ...] = ()
     declaration: Optional[Tuple[str, str, str]] = None
+    # is_test's answers by spelling: an import graph asks once per edge (BACK-3073). The policy is immutable.
+    _answered: Dict[str, bool] = field(default_factory=dict, init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if not isinstance(self.additional_paths, tuple):
@@ -254,6 +256,12 @@ class TestLayout:
                 self.additional_paths, self.observed_root, self.logical_root)
 
     def is_test(self, path: Union[str, PurePath]) -> bool:
+        key = str(path)
+        if key not in self._answered:
+            self._answered[key] = self._classify(path)
+        return self._answered[key]
+
+    def _classify(self, path: Union[str, PurePath]) -> bool:
         candidate = Path(to_posix(path))
         if not candidate.is_absolute() or '..' in candidate.parts:
             raise ValueError('test layout source must be a normalized absolute path')
@@ -1262,7 +1270,15 @@ def request_hidden_cause(root: Path) -> Callable[[Path], Optional[str]]:
             seen[key] = cause if cause in ('reveal_ignore', 'exclude') else None
         return seen[key]
 
+    answered: Dict[Path, Optional[str]] = {}
+
     def cause_of(path: Path) -> Optional[str]:
+        # Asked once per import edge: 660,000 times for a few thousand files on a large tree (BACK-3073).
+        if path not in answered:
+            answered[path] = _cause(path)
+        return answered[path]
+
+    def _cause(path: Path) -> Optional[str]:
         relative = relative_to_root(path)
         if relative is None:
             return None
