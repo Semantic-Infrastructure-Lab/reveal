@@ -1132,7 +1132,10 @@ _UNTESTED: Dict[str, LanguageCapability] = {
             "(`reveal file.ex <name>`), and complexity now work (BACK-480, "
             "extragalactic-journey-0706). Still `[untested]` tier: the "
             "element-view surface (--varflow, --view effects, --view flow, …) has no "
-            "ground-truth fixtures yet.",
+            "ground-truth fixtures yet. --inputs/--varflow read `=`, `<-`, clause and "
+            "bitstring patterns, `^` pins and `@` attributes (BACK-2305); a name bound "
+            "in one `case` clause or comprehension is not told apart from a same-named "
+            "one bound in the body.",
             "--view effects classifies only module-qualified standard I/O: `File.*`, "
             "`System` env reads and writes, HTTPoison/Req/Tesla/Finch/:httpc requests, "
             "Ecto calls on a module named `Repo`, `Logger`, sleeps and `System.halt`. Other "

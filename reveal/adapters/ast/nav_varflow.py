@@ -7,6 +7,7 @@ from typing import Any, Callable, Collection, Dict, Iterable, List, Optional, Tu
 from ...core import drive_visits, node_children as _children
 from ...core.treesitter_compat import iter_tree
 from ...core.node_taxonomy import IMPORT_NODES, import_bound_names
+from .nav_varflow_elixir import ELIXIR_KINDS, elixir_visits
 from .node_taxonomy import (
     FOR_NODES, FOR_EXPRESSION_NODES, FOR_EACH_NAME_VALUE_NODES,
     FOR_RANGE_LOOP_NODES, IF_WHILE_NODES, MATCH_EXPRESSION_NODES,
@@ -409,6 +410,9 @@ class VarFlowWalker:
 
     def _dispatch(self, n: Any, ntype: str, c: str) -> _Visits:
         """Route a non-excluded node to its structural handler by grammar kind."""
+        elixir = elixir_visits(n, ntype, c, self.get_text) if ntype in ELIXIR_KINDS else None
+        if elixir is not None:
+            return elixir
         if ntype in ('assignment', 'augmented_assignment',
                      'assignment_expression', 'augmented_assignment_expression',
                      'assignment_statement', 'compound_assignment_expr', 'AssignExpr'):
@@ -465,6 +469,10 @@ class VarFlowWalker:
             return self._walk_arguments(n, c)
         elif ntype == 'field':
             return self._walk_lua_field(n, c)
+        elif ntype == 'stab_clause':  # Elixir `pattern -> body`, in a `case` or a `fn`
+            left, right = n.child_by_field_name('left'), n.child_by_field_name('right')
+            return self._walk_bound_body(n, [left] if left is not None else [], [right] if right is not None else [],
+                                         bind_initial_reads=True)
         return [(child, c) for child in _children(n)]
 
     def _walk_lua_field(self, n: Any, c: str) -> _Visits:

@@ -17,7 +17,7 @@ def _is_guarded_head(node: Any, operator: Any, get_text: Callable) -> bool:
             and parts[0].start_byte == node.start_byte)
 
 
-def _is_definition_head(node: Any, get_text: Callable) -> bool:
+def is_definition_head(node: Any, get_text: Callable) -> bool:
     """``rename(a)`` in ``def rename(a) do``, with or without a ``when`` guard."""
     parent = node.parent
     if parent is not None and parent.type == 'binary_operator':
@@ -45,4 +45,4 @@ def _is_field_read(node: Any, get_text: Callable) -> bool:
 
 def calls_nothing(node: Any, get_text: Callable) -> bool:
     """A definition's own head, or a field read: neither runs anything by that name."""
-    return _is_definition_head(node, get_text) or _is_field_read(node, get_text)
+    return is_definition_head(node, get_text) or _is_field_read(node, get_text)
