@@ -3107,7 +3107,7 @@ exit 0
 **reveal auto-detects and provides structure for:**
 
 ### Programming Languages (every language `reveal help://languages` lists — run it for the live breakdown)
-Python, JavaScript, TypeScript, Rust, Go, Java, C, C++, C#, Scala, Swift, Kotlin, Dart, Elixir, Zig, GDScript, Bash, PowerShell, SQL, PHP, Ruby, Lua, and more — plus 7 tree-sitter fallback languages (elm, erlang, haskell, objc, ocaml, r, verilog) that get a raw file view and a best-effort outline (may be empty or misnamed)
+Python, JavaScript, TypeScript, Rust, Go, Java, C, C++, C#, Scala, Swift, Kotlin, Dart, Elixir, Zig, GDScript, Bash, PowerShell, SQL, PHP, Ruby, Lua, and more — plus 7 tree-sitter fallback languages (elm, erlang, haskell, objc, ocaml, r, verilog) that get a raw file view and a best-effort outline (may be empty)
 
 **Structure provided (explicit analyzers):** Functions, classes, methods, imports, decorators, complexity
 
