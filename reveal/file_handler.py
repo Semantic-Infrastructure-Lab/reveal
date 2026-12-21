@@ -691,12 +691,14 @@ def _element_miss(analyzer, path: str, element: str, text: str, output_format: s
     exit 2. A line read needs no structure (``reveal bad.xml :1`` answers), so its miss is a miss. Otherwise the miss
     says *text* (``extraction_error_text``), exit 2, an ``ElementNotFoundError`` to the Python API."""
     from .cli.routing.declared import path_read_refusal  # noqa: I006 — circular avoidance
-    from .display.element import _parse_element_syntax
+    from .display.element import _parse_element_syntax, parse_recovered
     from .errors import ElementNotFoundError
     from argparse import Namespace
     refusal_args = args if args is not None else Namespace(format=output_format, element=element)
+    recovered = False
     if _parse_element_syntax(element)['type'] != 'line':
         structure = analyzer.get_structure()
+        recovered = parse_recovered(structure)
         facts = analyzer.structure_execution_facts(structure)
         if execution_failed(facts):
             cause = _structure_failure_diagnostic(structure, facts) or f'{path} could not be analyzed'
@@ -707,7 +709,8 @@ def _element_miss(analyzer, path: str, element: str, text: str, output_format: s
     message = text.partition('\n')[0].removeprefix('Error: ')
     available = _element_names(analyzer) if 'Available: ' in text else []
     return path_read_refusal(path, text, refusal_args, error=ElementNotFoundError(element, message),
-                             fields={'available_elements': available} if available else None)
+                             fields={'available_elements': available} if available else None,
+                             meta_fields={'parse_recovered': True} if recovered else None)
 
 
 def _element_names(analyzer) -> list:

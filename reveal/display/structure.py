@@ -13,7 +13,7 @@ from reveal.utils.path_utils import is_minified_content, is_minified_filename, t
 from reveal.utils.results import note_truncation, outcome_of, truncations_of
 
 from .coverage import format_coverage_warning, is_empty_code_outline, outline_coverage
-from .element import listed_item_line
+from .element import listed_item_line, parse_recovered
 from .metadata import _print_file_header
 from .outline import build_hierarchy, build_heading_hierarchy, render_outline
 from .formatting import (
@@ -534,7 +534,7 @@ def structure_document(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[st
     warnings = truncations_of(structure) + _imports_failed_warnings(structure)
     if warnings:
         cast(Dict[str, Any], result['meta'])['warnings'] = warnings
-    if _parse_recovered(structure):
+    if parse_recovered(structure):
         cast(Dict[str, Any], result['meta'])['parse_recovered'] = True
     coverage = outline_coverage(structure, analyzer.lines)
     if coverage:
@@ -708,18 +708,12 @@ def _imports_failed_warnings(structure: Any) -> List[Dict[str, Any]]:
              "the outline's imports list is empty because of the failure, not because the file has none"}]
 
 
-def _parse_recovered(structure: Any) -> bool:
-    """The parse went through with errors (`_has_errors`) rather than failing outright."""
-    return (isinstance(structure, dict) and bool(structure.get('_has_errors'))
-            and outcome_of(structure) != 'failed')
-
-
 def _print_coverage_warning(analyzer: FileAnalyzer, structure: Dict[str, List[Dict[str, Any]]]) -> None:
     """Say so when the outline is not the whole story: the parse recovered around
     errors (BACK-1084's `_has_errors`, already disclosed by `check`), or it covers
     only a small part of a code file (BACK-1113). A parse that failed outright says
     so as its error instead (BACK-1590): nothing was recovered."""
-    if _parse_recovered(structure):
+    if parse_recovered(structure):
         print()
         print(PARSE_RECOVERY_NOTICE)
     for warning in _imports_failed_warnings(structure):

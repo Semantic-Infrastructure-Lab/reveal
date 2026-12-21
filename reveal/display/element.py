@@ -18,7 +18,7 @@ from reveal.utils.invocation_log import json_answer_running, record_warning
 from reveal.utils.json_utils import attach_provenance, json_answer
 from reveal.utils.formatting import lines_label
 from reveal.utils.path_utils import to_posix
-from reveal.utils.results import ResultBuilder, note_truncation, slice_items, truncations_of
+from reveal.utils.results import ResultBuilder, note_truncation, outcome_of, slice_items, truncations_of
 from ..utils.path_utils import failure_of
 
 if TYPE_CHECKING:
@@ -450,6 +450,16 @@ def _count_lines(path) -> Optional[int]:
         return None
 
 
+def parse_recovered(structure) -> bool:
+    """The parse went through with errors (`_has_errors`) rather than failing outright."""
+    return (isinstance(structure, dict) and bool(structure.get('_has_errors'))
+            and outcome_of(structure) != 'failed')
+
+
+MISS_PARSE_RECOVERY_NOTICE = ("⚠️  Parse recovered from syntax tree-sitter could not read: the element may be in the "
+                              "part the outline lost (a grammar gap or a real syntax error).")
+
+
 def extraction_error_text(analyzer, element: str, syntax: dict) -> str:
     """What a miss says on stderr, by extraction type: its error line, then any hints, did-you-mean and the available
     names (the path read's refusal text, ``file_handler``; BACK-2325).
@@ -505,6 +515,9 @@ def extraction_error_text(analyzer, element: str, syntax: dict) -> str:
             lines.append(f"Hint: Code extraction matches exact names. For content search, use: reveal {shlex.quote(shown)} --grep {_single_quoted(element)}")
         lines.extend(_did_you_mean_lines(analyzer, element))
         lines.extend(_available_names_lines(analyzer))
+    # A name the recovered parse lost reads as absent; say the outline is incomplete, as the bare read does (BACK-3059).
+    if syntax_type != 'line' and parse_recovered(analyzer.get_structure()):
+        lines.append(MISS_PARSE_RECOVERY_NOTICE)
     return ''.join(f'{line}\n' for line in lines)
 
 
