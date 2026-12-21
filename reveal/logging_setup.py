@@ -16,6 +16,19 @@ import sys
 from typing import Any, Dict
 
 
+class _CurrentStderrHandler(logging.StreamHandler):
+    """Writes to whatever ``sys.stderr`` is when the record is emitted. A handler bound to the stream of
+    the first call keeps it after a caller that swapped ``sys.stderr`` (a capture, MCP's request)
+    closed it, and every later warning prints ``--- Logging error ---`` instead (BACK-1756)."""
+
+    def __init__(self) -> None:
+        logging.Handler.__init__(self)  # as logging's own _StderrHandler: StreamHandler would bind a stream
+
+    @property
+    def stream(self) -> Any:  # type: ignore[override]
+        return sys.stderr
+
+
 def configure_stderr_logging() -> None:
     """Give reveal's own logger.warning()+ calls a visible severity prefix.
 
@@ -32,7 +45,7 @@ def configure_stderr_logging() -> None:
     reveal_logger = logging.getLogger('reveal')
     if reveal_logger.handlers:
         return
-    handler = logging.StreamHandler(sys.stderr)
+    handler = _CurrentStderrHandler()
     handler.setFormatter(logging.Formatter('%(levelname)s: %(message)s'))
     reveal_logger.addHandler(handler)
     reveal_logger.setLevel(logging.WARNING)

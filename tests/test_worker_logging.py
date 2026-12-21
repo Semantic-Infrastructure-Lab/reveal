@@ -15,6 +15,8 @@ BACK-1231 fix shipped green and still reached a reporter. These tests force the
 non-fork methods explicitly.
 """
 
+import io
+import logging
 import subprocess
 import sys
 import textwrap
@@ -89,3 +91,21 @@ def test_worker_warnings_are_prefixed_under_non_fork_start_methods(tmp_path, sta
         f'without the "WARNING: " prefix under start_method={start_method!r} -- '
         f'the pool initializer is not configuring logging. First: {unprefixed[0]!r}'
     )
+
+
+def test_a_warning_follows_the_stderr_of_the_moment(monkeypatch):
+    """BACK-1756: the handler installed while stderr was swapped (a capture, an MCP request) wrote every later
+    warning to that closed stream, which prints '--- Logging error ---' and loses the message."""
+    from reveal.logging_setup import configure_stderr_logging
+    logger = logging.getLogger('reveal')
+    monkeypatch.setattr(logger, 'handlers', [])
+    swapped = io.StringIO()
+    monkeypatch.setattr(sys, 'stderr', swapped)
+    configure_stderr_logging()
+    logger.warning('first')
+    assert swapped.getvalue() == 'WARNING: first\n'
+    swapped.close()
+    later = io.StringIO()
+    monkeypatch.setattr(sys, 'stderr', later)
+    logger.warning('second')
+    assert later.getvalue() == 'WARNING: second\n'
