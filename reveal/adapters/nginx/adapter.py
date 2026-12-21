@@ -606,6 +606,9 @@ def _detect_warnings(
     return warnings
 
 
+# A `listen` on port 443 or with the ssl parameter, on any port.
+_TLS_LISTENER = r'\blisten\b(?=[^;]*(?:\b443\b|\bssl\b))[^;]*'
+
 # Fleet audit check definitions
 # (id, label, severity, per_site_pattern, consolidation_eligible, deprecated, action_template)
 # consolidation_eligible: True if directive belongs in nginx.conf http{} and can be moved there
@@ -620,7 +623,7 @@ _FLEET_CHECK_DEFS = [
     ('xfo',           'X-Frame-Options',           'MEDIUM',
      r'\badd_header\s+X-Frame-Options\b',         True,  False, 'Move to nginx.conf http{}'),
     ('http2',         'http2 on 443 listener',     'LOW',
-     r'\blisten\b[^;]*443\b[^;]*\bhttp2\b',       False, False,
+     _TLS_LISTENER + r'\bhttp2\b|\bhttp2\s+on\s*;', False, False,
      'Add per-site (certbot strips http2 on renewal)'),
     ('limit_req',     'limit_req applied',         'LOW',
      r'\blimit_req\s',                             False, False,
@@ -642,23 +645,26 @@ def _find_nginx_conf(main_configs: List[str]) -> Optional[str]:
 # Checks that apply only to some sites: a site whose config does not match the pattern is
 # counted in neither sites_with nor sites_without of that row. http2 is set on a TLS
 # listener (port 443 or the ssl parameter); a port-80-only site has none (BACK-2280).
+# Browsers ignore an HSTS header sent over plain HTTP, so it is a TLS site's too (BACK-2322).
 _FLEET_CHECK_APPLIES_TO = {
-    'http2': r'\blisten\b[^;]*(?:\b443\b|\bssl\b)',
+    'http2': _TLS_LISTENER,
+    'hsts': _TLS_LISTENER,
 }
 
 
 def _audit_site_content(content: str) -> Dict[str, Optional[bool]]:
-    """Check which fleet directives are present in a single site config's raw content.
+    """Check which fleet directives a single site config sets; a commented-out one is not set (BACK-2318).
 
-    None for a check that does not apply to the site (``_FLEET_CHECK_APPLIES_TO``).
+    None for an unset directive that does not apply to the site (``_FLEET_CHECK_APPLIES_TO``).
     """
+    content = strip_comments(content)
     checks: Dict[str, Optional[bool]] = {}
     for check_id, _label, _sev, pattern, _consol, _depr, _action in _FLEET_CHECK_DEFS:
         applies_to = _FLEET_CHECK_APPLIES_TO.get(check_id)
-        if applies_to and not re.search(applies_to, content, re.IGNORECASE):
-            checks[check_id] = None
+        if re.search(pattern, content, re.IGNORECASE):
+            checks[check_id] = True
         else:
-            checks[check_id] = bool(re.search(pattern, content, re.IGNORECASE))
+            checks[check_id] = None if applies_to and not re.search(applies_to, content, re.IGNORECASE) else False
     return checks
 
 
@@ -666,7 +672,7 @@ def _extract_includes(content: str) -> List[str]:
     """Return include directive paths from nginx config content."""
     return [
         m.group(1).strip()
-        for m in re.finditer(r'\binclude\s+([^;]+);', content)
+        for m in re.finditer(r'\binclude\s+([^;]+);', strip_comments(content))
     ]
 
 
@@ -790,7 +796,8 @@ def _build_fleet_matrix(
         consolidation_opportunity = (
             consol_eligible
             and global_present is False
-            and len(sites_with) >= site_count / 2
+            and bool(sites_with)
+            and len(sites_with) >= len(sites_without)  # half of the sites the check applies to
         )
 
         action = _fleet_action(deprecated, bool(sites_with), global_present, consolidation_opportunity,

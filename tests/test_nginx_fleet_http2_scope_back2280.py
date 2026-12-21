@@ -3,7 +3,8 @@
 http2 is a property of a TLS listener, so a site with no TLS listener (a plain port-80
 redirect file, common next to its 443 twin) has nothing to add it to. Such a site is now in
 neither With nor Without for that row, and the text view says how many were left out. Rows
-that apply to every site (HSTS and the other headers) keep counting every site.
+that apply to every site (X-Content-Type-Options, server_tokens) keep counting every site. HSTS is a TLS
+site's row too since BACK-2322.
 """
 
 import os
@@ -56,16 +57,16 @@ def test_text_view_says_how_many_sites_the_row_left_out():
     text = NginxRenderer._render_nginx_fleet_audit(result)
     http2_line = next(line for line in text.split('\n') if 'http2 on 443 listener' in line)
     assert http2_line.endswith('(1 site not applicable)')
-    hsts_line = next(line for line in text.split('\n') if 'Strict-Transport-Security' in line)
-    assert 'not applicable' not in hsts_line
+    xcto_line = next(line for line in text.split('\n') if 'X-Content-Type-Options' in line)
+    assert 'not applicable' not in xcto_line
 
 
 # --- controls ---
 
 def test_control_rows_for_every_site_still_count_the_port_80_site():
     result = _fleet({'a.conf': TLS_HTTP2, 'b.conf': TLS_NO_HTTP2, 'c.conf': PORT_80_ONLY})
-    hsts = _row(result, 'hsts')
-    assert (hsts['sites_with'], hsts['sites_without']) == (0, 3)
+    xcto = _row(result, 'xcto')
+    assert (xcto['sites_with'], xcto['sites_without']) == (0, 3)
     assert result['site_count'] == 3
     assert result['has_gaps'] is True
 
@@ -93,7 +94,6 @@ def test_the_matrix_row_names_how_many_sites_the_check_left_out():
     result = _fleet({'a.conf': TLS_HTTP2, 'b.conf': TLS_NO_HTTP2, 'c.conf': PORT_80_ONLY})
     http2 = _row(result, 'http2')
     assert (http2['sites_with'], http2['sites_without'], http2['sites_not_applicable']) == (1, 1, 1)
-    hsts = _row(result, 'hsts')
-    assert hsts['sites_not_applicable'] == 0
+    assert _row(result, 'xcto')['sites_not_applicable'] == 0
     assert all(r['sites_with'] + r['sites_without'] + r['sites_not_applicable'] == result['site_count']
                for r in result['matrix'])
