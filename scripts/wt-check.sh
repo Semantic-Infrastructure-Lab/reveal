@@ -21,7 +21,7 @@ rm -rf "$XDG_CONFIG_HOME" && mkdir -p "$XDG_CONFIG_HOME"
 
 if [[ "${1:-}" == "--ratchets" ]]; then
     rc=0
-    for s in check_boundaries.py check_complexity.py check_text_encoding.py check_retired_names.py; do
+    for s in check_boundaries.py check_complexity.py check_file_size.py check_text_encoding.py check_retired_names.py; do
         echo "== $s"; "$PY" "scripts/$s" || rc=1
     done
     echo "== check_mypy_baseline.py (system python3)"; python3 scripts/check_mypy_baseline.py || rc=1

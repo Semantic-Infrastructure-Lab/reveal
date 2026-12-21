@@ -149,6 +149,10 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
         run: python scripts/check_complexity.py
 
+      - name: File-size ratchet (a Python file over 1,000 lines may not grow)
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        run: python scripts/check_file_size.py
+
       - name: Retired-names ratchet (the first screen teaches no retired spelling)
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
         run: python scripts/check_retired_names.py

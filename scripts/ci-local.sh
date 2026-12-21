@@ -381,6 +381,9 @@ if [[ $PRIMARY -eq 1 ]]; then
     # Each function over the C901 threshold is frozen at its score; scores may only fall.
     bg_step "Complexity ratchet" "$PY" scripts/check_complexity.py
 
+    # Each Python file over 1,000 lines is frozen at its length; none may grow (BACK-2217).
+    bg_step "File-size ratchet" "$PY" scripts/check_file_size.py
+
     # README, ROADMAP, the first section of AGENT_HELP, help://quick and help://examples name a retired
     # spelling only in a "replaced by" sentence (BACK-2196).
     bg_step "Retired-names ratchet" "$PY" scripts/check_retired_names.py

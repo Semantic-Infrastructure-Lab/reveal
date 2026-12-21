@@ -122,7 +122,7 @@ class V036(BaseRule):
       in the test process AND no start-method guard
 
     Passes:
-    - Modules guarded by ``needs_forked_workers``, ``get_start_method()`` or an
+    - Modules guarded by ``patch_workers``, ``get_start_method()`` or an
       explicit context
     - Modules that drive the pool in a subprocess (driver source in a string)
     - Patches of the pool constructor itself (a spy or a failing pool)
@@ -174,8 +174,8 @@ class V036(BaseRule):
             display, lineno,
             message=f"{what} reaches a pool worker only when it is forked; "
                     "spawn (Windows, macOS) and forkserver (py3.14 Linux) workers re-import",
-            suggestion="Mark the test @needs_forked_workers (tests/conftest.py), or drive "
-                       "the pool in a subprocess with an injection that works under every "
-                       "start method (tests/test_pool_start_methods_back1704.py)",
+            suggestion="Patch through the patch_workers fixture (tests/conftest.py), which every "
+                       "worker applies, or drive the pool in a subprocess with an injection "
+                       "loaded from disk (tests/test_pool_start_methods_back1704.py)",
             context=line.strip(),
         )
