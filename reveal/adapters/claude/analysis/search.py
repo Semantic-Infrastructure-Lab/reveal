@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
@@ -179,8 +180,26 @@ def search_sessions_for_term(
     return results
 
 
+def is_current_session(path: Any) -> bool:
+    """True when *path* is the transcript of the Claude Code session running this search (``CLAUDE_CODE_SESSION_ID``
+    names its transcript stem). A session directory's ``conversation.jsonl`` links to that transcript, so the link's
+    target is read too. Its own prompt holds the search term, so a search finds the searching session (BACK-2088)."""
+    current = os.environ.get('CLAUDE_CODE_SESSION_ID')
+    if not current or not path:
+        return False
+    transcript = Path(path)
+    if transcript.stem == current:
+        return True
+    try:
+        return transcript.resolve().stem == current
+    except (OSError, RuntimeError):  # an unreadable link or a link loop: not this session's transcript
+        return False
+
+
 def _session_rows(session: Dict[str, Any], snippets: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """One result row per distinct snippet of a qualifying session."""
+    """One result row per distinct snippet of a qualifying session; the searching session's rows carry
+    ``current_session: true``."""
+    current = is_current_session(session.get('path'))
     results: List[Dict[str, Any]] = []
     for snippet in snippets:
         results.append({
@@ -195,4 +214,6 @@ def _session_rows(session: Dict[str, Any], snippets: List[Dict[str, Any]]) -> Li
         })
         if session.get('readme_present'):
             results[-1]['readme_present'] = True
+        if current:
+            results[-1]['current_session'] = True
     return results

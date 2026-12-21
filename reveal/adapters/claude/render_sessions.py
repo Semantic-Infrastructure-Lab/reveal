@@ -302,20 +302,26 @@ def _render_claude_cross_session_search(result: dict) -> None:
             print('That is a broad term (it matches in most sessions): add --since DATE or a longer phrase to narrow it')
         print()
     for match in matches:
-        session = match.get('session', '?')
-        modified = (match.get('modified') or '')[:16].replace('T', ' ')
-        project = match.get('project', '')
-        role = match.get('role', '')
-        excerpt = (match.get('excerpt') or '').replace('\n', ' ').strip()
-        message_index = match.get('message_index')
+        _print_search_match(match)
 
-        project_tag = f'  [{project}]' if project else ''
-        role_tag = f'  {role}' if role else ''
-        jump = f'  → claude://session/{session}/message/{message_index}' if message_index is not None else ''
-        print(f'{session}{project_tag}  {modified}{role_tag}{jump}')
-        if excerpt:
-            print(f'  {excerpt}')
-        print()
+
+def _print_search_match(match: dict) -> None:
+    """One cross-session match: its session line (``(this session)`` for the searching one, BACK-2088), then its excerpt."""
+    session = match.get('session', '?')
+    modified = (match.get('modified') or '')[:16].replace('T', ' ')
+    project = match.get('project', '')
+    role = match.get('role', '')
+    excerpt = (match.get('excerpt') or '').replace('\n', ' ').strip()
+    message_index = match.get('message_index')
+
+    project_tag = f'  [{project}]' if project else ''
+    role_tag = f'  {role}' if role else ''
+    jump = f'  → claude://session/{session}/message/{message_index}' if message_index is not None else ''
+    this_session = '  (this session)' if match.get('current_session') else ''
+    print(f'{session}{this_session}{project_tag}  {modified}{role_tag}{jump}')
+    if excerpt:
+        print(f'  {excerpt}')
+    print()
 
 
 def _render_claude_search_results(result: dict) -> None:

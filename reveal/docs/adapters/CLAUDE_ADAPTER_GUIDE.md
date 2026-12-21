@@ -1905,6 +1905,10 @@ or as a JSON escape; field names alone are not hits, and accents are not normali
 scan skips sessions that cannot contain the term, and `--since`/`--until` narrow a large store
 further. An empty term (`claude://search` with no term, `--match ''`) exits 2.
 
+Run from inside Claude Code, the search usually finds the session you are in, because your own
+prompt holds the term. That session's rows say `(this session)` in text and carry
+`current_session: true` in JSON (read from `CLAUDE_CODE_SESSION_ID`); it is marked, not left out.
+
 ---
 
 #### Short session IDs
