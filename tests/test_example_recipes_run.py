@@ -143,6 +143,7 @@ def harness(tmp_path_factory):
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv('DB_RECIPE_FIXTURE', 'fixture-db')
         mp.setenv('DATABASE_URL', 'postgres://fixture')  # env://DATABASE_URL examples
+        mp.setenv('XDG_CONFIG_HOME', str(root / 'xdg-config'))  # see own_user_config
         yield _Harness(root)
 
 
@@ -966,6 +967,20 @@ def named_harness(tmp_path_factory):
         yield _Harness(root)
 
 
+@pytest.fixture
+def own_user_config(tmp_path, monkeypatch):
+    """A user config of the command's own. `reveal --disable-breadcrumbs`, a documented command, writes that file:
+    in the shared one it changed the config every other test read while it ran (BACK-3061), and a developer's."""
+    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'xdg-config'))
+    return tmp_path / 'xdg-config' / 'reveal' / 'config.yaml'
+
+
+def test_a_documented_command_that_writes_the_user_config_writes_its_own(named_harness, own_user_config):
+    _assert_text_as_written(named_harness, 'reveal --disable-breadcrumbs', literal=True)
+    assert 'breadcrumbs: false' in own_user_config.read_text(encoding='utf-8')
+
+
+@pytest.mark.usefixtures('own_user_config')
 @pytest.mark.parametrize('command', _named_fixture_commands())
 def test_documentation_command_runs_in_named_fixture(named_harness, command):
     _assert_text_as_written(named_harness, command, literal=True)
