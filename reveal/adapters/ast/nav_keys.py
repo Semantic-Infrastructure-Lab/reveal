@@ -291,32 +291,39 @@ class _KeysWalker:
             if tested is not None:
                 yield from ((child, 'COND') for child in tested)
                 return
-            if self._walk_call(node, start, context):
-                return
+        if not self._records_key(node, ntype, start, context):
+            yield from self._visit_children(node, context)
+
+    def _records_key(self, node: Any, ntype: str, start: int, context: str) -> bool:
+        """Whether *node* is itself a key access, now recorded: nothing under it is visited."""
+        if ntype in _CALL_NODES and self._walk_call(node, start, context):
+            return True
         if ntype in _METHOD_CALL_NODES and self._walk_method_call(node, start, context):
-            return
+            return True
         if ntype in _SUBSCRIPT_NODES and self._walk_subscript(node, start, context):
-            return
+            return True
         if ntype in _MEMBER_ACCESS_NODES and self._walk_member_access(node, start, context):
-            return
+            return True
         # Kotlin write target (`m["host"] = 1`) — indistinguishable from a
         # bare-identifier/member-access write by node kind alone, so it can't
         # join _SUBSCRIPT_NODES; checked structurally instead (BACK-458).
         if ntype == 'directly_assignable_expression' and self._walk_directly_assignable_subscript(node, start, context):
-            return
+            return True
         # Swift subscript (`m["port"]`) parses as the same node kind as a
         # real call and was already routed through _walk_call above, which
         # returns False for it (no 'function' field in Swift's grammar) —
         # checked structurally here instead (BACK-458).
         if ntype == 'call_expression' and self._walk_swift_subscript(node, start, context):
-            return
+            return True
         # Dart write target (`m['host'] = 1`) — same overloaded-wrapper
         # situation as Kotlin's directly_assignable_expression above, but a
         # different node kind and inner shape (BACK-458 Dart item).
         if ntype == 'assignable_expression' and self._walk_dart_assignable_subscript(
                 node, start, context):
-            return
+            return True
+        return False
 
+    def _visit_children(self, node: Any, context: str) -> Iterator[Tuple[Any, str]]:
         prev_identifier = None
         for child in _children(node):
             ctype = child.type

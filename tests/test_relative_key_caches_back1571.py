@@ -6,7 +6,9 @@ one's answer. Each case asks the same relative question in two projects.
 """
 import json
 
-from reveal.analyzers.imports import javascript
+from pathlib import Path
+
+from reveal.analyzers.imports import javascript, javascript_workspaces
 from reveal.schemas.frontmatter import SchemaLoader
 
 
@@ -39,10 +41,10 @@ def test_workspace_packages_follow_the_cwd(tmp_path, monkeypatch):
         member.mkdir(parents=True)
         (member / 'package.json').write_text(json.dumps({'name': f'@{name}/member'}),
                                              encoding='utf-8')
-    monkeypatch.setattr(javascript, '_WORKSPACE_PACKAGES_CACHE', {})
+    monkeypatch.setattr(javascript_workspaces, '_WORKSPACE_PACKAGES_CACHE', {})
     for root in _two_projects(tmp_path, write):
         monkeypatch.chdir(root)
-        packages = javascript._find_workspace_packages(javascript.Path('.'))
+        packages = javascript_workspaces._find_workspace_packages(Path('.'))
         assert packages == {f'@{root.name}/member': root / 'packages' / 'member'}
 
 

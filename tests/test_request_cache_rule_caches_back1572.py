@@ -10,7 +10,8 @@ from pathlib import Path
 
 from reveal.analyzers.imports.generic import _ruby_gem_inventory
 from reveal.analyzers.imports.javascript import (
-    _find_tsconfig, _find_workspace_packages, _get_tsconfig_aliases)
+    _find_tsconfig, _get_tsconfig_aliases)
+from reveal.analyzers.imports.javascript_workspaces import _find_workspace_packages
 from reveal.analyzers.imports.rust import _rust_crate_inventory
 from reveal.rules.imports import _dep_reconciliation as dep
 from reveal.rules.imports.I003 import I003

@@ -19,7 +19,7 @@
  "reveal/adapters/xlsx.py": 2000,
  "reveal/analyzers/html.py": 1050,
  "reveal/analyzers/imports/generic.py": 3700,
- "reveal/analyzers/imports/javascript.py": 1350,
+ "reveal/analyzers/imports/javascript.py": 1200,
  "reveal/analyzers/imports/resolution.py": 1100,
  "reveal/analyzers/imports/rust.py": 1150,
  "reveal/analyzers/markdown.py": 1600,

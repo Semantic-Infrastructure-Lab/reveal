@@ -622,7 +622,7 @@ _MODULE_CACHES = (
     ('reveal.analyzers.imports.javascript', '_TSCONFIG_FIND_CACHE'),
     ('reveal.analyzers.imports.javascript', '_DEFAULT_EXPORT_CACHE'),
     ('reveal.analyzers.imports.javascript', '_TSCONFIG_ALIAS_CACHE'),
-    ('reveal.analyzers.imports.javascript', '_WORKSPACE_PACKAGES_CACHE'),
+    ('reveal.analyzers.imports.javascript_workspaces', '_WORKSPACE_PACKAGES_CACHE'),
     ('reveal.analyzers.imports.python', '_python_project_inventory'),
     ('reveal.analyzers.imports.rust', '_rust_crate_inventory'),
     ('reveal.analyzers.imports.generic', '_ruby_gem_inventory'),

@@ -9,7 +9,7 @@ nothing here may read the environment, the config or a user's files, which a wor
 import importlib
 import pkgutil
 
-import tree_sitter_language_pack  # noqa: F401
+import tree_sitter_language_pack  # noqa: F401  # boundary-ok: tree-sitter-import -- loaded for the workers to inherit, never called here
 
 import reveal.adapters.imports  # noqa: F401
 import reveal.analyzers.imports  # noqa: F401

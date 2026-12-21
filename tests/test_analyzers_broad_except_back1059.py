@@ -24,7 +24,7 @@ from reveal.analyzers import html as html_mod
 from reveal.analyzers import markdown as markdown_mod
 from reveal.analyzers.csv_analyzer import CsvAnalyzer
 from reveal.analyzers.html import HTMLAnalyzer
-from reveal.analyzers.imports import javascript as js_imports
+from reveal.analyzers.imports import javascript_workspaces as js_imports
 from reveal.analyzers.imports import python as py_imports
 from reveal.analyzers.imports.base import LanguageExtractor
 from reveal.analyzers.imports.go import GoExtractor

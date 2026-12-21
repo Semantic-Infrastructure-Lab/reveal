@@ -119,9 +119,10 @@
    "owner": "request",
    "holds": "plain"
   },
-  "reveal/analyzers/imports/javascript.py::_WORKSPACE_PACKAGES_CACHE": {
+  "reveal/analyzers/imports/javascript_workspaces.py::_WORKSPACE_PACKAGES_CACHE": {
    "owner": "request",
-   "holds": "plain"
+   "holds": "plain",
+   "registered_in": "reveal/analyzers/imports/javascript.py"
   },
   "reveal/analyzers/imports/python.py::_python_project_inventory": {
    "owner": "request",

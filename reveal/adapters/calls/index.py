@@ -389,6 +389,13 @@ def _environmental_loss(skipped: Sequence[Tuple[str, str]],
     return bool(traversal_failures) or any(is_environmental(cause) for _, cause in skipped)
 
 
+def _callers_cache_key(directory: Path) -> Any:
+    """What an entry is stored under; None outside a host request, where none is read or stored, so the walk that
+    keys one is not made."""
+    from ...utils.exclusions import scope_cache_key
+    return (_dir_cache_key(directory), scope_cache_key(), gitignore_enabled()) if in_host_request() else None
+
+
 def _cache_callers_index(dir_str: str, cache_key: Any, index: CallersIndex,
                          structures: StructureList) -> None:
     if not in_host_request():  # nothing would revalidate it (BACK-2474)
@@ -469,9 +476,7 @@ def build_callers_index(path: str, structures: Optional[StructureList] = None, *
     # later filtered request over the same tree — _dir_cache_key fingerprints
     # directory mtimes only, which exclusion does not change. BACK-1386: same
     # for the gitignore switch (--no-gitignore changes the file set).
-    from ...utils.exclusions import scope_cache_key
-    # Outside a host request no entry is read or stored, so the walk that keys one is not made.
-    cache_key = (_dir_cache_key(directory), scope_cache_key(), gitignore_enabled()) if in_host_request() else None
+    cache_key = _callers_cache_key(directory)
     cached = _cached_callers_index(dir_str, cache_key, structures)
     if cached is not None:
         return cached

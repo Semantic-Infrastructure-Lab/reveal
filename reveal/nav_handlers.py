@@ -377,6 +377,19 @@ def _effect_scope(language: Optional[str], unclassified: Optional[int]) -> Dict[
             **({'unclassified_calls': unclassified} if unclassified is not None else {})}
 
 
+def _effect_finding(effect: Dict[str, Any], transitive: bool) -> Dict[str, Any]:
+    finding = {'kind': effect['kind'], 'line': effect['line'], 'callee': effect['callee'],
+               'first_arg': effect.get('first_arg'), 'has_more_args': effect.get('has_more_args', False),
+               'via': effect.get('via', 'call')}
+    if effect.get('chain_root'):
+        finding['chain_root'] = effect['chain_root']
+    if transitive:
+        finding.update(hop=effect['hop'], chain=effect['chain'])
+        if effect['hop'] > 0:
+            finding['file'] = to_posix(effect['file'])
+    return finding
+
+
 def _nav_sideeffects(ctx: _NavCtx) -> Optional[Dict[str, Any]]:
     from .adapters.ast.nav import (  # noqa: I006
         collect_effects, collect_effects_transitive, render_effects, render_effects_transitive,
@@ -401,15 +414,7 @@ def _nav_sideeffects(ctx: _NavCtx) -> Optional[Dict[str, Any]]:
         ))
 
     if ctx.as_json:
-        findings = [
-            {'kind': e['kind'], 'line': e['line'], 'callee': e['callee'],
-             'first_arg': e.get('first_arg'), 'has_more_args': e.get('has_more_args', False),
-             'via': e.get('via', 'call'),
-             **({'chain_root': e['chain_root']} if e.get('chain_root') else {}),
-             **({'hop': e['hop'], 'chain': e['chain']} if transitive else {}),
-             **({'file': to_posix(e['file'])} if transitive and e['hop'] > 0 else {})}
-            for e in effects if e['kind'] is not None
-        ]
+        findings = [_effect_finding(e, transitive) for e in effects if e['kind'] is not None]
         note = skipped_files_note(effects.skipped) if transitive else None
         # The view's name and its mode, never the old flags' words (BACK-2796): every spelling answers one document.
         return _nav_json('effects', ctx.analyzer.path, ctx.element, from_line, to_line, findings,

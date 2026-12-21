@@ -1746,18 +1746,21 @@ def _classify_chained(callee: str, chain_root: Optional[str], language: Optional
 
 
 def classify_call(callee: str, language: Optional[str] = None) -> Optional[str]:
-    """Return the taxonomy kind for a callee string, or None if unclassified.
+    """Return the taxonomy kind for a callee string, or None if unclassified (a Go logger builder included).
 
     *language* scopes matching to common + that language's patterns (e.g. a
     PHP-only builtin like `session_start` won't fire for a Go file). Omit it
     to match against common + every known language's patterns (unscoped).
     """
-    if not callee:
-        return None
-    callee_segs = _tokenize(callee)
+    callee_segs = _tokenize(callee) if callee else []
     if not callee_segs:
         return None
     lang = _LANG_GROUP.get(language, language) if language else None
+    kind = _taxonomy_kind(callee_segs, lang)
+    return None if kind == 'log' and lang == 'go' and callee_segs[-1] in _GO_LOG_BUILDERS else kind
+
+
+def _taxonomy_kind(callee_segs: List[str], lang: Optional[str]) -> Optional[str]:
     # BACK-722: a known-but-unmapped language (e.g. lua, scala, dart, zig —
     # any language with no _TAXONOMY_BY_LANG entry yet) scopes to COMMON
     # only, never the fully-unscoped ALL table (see _COMPILED_COMMON_ONLY's
@@ -1769,11 +1772,10 @@ def classify_call(callee: str, language: Optional[str] = None) -> Optional[str]:
     for kind, pattern_list in taxonomy:
         for pattern_segs in pattern_list:
             if _segments_contain(callee_segs, pattern_segs):
-                return None if kind == 'log' and lang == 'go' and callee_segs[-1] in _GO_LOG_BUILDERS else kind
+                return kind
     if lang in _OWN_TAXONOMY_ONLY:
         return None
-    kind_of_receiver = _classify_by_receiver(callee_segs) or _classify_by_receiver_suffix(callee_segs)
-    return None if kind_of_receiver == 'log' and lang == 'go' and callee_segs[-1] in _GO_LOG_BUILDERS else kind_of_receiver
+    return _classify_by_receiver(callee_segs) or _classify_by_receiver_suffix(callee_segs)
 
 
 # ---------------------------------------------------------------------------

@@ -310,6 +310,21 @@ def _is_augmented_assignment(n: Any, ntype: str, get_text: Callable) -> bool:
                 and n.child(1).type != '=')
 
 
+# A loop's binding and iterable fields. for_statement, C#/PHP foreach and JS/TS for_in share left/right (BACK-431); a
+# Rust `for x in y {}` has pattern/value (BACK-430), Java's `for (T x : items)` name/value, C++'s declarator/right (BACK-450).
+_FOR_FIELDS: Dict[str, Tuple[str, str]] = {
+    **dict.fromkeys(FOR_NODES, ('left', 'right')), **dict.fromkeys(FOR_EXPRESSION_NODES, ('pattern', 'value')),
+    **dict.fromkeys(FOR_EACH_NAME_VALUE_NODES, ('name', 'value')),
+    **dict.fromkeys(FOR_RANGE_LOOP_NODES, ('declarator', 'right')),
+}
+# Kinds one handler takes whole. Rust's `if`, `if let` and `while` are expressions (BACK-427) with the statements'
+# condition/body fields; its `match` reads the scrutinee, and the arms walk as any block does (BACK-430).
+_KIND_HANDLERS: Dict[str, str] = {
+    **dict.fromkeys(IF_WHILE_NODES, '_walk_if_while'), **dict.fromkeys(MATCH_EXPRESSION_NODES, '_walk_match'),
+    'with_statement': '_walk_with', 'call': '_walk_call', 'arguments': '_walk_arguments', 'field': '_walk_lua_field',
+    'stab_clause': '_walk_stab_clause',
+}
+
 # What a visit leaves to do: (node, context) pairs, in order.
 _Visits = Iterable[Tuple[Any, str]]
 
@@ -426,36 +441,6 @@ class VarFlowWalker:
             return self._walk_decl_shape(n, shape, c)
         elif ntype == 'declaration' and n.child_by_field_name('declarator') is not None:
             return self._walk_c_declaration(n)
-        elif ntype in FOR_NODES:
-            # for_statement / C#/PHP foreach_statement / JS-TS for_in_statement —
-            # all share the 'left'/'right' field shape (BACK-431).
-            return self._walk_for(n, c, 'left', 'right')
-        elif ntype in FOR_EXPRESSION_NODES:
-            # Rust `for x in y { }` uses pattern/value fields, not left/right
-            # (BACK-430) — same shape as for_statement, different field names.
-            return self._walk_for(n, c, 'pattern', 'value')
-        elif ntype in FOR_EACH_NAME_VALUE_NODES:
-            # Java `for (T x : items)` — loop var is the 'name' field, iterable
-            # is 'value' (BACK-431).
-            return self._walk_for(n, c, 'name', 'value')
-        elif ntype in FOR_RANGE_LOOP_NODES:
-            # C++ `for (T x : items)` — loop var is the 'declarator' field,
-            # iterable is 'right' (BACK-450).
-            return self._walk_for(n, c, 'declarator', 'right')
-        elif ntype == 'with_statement':
-            return self._walk_with(n, c)
-        elif ntype in IF_WHILE_NODES:
-            # Rust's `if`/`if let`/`while` produce `if_expression`/
-            # `while_expression`, not `if_statement`/`while_statement`
-            # (BACK-427, BACK-430) — the grammar is expression-oriented
-            # throughout, but both use the same 'condition'/'body' fields.
-            return self._walk_if_while(n, c)
-        elif ntype in MATCH_EXPRESSION_NODES:
-            # Rust `match x { ... }` (BACK-430) — the scrutinee is a READ,
-            # the arms (body) walk normally like any other block.
-            return self._walk_match(n, c)
-        elif ntype == 'call':
-            return self._walk_call(n, c)
         elif ntype == 'method_invocation' and n.child_by_field_name('object') is not None:
             # Java: same shape as Ruby's 'call' — 'object'/'name'/'arguments'
             # fields, only excluding the method 'name' when a real 'object'
@@ -465,15 +450,19 @@ class VarFlowWalker:
             obj = n.child_by_field_name('object')
             arguments = n.child_by_field_name('arguments')
             return [(obj, c)] + ([(arguments, c)] if arguments is not None else [])
-        elif ntype == 'arguments':
-            return self._walk_arguments(n, c)
-        elif ntype == 'field':
-            return self._walk_lua_field(n, c)
-        elif ntype == 'stab_clause':  # Elixir `pattern -> body`, in a `case` or a `fn`
-            left, right = n.child_by_field_name('left'), n.child_by_field_name('right')
-            return self._walk_bound_body(n, [left] if left is not None else [], [right] if right is not None else [],
-                                         bind_initial_reads=True)
+        elif ntype in _FOR_FIELDS:
+            return self._walk_for(n, c, *_FOR_FIELDS[ntype])
+        handler = _KIND_HANDLERS.get(ntype)
+        if handler is not None:
+            visits: _Visits = getattr(self, handler)(n, c)
+            return visits
         return [(child, c) for child in _children(n)]
+
+    def _walk_stab_clause(self, n: Any, c: str) -> _Visits:
+        """Elixir `pattern -> body`, in a `case` or a `fn`."""
+        left, right = n.child_by_field_name('left'), n.child_by_field_name('right')
+        yield from self._walk_bound_body(n, [left] if left is not None else [], [right] if right is not None else [],
+                                         bind_initial_reads=True)
 
     def _walk_lua_field(self, n: Any, c: str) -> _Visits:
         """Lua table-constructor field: `{x}` (positional), `{[k] = v}`
