@@ -333,7 +333,8 @@ def index_file(file_path: Path, extractor: Any, imports: List[ImportStatement],
     if getattr(spec, 'convention_autoloaded', False):
         entry.autoloaded = bool(imports)
     if getattr(spec, 'zeitwerk_convention', False):
-        entry.zeitwerk_path = _zeitwerk_constant_path(file_path)
+        named = _zeitwerk_constant_path(file_path)
+        entry.zeitwerk_path = named if named and extractor.defines_constant(file_path, named) else None
     if getattr(spec, 'module_dir_convention', None):
         entry.module_name = ProjectResolver._swift_module_for(extractor, file_path, manifest_dirs)
     if getattr(spec, 'resolve_namespaces', False) or getattr(spec, 'package_node_types', None):

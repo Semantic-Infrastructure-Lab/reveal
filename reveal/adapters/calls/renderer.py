@@ -9,6 +9,7 @@ from reveal.utils.results import LOST_EVIDENCE, uncut_total
 from reveal.utils.warning_render import meta_warning_lines, rule_text_lines
 
 from .caps import row_cuts
+from .confidence import MODULE_SCOPE_LANGUAGES
 
 # Standing limits (analysis_limit, scope_limit) are meta.known_limits, a rule field (BACK-3023); the caveats left in
 # meta.warnings that this pointer still covers are the measurement declines.
@@ -50,7 +51,11 @@ def _no_callers_line(data: Dict[str, Any], target: str) -> str:
     """The empty callers verdict, qualified when ``--exclude`` left files unread (BACK-2949)."""
     if any(w.get('type') == 'excluded_unread' for w in data.get('meta', {}).get('warnings', [])):
         return f"  No callers observed for '{target}'; see the ⚠ above: this may be incomplete."
-    return f"  No callers found for '{target}'."
+    unread = sorted(set(data.get('meta', {}).get('capability_tier', {}).get('by_language', {})) - MODULE_SCOPE_LANGUAGES)
+    # W-CALLS-7 for this request's languages: zero may only mean the call sits there (BACK-3107).
+    limit = (f" Calls outside named functions (class bodies, top-level code, anonymous functions) are not indexed "
+             f"for {', '.join(unread)}." if unread else '')
+    return f"  No callers found for '{target}'.{limit}"
 
 
 def _print_rule_budget(data: Dict[str, Any], detail: bool) -> None:

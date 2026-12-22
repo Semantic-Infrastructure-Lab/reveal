@@ -1,12 +1,13 @@
 """Tree-sitter surface extraction for TypeScript/TSX/JavaScript/JSX — env vars, FS writes, HTTP routes, CLI, imports."""
 
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+import re
+from typing import Any, Dict, List, Optional, Set
 from .nav_surface_common import SURFACE_KEYS, scan_file_with_grammar, string_literal_text, _get_text, _get_line, _add_once
 
 
 from reveal.core import node_children as _children
-from reveal.core import tree_root
+from reveal.core import iter_tree, tree_root
 
 _NET_PACKAGES: frozenset = frozenset({
     'axios', 'fetch', 'node-fetch', 'got', 'ky', 'undici', 'ws', 'http', 'https', 'net',
@@ -43,6 +44,13 @@ _NODE_FS_MODULES: frozenset = frozenset({'fs', 'fs/promises'})
 _NODE_SUBPROCESS_MODULES: frozenset = frozenset({'child_process'})
 
 _CLI_METHODS: frozenset = frozenset({'command', 'option'})
+# `.option()` is also jQuery UI's and many widgets' (BACK-3103): it is a CLI argument in a file that
+# loads one of these, or on a receiver spelled as their docs spell it (a program passed in or re-exported).
+_CLI_PACKAGES: frozenset = frozenset({
+    'commander', '@commander-js/extra-typings', 'yargs', 'yargs/yargs', 'cac', 'sade', 'caporal', '@caporal/core',
+    'vorpal', 'gluegun', 'commandpost',
+})
+_CLI_RECEIVERS: frozenset = frozenset({'yargs', 'commander', 'program', 'cli', 'argv'})
 
 # BACK-785: mirrors BACK-786's Python mcp provenance fix — a bare `.tool()`
 # call is not evidence of MCP registration on its own (many objects expose a
@@ -84,6 +92,7 @@ def _scan_tree(
     mcp_instances = _collect_mcp_instances(tree, content_bytes, mcp_ctor_names)
     express_instances = _collect_express_instances(tree, content_bytes)
     node_bindings = _collect_node_builtin_bindings(tree, content_bytes)
+    loads_cli = bool(_CLI_PACKAGES & _loaded_modules(tree, content_bytes))
 
     # Walk all nodes
     stack = [tree_root(tree)]
@@ -96,7 +105,7 @@ def _scan_tree(
         elif kind == 'call_expression':
             _process_require(node, file_path, content_bytes, surfaces)
             _process_call(node, file_path, content_bytes, surfaces, mcp_instances, express_instances,
-                          node_bindings)
+                          node_bindings, loads_cli)
         elif kind in ('member_expression', 'subscript_expression'):
             _process_member(node, file_path, content_bytes, surfaces)
 
@@ -104,6 +113,26 @@ def _scan_tree(
             stack.append(ch)
 
     return surfaces
+
+
+def _loaded_modules(tree: Any, content_bytes: bytes) -> Set[str]:
+    """Every module the file names in an `import` or a `require()`/`import()` call."""
+    modules: Set[str] = set()
+    for node in iter_tree(tree_root(tree)):
+        module = None
+        if node.type == 'import_statement':
+            module = _get_import_source(node, content_bytes)
+        elif node.type == 'call_expression':
+            callee = node.child_by_field_name('function')
+            if callee is not None and _get_text(callee, content_bytes) in ('require', 'import'):
+                module = _get_call_first_arg_string(node, content_bytes)
+        if module:
+            modules.add(module)
+    return modules
+
+
+def _is_cli_call(obj: Optional[str], method: Optional[str], loads_cli: bool) -> bool:
+    return method in _CLI_METHODS and (loads_cli or re.split(r'\W', obj or '', maxsplit=1)[0] in _CLI_RECEIVERS)
 
 
 def _is_mcp_module(module: str) -> bool:
@@ -588,6 +617,7 @@ def _process_call(
     mcp_instances: set,
     express_instances: set,
     node_bindings: Optional[Dict[str, tuple]] = None,
+    loads_cli: bool = False,
 ) -> None:
     line = _get_line(node)
     obj, method = _get_callee_parts(node, content_bytes)
@@ -680,7 +710,7 @@ def _process_call(
         return
 
     # CLI: yargs.command / commander.command / yargs.option / commander.option
-    if method in _CLI_METHODS:
+    if _is_cli_call(obj, method, loads_cli):
         arg = _get_call_first_arg_string(node, content_bytes)
         _add_once(surfaces['cli'], {
             'type': 'command' if method == 'command' else 'option',

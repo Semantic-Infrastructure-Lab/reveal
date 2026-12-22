@@ -59,7 +59,7 @@ from pathlib import Path
 from typing import Any, Callable, ClassVar, Dict, FrozenSet, List, Optional, Set, Tuple
 
 from ...core import node_children as _children
-from ...core import tree_root
+from ...core import iter_tree, tree_root
 from ...core.node_taxonomy import RUBY_BLOCK_NODES, edge_scope
 from ...registry import extensions_for_languages
 from .base import ImportsDiskCache, LanguageExtractor, nearest_marker_dir, register_extractor
@@ -1505,6 +1505,23 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         return []
 
     _CONSTANT_KINDS: ClassVar[FrozenSet[str]] = frozenset({'constant', 'scope_resolution'})
+
+    def defines_constant(self, file_path: Path, const_path: str) -> bool:
+        """Whether *file_path* defines the last name of *const_path* (``class``, ``module`` or an
+        assignment), so that the file its path names is its home and not one that only uses it, as a
+        plugin's ``app/routes/discourse.rb`` uses ``Discourse`` (BACK-3102). A file that cannot be
+        read counts: its path is then all there is to go by."""
+        analyzer = self._get_analyzer(file_path)
+        if analyzer is None:
+            return True
+        name = const_path.rpartition('::')[2]
+        for node in iter_tree(tree_root(analyzer.tree)):
+            field = {'class': 'name', 'module': 'name', 'assignment': 'left'}.get(node.type)
+            defined = node.child_by_field_name(field) if field else None
+            if (defined is not None and defined.type in self._CONSTANT_KINDS
+                    and analyzer._get_node_text(defined).rpartition('::')[2] == name):
+                return True
+        return False
 
     def extract_constant_references(self, file_path: Path) -> List[Tuple[int, str]]:
         """``(line_number, dotted_constant_path)`` for every bare-constant

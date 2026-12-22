@@ -66,6 +66,10 @@ _UNMEASURED_WALK_WARNING = {
 }
 
 
+# Languages whose top-level calls are indexed (W-CALLS-7 states them in prose).
+MODULE_SCOPE_LANGUAGES = frozenset({'python', 'javascript', 'typescript', 'tsx', 'php', 'ruby'})
+
+
 def _unmeasured_language_warning(per_language: Dict[str, int]) -> Optional[Dict[str, Any]]:
     """W-CALLS-10, naming each scanned language that yields call sources and has no recall
     snapshot, or None."""
