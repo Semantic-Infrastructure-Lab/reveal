@@ -59,6 +59,13 @@ _SAFE_VALUE_WORDS = frozenset({
     'not_set', 'development', 'undefined',
 })
 
+# A Maven/Gradle coordinate, "net.openid:appauth:0.11.1": dotted group, artifact, version.
+_COORDINATE_RE = re.compile(r'^[A-Za-z][\w-]*(?:\.[\w-]+)+:[\w.-]+:\d[\w.+-]*$')
+
+# A name that says its value is the credential itself, so a spaced value is a passphrase.
+_PASSWORD_NAME_RE = re.compile(r'(?:pass(?:word|wd|phrase)?|pwd)[_-]?\d*$', re.IGNORECASE)
+_PROSE_WORDS = 4
+
 _MIN_VALUE_LENGTH = 6
 
 
@@ -135,7 +142,7 @@ class S001(BaseRule, ASTParsingMixin):
         if not isinstance(value_node, ast.Constant) or not isinstance(value_node.value, str):
             return None
         value = value_node.value
-        if not self._looks_like_secret(value):
+        if not self._looks_like_secret(value, name):
             return None
         return self.create_detection(
             file_path=file_path,
@@ -161,7 +168,7 @@ class S001(BaseRule, ASTParsingMixin):
             if not line or line.startswith('#'):
                 continue
             m = self._ENV_LINE_RE.match(line)
-            if m and is_secret_name(m.group(1)) and self._looks_like_secret(m.group(2).strip()):
+            if m and is_secret_name(m.group(1)) and self._looks_like_secret(m.group(2).strip(), m.group(1)):
                 detections.append(self.create_detection(
                     file_path=file_path, line=i, column=1,
                     message=f"{self.message}: {m.group(1)}",
@@ -176,7 +183,7 @@ class S001(BaseRule, ASTParsingMixin):
             if not line.strip() or line.strip().startswith('#'):
                 continue
             m = self._YAML_LINE_RE.match(line)
-            if m and is_secret_name(m.group(2)) and self._looks_like_secret(m.group(3).strip()):
+            if m and is_secret_name(m.group(2)) and self._looks_like_secret(m.group(3).strip(), m.group(2)):
                 detections.append(self.create_detection(
                     file_path=file_path, line=i, column=len(m.group(1)) + 1,
                     message=f"{self.message}: {m.group(2)}",
@@ -191,7 +198,7 @@ class S001(BaseRule, ASTParsingMixin):
             if not line.strip() or line.strip().startswith('#'):
                 continue
             m = self._TOML_LINE_RE.match(line.strip())
-            if m and is_secret_name(m.group(1)) and self._looks_like_secret(m.group(2)):
+            if m and is_secret_name(m.group(1)) and self._looks_like_secret(m.group(2), m.group(1)):
                 detections.append(self.create_detection(
                     file_path=file_path, line=i, column=1,
                     message=f"{self.message}: {m.group(1)}",
@@ -204,7 +211,7 @@ class S001(BaseRule, ASTParsingMixin):
     # Helpers
     # ------------------------------------------------------------------
 
-    def _looks_like_secret(self, value: str) -> bool:
+    def _looks_like_secret(self, value: str, name: str) -> bool:
         """Return True if value appears to be a real secret, not a placeholder."""
         # Always flag known-bad prefixes regardless of length
         if value.startswith(_KNOWN_SECRET_PREFIXES):
@@ -238,6 +245,12 @@ class S001(BaseRule, ASTParsingMixin):
         # A version specifier (dependency-manifest pin) is not a secret
         # (BACK-1105).
         if _VERSION_SPEC_RE.match(value):
+            return False
+        # BACK-3101: a computed value (a GitHub Actions expression in a cache key), a package
+        # coordinate, and a sentence (an error message named after what it reports).
+        if '${{' in value or _COORDINATE_RE.match(value):
+            return False
+        if len(value.split()) >= _PROSE_WORDS and not _PASSWORD_NAME_RE.search(name):
             return False
         return True
 
