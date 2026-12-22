@@ -288,6 +288,10 @@ Each entry is one **strongly-connected component** (SCC) — a group of files th
 mutually depend on each other. This is the meaningful count: 30 analyzers all
 cycling through a shared registry appear as 1 group, not 30 separate paths.
 
+In TypeScript, type-only imports (`import type`, `import { type X }`, `export type ... from`,
+`import('x').T`) are edges too, so two files that share only types are a cycle. The
+`Rule:` line says so. Python's `TYPE_CHECKING` imports are left out.
+
 ### Verbose Output
 
 ```bash

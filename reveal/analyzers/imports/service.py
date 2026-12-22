@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Tuple
 
-from .base import get_extractor, get_all_extensions, scanned_rule_traits
+from .base import get_extractor, get_all_extensions, scanned_rule_traits, counts_type_only_imports
 from . import build_cache, extraction as file_extraction, resolution
 from .file_index import under_directory
 from ...core import disk_cache
@@ -534,6 +534,8 @@ def edge_rule(graph: ImportGraph, lazy: str, *, lazy_default: bool, subject: str
     clauses = [f'{subject} {where}{tests}']
     if type_checking:
         clauses.append('TYPE_CHECKING imports excluded')
+    if counts_type_only_imports(graph.files):
+        clauses.append('TypeScript type-only imports included')
     clauses.append(f'{_LAZY_PHRASES[lazy]} ({source})')
     text = f"Rule: {'; '.join(clauses)}; {hint}."
     text += _unclassified_note(len(unclassified), languages)

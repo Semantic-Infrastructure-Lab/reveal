@@ -164,6 +164,12 @@ def register_extractor(cls: Type['LanguageExtractor']) -> Type['LanguageExtracto
     return cls
 
 
+def counts_type_only_imports(files: Iterable[Path]) -> bool:
+    """Whether ``files`` hold a source whose type-only imports are counted as edges (BACK-3097)."""
+    return any(suffix in _EXTRACTOR_REGISTRY and suffix in _EXTRACTOR_REGISTRY[suffix].type_only_suffixes
+               for suffix in {file_extension(Path(f)) for f in files})
+
+
 def get_extractor(file_path: Path) -> Optional['LanguageExtractor']:
     """Get appropriate extractor instance for file extension.
 
@@ -301,6 +307,9 @@ class LanguageExtractor(ABC):
     # file's extractor sets them.
     excludes_type_checking: ClassVar[bool] = False
     package_marker: ClassVar[Optional[str]] = None
+    # Suffixes whose files can write an import that only types use (TypeScript's ``import type``).
+    # Such an import is an edge like any other, and the rule text says so (BACK-3097).
+    type_only_suffixes: ClassVar[Tuple[str, ...]] = ()
     # The manifest file names this language's package units are read from (``package_units``, BACK-2559).
     # Empty: the language has no package model, and ``packages`` reaches its resolution as unused.
     package_manifests: ClassVar[Tuple[str, ...]] = ()

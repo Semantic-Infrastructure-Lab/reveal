@@ -361,6 +361,7 @@ class JavaScriptExtractor(LanguageExtractor):
 
     extensions = set(extensions_for_languages(*JS_TS_LANGUAGES))  # registry-derived (BACK-1255)
     language_name = 'JavaScript/TypeScript'
+    type_only_suffixes = tuple(sorted(extensions_for_languages('typescript', 'tsx')))
 
     def extract_imports(self, file_path: Path) -> List[ImportStatement]:
         """Extract all import statements from JavaScript/TypeScript file using tree-sitter.
