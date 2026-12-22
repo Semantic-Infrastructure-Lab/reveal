@@ -1799,8 +1799,11 @@ class ImportsAdapter(ResourceAdapter):
         if collect_structures:
             from .ast.analysis import analyze_file_outcome
             reader = analyze_file_outcome
+        # Under &scope=path the path bounds what is read; module paths still resolve from its project.
+        above = (import_analysis.subtree_scope(scan.root).resolve_root
+                 if scan.source == 'path' else None)
         built = import_analysis.analyze(import_analysis.ScanScope(
-            scan.root, supported, code, cap=self._scan_budget.limit,
+            scan.root, supported, code, cap=self._scan_budget.limit, resolve_root=above,
             focus=None if scan.root == target_path else target_path,
             focus_only=self._path_only() and scan.root != target_path),
             on_file_processed=on_file_processed, structure_reader=reader)

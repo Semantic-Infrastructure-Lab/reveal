@@ -26,6 +26,13 @@ class ScanScope:
     # For a consumer that reads only the focus's own imports (calls' callee bindings), never for a
     # view that needs edges INTO the focus (importers, rank, cycles).
     focus_only: bool = False
+    # An ancestor of ``root`` that module paths resolve from, when the walk is a subtree of
+    # its project (BACK-3098): only ``root``'s files are read. None: ``root`` itself.
+    resolve_root: Optional[Path] = None
+
+    @property
+    def resolution_root(self) -> Path:
+        return self.resolve_root or self.root
 
 
 @dataclass(frozen=True)

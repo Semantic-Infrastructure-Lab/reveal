@@ -148,7 +148,7 @@ def _run_imports_analysis(adapter: 'OverviewAdapter', path: Path, top: int, *, s
     try:
         target = path.resolve()
         with _request_exclusions(adapter, target), gitignore_scope(adapter.respect_gitignore):
-            scope = import_analysis.path_scope(target)
+            scope = import_analysis.subtree_scope(target)
             built = import_analysis.analyze(scope)
             unread = unread_excluded_warning(target, get_all_extensions())
         warnings = _import_warnings(built, target, scope.cap)

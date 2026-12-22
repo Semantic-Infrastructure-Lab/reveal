@@ -194,10 +194,10 @@ def test_every_answer_states_root_source_scope_tests_and_lazy(fx):
 
 def test_scope_path_resolves_at_the_requested_path(fx):
     result = _structure(fx / 'pkg', 'sort=-fan-in&scope=path')
-    assert _fan_in(result)['core.py'] == 0  # absolute pkg.* imports do not resolve at root = pkg
+    assert _fan_in(result)['core.py'] == 3  # a, b, d: pkg.* resolves from the project root (BACK-3098)
     assert result['edge_rule']['scope'] == 'scanned_path'
     assert (result['edge_rule']['root'], result['edge_rule']['root_source']) == ('.', 'path')
-    assert _structure(fx / 'pkg', 'circular&scope=path')['count'] == 0
+    assert _structure(fx / 'pkg', 'circular&scope=path')['count'] == 1  # cyc3 <-> cyc4
 
 
 def test_root_param_pins_the_root_and_a_refused_one_says_why(fx, tmp_path_factory):
@@ -291,7 +291,9 @@ def test_pack_import_graph_passes_scope_path(fx, builds):
     graph, _scanned = _build_pack_import_graph(fx / 'pkg')
     _all_path_scoped(builds, fx / 'pkg')
     assert graph is not None
-    assert not any(p.name == 'core.py' for p in graph.reverse_deps)  # the path-scoped answer
+    # Only the path's files are read, and their absolute imports resolve from the project root (BACK-3098).
+    core = (fx / 'pkg' / 'core.py').resolve()
+    assert {p.name for p in graph.reverse_deps[core]} == {'a.py', 'b.py', 'd.py'}
 
 
 def test_architecture_diff_snapshot_passes_scope_path(fx, builds):

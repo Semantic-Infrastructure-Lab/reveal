@@ -376,7 +376,8 @@ class ProjectResolver:
         self._hidden_cause: Optional[Callable[[Path], Optional[str]]] = None
         self._ruby_inventory_roots_seen: Set[Path] = set()
 
-    def prepare(self, files: List[Path], scan_root: Path) -> 'ResolutionInputs':
+    def prepare(self, files: List[Path], scan_root: Path,
+                walked_root: Optional[Path] = None) -> 'ResolutionInputs':
         """The project-wide inputs per-file extraction and indexing read, built once before it.
 
         BACK-565: name -> ('literal', str) | ('absolute', str), the project-wide PHP
@@ -400,20 +401,24 @@ class ProjectResolver:
             constants_ambiguous=len(constant_ambiguous),
             manifest_dirs=self._build_manifest_module_dirs(files),
             manifest_target_names=self._build_manifest_target_names(files),
-            load_path_roots=self._build_load_path_roots(files, scan_root, on_error=self._record_manifest_failure),
+            load_path_roots=self._build_load_path_roots(files, walked_root or scan_root, up_to=scan_root,
+                                                        on_error=self._record_manifest_failure),
             packages=self._build_package_model(files, root=scan_root, on_error=self._record_manifest_failure),
         )
 
     def resolve_entries(self, scan_root: Path, files: List[Path], file_index: Dict[str, List[Path]],
-                        entries: Dict[Path, 'FileEntry'], inputs: 'ResolutionInputs') -> ProjectResolution:
+                        entries: Dict[Path, 'FileEntry'], inputs: 'ResolutionInputs',
+                        walked_root: Optional[Path] = None) -> ProjectResolution:
         """Resolve ``files`` (walk order) from their per-file ``entries`` (one per file with an
         extractor, made by ``index_file`` wherever the file was parsed: serially here, in pool
-        workers for imports://) through the cascade, and add the Zeitwerk edges."""
+        workers for imports://) through the cascade, and add the Zeitwerk edges. *walked_root* names
+        the walked subtree of *scan_root* (BACK-3098): ``--exclude`` is relative to it and it stays
+        a search path."""
         indices = self._build_resolution_indices(files, entries, inputs)
         self._graph = ImportGraph.from_imports(indices.all_imports)
-        self._hidden_cause = request_hidden_cause(scan_root)
+        self._hidden_cause = request_hidden_cause(walked_root or scan_root)
         self.result.graph = self._graph
-        self._resolve_edges(scan_root, file_index, indices)
+        self._resolve_edges(scan_root, file_index, indices, walked_root)
         self._build_zeitwerk_edges(files, indices.zeitwerk_index)
         self._graph.traversal_failures = list(self.result.traversal_failures)
         return self.result
@@ -520,7 +525,7 @@ class ProjectResolver:
         return PackageModel(tuple(sorted(units, key=lambda unit: unit.manifest)), tuple(sorted(manifest_dirs)))
 
     @staticmethod
-    def _build_load_path_roots(files: List[Path], scan_root: Path, *,
+    def _build_load_path_roots(files: List[Path], scan_root: Path, *, up_to: Optional[Path] = None,
                                on_error: Optional[Callable[[OSError], None]] = None) -> List[Path]:
         """BACK-669 solidus second-corpus loop: every ``<dir>/lib`` sibling of a
         ``spec.load_path_manifest_glob`` match (RubyGems ``*.gemspec``) under
@@ -537,6 +542,9 @@ class ProjectResolver:
         a no-op widening, not a behavior change, for the shape the original
         Ruby measurement was proven on.
 
+        *up_to* names the project root above a walked subtree (BACK-3098): the manifests directly in
+        each directory on the way up count too, without walking the rest of the project.
+
         Globbed once from ``scan_root`` directly (not ``files``) because a
         ``.gemspec`` is never a ``source_extensions`` match for any language
         extractor, so it would never appear in the parsed file corpus.
@@ -551,8 +559,13 @@ class ProjectResolver:
         if not glob or not glob[1] or not scan_root.is_dir():
             return []
         manifest_glob, lib_dirname = glob[0], str(glob[1])
-        lib_dirs = (manifest.parent / lib_dirname
-                    for manifest in load_path_manifests(scan_root, manifest_glob, on_error=on_error))
+        manifests = load_path_manifests(scan_root, manifest_glob, on_error=on_error)
+        if up_to is not None and up_to != scan_root:
+            for directory in scan_root.parents:
+                manifests += sorted(directory.glob(manifest_glob))
+                if directory == up_to:
+                    break
+        lib_dirs = (manifest.parent / lib_dirname for manifest in manifests)
         return [lib_dir for lib_dir in lib_dirs if lib_dir.is_dir()]
 
     @staticmethod
@@ -626,7 +639,7 @@ class ProjectResolver:
 
     def _resolve_edges(
         self, scan_root: Path, file_index: Dict[str, List[Path]],
-        indices: _ResolutionIndices,
+        indices: _ResolutionIndices, walked_root: Optional[Path] = None,
     ) -> None:
         """Resolve every extracted import into dependency (and reverse_deps)
         edges, one file at a time (only the focus's files in a focused build)."""
@@ -650,6 +663,8 @@ class ProjectResolver:
             # scan_root costs nothing for the other resolvers (base_path is
             # already tried first, so this is just a harmless duplicate root).
             extra_paths = [scan_root] if scan_root.is_dir() else []
+            if walked_root is not None and walked_root != scan_root:
+                extra_paths.append(walked_root)
             # BACK-669: a multi-gem monorepo registers each gem's own lib/ on
             # $LOAD_PATH too (spec.load_path_manifest_glob) — a bare `require`
             # can target another gem's lib/ tree, not just the project root.

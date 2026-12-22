@@ -7,7 +7,7 @@ The project-wide fallback cascade depends:// answers from is ``resolution.py``.
 """
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Tuple
 
@@ -31,6 +31,19 @@ def path_scope(root: Path, *, cap: Optional[int] = DEFAULT_FILE_CAP,
     """The standard multi-language build scope, including unsupported-code coverage."""
     return ScanScope(root, frozenset(get_all_extensions()), get_code_extensions(), cap, focus,
                      focus_only=focus_only and focus is not None)
+
+
+def subtree_scope(target: Path, *, resolve_root: Optional[Path] = None) -> ScanScope:
+    """``path_scope`` for an answer about the files under ``target``, with module paths
+    resolved from its project root (or ``resolve_root``), so a package directory keeps its own
+    absolute imports (BACK-3098). Unlike ``project_scope`` nothing outside ``target`` is walked,
+    so the file cap is spent on ``target`` alone."""
+    scope = path_scope(target)
+    if not target.is_dir():
+        return scope
+    # The climb alone, not ``choose_scan_root``: that names a root to walk, and nothing above is.
+    root = resolve_root or resolution.resolve_project_root(target) or target
+    return scope if root == target else replace(scope, resolve_root=root)
 
 
 def project_scope(target: Path) -> ScanScope:
@@ -78,7 +91,8 @@ def analyze(scope: ScanScope, *, on_file_processed: Optional[Callable[[Path], No
     files = discover(scope)
     candidates = _scope_candidates(scope, files)
     key = build_cache._graph_cache_key(candidates, files.index, scope.root, files.traversal_failures,
-                                       scope.cap, scope.extensions) if cacheable_call else None
+                                       scope.cap, scope.extensions,
+                                       resolve_root=scope.resolve_root) if cacheable_call else None
     cached, key, variant, scope_key = _stored_build(scope, key, files)
     if cached is not None:
         return ImportBuild(cached, files)
@@ -124,13 +138,13 @@ def _extract_and_resolve(scope: ScanScope, files: ImportFileSet, candidates: Lis
     resolver.result.scan_root = scope.root
     resolver.record_discovery(files)
     parse_corpus = [fp for fp in candidates if file_extension(fp) in scope.extensions]
-    inputs = resolver.prepare(parse_corpus, scope.root)  # project inputs always cover the root
+    inputs = resolver.prepare(parse_corpus, scope.resolution_root, walked_root=scope.root)
     entries: Dict[Path, resolution.FileEntry] = {}
     extracted = _focused_candidates(candidates, focus) if scope.focus_only and focus is not None else candidates
     _process_extracted_files(analysis, structures, extracted, structure_reader, on_file_processed,
                              scope.extensions, scope.lowercase_extensions, inputs, entries)
-    resolved = resolver.resolve_entries(scope.root, [fp for fp in parse_corpus if fp in entries],
-                                        files.index, entries, inputs)
+    resolved = resolver.resolve_entries(scope.resolution_root, [fp for fp in parse_corpus if fp in entries],
+                                        files.index, entries, inputs, walked_root=scope.root)
     analysis.graph = resolved.graph
     analysis.resolution = resolved
     analysis.resolved_at = focus if scope.focus_only else None

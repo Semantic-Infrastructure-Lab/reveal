@@ -35,14 +35,35 @@ def _context_manifests(root: Path) -> List[Path]:
             for directory in marker_ancestry(start, name)]
 
 
+def _files_up_to(root: Path, ancestor: Path) -> List[Path]:
+    """The files directly in each directory above ``root`` up to ``ancestor``: where the
+    configuration a resolver reads outside the walk lives (tsconfig, composer, Gemfile)."""
+    found: List[Path] = []
+    for directory in root.parents:
+        try:
+            found.extend(path for path in directory.iterdir() if path.is_file())
+        except OSError:
+            found.append(directory / '.unreadable')  # stat fails: nothing is cached
+        if directory == ancestor:
+            break
+    return found
+
+
 def _graph_cache_key(candidates: List[Path], file_index: Dict[str, List[Path]], root: Path,
                      traversal_failures: Sequence[PathFailure], cap: Optional[int],
-                     parsed: Optional[frozenset] = None) -> Optional[str]:
+                     parsed: Optional[frozenset] = None, *, resolve_root: Optional[Path] = None) -> Optional[str]:
     """The whole-graph cache key: the resolution fingerprint of the scan root, plus the build's
     identity (the file cap the walk ran under, the extensions it parsed: every supported one unless
     a caller narrowed them, ``parse_extensions``). None: not cacheable."""
-    fingerprint = _candidate_set_fingerprint(candidates, file_index, root=root,
-                                             traversal_failures=traversal_failures)
+    if resolve_root is None:
+        fingerprint = _candidate_set_fingerprint(candidates, file_index, root=root,
+                                                 traversal_failures=traversal_failures)
+    else:
+        # A subtree resolved from an ancestor (BACK-3098) also reads configuration on the way up to it.
+        fingerprint = resolution_fingerprint(
+            candidates, file_index, excluded_root=disk_cache.cache_root(), root=resolve_root,
+            traversal_failures=traversal_failures,
+            context=_context_manifests(root) + _files_up_to(root, resolve_root))
     if fingerprint is None:
         return None
     exts = parsed if parsed is not None else get_all_extensions()
@@ -68,7 +89,15 @@ def _scope_memo_key(scope: Any, *, focused: bool = False) -> Optional[Tuple[Any,
     if manifests is None:
         return None
     focus_tag = str(scope.focus) if focused and scope.focus is not None else None
-    return (scope.cap, scope.extensions, scope_cache_key(), gitignore_enabled(), manifests, focus_tag)
+    above: Tuple[Tuple[str, int, int], ...] = ()
+    if scope.resolve_root is not None:
+        try:
+            above = tuple((str(path), path.stat().st_mtime_ns, path.stat().st_size)
+                          for path in _files_up_to(scope.root, scope.resolve_root))
+        except OSError:
+            return None
+    return (scope.cap, scope.extensions, scope_cache_key(), gitignore_enabled(), manifests, focus_tag,
+            str(scope.resolve_root), above)
 
 
 class _MemoEntry(NamedTuple):

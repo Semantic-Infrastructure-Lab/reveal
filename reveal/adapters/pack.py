@@ -168,12 +168,13 @@ def _build_pack_import_graph(
     """
     try:
         from ..analyzers.imports.diagnostics import integrity_warnings, recovered_paths
-        built = import_analysis.analyze(import_analysis.path_scope(path.resolve()))
+        built = import_analysis.analyze(import_analysis.subtree_scope(path.resolve()))
         if recovered is not None:
             recovered.extend(as_spelled(found, path) for found in recovered_paths(built.analysis))
         if losses is not None and integrity_warnings(built.analysis, path):
             losses.append(built.analysis)
-        return built.analysis.graph, built.analysis.scanned_files
+        graph = built.analysis.graph
+        return graph and graph.within_root(path.resolve()), built.analysis.scanned_files
     except Exception as e:  # boundary-ok: broad-except -- the import graph is an optional ranking signal built by the whole imports walk (tree-sitter parsing of every file, resolution; failure set not bounded) and a pack is still useful without it; the failure is returned in `failures` and shown as meta.relevance_warning
         logger.warning('pack: import graph for %s failed: %s', path, e)
         if failures is not None:

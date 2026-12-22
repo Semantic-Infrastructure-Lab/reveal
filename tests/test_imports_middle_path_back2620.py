@@ -221,7 +221,7 @@ class TestPreservation:
         assert dict(ranking(api(project, sort='-fan-in', tests='exclude')))['pkg/a.py'] == 3
         rooted = api(project, 'pkg', sort='-fan-in')
         scoped = api(project, 'pkg', sort='-fan-in', scope='path')
-        assert dict(ranking(rooted))['a.py'] == 4 and dict(ranking(scoped))['a.py'] == 0
+        assert dict(ranking(rooted))['a.py'] == 4 and dict(ranking(scoped))['a.py'] == 2
         result, refused = cli_json('imports', str(project), '--sort=-fan-in', '--root', '/')
         assert result.returncode == 0
         # The current spelling keeps its answer and carries no retirement note.

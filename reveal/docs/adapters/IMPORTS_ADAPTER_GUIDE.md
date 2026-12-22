@@ -791,7 +791,8 @@ fan-in`) is replaced by `--sort=-fan-in`, `top=N` by `--limit N`, `verbose` by `
 through the shared resolution cascade (also behind `--importers`: direct, PHP `define()` constants, namespaces,
 members, Swift modules, Ruby Zeitwerk naming). Rows are the requested path's files; importers come from
 anywhere under the root, so `reveal imports pkg --sort=-fan-in` counts `tests/` and `scripts/` importers of
-`pkg/core.py`. `--scope path` resolves at the path itself (what `overview://`, `pack` and
+`pkg/core.py`. `--scope path` reads only the path's files and counts only edges between
+them, while module paths still resolve from the project root (what `overview://`, `pack` and
 the overview comparison use). `edge_rule` adds `root` (relative to the path), `root_source`, `scope_param`,
 `tests_param`, `via` (counted edges by stage) and `ungated_languages`/`ungated_edges` (languages no recall
 oracle measures). Swift module and Zeitwerk convention edges count as importers but never close a cycle.
@@ -1091,7 +1092,7 @@ line number. `edge_rule` states which edges were counted (abridged above).
 - `components[].cohesion` — `internal / (internal + outgoing)`; 1.0 = fully self-contained; 0.0 = all imports cross boundaries. `null` (text: `n/a`) when more than half the directory's files are in Go, Java, Kotlin, C#, Scala or Swift: files of one package or module use each other without an import, so `internal` would read ~0 whatever the structure. The row then carries `cohesion_reason`, the response carries one `cohesion_rule` sentence, and declined components sort after every measured one (never as 0.00). Other languages keep their number
 - `components[].top_bridge` — file in this directory with the most outgoing cross-boundary edges (null if none)
 
-**Scan root**: rows are the directories under the requested path (nested directories at any depth). Edges resolve at the project root (the default `--scope root`), so scanning a subdirectory still sees absolute-package imports and importers from outside it. With `--scope path` the subdirectory is the scan root and those edges are missed.
+**Scan root**: rows are the directories under the requested path (nested directories at any depth). Edges resolve at the project root (the default `--scope root`), so scanning a subdirectory still sees absolute-package imports and importers from outside it. With `--scope path` the subdirectory is the scan root: its own absolute-package imports are still seen, but edges from or to files outside it are not counted.
 
 ---
 

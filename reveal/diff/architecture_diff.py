@@ -363,7 +363,8 @@ def _reported_population(top_n: int) -> int:
     return 0 if top_n >= UNLIMITED_TOP else top_n
 
 
-def _snapshot(root: Path, top_n: int, *, test_layout: Optional[TestLayout] = None) -> Dict[str, Any]:
+def _snapshot(root: Path, top_n: int, *, test_layout: Optional[TestLayout] = None,
+              resolve_root: Optional[Path] = None) -> Dict[str, Any]:
     """Run the import-graph + complexity analysis against `root` exactly once,
     returning the raw (absolute-path-keyed) facts needed for diffing.
 
@@ -390,7 +391,7 @@ def _snapshot(root: Path, top_n: int, *, test_layout: Optional[TestLayout] = Non
     imports_state = 'complete'
 
     try:
-        built = import_analysis.analyze(import_analysis.path_scope(root))
+        built = import_analysis.analyze(import_analysis.subtree_scope(root, resolve_root=resolve_root))
         adapter = ImportView(built.analysis, root, ScanRoot(root, 'path'), import_analysis.DEFAULT_FILE_CAP,
                              test_layout=test_layout)
         with import_analysis.composed_rules('overview'):  # BACK-2087; 'overview --against' (BACK-2554)
@@ -842,10 +843,16 @@ def run_architecture_diff(
     from ..utils.exclusions import remapped_exclusion_scope
     from ..utils.gitignore import gitignore_scope
     cache = StructureCache()
+    # Both sides resolve module paths from the same place (BACK-3098). The base tree has no
+    # VCS marker to climb to, so it takes the live side's root, at most the repository's.
+    from ..analyzers.imports.service import subtree_scope
+    levels = min(len(path.relative_to(subtree_scope(path).resolution_root).parts),
+                 len(Path(subpath).parts))
     with materialize_ref(repo, base_ref, subpath, cache=cache) as base_root:
         with remapped_exclusion_scope(path, base_root), gitignore_scope(False):
             base_layout = test_layout.relocate(observed_root=base_root, logical_root=path)
-            base_raw = _snapshot(base_root, top_n, test_layout=base_layout)
+            base_raw = _snapshot(base_root, top_n, test_layout=base_layout,
+                                 resolve_root=([base_root, *base_root.parents])[levels])
         head_raw = _snapshot(path, top_n, test_layout=test_layout)
         # Both trees are still on disk here, so recovered files can be compared byte for byte.
         excluded = _exclude_unchanged_recovery(base_raw, head_raw, top_n)

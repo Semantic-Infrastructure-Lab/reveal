@@ -256,9 +256,9 @@ def test_live_policy_relocates_once_for_both_git_sides_and_fast_proof(tmp_path, 
     seen = []
     snapshot = diff._snapshot
 
-    def observed(path, top, *, test_layout):
+    def observed(path, top, *, test_layout, **kwargs):
         seen.append(test_layout.as_dict(path))
-        return snapshot(path, top, test_layout=test_layout)
+        return snapshot(path, top, test_layout=test_layout, **kwargs)
 
     monkeypatch.setattr(diff, '_snapshot', observed)
     result = diff.run_architecture_diff(root / 'helpers', revision)
