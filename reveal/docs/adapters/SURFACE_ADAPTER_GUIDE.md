@@ -87,6 +87,9 @@ reveal surface . --tests exclude --kind sdk
 reveal surface . --view dir --dir-depth 2
 ```
 
+Text output prints at most 100 entries of each category (or 100 directories under `--view dir`) and says how many it
+left out. `--limit N` sets the cap and `--limit 0` or `--all` lifts it; JSON keeps every entry.
+
 Use JSON when another tool or agent will rank, filter, or store the result:
 
 ```bash
