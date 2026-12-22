@@ -64,6 +64,8 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **The nginx rules read a quote or `#` inside a word as nginx does, and no longer call an unfinished config clean.** `rewrite ^/it's$ /x;` or `^/a#b` hid the rest of the file, `${var}` hid the directive around it, and a block never closed passed `check`, which now exits 3 (BACK-3089). N010 no longer reports a commented-out header (BACK-3090).
+- **S001 no longer reports a NUL-marked cache key such as `'\x00name'` as a hardcoded secret** (BACK-3092).
 - **`reveal surface` shows a route or variable name whole.** C#, Go, Rust, Ruby, Swift and C++ names stopped at the first escape or interpolation: `get "/u/#{name}/email"` was listed as `/u/`. Go and Rust raw strings and C# `"""` strings are read too (BACK-3083).
 - **`imports` follows a `baseUrl` inherited by a referenced tsconfig.** When `references` led to a config whose `paths` and `baseUrl` sit in different files of its `extends` chain, aliased imports did not resolve and importers were missing (BACK-3082).
 - **`patches` names TypeScript tests written with a template literal, `it.only`, `it.each` and similar.** They were counted under the enclosing `describe`, so the test count was too low (BACK-3084).

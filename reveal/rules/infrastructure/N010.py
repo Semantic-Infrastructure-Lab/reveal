@@ -17,7 +17,7 @@ import re
 from typing import List, Dict, Any, Optional
 
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
-from . import NGINX_FILE_PATTERNS, nginx_resolve_include, nginx_server_blocks, nginx_server_name
+from . import NGINX_FILE_PATTERNS, nginx_resolve_include, nginx_server_blocks, nginx_server_name, nginx_strip_comments
 
 
 class N010(BaseRule):
@@ -42,11 +42,12 @@ class N010(BaseRule):
               content: str) -> List[Detection]:
         detections: List[Detection] = []
         reported_snippets: set = set()
+        live = nginx_strip_comments(content)  # a commented-out header sends nothing (BACK-3090)
 
         # Check the file itself
-        if self.XSS_PROTECTION_PATTERN.search(content):
+        if self.XSS_PROTECTION_PATTERN.search(live):
             if not self.SUPPRESS_PATTERN.search(content):
-                line = self._find_pattern_line(content, self.XSS_PROTECTION_PATTERN)
+                line = self._find_pattern_line(live, self.XSS_PROTECTION_PATTERN)
                 detections.append(self.create_detection(
                     file_path=file_path,
                     line=line,
@@ -68,7 +69,7 @@ class N010(BaseRule):
                     continue
                 try:
                     with open(resolved, encoding='utf-8', errors='replace') as fh:
-                        snippet = fh.read()
+                        snippet = nginx_strip_comments(fh.read())
                     if self.XSS_PROTECTION_PATTERN.search(snippet):
                         reported_snippets.add(resolved)
                         snip_line = self._find_pattern_line(snippet, self.XSS_PROTECTION_PATTERN)

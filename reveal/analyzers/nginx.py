@@ -509,6 +509,8 @@ class NginxAnalyzer(FileAnalyzer):
                            'the servers and locations listed may be incomplete',
             }] if unbalanced else None,
         )
+        if unbalanced:
+            result['_has_errors'] = True  # `check` must not read this as a clean bill (BACK-3089)
         if main_directives:
             result['main_directives'] = main_directives
         result['servers'] = servers

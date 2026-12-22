@@ -36,12 +36,18 @@ class ConfDirective(NamedTuple):
 
 
 def _scan(text: str) -> Iterator[Tuple[int, str, str]]:
-    """Yield ``(index, char, state)`` for every character: ``CODE``, ``QUOTE`` (a quoted
-    string, quotes included) or ``COMMENT`` (a ``#`` through the end of the line)."""
+    """Yield ``(index, char, state)`` for every character: ``CODE``, ``QUOTE`` (text no brace or
+    ``;`` in which is structure: a quoted string, quotes included, or the braces of ``${var}``) or
+    ``COMMENT`` (a ``#`` through the end of the line). As in nginx, a quote or a ``#`` means that
+    only where a word starts: ``it's`` and ``a#b`` are plain text (BACK-3089)."""
     quote = ''
+    previous = ''
+    variable = False
     in_comment = False
     escaped = False
     for i, ch in enumerate(text):
+        word_start = not previous or previous.isspace() or previous in ';{}'
+        previous = ch
         if in_comment:
             if ch == '\n':
                 in_comment = False
@@ -56,10 +62,16 @@ def _scan(text: str) -> Iterator[Tuple[int, str, str]]:
                 escaped = True
             elif ch == quote:
                 quote = ''
-        elif ch in '\'"':
+        elif ch in '\'"' and word_start:
             quote = ch
             yield i, ch, QUOTE
-        elif ch == '#':
+        elif ch == '{' and text[i - 1:i] == '$':
+            variable = True
+            yield i, ch, QUOTE
+        elif ch == '}' and variable:
+            variable = False
+            yield i, ch, QUOTE
+        elif ch == '#' and word_start:
             in_comment = True
             yield i, ch, COMMENT
         else:

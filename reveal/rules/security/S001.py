@@ -232,7 +232,8 @@ class S001(BaseRule, ASTParsingMixin):
         # TOKEN_TYPE_LONG_LIVED_ACCESS_TOKEN = "long_lived_access_token"). Real
         # secrets have structure (digits, symbols, mixed segments); dictionary
         # words and snake_case tags don't.
-        if _LABEL_VALUE_RE.match(value):
+        # NULs around a label mark a sentinel key no real input can collide with (BACK-3092).
+        if _LABEL_VALUE_RE.match(value.strip('\x00')):
             return False
         # A version specifier (dependency-manifest pin) is not a secret
         # (BACK-1105).

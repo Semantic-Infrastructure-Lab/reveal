@@ -716,7 +716,10 @@ def _print_coverage_warning(analyzer: FileAnalyzer, structure: Dict[str, List[Di
     so as its error instead (BACK-1590): nothing was recovered."""
     if parse_recovered(structure):
         print()
-        print(PARSE_RECOVERY_NOTICE)
+        # An analyzer that knows what it could not read says that, not the tree-sitter notice.
+        own = [w['message'] for w in cast(Dict[str, Any], structure.get('meta') or {}).get('warnings') or []
+               if w.get('type') == 'unbalanced_braces']
+        print(f"⚠️  {own[0]}." if own else PARSE_RECOVERY_NOTICE)
     for warning in _imports_failed_warnings(structure):
         print()
         print(f"⚠️  {warning['message']}")
