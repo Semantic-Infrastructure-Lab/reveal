@@ -47,9 +47,10 @@ def test_referenced_paths_resolve_from_their_own_base_url_not_the_root_one(tmp_p
     """BACK-3091: `paths` belong to the config that declares them."""
     (tmp_path / 'web').mkdir()
     (tmp_path / 'tsconfig.json').write_text(
-        '{"compilerOptions":{"baseUrl":"."},"files":[],"references":[{"path":"./web/app.json"}]}')
+        '{"compilerOptions":{"baseUrl":"."},"files":[],"references":[{"path":"./web/app.json"}]}',
+        encoding='utf-8')
     for base, expected in (('"baseUrl":"./src",', tmp_path / 'web' / 'src'), ('', tmp_path / 'web')):
         leaf = tmp_path / 'web' / 'app.json'
-        leaf.write_text('{"compilerOptions":{%s"paths":{"@lib/*":["lib/*"]}}}' % base)
+        leaf.write_text('{"compilerOptions":{%s"paths":{"@lib/*":["lib/*"]}}}' % base, encoding='utf-8')
         _reset_manifest_caches()
         assert _get_tsconfig_aliases(tmp_path / 'tsconfig.json')[0] == expected.resolve()

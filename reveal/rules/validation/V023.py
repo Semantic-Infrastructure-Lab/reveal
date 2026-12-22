@@ -219,6 +219,10 @@ class V023(BaseRule):
 
     def _delegates_contract(self, method_body: str) -> bool:
         """True when the method hands the envelope to a callee or builder that owns it."""
+        # Nothing to check: a view with no structure returns {} and the envelope is added around it.
+        returns = re.findall(r'^\s*return\b.*$', method_body, re.M)
+        if returns and all(line.strip() == 'return {}' for line in returns):
+            return True
         # Dispatcher pattern: method delegates to sub-methods/functions that own the contract.
         # e.g. get_structure() returns self._get_ssl_structure() or files.get_file_history()
         # The fields live in those callees; checking the dispatcher is a false positive.
@@ -262,9 +266,7 @@ class V023(BaseRule):
 
         # ResultBuilder pattern: fields are passed as kwargs, not dict literals.
         # ResultBuilder.create(contract_version=..., source=..., ...) satisfies the contract.
-        if 'ResultBuilder.create(' in method_body:
-            return True
-        return False
+        return 'ResultBuilder.create(' in method_body
 
     def _check_required_contract_fields(self, method_body, method_name, file_path, line_num):
         """Check that required contract fields appear in the method body."""

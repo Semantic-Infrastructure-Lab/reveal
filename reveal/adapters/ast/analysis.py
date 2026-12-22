@@ -405,6 +405,14 @@ def _in_function_decorator(node: Any, get_text: Callable) -> bool:
     return False
 
 
+def _node_text(source: str) -> Callable[[Any], str]:
+    """A reader of a node's source text, by its byte offsets."""
+    content = source.encode('utf-8')
+    def text(node: Any) -> str:
+        return content[node.start_byte:node.end_byte].decode('utf-8', errors='replace')
+    return text
+
+
 def module_call_sites(file_path: str, analyzer, elements: Sequence[Dict[str, Any]] = ()) -> List[Dict[str, Any]]:
     """Script/block calls through the shared call collector; definitions keep their scopes.
 
@@ -422,9 +430,7 @@ def module_call_sites(file_path: str, analyzer, elements: Sequence[Dict[str, Any
         return []
     tree = getattr(analyzer, 'tree', None) or get_tree(language, analyzer.content, filename=file_path)
     root = tree.root_node
-    content = analyzer.content.encode('utf-8')
-    def text(node):
-        return content[node.start_byte:node.end_byte].decode('utf-8', errors='replace')
+    text = _node_text(analyzer.content)
     implicit = analyzer._implicit_call_nodes(root) if hasattr(analyzer, '_implicit_call_nodes') else ()
     # Python's root node is 'module'; only children are excluded by range_calls.
     owned = _listed_scope_test(elements) if family_for_path(file_path) in _ANONYMOUS_SCOPE_FAMILIES else None
@@ -456,9 +462,7 @@ def class_field_call_sites(file_path: str, analyzer) -> List[Dict[str, Any]]:
     if language is None:
         return []
     tree = getattr(analyzer, 'tree', None) or get_tree(language, analyzer.content, filename=file_path)
-    content = analyzer.content.encode('utf-8')
-    def text(node):
-        return content[node.start_byte:node.end_byte].decode('utf-8', errors='replace')
+    text = _node_text(analyzer.content)
     out: List[Dict[str, Any]] = []
     stack = [tree.root_node]
     while stack:

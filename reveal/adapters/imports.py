@@ -147,8 +147,8 @@ def _request_cli(name: str) -> CliBinding:
     return CliBinding((f'--{name.replace("_", "-")}',), dest=name, metavar=name.upper())
 
 
-def _lazy_value(value: Any) -> str:
-    if not isinstance(value, str):  # a bare `&lazy` parses as True
+def _text_value(value: Any) -> str:
+    if not isinstance(value, str):  # a bare `&lazy` or `&scope` parses as True
         raise TypeError(value)
     return value
 
@@ -165,19 +165,13 @@ _LAZY = ParamSpec(
     '([A-Za-z0-9_./-]+), at module level or inside a named method. Standalone blocks/lambdas, '
     'other expressions/receivers/arguments and convention edges remain unclassified: exclude '
     'retains them and only omits them. Scope is lexical, not runtime timing; the printed rule names coverage',
-    None, _lazy_value,
+    None, _text_value,
     examples=('reveal imports src --sort=-fan-in --lazy exclude', 'reveal imports src --circular --lazy include'),
     choices=LAZY_MODES, role='analysis', cli=_request_cli('lazy'),
     # Every view that counts edges: --external and --unused read statements and count none (BACK-2440).
     answers=('imports', 'fan_in_ranking', 'module_importers', 'importer_summary', 'entrypoints', 'components',
              'circular_dependencies', 'layer_violations'),
 )
-
-def _choice_value(value: Any) -> str:
-    if not isinstance(value, str):  # a bare `&scope` parses as True
-        raise TypeError(value)
-    return value
-
 
 def _max_files_value(value: Any) -> int:
     if isinstance(value, bool):
@@ -204,7 +198,7 @@ _SCOPE = ParamSpec(
     'package marker, VCS root, else the requested directory) and show rows under the requested path, '
     'counting importers from anywhere under the root. path: the requested path is the scan root, '
     'as imports resolved before (architecture, overview, pack and diff pass it)',
-    SCOPE_ROOT, _choice_value,
+    SCOPE_ROOT, _text_value,
     examples=('reveal imports src --sort=-fan-in --scope path',), choices=(SCOPE_ROOT, SCOPE_PATH),
     role='analysis', cli=_request_cli('scope'),
 )
@@ -214,7 +208,7 @@ _TESTS = ParamSpec(
     'test_*.py, *_test.go, *.spec.ts, ...): include them (default) or exclude them from every count. '
     'Checkout ancestors and the selected project name are ignored; a disclosed markerless '
     'scan-root fallback retains its own directory name',
-    'include', _choice_value,
+    'include', _text_value,
     examples=('reveal imports src --sort=-fan-in --tests exclude',), choices=('include', 'exclude'),
     role='analysis', cli=_request_cli('tests'),
 )
@@ -224,7 +218,7 @@ _ROOT = ParamSpec(
     'must be an existing directory containing the path, not a filesystem/home/system root; a refused '
     'value says why and the climb decides. Needs scope=root (the default): under scope=path the path is the scan '
     'root, so the two conflict (exit 2)',
-    None, required_value('root', '--root DIR', _choice_value), examples=('reveal imports src/app.py --importers --root ./',),
+    None, required_value('root', '--root DIR', _text_value), examples=('reveal imports src/app.py --importers --root ./',),
     role='analysis', cli=_request_cli('root'),
     # The climb's pin: scope=path never climbs, so root there is a conflicting request (BACK-2656 requires, BACK-2697).
     requires=(f'scope={SCOPE_ROOT}',),
@@ -258,7 +252,7 @@ _FORMAT = ParamSpec(
     'format', 'string',
     'Output format for --importers on a directory: dot (--format dot) draws one importer -> module edge per '
     'listed importer as Graphviz (pipe to dot -Tsvg); text and json follow --format. Any other view refuses it',
-    None, _choice_value, examples=('reveal imports src --importers --scope path --format dot',),
+    None, _text_value, examples=('reveal imports src --importers --scope path --format dot',),
     choices=('text', 'json', 'dot'), role='presentation', answers=('importer_summary',),
 )
 

@@ -6,7 +6,6 @@ from ...utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamV
                                    legacy_slices, required_value)
 from ...utils.query_binding import boolean_value
 from ...utils.query_parser import parse_where_filters
-from ...utils.query_control import declared_result_control as result_control
 
 
 def strings(value: Any) -> list[str]:

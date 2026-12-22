@@ -9,8 +9,8 @@ from ...utils.results import (AnalysisCompleteness, FailureCause, ResultBuilder,
 from ...utils.path_utils import to_posix
 from ...utils.query_parser import note_terms_parsed, parse_where_filters, ResourceSpec, param_schema
 from ...utils.query_binding import bind_prepared_params, prepared_constructor_params, apply_declared_overrides
-from .params import (PARAM_SPECS, VIEW, WHERE, DETAIL, result_type, uri_result_type,
-                     result_control, validate_request, DATA_ONLY, array_controls_unread_by_data)
+from ...utils.query_control import declared_result_control as result_control
+from .params import (PARAM_SPECS, VIEW, WHERE, DETAIL, result_type, uri_result_type, validate_request, DATA_ONLY, array_controls_unread_by_data)
 
 # Import modular functions
 from .renderer import JsonRenderer

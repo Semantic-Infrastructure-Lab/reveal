@@ -12,6 +12,7 @@ The grammar: ``#`` starts a comment unless inside a quoted string; a string is q
 opens at ``{`` and closes at the matching ``}``; braces and ``;`` inside a quoted string are
 text. (An unquoted ``{`` in a regex location is not valid nginx; the config must quote it.)
 """
+import re
 from typing import Iterator, List, NamedTuple, Optional, Tuple
 
 
@@ -35,47 +36,38 @@ class ConfDirective(NamedTuple):
     depth: int       # 0 is outside every block of that text
 
 
+_VARIABLE = re.compile(r'\$\{\w+\}')  # its braces open no block
+
+
+_WORD_BREAKS = frozenset(' \t\r\n;{}')  # what a new word follows
+
+
 def _scan(text: str) -> Iterator[Tuple[int, str, str]]:
     """Yield ``(index, char, state)`` for every character: ``CODE``, ``QUOTE`` (text no brace or
     ``;`` in which is structure: a quoted string, quotes included, or the braces of ``${var}``) or
     ``COMMENT`` (a ``#`` through the end of the line). As in nginx, a quote or a ``#`` means that
     only where a word starts: ``it's`` and ``a#b`` are plain text (BACK-3089)."""
     quote = ''
-    previous = ''
-    variable = False
-    in_comment = False
-    escaped = False
+    previous = '\n'  # the start of the text starts a word
+    in_comment = escaped = False
+    literal = {at for found in _VARIABLE.finditer(text) for at in (found.start() + 1, found.end() - 1)}
     for i, ch in enumerate(text):
-        word_start = not previous or previous.isspace() or previous in ';{}'
+        word_start = previous in _WORD_BREAKS
         previous = ch
         if in_comment:
-            if ch == '\n':
-                in_comment = False
-                yield i, ch, CODE
-            else:
-                yield i, ch, COMMENT
+            in_comment = ch != '\n'
+            yield i, ch, COMMENT if in_comment else CODE
         elif quote:
             yield i, ch, QUOTE
-            if escaped:
-                escaped = False
-            elif ch == '\\':
-                escaped = True
-            elif ch == quote:
+            if not escaped and ch == quote:
                 quote = ''
-        elif ch in '\'"' and word_start:
-            quote = ch
-            yield i, ch, QUOTE
-        elif ch == '{' and text[i - 1:i] == '$':
-            variable = True
-            yield i, ch, QUOTE
-        elif ch == '}' and variable:
-            variable = False
-            yield i, ch, QUOTE
-        elif ch == '#' and word_start:
-            in_comment = True
-            yield i, ch, COMMENT
+            escaped = not escaped and ch == '\\'
+        elif word_start and ch in '\'"#':
+            in_comment = ch == '#'
+            quote = '' if in_comment else ch
+            yield i, ch, COMMENT if in_comment else QUOTE
         else:
-            yield i, ch, CODE
+            yield i, ch, QUOTE if i in literal else CODE
 
 
 def strip_comments(text: str) -> str:

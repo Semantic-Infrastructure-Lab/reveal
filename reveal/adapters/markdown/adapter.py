@@ -20,8 +20,9 @@ from . import filtering
 from .results import LINK_GRAPH_RULES, BodySearchAnalysis, valid_source_analysis
 from ...utils.query_parser import ResourceSpec, param_schema, respect_gitignore_flag
 from ...utils.query_binding import bound_constructor_params, prepare_declared_params
+from ...utils.query_control import declared_result_control as result_control
 from .params import (PARAM_SPECS, MATCH, BACKLINKS, FIELD, LINT_FIELDS, FIELDS, EXPLAIN,
-                     selected_view, result_type, result_control, filter_state, describe_request, request_flags,
+                     selected_view, result_type, filter_state, describe_request, request_flags,
                      validate_request)
 from ...errors import MissingResourceError, RequestValidationError
 from ...utils.results import AnalysisCompleteness, result_execution_facts

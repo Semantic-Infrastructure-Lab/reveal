@@ -7,7 +7,6 @@ from ...errors import RequestValidationError
 from ...utils.query_binding import boolean_value, string_value
 from ...utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, QueryParams, legacy_slices, where_param,
                                    whole_number, required_value)
-from ...utils.query_control import declared_result_control as result_control
 from .queries import ALL_OP, format_query, parse_query, validate_filter_values, _condition
 
 # The element listing (the default answer, and the retired calls view of it): the answer the row controls read. The

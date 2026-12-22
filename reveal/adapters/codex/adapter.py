@@ -77,6 +77,40 @@ def _resolve_codex_home() -> Path:
     return Path.home() / '.codex'
 
 
+_HELP_SYNTAX = (
+    'codex://                                           # list all sessions\n'
+    "codex://sessions/ --where 'session~=<term>'       # metadata filter (SQLite, fast)\n"
+    "codex://sessions/ --where 'session~=<term>' --since <date>  # metadata filter scoped by date\n"
+    'codex://sessions/ --match <term>                  # JSONL content search\n'
+    'codex://sessions/ --match <term> --since <date>   # content search scoped by date\n'
+    'codex://<UUID>                                     # session overview\n'
+    'codex://<UUID> --view last                         # last agent message\n'
+    'codex://<UUID> --view tokens                       # per-request token breakdown\n'
+    'codex://<UUID> --view goal                         # thread goal (goals_1.sqlite)\n'
+    'codex://<UUID>/messages                            # user + agent turns\n'
+    'codex://<UUID>/tools                               # tool calls paired with their outputs\n'
+    'codex://<UUID>/shell                               # shell commands + exit codes\n'
+    'codex://<UUID>/errors                              # error/warning events\n'
+    'codex://<UUID>/workflow                            # tools + shell interleaved chronologically\n'
+    'codex://<UUID>/timeline                            # all events in order\n'
+    'codex://<UUID>/digest                              # composed: overview + prompts + agent narrative\n'
+    'codex://<UUID>/exchanges                           # each prompt paired with the agent\'s next reply\n'
+    'codex://<UUID>/exchanges --detail full             # complete paired prompts and answers\n'
+    'codex://<UUID>/message/<n>                         # raw JSONL record by index (0-based, negative OK)\n'
+    'codex://info                                       # install paths + DB stats\n'
+    'codex://history                                    # ~/.codex/history.jsonl\n'
+    'codex://config                                     # ~/.codex/config.toml (secrets masked)\n'
+    'codex://config --key <dotpath>                     # one config value, after masking\n'
+    'codex://memories                                   # ~/.codex/memories/\n'
+    'codex://memories/pipeline                          # Stage1/Stage2 memory pipeline status\n'
+    'codex://rules                                      # ~/.codex/rules/*.rules\n'
+    'codex://skills                                     # ~/.codex/skills/**/SKILL.md\n'
+    'codex://skills/<name>                              # single skill definition\n'
+    'codex://plugins                                    # installed plugin manifests\n'
+    'codex://plugins/<name>                             # single plugin manifest'
+)
+
+
 @register_adapter('codex')
 @register_renderer(CodexRenderer)
 class CodexAdapter(ResourceAdapter):
@@ -618,38 +652,7 @@ class CodexAdapter(ResourceAdapter):
         return {
             'name': 'codex',
             'description': 'Navigate and analyze OpenAI Codex CLI sessions — SQLite-backed session index + per-session JSONL analysis',
-            'syntax': (
-                'codex://                                           # list all sessions\n'
-                "codex://sessions/ --where 'session~=<term>'       # metadata filter (SQLite, fast)\n"
-                "codex://sessions/ --where 'session~=<term>' --since <date>  # metadata filter scoped by date\n"
-                'codex://sessions/ --match <term>                  # JSONL content search\n'
-                'codex://sessions/ --match <term> --since <date>   # content search scoped by date\n'
-                'codex://<UUID>                                     # session overview\n'
-                'codex://<UUID> --view last                         # last agent message\n'
-                'codex://<UUID> --view tokens                       # per-request token breakdown\n'
-                'codex://<UUID> --view goal                         # thread goal (goals_1.sqlite)\n'
-                'codex://<UUID>/messages                            # user + agent turns\n'
-                'codex://<UUID>/tools                               # tool calls paired with their outputs\n'
-                'codex://<UUID>/shell                               # shell commands + exit codes\n'
-                'codex://<UUID>/errors                              # error/warning events\n'
-                'codex://<UUID>/workflow                            # tools + shell interleaved chronologically\n'
-                'codex://<UUID>/timeline                            # all events in order\n'
-                'codex://<UUID>/digest                              # composed: overview + prompts + agent narrative\n'
-                'codex://<UUID>/exchanges                           # each prompt paired with the agent\'s next reply\n'
-                'codex://<UUID>/exchanges --detail full             # complete paired prompts and answers\n'
-                'codex://<UUID>/message/<n>                         # raw JSONL record by index (0-based, negative OK)\n'
-                'codex://info                                       # install paths + DB stats\n'
-                'codex://history                                    # ~/.codex/history.jsonl\n'
-                'codex://config                                     # ~/.codex/config.toml (secrets masked)\n'
-                'codex://config --key <dotpath>                     # one config value, after masking\n'
-                'codex://memories                                   # ~/.codex/memories/\n'
-                'codex://memories/pipeline                          # Stage1/Stage2 memory pipeline status\n'
-                'codex://rules                                      # ~/.codex/rules/*.rules\n'
-                'codex://skills                                     # ~/.codex/skills/**/SKILL.md\n'
-                'codex://skills/<name>                              # single skill definition\n'
-                'codex://plugins                                    # installed plugin manifests\n'
-                'codex://plugins/<name>                             # single plugin manifest'
-            ),
+            'syntax': _HELP_SYNTAX,
             'epilog': (
                 'Examples:\n'
                 "  reveal codex sessions --where 'session~=auth' --limit 10\n"

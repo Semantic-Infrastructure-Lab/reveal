@@ -33,7 +33,8 @@ from ...errors import RequestValidationError
 from ...utils.path_utils import failure_of
 from ...utils.query_parser import ResourceSpec, param_cli_flags, param_schema, respect_gitignore_flag
 from ...utils.query_binding import bound_constructor_params, prepare_declared_params
-from .params import PARAM_SPECS, VIEW, VIEWS, BUILTINS, REVEAL_TYPE, ast_query, canonical_query_dict, result_control
+from ...utils.query_control import declared_result_control as result_control
+from .params import PARAM_SPECS, VIEW, VIEWS, BUILTINS, REVEAL_TYPE, ast_query, canonical_query_dict
 
 # Filter aliases that name a differently-named element field (see filtering.py).
 _SORT_FIELD_ALIASES = {'lines': 'line_count'}
@@ -475,7 +476,7 @@ class AstAdapter(ResourceAdapter):
 
     @staticmethod
     def validate_original_request(params, resource):
-        ast_query(params)
+        AstAdapter.validate_request(params)
 
     @staticmethod
     def result_type_for(params):

@@ -621,6 +621,70 @@ class GitAdapter(ResourceAdapter):
         result = qualify_source_evidence(portable_repository_paths(result, self.path))
         return apply_aggregate_rows(result, self.aggregate_control)
 
+    def _view_subpath(self, repo: Any, query_type: Optional[str], content_pattern: Optional[str]) -> Dict[str, Any]:
+        """A file or directory: its history, blame, diff, or content at the ref."""
+        # Normalize subpath to be relative to the repo root, not CWD.
+        # pygit2 tree/blame APIs require repo-root-relative paths.
+        # self.path and self.subpath remain CWD-relative for filesystem ops
+        # (historical semantic element reads resolve the selected Git blob).
+        git_subpath = self._repo_relative_subpath(repo)
+
+        # BACK-1225: 'log' (what overview:// sends for its "Recent changes"
+        # section) is the same request as 'history' here -- it was never
+        # recognized by this string check, so a directory subpath fell
+        # through to the file-content branch below and failed with a
+        # misdirected "git:// expects a file path" error blaming the
+        # caller's syntax instead of this adapter's own missing alias.
+        if query_type in ('history', 'log'):
+            element_name = self.query.get('element')
+            # subpath docstring promises "file or directory" -- only used
+            # to label the result honestly (result_type/source_type); the
+            # touch check itself (commit_touches_path) already handles
+            # both transparently (a directory's tree entry has a content-
+            # addressed oid too, same as a file's blob id -- already
+            # proven by get_ownership()'s directory-scoped queries).
+            subpath_is_dir = not element_name and os.path.isdir(
+                os.path.join(self.path, self.subpath))
+            if element_name:
+                touch_func = lambda repo, commit, subpath, _en=element_name: \
+                    files.commit_touches_element(repo, commit, subpath, _en)
+            else:
+                touch_func = files.commit_touches_path
+
+            if 'bucket' in self.query:
+                return files.get_file_timeline(
+                    repo, self.ref, git_subpath, self.query,
+                    commits.format_commit,
+                    lambda cd: queries.matches_all_filters(cd, self.query_filters),
+                    touch_func,
+                    is_dir=subpath_is_dir,
+                )
+
+            result = files.get_file_history(
+                repo, self.ref, git_subpath, self.query,
+                self.result_control, self.query_filters,
+                commits.format_commit,
+                lambda cd: queries.matches_all_filters(cd, self.query_filters),
+                touch_func,
+                is_dir=subpath_is_dir,
+            )
+            files.require_history_target(repo, self.ref, git_subpath, element_name, result,
+                                         filters=(self.query_filters, content_pattern))
+            if element_name:
+                result['element'] = element_name
+            return result
+        elif query_type == 'blame':
+            return files.get_file_blame(
+                repo, self.ref, git_subpath, self.query, self.path,
+                lambda en, _path, _sub: files.get_element_line_range_at_ref(repo, self.ref, git_subpath, en)
+            )
+        elif query_type == 'diff':
+            return files.get_file_diff(repo, self.ref, git_subpath, self.query)
+        else:
+            raw = self.query.get('raw') in ('1', 'true', 'yes')
+            return files.get_file_at_ref(repo, self.ref, git_subpath, raw=raw,
+                                         window=files.raw_window(self.query))
+
     def _view_structure(self) -> Dict[str, Any]:
         """
         Get repository structure using progressive disclosure.
@@ -646,67 +710,7 @@ class GitAdapter(ResourceAdapter):
             )
 
         if self.subpath:
-            # Normalize subpath to be relative to the repo root, not CWD.
-            # pygit2 tree/blame APIs require repo-root-relative paths.
-            # self.path and self.subpath remain CWD-relative for filesystem ops
-            # (historical semantic element reads resolve the selected Git blob).
-            git_subpath = self._repo_relative_subpath(repo)
-
-            # BACK-1225: 'log' (what overview:// sends for its "Recent changes"
-            # section) is the same request as 'history' here -- it was never
-            # recognized by this string check, so a directory subpath fell
-            # through to the file-content branch below and failed with a
-            # misdirected "git:// expects a file path" error blaming the
-            # caller's syntax instead of this adapter's own missing alias.
-            if query_type in ('history', 'log'):
-                element_name = self.query.get('element')
-                # subpath docstring promises "file or directory" -- only used
-                # to label the result honestly (result_type/source_type); the
-                # touch check itself (commit_touches_path) already handles
-                # both transparently (a directory's tree entry has a content-
-                # addressed oid too, same as a file's blob id -- already
-                # proven by get_ownership()'s directory-scoped queries).
-                subpath_is_dir = not element_name and os.path.isdir(
-                    os.path.join(self.path, self.subpath))
-                if element_name:
-                    touch_func = lambda repo, commit, subpath, _en=element_name: \
-                        files.commit_touches_element(repo, commit, subpath, _en)
-                else:
-                    touch_func = files.commit_touches_path
-
-                if 'bucket' in self.query:
-                    return files.get_file_timeline(
-                        repo, self.ref, git_subpath, self.query,
-                        commits.format_commit,
-                        lambda cd: queries.matches_all_filters(cd, self.query_filters),
-                        touch_func,
-                        is_dir=subpath_is_dir,
-                    )
-
-                result = files.get_file_history(
-                    repo, self.ref, git_subpath, self.query,
-                    self.result_control, self.query_filters,
-                    commits.format_commit,
-                    lambda cd: queries.matches_all_filters(cd, self.query_filters),
-                    touch_func,
-                    is_dir=subpath_is_dir,
-                )
-                files.require_history_target(repo, self.ref, git_subpath, element_name, result,
-                                             filters=(self.query_filters, content_pattern))
-                if element_name:
-                    result['element'] = element_name
-                return result
-            elif query_type == 'blame':
-                return files.get_file_blame(
-                    repo, self.ref, git_subpath, self.query, self.path,
-                    lambda en, _path, _sub: files.get_element_line_range_at_ref(repo, self.ref, git_subpath, en)
-                )
-            elif query_type == 'diff':
-                return files.get_file_diff(repo, self.ref, git_subpath, self.query)
-            else:
-                raw = self.query.get('raw') in ('1', 'true', 'yes')
-                return files.get_file_at_ref(repo, self.ref, git_subpath, raw=raw,
-                                             window=files.raw_window(self.query))
+            return self._view_subpath(repo, query_type, content_pattern)
         elif query_type == 'history' and 'bucket' in self.query:
             bucket = self.query.get('bucket', 'month')  # its declaration's choices bound it (BACK-2724)
             limit = LIMIT.row_cap(self.query.get('limit', 20000))

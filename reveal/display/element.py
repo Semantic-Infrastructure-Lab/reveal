@@ -5,15 +5,14 @@ import difflib
 import shlex
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Dict, Optional, Sequence, Tuple, cast
+from typing import TYPE_CHECKING, Optional, Sequence, cast
 
 from reveal.base import FileAnalyzer
 from reveal.element_resolve import (
     TYPE_TIER, Resolution, ambiguity_note, ambiguity_summary, describe_candidates, resolve_bare_name, resolve_path,
     resolve_scope_qualified,
 )
-from reveal.treesitter import ELEMENT_TYPE_MAP, ALL_ELEMENT_NODE_TYPES
-from reveal.core.definition_names import element_label
+from reveal.treesitter import ELEMENT_TYPE_MAP
 from .outline_items import (
     _element_name, _element_nodes, _get_analyzer_structure, _listed_candidates, _listed_matches, _node_for_item,
     listed_item_line,

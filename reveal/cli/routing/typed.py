@@ -19,7 +19,7 @@ from __future__ import annotations
 import argparse
 import os
 from functools import partial
-from typing import Any, Dict, List, Mapping, Optional, Tuple, cast
+from typing import Callable, Any, Dict, List, Mapping, Optional, Tuple, cast
 
 from .canonical import _WALK_CONTROLS, typed_options, typed_words  # noqa: F401  (the keyword <-> flag words live in canonical)
 
@@ -134,6 +134,26 @@ def _unprinted(_answer: Any, **_options: Any) -> None:
     """The printer of an answer the Python API raises instead of printing."""
 
 
+def _collect_into(documents: List[Dict[str, Any]]) -> Callable[[Any], None]:
+    """An answer consumer that keeps each document, and raises where the CLI's emit would exit: a
+    failure stops the dispatch before complete(args), as sys.exit does.
+
+    The document is read where the CLI prints it, inside the dispatch: the flag ledger's unused-input facts reach
+    its meta.warnings and the ledger prints no stderr note (BACK-2742, as answer_path_read).
+    """
+    from ...utils.json_utils import json_answer
+    from ...utils.results import execution_failed, note_completeness
+
+    def consume(answer: Any) -> None:
+        facts = answer.execution_facts
+        if facts is not None and execution_failed(facts):
+            raise _failure(answer, facts)
+        note_completeness(answer.result, facts)
+        documents.append(json_answer(answer.result))
+
+    return consume
+
+
 def answer_typed_request(noun: str, target: Optional[str], controls: Mapping[str, Any]) -> Dict[str, Any]:
     """Answer ``reveal NOUN [TARGET] --flags`` as the CLI's JSON document carries it, inside the caller's host request
     and invocation log (``api.query``). An invalid request raises ``RequestValidationError`` (the CLI's exit 2), a
@@ -141,8 +161,6 @@ def answer_typed_request(noun: str, target: Optional[str], controls: Mapping[str
     marked as on the CLI."""
     from ..invocation import Invocation, invocation_scope, record_typed_spellings, retirement_note
     from ...utils.invocation_log import answer_is_json
-    from ...utils.json_utils import json_answer
-    from ...utils.results import execution_failed, note_completeness
     from .declared import create_declared_parser, run_declared_command
     from .subcommand import dispatch_subcommand
     adapter_name, adapter = _noun_adapter(noun)
@@ -156,15 +174,7 @@ def answer_typed_request(noun: str, target: Optional[str], controls: Mapping[str
     invocation = Invocation.parse(['reveal', *argv])
     documents: List[Dict[str, Any]] = []
 
-    def consume(answer: Any) -> None:
-        # emit's exits, without exiting: a failure stops the dispatch before complete(args), as sys.exit does.
-        facts = answer.execution_facts
-        if facts is not None and execution_failed(facts):
-            raise _failure(answer, facts)
-        # The document is read where the CLI prints it, inside the dispatch: the flag ledger's unused-input facts reach
-        # its meta.warnings and the ledger prints no stderr note (BACK-2742, as answer_path_read).
-        note_completeness(answer.result, facts)
-        documents.append(json_answer(answer.result))
+    consume = _collect_into(documents)
 
     with invocation_scope(invocation, retirements_to_stderr=False, form='python'):
         retirement_note(f'subcommand:{noun}')  # a retired noun notes as its subcommand does (main._prepare)
@@ -202,8 +212,6 @@ def answer_declared_uri(uri: str, element_name: Optional[str], controls: Mapping
     declared URI dispatch (BACK-2921), returning None for undeclared/plugin schemes."""
     from ..invocation import Invocation, invocation_scope, record_typed_spellings
     from ...utils.invocation_log import answer_is_json
-    from ...utils.json_utils import json_answer
-    from ...utils.results import execution_failed, note_completeness
     from .declared import create_declared_parser, declared_adapter_class, parse_declared_uri_args, run_declared_uri_command
     from .subcommand import dispatch_subcommand
     scheme, _, rest = uri.partition('://')
@@ -219,12 +227,7 @@ def answer_declared_uri(uri: str, element_name: Optional[str], controls: Mapping
     invocation = Invocation.parse(['reveal', uri, '--format=json', *extra])
     documents: List[Dict[str, Any]] = []
 
-    def consume(answer: Any) -> None:
-        facts = answer.execution_facts
-        if facts is not None and execution_failed(facts):
-            raise _failure(answer, facts)
-        note_completeness(answer.result, facts)
-        documents.append(json_answer(answer.result))
+    consume = _collect_into(documents)
 
     overrides = dict(controls)
     ledger_q = _ledger_query(query, overrides)

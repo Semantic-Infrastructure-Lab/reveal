@@ -1,7 +1,6 @@
 """PowerShell script analyzer - tree-sitter based."""
 
 from typing import Optional, List
-from ..reveal_types import StructureItem
 from ..registry import register
 from ..treesitter import TreeSitterAnalyzer
 from ..core import node_children as _children
