@@ -61,6 +61,7 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **TypeScript `f<typeof import("x")>()` parses.** Vitest's `await importOriginal<typeof import("./a")>()` made the file incomplete (exit 3), and with arguments, as in `vi.importActual<typeof import("./a")>("./a")`, the call was silently missing from `calls`. The same `import()` edge is reported (BACK-3075).
 - **Large trees are faster, with the same answers.** A first `calls --callers` on Guava (3,285 files) drops from 39 s to 10 s and a repeated one from 13.3 s to 4.1 s, `imports` there from 11.9 s to 7.7 s, `reveal check` uses up to 8 processes, and `--grep` over 5,079 matching TypeScript files takes 4.3 s, not 15.3 s. On Python 3.14 `check` no longer imports reveal once per worker (3.8 s to 3.0 s on Celery). `REVEAL_MAX_WORKERS=1` keeps everything in one process (BACK-3063, BACK-3065, BACK-3067, BACK-1561, BACK-1876).
 - **`reveal overview` and `imports` on a large tree no longer repeat the same file checks for every import.** A Swift project's overview drops from 223 s to 11 s with the same answer (BACK-3073).
 - **`reveal check DIR --format json` prints the same bytes for the same files.** The parts of a rule's `coverage` `reason` came out in the order worker processes finished, so two identical runs could differ (BACK-3064).

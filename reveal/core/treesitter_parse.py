@@ -22,6 +22,7 @@ from typing import Any, Callable, Dict, Iterable, Optional, Set, Tuple, Type
 
 from .swift_unit_values import normalize_swift_unit_values
 from .treesitter_compat import ts_parse
+from .ts_import_type_args import normalize_ts_import_type_args
 from ..utils.parse_audit import Domain, PathArg, capture_enabled, parse_attempt, parse_request
 
 logger = logging.getLogger(__name__)
@@ -173,7 +174,11 @@ def get_tree(language: str, source: str, *, filename: Optional[PathArg] = None,
 
 # Same-width rewrites of source a grammar cannot read, applied to what is parsed only: every offset stays valid and
 # callers slice text from their own, unrewritten content.
-_PREPARE: Dict[str, Callable[[str], str]] = {'swift': normalize_swift_unit_values}
+_PREPARE: Dict[str, Callable[[str], str]] = {
+    'swift': normalize_swift_unit_values,
+    'typescript': normalize_ts_import_type_args,
+    'tsx': normalize_ts_import_type_args,
+}
 
 
 def _parse_build(language: str, source: str) -> Any:
