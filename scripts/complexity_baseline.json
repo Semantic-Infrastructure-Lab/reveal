@@ -7,8 +7,7 @@
   "reveal/adapters/ast/surface_rules.py::_call_fields": 23,
   "reveal/adapters/pack.py::_compute_priority": 23,
   "reveal/adapters/xlsx.py::XlsxAdapter._parse_xmla_tables": 25,
-  "reveal/analyzers/_js_function_values.py::JSFunctionValueMixin._iter_function_values": 25,
-  "reveal/analyzers/imports/javascript.py::_get_tsconfig_aliases": 25
+  "reveal/analyzers/_js_function_values.py::JSFunctionValueMixin._iter_function_values": 25
  },
  "threshold": 21,
  "watch": {
@@ -79,7 +78,6 @@
   "reveal/analyzers/imports/generic.py::_GenericTreeSitterImportExtractor._resolve_module": 18,
   "reveal/analyzers/imports/generic.py::_GenericTreeSitterImportExtractor.extract_constant_defines": 18,
   "reveal/analyzers/imports/generic.py::_GenericTreeSitterImportExtractor.extract_manifest_targets": 16,
-  "reveal/analyzers/imports/javascript.py::_get_tsconfig_aliases": 25,
   "reveal/analyzers/imports/javascript_workspaces.py::_find_workspace_packages": 16,
   "reveal/analyzers/imports/javascript_workspaces.py::_load_workspace_package_globs": 17,
   "reveal/analyzers/imports/javascript_workspaces.py::_resolve_exports_subpath": 19,
