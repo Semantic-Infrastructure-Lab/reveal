@@ -319,37 +319,39 @@ def _ts_node_text(node, src_bytes: bytes) -> str:
 _TEST_CALLEE_NAMES = frozenset({'describe', 'it', 'test', 'fit', 'xit', 'xtest'})
 
 
+# What may follow a test function's name and still declare a test: `it.only`, `test.concurrent.each`,
+# `test.describe`. `test.step` and `test.beforeEach` do not.
+_TEST_MODIFIERS = frozenset({
+    'only', 'skip', 'todo', 'each', 'for', 'concurrent', 'sequential', 'fails', 'failing',
+    'skipIf', 'runIf', 'describe', 'serial', 'parallel', 'fixme', 'slow',
+})
+
+
+def _is_ts_test_callee(callee, src_bytes: bytes) -> bool:
+    """True for `it`, `it.only`, and the call `it.each(table)` returns (BACK-3084)."""
+    while callee is not None and callee.type in ('member_expression', 'call_expression'):
+        if callee.type == 'member_expression':
+            prop = callee.child_by_field_name('property')
+            if prop is None or _ts_node_text(prop, src_bytes) not in _TEST_MODIFIERS:
+                return False
+        callee = callee.child(0)
+    return callee is not None and _ts_node_text(callee, src_bytes) in _TEST_CALLEE_NAMES
+
+
 def _ts_enclosing_test_name(node, src_bytes: bytes) -> str:
     """Walk up the tree via parent() to find the innermost test/it/describe label."""
     current = node.parent
     while current is not None:
-        if current.type == 'call_expression':
-            callee = current.child(0)
-            if callee is not None:
-                callee_text = _ts_node_text(callee, src_bytes)
-                if callee_text in _TEST_CALLEE_NAMES:
-                    for i in range(current.child_count):
-                        ch = current.child(i)
-                        if ch.type == 'arguments':
-                            for j in range(ch.child_count):
-                                arg = ch.child(j)
-                                if arg.type == 'string':
-                                    val = _ts_get_string_value(arg, src_bytes)
-                                    if val:
-                                        return val
-                            break
+        if current.type == 'call_expression' and _is_ts_test_callee(current.child(0), src_bytes):
+            label = next(iter(_ts_args_list(current)), None)
+            if label is not None and label.type in ('string', 'template_string'):
+                return _ts_get_string_value(label, src_bytes) or '<module>'
         current = current.parent
     return '<module>'
 
 
-
 def _ts_get_string_value(string_node, src_bytes: bytes) -> Optional[str]:
-    """Return the string content of a tree-sitter string literal node."""
-    for i in range(string_node.child_count):
-        ch = string_node.child(i)
-        if ch.type == 'string_fragment':
-            return _ts_node_text(ch, src_bytes)
-    # Fallback: strip surrounding quotes from raw text
+    """The text between a string literal's quotes, escapes as written: the grammar splits it at each one."""
     raw = _ts_node_text(string_node, src_bytes)
     if len(raw) >= 2 and raw[0] in ('"', "'", '`') and raw[-1] == raw[0]:
         return raw[1:-1]
