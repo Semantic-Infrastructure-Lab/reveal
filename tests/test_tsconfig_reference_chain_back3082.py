@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from reveal.analyzers.imports.javascript import _get_tsconfig_aliases
+from reveal.analyzers.imports.javascript import _get_tsconfig_aliases, _reset_manifest_caches
 
 
 def write(root, **configs):
@@ -41,3 +41,15 @@ def test_a_reference_without_paths_is_passed_over(tmp_path):
     leaf = write(tmp_path, tsconfig=root, none={'compilerOptions': {'baseUrl': './other'}},
                  app={'compilerOptions': {'paths': PATHS}})
     assert _get_tsconfig_aliases(leaf) == ((tmp_path / 'web').resolve(), PATHS)
+
+
+def test_referenced_paths_resolve_from_their_own_base_url_not_the_root_one(tmp_path):
+    """BACK-3091: `paths` belong to the config that declares them."""
+    (tmp_path / 'web').mkdir()
+    (tmp_path / 'tsconfig.json').write_text(
+        '{"compilerOptions":{"baseUrl":"."},"files":[],"references":[{"path":"./web/app.json"}]}')
+    for base, expected in (('"baseUrl":"./src",', tmp_path / 'web' / 'src'), ('', tmp_path / 'web')):
+        leaf = tmp_path / 'web' / 'app.json'
+        leaf.write_text('{"compilerOptions":{%s"paths":{"@lib/*":["lib/*"]}}}' % base)
+        _reset_manifest_caches()
+        assert _get_tsconfig_aliases(tmp_path / 'tsconfig.json')[0] == expected.resolve()

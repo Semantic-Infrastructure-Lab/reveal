@@ -234,7 +234,7 @@ def _get_tsconfig_aliases(tsconfig_path: Path) -> Tuple[Optional[Path], Dict[str
             ref_paths, ref_owner, ref_base_url = _chain_aliases(_load_tsconfig_chain(ref_path))
             if ref_paths:
                 paths, paths_owner = ref_paths, ref_owner
-                base_url = base_url or ref_base_url
+                base_url = ref_base_url  # theirs, not this config's (BACK-3091)
                 break
 
     if base_url is None and paths:

@@ -64,6 +64,7 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **`imports` resolves a referenced tsconfig's `paths` from that config's own `baseUrl`.** A `baseUrl` in the root config overrode it, so the aliases did not resolve (BACK-3091).
 - **`imports --external` counts Swift's and Ruby's own libraries (`Foundation`, `json`, `net/http`) as stdlib.** They were listed as unresolved packages beside "0 stdlib package(s)" (BACK-1427).
 - **TypeScript `import('x').T[]`, `readonly` and `(…)[]` forms, and `import('x').T<…>` in a union or generic alias, now parse.** The file exited 3 as not parsed cleanly (BACK-3077).
 - **`imports` labels a TypeScript `import('x')` written as a type `type_import`, not `dynamic_import`.** `typeof import('x')` loads nothing; it is still an edge, as `import type` is (BACK-3078).
