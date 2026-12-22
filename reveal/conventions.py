@@ -202,6 +202,39 @@ C_STDLIB_HEADERS: FrozenSet[str] = frozenset({
 })
 
 
+# Modules the Swift toolchain and Apple's SDKs provide (BACK-1427). Names a popular package
+# also uses (``Charts``, ``Crypto``, ``Logging``) stay out.
+SWIFT_SYSTEM_MODULES: FrozenSet[str] = frozenset("""
+    Swift Foundation FoundationEssentials FoundationNetworking FoundationXML Dispatch Darwin Glibc Musl ucrt
+    WinSDK XCTest Testing os OSLog Observation Synchronization RegexBuilder Distributed ObjectiveC simd
+    PackageDescription CompilerPluginSupport SwiftUI SwiftData UIKit AppKit Combine CoreData CoreFoundation
+    CoreGraphics CoreImage CoreLocation CoreMedia CoreML AVFoundation AVKit WebKit MapKit StoreKit CloudKit
+    UserNotifications Security Network CryptoKit CommonCrypto QuartzCore SpriteKit SceneKit Metal MetalKit
+    Accelerate Vision WidgetKit
+""".split())
+
+# What ``require`` finds in a stock Ruby: its standard library and default gems (BACK-1427).
+RUBY_STDLIB: FrozenSet[str] = frozenset("""
+    English abbrev base64 benchmark bigdecimal bundler cgi continuation coverage csv date delegate
+    did_you_mean digest drb enumerator erb etc expect fcntl fiber fiddle fileutils find forwardable
+    getoptlong io ipaddr irb json kconv logger matrix mkmf monitor mutex_m net nkf objspace observer
+    open-uri open3 openssl optionparser optparse ostruct pathname pp prettyprint prime pstore psych pty
+    racc rdoc readline reline resolv resolv-replace rinda ripper rubygems securerandom set shellwords
+    singleton socket stringio strscan syslog tempfile thread time timeout tmpdir tsort un
+    unicode_normalize uri weakref win32ole yaml zlib
+""".split())
+
+
+def _swift_stdlib_key(module: str) -> Optional[str]:
+    top = module.split('.')[0]
+    return top if top in SWIFT_SYSTEM_MODULES else None
+
+
+def _ruby_stdlib_key(module: str) -> Optional[str]:
+    top = module.split('/')[0]
+    return top if top in RUBY_STDLIB else None
+
+
 def _python_stdlib_key(module: str) -> Optional[str]:
     top = module.split('.')[0]
     return top if top in PYTHON_STDLIB else None
@@ -291,7 +324,7 @@ _CONVENTIONS: Dict[str, LanguageConventions] = {
             test_file_patterns=(re.compile(r'^(.+)\.(?:test|spec)\.[cm]?[jt]sx?$'),),
         ),
         LanguageConventions(
-            family='ruby',
+            family='ruby', stdlib_key=_ruby_stdlib_key,
             entry_point_files=frozenset({'main.rb', 'config.ru'}),
             test_file_patterns=(re.compile(r'^(.+)_(?:spec|test)\.rb$'),),
             test_file_names=frozenset({'spec_helper.rb'}),
@@ -324,7 +357,8 @@ _CONVENTIONS: Dict[str, LanguageConventions] = {
             family='php', entry_point_files=frozenset({'index.php'}),
         ),
         LanguageConventions(
-            family='swift', same_package_visibility=True, entry_point_files=frozenset({'main.swift'}),
+            family='swift', same_package_visibility=True, stdlib_key=_swift_stdlib_key,
+            entry_point_files=frozenset({'main.swift'}),
         ),
         LanguageConventions(
             family='csharp', same_package_visibility=True,

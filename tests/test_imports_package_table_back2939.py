@@ -166,16 +166,14 @@ class TestPackageTable(unittest.TestCase):
         self.assertEqual(result['relative_count'], 1)
 
     def test_non_python_stdlib_name_collision_not_counted_as_stdlib(self):
-        # Ruby's stdlib 'socket'/'digest' collide with Python's stdlib list by
-        # name only -- must not be reported as stdlib for a non-Python file
-        # (no Ruby stdlib list exists, so "unresolved" is the honest answer).
-        files = {'/proj/a.rb': [_make_import('socket'), _make_import('digest')]}
+        # 'collections' and 'itertools' are Python's stdlib, not Ruby's.
+        files = {'/proj/a.rb': [_make_import('collections'), _make_import('itertools')]}
         result = package_table(files, Path('/proj'))
         stdlib_names = [p for p, _ in result['stdlib_packages']]
         ext_names = [p for p, _ in result['external_packages']]
         self.assertEqual(stdlib_names, [])
-        self.assertIn('socket', ext_names)
-        self.assertIn('digest', ext_names)
+        self.assertIn('collections', ext_names)
+        self.assertIn('itertools', ext_names)
 
     def test_python_stdlib_still_classified_for_python_files(self):
         # The gate gained in BACK-1193 is per-file-language, not a regression

@@ -118,9 +118,9 @@ class TestStdlibKey:
         assert self._classify('hiredis.h', 'c') == ('external', 'hiredis')
 
     def test_python_stdlib_not_applied_to_other_languages(self):
-        # BACK-1193: `json`/`socket` in Ruby must not read as Python stdlib.
-        assert self._classify('json', 'ruby')[0] == 'external'
-        assert self._classify('json', 'python') == ('stdlib', 'json')
+        # BACK-1193: a name in Python's list only must not read as stdlib in Ruby.
+        assert self._classify('collections', 'ruby')[0] == 'external'
+        assert self._classify('collections', 'python') == ('stdlib', 'collections')
 
     def test_unknown_family_claims_no_stdlib(self):
         assert self._classify('os', '')[0] == 'external'

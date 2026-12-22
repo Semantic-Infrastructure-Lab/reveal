@@ -64,6 +64,7 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **`imports --external` counts Swift's and Ruby's own libraries (`Foundation`, `json`, `net/http`) as stdlib.** They were listed as unresolved packages beside "0 stdlib package(s)" (BACK-1427).
 - **TypeScript `import('x').T[]`, `readonly` and `(…)[]` forms, and `import('x').T<…>` in a union or generic alias, now parse.** The file exited 3 as not parsed cleanly (BACK-3077).
 - **`imports` labels a TypeScript `import('x')` written as a type `type_import`, not `dynamic_import`.** `typeof import('x')` loads nothing; it is still an edge, as `import type` is (BACK-3078).
 - **The nginx rules read a quote or `#` inside a word as nginx does, and no longer call an unfinished config clean.** `rewrite ^/it's$ /x;` or `^/a#b` hid the rest of the file, `${var}` hid the directive around it, and a block never closed passed `check`, which now exits 3 (BACK-3089). N010 no longer reports a commented-out header (BACK-3090).

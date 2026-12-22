@@ -950,9 +950,9 @@ class TestImportsAdapter:
 
     def test_classification_never_falls_back_to_python_stdlib_for_other_languages(self, tmp_path):
         """BACK-1193's confident-wrong failure, re-checked at the imports://
-        substrate: a Ruby 'json' require must NOT be classified 'stdlib' just
-        because it collides with Python's stdlib name."""
-        (tmp_path / "main.rb").write_text("require 'json'\n")
+        substrate: a Ruby require of a name in Python's stdlib only must NOT be
+        classified 'stdlib'."""
+        (tmp_path / "main.rb").write_text("require 'collections'\n")
 
         adapter = ImportsAdapter(str(tmp_path))
         result = adapter.get_structure()
@@ -961,7 +961,7 @@ class TestImportsAdapter:
         # absolute -- a path-leak bug).
         rb_imports = result['files']['main.rb']
         by_module = {imp['module']: imp for imp in rb_imports}
-        assert by_module['json']['classification'] == 'unresolved'
+        assert by_module['collections']['classification'] == 'unresolved'
 
     def test_classification_uses_declared_namespace_for_java(self, tmp_path):
         """BACK-1234: the public 'classification' field used to only ever
