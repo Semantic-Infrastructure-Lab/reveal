@@ -21,8 +21,8 @@ import time
 from typing import Any, Callable, Dict, Iterable, Optional, Set, Tuple, Type
 
 from .swift_unit_values import normalize_swift_unit_values
-from .treesitter_compat import ts_parse
-from .ts_import_type_args import normalize_ts_import_type_args
+from .treesitter_compat import tree_has_recovery_artifacts, ts_parse
+from .ts_import_type_args import blank_ts_import_type_suffixes, normalize_ts_import_type_args
 from ..utils.parse_audit import Domain, PathArg, capture_enabled, parse_attempt, parse_request
 
 logger = logging.getLogger(__name__)
@@ -179,12 +179,29 @@ _PREPARE: Dict[str, Callable[[str], str]] = {
     'typescript': normalize_ts_import_type_args,
     'tsx': normalize_ts_import_type_args,
 }
+# A second rewrite, tried only on source that did not parse, and kept only if it then does.
+_RETRY: Dict[str, Callable[[str], str]] = {
+    'typescript': blank_ts_import_type_suffixes,
+    'tsx': blank_ts_import_type_suffixes,
+}
 
 
 def _parse_build(language: str, source: str) -> Any:
     parser = get_parser(language)
     prepare = _PREPARE.get(language)
     source = prepare(source) if prepare is not None else source
+    tree = _parse_once(parser, source)
+    retry = _RETRY.get(language)
+    if retry is None or not tree_has_recovery_artifacts(tree):
+        return tree
+    rewritten = retry(source)
+    if rewritten == source:
+        return tree
+    second = _parse_once(parser, rewritten)
+    return tree if tree_has_recovery_artifacts(second) else second
+
+
+def _parse_once(parser: Any, source: str) -> Any:
     if not capture_enabled():
         return ts_parse(parser, source)
     with parse_attempt(source, 'compatibility-wrapper'):
