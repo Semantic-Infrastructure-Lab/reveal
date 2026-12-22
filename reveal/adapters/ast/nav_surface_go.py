@@ -40,7 +40,7 @@ Rust, C++.
 """
 
 from typing import Any, Dict, List, Optional
-from .nav_surface_common import SURFACE_KEYS, scan_file_with_grammar, _get_text, _get_line
+from .nav_surface_common import SURFACE_KEYS, scan_file_with_grammar, _get_text, _get_line, string_literal_text
 from .surface_rules import RuleScan
 
 
@@ -106,14 +106,6 @@ def _package_name(tree: Any, content_bytes: bytes) -> Optional[str]:
     return None
 
 
-def _string_literal_text(node: Any, content_bytes: bytes) -> str:
-    """Text of an interpreted_string_literal, stripping the surrounding quotes."""
-    for ch in _children(node):
-        if ch.type == 'interpreted_string_literal_content':
-            return _get_text(ch, content_bytes)
-    return _get_text(node, content_bytes).strip('"`')
-
-
 def _function_name(node: Any, content_bytes: bytes) -> Optional[str]:
     """Name of a function_declaration (its direct ``identifier`` child)."""
     for ch in _children(node):
@@ -155,8 +147,8 @@ def _first_string_arg(call_node: Any, content_bytes: bytes) -> Optional[str]:
         if ch.type != 'argument_list':
             continue
         for arg in _children(ch):
-            if arg.type == 'interpreted_string_literal':
-                return _string_literal_text(arg, content_bytes)
+            if arg.type in ('interpreted_string_literal', 'raw_string_literal'):
+                return string_literal_text(arg, content_bytes)
     return None
 
 

@@ -20,7 +20,7 @@ shape but walks Swift's grammar:
 """
 
 from typing import Any, Dict, List, Optional
-from .nav_surface_common import SURFACE_KEYS, scan_file_with_grammar, _get_text, _get_line
+from .nav_surface_common import SURFACE_KEYS, scan_file_with_grammar, _get_text, _get_line, string_literal_text
 from .surface_rules import RuleScan
 
 
@@ -65,13 +65,6 @@ def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, Lis
     return surfaces
 
 
-def _string_literal_text(node: Any, content_bytes: bytes) -> str:
-    for ch in _children(node):
-        if ch.type == 'line_str_text':
-            return _get_text(ch, content_bytes)
-    return _get_text(node, content_bytes).strip('"')
-
-
 def _navigation_receiver_and_method(nav_node: Any, content_bytes: bytes) -> tuple:
     """(receiver_text, method_name) for a navigation_expression `X.method`."""
     children = _children(nav_node)
@@ -113,7 +106,7 @@ def _arg_string_texts(value_arguments_node: Any, content_bytes: bytes) -> List[s
             continue
         for sub in _children(arg):
             if sub.type == 'line_string_literal':
-                out.append(_string_literal_text(sub, content_bytes))
+                out.append(string_literal_text(sub, content_bytes))
     return out
 
 

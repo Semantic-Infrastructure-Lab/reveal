@@ -10,7 +10,7 @@ entrypoint, and import-root taxonomy for network/db/sdk egress.
 from typing import Any, Dict, List, Optional, Tuple
 from .nav_surface_common import (
     SURFACE_KEYS, scan_file_with_grammar,
-    INHERIT_KEY, ROUTE_CLASSES_KEY, SPRING_ROUTE_ANNOTATIONS, _get_text, _get_line, join_route_path,
+    INHERIT_KEY, ROUTE_CLASSES_KEY, SPRING_ROUTE_ANNOTATIONS, _get_text, _get_line, string_literal_text, join_route_path,
     merge_routes_by_path, type_simple_name, mapping_paths, route_prefixes,
 )
 from .surface_rules import RuleScan
@@ -117,7 +117,7 @@ def _element_values(node: Any, content_bytes: bytes) -> List[str]:
         return [value for ch in _children(node) if ch.type not in ('{', '}', ',')
                 for value in _element_values(ch, content_bytes)]
     if kind == 'string_literal':
-        return [_string_literal_text(node, content_bytes)]
+        return [string_literal_text(node, content_bytes)]
     if kind == 'field_access':
         return [_get_text(node, content_bytes).rsplit('.', 1)[-1]]
     return ['?']
@@ -130,13 +130,6 @@ def _class_route_prefixes(class_node: Any, content_bytes: bytes) -> Optional[Lis
         if _annotation_name(annotation, content_bytes) == 'RequestMapping':
             return [p or '' for p in mapping_paths(_annotation_elements(annotation, content_bytes))]
     return None
-
-
-def _string_literal_text(node: Any, content_bytes: bytes) -> str:
-    for ch in _children(node):
-        if ch.type == 'string_fragment':
-            return _get_text(ch, content_bytes)
-    return _get_text(node, content_bytes).strip('"')
 
 
 def _find_method_annotations(method_node: Any) -> List[Any]:

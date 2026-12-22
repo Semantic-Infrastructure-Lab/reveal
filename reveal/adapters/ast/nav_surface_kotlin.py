@@ -21,7 +21,7 @@ shape but walks Kotlin's grammar for its two dominant web frameworks:
 from typing import Any, Dict, List, Optional, Tuple
 from .nav_surface_common import (
     SURFACE_KEYS, scan_file_with_grammar,
-    INHERIT_KEY, ROUTE_CLASSES_KEY, SPRING_ROUTE_ANNOTATIONS, _get_text, _get_line, join_route_path,
+    INHERIT_KEY, ROUTE_CLASSES_KEY, SPRING_ROUTE_ANNOTATIONS, _get_text, _get_line, string_literal_text, join_route_path,
     merge_routes_by_path, type_simple_name, mapping_paths, route_prefixes,
 )
 from .surface_rules import RuleScan
@@ -125,13 +125,6 @@ def _function_name(func_node: Any, content_bytes: bytes) -> Optional[str]:
 
 
 
-def _string_content(string_node: Any, content_bytes: bytes) -> str:
-    for ch in _children(string_node):
-        if ch.type == 'string_content':
-            return _get_text(ch, content_bytes)
-    return _get_text(string_node, content_bytes).strip('"')
-
-
 def _call_suffix(node: Any) -> Optional[Any]:
     for ch in _children(node):
         if ch.type == 'call_suffix':
@@ -156,7 +149,7 @@ def _first_string_arg(value_arguments_node: Any, content_bytes: bytes) -> Option
             continue
         for sub in _children(arg):
             if sub.type == 'string_literal':
-                return _string_content(sub, content_bytes)
+                return string_literal_text(sub, content_bytes)
     return None
 
 
@@ -290,7 +283,7 @@ def _element_values(node: Any, content_bytes: bytes) -> List[str]:
         return [value for ch in _children(node) if ch.type not in ('[', ']', ',')
                 for value in _element_values(ch, content_bytes)]
     if kind == 'string_literal':
-        return [_string_content(node, content_bytes)]
+        return [string_literal_text(node, content_bytes)]
     if kind == 'navigation_expression':
         return [_get_text(node, content_bytes).rsplit('.', 1)[-1]]
     return ['?']

@@ -26,7 +26,7 @@ guess.
 """
 
 from typing import Any, Dict, List, Optional
-from .nav_surface_common import SURFACE_KEYS, scan_file_with_grammar, _get_text, _get_line, normalize_cpp_macro_class_modifiers
+from .nav_surface_common import SURFACE_KEYS, scan_file_with_grammar, _get_text, _get_line, string_literal_text, normalize_cpp_macro_class_modifiers
 from .surface_rules import RuleScan
 
 
@@ -77,22 +77,13 @@ def _scan_tree(tree: Any, file_path: str, content_bytes: bytes) -> Dict[str, Lis
     return surfaces
 
 
-def _string_content(node: Any, content_bytes: bytes) -> Optional[str]:
-    if node.type != 'string_literal':
-        return None
-    for ch in _children(node):
-        if ch.type == 'string_content':
-            return _get_text(ch, content_bytes)
-    return _get_text(node, content_bytes).strip('"')
-
-
 def _first_string_arg(call_node: Any, content_bytes: bytes) -> Optional[str]:
     args = next((c for c in _children(call_node) if c.type == 'argument_list'), None)
     if args is None:
         return None
     for arg in _children(args):
         if arg.type == 'string_literal':
-            return _string_content(arg, content_bytes)
+            return string_literal_text(arg, content_bytes)
     return None
 
 

@@ -9,7 +9,7 @@ network/db/sdk egress.
 from typing import Any, Dict, List, Optional, Tuple
 from .nav_surface_common import (
     SURFACE_KEYS, scan_file_with_grammar,
-    INHERIT_KEY, ROUTE_CLASSES_KEY, _get_text, _get_line, join_route_path, merge_routes_by_path,
+    INHERIT_KEY, ROUTE_CLASSES_KEY, _get_text, _get_line, string_literal_text, join_route_path, merge_routes_by_path,
     replace_route_tokens, route_prefixes, type_simple_name,
 )
 from .surface_rules import RuleScan
@@ -108,10 +108,8 @@ def _attribute_args(attribute_node: Any, content_bytes: bytes) -> Tuple[List[str
 
 def _argument_value(node: Any, content_bytes: bytes) -> str:
     kind = node.type
-    if kind == 'string_literal':
-        return _string_literal_text(node, content_bytes)
-    if kind == 'verbatim_string_literal':
-        return _get_text(node, content_bytes)[2:-1]
+    if kind in ('string_literal', 'verbatim_string_literal', 'raw_string_literal'):
+        return string_literal_text(node, content_bytes)
     return '?'
 
 
@@ -140,13 +138,6 @@ def _class_route_prefixes(class_node: Any, content_bytes: bytes) -> Optional[Lis
             if template is not None:
                 prefixes.append(template)
     return prefixes or None
-
-
-def _string_literal_text(node: Any, content_bytes: bytes) -> str:
-    for ch in _children(node):
-        if ch.type == 'string_literal_content':
-            return _get_text(ch, content_bytes)
-    return _get_text(node, content_bytes).strip('"')
 
 
 def _find_method_attributes(method_node: Any) -> List[Any]:

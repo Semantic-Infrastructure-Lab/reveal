@@ -17,7 +17,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
-from reveal.core.treesitter_compat import error_node_spans, tree_has_recovery_artifacts, tree_root
+from reveal.core.treesitter_compat import error_node_spans, node_children, tree_has_recovery_artifacts, tree_root
 from reveal.core.treesitter_parse import get_tree
 
 from .surface_matrix import RECOVERED_KEY, UNPARSED_KEY
@@ -30,6 +30,23 @@ SURFACE_KEYS = ('cli', 'http', 'env', 'network', 'db', 'sdk', 'fs', 'subprocess'
 
 def _get_text(node, content_bytes: bytes) -> str:
     return content_bytes[node.start_byte:node.end_byte].decode('utf-8')
+
+
+_LITERAL_RE = re.compile(r'''[@$A-Za-z0-9]*(#*)("""|["'`])(.*)\2\1''', re.DOTALL)
+
+
+def string_literal_text(node: Any, content_bytes: bytes) -> str:
+    """A string literal's source text without its prefix and quotes, escapes as written.
+
+    Read from the whole node: a grammar splits a literal at each escape and interpolation, so the
+    first content child alone cut a route at its first backslash (BACK-3083).
+    """
+    text = _get_text(node, content_bytes)
+    match = _LITERAL_RE.fullmatch(text)
+    if match:
+        return match.group(3)
+    content = next((c for c in node_children(node) if c.type == 'string_content'), None)  # Ruby's %q(...)
+    return _get_text(content, content_bytes) if content else text.strip('"\'')
 
 
 def _get_line(node) -> int:

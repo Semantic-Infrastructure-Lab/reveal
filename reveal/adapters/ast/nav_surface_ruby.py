@@ -28,7 +28,7 @@ node (execution starts at top-of-file), so surfacing one honestly is N/A.
 """
 
 from typing import Any, Dict, List, Optional
-from .nav_surface_common import SURFACE_KEYS, scan_file_with_grammar, _get_text, _get_line
+from .nav_surface_common import SURFACE_KEYS, scan_file_with_grammar, _get_text, _get_line, string_literal_text
 from .nav_surface_rails import is_route_block, scan_route_block
 from .surface_rules import RuleScan
 
@@ -94,19 +94,12 @@ def _route_name(to: Optional[str]) -> str:
     return to or _ANONYMOUS_HANDLER
 
 
-def _string_content(string_node: Any, content_bytes: bytes) -> str:
-    for ch in _children(string_node):
-        if ch.type == 'string_content':
-            return _get_text(ch, content_bytes)
-    return _get_text(string_node, content_bytes).strip('"\'')
-
-
 def _string_arg_texts(arg_list: Any, content_bytes: bytes) -> List[str]:
     """Ordered string-literal texts among an `argument_list`'s direct args."""
     out: List[str] = []
     for arg in _children(arg_list):
         if arg.type == 'string':
-            out.append(_string_content(arg, content_bytes))
+            out.append(string_literal_text(arg, content_bytes))
     return out
 
 
@@ -131,7 +124,7 @@ def _pair_string_value(arg_list: Any, key: str, content_bytes: bytes) -> Optiona
             continue
         value_node = next((c for c in children if c.type == 'string'), None)
         if value_node is not None:
-            return _string_content(value_node, content_bytes)
+            return string_literal_text(value_node, content_bytes)
     return None
 
 
@@ -185,6 +178,6 @@ def _process_element_reference(node: Any, file_path: str, content_bytes: bytes,
     if key is None:
         return
     surfaces['env'].append({
-        'type': 'env_var', 'name': _string_content(key, content_bytes), 'expr': 'ENV',
+        'type': 'env_var', 'name': string_literal_text(key, content_bytes), 'expr': 'ENV',
         'file': file_path, 'line': _get_line(node),
     })

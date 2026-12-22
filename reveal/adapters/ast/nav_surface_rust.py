@@ -35,7 +35,7 @@ Still ❌ (no shared node shape with the languages above): C++.
 """
 
 from typing import Any, Dict, List, Optional
-from .nav_surface_common import SURFACE_KEYS, scan_file_with_grammar, _get_text, _get_line
+from .nav_surface_common import SURFACE_KEYS, scan_file_with_grammar, _get_text, _get_line, string_literal_text
 from .surface_rules import RuleScan
 
 
@@ -89,14 +89,7 @@ def _function_item_name(node: Any, content_bytes: bytes) -> Optional[str]:
     return None
 
 
-def _string_content(node: Any, content_bytes: bytes) -> Optional[str]:
-    """Text inside a string_literal (its string_content child), quotes stripped."""
-    if node.type != 'string_literal':
-        return None
-    for ch in _children(node):
-        if ch.type == 'string_content':
-            return _get_text(ch, content_bytes)
-    return _get_text(node, content_bytes).strip('"')
+_STRING_KINDS = ('string_literal', 'raw_string_literal')
 
 
 def _attribute_verb_and_path(attr_item: Any, content_bytes: bytes):
@@ -114,8 +107,8 @@ def _attribute_verb_and_path(attr_item: Any, content_bytes: bytes):
     if verb is None or verb.lower() not in _HTTP_VERBS or token_tree is None:
         return None, None
     for ch in _children(token_tree):
-        if ch.type == 'string_literal':
-            path = _string_content(ch, content_bytes)
+        if ch.type in _STRING_KINDS:
+            path = string_literal_text(ch, content_bytes)
             if path and path.startswith('/'):
                 return verb.upper(), path
     return None, None
@@ -141,8 +134,8 @@ def _first_string_arg(call_node: Any, content_bytes: bytes) -> Optional[str]:
     if args is None:
         return None
     for arg in _children(args):
-        if arg.type == 'string_literal':
-            return _string_content(arg, content_bytes)
+        if arg.type in _STRING_KINDS:
+            return string_literal_text(arg, content_bytes)
     return None
 
 
