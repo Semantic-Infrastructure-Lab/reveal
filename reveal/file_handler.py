@@ -306,7 +306,7 @@ def _dispatch_nav(analyzer, element: str, output_format: str, args, request=None
     # A markdown section chain is document structure the analyzer owns and the core-tier
     # fixtures pin, not code navigation: no untested-tier warning (BACK-2839).
     if request.operation == 'scope' and _is_markdown(analyzer):
-        _answer_nav(_nav_markdown_scope(analyzer, element, as_json), answer_consumer)
+        _answer_nav(analyzer, _nav_markdown_scope(analyzer, element, as_json), answer_consumer)
         return
     # Nor is a markdown --around: a plain line window (BACK-2844).
     if not (request.operation == 'around' and _is_markdown(analyzer)):
@@ -314,10 +314,10 @@ def _dispatch_nav(analyzer, element: str, output_format: str, args, request=None
 
     # --scope and --around operate on a line reference, not a func node.
     if request.operation == 'scope':
-        _answer_nav(_nav_scope(analyzer, element, as_json), answer_consumer)
+        _answer_nav(analyzer, _nav_scope(analyzer, element, as_json), answer_consumer)
         return
     if request.operation == 'around':
-        _answer_nav(_nav_around(analyzer, element, as_json, request.value), answer_consumer)
+        _answer_nav(analyzer, _nav_around(analyzer, element, as_json, request.value), answer_consumer)
         return
 
     func_node, func_start, func_end = _resolve_func_node(analyzer, element)
@@ -338,17 +338,20 @@ def _dispatch_nav(analyzer, element: str, output_format: str, args, request=None
     )
 
     if handler is not None:
-        _answer_nav(_run_nav_handler(handler, ctx), answer_consumer)
+        _answer_nav(analyzer, _run_nav_handler(handler, ctx), answer_consumer)
 
 
-def _answer_nav(document: Optional[dict], answer_consumer) -> None:
+def _answer_nav(analyzer, document: Optional[dict], answer_consumer) -> None:
     """An element view's JSON *document* (None: its handler printed the text answer) as the element read's Answer,
     emitted (printed) or handed to *answer_consumer*: the Python API's ``api.element(PATH, NAME, view=...)`` gets the
     document the CLI prints (BACK-2627 note #10)."""
     if document is None:
         return
     from .cli.routing.uri import Answer  # noqa: I006 — circular avoidance
+    from .display.element import element_recovered, note_recovery  # noqa: I006
     from .utils.results import AnalysisCompleteness, ExecutionFacts
+    if element_recovered(analyzer):
+        note_recovery(document)
     _answered(Answer(document, 'element', _print_nav_json, execution_facts=ExecutionFacts(AnalysisCompleteness.COMPLETE)),
               answer_consumer)
 
@@ -653,8 +656,18 @@ def _handle_element(analyzer, path: str, element: str, output_format: str, args,
                     answer_consumer) -> None:
     """An element read: the bound element request's view, else the element's extraction, answered as an Answer."""
     from .display import extract_element  # noqa: I006 — circular avoidance
+    from .display.element import ELEMENT_PARSE_RECOVERY_NOTICE, element_recovered  # noqa: I006
+    as_json = getattr(args, 'format', output_format) == 'json'
+    recovered = element_recovered(analyzer)
+
+    def warn() -> None:
+        # stderr, so stdout stays the unit (or its view); JSON carries it in ``meta``.
+        if recovered and not as_json:
+            print(f'⚠️  {ELEMENT_PARSE_RECOVERY_NOTICE}', file=sys.stderr)
+
     if request is not None:
         _dispatch_nav(analyzer, element, output_format, args, request, answer_consumer)
+        warn()
         return
     emit = _element_emitter(analyzer, path, element, output_format, args, answer_consumer)
     # A Markdown section has no control flow; its outline is its headings.
