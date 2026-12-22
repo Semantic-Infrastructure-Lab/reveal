@@ -30,6 +30,7 @@ adding one is the same shape as Python/Rust's existing inventory functions.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass, field
 
 from pathlib import Path
@@ -216,6 +217,7 @@ def _scan_project_imports_uncached(
             # they count, but the file may hold more it could not see: an unused
             # dependency may be used there, which the rule must say (BACK-1857).
             skipped.add(str(file_path))
+        names.update(map(normalize, _rust_path_roots(file_path)))
         for stmt in imports:
             if getattr(stmt, 'is_relative', False) or getattr(stmt, 'level', 0) > 0:
                 continue
@@ -223,6 +225,21 @@ def _scan_project_imports_uncached(
             if top_level:
                 names.add(normalize(top_level))
     return ProjectImports(frozenset(names), tuple(sorted(skipped)))
+
+
+# `log::debug!(..)`, `serde_json::from_str(..)`: since the 2018 edition a crate needs no `use`.
+_RUST_PATH_ROOT = re.compile(r'(?<![\w:])(?:::)?([a-z_]\w*)\s*::')
+
+
+def _rust_path_roots(path: Path) -> Set[str]:
+    """The first segment of every path in a Rust file. Text, comments included, is enough: an extra
+    name can only keep a dependency from being called unused (BACK-3108)."""
+    if path.suffix.lower() != '.rs':
+        return set()
+    try:
+        return set(_RUST_PATH_ROOT.findall(path.read_text(encoding='utf-8', errors='replace')))
+    except OSError:
+        return set()  # its imports could not be read either, which the scan has recorded
 
 
 def _raw_python_external_names(project_root: Path) -> FrozenSet[str]:
@@ -268,12 +285,8 @@ def _raw_rust_dependency_names(crate_root: Path) -> FrozenSet[str]:
             data = tomllib.load(f)
     except (OSError, ValueError):
         return frozenset()
-    names: Set[str] = set()
-    for table_name in ('dependencies', 'dev-dependencies', 'build-dependencies'):
-        table = data.get(table_name) or {}
-        if isinstance(table, dict):
-            names.update(table.keys())
-    return frozenset(names)
+    from ...analyzers.imports.rust import cargo_dependency_tables
+    return frozenset(name for table in cargo_dependency_tables(data) for name in table)
 
 
 def rust_declared_unused(

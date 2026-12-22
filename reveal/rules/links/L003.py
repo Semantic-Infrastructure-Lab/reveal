@@ -9,6 +9,9 @@ import re
 from typing import List, Dict, Any, Optional, Tuple
 from pathlib import Path
 
+from urllib.parse import unquote
+
+from ...utils.path_utils import resolve_project_root
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 
 logger = logging.getLogger(__name__)
@@ -259,6 +262,11 @@ class L003(BaseRule):
 
         # Remove leading slash
         relative_path = path_part.lstrip('/')
+
+        # GitHub reads `/UPGRADE.md` from the repository root (BACK-3108).
+        repository = resolve_project_root(base_path)
+        if relative_path and repository is not None and (repository / unquote(relative_path)).is_file():
+            return (False, "", None)
 
         if self.framework == 'fasthtml':
             return self._check_fasthtml_route(relative_path)

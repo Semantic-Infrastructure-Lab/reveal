@@ -1538,7 +1538,8 @@ every sample matched the published target and edge counts.
   - Python/celery `17b895ba` (whole repo): 443 files, 186 targets, 1,444/1,444 edges,
     0 extra (100% recall and precision).
   - Rust/ripgrep `3fce3b5b` (whole repo, `rust-cargo` oracle since BACK-2549, scoring 2018
-    local-name paths since BACK-1235): 110 files, 178 edges, 178 hit, 0 extra.⁹
+    local-name paths since BACK-1235 and `use { a::X, b::Y };` groups since BACK-3109, which both
+    sides had read as nothing: 178 edges before): 110 files, 196 edges, 196 hit, 0 extra.⁹
   - Java/guava `786bb1a9` (whole repo since BACK-2552: two Maven reactors and GWT super-source
     declare 1,587 types more than once): 3,275 files, 955 targets, 13,082/13,082 edges, 0 extra.¹¹
   - C++/assimp `d334c32f` (`code/`, `include/`): 522 files, 250 targets, 707/707 edges,
@@ -1550,7 +1551,7 @@ every sample matched the published target and edge counts.
 
   The same gate also measures two primary corpora at their existing pins, over the full
   population rather than the published samples: Rust/Meilisearch (702 files, 26 of them
-  compiled by no crate and not scored; 2,449 edges, 2,449 hit, 0 extra since BACK-1235 scored 2018 local-name paths such as `mod a; use a::B;` (2,268 edges before), under the
+  compiled by no crate and not scored; 2,584 edges, 2,584 hit, 0 extra since BACK-3109 read `use { a::X, b::Y };` groups on both sides (2,449 before; 2,268 before BACK-1235 scored 2018 local-name paths such as `mod a; use a::B;`), under the
   `rust-cargo` oracle since BACK-2549⁹) and
   Java/Elasticsearch `server/src/main/java` (4,837 files, 3,382 targets, 32,590/32,590
   edges, 25 extra, precision 99.92%). The 25 extras are one class: an import of an
@@ -2744,8 +2745,8 @@ The `rust-cargo` oracle labels scope from its own token reader's brace stack (BA
 
 | Population | Default edges | `lazy=exclude` edges | `lazy=only` edges | Scored extras |
 |---|---:|---:|---:|---:|
-| Meilisearch | 2,449 | 2,441 | 8 | 0 |
-| ripgrep | 178 | 175 | 3 | 0 |
+| Meilisearch | 2,584 | 2,573 | 11 | 0 |
+| ripgrep | 196 | 194 | 2 | 0 |
 
 The `scala-declared` oracle labels scope too (BACK-2079), from braces and indentation alone, never
 Reveal's parser: an import in a `def` body (a braced body, procedure syntax, or an expression or

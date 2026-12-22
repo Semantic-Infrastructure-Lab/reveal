@@ -36,6 +36,7 @@ scope cut, not just noise suppression.
 """
 
 import logging
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -141,6 +142,7 @@ class I008(BaseRule):
         local_names, external_names = _rust_crate_inventory(crate_root)
         if not external_names:
             return []
+        local_modules = set(re.findall(r'\bmod\s+(\w+)', path.read_text(encoding='utf-8', errors='replace')))
 
         detections: List[Detection] = []
         for stmt in imports:
@@ -150,6 +152,10 @@ class I008(BaseRule):
             if not top_level or top_level in _RUST_STD_CRATES or top_level in local_names:
                 continue
             if top_level in external_names:
+                continue
+            # An item of this file (`use FastMatch::*;`, `mod index; use index::Index;`): a crate
+            # is never spelled with a capital (BACK-3108).
+            if top_level[0].isupper() or top_level in local_modules:
                 continue
             detections.append(self.create_detection(
                 file_path=str(path),

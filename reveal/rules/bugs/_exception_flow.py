@@ -25,6 +25,11 @@ from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple
 
 from ...core import node_children
 
+# java.util.logging names the level in an argument: logger.log(Level.WARNING, "..", e)
+JAVA_LEVELLED_LOG = re.compile(r'\.logp?\(\s*(?:\w+\.)*(?:Level\.)?(?:WARNING|SEVERE)\b')
+# A web page's own ways to tell the user: toast({..}), alert(..), setError(..), showErrorMessage(..)
+JS_SHOWS_USER = re.compile(r'^(?:toast|alert|enqueueSnackbar|set\w*Error\w*|show\w*(?:Error|Toast|Alert)\w*)$')
+
 # Debug-level or verbose logging is invisible in a normal run (BACK-983).
 _LOG_LEVEL = frozenset({
     'debug', 'trace', 'info', 'notice', 'verbose', 'log', 'fine', 'finer', 'finest', 'd', 'v', 'i',

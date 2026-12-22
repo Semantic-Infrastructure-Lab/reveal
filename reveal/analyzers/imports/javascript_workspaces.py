@@ -185,3 +185,21 @@ def _resolve_exports_subpath(exports: Any, subpath: str, prefer_require: bool) -
     matched = subpath[len(prefix): len(subpath) - len(suffix)] if suffix else subpath[len(prefix):]
     target = _resolve_export_condition(exports[key], prefer_require)
     return target.replace('*', matched) if target and '*' in target else target
+
+
+def exported_by_workspace(module_path: str, base_path: Path) -> bool:
+    """Whether a sibling workspace package's ``exports`` map declares *module_path*. Its target may be
+    a build product (``./dist/..``), so a target absent from the source tree is no missing module (BACK-3108)."""
+    for directory in (base_path, *base_path.parents):
+        match = _match_workspace_package(module_path, _find_workspace_packages(directory))
+        if match is None:
+            continue
+        try:
+            data = json.loads((match[0] / 'package.json').read_text(encoding='utf-8', errors='replace'))
+        except (OSError, ValueError):
+            return False
+        exports = data.get('exports') if isinstance(data, dict) else None
+        if isinstance(exports, dict) and any(key.startswith('.') for key in exports):
+            exports = dict.fromkeys(exports, 'declared')  # under whatever condition, `types` alone included
+        return bool(_resolve_exports_subpath(exports, match[1], False))
+    return False

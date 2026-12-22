@@ -25,6 +25,7 @@ _NOT_IN_SLUG = re.compile(r'[^\w\- ]')
 
 _FENCE = re.compile(r'^\s*(```|~~~)')
 _TAG = re.compile(r'<(?P<tag>[A-Za-z][A-Za-z0-9]*)\b(?P<attrs>[^>]*)>')
+_NAMED_TAGS = frozenset({'a', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'})
 _ATTR = {
     'id': re.compile(r'\sid\s*=\s*(?:"([^"]+)"|\'([^\']+)\')', re.IGNORECASE),
     'name': re.compile(r'\sname\s*=\s*(?:"([^"]+)"|\'([^\']+)\')', re.IGNORECASE),
@@ -71,7 +72,7 @@ def heading_anchors(headings: Iterable[str]) -> List[str]:
 
 
 def html_anchor_ids(content: str) -> List[str]:
-    """Explicit anchors written as HTML: ``id`` on any tag, ``name`` on ``<a>``.
+    """Explicit anchors written as HTML: ``id`` on any tag, ``name`` on ``<a>`` or a heading.
 
     Fenced code blocks are skipped. A link such as ``#rtc-history`` resolves on GitHub to
     ``<a id="rtc-history">`` even though no heading has that slug.
@@ -85,7 +86,7 @@ def html_anchor_ids(content: str) -> List[str]:
         if in_fence or '<' not in line:
             continue
         for tag in _TAG.finditer(line):
-            wanted = ('id', 'name') if tag.group('tag').lower() == 'a' else ('id',)
+            wanted = ('id', 'name') if tag.group('tag').lower() in _NAMED_TAGS else ('id',)
             found = [(m.start(), m.group(1) or m.group(2))
                      for key in wanted for m in [_ATTR[key].search(tag.group('attrs'))] if m]
             ids.extend(value for _, value in sorted(found) if value not in ids)

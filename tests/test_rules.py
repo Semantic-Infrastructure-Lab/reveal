@@ -963,11 +963,13 @@ class C {
 
     def test_rust_genuinely_unused_still_flagged(self):
         content = (
-            "use roaring::RoaringBitmap;\n"
+            "use std::collections::HashMap;\n"
+            "use roaring::bitmap;\n"
+            "use roaring::RoaringBitmap;\n"  # may be a trait, for all its spelling says (BACK-3108)
             "fn f() -> i32 { 1 }\n"
         )
         codes = self._i001_codes(content, ".rs")
-        self.assertEqual(len(codes), 1)
+        self.assertEqual(len(codes), 2)
 
     def test_go_aliased_import_used_not_flagged(self):
         """BACK-420: an aliased import is referenced by its *alias*, not the

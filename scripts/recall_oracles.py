@@ -351,21 +351,21 @@ def _split_top_level(text: str) -> list[str]:
 
 def rust_use_items(body: str) -> list[tuple[str, str | None]]:
     """Expand one use-declaration body into ``(a::b::c, alias)`` items: groups nest to any depth and
-    ``self`` in a group names the group's base."""
+    ``self`` in a group names the group's base, and a group needs no base (``use {a::b, c};``, BACK-3109)."""
     body = ' '.join(body.split())
-    match = re.match(r'^(.*?)::\{(.*)\}$', body)
+    match = re.match(r'^(?:([^{}]*?)::)?\{(.*)\}$', body)
     if not match:
         if '{' in body:
             return []
         path, _, alias = body.partition(' as ')
         return [(path.strip(), alias.strip() or None)]
-    base, inner = match.groups()
+    base, inner = match.group(1), match.group(2)
     items: list[tuple[str, str | None]] = []
     for item in _split_top_level(inner):
         # `self` names the group's base; anything else (a::b, a::{b, c}, a bare {b, c}) recurses.
         name, _, alias = item.partition(' as ')
-        items += ([(base, alias.strip() or None)] if name.strip() == 'self'
-                  else rust_use_items(f'{base}::{item}'))
+        items += ([(base or 'self', alias.strip() or None)] if name.strip() == 'self'
+                  else rust_use_items(f'{base}::{item}' if base else item))
     return items
 
 

@@ -755,13 +755,13 @@ class TestU502GitSuffixStripping(unittest.TestCase):
         content = 'See https://github.com/owner/tig.git for source.'
         self.assertEqual(rule.check('README.md', None, content), [])
 
-    def test_git_suffix_on_actually_different_repo_still_flagged(self):
-        # Sanity: a genuinely non-canonical .git URL must still be caught.
+    def test_git_suffix_on_another_owners_copy_still_flagged(self):
+        # Sanity: another owner's copy of this repository must still be caught.
         rule = self._rule_with_canonical('owner/cli')
-        content = 'Clone from https://github.com/someoneelse/other.git please.'
+        content = 'Clone from https://github.com/someoneelse/cli.git please.'
         detections = rule.check('README.md', None, content)
         self.assertEqual(len(detections), 1)
-        self.assertIn('other.git', detections[0].message)
+        self.assertIn('someoneelse/cli.git', detections[0].message)
 
 
 class TestV017DeadInRealSelfCheck(_TempDirMixin, unittest.TestCase):

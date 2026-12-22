@@ -18,16 +18,15 @@ B002 (BACK-1011 note #1), for a different underlying reason (B002's
 B004's bug is real in concept but compile-time-impossible elsewhere).
 """
 
+import ast
 import re
-import logging
 from typing import List, Dict, Any, Optional
 
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
+from ..base_mixins import ASTParsingMixin
+from ...utils.pyparse import statement_index
 
-logger = logging.getLogger(__name__)
-
-
-class B004(BaseRule):
+class B004(BaseRule, ASTParsingMixin):
     """Detect @property methods without return statement."""
 
     code = "B004"
@@ -38,149 +37,61 @@ class B004(BaseRule):
     file_patterns = ['.py']
     version = "1.0.0"
 
-    def _is_property_decorator(self, decorators: List[str]) -> bool:
-        """Check if decorators include @property or @cached_property.
+    @staticmethod
+    def _decorator_name(node: ast.expr) -> str:
+        """``property`` for ``@property``, ``x.getter`` for ``@x.getter``, ``abstractmethod`` for ``@abc.abstractmethod``."""
+        if isinstance(node, ast.Call):
+            node = node.func
+        if isinstance(node, ast.Attribute):
+            return node.attr
+        return node.id if isinstance(node, ast.Name) else ''
 
-        Args:
-            decorators: List of decorator strings
+    @staticmethod
+    def _gives_a_value(func: ast.AST) -> bool:
+        """Whether the getter's own code (not a function nested in it) returns a value, yields or raises."""
+        stack = list(ast.iter_child_nodes(func))
+        while stack:
+            node = stack.pop()
+            if isinstance(node, (ast.Raise, ast.Yield, ast.YieldFrom)):
+                return True
+            if isinstance(node, ast.Return) and node.value is not None:
+                return True
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+                stack.extend(ast.iter_child_nodes(node))
+        return False
 
-        Returns:
-            True if any decorator is a property decorator
-        """
-        return any(
-            d in ['@property', '@cached_property'] or
-            d.startswith('@property') or
-            d.endswith('.getter')
-            for d in decorators
-        )
-
-    def _is_abstract_property(self, decorators: List[str]) -> bool:
-        """Check if decorators include @abstractmethod.
-
-        Args:
-            decorators: List of decorator strings
-
-        Returns:
-            True if any decorator is @abstractmethod
-        """
-        return any('@abstractmethod' in d for d in decorators)
-
-    def _extract_function_body(self, lines: List[str], line: int, line_count: int) -> Optional[str]:
-        """Extract function body from source lines.
-
-        Args:
-            lines: Source code split into lines
-            line: Starting line number (1-indexed)
-            line_count: Number of lines in function
-
-        Returns:
-            Function body as string, or None if invalid
-        """
-        if line <= 0 or line_count <= 0:
-            return None
-
-        # Get function lines (1-indexed to 0-indexed)
-        start_idx = line - 1
-        end_idx = min(start_idx + line_count, len(lines))
-        func_lines = lines[start_idx:end_idx]
-        return '\n'.join(func_lines)
-
-    def _has_valid_implementation(self, func_body: str) -> bool:
-        """Check if function body has valid implementation.
-
-        Valid implementations include:
-        - return statement
-        - raise statement
-        - ... (Ellipsis - stub)
-
-        Args:
-            func_body: Function body code
-
-        Returns:
-            True if function has valid implementation
-        """
-        has_return = self._has_return_statement(func_body)
-        has_raise = self._has_raise_statement(func_body)
-        has_ellipsis = bool(re.search(r'^\s*\.\.\.\s*$', func_body, re.MULTILINE))
-
-        return has_return or has_raise or has_ellipsis
+    @staticmethod
+    def _is_stub(func: ast.FunctionDef) -> bool:
+        """A body of ``...``, or a docstring alone under an annotation that allows None."""
+        body = [n for n in func.body if not (isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)
+                                             and isinstance(n.value.value, str))]
+        if not body:
+            allowed = ast.unparse(func.returns) if func.returns is not None else ''
+            return bool(re.search(r'\bNone\b|\bOptional\b', allowed))
+        return all(isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant) and n.value.value is ... for n in body)
 
     def check(self,
              file_path: str,
              structure: Optional[Dict[str, Any]],
              content: str) -> List[Detection]:
-        """
-        Check for @property methods without return statements.
-
-        Properties without return will return None, which is almost always
-        unintended. Exceptions: properties that raise, or abstract properties.
-
-        Args:
-            file_path: Path to Python file
-            structure: Parsed structure with functions and decorators
-            content: File content
-
-        Returns:
-            List of detections
-        """
-        detections: List[Detection] = []
-
-        if not structure or not content:
+        """Report each property getter that never gives a value: it answers None, which is almost
+        always unintended. A getter that raises, an abstract one and a stub are left alone."""
+        tree, detections = self._parse_python_or_skip(content, file_path)
+        if tree is None:
             return detections
-
-        lines = content.split('\n')
-
-        # Check all functions
-        for func in structure.get('functions', []):
-            decorators = func.get('decorators', [])
-            name = func.get('name', '')
-            line = func.get('line', 0)
-            line_count = func.get('line_count', 0)
-
-            # Skip non-properties and abstract properties
-            if not self._is_property_decorator(decorators):
+        for node in statement_index(tree)[0]:
+            if not isinstance(node, ast.FunctionDef):
                 continue
-            if self._is_abstract_property(decorators):
+            decorators = {self._decorator_name(d) for d in node.decorator_list}
+            if not decorators & {'property', 'cached_property', 'getter'} or 'abstractmethod' in decorators:
                 continue
-
-            # Extract function body
-            func_body = self._extract_function_body(lines, line, line_count)
-            if not func_body:
+            if self._gives_a_value(node) or self._is_stub(node):
                 continue
-
-            # Check for valid implementation (return/raise/ellipsis)
-            if not self._has_valid_implementation(func_body):
-                msg = f"@property '{name}' has no return (will return None)"
-                detections.append(self.create_detection(
-                    file_path=file_path,
-                    line=line,
-                    message=msg,
-                    suggestion="Add return statement or convert to a method",
-                    context=f"@property\ndef {name}(self): ..."
-                ))
-
+            detections.append(self.create_detection(
+                file_path=file_path,
+                line=min(d.lineno for d in node.decorator_list),
+                message=f"@property '{node.name}' has no return (will return None)",
+                suggestion="Add return statement or convert to a method",
+                context=f"@property\ndef {node.name}(self): ..."
+            ))
         return detections
-
-    def _has_return_statement(self, code: str) -> bool:
-        """Check if code has a return statement (not in string/comment)."""
-        # Remove strings and comments first
-        cleaned = self._remove_strings_and_comments(code)
-        # Look for return keyword followed by word boundary
-        return bool(re.search(r'\breturn\b', cleaned))
-
-    def _has_raise_statement(self, code: str) -> bool:
-        """Check if code has a raise statement (not in string/comment)."""
-        cleaned = self._remove_strings_and_comments(code)
-        return bool(re.search(r'\braise\b', cleaned))
-
-    def _remove_strings_and_comments(self, code: str) -> str:
-        """Remove string literals and comments from code."""
-        # Remove triple-quoted strings
-        code = re.sub(r'""".*?"""', '', code, flags=re.DOTALL)
-        code = re.sub(r"'''.*?'''", '', code, flags=re.DOTALL)
-        # Remove single-line strings
-        code = re.sub(r'"[^"\\]*(?:\\.[^"\\]*)*"', '', code)
-        code = re.sub(r"'[^'\\]*(?:\\.[^'\\]*)*'", '', code)
-        # Remove comments
-        code = re.sub(r'#.*$', '', code, flags=re.MULTILINE)
-        return code

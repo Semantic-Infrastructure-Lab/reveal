@@ -26,6 +26,7 @@ a separate, larger scope than this relative/alias-only slice.
 
 import ast
 import os
+from dataclasses import replace
 from pathlib import Path
 from typing import List, Dict, Any, Optional
 from importlib.util import find_spec
@@ -34,6 +35,9 @@ from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from ..base_mixins import ASTParsingMixin
 from ..imports import STDLIB_MODULES
 from ...analyzers.imports.javascript import JavaScriptExtractor
+from ...analyzers.imports.javascript_require import foreign_require_lines
+from ...analyzers.imports.javascript_workspaces import exported_by_workspace
+from ...analyzers.imports.types import ImportStatement
 from ...utils.path_utils import python_package_top
 from ...utils.pyparse import statement_index
 
@@ -321,6 +325,17 @@ class B005(BaseRule, ASTParsingMixin):
 
     # ── JavaScript / TypeScript (BACK-1011) ──────────────────────────────────
 
+    @staticmethod
+    def _resolved_elsewhere(stmt: ImportStatement, extractor: JavaScriptExtractor, base_path: Path) -> bool:
+        """Whether a build step, not the source tree, supplies the module (BACK-3108)."""
+        if '/+types/' in stmt.module_name:  # React Router writes these
+            return True
+        if not stmt.module_name.startswith('.') and exported_by_workspace(stmt.module_name, base_path):
+            return True
+        named, query, _ = stmt.module_name.partition('?')  # a bundler's `./a.css?url` reads ./a.css
+        return bool(query) and ((base_path / named).is_file()
+                                or extractor.resolve_import(replace(stmt, module_name=named), base_path) is not None)
+
     def _check_js_like(self, file_path: str) -> List[Detection]:
         """Check JS/TS source for a specifier that the extractor itself says
         SHOULD resolve locally (relative path, or a matching tsconfig/
@@ -342,10 +357,12 @@ class B005(BaseRule, ASTParsingMixin):
 
         base_path = path.parent
         detections: List[Detection] = []
-        for stmt in imports:
-            if not extractor.is_intra_project_import(stmt, base_path):
-                continue
-            if extractor.resolve_import(stmt, base_path) is not None:
+        missing = [stmt for stmt in imports if extractor.is_intra_project_import(stmt, base_path)
+                   and extractor.resolve_import(stmt, base_path) is None
+                   and not self._resolved_elsewhere(stmt, extractor, base_path)]
+        foreign = foreign_require_lines(extractor, path) if missing else set()
+        for stmt in missing:
+            if stmt.line_number in foreign:
                 continue
             if stmt.module_name.startswith('.'):
                 self._prove_absent(base_path / stmt.module_name)

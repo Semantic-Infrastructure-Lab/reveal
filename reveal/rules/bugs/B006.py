@@ -934,7 +934,8 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
             if descendant.type == 'method_invocation':
                 if self._java_call_name(descendant, content_bytes) in self._JAVA_VISIBLE_METHODS:
                     return True
-                if self._ts_node_text(descendant, content_bytes).startswith('System.err.println('):
+                text = self._ts_node_text(descendant, content_bytes)
+                if text.startswith('System.err.println(') or flow.JAVA_LEVELLED_LOG.search(text):
                     return True
         return self._java_forwards_exception(node, block, content_bytes)
 
@@ -970,7 +971,8 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
         """``warn(msg)``, ``logger.error(..)``, ``console.*`` and ``console['x'](..)`` in a catch body."""
         kind = callee.type
         if kind == 'identifier':
-            return (self._ts_node_text(callee, content_bytes) in self._JS_VISIBLE_METHODS
+            name = self._ts_node_text(callee, content_bytes)
+            return ((name in self._JS_VISIBLE_METHODS or bool(flow.JS_SHOWS_USER.match(name)))
                     and self._has_call_arguments(call))
         members = node_children(callee)
         if not members:

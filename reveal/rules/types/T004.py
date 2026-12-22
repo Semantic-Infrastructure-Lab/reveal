@@ -90,6 +90,10 @@ class T004(BaseRule, ASTParsingMixin):
         # Check if annotation already includes Optional
         annotation_str = ast.unparse(arg.annotation)
 
+        # None is already an Any and an object
+        if annotation_str.split('.')[-1] in ('Any', 'object', 'None'):
+            return False
+
         # Already has Optional - OK
         if 'Optional[' in annotation_str:
             return False

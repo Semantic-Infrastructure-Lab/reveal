@@ -52,6 +52,13 @@ _VERSION_SPEC_RE = re.compile(
     r'(?:\s*,\s*(?:[\^~]|>=|<=|==|!=|~=|[<>=])?\s*\d+(?:\.\d+){0,3}(?:[-+][0-9A-Za-z.]+)?)*$'
 )
 
+# The same, in several words: "dagster/data_time", "external run url" (BACK-3108).
+# One case per word: `xKqLmZpRtVwY` is no word. A password may be words, so its name decides.
+_WORDS_VALUE_RE = re.compile(r'^(?:[A-Z]?[a-z_]+|[A-Z_]+)(?:[./: ](?:[A-Z]?[a-z_]+|[A-Z_]+))+$')
+
+# A public key is published on purpose, and a key's prefix or name is not the key.
+_PUBLIC_NAME_RE = re.compile(r'pub(?:lic)?[_-]?key|[_-](?:prefix|suffix|name)$', re.IGNORECASE)
+
 _SAFE_VALUE_WORDS = frozenset({
     'test', 'example', 'placeholder', 'dummy', 'fake', 'sample',
     'none', 'null', 'todo', 'fixme', 'changeme', 'replace_me',
@@ -250,9 +257,11 @@ class S001(BaseRule, ASTParsingMixin):
         # coordinate, and a sentence (an error message named after what it reports).
         if '${{' in value or _COORDINATE_RE.match(value):
             return False
-        if len(value.split()) >= _PROSE_WORDS and not _PASSWORD_NAME_RE.search(name):
-            return False
-        return True
+        return bool(_PASSWORD_NAME_RE.search(name)) or not self._is_words_or_public(value, name)
+
+    @staticmethod
+    def _is_words_or_public(value: str, name: str) -> bool:
+        return bool(len(value.split()) >= _PROSE_WORDS or _WORDS_VALUE_RE.match(value) or _PUBLIC_NAME_RE.search(name))
 
     def _redact(self, value: str) -> str:
         if len(value) <= 4:

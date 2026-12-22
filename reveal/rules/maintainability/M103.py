@@ -64,6 +64,10 @@ class M103(BaseRule):
         # Only check __init__.py files
         if path.name != '__init__.py':
             return detections
+        # A package inside a package (a vendored library) carries its own version (BACK-3108).
+        if (path.parent.parent / '__init__.py').is_file() or any(
+                part.strip('_') in ('vendor', 'vendored') for part in path.parts[:-1]):
+            return detections
 
         # Extract __version__ from this file
         init_version = self._extract_init_version(content)

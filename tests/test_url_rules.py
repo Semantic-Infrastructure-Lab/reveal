@@ -382,7 +382,7 @@ Repository = "https://github.com/org/project"
 
         content = """
 Line 1 text
-Line 2 has URL: https://github.com/wrong/repo here
+Line 2 has URL: https://github.com/wrong/project here
 Line 3 text
 """
         path = self.create_file("test.md", content)
@@ -509,7 +509,7 @@ Repository = "https://github.com/org/project"
 
         # Very long line
         long_text = "x" * 200
-        content = f"{long_text} https://github.com/wrong/repo {long_text}"
+        content = f"{long_text} https://github.com/wrong/project {long_text}"
         path = self.create_file("test.md", content)
 
         detections = self.rule.check(path, None, content)

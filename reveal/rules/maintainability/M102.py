@@ -398,6 +398,14 @@ class M102(BaseRule):
         if self._RULE_CODE_RE.match(path.stem):
             return True
 
+        # `012_add_column.py` cannot be imported by name: something loads it by path (BACK-3108)
+        if not path.stem.isidentifier():
+            return True
+
+        # Alembic runs every file of the versions/ beside its env.py
+        if path.parent.name == 'versions' and (path.parent.parent / 'env.py').is_file():
+            return True
+
         # Check if in entry point directory
         for parent in path.parents:
             if parent.name.lower() in self.ENTRY_POINT_DIRS:

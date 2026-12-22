@@ -77,7 +77,8 @@ class B001(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
 
         # Walk the AST looking for bare except handlers
         for node in self._ast_walk(tree):
-            if isinstance(node, ast.ExceptHandler) and node.type is None:
+            if (isinstance(node, ast.ExceptHandler) and node.type is None
+                    and not isinstance(node.body[-1], ast.Raise)):
                 context = self._get_except_context(content, node)
                 detections.append(self.create_detection(
                         file_path=file_path,
@@ -88,6 +89,13 @@ class B001(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
                     ))
 
         return detections
+
+    @staticmethod
+    def _rethrows(catch_clause) -> bool:
+        """Whether the handler's last statement throws: it cleans up and passes the failure on (BACK-3108)."""
+        body = catch_clause.child_by_field_name('body')
+        statements = [c for c in node_children(body) if c.is_named and c.type != 'comment'] if body is not None else []
+        return bool(statements) and statements[-1].type == 'throw_statement'
 
     # ── C# (BACK-1011) ───────────────────────────────────────────────────────
 
@@ -100,7 +108,7 @@ class B001(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
 
         content_bytes = content.encode('utf-8')
         for node in self._ts_nodes_of_kind(root, 'catch_clause'):
-            if any(c.type == 'catch_declaration' for c in node_children(node)):
+            if any(c.type == 'catch_declaration' for c in node_children(node)) or self._rethrows(node):
                 continue
 
             detections.append(self.create_detection(
@@ -132,7 +140,7 @@ class B001(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
             )
             if param_list is None:
                 continue
-            if not any(c.type == '...' for c in node_children(param_list)):
+            if not any(c.type == '...' for c in node_children(param_list)) or self._rethrows(node):
                 continue
 
             detections.append(self.create_detection(

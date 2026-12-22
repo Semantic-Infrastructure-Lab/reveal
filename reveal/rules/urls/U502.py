@@ -106,6 +106,11 @@ class U502(BaseRule):
                 if found_repo.endswith('.git'):
                     found_repo = found_repo[:-len('.git')]
 
+                # Only a URL naming this project's repository can be a stale spelling of it: a link
+                # to someone else's project is not (BACK-3108).
+                if found_repo.lower() not in {c.split('/', 1)[1].lower() for c in canonical_repos}:
+                    continue
+
                 # Check if this matches any canonical repo
                 found_key = f"{found_owner}/{found_repo}".lower()
                 is_consistent = any(

@@ -33,7 +33,7 @@ _FILES = {
     'app/db/__init__.py': '',
     'app/db/models.py': 'def q():\n    return 1\n',
     'app/ui/views.py': 'from app.db.models import q\n\n\ndef view():\n    return q()\n',
-    'docs/guide.md': '# Guide\n\nSee https://github.com/wrongowner/wrongrepo for more.\n\n'
+    'docs/guide.md': '# Guide\n\nSee https://github.com/wrongowner/goodrepo for more.\n\n'
                      + 'A paragraph long enough to pass the 100-column limit. ' * 3 + '\n',
     'tsconfig.json': json.dumps({'compilerOptions': {'baseUrl': '.', 'paths': {'@lib/*': ['lib/*']}}}),
     'lib/util.js': 'export const util = 1;\n',

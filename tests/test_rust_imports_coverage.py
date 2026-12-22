@@ -573,11 +573,7 @@ class TestNestedScopedUseListGroups:
         (`color::ColorSpecs`), a nested group whose own `use_list` contains a bare
         `self` item (`hyperlink::{self, ..}`), and another scoped_identifier
         (`util::PrinterPath`) in one `use` — all reachable items must survive together.
-        (The bare `self` sub-item inside the nested group's use_list is a distinct,
-        narrower gap than this fix's target — it names the `hyperlink` module itself
-        rather than a further sub-path, and is not handled by any item-kind branch here
-        or before this fix; harmless for dependency-edge recall since `HyperlinkConfig`
-        in the same nested group already resolves to the same target file.)
+        The `self` names the `hyperlink` module itself (BACK-3109).
         """
         code = (
             "use crate::{\n"
@@ -592,6 +588,7 @@ class TestNestedScopedUseListGroups:
         names = {i.module_name for i in imports}
         assert names == {
             'crate::color::ColorSpecs',
+            'crate::hyperlink',
             'crate::hyperlink::HyperlinkConfig',
             'crate::util::PrinterPath',
         }

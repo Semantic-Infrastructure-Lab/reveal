@@ -5,10 +5,14 @@ Common in test files where imports are repeated inside test methods.
 """
 
 import logging
+import re
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Tuple
 
+from ...utils.lines import split_lines
+from ...analyzers.imports.javascript import JavaScriptExtractor
+from ...analyzers.imports.javascript_require import foreign_require_lines
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from ...analyzers.imports.base import get_all_extensions, get_extractor
 from ...utils.causes import failure_cause
@@ -26,6 +30,9 @@ Scope = Tuple[int, int, str]
 def _initialize_file_patterns():
     """Get all supported file extensions from registered extractors."""
     return sorted(get_all_extensions())
+
+# `local a = require("m").a` and `local b = require("m").b` take two things from m (BACK-3108).
+_REQUIRED_MEMBER = re.compile(r'(?:\brequire\b|@import\b)\s*\(?[^()]*\)?\s*\.\s*(\w+)')
 
 
 class I005(BaseRule):
@@ -97,17 +104,28 @@ class I005(BaseRule):
                 f"import extractor failed ({failure_cause(e)}); "
                 f"checked from the structure's import list instead", file_path)
             return None
+        statements = self._own_requires(statements, extractor, path)
+        lines = split_lines(path.read_text(encoding='utf-8', errors='replace'))
         per_line = Counter(s.line_number for s in statements)
         occurrences: Dict[Any, List[Tuple[int, str]]] = defaultdict(list)
         for stmt in statements:
             key = (stmt.import_type, stmt.module_name, tuple(sorted(stmt.imported_names)),
-                   stmt.alias, stmt.level)
+                   stmt.alias, stmt.level, tuple(_REQUIRED_MEMBER.findall(
+                       ''.join(lines[stmt.line_number - 1:stmt.line_number]))))
             source = (stmt.source_line or '').strip()
             # A line holding several statements (a grouped import) is named by the
             # binding; its first source line ('use std::{') says nothing on its own.
             display = source if per_line[stmt.line_number] == 1 and source else stmt.module_name
             occurrences[key].append((stmt.line_number, display))
         return occurrences
+
+    @staticmethod
+    def _own_requires(statements: list, extractor: Any, path: Path) -> list:
+        """*statements* without a bundle's own lookups, which each bundled module repeats (BACK-3108)."""
+        if len(statements) < 2 or not isinstance(extractor, JavaScriptExtractor):
+            return statements
+        foreign = foreign_require_lines(extractor, path)
+        return [s for s in statements if s.line_number not in foreign]
 
     def _occurrences_from_structure(self, structure: Optional[Dict[str, Any]]) -> Dict[Any, List[Tuple[int, str]]]:
         """Import occurrences keyed by normalized statement, from the structure's import list."""

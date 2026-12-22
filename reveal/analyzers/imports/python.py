@@ -311,7 +311,7 @@ class PythonExtractor(LanguageExtractor):
         # though tree-sitter represents its name as string content. Keep this
         # scoped to type nodes: an ordinary string is not a symbol reference.
         for node in analyzer._find_nodes_by_type('string'):
-            if not _is_forward_reference(node, analyzer):
+            if not _is_forward_reference(node, analyzer) and not _is_cast_type(node, analyzer):
                 continue
             try:
                 value = ast.literal_eval(analyzer._get_node_text(node))
@@ -620,6 +620,17 @@ def _is_forward_reference(string_node, analyzer) -> bool:
                     return False
         child, parent = parent, parent.parent
     return in_annotation
+
+
+def _is_cast_type(string_node, analyzer) -> bool:
+    """``cast("X", value)`` and ``typing.cast("X", value)``: the first argument is a type (BACK-3108)."""
+    arguments = string_node.parent
+    if arguments is None or arguments.type != 'argument_list' or arguments.parent is None:
+        return False
+    positional = [c for c in _children(arguments) if c.is_named]
+    callee = arguments.parent.child_by_field_name('function')
+    return (callee is not None and _span(positional[0]) == _span(string_node)
+            and str(analyzer._get_node_text(callee)).rsplit('.', 1)[-1] == 'cast')
 
 
 def _normalize_dist_name(name: str) -> str:

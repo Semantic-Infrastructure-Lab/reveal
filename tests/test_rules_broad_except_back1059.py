@@ -666,7 +666,7 @@ def _u502_caches(monkeypatch):
 def _url_project(tmp_path, pyproject):
     (tmp_path / 'pyproject.toml').write_text(pyproject, encoding='utf-8')
     src = tmp_path / 'a.py'
-    content = '# https://github.com/other/thing\n'
+    content = '# https://github.com/other/proj\n'
     src.write_text(content, encoding='utf-8')
     return src, content
 

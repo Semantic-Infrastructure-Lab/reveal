@@ -41,11 +41,12 @@ _IMPORTS_CACHE = ImportsDiskCache("rust_imports")
 # trait's name never appears again, so a name-based check reads them as unused
 # (BACK-1396). Without type information these are not judged (skip_unused).
 # Names ending in `Ext` are extension traits by convention and are included.
-# A crate-local trait used only via methods is still not recognized.
+# Outside std any capitalized name may be a trait, so none is judged (BACK-3108): rustc knows, we do not.
 _METHOD_SYNTAX_TRAITS = frozenset({
     'Read', 'Write', 'BufRead', 'Seek', 'FromStr', 'Hash', 'Hasher', 'BuildHasher',
     'Borrow', 'BorrowMut', 'Any', 'Error', 'Future', 'Iterator', 'DoubleEndedIterator',
     'ExactSizeIterator', 'Extend', 'FromIterator', 'IntoIterator', 'Sum', 'Product',
+    'IsTerminal', 'ToSocketAddrs', 'ToOwned', 'TryFrom', 'TryInto', 'Deref', 'DerefMut', 'AsFd', 'AsHandle',
     'AsRawFd', 'FromRawFd', 'IntoRawFd',
     'ParallelIterator', 'IndexedParallelIterator', 'IntoParallelIterator',
     'IntoParallelRefIterator', 'IntoParallelRefMutIterator', 'ParallelBridge',
@@ -250,6 +251,10 @@ class RustExtractor(LanguageExtractor):
                 # Nested use: use std::{fs, io}
                 return self._parse_scoped_use_list(child, file_path, line_number, analyzer, is_reexport)
 
+            elif child.type == 'use_list':
+                # A group with no common path: use { std::fmt, serde::de };  (BACK-3109)
+                return self._parse_use_list_items(child, '', file_path, line_number, analyzer, is_reexport)
+
             elif child.type == 'use_as_clause':
                 # Aliased use: use std::io::Result as IoResult
                 return self._parse_use_as_clause(child, file_path, line_number, analyzer, is_reexport)
@@ -304,11 +309,11 @@ class RustExtractor(LanguageExtractor):
             elif child.type == 'use_list':
                 use_list_node = child
 
-        if not base_path or not use_list_node:
+        if not use_list_node:
             return imports
 
         return self._parse_use_list_items(
-            use_list_node, base_path, file_path, line_number, analyzer, is_reexport
+            use_list_node, base_path or '', file_path, line_number, analyzer, is_reexport
         )
 
     def _parse_use_list_items(
@@ -331,14 +336,19 @@ class RustExtractor(LanguageExtractor):
         list-root case, one grouping level deeper. Recursing (rather than
         special-casing exactly one extra level) closes it for arbitrarily deep
         nesting, not just two.
+
+        ``base_path`` is empty for a group with no common path (``use {a::X, b};``, ``use ::{a};``).
+        ``self`` names the base itself (``io::{self, Read}`` binds ``io``), and a glob or a bare
+        ``{..}`` can be an item too (BACK-3109).
         """
+        prefix = base_path and f'{base_path}::'
         imports: List[ImportStatement] = []
 
         for item in _children(use_list_node):
             if item.type == 'identifier':
                 # Simple item: fs
                 item_name = analyzer._get_node_text(item)
-                full_path = f"{base_path}::{item_name}"
+                full_path = f"{prefix}{item_name}"
                 imports.append(self._create_import(
                     file_path, line_number, full_path, imported_name=item_name, skip_unused=is_reexport,
                     source_line=_line_text(analyzer, line_number),
@@ -351,7 +361,7 @@ class RustExtractor(LanguageExtractor):
             elif item.type == 'scoped_identifier':
                 # Nested path: collections::HashMap
                 item_path = analyzer._get_node_text(item)
-                full_path = f"{base_path}::{item_path}"
+                full_path = f"{prefix}{item_path}"
                 imported_name = item_path.split('::')[-1]
                 imports.append(self._create_import(
                     file_path, line_number, full_path, imported_name=imported_name, skip_unused=is_reexport,
@@ -359,7 +369,7 @@ class RustExtractor(LanguageExtractor):
                 ))
             elif item.type == 'scoped_use_list':
                 # Nested group: sub::{x, y} - recurse with the combined base path.
-                nested_base = None
+                nested_base = ''
                 nested_list = None
                 for nc in _children(item):
                     if nc.type in (
@@ -368,11 +378,20 @@ class RustExtractor(LanguageExtractor):
                         nested_base = analyzer._get_node_text(nc)
                     elif nc.type == 'use_list':
                         nested_list = nc
-                if nested_base and nested_list:
+                if nested_list:
                     imports.extend(self._parse_use_list_items(
-                        nested_list, f"{base_path}::{nested_base}", file_path, line_number, analyzer,
+                        nested_list, f"{prefix}{nested_base}" if nested_base else base_path, file_path, line_number, analyzer,
                         is_reexport,
                     ))
+            elif item.type == 'use_list':
+                imports.extend(self._parse_use_list_items(
+                    item, base_path, file_path, line_number, analyzer, is_reexport))
+            elif item.type in ('self', 'use_wildcard'):
+                full_path = base_path if item.type == 'self' else f"{prefix}{analyzer._get_node_text(item)}"
+                imports.append(self._create_import(
+                    file_path, line_number, full_path, skip_unused=is_reexport,
+                    source_line=_line_text(analyzer, line_number),
+                ))
 
         return imports
 
@@ -412,7 +431,7 @@ class RustExtractor(LanguageExtractor):
         # after `as`.
         for child in _children(node):
             kind = child.type
-            if kind in ('identifier', 'scoped_identifier') and item_path is None:
+            if kind in ('identifier', 'scoped_identifier', 'self') and item_path is None:
                 item_path = analyzer._get_node_text(child)
             elif kind == 'identifier':
                 alias = analyzer._get_node_text(child)
@@ -420,7 +439,10 @@ class RustExtractor(LanguageExtractor):
         if not item_path:
             return []
 
-        full_path = f"{base_path}::{item_path}"
+        full_path = f"{base_path}::{item_path}" if base_path else item_path
+        if item_path == 'self':  # `io::{self as stdio}` renames the base
+            full_path = base_path
+            item_path = base_path
         return [self._create_import(
             file_path, line_number, full_path, alias, item_path.split('::')[-1], skip_unused=is_reexport,
             source_line=_line_text(analyzer, line_number),
@@ -465,7 +487,8 @@ class RustExtractor(LanguageExtractor):
             imported_names = [f"{item} as {alias}" if alias else item]
             # `as _` binds nothing (trait methods only), and a method-syntax
             # trait's name never recurs -- neither can be judged by name.
-            if alias == '_' or _is_method_syntax_trait(item):
+            if alias == '_' or _is_method_syntax_trait(item) or (
+                    item[:1].isupper() and use_path.split('::')[0] not in _RUST_STD_CRATES):
                 skip_unused = True
 
         return ImportStatement(
@@ -861,6 +884,16 @@ def _dependency_table_names(table: dict) -> Tuple[Set[str], Set[str]]:
     return local, external
 
 
+def cargo_dependency_tables(manifest: dict) -> Iterator[dict]:
+    """Every dependency table of a Cargo.toml, the ``[target.'cfg(windows)'.*]`` ones included."""
+    platforms = manifest.get('target')
+    for owner in (manifest, *(platforms.values() if isinstance(platforms, dict) else ())):
+        for name in _CARGO_DEPENDENCY_TABLES:
+            table = owner.get(name) if isinstance(owner, dict) else None
+            if isinstance(table, dict):
+                yield table
+
+
 @lru_cache(maxsize=256)
 def _rust_crate_inventory(crate_root: Path) -> Tuple[FrozenSet[str], FrozenSet[str]]:
     """(local crate-identifier names, external dependency names) for the
@@ -881,8 +914,8 @@ def _rust_crate_inventory(crate_root: Path) -> Tuple[FrozenSet[str], FrozenSet[s
         # (tests/*.rs uses `use mylib::Config;`, not `crate::Config`).
         local.add(package_name.replace('-', '_'))
 
-    for table_name in ('dependencies', 'dev-dependencies', 'build-dependencies'):
-        table_local, table_external = _dependency_table_names(data.get(table_name) or {})
+    for table in cargo_dependency_tables(data):
+        table_local, table_external = _dependency_table_names(table)
         local.update(table_local)
         external.update(table_external)
 
