@@ -64,6 +64,7 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **`imports` labels a TypeScript `import('x')` written as a type `type_import`, not `dynamic_import`.** `typeof import('x')` loads nothing; it is still an edge, as `import type` is (BACK-3078).
 - **The nginx rules read a quote or `#` inside a word as nginx does, and no longer call an unfinished config clean.** `rewrite ^/it's$ /x;` or `^/a#b` hid the rest of the file, `${var}` hid the directive around it, and a block never closed passed `check`, which now exits 3 (BACK-3089). N010 no longer reports a commented-out header (BACK-3090).
 - **S001 no longer reports a NUL-marked cache key such as `'\x00name'` as a hardcoded secret** (BACK-3092).
 - **`reveal surface` shows a route or variable name whole.** C#, Go, Rust, Ruby, Swift and C++ names stopped at the first escape or interpolation: `get "/u/#{name}/email"` was listed as `/u/`. Go and Rust raw strings and C# `"""` strings are read too (BACK-3083).

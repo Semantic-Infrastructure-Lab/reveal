@@ -318,6 +318,20 @@ def _read_default_export_name(file_path: Path) -> Optional[str]:
     return None
 
 
+_TYPE_CONTEXT_KINDS = frozenset({
+    'type_query', 'type_annotation', 'type_alias_declaration', 'interface_declaration', 'type_arguments',
+})
+
+
+def _in_type_position(node) -> bool:
+    """True when an ``import()`` call is part of a written type, not an expression that runs."""
+    while node is not None:
+        if node.type in _TYPE_CONTEXT_KINDS:
+            return True
+        node = node.parent
+    return False
+
+
 def _line_text(analyzer, line_number: int) -> str:
     """Full source line for a 1-indexed line number, or "" if out of range.
 
@@ -771,7 +785,10 @@ class JavaScriptExtractor(LanguageExtractor):
 
         # Handle dynamic import
         if func_name == 'import':
-            return self._build_dynamic_import_statement(file_path, line_number, module_path, analyzer, scope)
+            stmt = self._build_dynamic_import_statement(file_path, line_number, module_path, analyzer, scope)
+            if _in_type_position(node):  # ``typeof import('x')`` loads nothing (BACK-3078)
+                stmt.import_type, stmt.dynamic = 'type_import', False
+            return stmt
 
         # Handle CommonJS require
         imported_names = self._extract_require_imported_names(node, analyzer)

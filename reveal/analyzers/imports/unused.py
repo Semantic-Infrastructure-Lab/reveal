@@ -19,7 +19,7 @@ if TYPE_CHECKING:  # types.py imports this module for ImportGraph.find_unused_im
 # and an `import('x')` expression, which is itself the use (BACK-1395).
 UNJUDGED_IMPORT_TYPES = frozenset({
     'star_import', 'glob_use', 'dot_import',
-    'side_effect_import', 'side_effect_require', 'dynamic_import',
+    'side_effect_import', 'side_effect_require', 'dynamic_import', 'type_import',
 })
 
 
