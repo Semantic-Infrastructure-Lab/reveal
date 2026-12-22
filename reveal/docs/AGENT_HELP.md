@@ -484,7 +484,7 @@ reveal check Dockerfile                # Docker best practices (S701)
 - **M** (maintainability) - Code maintainability checks (M101-M105, M501)
 - **N** (nginx) - Nginx configuration validation (N001-N012)
 - **R** (refactoring) - Refactoring opportunities (R913)
-- **S** (security) - Security vulnerabilities (S001 opt-in, S701)
+- **S** (security) - Security vulnerabilities (S001, S701)
 - **T** (types) - Type annotation issues (T004-T006)
 - **U** (urls) - URL consistency and security (U501, U502)
 - **V** (validation) - Internal validation rules (V001-V042)
@@ -3306,6 +3306,7 @@ The message now includes line count — use it to decide whether `Read` is worth
 
 1. **Syntax errors or grammar gaps in the file** — reveal tells you; you don't need a separate check.
    - The outline (bare and `--outline`) prints `⚠️  Parse recovered from syntax tree-sitter could not read: this outline may be incomplete or wrong (a grammar gap or a real syntax error).` and JSON carries `meta.parse_recovered: true`. Treat that outline as a lower bound.
+   - Reading one element or element view of such a file prints the same kind of warning on stderr, with `meta.parse_recovered` in JSON, and exits `0`.
    - A file whose own parser fails outright (malformed XML, a notebook that isn't JSON) prints `Error (<file>): <the parser's message>` on stderr and exits `1`; JSON carries it as the top-level `error`.
    - `reveal check` reports `⚠️  file did not parse cleanly — results may be incomplete or incorrect` and exits `3` (scan incomplete), including for malformed JSON/YAML/TOML/XML/notebooks/JSONL.
    - A file whose substance is top-level code (no enclosing function) gets `⚠️  Partial outline: N of M code lines (P%) are top-level code outside any listed function/class (first at line X).` plus a ready `reveal "<file>" :X-<end>` command; JSON carries `meta.coverage`.
@@ -3557,6 +3558,7 @@ try:
 except ValueError:
     pass
 ```
+- A handler whose last statement rethrows (`raise`, C++/C# `throw;`) is not flagged
 
 **B002: @staticmethod should not have 'self' parameter**
 ```python
@@ -3623,6 +3625,7 @@ import typo_in_name                       # B005 - module not found
 # ✅ Good
 from actual_module import SomeClass
 ```
+- JS/TS: flags only a path the source tree should hold. A bundle's own `require`, a `?url` suffix on a file that exists, a workspace package's `exports` target and React Router's `./+types` are not flagged
 
 **B006: Broad exception handler with silent pass**
 ```python
@@ -3648,7 +3651,7 @@ gives the full rule.
 
 ### Security Issues (S)
 
-**S001: Hardcoded secrets** *(opt-in — enable via `--select S001` or `--profile security`)*
+**S001: Hardcoded secrets**
 ```python
 # ❌ Bad - secret committed to source
 OPENAI_API_KEY = "sk-proj-abc123..."
@@ -3660,7 +3663,7 @@ OPENAI_API_KEY = os.environ["OPENAI_API_KEY"]
 ```
 - Detects `sk-proj-`, `ghp_`, `AKIA*` key prefixes and secret-named assignments
 - Applies to `.py`, `.env`, `.yaml`, `.toml`
-- Opt-in by default (not in standard `reveal check` run — enable explicitly)
+- Skips values that are no credential: `${{ .. }}` expressions, Maven coordinates, public keys, and plain words or sentences unless the name is a password
 
 ---
 
@@ -3749,6 +3752,7 @@ def process():
 **I001: Unused import**
 - Import is never referenced in the file
 - Applies to Python, JS/TS, Rust, Go (multi-language)
+- Rust: a capitalized name from outside `std` is not judged, because it may be a trait used only through its methods
 - Other languages with an import extractor (Java, C#, Kotlin, PHP, ...) are not checked: `reveal imports --unused` says "Unused imports not checked", `check` (single-file and recursive) adds a W-CAP-2 note
 
 **I002: Circular dependency**
@@ -3794,7 +3798,7 @@ def _lazy_import_heavy():
 - Suppressed for `TYPE_CHECKING` guards
 
 **I007: Declared dependency never imported anywhere in the project** *(Python, Rust)*
-- A dependency listed in `pyproject.toml`, `requirements.txt` or `Cargo.toml` is never imported by any file in the project
+- A dependency listed in `pyproject.toml`, `requirements.txt` or `Cargo.toml` is never imported by any file in the project (Rust: nor used by path, as `log::debug!`)
 - Severity: LOW — candidate for removal from the manifest
 
 **I008: Import not declared in the project manifest** *(Python, Rust)*
@@ -4140,7 +4144,7 @@ server {
 - Use `https://` for all GitHub URLs
 
 **U502: URL doesn't match canonical project URL**
-- URL references a non-canonical host or path for this project
+- A GitHub URL names this project's repository under another owner; links to other projects are not flagged
 
 ---
 

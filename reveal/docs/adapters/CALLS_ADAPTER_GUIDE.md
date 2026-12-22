@@ -466,6 +466,9 @@ Total:      0
 
 ```
 
+Where the scan holds languages whose top-level and class-body calls are not indexed (any but Python, JS/TS, PHP
+and Ruby), that line also names them.
+
 Standing language caveats stay verbatim in JSON `meta.warnings`; the pointer names that field.
 
 If `.gitignore` (or `--exclude`/REVEAL_IGNORE) hid every file under the path, the zero is
