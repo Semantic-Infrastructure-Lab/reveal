@@ -97,6 +97,37 @@ def test_b005_an_exported_path_may_be_a_build_product(tmp_path):
     assert _hits(B005, tmp_path / 'packages/app/a.ts', 'import "@o/lib/css";\n') == []
 
 
+def _repo(tmp_path, files):
+    for name, text in {'.git/HEAD': 'ref: refs/heads/main\n', **files}.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text, encoding='utf-8')
+
+
+@pytest.mark.parametrize('name, source', [
+    ('web/a.ts', 'import { T } from "../db/generated/types";\n'),
+    ('web/a.ts', 'import v from "./version";\n'),
+    ('web/a.ts', 'import { docs } from "mdx:collections/server";\n'),
+    ('pkg/m.py', 'from pkg._version import version\n'),
+    ('pkg/m.py', 'from ._version import version\n'),
+])
+def test_b005_a_gitignored_target_is_built_not_missing(tmp_path, name, source):
+    """BACK-3112: git leaves the file out of every checkout, so its absence proves nothing."""
+    _repo(tmp_path, {'.gitignore': '/web/version.ts\n_version.py\n.source\n', 'db/.gitignore': 'generated/\n',
+                     'pkg/__init__.py': '',
+                     'web/tsconfig.json': '{"compilerOptions": {"paths": {"mdx:collections/*": [".source/*"]}}}'})
+    assert _hits(B005, tmp_path / name, source) == []
+
+
+@pytest.mark.parametrize('name, source', [
+    ('web/a.ts', 'import { T } from "../db/types";\n'),
+    ('pkg/m.py', 'from pkg.gone import version\n'),
+    ('pkg/m.py', 'from .gone import version\n'),
+])
+def test_b005_a_missing_target_git_tracks_is_still_reported(tmp_path, name, source):
+    _repo(tmp_path, {'.gitignore': '_version.py\n', 'db/.gitignore': 'generated/\n', 'pkg/__init__.py': ''})
+    assert len(_hits(B005, tmp_path / name, source)) == 1
+
+
 def test_b005_still_reports_missing_files(tmp_path):
     assert len(_hits(B005, tmp_path / 'a.js', 'const b = require("./b");\nfunction f() { return require("./c"); }\n')) == 2
     assert len(_hits(B005, tmp_path / 'b.ts', 'import { x } from "./x";\nimport type { T } from "./t";\n')) == 2
@@ -117,6 +148,9 @@ def test_m103_only_the_projects_own_package(tmp_path):
     'COMPONENTS_KEY_PREFIX = "dagster-app-managed-components"',
     'RUN_URL_KEY = "external run url"',
     'EXPORT_PUBLIC_KEY = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A"',
+    'source_line_pat = r"^.*[/x](.*:)\\d+"',
+    'AUTHENTICATE_USERNAME = "svc-user1"',
+    'AUTH_USER_EMAIL = "testuser@mail.com"',
 ])
 def test_s001_names(tmp_path, line):
     assert _hits(S001, tmp_path / 'a.py', line + '\n') == []
@@ -130,3 +164,25 @@ def test_s001_names(tmp_path, line):
 ])
 def test_s001_secrets(tmp_path, line):
     assert len(_hits(S001, tmp_path / 'a.py', line + '\n')) == 1
+
+
+@pytest.mark.parametrize('name, line', [
+    ('.env.example', 'NEXTAUTH_SECRET="secret"'),
+    ('.env', "ENCRYPTION_KEY='CAFEBABE'"),
+    ('pod.yaml', '  key: node.kubernetes.io/not-ready'),
+    ('pod.yaml', '  secretName: small-deployment-10'),
+])
+def test_s001_config_labels(tmp_path, name, line):
+    assert _hits(S001, tmp_path / name, line + '\n') == []
+
+
+@pytest.mark.parametrize('name, line', [
+    ('.env', 'NEXTAUTH_SECRET="q8Zr2LmP0xVb"'),
+    ('.env', 'SMTP_PASSWORD="hunter2-prod"'),
+    ('.env', 'DB_PASSWORD="q8.*Zr2^Lm"'),
+    ('pod.yaml', '  api_key: q8Zr2LmP0xVb'),
+    ('pod.yaml', '  password: correct-horse-battery'),
+    ('.env', 'API_KEY=sk-proj-abcdef0123456789'),
+])
+def test_s001_config_secrets(tmp_path, name, line):
+    assert len(_hits(S001, tmp_path / name, line + '\n')) == 1

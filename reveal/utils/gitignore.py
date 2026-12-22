@@ -628,6 +628,15 @@ def gitignore_filter(scan_root: PathLike, respect_gitignore: Optional[bool] = No
     return GitIgnoreFilter(scan_root) if respect_gitignore else None
 
 
+def would_be_ignored(path: PathLike) -> bool:
+    """Whether the repository's ignore rules cover *path*, which need not exist: git keeps such a file out of
+    every checkout, so its absence is not evidence that it is missing (BACK-3112). False outside a repository."""
+    abspath = os.path.abspath(os.fspath(path))
+    root = _repo_root(os.path.dirname(abspath))
+    rel = _rel_posix(abspath, root) if root is not None else None
+    return root is not None and rel is not None and _PatternMatcher(root).ignored(rel, False)
+
+
 def is_gitignored(path: PathLike, is_dir: bool = False) -> bool:
     """One-off query, anchored at the path's own directory when not in a repo."""
     abspath = os.path.abspath(os.fspath(path))

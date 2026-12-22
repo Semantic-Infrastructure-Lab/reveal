@@ -38,6 +38,7 @@ from ...analyzers.imports.javascript import JavaScriptExtractor
 from ...analyzers.imports.javascript_require import foreign_require_lines
 from ...analyzers.imports.javascript_workspaces import exported_by_workspace
 from ...analyzers.imports.types import ImportStatement
+from ...utils.gitignore import would_be_ignored
 from ...utils.path_utils import python_package_top
 from ...utils.pyparse import statement_index
 
@@ -257,7 +258,8 @@ class B005(BaseRule, ASTParsingMixin):
                 return True  # final component is a module file
             else:
                 self._prove_absent(target / f"{part}.py")
-                return False  # component missing → same-project dead import
+                # component missing → same-project dead import, unless a build writes it
+                return None if would_be_ignored(target / f"{part}.py") else False
         return True
 
     def _absolute_import_status(self, dotted: str, file_dir: Path, project_root: Path) -> str:
@@ -314,7 +316,7 @@ class B005(BaseRule, ASTParsingMixin):
                     target_dir = target_dir / part
                 else:
                     self._prove_absent(target_dir / f"{part}.py")
-                    return False
+                    return would_be_ignored(target_dir / f"{part}.py")
             return True
         else:
             # from . import foo -> check __init__.py exists
@@ -331,6 +333,9 @@ class B005(BaseRule, ASTParsingMixin):
         if '/+types/' in stmt.module_name:  # React Router writes these
             return True
         if not stmt.module_name.startswith('.') and exported_by_workspace(stmt.module_name, base_path):
+            return True
+        if any(would_be_ignored(f'{target}{suffix}') for target in extractor.local_targets(stmt.module_name, base_path)
+               for suffix in ('', '.ts', '.js', '.d.ts')):
             return True
         named, query, _ = stmt.module_name.partition('?')  # a bundler's `./a.css?url` reads ./a.css
         return bool(query) and ((base_path / named).is_file()

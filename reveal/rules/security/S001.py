@@ -56,8 +56,16 @@ _VERSION_SPEC_RE = re.compile(
 # One case per word: `xKqLmZpRtVwY` is no word. A password may be words, so its name decides.
 _WORDS_VALUE_RE = re.compile(r'^(?:[A-Z]?[a-z_]+|[A-Z_]+)(?:[./: ](?:[A-Z]?[a-z_]+|[A-Z_]+))+$')
 
-# A public key is published on purpose, and a key's prefix or name is not the key.
-_PUBLIC_NAME_RE = re.compile(r'pub(?:lic)?[_-]?key|[_-](?:prefix|suffix|name)$', re.IGNORECASE)
+# A Kubernetes label or taint key: "node.kubernetes.io/not-ready" (BACK-3112).
+_QUALIFIED_NAME_RE = re.compile(r'^[a-z][a-z-]*(?:\.[a-z][a-z-]*)+/[a-z][a-z-]*$')
+
+# A public key is published on purpose, and a key's prefix or name is not the key; nor is a login's
+# user name or address (BACK-3112). `Name$` is the camel-case form (Kubernetes `secretName`).
+_PUBLIC_NAME_RE = re.compile(r'pub(?:lic)?[_-]?key|[_-](?:prefix|suffix|name|user[_-]?name|e?mail)$|(?-i:[a-z]Name)$',
+                             re.IGNORECASE)
+
+# A pattern that finds tokens, not a token.
+_REGEX_VALUE_RE = re.compile(r'\\[dswDSWb]|\.[*+]|\[\^')
 
 _SAFE_VALUE_WORDS = frozenset({
     'test', 'example', 'placeholder', 'dummy', 'fake', 'sample',
@@ -175,14 +183,20 @@ class S001(BaseRule, ASTParsingMixin):
             if not line or line.startswith('#'):
                 continue
             m = self._ENV_LINE_RE.match(line)
-            if m and is_secret_name(m.group(1)) and self._looks_like_secret(m.group(2).strip(), m.group(1)):
+            if m and is_secret_name(m.group(1)) and self._looks_like_secret(self._unquoted(m.group(2)), m.group(1)):
                 detections.append(self.create_detection(
                     file_path=file_path, line=i, column=1,
                     message=f"{self.message}: {m.group(1)}",
                     suggestion="Reference via shell environment or secrets manager, not literal value",
-                    context=f"{m.group(1)}={self._redact(m.group(2).strip())}",
+                    context=f"{m.group(1)}={self._redact(self._unquoted(m.group(2)))}",
                 ))
         return detections
+
+    @staticmethod
+    def _unquoted(value: str) -> str:
+        """A dotenv value without its quotes, which are not part of it."""
+        value = value.strip()
+        return value[1:-1] if len(value) > 1 and value[0] == value[-1] and value[0] in '"\'' else value
 
     def _check_yaml(self, file_path: str, content: str) -> List[Detection]:
         detections = []
@@ -261,7 +275,8 @@ class S001(BaseRule, ASTParsingMixin):
 
     @staticmethod
     def _is_words_or_public(value: str, name: str) -> bool:
-        return bool(len(value.split()) >= _PROSE_WORDS or _WORDS_VALUE_RE.match(value) or _PUBLIC_NAME_RE.search(name))
+        return bool(len(value.split()) >= _PROSE_WORDS or _WORDS_VALUE_RE.match(value) or _PUBLIC_NAME_RE.search(name)
+                    or _REGEX_VALUE_RE.search(value) or _QUALIFIED_NAME_RE.match(value))
 
     def _redact(self, value: str) -> str:
         if len(value) <= 4:

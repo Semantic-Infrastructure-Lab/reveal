@@ -1009,6 +1009,13 @@ class JavaScriptExtractor(LanguageExtractor):
                 return resolved
         return None
 
+    def local_targets(self, module_path: str, base_path: Path) -> List[Path]:
+        """The extensionless paths a relative or tsconfig-aliased specifier stands for, on disk or not."""
+        if module_path.startswith('.'):
+            return [base_path / module_path]
+        base_url, paths = self._tsconfig_aliases_for(base_path, None)
+        return [] if base_url is None else _tsconfig_candidate_bases(module_path, base_url, paths)
+
     def _tsconfig_alias_matches(
         self, module_path: str, base_path: Path, search_paths: Optional[List[Path]],
     ) -> Optional[bool]:
