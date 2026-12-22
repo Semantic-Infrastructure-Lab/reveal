@@ -1,6 +1,7 @@
 """BACK-3111: a directory check skips vendored, minified and generated files, counts each kind in every
 format, and checks one when its file or folder is named."""
 import json
+from pathlib import PurePath
 
 import pytest
 
@@ -36,7 +37,7 @@ def answer(*args):
 
 
 def flagged(result):
-    return sorted(row['file'].rsplit('/', 1)[-1] for row in result['files'] if row['detections'])
+    return sorted(PurePath(row['file']).name for row in result['files'] if row['detections'])
 
 
 def test_only_the_projects_own_files_are_reported_and_every_skip_is_counted(root):

@@ -356,8 +356,8 @@ def test_an_engine_that_loses_one_reverse_edge_turns_both_import_invariants_red(
     from reveal.analyzers.imports.types import ImportGraph
     original = ImportGraph.add_dependency
 
-    def forward_only(self, from_file, to_file, scope=None, via=None):
-        original(self, from_file, to_file, scope, via)
+    def forward_only(self, from_file, to_file, *args, **kwargs):
+        original(self, from_file, to_file, *args, **kwargs)
         if from_file.name == 'b.py' and to_file.name == 'a.py':
             self.reverse_deps[to_file].discard(from_file)
 
