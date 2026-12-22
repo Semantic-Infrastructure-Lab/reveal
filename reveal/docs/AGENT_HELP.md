@@ -1726,28 +1726,15 @@ reveal check src/ --select D005
 
 **Example output (D001):**
 ```
-File: src/handler.py (456 lines, Python)
-
-Quality Issues (2):
-
-  D001: Exact duplicate code (line 45)
-    Identical to 'process_request' (line 123)
-    Suggestion: Refactor to share implementation
-
-  D001: Exact duplicate code (line 234)
-    Identical to 'validate_input' (line 456)
-    Suggestion: Extract to shared function
+src/handler.py:7:1 ⚠️  D001 Duplicate function detected: 'handle' identical to 'process' (line 1)
+  💡 Refactor to share implementation with process
 ```
 
 **Example output (D005):**
 ```
-File: reveal/rules/duplicates/D005.py
-
-Quality Issues (1):
-
-  D005: Hardcoded literal cluster across 3 files (line 14)
-    Value set appears in: rules/D001.py, rules/D002.py, rules/D005.py
-    Suggestion: Extract to a shared constant or config
+a.py:1:1 ⚠️  D005 'KINDS' duplicated across 3 files — extract to a shared constant
+  💡 Move to a shared constants module and import from there
+  📝 Also in: b.py, c.py
 ```
 
 **See also:** `reveal help://duplicates` for full workflows, scope limits, and D001/D002 status.
@@ -2441,13 +2428,11 @@ done
 ```bash
 # Check internal links exist
 reveal doc.md --links --link-type internal
-# Output shows ✓ (exists) or ✗ (broken)
-
-# Example output:
-# ./setup.md ✓
-# ./api/reference.md ✗ (file not found)
-# #installation ✓
-# #nonexistent-heading ✗ (heading not found)
+# A broken link is marked X and [BROKEN]:
+#     Line 2    [setup](./setup.md)
+#   X Line 2    [API](./api/reference.md) [BROKEN]
+#     Line 2    [install](#installation)
+#   X Line 2    [missing](#nonexistent-heading) [BROKEN]
 ```
 
 ---
@@ -3013,13 +2998,9 @@ find src/ -name "*.py" | reveal --stdin --format=json | \
 # Quick scan (B, S rules only)
 find . -name "*.py" | reveal check --stdin --select B,S > security_audit.txt
 
-# With context (show function names)
+# Print only the files that fail (exit 1: a high-severity finding)
 find . -name "*.py" | while read f; do
-  issues=$(reveal check "$f" --select S 2>/dev/null | grep -c "^  S")
-  if [ "$issues" -gt 0 ]; then
-    echo "=== $f ($issues issues) ==="
-    reveal check "$f" --select S
-  fi
+  report=$(reveal check "$f" --select S 2>&1) || printf '%s\n' "$report"
 done
 
 # JSON output for automation
@@ -3063,12 +3044,9 @@ if [ -z "$staged_files" ]; then
   exit 0
 fi
 
-# Check quality
-echo "$staged_files" | reveal check --stdin --select B,S > /tmp/quality_check.txt
-
-if grep -q "Quality Issues" /tmp/quality_check.txt; then
-  echo "❌ Quality issues found:"
-  cat /tmp/quality_check.txt
+# Check quality. The exit status is the verdict: 1 is a high-severity finding,
+# 3 a check that could not finish. Never grep the report for it.
+if ! echo "$staged_files" | reveal check --stdin --select B,S; then
   echo ""
   echo "Fix issues or use 'git commit --no-verify' to skip"
   exit 1
@@ -3172,11 +3150,11 @@ reveal 'help://capabilities/<file>'
 # 1. Find auth-related code
 reveal ast ./src --where 'name=*auth*'
 
-# Output:
-# Found 8 functions:
-# src/auth/handler.py: authenticate_user (line 45)
-# src/auth/handler.py: validate_token (line 112)
-# src/auth/middleware.py: check_auth (line 23)
+# Output (abridged):
+# Results: 8
+#
+# File: src/auth/handler.py
+#   :  45  authenticate_user [38 lines, complexity: 6]
 
 # 2. Check structure of main auth file
 reveal src/auth/handler.py
@@ -3187,10 +3165,8 @@ reveal src/auth/handler.py authenticate_user
 # 4. Quality check (look for bugs)
 reveal check src/auth/handler.py --select B,S
 
-# Output:
-# B003: @property 'options' is 18 lines (max 15) (line 52)
-#   @property
-#   def options(self): ...  # ❌ Too complex for a property
+# Output (one finding of several):
+# src/auth/handler.py:52:1 ⚠️  B003 @property 'options' is 18 lines (max 8)
 ```
 
 **Result:** Found overly complex @property causing hard-to-trace side effects.
@@ -3203,10 +3179,11 @@ reveal check src/auth/handler.py --select B,S
 # 1. Find complex functions across codebase
 reveal ast ./src --where 'complexity>10' --where 'lines>50'
 
-# Output:
-# Found 5 functions:
-# src/processor.py: process_request (complexity: 15, 87 lines)
-# src/validator.py: validate_data (complexity: 12, 76 lines)
+# Output (abridged):
+# Results: 5
+#
+# File: src/processor.py
+#   : 234  process_request [87 lines, complexity: 15]
 
 # 2. See structure of worst offender
 reveal src/processor.py --outline
@@ -3250,10 +3227,9 @@ git diff --name-only main | grep "\.py$" | reveal check --stdin
 # 4. Deep dive on specific file
 reveal check src/auth.py
 
-# Output:
-# B003: @property too complex (>15 lines)
-# B006: Broad exception handler with silent pass
-# C901: High cyclomatic complexity
+# Output (the findings, abridged):
+# src/auth.py:12:1 ⚠️  B003 @property 'options' is 18 lines (max 8)
+# src/auth.py:40:5 ❌ B001 Bare except clause catches all exceptions including SystemExit
 
 # 5. Extract problematic function
 reveal src/auth.py authenticate_user
@@ -3271,22 +3247,22 @@ reveal check --changed main..HEAD --format json | jq -e '.summary.total_issues =
 ```bash
 # 1. Find all broken internal links
 find docs/ -name "*.md" | while read f; do
-  broken=$(reveal "$f" --links --link-type internal | grep "✗" | wc -l)
+  broken=$(reveal "$f" --links --link-type internal | grep -c BROKEN)
   if [ "$broken" -gt 0 ]; then
     echo "=== $f ($broken broken) ==="
-    reveal "$f" --links --link-type internal | grep "✗"
+    reveal "$f" --links --link-type internal | grep BROKEN
   fi
 done
 
 # Output:
 # === docs/setup.md (2 broken) ===
-# ./old_api.md ✗ (file not found)
-# #configuration ✗ (heading not found)
+#     X Line 4    [old API](./old_api.md) [BROKEN]
+#     X Line 9    [config](#configuration) [BROKEN]
 
 # 2. Fix links and verify
 reveal docs/setup.md --links --link-type internal
 
-# Output: All ✓
+# Output: no line says [BROKEN]
 ```
 
 **Result:** Found and fixed 12 broken links across documentation.
