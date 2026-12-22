@@ -39,7 +39,7 @@ QUALITY_DEFAULTS = {
             'high': 5,                 # Points lost per HIGH detection
             'medium': 2,               # Points lost per MEDIUM detection
             'low': 0.5,                # Points lost per LOW detection
-            'max': 40,                 # Maximum total penalty from check issues
+            'max': 40,                 # Full weight up to here, then slowing toward 1.5x
         },
     }
 }

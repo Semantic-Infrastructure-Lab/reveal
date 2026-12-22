@@ -234,7 +234,7 @@ Default penalties:
 - Long functions (>50 avg): -0.5 points per line (max -20)
 - Many long functions: -50 points per ratio (max -25)
 - Deep nesting: -50 points per ratio (max -25)
-- File-local check issues: CRITICAL=10 pts, HIGH=5 pts, MEDIUM=2 pts, LOW=0.5 pts (cap -40)
+- File-local check issues: CRITICAL=10 pts, HIGH=5 pts, MEDIUM=2 pts, LOW=0.5 pts (to -40, then slowing toward -60)
 
 **Configurable** via `.reveal/stats-quality.yaml` (see [Configuration](#configuration)).
 
@@ -624,7 +624,7 @@ Starting score: **100 points**
 **Penalty 5: File-Local Check Rule Detections**
 - Runs the file-local `reveal check` rules against the file (reusing already-parsed structure — no re-parsing cost); see [What the issue count counts](#what-the-issue-count-counts)
 - Penalty per issue: CRITICAL=10 pts, HIGH=5 pts, MEDIUM=2 pts, LOW=0.5 pts
-- Combined penalty capped at 40 points
+- Counted in full up to 40 points; past that it rises ever more slowly, toward 60, so files with many findings still rank apart
 - Example: 2 HIGH + 5 MEDIUM issues → `2×5 + 5×2 = 20 points`
 - Issue count exposed as `quality.local_check_issues` in file output (formerly `quality.check_issues`)
 - Configurable via the `local_check_issues` section in `.reveal/stats-quality.yaml` (the old `check_issues` section is still read and reported as a `deprecated_config_key` warning)
@@ -1428,7 +1428,7 @@ penalties:
     high: 5
     medium: 2
     low: 0.5
-    max: 40                      # Maximum check-issue penalty
+    max: 40                      # Full weight up to here; slows toward 1.5x
 ```
 
 ### Customizing Thresholds

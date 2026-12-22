@@ -141,6 +141,14 @@ def extract_complexity_metrics(functions: List[StructureItem], content: str, fil
     }
 
 
+def _soft_cap(penalty: float, cap: float) -> float:
+    """*penalty* itself up to *cap*, then rising ever more slowly toward 1.5 times *cap*.
+
+    A hard cap tied every file past it, so a ranking by score could not tell them apart (BACK-3087).
+    """
+    return penalty if penalty <= cap else cap * (1.5 - cap / (2 * penalty))
+
+
 def calculate_quality_score(
     avg_complexity: float,
     avg_func_length: float,
@@ -215,7 +223,7 @@ def calculate_quality_score(
             local_issue_counts.get('medium', 0) * check_pen.get('medium', 2) +
             local_issue_counts.get('low', 0) * check_pen.get('low', 0.5)
         )
-        score -= min(check_pen.get('max', 40), penalty)
+        score -= _soft_cap(penalty, check_pen.get('max', 40))
 
     return max(0, score)
 
