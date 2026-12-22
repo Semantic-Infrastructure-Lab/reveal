@@ -218,6 +218,12 @@ def test_a_member_check_skipped_is_disclosed_not_failed_but_a_clean_one_is_faile
     assert [v['file'] for v in out['violations']] == ['b.py']
 
 
+def test_a_vendored_or_minified_member_is_disclosed_not_failed():
+    out = census.i002_circular_violations(
+        i002_report('src/a.js'), [['src/a.js', 'src/b.min.js', 'third_party/c.js']])
+    assert out['violations'] == [] and out['unjudged'] == ['src/b.min.js', 'third_party/c.js']
+
+
 def budgets(*roots):
     """Check's I002 scan_budgets rows: (root, skipped)."""
     return {'scan_budgets': [{'rule': 'I002', 'root': r, 'scope': 'scan', 'skipped': skipped}

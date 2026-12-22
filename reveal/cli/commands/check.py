@@ -111,7 +111,9 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         parser,
         help='Exclude files/directories matching pattern from analysis entirely '
              '(e.g., --exclude "*.min.js" --exclude "wp-includes/js/dist/*"). '
-             'Repeatable. Excluded files are never parsed or checked.',
+             'Repeatable. Excluded files are never parsed or checked. '
+             'Vendored, minified and generated files are already skipped and counted; name one, or its folder, '
+             'to check it.',
     )
     add_gitignore_arguments(parser)
     add_switch_argument(parser, 'group')

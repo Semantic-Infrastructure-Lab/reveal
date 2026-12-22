@@ -22,7 +22,7 @@ Two invariants hold with no ground truth, and any violation fails the run naming
   * I002 versus ``imports <corpus> --circular`` (BACK-2156 option B, one finding per file per cycle
     group): the files with an I002 finding are exactly the load-order-language members of the cycle
     groups, once each, except members ``check`` records as skipped or errored (generated files, which
-    no rule judges) and members under a scan root I002 declined over its 2000-file threshold (check
+    no rule judges) or skips by path (vendored and minified files, BACK-3111) and members under a scan root I002 declined over its 2000-file threshold (check
     says so in ``scan_budgets`` and its disclosures; those members are listed as ``declined``). Members in languages outside ``capabilities.LOAD_ORDER_CYCLE_LANGUAGES`` are not
     expected to carry a finding (the language gate). Relation: findings == judged members, per file.
 
@@ -51,6 +51,7 @@ from fetch_corpus import _load_manifest
 from recall_gate import corpus_key, implementation_identity
 from rule_precision import source_identity
 from reveal.capabilities import load_order_cycle_extension
+from reveal.cli.check_skips import SkipTally
 from reveal.utils.path_utils import to_posix
 
 DOCUMENTED_EXITS = (0, 1, 3)  # check: clean, findings, scan incomplete (AGENT_HELP, exit codes)
@@ -203,7 +204,7 @@ def i002_circular_violations(report: dict, groups: list[list[str]],
 
     Expected: findings == judged load-order members, one each. A member is unjudged, and disclosed
     in ``unjudged`` / ``declined`` rather than failed, when ``check`` marks it skipped or errored
-    (generated files) or, with ``root`` given, when I002 declined the scan root that holds it
+    (generated files), when its path is one ``check`` skips (vendored, minified) or, with ``root`` given, when I002 declined the scan root that holds it
     (``scan_budgets`` skipped=true, announced in the run's disclosures). A member with no finding, a
     finding off every group, a finding in a language the gate excludes, or two findings on a file
     are violations.
@@ -211,7 +212,8 @@ def i002_circular_violations(report: dict, groups: list[list[str]],
     members = cycle_members(groups)
     expected = {p for p in members if is_load_order(p)}
     status = {to_posix(r.get('file', '')): r.get('status') for r in report_files(report)}
-    unjudged = sorted(p for p in expected if status.get(p) in UNJUDGED_STATUSES)
+    unjudged = sorted(p for p in expected if status.get(p) in UNJUDGED_STATUSES
+                      or SkipTally().skips(Path(p), Path('.')))
     scan_roots = i002_scan_roots(report, root) if root is not None else []
     declined = sorted(p for p in expected - set(unjudged) if declined_by_i002(p, scan_roots))
     found = Counter(file for file, det in detections(report) if det['rule_code'] == 'I002')

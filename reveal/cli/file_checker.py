@@ -10,7 +10,7 @@ import sys
 import os
 import logging
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from ..logging_setup import worker_init
 from ..utils.parallel import pool_worker_count, submit_each
@@ -51,13 +51,13 @@ _PARALLEL_THRESHOLD = 4
 # disclosure helpers (shared with single-file check, BACK-1466) from checks.
 from reveal.checks import (  # noqa: E402
     _GROUP_THRESHOLD,
-    _is_generated_file,
     capability_disclosures,
     check_loss_warnings,
 )
 # The rules' project-wide indexes, built once here and seeded into every pool
 # worker (BACK-1051); shared with stats://'s pool.
 from reveal.rules import CoverageTally, RuleRegistry  # noqa: E402
+from .check_skips import SkipTally, content_skip  # noqa: E402
 from reveal.rules.scan_caches import (  # noqa: E402
     get_scan_budgets,
     get_scan_disclosures,
@@ -267,6 +267,8 @@ class FileCollectionResult:
     # What the walk left out by actionable cause (.gitignore, --exclude, REVEAL_IGNORE): a walk they
     # emptied answers the shared scope_hidden warning, not "No supported files found" (BACK-2848).
     hidden: HiddenTally = field(default_factory=HiddenTally)
+    # Vendored and minified files, by path; the scan adds the ones only their content gives away (BACK-3111).
+    skips: SkipTally = field(default_factory=SkipTally)
 
     def to_scope_census(self) -> ScopeCensus:
         """Build the BACK-884 scope census for this collection: per-language
@@ -334,6 +336,7 @@ def collect_files_to_check(
     no_analyzer_by_language: Dict[str, Dict[str, object]] = {}
     traversal_errors: List[OSError] = []
     hidden = HiddenTally()
+    skips = SkipTally()
 
     def count_hidden(path: Path, is_dir: bool, cause: str) -> None:
         skipped[is_dir] += 1
@@ -347,7 +350,8 @@ def collect_files_to_check(
             continue
         # Check if file has a supported analyzer
         if get_analyzer(str(file_path), allow_fallback=False):
-            files_to_check.append(file_path)
+            if not skips.skips(file_path, directory):
+                files_to_check.append(file_path)
         else:
             skipped_no_analyzer += 1
             # BACK-1038: a recognized code extension with no analyzer
@@ -373,6 +377,7 @@ def collect_files_to_check(
             failure_of(error)
             for error in traversal_errors),
         hidden=hidden,
+        skips=skips,
     )
 
 
@@ -414,14 +419,12 @@ def check_and_report_file(
             return 0
 
         analyzer = analyzer_class(str(file_path))
+        content = analyzer.content
+        if content_skip(file_path, content):
+            return 0
         # Always request links so link-checking rules (L001, L002) can reuse
         # this parse instead of creating a second analyzer for each file.
         structure = analyzer.get_structure(extract_links=True)
-        content = analyzer.content
-
-        # Skip auto-generated files silently in recursive sweeps
-        if _is_generated_file(content):
-            return 0
 
         detections = RuleRegistry.check_file(
             str(file_path), structure, content, select=select, ignore=ignore
@@ -483,14 +486,14 @@ def check_and_collect_file(
             return 0, [], {"status": "skipped", "detail": "no analyzer for this file type"}
 
         analyzer = analyzer_class(str(file_path))
+        content = analyzer.content
+        skip = content_skip(file_path, content)
+        if skip:  # counted by the tally, so the answer says so
+            return 0, [], {"status": "skipped", "skip": skip,
+                           "detail": f"{'auto-' if skip == 'generated' else ''}{skip} file"}
         # Always request links so link-checking rules (L001, L002) can reuse
         # this parse instead of creating a second analyzer for each file.
         structure = analyzer.get_structure(extract_links=True)
-        content = analyzer.content
-
-        # Skip auto-generated files silently in recursive sweeps
-        if _is_generated_file(content):
-            return 0, [], {"status": "skipped", "detail": "auto-generated file"}
 
         rule_errors: list = []
         ledger: list = []
@@ -555,7 +558,7 @@ def _no_files_message(directory, changed: Optional[Dict[str, object]] = None) ->
 
 
 def _handle_no_files_found(directory: Path, args: 'Namespace', changed: Optional[Dict[str, object]] = None,
-                           hidden: Optional[HiddenTally] = None) -> None:
+                           hidden: Optional[HiddenTally] = None, skips: Optional[SkipTally] = None) -> None:
     """Answer a directory with nothing to check: an empty result, through the
     subcommand seam like every other check result (BACK-1545). When the walk hid
     everything (*hidden*), the answer says so instead of "No supported files found"
@@ -573,13 +576,17 @@ def _handle_no_files_found(directory: Path, args: 'Namespace', changed: Optional
             "low_count": 0,
         }
     }
+    skipped = skips.sentence() if skips else None
+    if skips and skipped:
+        result['scope'] = skips.scope_fields()
     if changed:
-        result['scope'] = {'changed': changed}
+        result.setdefault('scope', {})['changed'] = changed
     if scope_hidden:
         result['meta'] = {'warnings': [scope_hidden]}
     result = attach_provenance(result)
     message = (f"No files left to analyze in {to_posix(directory)}: {hidden_entries_phrase(scope_hidden['hidden'])}"
                if scope_hidden else _no_files_message(directory, changed))
+    message = f"No files left to check in {to_posix(directory)}. {skipped}" if skipped else message
     render = lambda _result: print(message)
     sinks = file_sinks(args)
     views = {fmt: (result, render) for fmt in {args.format, *(fmt for fmt, _ in sinks)}}
@@ -704,8 +711,12 @@ class _CheckTally:
     recovered: List[str] = field(default_factory=list)
     failed: List[Tuple[str, str]] = field(default_factory=list)
     rules_failed: List[str] = field(default_factory=list)
+    # Files skipped on their content, by kind (check_skips): not checked, so not in files_checked.
+    skipped: Counter[str] = field(default_factory=Counter)
 
     def add(self, checked: _CheckedFile) -> None:
+        if checked.status.get("skip"):
+            self.skipped[checked.status["skip"]] += 1
         # A rule that raised left its file only partly checked, exactly the single-file
         # check's ``errors`` (exit 3, health FAILED); its status stays "ok" because the
         # analyzer/parse pipeline itself succeeded (BACK-1828).
@@ -1112,11 +1123,21 @@ def _not_analyzed_clause(count: int) -> str:
     return f"; {count} other file{'s' if count != 1 else ''} not analyzed (no analyzer reads them)" if count else ''
 
 
+def _print_verdict(files_checked: int, files_with_issues: int, total_issues: int, incomplete: bool,
+                   findings_hidden: bool, noted: bool) -> None:
+    """The summary's findings line. A run that checked no file (every one skipped) claims nothing."""
+    if total_issues > 0:
+        print(f"Found {total_issues} issue{'s' if total_issues != 1 else ''} in {files_with_issues} file{'s' if files_with_issues != 1 else ''}")
+    elif files_checked or incomplete:
+        print(_no_findings_verdict(incomplete, findings_hidden, noted))
+
+
 def _print_text_summary(
     files_checked: int, files_with_issues: int, total_issues: int, directory: Path, config,
     files_errored: int = 0, files_degraded: int = 0, scan_disclosures: Optional[List[str]] = None,
     scan_incomplete: bool = False, changed: Optional[Dict[str, object]] = None,
     hidden: Optional[Dict[str, Any]] = None, skipped_no_analyzer: int = 0,
+    skipped: Optional[str] = None,
 ) -> None:
     """Print text summary with breadcrumbs.
 
@@ -1142,6 +1163,8 @@ def _print_text_summary(
     """
     print(f"\n{'='*60}")
     print(f"Checked {files_checked} files{_not_analyzed_clause(skipped_no_analyzer)}")
+    if skipped:
+        print(skipped)
     _print_changed_scope(changed)
     if files_errored:
         print(f"⚠️  {files_errored} file{'s' if files_errored != 1 else ''} could not be checked (see warnings above)")
@@ -1149,11 +1172,8 @@ def _print_text_summary(
         print(f"⚠️  {files_degraded} file{'s' if files_degraded != 1 else ''} did not parse cleanly — results for {'it' if files_degraded == 1 else 'them'} may be incomplete or incorrect (see warnings above)")
     for reason in (scan_disclosures or []):
         print(f"⚠️  {reason}")
-    if total_issues > 0:
-        print(f"Found {total_issues} issue{'s' if total_issues != 1 else ''} in {files_with_issues} file{'s' if files_with_issues != 1 else ''}")
-    else:
-        print(_no_findings_verdict(bool(files_errored or files_degraded or scan_incomplete),
-                                   hidden is not None, bool(scan_disclosures)))
+    _print_verdict(files_checked, files_with_issues, total_issues,
+                   bool(files_errored or files_degraded or scan_incomplete), hidden is not None, bool(scan_disclosures))
     if hidden:
         print(f"⚠️  {hidden['message']}")
 
@@ -1209,7 +1229,7 @@ def handle_recursive_check(directory: Path, args: 'Namespace') -> None:
 
     output_format = getattr(args, 'format', 'text')
     if not files_to_check and not collection.traversal_failures:
-        _handle_no_files_found(Path(shown), args, collection.changed, collection.hidden)
+        _handle_no_files_found(Path(shown), args, collection.changed, collection.hidden, collection.skips)
         return
     sinks = file_sinks(args)
     select, ignore = _rule_filters(args)
@@ -1274,7 +1294,7 @@ def _report_for(files: List[Path], collection: 'FileCollectionResult', args: 'Na
     same scan disclosures, same exit_zero and fail_on."""
     def report(tally: _CheckTally, budget: _ItemBudget, file_results: Optional[List[dict]] = None) -> dict:
         result = _check_report(
-            tally, len(files), budget, file_results,
+            tally, len(files) - sum(tally.skipped.values()), budget, file_results,
             scope=collection.to_scope_census() if file_results is not None else None,
             select=select, ignore=ignore, scan_disclosures=disclosures,
             exit_zero=getattr(args, 'exit_zero', False),
@@ -1285,8 +1305,10 @@ def _report_for(files: List[Path], collection: 'FileCollectionResult', args: 'Na
             discovery_loss=traversal_failed_warning(collection.traversal_failures, directory),
         )
         note_warning(result, _hidden_gate(tally, args))
-        if collection.changed and 'scope' in result:
-            result['scope']['changed'] = collection.changed
+        if 'scope' in result:
+            result['scope'].update(collection.skips.plus(tally.skipped).scope_fields())
+            if collection.changed:
+                result['scope']['changed'] = collection.changed
         result['summary']['scan_budgets'] = [
             {**row, 'root': as_spelled(row['root'], getattr(args, 'path', '.') or '.')}
             for row in get_scan_budgets(files, select, ignore)]
@@ -1321,6 +1343,7 @@ def _check_views(formats, checked: List[_CheckedFile], files: List[Path], direct
     scan_incomplete = scan_incomplete or bool(unloaded)
     report = _report_for(files, collection, args, select, ignore, disclosures, scan_incomplete, coverage, unloaded,
                          directory)
+    skipped = collection.skips.plus(tally.skipped).sentence()
     views: dict = {}
     for fmt in formats:
         # Read a flag only in the view that applies it: the flag ledger reports a flag nobody read (grep never
@@ -1342,11 +1365,12 @@ def _check_views(formats, checked: List[_CheckedFile], files: List[Path], direct
                 if low:
                     print(f'Low findings: {low}')
                 _print_text_summary(
-                    len(files), tally.files_with_issues, tally.total_issues, directory, config,
+                    len(files) - sum(tally.skipped.values()), tally.files_with_issues, tally.total_issues, directory, config,
                     files_errored=tally.files_errored, files_degraded=tally.files_degraded,
                     scan_disclosures=disclosures,
                     scan_incomplete=scan_incomplete, changed=collection.changed,
                     hidden=_hidden_gate(tally, args), skipped_no_analyzer=collection.skipped_no_analyzer,
+                    skipped=skipped,
                 )
             views[fmt] = (report(text.tally, text.budget), render_text)
         elif fmt == 'grep':
@@ -1357,7 +1381,7 @@ def _check_views(formats, checked: List[_CheckedFile], files: List[Path], direct
                 hidden = _hidden_gate(tally, args)
                 if hidden:
                     print(f"⚠️  {hidden['message']}", file=sys.stderr)
-                for reason in disclosures:
+                for reason in [*disclosures, *([skipped] if skipped else [])]:
                     # BACK-1051: grep output stays machine-parseable (file:line:col:rule:message only);
                     # disclose to stderr rather than pollute stdout with a non-conforming line.
                     print(f"⚠️  {reason}", file=sys.stderr)

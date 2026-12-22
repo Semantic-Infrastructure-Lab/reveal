@@ -682,6 +682,12 @@ See the [imports guide](../adapters/IMPORTS_ADAPTER_GUIDE.md) for the views, exi
 
 Run reveal's built-in quality rules against a file or directory (`reveal help://rules` lists them; `reveal help://rules --where internal=true` lists reveal's internal self-check rules). Covers bugs, complexity, imports, maintainability, security, types, and more. Exit codes: 0 = complete and clean, 1 = findings, 2 = usage error, 3 = incomplete analysis (including capped or skipped rule-wide scans, and a file that did not parse inside a project-wide rule's index, even when the file you checked is clean). A rule that does not apply to a file's language is a printed note and does not change the exit code. `--exit-zero` turns a findings (1) or incomplete-scan (3) exit into 0 and still prints every finding and warning; a usage error still exits 2.
 
+A directory check skips files nobody edits there: vendored (`vendor/`, `third_party/`, `node_modules/`,
+`deps/` and similar folders), minified (`*.min.js`, or JavaScript and CSS with very long lines) and
+generated (a marker such as `@generated` near the top). The summary counts them, and JSON has
+`scope.skipped_vendored`, `skipped_minified`, `skipped_generated` and `vendored_folders`.
+`summary.files_checked` leaves them out. To check one, name the file or its folder.
+
 Some rules read more than the file you check: T006 (TypedDict suggestions), I007 (unused
 dependencies) and M102 (orphan modules) build a project-wide index of Python (and, for I007,
 Rust) imports. When a directory or an importer file of that index cannot be read, the rule says

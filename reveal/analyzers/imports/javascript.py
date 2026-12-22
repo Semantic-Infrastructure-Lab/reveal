@@ -21,6 +21,7 @@ from typing import Any, Dict, List, Set, Optional, Tuple
 from .types import ImportStatement
 from .javascript_workspaces import (
     _find_workspace_packages, _match_workspace_package, _resolve_exports_subpath, clear_workspace_packages)
+from .js_type_only import exports_only_types, in_type_position, names_only_types
 from .packages import PackageModel
 from ...utils.request_cache import register_request_cache
 from .base import ImportsDiskCache, LanguageExtractor, register_extractor
@@ -318,48 +319,6 @@ def _read_default_export_name(file_path: Path) -> Optional[str]:
     return None
 
 
-_TYPE_CONTEXT_KINDS = frozenset({
-    'type_query', 'type_annotation', 'type_alias_declaration', 'interface_declaration', 'type_arguments',
-})
-
-
-def _in_type_position(node) -> bool:
-    """True when an ``import()`` call is part of a written type, not an expression that runs."""
-    while node is not None:
-        if node.type in _TYPE_CONTEXT_KINDS:
-            return True
-        node = node.parent
-    return False
-
-
-# The parser reads `export type * from` with the keyword blanked (core/ts_import_type_args.py), so the
-# node has none; its text is the file's own.
-_TYPE_STAR_EXPORT = re.compile(r'export\s+type\s*\*')
-
-
-def _has_type_keyword(node) -> bool:
-    """True when ``type`` stands before the names of an import, an export or one of their specifiers
-    (a name spelled ``type`` is an identifier)."""
-    return any(child.type == 'type' for child in _children(node))
-
-
-def _names_only_types(node, clause_kind: str) -> bool:
-    """True for an import or re-export the compiler drops: ``import type ...``, ``export type ...``, or a
-    clause of nothing but ``type`` specifiers. ``import {} from`` still loads the file."""
-    if _has_type_keyword(node):
-        return True
-    clause = next((child for child in _children(node) if child.type == clause_kind), None)
-    if clause is None:
-        return False
-    if clause_kind == 'import_clause':
-        named = [child for child in _children(clause) if child.is_named]
-        if len(named) != 1 or named[0].type != 'named_imports':
-            return False
-        clause = named[0]
-    specifiers = [child for child in _children(clause) if child.type in ('import_specifier', 'export_specifier')]
-    return bool(specifiers) and all(_has_type_keyword(spec) for spec in specifiers)
-
-
 def _line_text(analyzer, line_number: int) -> str:
     """Full source line for a 1-indexed line number, or "" if out of range.
 
@@ -617,7 +576,7 @@ class JavaScriptExtractor(LanguageExtractor):
             scope=edge_scope(node),
             dynamic=False,
             source_line=_line_text(analyzer, line_number),
-            type_only=_names_only_types(node, 'import_clause'),
+            type_only=names_only_types(node, 'import_clause'),
         )]
 
     def _parse_reexport_statement(self, node, file_path: Path, analyzer) -> Optional[ImportStatement]:
@@ -665,8 +624,7 @@ class JavaScriptExtractor(LanguageExtractor):
             dynamic=False,
             source_line=_line_text(analyzer, line_number),
             skip_unused=True,
-            type_only=(_names_only_types(node, 'export_clause')
-                       or _TYPE_STAR_EXPORT.match(analyzer._get_node_text(node)) is not None),
+            type_only=exports_only_types(node, analyzer._get_node_text(node)),
         )
 
     def default_export_name(self, file_path: Path) -> Optional[str]:
@@ -819,7 +777,7 @@ class JavaScriptExtractor(LanguageExtractor):
         # Handle dynamic import
         if func_name == 'import':
             stmt = self._build_dynamic_import_statement(file_path, line_number, module_path, analyzer, scope)
-            if _in_type_position(node):  # ``typeof import('x')`` loads nothing (BACK-3078)
+            if in_type_position(node):  # ``typeof import('x')`` loads nothing (BACK-3078)
                 stmt.import_type, stmt.dynamic, stmt.type_only = 'type_import', False, True
             return stmt
 

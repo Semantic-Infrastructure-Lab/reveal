@@ -1769,6 +1769,10 @@ reveal check ea-nginx.conf             # 2,685 N003s shown as one summary line
 reveal check ea-nginx.conf --group off  # expand all occurrences
 # Add '# reveal: generated' to skip a file in recursive sweeps
 
+# A directory check skips vendored (vendor/, third_party/, node_modules/, deps/, ...), minified and
+# generated files, and says how many. Name the file or its folder to check it
+reveal check vendor/lib
+
 # Dockerfile
 reveal check Dockerfile              # S701 rule
 # - S701: Security best practices (USER directive, etc.)

@@ -536,6 +536,13 @@ def _tests_phrase(tests_counted: bool) -> str:
     return ', tests included' if tests_counted else ', importers under a test path not counted'
 
 
+def _type_only_clause(graph: ImportGraph, at: Optional[ResolvedAt]) -> List[str]:
+    """What the answer does with TypeScript type-only imports; nothing when no file could hold one."""
+    if not has_type_only_imports(graph.files):
+        return []
+    return [f"TypeScript type-only imports {'excluded' if at is not None and at.cycles else 'included'}"]
+
+
 def edge_rule(graph: ImportGraph, lazy: str, *, lazy_default: bool, subject: str,
               scope: str, tests_counted: bool = True, hint: Optional[str] = None,
               resolved_at: Optional[ResolvedAt] = None, counted: Optional[ImportGraph] = None,
@@ -565,9 +572,7 @@ def edge_rule(graph: ImportGraph, lazy: str, *, lazy_default: bool, subject: str
     clauses = [f'{subject} {where}{tests}']
     if type_checking:
         clauses.append('TYPE_CHECKING imports excluded')
-    if has_type_only_imports(graph.files):
-        cycles = resolved_at is not None and resolved_at.cycles
-        clauses.append(f"TypeScript type-only imports {'excluded' if cycles else 'included'}")
+    clauses += _type_only_clause(graph, resolved_at)
     clauses.append(f'{_LAZY_PHRASES[lazy]} ({source})')
     text = f"Rule: {'; '.join(clauses)}; {hint}."
     text += _unclassified_note(len(unclassified), languages)
