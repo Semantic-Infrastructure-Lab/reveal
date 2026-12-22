@@ -16,6 +16,7 @@ import re
 from typing import List, Dict, Any, Optional
 from collections import defaultdict
 
+from ...utils.nginx_conf import iter_blocks
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from . import NGINX_FILE_PATTERNS
 from reveal.utils.lines import split_lines
@@ -31,11 +32,6 @@ class N001(BaseRule):
     severity = Severity.HIGH
     file_patterns = NGINX_FILE_PATTERNS
 
-    # Regex to match upstream blocks and their servers
-    UPSTREAM_PATTERN = re.compile(
-        r'upstream\s+(\w+)\s*\{([^}]+)\}',
-        re.MULTILINE | re.DOTALL
-    )
     SERVER_PATTERN = re.compile(
         r'server\s+([^;]+);'
     )
@@ -63,10 +59,8 @@ class N001(BaseRule):
         # Parse all upstreams and their servers
         backend_to_upstreams: Dict[str, List[tuple]] = defaultdict(list)
 
-        for match in self.UPSTREAM_PATTERN.finditer(content):
-            upstream_name = match.group(1)
-            upstream_body = match.group(2)
-            upstream_start = content[:match.start()].count('\n') + 1
+        for block in iter_blocks(content, 'upstream'):
+            upstream_name, upstream_body, upstream_start = block.header, block.body, block.line
 
             # Skip upstreams explicitly marked as intentionally sharing a backend
             if 'reveal:allow-shared-backend' in upstream_body:
@@ -78,7 +72,7 @@ class N001(BaseRule):
                 # Normalize: remove weight, backup, etc. - just get host:port
                 backend = self._normalize_server(server_spec)
                 if backend:
-                    server_line = upstream_start + upstream_body[:server_match.start()].count('\n')
+                    server_line = block.body_line + upstream_body[:server_match.start()].count('\n')
                     backend_to_upstreams[backend].append((upstream_name, server_line, upstream_start))
 
         # Find duplicates

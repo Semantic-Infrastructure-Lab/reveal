@@ -24,7 +24,7 @@ import ssl
 from typing import List, Dict, Any, Optional
 
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
-from . import NGINX_FILE_PATTERNS
+from . import NGINX_FILE_PATTERNS, nginx_directive_line, nginx_server_blocks
 
 
 class N007(BaseRule):
@@ -37,11 +37,6 @@ class N007(BaseRule):
     severity = Severity.LOW
     file_patterns = NGINX_FILE_PATTERNS
 
-    # Match server blocks (handles one level of nesting for location blocks)
-    SERVER_BLOCK_PATTERN = re.compile(
-        r'server\s*\{((?:[^{}]|\{[^{}]*\})*)\}',
-        re.MULTILINE | re.DOTALL
-    )
     SSL_STAPLING_ON = re.compile(r'ssl_stapling\s+on\s*;', re.IGNORECASE)
     SSL_CERT_PATTERN = re.compile(r'ssl_certificate\s+([^;]+);', re.IGNORECASE)
 
@@ -52,9 +47,8 @@ class N007(BaseRule):
         """Check for ssl_stapling on certs without OCSP URLs."""
         detections: List[Detection] = []
 
-        for match in self.SERVER_BLOCK_PATTERN.finditer(content):
-            block = match.group(1)
-            block_start = content[:match.start()].count('\n') + 1
+        for server in nginx_server_blocks(content):
+            block = server.body
 
             if not self.SSL_STAPLING_ON.search(block):
                 continue
@@ -64,7 +58,7 @@ class N007(BaseRule):
                 continue
 
             cert_path = cert_match.group(1).strip()
-            stapling_line = self._find_directive_line(block, block_start, 'ssl_stapling')
+            stapling_line = nginx_directive_line(server, 'ssl_stapling')
 
             ocsp_result = self._check_ocsp_url(cert_path)
 
@@ -124,11 +118,3 @@ class N007(BaseRule):
             # ssl.PEM_cert_to_DER_cert (bad PEM framing / base64: binascii.Error is a
             # ValueError) and x509.load_der_x509_certificate (malformed DER)
             return 'unparsable'
-
-    def _find_directive_line(self, block: str, block_start: int, directive: str) -> int:
-        """Return absolute line number of the first occurrence of a directive."""
-        pattern = re.compile(rf'{re.escape(directive)}\s', re.IGNORECASE)
-        m = pattern.search(block)
-        if m:
-            return block_start + block[:m.start()].count('\n')
-        return block_start

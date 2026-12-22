@@ -1,6 +1,6 @@
 """N008: HTTPS server block missing Strict-Transport-Security header.
 
-A server block listening on port 443 with no Strict-Transport-Security (HSTS)
+A server block with a TLS listener (`ssl`, or port 443) and no Strict-Transport-Security (HSTS)
 header means browsers never learn to pin this site to HTTPS. An intercepted
 first HTTP request can strip TLS for the entire session (SSL stripping).
 
@@ -24,7 +24,10 @@ from . import (
     NGINX_INCLUDE_PATTERN,
     nginx_conf_http_level_has,
     nginx_resolve_include,
+    nginx_server_blocks,
+    nginx_server_name,
     nginx_strip_comments,
+    nginx_tls_listen,
 )
 
 
@@ -38,13 +41,6 @@ class N008(BaseRule):
     severity = Severity.HIGH
     file_patterns = NGINX_FILE_PATTERNS
 
-    SERVER_BLOCK_PATTERN = re.compile(
-        r'server\s*\{((?:[^{}]|\{[^{}]*\})*)\}',
-        re.MULTILINE | re.DOTALL
-    )
-    SSL_LISTEN_PATTERN = re.compile(
-        r'listen\s+(?:\[::\]:)?443\b', re.IGNORECASE
-    )
     HSTS_PATTERN = re.compile(
         r'add_header\s+Strict-Transport-Security\b', re.IGNORECASE
     )
@@ -61,11 +57,10 @@ class N008(BaseRule):
         if self._has_global_hsts(file_path):
             return detections
 
-        for match in self.SERVER_BLOCK_PATTERN.finditer(content):
-            block = match.group(1)
-            block_start = content[:match.start()].count('\n') + 1
-
-            if not self.SSL_LISTEN_PATTERN.search(block):
+        for server in nginx_server_blocks(content):
+            block = server.body
+            listen = nginx_tls_listen(server)
+            if listen is None:
                 continue
 
             if self.SUPPRESS_PATTERN.search(block):
@@ -74,8 +69,8 @@ class N008(BaseRule):
             if self._has_hsts(block, file_path):
                 continue
 
-            listen_line = self._find_directive_line(block, block_start, 'listen')
-            server_name = self._extract_server_name(block)
+            listen_line = listen.line
+            server_name = nginx_server_name(server)
             name_str = f"'{server_name}'" if server_name else 'server block'
 
             detections.append(self.create_detection(
@@ -86,7 +81,7 @@ class N008(BaseRule):
                     'add_header Strict-Transport-Security '
                     '"max-age=31536000; includeSubDomains" always;'
                 ),
-                context=f"listen 443 ssl  (no Strict-Transport-Security)",
+                context=f"listen {listen.args}  (no Strict-Transport-Security)",
             ))
 
         return detections
@@ -114,15 +109,3 @@ class N008(BaseRule):
             except (OSError, ValueError):
                 return True  # unreadable — suppress
         return False
-
-    def _find_directive_line(self, block: str, block_start: int, directive: str) -> int:
-        m = re.search(rf'{re.escape(directive)}\s', block, re.IGNORECASE)
-        if m:
-            return block_start + block[:m.start()].count('\n')
-        return block_start
-
-    def _extract_server_name(self, block: str) -> Optional[str]:
-        m = re.search(r'server_name\s+([^;]+);', block)
-        if m:
-            return m.group(1).strip().split()[0]
-        return None

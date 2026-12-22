@@ -21,6 +21,7 @@ from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from . import (
     NGINX_FILE_PATTERNS,
     nginx_conf_http_level_has,
+    nginx_server_blocks,
     nginx_strip_comments,
 )
 
@@ -35,10 +36,6 @@ class N009(BaseRule):
     severity = Severity.MEDIUM
     file_patterns = NGINX_FILE_PATTERNS
 
-    SERVER_BLOCK_PATTERN = re.compile(
-        r'server\s*\{((?:[^{}]|\{[^{}]*\})*)\}',
-        re.MULTILINE | re.DOTALL
-    )
     SERVER_TOKENS_OFF = re.compile(r'server_tokens\s+off\s*;', re.IGNORECASE)
     SUPPRESS_PATTERN = re.compile(r'#\s*reveal:allow-server-tokens')
 
@@ -49,7 +46,7 @@ class N009(BaseRule):
         content = nginx_strip_comments(content)
 
         # Only check files that contain at least one server block
-        if not self.SERVER_BLOCK_PATTERN.search(content):
+        if not nginx_server_blocks(content):
             return []
 
         if self.SUPPRESS_PATTERN.search(content):

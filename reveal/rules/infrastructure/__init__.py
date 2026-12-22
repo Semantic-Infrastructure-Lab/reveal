@@ -5,9 +5,9 @@ Constants are defined here for shared use across rules.
 
 import os
 import re
-from typing import Iterator, Optional
+from typing import Iterator, List, NamedTuple, Optional
 
-from ...utils.nginx_conf import find_blocks, top_level_statements
+from ...utils.nginx_conf import ConfBlock, directives, find_blocks, iter_blocks, top_level_statements
 
 # Nginx configuration file patterns
 # Used by N001, N002, N003 rules
@@ -43,6 +43,59 @@ def nginx_strip_comments(content: str) -> str:
     line-number math in callers is unaffected.
     """
     return _NGINX_COMMENT_LINE_RE.sub('', content)
+
+
+class NginxListen(NamedTuple):
+    """One `listen` directive of a server block."""
+    args: str
+    line: int              # 1-based in the file
+    port: Optional[int]    # None for a unix socket
+    options: List[str]
+
+    @property
+    def tls(self) -> bool:
+        """The one rule for "this is an HTTPS listener": the `ssl` option, or port 443 (BACK-3080)."""
+        return 'ssl' in self.options or self.port == 443
+
+
+def nginx_server_blocks(content: str) -> List[ConfBlock]:
+    """Every live `server { ... }` block of `content`, at any nesting inside it (BACK-3079).
+
+    The N rules' one source of servers. Each used to carry its own regex that allowed one
+    nested brace level, so a server with an `if` inside a `location` was never checked.
+    """
+    return iter_blocks(nginx_strip_comments(content), 'server')
+
+
+def nginx_directive_line(block: ConfBlock, name: str) -> int:
+    """The file line of the first `name` directive in `block`, else the line the block starts on."""
+    return next((block.body_line + d.line for d in directives(block.body) if d.name == name), block.line)
+
+
+def nginx_server_name(block: ConfBlock) -> Optional[str]:
+    """The first name of the server's own `server_name`, or None when it has none or it is empty."""
+    names = next((d.args.split() for d in directives(block.body) if d.name == 'server_name' and not d.depth), [])
+    return names[0] if names else None
+
+
+def nginx_listens(block: ConfBlock) -> List[NginxListen]:
+    """The server's `listen` directives. The port follows the last colon of `address:port`;
+    an address alone listens on 80."""
+    found = []
+    for directive in directives(block.body):
+        words = directive.args.split()
+        if directive.name != 'listen' or directive.depth or not words:
+            continue
+        tail = words[0].rpartition(':')[2]
+        port = None if words[0].startswith('unix:') else int(tail) if tail.isdecimal() else 80
+        found.append(NginxListen(directive.args, block.body_line + directive.line, port,
+                                 [word.lower() for word in words[1:]]))
+    return found
+
+
+def nginx_tls_listen(block: ConfBlock) -> Optional[NginxListen]:
+    """The server's first TLS listener, or None for a plain HTTP server."""
+    return next((listen for listen in nginx_listens(block) if listen.tls), None)
 
 
 def nginx_resolve_include(include_path: str, config_file: str) -> Optional[str]:

@@ -18,7 +18,7 @@ import re
 from typing import List, Dict, Any, Optional
 
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
-from . import NGINX_FILE_PATTERNS
+from . import NGINX_FILE_PATTERNS, nginx_listens, nginx_server_blocks, nginx_server_name
 
 
 class N011(BaseRule):
@@ -31,15 +31,6 @@ class N011(BaseRule):
     severity = Severity.LOW
     file_patterns = NGINX_FILE_PATTERNS
 
-    SERVER_BLOCK_PATTERN = re.compile(
-        r'server\s*\{((?:[^{}]|\{[^{}]*\})*)\}',
-        re.MULTILINE | re.DOTALL
-    )
-    # Listen line that has 443 + ssl but NOT http2
-    SSL_NO_HTTP2 = re.compile(
-        r'^(\s*listen\s+(?:\[::\]:)?443\s+ssl(?!\s+http2)\b[^;]*;)',
-        re.MULTILINE | re.IGNORECASE
-    )
     # Modern form: 'http2 on;' as a standalone directive
     HTTP2_ON = re.compile(r'http2\s+on\s*;', re.IGNORECASE)
     SUPPRESS_PATTERN = re.compile(r'#\s*reveal:allow-no-http2')
@@ -50,9 +41,8 @@ class N011(BaseRule):
               content: str) -> List[Detection]:
         detections: List[Detection] = []
 
-        for match in self.SERVER_BLOCK_PATTERN.finditer(content):
-            block = match.group(1)
-            block_start = content[:match.start()].count('\n') + 1
+        for server in nginx_server_blocks(content):
+            block = server.body
 
             if self.SUPPRESS_PATTERN.search(block):
                 continue
@@ -61,11 +51,13 @@ class N011(BaseRule):
             if self.HTTP2_ON.search(block):
                 continue
 
-            for listen_match in self.SSL_NO_HTTP2.finditer(block):
-                listen_line = block_start + block[:listen_match.start()].count('\n')
-                listen_text = listen_match.group(1).strip()
+            for listen in nginx_listens(server):
+                if 'ssl' not in listen.options or 'http2' in listen.options:
+                    continue
+                listen_line = listen.line
+                listen_text = f'listen {listen.args};'
                 fixed = listen_text.rstrip(';').rstrip() + ' http2;'
-                server_name = self._extract_server_name(block)
+                server_name = nginx_server_name(server)
                 name_str = f"'{server_name}' " if server_name else ""
 
                 detections.append(self.create_detection(
@@ -80,9 +72,3 @@ class N011(BaseRule):
                 ))
 
         return detections
-
-    def _extract_server_name(self, block: str) -> Optional[str]:
-        m = re.search(r'server_name\s+([^;]+);', block)
-        if m:
-            return m.group(1).strip().split()[0]
-        return None

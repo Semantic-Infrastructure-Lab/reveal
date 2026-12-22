@@ -11,8 +11,9 @@ Example of violation:
 """
 
 import re
-from typing import List, Dict, Any, Optional, Set
+from typing import List, Dict, Any, FrozenSet, Iterator, Optional, Set, Tuple
 
+from ...utils.nginx_conf import directives, iter_blocks
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from . import NGINX_FILE_PATTERNS, nginx_resolve_include, nginx_strip_comments
 
@@ -38,12 +39,6 @@ class N003(BaseRule):
     # Minimum headers that should be present
     MINIMUM_HEADERS = {'X-Real-IP', 'X-Forwarded-For'}
 
-    # Match location blocks with proxy_pass
-    LOCATION_PATTERN = re.compile(
-        r'location\s+([^\{]+)\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}',
-        re.MULTILINE | re.DOTALL
-    )
-
     def check(self,
               file_path: str,
               structure: Optional[Dict[str, Any]],
@@ -52,25 +47,10 @@ class N003(BaseRule):
         detections: List[Detection] = []
         content = nginx_strip_comments(content)
 
-        for match in self.LOCATION_PATTERN.finditer(content):
-            location_path = match.group(1).strip()
-            location_body = match.group(2)
-            location_start = content[:match.start()].count('\n') + 1
-
-            # Only check locations with proxy_pass
-            if 'proxy_pass' not in location_body:
-                continue
-
-            # Find which headers are set (including via include files)
-            present_headers = self._find_proxy_headers(location_body, file_path)
-
-            # Check for minimum required headers
+        for location_path, proxy_line, present_headers in self._proxied_locations(content, file_path):
             missing_minimum = self.MINIMUM_HEADERS - present_headers
 
             if missing_minimum:
-                # Find the proxy_pass line for accurate reporting
-                proxy_line = self._find_proxy_pass_line(location_body, location_start)
-
                 missing_list = ', '.join(sorted(missing_minimum))
                 detections.append(self.create_detection(
                     file_path=file_path,
@@ -81,6 +61,24 @@ class N003(BaseRule):
                 ))
 
         return detections
+
+    def _proxied_locations(self, text: str, file_path: str, before: int = 0,
+                           inherited: FrozenSet[str] = frozenset()) -> Iterator[Tuple[str, int, Set[str]]]:
+        """(path, line of its proxy_pass, headers in force) for each location that proxies, at any nesting.
+        A location answers for its own directives, not a nested location's, and
+        inherits the headers around it only when it sets none itself, as nginx does."""
+        for block in iter_blocks(text, 'location'):
+            own, end = '', 0
+            for inner in iter_blocks(block.body, 'location'):
+                own += block.body[end:inner.body_start] + '\n' * inner.body.count('\n')
+                end = inner.body_start + len(inner.body)
+            own += block.body[end:]
+            headers = frozenset(self._find_proxy_headers(own, file_path)) or inherited
+            first_line = before + block.body_line
+            proxy = next((d for d in directives(own) if d.name == 'proxy_pass'), None)
+            if proxy is not None:
+                yield block.header, first_line + proxy.line, set(headers)
+            yield from self._proxied_locations(block.body, file_path, first_line - 1, headers)
 
     # Pattern to find include directives
     INCLUDE_PATTERN = re.compile(r'include\s+([^;]+);', re.IGNORECASE)
@@ -112,13 +110,6 @@ class N003(BaseRule):
                 present.update(self.MINIMUM_HEADERS)
 
         return present
-
-    def _find_proxy_pass_line(self, location_body: str, location_start: int) -> int:
-        """Find the line number of the proxy_pass directive."""
-        match = re.search(r'proxy_pass\s+', location_body)
-        if match:
-            return location_start + location_body[:match.start()].count('\n')
-        return location_start
 
     def _build_suggestion(self, missing_headers: Set[str]) -> str:
         """Build suggestion text for missing headers."""

@@ -605,49 +605,6 @@ server {
         detections = self.rule.check('test.conf', None, content)
         self.assertEqual(len(detections), 0)
 
-    def test_get_server_name_no_directive(self):
-        """Should return None when server block has no server_name directive."""
-        server_body = '''
-    listen 80;
-    location / {
-        proxy_pass http://backend;
-    }
-'''
-        result = self.rule._get_server_name(server_body)
-        self.assertIsNone(result)
-
-    def test_get_server_name_empty_value(self):
-        """Should return None when server_name directive has no values."""
-        server_body = '''
-    server_name ;
-    listen 80;
-'''
-        result = self.rule._get_server_name(server_body)
-        self.assertIsNone(result)
-
-    def test_find_listen_line_with_listen(self):
-        """Should find the line number of the listen directive."""
-        server_body = '''listen 80;
-    server_name example.com;
-    location / {
-        root /var/www;
-    }
-'''
-        # server_start=10 means the server block starts at line 10
-        line = self.rule._find_listen_line(server_body, server_start=10)
-        # listen is on the first line of the body (line 10)
-        self.assertEqual(line, 10)
-
-    def test_find_listen_line_no_listen(self):
-        """Should return server_start when no listen directive found."""
-        server_body = '''server_name example.com;
-    location / {
-        root /var/www;
-    }
-'''
-        line = self.rule._find_listen_line(server_body, server_start=20)
-        self.assertEqual(line, 20)
-
 
 class TestN004QuotedPaths(unittest.TestCase):
     """B3 — N004 strips quotes from cPanel-style root directives before embedding in messages."""

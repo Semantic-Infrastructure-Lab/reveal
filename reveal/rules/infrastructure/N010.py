@@ -17,7 +17,7 @@ import re
 from typing import List, Dict, Any, Optional
 
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
-from . import NGINX_FILE_PATTERNS, nginx_resolve_include
+from . import NGINX_FILE_PATTERNS, nginx_resolve_include, nginx_server_blocks, nginx_server_name
 
 
 class N010(BaseRule):
@@ -30,10 +30,6 @@ class N010(BaseRule):
     severity = Severity.LOW
     file_patterns = NGINX_FILE_PATTERNS
 
-    SERVER_BLOCK_PATTERN = re.compile(
-        r'server\s*\{((?:[^{}]|\{[^{}]*\})*)\}',
-        re.MULTILINE | re.DOTALL
-    )
     XSS_PROTECTION_PATTERN = re.compile(
         r'add_header\s+X-XSS-Protection\b', re.IGNORECASE
     )
@@ -61,9 +57,8 @@ class N010(BaseRule):
                 return detections  # reported inline, skip snippet scan
 
         # Check included snippets for any server block
-        for match in self.SERVER_BLOCK_PATTERN.finditer(content):
-            block = match.group(1)
-            block_start = content[:match.start()].count('\n') + 1
+        for server in nginx_server_blocks(content):
+            block = server.body
             if self.SUPPRESS_PATTERN.search(block):
                 continue
             for inc_match in self.INCLUDE_PATTERN.finditer(block):
@@ -77,7 +72,7 @@ class N010(BaseRule):
                     if self.XSS_PROTECTION_PATTERN.search(snippet):
                         reported_snippets.add(resolved)
                         snip_line = self._find_pattern_line(snippet, self.XSS_PROTECTION_PATTERN)
-                        server_name = self._extract_server_name(block)
+                        server_name = nginx_server_name(server)
                         name_str = f"'{server_name}' via" if server_name else "via"
                         detections.append(self.create_detection(
                             file_path=resolved,
@@ -99,9 +94,3 @@ class N010(BaseRule):
         if m:
             return content[:m.start()].count('\n') + 1
         return 1
-
-    def _extract_server_name(self, block: str) -> Optional[str]:
-        m = re.search(r'server_name\s+([^;]+);', block)
-        if m:
-            return m.group(1).strip().split()[0]
-        return None

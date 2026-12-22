@@ -20,7 +20,10 @@ from . import (
     nginx_conf_http_level_has,
     nginx_http_level_has,
     nginx_resolve_include,
+    nginx_server_blocks,
+    nginx_server_name,
     nginx_strip_comments,
+    nginx_tls_listen,
 )
 
 
@@ -34,11 +37,6 @@ class N002(BaseRule):
     severity = Severity.CRITICAL
     file_patterns = NGINX_FILE_PATTERNS
 
-    # Match server blocks
-    SERVER_BLOCK_PATTERN = re.compile(
-        r'server\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}',
-        re.MULTILINE | re.DOTALL
-    )
     CERT_PATTERN = re.compile(r'ssl_certificate\s', re.IGNORECASE)
     KEY_PATTERN = re.compile(r'ssl_certificate_key\s', re.IGNORECASE)
 
@@ -56,24 +54,18 @@ class N002(BaseRule):
         global_has_cert = self._has_global_directive(content, file_path, self.CERT_PATTERN)
         global_has_key = self._has_global_directive(content, file_path, self.KEY_PATTERN)
 
-        for match in self.SERVER_BLOCK_PATTERN.finditer(content):
-            server_body = match.group(1)
-            server_start = content[:match.start()].count('\n') + 1
-
-            # Check if this is an SSL server
-            if not self._is_ssl_server(server_body):
+        for block in nginx_server_blocks(content):
+            server_body = block.body
+            listen = nginx_tls_listen(block)
+            if listen is None:
                 continue
-
-            # Get server_name for better error messages
-            server_name = self._get_server_name(server_body) or "unnamed"
+            listen_line = listen.line
+            server_name = nginx_server_name(block) or "unnamed"
 
             # Check for certificate directives -- inline, via an include
             # resolved from this block, or inherited from http{} level.
             has_cert = global_has_cert or self._has_directive(server_body, file_path, self.CERT_PATTERN)
             has_key = global_has_key or self._has_directive(server_body, file_path, self.KEY_PATTERN)
-
-            # Find the listen directive line for accurate reporting
-            listen_line = self._find_listen_line(server_body, server_start)
 
             if not has_cert and not has_key:
                 detections.append(self.create_detection(
@@ -132,24 +124,3 @@ class N002(BaseRule):
         """
         return (nginx_http_level_has(content, file_path, pattern)
                 or nginx_conf_http_level_has(file_path, pattern))
-
-    def _is_ssl_server(self, server_body: str) -> bool:
-        """Check if server block has SSL enabled."""
-        # Check for 'listen ... ssl' or 'listen 443'
-        listen_pattern = re.compile(r'listen\s+[^;]*(?:ssl|443)[^;]*;', re.IGNORECASE)
-        return bool(listen_pattern.search(server_body))
-
-    def _get_server_name(self, server_body: str) -> Optional[str]:
-        """Extract server_name from server block."""
-        match = re.search(r'server_name\s+([^;]+);', server_body)
-        if match:
-            names = match.group(1).strip().split()
-            return names[0] if names else None
-        return None
-
-    def _find_listen_line(self, server_body: str, server_start: int) -> int:
-        """Find the line number of the listen directive."""
-        match = re.search(r'listen\s+', server_body)
-        if match:
-            return server_start + server_body[:match.start()].count('\n')
-        return server_start

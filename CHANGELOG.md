@@ -26,6 +26,9 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Behavior changes
 
+- **The nginx rules check every server, so a config that passed can now have findings.** A `server` with a block two levels down, such as an `if` inside a `location`, was skipped by N002, N004 and N007 to N012 and reported clean, a missing certificate included. N001 also reads upstream names with a hyphen, N003 judges each nested `location` on its own headers, and N004 reads `location ^~ /.well-known/acme-challenge/` (BACK-3079).
+- **The nginx rules agree on what an SSL listener is:** the `ssl` option on any port, or port 443 on any address. A plain `listen 8443;` is no longer a missing certificate (N002), `listen 10.0.0.1:443 ssl` and `listen 8443 ssl` need HSTS (N008), and N011 finds `http2` anywhere in the line (BACK-3080).
+- **`check` B006 reports fewer Java handlers and a few more elsewhere.** A comment in a Java `catch`, or a block comment in a Swift one, now explains the silence as it does in other languages. A `throw` inside a function that the handler only defines no longer counts as handling the error in Kotlin, Swift, C#, PHP and C++ (BACK-3081).
 - **`reveal surface` text stops at 100 entries of a category** (and 100 directories under `--view dir`) and says how many it left out; on a large tree it printed over 1 MB. `--limit N` sets the cap, `--limit 0` or `--all` lifts it, and JSON keeps every entry (BACK-3074).
 - **`patches --target` says when its pattern matches no patched target;** it listed nothing, as a suite with nothing to list does (BACK-3076).
 - **[STABILITY.md](STABILITY.md) says what 1.0 promises.** Names, exit codes and JSON keys are frozen until 2.0; what an analysis finds can keep improving in minor releases; the hosting schemes stay outside the freeze (BACK-3071).
@@ -61,6 +64,10 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **`reveal surface` shows a route or variable name whole.** C#, Go, Rust, Ruby, Swift and C++ names stopped at the first escape or interpolation: `get "/u/#{name}/email"` was listed as `/u/`. Go and Rust raw strings and C# `"""` strings are read too (BACK-3083).
+- **`imports` follows a `baseUrl` inherited by a referenced tsconfig.** When `references` led to a config whose `paths` and `baseUrl` sit in different files of its `extends` chain, aliased imports did not resolve and importers were missing (BACK-3082).
+- **`patches` names TypeScript tests written with a template literal, `it.only`, `it.each` and similar.** They were counted under the enclosing `describe`, so the test count was too low (BACK-3084).
+- **An empty `server_name ;` no longer crashes nginx rules N008, N010, N011 and N012** (BACK-3079).
 - **TypeScript `f<typeof import("x")>()` parses.** Vitest's `await importOriginal<typeof import("./a")>()` made the file incomplete (exit 3), and with arguments, as in `vi.importActual<typeof import("./a")>("./a")`, the call was silently missing from `calls`. The same `import()` edge is reported (BACK-3075).
 - **Large trees are faster, with the same answers.** A first `calls --callers` on Guava (3,285 files) drops from 39 s to 10 s and a repeated one from 13.3 s to 4.1 s, `imports` there from 11.9 s to 7.7 s, `reveal check` uses up to 8 processes, and `--grep` over 5,079 matching TypeScript files takes 4.3 s, not 15.3 s. On Python 3.14 `check` no longer imports reveal once per worker (3.8 s to 3.0 s on Celery). `REVEAL_MAX_WORKERS=1` keeps everything in one process (BACK-3063, BACK-3065, BACK-3067, BACK-1561, BACK-1876).
 - **`reveal overview` and `imports` on a large tree no longer repeat the same file checks for every import.** A Swift project's overview drops from 223 s to 11 s with the same answer (BACK-3073).

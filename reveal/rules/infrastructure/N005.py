@@ -23,6 +23,7 @@ Real-world context:
 import re
 from typing import List, Dict, Any, Optional, Tuple
 
+from ...utils.nginx_conf import find_blocks, top_level_statements
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from . import NGINX_FILE_PATTERNS
 from reveal.utils.lines import split_lines
@@ -99,12 +100,6 @@ class N005(BaseRule):
     severity = Severity.MEDIUM
     file_patterns = NGINX_FILE_PATTERNS
 
-    # Match the http{} block (non-greedy, single-level only)
-    _HTTP_BLOCK_RE = re.compile(
-        r'\bhttp\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}',
-        re.MULTILINE | re.DOTALL,
-    )
-
     def check(self,
               file_path: str,
               structure: Optional[Dict[str, Any]],
@@ -137,17 +132,11 @@ class N005(BaseRule):
     def _extract_http_directives_from_content(self, content: str) -> Dict[str, str]:
         """Extract top-level http{} directives from raw content (fallback)."""
         directives: Dict[str, str] = {}
-        match = self._HTTP_BLOCK_RE.search(content)
-        if not match:
-            return directives
-        body = match.group(1)
-        for line in split_lines(body):
-            stripped = line.strip()
-            if not stripped or stripped.startswith('#') or '{' in stripped:
-                continue
-            m = re.match(r'^([\w_-]+)\s+(.+?)\s*;', stripped)
-            if m:
-                directives[m.group(1)] = m.group(2)
+        for _header, body in find_blocks(content, 'http')[:1]:
+            for statement in top_level_statements(body):
+                words = statement.split(None, 1)
+                if len(words) == 2:
+                    directives[words[0]] = words[1]
         return directives
 
     def _find_directive_line(self, content: str, directive: str) -> int:

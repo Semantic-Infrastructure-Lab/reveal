@@ -397,7 +397,7 @@ This typically affects self-signed or internal CA certificates. For production L
 
 #### N008 — HTTPS site missing Strict-Transport-Security (HIGH)
 
-Detects server blocks listening on port 443 that lack a `Strict-Transport-Security` (HSTS) header — either on the server block itself or in the global `http{}` block. Without HSTS, browsers never learn to pin the site to HTTPS, leaving the first HTTP request vulnerable to SSL stripping.
+Detects server blocks with a TLS listener (`ssl` on any port, or port 443 on any address) that lack a `Strict-Transport-Security` (HSTS) header — either on the server block itself or in the global `http{}` block. Without HSTS, browsers never learn to pin the site to HTTPS, leaving the first HTTP request vulnerable to SSL stripping.
 
 If HSTS is set at `http{}` level in `nginx.conf` (directly inside `http{}`, or at the top of a file included there), it covers all vhosts and no per-server findings are emitted. An `add_header Strict-Transport-Security` inside one of `nginx.conf`'s `server{}` blocks covers only that server.
 

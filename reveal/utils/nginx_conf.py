@@ -12,10 +12,27 @@ The grammar: ``#`` starts a comment unless inside a quoted string; a string is q
 opens at ``{`` and closes at the matching ``}``; braces and ``;`` inside a quoted string are
 text. (An unquoted ``{`` in a regex location is not valid nginx; the config must quote it.)
 """
-from typing import Iterator, List, Optional, Tuple
+from typing import Iterator, List, NamedTuple, Optional, Tuple
 
 
 CODE, QUOTE, COMMENT = 'code', 'quote', 'comment'
+
+
+class ConfBlock(NamedTuple):
+    """One ``name header { body }`` block; lines are 1-based in the text it was read from."""
+    header: str
+    body: str        # comments kept, so a suppression marker in the block can be read
+    line: int        # of the block's name
+    body_line: int   # of its ``{``, where the body starts
+    body_start: int  # offset of the body in that text
+
+
+class ConfDirective(NamedTuple):
+    """One ``name args;`` directive; ``line`` is 0-based in the text it was read from."""
+    name: str
+    args: str
+    line: int
+    depth: int       # 0 is outside every block of that text
 
 
 def _scan(text: str) -> Iterator[Tuple[int, str, str]]:
@@ -72,33 +89,62 @@ def block_header(line: str, name: str) -> Optional[str]:
     return None
 
 
-def find_blocks(text: str, name: str) -> List[Tuple[str, str]]:
-    """``(header, body)`` of every outermost ``name ... { ... }`` block in *text*, comments
-    ignored. Blocks nested in another ``name`` block are part of that block's body; a
-    ``name`` block inside a different block (a ``location`` in a ``server``) is found."""
-    code = strip_comments(text)
-    found: List[Tuple[str, str]] = []
+def iter_blocks(text: str, name: str) -> List[ConfBlock]:
+    """Every outermost ``name ... { ... }`` block in *text*, in order. Blocks nested in another ``name``
+    block are part of that block's body; a ``name`` block inside a different block (a ``location`` in a ``server``)
+    is found. A block that is never closed is not one."""
+    found: List[ConfBlock] = []
     depth = 0
     stmt_start = 0       # start of the current statement at the current depth
-    open_stack: List[Tuple[int, str, int]] = []  # (body_start, header, depth) of name blocks
-    for i, ch, state in _scan(code):
+    opened: Optional[Tuple[int, str, int, int]] = None  # (body start, header, lines from name to {, depth)
+    for i, ch, state in _scan(text):
         if state != CODE:
             continue
         if ch == ';':
             stmt_start = i + 1
         elif ch == '{':
-            header_text = code[stmt_start:i].strip()
-            words = header_text.split(None, 1)
-            if not open_stack and words and words[0] == name:
-                open_stack.append((i + 1, words[1].strip() if len(words) > 1 else '', depth))
+            code = strip_comments(text[stmt_start:i])
+            words = code.split(None, 1)
+            if words and words[0] == name and not opened:
+                # Counted from the end: a comment before the name may hold the same word.
+                lines_after = code[code.index(name):].count('\n')
+                opened = (i + 1, words[1].strip() if len(words) > 1 else '', lines_after, depth)
             depth += 1
             stmt_start = i + 1
         elif ch == '}':
             depth -= 1
-            if open_stack and open_stack[-1][2] == depth:
-                body_start, header, _ = open_stack.pop()
-                found.append((header, code[body_start:i]))
+            if opened and opened[3] == depth:
+                body_start, header, lines_after, _ = opened
+                opened = None
+                body_line = text.count('\n', 0, body_start) + 1
+                found.append(ConfBlock(header, text[body_start:i], body_line - lines_after, body_line,
+                                       body_start))
             stmt_start = i + 1
+    return found
+
+
+def find_blocks(text: str, name: str) -> List[Tuple[str, str]]:
+    """``(header, body)`` of every outermost ``name ... { ... }`` block in *text*, comments
+    ignored (`iter_blocks`)."""
+    return [(block.header, block.body) for block in iter_blocks(strip_comments(text), name)]
+
+
+def directives(text: str) -> List[ConfDirective]:
+    """Every directive of *text* at any depth, in order, comments ignored."""
+    code = strip_comments(text)
+    found: List[ConfDirective] = []
+    depth = start = 0
+    for i, ch, state in _scan(code):
+        if state != CODE or ch not in '{};':
+            continue
+        statement = code[start:i]
+        words = statement.split(None, 1)
+        if ch == ';' and words:
+            offset = start + len(statement) - len(statement.lstrip())
+            found.append(ConfDirective(words[0], words[1].strip() if len(words) > 1 else '',
+                                       code.count('\n', 0, offset), depth))
+        depth += (ch == '{') - (ch == '}')
+        start = i + 1
     return found
 
 

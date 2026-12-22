@@ -25,12 +25,12 @@ Real-world context:
     webroot but some have diverged, this rule flags the inconsistency.
 """
 
-import re
 from typing import List, Dict, Any, Optional
 from collections import defaultdict
 
+from ...utils.nginx_conf import directives, iter_blocks
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
-from . import NGINX_FILE_PATTERNS
+from . import NGINX_FILE_PATTERNS, nginx_server_blocks, nginx_server_name
 
 
 class N004(BaseRule):
@@ -43,21 +43,6 @@ class N004(BaseRule):
     severity = Severity.HIGH
     file_patterns = NGINX_FILE_PATTERNS
 
-    # Match server blocks
-    SERVER_BLOCK_PATTERN = re.compile(
-        r'server\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}',
-        re.MULTILINE | re.DOTALL
-    )
-
-    # Match acme-challenge location blocks
-    ACME_LOCATION_PATTERN = re.compile(
-        r'location\s+[~=]*\s*/?\.well-known/acme-challenge[/\s]*\{([^{}]*)\}',
-        re.IGNORECASE
-    )
-
-    # Match root directive
-    ROOT_PATTERN = re.compile(r'root\s+([^;]+);')
-
     def check(self,
               file_path: str,
               structure: Optional[Dict[str, Any]],
@@ -67,33 +52,16 @@ class N004(BaseRule):
 
         # Collect all ACME challenge configs: path -> [(server_name, line)]
         acme_paths: Dict[str, List[tuple]] = defaultdict(list)
-        servers_with_ssl_no_acme = []
 
-        for match in self.SERVER_BLOCK_PATTERN.finditer(content):
-            server_body = match.group(1)
-            server_start = content[:match.start()].count('\n') + 1
-
-            # Get server_name for context
-            server_name = self._get_server_name(server_body) or "unnamed"
-
-            # Check if this is an SSL server
-            is_ssl = self._is_ssl_server(server_body)
-
-            # Find ACME challenge location
-            acme_match = self.ACME_LOCATION_PATTERN.search(server_body)
-            if acme_match:
-                acme_body = acme_match.group(1)
-                acme_line = server_start + server_body[:acme_match.start()].count('\n')
-
-                # Find root directive
-                root_match = self.ROOT_PATTERN.search(acme_body)
-                if root_match:
-                    root_path = root_match.group(1).strip().strip('"\'')
-                    acme_paths[root_path].append((server_name, acme_line))
-            elif is_ssl:
-                # SSL server without ACME challenge location
-                listen_line = self._find_listen_line(server_body, server_start)
-                servers_with_ssl_no_acme.append((server_name, listen_line))
+        for block in nginx_server_blocks(content):
+            server_name = nginx_server_name(block) or "unnamed"
+            for location in iter_blocks(block.body, 'location'):
+                if not self._is_acme(location.header):
+                    continue
+                root = next((d for d in directives(location.body) if d.name == 'root'), None)
+                if root is not None:
+                    acme_paths[root.args.strip('"\'')].append((server_name, block.body_line + location.line - 1))
+                break
 
         # Report inconsistent paths (more than one unique root path)
         if len(acme_paths) > 1:
@@ -117,36 +85,10 @@ class N004(BaseRule):
                         context=f"Affected: {', '.join(s[0] for s in servers[:3])}" + (f" (+{server_count - 3} more)" if server_count > 3 else "")
                     ))
 
-        # Optionally report SSL servers without ACME (info level, disabled by default)
-        # This is often intentional (using DNS validation, or certs managed elsewhere)
-        # Uncomment if you want this check:
-        # for server_name, line in servers_with_ssl_no_acme[:5]:
-        #     detections.append(self.create_detection(
-        #         file_path=file_path,
-        #         line=line,
-        #         message=f"SSL server '{server_name}' has no ACME challenge location",
-        #         suggestion="Verify SSL certificate renewal method (webroot, DNS, or external)",
-        #         severity=Severity.INFO
-        #     ))
-
         return detections
 
-    def _is_ssl_server(self, server_body: str) -> bool:
-        """Check if server block has SSL enabled."""
-        listen_pattern = re.compile(r'listen\s+[^;]*(?:ssl|443)[^;]*;', re.IGNORECASE)
-        return bool(listen_pattern.search(server_body))
-
-    def _get_server_name(self, server_body: str) -> Optional[str]:
-        """Extract server_name from server block."""
-        match = re.search(r'server_name\s+([^;]+);', server_body)
-        if match:
-            names = match.group(1).strip().split()
-            return names[0] if names else None
-        return None
-
-    def _find_listen_line(self, server_body: str, server_start: int) -> int:
-        """Find the line number of the listen directive."""
-        match = re.search(r'listen\s+', server_body)
-        if match:
-            return server_start + server_body[:match.start()].count('\n')
-        return server_start
+    @staticmethod
+    def _is_acme(header: str) -> bool:
+        """True for a location header naming the challenge path, whatever its modifier (`=`, `^~`, `~`)."""
+        words = header.split()
+        return bool(words) and words[-1].strip('"\'').strip('^/').lower() == '.well-known/acme-challenge'
