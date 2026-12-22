@@ -34,7 +34,7 @@
  "reveal/display/formatting.py": 1050,
  "reveal/display/structure.py": 1100,
  "reveal/rendering/adapters/help.py": 1200,
- "reveal/rules/bugs/B006.py": 1450,
+ "reveal/rules/bugs/B006.py": 1250,
  "reveal/treesitter.py": 2500,
  "reveal/utils/path_utils.py": 2050,
  "reveal/utils/query_binding.py": 1650,

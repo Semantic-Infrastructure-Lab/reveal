@@ -43,7 +43,7 @@ ellipsis catch-all) remains open — see BACK-1011.
 import ast
 import re
 from pathlib import Path
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, NamedTuple, Optional
 
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from ..base_mixins import ASTParsingMixin, TreeSitterParsingMixin
@@ -52,6 +52,65 @@ from ._exception_forwarding import forwards_caught
 from ...core import node_children
 from ...registry import JS_TS_LANGUAGES, extensions_for_languages, language_for_extension
 from ...utils.pyparse import statement_index
+
+
+class _CatchSyntax(NamedTuple):
+    """What differs between two languages' `catch` clauses; the check itself is one loop (`_check_catches`)."""
+    clause: str               # its tree-sitter node kind
+    is_broad: Optional[str]   # B006 method; None when a catch names no type, so each one is broad (JS/TS)
+    has_signal: str           # B006 method
+    advice: str
+
+
+_JS_CATCH = _CatchSyntax('catch_clause', None, '_js_has_visible_signal', (
+    "Consider:\n"
+    "  1. Add visible logging: console.error(err) — any console.* call counts\n"
+    "  2. Re-throw if you can't handle it: throw err;\n"
+    "  3. Add a comment explaining why silence is intentional"
+))
+_CATCH_SYNTAX: Dict[str, _CatchSyntax] = {
+    'csharp': _CatchSyntax('catch_clause', '_cs_is_broad_catch', '_cs_has_visible_signal', (
+        "Consider:\n"
+        "  1. Catch specific exception types instead of Exception\n"
+        "  2. Add visible logging: _logger.LogWarning(ex, \"...\") —\n"
+        "     LogTrace/LogDebug alone are invisible by default and do not count\n"
+        "  3. Re-throw if you can't handle it: throw;"
+    )),
+    'java': _CatchSyntax('catch_clause', '_java_is_broad_catch', '_java_has_visible_signal', (
+        "Consider:\n"
+        "  1. Catch specific exception types instead of Exception/Throwable\n"
+        "  2. Add visible logging: log.error(\"...\", e) —\n"
+        "     debug/trace-level logging alone is invisible by default and does not count\n"
+        "  3. Re-throw if you can't handle it: throw e; / throw new ...(e);"
+    )),
+    'php': _CatchSyntax('catch_clause', '_php_is_broad_catch', '_php_has_visible_signal', (
+        "Consider:\n"
+        "  1. Catch specific exception types instead of Exception/Throwable\n"
+        "  2. Add visible logging: error_log(...) or $logger->error(...) —\n"
+        "     debug/info-level logging alone is invisible by default and does not count\n"
+        "  3. Re-throw if you can't handle it: throw $e;"
+    )),
+    'kotlin': _CatchSyntax('catch_block', '_kotlin_is_broad_catch', '_kotlin_has_visible_signal', (
+        "Consider:\n"
+        "  1. Catch specific exception types instead of Exception/Throwable\n"
+        "  2. Add visible logging: logger.e(e) { \"...\" } / Log.w(TAG, ...) —\n"
+        "     debug/verbose-level logging alone is invisible by default and does not count\n"
+        "  3. Re-throw if you can't handle it: throw e"
+    )),
+    'swift': _CatchSyntax('catch_block', '_swift_is_broad_catch', '_swift_has_visible_signal', (
+        "Consider:\n"
+        "  1. Catch a specific error type: catch let e as SomeError\n"
+        "  2. Add visible logging: print(error) / logger.error(\"...\")\n"
+        "  3. Re-throw if you can't handle it: throw error"
+    )),
+    'cpp': _CatchSyntax('catch_clause', '_cpp_is_broad_catch', '_cpp_has_visible_signal', (
+        "Consider:\n"
+        "  1. Catch specific exception types instead of std::exception/(...)\n"
+        "  2. Add visible output: std::cerr << \"...\" << e.what();\n"
+        "  3. Re-throw if you can't handle it: throw;"
+    )),
+    **{language: _JS_CATCH for language in JS_TS_LANGUAGES},
+}
 
 
 class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
@@ -200,14 +259,8 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
             List of detections
         """
         language = language_for_extension(Path(file_path).suffix)
-        if language in JS_TS_LANGUAGES:
-            return self._check_js_like(file_path, content, language)
-        checker = {
-            'csharp': self._check_csharp, 'java': self._check_java, 'php': self._check_php,
-            'kotlin': self._check_kotlin, 'swift': self._check_swift, 'cpp': self._check_cpp,
-        }.get(language or '')
-        if checker is not None:
-            return checker(file_path, content)
+        if language in _CATCH_SYNTAX:
+            return self._check_catches(file_path, content, str(language))
 
         tree, detections = self._parse_python_or_skip(content, file_path)
         if tree is None:
@@ -545,9 +598,13 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
 
     def _handler_nodes(self, root):
         """Executed catch nodes, excluding nested callable/class scopes."""
+        # A Kotlin or Swift `lambda_literal` stays in: it is mostly a scope function's or a
+        # closure argument's body, which does run (`e.let { throw it }`).
         deferred = {'lambda_expression', 'arrow_function', 'function_declaration',
                     'function_expression', 'generator_function', 'generator_function_declaration',
-                    'method_declaration', 'method_definition', 'class_declaration', 'class_body'}
+                    'method_declaration', 'method_definition', 'class_declaration', 'class_body',
+                    'local_function_statement', 'anonymous_method_expression',  # C#
+                    'function_definition', 'anonymous_function'}                # PHP, C++
         stack = [root]
         while stack:
             node = stack.pop()
@@ -772,44 +829,35 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
 
     # ── C# (BACK-1011) ──────────────────────────────────────────────────────
 
-    def _check_csharp(self, file_path: str, content: str) -> List[Detection]:
-        """Check C# source for silent broad `catch` clauses.
-
-        Args:
-            file_path: Path to C# file
-            content: File content
-
-        Returns:
-            List of detections
-        """
-        root, detections = self._parse_treesitter_or_skip(content, file_path, self._CS_LANGUAGE)
+    def _check_catches(self, file_path: str, content: str, language: str) -> List[Detection]:
+        """Check a `catch`-clause language for silent broad handlers (BACK-1011)."""
+        syntax = _CATCH_SYNTAX[language]
+        root, detections = self._parse_treesitter_or_skip(content, file_path, language)
         if root is None:
             return detections
 
         content_bytes = content.encode('utf-8')
-        for node in self._ts_nodes_of_kind(root, 'catch_clause'):
-            if not self._cs_is_broad_catch(node, content_bytes):
+        for node in self._ts_nodes_of_kind(root, syntax.clause):
+            if syntax.is_broad and not getattr(self, syntax.is_broad)(node, content_bytes):
                 continue
-            if self._cs_has_visible_signal(node, content_bytes):
-                continue
-            if self._cs_has_explanatory_comment(node):
+            if getattr(self, syntax.has_signal)(node, content_bytes) or self._has_ts_comment(node):
                 continue
 
             detections.append(self.create_detection(
                 file_path=file_path,
                 line=node.start_point.row + 1,
                 column=node.start_point.column + 1,
-                suggestion=(
-                    "Consider:\n"
-                    "  1. Catch specific exception types instead of Exception\n"
-                    "  2. Add visible logging: _logger.LogWarning(ex, \"...\") —\n"
-                    "     LogTrace/LogDebug alone are invisible by default and do not count\n"
-                    "  3. Re-throw if you can't handle it: throw;"
-                ),
+                suggestion=syntax.advice,
                 context=self._ts_node_text(node, content_bytes).split('\n')[0],
             ))
 
         return detections
+
+    def _has_ts_comment(self, node) -> bool:
+        """True if a comment sits anywhere in the clause, as the Python side exempts one (a third of
+        raw hits on a real corpus were a commented, intentional swallow). Grammars name the node
+        `comment`, `line_comment`, `block_comment` or `multiline_comment` (BACK-3081)."""
+        return any('comment' in descendant.type for descendant in self._ts_walk(node))
 
     def _cs_is_broad_catch(self, node, content_bytes: bytes) -> bool:
         """True for a bare `catch { }` or a `catch (Exception e) { }`.
@@ -852,46 +900,7 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
                     return True
         return forwards_caught(self._CS_LANGUAGE, node, lambda n: self._ts_node_text(n, content_bytes))
 
-    def _cs_has_explanatory_comment(self, node) -> bool:
-        """True if a `// ...` or `/* ... */` comment appears anywhere inside
-        the catch clause — mirrors the Python side's comment exemption
-        (BACK-1011: real corpus check found ~1/3 of raw hits were an
-        explicitly-commented intentional swallow, e.g.
-        `catch { // Logged at lower levels }`)."""
-        return any(descendant.type == 'comment' for descendant in self._ts_walk(node))
-
     # ── Java (BACK-1011) ─────────────────────────────────────────────────────
-
-    def _check_java(self, file_path: str, content: str) -> List[Detection]:
-        """Check Java source for silent broad `catch` clauses."""
-        root, detections = self._parse_treesitter_or_skip(content, file_path, self._JAVA_LANGUAGE)
-        if root is None:
-            return detections
-
-        content_bytes = content.encode('utf-8')
-        for node in self._ts_nodes_of_kind(root, 'catch_clause'):
-            if not self._java_is_broad_catch(node, content_bytes):
-                continue
-            if self._java_has_visible_signal(node, content_bytes):
-                continue
-            if any(d.type == 'comment' for d in self._ts_walk(node)):
-                continue
-
-            detections.append(self.create_detection(
-                file_path=file_path,
-                line=node.start_point.row + 1,
-                column=node.start_point.column + 1,
-                suggestion=(
-                    "Consider:\n"
-                    "  1. Catch specific exception types instead of Exception/Throwable\n"
-                    "  2. Add visible logging: log.error(\"...\", e) —\n"
-                    "     debug/trace-level logging alone is invisible by default and does not count\n"
-                    "  3. Re-throw if you can't handle it: throw e; / throw new ...(e);"
-                ),
-                context=self._ts_node_text(node, content_bytes).split('\n')[0],
-            ))
-
-        return detections
 
     def _java_is_broad_catch(self, node, content_bytes: bytes) -> bool:
         """True if any type in a (possibly multi-catch `A | B`) clause is broad.
@@ -956,39 +965,6 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
         return self._ts_node_text(ident, content_bytes) if ident else None
 
     # ── JavaScript / TypeScript (BACK-1011) ─────────────────────────────────
-
-    def _check_js_like(self, file_path: str, content: str, language: str) -> List[Detection]:
-        """Check JS/TS source for silent `catch` clauses.
-
-        Neither language has catch-type syntax — every `catch` is
-        unconditionally broad, so only the silence check discriminates
-        (unlike the typed-language ports above).
-        """
-        root, detections = self._parse_treesitter_or_skip(content, file_path, language)
-        if root is None:
-            return detections
-
-        content_bytes = content.encode('utf-8')
-        for node in self._ts_nodes_of_kind(root, 'catch_clause'):
-            if self._js_has_visible_signal(node, content_bytes):
-                continue
-            if any(d.type == 'comment' for d in self._ts_walk(node)):
-                continue
-
-            detections.append(self.create_detection(
-                file_path=file_path,
-                line=node.start_point.row + 1,
-                column=node.start_point.column + 1,
-                suggestion=(
-                    "Consider:\n"
-                    "  1. Add visible logging: console.error(err) — any console.* call counts\n"
-                    "  2. Re-throw if you can't handle it: throw err;\n"
-                    "  3. Add a comment explaining why silence is intentional"
-                ),
-                context=self._ts_node_text(node, content_bytes).split('\n')[0],
-            ))
-
-        return detections
 
     def _js_callee_is_visible(self, call, callee, content_bytes: bytes) -> bool:
         """``warn(msg)``, ``logger.error(..)``, ``console.*`` and ``console['x'](..)`` in a catch body."""
@@ -1064,37 +1040,6 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
             flow.ts_forwards(call, caught, text)
             for call in self._forwarding_calls(block, 'call_expression'))
 
-    def _check_php(self, file_path: str, content: str) -> List[Detection]:
-        """Check PHP source for silent broad `catch` clauses."""
-        root, detections = self._parse_treesitter_or_skip(content, file_path, self._PHP_LANGUAGE)
-        if root is None:
-            return detections
-
-        content_bytes = content.encode('utf-8')
-        for node in self._ts_nodes_of_kind(root, 'catch_clause'):
-            if not self._php_is_broad_catch(node, content_bytes):
-                continue
-            if self._php_has_visible_signal(node, content_bytes):
-                continue
-            if any(d.type == 'comment' for d in self._ts_walk(node)):
-                continue
-
-            detections.append(self.create_detection(
-                file_path=file_path,
-                line=node.start_point.row + 1,
-                column=node.start_point.column + 1,
-                suggestion=(
-                    "Consider:\n"
-                    "  1. Catch specific exception types instead of Exception/Throwable\n"
-                    "  2. Add visible logging: error_log(...) or $logger->error(...) —\n"
-                    "     debug/info-level logging alone is invisible by default and does not count\n"
-                    "  3. Re-throw if you can't handle it: throw $e;"
-                ),
-                context=self._ts_node_text(node, content_bytes).split('\n')[0],
-            ))
-
-        return detections
-
     def _php_is_broad_catch(self, node, content_bytes: bytes) -> bool:
         """True if any type in a (possibly multi-catch `A | B`) clause is broad."""
         type_list = next((c for c in node_children(node) if c.type == 'type_list'), None)
@@ -1138,44 +1083,6 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
 
     # ── Kotlin (BACK-1011) ───────────────────────────────────────────────────
 
-    def _check_kotlin(self, file_path: str, content: str) -> List[Detection]:
-        """Check Kotlin source for silent broad `catch` clauses.
-
-        Kotlin's `catch_block` is a different tree-sitter node kind from the
-        `catch_clause` shared by C#/Java/JS/TS/PHP, but Kotlin always
-        requires a typed parameter (no bare `catch {}`, unlike Java/C#), so
-        the broad-type check mirrors Java's rather than needing a
-        no-declaration fallback.
-        """
-        root, detections = self._parse_treesitter_or_skip(content, file_path, self._KOTLIN_LANGUAGE)
-        if root is None:
-            return detections
-
-        content_bytes = content.encode('utf-8')
-        for node in self._ts_nodes_of_kind(root, 'catch_block'):
-            if not self._kotlin_is_broad_catch(node, content_bytes):
-                continue
-            if self._kotlin_has_visible_signal(node, content_bytes):
-                continue
-            if any('comment' in d.type for d in self._ts_walk(node)):
-                continue
-
-            detections.append(self.create_detection(
-                file_path=file_path,
-                line=node.start_point.row + 1,
-                column=node.start_point.column + 1,
-                suggestion=(
-                    "Consider:\n"
-                    "  1. Catch specific exception types instead of Exception/Throwable\n"
-                    "  2. Add visible logging: logger.e(e) { \"...\" } / Log.w(TAG, ...) —\n"
-                    "     debug/verbose-level logging alone is invisible by default and does not count\n"
-                    "  3. Re-throw if you can't handle it: throw e"
-                ),
-                context=self._ts_node_text(node, content_bytes).split('\n')[0],
-            ))
-
-        return detections
-
     def _kotlin_is_broad_catch(self, node, content_bytes: bytes) -> bool:
         """True if the catch parameter's type is Exception/Throwable/RuntimeException."""
         type_node = next(
@@ -1191,7 +1098,7 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
         if statements is None:
             return False
 
-        for descendant in self._ts_walk(statements):
+        for descendant in self._handler_nodes(statements):
             if descendant.type == 'jump_expression':
                 first = node_children(descendant)
                 if first and first[0].type == 'throw':
@@ -1219,45 +1126,6 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
 
     # ── Swift (BACK-1011) ────────────────────────────────────────────────────
 
-    def _check_swift(self, file_path: str, content: str) -> List[Detection]:
-        """Check Swift source for silent broad `catch` clauses.
-
-        Swift's `catch_block` (same node kind name as Kotlin's, unrelated
-        grammar) narrows only when a `pattern` child actually types the
-        catch — via `as SomeType` or an enum-case match like
-        `MyError.specific` — to something other than `Error`/`NSError`. A
-        bare `catch {}` or an untyped `catch let e` has no `pattern` (or a
-        `pattern` with no type at all) and stays broad, same as an
-        unqualified `catch` in the other languages.
-        """
-        root, detections = self._parse_treesitter_or_skip(content, file_path, self._SWIFT_LANGUAGE)
-        if root is None:
-            return detections
-
-        content_bytes = content.encode('utf-8')
-        for node in self._ts_nodes_of_kind(root, 'catch_block'):
-            if not self._swift_is_broad_catch(node, content_bytes):
-                continue
-            if self._swift_has_visible_signal(node, content_bytes):
-                continue
-            if any(d.type == 'comment' for d in self._ts_walk(node)):
-                continue
-
-            detections.append(self.create_detection(
-                file_path=file_path,
-                line=node.start_point.row + 1,
-                column=node.start_point.column + 1,
-                suggestion=(
-                    "Consider:\n"
-                    "  1. Catch a specific error type: catch let e as SomeError\n"
-                    "  2. Add visible logging: print(error) / logger.error(\"...\")\n"
-                    "  3. Re-throw if you can't handle it: throw error"
-                ),
-                context=self._ts_node_text(node, content_bytes).split('\n')[0],
-            ))
-
-        return detections
-
     def _swift_is_broad_catch(self, node, content_bytes: bytes) -> bool:
         """True unless a `pattern` child types the catch to a non-broad type.
 
@@ -1281,7 +1149,7 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
         if statements is None:
             return False
 
-        for descendant in self._ts_walk(statements):
+        for descendant in self._handler_nodes(statements):
             if descendant.type == 'control_transfer_statement':
                 first = node_children(descendant)
                 if first and first[0].type == 'throw_keyword':
@@ -1306,36 +1174,6 @@ class B006(BaseRule, ASTParsingMixin, TreeSitterParsingMixin):
                 if name_node and self._ts_node_text(name_node, content_bytes) in self._SWIFT_VISIBLE_METHODS:
                     return True
         return forwards_caught(self._SWIFT_LANGUAGE, node, lambda n: self._ts_node_text(n, content_bytes))
-
-    def _check_cpp(self, file_path: str, content: str) -> List[Detection]:
-        """Check C++ source for silent broad `catch` clauses."""
-        root, detections = self._parse_treesitter_or_skip(content, file_path, self._CPP_LANGUAGE)
-        if root is None:
-            return detections
-
-        content_bytes = content.encode('utf-8')
-        for node in self._ts_nodes_of_kind(root, 'catch_clause'):
-            if not self._cpp_is_broad_catch(node, content_bytes):
-                continue
-            if self._cpp_has_visible_signal(node, content_bytes):
-                continue
-            if any(d.type == 'comment' for d in self._ts_walk(node)):
-                continue
-
-            detections.append(self.create_detection(
-                file_path=file_path,
-                line=node.start_point.row + 1,
-                column=node.start_point.column + 1,
-                suggestion=(
-                    "Consider:\n"
-                    "  1. Catch specific exception types instead of std::exception/(...)\n"
-                    "  2. Add visible output: std::cerr << \"...\" << e.what();\n"
-                    "  3. Re-throw if you can't handle it: throw;"
-                ),
-                context=self._ts_node_text(node, content_bytes).split('\n')[0],
-            ))
-
-        return detections
 
     def _cpp_is_broad_catch(self, node, content_bytes: bytes) -> bool:
         """True for `catch (...)` (ellipsis, catches everything including
