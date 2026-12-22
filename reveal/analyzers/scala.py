@@ -24,6 +24,20 @@ class ScalaAnalyzer(TreeSitterAnalyzer):
         'types': ('type_definition',),
     }
 
+    def _code_end(self, node):
+        """An indented body ends where the next token starts, so it holds the blank lines and
+        comments before it, or the line of the enclosing ``}``. Follow the last child down to
+        the node that ends on its own text; a comment indented past the definition is its own."""
+        content = self._source_bytes()
+        indent = node.start_point.column
+        while content[node.end_byte - 1:node.end_byte].isspace():
+            kids = [c for c in _children(node) if c.end_byte > c.start_byte and not (
+                c.type in ('comment', 'block_comment') and c.start_point.column <= indent)]
+            if not kids:
+                break
+            node = kids[-1]
+        return node
+
     def _extract_decorators(self, node) -> List[str]:
         """Scala annotations are direct children of their owning declaration."""
         return [self._get_node_text(child) for child in _children(node)

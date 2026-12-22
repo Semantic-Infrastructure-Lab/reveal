@@ -1090,6 +1090,11 @@ class TreeSitterAnalyzer(FileAnalyzer):
 
         return functions
 
+    def _code_end(self, node):
+        """The node whose end is where ``node``'s code ends: ``node`` itself, unless a grammar
+        stretches a node over the comments that follow it (Scala, BACK-3099)."""
+        return node
+
     def _decl_start_line(self, node) -> int:
         """1-based line where the declaration itself begins (overridden when a grammar
         nests leading attributes inside the declaration node, e.g. Rust >=1.29)."""
@@ -1109,7 +1114,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
         bounds_node = decorated_node if decorated_node else node
         line_start = self._decl_start_line(bounds_node) if decorated_node is None else bounds_node.start_point.row + 1
         end_node = self._function_end_node(bounds_node)
-        line_end = end_node.end_point.row + 1
+        line_end = self._code_end(end_node).end_point.row + 1
         if self._outline_only:  # BACK-1560: get_outline() locates, it doesn't measure
             located: StructureItem = {'line': line_start, 'line_end': line_end, 'name': name,
                                       'decorators': decorators}
@@ -1435,7 +1440,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
             if not name:
                 continue
             line_start = node.start_point.row + 1
-            line_end = node.end_point.row + 1
+            line_end = self._code_end(node).end_point.row + 1
             entry: StructureItem = {
                 'line': line_start,
                 'line_end': line_end,
@@ -1460,7 +1465,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
         # Use decorated_node bounds if available (includes decorators)
         bounds_node = decorated_node if decorated_node else node
         line_start = self._decl_start_line(bounds_node) if decorated_node is None else bounds_node.start_point.row + 1
-        line_end = bounds_node.end_point.row + 1
+        line_end = self._code_end(bounds_node).end_point.row + 1
 
         result: StructureItem = {
             'line': line_start,
@@ -1496,7 +1501,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
                 name = self._get_node_name(node)
                 if name:
                     line_start = self._decl_start_line(node)
-                    line_end = node.end_point.row + 1
+                    line_end = self._code_end(node).end_point.row + 1
                     struct: StructureItem = {
                         'line': line_start,
                         'line_end': line_end,
@@ -1691,7 +1696,7 @@ class TreeSitterAnalyzer(FileAnalyzer):
         """
         node = self._extraction_node(node)
         first = self._leading_run_start(node)
-        end_node = self._function_end_node(node)
+        end_node = self._code_end(self._function_end_node(node))
         content = self._source_bytes()
         start = first.start_byte
         line_begin = start - first.start_point.column
