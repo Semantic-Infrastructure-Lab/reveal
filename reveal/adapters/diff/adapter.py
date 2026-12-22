@@ -236,6 +236,7 @@ class DiffAdapter(ResourceAdapter):
             source_type='runtime',
             contract_version=CONTRACT_VERSION,
             warnings=(self._uncompared_warnings(diff_result, left_struct, right_struct)
+                      + self._unreported_warnings(diff_result, left_struct, right_struct)
                       + self._skipped_warnings(left_struct, right_struct)
                       + self._recovered_warnings(left_struct, right_struct)
                       + self._hidden_warnings(left_struct, right_struct)) or None,
@@ -246,6 +247,13 @@ class DiffAdapter(ResourceAdapter):
                 'diff': diff_result['details'],
             }
         )
+
+    def _unreported_warnings(self, diff_result: Dict[str, Any], left_struct: Dict[str, Any],
+                             right_struct: Dict[str, Any]) -> list:
+        from .unreported import unreported_edits, unreported_warning
+        warning = unreported_warning(*unreported_edits(
+            diff_result, ((self.left_uri, left_struct), (self.right_uri, right_struct))))
+        return [warning] if warning else []
 
     def _uncompared_warnings(self, diff_result: Dict[str, Any], left_struct: Dict[str, Any],
                              right_struct: Dict[str, Any]) -> list:

@@ -574,7 +574,9 @@ It never reports a silent clean. When two files differ in nothing it compares, f
 example a Python module-level constant (`X = 1` vs `X = 2`; Python's analyzer extracts no constants)
 or a body edit below the function change thresholds, the text output still says "No structural
 changes detected" and then warns that the files differ (`meta.warnings` entry of type
-`not_compared` in JSON); compare the text to see the change. A category whose items carry no name
+`not_compared` in JSON); compare the text to see the change. Beside other
+changes, the same warning names the functions whose body edit is not listed and the files that also changed
+outside every element. A category whose items carry no name
 is listed as not compared when it differs. Directory diffs (plain or `git://REF/dir`) aggregate every category.
 
 A resource whose structure has no functions, classes or imports is declined: diff:// answers "not applicable" (exit 0,
