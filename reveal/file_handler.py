@@ -656,18 +656,11 @@ def _handle_element(analyzer, path: str, element: str, output_format: str, args,
                     answer_consumer) -> None:
     """An element read: the bound element request's view, else the element's extraction, answered as an Answer."""
     from .display import extract_element  # noqa: I006 — circular avoidance
-    from .display.element import ELEMENT_PARSE_RECOVERY_NOTICE, element_recovered  # noqa: I006
-    as_json = getattr(args, 'format', output_format) == 'json'
-    recovered = element_recovered(analyzer)
-
-    def warn() -> None:
-        # stderr, so stdout stays the unit (or its view); JSON carries it in ``meta``.
-        if recovered and not as_json:
-            print(f'⚠️  {ELEMENT_PARSE_RECOVERY_NOTICE}', file=sys.stderr)
-
     if request is not None:
         _dispatch_nav(analyzer, element, output_format, args, request, answer_consumer)
-        warn()
+        from .display.element import element_recovered, print_recovery_notice  # noqa: I006
+        if getattr(args, 'format', output_format) != 'json' and element_recovered(analyzer):
+            print_recovery_notice()
         return
     emit = _element_emitter(analyzer, path, element, output_format, args, answer_consumer)
     # A Markdown section has no control flow; its outline is its headings.

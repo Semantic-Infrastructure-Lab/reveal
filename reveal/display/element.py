@@ -13,6 +13,9 @@ from reveal.element_resolve import (
     resolve_scope_qualified,
 )
 from reveal.treesitter import ELEMENT_TYPE_MAP
+from .element_recovery import (
+    element_recovered, note_recovery, parse_recovered, print_recovery_notice,
+)
 from .outline_items import (
     _element_name, _element_nodes, _get_analyzer_structure, _listed_candidates, _listed_matches, _node_for_item,
     listed_item_line,
@@ -22,7 +25,7 @@ from reveal.utils.invocation_log import json_answer_running, record_warning
 from reveal.utils.json_utils import attach_provenance, json_answer
 from reveal.utils.formatting import lines_label
 from reveal.utils.path_utils import to_posix
-from reveal.utils.results import PARSE_RECOVERED, ResultBuilder, note_truncation, outcome_of, slice_items, truncations_of
+from reveal.utils.results import ResultBuilder, note_truncation, outcome_of, slice_items, truncations_of
 from ..utils.path_utils import failure_of
 
 if TYPE_CHECKING:
@@ -435,35 +438,8 @@ def _count_lines(path) -> Optional[int]:
         return None
 
 
-def parse_recovered(structure) -> bool:
-    """The parse went through with errors (`_has_errors`) rather than failing outright."""
-    return (isinstance(structure, dict) and bool(structure.get('_has_errors'))
-            and outcome_of(structure) != 'failed')
-
-
 MISS_PARSE_RECOVERY_NOTICE = ("⚠️  Parse recovered from syntax tree-sitter could not read: the element may be in the "
                               "part the outline lost (a grammar gap or a real syntax error).")
-
-
-ELEMENT_PARSE_RECOVERY_NOTICE = ("Parse recovered from syntax tree-sitter could not read: this answer may be cut short "
-                                 "or wrong (a grammar gap or a real syntax error).")
-
-
-def element_recovered(analyzer) -> bool:
-    """Whether the file an element was read from parsed only through error recovery (BACK-3100)."""
-    from ..treesitter import TreeSitterAnalyzer  # noqa: I006
-    if isinstance(analyzer, TreeSitterAnalyzer) and analyzer.tree:
-        return analyzer._has_recovery_artifacts()
-    return parse_recovered(analyzer.get_structure())
-
-
-def note_recovery(document: dict) -> None:
-    """Record a recovered parse in an element answer's ``meta``, as the outline's does."""
-    meta = dict(document.get('meta') or {})
-    meta['parse_recovered'] = True
-    meta['warnings'] = [*meta.get('warnings', []),
-                        {'type': PARSE_RECOVERED, 'message': ELEMENT_PARSE_RECOVERY_NOTICE}]
-    document['meta'] = meta
 
 
 def extraction_error_text(analyzer, element: str, syntax: dict) -> str:
@@ -589,8 +565,7 @@ def extract_element(analyzer: FileAnalyzer, element: str, output_format: str, co
         from .formatting import print_result_control_notes  # noqa: I006 — circular avoidance
         print_result_control_notes(result, output_format)
         if output_format != 'json' and (result.get('meta') or {}).get('parse_recovered'):
-            # stderr, so stdout stays the unit; JSON carries it in ``meta``.
-            print(f'⚠️  {ELEMENT_PARSE_RECOVERY_NOTICE}', file=sys.stderr)
+            print_recovery_notice()
 
     if emit is not None:
         emit(result, printer)
