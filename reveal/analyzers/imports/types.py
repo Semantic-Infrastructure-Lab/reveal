@@ -70,6 +70,9 @@ class ImportStatement:
                                # the scan's declared namespaces and package model). True: in-tree
                                # but unresolved; False: external; None: cannot tell. The
                                # per-import 'classification' reads this, never recomputes it.
+    type_only: bool = False  # True for an import the compiler drops because it names only types
+                                # (TypeScript `import type`, `import { type X }`, `export type`,
+                                # `import('x').T`): an edge in every count, never a cycle's (BACK-3095).
     through_constant: bool = False  # The target path was built from a project constant
                                # (PHP define(), BACK-565): the edge's via is 'constant'.
 
@@ -204,6 +207,9 @@ class ImportGraph:
     # (LanguageExtractor.is_structural_edge). Kept in dependencies, reverse_deps and every
     # count; only the cycle search leaves them out.
     structural_edges: Set[Tuple[Path, Path]] = field(default_factory=set)
+    # Edges with only type-only imports behind them (ImportStatement.type_only). Kept in
+    # dependencies, reverse_deps and every count; only the cycle search leaves them out (BACK-3095).
+    type_only_edges: Set[Tuple[Path, Path]] = field(default_factory=set)
     # The subset of failed_files whose extraction failed in reveal's machinery, not on the
     # content (ImportExtraction.transient_error), each with its reason (BACK-2136).
     transient_files: Dict[Path, str] = field(default_factory=dict)
@@ -234,10 +240,15 @@ class ImportGraph:
         return graph
 
     def add_dependency(self, from_file: Path, to_file: Path, scope: Optional[str] = None,
-                       via: Optional[str] = None) -> None:
+                       via: Optional[str] = None, type_only: bool = False) -> None:
         """Add a dependency edge: from_file imports to_file, from an import at ``scope``
         (``ImportStatement.scope``; None when the extractor does not record it), found by the
-        cascade stage ``via`` (None outside the cascade)."""
+        cascade stage ``via`` (None outside the cascade). One import that is not ``type_only``
+        makes the edge a runtime one, in either order."""
+        if not type_only:
+            self.type_only_edges.discard((from_file, to_file))
+        elif (from_file, to_file) not in self.edge_scopes:
+            self.type_only_edges.add((from_file, to_file))
         self.dependencies[from_file].add(to_file)
         self.reverse_deps[to_file].add(from_file)
         self.edge_scopes.setdefault((from_file, to_file), set()).add(scope)
@@ -258,7 +269,10 @@ class ImportGraph:
                       key=str)
 
     def _not_a_cycle_edge(self, from_file: Path, to_file: Path) -> bool:
-        """An edge only VIA_NOT_CYCLES stages found (a module or naming-convention edge)."""
+        """An edge only VIA_NOT_CYCLES stages found (a module or naming-convention edge), or one
+        that imports only types."""
+        if (from_file, to_file) in self.type_only_edges:
+            return True
         via = self.edge_via.get((from_file, to_file))
         return via is not None and bool(via) and via <= VIA_NOT_CYCLES
 

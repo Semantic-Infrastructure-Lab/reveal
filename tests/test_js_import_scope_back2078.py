@@ -180,11 +180,11 @@ def test_module_level_cycle_is_still_reported(tmp_path, language):
 
 
 @pytest.mark.parametrize('language', ['typescript', 'tsx'])
-def test_type_only_import_cycle_is_unchanged(tmp_path, language):
-    """``import type`` is a module-scope edge, so a cycle through it is reported, as before."""
+def test_type_only_imports_close_no_cycle(tmp_path, language):
+    """``import type`` keeps its module scope and its edge, but loads nothing, so it closes no cycle (BACK-3095)."""
     ext = LANGUAGES[language]
     root = _write(tmp_path / 'typed', {
         f'a{ext}': "import type { Y } from './b';\nexport type X = { y?: Y };\n",
         f'b{ext}': "import type { X } from './a';\nexport type Y = { x?: X };\n",
     })
-    assert _cycles(root) == (1, True)
+    assert _cycles(root) == (0, False)

@@ -22,7 +22,7 @@ from typing import Any, Callable, Dict, Iterable, Optional, Set, Tuple, Type
 
 from .swift_unit_values import normalize_swift_unit_values
 from .treesitter_compat import tree_has_recovery_artifacts, ts_parse
-from .ts_import_type_args import blank_ts_import_type_suffixes, normalize_ts_import_type_args
+from .ts_import_type_args import blank_ts_type_syntax, normalize_ts_import_type_args
 from ..utils.parse_audit import Domain, PathArg, capture_enabled, parse_attempt, parse_request
 
 logger = logging.getLogger(__name__)
@@ -181,8 +181,8 @@ _PREPARE: Dict[str, Callable[[str], str]] = {
 }
 # A second rewrite, tried only on source that did not parse, and kept only if it then does.
 _RETRY: Dict[str, Callable[[str], str]] = {
-    'typescript': blank_ts_import_type_suffixes,
-    'tsx': blank_ts_import_type_suffixes,
+    'typescript': blank_ts_type_syntax,
+    'tsx': blank_ts_type_syntax,
 }
 
 

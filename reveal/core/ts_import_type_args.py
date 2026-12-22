@@ -1,5 +1,6 @@
 """TypeScript import types the grammar cannot read: ``f<typeof import("x")>()`` (BACK-3075),
-and ``import("x").T`` followed by ``[...]`` or ``<...>`` (BACK-3077)."""
+``import("x").T`` followed by ``[...]`` or ``<...>`` (BACK-3077), and ``export type * from "x"``
+(BACK-3095)."""
 
 import re
 
@@ -37,6 +38,7 @@ _IMPORT_TYPE = re.compile(
     r'(?P<readonly>\breadonly\s+(?=\(?\s*import\())?'
     r'(?P<type>\bimport\(\s*(?:\'[^\'\n]*\'|"[^"\n]*")\s*\)(?:\s*\.\s*[A-Za-z_$][\w$]*)*)'
 )
+_TYPE_STAR = re.compile(r'^(?P<export>[ \t]*export[ \t]+)type(?=[ \t]*\*)', re.MULTILINE)
 _CLOSING = re.compile(r'\s*\)')
 _PAIRS = {'[': ']', '<': '>'}
 
@@ -62,12 +64,13 @@ def _suffix_end(source: str, start: int) -> int:
     return end
 
 
-def blank_ts_import_type_suffixes(source: str) -> str:
-    """Blank what the grammar cannot read around an import type, at the same width.
+def blank_ts_type_syntax(source: str) -> str:
+    """Blank what the grammar cannot read around an import type or in ``export type *``, at the same width.
 
     For a second parse only, of source the first one could not read: the caller keeps that
     tree only when it has no error, so code that parses is never rewritten.
     """
+    source = _TYPE_STAR.sub(lambda match: match.group('export') + '    ', source)
     if 'import(' not in source:
         return source
     chars = list(source)

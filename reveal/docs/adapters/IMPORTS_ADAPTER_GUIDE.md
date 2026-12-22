@@ -289,8 +289,9 @@ mutually depend on each other. This is the meaningful count: 30 analyzers all
 cycling through a shared registry appear as 1 group, not 30 separate paths.
 
 In TypeScript, type-only imports (`import type`, `import { type X }`, `export type ... from`,
-`import('x').T`) are edges too, so two files that share only types are a cycle. The
-`Rule:` line says so. Python's `TYPE_CHECKING` imports are left out.
+`import('x').T`) load nothing, so they close no cycle, whatever `--lazy` says. They are still
+edges in every other view (importers, fan-in, components). Each `Rule:` line says which holds.
+Python's `TYPE_CHECKING` imports are no edge in any view.
 
 ### Verbose Output
 

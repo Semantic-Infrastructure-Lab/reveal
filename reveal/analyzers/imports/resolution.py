@@ -696,7 +696,7 @@ class ProjectResolver:
         ``ignore`` hides is no target: no edge, False (BACK-2704)."""
         if self._hidden_cause is not None and self._hidden_cause(target) == 'reveal_ignore':
             return False
-        self._graph.add_dependency(file_path, target, stmt.scope, via=via)
+        self._graph.add_dependency(file_path, target, stmt.scope, via=via, type_only=stmt.type_only)
         analysis_inputs.mark_structural(self._graph, extractor, file_path, target)
         if stmt.resolved_path is None:
             stmt.resolved_path = target

@@ -12,7 +12,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Tuple
 
-from .base import get_extractor, get_all_extensions, scanned_rule_traits, counts_type_only_imports
+from .base import get_extractor, get_all_extensions, scanned_rule_traits, has_type_only_imports
 from . import build_cache, extraction as file_extraction, resolution
 from .file_index import under_directory
 from ...core import disk_cache
@@ -340,7 +340,7 @@ def resolve_graph(scope: ScanScope, files: ImportFileSet, analysis: ImportAnalys
                 if t != file_path]
             if targets:
                 for resolved in targets:
-                    analysis.graph.add_dependency(file_path, resolved, stmt.scope)
+                    analysis.graph.add_dependency(file_path, resolved, stmt.scope, type_only=stmt.type_only)
                     mark_structural(analysis.graph, extractor, file_path, resolved)
                 analysis.graph.resolved_paths[stmt.module_name] = targets[0]
                 # BACK-1193: carry the resolution onto the statement itself
@@ -358,7 +358,7 @@ def resolve_graph(scope: ScanScope, files: ImportFileSet, analysis: ImportAnalys
             if namespace_index and getattr(getattr(extractor, 'spec', None), 'resolve_namespaces', False):
                 for target in getattr(extractor, 'resolve_namespace_targets')(stmt, namespace_index):
                     if target != file_path:
-                        analysis.graph.add_dependency(file_path, target, stmt.scope)
+                        analysis.graph.add_dependency(file_path, target, stmt.scope, type_only=stmt.type_only)
                         mark_structural(analysis.graph, extractor, file_path, target)
                         stmt.resolved_path = target  # BACK-1193: any in-tree target proves intra-project
 
@@ -565,8 +565,9 @@ def edge_rule(graph: ImportGraph, lazy: str, *, lazy_default: bool, subject: str
     clauses = [f'{subject} {where}{tests}']
     if type_checking:
         clauses.append('TYPE_CHECKING imports excluded')
-    if counts_type_only_imports(graph.files):
-        clauses.append('TypeScript type-only imports included')
+    if has_type_only_imports(graph.files):
+        cycles = resolved_at is not None and resolved_at.cycles
+        clauses.append(f"TypeScript type-only imports {'excluded' if cycles else 'included'}")
     clauses.append(f'{_LAZY_PHRASES[lazy]} ({source})')
     text = f"Rule: {'; '.join(clauses)}; {hint}."
     text += _unclassified_note(len(unclassified), languages)

@@ -34,6 +34,18 @@ def test_the_import_is_still_an_edge(tmp_path, source):
     assert [(s.module_name, s.import_type) for s in extract_js_imports(path)] == [('x', 'type_import')]
 
 
+@pytest.mark.parametrize('language', ['typescript', 'tsx'])
+@pytest.mark.parametrize('source', ["export type * from './x';", "export type * as n from './x';"])
+def test_a_type_star_export_parses(language, source):
+    assert not broken(language, source + '\nfunction f() { return 1; }\n')
+
+
+def test_a_type_re_export_names_the_type_not_the_keyword(tmp_path):
+    path = tmp_path / 'x.ts'
+    path.write_text("export { type H, i as j } from './x';\n", encoding='utf-8')
+    assert [(s.imported_names, s.type_only) for s in extract_js_imports(path)] == [(['H', 'i'], False)]
+
+
 def test_a_real_syntax_error_is_still_reported():
     assert broken('typescript', "let a: import('x').T[];\nfunction ( {\n")
 

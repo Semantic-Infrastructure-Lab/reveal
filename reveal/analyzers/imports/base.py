@@ -164,8 +164,9 @@ def register_extractor(cls: Type['LanguageExtractor']) -> Type['LanguageExtracto
     return cls
 
 
-def counts_type_only_imports(files: Iterable[Path]) -> bool:
-    """Whether ``files`` hold a source whose type-only imports are counted as edges (BACK-3097)."""
+def has_type_only_imports(files: Iterable[Path]) -> bool:
+    """Whether ``files`` hold a source in a language with type-only imports: every count
+    includes them and the cycle search does not (BACK-3095, BACK-3097)."""
     return any(suffix in _EXTRACTOR_REGISTRY and suffix in _EXTRACTOR_REGISTRY[suffix].type_only_suffixes
                for suffix in {file_extension(Path(f)) for f in files})
 
