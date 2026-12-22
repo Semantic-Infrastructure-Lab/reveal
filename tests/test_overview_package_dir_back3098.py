@@ -97,3 +97,48 @@ def test_a_gem_subdirectory_keeps_requires_through_the_gemspec_above_it(tmp_path
     result = api.query('imports', str(tmp_path / 'gems/one/lib'), sort='-fan-in', scope='path')
 
     assert {row['file']: row['fan_in'] for row in result['entries']}['one/base.rb'] == 1
+
+
+def _scoped_fan_in(target: Path) -> dict:
+    result = api.query('imports', str(target), sort='-fan-in', scope='path')
+    return {row['file']: row['fan_in'] for row in result['entries']}
+
+
+def test_dart_package_imports_resolve_through_the_pubspec_above(tmp_path):
+    _write(tmp_path, {
+        'pubspec.yaml': 'name: app\n',
+        'lib/ui/a.dart': "import 'package:app/ui/b.dart';\n",
+        'lib/ui/b.dart': 'class B {}\n',
+    })
+    for scanned, name in (('lib', 'ui/b.dart'), ('lib/ui', 'b.dart')):
+        assert _scoped_fan_in(tmp_path / scanned)[name] == 1
+
+
+def test_php_constants_defined_above_the_folder_are_known(tmp_path):
+    _write(tmp_path, {
+        'composer.json': '{}\n',
+        'load.php': "<?php\ndefine( 'ROOT', __DIR__ . '/' );\ndefine( 'INC', 'inc' );\n",
+        'inc/a.php': "<?php\nrequire ROOT . INC . '/b.php';\n",
+        'inc/b.php': '<?php\nfunction b() {}\n',
+    })
+    assert _scoped_fan_in(tmp_path / 'inc')['b.php'] == 1
+
+
+def test_a_package_folder_is_not_a_place_modules_are_imported_from(tmp_path):
+    """`import alembic` in pkg/storage is the installed package, not pkg/storage/alembic."""
+    _write(tmp_path, {
+        'pyproject.toml': '[project]\nname = "pkg"\n',
+        'pkg/__init__.py': '',
+        'pkg/storage/__init__.py': '',
+        'pkg/storage/alembic/__init__.py': '',
+        'pkg/storage/sql/__init__.py': '',
+        'pkg/storage/sql/env.py': 'import alembic\n',
+    })
+    assert _scoped_fan_in(tmp_path / 'pkg/storage')['alembic/__init__.py'] == 0
+
+
+def test_a_plain_folder_still_is(tmp_path):
+    subprocess.run(['git', 'init', '-q', str(tmp_path)], check=True)
+    _write(tmp_path, {'backend/app/__init__.py': '', 'backend/app/db.py': 'x = 1\n',
+                      'backend/jobs/run.py': 'from app.db import x\n'})
+    assert _scoped_fan_in(tmp_path / 'backend')['app/db.py'] == 1

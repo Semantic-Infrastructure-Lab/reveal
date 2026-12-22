@@ -6,6 +6,7 @@ analysis layer. The public analyze operation owns extraction/cache orchestration
 The project-wide fallback cascade depends:// answers from is ``resolution.py``.
 """
 from contextlib import contextmanager
+from copy import copy
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -138,17 +139,33 @@ def _extract_and_resolve(scope: ScanScope, files: ImportFileSet, candidates: Lis
     resolver.result.scan_root = scope.root
     resolver.record_discovery(files)
     parse_corpus = [fp for fp in candidates if file_extension(fp) in scope.extensions]
-    inputs = resolver.prepare(parse_corpus, scope.resolution_root, walked_root=scope.root)
+    above = build_cache._files_up_to(scope.root, scope.resolve_root) if scope.resolve_root else []
+    index = _with_manifests(files.index, above, parse_corpus)
+    inputs = resolver.prepare(parse_corpus, scope.resolution_root, walked_root=scope.root, above=above)
     entries: Dict[Path, resolution.FileEntry] = {}
     extracted = _focused_candidates(candidates, focus) if scope.focus_only and focus is not None else candidates
     _process_extracted_files(analysis, structures, extracted, structure_reader, on_file_processed,
                              scope.extensions, scope.lowercase_extensions, inputs, entries)
     resolved = resolver.resolve_entries(scope.resolution_root, [fp for fp in parse_corpus if fp in entries],
-                                        files.index, entries, inputs, walked_root=scope.root)
+                                        index, entries, inputs, walked_root=scope.root)
     analysis.graph = resolved.graph
     analysis.resolution = resolved
     analysis.resolved_at = focus if scope.focus_only else None
     return ImportBuild(analysis, files, structures)
+
+
+def _with_manifests(index: Dict[str, List[Path]], above: List[Path], files: List[Path]) -> Dict[str, List[Path]]:
+    """*index* plus the package manifests among *above* that a language of *files* finds by name
+    (Dart's ``pubspec.yaml``), for a subtree resolved from its project (BACK-3098)."""
+    if not above:
+        return index
+    extractors = {type(e): e for e in map(get_extractor, {file_extension(f): f for f in files}.values())}
+    names = {getattr(getattr(e, 'spec', None), 'package_manifest_filename', None) for e in extractors.values()}
+    widened = copy(index)
+    for path in above:
+        if path.name in names:
+            widened[path.name] = [*widened.get(path.name, []), path]
+    return widened
 
 
 def _focused_candidates(candidates: List[Path], focus: Path) -> List[Path]:

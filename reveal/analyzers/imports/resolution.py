@@ -12,7 +12,7 @@ root, the scan cap and everything a caller prints from the record stay with the 
 import os
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Callable, Dict, List, NamedTuple, Optional, Set, Tuple, cast
+from typing import Any, Callable, Dict, List, NamedTuple, Optional, Sequence, Set, Tuple, cast
 
 from . import inputs as analysis_inputs
 from .base import LanguageExtractor, get_extractor, marker_ancestry, nearest_marker_dir
@@ -377,7 +377,7 @@ class ProjectResolver:
         self._ruby_inventory_roots_seen: Set[Path] = set()
 
     def prepare(self, files: List[Path], scan_root: Path,
-                walked_root: Optional[Path] = None) -> 'ResolutionInputs':
+                walked_root: Optional[Path] = None, above: Sequence[Path] = ()) -> 'ResolutionInputs':
         """The project-wide inputs per-file extraction and indexing read, built once before it.
 
         BACK-565: name -> ('literal', str) | ('absolute', str), the project-wide PHP
@@ -391,11 +391,12 @@ class ProjectResolver:
         project_namespaces so a target reachable only through a computed `targets:` array is
         still known as in-tree for honest-decline purposes. BACK-669: extra bare-import search
         roots for a multi-package monorepo (RubyGems' *.gemspec + lib/), gated on the language
-        being present. A manifest the walk cannot read joins the traversal failures.
+        being present. A manifest the walk cannot read joins the traversal failures. *above*: the files
+        directly in the directories over a walked subtree, whose constants count too (BACK-3098).
         """
         if self.result.scan_root is None:
             self.result = ProjectResolution(scan_root=scan_root)
-        constant_index, constant_ambiguous = self._build_constant_index(files)
+        constant_index, constant_ambiguous = self._build_constant_index([*files, *above])
         return ResolutionInputs(
             constant_index=constant_index,
             constants_ambiguous=len(constant_ambiguous),
@@ -663,7 +664,9 @@ class ProjectResolver:
             # scan_root costs nothing for the other resolvers (base_path is
             # already tried first, so this is just a harmless duplicate root).
             extra_paths = [scan_root] if scan_root.is_dir() else []
-            if walked_root is not None and walked_root != scan_root:
+            # A package's own folder is never on the import path: `import x` there is not its x/.
+            if (walked_root is not None and walked_root != scan_root
+                    and not (walked_root / '__init__.py').is_file()):
                 extra_paths.append(walked_root)
             # BACK-669: a multi-gem monorepo registers each gem's own lib/ on
             # $LOAD_PATH too (spec.load_path_manifest_glob) — a bare `require`
