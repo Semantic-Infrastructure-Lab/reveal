@@ -2,7 +2,7 @@
 
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-from .nav_surface_common import SURFACE_KEYS, scan_file_with_grammar, _get_text, _get_line, _add_once
+from .nav_surface_common import SURFACE_KEYS, scan_file_with_grammar, string_literal_text, _get_text, _get_line, _add_once
 
 
 from reveal.core import node_children as _children
@@ -210,9 +210,7 @@ def _get_require_call_module(node: Any, content_bytes: bytes) -> Optional[str]:
             continue
         for arg in _children(ch):
             if arg.type == 'string':
-                for sch in _children(arg):
-                    if sch.type == 'string_fragment':
-                        return _get_text(sch, content_bytes)
+                return string_literal_text(arg, content_bytes)
     return None
 
 
@@ -482,13 +480,7 @@ def _get_import_source(node, content_bytes: bytes) -> Optional[str]:
     """Extract the module path string from an import_statement node."""
     for ch in _children(node):
         if ch.type == 'string':
-            # string node: first string_fragment child
-            for sch in _children(ch):
-                if sch.type == 'string_fragment':
-                    return _get_text(sch, content_bytes)
-            # fallback: strip quotes
-            raw = _get_text(ch, content_bytes)
-            return raw.strip("'\"`")
+            return string_literal_text(ch, content_bytes)
     return None
 
 
@@ -583,10 +575,8 @@ def _get_call_first_arg_string(node: Any, content_bytes: bytes) -> Optional[str]
             if arg_children:
                 first = arg_children[0]
                 if first.type == 'string':
-                    for sch in _children(first):
-                        if sch.type == 'string_fragment':
-                            return _get_text(sch, content_bytes)
-                    return _get_text(first, content_bytes).strip("'\"`")
+                    return string_literal_text(first, content_bytes)
+                return _get_text(first, content_bytes).strip("'\"`")
     return None
 
 
@@ -755,11 +745,8 @@ def _process_member(
                     # find string child
                     for ch in children[1:]:
                         if ch.type == 'string':
-                            for sch in _children(ch):
-                                if sch.type == 'string_fragment':
-                                    var_name = _get_text(sch, content_bytes)
-                                    _add_once(surfaces['env'], {
-                                        'type': 'env_var', 'name': var_name,
-                                        'expr': obj_text, 'file': file_path, 'line': line,
-                                    })
-                                    return
+                            _add_once(surfaces['env'], {
+                                'type': 'env_var', 'name': string_literal_text(ch, content_bytes),
+                                'expr': obj_text, 'file': file_path, 'line': line,
+                            })
+                            return

@@ -64,6 +64,7 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
+- **`surface` reads TypeScript and JavaScript routes, import sources and env names whole.** They were cut at the first escape: `'/v/:id(\\\\d+)'` was reported as `/v/:id(` (BACK-3085).
 - **The agent help's pre-commit hook now blocks a commit with a finding.** It searched the report for `Quality Issues`, which reveal never prints, so it passed everything, a hardcoded key included. The security-audit and broken-link loops searched for the same kind of absent text, and several sample outputs were stale (BACK-3093).
 - **`imports` resolves a referenced tsconfig's `paths` from that config's own `baseUrl`.** A `baseUrl` in the root config overrode it, so the aliases did not resolve (BACK-3091).
 - **`imports --external` counts Swift's and Ruby's own libraries (`Foundation`, `json`, `net/http`) as stdlib.** They were listed as unresolved packages beside "0 stdlib package(s)" (BACK-1427).

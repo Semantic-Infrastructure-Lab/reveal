@@ -36,8 +36,8 @@ Exception/Throwable-typed catch; JavaScript/TypeScript have no catch-type
 syntax at all, so every catch is broad there and only the silence check
 discriminates; Swift narrows only when a pattern explicitly types the catch
 via `as`/an enum-case match to something other than `Error`/`NSError` — a
-bare `catch {}` or an untyped `catch let e` stays broad. C++ (`...`
-ellipsis catch-all) remains open — see BACK-1011.
+bare `catch {}` or an untyped `catch let e` stays broad. C++ treats
+only the `catch (...)` ellipsis catch-all as broad.
 """
 
 import ast
