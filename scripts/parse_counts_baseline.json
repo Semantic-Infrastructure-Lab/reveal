@@ -1093,8 +1093,11 @@
               }
             ],
             "skipped_dirs": 0,
+            "skipped_generated": 0,
             "skipped_gitignore": 0,
+            "skipped_minified": 0,
             "skipped_no_analyzer": 0,
+            "skipped_vendored": 0,
             "total_code_files": 3,
             "unscoped_categories": [
               {
@@ -1109,7 +1112,8 @@
                 "category": "T",
                 "language": "TypeScript"
               }
-            ]
+            ],
+            "vendored_folders": []
           },
           "source": "<corpus>",
           "source_type": "directory",
