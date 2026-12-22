@@ -76,6 +76,18 @@ def strip_comments(text: str) -> str:
     return ''.join(ch for _, ch, state in _scan(text) if state != COMMENT)
 
 
+def is_balanced(text: str) -> bool:
+    """True when every block and quoted string of *text* closes, read as one: a quoted string may
+    span lines, so no line can be judged alone (BACK-3089)."""
+    depth, state = 0, CODE
+    for _, ch, state in _scan(text + '\n;'):  # the added ';' is code unless a string is still open
+        if state == CODE:
+            depth += (ch == '{') - (ch == '}')
+            if depth < 0:
+                return False
+    return depth == 0 and state == CODE
+
+
 def brace_delta(line: str) -> int:
     """Opening minus closing braces on *line*, ignoring comments and quoted strings."""
     return sum((ch == '{') - (ch == '}') for _, ch, state in _scan(line) if state == CODE)

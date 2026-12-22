@@ -70,3 +70,18 @@ def test_a_balanced_config_is_complete(tmp_path):
 def test_n010_reads_live_directives_only(tmp_path, header, found):
     done = _check(tmp_path, f'server {{\n  listen 80;\n  {header}\n}}\n', '--select', 'N010', '--severity', 'low')
     assert len(json.loads(done.stdout)['detections']) == found
+
+
+@pytest.mark.parametrize('text', [
+    "server {\n  return 200 '{\n    \"a\": 1\n  }';\n}\n",   # one string over three lines
+    'server {\n  return 200 "it\'s";\n}\n',                     # the other quote inside a string
+    "server {\n  return 200 'a\\'b';\n}\n# it's fine",          # escaped quote; comment at the end
+])
+def test_a_valid_config_is_not_called_unfinished(tmp_path, text):
+    done = _check(tmp_path, text)
+    assert done.returncode == 0, done.stdout
+
+
+@pytest.mark.parametrize('text', ['server {\n}\n}\n', 'server {\n  return 200 "open;\n}\n'])
+def test_an_extra_brace_or_an_open_string_is(tmp_path, text):
+    assert _check(tmp_path, text).returncode == 3

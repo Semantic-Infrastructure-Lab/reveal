@@ -836,14 +836,14 @@ class TestStatsQualityCheckPenalty(unittest.TestCase):
         self.assertAlmostEqual(score_clean - score_issues, 20.0, places=1)
 
     def test_check_penalty_capped_at_max(self):
-        """Total check penalty is capped at 40 points."""
+        """Past 40 points the check penalty slows toward 60 (BACK-3087)."""
         from reveal.adapters.stats.metrics import calculate_quality_score
         config = self._make_quality_config()
         score_clean = calculate_quality_score(3.0, 20.0, 0, 0, 5, config)
-        # 100 HIGH × 5 pts = 500 pts → capped at 40
+        # 100 HIGH × 5 pts = 500 pts → 40 * (1.5 - 40 / 1000)
         score_many = calculate_quality_score(3.0, 20.0, 0, 0, 5, config,
                                              {'critical': 0, 'high': 100, 'medium': 0, 'low': 0})
-        self.assertAlmostEqual(score_clean - score_many, 40.0, places=1)
+        self.assertAlmostEqual(score_clean - score_many, 58.4, places=1)
 
     def test_score_never_below_zero(self):
         """Score stays at 0 even with massive check penalties."""

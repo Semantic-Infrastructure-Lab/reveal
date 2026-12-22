@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Dict, List, Any, Optional, Tuple
 from ..base import FileAnalyzer
 from ..registry import register
-from ..utils.nginx_conf import block_header, block_statements, brace_delta, line_statements, strip_comments
+from ..utils.nginx_conf import block_header, block_statements, brace_delta, is_balanced, line_statements, strip_comments
 from ..utils.results import ResultBuilder
 from reveal.reveal_types import CONTRACT_VERSION
 
@@ -466,7 +466,6 @@ class NginxAnalyzer(FileAnalyzer):
         current_server = None
         in_server = False
         brace_depth = 0
-        went_negative = False
 
         for i, line in enumerate(self.lines, 1):
             stripped = line.strip()
@@ -476,7 +475,6 @@ class NginxAnalyzer(FileAnalyzer):
             # `# server {` opens nothing and a quoted "}" closes nothing (BACK-1725).
             code = strip_comments(stripped).strip()
             brace_depth += brace_delta(code)
-            went_negative = went_negative or brace_depth < 0
 
             if self._is_server_block_start(code):
                 current_server, in_server = self._process_server_block(servers, i)
@@ -490,7 +488,7 @@ class NginxAnalyzer(FileAnalyzer):
                 in_server = False
                 current_server = None
 
-        unbalanced = brace_depth != 0 or went_negative
+        unbalanced = not is_balanced(self.content)
         main_directives = self._parse_main_directives()
         http_directives = self._parse_block_directives('http')
         events_directives = self._parse_block_directives('events')

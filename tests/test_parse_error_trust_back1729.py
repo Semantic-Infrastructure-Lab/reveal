@@ -97,8 +97,9 @@ def test_a_clean_hcl_file_says_nothing_about_recovery(tmp_path):
     assert result['structure']['meta']['confidence'] == 1.0
 
 
-def test_nginx_never_sets_the_private_flag(tmp_path):
-    """The task's nginx premise, measured: unterminated, over-closed and unquoted shapes."""
+def test_nginx_flags_the_configs_it_could_not_read(tmp_path):
+    """Unterminated, over-closed and open-string shapes: `check` must not call them clean (BACK-3089).
+    Until then the flag was never set here and ``check`` passed all three."""
     shapes = ['server {\n    listen 80;\n    location / {\n        return 200;\n',
               'server {\n    listen 80;\n}\n}\n}\n',
               'server {\n    listen 80\n    server_name "open;\n}\n']
@@ -107,4 +108,4 @@ def test_nginx_never_sets_the_private_flag(tmp_path):
         path.write_text(text, encoding='utf-8')
         analyzer = get_analyzer(str(path))(str(path))
         assert type(analyzer).__name__ == 'NginxAnalyzer', 'precondition'
-        assert '_has_errors' not in analyzer.get_structure()
+        assert analyzer.get_structure()['_has_errors'] is True
