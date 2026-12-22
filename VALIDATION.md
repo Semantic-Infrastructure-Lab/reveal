@@ -1923,7 +1923,7 @@ is function-level. A class body is module level, so a class field initializer an
 block are too (an instance field runs at construction, but by position it is module level); an
 arrow function in a field is function-level. The rule does not see runtime timing either way:
 an immediately invoked `(function () { require('./x'); })()` runs at load time but sits in a
-function expression, so it is function-level. TS `import type` is a module-level edge, as before.
+function expression, so it is function-level. TS `import type` is a module-level edge, as before. A TypeScript `import('x')` written as a type is an edge too, listed as `type_import` (BACK-3078).
 Before the change every JS/TS edge was unclassified, so a function-level `import()` back-edge
 closed a cycle in `?circular`; it now reports no cycle by default and one with `&lazy=include`.
 

@@ -327,7 +327,7 @@ reveal check /etc/nginx/conf.d/users/myuser.conf --select N004
 reveal check /etc/nginx/conf.d/users/myuser.conf --ignore N011,E501
 ```
 
-Runs the N001–N012 nginx rules against the config. Results are grouped when a rule fires many times in one file (configurable with `--group off`). Each finding prints as `file:line:col <icon> CODE message`, followed by a `💡` fix line and usually a `📝` context line; the samples below show the first line.
+Runs the N001–N012 nginx rules against the config. Results are grouped when a rule fires many times in one file (configurable with `--group off`). Each finding prints as `file:line:col <icon> CODE message`, followed by a `💡` fix line and usually a `📝` context line; the samples below show the first line. A config with a block or quoted string that never closes, or an extra `}`, is reported as not parsed cleanly and `check` exits 3: its findings may be incomplete.
 
 #### N001 — Duplicate backends
 

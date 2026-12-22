@@ -26,6 +26,10 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Behavior changes
 
+- **Quality scores tell apart files with many findings.** The penalty for findings stopped at 40, so such files all scored 60.0 (46 of 67 hotspots on reveal's own source). Past 40 it now keeps rising slowly, to at most 60: those files score lower than before, and no score rises (BACK-3087).
+- **`imports --external` counts Swift's and Ruby's own libraries (`Foundation`, `json`, `net/http`) as stdlib.** They were listed as unresolved packages beside "0 stdlib package(s)" (BACK-1427).
+- **`imports` labels a TypeScript `import('x')` written as a type `type_import`, not `dynamic_import`.** `typeof import('x')` loads nothing; it is still an edge, as `import type` is (BACK-3078).
+- **The nginx rules read a quote or `#` inside a word as nginx does, and no longer call an unfinished config clean.** `rewrite ^/it's$ /x;` or `^/a#b` hid the rest of the file, `${var}` hid the directive around it, and a block never closed passed `check`, which now exits 3 (BACK-3089). N010 no longer reports a commented-out header (BACK-3090).
 - **The nginx rules check every server, so a config that passed can now have findings.** A `server` with a block two levels down, such as an `if` inside a `location`, was skipped by N002, N004 and N007 to N012 and reported clean, a missing certificate included. N001 also reads upstream names with a hyphen, N003 judges each nested `location` on its own headers, and N004 reads `location ^~ /.well-known/acme-challenge/` (BACK-3079).
 - **The nginx rules agree on what an SSL listener is:** the `ssl` option on any port, or port 443 on any address. A plain `listen 8443;` is no longer a missing certificate (N002), `listen 10.0.0.1:443 ssl` and `listen 8443 ssl` need HSTS (N008), and N011 finds `http2` anywhere in the line (BACK-3080).
 - **`check` B006 reports fewer Java handlers and a few more elsewhere.** A comment in a Java `catch`, or a block comment in a Swift one, now explains the silence as it does in other languages. A `throw` inside a function that the handler only defines no longer counts as handling the error in Kotlin, Swift, C#, PHP and C++ (BACK-3081).
@@ -64,14 +68,10 @@ Releases 0.128.0 through 0.130.0 were condensed on 2026-10-26 to what a user of 
 
 ### Fixed
 
-- **Quality scores tell apart files with many findings.** The penalty for findings stopped at 40, so such files all scored 60.0 (46 of 67 hotspots on reveal's own source). Past 40 it now keeps rising slowly, to at most 60: those files score lower than before, and no score rises (BACK-3087).
-- **`surface` reads TypeScript and JavaScript routes, import sources and env names whole.** They were cut at the first escape: `'/v/:id(\\\\d+)'` was reported as `/v/:id(` (BACK-3085).
+- **`surface` reads TypeScript and JavaScript routes, import sources and env names whole.** They were cut at the first escape: `'/v/:id(\\d+)'` was reported as `/v/:id(` (BACK-3085).
 - **The agent help's pre-commit hook now blocks a commit with a finding.** It searched the report for `Quality Issues`, which reveal never prints, so it passed everything, a hardcoded key included. The security-audit and broken-link loops searched for the same kind of absent text, and several sample outputs were stale (BACK-3093).
 - **`imports` resolves a referenced tsconfig's `paths` from that config's own `baseUrl`.** A `baseUrl` in the root config overrode it, so the aliases did not resolve (BACK-3091).
-- **`imports --external` counts Swift's and Ruby's own libraries (`Foundation`, `json`, `net/http`) as stdlib.** They were listed as unresolved packages beside "0 stdlib package(s)" (BACK-1427).
 - **TypeScript `import('x').T[]`, `readonly` and `(…)[]` forms, and `import('x').T<…>` in a union or generic alias, now parse.** The file exited 3 as not parsed cleanly (BACK-3077).
-- **`imports` labels a TypeScript `import('x')` written as a type `type_import`, not `dynamic_import`.** `typeof import('x')` loads nothing; it is still an edge, as `import type` is (BACK-3078).
-- **The nginx rules read a quote or `#` inside a word as nginx does, and no longer call an unfinished config clean.** `rewrite ^/it's$ /x;` or `^/a#b` hid the rest of the file, `${var}` hid the directive around it, and a block never closed passed `check`, which now exits 3 (BACK-3089). N010 no longer reports a commented-out header (BACK-3090).
 - **S001 no longer reports a NUL-marked cache key such as `'\x00name'` as a hardcoded secret** (BACK-3092).
 - **`reveal surface` shows a route or variable name whole.** C#, Go, Rust, Ruby, Swift and C++ names stopped at the first escape or interpolation: `get "/u/#{name}/email"` was listed as `/u/`. Go and Rust raw strings and C# `"""` strings are read too (BACK-3083).
 - **`imports` follows a `baseUrl` inherited by a referenced tsconfig.** When `references` led to a config whose `paths` and `baseUrl` sit in different files of its `extends` chain, aliased imports did not resolve and importers were missing (BACK-3082).
