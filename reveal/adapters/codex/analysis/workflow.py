@@ -26,7 +26,7 @@ def get_workflow(records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             'call_id': call.get('call_id', ''),
             'arguments': call.get('arguments', ''),
             'output': output.get('output', '') if output else None,
-            'success': output is not None,
+            'success': output is not None and call.get('status') != 'failed',
         })
 
     for cmd in get_shell_commands(records):

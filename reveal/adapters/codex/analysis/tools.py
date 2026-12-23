@@ -12,7 +12,7 @@ def _flatten_response_item_payloads(records: List[Dict[str, Any]]) -> List[Dict[
     """Extract payload dicts from response_item records, annotating with timestamp."""
     flat: List[Dict[str, Any]] = []
     for rec in records:
-        if rec.get('type') != 'response_item':
+        if rec.get('type') != 'response_item' or rec.get('_inherited'):
             continue
         payload = rec.get('payload', {})
         if not isinstance(payload, dict):
@@ -27,7 +27,7 @@ def _flatten_event_msg_payloads(records: List[Dict[str, Any]], *ptypes: str) -> 
     """Extract payload dicts from event_msg records matching given payload types."""
     flat: List[Dict[str, Any]] = []
     for rec in records:
-        if rec.get('type') != 'event_msg':
+        if rec.get('type') != 'event_msg' or rec.get('_inherited'):
             continue
         payload = rec.get('payload', {})
         if not isinstance(payload, dict):
@@ -39,10 +39,41 @@ def _flatten_event_msg_payloads(records: List[Dict[str, Any]], *ptypes: str) -> 
     return flat
 
 
+def _nested_name_and_arguments(event: Dict[str, Any]) -> tuple:
+    if event['type'] == 'web_search_end':
+        return 'web_search', {**(event.get('action') or {}), 'query': event.get('query')}
+    changes = event.get('changes') or {}
+    return 'apply_patch', {path: change.get('type') if isinstance(change, dict) else None for path, change in changes.items()}
+
+
+def _nested_pairs(records: List[Dict[str, Any]], call_ids: set) -> List[Dict[str, Any]]:
+    """The file edits and web searches an ``exec`` script made, as call pairs marked ``nested`` (BACK-3119).
+
+    The script is one tool call; what it did is recorded only as its own events, under an ``exec-`` id. An edit or
+    search the model called itself has that call's id and is already a pair.
+    """
+    pairs = []
+    for event in _flatten_event_msg_payloads(records, 'patch_apply_end', 'web_search_end'):
+        call_id = str(event.get('call_id'))
+        if not call_id.startswith('exec-') or call_id in call_ids:
+            continue
+        name, arguments = _nested_name_and_arguments(event)
+        failed = event.get('success') is False
+        call = {'type': 'function_call', 'name': name, 'call_id': call_id, 'arguments': json.dumps(arguments),
+                'nested': True, 'original_type': event['type'], '_timestamp': event['_timestamp'],
+                'status': 'failed' if failed else 'completed',
+                **({'changes': event['changes']} if event.get('changes') else {})}
+        output = event.get('results') if name == 'web_search' else event.get('stderr' if failed else 'stdout')
+        pairs.append({'call': call, 'output': {'type': 'function_call_output', 'call_id': call_id,
+                                               'output': text_of(output) or output or f"status: {call['status']}"}})
+    return pairs
+
+
 def get_tool_pairs(records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Return paired function_call + function_call_output records.
 
-    Each pair: {'call': payload_dict, 'output': payload_dict_or_None}
+    Each pair: {'call': payload_dict, 'output': payload_dict_or_None}. Edits and searches made inside an ``exec``
+    script are pairs too, marked ``nested`` (see :func:`_nested_pairs`).
     """
     items = _flatten_response_item_payloads(records)
     pairs = pair_tool_calls(items, 'function_call', 'function_call_output', 'call_id')
@@ -52,6 +83,9 @@ def get_tool_pairs(records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         if pair.get('output') is None and call.get('original_type') == 'web_search_call' and call.get('status'):
             pair['output'] = {'type': 'function_call_output', 'call_id': call.get('call_id'),
                               'output': f"status: {call['status']}"}
+    nested = _nested_pairs(records, {(pair.get('call') or {}).get('call_id') for pair in pairs})
+    if nested:
+        pairs = sorted(pairs + nested, key=lambda pair: str((pair.get('call') or {}).get('_timestamp') or ''))
     return pairs
 
 

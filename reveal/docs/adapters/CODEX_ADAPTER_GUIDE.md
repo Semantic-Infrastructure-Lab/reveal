@@ -163,9 +163,9 @@ reveal 'codex://memories/pipeline'
 | `codex://<UUID>/exchanges` | Each user prompt paired with the agent's final reply before the next prompt |
 | `codex://<UUID>/exchanges --detail full` | Complete paired prompts and answers in text output |
 | `codex://<UUID>/message/<n>` | Single raw JSONL record by 0-based index (negative indexing supported, e.g. `-1` = last) |
-| `codex://<UUID>/tools` | Paired `function_call` + `function_call_output` events |
+| `codex://<UUID>/tools` | Paired `function_call` + `function_call_output` events, and the file edits (`apply_patch`) and web searches an `exec` script made, marked `nested` |
 | `codex://<UUID>/shell` | `exec_command_end` events: command, exit code, output |
-| `codex://<UUID>/errors` | Error, warning, and guardian_warning events |
+| `codex://<UUID>/errors` | Error, warning and guardian_warning events, failed turns (with Codex's `code`, e.g. `usage_limit_exceeded`) and aborted turns |
 | `codex://<UUID>/workflow` | Tool calls + shell commands interleaved chronologically |
 | `codex://<UUID>/timeline` | All events in session order with brief summaries |
 
@@ -216,7 +216,7 @@ reveal 'codex://01a161bb/workflow'
 ```
 
 Two event kinds appear (JSON `kind`: `tool_call`, `shell`; text: `tool`, `shell`):
-- **tool** — a `function_call`/`function_call_output` pair; `[✓]` if an output was paired, `[✗]` if not. The arguments and the output preview are each cut to one line.
+- **tool** — a `function_call`/`function_call_output` pair; `[✓]` if an output was paired, `[✗]` if not or if the edit failed. A file edit or web search made inside an `exec` script is its own row, `apply_patch` or `web_search`. The arguments and the output preview are each cut to one line.
 - **shell** — an `exec_command_end` event; `[✓]` if `exit_code == 0`. The second line is `→ exit=N <ms>ms` (the duration is left out when the rollout records none).
 
 Current Codex rollouts record both: the `exec`/`exec_command` tool call and an `exec_command_end` event for each command it ran, so one command usually shows as a `tool` row followed by a `shell` row. Rollouts without `exec_command_end` show only the tool row.
@@ -303,6 +303,8 @@ reveal 'codex://019d9da3/shell'
 ```
 
 An `exec` tool call is a script that can run several commands. Rollouts without per-command records don't list those one by one, so the result says how many `exec` scripts it could not break down (`unrecorded_commands` warning) and the shell count is a floor; the scripts and their combined output are in `/tools`.
+
+A forked session's rollout opens with a copy of its parent's turns; tool calls, shell commands, reasoning blocks, duration and errors leave those out. A resumed session can start a new rollout file that holds only what follows: an `earlier_rollout` warning names the file with the turns before it. `meta.unrecognized_records` counts record types this version of reveal does not know, and one that can hold conversation is also a warning.
 
 ---
 

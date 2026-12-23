@@ -16,7 +16,10 @@ tool readers already pair by ``call_id``; the original kind stays under
 """
 
 import json
+import re
+from datetime import datetime
 from typing import Any, Dict, List
+from urllib.parse import unquote
 
 
 def text_of(content: Any) -> str:
@@ -38,6 +41,14 @@ def one_line(content: Any) -> str:
     return ' '.join(text.split())
 
 
+def path_of(cwd: Any) -> Any:
+    """A working directory as a path: items write it as a ``file://`` URI (BACK-3119)."""
+    if not isinstance(cwd, str) or not cwd.startswith('file:///'):
+        return cwd
+    path = unquote(cwd[len('file://'):])
+    return path[1:] if re.match(r'/[A-Za-z]:', path) else path
+
+
 def _from_item(item: Dict[str, Any]) -> Dict[str, Any]:
     """The legacy event_msg payload for one item_completed item, or {} for none."""
     kind = item.get('type')
@@ -49,7 +60,15 @@ def _from_item(item: Dict[str, Any]) -> Dict[str, Any]:
     if kind == 'CommandExecution':
         # Same fields as exec_command_end, keyed by the item id instead of call_id.
         payload = {k: v for k, v in item.items() if k not in ('type', 'id')}
+        payload['cwd'] = path_of(item.get('cwd'))
         return {**payload, 'type': 'exec_command_end', 'call_id': item.get('id'), 'item': item}
+    if kind == 'FileChange':
+        return {'type': 'patch_apply_end', 'call_id': item.get('id'), 'changes': item.get('changes'),
+                'success': item.get('status') == 'completed', 'stdout': item.get('stdout'), 'stderr': item.get('stderr'),
+                'item': item}
+    if kind == 'Extension' and item.get('kind') == 'web.search':
+        return {'type': 'web_search_end', 'call_id': item.get('id'), 'query': item.get('query'),
+                'action': item.get('action'), 'results': item.get('results'), 'item': item}
     return {}
 
 
@@ -88,6 +107,54 @@ def normalize_record(record: Dict[str, Any]) -> Dict[str, Any]:
                                       'output': text_of(payload.get('output')) or payload.get('output'),
                                       'original_type': ptype}}
     return record
+
+
+def _session_meta(records: List[Dict[str, Any]]) -> Dict[str, Any]:
+    first = records[0] if records else {}
+    payload = first.get('payload') if first.get('type') == 'session_meta' else None
+    return payload if isinstance(payload, dict) else {}
+
+
+def mark_inherited(records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Flag the records a forked rollout copied from its parent (``_inherited``, BACK-3119).
+
+    A fork opens with a copy of its parent's turns, ``task_started`` events included, all stamped with the fork's time.
+    A copied turn keeps its ``started_at``, so the fork's own records begin at the first turn started no earlier than the
+    fork. Checked on 79 forks against their parents: every call before that point is the parent's (3,293, which counted
+    as the fork's) and none after it.
+    """
+    meta = _session_meta(records)
+    if not meta.get('forked_from_id'):
+        return records
+    for rec in records[:_own_start(records, _epoch(meta.get('timestamp')))]:
+        rec['_inherited'] = True
+    return records
+
+
+def own_records(records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """*records* without a fork's copy of its parent's turns."""
+    return [rec for rec in records if not rec.get('_inherited')]
+
+
+def _epoch(timestamp: Any) -> int:
+    try:
+        return int(datetime.fromisoformat(str(timestamp).replace('Z', '+00:00')).timestamp())
+    except ValueError:
+        return 0
+
+
+def _own_start(records: List[Dict[str, Any]], forked_at: int) -> int:
+    """The index of a fork's first own turn; with no usable time, of its first turn."""
+    starts = [(i, rec['payload'].get('started_at')) for i, rec in enumerate(records)
+              if isinstance(rec.get('payload'), dict) and rec['payload'].get('type') == 'task_started']
+    own = [i for i, started in starts if isinstance(started, (int, float)) and started >= forked_at]
+    return (own or [i for i, _ in starts] or [len(records)])[0]
+
+
+def earlier_rollout(records: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """``history_base`` of a rollout that continues another file (its ``thread_id`` and ``end_ordinal_exclusive``), or {}."""
+    base = _session_meta(records).get('history_base')
+    return base if isinstance(base, dict) else {}
 
 
 def mark_rolled_back(records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:

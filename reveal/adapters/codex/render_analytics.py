@@ -37,7 +37,8 @@ def _render_codex_errors(result: dict) -> None:
         severity = err.get('severity', 'error').upper()
         ts = (err.get('timestamp') or '')[:19]
         msg = err.get('message', '')
-        print(f"  [{severity}]  {ts}")
+        code = f"  {err['code']}" if err.get('code') else ''
+        print(f"  [{severity}]  {ts}{code}")
         print(f"    {msg}")
         print()
 

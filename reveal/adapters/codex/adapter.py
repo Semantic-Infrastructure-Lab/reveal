@@ -1,7 +1,9 @@
 """OpenAI Codex CLI session adapter implementation."""
 from reveal.utils.path_utils import to_posix
 
+import glob
 import logging
+from collections import Counter
 from copy import deepcopy
 import os
 import sqlite3
@@ -9,6 +11,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from reveal.reveal_types import CONTRACT_VERSION
 
+from ..agent_formats import Unknown, codex_unknown, note_unrecognized
 from ..base import ResourceAdapter, register_adapter, register_renderer
 from ...errors import RequestValidationError
 from .renderer import CodexRenderer
@@ -41,7 +44,7 @@ from .analysis.messages import (
     extract_messages, get_last_agent_message, get_token_turns, get_grand_total_tokens,
     get_exchanges as _analysis_get_exchanges, get_message_by_index as _analysis_get_message_by_index,
 )
-from .analysis.normalize import mark_rolled_back, normalize_record
+from .analysis.normalize import earlier_rollout, mark_inherited, mark_rolled_back, normalize_record
 from .analysis.tools import get_tool_pairs, get_shell_commands, unrecorded_exec_scripts
 from .analysis.errors import get_errors as _analysis_get_errors
 from .analysis.overview import get_overview as _analysis_get_overview
@@ -62,6 +65,21 @@ def _disclose_unrecorded_exec_scripts(result: Dict[str, Any], records: List[Dict
                         f"record one by one; the shell count omits them (scripts and their output "
                         f"are in /tools)."),
         })
+
+
+def _disclose_earlier_rollout(result: Dict[str, Any], base: Dict[str, Any], source: Any) -> None:
+    """Say when the rollout continues another file: a resumed session can start one that holds only what follows
+    (``history_base``, BACK-3119), and its earlier turns are not in this answer."""
+    thread, records = base.get('thread_id'), base.get('end_ordinal_exclusive')
+    if not isinstance(thread, str) or not source:
+        return
+    day = Path(source).parent  # sessions/YYYY/MM/DD
+    found = sorted(day.parent.parent.parent.glob(f'*/*/*/rollout-*-{glob.escape(thread)}.jsonl'))
+    path = to_posix(found[0]) if found else None
+    note_warning(result, {
+        'type': 'earlier_rollout', 'code': 'earlier_rollout', 'field': 'rollout_analysis', 'path': path,
+        'message': (f"This rollout continues an earlier one: the session's first {records} records are "
+                    f"{'in ' + path if path else 'in a file that was not found'}, and this answer does not cover them.")})
 
 
 def _session_lookup_error(session_id: str, candidates: List[str]) -> str:
@@ -198,6 +216,8 @@ class CodexAdapter(ResourceAdapter):
             raise TypeError(f'resource must be a string, got {type(resource).__name__}')
         self.resource = resource
         self._rollout_analysis: Optional[Dict[str, Any]] = None
+        self._unrecognized: Counter[Unknown] = Counter()
+        self._earlier_rollout: Dict[str, Any] = {}
         self._session_lookup: Optional[SessionLookup] = None
         self._lookup_error_message = None
         self._request_index_error = None
@@ -251,9 +271,13 @@ class CodexAdapter(ResourceAdapter):
     def _load_records(self, jsonl_path: Path) -> List[Dict[str, Any]]:
         """Decode objects with measured source decisions, then retain existing normalization."""
         records: List[Dict[str, Any]] = []
+        self._unrecognized = Counter()
         reader = TranscriptRecords(jsonl_path, replace_decode=True, opener=open)
         try:
             for obj in reader.records():
+                unknown = codex_unknown(obj)
+                if unknown:
+                    self._unrecognized[unknown] += 1
                 if 'type' in obj:
                     records.append(normalize_record({
                         'timestamp': obj.get('timestamp'),
@@ -269,7 +293,8 @@ class CodexAdapter(ResourceAdapter):
             **reader.receipt(), 'opened': reader.opened,
             'count_rule': ROLLOUT_RULE,
         }
-        return mark_rolled_back(records)
+        self._earlier_rollout = earlier_rollout(records)
+        return mark_inherited(mark_rolled_back(records))
 
     def _find_jsonl_for_session(self, session_row: Dict[str, Any]) -> Optional[Path]:
         """Resolve the JSONL file path from the session row's rollout_path."""
@@ -416,6 +441,8 @@ class CodexAdapter(ResourceAdapter):
                                 f"{proof['recovered_records']} decode repair(s), {len(proof['failures'])} read failure(s); "
                                 'known records retained. Source decisions: JSON meta.rollout_analysis.'),
                 })
+            note_unrecognized(b, self._unrecognized)
+            _disclose_earlier_rollout(b, self._earlier_rollout, proof.get('source'))
         return b
 
     def _result_overview(self, records: List[Dict[str, Any]], session_row: Dict[str, Any]) -> Dict[str, Any]:
@@ -606,7 +633,7 @@ class CodexAdapter(ResourceAdapter):
                 {'type': 'codex_rules', 'description': '~/.codex/rules/*.rules'},
                 {'type': 'codex_messages', 'description': 'User + agent turns in order'},
                 {'type': 'codex_tools', 'description': 'Each tool call paired with its output'},
-                {'type': 'codex_errors', 'description': 'Error/warning events'},
+                {'type': 'codex_errors', 'description': 'Error and warning events, failed and aborted turns'},
                 {'type': 'codex_shell', 'description': 'Shell commands with exit codes and output'},
                 {'type': 'codex_tokens', 'description': 'Per-request token breakdown (one row per token_count event)'},
                 {'type': 'codex_workflow', 'description': 'Tools + shell interleaved chronologically'},

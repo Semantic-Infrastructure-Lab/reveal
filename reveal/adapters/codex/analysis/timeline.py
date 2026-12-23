@@ -22,6 +22,13 @@ def _msg80(payload: Dict[str, Any]) -> str:
     return (payload.get('message') or '')[:80]
 
 
+def _task_complete(payload: Dict[str, Any]) -> str:
+    error = payload.get('error')
+    if isinstance(error, dict):
+        return f"task failed: {error.get('message') or '?'}"
+    return f"task complete ({payload.get('duration_ms', '?')}ms)"
+
+
 def _response_msg(payload: Dict[str, Any]) -> str:
     content = payload.get('content') or ''
     # Any text block (input_text, output_text, Text), on one line (BACK-1566).
@@ -35,10 +42,13 @@ _EVENT_MSG_HANDLERS: Dict[str, Callable[[Dict[str, Any]], str]] = {
     'user_message': _msg80,
     'agent_message': _msg80,
     'exec_command_end': _cmd,
+    'patch_apply_end': lambda p: f"edited {len(p.get('changes') or {})} file(s): {', '.join(p.get('changes') or {})}",
+    'web_search_end': lambda p: f"web search: {p.get('query') or ''}",
     'token_count': _tok,
     'error': _msg80,
     'warning': _msg80,
-    'task_complete': lambda p: f"task complete ({p.get('duration_ms', '?')}ms)",
+    'task_complete': _task_complete,
+    'turn_aborted': lambda p: f"turn aborted: {p.get('reason') or '?'}",
     'task_started': lambda _: 'task started',
     'request_permissions': lambda _: 'request_permissions',
 }

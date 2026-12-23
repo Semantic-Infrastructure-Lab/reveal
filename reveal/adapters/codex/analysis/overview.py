@@ -3,6 +3,7 @@
 from typing import Any, Dict, List, Optional
 
 from .messages import cumulative_total_tokens
+from .normalize import own_records
 from .tools import get_shell_commands, get_tool_pairs
 
 
@@ -27,7 +28,7 @@ def get_overview(records: List[Dict[str, Any]], session_row: Dict[str, Any]) -> 
     first_ts: Optional[str] = None
     last_ts: Optional[str] = None
 
-    for rec in records:
+    for rec in own_records(records):
         ts = rec.get('timestamp')
         if ts:
             if first_ts is None:
