@@ -645,7 +645,7 @@ class TestClaudeThinkingRenderer:
         result = {
             'session': 'my-session',
             'thinking_block_count': 2,
-            'total_tokens_estimate': 150,
+            'total_tokens_estimate': 150, 'thinking_tokens': 150, 'thinking_tokens_basis': 'estimated',
             'blocks': [
                 {
                     'message_index': 1,

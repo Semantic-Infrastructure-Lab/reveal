@@ -385,7 +385,7 @@ def _render_claude_session_agents(result: dict) -> None:
         prompt = a.get('prompt', '')
         sub_path = a.get('sub_agent_path')
 
-        status_icon = '✓' if status == 'completed' else ('✗' if status == 'error' else '?')
+        status_icon = '✓' if status == 'completed' else ('✗' if status in ('error', 'failed', 'killed') else '?')
         meta = []
         if duration_ms is not None:
             m, s = divmod(duration_ms // 1000, 60)

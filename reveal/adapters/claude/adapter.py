@@ -4,6 +4,7 @@ from reveal.utils.path_utils import to_posix
 import logging
 import os
 import sys
+from collections import Counter
 from pathlib import Path
 
 from reveal.reveal_types import CONTRACT_VERSION
@@ -48,6 +49,8 @@ from .handlers.workspace import (
     get_agents as _h_get_agents,
     get_hooks as _h_get_hooks,
 )
+from ..agent_formats import Unknown, note_unrecognized
+from .analysis.normalize import normalized
 from .analysis import (
     extract_all_tool_results,
     get_tool_calls,
@@ -504,6 +507,7 @@ class ClaudeAdapter(ResourceAdapter):
         self.conversation_path: Optional[Path] = None
         self.messages: Optional[List[Dict]] = None  # Lazy load
         self._transcript_analysis: Optional[Dict[str, Any]] = None
+        self._unrecognized: Counter[Unknown] = Counter()
         self._conversation_lookup: Optional[ConversationDiscovery] = None
         self._refresh_conversation()
 
@@ -569,6 +573,7 @@ class ClaudeAdapter(ResourceAdapter):
         proof = getattr(self, '_transcript_analysis', None)
         if proof is not None:
             self._attach_transcript_evidence(result, proof)
+            note_unrecognized(result, self._unrecognized)
         return result
 
     def _attach_transcript_evidence(self, result, proof):
@@ -636,7 +641,8 @@ class ClaudeAdapter(ResourceAdapter):
 
         from .analysis.records import TranscriptRecords
         reader = TranscriptRecords(self.conversation_path)
-        messages = list(reader.records())
+        self._unrecognized = Counter()
+        messages = normalized(reader.records(), self._unrecognized)
         self._transcript_analysis = reader.record_proof()
         self.messages = messages
         return messages
@@ -1129,7 +1135,7 @@ class ClaudeAdapter(ResourceAdapter):
             'notes': [
                 'Conversation files stored in ~/.claude/projects/{project-dir}/',
                 'Session names typically match directory names (e.g., infernal-earth-0118)',
-                'Token estimates are approximate (chars / 4)',
+                'thinking_tokens is the recorded count when the transcript has one, else an estimate (chars / 4); thinking_tokens_basis says which',
                 'Use --format=json for programmatic analysis with jq',
                 'Current session name — bash/zsh: basename $PWD | PowerShell: Split-Path -Leaf $PWD',
                 'On Windows, UUID session names are shown in the listing (reveal claude://)',

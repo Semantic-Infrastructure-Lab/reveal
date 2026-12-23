@@ -1,7 +1,7 @@
 """Analytics and workflow renderers for the Claude adapter."""
 from typing import Any, Mapping
 
-from .render_messages import NO_DISPLAY, _full_output, takes_display
+from .render_messages import NO_DISPLAY, _full_output, takes_display, thinking_tokens_label
 
 
 def _render_claude_analytics(result: dict) -> None:
@@ -57,8 +57,7 @@ def _render_claude_analytics(result: dict) -> None:
     if avg or max_size:
         print(f"Message Sizes: avg {avg:,} chars, max {max_size:,} chars")
     if thinking_blocks:
-        thinking_tokens = result.get('thinking_tokens_approx', 0)
-        print(f"Thinking: {thinking_blocks} blocks (~{thinking_tokens:,} tokens)")
+        print(f"Thinking: {thinking_blocks} blocks ({thinking_tokens_label(result)})")
 
 
 def _render_claude_errors(result: dict) -> None:

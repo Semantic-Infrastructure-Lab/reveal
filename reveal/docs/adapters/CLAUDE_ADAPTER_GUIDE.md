@@ -440,7 +440,7 @@ Chronological sequence of tool operations:
 Find errors with full context:
 
 **How a tool result is classified** (`error_type`, in priority order — the same rules give `/tools` its success rates):
-- `return_code`: the client's `returnCodeInterpretation` is `error` (Bash). When it says `success`, the result is not an error.
+- `return_code`: the client's `returnCodeInterpretation` is `error` (Bash). When it says `success`, the result is not an error. Current clients write a sentence for a nonzero exit that is no failure (`No matches found`, `Files differ`); it decides nothing, and the signals below apply.
 - `is_error_flag`: the `tool_result` carries `is_error: true`.
 - `exit_code`: "exit code N" (N > 0) in the output.
 - `pattern_match`: a line starting with `Traceback`, `Error:`, `fatal:`, `panic:` or `exception` — a command that exited 0 but printed an error.
@@ -490,6 +490,8 @@ Extract and analyze all thinking blocks:
   "session": "infernal-earth-0118",
   "thinking_block_count": 25,
   "blocks_without_text": 24,
+  "thinking_tokens": 5210,
+  "thinking_tokens_basis": "recorded",
   "total_chars": 187,
   "total_tokens_estimate": 46,
   "blocks": [
@@ -576,7 +578,7 @@ reveal 'claude://session/<session-name>/workflow'
 reveal claude://session/infernal-earth-0118/workflow
 ```
 
-**Output**: Time-ordered tool calls with parameters, results, and execution flow. Each step's `outcome` is `success`, `error`, or `pending` — `pending` marks a background launch (e.g. an async `Agent` call, `toolUseResult.status: 'async_launched'`) that hasn't reported back yet; its `backgrounded` flag is also set. Renders as `⏳` (pending) or `✗` (error) in text output, `[bg]` appended when backgrounded. Before this was fixed, every successfully-launched background agent showed a permanent `✗` — the completion arrives later as a separate message, never as a re-derivation of this step.
+**Output**: Time-ordered tool calls with parameters, results, and execution flow. Each step's `outcome` is `success`, `error`, or `pending` — `pending` marks a background launch (e.g. an async `Agent` call, `toolUseResult.status: 'async_launched'`) that no later notification reports on; its `backgrounded` flag is also set. Once the agent's `<task-notification>` arrives, the launch step takes its outcome (`success`, or `error` when it failed or was killed). Renders as `⏳` (pending) or `✗` (error) in text output, `[bg]` appended when backgrounded.
 
 **Use when**: Need to understand sequence of operations, debug workflow issues, check on in-flight background agents
 
@@ -636,7 +638,7 @@ reveal 'claude://session/<session-name>/thinking'
 reveal claude://session/infernal-earth-0118/thinking
 ```
 
-**Output**: Thinking block content and token estimates (chars / 4). Recent models store most thinking blocks with a signature but no text; `blocks_without_text` counts them and the header says how many were not shown.
+**Output**: Thinking block content, and the session's thinking tokens. Recent models store most thinking blocks with a signature but no text; `blocks_without_text` counts them and the header says how many were not shown. See [Thinking tokens](#thinking-tokens) for where the figure comes from.
 
 **Use when**: Understand agent reasoning, identify token waste, optimize thinking patterns
 
@@ -676,7 +678,7 @@ reveal 'claude://session/<session-name>/timeline'
 reveal claude://session/infernal-earth-0118/timeline
 ```
 
-**Output**: Events in order, each with an index and timestamp: `user_message` (typed prompts, as the `/prompts` view defines them, whether stored as a plain string or a block list), `assistant_message`, `thinking`, `tool_call` and `tool_result`, each with a short content preview
+**Output**: Events in order, each with an index and timestamp: `user_message` (typed prompts, as the `/prompts` view defines them, whether stored as a plain string or a block list), `interrupted` (the user stopped the turn), `assistant_message`, `thinking`, `tool_call` and `tool_result`, each with a short content preview
 
 **Use when**: Understand conversation flow, identify timing patterns
 
@@ -716,7 +718,7 @@ reveal 'claude://session/<session-name>/prompts'
 reveal claude://session/infernal-earth-0118/prompts
 ```
 
-**Output**: Each human prompt with timestamp and full text (first prompt up to 1200 chars, rest up to 300). No `[N tool result(s)]` noise, and no harness-injected text — synthetic system content (async Agent-tool `<task-notification>` completions, bash-mode `!command` wrappers like `<local-command-caveat>`/`<command-name>`/`<local-command-stdout>`) is excluded, not just tool-result turns.
+**Output**: Each human prompt with timestamp and full text (first prompt up to 1200 chars, rest up to 300). No `[N tool result(s)]` noise, and no harness-injected text — synthetic system content (async Agent-tool `<task-notification>` completions, bash-mode `!command` wrappers like `<local-command-caveat>`/`<command-name>`/`<local-command-stdout>`, the `[Request interrupted by user]` marker) is excluded, not just tool-result turns. A prompt typed while Claude was working is included: the transcript stores it as a `queued_command` attachment, not a user record. A message another session sent is not a prompt.
 
 **Use when**: You want to read *what the human asked* without wading through tool-result turns or harness noise. This is the resource to reach for when reviewing intent. The Claude API encodes tool-result turns as `role: user`, so a naive raw dump mixes them in with real prompts — a session with ~15 prompts can show ~170 raw "user" records. `/prompts` filters those out (see `--detail raw` below if you need the raw dump anyway).
 
@@ -820,7 +822,7 @@ reveal 'claude://session/<session-name>/agents'
 reveal claude://session/infernal-earth-0118/agents
 ```
 
-**Output**: Per-agent `agent_id`, `agent_type`, `status`, `prompt` (first 200 chars) and `timestamp`. `agent_type` is the result's `agentType`, else the `subagent_type` the call asked for (`unknown` when neither is recorded). Foreground (completed) agents add `duration_ms`, `token_count`, `tool_count` and `usage` (`input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_created_tokens`); background launches (`status: async_launched`) have none of these and do not count toward the session-level totals `total_agent_tokens` and `total_agent_duration_ms`.
+**Output**: Per-agent `agent_id`, `agent_type`, `status`, `prompt` (first 200 chars) and `timestamp`. `agent_type` is the result's `agentType`, else the `subagent_type` the call asked for (`unknown` when neither is recorded). A finished agent adds `duration_ms`, `token_count` and `tool_count`, and a foreground one `usage` (`input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_created_tokens`). A background launch takes its `status` (`completed`, `failed`, `killed`) and figures from the notification that reports it; one still `async_launched` has not reported, and does not count toward the session-level totals `total_agent_tokens` and `total_agent_duration_ms`. `sub_agent_path` is the agent's own transcript when it exists. `Task`, the tool's name before 2026-03, counts as an agent call.
 
 **Use when**: Understand subagent cost, identify slow or expensive agent invocations, audit agent behavior within a session
 
@@ -893,7 +895,7 @@ reveal claude://session/infernal-earth-0118/exchanges
 **Notes**:
 - Walks the JSONL `parentUuid` chain *backward* from the record the next prompt hangs off (or the session's last record). Every record has exactly one parent, so this follows the branch the conversation actually took; walking forward is ambiguous, since parallel tool calls give each `tool_use` record its own `tool_result` child and `type: progress` records fork side-chains off the same parent.
 - A compaction boundary mid-turn re-roots the chain; the answer is then the last text found on the way back to the boundary. Only when that finds nothing does the walk fall back to following first (non-`progress`) children forward.
-- A prompt is "real" if it has typed text (bare string, or a text block — e.g. a pasted screenshot with a caption) and is not a synthetic text block riding on a `tool_result` turn, a harness-injected wrapper (`<task-notification>`, `<command-name>`, `<bash-input>`/`<bash-stdout>`, local-command caveats), or a record the harness marks `isMeta` or `isCompactSummary` (matches `/prompts`' definition exactly).
+- A prompt is "real" if it has typed text (bare string, or a text block — e.g. a pasted screenshot with a caption) and is not a synthetic text block riding on a `tool_result` turn, a harness-injected wrapper (`<task-notification>`, `<command-name>`, `<bash-input>`/`<bash-stdout>`, local-command caveats), the interruption marker, or a record the harness marks `isMeta` or `isCompactSummary` (matches `/prompts`' definition exactly).
 
 **Use when**: You need "what did I ask, what did it finally say" for a specific turn or set of turns, without eyeballing timestamps between `/prompts` and `/messages` or binary-searching `/message/<n>` by hand.
 
@@ -915,7 +917,7 @@ reveal 'claude://session/<session-name>' --detail summary
 reveal claude://session/infernal-earth-0118 --detail summary
 ```
 
-**Output**: The overview fields plus `tool_success_rate` (per tool: success, failure, total, success_rate), `avg_message_size`, `max_message_size` and `thinking_blocks`. There is no timeline, event list or recommendation
+**Output**: The overview fields plus `tool_success_rate` (per tool: success, failure, total, success_rate), `avg_message_size`, `max_message_size` and `thinking_blocks`, with [thinking tokens](#thinking-tokens). There is no timeline, event list or recommendation
 
 **Use when**: Quick session understanding, post-session review
 
@@ -1501,7 +1503,20 @@ The overview's `token_summary` and the `?tokens` view report the API's own usage
 
 ### Thinking Block Analysis
 
-`/thinking` JSON reports `thinking_block_count`, `blocks_without_text` (blocks whose text the transcript did not store, common with current models), `total_chars`, `total_tokens_estimate` and `blocks[]` (`message_index`, `content`, `char_count`, `token_estimate`, `timestamp`). It has no averages, largest block or frequency rating.
+`/thinking` JSON reports `thinking_block_count`, `blocks_without_text` (blocks whose text the transcript did not store, common with current models), `total_chars`, `total_tokens_estimate` (the stored text only, characters / 4), `thinking_tokens`, `thinking_tokens_basis` and `blocks[]` (`message_index`, `content`, `char_count`, `token_estimate`, `timestamp`). It has no averages, largest block or frequency rating.
+
+### Thinking tokens
+
+`thinking_tokens` is the session's total on the overview, `--detail summary` and `/thinking`; `thinking_tokens_basis` says what it rests on:
+
+| Basis | Meaning |
+|-------|---------|
+| `recorded` | Every message's usage records its thinking tokens (Claude Code since 2026-08) |
+| `estimated` | Characters of the stored thinking text / 4 |
+| `mixed` | Some messages recorded, some estimated |
+| `partial` | A floor: some messages have neither a count nor text |
+| `unavailable` | No message has either; `thinking_tokens` is `null` |
+| `none` | The session has no thinking |
 
 ---
 
@@ -1942,6 +1957,11 @@ damage in it changes no exit. The search answer counts the sessions by decision 
 and lists only the degraded ones in `sources`; `--detail full` lists every session. A
 `conversation.jsonl` symlink whose target is missing is counted in `dangling_links`, not as a
 session. `--base-path` switches the store for that request only.
+
+Claude Code adds record types often. `meta.unrecognized_records` counts the types in a session's
+transcript that this version of reveal does not know. One that can hold conversation (a content
+block, or a record with a message) is also an `unrecognized_records` warning, because what it says
+is missing from the answer; the exit code does not change.
 
 Over MCP a partial answer is returned with its warnings, and a failed one is a tool error. The
 Python API raises on a failed answer as the CLI exits on it. `--stdin` batches keep their own

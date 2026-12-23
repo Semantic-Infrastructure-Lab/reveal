@@ -226,10 +226,10 @@ class TestOverviewGeneration:
         overview = adapter.get_structure()
 
         assert 'thinking_chars_approx' in overview
-        assert 'thinking_tokens_approx' in overview
         assert overview['thinking_chars_approx'] > 0
         # Token estimate should be roughly chars / 4
-        assert overview['thinking_tokens_approx'] == overview['thinking_chars_approx'] // 4
+        assert overview['thinking_tokens'] == overview['thinking_chars_approx'] // 4
+        assert overview['thinking_tokens_basis'] == 'estimated'  # this transcript predates recorded counts
 
     @patch.object(ClaudeAdapter, '_find_conversation')
     def test_overview_duration(self, mock_find):
@@ -877,7 +877,7 @@ class TestSummaryAnalytics:
         # Should include all overview fields
         assert 'message_count' in result
         assert 'tools_used' in result
-        assert 'thinking_tokens_approx' in result
+        assert 'thinking_tokens' in result
 
     @patch.object(ClaudeAdapter, '_find_conversation')
     def test_summary_includes_analytics(self, mock_find):

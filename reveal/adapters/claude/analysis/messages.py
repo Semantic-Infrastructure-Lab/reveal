@@ -7,6 +7,7 @@ from typing import Dict, List, Any, Optional
 from ....utils.match_terms import holds_all, match_terms, term_echo
 from .overview import get_overview
 from .prompts import _content_to_blocks, _is_real_prompt  # noqa: F401 (re-exported: search.py, tests)
+from .thinking import thinking_usage
 
 
 def _extract_text(content) -> str:
@@ -214,6 +215,7 @@ def get_thinking_blocks(messages: List[Dict], session_name: str,
         # Signature-only blocks: the transcript keeps no text for them (most of a
         # recent model's blocks), so a count of all blocks overstates what /thinking shows.
         'blocks_without_text': sum(1 for b in thinking_blocks if not str(b['content']).strip()),
+        **thinking_usage(messages),
         'total_chars': sum(b['char_count'] for b in thinking_blocks),
         'total_tokens_estimate': sum(b['token_estimate'] for b in thinking_blocks),
         'blocks': thinking_blocks

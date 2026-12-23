@@ -2,7 +2,7 @@
 
 from typing import Dict, List, Any
 
-from .prompts import _content_to_blocks, _is_real_prompt
+from .prompts import _content_to_blocks, _is_real_prompt, is_interruption
 
 
 def _create_tool_result_event(i: int, timestamp: str, content: Dict) -> Dict[str, Any]:
@@ -59,6 +59,9 @@ def _process_user_message(i: int, timestamp: str, msg: Dict) -> List[Dict[str, A
             'event_type': 'user_message',
             'content_preview': text[:100]
         })
+
+    elif is_interruption(msg):
+        events.append({'index': i, 'timestamp': timestamp, 'event_type': 'interrupted', 'content_preview': text[:100]})
 
     # Tool results (returned from tool execution)
     for content in content_blocks:

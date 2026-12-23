@@ -26,8 +26,21 @@ def _content_to_blocks(content) -> list:
 # harness-injected, never something a human would plausibly type as their first word.
 _SYNTHETIC_PREFIX_RE = re.compile(
     r'^<(task-notification|local-command-caveat|local-command-stdout|'
-    r'local-command-stderr|command-name|command-message|bash-input|bash-stdout|bash-stderr)>'
+    r'local-command-stderr|command-name|command-message|bash-input|bash-stdout|bash-stderr|'
+    r'bash-notification|agent-notification)>'
 )
+
+# What Claude Code writes as a role=user record when the user presses Esc: a marker, not a prompt (BACK-3116; it was
+# 419 of 14,077 prompts over 1,450 sessions). The whole text, so a prompt that quotes it is still a prompt.
+_INTERRUPTED_RE = re.compile(r'\[Request interrupted by user(?: for tool use)?\]\s*')
+
+
+def is_interruption(msg: Dict) -> bool:
+    """True for the record that says the user stopped the turn."""
+    if msg.get('type') != 'user':
+        return False
+    return any(isinstance(b, dict) and b.get('type') == 'text' and _INTERRUPTED_RE.fullmatch(b.get('text') or '')
+               for b in _content_to_blocks((msg.get('message') or {}).get('content', [])))
 
 
 def _is_real_prompt(msg: Dict) -> bool:
@@ -49,8 +62,10 @@ def _is_real_prompt(msg: Dict) -> bool:
       source notes, skill bodies) and isCompactSummary (the summary that opens a
       compacted session) — checked over 10,021 local sessions, where they were
       ~2.2K false prompts, and bash-mode output (<bash-stdout>) another ~4.1K
+    - the interruption marker (is_interruption)
+    A prompt typed while Claude worked reaches here as a user record (normalize.normalize_record).
     """
-    if msg.get('type') != 'user' or msg.get('isMeta') or msg.get('isCompactSummary'):
+    if msg.get('type') != 'user' or msg.get('isMeta') or msg.get('isCompactSummary') or is_interruption(msg):
         return False
     blocks = _content_to_blocks(msg.get('message', {}).get('content', []))
     types = {b.get('type') for b in blocks if isinstance(b, dict)}

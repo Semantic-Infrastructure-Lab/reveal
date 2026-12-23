@@ -811,8 +811,9 @@ class TestDeriveStepOutcome:
 
     def test_bash_error_via_rci(self):
         from reveal.adapters.claude.analysis.tools import _derive_step_outcome
-        tur = {'returnCodeInterpretation': 'failure'}
-        assert _derive_step_outcome('Bash', tur, None) == 'error'
+        assert _derive_step_outcome('Bash', {'returnCodeInterpretation': 'error'}, None) == 'error'
+        # a sentence is not a verdict: the result itself decides (BACK-3117)
+        assert _derive_step_outcome('Bash', {'returnCodeInterpretation': 'Files differ'}, None) is None
 
     def test_bash_no_rci_falls_through(self):
         from reveal.adapters.claude.analysis.tools import _derive_step_outcome

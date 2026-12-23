@@ -221,7 +221,7 @@ class TestAnalyticsRenderer:
         assert '12,000' in out
 
     def test_shows_thinking_blocks(self):
-        out = self._render(self._make_result(thinking_blocks=8, thinking_tokens_approx=4200))
+        out = self._render(self._make_result(thinking_blocks=8, thinking_tokens=4200))
         assert '8 blocks' in out
         assert '4,200' in out
 

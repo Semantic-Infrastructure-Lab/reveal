@@ -6,6 +6,7 @@ from collections import defaultdict
 from datetime import datetime
 
 from .prompts import _content_to_blocks, _is_real_prompt
+from .thinking import thinking_usage
 from .tools import calculate_tool_success_rate
 
 
@@ -329,7 +330,7 @@ def get_overview(messages: List[Dict], session_name: str, conversation_path: str
         - Message counts
         - Tool usage statistics
         - File operations
-        - Thinking token estimates
+        - Thinking tokens and their basis
         - Session duration
     """
     base = contract_base.copy()
@@ -354,7 +355,7 @@ def get_overview(messages: List[Dict], session_name: str, conversation_path: str
         'tools_used': stats['tools_used'],
         'file_operations': stats['file_operations'],
         'thinking_chars_approx': stats['thinking_chars'],
-        'thinking_tokens_approx': stats['thinking_chars'] // 4,  # Rough estimate
+        **thinking_usage(messages),
         'duration': duration,
         'files_touched': files_touched,
         'files_touched_count': len(files_touched),

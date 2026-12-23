@@ -4,6 +4,7 @@ from types import MappingProxyType
 from typing import Any, Mapping, Optional
 
 from ...utils.match_terms import term_label
+from .analysis.agents import AGENT_TOOLS
 
 
 def _full_output(result):
@@ -29,9 +30,9 @@ def _tool_summary(name: str, inp: dict) -> str:
     if name == 'Bash':
         cmd = inp.get('command', '')
         return f"Bash → {cmd[:60]}" if cmd else 'Bash'
-    if name == 'Agent':
+    if name in AGENT_TOOLS:
         prompt = inp.get('prompt') or inp.get('description', '')
-        return f"Agent → {prompt[:60]}" if prompt else 'Agent'
+        return f"{name} → {prompt[:60]}" if prompt else name
     if name in ('Glob', 'Grep'):
         pat = inp.get('pattern', '')
         return f"{name} → {pat[:40]}" if pat else name
@@ -86,7 +87,7 @@ def _format_tool_params(name: str, inp: dict, max_chars: Optional[int] = 120) ->
                 lines.append(f"  command: {cmd[:max_chars]}...")
             else:
                 lines.append(f"  command: {cmd}")
-    elif name == 'Agent':
+    elif name in AGENT_TOOLS:
         prompt = inp.get('prompt') or inp.get('description', '')
         if prompt:
             if max_chars is not None and len(prompt) > max_chars:
@@ -226,18 +227,26 @@ def _render_claude_tool_summary(result: dict) -> None:
             print()
 
 
+def thinking_tokens_label(result: Mapping[str, Any]) -> str:
+    """A session's thinking tokens with what the figure rests on (``thinking_tokens_basis``)."""
+    tokens = f"{result.get('thinking_tokens') or 0:,} tokens"
+    return {'estimated': f'~{tokens}, estimated from the text', 'mixed': f'~{tokens}, partly estimated',
+            'partial': f'at least {tokens}; some blocks record neither text nor a count',
+            'unavailable': 'tokens not recorded'}.get(str(result.get('thinking_tokens_basis')), tokens)
+
+
 def _render_claude_thinking(result: dict) -> None:
     """Render thinking blocks with actual content text."""
     session = result.get('session', 'unknown')
     count = result.get('thinking_block_count', 0)
-    total_tokens = result.get('total_tokens_estimate', 0)
+    total_tokens = thinking_tokens_label(result)
 
     without_text = result.get('blocks_without_text', 0)
     print(f"Thinking: {session}")
     if without_text and without_text < count:
-        print(f"Blocks: {count - without_text} with text, {without_text} without (content not stored) | ~{total_tokens} tokens")
+        print(f"Blocks: {count - without_text} with text, {without_text} without (content not stored) | {total_tokens}")
     else:
-        print(f"Blocks: {count} | ~{total_tokens} tokens")
+        print(f"Blocks: {count} | {total_tokens}")
     print()
 
     blocks = result.get('blocks', [])

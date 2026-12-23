@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 from .messages import _content_to_blocks, _collect_block_matches, _find_excerpt, _matches_term
+from .normalize import normalize_record
 from .records import TranscriptRecords
 from ....utils.jsonl_records import read_required, scan_transcripts
 from ....utils.match_terms import match_terms
@@ -60,7 +61,7 @@ def _extract_first_snippets(jsonl_path: Path, terms: List[str], *, whole_word: b
     if reads_out is not None:
         reads_out.append(reader)
     try:
-        for msg in reader.records():
+        for msg in map(normalize_record, reader.records()):
             role = msg.get('type', '')
             for slot, term in enumerate(terms):
                 if fallbacks[slot] is None:

@@ -3,7 +3,9 @@
 from typing import Dict, List, Any, Optional
 from collections import defaultdict
 
+from ....utils.path_utils import to_posix
 from ....utils.patterns import Patterns
+from .agents import AGENT_TOOLS, sub_agent_transcript, with_agent_outcomes
 from typing import Generator, Tuple
 
 
@@ -67,7 +69,9 @@ def classify_tool_error(content: Dict, tool_use_result: Optional[Dict] = None,
 
     Signals in priority order:
     - 'return_code': returnCodeInterpretation == 'error' in toolUseResult (Bash;
-      computed by the client, so 'success' there also settles it as not an error)
+      computed by the client, so 'success' there also settles it as not an error).
+      Current clients write a sentence instead, for a nonzero exit that is no failure
+      ("No matches found"); it decides nothing here, and the later signals apply
     - 'is_error_flag': the tool_result's is_error flag
     - 'exit_code': "exit code N" (N > 0) in command output
     - 'pattern_match': an error line (Traceback/Error:/fatal:/...) in command output
@@ -522,7 +526,7 @@ def _extract_tool_detail(tool_name: str, tool_input: Dict[str, Any]) -> Optional
     elif tool_name in ('TaskCreate', 'TaskUpdate'):
         result = tool_input.get('subject') or tool_input.get('taskId')
         return str(result) if result is not None else None
-    elif tool_name == 'Agent':
+    elif tool_name in AGENT_TOOLS:
         detail = tool_input.get('description') or tool_input.get('prompt', '')
         return str(detail)[:200] if detail else None
     return None
@@ -597,22 +601,15 @@ def _derive_step_outcome(tool_name: str, tur: Optional[Dict], result_content: Op
     outcome = None
     if tur and isinstance(tur, dict):
         if tool_name == 'Bash':
-            rci = tur.get('returnCodeInterpretation')
-            if rci:
-                outcome = 'success' if rci == 'success' else 'error'
-        elif tool_name == 'Agent':
+            # A sentence, not a verdict, in current clients (classify_tool_error).
+            outcome = {'success': 'success', 'error': 'error'}.get(str(tur.get('returnCodeInterpretation')))
+        elif tool_name in AGENT_TOOLS:
             status = tur.get('status')
             if status == 'completed':
                 outcome = 'success'
             elif status == 'async_launched':
-                # A background Agent launch that hasn't reported back yet — the
-                # only two toolUseResult.status values observed in real sessions
-                # are 'completed' and 'async_launched'. Previously any non-
-                # 'completed' status (including this legitimate in-flight state)
-                # was misclassified as 'error', permanently marking every
-                # successfully-launched background agent's step ✗ in /workflow,
-                # since the completion notification arrives as a later message,
-                # not a re-derivation of this same tool_use step.
+                # A background launch no notification has reported on: still running, or the
+                # session ended first. A reported one carries its outcome (with_agent_outcomes).
                 outcome = 'pending'
             elif status:
                 outcome = 'error'
@@ -674,7 +671,7 @@ def get_workflow(messages: List[Dict], session_name: str,
     base = contract_base.copy()
     base['type'] = 'claude_workflow'
 
-    tur_map = _build_tool_use_result_map(messages)
+    tur_map = with_agent_outcomes(_build_tool_use_result_map(messages), messages)
     result_content_map = _build_tool_result_content_map(messages)
 
     workflow: List[Dict[str, Any]] = []
@@ -697,7 +694,7 @@ def get_workflow(messages: List[Dict], session_name: str,
         if outcome is not None:
             step['outcome'] = outcome
 
-        if tool_name == 'Agent' and tur and isinstance(tur, dict):
+        if tool_name in AGENT_TOOLS and tur and isinstance(tur, dict):
             _enrich_agent_step(step, tur, content.get('input'))
 
         # backgroundTaskId marks a backgrounded Bash run; isAsync marks a
@@ -738,14 +735,14 @@ def get_session_agents(messages: List[Dict], session_name: str,
     base['type'] = 'claude_session_agents'
     _conversation_path = base.get('source', '')
 
-    tur_map = _build_tool_use_result_map(messages)
+    tur_map = with_agent_outcomes(_build_tool_use_result_map(messages), messages)
 
     agents: List[Dict[str, Any]] = []
     total_tokens = 0
     total_duration_ms = 0
 
     for i, msg, content in _iter_assistant_content(messages):
-        if content.get('type') != 'tool_use' or content.get('name') != 'Agent':
+        if content.get('type') != 'tool_use' or content.get('name') not in AGENT_TOOLS:
             continue
         tool_use_id = content.get('id', '')
         tur = tur_map.get(tool_use_id)
@@ -762,11 +759,9 @@ def get_session_agents(messages: List[Dict], session_name: str,
             'prompt': prompt[:200],
             'timestamp': msg.get('timestamp'),
         }
-        if agent_id and _conversation_path:
-            from pathlib import Path as _Path
-            candidate = _Path(_conversation_path).parent / f'agent-{agent_id}.jsonl'
-            if candidate.exists():
-                entry['sub_agent_path'] = str(candidate)
+        transcript = sub_agent_transcript(_conversation_path, agent_id)
+        if transcript is not None:
+            entry['sub_agent_path'] = to_posix(transcript)
 
         if isinstance(tur, dict):
             if tur.get('totalDurationMs') is not None:

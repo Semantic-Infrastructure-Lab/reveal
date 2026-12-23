@@ -41,7 +41,6 @@
   "reveal/adapters/autossl/adapter.py::_apply_autossl_filters": 17,
   "reveal/adapters/claude/adapter.py::ClaudeAdapter._route_by_resource": 20,
   "reveal/adapters/claude/analysis/messages.py::get_exchanges": 18,
-  "reveal/adapters/claude/analysis/tools.py::get_session_agents": 16,
   "reveal/adapters/claude/handlers/sessions.py::_scan_jsonl_for_title": 19,
   "reveal/adapters/claude/render_analytics.py::_render_claude_workflow": 17,
   "reveal/adapters/claude/render_messages.py::_format_tool_params": 21,
