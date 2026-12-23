@@ -779,7 +779,7 @@ class TestGetSessionAgents:
         ]
         base = {**self._BASE, 'source': str(jsonl)}
         result = get_session_agents(msgs, 'session-1', base)
-        assert result['agents'][0]['sub_agent_path'] == str(agent_jsonl)
+        assert result['agents'][0]['sub_agent_path'] == agent_jsonl.as_posix()
 
     def test_sub_agent_path_absent_when_file_missing(self, tmp_path):
         jsonl = tmp_path / 'parent.jsonl'
