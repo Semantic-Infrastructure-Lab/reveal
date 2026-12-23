@@ -2,6 +2,7 @@
 
 BACK-3108: B001, B004, B005, M103 and S001, found by reading `check` over 19 pinned corpora.
 """
+import os
 import pytest
 
 from reveal.rules.bugs.B001 import B001
@@ -86,6 +87,21 @@ def test_b005_not_a_missing_file(tmp_path, source):
 def test_b005_bundler_query_names_the_file_before_it(tmp_path):
     (tmp_path / 'print.css').write_text('', encoding='utf-8')
     assert _hits(B005, tmp_path / 'a.ts', 'import u from "./print.css?url";\n') == []
+    assert len(_hits(B005, tmp_path / 'b.ts', 'import u from "./gone.css?url";\n')) == 1
+
+
+def test_b005_a_name_windows_cannot_hold_is_missing_not_an_error(tmp_path, monkeypatch):
+    """Windows answers stat('gone.css?url') with ERROR_INVALID_NAME (123), not 'not found' (BACK-3108)."""
+    real = os.stat
+
+    def windows_stat(path, *args, **kwargs):
+        if '?' in str(path):
+            error = OSError(22, 'The filename, directory name, or volume label syntax is incorrect', str(path))
+            error.winerror = 123
+            raise error
+        return real(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, 'stat', windows_stat)
     assert len(_hits(B005, tmp_path / 'b.ts', 'import u from "./gone.css?url";\n')) == 1
 
 

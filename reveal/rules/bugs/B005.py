@@ -43,6 +43,10 @@ from ...utils.path_utils import python_package_top
 from ...utils.pyparse import statement_index
 
 
+# ERROR_INVALID_NAME: Windows cannot hold the name (`a.css?url`), so no file has it.
+_WINDOWS_INVALID_NAME = 123
+
+
 class B005(BaseRule, ASTParsingMixin):
     """Detect imports referencing non-existent modules."""
 
@@ -296,6 +300,9 @@ class B005(BaseRule, ASTParsingMixin):
             os.stat(path)
         except (FileNotFoundError, NotADirectoryError):
             pass
+        except OSError as error:
+            if getattr(error, 'winerror', None) != _WINDOWS_INVALID_NAME:
+                raise
 
     def _relative_import_exists(self, node: ast.ImportFrom, file_path: str) -> bool:
         """Check if a relative import can be resolved."""
