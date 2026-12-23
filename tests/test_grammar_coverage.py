@@ -64,6 +64,7 @@ CENTRAL_MODULES = ('reveal.core.node_taxonomy', 'reveal.complexity', 'reveal.tre
 NOT_KIND_TABLES = {
     ('reveal.core.node_taxonomy', 'RUBY_ITERATOR_METHODS'): 'Ruby method names',
     ('reveal.core.node_taxonomy', 'RUBY_LOOP_METHODS'): 'Ruby method names',
+    ('reveal.treesitter', '_C_CONTROL_KEYWORDS'): 'C keywords, compared with a definition\'s name (BACK-3106)',
 }
 
 CONTROL_FLOW_STEM = re.compile(
