@@ -36,7 +36,7 @@ category: guide
 
 ## Overview
 
-The **metrics adapter** (`metrics://`, formerly `stats://`) analyzes codebase metrics to help you:
+`reveal metrics` analyzes codebase metrics to help you:
 
 - **Understand codebase size and structure** (lines, functions, classes, complexity)
 - **Identify quality hotspots** (files needing refactoring attention)
@@ -58,7 +58,7 @@ The **metrics adapter** (`metrics://`, formerly `stats://`) analyzes codebase me
 
 ### When to Use
 
-**Use metrics:// when you need to**:
+**Use `reveal metrics` when you need to**:
 - Find refactoring candidates (high complexity, long functions)
 - Track codebase growth and technical debt over time
 - Compare architecture subsystems (identify imbalanced modules)
@@ -66,10 +66,10 @@ The **metrics adapter** (`metrics://`, formerly `stats://`) analyzes codebase me
 - Guide code review priorities (focus on highest-risk files)
 - Understand unfamiliar codebases quickly (top-level metrics)
 
-**Don't use metrics:// when**:
-- You need code structure (use `ast://` instead)
+**Don't use `reveal metrics` when**:
+- You need code structure (use `reveal ast` instead)
 - You need specific function implementations (use `reveal file.py func` instead)
-- You need import analysis (use `imports://` instead)
+- You need import analysis (use `reveal imports` instead)
 - You need runtime performance data (use profiling tools instead)
 
 ---
@@ -1368,8 +1368,8 @@ reveal metrics ./src/core
 - Measure improvement after refactoring
 
 **4. Combine with other adapters**:
-- `metrics://` for metrics → identify problem files
-- `ast://` for structure → understand code organization
+- `reveal metrics` for metrics → identify problem files
+- `reveal ast` for structure → understand code organization
 - `reveal` for content → review implementation
 - `git://` for history → find recent changes to hotspots
 
@@ -1950,7 +1950,7 @@ jq -s '.[0].summary as $a | .[1].summary as $b | {
 
 **Note**: Cross-language comparisons are less meaningful (Python vs C++ complexity differs).
 
-### Q6: Does metrics:// count blank lines?
+### Q6: Does `reveal metrics` count blank lines?
 
 **A**: Yes, `lines.total` includes blank lines. Use `lines.code` for code-only count.
 

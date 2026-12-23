@@ -124,14 +124,14 @@ class TestRenderHelpListMode(unittest.TestCase):
         """Should render adapters section."""
         data = {
             'adapters': [
-                {'scheme': 'ast', 'has_help': True, 'description': 'AST queries'},
+                {'scheme': 'ast', 'form': 'command', 'has_help': True, 'description': 'AST queries'},
                 {'scheme': 'env', 'has_help': True, 'description': 'Environment variables'},
             ]
         }
         output = capture_stdout(_render_help_list_mode, data)
         self.assertIn('DYNAMIC CONTENT', output)
-        self.assertIn('URI Adapters (2)', output)
-        self.assertIn('ast://', output)
+        self.assertIn('Adapters (2 total; resource URIs: 1, commands: 1)', output)
+        self.assertIn('reveal ast  ', output)
         self.assertIn('AST queries', output)
         self.assertIn('env://', output)
         self.assertIn('Environment variables', output)
@@ -140,13 +140,13 @@ class TestRenderHelpListMode(unittest.TestCase):
         """Should only show adapters with help."""
         data = {
             'adapters': [
-                {'scheme': 'ast', 'has_help': True, 'description': 'AST queries'},
+                {'scheme': 'ast', 'form': 'command', 'has_help': True, 'description': 'AST queries'},
                 {'scheme': 'other', 'has_help': False, 'description': 'Other'},
             ]
         }
         output = capture_stdout(_render_help_list_mode, data)
-        self.assertIn('URI Adapters (1)', output)
-        self.assertIn('ast://', output)
+        self.assertIn('Adapters (1 total', output)
+        self.assertIn('reveal ast  ', output)
         self.assertNotIn('other://', output)
 
     def test_with_static_guides(self):
@@ -1200,8 +1200,8 @@ class TestRenderHelpRelationships(unittest.TestCase):
         self.assertIn('Code Analysis', output)
         self.assertIn('Infrastructure', output)
         self.assertIn('Power Pairs', output)
-        self.assertIn('ast://', output)
-        self.assertIn('calls://', output)
+        self.assertIn('  ast · calls · ', output)
+        self.assertNotIn('calls://', output)
         self.assertIn('nginx://', output)
         self.assertIn('ssl://', output)
 

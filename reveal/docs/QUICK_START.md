@@ -344,7 +344,7 @@ reveal /etc/nginx/nginx.conf --extract domains | reveal health --stdin --only-fa
 **Learn more:**
 ```bash
 reveal help://           # List all adapters
-reveal help://ast        # Learn about ast:// queries
+reveal help://ast        # Learn about reveal ast queries
 reveal help://ssl        # Learn about ssl:// adapter
 ```
 

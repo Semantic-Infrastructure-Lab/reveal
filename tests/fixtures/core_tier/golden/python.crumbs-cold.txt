@@ -19,7 +19,7 @@ Classes (2):
 
 
 Next: reveal python/sample.py <function>   # Extract by name
-      reveal python/sample.py Batch.method  # Hierarchical extraction
+      reveal python/sample.py Batch.__init__  # Hierarchical extraction
       reveal python/sample.py validate       # Extract this function by name
       reveal check python/sample.py      # Check code quality
       reveal python/sample.py --outline    # Nested structure

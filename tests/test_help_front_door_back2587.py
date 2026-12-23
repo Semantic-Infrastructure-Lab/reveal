@@ -39,7 +39,7 @@ def test_there_are_retired_schemes_to_leave_out():
 def test_topic_index_lists_no_retired_scheme_at_all(live_count):
     out = _reveal('help://')
     assert 'Retired adapters' not in out and 'retired' not in out.partition('## 📄 STATIC GUIDES')[0].lower()
-    assert f'### URI Adapters ({live_count})' in out
+    assert f'### Adapters ({live_count} total;' in out
     for scheme in RETIRED:
         assert f'  {scheme}://' not in out, f'{scheme}:// listed'
         assert f'reveal help://{scheme}\n' not in out, f'a details line points at removed {scheme}://'

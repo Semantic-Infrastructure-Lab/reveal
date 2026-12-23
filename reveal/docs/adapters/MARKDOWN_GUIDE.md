@@ -501,7 +501,7 @@ reveal README.md --frontmatter
 #   ...
 ```
 
-**Querying frontmatter across many files?** Stop here and use `markdown://` instead of
+**Querying frontmatter across many files?** Stop here and use `reveal markdown` instead of
 `--frontmatter --format json` in a loop — it's the native, purpose-built adapter for exactly
 this, not a fallback:
 
@@ -513,7 +513,7 @@ reveal markdown docs/ --columns author,date      # extra columns per matched fil
 
 See the "CLI Flags" section below (`--match`, `--columns`) or
 `reveal help://schemas/markdown` for the full query syntax. The "Advanced Examples" below cover
-the rare case where you need per-file JSON (e.g. `.raw` frontmatter text) that `markdown://`
+the rare case where you need per-file JSON (e.g. `.raw` frontmatter text) that `reveal markdown`
 doesn't expose.
 
 ### JSON Output (Required for Frontmatter Data)
@@ -548,7 +548,7 @@ reveal README.md --frontmatter --format json
 
 #### Aggregate Metadata Across Documents
 
-Use `markdown://` — a single query, no shell loop, no `jq`:
+Use `reveal markdown` — a single query, no shell loop, no `jq`:
 
 ```bash
 # Count tag frequency across all docs
@@ -582,7 +582,7 @@ This pattern works well for building topic indexes, documentation search, and co
 
 #### Per-File JSON Fallback (rare)
 
-`markdown://` covers frontmatter *field* queries. If you need something it doesn't expose —
+`reveal markdown` covers frontmatter *field* queries. If you need something it doesn't expose —
 the raw frontmatter text (`.raw`), line offsets, or programmatic access to a single file's
 parsed YAML — fall back to per-file JSON:
 

@@ -658,11 +658,15 @@ class SQLiteAdapter(ResourceAdapter):
 
         # Get columns
         columns_raw = self._execute_query(f'PRAGMA table_info("{quoted_name}")')
+        # A PRIMARY KEY does not imply NOT NULL in SQLite: only a rowid alias (INTEGER PRIMARY KEY, the
+        # one key with no index of its own) refuses NULL without saying so. WITHOUT ROWID and STRICT
+        # tables report their key columns as notnull (BACK-3126).
+        key_index = any(idx['origin'] == 'pk'
+                        for idx in self._execute_query(f'PRAGMA index_list("{quoted_name}")'))
         columns = []
         for col in columns_raw:
             is_pk = bool(col['pk'])
-            # PRIMARY KEY columns are implicitly NOT NULL in SQLite
-            is_nullable = not col['notnull'] and not is_pk
+            is_nullable = not col['notnull'] and not (is_pk and not key_index)
 
             columns.append({
                 'name': col['name'],

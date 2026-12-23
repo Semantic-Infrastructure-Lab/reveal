@@ -194,7 +194,7 @@ reveal/docs/
 
 **Generated Content**:
 - `--agent-help` / `help://agent` - The first screen, from the command registry
-- `help://adapters` - Summary of all URI adapters
+- `help://adapters` - Summary of every adapter
 - `help://` - Main index with categorization
 
 ### Source Attribution

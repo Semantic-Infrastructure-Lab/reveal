@@ -763,20 +763,21 @@ class TestPrintBreadcrumbsHierarchical:
     """Tests for hierarchical and ordinal extraction breadcrumbs."""
 
     def test_classes_suggest_hierarchical_extraction(self):
-        """Files with classes suggest Class.method extraction syntax."""
+        """Files with classes suggest a member the outline lists, never a placeholder (BACK-3122)."""
         mock_config = Mock()
         mock_config.is_breadcrumbs_enabled.return_value = True
 
         structure = {
             'classes': [{'name': 'MyClass'}, {'name': 'OtherClass'}],
-            'functions': [{'name': 'helper'}],
+            'functions': [{'name': 'helper'}, {'name': 'run', 'owner': 'OtherClass'}],
         }
 
         output = capture_breadcrumbs(
             'structure', 'test.py', 'python',
             config=mock_config, structure=structure
         )
-        assert "MyClass.method" in output
+        assert "OtherClass.run" in output
+        assert "MyClass." not in output
         assert "# Hierarchical extraction" in output
 
     def test_no_classes_no_hierarchical_hint(self):
@@ -893,15 +894,15 @@ class TestPrintBreadcrumbsHierarchical:
 
         capture_breadcrumbs(
             'structure', 'first.py', 'python', config=mock_config,
-            structure={'classes': [{'name': 'FirstClass'}]},
+            structure={'classes': [{'name': 'FirstClass'}], 'functions': [{'name': 'go', 'owner': 'FirstClass'}]},
         )
         second = capture_breadcrumbs(
             'structure', 'second.py', 'python', config=mock_config,
-            structure={'classes': [{'name': 'SecondClass'}]},
+            structure={'classes': [{'name': 'SecondClass'}], 'functions': [{'name': 'go', 'owner': 'SecondClass'}]},
         )
 
-        assert 'SecondClass.method' in second
-        assert 'FirstClass.method' not in second
+        assert 'SecondClass.go' in second
+        assert 'FirstClass.go' not in second
 
 
 # ==============================================================================
@@ -1459,11 +1460,11 @@ class TestBlockLead:
         return capture_breadcrumbs(context, path, file_type, config=self._config(), **kwargs)
 
     def test_warm_structure_leads_with_next(self):
-        structure = {'classes': [{'name': 'Batch'}], 'functions': [{'name': 'validate', 'line': 6}]}
+        structure = {'classes': [{'name': 'Batch'}], 'functions': [{'name': 'validate', 'line': 6, 'owner': 'Batch'}]}
         out = self._twice('structure', 'a.py', 'python', structure=structure)
         lines = out.splitlines()
         assert lines[0] == ''
-        assert lines[1] == 'Next: reveal a.py Batch.method  # Hierarchical extraction'
+        assert lines[1] == 'Next: reveal a.py Batch.validate  # Hierarchical extraction'
         assert all(line.startswith('      reveal ') for line in lines[2:])
 
     def test_one_lead_per_block(self):

@@ -53,11 +53,11 @@ pipx install reveal-cli
 ## Requirements
 
 - **Python:** 3.11 or higher
-- **Dependencies:** Automatically installed (PyYAML, rich)
+- **Dependencies:** Installed automatically (tree-sitter and its language pack, PyYAML, jsonschema, rich, beautifulsoup4, cryptography)
 
 ## What's Included by Default
 
-Just `pip install reveal-cli` gives you everything:
+`pip install reveal-cli` gives you:
 
 **Languages (51 — run `reveal help://languages` for the live breakdown):**
 - Explicit analyzers: Python, JavaScript, TypeScript, Rust, Go, C, C++, C#, Java, Ruby, PHP, Kotlin, Swift, Dart, Zig, Scala, Lua, GDScript, Bash, SQL, and more
@@ -67,14 +67,13 @@ Just `pip install reveal-cli` gives you everything:
 - LibreOffice: Writer (.odt), Calc (.ods), Impress (.odp)
 - All other tree-sitter grammars work immediately as a structure-only fallback - no extra installation needed, though the underlying `tree-sitter-language-pack` dependency downloads its grammar bundle from GitHub the first time it's used on a machine — see [Network Requirements](#network-requirements) below.
 
-**URI Adapters (run `reveal help://adapters` for the live, current list):**
+**Commands and resource URIs (run `reveal help://adapters` for the live, current list):**
+- `reveal overview`, `reveal ast`, `reveal calls`, `reveal imports`, `reveal metrics`, `reveal check` and more - questions about code
+- `reveal markdown` - queries over a folder of documents
+- `json://`, `sqlite://`, `xlsx://`, `env://` - data files and environment variables
+- `claude://`, `codex://` - past agent sessions
 - `help://` - Self-documenting help system
-- `env://` - Environment variable inspection
-- `ast://` - Code queries and semantic analysis
-- `json://` - JSON navigation with path access
-- `reveal://` - Self-inspection and validation
-- `metrics://` - Code quality metrics and hotspot detection
-- ...plus `calls://`, `git://`, `imports://`, `claude://`, `codex://`, `diff://`, `overview://`, and more
+- `git://` and `reveal git` - repository history; needs the `git` extra below
 
 ## Optional Features
 

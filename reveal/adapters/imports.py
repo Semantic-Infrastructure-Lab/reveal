@@ -939,7 +939,11 @@ class ImportsRenderer:
     def _render_cycle_summary(result: dict, display_path: str) -> None:
         """Render observed cycles without declaring completeness after discovery loss."""
         metadata = result.get('meta', {})
-        total_files = metadata.get('total_files', 0)
+        # Files read, not total_files (files with an import): two files, one importing the other,
+        # are enough to rule a cycle in or out (BACK-3125).
+        total_files = metadata.get('scanned_files')
+        if total_files is None:
+            total_files = metadata.get('total_files', 0)
         total_imports = metadata.get('total_imports', 0)
         has_cycles = metadata.get('has_cycles', False)
         if has_cycles is None and total_files > 1 and total_imports:

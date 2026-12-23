@@ -1365,6 +1365,7 @@ class HelpAdapter(ResourceAdapter):
 
     def _list_adapters(self) -> List[Dict[str, Any]]:
         """List all registered adapters with basic info."""
+        from ..cli.handlers.introspection import adapter_form
         adapters = []
         for scheme in list_public_schemes():
             if not _listable(scheme):
@@ -1378,6 +1379,7 @@ class HelpAdapter(ResourceAdapter):
             info = {
                 'scheme': scheme,
                 'class': adapter_class.__name__,
+                'form': adapter_form(scheme),
                 'has_help': has_help
             }
 

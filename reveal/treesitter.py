@@ -436,6 +436,10 @@ def _one_line_signature(text: str) -> str:
     return re.sub(r',?\s*([)\]])', r'\1', re.sub(r'([(\[])\s+', r'\1', text))
 
 
+# Reserved in C and C++, so no function there can carry one as its name.
+_C_CONTROL_KEYWORDS = frozenset({'if', 'else', 'for', 'while', 'do', 'switch', 'return'})
+
+
 def is_definition(node) -> bool:
     """Whether `node` defines what it names. Only a BODY_DEFINED_NODES kind can fail: a
     C/C++ struct, union, enum or class without a body is a mention (`struct Batch *b`,
@@ -2052,11 +2056,9 @@ class TreeSitterAnalyzer(FileAnalyzer):
         # declarator (both can be qualified_identifier), and reference returns
         # (`const T &Foo::get()`) wrap the declarator in reference_declarator.
         if node.type == 'function_definition':
-            declarator = node.child_by_field_name('declarator')
-            if declarator is not None:
-                name = self._find_identifier_in_tree(declarator)
-                if name:
-                    return name
+            name = self._declarator_name(node)
+            if name:
+                return None if name in _C_CONTROL_KEYWORDS else name  # see _misread_statement
 
         kids = _children(node)
         for strategy in (
@@ -2343,9 +2345,23 @@ class TreeSitterAnalyzer(FileAnalyzer):
         True for every language except where a node kind is shared with
         anonymous forms that never get an entry (Lua: BACK-1313). Returning
         False makes the enclosing function's walk expand into the node so its
-        calls are not lost.
+        calls are not lost. A C statement misread as a definition gets none either.
         """
-        return True
+        return self._misread_statement(node) is None
+
+    def _declarator_name(self, node) -> Optional[str]:
+        """The name in a C/C++ definition's `declarator` field; None for a grammar without one."""
+        declarator = node.child_by_field_name('declarator')
+        return self._find_identifier_in_tree(declarator) if declarator is not None else None
+
+    def _misread_statement(self, node) -> Optional[str]:
+        """The keyword of a C/C++ control statement the parser recovered as a function definition.
+
+        `MACRO(x)` with no `;` before `if (...) {` parses as a function named `if` (BACK-3106). It is
+        no element, and its calls and branch belong to the function around it.
+        """
+        name = self._declarator_name(node) if node.type == 'function_definition' else None
+        return name if name in _C_CONTROL_KEYWORDS else None
 
     def _occluded_body_starts(self, children) -> Optional[Set[int]]:
         """Start bytes of function bodies that are disjoint siblings of their signature.
@@ -2429,8 +2445,10 @@ class TreeSitterAnalyzer(FileAnalyzer):
             if is_decision(kind, parent_kind, node, self._get_node_text):
                 decision_count += 1
 
-            if kind in FUNCTION_NODE_TYPES and self._function_scope_has_own_entry(node):
-                continue
+            if kind in FUNCTION_NODE_TYPES:
+                if self._function_scope_has_own_entry(node):
+                    continue
+                decision_count += self._misread_statement(node) in ('if', 'for', 'while')
 
             children = []
             for i in range(node.child_count):

@@ -381,7 +381,10 @@ def _handle_structure(path, file_type, **kwargs):
 
 
 def _suggest_hierarchical_extraction(path, file_type, structure):
-    """Suggest hierarchical extraction for classes with methods.
+    """Suggest reading one real member of the first class that has one.
+
+    The hint is run as printed, so it names a member the outline lists; a class without one
+    (a dataclass, a SQL table) gets no hint (BACK-3122).
 
     Returns:
         Number of hints shown (0 or 1)
@@ -389,15 +392,14 @@ def _suggest_hierarchical_extraction(path, file_type, structure):
     if file_type not in _CODE_TYPES:
         return 0
 
-    classes = structure.get('classes', [])
-    if not classes:
-        return 0
-
-    # Find first class with a name
-    for cls in classes:
+    members: dict[str, str] = {}
+    for func in structure.get('functions', []):
+        if isinstance(func, dict) and func.get('owner') and str(func.get('name', '')).isidentifier():
+            members.setdefault(func['owner'], func['name'])
+    for cls in structure.get('classes', []):
         cls_name = cls.get('name', '') if isinstance(cls, dict) else str(cls)
-        if cls_name:
-            _emit(f"      reveal {path} {cls_name}.method  # Hierarchical extraction")
+        if cls_name in members:
+            _emit(f"      reveal {path} {cls_name}.{members[cls_name]}  # Hierarchical extraction")
             return 1
 
     return 0

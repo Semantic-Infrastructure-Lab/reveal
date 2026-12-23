@@ -40,7 +40,7 @@ Same syntax. Same operators. Same output format. Whether you're querying code, c
 
 ## The Top Capabilities
 
-### 1. Cross-File Call Graph Analysis (`calls://`)
+### 1. Cross-File Call Graph Analysis (`reveal calls`)
 
 Who calls this function? What does it call? What are the most-coupled functions in the project?
 
@@ -57,7 +57,7 @@ reveal calls src/ --callees process_payment
 # Architectural coupling: what functions are called the most?
 reveal calls src/ --sort=-callers --limit 20
 
-# Colon shorthand — same as ?callers=
+# Colon shorthand — same as --callers
 reveal calls src/auth.py:validate_token
 
 # Visual call graph (pipe to graphviz)
@@ -163,11 +163,11 @@ reveal imports src/ --circular
 reveal @domains.txt --check
 ```
 
-**What you get:** Adapters compose. The output of `nginx://` feeds `ssl://`. The output of `diff://` feeds `ast://`. Infrastructure becomes queryable data that pipes into the next analysis.
+**What you get:** Adapters compose. The output of `nginx://` feeds `ssl://`. The files `reveal diff` names feed `reveal ast`. Infrastructure becomes queryable data that pipes into the next analysis.
 
 ---
 
-### 6. Docs as a Queryable Graph (`markdown://`)
+### 6. Docs as a Queryable Graph (`reveal markdown`)
 
 Documentation isn't text files — it's a graph. Reveal treats it that way.
 
@@ -322,7 +322,7 @@ reveal git src/auth.py --view blame --element validate_token
 
 9. **`complexity_delta` on every changed function** — `diff://` carries before/after complexity for each modified function. "Did this PR make anything harder to maintain?" is now a scriptable CI check.
 
-10. **`?decorator=*cache*` wildcard matching** — surfaces patterns across a codebase without knowing exact names.
+10. **`--where 'decorator=*cache*'` wildcard matching** — surfaces patterns across a codebase without knowing exact names.
 
 11. **`claude://sessions/` session archaeology** — AI work history as queryable structured data, for workflows built on Claude Code.
 
@@ -332,10 +332,10 @@ reveal git src/auth.py --view blame --element validate_token
 
 | Adapter | What it queries |
 |---|---|
-| `ast://` | Functions, classes, complexity, decorators — every language `reveal help://languages` lists |
-| `calls://` | Cross-file call graph with coupling metrics |
-| `metrics://` | Codebase quality scores, hotspots, duplication (was `stats://`) |
-| `imports://` | Dependency graph, circular imports, unused imports; `?importers` finds everything that depends on a module |
+| `reveal ast` | Functions, classes, complexity, decorators — every language `reveal help://languages` lists |
+| `reveal calls` | Cross-file call graph with coupling metrics |
+| `reveal metrics` | Codebase quality scores, hotspots, duplication |
+| `reveal imports` | Dependency graph, circular imports, unused imports; `--importers FILE` finds everything that depends on a module |
 | `diff://` | Structural diff between branches, commits, or files |
 | `git://` | Commits, blame, branches, tags, function-level history |
 | `autossl://` | cPanel AutoSSL run logs — per-domain TLS outcomes, DCV failures |
@@ -345,12 +345,12 @@ reveal git src/auth.py --view blame --element validate_token
 | `domain://` | DNS, WHOIS, registrar, HTTPS availability |
 | `nginx://` | Config parsing, ACL rules, upstream routing, ACME |
 | `cpanel://` | User environment, domains, SSL, ACL health |
-| `markdown://` | Frontmatter, headings, link graphs, body search |
+| `reveal markdown` | Frontmatter, headings, link graphs, body search |
 | `json://` | JMESPath queries, nested navigation |
 | `env://` | Environment variable analysis, `.env` validation |
 | `xlsx://` | Excel data extraction and analysis |
 | `codex://` | OpenAI Codex CLI session index and analysis |
-| `patches://` | Mock/patch pressure in Python and TS/JS tests, grouped by target |
+| `reveal patches` | Mock/patch pressure in Python and TS/JS tests, grouped by target |
 | `letsencrypt://` | Let's Encrypt certificate inventory — orphan and duplicate SAN detection |
 | `claude://` | AI session history, tool usage, file access patterns |
 | `reveal://` | Reveal introspects itself: adapters, rules, config |

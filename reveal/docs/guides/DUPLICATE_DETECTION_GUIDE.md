@@ -284,7 +284,7 @@ git ls-files '*.py' | reveal check --stdin --select D001
 
 ### Finding Similar File Structures
 
-Use metrics:// to find files with similar characteristics (may indicate copy-paste):
+Use `reveal metrics` to find files with similar characteristics (may indicate copy-paste):
 
 ```bash
 # Find files with 200-300 lines
@@ -475,7 +475,7 @@ The good news: **Complete architecture designed** (see base framework in `reveal
 ## FAQ
 
 **Q: Can reveal find duplicates across multiple files?**
-A: Not for functions. D005 finds duplicated list/set/tuple literals across files; for functions use the `ast://` workflow below.
+A: Not for functions. D005 finds duplicated list/set/tuple literals across files; for functions use the `reveal ast` workflow below.
 
 **Q: Should I use D002?**
 A: As a review list, yes: it is opt-in and ranks candidates for a human to read. Do not gate CI on it. Use D001 for exact duplicates.

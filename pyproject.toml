@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "reveal-cli"
 version = "0.136.0"
-description = "How AI agents understand codebases without wasting tokens — local-first, adapter-driven, progressive disclosure enforced by design"
+description = "Shows the structure of code, documents and data before their content, for engineers and AI agents"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"

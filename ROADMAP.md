@@ -162,7 +162,7 @@ language before it absorbs a flag.
 ### How a name retires
 
 - **Since 1.0:** every retired spelling exits 2 with its replacement named. The
-  retired-names table in `reveal/cli/invocation.py` is the one list; `reveal --adapters` and
+  retired-names table in `reveal/cli/invocation.py` is the one list; `reveal help://adapters` and
   this page follow it. The 1.0 CHANGELOG entry carries the full old-to-new table, generated
   from the same list.
 - **After 1.0:** a deprecation prints one note naming the replacement and the old spelling
@@ -248,7 +248,7 @@ A feature belongs in reveal when **all** of these hold:
 1. **It reveals data that structurally exists** in the artifact (imports, calls, blame, complexity, cert dates) — not a derived opinion.
 2. **It's named after the data, not the consumer's activity.** `imports`, `surface`, `ownership` name data; `audit`, `dd`, `debt-in-dollars` name what the consumer concludes. If the name describes a verdict or a workflow, stop.
 3. **It applies no domain or business judgment.** Deterministic, domain-agnostic rules (complexity > N, circular imports, hardcoded-secret patterns) are fine — those are universal code properties. "Is this AI real," "is this a DD red flag," "what's the debt in dollars" are not.
-4. **It extends an existing primitive** (`surface` category, `calls://` / `git://` query) where it can, rather than adding a top-level subcommand named after a use-case.
+4. **It extends an existing primitive** (`surface` category, `calls` / `git` query) where it can, rather than adding a top-level subcommand named after a use-case.
 5. **It's a single reveal, not an orchestrated playbook.** Pipes compose; reveal does not run named multi-step sequences on the consumer's behalf.
 
 **Smell words in a proposed name:** *audit, assess, score, grade, verdict, rate, `*-in-dollars`*, or any consumer's process name (`dd`, `onboarding-review`). When you see them, the feature is usually a *consumer* of reveal's output and belongs in that consumer's tooling. Reframe to the data primitive it would have to read, and ship that instead.
@@ -282,7 +282,7 @@ These violate reveal's mission ("reveal reveals, doesn't modify") or fail the [S
 
 These lists change with every release, so this page does not copy them:
 - `reveal help://languages`: every language, with explicit analyzers vs tree-sitter fallback.
-- `reveal --adapters` (and `help://adapters`): every URI scheme, with retired ones marked.
+- `reveal help://adapters`: every command and resource URI.
 - [VALIDATION.md](VALIDATION.md): which signal is measured in which language.
 
 ---

@@ -95,7 +95,7 @@ def _build_adapter_examples() -> str:
 
   # URI adapters - explore ANY resource!
   reveal help://                              # Discover all help topics
-  reveal help://ast                           # Learn about ast:// queries
+  reveal help://ast                           # Learn about reveal ast queries
   reveal help://tricks                        # Cool tricks and hidden features
   reveal help://adapters                      # Summary of all adapters
 
@@ -122,7 +122,7 @@ File-type specific features:
   • Markdown: --links, --code, --frontmatter (extract links/code/metadata)
   • HTML: --metadata, --semantic, --scripts, --styles (extract SEO/elements/scripts)
   • Code files: --check, --outline, --typed (quality checks, hierarchy, containment)
-  • URI adapters: help:// (docs), env:// (env vars), reveal://config (config), ast:// (code queries)
+  • URI adapters: help:// (docs), env:// (env vars), reveal://config (config), json:// (JSON files)
 
   # Type-aware output (shows parent/child relationships!)
   reveal app.py --typed            # See containment hierarchy
@@ -148,7 +148,7 @@ Subcommands (reveal <subcommand> --help for details):
 def _build_discovery_section() -> str:
     return '''
 Discovery (find what reveal can do):
-  reveal help://adapters      List all URI adapters (env://, ast://, git://, claude://, ...)
+  reveal help://adapters      List every adapter (reveal ast, reveal calls, env://, git://, ...)
   reveal help://languages     List all supported languages
   reveal help://schemas/all   Dump full adapter registry (schemas, params; --format json)
   reveal help://              List help topics

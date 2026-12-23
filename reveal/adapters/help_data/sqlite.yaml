@@ -67,7 +67,7 @@ notes:
   - 'Three slashes for absolute paths: sqlite:///var/data/app.db'
   - 'Two slashes + ./ for relative: sqlite://./local.db'
   - 'Read-only mode by default (safe for production inspection)'
-  - 'Shows PRIMARY KEY columns as NOT NULL (SQLite implicit constraint)'
+  - 'A PRIMARY KEY column reads NOT NULL only where SQLite enforces it: INTEGER PRIMARY KEY, WITHOUT ROWID and STRICT tables, or a declared NOT NULL'
   - 'Filters out auto-generated indexes (sqlite_autoindex_*)'
   - 'Foreign-key enforcement is a per-connection setting the file does not store; --check runs foreign_key_check for violations'
 

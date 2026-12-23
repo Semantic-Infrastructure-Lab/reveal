@@ -9,8 +9,12 @@ date: 2026-10-25
 
 ## Reporting Security Issues
 
-If you discover a security vulnerability, please file it as an issue:
-https://github.com/Semantic-Infrastructure-Lab/reveal/issues
+Please do not describe a vulnerability in a public issue. Report it privately through GitHub:
+https://github.com/Semantic-Infrastructure-Lab/reveal/security/advisories/new
+
+If that page is not available to you, open an issue that says only that you have a security report to
+make, with no details, and a maintainer will arrange a private channel. Include the reveal version
+(`reveal --version`), what an attacker could do, and the steps to reproduce it in the private report.
 
 ## What Reveal Does
 
@@ -37,7 +41,7 @@ design when run) — or, on ordinary commands, an automatic PyPI version check:
 - **Grammar download (dependency behavior, not reveal's own code)**: the
   `tree-sitter-language-pack` dependency does **not** ship all language
   grammars inside its wheel. The first time reveal parses a file in a
-  language it hasn't parsed before on that machine, the pack downloads an
+  language it hasn't parsed before on that machine, the pack downloads a
   platform-specific bundle (tens of MB, varying by pack version) from
   `github.com/xberg-io/tree-sitter-language-pack` (GitHub Releases),
   SHA256-verified, and caches it at

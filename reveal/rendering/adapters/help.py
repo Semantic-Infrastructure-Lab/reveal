@@ -78,7 +78,8 @@ def _render_dynamic_adapters_section(adapters: list, internal: Optional[list] = 
     """Render dynamic adapters section.
 
     Args:
-        adapters: List of adapter dicts with 'scheme' and 'description'
+        adapters: List of adapter dicts with 'scheme', 'form' and 'description'. A command-only noun
+            is listed by its command: its scheme:// exits 2 (BACK-3123)
         internal: Registered schemes left out of the listing (reveal://), named
             so the count is not read as the whole registry
     """
@@ -88,7 +89,8 @@ def _render_dynamic_adapters_section(adapters: list, internal: Optional[list] = 
     if not adapters:
         return
 
-    print("### URI Adapters ({})".format(len(adapters)))
+    commands = sum(1 for adapter in adapters if adapter.get('form') == 'command')
+    print(f"### Adapters ({len(adapters)} total; resource URIs: {len(adapters) - commands}, commands: {commands})")
     print("Source: Live adapter registry")
     print("Updates: Automatic when new adapters added")
     print("Legend: 🟢 Stable | 🟡 Beta | 🎓 Project Adapters | 🔴 Experimental")
@@ -97,7 +99,8 @@ def _render_dynamic_adapters_section(adapters: list, internal: Optional[list] = 
         scheme = adapter['scheme']
         desc = adapter.get('description', 'No description')
         badge = _get_stability_badge(scheme)
-        print(f"  {badge} {scheme}://      - {desc}")
+        name = f'reveal {scheme}' if adapter.get('form') == 'command' else f'{scheme}://'
+        print(f"  {badge} {name}      - {desc}")
         print(f"                 Details: reveal help://{scheme}")
     if internal:
         names = ', '.join(f"{s}://" for s in internal)
@@ -151,7 +154,7 @@ def _render_special_topics_section() -> None:
     print("                     Type: Generated")
     print("                     Token cost: ~1,600 tokens (intent routing after --agent-help)")
     print()
-    print("  adapters         - Summary of all URI adapters")
+    print("  adapters         - Summary of every adapter")
     print("                     Type: Generated")
     print("                     Token cost: ~2,300 tokens")
     print()
@@ -180,7 +183,7 @@ def _render_navigation_section() -> None:
     print("  reveal help://agent/full   # Complete reference when needed; size listed above")
     print()
     print("**Discover adapters:**")
-    print("  reveal help://adapters       # Summary of all URI adapters")
+    print("  reveal help://adapters       # Summary of every adapter")
     print("  reveal help://relationships  # Adapter ecosystem map: clusters and power pairs")
     print("  reveal help://schemas        # Machine-readable schemas (AI agents)")
     print("  reveal help://schemas/index  # Thin index of every adapter schema")
@@ -198,8 +201,8 @@ def _render_navigation_section() -> None:
     print("  reveal help://flags          # Every command-line flag")
     print()
     print("**Learn specific feature:**")
-    print("  reveal help://ast           # ast:// quick start (first section)")
-    print("  reveal help://ast/full      # Complete ast:// guide")
+    print("  reveal help://ast           # reveal ast: quick start (first section)")
+    print("  reveal help://ast/full      # reveal ast: the complete guide")
     print()
     print("**Best practices:**")
     print("  reveal help://anti-patterns # Common mistakes to avoid")
@@ -1033,7 +1036,7 @@ def _render_help_relationships(data: Dict[str, Any]) -> None:
 
     for cluster in data.get('clusters', []):
         print()
-        adapters_str = ' · '.join(f"{a}://" for a in cluster['adapters'])
+        adapters_str = ' · '.join(cluster['adapters'])
         print(f"## {cluster['name']}")
         print(f"  {adapters_str}")
         print()
@@ -1049,7 +1052,7 @@ def _render_help_relationships(data: Dict[str, Any]) -> None:
         print("## Power Pairs  (best used together)")
         print()
         for pair in power_pairs:
-            adapters = ' + '.join(f"{a}://" for a in pair['adapters'])
+            adapters = ' + '.join(pair['adapters'])
             print(f"  {adapters}")
             print(f"    {pair['description']}")
             print(f"    {pair['example']}")

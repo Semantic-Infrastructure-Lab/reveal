@@ -18,7 +18,7 @@ Classes (2):
   :46     Reporter
 
 
-Next: reveal python/sample.py Batch.method  # Hierarchical extraction
+Next: reveal python/sample.py Batch.__init__  # Hierarchical extraction
       reveal python/sample.py validate       # Extract this function by name
 [exit 0]
 

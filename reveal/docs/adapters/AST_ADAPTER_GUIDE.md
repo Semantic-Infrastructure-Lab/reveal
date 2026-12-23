@@ -91,11 +91,11 @@ naming the `reveal ast` command that replaces it.
 
 ### What is the AST Adapter?
 
-The `ast://` adapter provides **semantic code search** - it parses source code into an Abstract Syntax Tree (AST) and lets you query code elements by their structural properties, not just text matching.
+`reveal ast` provides **semantic code search** - it parses source code into an Abstract Syntax Tree (AST) and lets you query code elements by their structural properties, not just text matching.
 
-**Why use ast:// instead of grep?**
+**Why use `reveal ast` instead of grep?**
 
-| Task | grep | ast:// |
+| Task | grep | reveal ast |
 |------|------|--------|
 | Find function by name | ❌ Matches comments, strings | ✅ Only actual functions |
 | Find complex code | ❌ Can't measure complexity | ✅ McCabe complexity built-in |
@@ -514,7 +514,7 @@ The `calls` and `called_by` fields and the `callers>N` filter are not retired; `
 
 ### Cross-file call queries
 
-For project-wide callers use the `calls://` adapter:
+For project-wide callers use `reveal calls`:
 
 ```bash
 # Who calls validate_token across the entire project?
@@ -527,7 +527,7 @@ reveal calls src/ --callers validate_token --depth 2
 reveal calls src/ --callers main --format dot   # Graphviz: | dot -Tsvg > call_graph.svg
 ```
 
-See [CALLS_ADAPTER_GUIDE.md](CALLS_ADAPTER_GUIDE.md) for full `calls://` documentation.
+See [CALLS_ADAPTER_GUIDE.md](CALLS_ADAPTER_GUIDE.md) for the full `reveal calls` documentation.
 
 ### JSON output — call fields
 
@@ -941,10 +941,10 @@ jq '.results[] | select(.line_count > 100)' structure_cache.json
 
 AST queries operate on individual code elements, not relationships between files:
 
-❌ Find all callers of X with an `ast://` filter — ✅ use `reveal calls '<path>' --callers X`
+❌ Find all callers of X with a `reveal ast` filter — ✅ use `reveal calls '<path>' --callers X`
 ✅ Find all classes that inherit from Y: filter `bases` in JSON,
 `jq '.results[] | select(.bases | index("Y"))'`
-✅ Use `imports://` adapter for dependency analysis
+✅ Use `reveal imports` for dependency analysis
 
 **2. Runtime behavior**
 
@@ -1335,8 +1335,8 @@ sqlite3 code.db "SELECT file, symbol, complexity
 - [AGENT_HELP.md](../AGENT_HELP.md) - Complete agent help
 
 **Related adapters:**
-- [imports:// adapter](IMPORTS_ADAPTER_GUIDE.md) - Dependency analysis
-- [metrics:// adapter](METRICS_ADAPTER_GUIDE.md) - Codebase metrics and hotspots
+- [reveal imports](IMPORTS_ADAPTER_GUIDE.md) - Dependency analysis
+- [reveal metrics](METRICS_ADAPTER_GUIDE.md) - Codebase metrics and hotspots
 
 **Workflow guides:**
 - [RECIPES.md](../guides/RECIPES.md) - Reveal recipes and patterns
