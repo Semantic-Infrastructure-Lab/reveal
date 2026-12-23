@@ -109,6 +109,15 @@ error that hides the CLI's reason, and 2 when its built-in control does not regi
 report by hand: a bad value that was accepted is right for a free-text option and a silent drop for any other
 (BACK-2934).
 
+Then check that Claude Code and Codex still write the transcripts reveal reads (seconds; it needs a machine that uses them):
+
+```bash
+python scripts/check_agent_transcripts.py --newest 500
+```
+
+It exits 1 on a record type the adapters do not know. Also compare its rates (agents without an outcome, thinking
+tokens not recorded) with the last run: a field that moved inside a known record shows only there (BACK-3120).
+
 `./scripts/pre-release-check.sh` runs the full gate set (its last step, CI parity, runs
 `scripts/ci-local.sh --matrix`: a CI-equivalent venv per Python 3.11/3.12/3.14, the 3.12 @ language-pack floor (`--lp 1.25.0`), plus the CI-only
 steps -- see CONTRIBUTING.md "Testing". It skips that run when a GitHub Tests run is already
