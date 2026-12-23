@@ -249,6 +249,17 @@ def _logs_coverage(real, log):
     return staticmethod(check_file)
 
 
+def test_the_call_log_gives_each_process_its_own_file(tmp_path, monkeypatch):
+    """Windows appends are a seek and a write, so workers sharing one file lost rows (21 of 23 on CI)."""
+    log = str(tmp_path / 'calls')
+    patched = logs_calls(lambda *_: None, log)
+    for pid in (11, 22, 11):
+        monkeypatch.setattr(os, 'getpid', lambda pid=pid: pid)
+        patched('x')
+    assert len(list(tmp_path.iterdir())) == 2
+    assert [row['pid'] for row in logged(log)] == [11, 11, 22]
+
+
 @pytest.mark.real_worker_pool
 @pytest.mark.parametrize('mode', ['directory', 'cap', 'disabled_cap'])
 def test_actual_pool_runs_file_local_rules_only_and_builds_no_index(
