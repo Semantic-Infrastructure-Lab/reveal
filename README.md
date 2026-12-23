@@ -96,6 +96,7 @@ Reveal reads, checks and packages context; it does not edit source or run an LLM
 ## Evidence and documentation
 
 - [Validation](https://github.com/Semantic-Infrastructure-Lab/reveal/blob/master/VALIDATION.md): measured populations, independent oracles and limits.
+- [Stability](https://github.com/Semantic-Infrastructure-Lab/reveal/blob/master/STABILITY.md): what 1.0 freezes, what can still change, and how changes are announced.
 - [Roadmap](https://github.com/Semantic-Infrastructure-Lab/reveal/blob/master/ROADMAP.md): command consolidation and planned behavior changes.
 - [Quick start](https://github.com/Semantic-Infrastructure-Lab/reveal/blob/master/reveal/docs/QUICK_START.md) and [recipes](https://github.com/Semantic-Infrastructure-Lab/reveal/blob/master/reveal/docs/guides/RECIPES.md).
 - [Agent reference](https://github.com/Semantic-Infrastructure-Lab/reveal/blob/master/reveal/docs/AGENT_HELP.md) and [all documentation](https://github.com/Semantic-Infrastructure-Lab/reveal/blob/master/reveal/docs/INDEX.md).

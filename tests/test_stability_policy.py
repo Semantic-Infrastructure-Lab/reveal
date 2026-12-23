@@ -55,5 +55,32 @@ def test_the_contract_it_names_is_the_one_answers_carry():
     assert named - {'meta'} <= set(EnvAdapter('', None).get_structure())
 
 
+def test_the_hosting_options_it_names_exist_and_no_frozen_target_is_among_the_moving_ones():
+    from reveal.cli.parser import create_argument_parser
+    moving = _bullet(OUTSIDE, 'The hosting side of `reveal health`, and options only those schemes read')
+    options = set(re.findall(r'`(--[\w-]+)`', moving))
+    known = {spelling for action in create_argument_parser('0')._actions for spelling in action.option_strings}
+    assert options and options <= known
+    assert _schemes(moving) <= set(OPS_SCHEMES)
+
+
+def test_the_transcript_exception_covers_exactly_the_transcript_schemes():
+    """Their payload mirrors another program's files; the commands themselves stay frozen (named in both places)."""
+    exception = re.search(r'^- \*\*What (.*?) read out of a transcript:', OUTSIDE, re.M).group(1)
+    assert _schemes(exception) == {'claude', 'codex'} <= _schemes(_bullet(FROZEN, 'Resource URIs'))
+
+
+def test_check_gates_on_high_by_default_as_it_says():
+    assert '`reveal check` gates on high severity' in _bullet(FROZEN, 'Exit codes').replace('\n  ', ' ')
+    from reveal.cli.commands.check import create_check_parser
+    help_text = ' '.join(create_check_parser().format_help().split())
+    assert 'Exit 1 at or above this severity (default: high)' in help_text
+
+
+def test_the_readme_links_it():
+    readme = (Path(__file__).resolve().parent.parent / 'README.md').read_text(encoding='utf-8')
+    assert '/STABILITY.md)' in readme
+
+
 def test_it_no_longer_describes_a_time_before_1_0():
     assert not re.search(r'pre-v?1\.0|path to v1|not met|v0\.\d', TEXT, re.I)

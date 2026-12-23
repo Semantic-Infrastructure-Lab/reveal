@@ -2,7 +2,7 @@
 title: Reveal Stability Policy
 type: documentation
 category: policy
-date: 2026-12-21
+date: 2026-12-22
 ---
 
 # Stability Policy
@@ -16,14 +16,15 @@ better at reading code, so the findings, counts and edges in an answer can chang
 
 ## Frozen from 1.0
 
-Removing or renaming any of these waits for 2.0. A minor release may add to them.
+Removing or renaming any of these, or changing the type or meaning of one, waits for 2.0. A minor release may add to
+them. [Outside the freeze](#outside-the-freeze) lists the exceptions.
 
 - **Commands:** every command `reveal --help` lists (`overview`, `check`, `calls`, `imports`, `ast`, ...), `reveal PATH`
   and `reveal PATH ELEMENT`, their documented options, and the element views (`--view boundary|effects|flow|exits`).
 - **Resource URIs:** `git://`, `json://`, `sqlite://`, `xlsx://`, `env://`, `diff://`, `claude://`, `codex://` and
   `help://`, with the same options as their commands.
 - **Exit codes:** 0 completed, 1 completed with findings when a findings gate is on, 2 invalid request, 3 analysis or
-  output failed or was incomplete.
+  output failed or was incomplete. `reveal check` gates on high severity unless `--fail-on` says otherwise.
 - **JSON:** the envelope (`contract_version`, `type`, `source`, `source_type`, `meta`), each answer's `type`, and its
   payload keys. New keys can appear, so ignore the ones you do not know. See
   [OUTPUT_CONTRACT.md](reveal/docs/development/OUTPUT_CONTRACT.md) (`reveal help://output`).
@@ -37,6 +38,8 @@ Removing or renaming any of these waits for 2.0. A minor release may add to them
 - **What an analysis finds.** Better extraction moves counts, edges, complexity scores, findings and rankings. A new
   rule can be on by default, and a rule can stop flagging a false positive. The CHANGELOG's "Behavior changes" names
   the ones that move results noticeably.
+- **A rule's severity.** `reveal check` exits 1 on high findings, so a rule raised to high can fail a build that passed.
+  The CHANGELOG's "Behavior changes" lists every severity change.
 - **Text output.** It is for reading: wording, layout and default row caps can improve. Parse `--format json`, or
   `--format grep` where a command offers it, instead.
 - **Speed, caching and the cache's files on disk.**
@@ -52,6 +55,13 @@ reports the tested tier of a language, the badge in `reveal help://` the maturit
   live `nginx://` probes. They ship in 1.0 and move to a separate `reveal-ops` package in a later minor release, which
   is published first; an old scheme then exits 2 and says how to install it. Reading nginx config files, and the N
   rules, stay in core and are frozen like the rest.
+- **The hosting side of `reveal health`, and options only those schemes read:** its `ssl://`, `domain://` and `mysql://`
+  targets, and options such as `--expiring-within`, `--dns-verified` and `--check-orphans`, move with the schemes.
+  `reveal health` on a SQLite database or an nginx config file stays, frozen like the rest.
+- **What `claude://` and `codex://` read out of a transcript:** Claude Code and Codex own those files and change their
+  format without notice. The commands, their options and views, the exit codes, the JSON envelope and each answer's
+  `type` are frozen; a payload key that mirrors the transcript can change in a minor release when the client's format
+  does, and the CHANGELOG says so.
 - **Internal checks:** the V rules and `reveal://`, which inspect reveal's own source
   (`reveal help://rules --where internal=true` lists the rules).
 - **Python internals:** everything not named above, including the base classes an adapter, analyzer or rule plugin
@@ -80,8 +90,9 @@ replacement.
 
 ## Using reveal in CI
 
-Pin a version (`reveal-cli==X.Y.Z`) if a new finding must not fail your build, and upgrade on purpose. Exit codes,
-`--select` codes and JSON keys will not move under you inside a major version; the findings can.
+Pin a version (`reveal-cli==X.Y.Z`) if a new finding, or a rule raised to high, must not fail your build, and upgrade on
+purpose. What each exit code means, `--select` codes and JSON keys will not move under you inside a major version; the
+findings and their severity can.
 
 ## Questions
 
