@@ -91,11 +91,11 @@ def bound_selection(analyzer, element: str, request, func_start: int, func_end: 
     from .errors import NavRequestValidationError
     from .utils.invocation_log import record_warning
 
-    if request.operation == 'callsites' and callsites_lines(request.value) is not None:
-        field, option, lines = 'value', '--callsites', callsites_lines(request.value)
-    elif request.range is not None:
+    lines = callsites_lines(request.value) if request.operation == 'callsites' else None
+    field, option = 'value', '--callsites'
+    if lines is None:
         field, option, lines = 'range', '--range', request.range
-    else:
+    if lines is None:
         syntax = _parse_element_syntax(element) if element else None
         if (syntax and syntax['type'] == 'line' and syntax['end_line'] is None
                 and func_end == len(split_lines(analyzer.content))):

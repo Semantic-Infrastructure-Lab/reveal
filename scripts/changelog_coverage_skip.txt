@@ -63,3 +63,5 @@ BACK-2223 removes functions only tests called; no user-visible change
 BACK-1719 test harness: pool tests patch workers under every start method; no user-visible change
 BACK-2217 maintainer ratchet scripts/check_file_size.py; no user-visible change
 BACK-2079 import scope scoring for Rust in the recall gate; GDScript property bodies are covered by the imports guide; no user-visible change
+BACK-3130 agent guide json example corrected; documentation only
+BACK-3133 two stale agent guide lines; documentation only
