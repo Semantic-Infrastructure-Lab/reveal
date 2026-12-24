@@ -2510,7 +2510,7 @@ history file exits 2 (the Python API raises `RequestValidationError` with the sa
 
 ### `claude://settings` — User Settings
 
-Read `~/.claude/settings.json` — the user preferences file edited via Claude Code settings UI or directly.
+Read `~/.claude/settings.json` — the user preferences file edited via Claude Code settings UI or directly. Secrets (API keys and tokens, in the `env` block or a hook command) are masked, with or without `--key`.
 
 ```bash
 # Full settings

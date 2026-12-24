@@ -26,10 +26,14 @@ KNOWN_SECRET_PREFIXES = (
 
 # A key or flag name that holds a secret: a substring (api_key, x-auth-token, Authorization),
 # ('auth' but not AUTHOR or AUTHORITY; AUTHORIZATION still counts),
-# or KEY / PAT as a whole word (ANTHROPIC_KEY, X-Api-Key, GITLAB_PAT -- not 'keyboard').
+# KEY, PAT, PASS, SK, JWT or COOKIE as a whole word (ANTHROPIC_KEY, DB_PASS, STRIPE_SK -- not
+# 'keyboard' or 'compass'), PASS glued to a service name (PGPASS, SSHPASS -- not SSH_ASKPASS),
+# or a name ending in a webhook (SLACK_WEBHOOK_URL carries its own credential -- not WEBHOOK_ENABLED).
 _SECRET_NAME = re.compile(
     r'api.?key|secret|token|passw|credential|auth(?!or(?:$|[^i])|ority)|bearer|private.?key|access.?key'
-    r'|(?:^|[_\-.])(?:key|pat)(?:$|[_\-.])',
+    r'|(?:^|[_\-.])(?:key|pat|pass|sk|jwt|cookies?)(?:$|[_\-.])'
+    r'|(?:db|pg|ssh|smtp|ftp|redis|root|admin|user|my)pass(?:$|[_\-.])'
+    r'|webhook(?:.?url)?$',
     re.IGNORECASE,
 )
 

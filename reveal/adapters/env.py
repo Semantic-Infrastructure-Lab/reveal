@@ -97,7 +97,7 @@ _SCHEMA_EXAMPLE_QUERIES = [
 ]
 
 _SCHEMA_NOTES = [
-    'Sensitive values are auto-redacted: a name holding PASSWORD, PASSWD, PGPASSWORD, SECRET, TOKEN, KEY, CREDENTIAL, AUTH, PRIVATE, PASSPHRASE, DATABASE_URL, DSN, CONNECTION_STRING or CONNSTR as a whole _-delimited word (plural too, any case) or ending in _PWD, or a value that is a URL with user:password@ or carries a password=/pwd= parameter',
+    'Sensitive values are auto-redacted: a name holding PASSWORD, PASSWD, PGPASSWORD, SECRET, TOKEN, KEY, CREDENTIAL, AUTH, PRIVATE, PASSPHRASE, DATABASE_URL, DSN, CONNECTION_STRING or CONNSTR as a whole _-delimited word (plural too, any case) or ending in _PWD; PASS, SK, JWT or COOKIE as a whole word, PASS after DB, PG, SMTP, SSH, FTP, REDIS, ROOT, ADMIN, USER or MY, a name ending in WEBHOOK or WEBHOOK_URL; or a value that is a URL with user:password@ or carries a password=/pwd= parameter',
     'Redacted values shown as *** on every output (text, JSON, the Python API, MCP): no control discloses them',
     'reveal env (env://) groups all vars by category: System, Python, Node, Application, Custom',
     'reveal env VAR_NAME (env://VAR_NAME) returns the single variable with sensitivity classification; a name that is not set exits 2',
@@ -106,7 +106,7 @@ _SCHEMA_NOTES = [
 
 _SCHEMA_SECURITY_FEATURES = [
     'Automatic sensitive value redaction',
-    'Name-based detection: PASSWORD, PASSWD, PGPASSWORD, SECRET, TOKEN, KEY, CREDENTIAL, API_KEY, AUTH, PRIVATE, PASSPHRASE, DATABASE_URL, DSN, CONNECTION_STRING, CONNSTR (whole _-delimited words, plural too) and a _PWD suffix',
+    'Name-based detection: PASSWORD, PASSWD, PGPASSWORD, SECRET, TOKEN, KEY, CREDENTIAL, API_KEY, AUTH, PRIVATE, PASSPHRASE, DATABASE_URL, DSN, CONNECTION_STRING, CONNSTR (whole _-delimited words, plural too) and a _PWD suffix; PASS, SK, JWT or COOKIE as a whole word, PASS after DB, PG, SMTP, SSH, FTP, REDIS, ROOT, ADMIN, USER or MY, a name ending in WEBHOOK or WEBHOOK_URL',
     'Value-based detection: a URL with embedded user:password@ credentials or a password=/pwd= parameter, whatever the name',
     'Redacted values shown as ***'
 ]
@@ -292,7 +292,7 @@ class EnvAdapter(ResourceAdapter):
             ],
             'notes': [
                 'Sensitive values are automatically redacted (shown as ***)',
-                'Names that trigger redaction: PASSWORD, SECRET, TOKEN, KEY, CREDENTIAL, API_KEY, AUTH, PRIVATE, PASSPHRASE, DATABASE_URL, DSN (whole _-delimited words, plural too); also any value that is a URL with user:password@',
+                'Names that trigger redaction: PASSWORD, SECRET, TOKEN, KEY, CREDENTIAL, API_KEY, AUTH, PRIVATE, PASSPHRASE, DATABASE_URL, DSN (whole _-delimited words, plural too); PASS, SK, JWT or COOKIE as a whole word, PASS after DB, PG, SMTP, SSH, FTP, REDIS, ROOT, ADMIN, USER or MY, a name ending in WEBHOOK or WEBHOOK_URL; also any value that is a URL with user:password@',
                 'Secret values are never disclosed — redaction is enforced at all output layers'
             ],
             'output_formats': ['text', 'json', 'grep'],

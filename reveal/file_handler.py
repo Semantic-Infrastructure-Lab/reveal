@@ -322,6 +322,8 @@ def _dispatch_nav(analyzer, element: str, output_format: str, args, request=None
 
     func_node, func_start, func_end = _resolve_func_node(analyzer, element)
     _require_selected_lines(analyzer, element, request)
+    from .nav_handlers import bound_selection  # noqa: I006
+    request = bound_selection(analyzer, element, request, func_start, func_end)
     if 'outline' in request.spelled:  # the code-element --outline, once its element resolves
         from .cli.invocation import retirement_note
         retirement_note('target:nav.outline')

@@ -116,3 +116,31 @@ def test_s001_asks_the_same_name_owner(tmp_path):
     src = f.read_text(encoding='utf-8')
     hits = S001().check(str(f), ast.parse(src), src)
     assert [h.message.split(': ')[-1] for h in hits] == ['GITLAB_PAT']
+
+
+# BACK-3136: the usual short spellings of a password, token or webhook printed in clear.
+@pytest.mark.parametrize('name', [
+    'DB_PASS', 'DBPASS', 'PGPASS', 'SMTP_PASS', 'SSHPASS', 'STRIPE_SK', 'JWT', 'COOKIE',
+    'SESSION_COOKIE', 'SLACK_WEBHOOK_URL', 'DISCORD_WEBHOOK',
+])
+def test_short_secret_spellings_are_redacted(env, name):
+    result = env(**{name: 'hunter2'}).get_element(name)
+    assert result['value'] == '***' and result['sensitive'] is True
+
+
+@pytest.mark.parametrize('name', [
+    'COMPASS', 'BYPASS_PROXY', 'SSH_ASKPASS', 'TASK', 'DISK_SIZE',
+    'WEBHOOK_ENABLED', 'COOKIECUTTER_CONFIG',
+])
+def test_names_that_only_contain_a_short_spelling_are_left_alone(env, name):
+    result = env(**{name: 'plain'}).get_element(name)
+    assert result['value'] == 'plain' and result['sensitive'] is False
+
+
+def test_agent_guide_promises_no_masking_outside_env():
+    """BACK-3130: the guide showed ``reveal json://`` masking a password; the json noun prints the file's values."""
+    from pathlib import Path
+    import reveal
+    guide = (Path(reveal.__file__).parent / 'docs' / 'AGENT_HELP.md').read_text(encoding='utf-8')
+    section = guide[guide.index('### Task: "Navigate JSON'):]
+    assert '"***"' not in section[:section.index('\n### ', 1)]

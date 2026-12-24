@@ -79,6 +79,47 @@ def callsites_lines(value) -> Optional[tuple]:
             from None
 
 
+def bound_selection(analyzer, element: str, request, func_start: int, func_end: int):
+    """*request* with its ``--range``/``--callsites`` lines held to the element's own lines.
+
+    A selection outside the element is a target that matches nothing (plan rule 9): the view used to answer "none"
+    for lines it never read (BACK-3135). A partial one is cut to the element and says so. A bare ``:N`` element says
+    that it runs to the end of the file (BACK-3129).
+    """
+    from dataclasses import replace  # noqa: I006
+    from .display.element import _parse_element_syntax  # noqa: I006
+    from .errors import NavRequestValidationError
+    from .utils.invocation_log import record_warning
+
+    if request.operation == 'callsites' and callsites_lines(request.value) is not None:
+        field, option, lines = 'value', '--callsites', callsites_lines(request.value)
+    elif request.range is not None:
+        field, option, lines = 'range', '--range', request.range
+    else:
+        syntax = _parse_element_syntax(element) if element else None
+        if (syntax and syntax['type'] == 'line' and syntax['end_line'] is None
+                and func_end == len(split_lines(analyzer.content))):
+            record_warning({
+                'type': 'navigation_warning', 'code': 'line_to_end_of_file',
+                'message': f"'{element}' in this view means line {func_start} to the end of the file: lines "
+                           f'{func_start}-{func_end} are analyzed. Name a definition or give :START-END for less.'})
+        return request
+
+    start, end = lines[0], lines[1] if lines[1] is not None else func_end
+    first, last = max(start, func_start), min(end, func_end)
+    spelling = f'{option} {start}-{lines[1] if lines[1] is not None else ""}'
+    if first > last:
+        raise NavRequestValidationError(
+            f'{spelling} selects no line of {element!r} (lines {func_start}-{func_end}) in '
+            f'{to_posix(analyzer.path)}; widen the range or name the element that holds those lines.')
+    if (first, last) != (start, end):
+        record_warning({
+            'type': 'navigation_warning', 'code': 'selection_clipped',
+            'message': f'{spelling} reaches outside {element!r} (lines {func_start}-{func_end}): '
+                       f'only lines {first}-{last} are analyzed.'})
+    return replace(request, **{field: (first, last)})
+
+
 def _require_variable(ctx: '_NavCtx', var_name: str, from_line: int, to_line: int, option: str,
                       events: Optional[list] = None) -> None:
     """Plan rule 9: a variable that is read or written nowhere in the searched lines is a target that matches

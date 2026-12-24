@@ -34,7 +34,7 @@ reveal 'help://schemas/<adapter>'  # Machine-readable adapter schema (preferred 
 reveal 'help://examples/<task>'    # Canonical query recipes per task category
 
 # This guide — comprehensive reference
-reveal --agent-help              # First sections of this file (size estimated by help://); reveal help://agent/full for all
+reveal --agent-help              # A short generated card for first contact; reveal help://agent/full for the whole guide
 
 # Raw flag/subcommand listing (different surface — argparse-generated)
 reveal --help                    # Global flags in full, specialized groups collapsed
@@ -1065,6 +1065,8 @@ reveal conversation.jsonl 42           # Record 42 (as --range 42-42 does)
 
 **JSONL is different:** Each line is a separate JSON object (common for logs, LLM conversations, datasets). `--head`, `--tail`, `--range` pick the records shown; the whole file is parsed either way. With none, the view shows the first 10 and says so.
 
+**`reveal json` prints the file's values as they are, passwords and tokens included** (only `env` and the config views of the agent adapters mask). Do not point it at a secret you do not want in your transcript.
+
 **`reveal json` views (`--view`):**
 - `--view schema` - Show JSON structure (types, keys)
 - `--view flatten` - Gron-style output (greppable)
@@ -1072,14 +1074,14 @@ reveal conversation.jsonl 42           # Record 42 (as --range 42-42 does)
 
 **Example outputs:**
 ```bash
-# reveal json://config.json/database
+# reveal json config.json/database
 {
   "host": "localhost",
   "port": 5432,
   "name": "mydb",
   "credentials": {
     "user": "admin",
-    "password": "***"
+    "password": "hunter2"
   }
 }
 
@@ -2569,7 +2571,7 @@ reveal claude://hooks/PostToolUse
 | "How many tokens did thinking use?" | `.../thinking` |
 | "What was the original prompt?" | `.../prompts` |
 | "What did Claude output?" | `.../messages` (or `.../exchanges` for prompt → answer pairs) |
-| "Where did the session stop?" | `view=messages&sort=-message_index&limit=1` |
+| "Where did the session stop?" | `--view messages --sort=-message_index --limit 1` |
 | "Find sessions about X" | `claude://sessions/ --match X` |
 | "What MCP servers are configured?" | `claude://config` |
 | "What memory does this project have?" | `claude://memory/<project>` |
@@ -4345,7 +4347,7 @@ reveal app.py --format=json | jq -r '.structure.functions[]? | "\(.name) (\(.lin
 ## Help System Overview
 
 **For AI agents (you):**
-- **Orientation** (`reveal --agent-help`) - First sections of this file (size estimated by help://)
+- **Orientation** (`reveal --agent-help`) - A short generated card for first contact
 - **Complete guide** (`reveal help://agent/full`) - This file in full (size estimated by help://)
 - **Progressive help** (`reveal 'help://<topic>'`) - Low-token per-topic exploration
 

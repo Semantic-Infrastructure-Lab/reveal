@@ -118,10 +118,14 @@ fallback grammar answers every view with one warning naming that tier.
 
 A target that matches nothing is an invalid request, not an empty answer: a variable that
 `--varflow`, `--keys`, `--narrow` or `--cross-calls` finds no read or write of in the selected
-lines, a line range or `--range`/`--callsites` range past the end of the file, a reversed line
+lines, a line range or `--range`/`--callsites` range past the end of the file or holding no line
+of the named element, a reversed line
 range, `--callsites` with a value that is not a range, an empty variable name and a negative
 `--around`. A variable that occurs with no events of the view's kind (no key access) is a
 genuine zero; `--narrow` on an unannotated variable answers with its decline as a JSON warning.
+A `--range`/`--callsites` range that reaches partly outside the element is cut to it, and a warning
+names the lines analyzed. In a view, a single line (`FILE :N`) means line N to the end of the file,
+not the definition at that line (the element read's meaning); a warning names the lines covered.
 Element views render `text` and `json`; `--format grep` or `typed` is rejected.
 
 These requests exit 2 with a diagnostic on stderr, including under `--format json`; they do not

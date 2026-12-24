@@ -8,6 +8,7 @@ from reveal.reveal_types import CONTRACT_VERSION
 from ....utils.path_utils import failure_of
 
 from ....utils.results import ResultBuilder
+from ....utils.secrets import redact_secrets
 from ....utils.path_inventory import path_info as _path_info
 from ....utils.document_read import DocumentRead as JsonDocumentRead
 
@@ -21,7 +22,10 @@ def get_history(claude_home: Path, query_params: Dict[str, Any]) -> Dict[str, An
 
 
 def get_settings(claude_home: Path, query_params: Dict[str, Any]) -> Dict[str, Any]:
-    """Read and return ~/.claude/settings.json, with optional ?key= extraction."""
+    """Read and return ~/.claude/settings.json, with optional ?key= extraction.
+
+    Secrets are masked before the key lookup, so no key answers one in clear (BACK-3137).
+    """
     settings_path = claude_home / 'settings.json'
     base: Dict[str, Any] = dict(ResultBuilder.create(
         result_type='claude_settings',
@@ -36,6 +40,7 @@ def get_settings(claude_home: Path, query_params: Dict[str, Any]) -> Dict[str, A
             with open(settings_path, 'r', encoding='utf-8') as fh:
                 data = json.load(fh)
         source.parsed = source.usable = True
+        data = redact_secrets(data)
     except (OSError, ValueError) as e:  # unreadable, not UTF-8 or not JSON (JSONDecodeError is a ValueError)
         error = f'Not found: {settings_path}' if isinstance(e, FileNotFoundError) and not source.selected else failure_of(e).cause
         return source.attach({**base, 'error': error, 'settings': {}})
