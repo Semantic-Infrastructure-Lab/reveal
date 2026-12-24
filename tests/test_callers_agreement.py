@@ -1,0 +1,90 @@
+"""``ast`` "called by" and ``calls --callers`` name the same callers within one file.
+
+Each row is a small program and the callers its author can read off it, so an agreed wrong answer fails too.
+``ast`` documents callers in the same file; each program is alone in its directory, so ``calls`` sees no others.
+"""
+import pytest
+
+from reveal import api
+
+pytestmark = pytest.mark.conformance
+
+# suffix, how the call is spelled, the program, the function asked about, its callers
+ROWS = [
+    ('.c', 'bare', 'void g(void) {}\nvoid f(void) { g(); }\n', 'g', {'f'}),
+    ('.cpp', 'bare', 'void g() {}\nvoid f() { g(); }\n', 'g', {'f'}),
+    ('.cpp', 'member defined outside its class', 'void A::g() {}\nvoid A::f() { g(); }\n', 'A::g', {'A::f'}),
+    ('.cs', 'bare', 'class A {\n  void G() {}\n  void F() { G(); }\n}\n', 'G', {'F'}),
+    ('.cs', 'this.', 'class A {\n  void G() {}\n  void F() { this.G(); }\n}\n', 'G', {'F'}),
+    ('.dart', 'bare', 'void g() {}\nvoid f() { g(); }\n', 'g', {'f'}),
+    ('.gd', 'bare', 'func g():\n\tpass\n\nfunc f():\n\tg()\n', 'g', {'f'}),
+    ('.go', 'bare', 'package p\n\nfunc g() {}\n\nfunc f() { g() }\n', 'g', {'f'}),
+    ('.go', 'method', 'package p\n\ntype T struct{}\n\nfunc (t T) g() {}\n\nfunc (t T) f() { t.g() }\n', 'g', {'f'}),
+    ('.java', 'bare', 'class A {\n  void g() {}\n  void f() { g(); }\n}\n', 'g', {'f'}),
+    ('.java', 'new', 'class A {\n  A() {}\n  static A make() { return new A(); }\n}\n', 'A', {'make'}),
+    ('.js', 'bare', 'function g() {}\nfunction f() { g(); }\n', 'g', {'f'}),
+    ('.js', 'this.', 'class A {\n  g() {}\n  f() { this.g(); }\n}\n', 'g', {'f'}),
+    ('.kt', 'bare', 'fun g() {}\nfun f() { g() }\n', 'g', {'f'}),
+    ('.lua', 'bare', 'local function g() end\nlocal function f() g() end\n', 'g', {'f'}),
+    ('.php', 'bare', '<?php\nfunction g() {}\nfunction f() { g(); }\n', 'g', {'f'}),
+    ('.php', '$this->', '<?php\nclass A {\n  function g() {}\n  function f() { $this->g(); }\n}\n', 'g', {'f'}),
+    ('.php', 'self::', '<?php\nclass A {\n  static function g() {}\n  function f() { self::g(); }\n}\n', 'g', {'f'}),
+    ('.py', 'bare', 'def g():\n    pass\n\n\ndef f():\n    g()\n', 'g', {'f'}),
+    ('.py', 'self.', 'class A:\n    def g(self):\n        pass\n\n    def f(self):\n        self.g()\n', 'g', {'f'}),
+    ('.py', 'recursion', 'def g(n):\n    return g(n - 1) if n else 0\n', 'g', {'g'}),
+    ('.py', 'recursion through a child', 'def walk(n):\n    for c in n.children:\n        c.walk()\n', 'walk', {'walk'}),
+    ('.py', 'same name in another module', 'import json\n\n\ndef load(p):\n    return json.load(p)\n', 'load', set()),
+    ('.py', 'nobody', 'def g():\n    pass\n\n\ndef f():\n    pass\n', 'g', set()),
+    ('.rb', 'bare', 'def g\nend\n\ndef f\n  g()\nend\n', 'g', {'f'}),
+    ('.rs', 'bare', 'fn g() {}\nfn f() { g(); }\n', 'g', {'f'}),
+    ('.rs', 'Type::', 'struct S;\nimpl S {\n  fn new() -> S { S }\n  fn f() -> S { S::new() }\n}\n', 'new', {'f'}),
+    ('.scala', 'bare', 'object A {\n  def g(): Unit = {}\n  def f(): Unit = { g() }\n}\n', 'g', {'f'}),
+    ('.swift', 'bare', 'func g() {}\nfunc f() { g() }\n', 'g', {'f'}),
+    ('.ts', 'bare', 'function g(): void {}\nfunction f(): void { g(); }\n', 'g', {'f'}),
+    ('.tsx', 'bare', 'function g(): void {}\nfunction f(): void { g(); }\n', 'g', {'f'}),
+    ('.zig', 'bare', 'fn g() void {}\nfn f() void { g(); }\n', 'g', {'f'}),
+]
+
+# What ``ast`` gets wrong today, by task. A fixed row fails here until it is taken out.
+AST_GAPS = {
+    ('.cpp', 'member defined outside its class'): 'BACK-3145',
+    ('.java', 'new'): 'BACK-3145',
+    ('.php', '$this->'): 'BACK-3145',
+    ('.php', 'self::'): 'BACK-3145',
+    ('.rs', 'Type::'): 'BACK-3145',
+    ('.py', 'same name in another module'): 'BACK-3128',
+}
+
+
+def _rows(gaps):
+    for row in ROWS:
+        task = gaps.get(row[:2])
+        marks = [pytest.mark.xfail(reason=task, strict=True)] if task else []
+        yield pytest.param(*row, id=f'{row[0][1:]}-{row[1]}', marks=marks)
+
+
+@pytest.fixture
+def program(tmp_path):
+    def write(suffix, source):
+        path = tmp_path / f'm{suffix}'
+        path.write_text(source, encoding='utf-8')
+        return path.as_posix()
+    return write
+
+
+@pytest.mark.parametrize('suffix,spelling,source,name,callers', list(_rows({})))
+def test_calls_names_the_callers(program, suffix, spelling, source, name, callers):
+    answer = api.query('calls', program(suffix, source), callers=name)
+    assert {row['caller'] for level in answer['levels'] for row in level['callers']} == callers
+
+
+@pytest.mark.parametrize('suffix,spelling,source,name,callers', list(_rows(AST_GAPS)))
+def test_ast_names_the_callers(program, suffix, spelling, source, name, callers):
+    answer = api.query('ast', program(suffix, source))
+    found = [row for row in answer['results'] if row['name'] == name and 'called_by' in row]
+    assert len(found) == 1, answer['results']
+    assert set(found[0]['called_by']) == callers
+
+
+def test_every_gap_names_a_row():
+    assert set(AST_GAPS) <= {row[:2] for row in ROWS}
