@@ -5,6 +5,7 @@ Each row is a small program and the callers its author can read off it, so an ag
 """
 import pytest
 
+from conftest import _run_reveal_direct
 from reveal import api
 
 pytestmark = pytest.mark.conformance
@@ -88,3 +89,31 @@ def test_ast_names_the_callers(program, suffix, spelling, source, name, callers)
 
 def test_every_gap_names_a_row():
     assert set(AST_GAPS) <= {row[:2] for row in ROWS}
+
+
+# One caller is an ordinary function, the other a property getter. Listing only the first is a wrong answer unless
+# the answer says getters are not read.
+GETTERS = {
+    '.js': 'function g() {}\nfunction f() { g(); }\nclass A { get b() { return g(); } }\n',
+    '.ts': 'function g(): number { return 1; }\nfunction f() { g(); }\nclass A { get b() { return g(); } }\n',
+    '.dart': 'int g() => 1;\nvoid f() { g(); }\nclass A { int get b { return g(); } }\n',
+    '.cs': 'class A {\n  static int g() { return 1; }\n  int f() { return g(); }\n  int B { get { return g(); } }\n}\n',
+    '.kt': 'fun g() = 1\nfun f() = g()\nclass A { val b: Int get() { return g() } }\n',
+    '.php': '<?php\nfunction g() { return 1; }\nfunction f() { return g(); }\n'
+            'class A { public int $b { get { return g(); } } }\n',
+    '.swift': 'func g() -> Int { 1 }\nfunc f() -> Int { g() }\nstruct A { var b: Int { return g() } }\n',
+}
+GETTERS_UNREAD = ('.cs', '.kt', '.php', '.swift')
+
+
+@pytest.mark.parametrize('suffix', [
+    pytest.param(s, marks=[pytest.mark.xfail(reason='BACK-3142', strict=True)] if s in GETTERS_UNREAD else [])
+    for s in GETTERS
+])
+def test_a_getter_that_calls_is_listed_or_disclosed(program, suffix):
+    path = program(suffix, GETTERS[suffix])
+    run = _run_reveal_direct('calls', path, '--callers', 'g')
+    assert run.returncode == 0 and '(calls g)' in run.stdout, run.stdout + run.stderr
+    folder = path.rsplit('/', 2)[1]  # pytest names it after this test, 'getter' included
+    said = (run.stdout + run.stderr).replace(folder, '').lower()
+    assert run.stdout.count('(calls g)') == 2 or 'getter' in said or 'accessor' in said, run.stdout
