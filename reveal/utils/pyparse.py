@@ -81,6 +81,8 @@ def downlevel_source(source: str) -> Optional[str]:
     """`source` with PEP 758 unparenthesized `except A, B:` parenthesized and
     PEP 750 t-strings read as f-strings (same interpolation grammar), or None
     when there is nothing to rewrite."""
+    if '\0' in source:  # never Python, and tokenize raises SystemError on one after an indented block (BACK-3146)
+        return None
     tokens: List[tokenize.TokenInfo] = []
     try:
         for tok in tokenize.generate_tokens(io.StringIO(source).readline):

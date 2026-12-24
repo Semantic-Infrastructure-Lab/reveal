@@ -63,3 +63,11 @@ def test_no_split_is_printed_when_every_importer_is_under_the_path(project):
     (project / 'tests' / 'test_a.py').write_text('x = 1\n', encoding='utf-8')
     out = _run_reveal_direct('imports', 'pkg/', '--importers', 'pkg/a.py').stdout
     assert 'Importers of a.py: 1\n' in out, out
+
+
+def test_scope_path_says_its_numbers_stop_at_the_requested_path(project):
+    """tests/test_a.py imports pkg/a.py too: ``--scope path`` leaves it out, and the rule must say so."""
+    answer = _json('pkg', '--sort=-fan-in', '--scope', 'path')
+    assert {row['file']: row['fan_in'] for row in answer['entries']}['a.py'] == 1
+    text = answer['edge_rule']['text']
+    assert 'the requested path is the scan root' in text and 'rows are files under' not in text, text
