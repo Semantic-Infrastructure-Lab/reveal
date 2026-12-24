@@ -144,3 +144,10 @@ def test_agent_guide_promises_no_masking_outside_env():
     guide = (Path(reveal.__file__).parent / 'docs' / 'AGENT_HELP.md').read_text(encoding='utf-8')
     section = guide[guide.index('### Task: "Navigate JSON'):]
     assert '"***"' not in section[:section.index('\n### ', 1)]
+
+
+@pytest.mark.parametrize('name', ['WEBHOOK_URL', 'SUMMARY_PASS', 'IO_PASS_APC_ZONE', 'MOCK_USER_JWT'])
+def test_masking_is_wider_than_the_hardcoded_secret_rule(name):
+    """BACK-3136: these are masked in an environment, and are no S001 finding in source code."""
+    from reveal.utils.secrets import hides_value, is_secret_name
+    assert hides_value(name) and not is_secret_name(name)

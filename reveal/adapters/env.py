@@ -6,7 +6,7 @@ from typing import Dict, Any, Optional, Tuple
 from .base import ResourceAdapter, Stability, register_adapter, register_renderer
 from ..errors import RequestValidationError
 from ..utils.query_binding import bound_constructor_params
-from ..utils.secrets import has_secret_value, is_secret_name
+from ..utils.secrets import has_secret_value, hides_value
 from ..utils.query_parser import ParamSpec, ResourceSpec, legacy_check, param_schema
 from ..utils.results import AnalysisCompleteness, ResultBuilder, result_execution_facts
 from reveal.reveal_types import CONTRACT_VERSION
@@ -443,10 +443,10 @@ class EnvAdapter(ResourceAdapter):
             value: Variable value; a URL with embedded user:password counts
 
         Returns:
-            True if the shared secret-name test (utils.secrets) or this adapter's extra name
+            True if the shared masking test (utils.secrets.hides_value) or this adapter's extra name
             patterns match, or the value is a known-format token or embeds credentials
         """
-        if is_secret_name(name) or self._SENSITIVE_RE.search(name.upper()):
+        if hides_value(name) or self._SENSITIVE_RE.search(name.upper()):
             return True
         return bool(value and (has_secret_value(value)
                                or self._URL_CREDENTIALS_RE.match(value)

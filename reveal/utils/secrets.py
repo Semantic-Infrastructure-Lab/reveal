@@ -26,12 +26,19 @@ KNOWN_SECRET_PREFIXES = (
 
 # A key or flag name that holds a secret: a substring (api_key, x-auth-token, Authorization),
 # ('auth' but not AUTHOR or AUTHORITY; AUTHORIZATION still counts),
-# KEY, PAT, PASS, SK, JWT or COOKIE as a whole word (ANTHROPIC_KEY, DB_PASS, STRIPE_SK -- not
-# 'keyboard' or 'compass'), PASS glued to a service name (PGPASS, SSHPASS -- not SSH_ASKPASS),
-# or a name ending in a webhook (SLACK_WEBHOOK_URL carries its own credential -- not WEBHOOK_ENABLED).
+# or KEY / PAT as a whole word (ANTHROPIC_KEY, X-Api-Key, GITLAB_PAT -- not 'keyboard').
 _SECRET_NAME = re.compile(
     r'api.?key|secret|token|passw|credential|auth(?!or(?:$|[^i])|ority)|bearer|private.?key|access.?key'
-    r'|(?:^|[_\-.])(?:key|pat|pass|sk|jwt|cookies?)(?:$|[_\-.])'
+    r'|(?:^|[_\-.])(?:key|pat)(?:$|[_\-.])',
+    re.IGNORECASE,
+)
+
+# Short spellings that are too common in source code to call a hardcoded secret (PASS as in an air-conditioning
+# zone, a WEBHOOK_URL constant) but usually hold one in an environment or a settings file, where hiding too much
+# costs little (BACK-3136): PASS, SK, JWT or COOKIE as a whole word, PASS glued to a service name (PGPASS -- not
+# SSH_ASKPASS), or a name ending in a webhook, whose URL is its own credential (not WEBHOOK_ENABLED).
+_SHORT_SECRET_NAME = re.compile(
+    r'(?:^|[_\-.])(?:pass|sk|jwt|cookies?)(?:$|[_\-.])'
     r'|(?:db|pg|ssh|smtp|ftp|redis|root|admin|user|my)pass(?:$|[_\-.])'
     r'|webhook(?:.?url)?$',
     re.IGNORECASE,
@@ -50,7 +57,13 @@ _FLAG = re.compile(r'^--?(?P<name>[A-Za-z0-9_\-]+)(?:=(?P<value>.*))?$', re.DOTA
 
 
 def is_secret_name(name: str) -> bool:
+    """True when a name in source code says it holds a secret (the S001 rule's test)."""
     return bool(_SECRET_NAME.search(name))
+
+
+def hides_value(name: str) -> bool:
+    """True when a view that prints a user's environment or settings masks the value under ``name``."""
+    return is_secret_name(name) or bool(_SHORT_SECRET_NAME.search(name))
 
 
 def has_secret_value(value: str) -> bool:
@@ -79,7 +92,7 @@ def _redact_list(items: list) -> list:
         mask_next = False
         if isinstance(item, str):
             flag = _FLAG.match(item)
-            if flag and is_secret_name(flag.group('name')):
+            if flag and hides_value(flag.group('name')):
                 if flag.group('value') is None:
                     mask_next = True          # --token VALUE
                     out.append(item)
@@ -100,7 +113,7 @@ def redact_secrets(obj: Any) -> Any:
     if isinstance(obj, dict):
         result = {}
         for key, value in obj.items():
-            if isinstance(value, str) and is_secret_name(str(key)):
+            if isinstance(value, str) and hides_value(str(key)):
                 result[key] = mask(value)
             else:
                 result[key] = redact_secrets(value)
