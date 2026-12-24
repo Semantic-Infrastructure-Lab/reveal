@@ -26,7 +26,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, cast
 from reveal.reveal_types import CONTRACT_VERSION, ErrorEntry, RevealResult, WarningEntry
 
 from ..base import ResourceAdapter, register_adapter, register_renderer
-from .confidence import build_meta as _call_graph_meta
+from .confidence import build_meta as _call_graph_meta, unindexed_accessor_warning
 from .index import (find_callers, find_callees, rank_by_callers, module_graph_from_importers,
                     walk_callees, callee_levels, callee_source, source_directory, CalleeWalk, _bare_callee_name,
                     _split_root)
@@ -601,6 +601,14 @@ def _calls_missing_evidence(result: Dict[str, Any]) -> bool:
     return bool(errors) or any(isinstance(w, dict) and w.get('type') in LOST_EVIDENCE for w in warnings)
 
 
+def _missing_callers(result_type: str, capability_tier: Optional[Dict[str, Any]]) -> List[WarningEntry]:
+    """An answer about who calls something says which callers no index holds (BACK-3142)."""
+    if result_type not in ('calls_query', 'calls_ranking') or not capability_tier:
+        return []
+    warning = unindexed_accessor_warning(capability_tier.get('by_language', {}))
+    return [warning] if warning else []
+
+
 def _unread_callers(result_type: str, path: str) -> List[WarningEntry]:
     """An answer about who calls something says ``--exclude`` left files unread (BACK-2949)."""
     if result_type not in ('calls_query', 'calls_ranking'):
@@ -829,6 +837,7 @@ class CallsAdapter(ResourceAdapter):
         analyzed = _analyzed_files(data.pop('analysis_files_walked', None), meta.pop('analyzed_files', None), skipped)
         known_limits = meta.pop('known_limits', [])
         meta['warnings'].extend(_unread_callers(result_type, self.path))
+        meta['warnings'].extend(_missing_callers(result_type, meta.get('capability_tier')))
         if analysis_capped:  # not a loss of evidence: what the answer's resolution did not cover (BACK-2570)
             meta['warnings'].append({'type': 'analysis_capped', 'code': 'W-CALLS-13', 'message': analysis_capped})
         if rule is not None:

@@ -13,7 +13,7 @@ numbers come from (the lowest recall in reveal's committed oracle snapshot, BACK
 
 import os
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from ...analyzers._capability_table import calls_extraction_confidence
 from ...capabilities import SNAPSHOT_LANGUAGES, capability_tiers_summary  # noqa: F401 (SNAPSHOT_LANGUAGES re-exported)
@@ -68,6 +68,27 @@ _UNMEASURED_WALK_WARNING = {
 
 # Languages whose top-level calls are indexed (W-CALLS-7 states them in prose).
 MODULE_SCOPE_LANGUAGES = frozenset({'python', 'javascript', 'typescript', 'tsx', 'php', 'ruby'})
+
+
+# Languages whose property accessors hold code that no element stands for, so a call inside one has no caller.
+# JS, TS and Dart accessors are indexed.
+_UNINDEXED_ACCESSORS = {
+    'csharp': 'C# properties, indexers, events and destructors',
+    'kotlin': 'Kotlin get()/set()',
+    'swift': 'Swift computed properties, observers and subscripts',
+    'php': 'PHP property hooks',
+}
+
+
+def unindexed_accessor_warning(languages: Iterable[str]) -> Optional[Dict[str, Any]]:
+    """W-CALLS-14 for a scope holding a language whose accessors are not indexed, or None. It qualifies a
+    non-empty answer too: a function called there and elsewhere listed the other caller and nothing else (BACK-3142)."""
+    named = sorted(set(languages) & set(_UNINDEXED_ACCESSORS))
+    if not named:
+        return None
+    where = '; '.join(_UNINDEXED_ACCESSORS[lang] for lang in named)
+    return {'code': 'W-CALLS-14', 'type': 'not_indexed', 'languages': named,
+            'message': f'Calls inside property accessors are not indexed ({where}): this answer can miss callers there.'}
 
 
 def _unmeasured_language_warning(per_language: Dict[str, int]) -> Optional[Dict[str, Any]]:

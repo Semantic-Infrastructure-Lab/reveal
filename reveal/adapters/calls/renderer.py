@@ -20,7 +20,7 @@ _REQUEST_WARNING_CODES = frozenset({'W-CALLS-10', 'W-CALLS-12'})
 
 # Printed above every view: what the answer lost, what no measurement covers (W-CALLS-9/10) and what the
 # function-value rule left out (BACK-2229).
-_ALWAYS_SHOWN = LOST_EVIDENCE | {'not_measured', 'function_values_dropped', 'analysis_capped', 'excluded_unread'}
+_ALWAYS_SHOWN = LOST_EVIDENCE | {'not_measured', 'function_values_dropped', 'analysis_capped', 'excluded_unread', 'not_indexed'}
 
 
 

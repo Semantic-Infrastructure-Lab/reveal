@@ -469,7 +469,12 @@ Total:      0
 Where the scan holds languages whose top-level and class-body calls are not indexed (any but Python, JS/TS, PHP
 and Ruby), that line also names them.
 
-Standing language caveats stay verbatim in JSON `meta.warnings`; the pointer names that field.
+Standing language caveats stay verbatim in JSON `meta.known_limits`; the pointer names that field.
+
+A callers or ranking answer over C#, Kotlin, Swift or PHP also prints a warning above the list (`W-CALLS-14`): calls
+inside property accessors are not indexed there (`get`/`set`, indexers, events and destructors in C#, observers and
+subscripts in Swift, property hooks in PHP), so a function called only there, or also there, has callers the answer
+does not list. JS, TS and Dart accessors are indexed.
 
 If `.gitignore` (or `--exclude`/REVEAL_IGNORE) hid every file under the path, the zero is
 not the code's: the output adds `⚠ No files left to analyze: N entries hidden by .gitignore
