@@ -606,7 +606,7 @@ def _missing_callers(result_type: str, capability_tier: Optional[Dict[str, Any]]
     if result_type not in ('calls_query', 'calls_ranking') or not capability_tier:
         return []
     warning = unindexed_accessor_warning(capability_tier.get('by_language', {}))
-    return [warning] if warning else []
+    return [cast(WarningEntry, warning)] if warning else []
 
 
 def _unread_callers(result_type: str, path: str) -> List[WarningEntry]:
