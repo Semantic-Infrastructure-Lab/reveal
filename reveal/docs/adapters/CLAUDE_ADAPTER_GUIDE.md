@@ -2580,7 +2580,7 @@ directory exits 3 with the readable entries still listed.
 
 ### `claude://config` — Install Config
 
-Read `~/.claude.json` — the per-install config file storing feature flags, project registrations, and MCP server assignments. Secrets are masked automatically.
+Read `~/.claude.json` — the per-install config file storing feature flags, project registrations, and MCP server assignments. Secrets are masked, with or without `--key`: values under a secret name, and tokens, `Authorization` headers and `API_KEY=...` assignments inside a command or argument.
 
 ```bash
 # Summary view (flags + project count)

@@ -97,7 +97,10 @@ def get_info(
 
 
 def get_config(claude_json: Path, query_params: Dict[str, Any]) -> Dict[str, Any]:
-    """Read ~/.claude.json — per-install config (projects, MCP servers, feature flags)."""
+    """Read ~/.claude.json — per-install config (projects, MCP servers, feature flags).
+
+    Secrets are masked before the key lookup and the summary, as in :func:`get_settings` (BACK-3144).
+    """
     base: Dict[str, Any] = dict(ResultBuilder.create(
         result_type='claude_config',
         source=to_posix(claude_json),
@@ -121,6 +124,7 @@ def get_config(claude_json: Path, query_params: Dict[str, Any]) -> Dict[str, Any
         source.error('validate-root', ValueError(error))
         return source.attach({**base, 'error': error, 'projects': [], 'flags': {}})
     source.usable = True
+    data = redact_secrets(data)
 
     # ?key=dotpath — drill into a specific value
     key = query_params.get('key', '').strip()

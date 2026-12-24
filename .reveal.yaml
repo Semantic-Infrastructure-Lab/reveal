@@ -165,7 +165,7 @@ overrides:
   - files: "reveal/adapters/env.py"
     rules:
       disable:
-        - M104  # SENSITIVE_PATTERNS is a security constant (belongs inline)
+        - M104  # SYSTEM_VARS is a name table (belongs inline)
   - files: "reveal/adapters/claude/adapter.py"
     rules:
       disable:

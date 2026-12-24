@@ -302,28 +302,6 @@ class EnvAdapter(ResourceAdapter):
             ]
         }
 
-    SENSITIVE_PATTERNS = [
-        'PASSWORD', 'PASSWD', 'PGPASSWORD', 'SECRET', 'TOKEN', 'KEY', 'CREDENTIAL',
-        'API_KEY', 'AUTH', 'PRIVATE', 'PASSPHRASE',
-        'DATABASE_URL', 'DSN', 'CONNECTION_STRING', 'CONNSTR'
-    ]
-
-    # Compiled regex: each pattern must appear as a whole word in the var name
-    # (delimited by _ or start/end of string, since env var names use _ not spaces).
-    # PWD is a secret only as a suffix (MYSQL_PWD): a bare PWD is the working directory.
-    _SENSITIVE_RE = re.compile(
-        '|'.join(
-            [r'(?:^|_)' + p + r'S?(?:_|$)' for p in SENSITIVE_PATTERNS]
-            + [r'_PWD(?:_|$)']
-        )
-    )
-
-    # A secret in the value, whatever the name: scheme://user:password@host (scheme may carry a
-    # sub-scheme, jdbc:mysql://), optionally quoted or space-prefixed; a password= / pwd= URL
-    # parameter; or a Password=/Pwd= key in an ADO/ODBC style connection string.
-    _URL_CREDENTIALS_RE = re.compile(r'^[\s"\']*[A-Za-z][A-Za-z0-9+.:-]*://[^/\s:@]*:[^/\s@]+@')
-    _CREDENTIAL_PARAM_RE = re.compile(r'(?:^|[?&;\s])(?:password|passwd|pwd)\s*=\s*[^&;\s]', re.IGNORECASE)
-
     SYSTEM_VARS = {
         # Unix/Linux/macOS
         'PATH', 'HOME', 'SHELL', 'USER', 'LANG', 'PWD',
@@ -443,14 +421,9 @@ class EnvAdapter(ResourceAdapter):
             value: Variable value; a URL with embedded user:password counts
 
         Returns:
-            True if the shared masking test (utils.secrets.hides_value) or this adapter's extra name
-            patterns match, or the value is a known-format token or embeds credentials
+            True if utils.secrets, the owner of both tests, masks the name or finds a secret in the value
         """
-        if hides_value(name) or self._SENSITIVE_RE.search(name.upper()):
-            return True
-        return bool(value and (has_secret_value(value)
-                               or self._URL_CREDENTIALS_RE.match(value)
-                               or self._CREDENTIAL_PARAM_RE.search(value)))
+        return hides_value(name) or bool(value and has_secret_value(value))
 
     def _redacted(self, name: str, value: str) -> str:
         """The value as every output shows it: ``***`` for a sensitive variable, else the value.
