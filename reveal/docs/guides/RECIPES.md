@@ -1708,7 +1708,7 @@ reveal file.py function_name             # Extract specific code
 reveal file.py function_name --view flow   # Control-flow skeleton (function-level)
 reveal file.py function_name --varflow x # Trace variable x reads/writes
 reveal file.py :42 --scope              # Ancestor scope for line 42
-reveal file.py function_name --callsites 1-50  # Calls in a line range
+reveal file.py function_name --callsites  # Calls (add START-END for part of it)
 reveal file.py --format=json             # Structured output
 ```
 
