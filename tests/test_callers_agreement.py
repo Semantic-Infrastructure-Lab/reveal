@@ -3,6 +3,8 @@
 Each row is a small program and the callers its author can read off it, so an agreed wrong answer fails too.
 ``ast`` documents callers in the same file; each program is alone in its directory, so ``calls`` sees no others.
 """
+from pathlib import Path
+
 import pytest
 
 from conftest import _run_reveal_direct
@@ -110,6 +112,6 @@ def test_a_getter_that_calls_is_listed_or_disclosed(program, suffix):
     path = program(suffix, GETTERS[suffix])
     run = _run_reveal_direct('calls', path, '--callers', 'g')
     assert run.returncode == 0 and '(calls g)' in run.stdout, run.stdout + run.stderr
-    folder = path.rsplit('/', 2)[1]  # pytest names it after this test, 'getter' included
+    folder = Path(path).parent.name  # pytest names it after this test, 'getter' included
     said = (run.stdout + run.stderr).replace(folder, '').lower()
     assert run.stdout.count('(calls g)') == 2 or 'getter' in said or 'accessor' in said, run.stdout
