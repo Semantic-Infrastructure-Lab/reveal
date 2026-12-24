@@ -103,13 +103,9 @@ GETTERS = {
             'class A { public int $b { get { return g(); } } }\n',
     '.swift': 'func g() -> Int { 1 }\nfunc f() -> Int { g() }\nstruct A { var b: Int { return g() } }\n',
 }
-GETTERS_UNREAD = ('.cs', '.kt', '.php', '.swift')
 
 
-@pytest.mark.parametrize('suffix', [
-    pytest.param(s, marks=[pytest.mark.xfail(reason='BACK-3142', strict=True)] if s in GETTERS_UNREAD else [])
-    for s in GETTERS
-])
+@pytest.mark.parametrize('suffix', list(GETTERS))
 def test_a_getter_that_calls_is_listed_or_disclosed(program, suffix):
     path = program(suffix, GETTERS[suffix])
     run = _run_reveal_direct('calls', path, '--callers', 'g')
