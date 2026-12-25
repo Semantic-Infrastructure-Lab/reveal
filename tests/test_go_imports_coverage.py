@@ -604,3 +604,11 @@ class TestResolveImport:
         stmt = self._make_stmt('someapp/pkg', tmp_path)
         result = e.resolve_import(stmt, tmp_path)
         assert result is None
+
+
+@pytest.mark.parametrize('spelling', ['"m/b"', '`m/b`', 'x "m/b"', 'x `m/b`'])
+def test_either_string_literal_names_the_package(tmp_path, spelling):
+    """A raw string (backticks) is as good an import path as a quoted one (BACK-3139)."""
+    source = tmp_path / 'u.go'
+    source.write_text(f'package u\n\nimport {spelling}\n', encoding='utf-8')
+    assert [stmt.module_name for stmt in GoExtractor().extract_imports(source)] == ['m/b']
