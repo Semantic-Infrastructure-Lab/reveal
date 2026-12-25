@@ -2510,7 +2510,7 @@ history file exits 2 (the Python API raises `RequestValidationError` with the sa
 
 ### `claude://settings` — User Settings
 
-Read `~/.claude/settings.json` — the user preferences file edited via Claude Code settings UI or directly. Secrets (API keys and tokens, in the `env` block or a hook command) are masked, with or without `--key`.
+Read `~/.claude/settings.json` — the user preferences file edited via Claude Code settings UI or directly. Secrets it recognizes (API keys and tokens, in the `env` block or a hook command) are masked, with or without `--key`; [`claude://config`](#claudeconfig--install-config) lists what is not.
 
 ```bash
 # Full settings
@@ -2580,7 +2580,9 @@ directory exits 3 with the readable entries still listed.
 
 ### `claude://config` — Install Config
 
-Read `~/.claude.json` — the per-install config file storing feature flags, project registrations, and MCP server assignments. Secrets are masked, with or without `--key`: values under a secret name, and tokens, `Authorization` headers and `API_KEY=...` assignments inside a command or argument.
+Read `~/.claude.json` — the per-install config file storing feature flags, project registrations, and MCP server assignments. Secrets it recognizes are masked, with or without `--key`: a string or list under a secret name, and tokens, `Authorization` headers and `API_KEY=...` assignments inside a command or argument.
+
+Masking goes by name and by known token format, so it is not complete: `curl -u user:pass`, `mysql -pPASS`, JSON or `password: X` inside a command, a webhook address under a key such as `url`, and a table under a secret name still print. Read the output before you share it.
 
 ```bash
 # Summary view (flags + project count)
@@ -2600,7 +2602,7 @@ reveal claude://config --key autoUpdates
 **Returns (summary)**:
 - **Flags**: `autoUpdates`, `autoCompactEnabled`, `verbose`, `installMethod`, `numStartups`, `autoConnectIde`, `showSpinnerTree`
 - **Projects**: Count + per-project MCP server names and allowed tools
-- Secrets (API keys, tokens) are masked
+- Recognized secrets (API keys, tokens) are masked; see the limit above
 
 **Returns (`--key PATH`)**: Scalar or object at the dotted path (`--key projects./home/user/app`).
 

@@ -181,7 +181,7 @@ Exchange text previews show at most 300 characters per prompt and 600 per answer
 |-----|----------------|
 | `codex://info` | Resolved paths, DB exists/size, session count |
 | `codex://history` | `~/.codex/history.jsonl` prompt history |
-| `codex://config` | `~/.codex/config.toml` with secrets masked |
+| `codex://config` | `~/.codex/config.toml` with recognized secrets masked (not every form: a password in `curl -u user:pass`, or a table under a secret name, still prints) |
 | `codex://config --key <dotpath>` | A single config value by dot-path, e.g. `--key model` — applied *after* secret masking, so a masked value can never be un-redacted this way |
 | `codex://memories` | `~/.codex/memories/` MEMORY.md and summaries |
 | `codex://memories/pipeline` | Stage1/Stage2 memory consolidation pipeline status |
@@ -445,7 +445,7 @@ could be it.
 │   └── 2026/05/25/
 │       └── rollout-*.jsonl   ← per-session event stream
 ├── history.jsonl         ← prompt history
-├── config.toml           ← user config (secrets masked by reveal)
+├── config.toml           ← user config (recognized secrets masked by reveal)
 ├── memories/             ← MEMORY.md + session summaries (Stage 2 output)
 ├── rules/                ← Starlark permission rules
 ├── skills/               ← SKILL.md per skill, recursive (e.g. skills/.system/<name>/SKILL.md)

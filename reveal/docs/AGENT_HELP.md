@@ -2722,7 +2722,7 @@ reveal 'codex://plugins'
 **codex:// install views:**
 - `codex://info` — diagnostic path dump (resolved dirs, DB stats)
 - `codex://history` — prompt history from `~/.codex/history.jsonl`
-- `codex://config` — `~/.codex/config.toml` with secrets masked (`--key <dotpath>` for a single value, applied after masking)
+- `codex://config` — `~/.codex/config.toml` with recognized secrets masked (`--key <dotpath>` for a single value, applied after masking)
 - `codex://memories` — `~/.codex/memories/` tree with file content
 - `codex://memories/pipeline` — Stage1/Stage2 consolidation status from `stage1_outputs`
 - `codex://rules` — Starlark permission rules from `~/.codex/rules/*.rules`
