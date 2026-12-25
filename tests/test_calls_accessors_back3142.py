@@ -4,6 +4,7 @@ import re
 import pytest
 
 from reveal import api
+from reveal.adapters.ast.analysis import analyze_file, call_sources
 from reveal.errors import RequestValidationError
 
 # language file, program, every (caller, line, call lines) of helper that a reader finds
@@ -80,6 +81,15 @@ def test_every_line_that_calls_is_some_callers_call_line(program):
     calling = {n for n, line in enumerate(source.split('\n'), 1)
                if 'helper()' in line and not re.search(r'(?:int|fun|func|function) helper\(', line)}
     assert {line for row in rows for line in row['call_lines']} == calling
+
+
+def test_no_accessor_repeats_a_listed_functions_call(program):
+    """The callers list merges equal rows, so a scope read twice only shows in the call sources."""
+    root, _, _ = program
+    path = next(root.iterdir())
+    sources = list(call_sources(analyze_file(str(path))))
+    lines = [(callee, line) for source in sources for callee, found in (source.get('call_lines') or {}).items() for line in found]
+    assert len(lines) == len(set(lines)) and any(source.get('caller_kind') == 'accessor' for source in sources)
 
 
 def test_a_property_is_no_call_target(tmp_path):

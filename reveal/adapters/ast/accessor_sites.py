@@ -2,7 +2,7 @@
 
 C#, Kotlin, Swift and PHP write code in a property that no listed function holds, so a call there had no caller. As
 with a JS/TS class field (BACK-2230), the property is the scope: one caller per property, however many of its
-accessors call. JS, TS and Dart accessors are listed functions already.
+accessors call. JS, TS and Dart accessors and a Swift deinit are listed functions already.
 """
 
 from pathlib import Path
@@ -16,13 +16,13 @@ from ...core.node_taxonomy import DEF_NODES
 _ACCESSORS = {
     'csharp': frozenset({'accessor_declaration', 'arrow_expression_clause', 'destructor_declaration'}),
     'kotlin': frozenset({'getter', 'setter'}),
-    'swift': frozenset({'computed_property', 'willset_didset_block', 'deinit_declaration'}),
+    'swift': frozenset({'computed_property', 'willset_didset_block'}),
     'php': frozenset({'property_hook'}),
 }
 # The declaration an accessor belongs to, and what one without a name of its own is called.
 _OWNERS = {
     'property_declaration': '', 'event_declaration': '', 'indexer_declaration': 'this[]', 'destructor_declaration': '~',
-    'subscript_declaration': 'subscript', 'deinit_declaration': 'deinit', 'protocol_property_declaration': '',
+    'subscript_declaration': 'subscript', 'protocol_property_declaration': '',
 }
 _NAME_KINDS = frozenset({'identifier', 'simple_identifier', 'name'})
 
