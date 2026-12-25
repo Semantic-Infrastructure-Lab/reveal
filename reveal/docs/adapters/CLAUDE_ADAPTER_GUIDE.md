@@ -2510,7 +2510,7 @@ history file exits 2 (the Python API raises `RequestValidationError` with the sa
 
 ### `claude://settings` — User Settings
 
-Read `~/.claude/settings.json` — the user preferences file edited via Claude Code settings UI or directly. Secrets it recognizes (API keys and tokens, in the `env` block or a hook command) are masked, with or without `--key`; [`claude://config`](#claudeconfig--install-config) lists what is not.
+Read `~/.claude/settings.json` — the user preferences file edited via Claude Code settings UI or directly. Secrets it recognizes (API keys and tokens, in the `env` block or a hook command) are masked, with or without `--key`; [`claude://config`](#claudeconfig--install-config) says how far that goes.
 
 ```bash
 # Full settings
@@ -2580,9 +2580,9 @@ directory exits 3 with the readable entries still listed.
 
 ### `claude://config` — Install Config
 
-Read `~/.claude.json` — the per-install config file storing feature flags, project registrations, and MCP server assignments. Secrets it recognizes are masked, with or without `--key`: a string or list under a secret name, and tokens, `Authorization` headers and `API_KEY=...` assignments inside a command or argument.
+Read `~/.claude.json` — the per-install config file storing feature flags, project registrations, and MCP server assignments. Secrets it recognizes are masked, with or without `--key`: anything under a secret name; a value that looks generated under `env` or `headers`; tokens and webhook addresses anywhere; and `Authorization` headers, `API_KEY=...`, `--password X`, `curl -u user:pass`, `mysql -pPASS` and JSON inside a command or argument. File paths (`KEY_FILE`), counts and column names (`sort_key`) print.
 
-Masking goes by name and by known token format, so it is not complete: `curl -u user:pass`, `mysql -pPASS`, JSON or `password: X` inside a command, a webhook address under a key such as `url`, and a table under a secret name still print. Read the output before you share it.
+Masking goes by name, place and known token format, so it cannot be complete: a secret under a plain name in a plain sentence still prints. Read the output before you share it.
 
 ```bash
 # Summary view (flags + project count)

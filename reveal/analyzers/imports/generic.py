@@ -64,6 +64,7 @@ from ...core.node_taxonomy import RUBY_BLOCK_NODES, edge_scope
 from ...registry import extensions_for_languages
 from .base import ImportsDiskCache, LanguageExtractor, nearest_marker_dir, register_extractor
 from .file_index import basename_index, load_path_manifests
+from .spelling import guarded_callee, is_plain_string, jvm_declaration
 from .types import ImportStatement
 from .maven import maven_units
 from .packages import BuildScope, PackageModel, PackageUnit
@@ -109,7 +110,6 @@ class _RecordedLookups(dict):
 
 
 _WILDCARD_SELECTORS = frozenset({'_', '*'})
-_IMPORT_COMMENT = re.compile(r'/\*.*?\*/|//[^\n]*', re.DOTALL)
 
 
 def _terminal_imported_names(module_name: str, alias: Optional[str]) -> List[str]:
@@ -129,8 +129,7 @@ def _named_import_targets(text: str, keywords: FrozenSet[str]) -> List[Tuple[str
     package wildcard ``a._``. ``given`` selectors (Scala 3) bind an unknown set of instances, so they
     are kept as the package wildcard too, never guessed. ``X as Y`` is the Scala 3 rename spelling.
     """
-    # A comment may sit inside the braces (`import a.{X /*, Y*/}`, cats-effect); it names nothing.
-    tokens = ' '.join(_IMPORT_COMMENT.sub(' ', text).split()).rstrip(';').strip().split(' ')
+    tokens = ' '.join(text.split()).rstrip(';').strip().split(' ')
     while tokens and tokens[0] in keywords:
         tokens.pop(0)
     targets: List[Tuple[str, Optional[str]]] = []
@@ -1606,7 +1605,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
             return [stmt] if stmt is not None else []
         raw = analyzer._get_node_text(node)
         statements: List[ImportStatement] = []
-        for dotted, alias in _named_import_targets(raw, self.spec.keywords):
+        for dotted, alias in _named_import_targets(jvm_declaration(node, analyzer._get_node_text), self.spec.keywords):
             stmt = self._build(dotted, node, file_path)
             if stmt is not None:
                 stmt.alias = alias
@@ -1640,7 +1639,11 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
             if result is not _NOT_CONCAT:
                 return result
         raw = analyzer._get_node_text(node)
-        return self._build(raw, node, file_path)
+        named = jvm_declaration(node, analyzer._get_node_text) if self.spec.binds_terminal_segment else raw
+        statement = self._build(named, node, file_path)
+        if statement is not None:
+            statement.source_line = raw.strip()
+        return statement
 
     # BACK-564: PHP require/include targets built by string concatenation
     # (`__DIR__ . '/x.php'`) are the dominant real-world idiom (0/387 WordPress
@@ -1721,7 +1724,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         if target is None:
             return _NOT_CONCAT
 
-        if target.type == 'string':
+        if is_plain_string(target):
             # Bare string literal — PHP's `require`/`include` semantics
             # resolve an unqualified relative path against the importing
             # file's own directory (never a project root), same as Ruby's
@@ -1862,7 +1865,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         if not children:
             return None
         last = children[-1]
-        if last.type != 'string':
+        if not is_plain_string(last):
             return None
         content = _GenericTreeSitterImportExtractor._first_descendant_text(
             last, analyzer, ('string_content',)
@@ -1996,7 +1999,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         caller must treat that as an honest skip of the whole statement.
         """
         kind = node.type
-        if kind == 'string':
+        if is_plain_string(node):
             content = self._first_descendant_text(node, analyzer, ('string_content',))
             if content is None:
                 return None
@@ -2039,10 +2042,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
         start of the chain is a shape this doesn't model (which operand
         actually applies is ambiguous) — honest skip, ``None``.
         """
-        kind = node.type
-        if kind == 'string':
-            return self._resolve_leaf_operand(node, analyzer, file_path, known_constants)
-        if kind != 'binary_expression':
+        if node.type != 'binary_expression':
             return self._resolve_leaf_operand(node, analyzer, file_path, known_constants)
         children = _children(node)
         if len(children) < 2:
@@ -2133,7 +2133,7 @@ class _GenericTreeSitterImportExtractor(LanguageExtractor):
                 continue
             name_expr = self._first_argument_value(arg_wrappers[0])
             value_expr = self._first_argument_value(arg_wrappers[1])
-            if name_expr is None or value_expr is None or name_expr.type != 'string':
+            if name_expr is None or value_expr is None or not is_plain_string(name_expr):
                 continue
             const_name = self._first_descendant_text(name_expr, analyzer, ('string_content',))
             if not const_name:
@@ -3669,6 +3669,13 @@ class LuaImportExtractor(_GenericTreeSitterImportExtractor):
             statement.scope = edge_scope(node)
             statement.dynamic = True
         return statement
+
+    @classmethod
+    def _callee_name(cls, node, analyzer) -> Optional[str]:
+        """``pcall(require, 'x')`` is a guarded ``require 'x'`` (BACK-3143)."""
+        name = super()._callee_name(node, analyzer)
+        guarded = cls._first_child_of_kind(node, 'arguments') if name in ('pcall', 'xpcall') else None
+        return guarded_callee(guarded, analyzer._get_node_text) if guarded is not None else name
 
 
 __all__ = [

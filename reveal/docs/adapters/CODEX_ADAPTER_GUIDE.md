@@ -181,7 +181,7 @@ Exchange text previews show at most 300 characters per prompt and 600 per answer
 |-----|----------------|
 | `codex://info` | Resolved paths, DB exists/size, session count |
 | `codex://history` | `~/.codex/history.jsonl` prompt history |
-| `codex://config` | `~/.codex/config.toml` with recognized secrets masked (not every form: a password in `curl -u user:pass`, or a table under a secret name, still prints) |
+| `codex://config` | `~/.codex/config.toml` with recognized secrets masked (by name, place and known token format, so read the output before you share it) |
 | `codex://config --key <dotpath>` | A single config value by dot-path, e.g. `--key model` — applied *after* secret masking, so a masked value can never be un-redacted this way |
 | `codex://memories` | `~/.codex/memories/` MEMORY.md and summaries |
 | `codex://memories/pipeline` | Stage1/Stage2 memory consolidation pipeline status |

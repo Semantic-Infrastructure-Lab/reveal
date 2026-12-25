@@ -25,6 +25,7 @@ from ...core.node_taxonomy import edge_scope
 logger = logging.getLogger(__name__)
 
 from .packages import PackageModel, PackageUnit
+from .spelling import declaration_text
 from .types import ImportStatement
 from .base import ImportsDiskCache, LanguageExtractor, register_extractor
 from .resolver import resolve_python_import, resolve_python_from_import_submodules
@@ -150,7 +151,7 @@ class PythonExtractor(LanguageExtractor):
         source_line = source_lines[start_row].rstrip() if start_row < len(source_lines) else ""
 
         # Get full import text for parsing
-        import_text = analyzer._get_node_text(node)
+        import_text = declaration_text(node, analyzer._get_node_text)
 
         # Extract module names and aliases
         # Pattern: import os, sys as s, pathlib
@@ -204,7 +205,7 @@ class PythonExtractor(LanguageExtractor):
                 module_name, level = self._parse_relative_import(child, analyzer)
             elif (child.type == 'dotted_name' and _prev_sibling(child) and
                   analyzer._get_node_text(_prev_sibling(child)) == 'from'):
-                module_name = analyzer._get_node_text(child)
+                module_name = declaration_text(child, analyzer._get_node_text)
                 break
 
         return module_name, is_relative, level
