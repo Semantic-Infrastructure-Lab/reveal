@@ -202,9 +202,9 @@ class GoExtractor(LanguageExtractor):
         alias = None
 
         for child in _children(spec_node):
-            if child.type == 'interpreted_string_literal':
-                # Extract package path (strip quotes)
-                package_path = analyzer._get_node_text(child).strip('"')
+            if child.type in ('interpreted_string_literal', 'raw_string_literal'):
+                # Extract package path (strip quotes, or the backticks of a raw string, BACK-3139)
+                package_path = analyzer._get_node_text(child)[1:-1]
             elif child.type == 'package_identifier':
                 # Aliased import: f "io"
                 alias = analyzer._get_node_text(child)
