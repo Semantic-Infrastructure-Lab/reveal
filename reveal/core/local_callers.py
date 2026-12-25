@@ -37,25 +37,28 @@ def callers_in_file(functions: Sequence[Mapping[str, Any]], imported: Callable[[
     ``imported`` answers the names the file's imports bind and ``body`` a function's source. Both are asked
     only for a qualified call that names a function of this file, so most files never pay for them.
     """
-    definitions: Dict[str, List[str]] = {}
+    definitions: Dict[str, List[Mapping[str, Any]]] = {}
     for function in functions:
-        names = definitions.setdefault(bare_callee_name(function['name']), [])
-        names.append(function['name'])
+        definitions.setdefault(bare_callee_name(function['name']), []).append(function)
     callers: Dict[str, List[str]] = {function['name']: [] for function in functions}
     for function in functions:
         for callee in function.get('calls') or ():
             named = definitions.get(bare_callee_name(callee))
             if not named or _reaches_elsewhere(function, callee, named, imported, body):
                 continue
-            for name in named:
+            for name in (definition['name'] for definition in named):
                 if function['name'] not in callers[name] and not _other_scope(name, callee):
                     callers[name].append(function['name'])
     return callers
 
 
-def _reaches_elsewhere(function: Mapping[str, Any], callee: str, named: Sequence[str],
+def _reaches_elsewhere(function: Mapping[str, Any], callee: str, named: Sequence[Mapping[str, Any]],
                        imported: Callable[[], AbstractSet[str]], body: Callable[[Mapping[str, Any]], str]) -> bool:
-    if _ANCESTOR.match(callee) and list(named) == [function['name']]:
+    if _ANCESTOR.match(callee) and [definition['name'] for definition in named] == [function['name']]:
         return True
     qualifier = re.match(r'(\w+)(?:\.|::)', callee)
+    # An imported type can get methods here: Rust `impl From<A> for v2::Settings`, called as `v2::Settings::from(a)`.
+    scopes = set(re.findall(r'\w+', callee)[:-1])
+    if any(scopes.intersection(re.findall(r'\w+', str(definition.get('owner') or ''))[-1:]) for definition in named):
+        return False
     return bool(qualifier and qualifier.group(1) in imported() and not _declares(function, qualifier.group(1), body))

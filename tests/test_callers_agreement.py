@@ -84,6 +84,9 @@ OWN_NAME = [
     ('.py', 'class A(B):\n    def init(self):\n        super().init()\n', 'init', set()),
     ('.py', 'import json\n\n\ndef load(json):\n    return json.load()\n', 'load', {'load'}),
     ('.py', 'import json\n\n\ndef load(p):\n    json = p.child\n    return json.load()\n', 'load', {'load'}),
+    ('.rs', 'use lib::Match;\nstruct S;\nimpl S {\n  fn new() -> S { S }\n}\nfn f() -> Match { Match::new() }\n', 'new', set()),
+    ('.rs', 'use crate::v2;\nimpl From<A> for v2::Settings {\n  fn from(a: A) -> Self { v2::Settings {} }\n}\n'
+            'fn f(a: A) -> v2::Settings { v2::Settings::from(a) }\n', 'from', {'f'}),
     ('.go', 'package p\n\nimport "strings"\n\nfunc Trim(s string) string { return strings.Trim(s, " ") }\n', 'Trim', set()),
     ('.js', 'import path from "path";\nfunction join(a) { return path.join(a); }\n', 'join', set()),
 ]
