@@ -99,6 +99,19 @@ def test_a_property_is_no_call_target(tmp_path):
     assert {row['caller'] for row in rows if row.get('caller_kind') == 'accessor'} == {'A', 'B', 'this[]', 'E', '~C'}
 
 
+def test_the_walk_does_not_look_for_callers_of_a_property(tmp_path):
+    (tmp_path / 'c.cs').write_text('''class C {
+  int helper() { return 1; }
+  int Query { get { return helper(); } }
+  void Other(Db db) { db.Query("select"); }
+  void Direct() { helper(); }
+  void Outer() { Direct(); }
+}
+''', encoding='utf-8')
+    levels = api.query('calls', str(tmp_path), callers='helper', depth=3)['levels']
+    assert [{row['caller'] for row in level['callers']} for level in levels] == [{'Query', 'Direct'}, {'Outer'}]
+
+
 def test_a_name_only_called_where_no_index_reads_is_not_called_absent_without_saying_so(tmp_path):
     """Exit 2 stays (nothing defines it), and the answer says what it did not read (BACK-3134)."""
     (tmp_path / 'A.scala').write_text('object A {\n  val x = outside()\n  def f() = 1\n}\n', encoding='utf-8')

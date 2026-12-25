@@ -186,7 +186,9 @@ def _bfs_level(
             visited_callers.add(key)
             kept[key] = {**record, 'callee': target.name, **evidence}
             level_records.append(kept[key])
-            next_targets.add(_ReverseTarget(record['caller'], record['file'], record['caller_def_line']))
+            # A property is read, never called: `connection.Query()` is no call to a property named Query (BACK-3142).
+            if record.get('caller_kind') != 'accessor':
+                next_targets.add(_ReverseTarget(record['caller'], record['file'], record['caller_def_line']))
     return level_records, next_targets
 
 

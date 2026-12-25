@@ -277,7 +277,8 @@ the field's line as `caller_def_line`, and the calls inside the initializer as `
 In C#, Kotlin, Swift and PHP a call inside a property's accessors (`get`/`set`, a `=>` property, observers, PHP property
 hooks) has the property as its caller, with `caller_kind: accessor` and the lines as `call_lines`. A C# indexer is
 `this[]`, a destructor `~Name`; a Swift subscript is `subscript`. A property inside a function
-stays that function's. JS, TS and Dart accessors are listed as functions.
+stays that function's. A property is read, not called, so `--depth` does not look for its callers. JS, TS and Dart accessors are
+listed as functions.
 
 ### `callees`
 
