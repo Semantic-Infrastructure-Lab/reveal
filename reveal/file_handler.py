@@ -226,18 +226,19 @@ def _resolve_func_node(analyzer, element: str):
     """Resolve the function/scope node for nav flags that need an element.
 
     For named functions: returns the function node directly.
-    For flat/procedural files: falls back to root_node when the element is a
-    line reference (:N or :N-M), enabling nav flags on files without top-level
-    function definitions.
+    A line or an ordinal is the definition the element read shows for it (``addressed_definition``).
+    A range (:N-M), or a line no definition holds (a flat script), is those lines of the whole file:
+    to its end for a lone line.
 
     Returns:
         (func_node, func_start, func_end) or exits with an error message.
     """
-    from .display.element import _parse_element_syntax, disclose_ambiguity  # noqa: I006
+    from .display.element import disclose_ambiguity  # noqa: I006
+    from .display.element_address import _parse_element_syntax, addressed_definition  # noqa: I006
     from .element_resolve import describe_candidates  # noqa: I006
     from .utils.path_utils import to_posix
     resolution = _resolve_element(analyzer, element) if element else None
-    func_node = resolution.node if resolution is not None else None
+    func_node = resolution.node if resolution is not None else addressed_definition(analyzer, element) if element else None
     # BACK-1400: say which definition the nav flag is analyzing when the name
     # has several (JSON: meta.warnings, BACK-2826; text: stderr).
     if resolution is not None and resolution.ambiguous:

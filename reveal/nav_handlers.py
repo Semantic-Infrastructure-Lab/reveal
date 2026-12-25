@@ -83,11 +83,11 @@ def bound_selection(analyzer, element: str, request, func_start: int, func_end: 
     """*request* with its ``--range``/``--callsites`` lines held to the element's own lines.
 
     A selection outside the element is a target that matches nothing (plan rule 9): the view used to answer "none"
-    for lines it never read (BACK-3135). A partial one is cut to the element and says so. A bare ``:N`` element says
-    that it runs to the end of the file (BACK-3129).
+    for lines it never read (BACK-3135). A partial one is cut to the element and says so. A ``:N`` that no definition
+    holds says that it runs to the end of the file (BACK-3129).
     """
     from dataclasses import replace  # noqa: I006
-    from .display.element import _parse_element_syntax  # noqa: I006
+    from .display.element_address import _parse_element_syntax, addressed_definition  # noqa: I006
     from .errors import NavRequestValidationError
     from .utils.invocation_log import record_warning
 
@@ -98,10 +98,10 @@ def bound_selection(analyzer, element: str, request, func_start: int, func_end: 
     if lines is None:
         syntax = _parse_element_syntax(element) if element else None
         if (syntax and syntax['type'] == 'line' and syntax['end_line'] is None
-                and func_end == len(split_lines(analyzer.content))):
+                and addressed_definition(analyzer, element) is None):
             record_warning({
                 'type': 'navigation_warning', 'code': 'line_to_end_of_file',
-                'message': f"'{element}' in this view means line {func_start} to the end of the file: lines "
+                'message': f"no definition holds line {func_start}, so '{element}' means that line to the end of the file: lines "
                            f'{func_start}-{func_end} are analyzed. Name a definition or give :START-END for less.'})
         return request
 

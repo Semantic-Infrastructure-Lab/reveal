@@ -13,6 +13,10 @@ from reveal.element_resolve import (
     resolve_scope_qualified,
 )
 from reveal.treesitter import ELEMENT_TYPE_MAP
+from .element_address import (
+    _definition_at_line, _determine_target_category as _determine_target_category, _get_category_items as _get_category_items,
+    _ordinal_item, _parse_element_syntax,
+)
 from .element_recovery import (
     element_recovered, note_recovery, parse_recovered, print_recovery_notice,
 )
@@ -31,125 +35,10 @@ from ..utils.path_utils import failure_of
 if TYPE_CHECKING:
     from reveal.analyzers.markdown import MarkdownAnalyzer
 
-# Dominant category priority by file type
-_DOMINANT_CATEGORY_PRIORITY = [
-    'functions', 'classes', 'structs',  # Code
-    'headings', 'sections',              # Markdown
-    'queries', 'mutations', 'types',     # GraphQL
-    'messages', 'services',              # Protobuf
-    'resources', 'variables',            # Terraform
-    'keys', 'tables',                    # Config
-    'cells',                             # Jupyter
-    'records',                           # JSONL (not its one-row summary)
-    'schema',                            # CSV columns
-]
-
-# Map element type names to category names
-_TYPE_TO_CATEGORY = {
-    'function': 'functions',
-    'class': 'classes',
-    'struct': 'structs',
-    'section': 'headings',
-    'heading': 'headings',
-    'query': 'queries',
-    'mutation': 'mutations',
-    'type': 'types',
-    'interface': 'interfaces',
-    'enum': 'enums',
-    'message': 'messages',
-    'service': 'services',
-    'rpc': 'rpcs',
-    'resource': 'resources',
-    'variable': 'variables',
-    'output': 'outputs',
-    'module': 'modules',
-    'import': 'imports',
-    'test': 'tests',
-    'union': 'unions',
-    'cell': 'cells',
-    'key': 'keys',
-    'table': 'tables',
-    'server': 'servers',
-    'location': 'locations',
-    'upstream': 'upstreams',
-}
-
-
-_HIERARCHICAL_PATH = (
-    r'^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*'
-    r'\.(?:#?[A-Za-z_]\w*[?!]?|~[A-Za-z_]\w*|operator(?:\(\)|\[\]|[^\w\s.()\[\]]+))$'
-)
-
-
-
 def _single_quoted(text: str) -> str:
     """*text* as one shell word in single quotes, as the hints always wrote a search pattern (an embedded quote closes,
     escapes and reopens), so a pattern with a quote or a space still pastes (BACK-2978)."""
     return "'" + text.replace("'", "'\\''") + "'"
-
-def _parse_element_syntax(element: str):
-    """Parse element syntax to determine extraction type.
-
-    Args:
-        element: Element string to parse
-
-    Returns:
-        Dict with 'type' and parsed values:
-        - ordinal: {'type': 'ordinal', 'ordinal': int, 'element_type': str or None}
-        - line: {'type': 'line', 'start_line': int, 'end_line': int or None}
-        - hierarchical: {'type': 'hierarchical'}
-        - name: {'type': 'name'} (default)
-    """
-    import re
-
-    # Check for @N ordinal extraction syntax (e.g., "@3" or "function:3")
-    ordinal_match = re.match(r'^@(\d+)$', element)
-    typed_ordinal_match = re.match(r'^(\w+):(\d+)$', element)
-    if ordinal_match or typed_ordinal_match:
-        if ordinal_match:
-            return {
-                'type': 'ordinal',
-                'ordinal': int(ordinal_match.group(1)),
-                'element_type': None
-            }
-        else:
-            assert typed_ordinal_match is not None
-            return {
-                'type': 'ordinal',
-                'ordinal': int(typed_ordinal_match.group(2)),
-                'element_type': typed_ordinal_match.group(1)
-            }
-
-    # Check for :LINE extraction syntax (e.g., ":73" or ":73-91")
-    line_match = re.match(r'^:(\d+)(?:-(\d+))?$', element)
-    if line_match:
-        return {
-            'type': 'line',
-            'start_line': int(line_match.group(1)),
-            'end_line': int(line_match.group(2)) if line_match.group(2) else None
-        }
-
-    # Check for bare integer (treat as line reference — editor/grep convention)
-    if re.match(r'^\d+$', element):
-        return {
-            'type': 'line',
-            'start_line': int(element),
-            'end_line': None
-        }
-
-    # Check for hierarchical extraction (Class.method, Outer.Inner.method)
-    # Require identifier(.identifier)+: every part a bare identifier (no spaces),
-    # not version strings like [0.50.0] or v1.2.3, and not headings like "rr.php sentinel locking".
-    # The last part may also be a C++ destructor or operator (`Vec.~Vec`,
-    # `Vec.operator+`, `Vec.operator()`; no overloadable operator contains '.'),
-    # a JS/TS private member (`Svc.#normalize`) or a Ruby/Elixir predicate or bang
-    # method (`User.valid?`, `Repo.insert!`).
-    if '.' in element and re.match(_HIERARCHICAL_PATH, element):
-        return {'type': 'hierarchical'}
-
-    # Default: name-based extraction
-    return {'type': 'name'}
-
 
 def _is_markdown(analyzer) -> bool:
     from ..analyzers.markdown import MarkdownAnalyzer  # noqa: I006 — circular avoidance
@@ -720,23 +609,10 @@ def _extract_element_at_line(analyzer, target_line: int):
     if not isinstance(analyzer, TreeSitterAnalyzer) or not analyzer.tree:
         return None
 
-    best_match, best_span = None, None
-    for node in _element_nodes(analyzer):
-        # The element's own span (decorators, Dart bodies), not the bare
-        # node's, so a decorator line finds its definition (BACK-1597).
-        span = analyzer.element_span(node)
-        if not (span['line_start'] <= target_line <= span['line_end']):
-            continue
-        if best_span is None or (
-            span['line_end'] - span['line_start'] < best_span['line_end'] - best_span['line_start']
-        ):
-            best_match, best_span = node, span
-
-    if best_match is None or best_span is None:
+    node = _definition_at_line(analyzer, target_line)
+    if node is None:
         return None
-
-    name = _element_name(analyzer, best_match) or f"element@{target_line}"
-    return {'name': name, **best_span}
+    return {'name': _element_name(analyzer, node) or f"element@{target_line}", **analyzer.element_span(node)}
 
 
 def _extract_markdown_section_at_line(analyzer, target_line: int):
@@ -828,88 +704,8 @@ def _extract_ordinal_element(analyzer, ordinal: int, element_type: Optional[str]
     Returns:
         Element dict with name, line_start, line_end, source, or None
     """
-    if ordinal < 1:
-        return None
-
-    # Get structure from analyzer
-    structure = _get_analyzer_structure(analyzer)
-    if not structure:
-        return None
-
-    # Determine target category
-    category = _determine_target_category(structure, element_type)
-    if not category:
-        return None
-
-    # Get and validate items
-    items = _get_category_items(structure, category)
-    if not items or ordinal > len(items):
-        return None
-
-    # Extract item at ordinal position
-    item = items[ordinal - 1]
-    return _build_element_from_item(analyzer, item, category, ordinal)
-
-
-def _determine_target_category(structure, element_type: Optional[str] = None):
-    """Determine which category to extract from.
-
-    Args:
-        structure: File structure dict
-        element_type: Optional explicit type (e.g., "function")
-
-    Returns:
-        Category name or None
-    """
-    if element_type:
-        # User specified type explicitly
-        category = _TYPE_TO_CATEGORY.get(element_type)
-        if not category:
-            # Try using element_type directly as category
-            category = element_type if element_type in structure else None
-        return category if (category and category in structure) else None
-
-    # Find dominant category (first non-empty category in priority order)
-    for cat in _DOMINANT_CATEGORY_PRIORITY:
-        if cat in structure and structure[cat]:
-            return cat
-
-    # Fallback: use any category with items, skipping ones that aren't a
-    # list of dicts (e.g. CSV's 'columns' is a bare list of strings) — those
-    # have no ordinal-extractable shape and would crash downstream.
-    for cat in structure:
-        items = structure[cat]
-        if isinstance(items, list) and items and isinstance(items[0], dict):
-            return cat
-
-    return None
-
-
-def _get_category_items(structure, category: str):
-    """Get and sort items from category.
-
-    Args:
-        structure: File structure dict
-        category: Category name
-
-    Returns:
-        Sorted list of items or None
-    """
-    items = structure.get(category, [])
-    if not items or not isinstance(items, list):
-        return None
-
-    # Skip non-dict entries (e.g. CSV's 'columns' is a bare list of strings) —
-    # they have no 'line'/'line_start' to sort by and no ordinal-extractable shape.
-    items = [item for item in items if isinstance(item, dict)]
-    # A line-0 entry is a synthetic summary (JSONL's "📊 Summary: N records"),
-    # not an element: counting it made @4 return record #3 (BACK-1511).
-    items = [item for item in items if item.get('line', item.get('line_start', 1)) != 0]
-    if not items:
-        return None
-
-    # Sort by line number to ensure consistent ordering
-    return sorted(items, key=lambda x: x.get('line', x.get('line_start', 0)))
+    found = _ordinal_item(analyzer, ordinal, element_type)
+    return _build_element_from_item(analyzer, cast(StructureItem, found[0]), found[1], ordinal) if found else None
 
 
 def _build_element_from_item(analyzer, item: StructureItem, category: str, ordinal: int):

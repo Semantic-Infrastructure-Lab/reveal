@@ -1,4 +1,5 @@
-"""An element view says which lines it analyzed, and refuses a selection outside its element (BACK-3129, BACK-3135)."""
+"""An element view says which lines it analyzed, refuses a selection outside its element (BACK-3129, BACK-3135), and
+reads a line or an ordinal as the definition the element read shows (BACK-3138, BACK-3147)."""
 import json
 import subprocess
 import sys
@@ -68,12 +69,32 @@ def test_selection_inside_the_element_says_nothing(module):
     assert 'selection_clipped' not in codes(json.loads(run.stdout))
 
 
-@pytest.mark.parametrize('element', [':4', '4'])
-def test_a_single_line_names_the_lines_it_covers(module, element):
+@pytest.mark.parametrize('element', [':1', '1'])
+def test_a_line_no_definition_holds_names_the_lines_it_covers(module, element):
     text = reveal(module, element, '--view', 'effects')
-    assert f'lines 4-{TOTAL}' in text.stderr and 'end of the file' in text.stderr
+    assert f'lines 1-{TOTAL}' in text.stderr and 'end of the file' in text.stderr
     document = json.loads(reveal(module, element, '--view', 'effects', '--format', 'json').stdout)
     assert 'line_to_end_of_file' in codes(document)
+
+
+@pytest.mark.parametrize('element', [':10', ':11', '11', '@2', 'function:2', 'second'])
+@pytest.mark.parametrize('view', [('--view', 'effects'), ('--view', 'boundary'), ('--varflow', 'p'), ('--callsites',)])
+def test_every_address_of_a_definition_gives_the_same_view(module, element, view):
+    read = json.loads(reveal(module, element, '--format', 'json').stdout)
+    assert (read['name'], read['line_start'], read['line_end']) == ('second', 10, 11)
+    run = reveal(module, element, *view, '--format', 'json')
+    assert run.returncode == 0, run.stderr
+    document = json.loads(run.stdout)
+    assert (document['meta']['from_line'], document['meta']['to_line']) == (10, 11)
+    assert codes(document) == []
+    assert document['findings'] == json.loads(reveal(module, 'second', *view, '--format', 'json').stdout)['findings'] != []
+
+
+@pytest.mark.parametrize('element', ['@9', 'function:9', 'class:1'])
+def test_an_ordinal_past_the_last_one_is_a_miss_in_a_view_too(module, element):
+    assert reveal(module, element).returncode == 2
+    run = reveal(module, element, '--view', 'effects')
+    assert run.returncode == 2 and 'could not find' in run.stderr
 
 
 @pytest.mark.parametrize('element,extra', [

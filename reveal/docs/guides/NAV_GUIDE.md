@@ -124,8 +124,9 @@ range, `--callsites` with a value that is not a range, an empty variable name an
 `--around`. A variable that occurs with no events of the view's kind (no key access) is a
 genuine zero; `--narrow` on an unannotated variable answers with its decline as a JSON warning.
 A `--range`/`--callsites` range that reaches partly outside the element is cut to it, and a warning
-names the lines analyzed. In a view, a single line (`FILE :N`) means line N to the end of the file,
-not the definition at that line (the element read's meaning); a warning names the lines covered.
+names the lines analyzed. A view takes every address an element read does: a name, `Class.method`, an
+ordinal (`@2`, `function:2`), or a line. `FILE :N` is the smallest definition holding line N. Where no
+definition holds it (a flat script), it is line N to the end of the file, and a warning says so.
 Element views render `text` and `json`; `--format grep` or `typed` is rejected.
 
 These requests exit 2 with a diagnostic on stderr, including under `--format json`; they do not
