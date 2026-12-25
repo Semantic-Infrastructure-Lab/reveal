@@ -148,14 +148,14 @@ def _function_scopes(root, function_types):
 
 def worker_agree(langs: list[str], n: int, topn: int) -> dict:
     import tree_sitter_language_pack as ts
-    from reveal.adapters.calls.index import _bare_callee_name
+    from reveal.adapters.calls.index import bare_callee_name
     from reveal.core.nav_calls import range_calls
     from reveal.core.node_taxonomy import FUNCTION_TYPES
     from reveal.core.treesitter_compat import ts_parse, tree_root
     from reveal.registry import get_analyzer
 
     def bare(names):
-        return {_bare_callee_name(x) for x in names if x}
+        return {bare_callee_name(x) for x in names if x}
 
     report = {}
     for lang in langs:

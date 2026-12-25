@@ -1,7 +1,7 @@
 """Tests for Phase 1 call graph extraction (within-file calls and called_by).
 
 Covers:
-- build_callers_index() standalone
+- callers_in_file() standalone
 - call extraction via get_structure() on Python files
 - call extraction via get_structure() on JS files
 - called_by reverse index correctness
@@ -16,7 +16,7 @@ import unittest
 
 import pytest
 
-from reveal.treesitter import build_callers_index
+from reveal.core.local_callers import callers_in_file
 from reveal.analyzers.python import PythonAnalyzer
 
 # BACK-1149: component-layer test -- single module in isolation, no subprocess/CLI/MCP/network
@@ -48,18 +48,23 @@ def _get_functions(code: str, suffix: str = '.py'):
         os.unlink(path)
 
 
-class TestBuildCallersIndex(unittest.TestCase):
-    """Unit tests for build_callers_index() standalone."""
+def _callers(functions):
+    """callers_in_file for functions of a file that imports nothing."""
+    return callers_in_file(functions, set, lambda function: '')
+
+
+class TestCallersInFile(unittest.TestCase):
+    """Unit tests for callers_in_file() standalone."""
 
     def test_empty(self):
-        self.assertEqual(build_callers_index([]), {})
+        self.assertEqual(_callers([]), {})
 
     def test_no_calls(self):
         functions = [
             {'name': 'foo', 'calls': []},
             {'name': 'bar', 'calls': []},
         ]
-        self.assertEqual(build_callers_index(functions), {})
+        self.assertEqual(_callers(functions), {'foo': [], 'bar': []})
 
     def test_simple_chain(self):
         functions = [
@@ -67,13 +72,13 @@ class TestBuildCallersIndex(unittest.TestCase):
             {'name': 'run',   'calls': ['parse']},
             {'name': 'parse', 'calls': []},
         ]
-        index = build_callers_index(functions)
+        index = _callers(functions)
         self.assertIn('parse', index)
         self.assertIn('main', index['parse'])
         self.assertIn('run',  index['parse'])
         self.assertIn('run',  index)
         self.assertIn('main', index['run'])
-        self.assertNotIn('main', index)  # nobody calls main
+        self.assertEqual(index['main'], [])  # nobody calls main
 
     def test_attribute_call_strips_prefix(self):
         """self.bar → local name 'bar' should match function named 'bar'."""
@@ -81,7 +86,7 @@ class TestBuildCallersIndex(unittest.TestCase):
             {'name': 'foo', 'calls': ['self.bar']},
             {'name': 'bar', 'calls': []},
         ]
-        index = build_callers_index(functions)
+        index = _callers(functions)
         self.assertIn('bar', index)
         self.assertIn('foo', index['bar'])
 
@@ -91,7 +96,7 @@ class TestBuildCallersIndex(unittest.TestCase):
             {'name': 'foo', 'calls': ['helper', 'helper']},
             {'name': 'helper', 'calls': []},
         ]
-        index = build_callers_index(functions)
+        index = _callers(functions)
         self.assertEqual(index.get('helper', []).count('foo'), 1)
 
 

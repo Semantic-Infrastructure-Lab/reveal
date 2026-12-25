@@ -22,7 +22,7 @@ import pytest
 
 from reveal.adapters.ast.call_graph import build_alias_map
 from reveal.adapters.ast.adapter import AstAdapter
-from reveal.adapters.calls.index import build_callers_index, find_callers, find_callees, rank_by_callers, _bare_callee_name
+from reveal.adapters.calls.index import build_callers_index, find_callers, find_callees, rank_by_callers, bare_callee_name
 from reveal.adapters.calls.adapter import CallsAdapter, CallsRenderer
 from reveal.adapters.calls.renderer import render_calls_structure
 
@@ -269,19 +269,19 @@ def sticker_update(job_id):
 class TestBareCalleeName(unittest.TestCase):
 
     def test_cpp_scope_resolution_stripped(self):
-        self.assertEqual(_bare_callee_name('Engine::get_singleton'), 'get_singleton')
+        self.assertEqual(bare_callee_name('Engine::get_singleton'), 'get_singleton')
 
     def test_bare_name_unchanged(self):
-        self.assertEqual(_bare_callee_name('get_singleton'), 'get_singleton')
+        self.assertEqual(bare_callee_name('get_singleton'), 'get_singleton')
 
     def test_dotted_attribute_still_stripped(self):
-        self.assertEqual(_bare_callee_name('self.bar'), 'bar')
+        self.assertEqual(bare_callee_name('self.bar'), 'bar')
 
     def test_php_arrow_still_stripped(self):
-        self.assertEqual(_bare_callee_name('$this->validate'), 'validate')
+        self.assertEqual(bare_callee_name('$this->validate'), 'validate')
 
     def test_last_separator_wins_for_mixed_forms(self):
-        self.assertEqual(_bare_callee_name('a.b::c'), 'c')
+        self.assertEqual(bare_callee_name('a.b::c'), 'c')
 
 
 class TestCppScopeResolutionCallers(unittest.TestCase):
@@ -321,7 +321,7 @@ class TestCppNewExpressionCallers(unittest.TestCase):
     PHP's 'object_creation_expression' -- calls:// silently returned zero
     callers for every heap-allocated C++ constructor call before this fix.
     Unlike Swift's constructor_expression (rescued for free by
-    _bare_callee_name's generic-suffix stripping, since its raw callee text
+    bare_callee_name's generic-suffix stripping, since its raw callee text
     still carries the real name before a '<'), new_expression's raw callee
     text from the old generic child(0) fallback was the bare literal "new"
     keyword -- no generic suffix to strip, so it needed its own

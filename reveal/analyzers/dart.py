@@ -255,7 +255,7 @@ class DartAnalyzer(TreeSitterAnalyzer):
         (`obj`/`this`/`Class`) is whatever precedes that.
 
         Reconstructs one level of "receiver.method" (enough for
-        `_bare_callee_name`'s last-segment split to resolve correctly for
+        `bare_callee_name`'s last-segment split to resolve correctly for
         chains of any depth, matching every prior language's precedent that
         a full multi-segment reconstruction isn't required for recall).
         `!` (null-assertion) selectors are transparently skipped when

@@ -48,22 +48,8 @@ ROWS = [
     ('.zig', 'bare', 'fn g() void {}\nfn f() void { g(); }\n', 'g', {'f'}),
 ]
 
-# What ``ast`` gets wrong today, by task. A fixed row fails here until it is taken out.
-AST_GAPS = {
-    ('.cpp', 'member defined outside its class'): 'BACK-3145',
-    ('.java', 'new'): 'BACK-3145',
-    ('.php', '$this->'): 'BACK-3145',
-    ('.php', 'self::'): 'BACK-3145',
-    ('.rs', 'Type::'): 'BACK-3145',
-    ('.py', 'same name in another module'): 'BACK-3128',
-}
-
-
-def _rows(gaps):
-    for row in ROWS:
-        task = gaps.get(row[:2])
-        marks = [pytest.mark.xfail(reason=task, strict=True)] if task else []
-        yield pytest.param(*row, id=f'{row[0][1:]}-{row[1]}', marks=marks)
+ROW = pytest.mark.parametrize('suffix,spelling,source,name,callers',
+                              [pytest.param(*row, id=f'{row[0][1:]}-{row[1]}') for row in ROWS])
 
 
 @pytest.fixture
@@ -75,13 +61,13 @@ def program(tmp_path):
     return write
 
 
-@pytest.mark.parametrize('suffix,spelling,source,name,callers', list(_rows({})))
+@ROW
 def test_calls_names_the_callers(program, suffix, spelling, source, name, callers):
     answer = api.query('calls', program(suffix, source), callers=name)
     assert {row['caller'] for level in answer['levels'] for row in level['callers']} == callers
 
 
-@pytest.mark.parametrize('suffix,spelling,source,name,callers', list(_rows(AST_GAPS)))
+@ROW
 def test_ast_names_the_callers(program, suffix, spelling, source, name, callers):
     answer = api.query('ast', program(suffix, source))
     found = [row for row in answer['results'] if row['name'] == name and 'called_by' in row]
@@ -89,8 +75,24 @@ def test_ast_names_the_callers(program, suffix, spelling, source, name, callers)
     assert set(found[0]['called_by']) == callers
 
 
-def test_every_gap_names_a_row():
-    assert set(AST_GAPS) <= {row[:2] for row in ROWS}
+# A qualifier can say the call goes to another function of the same name, or that it stays here after all.
+OWN_NAME = [
+    ('.cpp', 'void A::init() { Base::init(); }\n', 'A::init', set()),
+    ('.cpp', 'void A::init() {}\nvoid B::init() {}\nvoid B::f() { A::init(); }\n', 'A::init', {'B::f'}),
+    ('.cpp', 'void A::init() {}\nvoid B::init() {}\nvoid B::f() { A::init(); }\n', 'B::init', set()),
+    ('.php', '<?php\nclass A extends B {\n  function init() { parent::init(); }\n}\n', 'init', set()),
+    ('.py', 'class A(B):\n    def init(self):\n        super().init()\n', 'init', set()),
+    ('.py', 'import json\n\n\ndef load(json):\n    return json.load()\n', 'load', {'load'}),
+    ('.py', 'import json\n\n\ndef load(p):\n    json = p.child\n    return json.load()\n', 'load', {'load'}),
+    ('.go', 'package p\n\nimport "strings"\n\nfunc Trim(s string) string { return strings.Trim(s, " ") }\n', 'Trim', set()),
+    ('.js', 'import path from "path";\nfunction join(a) { return path.join(a); }\n', 'join', set()),
+]
+
+
+@pytest.mark.parametrize('suffix,source,name,callers', OWN_NAME)
+def test_ast_reads_the_qualifier_of_a_same_named_call(program, suffix, source, name, callers):
+    found = [row for row in api.query('ast', program(suffix, source))['results'] if row['name'] == name]
+    assert len(found) == 1 and set(found[0]['called_by']) == callers, found
 
 
 # One caller is an ordinary function, the other a property getter. Listing only the first is a wrong answer unless

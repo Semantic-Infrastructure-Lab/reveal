@@ -37,7 +37,7 @@ from ...defaults import TEST_FRAMEWORK_CALLEE_NAMES
 from ...utils.causes import is_environmental
 from ...utils.gitignore import gitignore_enabled
 from ...utils.path_utils import _walk_code_files, is_unsafe_scan_root, to_posix
-from ...core.definition_names import lookup_keys, name_matches
+from ...core.definition_names import bare_callee_name, lookup_keys, name_matches
 from ...reveal_types import PathFailure
 
 # Module-level LRU cache: directory → (cache_key, index)
@@ -74,90 +74,6 @@ def _get_decorator_names(elem: Dict[str, Any]) -> Set[str]:
     return {name for d in elem.get('decorators', []) for name in decorator_names(d)}
 
 
-def _bare_callee_name(callee: str) -> str:
-    """Strip a qualified callee down to its final bare segment.
-
-    Handles PHP `$this->validate` -> `validate`, dotted `obj.method` /
-    `pkg.Func` -> `method`/`Func`, and C++ `ClassName::get_singleton` ->
-    `get_singleton` (BACK-414: `::` was never handled, so the overwhelming
-    majority of real-world C++ call sites — which use scope-qualified static
-    calls like `Engine::get_singleton()` — were never indexed under the bare
-    name callers/callees actually search for). Whichever separator occurs
-    last in the string wins, so mixed forms resolve to the final segment.
-
-    Also strips PHP's "new ClassName" constructor-call prefix (from
-    `core/callees/php.py:object_creation`) and a leading backslash fully-qualified-namespace
-    marker (PHP's "resolve from the global namespace, not the current one"
-    syntax, e.g. sprintf() written as "\\sprintf", common after any
-    namespaced file that references a global-namespace builtin). Neither is
-    a real-vs-bare distinction any other language has, so both were passed
-    through unbroken — the calls-recall-oracle PHP measurement (BACK-730,
-    seventh language) found real corpus misses this caused: "new
-    Walker_Nav_Menu_Checklist()" and "throw new WP_HTML_Unsupported_Exception"
-    never matched a target lookup for the bare class name, and "\\sprintf"/
-    "\\in_array"/"\\fopen" (PSR-7 vendor code, this corpus) never matched
-    "sprintf"/"in_array"/"fopen".
-
-    Also strips a trailing C# explicit generic-argument suffix
-    (`List<Video>`, `Method<string>`, `Class<T>.Static<U>` -> `List`/
-    `Method`/`Static`) -- the calls-recall-oracle C# measurement (BACK-730,
-    eighth language) found `new List<T>()`/`new NullLogger<T>()`/
-    `new GenericEventArgs<T>()` (Jellyfin's dominant generic-constructor
-    idiom) and explicit generic-method invocations never matched a bare
-    `?target=List`/`?target=Method` lookup, same bug *class* as BACK-733's
-    Rust turbofish gap: the raw callee text keeps everything from the type/
-    method name's own extraction, unlike Rust where the fix already lives
-    in the extraction layer (`_callee_name_from_node`'s `generic_function`
-    case) -- C#'s `object_creation_expression`/`invocation_expression`
-    extraction has no such node-shape special case, so the suffix survives
-    to this bare-name layer instead. Cut from the first `<` to end-of-string
-    (mirrors the C# oracle's own `SimpleTypeName`-adjacent stripping) --
-    safe because no separator this function handles (`.`, `->`, `::`) is
-    ever legally followed by a bare `<` in a real callee.
-
-    Also strips leading/trailing whitespace from the final bare segment --
-    a fluent call chain split across lines for readability (e.g. Moq's
-    `_mockUserManager.\n    Setup(...)`, a common C# test idiom) makes the
-    raw callee text literally `"_mockUserManager.\n    Setup"`: separator
-    splitting on the `.` correctly isolates the method name but leaves the
-    newline+indentation between it and the separator attached to the bare
-    segment (`"\n    Setup"` != `"Setup"`), so it never matched a bare
-    `?target=Setup` lookup (calls-recall-oracle C# measurement, BACK-730,
-    eighth language). Identifiers can never legally contain whitespace, so
-    a plain `.strip()` on the final segment is always safe.
-
-    Also handles Lua's single-colon method-call idiom (`db:init_connector`,
-    `self:check_version_compat`) -- Lua's DOMINANT OOP method-call syntax
-    (calls-recall-oracle Lua measurement, BACK-730, sixteenth language).
-    `_extract_callee` leaves colon-calls receiver-qualified same as dotted
-    calls (by design, see nav_calls.py), but this function never split on a
-    bare single `:` -- only `->`/`.`/`::` -- so every colon-method call's
-    bare callee stayed the full "receiver:method" string and never matched
-    a bare `?target=method` lookup. Adding a plain `rfind(':')` to the same
-    `max(...)` is safe for `::`-using languages too: for an actual `::`
-    occurrence, `rfind(':')` can only land one character to the right of
-    `rfind('::')` (the second colon of the same pair), and both branches
-    below resolve to the identical split point (either the literal `::`
-    branch consumes 2 chars from the `::` start, or the single-`:` branch
-    consumes 1 char from one position later) -- so C++'s
-    `Engine::get_singleton` and PHP/Java's `Class::method` are unaffected.
-    """
-    if callee.startswith('new '):
-        callee = callee[4:]
-    if callee.startswith('\\'):
-        callee = callee[1:]
-    idx = max(callee.rfind('->'), callee.rfind('.'), callee.rfind('::'), callee.rfind(':'))
-    if idx == -1:
-        bare = callee
-    elif callee[idx:idx + 2] in ('->', '::'):
-        bare = callee[idx + 2:]
-    else:
-        bare = callee[idx + 1:]
-    gidx = bare.find('<')
-    bare = bare[:gidx] if gidx != -1 else bare
-    return bare.strip()
-
-
 def _index_callee(
     index: Dict[str, List[Dict[str, Any]]],
     callee: str,
@@ -166,7 +82,7 @@ def _index_callee(
     class_aliases: Optional[List[ClassAliasSpan]] = None,
 ) -> None:
     """Add *record* to *index* under the bare name, dotted/arrow form, and canonical alias."""
-    bare = _bare_callee_name(callee)
+    bare = bare_callee_name(callee)
     index.setdefault(bare, []).append(record)
     if bare != callee:
         index.setdefault(callee, []).append(record)
@@ -215,7 +131,7 @@ def _reverse_evidence(record: Dict[str, Any], frontiers: Tuple[_ReverseTarget, .
     target = frontiers[0]
     if not target.file or resolver is None:
         return {}
-    candidates = resolver.name_candidates(_bare_callee_name(target.name), record['file'])
+    candidates = resolver.name_candidates(bare_callee_name(target.name), record['file'])
     call = record.get('call_expr', target.name)
     shadows = record.get('shadows', ())
     if not resolver.has_import_target(call, record['file'], shadows) or all(d.get('member') for d in candidates):
@@ -257,7 +173,7 @@ def _bfs_level(
     for _name, group in groupby(sorted(current_targets), key=lambda t: t.name):
         frontiers = tuple(group)
         target = frontiers[0]
-        bare = _bare_callee_name(target.name)
+        bare = bare_callee_name(target.name)
         records = index.get(target.name, []) + (index.get(bare, []) if bare != target.name else [])
         kept: Dict[Tuple[str, str, int], Dict[str, Any]] = {}  # this name's records, by caller definition
         for record in records:
@@ -697,7 +613,7 @@ def _defined_sites(file_struct: Dict[str, Any]) -> Iterator[Tuple[str, int]]:
               if elem.get('category') == 'classes']
     for name, line in named:
         if name:
-            for key in (*lookup_keys(name), _bare_callee_name(name)):
+            for key in (*lookup_keys(name), bare_callee_name(name)):
                 yield key, line
 
 

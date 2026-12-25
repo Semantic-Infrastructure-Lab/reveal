@@ -15,7 +15,7 @@ import tree_sitter_language_pack as ts
 
 from reveal.adapters.ast.nav_effects import collect_effects
 from reveal.adapters.calls.adapter import CallsAdapter
-from reveal.adapters.calls.index import _bare_callee_name
+from reveal.adapters.calls.index import bare_callee_name
 from reveal.core import node_children
 from reveal.core.nav_calls import range_calls
 from reveal.core.node_taxonomy import FUNCTION_TYPES
@@ -66,7 +66,7 @@ def _nav_callees(path, language='swift'):
 def _both_paths_agree(path):
     analyzer_calls = get_analyzer(str(path))(str(path)).get_structure()['functions'][0]['calls']
     nav_calls = _nav_callees(path)
-    assert {_bare_callee_name(c) for c in analyzer_calls} == {_bare_callee_name(c) for c in nav_calls}, (
+    assert {bare_callee_name(c) for c in analyzer_calls} == {bare_callee_name(c) for c in nav_calls}, (
         analyzer_calls, nav_calls)
     return analyzer_calls
 

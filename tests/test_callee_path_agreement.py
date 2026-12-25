@@ -8,7 +8,7 @@ compares the *bare* callee names -- the form calls:// indexes by -- so a call
 shape that one path sees and the other misses fails here.
 
 Receiver text may legitimately differ (`a.b().c` vs `.c` for a chained call);
-that normalizes away in `_bare_callee_name`. What must not differ is which
+that normalizes away in `bare_callee_name`. What must not differ is which
 calls exist. Found by this probe: Ruby paren-less calls (BACK-1299), Java
 `new Foo()`, and a junk `()` callee on every Dart call, all nav-side gaps.
 """
@@ -16,7 +16,7 @@ calls exist. Found by this probe: Ruby paren-less calls (BACK-1299), Java
 import pytest
 import tree_sitter_language_pack as ts
 
-from reveal.adapters.calls.index import _bare_callee_name
+from reveal.adapters.calls.index import bare_callee_name
 from reveal.core.node_taxonomy import FUNCTION_TYPES
 from reveal.core.treesitter_compat import ts_parse, tree_root
 from reveal.core import node_children
@@ -86,7 +86,7 @@ def _first_function(root):
 
 
 def _bare(names):
-    return {_bare_callee_name(n) for n in names if n}
+    return {bare_callee_name(n) for n in names if n}
 
 
 def _both_paths(tmp_path, suffix, language, src):

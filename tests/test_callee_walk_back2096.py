@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from reveal.adapters.calls.adapter import CallsAdapter
-from reveal.adapters.calls.index import _bare_callee_name, find_callees
+from reveal.adapters.calls.index import bare_callee_name, find_callees
 from reveal.utils.path_utils import to_posix
 
 # Fixtures copied from the manager's repro (colliding-asteroid-1019/repro/d2066/{a,b}).
@@ -87,9 +87,9 @@ def test_level_one_edges_equal_find_callees_call_lists(tmp_path, language):
     path = _tree(tmp_path, files)
     matches = find_callees(path, root)['matches']
     assert len(matches) == 1 and matches[0]['calls'], 'fixture must define one root with calls'
-    expected = sorted(_bare_callee_name(call) for call in matches[0]['calls'])
+    expected = sorted(bare_callee_name(call) for call in matches[0]['calls'])
     edges = _root_edges(path, root, 1)
-    assert sorted(_bare_callee_name(callee) for _, _, callee, _ in edges) == expected
+    assert sorted(bare_callee_name(callee) for _, _, callee, _ in edges) == expected
 
 
 # --- the shared walk's own contract ----------------------------------------------------------

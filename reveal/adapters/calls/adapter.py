@@ -28,7 +28,7 @@ from reveal.reveal_types import CONTRACT_VERSION, ErrorEntry, RevealResult, Warn
 from ..base import ResourceAdapter, register_adapter, register_renderer
 from .confidence import build_meta as _call_graph_meta, unindexed_accessor_warning
 from .index import (find_callers, find_callees, rank_by_callers, module_graph_from_importers,
-                    walk_callees, callee_levels, callee_source, source_directory, CalleeWalk, _bare_callee_name,
+                    walk_callees, callee_levels, callee_source, source_directory, CalleeWalk, bare_callee_name,
                     _split_root)
 from ..ast.analysis import collect_structures
 from ...core.definition_names import name_matches
@@ -1033,7 +1033,7 @@ class CallsAdapter(ResourceAdapter):
 
     def _defines(self, name: str) -> bool:
         """Any element of any kind (a class too: `Foo()` calls it) is named *name* or its bare tail."""
-        wanted = {name, _bare_callee_name(name)}
+        wanted = {name, bare_callee_name(name)}
         return any(name_matches(elem.get('name'), want)
                    for file_struct in collect_structures(str(self._directory()))
                    for elem in file_struct.get('elements', []) for want in wanted)

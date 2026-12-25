@@ -21,6 +21,7 @@ from typing import Callable, Iterable, List, Set, ClassVar, Optional, Tuple, Typ
 
 from .packages import PackageModel, PackageUnit
 from .types import ImportExtraction, ImportStatement, restamp_file_path
+from .unused import binds_reliably, bound_names
 from ...core import disk_cache
 from ...registry import file_extension, get_analyzer
 from ...utils.path_utils import search_parents_within_ceiling
@@ -448,6 +449,10 @@ class LanguageExtractor(ABC):
             Should handle encoding errors gracefully.
         """
         pass
+
+    def reliably_bound_names(self, file_path: Path) -> Set[str]:
+        """The local names the file's own imports bind by its language's rule, guesses left out."""
+        return {name for stmt in self.extract_imports(file_path) if binds_reliably(stmt) for name in bound_names(stmt)}
 
     @abstractmethod
     def extract_symbols(self, file_path: Path) -> Set[str]:

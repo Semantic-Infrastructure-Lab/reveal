@@ -21,6 +21,7 @@ from .core import disk_cache
 from .core import suppress_treesitter_warnings
 from .core import node_children as _children
 from .core.decorator_nodes import function_decorator_nodes
+from .core.local_callers import callers_in_file
 from .core import node_prev_sibling as _prev_sibling
 from .core import iter_tree as _iter_tree
 from .core.treesitter_compat import (
@@ -367,31 +368,6 @@ def _merge_call_lines(into: Optional[Dict[str, List[int]]], lines_of: Dict[str, 
         return
     for name, lines in lines_of.items():
         into.setdefault(name, []).extend(lines)
-
-
-def build_callers_index(functions: List[StructureItem]) -> Dict[str, List[str]]:
-    """Invert the callees map to produce a within-file callers index.
-
-    Args:
-        functions: List of function dicts with 'name' and 'calls' fields.
-
-    Returns:
-        Dict mapping function name → sorted list of names that call it (within this file).
-
-    Example:
-        [{'name': 'main', 'calls': ['parse', 'run']},
-         {'name': 'run',  'calls': ['parse']}]
-        → {'parse': ['main', 'run'], 'run': ['main']}
-    """
-    callers: Dict[str, List[str]] = {}
-    for func in functions:
-        for callee in func.get('calls', []):
-            # Strip attribute prefix for local matching: "self.bar" → "bar"
-            local_name = callee.split('.')[-1]
-            callers.setdefault(local_name, [])
-            if func['name'] not in callers[local_name]:
-                callers[local_name].append(func['name'])
-    return callers
 
 
 # Node kinds used to pair a function/method's real name with its argument
@@ -829,9 +805,9 @@ class TreeSitterAnalyzer(FileAnalyzer):
         self._add_imports(structure)
         functions = self._extract_functions()
         if not self._outline_only:
-            callers_index = build_callers_index(functions)
+            callers = callers_in_file(functions, lambda: self._names_bound_by_imports, self._function_text)
             for func in functions:
-                func['called_by'] = callers_index.get(func['name'], [])
+                func['called_by'] = callers[func['name']]
         structure['functions'] = functions
         structure['classes'] = self._extract_classes()
         structure['structs'] = self._extract_structs()
@@ -937,13 +913,30 @@ class TreeSitterAnalyzer(FileAnalyzer):
         imports.sort(key=lambda item: item['line'])
         return imports
 
-    def _imports_from_extractor(self) -> List[Dict[str, Any]]:
-        """Structure-shaped imports from the language's imports:// extractor."""
+    def _import_extractor(self) -> Any:
+        """(this file's path, its language's imports:// extractor or None)."""
         from pathlib import Path
         from .analyzers.imports.base import get_extractor
 
         path = Path(str(self.path))
-        extractor = get_extractor(path)
+        return path, get_extractor(path)
+
+    @functools.cached_property
+    def _names_bound_by_imports(self) -> Set[str]:
+        path, extractor = self._import_extractor()
+        try:
+            names: Set[str] = extractor.reliably_bound_names(path) if extractor is not None else set()
+            return names
+        except OSError as e:  # the file went away since it was read: no import evidence, so every call may be local
+            logger.debug("no import names for %s: %s", path, failure_cause(e))
+            return set()
+
+    def _function_text(self, function: Any) -> str:
+        return '\n'.join(self.lines[function['line'] - 1:function.get('line_end', function['line'])])
+
+    def _imports_from_extractor(self) -> List[Dict[str, Any]]:
+        """Structure-shaped imports from the language's imports:// extractor."""
+        path, extractor = self._import_extractor()
         if extractor is None:
             return []
         try:

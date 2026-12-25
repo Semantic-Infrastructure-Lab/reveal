@@ -935,7 +935,7 @@ class TestSwiftPrefixExpressionCallee(unittest.TestCase):
     common predicate-negation idiom) parses the whole `!isRunning` as one
     `prefix_expression(bang, simple_identifier)` callee node, not a plain
     identifier. Taking the whole node's raw text (old behavior) left the
-    leading "!" in the callee string, and `_bare_callee_name` has no
+    leading "!" in the callee string, and `bare_callee_name` has no
     separator to act on a bare identifier, so the index key was literally
     "!isRunning", never matching a bare `?target=isRunning` lookup. Real
     corpus miss: SignalServiceKit's `BackupAttachmentCoordinator.swift`

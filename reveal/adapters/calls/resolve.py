@@ -18,7 +18,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from ...analyzers.imports.bindings import ProjectBindings, reaches
-from .index import _bare_callee_name, _lang_family
+from ...core.definition_names import bare_callee_name
+from .index import _lang_family
 
 Definition = Dict[str, Any]
 
@@ -59,7 +60,7 @@ class CallResolver:
         definitions when the name stays ambiguous, or None when it reaches no project definition.
         ``shadows``: the call qualifiers the calling definition declares itself (a parameter or local
         ``src``), which no import binds there (BACK-2580)."""
-        tail = _bare_callee_name(call)
+        tail = bare_callee_name(call)
         from ..ast.call_graph import build_alias_map
         if caller_file not in self._alias_maps:
             self._alias_maps[caller_file] = build_alias_map(caller_file)
