@@ -26,6 +26,7 @@ from ...utils.invocation_log import json_answer_running
 from ...utils.results import PARSE_RECOVERED, outcome_of
 from ...utils.causes import failure_cause
 from ...utils.parallel import note_parse, read_files
+from .accessor_sites import accessor_call_sites, has_accessor_scopes
 
 logger = logging.getLogger(__name__)
 
@@ -579,12 +580,14 @@ def _site_call_lines(sites: List[Dict[str, Any]]) -> Dict[str, List[int]]:
     return {callee: sorted(found) for callee, found in lines.items()}
 
 
-def _class_field_sources(file_struct: Dict[str, Any]):
-    """One caller per class field whose initializer calls something (BACK-2230)."""
-    for field in file_struct.get('class_field_call_sites', []):
-        yield {'category': 'class_fields', 'name': field['name'], 'line': field['line'], 'caller_kind': 'class_field',
-               'calls': list(dict.fromkeys(s['callee'] for s in field['sites'])), 'call_sites': field['sites'],
-               'call_lines': _site_call_lines(field['sites']), 'callable': field.get('callable', True)}
+def _property_sources(file_struct: Dict[str, Any]):
+    """One caller per class field whose initializer calls something (BACK-2230), and per property whose
+    accessors do (BACK-3142)."""
+    for layer, kind in (('class_field_call_sites', 'class_field'), ('accessor_call_sites', 'accessor')):
+        for field in file_struct.get(layer, []):
+            yield {'category': 'class_fields', 'name': field['name'], 'line': field['line'], 'caller_kind': kind,
+                   'calls': list(dict.fromkeys(s['callee'] for s in field['sites'])), 'call_sites': field['sites'],
+                   'call_lines': _site_call_lines(field['sites']), 'callable': field.get('callable', True)}
 
 
 def _walk_call_lines(file_struct: Dict[str, Any], elem: Dict[str, Any]) -> Dict[str, List[int]]:
@@ -613,7 +616,7 @@ def call_sources(file_struct: Dict[str, Any]):
     shadowed = file_struct.get('shadowed_qualifiers', {})
     for elem in file_struct.get('elements', []):
         yield _element_source(file_struct, _with_shadows(elem, shadowed), refs)
-    yield from _class_field_sources(file_struct)
+    yield from _property_sources(file_struct)
     sites = [s for s in file_struct.get('module_call_sites', []) if s.get('relationship') != 'jsx_reference']
     references = [r for r in refs if r['owner'] == '<module>']
     if sites or references:
@@ -701,6 +704,8 @@ def _call_site_layer_complete(layer: Dict[str, Any], family: Optional[str]) -> b
         return False
     if not isinstance(layer.get('shadowed_qualifiers'), dict):
         return False  # stored before locals shadowing an import were recorded (BACK-2580)
+    if has_accessor_scopes(family) and not isinstance(layer.get('accessor_call_sites'), list):
+        return False  # stored before accessors were call sources (BACK-3142)
     if family == 'js' and not isinstance(layer.get('class_field_call_sites'), list):
         return False
     if family == 'js' and not all('callable' in f for f in layer['class_field_call_sites']):
@@ -730,12 +735,16 @@ def _add_call_sites(result: Dict[str, Any], file_path: str, analyzer) -> None:
         if layer is not None and _call_site_layer_complete(layer, family):
             result['module_call_sites'] = layer['module_call_sites']
             result['shadowed_qualifiers'] = layer['shadowed_qualifiers']
+            if has_accessor_scopes(family):
+                result['accessor_call_sites'] = layer['accessor_call_sites']
             if family == 'js':
                 result['jsx_references'] = layer['jsx_references']
                 result['class_field_call_sites'] = layer['class_field_call_sites']
             return
     result['module_call_sites'] = module_call_sites(file_path, analyzer, result['elements'])
     result['shadowed_qualifiers'] = shadowed_qualifiers(file_path, analyzer, result['elements'])
+    if has_accessor_scopes(family):
+        result['accessor_call_sites'] = accessor_call_sites(str(family), analyzer, _node_text(analyzer.content))
     if family == 'js':
         result['class_field_call_sites'] = class_field_call_sites(file_path, analyzer)
         from ..calls.references import jsx_component_references
@@ -743,6 +752,8 @@ def _add_call_sites(result: Dict[str, Any], file_path: str, analyzer) -> None:
     if persist:
         stored = {'module_call_sites': result['module_call_sites'],
                   'shadowed_qualifiers': result['shadowed_qualifiers']}
+        if 'accessor_call_sites' in result:
+            stored['accessor_call_sites'] = result['accessor_call_sites']
         if family == 'js':
             stored.update(jsx_references=result['jsx_references'], class_field_call_sites=result['class_field_call_sites'])
         analyzer.store_call_site_layer(form, stored)

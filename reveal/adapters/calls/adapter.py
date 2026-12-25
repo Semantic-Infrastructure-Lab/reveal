@@ -26,7 +26,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, cast
 from reveal.reveal_types import CONTRACT_VERSION, ErrorEntry, RevealResult, WarningEntry
 
 from ..base import ResourceAdapter, register_adapter, register_renderer
-from .confidence import build_meta as _call_graph_meta, unindexed_accessor_warning
+from .confidence import build_meta as _call_graph_meta, unindexed_scopes_note
 from .index import (find_callers, find_callees, rank_by_callers, module_graph_from_importers,
                     walk_callees, callee_levels, callee_source, source_directory, CalleeWalk, bare_callee_name,
                     _split_root)
@@ -578,10 +578,16 @@ def _answer_fields(result: Dict[str, Any]) -> Optional[Tuple[Tuple[str, ...], Tu
     return names, (*lists, 'levels', 'definitions'), (*counts, *_WALK_TOTALS)
 
 
+def _unread_calls(result_type: str, capability_tier: Optional[Dict[str, Any]]) -> str:
+    """Undefined and uncalled as far as the index reads: a callers answer says which calls it does not (BACK-3134)."""
+    note = unindexed_scopes_note((capability_tier or {}).get('by_language', {})) if result_type == 'calls_query' else ''
+    return f'. {note}' if note else ''
+
+
 def _calls_absence_claimed(result: Dict[str, Any]) -> bool:
     """The answer says its name has no definition: the canonical message on an empty answer."""
     return (result.get('type') in _ABSENCE_TYPES and isinstance(result.get('path'), str)
-            and result.get('error') == _calls_absence_message(result) and _calls_observations(result) == 0)
+            and str(result.get('error') or '').startswith(_calls_absence_message(result)) and _calls_observations(result) == 0)
 
 
 def _calls_observations(result: Dict[str, Any]) -> int:
@@ -599,14 +605,6 @@ def _calls_missing_evidence(result: Dict[str, Any]) -> bool:
     if not isinstance(errors, list) or not isinstance(warnings, list):
         return True
     return bool(errors) or any(isinstance(w, dict) and w.get('type') in LOST_EVIDENCE for w in warnings)
-
-
-def _missing_callers(result_type: str, capability_tier: Optional[Dict[str, Any]]) -> List[WarningEntry]:
-    """An answer about who calls something says which callers no index holds (BACK-3142)."""
-    if result_type not in ('calls_query', 'calls_ranking') or not capability_tier:
-        return []
-    warning = unindexed_accessor_warning(capability_tier.get('by_language', {}))
-    return [cast(WarningEntry, warning)] if warning else []
 
 
 def _unread_callers(result_type: str, path: str) -> List[WarningEntry]:
@@ -837,7 +835,6 @@ class CallsAdapter(ResourceAdapter):
         analyzed = _analyzed_files(data.pop('analysis_files_walked', None), meta.pop('analyzed_files', None), skipped)
         known_limits = meta.pop('known_limits', [])
         meta['warnings'].extend(_unread_callers(result_type, self.path))
-        meta['warnings'].extend(_missing_callers(result_type, meta.get('capability_tier')))
         if analysis_capped:  # not a loss of evidence: what the answer's resolution did not cover (BACK-2570)
             meta['warnings'].append({'type': 'analysis_capped', 'code': 'W-CALLS-13', 'message': analysis_capped})
         if rule is not None:
@@ -849,7 +846,7 @@ class CallsAdapter(ResourceAdapter):
         if 'path' in data:
             data['path'] = to_posix(data['path'])
         if absent is not None and clean and absent():
-            data['error'] = _calls_absence_message(data)
+            data['error'] = _calls_absence_message(data) + _unread_calls(result_type, meta.get('capability_tier'))
             # The failure in meta.errors with its code, as every other refusal carries it (BACK-3025).
             meta.setdefault('errors', []).append({'code': FailureCause.INVALID_REQUEST.value, 'message': data['error']})
         elif _total_loss(result_type, data, meta['warnings'], analyzed):

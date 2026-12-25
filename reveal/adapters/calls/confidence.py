@@ -70,25 +70,11 @@ _UNMEASURED_WALK_WARNING = {
 MODULE_SCOPE_LANGUAGES = frozenset({'python', 'javascript', 'typescript', 'tsx', 'php', 'ruby'})
 
 
-# Languages whose property accessors hold code that no element stands for, so a call inside one has no caller.
-# JS, TS and Dart accessors are indexed.
-_UNINDEXED_ACCESSORS = {
-    'csharp': 'C# properties, indexers, events and destructors',
-    'kotlin': 'Kotlin get()/set()',
-    'swift': 'Swift computed properties, observers and subscripts',
-    'php': 'PHP property hooks',
-}
-
-
-def unindexed_accessor_warning(languages: Iterable[str]) -> Optional[Dict[str, Any]]:
-    """W-CALLS-14 for a scope holding a language whose accessors are not indexed, or None. It qualifies a
-    non-empty answer too: a function called there and elsewhere listed the other caller and nothing else (BACK-3142)."""
-    named = sorted(set(languages) & set(_UNINDEXED_ACCESSORS))
-    if not named:
-        return None
-    where = '; '.join(_UNINDEXED_ACCESSORS[lang] for lang in named)
-    return {'code': 'W-CALLS-14', 'type': 'not_indexed', 'languages': named,
-            'message': f'Calls inside property accessors are not indexed ({where}): this answer can miss callers there.'}
+def unindexed_scopes_note(languages: Iterable[str]) -> str:
+    """What an empty answer about a name leaves unread in *languages*, or '' (BACK-3107, BACK-3134)."""
+    unread = sorted(set(languages) - MODULE_SCOPE_LANGUAGES)
+    return ('Calls outside named functions (class bodies, top-level code, anonymous functions) are not indexed '
+            f"for {', '.join(unread)}." if unread else '')
 
 
 def _unmeasured_language_warning(per_language: Dict[str, int]) -> Optional[Dict[str, Any]]:

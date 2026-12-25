@@ -274,6 +274,11 @@ own: the field is the caller, named like a method (`x`, `_save`), never `<module
 the field's line as `caller_def_line`, and the calls inside the initializer as `call_lines`. A field that holds a function
 (`f = () => helper()`) is a listed method as before, and a call inside a method stays that method's.
 
+In C#, Kotlin, Swift and PHP a call inside a property's accessors (`get`/`set`, a `=>` property, observers, PHP property
+hooks) has the property as its caller, with `caller_kind: accessor` and the lines as `call_lines`. A C# indexer is
+`this[]`, a destructor `~Name`; a Swift subscript is `subscript`, a deinitializer `deinit`. A property inside a function
+stays that function's. JS, TS and Dart accessors are listed as functions.
+
 ### `callees`
 
 Forward lookup — what does this function call? Scans all definitions of the function name across the project:
@@ -470,11 +475,6 @@ Where the scan holds languages whose top-level and class-body calls are not inde
 and Ruby), that line also names them.
 
 Standing language caveats stay verbatim in JSON `meta.known_limits`; the pointer names that field.
-
-A callers or ranking answer over C#, Kotlin, Swift or PHP also prints a warning above the list (`W-CALLS-14`): calls
-inside property accessors are not indexed there (`get`/`set`, indexers, events and destructors in C#, observers and
-subscripts in Swift, property hooks in PHP), so a function called only there, or also there, has callers the answer
-does not list. JS, TS and Dart accessors are indexed.
 
 If `.gitignore` (or `--exclude`/REVEAL_IGNORE) hid every file under the path, the zero is
 not the code's: the output adds `⚠ No files left to analyze: N entries hidden by .gitignore

@@ -342,10 +342,10 @@ def _cached_callers_index(dir_str: str, cache_key: Any,
 
 def _scope_record_fields(elem: Dict[str, Any]) -> Dict[str, Any]:
     """The kind of a caller that is a scope rather than a listed function: ``<module>`` (BACK-2191) or a
-    class field (BACK-2230). ``call_sources`` gives a scope its definition line (``<module>``: 1) and its
+    class field (BACK-2230) or a property with accessors (BACK-3142). ``call_sources`` gives a scope its definition line (``<module>``: 1) and its
     ``call_lines``, as it gives a function (BACK-2781)."""
     kind = elem.get('caller_kind')
-    return {'caller_kind': kind} if kind in ('module', 'class_field') else {}
+    return {'caller_kind': kind} if kind in ('module', 'class_field', 'accessor') else {}
 
 
 def build_callers_index(path: str, structures: Optional[StructureList] = None, *,
