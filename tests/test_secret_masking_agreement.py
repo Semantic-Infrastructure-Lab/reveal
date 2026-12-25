@@ -9,8 +9,11 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 import pytest
+
+from reveal.utils.secrets import redact_secrets
 
 pytestmark = pytest.mark.conformance
 
@@ -50,6 +53,14 @@ SHAPES = {
     'quoted header in a command': 'curl -H "Authorization: Bearer {}" https://example.com',
     'basic header in a command': "curl -H 'Authorization: Basic {}' https://example.com",
     'url parameter': 'https://example.com/mcp?api_key={}&page=2',
+    'curl -u': 'curl -u bob:{} https://example.com',
+    'curl --user argument': ['curl', '--user', 'bob:{}'],
+    'mysql -p': 'mysql -h db -u root -p{} app',
+    'mysql -p argument': ['mysqldump', '-uroot', '-p{}'],
+    'JSON in a command': 'curl -d \'{{"user": "bob", "password": "{}"}}\' https://example.com',
+    'escaped JSON in a command': 'curl -d "{{\\"password\\": \\"{}\\"}}" https://example.com',
+    'name: value in a command': 'echo password: {}',
+    'webhook address': 'https://hooks.slack.com/services/T0/B0/{}',
 }
 
 
@@ -59,32 +70,42 @@ def _planted(case, shape):
 
 SHAPED = {case: _planted(case, shape) for case, shape in SHAPES.items()}
 LISTED = [canary('list under a secret name')]
-IN_FILES = [*NAMED, *SHAPED, 'list under a secret name']
+TABLED = {'prod': canary('table under a secret name')}
+IN_FILES = [*NAMED, *SHAPED, 'list under a secret name', 'table under a secret name', 'PLAIN_NAME']
 
 HARMLESS = {
     'EDITOR': 'vim-visible', 'PLAIN_SITE': 'https://example.com/visible?page=2', 'NOTE': 'password rotation is monthly',
 }
-HARMLESS_ARGS = ['-y', '@scope/server-visible', '--port=8123', 'author=visible', '--root', '/srv/visible']
+HARMLESS_ARGS = ['-y', '@scope/server-visible', '--port=8123', 'author=visible', '--root', '/srv/visible',
+                 '--key-file', '/keys/visible.pem', '--sort-key=visible', 'primary_key=visible-id', 'token_count=4096']
+# Readable values that only a config file's env block is asked about: no name or look of theirs is a secret's.
+HARMLESS_ENV = {'MODEL': 'claude-sonnet-5-20250929', 'DATA': '/srv/a1b2c3d4e5f6a7/visible', 'MAX_OUTPUT_TOKENS': '64000'}
+
+
+IN_FILES_SHOWN = [*HARMLESS.values(), *HARMLESS_ENV.values(), *HARMLESS_ARGS]
 
 
 def _server():
-    return {'env': {**NAMED, **HARMLESS}, 'args': HARMLESS_ARGS, 'api_keys': LISTED,
+    return {'env': {**NAMED, **HARMLESS, **HARMLESS_ENV, 'PLAIN_NAME': canary('PLAIN_NAME')}, 'args': HARMLESS_ARGS,
+            'api_keys': LISTED, 'tokens': TABLED,
             **{f'shape{i}': value for i, value in enumerate(SHAPED.values())}}
 
 
 def _toml(table):
     """The planted server as TOML; its strings and lists are spelled the same in JSON."""
-    lines = ['[mcp_servers.s]'] + [f'{k} = {json.dumps(v)}' for k, v in table.items() if k != 'env']
-    return '\n'.join([*lines, '[mcp_servers.s.env]', *(f'{k} = {json.dumps(v)}' for k, v in table['env'].items())])
+    lines = ['[mcp_servers.s]'] + [f'{k} = {json.dumps(v)}' for k, v in table.items() if not isinstance(v, dict)]
+    for name in ('env', 'tokens'):
+        lines += [f'[mcp_servers.s.{name}]', *(f'{k} = {json.dumps(v)}' for k, v in table[name].items())]
+    return '\n'.join(lines)
 
 
 VIEWS = {
     'env': (['env'], list(NAMED), [*HARMLESS.values()]),
-    'claude settings': (['claude', 'settings'], IN_FILES, [*HARMLESS.values(), *HARMLESS_ARGS]),
-    'claude settings --key': (['claude', 'settings', '--key', 'mcpServers'], IN_FILES, [*HARMLESS.values(), *HARMLESS_ARGS]),
-    'claude config --key': (['claude', 'config', '--key', 'mcpServers'], IN_FILES, [*HARMLESS.values(), *HARMLESS_ARGS]),
-    'codex config': (['codex', 'config'], IN_FILES, [*HARMLESS.values(), *HARMLESS_ARGS]),
-    'codex config --key': (['codex', 'config', '--key', 'mcp_servers.s'], IN_FILES, [*HARMLESS.values(), *HARMLESS_ARGS]),
+    'claude settings': (['claude', 'settings'], IN_FILES, IN_FILES_SHOWN),
+    'claude settings --key': (['claude', 'settings', '--key', 'mcpServers'], IN_FILES, IN_FILES_SHOWN),
+    'claude config --key': (['claude', 'config', '--key', 'mcpServers'], IN_FILES, IN_FILES_SHOWN),
+    'codex config': (['codex', 'config'], IN_FILES, IN_FILES_SHOWN),
+    'codex config --key': (['codex', 'config', '--key', 'mcp_servers.s'], IN_FILES, IN_FILES_SHOWN),
 }
 
 
@@ -126,6 +147,22 @@ def test_no_planted_secret_is_printed(answer, view, form):
 def test_the_section_holding_the_secrets_is_printed(answer, view, form):
     text = answer(view, form)
     assert [value for value in VIEWS[view][2] if value not in text] == []
+
+
+def test_an_account_mapping_keeps_who_and_hides_its_token():
+    shown = redact_secrets({'oauthAccount': {'emailAddress': 'a@example.com', 'accessToken': canary('oauth')}})
+    assert shown['oauthAccount']['emailAddress'] == 'a@example.com' and canary('oauth') not in json.dumps(shown)
+
+
+@pytest.mark.parametrize('unit', ['a://', 'a://b:', 'mysql -p ', '--user a:', 'x' * 4, 'password:'])
+def test_masking_a_long_string_costs_its_length(unit):
+    def seconds(size):
+        text = unit * (size // len(unit))
+        started = time.perf_counter()
+        redact_secrets(text)
+        return time.perf_counter() - started
+    small = min(seconds(20_000) for _ in range(3))
+    assert min(seconds(80_000) for _ in range(3)) < max(small, 0.005) * 10  # 4 times the text; the square is 16
 
 
 def test_the_check_sees_every_secret_in_an_unmasked_file():

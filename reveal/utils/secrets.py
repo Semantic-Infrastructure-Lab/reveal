@@ -10,7 +10,7 @@ the password inside ``DATABASE_URL``.
 """
 
 import re
-from typing import Any
+from typing import Any, Tuple
 
 # Value prefixes that are unambiguously real secrets
 KNOWN_SECRET_PREFIXES = (
@@ -46,6 +46,12 @@ _CONFIG_SECRET_NAME = re.compile(
     re.IGNORECASE,
 )
 
+# Names that only sound secret: where a key is kept, how many tokens, which column is the key (BACK-3148).
+_NOT_THE_SECRET = re.compile(
+    r'[_\-.](?:file|path|dir|count|limit|budget)$|^(?:sort|primary|foreign|partition)[_\-.]?key$|^max.*tokens$',
+    re.IGNORECASE,
+)
+
 # Of those names, the ones whose value also says where to connect.
 _LOCATOR_NAME = re.compile(r'(?:^|[_\-.])(?:dsn|database.?url|connection.?string|connstr)s?(?:$|[_\-.])', re.IGNORECASE)
 
@@ -56,7 +62,25 @@ _TOKEN_IN_TEXT = re.compile(
 )
 
 # The password of URL credentials: scheme://user:PASSWORD@host (the user may be empty, as in redis://:PASSWORD@host)
-_URL_PASSWORD = re.compile(r'(?P<head>[a-z][a-z0-9+.\-]{0,30}://[^:/@\s]*:)[^@\s]+(?=@)', re.IGNORECASE)
+# Every part is bounded, so a long unbroken string costs its length, not its square (BACK-3148).
+_URL_PASSWORD = re.compile(
+    r'(?P<head>(?<![a-z0-9+.\-])[a-z][a-z0-9+.\-]{0,30}://[^:/@\s]{0,200}:)[^@\s]{1,300}(?=@)', re.IGNORECASE)
+
+# An address that is its own credential, whatever key it sits under: the chat and automation webhooks.
+_WEBHOOK_URL = re.compile(
+    r'(?P<head>https://(?:hooks\.slack\.com/(?:services|workflows|triggers)/|(?:\w+\.)?discord(?:app)?\.com/api/webhooks/'
+    r'|hooks\.zapier\.com/hooks/|[\w\-]+\.webhook\.office\.com/))[^\s"\']+', re.IGNORECASE)
+
+# Passwords given by a short option: curl -u USER:PASSWORD, and mysql's -pPASSWORD (no space).
+_USER_PASSWORD = re.compile(r'(?P<head>(?<!\S)(?:-u|--user|--proxy-user)(?:\s+|=)["\']?[^\s:"\']{1,200}:)[^\s"\']+')
+_MYSQL_PASSWORD = re.compile(
+    r'(?P<head>\b(?:mysql\w*|mariadb[\w\-]*|sshpass)\b[^|;&\n]{0,300}?\s-p)(?P<value>"[^"]*"|\'[^\']*\'|[^\s"\']+)')
+_MYSQL_PROGRAM = re.compile(r'(?:^|[/\\])(?:mysql\w*|mariadb[\w\-]*|sshpass)(?:\.exe)?$', re.IGNORECASE)
+_USER_FLAGS = frozenset({'-u', '--user', '--proxy-user'})
+
+# A mapping whose values nobody but their reader has named: a value there is judged by its look too.
+_VALUES_BY_LOOK = re.compile(r'^(?:env|environment|(?:http.?|request.?|extra.?)?headers)$', re.IGNORECASE)
+_SEGMENT = re.compile(r'[A-Za-z0-9+/=]{12,}')
 
 # A secret named inside a longer text: a header (Authorization: Bearer X, X-Api-Key: X), an assignment or
 # parameter (DB_PASS=X, --token=X, ?api_key=X, Password=X;) or a long flag and its value (--password X).
@@ -67,6 +91,9 @@ _NAMED_IN_TEXT = (
                + _VALUE, re.IGNORECASE),
     re.compile(r'(?P<head>(?<![\w.])(?P<name>[a-z_][\w.\-]{0,80})\s*=\s*)' + _VALUE, re.IGNORECASE),
     re.compile(r'(?P<head>(?<!\S)--(?P<name>[a-z][\w\-]{0,80})\s+)(?!-)' + _VALUE, re.IGNORECASE),
+    # password: X, and "password": "X" in JSON, its quotes escaped or not (BACK-3148)
+    re.compile(r'(?P<head>(?<![\w\-./])(?P<name>[a-z_]\w{0,80})\\?["\']?\s*:\s*\\?(?!//)(?!(?:bearer|basic|token)\s))' + _VALUE,
+               re.IGNORECASE),
 )
 
 _FLAG = re.compile(r'^--?(?P<name>[A-Za-z0-9_\-]+)(?:=(?P<value>.*))?$', re.DOTALL)
@@ -79,7 +106,21 @@ def is_secret_name(name: str) -> bool:
 
 def hides_value(name: str) -> bool:
     """True when a view that prints a user's environment or settings masks the value under ``name``."""
-    return is_secret_name(name) or bool(_CONFIG_SECRET_NAME.search(name))
+    return not _NOT_THE_SECRET.search(name) and (is_secret_name(name) or bool(_CONFIG_SECRET_NAME.search(name)))
+
+
+def _hides_table(name: str) -> bool:
+    """True when every value of a mapping under ``name`` is a secret: ``tokens: {prod: X}``. An ``auth`` or
+    ``oauthAccount`` mapping also holds who and where, so its entries are judged by their own names."""
+    return hides_value(name) and hides_value(re.sub(r'(?i)o?auth(?!orization)', '', name))
+
+
+def _looks_secret(value: str) -> bool:
+    """A long run of mixed letters and digits, as a generated credential is and a word, version, path or address is not."""
+    if '://' in value or value.startswith(('/', '~', '.')) or re.match(r'[A-Za-z]:\\', value) or ' ' in value:
+        return False
+    return any(re.search('[A-Za-z]', run) and re.search('[0-9]', run) and '/' not in run.strip('/')
+               for run in _SEGMENT.findall(value))
 
 
 def has_secret_value(value: str) -> bool:
@@ -102,6 +143,9 @@ def _mask_under(name: str, value: str) -> str:
 def _redact_text(text: str) -> str:
     text = _TOKEN_IN_TEXT.sub(lambda m: mask(m.group(0)), text)
     text = _URL_PASSWORD.sub(lambda m: m.group('head') + '***', text)
+    text = _WEBHOOK_URL.sub(lambda m: m.group('head') + '***', text)
+    text = _USER_PASSWORD.sub(lambda m: m.group('head') + '***', text)
+    text = _MYSQL_PASSWORD.sub(lambda m: m.group('head') + '***', text)
     for pattern in _NAMED_IN_TEXT:
         text = pattern.sub(_mask_named, text)
     return text
@@ -115,26 +159,64 @@ def _mask_named(match: 're.Match[str]') -> str:
     return match.group(0)
 
 
+def _redact_argument(item: str, before: Any, mysql: bool) -> Tuple[str, bool]:
+    """One argument masked for what it or the flag *before* it says, and whether the next one is the secret."""
+    if before in _USER_FLAGS and ':' in item:  # -u USER:PASSWORD
+        return item.split(':', 1)[0] + ':***', False
+    if mysql and re.match(r'-p.', item):
+        return '-p***', False
+    flag = _FLAG.match(item)
+    if flag and hides_value(flag.group('name')):
+        value = flag.group('value')
+        if value is None:  # --token VALUE
+            return item, True
+        return item[:len(item) - len(value)] + mask(value), False  # --token=VALUE
+    return _redact_text(item), False
+
+
 def _redact_list(items: list) -> list:
     out: list = []
-    mask_next = False
+    mysql = any(isinstance(item, str) and _MYSQL_PROGRAM.search(item) for item in items)
+    secret_next, before = False, None
     for item in items:
-        if mask_next and isinstance(item, str):
+        if not isinstance(item, str):
+            out.append(redact_secrets(item))
+            secret_next = False
+        elif secret_next:
             out.append(mask(item))
-            mask_next = False
-            continue
-        mask_next = False
-        if isinstance(item, str):
-            flag = _FLAG.match(item)
-            if flag and hides_value(flag.group('name')):
-                if flag.group('value') is None:
-                    mask_next = True          # --token VALUE
-                    out.append(item)
-                else:                         # --token=VALUE
-                    out.append(item[: len(item) - len(flag.group('value'))] + mask(flag.group('value')))
-                continue
-        out.append(redact_secrets(item))
+            secret_next = False
+        else:
+            shown, secret_next = _redact_argument(item, before, mysql)
+            out.append(shown)
+        before = item
     return out
+
+
+def _redact_entry(name: str, value: Any) -> Any:
+    """The value of one mapping entry, judged by its name and its kind."""
+    if isinstance(value, dict):
+        if _hides_table(name):
+            return _mask_all(value)
+        shown = redact_secrets(value)
+        if _VALUES_BY_LOOK.search(name):
+            return {key: mask(entry) if isinstance(entry, str) and _looks_secret(entry) else shown[key]
+                    for key, entry in value.items()}
+        return shown
+    if hides_value(name):
+        if isinstance(value, str):
+            return _mask_under(name, value)
+        if isinstance(value, list):
+            return [mask(item) if isinstance(item, str) else redact_secrets(item) for item in value]
+    return redact_secrets(value)
+
+
+def _mask_all(obj: Any) -> Any:
+    """Every string in *obj* masked, its keys and its other values kept."""
+    if isinstance(obj, dict):
+        return {key: _mask_all(value) for key, value in obj.items()}
+    if isinstance(obj, list):
+        return [_mask_all(item) for item in obj]
+    return mask(obj) if isinstance(obj, str) else obj
 
 
 def redact_secrets(obj: Any) -> Any:
@@ -143,18 +225,11 @@ def redact_secrets(obj: Any) -> Any:
     A string, or each string of a list, is masked whole when its key names a secret (a connection string
     keeps what is not its password). Any other string has
     the known-format tokens, URL passwords and named secrets (``API_KEY=X``) inside it masked. In a list, the value after a secret-named flag
-    (``--token X``, ``--api-key=X``) is masked too.
+    (``--token X``, ``--api-key=X``) is masked too. A mapping under a secret name is masked throughout, and under
+    ``env`` or ``headers`` a value that looks generated is masked whatever its name.
     """
     if isinstance(obj, dict):
-        result: dict = {}
-        for key, value in obj.items():
-            if isinstance(value, str) and hides_value(str(key)):
-                result[key] = _mask_under(str(key), value)
-            elif isinstance(value, list) and hides_value(str(key)):
-                result[key] = [mask(item) if isinstance(item, str) else redact_secrets(item) for item in value]
-            else:
-                result[key] = redact_secrets(value)
-        return result
+        return {key: _redact_entry(str(key), value) for key, value in obj.items()}
     if isinstance(obj, list):
         return _redact_list(obj)
     if isinstance(obj, str):
