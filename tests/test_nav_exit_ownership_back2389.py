@@ -135,8 +135,17 @@ def test_literal_source_region_keeps_multiple_callable_inventory(tmp_path):
 
 def test_single_line_region_preserves_its_narrow_selection(tmp_path):
     source = 'def outer(a):\n def inner():\n  return 1\n if a:\n  return 2\n return 3\n'
-    answer = _answer(tmp_path, 'python', source, element=':6')
+    answer = _answer(tmp_path, 'python', source, element=':6-6')
     assert [r['line'] for r in answer['findings']] == [6]
+
+
+@pytest.mark.parametrize('element,name,lines', [(':6', 'outer', [5, 6]), (':2', 'inner', [3])])
+def test_a_line_has_the_exits_of_the_function_holding_it(tmp_path, element, name, lines):
+    """`:N` is a definition's address, not a range: one function's exits, none of a nested one's (BACK-3147)."""
+    source = 'def outer(a):\n def inner():\n  return 1\n if a:\n  return 2\n return 3\n'
+    answer = _answer(tmp_path, 'python', source, element=element)
+    assert [r['line'] for r in answer['findings']] == lines
+    assert answer['meta']['exit_scope'] == _answer(tmp_path, 'python', source, element=name)['meta']['exit_scope']
 
 
 def test_named_class_is_source_inventory_not_one_callable(tmp_path):
@@ -179,7 +188,7 @@ def test_nested_cpp_capture_is_formation_but_parameter_and_body_are_deferred(tmp
     ]
 
 
-@pytest.mark.parametrize('element,lines', [(':6', [6]), (':2', [3, 5, 6]), (':1-6', [3, 5, 6])])
+@pytest.mark.parametrize('element,lines', [(':6-6', [6]), (':2-6', [3, 5, 6]), (':1-6', [3, 5, 6])])
 def test_scope_metadata_follows_resolved_node_for_source_ranges(tmp_path, element, lines):
     source = 'def outer(a):\n def inner():\n  return 1\n if a:\n  return 2\n return 3\n'
     answer = _answer(tmp_path, 'python', source, element=element)

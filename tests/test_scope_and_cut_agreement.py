@@ -5,6 +5,7 @@ and total in text and in JSON. Every expected number is read off the planted fil
 """
 import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -49,9 +50,9 @@ def _write(root, files):
 
 
 def _counts(folder, name):
-    overview = {row['file'].rsplit('/', 1)[-1]: row['fan_in'] for row in api.query('overview', folder)['map']['fan_in']['rows']}
+    overview = {Path(row['file']).name: row['fan_in'] for row in api.query('overview', folder)['map']['fan_in']['rows']}
     entries = api.query('imports', folder, sort='-fan-in', scope='path')['entries']
-    return overview.get(name, 0), {row['file'].rsplit('/', 1)[-1]: row['fan_in'] for row in entries}.get(name, 0)
+    return overview.get(name, 0), {Path(row['file']).name: row['fan_in'] for row in entries}.get(name, 0)
 
 
 @pytest.mark.parametrize('language', list(PACKAGES))
