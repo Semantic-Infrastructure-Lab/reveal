@@ -51,5 +51,5 @@ def test_ops_children_keep_supported_check_controls(scheme, flags):
         answer = _check_uri(scheme, f'{scheme}://fixture.invalid', Namespace())
     assert answer.verdict == 'healthy'
     command = process.call_args.args[0]
-    assert command[3:] == [f'{scheme}://fixture.invalid', *flags, '--format=json']
+    assert command[1:] == ['-P', '-m', 'reveal', f'{scheme}://fixture.invalid', *flags, '--format=json']  # -P: BACK-3155
     assert process.call_args.kwargs['timeout'] == 120
