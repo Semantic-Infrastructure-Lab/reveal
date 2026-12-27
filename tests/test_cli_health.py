@@ -204,7 +204,7 @@ class TestCheckCode(unittest.TestCase):
             _check_code(Path(tmp), Namespace())
         code_cmd = mock_run.call_args[0][0]
         for cmd in (uri_cmd, code_cmd):
-            self.assertEqual(cmd[:3], [sys.executable, '-m', 'reveal'])
+            self.assertEqual(cmd[:4], [sys.executable, '-P', '-m', 'reveal'])  # -P: BACK-3155
 
     @patch('subprocess.run')
     def test_subprocess_called_with_timeout(self, mock_run):

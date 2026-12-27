@@ -1116,7 +1116,7 @@ reveal src/changed_file.py changed_function
 
 **`reveal check --changed RANGE` output:** the same report as `reveal check <dir>`, over the files the range changed under PATH (default `.`). `scope.changed` in JSON, and a `Scope:` line in text, name the range and how many files git listed, so a clean result cannot be read as a whole-tree pass. Hotspots and complexity: `reveal metrics <path> --view hotspots` and `reveal ast <path> --where 'complexity>10' --sort=-complexity`.
 
-**`reveal check --changed` is a CI gate.** Exit codes are `check`'s: `0` no findings, `1` findings, `2` an unusable range (unknown revision such as `main..nosuchbranch`, not inside a git repository), `3` a file could not be checked, so an empty result is not proof of a clean change. `--fail-on none` reports findings without failing.
+**`reveal check --changed` is a CI gate.** Exit codes are `check`'s: `0` no findings, `1` findings, `2` an unusable range (unknown revision such as `main..nosuchbranch`, not inside a git repository), `3` git could not list the changed files (no merge base in a shallow clone), or a file could not be checked, so an empty result is not proof of a clean change. `--fail-on none` reports findings without failing.
 ```bash
 reveal check --changed main..feature --format json | jq -e '.summary.total_issues == 0'
 ```

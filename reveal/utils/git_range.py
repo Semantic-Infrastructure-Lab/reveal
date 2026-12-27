@@ -4,10 +4,10 @@ Shared by ``reveal check --changed RANGE`` and ``reveal review`` (BACK-2068 slic
 is validated and expanded in one place.
 """
 import subprocess
-import sys
 from pathlib import Path
 from typing import List, Optional
 
+from ..errors import AnalysisFailedError
 from .path_utils import failure_of
 
 
@@ -49,35 +49,30 @@ def git_range_error(git_range: str) -> Optional[str]:
     return None
 
 
+def _git_output(what: str, *cmd: str) -> str:
+    """git's stdout; a git that is absent, slow or fails is lost analysis, never an empty answer (BACK-3157)."""
+    try:
+        # surrogateescape, as os.fsdecode does: a non-UTF-8 name decodes to the str the walk produces for that file.
+        done = subprocess.run(['git', *cmd], capture_output=True, text=True, timeout=10,
+                              encoding='utf-8', errors='surrogateescape')
+    except (OSError, subprocess.SubprocessError, ValueError) as error:
+        raise AnalysisFailedError(f'{what} failed: {failure_of(error).cause}') from error
+    if done.returncode != 0:
+        reason = done.stderr.strip().split('\n')[0] or f'exit {done.returncode}'
+        raise AnalysisFailedError(f"{what} failed: {reason.encode('utf-8', 'replace').decode('utf-8')}")
+    return done.stdout
+
+
 def changed_files(git_range: str) -> List[Path]:
     """Absolute paths of files changed in a git range that still exist on disk.
 
     Deleted files are omitted (nothing to quality-check). Names are resolved
     against the git top-level so `review` works from any subdirectory. Replaces
-    the old whole-tree `_detect_source_root()` walk (BACK-538).
+    the old whole-tree `_detect_source_root()` walk (BACK-538). Raises
+    ``AnalysisFailedError`` when git cannot say what changed (BACK-3157).
     """
-    try:
-        # --end-of-options: same git-argument-injection defense as _run_diff above.
-        result = subprocess.run(
-            ['git', 'diff', '--name-only', '--end-of-options', git_range],
-            capture_output=True, text=True, timeout=10, encoding='utf-8', errors='replace',
-        )
-        if result.returncode != 0:
-            return []
-        toplevel = subprocess.run(
-            ['git', 'rev-parse', '--show-toplevel'],
-            capture_output=True, text=True, timeout=10, encoding='utf-8', errors='replace',
-        )
-        root = Path(toplevel.stdout.strip()) if toplevel.returncode == 0 else Path.cwd()
-        files: List[Path] = []
-        for name in result.stdout.splitlines():  # boundary-ok: splitlines -- git subprocess stdout
-            name = name.strip()
-            if not name:
-                continue
-            candidate = root / name
-            if candidate.is_file():
-                files.append(candidate.resolve())
-        return files
-    except (OSError, subprocess.SubprocessError, ValueError) as e:
-        print(f"Warning: could not determine changed files for {git_range!r}: {failure_of(e).cause}", file=sys.stderr)  # boundary-ok: print -- the git failure line, moved with the helper from review.py
-        return []
+    # --end-of-options: git_range is caller-controlled, and one starting with '-' is an option without it.
+    # -z: unquoted and NUL-terminated; git quotes a non-ASCII name otherwise, and the quoted name is no file.
+    names = _git_output(f'git diff {git_range}', 'diff', '--name-only', '-z', '--end-of-options', git_range)
+    root = Path(_git_output('git rev-parse --show-toplevel', 'rev-parse', '--show-toplevel').rstrip('\n'))
+    return [(root / name).resolve() for name in names.split('\0') if name and (root / name).is_file()]

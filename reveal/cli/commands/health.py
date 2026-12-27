@@ -310,12 +310,13 @@ def _reveal_child(*argv: str) -> tuple:
 
     A bare 'reveal' resolves through PATH, which can be another venv or version. The parent's
     sys.path goes on PYTHONPATH so the child sees the same package and dependencies even when
-    HOME or the cwd differ (a source checkout that is not installed, a user site).
+    HOME or the cwd differ (a source checkout that is not installed, a user site). ``-P`` keeps the
+    cwd off the child's path: ``-m`` puts it first, so a file there named like a standard module ran (BACK-3155).
     """
     import os
     env = dict(os.environ)
     env['PYTHONPATH'] = os.pathsep.join(entry for entry in sys.path if entry)
-    return [sys.executable, '-m', 'reveal', *argv], env
+    return [sys.executable, '-P', '-m', 'reveal', *argv], env
 
 
 def _check_code(path: Path, args: Namespace) -> HealthResult:

@@ -1219,8 +1219,13 @@ def handle_recursive_check(directory: Path, args: 'Namespace') -> None:
     changed_range = getattr(args, 'changed', None)
     only = None
     if changed_range:
+        from ..errors import AnalysisFailedError
         from ..utils.git_range import changed_files
-        listed = changed_files(changed_range)
+        try:
+            listed = changed_files(changed_range)
+        except AnalysisFailedError as error:
+            print(f"Error: cannot check --changed {changed_range!r}: {error}", file=sys.stderr)
+            sys.exit(3)
         only = set(listed)
     collection = collect_files_to_check(directory, respect_gitignore, exclude_patterns, only=only)
     if changed_range:

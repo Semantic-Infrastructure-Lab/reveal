@@ -255,6 +255,10 @@ class TestLayout:
         return ('project-test-layout-v1', self.anchor, self.include_anchor_name,
                 self.additional_paths, self.observed_root, self.logical_root)
 
+    def covers(self, path: Path) -> bool:
+        """Whether *path* lies in this context, so ``is_test`` can classify it. A link can lead out of it (BACK-3156)."""
+        return path.is_relative_to(self.observed_root or self.anchor)
+
     def is_test(self, path: Union[str, PurePath]) -> bool:
         key = str(path)
         if key not in self._answered:

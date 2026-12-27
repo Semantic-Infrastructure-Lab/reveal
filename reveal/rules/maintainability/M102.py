@@ -416,7 +416,9 @@ class M102(BaseRule):
     def _is_test_file(self, path: Path) -> bool:
         """Exempt selected support files, without filtering possible importer evidence."""
         target = path.resolve()
-        layout = self.test_layout or select_test_layout(target)
+        layout = self.test_layout
+        if layout is None or not layout.covers(target):  # a link out of the scanned project: its own project's layout
+            layout = select_test_layout(target)
         return layout.is_test(target)
 
     def _get_module_name(self, path: Path, package_root: Path) -> Optional[str]:

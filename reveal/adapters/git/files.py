@@ -24,6 +24,10 @@ logger = logging.getLogger(__name__)
 # in adapters/git/. A whole-commit diff is the heavy one, so it takes 30 (BACK-1762).
 _GIT_DIFF_TIMEOUT_S = 30
 
+# git's own diff, never a program a git config names (diff.external, a textconv): its output is no diff, and
+# the repository's own config can name one (BACK-3158).
+_GIT_DIFF = ('diff', '--no-ext-diff', '--no-textconv')
+
 _LINE_RANGE_RE = re.compile(r'^[Ll](\d+)-[Ll]?(\d+)$')
 
 _BLAME_NOISE_RE = re.compile(
@@ -193,12 +197,12 @@ def get_file_diff(
     repo_root = repo.workdir.rstrip('/\\') if repo.workdir else '.'
 
     if commit.parents:
-        cmd = ['git', '-C', repo_root, 'diff', f'-U{context}',
+        cmd = ['git', '-C', repo_root, *_GIT_DIFF, f'-U{context}',
                str(commit.parents[0].id), str(commit.id), '--', subpath]
     else:
         # First commit — diff against the empty tree
         empty_tree = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
-        cmd = ['git', '-C', repo_root, 'diff', f'-U{context}',
+        cmd = ['git', '-C', repo_root, *_GIT_DIFF, f'-U{context}',
                empty_tree, str(commit.id), '--', subpath]
 
     try:
@@ -447,11 +451,11 @@ def _commit_diff_contains(
     import pygit2
     repo_root = repo.workdir.rstrip('/\\') if repo.workdir else '.'
     if commit.parents:
-        cmd = ['git', '-C', repo_root, 'diff',
+        cmd = ['git', '-C', repo_root, *_GIT_DIFF,
                str(commit.parents[0].id), str(commit.id)]
     else:
         empty_tree = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
-        cmd = ['git', '-C', repo_root, 'diff', empty_tree, str(commit.id)]
+        cmd = ['git', '-C', repo_root, *_GIT_DIFF, empty_tree, str(commit.id)]
     if subpath:
         cmd += ['--', subpath]
     try:

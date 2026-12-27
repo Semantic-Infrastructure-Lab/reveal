@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
+from reveal.errors import AnalysisFailedError
 from reveal import config as cfg
 from reveal.core import disk_cache
 from reveal.cli.routing import uri as uri_mod
@@ -213,20 +214,21 @@ def test_at_file_does_not_swallow_a_bug(tmp_path, monkeypatch):
 
 # -- changed files of a git range (check --changed) --------------------------------------------------------------
 
-def test_changed_files_git_missing_is_empty_with_a_warning(monkeypatch, capsys):
+def test_changed_files_git_missing_is_lost_analysis(monkeypatch):
     from reveal.utils import git_range
     monkeypatch.setattr(git_range.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError("git")))
-    assert git_range.changed_files("a..b") == []
-    assert "could not determine changed files" in capsys.readouterr().err
+    with pytest.raises(AnalysisFailedError, match='git diff a..b failed'):
+        git_range.changed_files("a..b")
 
 
-def test_changed_files_timeout_is_empty_with_a_warning(monkeypatch, capsys):
+def test_changed_files_timeout_is_lost_analysis(monkeypatch):
     from reveal.utils import git_range
 
     def slow(*a, **k):
         raise subprocess.TimeoutExpired("git", 10)
     monkeypatch.setattr(git_range.subprocess, "run", slow)
-    assert git_range.changed_files("a..b") == []
+    with pytest.raises(AnalysisFailedError, match='git diff a..b failed'):
+        git_range.changed_files("a..b")
 
 
 def test_changed_files_does_not_swallow_a_bug(monkeypatch):
