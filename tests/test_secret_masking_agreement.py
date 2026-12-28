@@ -121,7 +121,13 @@ def _toml(table):
 
 # reveal://config shows .reveal.yaml's adapters section and the REVEAL_* variables.
 REVEAL_VARIABLES = {'REVEAL_FAKE_TOKEN': canary('REVEAL_FAKE_TOKEN'), 'REVEAL_NOTE': 'visible-variable'}
-REVEAL_YAML = {'adapters': {'mysql': {'password': canary('mysql password'), 'host': 'visible-host'}}}
+REVEAL_YAML = {
+    'adapters': {'mysql': {'password': canary('mysql password'), 'host': 'visible-host'}},
+    'rules': {'X001': {'token': canary('rule token'), 'threshold': 77123}},
+    'overrides': [{'files': 'visible-glob/**', 'password': canary('override password'), 'rules': {'X001': {'secret': canary('override secret')}}}],
+    'architecture': {'layers': [{'name': 'visible-layer', 'paths': ['visible/auth'], 'api_key': canary('layer key')}]},
+    'ignore': ['visible-ignored', '--token=' + canary('ignore flag')],
+}
 
 VIEWS = {
     'env': (['env'], [*NAMED, *TOKENS], [*HARMLESS.values()]),
@@ -132,7 +138,9 @@ VIEWS = {
     'claude info': (['claude', 'info'], IN_FILES, []),
     'codex config': (['codex', 'config'], [*IN_FILES, 'codex environment policy'], [*IN_FILES_SHOWN, 'visible-policy']),
     'codex info': (['codex', 'info'], IN_FILES, []),
-    'reveal config': (['reveal://config'], ['REVEAL_FAKE_TOKEN', 'mysql password'], ['visible-variable']),
+    'reveal config': (['reveal://config'], [
+        'REVEAL_FAKE_TOKEN', 'mysql password', 'rule token', 'override password', 'override secret', 'layer key', 'ignore flag'],
+        ['visible-variable']),
     'codex config --key': (['codex', 'config', '--key', 'mcp_servers.s'], IN_FILES, IN_FILES_SHOWN),
 }
 
@@ -179,8 +187,11 @@ def test_the_section_holding_the_secrets_is_printed(answer, view, form):
 
 
 def test_reveal_config_shows_the_adapters_section_with_its_password_masked(answer):
-    shown = json.loads(answer('reveal config', 'json'))['active_config']['adapters']['mysql']
+    config = json.loads(answer('reveal config', 'json'))['active_config']
+    shown = config['adapters']['mysql']
     assert shown['host'] == 'visible-host' and shown['password'].endswith('***')
+    text = json.dumps(config)
+    assert [value for value in ('77123', 'visible-glob/**', 'visible-layer', 'visible/auth', 'visible-ignored') if value not in text] == []
 
 
 def test_an_account_mapping_keeps_who_and_hides_its_token():

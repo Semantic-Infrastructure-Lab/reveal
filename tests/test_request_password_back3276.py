@@ -17,10 +17,12 @@ from reveal.cli.invocation import COMMANDS
 from reveal.main import main
 from reveal.utils.json_utils import write_also_json, write_text_artifact
 from reveal.utils.request_masking import masked, note_request, request_masking
+from reveal.utils.secrets import redact_secrets
 
 pytestmark = [pytest.mark.conformance, pytest.mark.expects_refusal]
 
 PASSWORD = 'Zq7canary9Qz'
+WORD = 'opensesame'  # nothing about it says password, so only where it stands can
 HOST = 'db.invalid:1/x'
 FORMS = [[], ['--format', 'json'], ['--check'], ['--check', '--format', 'json'], ['--format', 'json', '--provenance']]
 
@@ -56,6 +58,53 @@ def test_no_scheme_prints_the_password_of_its_target(run, scheme):
     forms = [form for form in FORMS if scheme != 'reveal' or '--check' not in form]  # that one checks all of reveal
     assert [form for form in forms if PASSWORD in run(target, *form)] == []
     assert [form for form in FORMS[:2] if PASSWORD in run('--stdin', *form, stdin=target + '\n')] == []
+
+
+# How an address can hold a password. A parser that splits it at another place than the user meant prints a piece.
+SHAPES = {
+    'host only': 'bob:{}@h.invalid', 'path': 'bob:{}@h.invalid/x', 'port': 'bob:{}@h.invalid:1', 'query': 'bob:{}@h.invalid?x=1',
+    'no user': ':{}@h.invalid', 'slash after': 'bob:{}/x@h.invalid', 'slash before': 'bob:x/{}@h.invalid',
+    '@ before': 'bob:p@{}@h.invalid', '@ after': 'bob:{}@p@h.invalid', 'two @': 'bob:p@q@{}@h.invalid', '@ in the user': 'bob@corp:{}@h.invalid',
+    'escaped @ before': 'bob:x%40{}@h.invalid', 'colon before': 'bob:x:{}@h.invalid', 'question mark before': 'bob:x?{}@h.invalid',
+    'hash before': 'bob:x#{}@h.invalid', 'another address inside': 'nginx://bob:{}@h.invalid',
+}
+
+
+@pytest.mark.parametrize('shape', SHAPES)
+@pytest.mark.parametrize('scheme', sorted(list_supported_schemes()))
+def test_no_scheme_prints_a_piece_of_an_address_that_holds_the_password(run, scheme, shape):
+    leaks = []
+    for secret in (PASSWORD, WORD):
+        target = f'{scheme}://{SHAPES[shape].format(secret)}'
+        for words in ([target], [target, '--format', 'json'], ['health', target]):
+            if secret.lower() in run(*words).lower():
+                leaks.append(words)
+    assert leaks == []
+
+
+@pytest.mark.parametrize('shape', SHAPES)
+def test_a_configuration_view_masks_every_shape(shape):
+    """The config views and the logs have no request to go by: the address in the text is all they see."""
+    shown = redact_secrets(f'psql "postgres://{SHAPES[shape].format(PASSWORD)}" -c visible')
+    assert PASSWORD not in shown and shown.endswith('" -c visible') and '@h.invalid' in shown
+
+
+@pytest.mark.parametrize('text', [
+    'https://example.com/a@b', 'https://example.com:8443/x', 'git@github.com:org/repo.git', 'ssh://git@github.com:22/org/x@v1',
+    'see http://h:80/x and mail a@example.com', 'mysql://db.invalid/x', 'git://C:/work/file.py@HEAD',
+])
+def test_an_address_without_a_password_is_printed_as_it_is(text):
+    assert redact_secrets(text) == text
+
+
+@pytest.mark.parametrize('password', ['status', '1234567', 'a'])
+def test_a_password_that_is_a_common_word_or_number_does_not_garble_the_answer(run, password):
+    """Keys and numbers of the document are not the password, though they are spelled like it."""
+    answer, plain = (json.JSONDecoder().raw_decode(run(target, '--format', 'json'))[0]
+                     for target in (f'json://bob:{password}@db.invalid', 'json://db.invalid'))
+    assert set(answer) == set(plain) and f'bob:{password}@' not in json.dumps(answer)
+    with request_masking([f'mysql://bob:{password}@db']):
+        assert masked('{"status": 1234567, "a": "data@example.com"}') == '{"status": 1234567, "a": "data@example.com"}'
 
 
 @pytest.mark.parametrize('noun', sorted(COMMANDS))
@@ -110,11 +159,36 @@ def test_the_perf_log_and_the_mcp_access_log_hold_no_password(run, tmp_path, mon
     assert json.loads(access.read_text(encoding='utf-8'))['args'] == {'target': 'mysql://bob:***@db.invalid'}
 
 
-def test_an_mcp_answer_holds_no_password():
-    server = pytest.importorskip('reveal.mcp_server')
-    for words in ([f'mysql://bob:{PASSWORD}@db.invalid'], [f'ast://bob:{PASSWORD}@db.invalid']):
-        answer = str(server._run_command(words))
-        assert answer and PASSWORD not in answer
+def _mcp_tools():
+    """Every tool the server offers, with its parameters."""
+    try:
+        import reveal.mcp_server as server
+    except ImportError:
+        return {}
+    return {tool.name: tool.parameters['properties'] for tool in server.mcp._tool_manager.list_tools()}
+
+
+@pytest.mark.parametrize('tool', sorted(_mcp_tools()))
+def test_no_mcp_tool_prints_the_password_of_an_argument(tool, caplog):
+    """Each argument of each tool the server registers holds the address in turn, by a direct call and by the server."""
+    import asyncio
+
+    import reveal.mcp_server as server
+    texts = {name: spec for name, spec in _mcp_tools()[tool].items() if spec.get('type') in ('string', 'array')}
+    needed = {'path': '.', 'target': '.', 'element': 'x', 'pattern': 'x', 'args': ['.']}
+    assert texts
+    for scheme in ('mysql', 'ast', 'ssl', 'nosuch'):
+        target = f'{scheme}://bob:{PASSWORD}@db.invalid'
+        for name, spec in texts.items():
+            call = {**{key: value for key, value in needed.items() if key in texts}, name: [target] if spec['type'] == 'array' else target}
+            answers = []
+            for ask in (lambda: getattr(server, tool)(**call), lambda: asyncio.run(server.mcp.call_tool(tool, call))):
+                try:
+                    answers.append(str(ask()))
+                except Exception as error:  # the server raises a tool's failure
+                    answers.append(f'{error!r} {error.__cause__!r}')
+            assert all(answers) and [answer for answer in answers if PASSWORD in answer] == [], (tool, name)
+    assert PASSWORD not in caplog.text
 
 
 def test_what_the_request_did_not_spell_is_printed_as_it_is(run, tmp_path):
