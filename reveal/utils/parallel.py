@@ -8,7 +8,7 @@ import os
 import threading
 from concurrent.futures import Future, ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
-from ..logging_setup import worker_init
+from ..logging_setup import child_start, cwd_reaches_children, worker_init
 from .invocation_log import current_log, record_warning, task_log
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Sequence
@@ -29,6 +29,8 @@ def pool_worker_count(default: int) -> int:
     suite under pytest-xdist and for byte-identical verification; BACK-1004,
     BACK-1436). A non-integer value is ignored and *default* applies.
     """
+    if cwd_reaches_children():
+        return 1
     from .invocation_log import read_env_int
     return read_env_int('REVEAL_MAX_WORKERS', max(1, default), clamp_min=1)
 
@@ -47,21 +49,25 @@ def submit_each(executor, fn, items: Iterable) -> list[Future]:
     ``.reveal.yaml`` no parent-side read reaches) comes back with its result and joins the
     parent's invocation log before the Future resolves; the worker never prints it (BACK-2659). The
     task also runs in the parent's answer format (``_carrying_warnings``).
+
+    A pool starts its processes from ``submit``, so this is where they are kept off the current directory
+    (``child_start``, BACK-3508).
     """
     log = current_log()
     json_answer = log is not None and log.json_answer  # the worker answers in the parent's format
     futures = []
-    for item in items:
-        try:
-            carried = executor.submit(functools.partial(_carrying_warnings, fn, json_answer), item)
-        except BrokenProcessPool as e:
-            refused: Future = Future()
-            refused.set_exception(e)
-            futures.append(refused)
-            continue
-        answer: Future = Future()
-        carried.add_done_callback(functools.partial(_settle, answer, log))
-        futures.append(answer)
+    with child_start():
+        for item in items:
+            try:
+                carried = executor.submit(functools.partial(_carrying_warnings, fn, json_answer), item)
+            except BrokenProcessPool as e:
+                refused: Future = Future()
+                refused.set_exception(e)
+                futures.append(refused)
+                continue
+            answer: Future = Future()
+            carried.add_done_callback(functools.partial(_settle, answer, log))
+            futures.append(answer)
     return futures
 
 
@@ -361,7 +367,7 @@ def grep_files(
         return GrepResult(paths_list)  # no constraints → everything matches
 
     # Sequential fast path for small inputs.
-    if len(paths_list) < _PARALLEL_THRESHOLD or workers <= 1:
+    if len(paths_list) < _PARALLEL_THRESHOLD or workers <= 1 or cwd_reaches_children():
         return _grep_sequential(paths_list, needles, inconclusive, stop_when_found)
 
     # Parallel scan, one future per file, read in input order. A file lost to a

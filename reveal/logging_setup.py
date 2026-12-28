@@ -13,7 +13,11 @@ warning raised inside a worker reaches stderr as a bare unprefixed message.
 import logging
 import os
 import sys
-from typing import Any, Dict
+import threading
+from contextlib import contextmanager
+from typing import Any, Dict, Iterator
+
+_starting_children = threading.RLock()
 
 
 class _CurrentStderrHandler(logging.StreamHandler):
@@ -56,16 +60,54 @@ def worker_init(inner=None, inner_args=()) -> Dict[str, Any]:
 
     They carry the parent's environment as it is now, which ``worker_bootstrap`` applies (BACK-2681).
     """
+    keywords = {'initializer': worker_bootstrap, 'initargs': (inner, inner_args, dict(os.environ))}
     _preload_fork_server()
-    return {'initializer': worker_bootstrap, 'initargs': (inner, inner_args, dict(os.environ))}
+    if _start_method() != 'fork' and os.name == 'posix':
+        # The pool's locks start this helper process, before any worker: start it here instead.
+        from multiprocessing import resource_tracker
+        with child_start():
+            resource_tracker.ensure_running()
+    return keywords
+
+
+def _start_method() -> str:
+    import multiprocessing
+    return multiprocessing.get_start_method(allow_none=True) or multiprocessing.get_all_start_methods()[0]
+
+
+@contextmanager
+def child_start() -> Iterator[None]:
+    """Python processes multiprocessing starts meanwhile do not import from the current directory (BACK-3508).
+
+    ``spawn``, the fork server and the resource tracker all begin with ``python -c``, which puts the current directory
+    first on the child's path: a ``struct.py`` in the folder reveal was asked about ran in every worker. Only the
+    child's environment can turn that off, so it is set for the start and no longer. A forked worker imports nothing.
+    """
+    if _start_method() == 'fork':
+        yield
+        return
+    with _starting_children:
+        before = os.environ.get('PYTHONSAFEPATH')
+        os.environ['PYTHONSAFEPATH'] = '1'
+        try:
+            yield
+        finally:
+            if before is None:
+                os.environ.pop('PYTHONSAFEPATH', None)
+            else:
+                os.environ['PYTHONSAFEPATH'] = before
+
+
+def cwd_reaches_children() -> bool:
+    """True when ``child_start`` cannot work: under ``python -E`` a child ignores its environment too. No pool then."""
+    return bool(sys.flags.ignore_environment) and not sys.flags.safe_path and _start_method() != 'fork'
 
 
 def _preload_fork_server() -> None:
     """Have a fork server import reveal once, for every worker it forks (``worker_preload``, BACK-1876). Under any
     other start method, once the server runs, or when the host chose its own preload list, this changes nothing."""
     import multiprocessing
-    method = multiprocessing.get_start_method(allow_none=True) or multiprocessing.get_all_start_methods()[0]
-    if method != 'forkserver':
+    if _start_method() != 'forkserver':
         return
     from multiprocessing import forkserver
     if getattr(getattr(forkserver, '_forkserver', None), '_preload_modules', None) == ['__main__']:
@@ -110,8 +152,6 @@ def _exit_with_parent() -> None:
     daemon thread waiting on it ends the worker without polling.
     """
     import multiprocessing
-    import os
-    import threading
 
     parent = multiprocessing.parent_process()
     sentinel = getattr(parent, 'sentinel', None)
