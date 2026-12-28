@@ -14,7 +14,7 @@ from .analysis import (
     traversal_failed_warning,
     StructureList, try_add_file_structure,
 )
-from .filtering import (apply_filters, matches_decorator, find_unknown_filter_keys, normalize_type_condition,
+from .filtering import (apply_filters, matches_decorator, SPECIAL_FILTER_KEYS, normalize_type_condition,
                         outline_plan)
 from .help import get_help as _get_help, get_schema as _get_schema
 from .renderer import AstRenderer
@@ -27,7 +27,7 @@ from ...utils.query import (
     unknown_sort_field_warning,
     ResultControl
 )
-from ...utils.query_eval import unknown_filter_field_warning
+from ...utils.query_eval import find_unknown_filter_fields, unknown_filter_field_warning
 from ...utils.results import ResultBuilder, note_truncation
 from ...errors import RequestValidationError
 from ...utils.path_utils import failure_of
@@ -177,9 +177,11 @@ def _unknown_filter_key_warning(structures: List[Dict[str, Any]], filtered: List
                                 query: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """A zero-result query whose filter key never appeared on any scanned element:
     a typo, not a genuine zero (BACK-1111)."""
-    if filtered or not query:
+    if filtered:
         return None
-    return unknown_filter_field_warning(find_unknown_filter_keys(structures, query), 'element', 'ast')
+    elements = (element for structure in structures for element in structure.get('elements', []))
+    unknown = find_unknown_filter_fields(elements, set(query) - SPECIAL_FILTER_KEYS, lambda element, key: key in element)
+    return unknown_filter_field_warning(unknown, 'element', 'ast')
 
 
 # Languages with decorator or attribute syntax whose analyzers leave some of it out of `decorators` (BACK-2265):

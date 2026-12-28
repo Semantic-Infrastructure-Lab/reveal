@@ -16,12 +16,10 @@ from .params import (PARAM_SPECS, VIEW, WHERE, DETAIL, result_type, uri_result_t
 from .renderer import JsonRenderer
 from .help import get_help, get_schema
 from .parsing import parse_path, split_path, load_json
-from ...utils.query_eval import unknown_filter_field_warning
+from ...utils.query_eval import fields_to_find, find_unknown_filter_fields, unknown_filter_field_warning
 from .queries import (
     get_field_value,
-    compare,
     filter_array,
-    find_unknown_filter_fields,
     apply_result_control,
     navigate_to_path,
     slash_spelling,
@@ -364,14 +362,15 @@ class JsonAdapter(ResourceAdapter):
         if self.query_filters:
             note_terms_parsed(self._filter_terms)
             original = value
-            value = filter_array(value, self.query_filters, get_field_value, compare)
+            value = filter_array(value, self.query_filters)
 
             # Disclose when a zero-match result traces to a filter field that
             # never resolves on any scanned item -- typo vs. genuine zero
             # (BACK-1165, same disclosure pattern as ast:///markdown:// in BACK-1111)
             if not value:
                 unknown_fields = find_unknown_filter_fields(
-                    original, self.query_filters, get_field_value
+                    original, fields_to_find(self.query_filters),
+                    lambda item, field: get_field_value(item, field) is not None,
                 )
                 warning = unknown_filter_field_warning(unknown_fields, 'item', 'json')
                 if warning:

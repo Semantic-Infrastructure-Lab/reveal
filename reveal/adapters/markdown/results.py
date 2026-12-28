@@ -284,22 +284,3 @@ def add_low_match_rate_hint(
         if 'hints' not in response:
             response['hints'] = []
         response['hints'].append({'type': 'low_match_rate', 'message': hint})
-
-
-def unknown_filter_fields(
-    total_matches: int,
-    seen_fields: set,
-    filters: List[Any],
-) -> List[str]:
-    """The filter fields of a zero-match result that no scanned file's front matter has: a typo'd field name, not
-    a genuine "0 of N files have this value" answer (BACK-1111). The '!' (missing-field) operator is excluded: for
-    it, zero matches means the field WAS present everywhere.
-
-    Args:
-        total_matches: Number of files that matched
-        seen_fields: Union of frontmatter keys observed across scanned files
-        filters: The where terms (QueryFilter objects: field/op/value)
-    """
-    if total_matches != 0:
-        return []
-    return sorted({term.field for term in filters if term.op != '!' and term.field not in seen_fields})

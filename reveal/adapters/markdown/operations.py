@@ -11,7 +11,7 @@ from . import files, filtering, results
 from ...core import disk_cache
 from ...utils.parallel import grep_files, worker_lost_warning
 from ...utils.query import unknown_sort_field_warning
-from ...utils.query_eval import unknown_filter_field_warning
+from ...utils.query_eval import fields_to_find, find_unknown_filter_fields, unknown_filter_field_warning
 from ...utils.results import note_known_limits, note_warning
 from ...utils.path_utils import (HiddenTally, failure_of, hidden_entries_warning, to_posix, traversal_failed_warning,
                                  named_path_candidates, to_relative_display)
@@ -180,7 +180,8 @@ def get_structure(
 
     # Disclose when a zero-match result traces to a filter field that no scanned file's front matter has: typo vs.
     # genuine zero (BACK-1111), the shared warning of the open-field nouns (BACK-2654 note #14)
-    unknown = results.unknown_filter_fields(total_matches, collected.seen_fields, filters)
+    unknown = [] if total_matches else find_unknown_filter_fields(
+        [collected.seen_fields], fields_to_find(filters), lambda seen, name: name in seen)
     note_warning(response, unknown_filter_field_warning(unknown, "file's front matter", 'markdown'))
 
     return response

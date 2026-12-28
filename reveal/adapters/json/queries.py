@@ -2,10 +2,9 @@
 
 from typing import Any, List, Dict, Optional
 
-from ...utils.query import compare_values, ResultControl, unknown_sort_field_warning
+from ...utils.query import ResultControl, unknown_sort_field_warning
 from ...utils.query_control import sort_failed_warning, sort_nulls_last
-# find_unknown_filter_fields is shared (utils/query_eval, BACK-2299); json/adapter.py reads it from here.
-from ...utils.query_eval import find_unknown_filter_fields, presence_matches  # noqa: F401
+from ...utils.query_eval import matches_all_filters
 
 
 def get_field_value(obj: Any, field: str) -> Any:
@@ -34,77 +33,9 @@ def get_field_value(obj: Any, field: str) -> Any:
     return current
 
 
-def compare(field_value: Any, operator: str, target_value: Any) -> bool:
-    """Compare field value against target using operator.
-
-    Uses unified compare_values() from query.py to eliminate duplication.
-
-    Args:
-        field_value: Value from JSON object
-        operator: Comparison operator (=, >, <, >=, <=, !=, ~=, ..)
-        target_value: Target value to compare against (can be bool, int, float, or str)
-
-    Returns:
-        True if comparison passes, False otherwise
-    """
-    return compare_values(
-        field_value,
-        operator,
-        target_value,
-        options={
-            'allow_list_any': True,
-            'case_sensitive': False,
-            'coerce_numeric': True,
-            'none_matches_not_equal': True
-        }
-    )
-
-
-def matches_all_filters(obj: Any, query_filters: list, get_field_value_func, compare_func) -> bool:
-    """Check if object matches all query filters.
-
-    Args:
-        obj: JSON object to test
-        query_filters: List of query filter objects
-        get_field_value_func: Function to extract field values
-        compare_func: Function to compare values
-
-    Returns:
-        True if matches all filters, False otherwise
-    """
-    if not query_filters:
-        return True
-
-    for qf in query_filters:
-        field_value = get_field_value_func(obj, qf.field)
-        matched = presence_matches(qf.op, field_value)
-        if matched is None:
-            matched = compare_func(field_value, qf.op, qf.value)
-        if not matched:
-            return False
-
-    return True
-
-
-def filter_array(arr: List[Any], query_filters: list, get_field_value_func, compare_func) -> List[Any]:
-    """Filter array elements based on query filters.
-
-    Args:
-        arr: Array to filter
-        query_filters: List of query filter objects
-        get_field_value_func: Function to extract field values
-        compare_func: Function to compare values
-
-    Returns:
-        Filtered array
-    """
-    if not query_filters:
-        return arr
-
-    return [
-        item for item in arr
-        if matches_all_filters(item, query_filters, get_field_value_func, compare_func)
-    ]
+def filter_array(arr: List[Any], query_filters: list) -> List[Any]:
+    """The elements of *arr* that match every filter; a field is read as ``get_field_value`` reads it."""
+    return [item for item in arr if matches_all_filters(item, query_filters, get_field_value)]
 
 
 def apply_result_control(

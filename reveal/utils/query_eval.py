@@ -2,7 +2,7 @@
 
 import re
 from datetime import date, datetime
-from typing import Any, Dict, Iterable, List, Optional, Set
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Set
 
 from .query_parser import REGEX_MAX_LEN as _REGEX_MAX_LEN, QueryFilter
 
@@ -180,55 +180,66 @@ def presence_matches(op: str, field_value: Any) -> Optional[bool]:
     return None
 
 
+def _item_field(item: Mapping[str, Any], field: str) -> Any:
+    return item.get(field)
+
+
+def matches_all_filters(record: Any, filters: Iterable[QueryFilter],
+                        field_value: Callable[[Any, str], Any] = _item_field,
+                        compare: Callable[[Any, str, Any], bool] = compare_values,
+                        comparers: Optional[Mapping[str, Callable[[Any, str, Any], bool]]] = None) -> bool:
+    """Whether *record* meets every where term (AND): the one record loop of the nouns that filter with QueryFilter terms.
+
+    Args:
+        record: One row, front matter, commit or file record
+        filters: The parsed terms
+        field_value: Reads a field of the record the way the noun spells it (a dotted path, an alias)
+        compare: The noun's value comparison
+        comparers: The fields that compare by a rule of their own, by name (a commit's ``date``)
+    """
+    for term in filters:
+        value = field_value(record, term.field)
+        matched = presence_matches(term.op, value)
+        if matched is None:
+            matched = (comparers or {}).get(term.field, compare)(value, term.op, term.value)
+        if not matched:
+            return False
+    return True
+
+
 def apply_filter(item: Dict[str, Any], filter: QueryFilter) -> bool:
     """Apply a single filter to an item."""
-    field_value = item.get(filter.field)
-
-    presence = presence_matches(filter.op, field_value)
-    if presence is not None:
-        return presence
-
-    return compare_values(field_value, filter.op, filter.value)
+    return matches_all_filters(item, (filter,))
 
 
 def apply_filters(item: Dict[str, Any], filters: List[QueryFilter]) -> bool:
     """Apply multiple filters to an item (AND logic)."""
-    return all(apply_filter(item, f) for f in filters)
+    return matches_all_filters(item, filters)
 
 
-def find_unknown_filter_fields(
-    arr: List[Any], query_filters: list, get_field_value_func
-) -> List[str]:
-    """Identify query filter fields that never resolve to a non-None value on
-    any scanned item -- the typo-vs-genuine-zero disclosure of json:// (BACK-1165)
-    and metrics:// (BACK-2299), the pattern of ast:///markdown:// in BACK-1111.
+def fields_to_find(filters: Iterable[QueryFilter]) -> Set[str]:
+    """The fields ``find_unknown_filter_fields`` is asked about. A missing-field term (``!F``) is left out: for it, zero
+    matches means the field was present everywhere."""
+    return {term.field for term in filters if term.op != '!'}
 
-    Only meaningful to call when a query filtered out every item: a field
-    that never resolves anywhere is why nothing matched, distinguishing a
-    typo'd field name from a genuine "0 items have this value" answer. The
-    '!' (missing-field) operator is excluded -- for it, zero matches means
-    the field WAS present everywhere, which is unrelated to this disclosure.
+
+def find_unknown_filter_fields(records: Iterable[Any], fields: Iterable[str],
+                               has_field: Callable[[Any, str], bool]) -> List[str]:
+    """The filter *fields* that none of the scanned *records* has, sorted: the typo-vs-genuine-zero question of every
+    noun whose fields come from the data (BACK-1111 ast and markdown, BACK-1165 json, BACK-2299 metrics).
+
+    Only meaningful to ask when a query filtered out every record: a field no record has is why nothing matched.
 
     Args:
-        arr: Items scanned by this query (pre-filter)
-        query_filters: List of query filter objects
-        get_field_value_func: Reads a field of an item the way the adapter's filters do
-
-    Returns:
-        Sorted list of filter fields never seen as a resolvable value.
+        records: Everything this query scanned, before filtering
+        fields: The fields the query filters on
+        has_field: Whether one record has a field, read the way the noun's filters read it
     """
-    fields = {qf.field for qf in query_filters if qf.op != '!'}
-    if not fields:
-        return []
-
-    remaining: Set[str] = set(fields)
-    for item in arr:
-        for field in list(remaining):
-            if get_field_value_func(item, field) is not None:
-                remaining.discard(field)
+    remaining = set(fields)
+    for record in records:
         if not remaining:
-            return []
-
+            break
+        remaining = {field for field in remaining if not has_field(record, field)}
     return sorted(remaining)
 
 

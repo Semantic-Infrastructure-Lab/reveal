@@ -3,8 +3,7 @@
 from pathlib import Path
 from typing import Dict, Any, Optional, List
 
-from ...utils.query_eval import presence_matches
-from . import query as query_module
+from ...utils import query_eval
 
 
 def matches_body_contains(path: Path, terms: List[str]) -> bool:
@@ -78,20 +77,13 @@ def score_body_match(path: Path, terms: List[str], *, body: Optional[str] = None
 
 
 def matches_all_filters(frontmatter: Optional[Dict[str, Any]], filters: List[Any]) -> bool:
-    """Whether *frontmatter* meets every where term (AND), by the shared rules: presence through
-    ``presence_matches`` (``F`` exists, ``!F`` missing), values through ``compare`` (case-insensitive, glob, numeric).
-    A document without front matter has no fields: only a missing-field term matches it.
+    """Whether *frontmatter* meets every where term (AND), by the shared record loop. A document without front matter
+    has no fields: only a missing-field term (``!F``) matches it.
 
     Args:
         frontmatter: Parsed frontmatter dict (or None)
         filters: The shared parser's QueryFilter objects (field/op/value)
     """
-    for term in filters:
-        value = (frontmatter or {}).get(term.field)
-        presence = presence_matches(term.op, value)
-        if presence is not None:
-            if not presence:
-                return False
-        elif frontmatter is None or not query_module.compare(value, term.op, term.value):
-            return False
-    return True
+    if frontmatter is None:
+        return all(term.op == '!' for term in filters)
+    return query_eval.matches_all_filters(frontmatter, filters)

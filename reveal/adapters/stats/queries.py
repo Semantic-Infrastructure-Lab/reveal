@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Dict, Any, cast
 
 from ...utils.path_utils import failure_of, resolve_project_root
-from ...utils.query import compare_values
+from ...utils.query_eval import compare_values, matches_all_filters
 from .issue_count import DEPRECATED_FIELDS
 
 logger = logging.getLogger(__name__)
@@ -241,18 +241,8 @@ def compare(value: Any, op: str, target: Any) -> bool:
     )
 
 
-def matches_filters(stats: Dict[str, Any], query_filters: list, field_value_func, compare_func) -> bool:
-    """Whether file stats match every filter (ANDed): where's terms, the legacy thresholds already
-    translated into them (min_lines=N is lines>=N, BACK-2621).
-
-    Args:
-        stats: File statistics
-        query_filters: Parsed filter expressions (lines>50, complexity=5..15, ...)
-        field_value_func: Function to extract field values
-        compare_func: Function to compare values
-    """
-    for qf in query_filters:
-        value = field_value_func(stats, qf.field)
-        if not compare_func(value, qf.op, qf.value):
-            return False
-    return True
+def matches_filters(stats: Dict[str, Any], query_filters: list) -> bool:
+    """Whether file stats match every filter (ANDed), by the shared record loop: where's terms, the legacy thresholds
+    already translated into them (min_lines=N is lines>=N, BACK-2621). A presence term (``file``) matches no file here."""
+    return (not any(term.op in ('?', '!') for term in query_filters)
+            and matches_all_filters(stats, query_filters, field_value, compare))

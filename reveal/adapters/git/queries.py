@@ -1,10 +1,10 @@
 """Git query filtering and comparison logic."""
 
 import re
-from typing import Any, Optional, Union, Dict
+from typing import Any, Dict, Optional
 
-from ...utils.query import compare_values
-from ...utils.query_eval import presence_matches
+from ...utils import query_eval
+from ...utils.query_eval import compare_values
 from ...utils.time_window import PERIOD as _PERIOD, T_SEPARATED as _T_SEPARATED, ZONED as _ZONED, local_time, resolve_today
 
 
@@ -60,77 +60,17 @@ def _compare_date(commit_date: str, operator: str, target: str) -> Optional[bool
     return None
 
 
-def compare(
-    field_value: Any, operator: str, target_value: Union[bool, int, float, str],
-    field_name: Optional[str] = None,
-) -> bool:
-    """Compare field value against target using operator.
-
-    Uses unified compare_values() from query.py to eliminate duplication.
-
-    Args:
-        field_value: Value from commit dict
-        operator: Comparison operator (=, >, <, >=, <=, !=, ~=, ..)
-        target_value: Target value to compare against
-        field_name: Name of the field being compared (BACK-1192) -- see
-            coerce_numeric note below.
-
-    Returns:
-        True if comparison passes, False otherwise
-    """
-    # BACK-1192: commit_dict['date'] is a FORMATTED STRING ('2026-01-01
-    # 15:30:00', see _format_commit()), not the numeric 'timestamp' field.
-    # coerce_numeric=True made every ordered comparison (>, <, >=, <=)
-    # against 'date' silently return False for every commit: float(field_
-    # value) raises on a date string, and _handle_numeric_operator's string
-    # fallback only triggers when coerce_numeric is False -- so date>=/
-    # date<=/?since=/?until= filters matched nothing, ever, regardless of
-    # the actual dates (confirmed live: date>=2026-01-01 against a commit
-    # dated 2026-08-26 returned no match). ISO-formatted date strings
-    # ('YYYY-MM-DD[ HH:MM:SS]') sort correctly under plain lexical string
-    # comparison, so disabling numeric coercion specifically for 'date'
-    # restores correct behavior without touching the shared compare_values()
-    # utility other adapters rely on for genuinely numeric fields.
-    coerce_numeric = field_name != 'date'
-    # A year bound parses as a number (`date>2026` is 2026): it is a period all the same.
-    if field_name == 'date' and isinstance(field_value, str) and isinstance(target_value, (str, int)):
-        day_aware = _compare_date(commit_clock(field_value), operator, str(target_value))
-        if day_aware is not None:
-            return day_aware
-    return compare_values(
-        field_value,
-        operator,
-        target_value,
-        options={
-            'allow_list_any': False,  # Git commits don't have list fields
-            'case_sensitive': False,  # Author/email/message searches case-insensitive
-            'coerce_numeric': coerce_numeric,
-            'none_matches_not_equal': True
-        }
-    )
+def compare_commit_date(commit_date: str, operator: str, target: str) -> bool:
+    """A commit's ``date`` against a where term. The date is formatted text (``2026-01-01 15:30:00 -0800``), so a bound,
+    an equality or a range compares by period (``_compare_date``; read as numbers, every ordered comparison was False,
+    BACK-1192), and a year bound the parser read as a number is a period all the same."""
+    by_period = _compare_date(commit_clock(commit_date), operator, str(target))
+    if by_period is not None:
+        return by_period
+    return compare_values(commit_date, operator, target, options={'coerce_numeric': False})
 
 
 def matches_all_filters(commit_dict: Dict[str, Any], query_filters: list) -> bool:
-    """Check if commit matches all query filters.
-
-    Args:
-        commit_dict: Formatted commit dict from _format_commit()
-        query_filters: List of query filter objects
-
-    Returns:
-        True if matches all filters, False otherwise
-    """
-    if not query_filters:
-        return True
-
-    for qf in query_filters:
-        # Get field value from commit dict
-        field_value = commit_dict.get(qf.field)
-        # A bare key (`?author`) is the presence filter, as on json:// and ast:// (BACK-2300).
-        matched = presence_matches(qf.op, field_value)
-        if matched is None:
-            matched = compare(field_value, qf.op, qf.value, field_name=qf.field)
-        if not matched:
-            return False
-
-    return True
+    """Whether a commit record (``format_commit``) matches every filter, by the shared record loop; ``date`` compares by
+    its own rule."""
+    return query_eval.matches_all_filters(commit_dict, query_filters, comparers={'date': compare_commit_date})

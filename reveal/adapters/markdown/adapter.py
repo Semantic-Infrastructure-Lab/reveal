@@ -13,10 +13,8 @@ from ...utils.path_utils import as_spelled, to_posix
 
 from .renderer import MarkdownRenderer
 from .help import get_schema, get_help
-from . import query as query_module
 from . import operations
 from . import files
-from . import filtering
 from .results import LINK_GRAPH_RULES, BodySearchAnalysis, valid_source_analysis
 from ...utils.query_parser import ResourceSpec, param_schema, respect_gitignore_flag
 from ...utils.query_binding import bound_constructor_params, prepare_declared_params
@@ -388,10 +386,6 @@ class MarkdownQueryAdapter(ResourceAdapter):
         return operations.get_metadata(self.base_path)
 
     # Backward compatibility methods for tests
-    def _compare(self, field_value, operator, target_value):
-        """Compare values (backward compatibility)."""
-        return query_module.compare(field_value, operator, target_value)
-
     def _find_markdown_files(self):
         """Find markdown files (backward compatibility)."""
         return files.find_markdown_files(self.base_path)
@@ -399,7 +393,3 @@ class MarkdownQueryAdapter(ResourceAdapter):
     def _extract_frontmatter(self, path):
         """Extract frontmatter (backward compatibility)."""
         return files.extract_frontmatter(path)
-
-    def _matches_all_filters(self, frontmatter):
-        """Match all filters (backward compatibility)."""
-        return filtering.matches_all_filters(frontmatter, self.query_filters)

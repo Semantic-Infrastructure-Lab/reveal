@@ -19,7 +19,7 @@ from ...utils.query import (
     unknown_sort_field_warning,
 )
 from ...utils.query_control import sort_failed_warning, sort_nulls_last
-from ...utils.query_eval import find_unknown_filter_fields
+from ...utils.query_eval import fields_to_find, find_unknown_filter_fields
 from ...utils.query_parser import (
     CliBinding, LegacySpelling, ParamSpec, ParamValueError, ResourceSpec, param_schema,
     exclude_param, parse_where_filters, peek_query_items, split_exclude_param, where_param, whole_number,
@@ -40,7 +40,7 @@ from .renderer import StatsRenderer
 from .analysis import find_analyzable_files, analyze_file, get_file_display_path, is_failure
 from .issue_count import note_issue_count_basis, renamed_field
 from .metrics import calculate_file_stats
-from .queries import SORT_FIELDS, get_quality_config, field_value, compare, matches_filters
+from .queries import SORT_FIELDS, get_quality_config, field_value, matches_filters
 from .aggregation import FINDINGS_RULE, aggregate_stats, has_findings, identify_hotspots
 from .provenance import PROVENANCE_RESULT_TYPE, provenance_report
 from ...reveal_types import PathFailure
@@ -618,13 +618,14 @@ class MetricsAdapter(ResourceAdapter):
         single file was returned whatever the filters said, BACK-2308)."""
         matched = [
             s for s in analyzed
-            if matches_filters(s, self.query_filters, field_value, compare)
+            if matches_filters(s, self.query_filters)
         ]
         self._unknown_filter_fields = []
         if analyzed and not matched:
             # A filter field no analyzed file has is why nothing matched: a typo, not a
             # genuine zero (BACK-2299, json:// BACK-1165).
-            self._unknown_filter_fields = find_unknown_filter_fields(analyzed, self.query_filters, field_value)
+            self._unknown_filter_fields = find_unknown_filter_fields(
+                analyzed, fields_to_find(self.query_filters), lambda stats, name: field_value(stats, name) is not None)
         return matched
 
     def _record_analysis_results(self, all_stats: list) -> None:

@@ -15,7 +15,7 @@ from ...utils.query import (
     parse_result_control,
     ResultControl
 )
-from ...utils.query_eval import find_unknown_filter_fields
+from ...utils.query_eval import fields_to_find, find_unknown_filter_fields
 from ...utils.query_binding import bound_constructor_params
 from ...utils.query_parser import parse_where_filters, ResourceSpec, param_cli_flags, param_schema, QueryParams, filter_expression, mark_query_keys, peek_query_items, query_key
 from ...utils.results import note_warning
@@ -445,13 +445,12 @@ class GitAdapter(ResourceAdapter):
 
         BACK-909 warns about a bare key (`?authr`, `?authr=x`) and skips a key that carries its
         operator (`authr~=x`), which compared None on every commit and answered 0 silently.
-        Every record has every field of ``commits.COMMIT_FIELDS``, so one template record
-        answers ``find_unknown_filter_fields`` for the whole history (and keeps its rule that
-        an absence filter, `!authr`, is not a typo).
+        Every record has every field of ``commits.COMMIT_FIELDS``, so that tuple answers
+        ``find_unknown_filter_fields`` for the whole history (an absence filter, `!authr`, is
+        not a typo: ``fields_to_find``).
         """
-        filters = [qf for qf in self.query_filters if qf.field in self._operator_keys]
-        return find_unknown_filter_fields([dict.fromkeys(commits.COMMIT_FIELDS, True)], filters,
-                                          lambda record, field: record.get(field))
+        fields = fields_to_find(qf for qf in self.query_filters if qf.field in self._operator_keys)
+        return find_unknown_filter_fields([commits.COMMIT_FIELDS], fields, lambda known, field: field in known)
 
     def _unknown_filter_field_warning(self) -> Optional[Dict[str, Any]]:
         """The ``unknown_filter_field`` warning, shaped as metrics:// and json:// shape it, or None."""
