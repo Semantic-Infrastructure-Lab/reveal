@@ -21,13 +21,14 @@ logger = logging.getLogger(__name__)
 
 # Seconds a `git diff` child may run before it is abandoned. The git subprocess calls
 # elsewhere in the tree use 30 (utils/gitignore.py _GIT_TIMEOUT_S, `git ls-files`), 10
-# (adapters/pack.py) and 5 (utils/provenance.py); none exist
+# (utils/git_range.py) and 5 (utils/provenance.py); none exist
 # in adapters/git/. A whole-commit diff is the heavy one, so it takes 30 (BACK-1762).
 _GIT_DIFF_TIMEOUT_S = 30
 
 # git's own diff, never a program a git config names (diff.external, a textconv): its output is no diff, and
-# the repository's own config can name one (BACK-3158).
-_GIT_DIFF = ('diff', '--no-ext-diff', '--no-textconv')
+# the repository's own config can name one. Nor its colours: color.ui=always puts escape codes before each + and -
+# (BACK-3158).
+_GIT_DIFF = ('diff', '--no-ext-diff', '--no-textconv', '--no-color')
 
 _LINE_RANGE_RE = re.compile(r'^[Ll](\d+)-[Ll]?(\d+)$')
 
