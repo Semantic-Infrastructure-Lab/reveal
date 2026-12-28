@@ -226,12 +226,16 @@ class CommandUsageParser(JsonUsageParser):
                                default_fail_on='none', error=error, label=self.prog)
 
 
-def refuse_request(command: str, target: str, message: str, args) -> NoReturn:
+def refuse_request(command: str, target: str, message: str, args, *, lost_analysis: bool = False) -> NoReturn:
     """Refuse a request that *command*'s parser accepted but the command cannot run (``reveal check MISSING``): exit 2
-    with the document and the one stderr line its usage errors have (``CommandUsageParser.invalid_request``; BACK-2980)."""
-    _invalid_answer(None, command, to_posix(target), message, args, result_type=command, default_fail_on='none',
+    with the document and the one stderr line its usage errors have (``CommandUsageParser.invalid_request``; BACK-2980).
+    *lost_analysis*: the request is valid and what it needs could not be read (``check --changed`` when git cannot
+    list the files, BACK-3157): the same document as a failed answer, exit 3."""
+    from ...utils.results import FailureCause
+    cause = FailureCause.ANALYSIS if lost_analysis else FailureCause.INVALID_REQUEST
+    _invalid_answer(None, command, to_posix(target), message, args, cause, result_type=command, default_fail_on='none',
                     label=f'reveal {command}').emit()
-    sys.exit(2)  # emit exits with the answer's outcome; this is the usage exit if it did not
+    sys.exit(3 if lost_analysis else 2)  # emit exits with the answer's outcome; the same code if it did not
 
 
 class _DeclaredParser(JsonUsageParser):

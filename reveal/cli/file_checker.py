@@ -1224,8 +1224,8 @@ def handle_recursive_check(directory: Path, args: 'Namespace') -> None:
         try:
             listed = changed_files(changed_range)
         except AnalysisFailedError as error:
-            print(f"Error: cannot check --changed {changed_range!r}: {error}", file=sys.stderr)
-            sys.exit(3)
+            from .routing.declared import refuse_request
+            refuse_request('check', shown, f'cannot check --changed {changed_range!r}: {error}', args, lost_analysis=True)
         only = set(listed)
     collection = collect_files_to_check(directory, respect_gitignore, exclude_patterns, only=only)
     if changed_range:
