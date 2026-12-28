@@ -5,6 +5,14 @@ import sys
 from typing import Optional
 
 
+def open_closed_streams() -> None:
+    """Give a run started with a standard stream closed (``>&-``) the null device in its place, as ``> /dev/null`` would:
+    Python leaves such a stream None, so using it is a traceback and what is printed to stderr goes to stdout."""
+    for name, mode in (('stdin', 'r'), ('stdout', 'w'), ('stderr', 'w')):
+        if getattr(sys, name) is None:
+            setattr(sys, name, open(os.devnull, mode, encoding='utf-8'))
+
+
 def is_closed_reader(exc: BaseException) -> bool:
     """A write failed because the reader closed (`| head`). Windows reports a closed pipe as
     EINVAL (WinError 232) where POSIX raises BrokenPipeError."""

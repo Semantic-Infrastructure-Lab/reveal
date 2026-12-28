@@ -100,6 +100,16 @@ def test_a_closed_stderr_leaves_the_answer_alone(folder):
     assert (closed.returncode, closed.stdout) == (asked.returncode, asked.stdout) and json.loads(closed.stdout)['error']
 
 
+@pytest.mark.skipif(os.name == 'nt', reason='closes a descriptor in the shell')
+@pytest.mark.parametrize('command', [['--stdin'], ['check', '--stdin']], ids=' '.join)
+def test_a_closed_stdin_is_an_empty_list(folder, command):
+    empty = run(folder, *command)
+    closed = subprocess.run(['/bin/sh', '-c', 'exec "$@" <&-', 'sh', sys.executable, '-m', 'reveal', *command], cwd=folder,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding='utf-8', timeout=120,
+                            env={**os.environ, 'REVEAL_NO_UPDATE_CHECK': '1'})
+    assert (closed.returncode, closed.stdout, closed.stderr) == (empty.returncode, empty.stdout, empty.stderr)
+
+
 def test_an_error_of_another_file_is_not_the_outputs(monkeypatch, capsys):
     from reveal.cli.lost_output import settle_stdout
     assert settle_stdout() is None and settle_stdout(FileNotFoundError(2, 'gone', 'x')) is None

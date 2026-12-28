@@ -27,7 +27,7 @@ from .cli.routing.formats import OutputSinkError, apply_output_sinks, drop_file_
 from .cli.invocation import (COMMANDS, Invocation, RetiredSpellingError, invocation_scope, note_discovery_flags,
                              refused_noun_row,
                              note_path_read_flags, record_typed_spellings, retirement_note)
-from .cli.lost_output import detach_stdout, is_closed_reader, settle_stdout
+from .cli.lost_output import detach_stdout, is_closed_reader, open_closed_streams, settle_stdout
 from .config import disable_breadcrumbs_permanently
 
 
@@ -244,6 +244,7 @@ def _begin_invocation_caches() -> None:
 
 def main(argv: Optional[Sequence[str]] = None) -> None:
     """Main CLI entry point. ``argv`` defaults to the process's own (``argv[0]`` is the program)."""
+    open_closed_streams()
     _configure_stderr_logging()
     _setup_console()
     _begin_invocation_caches()
