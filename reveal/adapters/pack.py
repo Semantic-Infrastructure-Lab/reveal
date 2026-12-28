@@ -310,10 +310,11 @@ def _get_file_raw_content(file_path: str, max_lines: int = 500) -> str:
     """Return raw file content, truncated to max_lines if needed.
 
     Used for changed files in ``--content`` mode — raw content lets the agent
-    see exactly what changed, not just the structural outline. Raises OSError
-    when the file can't be read; _tiered_content records it.
+    see exactly what changed, not just the structural outline. Bytes that are
+    not UTF-8 show as the replacement character, as a path read shows them
+    (BACK-3303). Raises OSError when the file can't be read; _tiered_content records it.
     """
-    text = Path(file_path).read_text(encoding='utf-8', errors='surrogateescape')
+    text = Path(file_path).read_text(encoding='utf-8', errors='replace')
     lines = split_lines(text, keepends=True)
     if len(lines) > max_lines:
         truncated = ''.join(lines[:max_lines])
