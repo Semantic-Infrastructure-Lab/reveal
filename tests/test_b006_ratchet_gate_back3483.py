@@ -18,37 +18,37 @@ _spec.loader.exec_module(gate)
 
 
 def _doc(total, **extra):
-    return json.dumps({'summary': {'total_issues': total, **extra}})
+    return json.dumps({'summary': {'total_issues': total, 'files_checked': 10, **extra}})
 
 
 @pytest.mark.parametrize('returncode, total', [(0, 0), (1, 3), (1, 5)])
 def test_a_complete_scan_at_or_under_the_baseline_passes(returncode, total):
-    ok, message = gate.verdict(returncode, _doc(total), baseline=5)
+    ok, message = gate.verdict(returncode, _doc(total), baseline=5, sources=10)
     assert ok, message
     assert f'B006 issues: {total}' in message
 
 
 def test_a_count_over_the_baseline_fails():
-    ok, message = gate.verdict(1, _doc(6), baseline=5)
+    ok, message = gate.verdict(1, _doc(6), baseline=5, sources=10)
     assert not ok and '5 -> 6' in message
 
 
 def test_an_incomplete_scan_is_not_zero_issues():
     # What the old pipeline did: exit 3 with total_issues 0 printed "B006 issues: 0" and passed.
-    ok, message = gate.verdict(3, _doc(0, files_errored=634), baseline=0)
+    ok, message = gate.verdict(3, _doc(0, files_errored=634), baseline=0, sources=10)
     assert not ok and 'exited 3' in message
 
 
 @pytest.mark.parametrize('lost', ['files_errored', 'files_degraded'])
 def test_lost_files_fail_even_when_the_exit_code_looks_complete(lost):
-    ok, message = gate.verdict(1, _doc(0, **{lost: 1}), baseline=0)
+    ok, message = gate.verdict(1, _doc(0, **{lost: 1}), baseline=0, sources=10)
     assert not ok and lost in message
 
 
 @pytest.mark.parametrize('stdout', ['', 'Traceback (most recent call last):', '{}', '{"summary": {}}', '[1]'])
 def test_a_crashed_reveal_is_not_a_pass(stdout):
     # ci-local.sh: an empty count made `[[ "" -le 0 ]]` true.
-    ok, message = gate.verdict(0, stdout, baseline=0)
+    ok, message = gate.verdict(0, stdout, baseline=0, sources=10)
     assert not ok and 'no usable JSON' in message
 
 
