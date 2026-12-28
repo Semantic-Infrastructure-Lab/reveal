@@ -528,8 +528,9 @@ A configuration problem that leaves the answer's settings known is a `meta.warni
 | `config_load_failed` | a standalone reader's file or settings could not be used: metrics' `.reveal/stats-quality.yaml` (the default quality scoring is used), a rule's settings, which used their defaults | `path` (when one file is meant), `reason`; `rule` for a rule's settings |
 | `config_schema_invalid` | a key the schema does not know (only reported), or a value of a key no reader checks yet (`health`, `display`, `output`, ...: ignored and its default used) | `path`, `key` |
 | `config_key_unknown` | a `rules.<CODE>` setting the rule does not have (it is ignored) | `rule`, `key` |
+| `config_env_invalid` | a `REVEAL_*` limit, cache or log variable whose value cannot be used (its default is used) | `path` (the variable's name) |
 
-`path` is POSIX. Each problem is one entry however many times the config is read in one
+A `path` that is a file is POSIX. Each problem is one entry however many times the config is read in one
 invocation, including reads inside pool workers and child processes. The entry never changes
 the exit code or the answer's completeness. With `--format json` it is not also printed on stderr; any other answer
 prints it once on stderr after the answer, as `warning: <message>`, and an MCP text result ends

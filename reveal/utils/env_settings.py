@@ -113,14 +113,28 @@ def require_env_word(name: str) -> None:
         raise _unusable(row, raw, f"is not one of {', '.join(row.words)}")
 
 
+# A configuration problem that leaves the answer's settings known is a ``meta.warnings`` entry of this
+# type (BACK-2659, COMMAND_MODEL "Transports"): the answer carries it in its JSON, and says it once on
+# stderr otherwise (an unknown key, a standalone adapter file). A setting the answer reads that could not
+# be used is not a warning but a failure of the request (COMMAND_MODEL "Configuration failures",
+# BACK-2677): RevealConfig.require raises when an answer reads it.
+CONFIG_WARNING = 'config_warning'
+
+
+def config_warning(code: str, message: str, path: Optional[str] = None, **fields: Any) -> Dict[str, Any]:
+    """A ``config_warning`` entry; *path* is the config file (POSIX) or the variable's name, when
+    one is known (a rule's merged settings come from no single file)."""
+    entry: Dict[str, Any] = {'type': CONFIG_WARNING, 'code': code, 'message': message}
+    if path is not None:
+        entry['path'] = path
+    return {**entry, **fields}
+
+
 def _default_used(row: EnvVar, raw: str, why: str, fallback: Any) -> None:
-    """Disclose, once per invocation (at WARNING outside one), that *row*'s value is unusable and *fallback* is used."""
-    entry = {
-        'type': 'config_env_invalid',
-        'code': 'config_env_invalid',
-        'source': row.name,
-        'message': f"{row.name}={raw!r} {why}; using default {fallback}",
-    }
+    """Disclose, once per invocation (at WARNING outside one), that *row*'s value is unusable and *fallback* is used.
+    A default the readers work out is not named: each pool sizes itself, and every size read as another problem."""
+    used = 'its default' if row.default is None else f'default {fallback}'
+    entry = config_warning('config_env_invalid', f"{row.name}={raw!r} {why}; using {used}", row.name)
     if not record_warning(entry):
         logger.warning("Invalid %s=%r (%s); using default %s", row.name, raw, why.removeprefix('is '), fallback)
 

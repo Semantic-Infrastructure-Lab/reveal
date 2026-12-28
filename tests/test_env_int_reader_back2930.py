@@ -37,7 +37,7 @@ def test_read_env_int_discloses_invalid_in_invocation_log(monkeypatch):
         warnings = invocation_warnings()
         assert len(warnings) == 1
         assert warnings[0]['code'] == 'config_env_invalid'
-        assert warnings[0]['source'] == 'REVEAL_D005_MAX_FILES'
+        assert warnings[0]['path'] == 'REVEAL_D005_MAX_FILES'
         assert "'bogus'" in warnings[0]['message']
     finally:
         _LOG.reset(token)
@@ -86,6 +86,6 @@ def test_all_six_tuning_knobs_disclose_bad_env_value(monkeypatch, env_var, reade
         val = reader()
         assert isinstance(val, int) and val > 0
         warnings = invocation_warnings()
-        assert any(w['code'] == 'config_env_invalid' and w['source'] == env_var for w in warnings), warnings
+        assert any(w['code'] == 'config_env_invalid' and w['path'] == env_var for w in warnings), warnings
     finally:
         _LOG.reset(token)

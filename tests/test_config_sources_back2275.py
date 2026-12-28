@@ -384,5 +384,6 @@ def test_a_bad_integer_does_what_its_row_says(isolated, monkeypatch, name):
     assert row.bad_value == env_settings.WARNS
     with log_scope(to_stderr=False):
         assert env_settings.read_env_int(name, 7) == 7
+        used = 'its default' if row.default is None else 'default 7'  # a reader's own default is not named (BACK-3505)
         assert [entry['message'] for entry in invocation_warnings()] == [
-            f"{name}='abc' is not an integer; using default 7"]
+            f"{name}='abc' is not an integer; using {used}"]

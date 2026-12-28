@@ -13,7 +13,7 @@ from ...utils.results import (AnalysisCompleteness, ExecutionFacts, execution_ex
 from ..global_flags import add_gitignore_arguments, rule_selection
 from ..routing.ledger import complete
 from ..routing.subcommand import emit_subcommand_result
-from ...config import CONFIG_WARNING
+from ...utils.env_settings import CONFIG_WARNING
 from ...utils.invocation_log import record_warning
 from ...utils.nginx_conf import directives, is_balanced, strip_comments
 from ...utils.path_utils import failure_of

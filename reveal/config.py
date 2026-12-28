@@ -16,7 +16,8 @@ YAML is the primary format. TOML support via pyproject.toml [tool.reveal] sectio
 
 from .utils.request_cache import register_request_cache, in_host_request
 from .utils.config_root import config_file_is_root
-from .utils.env_settings import ENV_VARS, EnvVar, env_on, env_text, parse_env_int, parse_env_switch
+from .utils.env_settings import (ENV_VARS, EnvVar, config_warning, env_on, env_text, parse_env_int,
+                                 parse_env_switch)
 from .utils.invocation_log import record_warning
 from pathlib import Path
 import os
@@ -48,12 +49,6 @@ logger = logging.getLogger(__name__)
 NO_CONFIG_ENV = 'REVEAL_NO_CONFIG'
 CUSTOM_CONFIG_ENV = 'REVEAL_CONFIG'
 
-# A configuration problem that leaves the answer's settings known is a ``meta.warnings`` entry of this
-# type (BACK-2659, COMMAND_MODEL "Transports"): the answer carries it in its JSON, and says it once on
-# stderr otherwise (an unknown key, a standalone adapter file). A setting the answer reads that could not
-# be used is not a warning but a failure of the request (COMMAND_MODEL "Configuration failures",
-# BACK-2677): RevealConfig.require raises when an answer reads it.
-CONFIG_WARNING = 'config_warning'
 # The codes RevealConfig.require turns into a failure when an answer reads the setting; they are kept on
 # the instance (reveal://config shows them) but never recorded as an answer's warning.
 _FAILING_CODES = frozenset({'config_file_missing', 'config_load_failed'})
@@ -80,15 +75,6 @@ def _note_invalid_value(source: str, key: str, entry: Dict[str, Any]) -> None:
     invalid = _LOAD_INVALID.get()
     if invalid is not None:
         invalid.append((source, key, entry))
-
-
-def config_warning(code: str, message: str, path: Optional[str] = None, **fields: Any) -> Dict[str, Any]:
-    """A ``config_warning`` entry; *path* is the config file (POSIX) or the variable's name, when
-    one is known (a rule's merged settings come from no single file)."""
-    entry: Dict[str, Any] = {'type': CONFIG_WARNING, 'code': code, 'message': message}
-    if path is not None:
-        entry['path'] = path
-    return {**entry, **fields}
 
 
 def _config_note(entry: Dict[str, Any], level: int, log_format: str, *log_args: Any) -> None:
