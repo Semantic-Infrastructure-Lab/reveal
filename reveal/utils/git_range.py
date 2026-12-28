@@ -81,7 +81,9 @@ def changed_paths(git_range: str, top: Path) -> List[Path]:
     # --end-of-options: git_range is caller-controlled, and one starting with '-' is an option without it
     # ('--output=/path' writes a file).
     # -z: NUL-terminated and unquoted; git quotes a non-ASCII name otherwise, and the quoted name is no file (BACK-1731).
-    done = _run_git('diff', '--name-only', '-z', '--end-of-options', git_range, cwd=str(top),
+    # --no-renames: a renamed file is its old name and its new one, whatever diff.renames says. Pairing them only lost the old
+    # name, and it reads both files' text, which a partial clone may lack: the whole list failed (BACK-3239).
+    done = _run_git('diff', '--name-only', '--no-renames', '-z', '--end-of-options', git_range, cwd=str(top),
                     argv=partial(worktree_git_argv, cwd=str(top)))
     if done.returncode != 0:
         reason = done.stderr.strip().split('\n')[0] or f'exit {done.returncode}'
