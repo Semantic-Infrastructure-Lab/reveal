@@ -6,7 +6,7 @@ its attributes. So an expression is read first, and one that holds anything outs
 """
 import ast
 import re
-from typing import Any, Dict, FrozenSet
+from typing import Any, Dict, FrozenSet, List
 
 MAX_LENGTH = 200
 
@@ -62,7 +62,7 @@ def _unknown_name(node: ast.AST, known: FrozenSet[str]) -> str:
             if unknown:
                 return unknown
             known |= {target.id for target in ast.walk(part.target) if isinstance(target, ast.Name)}
-        parts = [condition for part in node.generators for condition in part.ifs]
+        parts: List[ast.AST] = [condition for part in node.generators for condition in part.ifs]
         parts += [node.key, node.value] if isinstance(node, ast.DictComp) else [node.elt]
     else:
         parts = list(ast.iter_child_nodes(node))
