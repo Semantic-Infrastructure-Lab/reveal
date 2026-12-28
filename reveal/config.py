@@ -15,6 +15,7 @@ YAML is the primary format. TOML support via pyproject.toml [tool.reveal] sectio
 """
 
 from .utils.request_cache import register_request_cache, in_host_request
+from .utils.config_root import config_file_is_root
 from .utils.env_settings import ENV_VARS, EnvVar, env_on, env_text, parse_env_int, switch_state
 from .utils.invocation_log import record_warning
 from pathlib import Path
@@ -30,7 +31,7 @@ import hashlib
 from contextvars import ContextVar
 from .utils.path_utils import failure_of
 
-from .utils.path_utils import TestLayout, config_file_is_root, resolve_project_root, failure_of, to_posix
+from .utils.path_utils import TestLayout, resolve_project_root, failure_of, to_posix
 from .errors import ConfigLoadError, ConfigValidationError, TestLayoutValidationError, TestLayoutConfigError
 
 try:

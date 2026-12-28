@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from itertools import islice
 from pathlib import Path, PurePath
 from typing import (
-    Any, BinaryIO, Callable, Collection, Dict, FrozenSet, Iterable, Iterator, Mapping, Optional, List, Sequence, Set, Tuple,
+    Any, Callable, Collection, Dict, FrozenSet, Iterable, Iterator, Mapping, Optional, List, Sequence, Set, Tuple,
     Union,
 )
 
@@ -29,7 +29,7 @@ from ..defaults import (
 )
 from ..reveal_types import FailureRecord, PathFailure, WarningEntry
 from .causes import failure_cause
-from .env_settings import env_on, env_text
+from .config_root import PROJECT_CONFIG_FILES, config_file_is_root, selected_config_root
 from .posix import to_posix  # noqa: F401 -- the one path serializer, kept importable from here
 from .request_cache import register_request_cache
 from ..registry import _is_cpp_header_content, display_name_for_extension, file_extension, language_for_extension, LANGUAGE_DISPLAY_NAMES
@@ -1730,69 +1730,6 @@ _VCS_ROOT_MARKERS = ['.git']
 _JS_WORKSPACE_ROOT_FILES = ['lerna.json', 'pnpm-workspace.yaml']
 
 
-# The files a directory can declare its settings in, in the order the config loader reads them.
-PROJECT_CONFIG_FILES = ('.reveal.yaml', 'pyproject.toml')
-
-
-def config_file_is_root(config_file: Path) -> bool:
-    """True if *config_file* declares ``root: true``: a ``.reveal.yaml``, a ``pyproject.toml``
-    (``[tool.reveal] root = true``) or the YAML file ``REVEAL_CONFIG`` names (BACK-3262).
-
-    Standalone (no ``RevealConfig`` dependency) so ``path_utils`` stays free of
-    a ``config`` import and ``config.py`` can call it without creating a
-    ``path_utils → config → path_utils`` cycle (BACK-612). This is the single
-    definition of what ``root: true`` means across reveal: the config loader's walk
-    stops where it says so. Only the boolean counts; another value is a schema
-    failure the loader reports as ignored.
-
-    Memoized on (path, mtime, size): project-root resolution runs once per
-    checked file for every project-scoped rule, and re-parsing the same YAML
-    each time was ~20ms a file -- most of `check --select D005` on a
-    500-file tree. An edited file gets a new key, so the cache can't go stale.
-    """
-    try:
-        stat = os.stat(config_file)
-    except OSError:
-        return False
-    return _root_flag(str(config_file), stat.st_mtime_ns, stat.st_size)
-
-
-@functools.lru_cache(maxsize=256)
-def _root_flag(config_file: str, mtime_ns: int, size: int) -> bool:
-    try:
-        with open(config_file, 'rb') as f:
-            settings = _read_settings(os.path.basename(config_file), f)
-    except (OSError, ValueError):  # unreadable, or not UTF-8, TOML or YAML: the loader discloses it
-        return False
-    return isinstance(settings, dict) and settings.get('root') is True
-
-
-def _read_settings(name: str, file: BinaryIO) -> Any:
-    """The reveal settings in an open config file; ValueError when it does not parse."""
-    if name == 'pyproject.toml':
-        import tomllib
-        tool = tomllib.load(file).get('tool')
-        return tool.get('reveal') if isinstance(tool, dict) else None
-    try:
-        import yaml
-    except ImportError:
-        return None
-    try:
-        return yaml.safe_load(file.read().decode('utf-8'))
-    except yaml.YAMLError as exc:
-        raise ValueError('not YAML') from exc
-
-
-def _selected_config_root() -> Optional[Path]:
-    """The folder of the file ``REVEAL_CONFIG`` names, when that file is read and declares ``root: true``.
-    It is a project's root only for a target below it."""
-    selected = env_text('REVEAL_CONFIG')
-    if selected is None or env_on('REVEAL_NO_CONFIG'):
-        return None
-    config_file = Path(os.path.abspath(selected))
-    return config_file.parent if config_file_is_root(config_file) else None
-
-
 def _probe(marker: Path) -> bool:
     """Whether a root marker is there. A directory the user cannot read holds no marker reveal can
     use (``config_file_is_root`` already reads an unstat-able file as no root):
@@ -1932,7 +1869,7 @@ def resolve_project_root(
     # Path('.') or Path('pkg') never saw a marker above the cwd (BACK-2572). A relative target
     # gets its root back relative to the cwd ('..'), as imports:// prints it.
     anchor = start if start.is_absolute() else Path(os.path.abspath(start))
-    selected_root = _selected_config_root() if honor_reveal_root else None
+    selected_root = selected_config_root() if honor_reveal_root else None
     key = (anchor, honor_reveal_root, use_package_markers, use_vcs, selected_root)
     try:
         root = _marker_root_cache[key]

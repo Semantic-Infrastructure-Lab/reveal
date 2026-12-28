@@ -3,14 +3,14 @@
 import tempfile
 import pytest
 from pathlib import Path, PureWindowsPath
-from reveal.utils import path_utils
+from reveal.utils import config_root
+from reveal.utils.config_root import config_file_is_root
 from reveal.utils.path_utils import (
     find_file_in_parents,
     search_parents,
     search_parents_within_ceiling,
     find_project_root,
     resolve_project_root,
-    config_file_is_root,
     detect_non_python_language,
     to_posix,
     to_relative_display,
@@ -581,7 +581,7 @@ class TestResolveProjectRoot:
                                ('root = true\n', False), ('[tool.other]\nroot = true\n', False),
                                ('tool = 5\n', False), ('[tool.reveal\n', False), ('[project]\nname = "x"\n', False)):
             config.unlink(missing_ok=True)
-            path_utils._root_flag.cache_clear()
+            config_root._root_flag.cache_clear()
             config.write_text(text, encoding='utf-8')
             assert config_file_is_root(config) is expected, text
 
