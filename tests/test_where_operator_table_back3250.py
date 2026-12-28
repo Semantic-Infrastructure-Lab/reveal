@@ -7,7 +7,8 @@ until it is added. The rows are the same everywhere, spelled for each noun; an a
 What is asserted: a term is the text that was typed, read by the kind of the field's value. ``author=yes`` finds the
 author ``yes`` (it was turned into a bool first, and found the text ``true`` instead), and integers compare exactly
 (json compared them as floats, so an id above 2**53 answered another record; BACK-3507). On a list, ``!=`` and ``!~``
-answer the rows ``=`` and ``~=`` leave out: a row that holds the value beside another one was kept (BACK-3251).
+answer the rows ``=`` and ``~=`` leave out: a row that holds the value beside another one was kept (BACK-3251). A row
+without the field differs from every value, on every noun: only ``F!=null`` leaves it out.
 """
 import json
 from pathlib import PureWindowsPath
@@ -20,6 +21,7 @@ from reveal.adapters.registry import BUILTIN_SCHEMES, get_adapter_class
 NAMES = ('alice', 'Royal', 'yes', 'no', 'true')
 ALICE_N = 1  # the number the word "yes" was compared as
 BIG = 2 ** 53  # the first integer a float shares with its neighbour
+OPT = {'no': 'x', 'true': 'y'}  # the other rows have no such field
 TAGS = {'alice': ['python', 'code'], 'Royal': ['go'], 'yes': [], 'no': ['Python'], 'true': ['rust', None]}
 
 # A noun whose where has a grammar of its own: any other field or operator is refused. (request, why)
@@ -33,7 +35,7 @@ CLOSED = {
 
 def _rows():
     return [{'name': name, 'n': ALICE_N + index, 'flag': name == 'alice', 'big': BIG + index, 'tags': TAGS[name],
-             'note': None if name == 'alice' else name}
+             'note': None if name == 'alice' else name, **({'opt': OPT[name]} if name in OPT else {})}
             for index, name in enumerate(NAMES)]
 
 
@@ -50,9 +52,12 @@ def _markdown(root):
 
 
 def _ast(root):
-    body = '\n\n'.join(f"def {name}({'x: int' if name == 'alice' else ''}):\n    return 1" for name in NAMES)
-    (root / 'mod.py').write_text(body + '\n', encoding='utf-8')
-    return ['ast', (root / 'mod.py').as_posix()], lambda doc: [row['name'] for row in doc['results']]
+    body = ''.join(f"def {name}({'x: int' if name == 'alice' else ''}):\n    return 1\n\n" for name in NAMES
+                   if name not in OPT)
+    body += ''.join(f'class {owner}:\n    def {name}(self):\n        return 1\n\n' for name, owner in OPT.items())
+    (root / 'mod.py').write_text(body, encoding='utf-8')
+    return ['ast', (root / 'mod.py').as_posix()], lambda doc: [row['name'] for row in doc['results']
+                                                               if row['name'] in NAMES]  # not the two classes
 
 
 def _git(root):
@@ -79,15 +84,16 @@ def _stem(path):
 
 # noun -> its rows and the field that holds each kind of value (None: the noun has no such field).
 NOUNS = {
-    'json': dict(build=_json, text='name', number='n', flag='flag', big='big', list='tags', null='note'),
-    'markdown': dict(build=_markdown, text='name', number='n', flag='flag', big='big', list='tags', null='note'),
+    'json': dict(build=_json, text='name', number='n', flag='flag', big='big', list='tags', null='note', missing='opt'),
+    'markdown': dict(build=_markdown, text='name', number='n', flag='flag', big='big', list='tags', null='note', missing='opt'),
     'ast': dict(build=_ast, text='name', number='lines', flag='has_annotations', big=None,  # numbers are counts
-                list=None, null=None),  # decorator has a comparer of its own (BACK-3225); no element field is null
+                list=None, null=None, missing='owner'),  # decorator has a comparer of its own (BACK-3225)
     'git': dict(build=_git, text='author', number='timestamp', flag=None, big=None,  # epoch seconds
-                list=None, null=None),
+                list=None, null=None, missing=None),  # every commit has every field
     'metrics': dict(build=_metrics, text='file', suffix='.py', number='lines', flag=None, big=None,  # counts
-                    list=None, null=None),
+                    list=None, null=None, missing=None),  # every file has every count
 }
+KINDS = ('text', 'number', 'flag', 'big', 'list', 'null', 'missing')
 
 
 def with_field(kind):
@@ -211,6 +217,47 @@ def test_not_equal_to_null_leaves_out_a_null(answer, noun):
     assert answer(noun, f'{field}!=Royal') == but('Royal')  # a null is still not equal to a text
 
 
+# --- a missing value differs from every value (BACK-3251, ruling S1) -----------------------------------------------
+
+@pytest.mark.parametrize('noun', with_field('missing'))
+def test_a_row_without_the_field_answers_only_the_negated_operators(answer, noun):
+    field = NOUNS[noun]['missing']
+    assert answer(noun, f'{field}=x') == answer(noun, f'{field}~=^x') == ['no']
+    assert answer(noun, f'{field}!=x') == but('no')
+    assert answer(noun, f'{field}!~^x') == but('no')
+    assert answer(noun, f'{field}!=null') == answer(noun, f'{field}~=.') == sorted(OPT)
+    assert answer(noun, f'{field}=null') == but(*OPT)
+
+
+def test_a_document_without_front_matter_is_a_row_without_the_field(tmp_path):
+    (tmp_path / 'old.md').write_text('---\nstatus: archived\n---\n# T\n', encoding='utf-8')
+    (tmp_path / 'other.md').write_text('---\ntitle: x\n---\n# T\n', encoding='utf-8')
+    (tmp_path / 'bare.md').write_text('# T\n', encoding='utf-8')
+
+    def listed(term):
+        result = run('markdown', tmp_path.as_posix(), '--where', term, '--format', 'json')
+        assert result.returncode == 0, result.stderr
+        return sorted(_stem(row['path']) for row in json.loads(result.stdout)['results'])
+    assert listed('status=archived') == listed('status~=arch') == ['old']
+    assert listed('!status') == ['bare', 'other']
+    assert listed('status!=archived') == listed('status!~arch') == listed('status=null') == ['bare', 'other']
+    assert listed('status!=null') == ['old']
+
+
+# --- the law: a negated operator answers exactly the rows the positive one leaves out ------------------------------
+
+LAW_VALUES = ('alice', 'yes', 'null', '2', 'true', '1700000001', 'x', 'absent')
+
+
+@pytest.mark.parametrize('noun, field', [(noun, fields[kind]) for noun, fields in NOUNS.items() for kind in KINDS
+                                         if fields[kind]])
+def test_a_negated_operator_answers_exactly_the_other_rows(answer, noun, field):
+    for positive, negative in (('=', '!='), ('~=', '!~')):
+        for value in LAW_VALUES:
+            held, rest = answer(noun, f'{field}{positive}{value}'), answer(noun, f'{field}{negative}{value}')
+            assert rest == (2 if held == 2 else but(*held)), f'{field}{negative}{value}'
+
+
 # --- the same answer through the Python API and MCP ---------------------------------------------------------------
 
 @pytest.fixture
@@ -229,7 +276,7 @@ def through(tmp_path):
 
 @pytest.mark.parametrize('transport', ['api', 'mcp'])
 @pytest.mark.parametrize('term, expected', [('name=alice', ['alice']), ('name=yes', ['yes']),
-                                            (f'big={BIG + 1}', ['Royal'])])
+                                            (f'big={BIG + 1}', ['Royal']), ('opt!=null', ['no', 'true'])])
 def test_api_and_mcp_answer_as_the_cli_does(through, transport, term, expected):
     if transport == 'mcp':
         pytest.importorskip('mcp')
