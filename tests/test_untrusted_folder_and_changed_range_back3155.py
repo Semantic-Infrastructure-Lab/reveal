@@ -175,3 +175,25 @@ def test_git_views_ignore_a_configured_diff_program(repo, tmp_path, setting):
     assert 'Commits: 1' in history.stdout, history.stdout + history.stderr
     assert '+needle = 2' in diff.stdout, diff.stdout + diff.stderr
     assert not (tmp_path / 'MARKER').exists()
+
+
+@pytest.mark.parametrize('setting', ['color.ui=always', 'color.diff=always', 'diff.relative=true', 'diff.colorMoved=zebra'])
+def test_a_git_setting_does_not_change_the_diff_a_view_reads(repo, setting):
+    pytest.importorskip('pygit2')
+    (repo / 'sub').mkdir()
+    (repo / 'sub' / 'plain.py').write_text('x = 1\n', encoding='utf-8')
+    git(repo, 'add', '.')
+    git(repo, 'commit', '-qm', 'one')
+    (repo / 'sub' / 'plain.py').write_text('x = 1\nneedle = 2\n', encoding='utf-8')
+    git(repo, 'commit', '-qam', 'two')
+
+    def views():
+        history = reveal(repo / 'sub', 'git', 'plain.py', '--view', 'history', '--where', 'content~=needle', '--format', 'json')
+        diff = reveal(repo / 'sub', 'git', 'plain.py', '--view', 'diff', '--format', 'json')
+        assert history.returncode == diff.returncode == 0, history.stderr + diff.stderr
+        return json.loads(history.stdout), json.loads(diff.stdout)
+
+    plain = views()
+    assert plain[0]['count'] == 1 and '+needle = 2' in plain[1]['diff_text']
+    git(repo, 'config', *setting.split('='))
+    assert views() == plain
