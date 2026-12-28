@@ -165,7 +165,7 @@ def test_priority_alone_is_the_control_for_the_pairs(root):
 
 @pytest.mark.parametrize('terms,rows', [
     (['!type'], ['bad.md', 'plain.md']),                   # a document without front matter misses every field
-    (['type!=guide'], ['beta.md', 'orphan.md']),           # ...and has no value to compare
+    (['type!=guide'], ['bad.md', 'beta.md', 'orphan.md', 'plain.md']),  # ...so its type is not guide (BACK-3251, S1)
     (['!type', 'priority>1'], []),
     (['type=GUIDE', 'tags=api'], ['alpha.md']),            # equality is case-insensitive; a list matches by item
     (['tags=ap'], []),                                     # an item is equal, not a substring

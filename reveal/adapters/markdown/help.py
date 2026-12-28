@@ -298,7 +298,7 @@ _WHERE_OPERATORS = {
     'field<value': 'Less than (numeric)',
     'field>=value': 'Greater than or equal (numeric)',
     'field<=value': 'Less than or equal (numeric)',
-    'field!=value': 'Not equal (a list field matches when no item is equal)',
+    'field!=value': 'Not equal, a missing field included (a list field matches when no item is equal)',
     'field~=pattern': 'Regex match',
     'field=min..max': 'Range (inclusive)',
     'field=*pattern*': 'Wildcard: * is any run of characters, case-insensitive',
@@ -331,7 +331,7 @@ def get_schema() -> Dict[str, Any]:
             'List fields match if any item in the list matches (e.g., --where tags=python matches [python, web]); != and !~ match if no item does',
             'All filter conditions are AND\'d; OR logic across different fields is not supported',
             'Numeric comparisons (>, <, >=, <=, ..) require numeric frontmatter field values',
-            'Files without frontmatter are included in results unless a frontmatter filter is applied',
+            'A file without frontmatter has none of the fields: a filter lists it only as it lists a missing field (!field, field!=value, field!~pattern, field=null)',
         ],
         'example_queries': _SCHEMA_EXAMPLE_QUERIES
     }

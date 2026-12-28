@@ -4,22 +4,21 @@ from typing import Any, List, Dict, Optional
 
 from ...utils.query import ResultControl, unknown_sort_field_warning
 from ...utils.query_control import sort_failed_warning, sort_nulls_last
-from ...utils.query_eval import MISSING, matches_all_filters
+from ...utils.query_eval import matches_all_filters
 
 
-def get_field_value(obj: Any, field: str, missing: Any = None) -> Any:
+def get_field_value(obj: Any, field: str) -> Any:
     """Get field value from JSON object, supporting nested paths.
 
     Args:
         obj: JSON object (dict)
         field: Field name, supports dot notation (e.g., 'user.name')
-        missing: The answer when the object has no such field
 
     Returns:
-        Field value or *missing* if not found
+        Field value or None if not found
     """
     if not isinstance(obj, dict):
-        return missing
+        return None
 
     # Support nested field access with dot notation
     parts = field.split('.')
@@ -29,16 +28,14 @@ def get_field_value(obj: Any, field: str, missing: Any = None) -> Any:
         if isinstance(current, dict) and part in current:
             current = current[part]
         else:
-            return missing
+            return None
 
     return current
 
 
 def filter_array(arr: List[Any], query_filters: list) -> List[Any]:
     """The elements of *arr* that match every filter; a field is read as ``get_field_value`` reads it."""
-    def read(item: Any, field: str) -> Any:
-        return get_field_value(item, field, missing=MISSING)
-    return [item for item in arr if matches_all_filters(item, query_filters, read)]
+    return [item for item in arr if matches_all_filters(item, query_filters, get_field_value)]
 
 
 def apply_result_control(

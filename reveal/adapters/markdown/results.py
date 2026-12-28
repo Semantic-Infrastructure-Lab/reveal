@@ -259,7 +259,7 @@ def add_low_match_rate_hint(
     total_matches: int,
     filters: List[Any]
 ) -> None:
-    """Add a hint when the match rate is very low, suggesting the filter requires front matter.
+    """Add a hint when the match rate is very low, saying that filters read front matter.
 
     Args:
         response: Response dict to modify
@@ -273,19 +273,18 @@ def add_low_match_rate_hint(
         return
     match_rate = total_matches / total_files
     if match_rate < 0.05:
-        # Find type= filter if present
-        type_filters = [term.value for term in filters if term.field == 'type']
+        type_filters = [term.value for term in filters if term.field == 'type' and term.op == '=']
         if type_filters:
             hint = (
                 f"Only {total_matches} of {total_files} files matched. "
                 f"The 'type' filter matches only files with 'type: {type_filters[0]}' in YAML front matter. "
-                f"Files without front matter are excluded. "
+                f"A file without front matter has no type. "
                 f"See: reveal help://markdown"
             )
         else:
             hint = (
                 f"Only {total_matches} of {total_files} files matched. "
-                f"Filters apply to YAML front matter fields — files without front matter are excluded. "
+                f"Filters read YAML front matter fields; a file without front matter has none. "
                 f"See: reveal help://markdown"
             )
         if 'hints' not in response:

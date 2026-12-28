@@ -148,9 +148,6 @@ def matches_filters(element: ASTElement, query: Dict[str, Any]) -> bool:
         else:
             value = cast(Dict[str, Any], element).get(key)  # arbitrary user-chosen key
 
-        if value is None:
-            return False
-
         if not compare_value(value, condition):
             return False
 
@@ -315,32 +312,13 @@ def compare_value(value: Any, condition: Dict[str, Any]) -> bool:
     Returns:
         True if comparison passes
     """
-    op = condition['op']
-    target = condition['value']
-
-    # Special case: 'glob' operator (AST-specific, not in unified parser)
-    if op == 'glob':
-        # Support single pattern or OR list: name=*run*|*process*
-        if isinstance(target, list):
-            return any(fnmatch(str(value), str(p)) for p in target)
-        return fnmatch(str(value), str(target))
-
-    # Special case: 'in' operator (list membership, AST-specific)
-    elif op == 'in':
-        # OR logic: check if value matches any in target list
-        return str(value) in [str(t) for t in target]
-
-    # All other operators: use unified comparison
-    return compare_values(
-        value,
-        op,
-        target,
-        options={
-            'allow_list_any': False,  # AST doesn't have list fields
-            'case_sensitive': True,   # AST comparisons are case-sensitive
-            'none_matches_not_equal': False
-        }
-    )
+    op, target = condition['op'], condition['value']
+    if op == 'glob':  # one pattern or an OR list: name=*run*|*process*
+        patterns = target if isinstance(target, list) else [target]
+        return value is not None and any(fnmatch(str(value), str(pattern)) for pattern in patterns)
+    if op == 'in':  # an OR list of values: kind=class|function
+        return any(compare_values(value, '=', wanted, case_sensitive=True) for wanted in target)
+    return compare_values(value, op, target, case_sensitive=True)  # names in code are case-sensitive
 
 
 def _matches_param_type(signature: str, condition: Dict[str, Any]) -> bool:

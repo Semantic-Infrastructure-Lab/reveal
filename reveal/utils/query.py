@@ -17,15 +17,7 @@ from .query_parser import (  # noqa: F401
     parse_query_filters,
 )
 from .query_eval import (  # noqa: F401
-    _handle_range_operator,
-    _handle_wildcard_operator,
     _REGEX_MAX_LEN,
-    _handle_regex_operator,
-    _handle_equality_operator,
-    _apply_ordered_op,
-    _handle_numeric_operator,
-    _handle_none_comparison,
-    _dispatch_comparison,
     compare_values,
     apply_filter,
     apply_filters,

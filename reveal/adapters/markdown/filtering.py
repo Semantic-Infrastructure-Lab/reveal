@@ -78,12 +78,10 @@ def score_body_match(path: Path, terms: List[str], *, body: Optional[str] = None
 
 def matches_all_filters(frontmatter: Optional[Dict[str, Any]], filters: List[Any]) -> bool:
     """Whether *frontmatter* meets every where term (AND), by the shared record loop. A document without front matter
-    has no fields: only a missing-field term (``!F``) matches it.
+    has none of the fields, so it meets what a missing field meets: ``!F``, ``F!=V``, ``F!~V`` and ``F=null``.
 
     Args:
         frontmatter: Parsed frontmatter dict (or None)
         filters: The shared parser's QueryFilter objects (field/op/value)
     """
-    if frontmatter is None:
-        return all(term.op == '!' for term in filters)
-    return query_eval.matches_all_filters(frontmatter, filters)
+    return query_eval.matches_all_filters(frontmatter or {}, filters)

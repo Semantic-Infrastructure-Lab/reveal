@@ -333,7 +333,7 @@ Used with numeric parameters (`lines`, `complexity`):
 | `>=` | Greater than or equal | `lines>=100` |
 | `<=` | Less than or equal | `complexity<=10` |
 | `==` | Equal to | `lines==50` |
-| `!=` | Not equal to (NEW) | `complexity!=0` |
+| `!=` | Not equal to; also lists elements that lack the field (imports and classes have no complexity) | `complexity!=0` |
 | `..` | Range (inclusive) (NEW) | `lines=50..200` |
 
 ### String Operators

@@ -20,11 +20,6 @@ from reveal.utils.query import (
     parse_result_control,
     apply_result_control,
     apply_budget_limits,
-    _handle_range_operator,
-    _handle_wildcard_operator,
-    _handle_numeric_operator,
-    _handle_equality_operator,
-    _dispatch_comparison,
     _safe_numeric,
     _apply_sorting,
     _truncate_string_values,
@@ -68,58 +63,33 @@ class TestParseQueryFiltersEdgeCases:
         assert filters[1].field == 'other'
 
 
-class TestComparisonExceptionHandling:
-    """Test exception handling in comparison operators."""
+class TestComparisonEdgeCases:
+    """The value comparison outside the operator table's ordinary cells (test_where_operator_table_back3250)."""
 
-    def test_range_operator_invalid_format(self):
-        """Range operator should return False for invalid range format."""
-        # Missing .. in value
-        opts = {'case_sensitive': False}
-        result = _handle_range_operator('value', 'notarange', opts)
-        assert result is False
+    def test_range_operator_without_a_range_matches_nothing(self):
+        assert compare_values('value', '..', 'notarange') is False
 
-    def test_range_operator_exception_handling(self):
-        """Range operator should handle exceptions gracefully."""
-        opts = {'case_sensitive': False}
-        # Malformed range that causes exception
-        result = _handle_range_operator('test', '..', opts)
-        assert result is False
+    def test_wildcard_alone_matches_any_text(self):
+        assert compare_values('test', '*', '*') is True
 
-    def test_wildcard_operator_invalid_regex(self):
-        """Wildcard operator should handle regex errors gracefully."""
-        opts = {'case_sensitive': False}
-        # While wildcards are escaped, test edge case handling
-        result = _handle_wildcard_operator('test', '*', opts)
-        assert result is True  # Should match anything
-
-    def test_equality_operator_range_special_case(self):
-        """Equality operator should handle range patterns."""
-        opts = {'case_sensitive': False}
-        # When = is used with range pattern, it should delegate to range handler
-        result = _handle_equality_operator(5, '=', '1..10', opts)
-        assert result is True
+    def test_equality_reads_a_range(self):
+        assert compare_values(5, '=', '1..10') is True
 
     def test_numeric_operator_orders_a_date_as_iso_text(self):
         """A YAML date orders against ISO date text; no other text orders."""
-        opts = {'case_sensitive': False}
         day = datetime.date(2026, 2, 1)
-        assert _handle_numeric_operator(day, '>', '2026-01-01', opts) is True
-        assert _handle_numeric_operator(day, '<', '2026-01-01', opts) is False
-        assert _handle_numeric_operator(day, '>=', '2026-02-01', opts) is True
-        assert _handle_numeric_operator(day, '<=', '2026-02-01', opts) is True
+        assert compare_values(day, '>', '2026-01-01') is True
+        assert compare_values(day, '<', '2026-01-01') is False
+        assert compare_values(day, '>=', '2026-02-01') is True
+        assert compare_values(day, '<=', '2026-02-01') is True
 
     def test_numeric_operator_does_not_order_text(self):
         """Text that is not a number orders neither way."""
-        opts = {'case_sensitive': False}
-        assert _handle_numeric_operator('apple', '>', 'banana', opts) is False
-        assert _handle_numeric_operator('apple', '<', 'banana', opts) is False
+        assert compare_values('apple', '>', 'banana') is False
+        assert compare_values('apple', '<', 'banana') is False
 
-    def test_dispatch_comparison_default_return(self):
-        """Dispatch comparison should return False for unhandled operators."""
-        opts = {'case_sensitive': False}
-        # Invalid operator
-        result = _dispatch_comparison('value', 'invalid_op', 'target', opts)
-        assert result is False
+    def test_an_unknown_operator_matches_nothing(self):
+        assert compare_values('value', 'invalid_op', 'target') is False
 
 
 class TestNoneComparison:

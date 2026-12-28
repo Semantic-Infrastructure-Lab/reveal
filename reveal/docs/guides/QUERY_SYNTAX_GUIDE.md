@@ -429,7 +429,7 @@ reveal git app.py --view history --where author=John --sort=-date --limit 10
 - Type coercion: `"50"` equals `50`
 - Example: `priority=5` matches `5` and `"5"`
 
-**List fields** (JSON, Markdown):
+**List fields**:
 - Matches if ANY element equals value
 - `tags=python` matches `["python", "code"]`
 
@@ -445,15 +445,16 @@ reveal git app.py --view history --where author=John --sort=-date --limit 10
 - Type coercion enabled
 - `age!=25` matches 24, 26, but not 25 or "25"
 
-**List fields** (JSON, Markdown):
+**List fields**:
 - Matches if NO element equals the value: `tags!=python` leaves out `["python", "code"]` and keeps `[]`
 - `!~` works the same way: no element matches the pattern
 
-**None/null handling**:
-- JSON/Markdown: `F!=null` leaves out a record whose `F` is null
-- Behavior varies by adapter (see configuration)
-- JSON/Markdown/Git: `null != "value"` → true
-- Stats/AST: `null != "value"` → false
+**Null and missing fields** (every noun):
+- `!=` and `!~` are the exact negation of `=` and `~=`, so they also list the rows whose field is null or absent:
+  `status!=archived` lists a document that has no `status`, or no front matter at all
+- `F=null` lists the rows whose `F` is null or absent; `F!=null` lists the others
+- On ast this reaches elements that lack the field: `complexity!=1` also lists imports and classes, which have no
+  complexity; add `--kind function` for functions only
 
 ---
 
@@ -635,26 +636,10 @@ reveal json users.json --where 'role~=(admin|moderator)'
 
 ---
 
-## Configuration Options
+## What Differs Between Nouns
 
-The `compare_values()` function accepts options to configure behavior per adapter:
-
-| Adapter | List Matching | Case Sensitive (`=`) | Null != |
-|---------|---------------|----------------|---------|
-| **json** | ✅ Any | ❌ No | ✅ Yes |
-| **markdown** | ✅ Any | ✅ Yes | ✅ Yes |
-| **metrics** | ❌ No | ❌ No | ❌ No |
-| **ast** | ❌ No | ✅ Yes | ❌ No |
-| **git** | ❌ No | ❌ No | ✅ Yes |
-
-The column is about `=` and wildcards. `~=` and `!~` follow the same setting, except on markdown:
-there `=` and wildcards are case-sensitive (a plain `field=value` filter) but `~=`/`!~` ignore case.
-
-**Rationale**:
-- **JSON/Markdown**: Have list fields (tags, topics)
-- **Metrics**: Numeric-focused, no lists
-- **AST**: Code is case-sensitive
-- **Git**: Commit metadata, case-insensitive author/email search
+An operator means the same on every noun. One thing is set per noun, case: ast compares text with its case, because
+names in code are case-sensitive; json, markdown, metrics and git ignore it, for every operator that reads text.
 
 ---
 

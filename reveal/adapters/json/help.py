@@ -231,7 +231,7 @@ def get_help() -> Dict[str, Any]:
             'field<value': 'Less than (numeric)',
             'field>=value': 'Greater than or equal (numeric)',
             'field<=value': 'Less than or equal (numeric)',
-            'field!=value': 'Not equal (a list field matches when no item is equal)',
+            'field!=value': 'Not equal, a missing field included (a list field matches when no item is equal)',
             'field~=pattern': 'Regex match',
             'field=min..max': 'Range (inclusive, numeric or string)',
         },

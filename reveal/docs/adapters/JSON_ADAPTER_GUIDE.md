@@ -549,7 +549,7 @@ reveal json://data.json/products --where 'details.weight>10'
 | `<` | Less than | `price<100` |
 | `>=` | Greater than or equal | `score>=80` |
 | `<=` | Less than or equal | `age<=65` |
-| `!=` | Not equal to (on a list: no item is equal) | `status!=inactive` |
+| `!=` | Not equal to, a null or missing field included (on a list: no item is equal) | `status!=inactive` |
 | `~=` | Regex match | `name~=^John` |
 | `..` | Range (inclusive) | `price=10..50` |
 
