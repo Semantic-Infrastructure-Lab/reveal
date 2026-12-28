@@ -12,7 +12,7 @@ The grammar is the one Git's ``date`` where terms are compared in (BACK-2277, BA
 """
 import re
 from datetime import date, datetime, timezone
-from typing import Any, Callable, Optional, Tuple, overload
+from typing import Any, Callable, Dict, Optional, Tuple, overload
 
 from .query_parser import CliBinding, ParamSpec, ParamValueError, one_value
 
@@ -84,6 +84,32 @@ def bound_start(value: str) -> str:
     if PERIOD.fullmatch(value):
         return value + '-01' * ((10 - len(value)) // 3)
     return value[:-1] + 'Z' if value.endswith('z') else value
+
+
+def period_order(moment: str, bound: str) -> int:
+    """Where *moment* (``YYYY-MM-DD HH:MM:SS``) lies against *bound*: -1 before it, 0 in it, 1 after it, compared at the
+    bound's precision (BACK-2277, months BACK-2300, years BACK-2309).
+
+    A period bound names the whole period, so `date>P` is after the end of P, `date<P` before its start, `date>=P` and
+    `date<=P` include all of it, and `date=P` is any time in it. Compared as the full text, a moment in P sorts after 'P',
+    so `date<=P` lost P, `date>P` kept it and `date=P` matched nothing. A time bound compares the time.
+    """
+    at = moment[:len(bound)] if PERIOD.fullmatch(bound) else moment
+    return (at > bound) - (at < bound)
+
+
+_MEETS: Dict[str, Callable[[int], bool]] = {
+    '=': lambda order: order == 0, '>': lambda order: order > 0, '<': lambda order: order < 0,
+    '>=': lambda order: order >= 0, '<=': lambda order: order <= 0}
+
+
+def meets_period(operator: str, target: str, order: Callable[[str], int]) -> bool:
+    """Whether a moment meets ``operator target``, *order* placing it against one bound (``period_order``). A range
+    ``a..b`` includes both periods, and an open end does not limit it."""
+    if operator == '..':
+        low, high = (end.strip() for end in target.split('..', 1))
+        return (not low or order(low) >= 0) and (not high or order(high) <= 0)
+    return _MEETS[operator](order(target))
 
 
 def local_time(zoned: 're.Match[str]', *, utc: bool = False) -> str:

@@ -1,24 +1,11 @@
 """Git query filtering and comparison logic."""
 
 import re
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 from ...utils import query_eval
-from ...utils.query_eval import ORDERED_OPS, compare_values
-from ...utils.time_window import PERIOD as _PERIOD, T_SEPARATED as _T_SEPARATED, ZONED as _ZONED, local_time, resolve_today
-
-
-def _at_bound_precision(commit_date: str, bound: str) -> str:
-    """The commit date at the bound's precision: its year, month or day when the bound is one
-    (BACK-2277, months BACK-2300, years BACK-2309).
-
-    A period bound names the whole period, so `date>P` is after the end of P, `date<P` before
-    its start, `date>=P`/`date<=P` include all of it, and `date=P` is any time in it.
-    Compared as the full 'YYYY-MM-DD HH:MM:SS' string, a commit in P sorts after 'P', so
-    `date<=P` lost P, `date>P` kept it and `date=P` matched nothing. A timestamp bound
-    compares the timestamp.
-    """
-    return commit_date[:len(bound)] if _PERIOD.fullmatch(bound) else commit_date
+from ...utils.query_eval import compare_values
+from ...utils.time_window import T_SEPARATED, ZONED, local_time, meets_period, period_order, resolve_today
 
 
 _UTC_OFFSET = re.compile(r' [+-]\d{4}$')
@@ -37,35 +24,22 @@ def _date_bound(text: str) -> str:
     the process's local zone, and the conversion costs microseconds beside the commit walk.
     ``today`` is the local date in a where term as in ``--since`` (BACK-2758)."""
     text = resolve_today(text.strip())
-    zoned = _ZONED.fullmatch(text)
+    zoned = ZONED.fullmatch(text)
     if zoned:
         return local_time(zoned)
-    return _T_SEPARATED.sub(r'\1 \2', text, count=1)
-
-
-def _compare_date(commit_date: str, operator: str, target: str) -> Optional[bool]:
-    """A date bound, equality or range compared at the bound's precision; None for any other
-    operator (`~=`, `!~`)."""
-    if operator == '..' and '..' in target:
-        low, high = (_date_bound(part) for part in target.split('..', 1))
-        return ((not low or _at_bound_precision(commit_date, low) >= low)
-                and (not high or _at_bound_precision(commit_date, high) <= high))
-    target = _date_bound(target)
-    if operator in ('>', '<', '>=', '<='):
-        return ORDERED_OPS[operator](_at_bound_precision(commit_date, target), target)
-    if operator == '=':
-        return _at_bound_precision(commit_date, target) == target
-    return None
+    return T_SEPARATED.sub(r'\1 \2', text, count=1)
 
 
 def compare_commit_date(commit_date: str, operator: str, target: str) -> bool:
     """A commit's ``date`` against a where term. The date is formatted text (``2026-01-01 15:30:00 -0800``), so a bound,
-    an equality or a range compares by period (``_compare_date``), never as a number (BACK-1192). ``!=`` is not ``=``,
-    and a wildcard reads the text."""
+    an equality or a range compares by period (``time_window.meets_period``), never as a number (BACK-1192). ``!=`` is
+    not ``=``, and a regex or a wildcard reads the text."""
     if operator == '!=':
         return not compare_commit_date(commit_date, '..' if '..' in target else '=', target)
-    by_period = None if '*' in target else _compare_date(commit_clock(commit_date), operator, target)
-    return compare_values(commit_date, operator, target) if by_period is None else by_period
+    if operator in ('~=', '!~') or '*' in target:
+        return compare_values(commit_date, operator, target)
+    clock = commit_clock(commit_date)
+    return meets_period(operator, target, lambda bound: period_order(clock, _date_bound(bound)))
 
 
 def matches_all_filters(commit_dict: Dict[str, Any], query_filters: list) -> bool:
