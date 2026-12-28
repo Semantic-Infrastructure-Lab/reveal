@@ -8,7 +8,8 @@ What is asserted: a term is the text that was typed, read by the kind of the fie
 author ``yes`` (it was turned into a bool first, and found the text ``true`` instead), and integers compare exactly
 (json compared them as floats, so an id above 2**53 answered another record; BACK-3507). On a list, ``!=`` and ``!~``
 answer the rows ``=`` and ``~=`` leave out: a row that holds the value beside another one was kept (BACK-3251). A row
-without the field differs from every value, on every noun: only ``F!=null`` leaves it out.
+without the field differs from every value, on every noun: only ``F!=null`` leaves it out. ``*`` is the one wildcard and the
+pattern is the whole value: ``an*`` found Hanna on four nouns and not on ast (BACK-3253).
 """
 import json
 from pathlib import PureWindowsPath
@@ -21,6 +22,7 @@ from reveal.adapters.registry import BUILTIN_SCHEMES, get_adapter_class
 NAMES = ('alice', 'Royal', 'yes', 'no', 'true')
 ALICE_N = 1  # the number the word "yes" was compared as
 BIG = 2 ** 53  # the first integer a float shares with its neighbour
+CODES = {'alice': '00123', 'Royal': '123', 'yes': '1.10', 'no': '50.0', 'true': '1e2'}  # text, not numbers
 OPT = {'no': 'x', 'true': 'y'}  # the other rows have no such field
 TAGS = {'alice': ['python', 'code'], 'Royal': ['go'], 'yes': [], 'no': ['Python'], 'true': ['rust', None]}
 
@@ -35,7 +37,7 @@ CLOSED = {
 
 def _rows():
     return [{'name': name, 'n': ALICE_N + index, 'flag': name == 'alice', 'big': BIG + index, 'tags': TAGS[name],
-             'note': None if name == 'alice' else name, **({'opt': OPT[name]} if name in OPT else {})}
+             'note': None if name == 'alice' else name, 'code': CODES[name], 'memo': f'{name}\nend', **({'opt': OPT[name]} if name in OPT else {})}
             for index, name in enumerate(NAMES)]
 
 
@@ -84,16 +86,18 @@ def _stem(path):
 
 # noun -> its rows and the field that holds each kind of value (None: the noun has no such field).
 NOUNS = {
-    'json': dict(build=_json, text='name', number='n', flag='flag', big='big', list='tags', null='note', missing='opt'),
-    'markdown': dict(build=_markdown, text='name', number='n', flag='flag', big='big', list='tags', null='note', missing='opt'),
+    'json': dict(build=_json, text='name', number='n', flag='flag', big='big', list='tags', null='note', missing='opt', code='code',
+                 memo='memo'),
+    'markdown': dict(build=_markdown, text='name', number='n', flag='flag', big='big', list='tags', null='note', missing='opt', code='code',
+                 memo='memo'),
     'ast': dict(build=_ast, text='name', number='lines', flag='has_annotations', big=None,  # numbers are counts
-                list=None, null=None, missing='owner'),  # decorator has a comparer of its own (BACK-3225)
+                list=None, null=None, missing='owner', code=None, memo=None),  # decorator has a comparer of its own (BACK-3225)
     'git': dict(build=_git, text='author', number='timestamp', flag=None, big=None,  # epoch seconds
-                list=None, null=None, missing=None),  # every commit has every field
+                list=None, null=None, missing=None, code=None, memo=None),  # every commit has every field
     'metrics': dict(build=_metrics, text='file', suffix='.py', number='lines', flag=None, big=None,  # counts
-                    list=None, null=None, missing=None),  # every file has every count
+                    list=None, null=None, missing=None, code=None, memo=None),  # every file has every count
 }
-KINDS = ('text', 'number', 'flag', 'big', 'list', 'null', 'missing')
+KINDS = ('text', 'number', 'flag', 'big', 'list', 'null', 'missing', 'code', 'memo')
 
 
 def with_field(kind):
@@ -191,6 +195,70 @@ def test_integers_of_any_size_compare_exactly(answer, noun):
     assert answer(noun, f'big={second}..{second}') == ['Royal']
 
 
+@pytest.mark.parametrize('noun', with_field('code'))
+def test_text_spelled_as_a_number_is_compared_as_text(answer, noun):
+    """``zip=123`` answered ``"00123"`` too, and ``version=1.1`` answered ``"1.10"`` (ruling S4)."""
+    field = NOUNS[noun]['code']
+    for name, code in CODES.items():
+        assert answer(noun, f'{field}={code}') == [name]
+        assert answer(noun, f'{field}!={code}') == but(name)
+    for other in ('1.1', '50', '100', '0123'):
+        assert answer(noun, f'{field}={other}') == [], other
+    assert answer(noun, f'{field}>=100') == ['Royal', 'alice', 'true']  # an order still reads a number in the text
+
+
+# --- * is the only wildcard, and the pattern is the whole value (BACK-3253, ruling S6) -----------------------------
+
+@pytest.mark.parametrize('pattern, names', [('al*', ['alice']), ('*al', ['Royal']), ('*al*', ['Royal', 'alice']),
+                                            ('a*e', ['alice']), ('*', sorted(NAMES)), ('y*s*', ['yes']),
+                                            ('al?ce*', []), ('[a]lice*', [])])
+@pytest.mark.parametrize('noun', NOUNS)
+def test_a_wildcard_is_anchored_at_both_ends(answer, noun, pattern, names):
+    """``al*`` answered Royal on every noun but ast; ast alone read ``?`` and ``[a]``, and only beside a ``*``."""
+    field, term = NOUNS[noun]['text'], pattern + NOUNS[noun].get('suffix', '')
+    assert answer(noun, f'{field}={term}') == names
+    assert answer(noun, f'{field}!={term}') == but(*names)
+
+
+@pytest.mark.parametrize('noun', NOUNS)
+def test_a_wildcard_keeps_the_case_rule_of_the_noun(answer, noun):
+    field, suffix = NOUNS[noun]['text'], NOUNS[noun].get('suffix', '')
+    assert answer(noun, f'{field}=AL*{suffix}') == ([] if noun == 'ast' else ['alice'])
+
+
+@pytest.mark.parametrize('noun', with_field('memo'))
+def test_a_wildcard_crosses_a_line_end(answer, noun):
+    field = NOUNS[noun]['memo']
+    assert answer(noun, f'{field}=alice*') == answer(noun, f'{field}=al*end') == ['alice']
+    assert answer(noun, f'{field}=alice') == answer(noun, f'{field}=*alice') == []
+
+
+@pytest.mark.parametrize('noun', with_field('number'))
+def test_a_wildcard_reads_a_number_as_its_text(answer, noun):
+    """metrics refused ``lines=1*`` ("is a number, and '1*' is not"), and ast refused ``lines!=1*``."""
+    field = NOUNS[noun]['number']
+    held = answer(noun, f'{field}=1*')
+    assert held == (['alice'] if noun in ('json', 'markdown') else [] if noun == 'ast' else sorted(NAMES))
+    assert answer(noun, f'{field}!=1*') == but(*held)
+
+
+@pytest.mark.parametrize('noun', with_field('flag'))
+def test_a_wildcard_reads_a_bool_as_true_or_false(answer, noun):
+    assert answer(noun, f"{NOUNS[noun]['flag']}=t*") == ['alice']
+
+
+def test_a_wildcard_on_a_commit_date_negates_too(answer):
+    assert answer('git', 'date=2023-11-1*') == sorted(NAMES)
+    assert answer('git', 'date!=2023-11-1*') == answer('git', 'date=2023-11-1') == []
+
+
+def test_a_bracket_in_an_ast_pattern_is_itself(tmp_path):
+    (tmp_path / 'mod.py').write_text('@cache[1]\ndef f(x: Dict[str, int]) -> Dict[str, int]:\n    return x\n', encoding='utf-8')
+    for term in ('return_type=Dict[*]', 'param_type=Dict[*]', 'decorator=*[1]', 'return_type=Dict*'):
+        result = run('ast', (tmp_path / 'mod.py').as_posix(), '--where', term, '--format', 'json')
+        assert [row['name'] for row in json.loads(result.stdout)['results']] == ['f'], term
+
+
 # --- on a list, a negated operator is the negation (BACK-3251) -----------------------------------------------------
 
 @pytest.mark.parametrize('noun', with_field('list'))
@@ -246,7 +314,7 @@ def test_a_document_without_front_matter_is_a_row_without_the_field(tmp_path):
 
 # --- the law: a negated operator answers exactly the rows the positive one leaves out ------------------------------
 
-LAW_VALUES = ('alice', 'yes', 'null', '2', 'true', '1700000001', 'x', 'absent')
+LAW_VALUES = ('alice', 'yes', 'null', '2', 'true', '1700000001', 'x', 'absent', '123', 'al*', '*', '1*', '1..3')
 
 
 @pytest.mark.parametrize('noun, field', [(noun, fields[kind]) for noun, fields in NOUNS.items() for kind in KINDS
@@ -276,7 +344,8 @@ def through(tmp_path):
 
 @pytest.mark.parametrize('transport', ['api', 'mcp'])
 @pytest.mark.parametrize('term, expected', [('name=alice', ['alice']), ('name=yes', ['yes']),
-                                            (f'big={BIG + 1}', ['Royal']), ('opt!=null', ['no', 'true'])])
+                                            (f'big={BIG + 1}', ['Royal']), ('opt!=null', ['no', 'true']), ('code=123', ['Royal']),
+                                            ('name=al*', ['alice'])])
 def test_api_and_mcp_answer_as_the_cli_does(through, transport, term, expected):
     if transport == 'mcp':
         pytest.importorskip('mcp')
