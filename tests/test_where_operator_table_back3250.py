@@ -9,9 +9,11 @@ author ``yes`` (it was turned into a bool first, and found the text ``true`` ins
 (json compared them as floats, so an id above 2**53 answered another record; BACK-3507). On a list, ``!=`` and ``!~``
 answer the rows ``=`` and ``~=`` leave out: a row that holds the value beside another one was kept (BACK-3251). A row
 without the field differs from every value, on every noun: only ``F!=null`` leaves it out. ``*`` is the one wildcard and the
-pattern is the whole value: ``an*`` found Hanna on four nouns and not on ast (BACK-3253).
+pattern is the whole value: ``an*`` found Hanna on four nouns and not on ast (BACK-3253). A date, quoted or not, compares by
+git's rule, a range may be open at either end, and a bound no value can be compared with is refused (BACK-3252, BACK-3354).
 """
 import json
+from datetime import datetime, timezone
 from pathlib import PureWindowsPath
 
 import pytest
@@ -23,8 +25,13 @@ NAMES = ('alice', 'Royal', 'yes', 'no', 'true')
 ALICE_N = 1  # the number the word "yes" was compared as
 BIG = 2 ** 53  # the first integer a float shares with its neighbour
 CODES = {'alice': '00123', 'Royal': '123', 'yes': '1.10', 'no': '50.0', 'true': '1e2'}  # text, not numbers
+DATES = {'alice': '2026-03-01', 'Royal': '2025-03-01', 'yes': '2026-12-01', 'no': '2026-01-01', 'true': '2026-02-28'}
+PATHS = {'alice': '../x', 'Royal': 'wait...', 'yes': '-1', 'no': '', 'true': 'a..b'}
 OPT = {'no': 'x', 'true': 'y'}  # the other rows have no such field
 TAGS = {'alice': ['python', 'code'], 'Royal': ['go'], 'yes': [], 'no': ['Python'], 'true': ['rust', None]}
+
+NOONS = {name: int(datetime.fromisoformat(f'{day}T12:00').replace(tzinfo=timezone.utc).timestamp())
+         for name, day in DATES.items()}  # a commit's time: that day in the local time of any test machine
 
 # A noun whose where has a grammar of its own: any other field or operator is refused. (request, why)
 CLOSED = {
@@ -37,7 +44,8 @@ CLOSED = {
 
 def _rows():
     return [{'name': name, 'n': ALICE_N + index, 'flag': name == 'alice', 'big': BIG + index, 'tags': TAGS[name],
-             'note': None if name == 'alice' else name, 'code': CODES[name], 'memo': f'{name}\nend', **({'opt': OPT[name]} if name in OPT else {})}
+             'note': None if name == 'alice' else name, 'code': CODES[name], 'memo': f'{name}\nend',
+             'when': DATES[name], 'path': PATHS[name], **({'opt': OPT[name]} if name in OPT else {})}
             for index, name in enumerate(NAMES)]
 
 
@@ -48,7 +56,7 @@ def _json(root):
 
 def _markdown(root):
     for row in _rows():
-        fields = '\n'.join(f'{key}: {json.dumps(value)}' for key, value in row.items())
+        fields = '\n'.join(f'{key}: {json.dumps(value)}' for key, value in row.items()) + f"\nday: {row['when']}"
         (root / f"{row['name']}.md").write_text(f'---\n{fields}\n---\n# T\n', encoding='utf-8')
     return ['markdown', root.as_posix()], lambda doc: [_stem(row['path']) for row in doc['results']]
 
@@ -65,11 +73,11 @@ def _ast(root):
 def _git(root):
     pygit2 = pytest.importorskip('pygit2')
     repo, parents = pygit2.init_repository(str(root)), []
-    for index, name in enumerate(NAMES):
+    for name in NAMES:
         (root / 'f.txt').write_text(name, encoding='utf-8')
         repo.index.add('f.txt')
         repo.index.write()
-        who = pygit2.Signature(name, 'a@example.com', 1700000000 + index, 0)
+        who = pygit2.Signature(name, 'a@example.com', NOONS[name], 0)
         parents = [repo.create_commit('HEAD', who, who, name, repo.index.write_tree(), parents)]
     return ['git', root.as_posix(), '--view', 'history'], lambda doc: [row['message'] for row in doc['history']]
 
@@ -86,18 +94,18 @@ def _stem(path):
 
 # noun -> its rows and the field that holds each kind of value (None: the noun has no such field).
 NOUNS = {
-    'json': dict(build=_json, text='name', number='n', flag='flag', big='big', list='tags', null='note', missing='opt', code='code',
+    'json': dict(build=_json, date='when', yaml_date=None, path='path', text='name', number='n', flag='flag', big='big', list='tags', null='note', missing='opt', code='code',
                  memo='memo'),
-    'markdown': dict(build=_markdown, text='name', number='n', flag='flag', big='big', list='tags', null='note', missing='opt', code='code',
+    'markdown': dict(build=_markdown, date='when', yaml_date='day', path='path', text='name', number='n', flag='flag', big='big', list='tags', null='note', missing='opt', code='code',
                  memo='memo'),
-    'ast': dict(build=_ast, text='name', number='lines', flag='has_annotations', big=None,  # numbers are counts
+    'ast': dict(build=_ast, date=None, yaml_date=None, path=None, text='name', number='lines', flag='has_annotations', big=None,  # numbers are counts
                 list=None, null=None, missing='owner', code=None, memo=None),  # decorator has a comparer of its own (BACK-3225)
-    'git': dict(build=_git, text='author', number='timestamp', flag=None, big=None,  # epoch seconds
+    'git': dict(build=_git, date='date', yaml_date=None, path=None, text='author', number='timestamp', flag=None, big=None,  # epoch seconds
                 list=None, null=None, missing=None, code=None, memo=None),  # every commit has every field
-    'metrics': dict(build=_metrics, text='file', suffix='.py', number='lines', flag=None, big=None,  # counts
+    'metrics': dict(build=_metrics, date=None, yaml_date=None, path=None, text='file', suffix='.py', number='lines', flag=None, big=None,  # counts
                     list=None, null=None, missing=None, code=None, memo=None),  # every file has every count
 }
-KINDS = ('text', 'number', 'flag', 'big', 'list', 'null', 'missing', 'code', 'memo')
+KINDS = ('text', 'number', 'flag', 'big', 'list', 'null', 'missing', 'code', 'memo', 'date', 'yaml_date', 'path')
 
 
 def with_field(kind):
@@ -248,8 +256,8 @@ def test_a_wildcard_reads_a_bool_as_true_or_false(answer, noun):
 
 
 def test_a_wildcard_on_a_commit_date_negates_too(answer):
-    assert answer('git', 'date=2023-11-1*') == sorted(NAMES)
-    assert answer('git', 'date!=2023-11-1*') == answer('git', 'date=2023-11-1') == []
+    assert answer('git', 'date=2026-*') == but('Royal')
+    assert answer('git', 'date!=2026-*') == ['Royal']
 
 
 def test_a_bracket_in_an_ast_pattern_is_itself(tmp_path):
@@ -257,6 +265,105 @@ def test_a_bracket_in_an_ast_pattern_is_itself(tmp_path):
     for term in ('return_type=Dict[*]', 'param_type=Dict[*]', 'decorator=*[1]', 'return_type=Dict*'):
         result = run('ast', (tmp_path / 'mod.py').as_posix(), '--where', term, '--format', 'json')
         assert [row['name'] for row in json.loads(result.stdout)['results']] == ['f'], term
+
+
+# --- dates compare by period, a range may be open, a bound with no order is refused (BACK-3252, BACK-3354) ----------
+
+DATED = [(noun, fields[kind]) for noun, fields in NOUNS.items() for kind in ('date', 'yaml_date') if fields[kind]]
+
+
+@pytest.mark.parametrize('term, names', [
+    ('>2026-01-01', ['alice', 'true', 'yes']), ('>=2026-01-01', ['alice', 'no', 'true', 'yes']),
+    ('<2026-01-01', ['Royal']), ('<=2026-01-01', ['Royal', 'no']), ('=2026-03-01', ['alice']),
+    ('=2026-01', ['no']), ('=2026', ['alice', 'no', 'true', 'yes']), ('!=2026', ['Royal']),
+    ('>2026-01', ['alice', 'true', 'yes']), ('<=2026-02', ['Royal', 'no', 'true']), ('<2026-02', ['Royal', 'no']),
+    ('>2025', ['alice', 'no', 'true', 'yes']), ('>2026', []),
+    ('=2026-01..2026-02', ['no', 'true']), ('=2026-03-01..', ['alice', 'yes']), ('=..2025', ['Royal']),
+    ('=2026-*', ['alice', 'no', 'true', 'yes']), ('~=-03-', ['Royal', 'alice']),
+])
+@pytest.mark.parametrize('noun, field', DATED)
+def test_a_date_compares_by_period(answer, noun, field, term, names):
+    assert answer(noun, field + term) == names
+
+
+@pytest.fixture
+def listed(tmp_path):
+    """``listed(values, term)``: the *values* of a JSON field that meet the term."""
+    def ask(values, term):
+        (tmp_path / 'v.json').write_text(json.dumps([{'at': value} for value in values]), encoding='utf-8')
+        result = run('json', (tmp_path / 'v.json').as_posix(), '--where', f'at{term}', '--format', 'json')
+        assert result.returncode == 0, result.stderr
+        return [row['at'] for row in json.loads(result.stdout)['value']]
+    return ask
+
+
+def test_a_time_compares_as_written_and_as_an_instant_when_both_sides_have_a_zone(listed):
+    utc, ahead, bare, day = '2026-02-01T23:30:00.000Z', '2026-02-01T23:30:00+02:00', '2026-02-01 23:30', '2026-02-01'
+    times = [utc, ahead, bare, day]
+    assert listed(times, '=2026-02-01') == times                        # a period: the clock as written
+    assert listed(times, '=2026-02-01T21:30:00Z') == [ahead]            # both zoned: the instant
+    assert listed(times, '>=2026-02-01T22:00:00Z') == [utc, bare]       # the value has no zone: the clocks
+    assert listed(times, '=2026-02-01T23:30:00') == [utc, ahead, bare]  # the bound has no zone: the clocks
+    assert listed(times, '<2026-02-01T12:00') == [day]                  # a day orders as its start
+    zero = '0001-01-01T00:00:00Z'
+    assert listed([zero, utc], '<2026-01-01T00:00:00+02:00') == [zero]
+
+
+def test_a_month_orders_as_its_start_and_is_in_no_shorter_period(listed):
+    months = ['2026-01', '2026-02', '2026-03']
+    assert listed(months, '>=2026-02') == listed(months, '>=2026-02-01') == ['2026-02', '2026-03']
+    assert listed(months, '=2026') == months
+    assert listed(months, '=2026-02') == ['2026-02']
+    assert listed(months, '=2026-02-01') == []
+
+
+def test_text_that_is_no_date_is_left_to_the_other_rules(listed):
+    values = ['2026-02-30', '2026-02-01 and on', 'today', '20260201', 'v2026-02-01']
+    assert listed(values, '>2026-01-01') == []
+    assert listed(values, '=today') == ['today']
+
+
+@pytest.mark.parametrize('noun', NOUNS)
+def test_a_text_range_may_be_open_and_keeps_the_case_rule_of_the_noun(answer, noun):
+    field = NOUNS[noun]['text']
+    assert answer(noun, f'{field}=a..n') == ['alice']
+    assert answer(noun, f'{field}=n..') == (['no', 'true', 'yes'] if noun == 'ast' else ['Royal', 'no', 'true', 'yes'])
+    assert answer(noun, f'{field}=..b') == (['Royal', 'alice'] if noun == 'ast' else ['alice'])
+
+
+@pytest.mark.parametrize('noun', with_field('path'))
+def test_a_parent_path_and_an_ellipsis_are_text_not_a_range(answer, noun):
+    assert answer(noun, 'path=../x') == ['alice']
+    assert answer(noun, 'path=wait...') == ['Royal']
+    assert answer(noun, 'path=a..b') == ['true']  # a range, which the text a..b lies in
+
+
+@pytest.mark.parametrize('noun', with_field('flag'))
+def test_a_bool_has_no_order(answer, noun):
+    field = NOUNS[noun]['flag']
+    assert answer(noun, f'{field}>0') == answer(noun, f'{field}<=1') == answer(noun, f'{field}=0..1') == []
+
+
+@pytest.mark.parametrize('bound', ['m', '25&status=active', '2026-13', ''])
+@pytest.mark.parametrize('operator', ['>', '<', '>=', '<='])
+@pytest.mark.parametrize('noun', NOUNS)
+def test_a_bound_that_is_no_number_and_no_date_is_refused(answer, noun, operator, bound):
+    """ast and metrics refused it; json, markdown and git answered nothing, or the wrong rows, exit 0 (ruling S2)."""
+    assert answer(noun, NOUNS[noun]['text'] + operator + bound) == 2
+    assert answer(noun, NOUNS[noun]['text'] + operator + '5') == []
+
+
+@pytest.mark.parametrize('term', ['date>abc', 'date>1', 'date=2026-13', 'date=2026-02..abc', 'date!=abc', 'timestamp>abc',
+                                  'timestamp=abc', 'timestamp>2026-01-01'])
+def test_a_commit_field_refuses_a_value_of_another_kind(answer, term):
+    """As a number field of ast and metrics does (W1 finding 8)."""
+    assert answer('git', term) == 2
+
+
+def test_two_conditions_in_one_term_name_the_repeated_flag(tmp_path):
+    argv, _ = _json(tmp_path)
+    result = run(*argv, '--where', 'n>=2&flag=true')
+    assert result.returncode == 2 and "'2&flag=true'" in result.stderr and 'repeat --where' in result.stderr
 
 
 # --- on a list, a negated operator is the negation (BACK-3251) -----------------------------------------------------
@@ -314,7 +421,8 @@ def test_a_document_without_front_matter_is_a_row_without_the_field(tmp_path):
 
 # --- the law: a negated operator answers exactly the rows the positive one leaves out ------------------------------
 
-LAW_VALUES = ('alice', 'yes', 'null', '2', 'true', '1700000001', 'x', 'absent', '123', 'al*', '*', '1*', '1..3')
+LAW_VALUES = ('alice', 'yes', 'null', '2', 'true', '1772366400', 'x', 'absent', '123', 'al*', '*', '1*', '1..3',
+              'a..n', 'n..', '..n', '../x', 'wait...', '2026-01', '2026-03-01', '2026-01..2026-02', '2026-03..', '..2025')
 
 
 @pytest.mark.parametrize('noun, field', [(noun, fields[kind]) for noun, fields in NOUNS.items() for kind in KINDS
@@ -345,8 +453,17 @@ def through(tmp_path):
 @pytest.mark.parametrize('transport', ['api', 'mcp'])
 @pytest.mark.parametrize('term, expected', [('name=alice', ['alice']), ('name=yes', ['yes']),
                                             (f'big={BIG + 1}', ['Royal']), ('opt!=null', ['no', 'true']), ('code=123', ['Royal']),
-                                            ('name=al*', ['alice'])])
+                                            ('name=al*', ['alice']), ('when>=2026-03', ['alice', 'yes']),
+                                            ('name=t..', ['yes', 'true'])])
 def test_api_and_mcp_answer_as_the_cli_does(through, transport, term, expected):
     if transport == 'mcp':
         pytest.importorskip('mcp')
     assert through[transport](term) == expected
+
+
+def test_api_and_mcp_refuse_a_bound_as_the_cli_does(through):
+    with pytest.raises(ValueError, match="'m'"):
+        through['api']('name>m')
+    pytest.importorskip('mcp')
+    with pytest.raises(ValueError):  # the answer is the error text, not a document
+        through['mcp']('name>m')
