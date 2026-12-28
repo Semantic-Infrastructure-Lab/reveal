@@ -43,6 +43,22 @@ def test_a_file_that_cannot_be_read_answers_its_document(folder, words, kind):
     assert 'closed.py' in answer['error'] and answer['meta']['errors'] and 'closed.py' in done.stderr
 
 
+@pytest.mark.parametrize('words, code', [
+    (['gone.py', '--show-ast'], 2), (['a.csv', '--show-ast'], 2), (['gone', '--decorator-stats'], 2), (['@gone'], 2), (['@empty'], 2), (['@binary'], 3),
+    (['--show-ast'], 2), pytest.param(['closed.py', '--show-ast'], 3, marks=unreadable), pytest.param(['@closed.py'], 3, marks=unreadable)],
+    ids=lambda value: ' '.join(value) if isinstance(value, list) else '')
+def test_a_mode_that_reads_one_path_answers_its_refusal(folder, words, code):
+    (folder / 'a.csv').write_text('a,b\n', encoding='utf-8')
+    (folder / 'empty').write_text('', encoding='utf-8')
+    (folder / 'binary').write_bytes(b'\xff\xfe\x00')
+    text, done = run(folder, *words), run(folder, *words, '--format', 'json')
+    answer = json.loads(done.stdout)
+    assert (text.returncode, done.returncode, text.stdout) == (code, code, '')
+    assert answer['error'] in text.stderr and text.stderr == done.stderr
+    assert answer['source'] == (words[0] if words[0] != '--show-ast' else '.')
+    assert answer['meta']['errors'][0]['code'] == ('invalid_request' if code == 2 else 'analysis')
+
+
 @unreadable
 @pytest.mark.parametrize('command', [['check', '--stdin'], ['--stdin']])
 def test_a_listed_path_that_is_left_out_is_named_in_the_document(folder, command):
