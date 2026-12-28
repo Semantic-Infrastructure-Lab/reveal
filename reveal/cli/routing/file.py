@@ -107,7 +107,7 @@ def _stat_one_file(fpath: Path, ext_counts: dict) -> Optional[tuple]:
 
 
 def _collect_dir_stats(
-    path: Path, respect_gitignore: bool = True, exclude_patterns: Optional[list] = None,
+    path: Path, respect_gitignore: bool = True, exclude_patterns: Optional[list] = None, on_error=None,
 ) -> tuple:
     """Walk a directory and collect file count, size, mtime, extension counts.
 
@@ -125,7 +125,7 @@ def _collect_dir_stats(
     total_size = 0
     newest_mtime = 0.0
     oldest_mtime = float('inf')
-    for fpath in _walk_code_files(path, exclude_patterns, respect_gitignore, purpose=DISPLAY):
+    for fpath in _walk_code_files(path, exclude_patterns, respect_gitignore, purpose=DISPLAY, on_error=on_error):
         result = _stat_one_file(fpath, ext_counts)
         if result is None:
             continue
@@ -162,10 +162,13 @@ def _show_directory_meta(path: Path, args: 'Namespace') -> None:
     """
     import datetime
     from ...utils import format_size
+    from ...utils.path_utils import failure_of, traversal_failed_warning
 
+    unlisted: list = []
     ext_counts, total_files, total_size, newest_mtime, oldest_mtime = _collect_dir_stats(
         path, respect_gitignore=getattr(args, 'respect_gitignore', True),
-        exclude_patterns=getattr(args, 'exclude', None))
+        exclude_patterns=getattr(args, 'exclude', None), on_error=unlisted.append)
+    lost = traversal_failed_warning([failure_of(error) for error in unlisted], path)
     meta = {
         'path': str(path), 'name': path.name,
         'total_files': total_files, 'total_size': total_size,
@@ -180,9 +183,13 @@ def _show_directory_meta(path: Path, args: 'Namespace') -> None:
         from ...reveal_types import CONTRACT_VERSION
         print_json_result(ResultBuilder.create(
             'directory_metadata', path, data=meta, source_type='directory',
-            contract_version=CONTRACT_VERSION))
+            contract_version=CONTRACT_VERSION, warnings=[lost] if lost else None))
     else:
         _render_dir_meta_text(meta)
+        if lost:
+            print(f"\n⚠ {lost['message']}")
+    if lost:
+        sys.exit(3)
 
 
 def _parse_ext_arg(ext_arg: Optional[str]) -> Optional[list]:

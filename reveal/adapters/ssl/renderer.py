@@ -720,6 +720,10 @@ class SSLRenderer(TypeDispatchRenderer):
             summary_only: Show aggregated summary without details
             expiring_days: Filter to certs expiring within N days
         """
+        if 'error' in result:
+            print(f"\nSSL Batch Check: {result['source']}\nError: {result['error']}")
+            print(f"Exit code: {result['exit_code']}")
+            return
         status = result['status']
         source = result.get('source', 'stdin')
         all_results = result.get('results', [])
@@ -737,6 +741,7 @@ class SSLRenderer(TypeDispatchRenderer):
 
         # Full output
         SSLRenderer._render_batch_header(source, status, result, expiring_days, only_failures)
+        SSLRenderer._render_files_skipped(result)
         SSLRenderer._render_failed_domains(failures)
         SSLRenderer._render_warning_domains(warnings)
         SSLRenderer._render_healthy_domains(passes, only_failures)

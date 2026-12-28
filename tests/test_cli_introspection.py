@@ -10,6 +10,7 @@ import pytest
 
 from reveal.introspection import (
     explain_file,
+    AstUnavailable,
     show_ast,
     get_language_info_detailed,
     _format_ast_node,
@@ -170,9 +171,9 @@ class TestShowAST(unittest.TestCase):
 
     def test_show_ast_nonexistent_file(self):
         """Test showing AST for non-existent file."""
-        result = show_ast("/tmp/does_not_exist_12345.py")
-
-        self.assertIn("❌ File not found:", result)
+        with self.assertRaises(AstUnavailable) as raised:
+            show_ast("/tmp/does_not_exist_12345.py")
+        self.assertEqual((raised.exception.exit_code, "File not found" in str(raised.exception)), (2, True))
 
     def test_show_ast_zero_max_depth(self):
         """Test showing AST with max_depth=0."""

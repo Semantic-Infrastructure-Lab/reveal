@@ -10,12 +10,12 @@ printed as it is.
 import json
 import sys
 from contextlib import contextmanager
-from typing import Any, Iterable, Iterator, Set
+from typing import Any, FrozenSet, Iterable, Iterator, Set
 from urllib.parse import unquote
 
 from .secrets import url_logins
 
-_logins: Set[str] = set()  # the ``user:password`` spellings of the requests now running
+_logins: FrozenSet[str] = frozenset()  # the ``user:password`` spellings of the requests now running
 
 
 def _spellings(login: str) -> Set[str]:
@@ -27,8 +27,9 @@ def _spellings(login: str) -> Set[str]:
 
 def note_request(text: str) -> None:
     """Mask the passwords in *text*, a request read after the run began (a line of stdin, a configured target)."""
+    global _logins
     for login in url_logins(text):
-        _logins.update(_spellings(login))
+        _logins |= _spellings(login)
 
 
 def masked(text: str) -> str:
@@ -69,7 +70,8 @@ def request_masking(request: Iterable[str], late: bool = False) -> Iterator[None
 
     *late*: more of the request is still to be read, by :func:`note_request`. A request with no password in it
     leaves the streams alone."""
-    before = set(_logins)
+    global _logins
+    before = _logins
     for word in request:
         note_request(word)
     streams = sys.stdout, sys.stderr
@@ -81,5 +83,4 @@ def request_masking(request: Iterable[str], late: bool = False) -> Iterator[None
     finally:
         if wrap:
             sys.stdout, sys.stderr = streams
-        _logins.clear()
-        _logins.update(before)
+        _logins = before

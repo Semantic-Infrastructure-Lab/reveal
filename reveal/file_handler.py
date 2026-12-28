@@ -103,6 +103,20 @@ from .nav_handlers import (  # noqa: F401
 from reveal.utils.lines import split_lines
 
 
+def analyzer_class_for(path: str, allow_fallback: bool):
+    """The class that reads *path*, or None for a file reveal does not read (binary, or any without an analyzer under
+    ``--fallback off``)."""
+    from .registry import get_analyzer, not_analyzed  # noqa: I006 — circular avoidance
+    analyzer_class = get_analyzer(path, allow_fallback=allow_fallback)
+    if not analyzer_class and allow_fallback and not not_analyzed(path):
+        # A text file reveal has no analyzer for still reads as lines (BACK-3027); binary keeps the refusal, and so
+        # does --fallback off (only explicit analyzers).
+        from .analyzers._plain_text import PlainTextAnalyzer, is_plain_text  # noqa: I006 — circular avoidance
+        if is_plain_text(path):
+            return PlainTextAnalyzer
+    return analyzer_class
+
+
 def _get_analyzer_or_exit(path: str, allow_fallback: bool, unreadable_exit_code: Optional[int] = None, *,
                           nav_source: bool = False, refusal_args: Optional['Namespace'] = None):
     """Get analyzer for path or exit with error.
@@ -123,16 +137,10 @@ def _get_analyzer_or_exit(path: str, allow_fallback: bool, unreadable_exit_code:
         2 if no analyzer reads the path or the file vanished before the read, 3 if it
         exists but cannot be read (BACK-2527), unless *unreadable_exit_code* is given
     """
-    from .registry import get_analyzer, not_analyzed  # noqa: I006 — circular avoidance
+    from .registry import not_analyzed  # noqa: I006 — circular avoidance
     from .errors import AnalyzerNotFoundError  # noqa: I006 — circular avoidance
 
-    analyzer_class = get_analyzer(path, allow_fallback=allow_fallback)
-    if not analyzer_class and allow_fallback and not not_analyzed(path):
-        # A text file reveal has no analyzer for still reads as lines (BACK-3027); binary keeps the refusal below, and so
-        # does --fallback off (only explicit analyzers).
-        from .analyzers._plain_text import PlainTextAnalyzer, is_plain_text  # noqa: I006 — circular avoidance
-        if is_plain_text(path):
-            analyzer_class = PlainTextAnalyzer
+    analyzer_class = analyzer_class_for(path, allow_fallback)
     if not analyzer_class:
         # No "similar extensions" hint: a substring match named another language
         # ('.rs' for '.rst') and the reader cannot act on it (BACK-2492).
@@ -601,25 +609,23 @@ def handle_file(path: str, element: Optional[str], show_meta: bool,
             ``handle_uri`` hands its answers (the Python API, BACK-2325).
     """
     from .cli.routing.declared import PathReadRefused  # noqa: I006 — circular avoidance
-    from .errors import NavRequestValidationError  # noqa: I006 — circular avoidance
     try:
         _handle_file(path, element, show_meta, output_format, args, element_request, answer_consumer)
     except PathReadRefused as refused:
         _answered(refused.answer, answer_consumer)  # the site's text, its document in JSON, its exit
-    except (NavRequestValidationError, NavSourceFailure) as failure:
-        # The caller says the failure on stderr and exits; a JSON reader gets its document too (BACK-3163).
+    except NavSourceFailure as failure:
+        # It was said on stderr; a JSON reader gets the document a refused request has too (BACK-3163).
         if answer_consumer is None and getattr(args, 'format', None) == 'json':
             _print_failed_view(path, failure, args)
         raise
 
 
-def _print_failed_view(path: str, failure: Exception | NavSourceFailure, args) -> None:
+def _print_failed_view(path: str, failure: NavSourceFailure, args) -> None:
     """The document of an element view that could not be answered, as the element read's (``path_read_refusal``)."""
     from .cli.routing.declared import path_read_refusal  # noqa: I006 — circular avoidance
     from .utils.json_utils import print_json_result  # noqa: I006 — circular avoidance
-    text = failure.public_diagnostic if isinstance(failure, NavSourceFailure) else str(failure)
-    lost = isinstance(failure, NavSourceFailure) and failure.code == 3
-    print_json_result(path_read_refusal(path, text, args, cause=FailureCause.ANALYSIS if lost else None).result)
+    cause = FailureCause.ANALYSIS if FailureCause.ANALYSIS in failure.execution_facts.failures else None
+    print_json_result(path_read_refusal(path, failure.public_diagnostic, args, cause=cause).result)
 
 
 def _answered(answer, answer_consumer) -> None:

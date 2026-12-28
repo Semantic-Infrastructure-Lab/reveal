@@ -1345,7 +1345,7 @@ def _check_views(formats, checked: List[_CheckedFile], files: List[Path], direct
         files, select, ignore, collection=collection, directory=directory)
     # BACK-2668: a configured rule module that did not load checked no file, so the scan is incomplete.
     unloaded = RuleRegistry.load_failures()
-    scan_incomplete = scan_incomplete or bool(unloaded)
+    scan_incomplete = scan_incomplete or bool(unloaded) or (outcomes is not None and outcomes.lost())
     report = _report_for(files, collection, args, select, ignore, disclosures, scan_incomplete, coverage, unloaded,
                          directory)
     skipped = collection.skips.plus(tally.skipped).sentence()

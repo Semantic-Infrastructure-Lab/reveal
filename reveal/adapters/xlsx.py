@@ -979,7 +979,7 @@ class XlsxAdapter(ResourceAdapter):
                 result_type='xlsx_workbook', source=self.file_path or Path('unknown'),
                 error=structure['error'], meta=dict(self.composed_meta() or {})))
 
-        enhanced_sheets = [self._sheet_row(sheet) for sheet in self.analyzer.sheet_facts]
+        enhanced_sheets = [self._sheet_row(sheet) for sheet in getattr(self.analyzer, 'sheet_facts', ())]
 
         # Build result data
         result_data = {

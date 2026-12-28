@@ -903,6 +903,9 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
 
         return inline_blocks
 
+    # (line, reason) of front matter that opens and cannot be read, set by _extract_frontmatter; None otherwise.
+    frontmatter_problem: Optional[Tuple[int, str]] = None
+
     def _extract_frontmatter(self) -> Optional[Dict[str, Any]]:
         """Extract YAML front matter from markdown file.
 
@@ -919,6 +922,7 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
         Returns:
             Dict with front matter metadata, or None if not present/malformed
         """
+        self.frontmatter_problem = None
         content = '\n'.join(self.lines)
 
         # Front matter must start at beginning of file
@@ -933,6 +937,7 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
             end_marker = content.find('\n---', 3)
             if end_marker == -1 or end_marker + 4 < len(content):
                 # Not at end of file, invalid front matter
+                self.frontmatter_problem = (1, 'it has no closing ---')
                 return None
 
         try:
@@ -947,6 +952,7 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
                 metadata = {}
             elif not isinstance(metadata, dict):
                 # Invalid front matter (not a dict)
+                self.frontmatter_problem = (1, f'it is a {type(metadata).__name__}, not a mapping')
                 return None
 
             # Calculate line range
@@ -969,6 +975,8 @@ class MarkdownAnalyzer(TreeSitterAnalyzer):
             # (`date: 2001-02-30`, `n: !!int 1e999`); RecursionError: deeply nested flow
             # collections.
             logging.debug(f"Failed to parse YAML frontmatter: {e}")
+            mark = getattr(e, 'problem_mark', None)
+            self.frontmatter_problem = (mark.line + 2 if mark else 1, getattr(e, 'problem', None) or str(e) or type(e).__name__)
             return None
 
     def _normalize_related_entry(self, entry: Any) -> Optional[str]:

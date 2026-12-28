@@ -711,7 +711,8 @@ def run_pattern_detection(
 
     # BACK-2668: a configured rule module that did not load checked nothing; the answer is incomplete.
     unloaded = RuleRegistry.load_failures()
-    degraded = source_degraded or bool(rule_errors) or bool(scan_disclosures) or bool(unloaded)
+    scan_incomplete = bool(scan_disclosures or unloaded) or outcomes.lost()
+    degraded = source_degraded or bool(rule_errors) or scan_incomplete
     policy = check_fail_on(args)
     gated_count = check_gate_count(counts, len(detections), policy)
     verdict = {'fail_on': policy, 'gated_issues': gated_count,
@@ -726,7 +727,7 @@ def run_pattern_detection(
         parse_error_reason=structure.get('error'), max_snippet_chars=max_snippet_chars,
         total_available=total_available, disclosures=disclosures,
         hidden=hidden_gate_warning(counts, severity_arg, policy),
-        scan_incomplete=bool(scan_disclosures or unloaded), coverage=outcomes.report(len(rule_errors)),
+        scan_incomplete=scan_incomplete, coverage=outcomes.report(len(rule_errors)),
         rule_load_failures=unloaded,
         coverage_selected=bool(select), severity_totals=counts, verdict=verdict,
     )
@@ -815,6 +816,8 @@ def collect_schema_detections(analyzer: FileAnalyzer, path: str, schema: dict,
     """
     from .rules.frontmatter import set_validation_context, clear_validation_context
     from .rules import RuleRegistry
+    from .rules.base import Severity
+    from .rules.frontmatter.F001 import F001
 
     structure = analyzer.get_structure(extract_frontmatter=True)
     errors: List[dict] = []
@@ -824,6 +827,12 @@ def collect_schema_detections(analyzer: FileAnalyzer, path: str, schema: dict,
         ignore = args.ignore.split(',') if args.ignore else None
         detections = RuleRegistry.check_file(
             path, structure, analyzer.content, select=select, ignore=ignore, errors=errors)
+        problem = getattr(analyzer, 'frontmatter_problem', None)
+        if problem:
+            # Whatever rules were selected: none of them can judge front matter that cannot be read (BACK-3263).
+            detections.insert(0, F001().create_detection(
+                file_path=path, line=problem[0], message=f'Failed to parse front matter YAML: {problem[1]}',
+                severity=Severity.HIGH, suggestion='Quote a value that holds a colon, and close every bracket'))
         return detections, structure_parse_degraded(structure), errors
     finally:
         clear_validation_context()

@@ -21,9 +21,10 @@ Example .reveal.yaml:
 """
 
 import difflib
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Optional, Dict, Any, Tuple
+from typing import Iterable, List, Optional, Dict, Any, Tuple
 
 from ...errors import ConfigValidationError
 from ...utils.path_utils import to_posix
@@ -130,13 +131,16 @@ class LayerRule:
 
         return False
 
-    def is_violation(self, from_file: Path, to_file: Path, project_root: Optional[Path] = None) -> Tuple[bool, Optional[str]]:
+    def is_violation(self, from_file: Path, to_file: Path, project_root: Optional[Path] = None,
+                     boundary: Optional[Path] = None) -> Tuple[bool, Optional[str]]:
         """Check if import violates layer boundary.
 
         Args:
             from_file: Source file doing the import
             to_file: Target file or directory being imported
             project_root: Project root for normalizing paths
+            boundary: The project's folder, when it is wider than *project_root*: a target in it is judged too,
+                spelled ``../lib/helper.py`` (BACK-3297)
 
         Returns:
             Tuple of (is_violation, reason). If no violation, reason is None.
@@ -144,7 +148,7 @@ class LayerRule:
         if not self.matches_file(from_file, project_root):
             return False, None
 
-        to_module = self._normalize_to_module(to_file, project_root)
+        to_module = self._normalize_to_module(to_file, project_root, boundary)
         if to_module is None:
             return False, None
 
@@ -165,12 +169,14 @@ class LayerRule:
 
         return False, None
 
-    def _normalize_to_module(self, to_file: Path, project_root: Optional[Path]) -> Optional[str]:
-        """Return *to_file* as a slash-terminated module path, or None if outside project root."""
+    def _normalize_to_module(self, to_file: Path, project_root: Optional[Path], boundary: Optional[Path] = None) -> Optional[str]:
+        """Return *to_file* as a slash-terminated module path, or None if outside the project."""
         if project_root:
             try:
                 return to_posix(to_file.relative_to(project_root)) + "/"
             except ValueError:
+                if boundary is not None and to_file.is_relative_to(boundary):
+                    return to_posix(os.path.relpath(to_file, project_root)) + "/"
                 return None
         return to_posix(to_file) + "/"
 
@@ -258,8 +264,21 @@ class LayerConfig:
 
         return cls(layers=layers)
 
+    def covers(self, files: Iterable[Path], root: Path) -> bool:
+        """Whether any of *files* belongs to a layer, its prefixes read from *root*."""
+        return any(layer.matches_file(file, root) for file in files for layer in self.layers)
+
+    def prefix_root(self, files: List[Path], target: Path, boundary: Path) -> Path:
+        """The folder the layer prefixes are relative to: the directory asked about. For one file it is the outermost
+        folder of the project, from *boundary* down, from which the file is in a layer, so ``src/models/user.py`` is
+        judged as ``imports src`` judges it (BACK-3297); its own folder when there is none."""
+        if target.is_dir():
+            return target
+        folders = [folder for folder in target.parents if folder.is_relative_to(boundary)]
+        return next((folder for folder in reversed(folders) if self.covers(files, folder)), target.parent)
+
     def check_import(
-        self, from_file: Path, to_file: Path, project_root: Optional[Path] = None
+        self, from_file: Path, to_file: Path, project_root: Optional[Path] = None, boundary: Optional[Path] = None
     ) -> Optional[Tuple[str, Optional[str]]]:
         """Check if import violates any layer rules.
 
@@ -267,19 +286,20 @@ class LayerConfig:
             from_file: Source file
             to_file: Target file
             project_root: Project root for normalizing paths
+            boundary: The project's folder, as in ``LayerRule.is_violation``
 
         Returns:
             Tuple of (layer_name, violation_reason) if violation found, None otherwise
         """
         for layer in self.layers:
-            is_violation, reason = layer.is_violation(from_file, to_file, project_root)
+            is_violation, reason = layer.is_violation(from_file, to_file, project_root, boundary)
             if is_violation:
                 return (layer.name, reason)
 
         return None
 
 
-def _nearest_reveal_yaml(start_path: Path) -> Optional[Path]:
+def nearest_reveal_yaml(start_path: Path) -> Optional[Path]:
     """The .reveal.yaml nearest to *start_path*, walking up the directory tree."""
     current = start_path if start_path.is_dir() else start_path.parent
     while current != current.parent:
@@ -317,7 +337,7 @@ def load_layer_config(start_path: Path) -> Optional[LayerConfig]:
 
     # The merged config does not remember which file a layer came from, so a malformed layer
     # names the nearest .reveal.yaml as the place to look.
-    nearest = _nearest_reveal_yaml(start_path)
+    nearest = nearest_reveal_yaml(start_path)
     shown = to_posix(nearest) if nearest else '.reveal.yaml'
     config = LayerConfig.from_dict(
         {'architecture': architecture},

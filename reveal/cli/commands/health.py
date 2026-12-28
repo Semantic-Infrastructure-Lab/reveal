@@ -15,6 +15,7 @@ from ..routing.ledger import complete
 from ..routing.subcommand import emit_subcommand_result
 from ...config import CONFIG_WARNING
 from ...utils.invocation_log import record_warning
+from ...utils.nginx_conf import directives, is_balanced, strip_comments
 from ...utils.path_utils import failure_of
 from ...utils.uri import lower_scheme
 from ...utils.request_masking import note_request, request_masking
@@ -181,6 +182,9 @@ def _run_health(args: Namespace) -> None:
     from ..invocation import RetiredSpellingError, retirement_note
     from ..routing.declared import note_uri_target
     code_targets = [t for t in targets if _is_code_target(t)]
+    for path in code_targets:
+        if _is_sqlite_file(path):  # check, which the refusal below names, reads no database (BACK-3153)
+            refuse_request('health', path, f'{path} is a SQLite database: use `reveal health sqlite://{path}`', args)
     if code_targets:
         try:
             retirement_note('target:health.code')
@@ -280,6 +284,14 @@ def _overall_exit(results: List[HealthResult], fail_on) -> int:
     return execution_exit_code(facts, fail_on=fail_on)
 
 
+def _is_sqlite_file(path: str) -> bool:
+    try:
+        with open(path, 'rb') as handle:
+            return handle.read(16) == b'SQLite format 3\0'
+    except OSError:
+        return False
+
+
 def _is_code_target(target: str) -> bool:
     """A local path that is not an ops target (a URI, an nginx .conf, a missing path): check's, not health's."""
     if '://' in target:
@@ -301,6 +313,8 @@ def _check_target(target: str, args: Namespace):
         if path.suffix.lower() in ('.conf',):
             code, summary = _check_nginx(path, args)
             unreadable = 'cannot read' in summary
+            if summary.startswith(_NGINX_UNPARSED):
+                return HealthResult(1, summary, 'partial', verdict='incomplete')
             return HealthResult(code, summary, 'failed' if unreadable else 'ok',
                                 verdict='unavailable' if unreadable else None)
         return _check_code(path, args)
@@ -467,6 +481,7 @@ def _check_uri(scheme: str, uri: str, args: Namespace) -> HealthResult:
         'ssl': ['--check', '--advanced', '--only-failures'],
         'mysql': ['--check', '--advanced', '--only-failures'],
         'domain': ['--check', '--only-failures'],
+        'sqlite': ['--view', 'health'],  # its integrity and foreign-key checks, not the overview (BACK-3162)
         'metrics': [],
         'stats': [],
     }
@@ -607,6 +622,9 @@ def _uri_health_result(scheme: str, returncode: int, output: str,
                                f"{_child_reason(stderr, first=True)})", 'failed')
 
 
+_NGINX_UNPARSED = 'nginx: could not be checked'
+
+
 def _check_nginx(path: Path, args: Namespace):
     """Run nginx config health check via direct rule API (no subprocess)."""
     from reveal.rules import RuleRegistry
@@ -615,6 +633,14 @@ def _check_nginx(path: Path, args: Namespace):
         content = path.read_text(errors='replace', encoding='utf-8')
     except OSError as exc:
         return 1, f"nginx: cannot read {path}: {failure_of(exc).cause}"
+
+    # The rules read blocks: in a file that does not close, or holds no directive, they find nothing to fault (BACK-3162).
+    if '\0' in content:
+        return 1, f'{_NGINX_UNPARSED}: not a text file'
+    if not is_balanced(content):
+        return 1, f"{_NGINX_UNPARSED}: braces do not balance (an unterminated block or an extra '}}')"
+    if not directives(content) and '{' not in strip_comments(content):
+        return 1, f'{_NGINX_UNPARSED}: no directive in it'
 
     file_path = str(path)
     detections = RuleRegistry.check_file(file_path, None, content, select=['N'])

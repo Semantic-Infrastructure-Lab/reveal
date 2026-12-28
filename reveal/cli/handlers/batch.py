@@ -9,6 +9,7 @@ import shlex
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Optional, Dict, List, Any, NoReturn, Tuple, Iterable, Iterator
+from ...base import FileAnalyzer
 from ...utils.path_utils import failure_of
 
 from ..invocation import Invocation, current_invocation, is_command_word
@@ -114,6 +115,13 @@ def _process_stdin_uri(target: str, args: 'Namespace') -> int:
     return 0
 
 
+def _over_limit(path: Path) -> bool:
+    try:
+        return path.stat().st_size > FileAnalyzer.MAX_INPUT_SIZE
+    except OSError:
+        return False  # the read says why
+
+
 def _note_skipped(message: str, lost: bool = False) -> None:
     """A listed path that was not answered: said on stderr, and in ``meta.warnings`` of the run's JSON document
     (BACK-3163). *lost*: it is there and could not be read, so the answer is incomplete."""
@@ -168,6 +176,15 @@ def _process_stdin_file(
     # is degraded (exit 3) without ending the whole batch (BACK-1424, BACK-2527).
     if not os.access(path, os.R_OK):
         _note_skipped(f"{target} is not readable, skipping", lost=True)
+        return 0, True, False
+
+    from reveal.file_handler import analyzer_class_for
+    if analyzer_class_for(str(path), getattr(args, 'fallback', None) is not False) is None:
+        # An added image in `git diff --name-only` must not end the list (BACK-3240); `check DIR` passes it over too.
+        _note_skipped(f"{target} is not a file reveal reads, skipping")
+        return 0, False, False
+    if _over_limit(path):
+        _note_skipped(f"{target} is over the {FileAnalyzer.MAX_INPUT_SIZE:,}-byte limit, skipping", lost=True)
         return 0, True, False
 
     if is_check_mode:

@@ -167,8 +167,12 @@ def handle_show_ast(path: str, max_depth: int = 10):
     if path is None:
         print("Usage: reveal <file> --show-ast", file=sys.stderr)
         sys.exit(2)
-    from ...introspection import show_ast
-    print(show_ast(path, max_depth=max_depth))
+    from ...introspection import AstUnavailable, show_ast
+    try:
+        print(show_ast(path, max_depth=max_depth))
+    except AstUnavailable as error:
+        print(f'Error: {error}', file=sys.stderr)
+        sys.exit(error.exit_code)
     sys.exit(0)
 
 

@@ -1,5 +1,6 @@
 """Base analyzer class for reveal - clean, simple design."""
 
+import errno
 import os
 import logging
 from abc import ABC, abstractmethod
@@ -12,6 +13,10 @@ from reveal.utils.results import (AnalysisCompleteness, ExecutionFacts, FailureC
                                   result_execution_facts, slice_structure)
 
 logger = logging.getLogger(__name__)
+
+
+class FileTooLargeError(OSError, ValueError):
+    """A file over the input limit: it is there and cannot be read, so every reader's handler for that takes it (BACK-3165)."""
 
 
 class FileAnalyzer(ABC):
@@ -68,10 +73,8 @@ class FileAnalyzer(ABC):
         """Read file with automatic encoding detection."""
         stat = self._content_stat = os.stat(self.path)
         if stat.st_size > self.MAX_INPUT_SIZE:
-            raise ValueError(
-                f"File too large ({stat.st_size:,} bytes); "
-                f"limit is {self.MAX_INPUT_SIZE:,} bytes."
-            )
+            raise FileTooLargeError(
+                errno.EFBIG, f"File too large ({stat.st_size:,} bytes); limit is {self.MAX_INPUT_SIZE:,} bytes", str(self.path))
 
         encodings = ['utf-8', 'latin-1', 'cp1252']
 

@@ -963,6 +963,10 @@ class CoverageTally:
                          'files': dict(row['files']), **({'subjects': dict(sorted(row['subjects'].items()))} if row['subjects'] else {})})
         return rows
 
+    def lost(self) -> bool:
+        """Whether a rule could not run where it applies, so the findings are not all there are (BACK-3200)."""
+        return any(row['files']['unavailable'] or row['subjects'].get('unavailable') for row in self._rules.values())
+
     def report(self, failed: int) -> Dict[str, Any]:
         return coverage_report(self.rules(), failed, CHECK_COVERAGE_SCOPE, files_covered=self.files)
 

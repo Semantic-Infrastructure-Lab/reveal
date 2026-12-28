@@ -147,7 +147,8 @@ def test_disappearance_after_cli_preflight_exits_2(source, monkeypatch):
     monkeypatch.setattr(registry, 'get_analyzer', get)
     run = _run_reveal_direct(source, 'empty', '--view', 'effects', '--format', 'json')
     assert constructions == [str(source)]
-    assert run.returncode == 2 and run.stdout == '' and run.stderr.count('cannot read') == 1
+    assert run.returncode == 2 and run.stderr.count('cannot read') == 1
+    assert json.loads(run.stdout)['meta']['errors'][0]['code'] == 'invalid_request'  # BACK-3163
 
 
 def test_cli_missing_and_absent_exit_2_with_stderr(source):
@@ -155,12 +156,9 @@ def test_cli_missing_and_absent_exit_2_with_stderr(source):
         result = _run_reveal_direct(path, element, '--view', 'effects', '--format', 'json')
         assert result.returncode == 2
         assert result.stderr
-    # A missing path is the file route's refusal: in JSON it answers the invalid-request document (BACK-2325, S4); an
-    # absent element is the element view's own failure, stdout empty as before.
-    missing = _run_reveal_direct(source.parent / 'missing.py', 'empty', '--view', 'effects', '--format', 'json')
-    document = json.loads(missing.stdout)
-    assert document['type'] == 'element_view' and document['meta']['errors'][0]['code'] == 'invalid_request'
-    assert _run_reveal_direct(source, 'absent', '--view', 'effects', '--format', 'json').stdout == ''
+        # in JSON each answers the invalid-request document (BACK-2325, S4; the absent element since BACK-3163)
+        document = json.loads(result.stdout)
+        assert document['type'] == 'element_view' and document['meta']['errors'][0]['code'] == 'invalid_request'
 
 
 def test_unexpected_constructor_failure_is_masked_and_logged(source, monkeypatch, caplog):
@@ -245,5 +243,5 @@ def test_check_read_override_stays_outside_nav_adoption(source, monkeypatch, exi
     monkeypatch.setattr(registry, 'get_analyzer', lambda *args, **kwargs: construct)
     extra = ('--exit-zero',) if exit_zero else ()
     run = _run_reveal_direct('check', source, *extra, '--format', 'json')
-    assert run.returncode == expected and run.stdout == ''
-    assert run.stderr.count('controlled check read') == 1
+    assert run.returncode == expected and run.stderr.count('controlled check read') == 1
+    assert json.loads(run.stdout)['type'] == 'check' and 'controlled check read' in json.loads(run.stdout)['error']  # BACK-3163

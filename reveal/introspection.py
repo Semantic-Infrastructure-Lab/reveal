@@ -163,6 +163,15 @@ def explain_file(path: str, verbose: bool = False) -> str:
     return "\n".join(lines)
 
 
+class AstUnavailable(ValueError):
+    """There is no syntax tree to show; *exit_code* says why: 2 for a request no tree answers, 3 for a failed read or
+    parse (BACK-3161: the text was printed as the answer, exit 0)."""
+
+    def __init__(self, message: str, exit_code: int) -> None:
+        super().__init__(message)
+        self.exit_code = exit_code
+
+
 def show_ast(path: str, max_depth: Optional[int] = None) -> str:
     """Show the tree-sitter AST for a file.
 
@@ -172,22 +181,25 @@ def show_ast(path: str, max_depth: Optional[int] = None) -> str:
 
     Returns:
         Formatted AST tree
+
+    Raises:
+        AstUnavailable: there is no tree to show
     """
     file_path = Path(path)
 
     if not file_path.exists():
-        return f"❌ File not found: {path}"
+        raise AstUnavailable(f"File not found: {path}", 2)
 
     # Get analyzer
     analyzer_cls = get_analyzer(path, allow_fallback=True)
 
     if not analyzer_cls:
-        return f"❌ No analyzer available for: {path}"
+        raise AstUnavailable(f"No analyzer available for: {path}", 2)
 
     # Check if it's a tree-sitter based analyzer
     from .treesitter import TreeSitterAnalyzer
     if not issubclass(analyzer_cls, TreeSitterAnalyzer):
-        return f"⚠️  {analyzer_cls.__name__} does not use tree-sitter\n\nAST display is only available for tree-sitter based analyzers."
+        raise AstUnavailable(f"--show-ast needs a file tree-sitter parses; {path} is read by {analyzer_cls.__name__}", 2)
 
     try:
         # Create analyzer instance
@@ -195,7 +207,7 @@ def show_ast(path: str, max_depth: Optional[int] = None) -> str:
 
         # Get the AST
         if not hasattr(analyzer, 'tree') or not analyzer.tree:
-            return f"❌ Failed to parse file: {path}"
+            raise AstUnavailable(f"Failed to parse file: {path}", 3)
 
         # Format the AST
         lines = []
@@ -216,8 +228,10 @@ def show_ast(path: str, max_depth: Optional[int] = None) -> str:
 
         return "\n".join(lines)
 
+    except AstUnavailable:
+        raise
     except (OSError, ValueError, TypeError) as e:
-        return f"❌ Error analyzing file: {failure_of(e).cause}"
+        raise AstUnavailable(f"cannot read {path}: {failure_of(e).cause}", 3) from e
 
 
 def _format_ast_node(node, depth: int = 0, max_depth: Optional[int] = None, prefix: str = "", src_bytes: bytes = b"") -> str:

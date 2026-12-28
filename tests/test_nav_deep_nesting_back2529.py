@@ -62,7 +62,11 @@ def test_a_walk_that_still_recurses_is_an_analysis_failure_not_a_traceback(too_d
     assert result.returncode == 3, (result.returncode, result.stderr[-500:])
     assert 'Traceback' not in result.stderr and 'RecursionError' not in result.stderr
     assert '--view flow' in result.stderr and "'f'" in result.stderr and 'nested' in result.stderr
-    assert result.stdout == '', 'no partial document'
+    if fmt == 'text':
+        assert result.stdout == ''
+    else:  # the failure's document, with nothing of the walk in it (BACK-3163)
+        document = json.loads(result.stdout)
+        assert document['type'] == 'element_view' and 'nested' in document['error'] and 'flow' not in document
 
 
 def test_mcp_nav_reports_that_failure_publicly(too_deep):

@@ -31,7 +31,7 @@ from ..analyzers.imports.types import (
 from ..analyzers.imports.classify import classify_import, local_package_names, package_table
 from ..analyzers.imports.unused import describe_unused
 from ..conventions import family_for_path
-from ..analyzers.imports.layers import load_layer_config
+from ..analyzers.imports.layers import load_layer_config, nearest_reveal_yaml
 from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ParamValueError, QueryParams, ResourceSpec,
                                   exclude_param, param_schema, peek_query_items, required_value, whole_number, legacy_slices,
                                   respect_gitignore_flag)
@@ -54,7 +54,7 @@ from ..utils.path_utils import (TestLayout, hidden_entries_warning, to_posix, to
                                 named_path_candidates as _named_candidates)
 from ..utils.exclusions import reroot_exclusions
 from ..utils.query_control import ScanBudget
-from ..utils.results import PARSE_RECOVERED, TEXT_ROWS, ResultBuilder, cap_list, lost_evidence, note_truncation, uncut_total
+from ..utils.results import PARSE_RECOVERED, TEXT_ROWS, ResultBuilder, cap_list, lost_evidence, note_truncation, note_warning, uncut_total
 from ..utils.warning_render import meta_warning_lines
 
 def _qualified(result: Dict[str, Any]) -> bool:
@@ -930,7 +930,7 @@ class ImportsRenderer:
             if _discovery_incomplete(result) or _incomplete(result):
                 print("  No layer violations observed in the available graph; analysis is incomplete.\n")
             else:
-                print(f"  ✅ {note or 'No violations found'}\n")
+                print(f"  ⚠️  {note}\n" if note else '  ✅ No violations found\n')
         else:
             for v in result.get('violations', []):
                 print(f"  {v['from_file']} -> {v['to_file']}  [{v['layer']}] {v['reason']}")
@@ -1947,9 +1947,10 @@ class ImportsAdapter(ResourceAdapter):
 
     def _format_entrypoints(self) -> Dict[str, Any]:
         data = self._analysis_view().entrypoints()
-        warnings = data.pop('metadata', {})
+        own = data.pop('metadata', {})
         response = self._build_response('entrypoints', **data)
-        response['meta'].update(warnings)
+        meta = response['meta']  # the view's own warnings join the scan's, which say what was lost (BACK-3296)
+        meta.update({**own, 'warnings': [*meta.get('warnings', []), *own.get('warnings', [])]})
         return self._limited(response, 'entries')
 
     def _limited(self, response: Dict[str, Any], *fields: str) -> Dict[str, Any]:
@@ -2031,7 +2032,10 @@ class ImportsAdapter(ResourceAdapter):
             ), 'violations')
 
         view = self._analysis_view()
-        project_root = self._target_path if self._target_path.is_dir() else self._target_path.parent
+        config_file = nearest_reveal_yaml(self._target_path)
+        boundary = config_file.parent if config_file else self._target_path
+        scanned = [file for file in self.analysis.scanned_files if view._in_scope(file)]
+        project_root = layer_config.prefix_root(scanned, self._target_path, boundary)
         violations = []
 
         # Sorted: an importer's imported files are a set, whose order followed the hash seed (BACK-3007).
@@ -2039,22 +2043,26 @@ class ImportsAdapter(ResourceAdapter):
             if not view._in_scope(from_file):
                 continue
             for to_file in sorted(to_files):
-                result = layer_config.check_import(from_file, to_file, project_root)
+                result = layer_config.check_import(from_file, to_file, project_root, boundary)
                 if result is not None:
                     layer_name, reason = result
                     violations.append({
-                        'from_file': to_posix(from_file.relative_to(project_root) if from_file.is_relative_to(project_root) else from_file),
-                        'to_file': to_posix(to_file.relative_to(project_root) if to_file.is_relative_to(project_root) else to_file),
+                        'from_file': to_posix(os.path.relpath(from_file, project_root)),
+                        'to_file': to_posix(os.path.relpath(to_file, project_root)),
                         'layer': layer_name,
                         'reason': reason or f'{layer_name} layer violation',
                     })
 
-        return self._limited(self._build_response(
+        response = self._build_response(
             'layer_violations',
             violations=violations,
             count=len(violations),
             edge_rule=view._edge_rule(LAZY_INCLUDE, 'violations check static imports between'),
-        ), 'violations')
+        )
+        if not layer_config.covers(scanned, project_root):
+            response['note'] = 'No scanned file belongs to a layer, so nothing was judged: layer paths are prefixes relative to PATH'
+            note_warning(response, {'type': 'no_layer_matched', 'code': 'no_layer_matched', 'message': response['note']})
+        return self._limited(response, 'violations')
 
     def _scan_warnings(self) -> List[WarningEntry]:
         """A refused ?root= (the climb decided instead) and a walk the file cap cut short."""

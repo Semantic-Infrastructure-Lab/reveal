@@ -95,3 +95,14 @@ BACK-3295  freeze batch, as BACK-3163: markdown --columns
 BACK-3299  freeze batch, as BACK-3163: xlsx sheet names
 BACK-3304  freeze batch, as BACK-3163: contracts languages
 BACK-3356  freeze batch, as BACK-3163: diff exits
+BACK-3153  honest-failure batch: a loss is not a clean answer; its grouped entry is written when the batch closes
+BACK-3160  honest-failure batch, as BACK-3153: directories that cannot be listed
+BACK-3161  honest-failure batch, as BACK-3153: --show-ast and element diffs
+BACK-3162  honest-failure batch, as BACK-3153: health on SQLite and nginx
+BACK-3165  honest-failure batch, as BACK-3153: files over the size limit
+BACK-3200  honest-failure batch, as BACK-3153: a rule that could not run
+BACK-3240  honest-failure batch, as BACK-3153: a binary file in a --stdin list
+BACK-3263  honest-failure batch, as BACK-3153: front matter that is not YAML
+BACK-3296  honest-failure batch, as BACK-3153: imports --entrypoints warnings
+BACK-3297  honest-failure batch, as BACK-3153: imports --violations on a file and across the project
+BACK-3307  honest-failure batch, as BACK-3153: ssl over an nginx config with nothing to check

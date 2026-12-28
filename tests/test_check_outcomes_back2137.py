@@ -70,7 +70,7 @@ class TestDirectoryCoverage:
         _mixed_tree(tmp_path)
         (tmp_path / ".reveal.yaml").write_text(_BAD_M501, encoding="utf-8")
         result = _run_reveal_direct("check", str(tmp_path))
-        assert result.returncode == 0, "exit codes do not change"
+        assert result.returncode == 3, "a rule that could not run leaves the check incomplete (BACK-3200)"
         assert "M501 unavailable" in result.stdout
         _, payload = _json(tmp_path)
         m501 = _rule(payload, "M501")
@@ -78,7 +78,7 @@ class TestDirectoryCoverage:
         assert m501["files"]["unavailable"] == payload["summary"]["files_checked"]
         assert "ignore_patterns" in m501["reason"]
         assert payload["coverage"]["unavailable"] >= 1
-        assert payload["summary"]["exit_code"] == 0
+        assert payload["summary"]["exit_code"] == 3
 
     def test_a_clean_tree_with_nothing_unavailable_prints_no_block(self, tmp_path):
         result = _run_reveal_direct("check", str(_mixed_tree(tmp_path)))

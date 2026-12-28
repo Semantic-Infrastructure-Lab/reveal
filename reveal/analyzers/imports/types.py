@@ -6,7 +6,7 @@ Extracted to a separate module to avoid circular imports.
 
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, Iterator, List, Optional, Set, Tuple
 import os
 from collections import defaultdict, deque
 
@@ -389,36 +389,30 @@ class ImportGraph:
         rec_stack = set()
         current_path: List[Path] = []
 
-        def dfs(node: Path) -> None:
-            """DFS helper to detect cycles."""
-            if node in rec_stack:
-                # Found a cycle - extract it from current_path
-                cycle_start = current_path.index(node)
-                cycle = current_path[cycle_start:] + [node]
-                cycles.append(cycle)
-                return
+        # Depth first with its own stack: a chain of imports longer than Python's recursion limit is a project, not an
+        # error (BACK-3200). Sorted (see _cycle_successors): since `visited` is a global (once-per-node) marker,
+        # traversal order determines *which* cycles are found, not just their order — an unsorted `set` here made
+        # cycle counts nondeterministic across runs (BACK-627).
+        pending: List[Iterator[Path]] = []
 
-            if node in visited:
-                return
-
+        def enter(node: Path) -> None:
             visited.add(node)
             rec_stack.add(node)
             current_path.append(node)
+            pending.append(iter(self._cycle_successors(node)))
 
-            # Sorted (see _cycle_successors): since `visited` is a global
-            # (once-per-node) marker, traversal order determines *which* cycles are
-            # found, not just their order — an unsorted `set` here made cycle counts
-            # nondeterministic across runs (BACK-627).
-            for neighbor in self._cycle_successors(node):
-                dfs(neighbor)
-
-            current_path.pop()
-            rec_stack.remove(node)
-
-        # Run DFS from each node
         for file_path in self.files:
             if file_path not in visited:
-                dfs(file_path)
+                enter(file_path)
+            while pending:
+                neighbor = next(pending[-1], None)
+                if neighbor is None:
+                    pending.pop()
+                    rec_stack.remove(current_path.pop())
+                elif neighbor in rec_stack:
+                    cycles.append(current_path[current_path.index(neighbor):] + [neighbor])
+                elif neighbor not in visited:
+                    enter(neighbor)
 
         return cycles
 
@@ -451,27 +445,24 @@ class ImportGraph:
         Use this for counting and reporting cycle groups.
         Use find_cycles() when you need per-path cycles for file-level rule checks.
         """
-        index_counter = [0]
         stack: List[Path] = []
         lowlink: Dict[Path, int] = {}
         index: Dict[Path, int] = {}
         on_stack: Set[Path] = set()
         sccs: List[List[Path]] = []
 
-        def strongconnect(v: Path) -> None:
-            index[v] = index_counter[0]
-            lowlink[v] = index_counter[0]
-            index_counter[0] += 1
+        pending: List[Tuple[Path, Iterator[Path]]] = []  # the nodes being visited, innermost last (BACK-3200)
+
+        def enter(v: Path) -> None:
+            index[v] = lowlink[v] = len(index)
             stack.append(v)
             on_stack.add(v)
+            pending.append((v, iter(self._cycle_successors(v))))
 
-            for w in self._cycle_successors(v):
-                if w not in index:
-                    strongconnect(w)
-                    lowlink[v] = min(lowlink[v], lowlink[w])
-                elif w in on_stack:
-                    lowlink[v] = min(lowlink[v], index[w])
-
+        def leave(v: Path) -> None:
+            if pending:
+                parent = pending[-1][0]
+                lowlink[parent] = min(lowlink[parent], lowlink[v])
             if lowlink[v] == index[v]:
                 scc: List[Path] = []
                 while True:
@@ -483,9 +474,19 @@ class ImportGraph:
                 if len(scc) > 1:
                     sccs.append(sorted(scc))
 
-        for v in self.files:
-            if v not in index:
-                strongconnect(v)
+        for root in self.files:
+            if root not in index:
+                enter(root)
+            while pending:
+                v, successors = pending[-1]
+                w = next(successors, None)
+                if w is None:
+                    pending.pop()
+                    leave(v)
+                elif w not in index:
+                    enter(w)
+                elif w in on_stack:
+                    lowlink[v] = min(lowlink[v], index[w])
 
         return sccs
 

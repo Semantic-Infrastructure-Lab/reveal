@@ -1064,9 +1064,9 @@ renderer): each rule once, with `files` = how many files it ran on, was not appl
 ledger (no analyzer, generated, lost with a pool worker), so it is not counted as having run on
 it. Text prints one `Checks:` block before the summary: a rule unavailable on any file always
 prints; rules not applicable to some files print only under `--select` (the default view would add
-~50 "target does not match" lines for rules aimed at other targets); JSON carries every rule. The
-block changes no exit code: unlike the `reveal://` self-check, an unavailable rule on a plain
-`check` does not make the run incomplete.
+~50 "target does not match" lines for rules aimed at other targets); JSON carries every rule. An
+unavailable rule makes the run incomplete (exit 3), as in the `reveal://` self-check: it applies there and
+could not look, so the findings are not all there are.
 
 
 

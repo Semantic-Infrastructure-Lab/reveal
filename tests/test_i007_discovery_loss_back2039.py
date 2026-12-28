@@ -230,7 +230,7 @@ def test_skipped_source_only_existing_public_policy_is_separate_control(tmp_path
     assert str(hidden) in rule.outcomes[0]['reason']
     response = run('check', str(manifest), '--select', 'I007', '--severity', 'low', '--fail-on', 'findings', '--format', 'json')
     data = json.loads(response.stdout)
-    assert response.returncode == 1 and data['total'] == 1 and data['scan_disclosures'] == []
+    assert response.returncode == 3 and data['total'] == 1 and data['scan_disclosures'] == []  # unavailable (BACK-3200)
     assert fault['events'] == [] and get_scan_disclosures([manifest], ['I007'], None) == []
 
 

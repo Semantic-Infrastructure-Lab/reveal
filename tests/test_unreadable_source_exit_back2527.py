@@ -50,7 +50,8 @@ def test_unreadable_file_exits_3_and_names_it(tree, extra):
     assert run.returncode == 3, (run.returncode, run.stderr)
     assert 'cannot read' in run.stderr and 'locked.py' in run.stderr
     assert 'Traceback' not in run.stderr
-    assert run.stdout == ''
+    # in JSON the failure is a document too (BACK-3163)
+    assert 'cannot read' in json.loads(run.stdout)['error'] if 'json' in extra else run.stdout == ''
 
 
 def test_single_file_grep_on_unreadable_file_exits_3_with_warning(tree):

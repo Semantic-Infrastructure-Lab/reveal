@@ -11,6 +11,7 @@ from .certificate import (
     load_certificate_from_file, parse_expiring_within, status_exit_code,
 )
 from ...utils.path_utils import failure_of
+from .nginx_batch import nothing_to_check, with_skipped
 from .probe import probe_http_redirect
 from .renderer import SSLRenderer
 from reveal.analyzers.nginx import NginxAnalyzer
@@ -771,12 +772,13 @@ class SSLAdapter(ResourceAdapter):
         """
         # Get domains from nginx config
         domain_info = self._get_nginx_domains()
-        domains = domain_info['domains']
-
-        return self._batch_check_domains(
-            domains, warn_days, critical_days, advanced, only_failures,
+        nothing = nothing_to_check(self._nginx_path or '', domain_info, 'ssl_batch_check')
+        if nothing:
+            return nothing
+        return with_skipped(self._batch_check_domains(
+            domain_info['domains'], warn_days, critical_days, advanced, only_failures,
             source=self._nginx_path, severity=severity
-        )
+        ), domain_info)
 
     def _scan_nginx_files(
             self, extract: Callable[[NginxAnalyzer], Any]
@@ -1177,6 +1179,9 @@ class SSLAdapter(ResourceAdapter):
 
         # Get domains from nginx config
         domain_info = self._get_nginx_domains()
+        nothing = nothing_to_check(self._nginx_path or '', domain_info, 'ssl_nginx_validation')
+        if nothing:
+            return nothing
         domains = domain_info['domains']
 
         # Validate each domain -- status is decided per-domain from the full
@@ -1184,7 +1189,7 @@ class SSLAdapter(ResourceAdapter):
         validation_results = [self._validate_single_domain(d, severity=severity) for d in domains]
 
         # Build and return summary
-        return self._build_validation_summary(validation_results)
+        return with_skipped(self._build_validation_summary(validation_results), domain_info)
 
 
 def _extract_ssl_domains_from_nginx(structure: Dict[str, Any]) -> set:

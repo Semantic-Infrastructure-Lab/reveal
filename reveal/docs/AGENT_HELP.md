@@ -498,7 +498,7 @@ sample.java: ⚠️  W-CAP-1: T006 analyzes Python only; 1 file(s) in other lang
 sample.java: ⚠️  W-CAP-2: I001 has no unused-import detection for these languages; 1 file(s) were not checked by it: .java (1).
 sample.java: ✅ No issues found
 ```
-`check` also prints which rules did not run clean, from the `coverage` block that JSON always carries (per rule: `files.run`, `files.skipped` = not applicable, `files.unavailable`, `reason`). Text shows a rule that was **unavailable** (a prerequisite missing: its "no findings" is not a pass) always, and the rules **not applicable** to some files only when you pass `--select`; exit codes are unchanged:
+`check` also prints which rules did not run clean, from the `coverage` block that JSON always carries (per rule: `files.run`, `files.skipped` = not applicable, `files.unavailable`, `reason`). Text shows a rule that was **unavailable** (a prerequisite missing: its "no findings" is not a pass) always, and the rules **not applicable** to some files only when you pass `--select`. An unavailable rule makes the check incomplete (exit 3); one that is not applicable changes nothing:
 ```
 Checks: 1 run, 0 skipped, 0 failed, 1 unavailable
   L001 ran on 1 file, not applicable to 2: target does not match

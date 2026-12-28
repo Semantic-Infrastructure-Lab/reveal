@@ -3,7 +3,7 @@
 import inspect
 import posixpath
 from pathlib import Path
-from typing import Dict, Any, Optional, Iterator, cast
+from typing import Dict, Any, Callable, List, Optional, Iterator, cast
 
 from .analysis import file_structure
 from .git import resolve_git_ref, resolve_git_adapter, read_git_text
@@ -154,8 +154,9 @@ def resolve_directory(dir_path: str) -> Dict[str, Any]:
     recovered: list = []
     skipped: Dict[str, str] = {}
     hidden = HiddenTally()
+    unlisted: List[OSError] = []
 
-    for file_path in find_analyzable_files(directory, on_hidden=hidden):
+    for file_path in find_analyzable_files(directory, on_hidden=hidden, on_error=unlisted.append):
         rel_path = file_path.relative_to(directory)
         analyzer_class = get_analyzer(str(file_path), allow_fallback=False)
         if analyzer_class:
@@ -192,6 +193,8 @@ def resolve_directory(dir_path: str) -> Dict[str, Any]:
         # What .gitignore/--exclude/REVEAL_IGNORE left out, by cause: a side they emptied compares as
         # empty, and the comparison says why (BACK-2848). A dict, so never an element category.
         'hidden_entries': dict(hidden),
+        # The directories the walk could not list: what is in them is missing from this side (BACK-3160).
+        'unlisted': tuple(failure_of(error) for error in unlisted),
         # A file whose analysis raised or returned a failure, as resolve_git_directory records it (BACK-2680).
         **({'skipped_files': skipped} if skipped else {}),
     }
@@ -251,12 +254,14 @@ def instantiate_adapter(adapter_class: type, scheme: str, resource: str):
     return adapter_class(resource)
 
 
-def find_analyzable_files(directory: Path, *, on_hidden: Optional[OnHidden] = None) -> Iterator[Path]:
+def find_analyzable_files(directory: Path, *, on_hidden: Optional[OnHidden] = None,
+                          on_error: Optional[Callable[[OSError], None]] = None) -> Iterator[Path]:
     """Yield files in directory that can be analyzed.
 
     Args:
         directory: Directory path to scan
         on_hidden: Optional ``HiddenTally`` the walk reports each left-out entry to
+        on_error: Receives the error of each directory the walk could not list
 
     Yields:
         File paths that have analyzers (generator — avoids materializing
@@ -264,7 +269,7 @@ def find_analyzable_files(directory: Path, *, on_hidden: Optional[OnHidden] = No
     """
     # The shared walk (BACK-1223): its own os.walk applied .gitignore (BACK-1386) and the
     # skip-dir list (BACK-552) but not REVEAL_IGNORE or --exclude.
-    for file_path in _walk_code_files(directory, on_hidden=on_hidden):
+    for file_path in _walk_code_files(directory, on_hidden=on_hidden, on_error=on_error):
         if get_analyzer(str(file_path), allow_fallback=False):
             yield file_path
 

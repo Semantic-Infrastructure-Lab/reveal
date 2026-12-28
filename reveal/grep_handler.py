@@ -24,8 +24,8 @@ from .defaults import DisplayDefaults
 from .utils.lines import split_lines
 from .utils.parallel import note_parse, read_files
 from .utils.results import (AnalysisCompleteness, ExecutionFacts, FailureCause, failure_execution_facts,
-                            note_truncation, slice_items)
-from .utils.path_utils import analysis_skipped_warning, failure_of
+                            lost_evidence, note_truncation, slice_items)
+from .utils.path_utils import analysis_skipped_warning, failure_of, traversal_failed_warning
 
 logger = logging.getLogger(__name__)
 
@@ -335,7 +335,7 @@ def _collect_dir_results(
     ``scope`` is what the walk searched and what it left out: ``files_searched``, the files
     read; ``hidden``, the entries (files and pruned directories) skipped by ``.gitignore``,
     ``--exclude`` or REVEAL_IGNORE, tallied as the directory view does; and ``unreadable``,
-    ``(path, cause)`` for each file it could not read. A search of a gitignored directory
+    ``(path, cause)`` for each file it could not read; ``unlisted``, each directory it could not list. A search of a gitignored directory
     said "No matches found" as if it had looked (BACK-1546); an unreadable file was skipped,
     counted as searched and never named (BACK-2520).
     """
@@ -345,11 +345,12 @@ def _collect_dir_results(
 
     file_results: List[Dict[str, Any]] = []
     unreadable: List[Tuple[str, str]] = []
+    unlisted: List[OSError] = []
     total_hits = 0
     searched = 0
     for root_path, _dirs, files in walk_tree(dir_path, DISPLAY, exclude_patterns=exclude_patterns,
                                              respect_gitignore=respect_gitignore,
-                                             on_hidden=hidden):
+                                             on_hidden=hidden, on_error=unlisted.append):
         for fname in files:
             fpath = root_path / fname
             if exts is not None and fpath.suffix.lower().lstrip('.') not in exts:
@@ -369,7 +370,7 @@ def _collect_dir_results(
             total_hits += len(hit_lines)
             file_results.append({'path': to_posix(fpath), 'file': fpath, 'hits': hit_lines})
     return file_results, total_hits, {'files_searched': searched, 'hidden': dict(hidden),
-                                      'unreadable': unreadable}
+                                      'unreadable': unreadable, 'unlisted': [failure_of(error) for error in unlisted]}
 
 
 def grep_execution_facts(result: Dict[str, Any]) -> ExecutionFacts:
@@ -382,7 +383,7 @@ def grep_execution_facts(result: Dict[str, Any]) -> ExecutionFacts:
     meta = result.get('meta') or {}
     if any(e.get('code') == FailureCause.INVALID_REQUEST.value for e in meta.get('errors', [])):
         return failure_execution_facts(FailureCause.INVALID_REQUEST)
-    lost = any(w.get('type') == 'analysis_failed' for w in meta.get('warnings', []))
+    lost = lost_evidence(meta.get('warnings'))
     return ExecutionFacts(AnalysisCompleteness.INCOMPLETE if lost else AnalysisCompleteness.COMPLETE)
 
 
@@ -402,9 +403,9 @@ def grep_directory(path: str, pattern: str, args: Namespace,
     result['files_matched'] = len(file_results)
     lost = analysis_skipped_warning(scope.pop('unreadable'), Path(path),
                                     'the search is incomplete; their matches are missing')
+    unlisted = traversal_failed_warning(scope.pop('unlisted'), Path(path))  # BACK-3160
     result.update(scope)
-    if lost:
-        result['meta']['warnings'] = [lost]
+    result['meta']['warnings'] = [warning for warning in (unlisted, lost) if warning]
 
     # One cut over every hit in walk order, then text + structure for the shown files only.
     pairs = [(i, n) for i, r in enumerate(file_results) for n in r['hits']]

@@ -190,5 +190,6 @@ def test_a_view_miss_under_a_host_that_does_not_print_says_nothing_and_raises_it
 @pytest.mark.parametrize('fmt', ['text', 'json'])
 def test_sibling_the_cli_prints_a_view_miss_line(nav, fmt):
     run = _run_reveal_direct('nav.py', 'Store.nope', '--view', 'boundary', '--format', fmt)
-    assert run.returncode == 2 and run.stdout == ''
+    assert run.returncode == 2
+    assert run.stdout == '' if fmt == 'text' else json.loads(run.stdout)['type'] == 'element_view'  # BACK-3163
     assert run.stderr.startswith("Error: could not find function or method 'Store.nope' in nav.py")

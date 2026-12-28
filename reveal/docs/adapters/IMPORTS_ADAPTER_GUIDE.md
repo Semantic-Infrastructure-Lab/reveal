@@ -570,6 +570,10 @@ A layer has `name`, `paths`, `allow_imports` and `deny_imports`, and `architectu
 `layers`. There is no `rules:` or `can_import` key. `paths`, `allow_imports` and `deny_imports`
 are prefixes relative to the path given to `imports://`: for `reveal imports src --violations` write
 `models`, not `src/models`; for `reveal imports . --violations` write `src/models`.
+A file outside that path is spelled from it: `allow_imports: [../lib]`. For one file
+(`reveal imports src/models/user.py --violations`) the prefixes are read from the outermost folder of the
+project from which the file is in a layer, so it is judged as its directory's request judges it. When no
+scanned file belongs to a layer the answer says so, with a `no_layer_matched` warning, instead of passing.
 
 A malformed `architecture:` block is an error, not a skipped layer, so a config in another shape
 cannot pass with 0 violations. `reveal imports PATH --violations`, and a `reveal check` that runs I003,

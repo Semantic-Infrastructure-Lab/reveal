@@ -1,10 +1,11 @@
 """Core diff adapter for comparing two reveal resources."""
 
 import os
+from pathlib import Path
 from reveal.errors import ElementNotFoundError, RequestValidationError
 from typing import Dict, Any, Optional, Tuple
 from reveal.reveal_types import CONTRACT_VERSION
-from reveal.utils.path_utils import failure_records, hidden_entries_warning
+from reveal.utils.path_utils import failure_records, hidden_entries_warning, traversal_failed_warning
 
 from .parsing import parse_diff_uris, split_trailing_element
 from .resolution import (resolve_uri, extract_metadata, find_element, element_names,
@@ -239,6 +240,7 @@ class DiffAdapter(ResourceAdapter):
                       + self._unreported_warnings(diff_result, left_struct, right_struct)
                       + self._skipped_warnings(left_struct, right_struct)
                       + self._recovered_warnings(left_struct, right_struct)
+                      + self._unlisted_warnings(left_struct, right_struct)
                       + self._hidden_warnings(left_struct, right_struct)) or None,
             data={
                 'left': extract_metadata(left_struct, self.left_uri),
@@ -341,6 +343,16 @@ class DiffAdapter(ResourceAdapter):
             })
         return warnings
 
+    def _unlisted_warnings(self, left_struct: Dict[str, Any], right_struct: Dict[str, Any]) -> list:
+        """Directories a side's walk could not list: everything in them reads as removed or added (BACK-3160)."""
+        warnings = []
+        for side, uri, struct in (('left', self.left_uri, left_struct),
+                                  ('right', self.right_uri, right_struct)):
+            warning = traversal_failed_warning(struct.get('unlisted') or (), Path(struct['path']) if 'path' in struct else None)
+            if warning:
+                warnings.append({**warning, 'field': side, 'message': f"{side} side {uri}: {warning['message']}"})
+        return warnings
+
     def _recovered_warnings(self, left_struct: Dict[str, Any], right_struct: Dict[str, Any]) -> list:
         """Files whose syntax tree-sitter recovered from: their elements are what survived, so a file broken on one
         side only reads as added or removed, and one broken on both sides compares as "no change" (BACK-2680,
@@ -385,11 +397,13 @@ class DiffAdapter(ResourceAdapter):
         result = compute_element_diff(left_elem, right_elem, element_name)
         if left_elem is not None and right_elem is not None:
             self._compare_bodies(result, (left_struct, left_elem), (right_struct, right_elem))
-        # A file a side could not analyze may define the element too: disclosed, and the answer incomplete (BACK-2910).
-        skipped = self._skipped_warnings(left_struct, right_struct)
-        if skipped:
+        # What a side could not analyze, parse cleanly or list may define the element too: disclosed, and the answer
+        # incomplete (BACK-2910, BACK-3161).
+        lost = (self._skipped_warnings(left_struct, right_struct) + self._recovered_warnings(left_struct, right_struct)
+                + self._unlisted_warnings(left_struct, right_struct))
+        if lost:
             meta = result.setdefault('meta', {})
-            meta['warnings'] = [*meta.get('warnings', []), *skipped]
+            meta['warnings'] = [*meta.get('warnings', []), *lost]
         return result
 
     def list_elements(self) -> list:
