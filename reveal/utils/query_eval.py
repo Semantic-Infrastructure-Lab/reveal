@@ -2,9 +2,26 @@
 
 import re
 from datetime import date, datetime
-from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Set
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Set, Union
 
 from .query_parser import REGEX_MAX_LEN as _REGEX_MAX_LEN, QueryFilter
+
+# The words a bool field is compared with; on any other field they are text (BACK-3250).
+_BOOL_WORDS = {'true': True, 'yes': True, '1': True, 'false': False, 'no': False, '0': False}
+
+
+def read_number(value: Any) -> Union[int, float, None]:
+    """*value* as a number, or None. A whole number stays an int, which Python compares exactly with an int or a float
+    of any size; read as a float, an integer above 2**53 equalled its neighbours (BACK-3507)."""
+    if isinstance(value, (int, float)):
+        return value
+    for convert in (int, float):
+        try:
+            number: Union[int, float] = convert(value)
+        except (TypeError, ValueError):
+            continue
+        return number
+    return None
 
 
 def _handle_range_operator(field_value: Any, target_value: Any, opts: dict) -> bool:
@@ -16,14 +33,12 @@ def _handle_range_operator(field_value: Any, target_value: Any, opts: dict) -> b
         parts = str(target_value).split('..', 1)
         min_val, max_val = parts[0].strip(), parts[1].strip()
 
-        if opts['coerce_numeric']:
-            try:
-                field_num = field_value if isinstance(field_value, (int, float)) else float(field_value)
-                min_num = float(min_val) if min_val else float('-inf')
-                max_num = float(max_val) if max_val else float('inf')
+        min_num = read_number(min_val) if min_val else float('-inf')
+        max_num = read_number(max_val) if max_val else float('inf')
+        if min_num is not None and max_num is not None:
+            field_num = read_number(field_value)
+            if field_num is not None:
                 return min_num <= field_num <= max_num
-            except (ValueError, TypeError):
-                pass
 
         return min_val <= str(field_value) <= max_val
     except (ValueError, TypeError, AttributeError):
@@ -55,26 +70,27 @@ def _handle_regex_operator(field_value: Any, operator: str, target_value: Any, o
 
 
 def _handle_equality_operator(field_value: Any, operator: str, target_value: Any, opts: dict) -> bool:
-    """Handle equality operators (=, !=)."""
+    """Handle equality operators (=, !=): the typed text read by the kind of the field's value. A bool compares with the
+    bool words; anything else is equal as text, or as a number when both read as one."""
     if operator == '=' and isinstance(target_value, str) and '..' in str(target_value):
         return _handle_range_operator(field_value, target_value, opts)
 
-    if opts['coerce_numeric']:
-        try:
-            field_num = field_value if isinstance(field_value, (int, float)) else float(field_value)
-            target_num = float(target_value)
-            numeric_equal = field_num == target_num
-            return numeric_equal if operator == '=' else not numeric_equal
-        except (ValueError, TypeError):
-            pass
-
-    field_str = str(field_value).lower() if not opts['case_sensitive'] else str(field_value)
-    target_str = str(target_value).lower() if not opts['case_sensitive'] else str(target_value)
-    strings_equal = field_str == target_str
-    return strings_equal if operator == '=' else not strings_equal
+    field_str, target_str = str(field_value), str(target_value)
+    if isinstance(field_value, bool) and target_str.lower() in _BOOL_WORDS:
+        equal = field_value is _BOOL_WORDS[target_str.lower()]
+    else:
+        equal = (field_str == target_str or not opts['case_sensitive'] and field_str.lower() == target_str.lower()
+                 or _same_number(field_value, target_value))
+    return equal if operator == '=' else not equal
 
 
-_ORDERED_OPS = {
+def _same_number(field_value: Any, target_value: Any) -> bool:
+    target_num = read_number(target_value)
+    field_num = None if target_num is None else read_number(field_value)
+    return field_num is not None and field_num == target_num
+
+
+ORDERED_OPS: Dict[str, Callable[[Any, Any], bool]] = {
     '>': lambda a, b: a > b,
     '<': lambda a, b: a < b,
     '>=': lambda a, b: a >= b,
@@ -84,21 +100,19 @@ _ORDERED_OPS = {
 
 def _apply_ordered_op(a, b, operator: str) -> bool:
     """Apply an ordered comparison operator to two comparable values."""
-    fn = _ORDERED_OPS.get(operator)
+    fn = ORDERED_OPS.get(operator)
     return bool(fn(a, b)) if fn else False
 
 
 def _handle_numeric_operator(field_value: Any, operator: str, target_value: Any, opts: dict) -> bool:
     """Handle numeric comparison operators (>, <, >=, <=)."""
-    try:
-        field_num = field_value if isinstance(field_value, (int, float)) else float(field_value)
-        return _apply_ordered_op(field_num, float(target_value), operator)
-    except (ValueError, TypeError):
-        # YAML dates are datetime.date objects: ISO text orders correctly, so
-        # a date field compares against an ISO date string.
-        if not opts['coerce_numeric'] or isinstance(field_value, (date, datetime)):
-            return _apply_ordered_op(str(field_value), str(target_value), operator)
-        return False
+    # YAML dates are datetime.date objects: ISO text orders correctly, so
+    # a date field compares against an ISO date string.
+    if isinstance(field_value, (date, datetime)):
+        return _apply_ordered_op(str(field_value), str(target_value), operator)
+    target_num = read_number(target_value)
+    field_num = None if target_num is None else read_number(field_value)
+    return field_num is not None and _apply_ordered_op(field_num, target_num, operator)
 
 
 def _handle_none_comparison(operator: str, target_value: Any, opts: Dict[str, bool]) -> Optional[bool]:
@@ -139,17 +153,15 @@ def compare_values(
     Args:
         field_value: The value to compare (from data)
         operator: Comparison operator (=, !=, >, <, >=, <=, ~=, .., ==, !~)
-        target_value: The target value to compare against
+        target_value: The text the user typed after the operator; the field's value decides how it is read
         options: Optional behavior flags:
             - allow_list_any: Check if any list element matches (default: True)
             - case_sensitive: Case-sensitive string comparison (default: False)
-            - coerce_numeric: Try numeric comparison first (default: True)
             - none_matches_not_equal: None matches != operator (default: True)
     """
     opts = {
         'allow_list_any': True,
         'case_sensitive': False,
-        'coerce_numeric': True,
         'none_matches_not_equal': True
     }
     if options:

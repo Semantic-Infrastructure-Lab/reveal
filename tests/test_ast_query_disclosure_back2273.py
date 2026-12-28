@@ -4,6 +4,7 @@ import json
 import pytest
 
 from conftest import _run_reveal_direct as run
+from reveal.adapters.ast.params import canonical_query_dict
 from reveal.adapters.ast.queries import format_query, parse_query
 
 
@@ -20,9 +21,9 @@ def test_zero_one_query_literals_remain_numeric(query, expected):
 
 @pytest.mark.parametrize('literal, expected', [('true', True), ('false', False)])
 def test_actual_boolean_literals_keep_their_meaning(literal, expected):
-    parsed = parse_query([f'has_annotations={literal}'])
-    assert parsed['has_annotations']['value'] is expected
-    assert format_query(parsed) == f'has_annotations=={expected}'
+    echoed = canonical_query_dict(parse_query([f'has_annotations={literal}']))
+    assert echoed['has_annotations']['value'] is expected
+    assert format_query(echoed) == f'has_annotations=={expected}'
 
 
 @pytest.mark.parametrize('query, expected', [('name~=1', 'name~=1'), ('name=1*', 'name=1* (glob)')])

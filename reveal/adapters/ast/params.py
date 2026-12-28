@@ -7,7 +7,7 @@ from ...errors import RequestValidationError
 from ...utils.query_binding import boolean_value, string_value
 from ...utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, QueryParams, legacy_slices, where_param,
                                    whole_number, required_value)
-from .queries import ALL_OP, format_query, parse_query, validate_filter_values, _condition
+from .queries import ALL_OP, echoed_query, format_query, parse_query, validate_filter_values, _condition
 
 # The element listing (the default answer, and the retired calls view of it): the answer the row controls read. The
 # Python-evidence answers (dict-heatmap, dict-schemas, reveal-type) read none of them (COMMAND_MODEL "Applicability").
@@ -102,4 +102,4 @@ def echo_query(query: dict) -> str:
 def canonical_query_dict(query: dict) -> dict:
     """The applied filter dict keyed by canonical field names (OUTPUT_CONTRACT reserves ``query`` as a dict)."""
     names = dict(WHERE.field_words)
-    return {names.get(key, key): value for key, value in query.items()}
+    return {names.get(key, key): value for key, value in echoed_query(query).items()}

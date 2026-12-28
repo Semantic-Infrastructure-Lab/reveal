@@ -148,17 +148,20 @@ filters everything out).
 
 ### Type Coercion
 
+A value is the text you typed; the field's own value decides how it is read.
+
 **Numeric comparison**:
-- Strings automatically coerced to numbers: `"50" > 25` → true
+- Text that is a number compares as one: `"50" > 25` → true
+- Whole numbers compare exactly at any size, so an id such as `9007199254740993` matches only itself
 - Non-numeric strings fail gracefully (no match)
 
 **String comparison**:
 - `=` is case-insensitive on json and git, case-sensitive on markdown and ast
 - git: `author=John` matches "john", "John", "JOHN" (the whole author name)
 
-**Boolean coercion**:
-- `"true"`, `"yes"`, `"1"` → true
-- `"false"`, `"no"`, `"0"` → false
+**Booleans** (a field whose value is `true` or `false`):
+- `true`, `yes` and `1` match true; `false`, `no` and `0` match false, in any case
+- On a text field the same words are ordinary text: `answer=yes` matches "yes", not "true"
 
 ---
 
@@ -631,13 +634,13 @@ reveal json users.json --where 'role~=(admin|moderator)'
 
 The `compare_values()` function accepts options to configure behavior per adapter:
 
-| Adapter | List Matching | Case Sensitive (`=`) | Numeric Coercion | Null != |
-|---------|---------------|----------------|------------------|---------|
-| **json** | ✅ Any | ❌ No | ✅ Yes | ✅ Yes |
-| **markdown** | ✅ Any | ✅ Yes | ✅ Yes | ✅ Yes |
-| **metrics** | ❌ No | ❌ No | ✅ Yes | ❌ No |
-| **ast** | ❌ No | ✅ Yes | ✅ Yes | ❌ No |
-| **git** | ❌ No | ❌ No | ✅ Yes | ✅ Yes |
+| Adapter | List Matching | Case Sensitive (`=`) | Null != |
+|---------|---------------|----------------|---------|
+| **json** | ✅ Any | ❌ No | ✅ Yes |
+| **markdown** | ✅ Any | ✅ Yes | ✅ Yes |
+| **metrics** | ❌ No | ❌ No | ❌ No |
+| **ast** | ❌ No | ✅ Yes | ❌ No |
+| **git** | ❌ No | ❌ No | ✅ Yes |
 
 The column is about `=` and wildcards. `~=` and `!~` follow the same setting, except on markdown:
 there `=` and wildcards are case-sensitive (a plain `field=value` filter) but `~=`/`!~` ignore case.

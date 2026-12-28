@@ -2,8 +2,7 @@
 
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 from ...utils.filter_values import check_filter_value
-from ...utils.query_parser import parse_where_filters
-from ...utils.query_parser import coerce_value
+from ...utils.query_parser import coerce_value, parse_where_filters
 
 
 def parse_equality_value(key: str, value: str) -> Dict[str, Any]:
@@ -41,6 +40,8 @@ ALL_OP = 'all'
 # Filter keys whose element value is a count (``lines`` reads ``line_count``, ``callers`` counts
 # ``called_by``); a comparison of one with a non-number can never match.
 NUMERIC_FILTER_KEYS = frozenset({'lines', 'line_count', 'complexity', 'depth', 'callers', 'line'})
+# Filter keys whose element value is a bool.
+BOOLEAN_FILTER_KEYS = frozenset({'has_annotations', 'method', 'trait_impl', 'is_test_callback'})
 # The spelling the where field takes, where the engine's key differs (BACK-2943).
 _FIELD_SPELLINGS = {'depth': 'nesting_depth'}
 
@@ -62,6 +63,24 @@ def condition_pairs(query: Dict[str, Any]) -> Iterator[Tuple[str, Dict[str, Any]
             yield key, condition
 
 
+def echoed_query(query: Dict[str, Any]) -> Dict[str, Any]:
+    """*query* with each value as the answer echoes it: a number or a bool on a field that holds one (``lines>50`` is
+    50), the typed text on any other (``name=yes`` is ``yes``). The filter itself compares the typed text (BACK-3250)."""
+    return {key: _echoed_condition(condition) if key in NUMERIC_FILTER_KEYS | BOOLEAN_FILTER_KEYS else condition
+            for key, condition in query.items()}
+
+
+def _echoed_condition(condition: Dict[str, Any]) -> Dict[str, Any]:
+    """*condition* with its value as the number or bool its text spells."""
+    op, value = condition['op'], condition['value']
+    if op == ALL_OP:
+        return {'op': op, 'value': [_echoed_condition(part) for part in value]}
+    if op in ('~=', '!~') or not isinstance(value, str):
+        return condition
+    # 0 and 1 are numbers here, not the bools coerce_value makes of them (BACK-2273)
+    return {'op': op, 'value': int(value) if value in ('0', '1') else coerce_value(value)}
+
+
 def _split_alternatives(value: Any) -> List[str]:
     separator = '|' if '|' in str(value) else ','
     return [t.strip() for t in str(value).split(separator)]
@@ -73,9 +92,6 @@ def _condition(op: str, value: Any) -> Dict[str, Any]:
         # ``complexity==5``: the shared parser reads '=' and leaves '=5' as the value, which
         # matched nothing; '==' is equality, as it reads (BACK-2531).
         value = value[1:]
-    if isinstance(value, str) and op not in ('~=', '!~'):
-        # Keep numeric literals distinct from actual true/false predicates.
-        value = int(value) if value in ('0', '1') else coerce_value(value)
     has_alternatives = '|' in str(value) or ',' in str(value)
     if op == '=' and has_alternatives:
         # OR logic for any field: type=class|function, name=main|init
@@ -108,7 +124,7 @@ def parse_query(terms) -> Dict[str, Any]:
         Dict of filter conditions
     """
     by_key: Dict[str, List[Dict[str, Any]]] = {}
-    for qf in parse_where_filters(terms, coerce_numeric=False):
+    for qf in parse_where_filters(terms):
         by_key.setdefault(qf.field, []).append(_condition(qf.op, qf.value))
     return {
         key: conditions[0] if len(conditions) == 1 else {'op': ALL_OP, 'value': conditions}

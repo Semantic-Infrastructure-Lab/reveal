@@ -13,7 +13,7 @@ from ..errors import ElementNotFoundError
 from ..utils.match_terms import TermValue, empty_term_error, match_terms
 from ..utils.query_eval import apply_filters
 from ..utils.query_parser import (CliBinding, LegacySpelling, ParamSpec, ResourceSpec, expression_list, param_schema,
-                                  ParamValueError, parse_query_filters, where_param, whole_number, param_cli_flags)
+                                  ParamValueError, parse_where_filters, where_param, whole_number, param_cli_flags)
 from ..utils.results import (AnalysisCompleteness, FailureCause, ResultBuilder, note_truncation, note_warning,
                              result_execution_facts)
 from reveal.reveal_types import CONTRACT_VERSION
@@ -2136,7 +2136,7 @@ class HelpAdapter(ResourceAdapter):
         terms = self.query_params.get('where')
         if not terms:
             return not internal
-        return apply_filters({'internal': internal}, parse_query_filters('&'.join(terms)))
+        return apply_filters({'internal': internal}, parse_where_filters(terms))
 
     def _get_rules_catalog(self) -> Dict[str, Any]:
         """help://rules — the pattern-detection rule catalog (BACK-846).

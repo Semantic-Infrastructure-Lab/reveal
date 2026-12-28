@@ -9,6 +9,8 @@ Focus areas:
 - Budget limit enforcement with truncation
 """
 
+import datetime
+
 import pytest
 from reveal.utils.query import (
     coerce_value,
@@ -72,57 +74,49 @@ class TestComparisonExceptionHandling:
     def test_range_operator_invalid_format(self):
         """Range operator should return False for invalid range format."""
         # Missing .. in value
-        opts = {'coerce_numeric': True, 'case_sensitive': False}
+        opts = {'case_sensitive': False}
         result = _handle_range_operator('value', 'notarange', opts)
         assert result is False
 
     def test_range_operator_exception_handling(self):
         """Range operator should handle exceptions gracefully."""
-        opts = {'coerce_numeric': True, 'case_sensitive': False}
+        opts = {'case_sensitive': False}
         # Malformed range that causes exception
         result = _handle_range_operator('test', '..', opts)
         assert result is False
 
     def test_wildcard_operator_invalid_regex(self):
         """Wildcard operator should handle regex errors gracefully."""
-        opts = {'coerce_numeric': True, 'case_sensitive': False}
+        opts = {'case_sensitive': False}
         # While wildcards are escaped, test edge case handling
         result = _handle_wildcard_operator('test', '*', opts)
         assert result is True  # Should match anything
 
     def test_equality_operator_range_special_case(self):
         """Equality operator should handle range patterns."""
-        opts = {'coerce_numeric': True, 'case_sensitive': False}
+        opts = {'case_sensitive': False}
         # When = is used with range pattern, it should delegate to range handler
         result = _handle_equality_operator(5, '=', '1..10', opts)
         assert result is True
 
-    def test_numeric_operator_string_fallback(self):
-        """Numeric operator should fall back to string comparison."""
-        opts = {'coerce_numeric': False, 'case_sensitive': False}
-        # String comparison when coercion disabled
-        result = _handle_numeric_operator('b', '>', 'a', opts)
-        assert result is True
+    def test_numeric_operator_orders_a_date_as_iso_text(self):
+        """A YAML date orders against ISO date text; no other text orders."""
+        opts = {'case_sensitive': False}
+        day = datetime.date(2026, 2, 1)
+        assert _handle_numeric_operator(day, '>', '2026-01-01', opts) is True
+        assert _handle_numeric_operator(day, '<', '2026-01-01', opts) is False
+        assert _handle_numeric_operator(day, '>=', '2026-02-01', opts) is True
+        assert _handle_numeric_operator(day, '<=', '2026-02-01', opts) is True
 
-        result = _handle_numeric_operator('a', '<', 'b', opts)
-        assert result is True
-
-        result = _handle_numeric_operator('b', '>=', 'b', opts)
-        assert result is True
-
-        result = _handle_numeric_operator('a', '<=', 'a', opts)
-        assert result is True
-
-    def test_numeric_operator_string_fallback_coercion_failed(self):
-        """Numeric operator string fallback when conversion fails with coercion enabled."""
-        opts = {'coerce_numeric': True, 'case_sensitive': False}
-        # Non-numeric strings that can't be coerced
-        result = _handle_numeric_operator('apple', '>', 'banana', opts)
-        assert result is False  # Falls back but returns False
+    def test_numeric_operator_does_not_order_text(self):
+        """Text that is not a number orders neither way."""
+        opts = {'case_sensitive': False}
+        assert _handle_numeric_operator('apple', '>', 'banana', opts) is False
+        assert _handle_numeric_operator('apple', '<', 'banana', opts) is False
 
     def test_dispatch_comparison_default_return(self):
         """Dispatch comparison should return False for unhandled operators."""
-        opts = {'coerce_numeric': True, 'case_sensitive': False}
+        opts = {'case_sensitive': False}
         # Invalid operator
         result = _dispatch_comparison('value', 'invalid_op', 'target', opts)
         assert result is False

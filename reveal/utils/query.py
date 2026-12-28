@@ -22,7 +22,6 @@ from .query_eval import (  # noqa: F401
     _REGEX_MAX_LEN,
     _handle_regex_operator,
     _handle_equality_operator,
-    _ORDERED_OPS,
     _apply_ordered_op,
     _handle_numeric_operator,
     _handle_none_comparison,

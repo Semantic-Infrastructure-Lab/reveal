@@ -104,7 +104,7 @@ class TestAstAdapter(unittest.TestCase):
 
         self.assertIn('lines', adapter.query)
         self.assertEqual(adapter.query['lines']['op'], '>')
-        self.assertEqual(adapter.query['lines']['value'], 50)
+        self.assertEqual(adapter.query['lines']['value'], '50')
 
     def test_parse_multiple_filters(self):
         """Should parse multiple filters."""

@@ -33,12 +33,12 @@ def test_the_first_operator_in_the_text_splits_the_term(term, expected):
 
 
 @pytest.mark.parametrize('term, expected', [
-    ('size>=10', ('size', '>=', 10)),
-    ('size<3', ('size', '<', 3)),
-    ('size=>5', ('size', '>=', 5)),
-    ('size=<5', ('size', '<=', 5)),
-    ('size=>=5', ('size', '>=', 5)),
-    ('size=<=5', ('size', '<=', 5)),
+    ('size>=10', ('size', '>=', '10')),
+    ('size<3', ('size', '<', '3')),
+    ('size=>5', ('size', '>=', '5')),
+    ('size=<5', ('size', '<=', '5')),
+    ('size=>=5', ('size', '>=', '5')),
+    ('size=<=5', ('size', '<=', '5')),
     ('name==x', ('name', '=', 'x')),
     ('name!==x', ('name', '!=', '=x')),
     ('message!~feature', ('message', '!~', 'feature')),

@@ -235,7 +235,6 @@ def compare(value: Any, op: str, target: Any) -> bool:
         options={
             'allow_list_any': False,  # Stats doesn't have list fields
             'case_sensitive': False,
-            'coerce_numeric': True,
             'none_matches_not_equal': False  # Stats: None doesn't match anything
         }
     )

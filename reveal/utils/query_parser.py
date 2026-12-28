@@ -1022,11 +1022,11 @@ class QueryFilter:
     Attributes:
         field: Field name to filter on
         op: Operator (>, <, >=, <=, =, !=, ~=, .., ?, !, *)
-        value: Target value for comparison (str or coerced type)
+        value: What to compare with: the text after the operator, as typed
     """
     field: str
     op: str
-    value: Union[bool, int, float, str]
+    value: str
 
     VALID_OPERATORS = {'=', '>', '<', '>=', '<=', '!=', '~=', '!~', '..', '?', '!', '*', '=='}
 
@@ -1037,7 +1037,7 @@ class QueryFilter:
         if self.op not in self.VALID_OPERATORS:
             raise ValueError(f"Invalid operator: {self.op}. Must be one of {sorted(self.VALID_OPERATORS)}")
         if self.op in ('~=', '!~'):
-            check_regex_pattern(self.field, self.op, str(self.value))
+            check_regex_pattern(self.field, self.op, self.value)
 
 
 def _try_parse_negation_filter(part: str) -> Optional[QueryFilter]:
@@ -1112,8 +1112,9 @@ def _parse_equals_special_cases(field: str, value: str) -> Optional[QueryFilter]
     return None
 
 
-def _parse_operator_term(part: str, coerce_numeric: bool) -> Optional[QueryFilter]:
-    """``field OP value`` split at the first operator; None when *part* has no operator."""
+def _parse_operator_term(part: str) -> Optional[QueryFilter]:
+    """``field OP value`` split at the first operator; None when *part* has no operator. The value stays the typed text:
+    only the evaluator, which sees the field's value, can tell the name ``yes`` from a bool (BACK-3250)."""
     found = _first_operator(part)
     if found is None:
         return None
@@ -1125,14 +1126,11 @@ def _parse_operator_term(part: str, coerce_numeric: bool) -> Optional[QueryFilte
         special_filter = _parse_equals_special_cases(field, value)
         if special_filter:
             return special_filter
-    if coerce_numeric and op not in ('~=', '!~'):
-        return QueryFilter(field, op, coerce_value(value))
     return QueryFilter(field, op, value)
 
 
 def parse_query_filters(
     query: str,
-    coerce_numeric: bool = True,
     support_existence: bool = True,
     record: bool = True,
 ) -> List[QueryFilter]:
@@ -1147,12 +1145,11 @@ def parse_query_filters(
     """
     if not query:
         return []
-    return parse_where_filters(query.split('&'), coerce_numeric, support_existence, record)
+    return parse_where_filters(query.split('&'), support_existence, record)
 
 
 def parse_where_filters(
     terms,
-    coerce_numeric: bool = True,
     support_existence: bool = True,
     record: bool = True,
 ) -> List[QueryFilter]:
@@ -1166,20 +1163,20 @@ def parse_where_filters(
         query_key_recorder(*terms)
     filters = []
     for term in terms:
-        parsed_filter = _parse_filter_term(term, coerce_numeric, support_existence)
+        parsed_filter = _parse_filter_term(term, support_existence)
         if parsed_filter is not None:
             filters.append(parsed_filter)
     return filters
 
 
-def _parse_filter_term(part: str, coerce_numeric: bool, support_existence: bool) -> Optional[QueryFilter]:
+def _parse_filter_term(part: str, support_existence: bool) -> Optional[QueryFilter]:
     """One filter expression: ``!field``, ``field OP value`` or (with *support_existence*) a bare field."""
     if support_existence:
         parsed_filter = _try_parse_negation_filter(part)
         if parsed_filter:
             return parsed_filter
     part = _equality_spelled_once(part)
-    parsed_filter = _parse_operator_term(part, coerce_numeric)
+    parsed_filter = _parse_operator_term(part)
     if parsed_filter:
         return parsed_filter
     return QueryFilter(part, '?', '') if support_existence else None

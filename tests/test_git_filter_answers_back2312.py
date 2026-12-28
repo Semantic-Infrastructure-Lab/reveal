@@ -63,7 +63,7 @@ def test_overlay_retains_other_inline_filters_and_operational_last_value(history
 
 def test_repeated_since_aliases_and_date_conditions(history_repo):
     adapter = GitAdapter(str(history_repo), 'type=history&since=2021&date<2025')
-    assert [(q.field, q.op, q.value) for q in adapter.query_filters] == [('date', '>=', 2021), ('date', '<', 2025)]
+    assert [(q.field, q.op, q.value) for q in adapter.query_filters] == [('date', '>=', '2021'), ('date', '<', '2025')]
     assert len(adapter.get_structure()['history']) == 3
     # BACK-2654 rule 12: since is a setting (one bound); two are an invalid request. Date filters repeat.
     with pytest.raises(ValueError, match='since is given twice with different values'):

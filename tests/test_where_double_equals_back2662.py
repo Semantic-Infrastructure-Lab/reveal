@@ -16,7 +16,7 @@ from reveal.utils.query_parser import parse_query_filters
 
 @pytest.mark.parametrize('term, expected', [
     ('status==draft', ('status', '=', 'draft')),
-    ('lines==9', ('lines', '=', 9)),
+    ('lines==9', ('lines', '=', '9')),
     ('status == draft', ('status', '=', 'draft')),
     # A value containing == keeps it: the first = is the operator.
     ('hash=abc==', ('hash', '=', 'abc==')),
@@ -24,7 +24,7 @@ from reveal.utils.query_parser import parse_query_filters
     # Existing two-character operators keep precedence over a == inside their value.
     ('name!==x', ('name', '!=', '=x')),
     ('name~==x', ('name', '~=', '=x')),
-    ('lines>=9', ('lines', '>=', 9)),
+    ('lines>=9', ('lines', '>=', '9')),
 ])
 def test_double_equals_is_equality_only_as_the_first_equals(term, expected):
     [parsed] = parse_query_filters(term, record=False)

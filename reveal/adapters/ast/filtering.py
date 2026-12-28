@@ -5,7 +5,7 @@ from fnmatch import fnmatch
 from typing import Dict, List, Any, Tuple, cast
 from ...conventions import decorator_attributes, decorator_name
 from ...reveal_types import ASTElement
-from ...utils.query import compare_values
+from ...utils.query_eval import compare_values, read_number
 from .queries import ALL_OP, condition_pairs
 
 # Filter keys `matches_filters` special-cases (mapped to a differently-named
@@ -81,7 +81,7 @@ def outline_plan(query: Dict[str, Any], sort_field: Any) -> Tuple[bool, Any]:
         return ('imports' not in kinds), None
     if name.get('op') == 'glob':
         return True, None
-    if name.get('op') == '==' and isinstance(name.get('value'), str):
+    if name.get('op') == '==' and read_number(name['value']) is None:  # 5.0 also equals a name the text spells 5
         return True, name['value']
     return False, None
 
@@ -338,7 +338,6 @@ def compare_value(value: Any, condition: Dict[str, Any]) -> bool:
         options={
             'allow_list_any': False,  # AST doesn't have list fields
             'case_sensitive': True,   # AST comparisons are case-sensitive
-            'coerce_numeric': True,
             'none_matches_not_equal': False
         }
     )

@@ -6,6 +6,7 @@ from typing import Dict, Any, Optional, List, TypedDict
 from reveal.reveal_types import CONTRACT_VERSION
 
 from ...utils.query_control import sort_nulls_last
+from ...utils.query_parser import QueryFilter, coerce_value
 from ...utils.results import ResultBuilder, note_truncation
 from ...utils.path_utils import to_posix
 
@@ -202,7 +203,7 @@ def build_response_dict(
     """
     query_dict: Dict[str, Any] = {}
     for term in filters:
-        entry = {'op': term.op, 'value': term.value}
+        entry = {'op': term.op, 'value': _echoed_value(term)}
         if term.field in query_dict:
             prev = query_dict[term.field]
             query_dict[term.field] = [*prev, entry] if isinstance(prev, list) else [prev, entry]
@@ -216,7 +217,7 @@ def build_response_dict(
             'base_path': str(base_path),
             'query': query_dict,
             'filters': [
-                {'field': term.field, 'operator': term.op, 'value': term.value}
+                {'field': term.field, 'operator': term.op, 'value': _echoed_value(term)}
                 for term in filters
             ],
             'total_files': len(files),
@@ -224,6 +225,12 @@ def build_response_dict(
             'results': controlled_results,
         }
     )
+
+
+def _echoed_value(term: QueryFilter) -> Any:
+    """A term's value as the answer echoes it: as the number or bool its text spells, whatever the field holds. The
+    filter compares the typed text (BACK-3250)."""
+    return term.value if term.op in ('~=', '!~') else coerce_value(term.value)
 
 
 def add_truncation_warning(

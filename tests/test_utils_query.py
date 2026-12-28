@@ -170,16 +170,16 @@ class TestParseQueryFilters:
 
     def test_comparison_filters(self):
         filters = parse_query_filters('lines>50')
-        assert filters[0] == QueryFilter('lines', '>', 50)
+        assert filters[0] == QueryFilter('lines', '>', '50')
 
         filters = parse_query_filters('lines<100')
-        assert filters[0] == QueryFilter('lines', '<', 100)
+        assert filters[0] == QueryFilter('lines', '<', '100')
 
         filters = parse_query_filters('lines>=50')
-        assert filters[0] == QueryFilter('lines', '>=', 50)
+        assert filters[0] == QueryFilter('lines', '>=', '50')
 
         filters = parse_query_filters('lines<=100')
-        assert filters[0] == QueryFilter('lines', '<=', 100)
+        assert filters[0] == QueryFilter('lines', '<=', '100')
 
     def test_missing_field_operator(self):
         filters = parse_query_filters('!draft')
@@ -196,13 +196,9 @@ class TestParseQueryFilters:
     def test_multiple_filters(self):
         filters = parse_query_filters('lines>50&type=function&!draft')
         assert len(filters) == 3
-        assert filters[0] == QueryFilter('lines', '>', 50)
+        assert filters[0] == QueryFilter('lines', '>', '50')
         assert filters[1] == QueryFilter('type', '=', 'function')
         assert filters[2] == QueryFilter('draft', '!', '')
-
-    def test_numeric_coercion_disabled(self):
-        filters = parse_query_filters('lines>50', coerce_numeric=False)
-        assert filters[0].value == '50'
 
     def test_existence_support_disabled(self):
         filters = parse_query_filters('!draft&bare', support_existence=False)
@@ -404,25 +400,25 @@ class TestReversedOperatorNormalization:
         """field=>val parsed as field>=val (user wrote => instead of >=)."""
         filters = parse_query_filters('complexity=>10')
         assert len(filters) == 1
-        assert filters[0] == QueryFilter('complexity', '>=', 10)
+        assert filters[0] == QueryFilter('complexity', '>=', '10')
 
     def test_doubled_gte_normalizes(self):
         """field=>=val parsed as field>=val (user wrote =>= instead of >=)."""
         filters = parse_query_filters('complexity=>=10')
         assert len(filters) == 1
-        assert filters[0] == QueryFilter('complexity', '>=', 10)
+        assert filters[0] == QueryFilter('complexity', '>=', '10')
 
     def test_reversed_lt_normalizes_to_lte(self):
         """field=<val parsed as field<=val (user wrote =< instead of <=)."""
         filters = parse_query_filters('lines=<50')
         assert len(filters) == 1
-        assert filters[0] == QueryFilter('lines', '<=', 50)
+        assert filters[0] == QueryFilter('lines', '<=', '50')
 
     def test_doubled_lte_normalizes(self):
         """field=<=val parsed as field<=val (user wrote =<= instead of <=)."""
         filters = parse_query_filters('lines=<=50')
         assert len(filters) == 1
-        assert filters[0] == QueryFilter('lines', '<=', 50)
+        assert filters[0] == QueryFilter('lines', '<=', '50')
 
     def test_reversed_gt_actually_matches(self):
         """Reversed => form returns correct results, not 0."""

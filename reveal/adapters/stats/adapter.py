@@ -249,8 +249,8 @@ def _validate_request(params: Any) -> None:
 
 def _check_where_values(terms: List[str]) -> None:
     """Every where field but the path is a number: a word compared with one matched no file and
-    answered "Files: 0" (BACK-2943). Read uncoerced, so ``0`` and ``1`` stay numbers."""
-    for term in parse_where_filters(terms, coerce_numeric=False):
+    answered "Files: 0" (BACK-2943)."""
+    for term in parse_where_filters(terms):
         try:
             check_filter_value(term.field, {'op': term.op, 'value': term.value},
                                numeric=term.field != 'file', help_topic='metrics')

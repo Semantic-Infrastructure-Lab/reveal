@@ -94,7 +94,7 @@ def test_single_condition_shape_is_unchanged():
     """Negative control: a key given once keeps the dict shape every reader expects."""
     assert parse_query(['type=function', 'lines>3']) == {
         'type': {'op': '==', 'value': 'function'},
-        'lines': {'op': '>', 'value': 3},
+        'lines': {'op': '>', 'value': '3'},
     }
 
 

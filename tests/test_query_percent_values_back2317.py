@@ -31,7 +31,7 @@ def test_one_term_is_one_literal_predicate(term, expected):
 
 
 def test_repeated_terms_are_separate_predicates():
-    assert triples(parse_where_filters(['lines>3', 'name~=x&y'])) == [('lines', '>', 3), ('name', '~=', 'x&y')]
+    assert triples(parse_where_filters(['lines>3', 'name~=x&y'])) == [('lines', '>', '3'), ('name', '~=', 'x&y')]
 
 
 def test_blank_terms_are_skipped():
