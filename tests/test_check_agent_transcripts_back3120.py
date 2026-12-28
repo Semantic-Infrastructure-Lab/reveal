@@ -35,3 +35,10 @@ def test_known_types_exit_0_and_an_unknown_one_exits_1_by_name(tmp_path):
 
 def test_no_transcripts_is_not_a_pass(tmp_path):
     assert _run(tmp_path).returncode == 2
+
+
+def test_a_transcript_the_reader_crashes_on_is_not_a_pass(tmp_path):
+    # A record whose shape changed is what the script looks for; it printed NOT READ and exited 0 (BACK-3483).
+    crashed = _run(tmp_path, claude=[{'type': 'assistant', 'message': [1, 2]}, {'type': 'zz_new_type', 'message': 'x'}])
+    assert crashed.returncode == 1, crashed.stdout + crashed.stderr
+    assert 'NOT READ' in crashed.stdout and '1 transcript(s) could not be read' in crashed.stdout

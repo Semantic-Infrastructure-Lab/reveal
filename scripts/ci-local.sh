@@ -441,14 +441,8 @@ if [[ $PRIMARY -eq 1 ]]; then
     "$VENV/bin/actionlint" .github/workflows/*.yml >>"$LOG" 2>&1 \
         || { tail -12 "$LOG"; fail "workflow lint (actionlint)"; }
 
-    _b006_ratchet() {
-        local baseline count
-        baseline=$(cat .github/b006_baseline.txt)
-        count=$( ("$VENV/bin/reveal" check reveal --select=B006 --format=json 2>/dev/null || true) \
-            | "$PY" -c "import json,sys; print(json.load(sys.stdin)['summary']['total_issues'])")
-        echo "B006 issues: $count (baseline: $baseline)"
-        [[ "$count" -le "$baseline" ]] || { echo "B006 count increased ($baseline -> $count)" >&2; return 1; }
-    }
+    # One owner, shared with test.yml: it fails on a failed or incomplete scan instead of reading it as 0 (BACK-3483).
+    _b006_ratchet() { "$VENV/bin/python" scripts/check_b006_ratchet.py; }
     bg_step "B006 ratchet" _b006_ratchet
 fi
 

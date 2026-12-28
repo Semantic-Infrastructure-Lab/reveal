@@ -10,7 +10,7 @@ Reads the newest transcripts on this machine with the adapters' own readers and 
   record, so a rate that jumped since the last run is the other sign of a change.
 
 Run it before a release; nothing in CI has real transcripts. It prints type names and counts, never content.
-Exit: 0 every type is known, 1 an unknown type, 2 no transcript was found.
+Exit: 0 every type is known, 1 an unknown type or a transcript that could not be read, 2 no transcript was found.
 """
 import argparse
 import sys
@@ -98,19 +98,24 @@ def main(argv: Any = None) -> int:
         print('no transcripts found')
         return 2
     unknown = 0
+    unread: List[str] = []
     for client, scan, paths in sources:
-        unknown += report(client, _scans(scan, paths))
+        unknown += report(client, _scans(scan, paths, unread))
     if unknown:
         print(f'\n{unknown} unknown type(s): read one, teach the reader what it says, then add it to agent_formats.py')
-    return 1 if unknown else 0
+    if unread:
+        # A record shape the reader crashes on is the change this script looks for: never a pass (BACK-3483).
+        print(f'\n{len(unread)} transcript(s) could not be read, so their record types were not checked')
+    return 1 if unknown or unread else 0
 
 
-def _scans(scan: Any, paths: List[str]) -> List[Scan]:
-    """One scan per transcript; one that cannot be read is named, not dropped."""
+def _scans(scan: Any, paths: List[str], unread: List[str]) -> List[Scan]:
+    """One scan per transcript; one that cannot be read is named and added to ``unread``, not dropped."""
     scans = []
     for path, answer, error in run_jobs(scan, paths, pool_worker_count(6), 'transcript check'):
         if error is not None:
             print(f'  NOT READ {path}: {type(error).__name__}')
+            unread.append(path)
         else:
             scans.append(answer)
     return scans
