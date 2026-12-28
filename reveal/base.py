@@ -16,7 +16,11 @@ logger = logging.getLogger(__name__)
 
 
 class FileTooLargeError(OSError, ValueError):
-    """A file over the input limit: it is there and cannot be read, so every reader's handler for that takes it (BACK-3165)."""
+    """A file over the input limit: it is there and cannot be read, so every reader's handler for that takes it (BACK-3165).
+    Its text is its sentence alone: ``str(OSError)`` adds the errno and the path as opened, absolute for a relative request."""
+
+    def __str__(self) -> str:
+        return str(self.strerror)
 
 
 class FileAnalyzer(ABC):

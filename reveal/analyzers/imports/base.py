@@ -27,7 +27,7 @@ from ...core import disk_cache
 from ...registry import file_extension, get_analyzer
 from ...utils.path_utils import search_parents_within_ceiling
 from ...utils.request_cache import register_request_cache
-from ...utils.causes import failure_cause
+from ...utils.causes import failure_cause, failure_message
 
 logger = logging.getLogger(__name__)
 
@@ -422,7 +422,7 @@ class LanguageExtractor(ABC):
             return analyzer
         except Exception as e:  # boundary-ok: broad-except -- one file's analyzer (tree-sitter load, file read, grammar) must not end the graph build; parse_failed + diagnostics['parse'] disclose it to every consumer
             self.parse_failed = True
-            self.analysis.diagnostics['parse'] = {'status': 'unavailable', 'reason': str(e)}
+            self.analysis.diagnostics['parse'] = {'status': 'unavailable', 'reason': failure_message(e)}
             if isinstance(e, OSError) and not isinstance(e, FileTooLargeError):  # the size is the content's own
                 # Unreadable now, not unparseable: never cached as the file's answer (BACK-2083).
                 self.analysis.read_error = type(e).__name__

@@ -19,6 +19,7 @@ from types import MappingProxyType
 from typing import Callable, Dict, Any, Iterable, Iterator, Mapping, Optional, List, Tuple
 
 from reveal.reveal_types import ErrorEntry, RevealMeta, RevealResult, WarningEntry
+from reveal.utils.causes import failure_message
 
 # Re-exported for backward compatibility — existing importers need not change.
 from .factory import (  # noqa: F401
@@ -497,7 +498,7 @@ class ResourceAdapter(ABC):
         """
         self.__dict__.setdefault('_composed_errors', []).append({
             'code': 'E_COMPOSE',
-            'message': f"{source_name}({resource!r}) failed: {exc}",
+            'message': f"{source_name}({resource!r}) failed: {failure_message(exc)}",
             'file': str(resource),
         })
         self.__dict__.setdefault('_composed_confidences', []).append(0.0)

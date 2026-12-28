@@ -19,7 +19,7 @@ from ..utils.results import (AnalysisCompleteness, FailureCause, ResultBuilder, 
 from reveal.reveal_types import CONTRACT_VERSION
 from reveal.utils.lines import split_lines
 from ..utils.path_utils import failure_of
-from ..utils.causes import failure_cause
+from ..utils.causes import failure_cause, failure_message
 
 logger = logging.getLogger(__name__)
 
@@ -1465,7 +1465,7 @@ class HelpAdapter(ResourceAdapter):
             return {
                 'scheme': scheme,
                 'error': 'Help generation failed',
-                'message': str(e),
+                'message': failure_message(e),
                 'next': ['reveal help://adapters'],
             }
 
@@ -2426,7 +2426,7 @@ class HelpAdapter(ResourceAdapter):
                 'type': 'adapter_schema',
                 'adapter': adapter_name,
                 'error': 'Schema generation failed',
-                'message': str(e),
+                'message': failure_message(e),
                 'next': [f'reveal help://{adapter_name}'],
             }
 

@@ -804,7 +804,7 @@ class DomainAdapter(ResourceAdapter):
             return {
                 'type': 'domain_whois',
                 'domain': self.domain,
-                'error': f"WHOIS lookup failed: {e}",
+                'error': f"WHOIS lookup failed: {e}",  # boundary-ok: oserror-cause -- a WHOIS socket error, no filename
             }
 
         def _normalize_date(d: Any) -> Optional[str]:

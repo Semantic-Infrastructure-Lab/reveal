@@ -641,13 +641,13 @@ def _build_ssl_health_error_result(
         'host': host,
         'port': port,
         'status': 'failure',
-        'error': str(error),
+        'error': str(error),  # boundary-ok: oserror-cause -- a TLS connection error, no filename
         'checks': [{
             'name': 'connection',
             'status': 'failure',
             'value': 'Failed',
             'threshold': 'Successful connection',
-            'message': str(error),
+            'message': str(error),  # boundary-ok: oserror-cause -- as above
             'severity': 'critical',
         }],
         'summary': {

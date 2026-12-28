@@ -71,7 +71,9 @@ Rules (home = where the concern is allowed to live):
     carry the file apart, so both are out of scope. An f-string holding both ``{type(X).__name__}`` and
     ``{X}`` is checked whatever bound ``X`` (BACK-2948). A failure record (a dict literal holding ``type(X).__name__``)
     is checked whatever bound ``X``: its ``str(X)``, ``repr(X)`` or ``f'{X}'`` is flagged, and its message is
-    ``reveal/utils/causes.py::failure_message(X)`` (BACK-2925). A site whose error has no filename to leak (a network socket, a DNS lookup) takes
+    ``reveal/utils/causes.py::failure_message(X)`` (BACK-2925). ``except Exception`` catches an OSError too, so a record
+    field (a dict value, ``record['reason'] = ...``, a keyword argument) holding the text of a name a broad handler or
+    annotation bound is flagged as well (BACK-3165); its text elsewhere (a printed line, a raise) is not. A site whose error has no filename to leak (a network socket, a DNS lookup) takes
     ``# boundary-ok: oserror-cause -- <why>``.
 
 ``silent-except`` (BACK-1638 -> BACK-1059)
@@ -279,16 +281,15 @@ def _type_name_operand(node: Optional[ast.AST]) -> Optional[str]:
     return None
 
 
-def _text_operand(node: Optional[ast.AST]) -> Optional[str]:
-    """``X`` of ``str(X)``, ``repr(X)`` or an f-string holding ``{X}`` (``X`` a plain name), else None."""
+def _text_operands(node: Optional[ast.AST]) -> Set[str]:
+    """Each ``X`` of ``str(X)``, ``repr(X)`` or an f-string holding ``{X}`` (``X`` a plain name)."""
     if (isinstance(node, ast.Call) and _dotted(node.func) in ('str', 'repr') and len(node.args) == 1
             and isinstance(node.args[0], ast.Name)):
-        return node.args[0].id
+        return {node.args[0].id}
     if isinstance(node, ast.JoinedStr):
-        names = [part.value.id for part in node.values
-                 if isinstance(part, ast.FormattedValue) and isinstance(part.value, ast.Name)]
-        return names[0] if names else None
-    return None
+        return {part.value.id for part in node.values
+                if isinstance(part, ast.FormattedValue) and isinstance(part.value, ast.Name)}
+    return set()
 
 
 def _names_oserror(node: Optional[ast.AST], extra: Set[str] = frozenset()) -> bool:  # type: ignore[assignment]
@@ -352,9 +353,14 @@ def _kw_true(call: ast.Call, name: str) -> bool:
                for k in call.keywords)
 
 
+def _names_broad(node: Optional[ast.AST]) -> bool:
+    """Whether an ``except`` type or an annotation names ``Exception`` or ``BaseException``."""
+    named = node.elts if isinstance(node, ast.Tuple) else [node]
+    return any(isinstance(t, ast.Name) and t.id in ('Exception', 'BaseException') for t in named)
+
+
 def _is_broad(handler: ast.ExceptHandler) -> bool:
-    caught = handler.type.elts if isinstance(handler.type, ast.Tuple) else [handler.type]
-    return any(isinstance(t, ast.Name) and t.id in ('Exception', 'BaseException') for t in caught)
+    return _names_broad(handler.type)
 
 
 def _is_type_checking(test: ast.AST) -> bool:
@@ -383,6 +389,7 @@ class _Scanner(ast.NodeVisitor):
         self.silent_rule = B006()
         self.oserror_names: List[str] = []
         self.oserror_tuples: Set[str] = set()
+        self.broad_names: List[str] = []
         self.logging_calls = 0
 
     def visit_Module(self, node: ast.Module) -> None:
@@ -426,9 +433,13 @@ class _Scanner(ast.NodeVisitor):
         self.func_stack.append(node.name)
         bound = [a.arg for a in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs)
                  if _names_oserror(a.annotation)]
+        broad = [a.arg for a in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs)
+                 if _names_broad(a.annotation)]
         self.oserror_names.extend(bound)
+        self.broad_names.extend(broad)
         self.generic_visit(node)
         del self.oserror_names[len(self.oserror_names) - len(bound):]
+        del self.broad_names[len(self.broad_names) - len(broad):]
         self.func_stack.pop()
 
     visit_FunctionDef = _visit_func
@@ -491,11 +502,12 @@ class _Scanner(ast.NodeVisitor):
 
     def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
         bound = bool(node.name) and _names_oserror(node.type, self.oserror_tuples)
-        if bound:
-            self.oserror_names.append(str(node.name))
+        names = self.oserror_names if bound else self.broad_names if node.name and _is_broad(node) else None
+        if names is not None:
+            names.append(str(node.name))
         self.generic_visit(node)
-        if bound:
-            self.oserror_names.pop()
+        if names is not None:
+            names.pop()
 
     def _names_bound_oserror(self, node: ast.AST) -> bool:
         return isinstance(node, ast.Name) and node.id in self.oserror_names
@@ -534,9 +546,19 @@ class _Scanner(ast.NodeVisitor):
         if not self.logging_calls:
             typed = {name for name in map(_type_name_operand, node.values) if name}
             for value in node.values:
-                name = _text_operand(value)
-                if name in typed and name not in self.oserror_names:
-                    self._add('oserror-cause', value)
+                self._check_record_field(value, typed)
+        self.generic_visit(node)
+
+    def _check_record_field(self, value: Optional[ast.AST], typed: Set[str] = frozenset()) -> None:  # type: ignore[assignment]
+        """A record field (a dict value, ``record['reason'] = ...``, ``Record(reason=...)``) holding the text of a
+        name in *typed*, or of one a broad handler bound: ``except Exception`` catches an OSError too (BACK-3165)."""
+        names = _text_operands(value) & typed.union(self.broad_names)
+        if names - set(self.oserror_names) and not self.logging_calls:
+            self._add('oserror-cause', value)
+
+    def visit_Assign(self, node: ast.Assign) -> None:
+        if any(isinstance(target, ast.Subscript) for target in node.targets):
+            self._check_record_field(node.value)
         self.generic_visit(node)
 
     def visit_Raise(self, node: ast.Raise) -> None:
@@ -574,6 +596,8 @@ class _Scanner(ast.NodeVisitor):
             self._add('oserror-cause', node)
         logging_call = name.split('.', 1)[0] in _LOGGER_NAMES and '.' in name
         self.logging_calls += logging_call
+        for keyword in node.keywords:
+            self._check_record_field(keyword.value)
         self.generic_visit(node)
         self.logging_calls -= logging_call
 
