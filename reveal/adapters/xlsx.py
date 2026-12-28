@@ -14,6 +14,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Callable, Dict, Any, Optional, List, Set, Tuple, Type
 from .base import ResourceAdapter, register_adapter, register_renderer
+from ..analyzers.office.base import OversizedPart, inflate_part, read_part
 from ..analyzers.office.openxml import XlsxAnalyzer
 from ..utils import print_json_result
 from ..utils.query import parse_query_params
@@ -1278,7 +1279,7 @@ class XlsxAdapter(ResourceAdapter):
             if not re.match(r'xl/pivotCache/pivotCacheDefinition\d+\.xml$', name):
                 continue
             try:
-                root = ET.fromstring(zf.read(name))
+                root = ET.fromstring(read_part(zf, name))
                 for el in root.iter():
                     if self._local(el.tag) == 'cacheHierarchies':
                         return 'xl/pivotCache/'
@@ -1292,7 +1293,7 @@ class XlsxAdapter(ResourceAdapter):
             if not re.match(r'customXml/item\d+\.xml$', name):
                 continue
             try:
-                raw = zf.read(name)
+                raw = read_part(zf, name)
                 if raw[:2] in (b'\xff\xfe', b'\xfe\xff'):  # UTF-16 BOM
                     text = raw.decode('utf-16', errors='replace')
                     if 'MetadataRecoveryInformation' in text:
@@ -1312,7 +1313,7 @@ class XlsxAdapter(ResourceAdapter):
             if not re.match(r'customXml/item\d+\.xml$', name):
                 continue
             try:
-                raw = zf.read(name)
+                raw = read_part(zf, name)
                 if raw[:2] in (b'\xff\xfe', b'\xfe\xff'):
                     text = raw.decode('utf-16', errors='replace')
                 else:
@@ -1331,7 +1332,7 @@ class XlsxAdapter(ResourceAdapter):
         files.  We scan for local file headers directly rather than relying on
         Python's ZipFile central-directory reader.
         """
-        raw = zf.read(item_path)
+        raw = read_part(zf, item_path)
 
         # Decode the XML (may be UTF-16 or UTF-8)
         if raw[:2] in (b'\xff\xfe', b'\xfe\xff'):
@@ -1373,8 +1374,8 @@ class XlsxAdapter(ResourceAdapter):
                 offset = data_start + comp_sz
                 if method == 8 and comp_sz > 0:  # DEFLATE
                     try:
-                        raw_data = _zlib.decompress(raw_data, -15)
-                    except _zlib.error as e:
+                        raw_data = inflate_part(raw_data, f'{item_path}:{fname}')
+                    except (_zlib.error, OversizedPart) as e:
                         # The compressed bytes would decode as garbage M code: skip, say so.
                         self._note_unreadable_part(f'{item_path}:{fname}', e)
                         continue
@@ -1514,7 +1515,7 @@ class XlsxAdapter(ResourceAdapter):
     @staticmethod
     def _xmla_decode_root(zf: zipfile.ZipFile, item_path: str) -> ET.Element:
         """UTF-16 decode + CDATA unwrap → parsed ET.Element root."""
-        raw = zf.read(item_path)
+        raw = read_part(zf, item_path)
         text = raw.decode('utf-16', errors='replace')
         outer = ET.fromstring(text)
         cc = next((e for e in outer.iter() if XlsxAdapter._local(e.tag) == 'CustomContent'), None)
@@ -1657,7 +1658,7 @@ class XlsxAdapter(ResourceAdapter):
             if not re.match(r'xl/pivotCache/pivotCacheDefinition\d+\.xml$', name):
                 continue
             try:
-                root = ET.fromstring(zf.read(name))
+                root = ET.fromstring(read_part(zf, name))
                 for h in root.iter():
                     if self._local(h.tag) == 'cacheHierarchy':
                         m = re.match(r'\[([^\]]+)\]', h.get('uniqueName', ''))
@@ -1704,7 +1705,7 @@ class XlsxAdapter(ResourceAdapter):
                 # External connections count
                 if 'xl/connections.xml' in names_set:
                     try:
-                        root = ET.fromstring(zf.read('xl/connections.xml'))
+                        root = ET.fromstring(read_part(zf, 'xl/connections.xml'))
                         count = sum(1 for el in root.iter() if self._local(el.tag) == 'connection')
                         if count:
                             result['connection_count'] = count
@@ -1714,7 +1715,7 @@ class XlsxAdapter(ResourceAdapter):
                 # Named ranges count (from workbook.xml definedNames)
                 if 'xl/workbook.xml' in names_set:
                     try:
-                        root = ET.fromstring(zf.read('xl/workbook.xml'))
+                        root = ET.fromstring(read_part(zf, 'xl/workbook.xml'))
                         count = sum(1 for el in root.iter() if self._local(el.tag) == 'definedName')
                         if count:
                             result['named_range_count'] = count
@@ -1812,7 +1813,7 @@ class XlsxAdapter(ResourceAdapter):
                         source=self.file_path,
                         data={'file': self.file_display, 'ranges': []},
                     )
-                root = ET.fromstring(zf.read('xl/workbook.xml'))
+                root = ET.fromstring(read_part(zf, 'xl/workbook.xml'))
                 ranges: List[Dict[str, Any]] = []
                 for el in root.iter():
                     if self._local(el.tag) != 'definedName':
@@ -1873,7 +1874,7 @@ class XlsxAdapter(ResourceAdapter):
                         source=self.file_path,
                         data={'file': self.file_display, 'mode': mode, 'connections': []},
                     )
-                root = ET.fromstring(zf.read('xl/connections.xml'))
+                root = ET.fromstring(read_part(zf, 'xl/connections.xml'))
                 connections: List[Dict[str, Any]] = []
                 for el in root.iter():
                     if self._local(el.tag) != 'connection':

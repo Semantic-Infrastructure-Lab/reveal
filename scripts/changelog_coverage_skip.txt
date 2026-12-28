@@ -81,3 +81,7 @@ BACK-3276  security batch: a password in a target address is printed nowhere; it
 BACK-3249  security batch, as BACK-3276
 BACK-3331  security batch, as BACK-3276
 BACK-3305  docs: the env guide states the masking rule the code has
+BACK-3239  security batch: programs named by a repository's git config; its grouped entry is written when the batch closes
+BACK-3313  security batch, as BACK-3239: a tree entry named '..'
+BACK-3314  security batch, as BACK-3239: the size limit on every xlsx part
+BACK-3159  security batch, as BACK-3239: schema checks run from an allow-list; SECURITY.md corrected

@@ -19,7 +19,7 @@ make, with no details, and a maintainer will arrange a private channel. Include 
 ## What Reveal Does
 
 Reveal is a local code analysis tool that:
-- Reads files from your filesystem (read-only)
+- Reads the files you point it at and does not change them (what it does write is [listed below](#what-reveal-writes))
 - Parses code using tree-sitter
 - Displays structure and metrics
 - **Does not** execute code from analyzed files. The one exception is code in the project's own `.reveal/` directory (adapter, analyzer and rule plugins), which loads only when you opt in with `REVEAL_TRUST_PROJECT_PLUGINS` or `~/.config/reveal/trusted-projects`; your own `~/.reveal` and XDG plugin directories load automatically
@@ -28,14 +28,16 @@ Reveal is a local code analysis tool that:
 
 Reveal's own code makes network calls only when a network-oriented feature is
 explicitly invoked — `ssl://`, `domain://` (DNS + WHOIS + certificate checks),
+`reveal health` on such a target, `reveal offline` (downloads grammars),
 `nginx` upstream-reachability checks, `cpanel://` (DNS resolution), `mysql://`
 (connects only to a database you point it at), the opt-in `L002` link-checker
-rule, or the `reveal-mcp` server (a protocol server for AI agents, network by
+rule, rule `V032` (asks `pypi.org` for the published version, only in `reveal reveal:// --check`,
+reveal's check of itself), or the `reveal-mcp` server (a protocol server for AI agents, network by
 design when run) — or, on ordinary commands, an automatic PyPI version check:
 
 - **Version check**: on most commands, reveal checks `pypi.org` once per 24
   hours for a newer release (1s timeout, fails silently, never blocks).
-  Opt out with `REVEAL_NO_UPDATE_CHECK=1`. Note: the 24h suppression is only
+  Opt out with `REVEAL_NO_UPDATE_CHECK=1` (`V032` does not read it). Note: the 24h suppression is only
   recorded after a *successful* check — on an offline or firewalled host,
   this means it retries on every invocation rather than backing off.
 - **Grammar download (dependency behavior, not reveal's own code)**: the
@@ -53,12 +55,29 @@ design when run) — or, on ordinary commands, an automatic PyPI version check:
   directory during image build while network is available (see
   [INSTALL.md](INSTALL.md#network-requirements)).
 
-The list above is not just enumerated from memory — it's verified against
-reveal's own source with `reveal surface --kind network --tests exclude`
-(taxonomy-based import scan) cross-checked against a full
-`reveal imports . --format json` dump of every import in the codebase
-(2,748 imports, 72 unique top-level external modules). No network-capable
-import exists outside the adapters/features listed here.
+A test (`tests/test_security_policy_back3159.py`) compares this list with the network
+modules reveal's own source imports, so a new one fails until it is named here.
+
+## What Reveal Writes
+
+Nothing in the files it analyzes. Under your home folder:
+
+- `~/.reveal/cache/`: parsed results, as Python pickles that reveal loads back. `REVEAL_CACHE_DIR`
+  moves it and `REVEAL_DISK_CACHE=0` turns it off. Whoever can write there can run code as you, so do
+  not point it at a folder others can write.
+- `~/.cache/reveal/` and `~/.local/share/reveal/`: the time of the last version check, and which
+  one-time hints were shown.
+- `~/.config/reveal/config.yaml`: only when you ask (`--disable-breadcrumbs`, for one).
+- `~/.reveal/perf.jsonl` and the MCP access log: only when you turn them on. They hold command
+  arguments; a password in a `scheme://user:password@host` address is masked, other arguments are not.
+
+And where you say: `--output FORMAT=PATH` files, and the files `reveal dev new-...` scaffolds.
+
+## Git Repositories You Did Not Create
+
+Reveal calls `git` with the programs a repository's own `.git/config` can name switched off: its file
+monitor, hooks, external diff and text conversion programs, and the filters it defines. Those in your
+own `~/.gitconfig` still apply where git needs them to compare files (git-lfs).
 
 ## Prompt Injection via Source Content (LLM/Agent Consumers)
 
@@ -106,10 +125,12 @@ Findings:
 
 ## Security Features
 
-- ✅ Read-only file access
+- ✅ Analyzed files are opened for reading only
 - ✅ No code execution from analyzed files
 - ✅ Small dependency set: pyyaml, jsonschema, rich, tree-sitter (with `tree-sitter-language-pack`), beautifulsoup4 and cryptography (see `pyproject.toml`); network and database adapters add optional extras
-- ✅ Path traversal protection via `pathlib`
 - ✅ UTF-8 encoding with error handling
+
+Reveal does not confine what it reads: it opens any path you, or an agent through `reveal-mcp`, name, with your
+permissions. Run it in a container or as a restricted user when that matters.
 
 Keep updated with: `pip install --upgrade reveal-cli`

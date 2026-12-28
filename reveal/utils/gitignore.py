@@ -58,6 +58,7 @@ import time
 from contextlib import contextmanager
 from typing import Dict, List, Optional, Tuple, Union
 
+from .git_command import git_argv
 from .lines import split_lines
 from .request_cache import in_host_request, register_request_cache
 
@@ -137,7 +138,7 @@ def _repo_root(directory: str) -> Optional[str]:
 def _run_git(root: str, *args: str) -> Optional['subprocess.CompletedProcess[bytes]']:
     """Run ``git *args`` in *root*; None when git cannot be run at all."""
     try:
-        return subprocess.run(['git', *args], cwd=root, capture_output=True,
+        return subprocess.run(git_argv(*args), cwd=root, capture_output=True,
                               timeout=_GIT_TIMEOUT_S, check=False)
     except (OSError, subprocess.SubprocessError) as exc:
         logger.debug('gitignore: git unavailable for %s (%s); using patterns', root, exc)

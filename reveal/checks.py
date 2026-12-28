@@ -736,6 +736,7 @@ def run_pattern_detection(
 
 def _schema_problem(schema_name: str, schema: Optional[dict]) -> str:
     """Why a schema cannot run, or "": unknown name, or a rule that can never run."""
+    from .rules.frontmatter.expressions import expression_problem
     from .schemas.frontmatter import list_schemas
     if not schema:
         return (f"Schema '{schema_name}' not found (built-in: {', '.join(list_schemas())}; "
@@ -744,6 +745,9 @@ def _schema_problem(schema_name: str, schema: Optional[dict]) -> str:
         if not rule.get('field') or not rule.get('check'):
             return (f"Schema '{schema_name}': rule {rule.get('name', '(unnamed)')!r} needs both "
                     "'field' and 'check' keys, e.g. {field: <name>, check: <expression on value>, message: ...}")
+        problem = expression_problem(rule['check'])
+        if problem:
+            return f"Schema '{schema_name}': the check of rule {rule.get('name', rule['field'])!r} cannot run: {problem}"
     return ''
 
 

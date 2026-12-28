@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from ..errors import AnalysisFailedError
+from .git_command import git_argv, worktree_git_argv
 from .path_utils import failure_of
 
 
@@ -21,7 +22,7 @@ def shallow_hint(repo: object = None, cwd: Optional[str] = None) -> str:
     if repo is not None:
         return SHALLOW_HINT if getattr(repo, 'is_shallow', False) else ''
     try:
-        done = subprocess.run(['git', 'rev-parse', '--is-shallow-repository'], capture_output=True, text=True,
+        done = subprocess.run(git_argv('rev-parse', '--is-shallow-repository'), capture_output=True, text=True,
                               timeout=10, encoding='utf-8', errors='replace', check=False, cwd=cwd)
     except (OSError, subprocess.SubprocessError):
         return ''
@@ -32,7 +33,7 @@ def git_range_error(git_range: str) -> Optional[str]:
     """Why `git_range` can't be reviewed, or None. Without this an unknown
     ref or a cwd outside any repo produced an empty diff and a passing review."""
     def git(*cmd: str) -> subprocess.CompletedProcess:
-        return subprocess.run(['git', *cmd], capture_output=True, text=True, timeout=10,
+        return subprocess.run(git_argv(*cmd), capture_output=True, text=True, timeout=10,
                               encoding='utf-8', errors='replace', check=False)
     try:
         if git('rev-parse', '--show-toplevel').returncode != 0:
@@ -53,7 +54,7 @@ def _git_output(what: str, *cmd: str) -> str:
     """git's stdout; a git that is absent, slow or fails is lost analysis, never an empty answer (BACK-3157)."""
     try:
         # surrogateescape, as os.fsdecode does: a non-UTF-8 name decodes to the str the walk produces for that file.
-        done = subprocess.run(['git', *cmd], capture_output=True, text=True, timeout=10,
+        done = subprocess.run(worktree_git_argv(*cmd), capture_output=True, text=True, timeout=10,
                               encoding='utf-8', errors='surrogateescape')
     except (OSError, subprocess.SubprocessError, ValueError) as error:
         raise AnalysisFailedError(f'{what} failed: {failure_of(error).cause}') from error

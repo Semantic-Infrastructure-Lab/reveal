@@ -23,6 +23,7 @@ from ..analyzers.imports.types import LAZY_INCLUDE
 from ..conventions import conventions_for_path
 from ..errors import AnalysisFailedError, MissingResourceError, RequestValidationError
 from ..rendering.adapters.pack import RELEVANCE_NOT_REQUESTED, PackRenderer
+from ..utils.git_command import git_argv
 from ..utils.path_utils import (
     DISPLAY,
     HiddenTally,
@@ -101,7 +102,7 @@ def _run_git(args: List[str], cwd: str) -> 'subprocess.CompletedProcess[str]':
     try:
         # surrogateescape, as os.fsdecode does: a non-UTF-8 file name decodes to the same str the walk produces for that
         # file, so it is marked changed; errors='replace' turned it into U+FFFD, which no file is (BACK-1763).
-        return subprocess.run(['git', *args], capture_output=True, text=True, cwd=cwd, timeout=10,
+        return subprocess.run(git_argv(*args), capture_output=True, text=True, cwd=cwd, timeout=10,
                               encoding='utf-8', errors='surrogateescape')
     except FileNotFoundError as error:
         raise AnalysisFailedError('--against: git not found') from error

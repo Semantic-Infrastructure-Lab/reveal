@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from conftest import _run_reveal_direct as run
+from reveal.utils.git_command import git_argv
 from reveal.adapters import pack
 
 pytestmark = pytest.mark.component
@@ -133,9 +134,9 @@ def test_option_like_ref_uses_read_only_git_boundary_without_writing_output(repo
     with pytest.raises(ValueError, match='Cannot resolve ref'):
         pack._get_changed_files(repo, '--output=' + str(artifact))
     assert not artifact.exists()
-    assert calls[0][0] == ['git', 'rev-parse', '--show-toplevel']
+    assert calls[0][0] == git_argv('rev-parse', '--show-toplevel')
     assert calls[0][1]['cwd'] == str(repo)
-    assert calls[1][0][:6] == ['git', 'diff', '--name-only', '-z', '--end-of-options', '--output=' + str(artifact) + '...HEAD']
+    assert calls[1][0] == git_argv('diff', '--name-only', '-z', '--end-of-options', '--output=' + str(artifact) + '...HEAD')
     assert calls[1][1]['cwd'] == str(repo) and calls[0][1]['timeout'] == calls[1][1]['timeout'] == 10
 
 

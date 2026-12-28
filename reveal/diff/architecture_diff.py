@@ -47,6 +47,7 @@ module's own docstrings below):
 from __future__ import annotations
 
 import logging
+import os
 import re
 import tempfile
 from contextlib import contextmanager
@@ -62,6 +63,7 @@ from ..adapters.base import ResourceAdapter
 # Warning types that mean required snapshot evidence is missing; the execution facts read the same set.
 from ..utils.results import LOST_EVIDENCE as _MISSING_EVIDENCE, PARSE_RECOVERED
 from ..utils.entry_points import active_entry_points
+from ..errors import AnalysisFailedError
 from ..utils.git_range import shallow_hint
 from ..utils.path_utils import TestLayout, to_posix
 
@@ -198,6 +200,15 @@ def _subtree_oid(tree, subpath: str) -> Optional[str]:
         return None
 
 
+def _exportable(entry) -> str:
+    """The name of a tree entry, as one step below its folder. git writes no ``..`` or ``a/b`` as a name and refuses to
+    check one out, but a tree can be made to hold one, and a file written there lands outside the export (BACK-3313)."""
+    name: str = entry.name
+    if name in ('', '.', '..') or '/' in name or (os.name == 'nt' and re.search(r'[\\:]', name)):
+        raise AnalysisFailedError(f'the tree at that ref holds an entry named {name!r}, which is not a file name git can check out')
+    return name
+
+
 def _iter_tree_blobs(repo, tree, base_prefix: str = '') -> Iterator[Tuple[str, Any]]:
     """Yield (relpath, blob) for every blob under `tree`, recursively.
 
@@ -205,7 +216,7 @@ def _iter_tree_blobs(repo, tree, base_prefix: str = '') -> Iterator[Tuple[str, A
     _is_skippable_tree_entry), but walks a git tree instead of the filesystem.
     """
     for entry in tree:
-        relpath = f"{base_prefix}/{entry.name}" if base_prefix else entry.name
+        relpath = f"{base_prefix}/{_exportable(entry)}" if base_prefix else _exportable(entry)
         if entry.type_str == 'tree':
             if not _is_skippable_tree_entry(repo, entry):
                 yield from _iter_tree_blobs(repo, repo[entry.id], relpath)
@@ -223,7 +234,7 @@ def _ancestor_blobs(repo, tree, subpath: str) -> Iterator[Tuple[str, Any]]:
     for depth in range(len(parts)):
         for entry in node:
             if entry.type_str == 'blob':
-                yield f"{prefix}{entry.name}", repo[entry.id]
+                yield f"{prefix}{_exportable(entry)}", repo[entry.id]
         node = repo[node[parts[depth]].id]
         prefix += parts[depth] + '/'
 

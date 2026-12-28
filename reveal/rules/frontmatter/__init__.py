@@ -17,6 +17,8 @@ import logging
 from typing import Any, Optional, Dict
 from datetime import datetime, date
 
+from .expressions import expression_problem
+
 logger = logging.getLogger(__name__)
 
 # Global validation schema context (set by CLI handler)
@@ -89,8 +91,8 @@ def safe_eval_validation(check: str, context: Dict[str, Any]) -> bool:
         True if check passes, False otherwise
 
     Security:
-        Uses restricted eval with limited builtins (len, re, str, int, etc.)
-        No access to __builtins__, __import__, exec, eval, etc.
+        Only an expression made of the parts ``expressions`` lists runs, and it can name only ``value`` and the
+        functions below. ``require_schema`` refuses any other before a file is read (BACK-3159).
 
     Example:
         >>> safe_eval_validation("len(value) >= 1", {"value": ["topic1"]})
@@ -116,12 +118,14 @@ def safe_eval_validation(check: str, context: Dict[str, Any]) -> bool:
     }
 
     try:
-        if len(check) > 200:
-            logger.warning(f"Validation check expression too long ({len(check)} chars), skipping")
+        problem = expression_problem(check)
+        if problem:
+            logger.warning('Validation check %r not run: %s', check, problem)
             return False
         # Merge: context first, then safe_builtins so builtins cannot be shadowed by field values
         eval_context = {**context, **safe_builtins}
-        result = eval(check, {"__builtins__": {}}, eval_context)
+        # One namespace: a comprehension inside eval does not see a separate locals mapping, so all(len(x) > 1 ...) failed.
+        result = eval(check.strip(), {**eval_context, "__builtins__": {}})
         return bool(result)
     except Exception as e:  # boundary-ok: broad-except -- eval of a schema author's expression over arbitrary front-matter values: any exception (TypeError on a type mismatch, NameError, SyntaxError...) means the check did not hold, and F005 reports that as a violation (False is never read as pass)
         # Debug-level logging to avoid confusing users

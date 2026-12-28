@@ -523,7 +523,12 @@ validation_rules:
     message: "Priority must be 1-5"
 ```
 
-**Security:** Custom validation uses **safe eval** with restricted builtins - no file I/O, network access, or command execution.
+**What a check may hold:** one Python expression of at most 200 characters, made of `value`, the functions above,
+literals, comparisons, `and`/`or`/`not`, arithmetic (not `**`), `x if y else z`, indexing and comprehensions, and the
+usual string methods (`value.startswith('/')`), mapping methods (`value.get('name')`) and date fields (`value.year`).
+Anything else, any other attribute included, is refused before a file is read (exit 2, naming what it used). A check
+therefore cannot read files, use the network or run commands. It can still be slow: a regular expression is the
+schema author's own, so read a schema you did not write before you use it.
 
 ---
 

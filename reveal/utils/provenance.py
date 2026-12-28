@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from reveal.version import __version__
+from .git_command import git_argv, worktree_git_argv
 from .secrets import mask_url_passwords
 
 
@@ -27,13 +28,13 @@ def _git_state(cwd: Path) -> Optional[Dict[str, Any]]:
     """
     try:
         commit = subprocess.run(
-            ['git', 'rev-parse', 'HEAD'],
+            git_argv('rev-parse', 'HEAD'),
             cwd=cwd, capture_output=True, text=True, timeout=5, encoding='utf-8', errors='replace',
         )
         if commit.returncode != 0:
             return None
         status = subprocess.run(
-            ['git', 'status', '--porcelain'],
+            worktree_git_argv('status', '--porcelain', cwd=str(cwd)),
             cwd=cwd, capture_output=True, text=True, timeout=5, encoding='utf-8', errors='replace',
         )
         return {

@@ -44,6 +44,32 @@ _ARCHIVE_PART_ERRORS = (
 )
 
 
+class OversizedPart(ValueError, zipfile.BadZipFile):
+    """A workbook or document part refused for its unpacked size; a reader's handler for a damaged part takes it."""
+
+
+def read_part(archive: zipfile.ZipFile, name: str) -> bytes:
+    """One part of an office archive, never more than ``MAX_XML_PART_SIZE`` of it: the one read of a part (BACK-3314)."""
+    info = archive.getinfo(name)
+    if info.file_size > MAX_XML_PART_SIZE:
+        raise OversizedPart(f"Part {name} too large: {info.file_size} bytes (limit {MAX_XML_PART_SIZE})")
+    if info.compress_size > 0 and info.file_size / info.compress_size > MAX_COMPRESSION_RATIO:
+        raise OversizedPart(f"Part {name} has suspicious compression ratio "
+                            f"({info.file_size}/{info.compress_size}), possible zip bomb")
+    return archive.read(name)
+
+
+def inflate_part(data: bytes, name: str) -> bytes:
+    """A raw deflate stream found inside a part, under the same limit; ``zlib.error`` for a damaged one."""
+    stream = zlib.decompressobj(-15)
+    unpacked = stream.decompress(data, MAX_XML_PART_SIZE + 1)
+    if len(unpacked) > MAX_XML_PART_SIZE:
+        raise OversizedPart(f"Part {name} too large: over {MAX_XML_PART_SIZE} bytes unpacked")
+    if not stream.eof:
+        raise zlib.error('incomplete or truncated stream')
+    return unpacked
+
+
 class ZipXMLAnalyzer(FileAnalyzer):
     """Base analyzer for ZIP archives containing XML documents.
 
@@ -84,17 +110,8 @@ class ZipXMLAnalyzer(FileAnalyzer):
 
     def _safe_read(self, part_path: str) -> bytes:
         """Read a part from the archive with decompressed-size guard."""
-        info = self.archive.getinfo(part_path)  # type: ignore[union-attr]
-        if info.file_size > MAX_XML_PART_SIZE:
-            raise ValueError(
-                f"Part {part_path} too large: {info.file_size} bytes (limit {MAX_XML_PART_SIZE})"
-            )
-        if info.compress_size > 0 and info.file_size / info.compress_size > MAX_COMPRESSION_RATIO:
-            raise ValueError(
-                f"Part {part_path} has suspicious compression ratio "
-                f"({info.file_size}/{info.compress_size}), possible zip bomb"
-            )
-        return self.archive.read(part_path)  # type: ignore[union-attr]
+        assert self.archive is not None
+        return read_part(self.archive, part_path)
 
     def _open_archive(self) -> None:
         """Open ZIP archive and parse structure."""

@@ -33,6 +33,7 @@ import subprocess
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
+from ...utils.git_command import git_argv
 from ..base import BaseRule, Detection, RulePrefix, Severity, RuleScope
 from .utils import find_reveal_root
 
@@ -129,7 +130,7 @@ class V032(BaseRule):
         # starting with '-' should still be rejected as a bad revision rather
         # than parsed as a git option.
         log = subprocess.run(
-            ['git', 'log', '--end-of-options', f'{tag}..{ref}', '--format=%H %cI'],
+            git_argv('log', '--end-of-options', f'{tag}..{ref}', '--format=%H %cI'),
             cwd=project_root, capture_output=True, text=True, timeout=10, encoding='utf-8', errors='replace'
         )
         if log.returncode != 0 or not log.stdout.strip():
@@ -156,7 +157,7 @@ class V032(BaseRule):
         # being parsed as a git option (see adapters/pack.py's same fix).
         try:
             result = subprocess.run(
-                ['git', 'rev-parse', '--verify', '--quiet', '--end-of-options', ref],
+                git_argv('rev-parse', '--verify', '--quiet', '--end-of-options', ref),
                 cwd=project_root, capture_output=True, text=True, timeout=10, encoding='utf-8', errors='replace'
             )
         except subprocess.TimeoutExpired:

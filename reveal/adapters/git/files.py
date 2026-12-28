@@ -8,6 +8,7 @@ from typing import Dict, Any, List, Optional, Tuple, cast, TYPE_CHECKING
 from reveal.reveal_types import CONTRACT_VERSION
 
 from ...errors import MissingResourceError, RequestValidationError
+from ...utils.git_command import git_argv
 from ...utils.path_utils import failure_of
 from ...utils.results import ResultBuilder, note_known_limits, note_truncation
 from .params import AGGREGATE_INPUT_HINT, LIMIT
@@ -197,13 +198,13 @@ def get_file_diff(
     repo_root = repo.workdir.rstrip('/\\') if repo.workdir else '.'
 
     if commit.parents:
-        cmd = ['git', '-C', repo_root, *_GIT_DIFF, f'-U{context}',
-               str(commit.parents[0].id), str(commit.id), '--', subpath]
+        cmd = git_argv('-C', repo_root, *_GIT_DIFF, f'-U{context}',
+                       str(commit.parents[0].id), str(commit.id), '--', subpath)
     else:
         # First commit — diff against the empty tree
         empty_tree = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
-        cmd = ['git', '-C', repo_root, *_GIT_DIFF, f'-U{context}',
-               empty_tree, str(commit.id), '--', subpath]
+        cmd = git_argv('-C', repo_root, *_GIT_DIFF, f'-U{context}',
+                       empty_tree, str(commit.id), '--', subpath)
 
     try:
         result = subprocess.run(cmd, capture_output=True, timeout=_GIT_DIFF_TIMEOUT_S)
@@ -451,11 +452,11 @@ def _commit_diff_contains(
     import pygit2
     repo_root = repo.workdir.rstrip('/\\') if repo.workdir else '.'
     if commit.parents:
-        cmd = ['git', '-C', repo_root, *_GIT_DIFF,
-               str(commit.parents[0].id), str(commit.id)]
+        cmd = git_argv('-C', repo_root, *_GIT_DIFF,
+                       str(commit.parents[0].id), str(commit.id))
     else:
         empty_tree = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
-        cmd = ['git', '-C', repo_root, *_GIT_DIFF, empty_tree, str(commit.id)]
+        cmd = git_argv('-C', repo_root, *_GIT_DIFF, empty_tree, str(commit.id))
     if subpath:
         cmd += ['--', subpath]
     try:
