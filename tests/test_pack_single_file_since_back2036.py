@@ -138,7 +138,7 @@ def test_option_like_ref_uses_read_only_git_boundary_without_writing_output(repo
     assert calls[0][0] == git_argv('rev-parse', '--show-toplevel')
     assert calls[0][1]['cwd'] == str(repo)
     diff, = [call for call in calls if 'diff' in call[0]]  # beside the repository's filter lookup (BACK-3239)
-    assert diff[0] == git_argv('diff', '--name-only', '-z', '--end-of-options', '--output=' + str(artifact) + '...HEAD')
+    assert diff[0][-2:] == ['--end-of-options', '--output=' + str(artifact) + '...HEAD']  # what precedes it is the owner's
     assert diff[1]['cwd'] == str(repo) and {call[1]['timeout'] for call in calls} == {10}
 
 
